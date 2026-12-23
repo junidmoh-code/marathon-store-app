@@ -24,16 +24,35 @@ const excess = { as: "super", size: "iphone", ...stock("excess") };
 // The same set-up on both sides, before anything is tapped: each held line's units are put in In Transit, as a
 // fulfil under holding leaves them. __qa.set is the fake database's own setter, not a write of the app.
 export const heldSetUp = (p) => p.evaluate(() => {
-  const held = window.__qa.get("settings/stockHold/held") || {}; let n = 0;
-  for (const dest of Object.keys(held)) for (const line of Object.values(held[dest] || {})) {
+  const held = window.__qa.get("settings/stockHold/held") || {}, lines = [], parked = {};
+  for (const dest of Object.keys(held)) for (const [id, line] of Object.entries(held[dest] || {})) {
     if (!line?.productId) continue;
     const key = (line.size == null || line.size === "" || line.size === "Free Size") ? "_" : String(line.size).replace(/[.#$/[\]]/g, "_");
-    const path = `stock/in_transit/${line.productId}/${key}`, cur = window.__qa.get(path) || {};
-    window.__qa.set(path, { ...cur, qty: (Number(cur.qty) || 0) + (Number(line.qty) || 1) }); n++;
+    const path = `stock/in_transit/${line.productId}/${key}`, cur = window.__qa.get(path) || {}, qty = Number(line.qty) || 1;
+    window.__qa.set(path, { ...cur, qty: (Number(cur.qty) || 0) + qty }); parked[path] = (Number(cur.qty) || 0) + qty;
+    lines.push({ dest, id, path, qty });
   }
-  if (!n) throw new Error("no held lines in the made-up data");
-  return n;
+  if (!lines.length) throw new Error("no held lines in the made-up data");
+  window.__qaHeldLines = lines; window.__qaParked = parked;
+  return lines.length;
 });
+// After a release, the same check on both sides: every line that left the held list took its units out of
+// In Transit, and at least one did. A refused release (insufficient_stock, nothing written) can then never pass.
+export const releasedCheck = async (p) => {
+  await p.settle();
+  const bad = await p.evaluate(() => {
+    const lines = window.__qaHeldLines || [], parked = window.__qaParked || {}, drop = {};
+    const gone = lines.filter((l) => !window.__qa.get(`settings/stockHold/held/${l.dest}/${l.id}`));
+    if (!gone.length) return "no held line was released";
+    for (const l of gone) drop[l.path] = (drop[l.path] || 0) + l.qty;
+    for (const [path, want] of Object.entries(drop)) {
+      const now = Number((window.__qa.get(path) || {}).qty) || 0;
+      if (parked[path] - now < want) return `${path}: ${parked[path] - now} of ${want} released units left In Transit`;
+    }
+    return null;
+  });
+  if (bad) throw new Error(`the release did not move the units: ${bad}`);
+};
 
 // Excess to Central has nothing over target in the made-up data either. The same set-up in both apps: Hub 2's
 // footwear default switched on with a run of 1 for every size Hub 2 holds 3 or more of, so those cells show
@@ -113,14 +132,14 @@ export const jobs = [
   // A named delegate, not the owner (seed.js stockHold delegates hold qa-admin-plus): releases, and has no
   // owner controls in either app.
   { as: "admin-plus", size: "iphone", role: "stock_hold", name: "shipment: a delegate (not the owner) releases",
-    old: async (p) => { await heldSetUp(p); if ((await p.text("body")).includes("Turn OFF")) throw new Error("the old app shows the owner switch to a delegate"); await p.say("📦 Box arrived — release"); },
-    new: async (p) => { await heldSetUp(p); if (await p.$('[role=switch][aria-label="Holding"]')) throw new Error("the owner switch shows to a delegate"); await p.tap("[data-act=release]"); } },
+    old: async (p) => { await heldSetUp(p); if ((await p.text("body")).includes("Turn OFF")) throw new Error("the old app shows the owner switch to a delegate"); await p.say("📦 Box arrived — release"); await releasedCheck(p); },
+    new: async (p) => { await heldSetUp(p); if (await p.$('[role=switch][aria-label="Holding"]')) throw new Error("the owner switch shows to a delegate"); await p.tap("[data-act=release]"); await releasedCheck(p); } },
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the box arrived, release it",
-    old: async (p) => { await heldSetUp(p); await p.say("📦 Box arrived — release"); },
-    new: async (p) => { await heldSetUp(p); await p.tap("[data-act=release]"); } },
+    old: async (p) => { await heldSetUp(p); await p.say("📦 Box arrived — release"); await releasedCheck(p); },
+    new: async (p) => { await heldSetUp(p); await p.tap("[data-act=release]"); await releasedCheck(p); } },
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: one line did not arrive; it is carried, the rest released",
-    old: async (p) => { await heldSetUp(p); await p.say("Check the lines"); await p.say("Not arrived"); await p.say("📦 Box arrived — release"); },
-    new: async (p) => { await heldSetUp(p); await p.tap("[data-act=lines]"); await p.tap("[data-act=not-arrived]"); await p.tap("[data-act=release]"); } },
+    old: async (p) => { await heldSetUp(p); await p.say("Check the lines"); await p.say("Not arrived"); await p.say("📦 Box arrived — release"); await releasedCheck(p); },
+    new: async (p) => { await heldSetUp(p); await p.tap("[data-act=lines]"); await p.tap("[data-act=not-arrived]"); await p.tap("[data-act=release]"); await releasedCheck(p); } },
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the owner names a delegate",
     // The first account in the list, as both apps list them (Object.entries of the one users read).
     old: async (p) => { const n = await p.evaluate(() => { const [uid, u] = Object.entries(window.__qa.get("users") || {})[0] || []; return u?.username || String(uid).slice(0, 6); }); await p.say(n, { in: "div[style*='flex-wrap']" }); },
@@ -159,6 +178,6 @@ export const jobs = [
     old: async (p) => { await excessSetUp(p); await p.settle(); await p.say("→ Central"); await p.say("Transfer ", { in: "body" }); },
     new: async (p) => { await excessSetUp(p); await p.settle(); await p.say("To Central"); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); } },
   { as: "super", size: "iphone", role: "stock_hold", name: "self-check: holding switched instead of released", expect: "different",
-    old: async (p) => { await heldSetUp(p); await p.say("📦 Box arrived — release"); },
+    old: async (p) => { await heldSetUp(p); await p.say("📦 Box arrived — release"); await releasedCheck(p); },
     new: async (p) => { await heldSetUp(p); await p.tap('[role=switch][aria-label="Holding"]'); } },
 ];
