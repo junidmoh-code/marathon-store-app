@@ -34,15 +34,16 @@
 // tile, and neither is this component's business. It takes a label and a
 // function, so it never has to know which list it is inside.
 import { Component } from "react";
+import { T, R, sg } from "../../theme/tokens";
 
 const WRAP = {
-  border: "1px solid rgba(248,113,113,.4)",
-  background: "rgba(248,113,113,.07)",
-  borderRadius: 10,
+  border: "1px solid rgba(255,69,58,.45)",
+  background: T.redSoft,
+  borderRadius: R.md,
   padding: "12px 13px",
   margin: "8px 0",
   fontSize: 12,
-  color: "#fca5a5",
+  color: T.redText,
   lineHeight: 1.55,
   wordBreak: "break-word",
 };
@@ -85,15 +86,15 @@ export default class RowBoundary extends Component {
         <div style={{ display: "flex", gap: 7, marginTop: 10, flexWrap: "wrap" }}>
           <button
             onClick={() => this.setState({ error: null })}
-            style={{ background: "rgba(255,255,255,.08)", color: "#fff", border: "1px solid rgba(255,255,255,.2)",
-                     borderRadius: 8, padding: "6px 12px", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}
+            style={{ ...sg.quiet, minHeight: 44,
+                     borderRadius: R.sm, padding: "6px 14px", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}
           >Try again</button>
           {onAction && actionLabel && (
             <button
               disabled={busy}
               onClick={() => onAction()}
-              style={{ background: "rgba(248,113,113,.16)", color: "#fca5a5", border: "1px solid rgba(248,113,113,.5)",
-                       borderRadius: 8, padding: "6px 12px", fontSize: 11.5, fontWeight: 700,
+              style={{ ...sg.danger, minHeight: 44,
+                       borderRadius: R.sm, padding: "6px 14px", fontSize: 11.5, fontWeight: 700,
                        cursor: busy ? "default" : "pointer", opacity: busy ? 0.5 : 1 }}
             >{actionLabel}</button>
           )}
