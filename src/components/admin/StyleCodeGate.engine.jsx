@@ -3,7 +3,7 @@
 // Made by the lifter: do not edit. The old screen and the new app both run THIS code. The text
 // between "@lift" and "@end" is the original; src/engine/lift.test.js proves nothing changed.
 // useStyleCodeGateEngine: the style code gate: read or type the code, look it up, and decide add stock or a new product
-// makeConfirmBypass: adding without a code: the intake with the exemption recorded
+// makeBypassConfirm: adding without a code: the intake with the exemption recorded
 // makeNewColourway: a new colourway of a claimed code: the intake with its sibling
 import { useState } from "react";
 import { httpsCallable } from "firebase/functions";
@@ -358,14 +358,14 @@ export function useStyleCodeGateEngine({ onCancel, onProceed, onAddStock, produc
   };
 }
 
-export function makeConfirmBypass({ onProceed }) {
-  return /*@lift makeConfirmBypass*/({ name, reason }) => onProceed({
+export function makeBypassConfirm({ onProceed }) {
+  return /*@lift makeBypassConfirm*/({ name, reason }) => onProceed({
                 styleCode: "", styleCodeNormalised: "", styleCodeSource: "manual",
                 styleCodeFetchedAt: serverNowMs(), labelPhoto: null,
                 // The exemption, recorded so the bypass rate is countable.
                 exempt: { reason, by: auth.currentUser?.uid ?? null, at: serverNowMs() },
                 suggestedName: name, suggestedBrand: null, suggestedImageUrl: null, model: null,
-              })/*@end makeConfirmBypass*/;
+              })/*@end makeBypassConfirm*/;
 }
 
 export function makeNewColourway({ onProceed, provenance, result, labelExtras, photoMatchesCode }) {
