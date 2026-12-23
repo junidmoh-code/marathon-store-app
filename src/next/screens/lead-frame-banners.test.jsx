@@ -102,18 +102,6 @@ describe("another shop (C257, C258)", () => {
     act(() => S.requestSwitch("concrete")); tap(act1(t, "switch-yes")); expect(S.getActiveStore().activeShop).toBe("concrete");
     expect(words(t)).toContain("Working in CONCRETE"); expect(old(o, "store-away-banner")).toBeTruthy();
   });
-  it("the page takes no taps while the answered question slides away, and takes them again after", () => {
-    const heard = new Set(), add = vi.spyOn(window, "addEventListener").mockImplementation((k, f, c) => { if (k === "click" && c === true) heard.add(f); });
-    const rem = vi.spyOn(window, "removeEventListener").mockImplementation((k, f, c) => { if (k === "click" && c === true) heard.delete(f); });
-    const t = draw(<N.StoreNotes />); expect(heard.size).toBe(0);
-    for (const answer of ["switch-no", "switch-yes"]) {
-      act(() => S.requestSwitch("concrete")); expect(heard.size).toBe(0);                  // the question itself can be answered
-      tap(act1(t, answer)); expect(heard.size).toBe(1);
-      const e = { preventDefault: vi.fn(), stopPropagation: vi.fn() }; [...heard][0](e); expect(e.stopPropagation).toHaveBeenCalledTimes(1); expect(e.preventDefault).toHaveBeenCalledTimes(1);
-      later(N.AWAY_MS - 10); expect(heard.size).toBe(1); later(20); expect(heard.size).toBe(0);
-    }
-    add.mockRestore(); rem.mockRestore();
-  });
   it("Back goes home at once, and logs what today's button logs", async () => {
     const go = async (press) => { act(() => S.requestSwitch("trophy")); act(() => S.confirmSwitch()); await act(async () => {}); log.mockClear(); press(); await act(async () => {}); expect(S.getActiveStore().activeShop).toBe("marathon-pe"); return log.mock.calls.map(([{ id, clientAtMs, ...e }]) => e); };
     const t = draw(<N.StoreNotes />), o = draw(<OldStore />);

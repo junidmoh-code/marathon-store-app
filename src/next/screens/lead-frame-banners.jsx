@@ -93,20 +93,7 @@ function AwayStrip({ s }) {
   const home = storeName(s.homeShop);
   return <div className="nx-away" role="status" data-testid="nx-away"><span><b className="nx-clip">Working in {storeName(s.activeShop)}</b><small className="nx-clip">Your store: {home}</small></span><button type="button" className="nx-away__b" data-act="back-home" onClick={() => { if (mayWrite("backHome")) backToHome(); }}>Back to {home}</button></div>;
 }
-/** While the answered question slides away (kit.jsx, 480 ms) the page takes no taps: the second tap of a hurried double tap on
- *  Yes fell through the closing window and opened the product behind it, already in the other shop. */
-export const AWAY_MS = 480;
-let stopDeaf = null;
-function deafWhileClosing() {
-  stopDeaf?.();
-  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
-  const t = setTimeout(() => stopDeaf?.(), AWAY_MS);
-  stopDeaf = () => { clearTimeout(t); window.removeEventListener("click", stop, true); stopDeaf = null; };
-  window.addEventListener("click", stop, true);
-}
 function SwitchQuestion({ from, to }) {
-  // Layout effect: in place before the next tap can arrive, also when the switch itself draws the frame anew.
-  useLayoutEffect(() => (to ? deafWhileClosing : undefined), [to]);
   useEffect(() => { if (!to) return undefined; const on = (e) => { if (e.key === "Escape") { e.preventDefault(); cancelSwitch(); } }; window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); }, [to]);
   const a = storeName(from), b = storeName(to);
   return (
