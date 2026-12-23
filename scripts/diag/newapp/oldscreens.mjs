@@ -34,6 +34,7 @@ const WEB = { key: "online__9__0", checkId: "C1", kind: "online_pick", productId
 const BACK = { ...WEB, key: "online__9__0_r1__return", checkId: "R1", kind: "online_return", returnId: "0_1" };
 const INTAKE = "settings/autosolve/intake/p1798000000000", MINE = { name: "Northpeak Trail", by: { uid: "qa-super" }, at: Date.now() };
 const TAKE = { s1: { loc: "hub1", title: "Hub 1 refill required", lines: { 6: { size: "6", qty: 3 }, 10: { size: "10", qty: 2 } } } };
+const SOLVED = { pid: "p1", name: "Northpeak Trail", msg: "2 pairs to Hub 1", byName: "Thandi M.", at: 1798000000000, status: "done" };
 const MORE = [
   { name: "source-hub2-clothing-tab", role: "source", store: { "tabState:source": "clothing" } },
   { name: "display_checks-style-code", role: "display_checks", steps: ["Check Display", "+ ADD STYLE CODE"] },
@@ -45,6 +46,9 @@ const MORE = [
   { name: "intake-put-back", role: "stock", data: { [INTAKE]: { ...MINE, kind: "sneaker", status: "done", steps: TAKE, done: { hub1: { 6: { qty: 1, at: Date.now() }, 10: { qty: 2, at: Date.now() } } } } } },
   { name: "website-strip-shop", role: "display_checks", data: { "displayChecks_active/marathon-pe/online__9__0": WEB, "displayChecks_active/marathon-pe/online__9__0_r1__return": BACK } },
   { name: "website-strip-central", role: "source", answers: { webShelfList: { ok: true, on: true, loc: "central", webRows: [WEB, BACK], checks: [], today: {} } }, must: "Website orders" },
+  // Missing Products: hidden products do not change the list in front of them, so "quiet" (the hold step has to change the page instead).
+  { name: "missing_products-hidden", role: "missing_products", quiet: true, data: { "settings/missingProductsHidden": { p1: { reason: "seasonal", at: 1798000000000 }, p9: { reason: null, at: 1797000000000 } } }, steps: [{ hold: "min-width: 44px" }] },
+  { name: "missing_products-history-rows", role: "missing_products", quiet: true, data: { "settings/missingProductsSolved": { "1798000000000_a": { ...SOLVED, kind: "autosolve", requestIds: ["r1"], blockPath: "settings/autosolve/blocked/sneakers/x" }, "1798000000001_b": SOLVED, "1798000000002_c": { ...SOLVED, kind: "autosolve", status: "undone" } } }, steps: [{ press: "History", tag: "button" }] },
   { name: "admin-add-open", role: "admin", steps: [{ press: "Add Product", tag: "button" }] },
   { name: "ai-studio-regenerate", role: "ai_studio", steps: [{ label: "Open regenerate options" }] },
   { name: "customers-one", role: "customers_db", store: { "tabState:customers": "insights" }, steps: [{ after: "Most orders" }] },
@@ -91,13 +95,16 @@ async function see(url, sc) {
   if (process.env.QA_DROP) { await p.evaluate((l) => l.forEach((k) => window.__qa.set(k, null)), process.env.QA_DROP.split(",")); await wait(1200); }
   if (sc.data) {
     const was = await page(p); await p.evaluate((d) => { for (const [k, v] of Object.entries(d)) window.__qa.set(k, v); }, sc.data); await wait(1200);
-    if ((await page(p)) === was) lost = "the made-up rows changed nothing on the page";
+    if (!sc.quiet && (await page(p)) === was) lost = "the made-up rows changed nothing on the page";
   }
   await settle(p);
   if (sc.must && !(await p.evaluate(() => document.body.innerText)).toLowerCase().includes(sc.must.toLowerCase())) lost = `not on the page: ${sc.must}`;
   for (const raw of sc.steps || sc.click || []) {
-    const step = typeof raw === "string" ? { press: raw } : raw, name = step.type || step.press || step.label || `under ${step.after}`; const was = await page(p); let ok = true;
-    if (step.type) { const h = (await p.evaluateHandle((ph) => [...document.querySelectorAll("input,textarea")].find((e) => e.getClientRects().length && e.placeholder.startsWith(ph)), step.into || "")).asElement(); if (h) await h.type(step.type); else ok = false; } else ok = await press(p, step);
+    const step = typeof raw === "string" ? { press: raw } : raw, name = step.type || step.press || (step.hold && "hold") || step.label || `under ${step.after}`; const was = await page(p); let ok = true;
+    if (step.type) { const h = (await p.evaluateHandle((ph) => [...document.querySelectorAll("input,textarea")].find((e) => e.getClientRects().length && e.placeholder.startsWith(ph)), step.into || "")).asElement(); if (h) await h.type(step.type); else ok = false; } else if (step.hold) ok = await p.evaluate(async (st) => {   // a spot without words, opened by holding it
+      const e = [...document.querySelectorAll("div")].find((x) => (x.getAttribute("style") || "").includes(st) && x.getClientRects().length && !x.innerText.trim() && x.style.touchAction === "pan-y"); if (!e) return false;
+      e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); await new Promise((r) => setTimeout(r, 900)); e.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); return true;
+    }, step.hold); else ok = await press(p, step);
     if (ok) await wait(800);
     if (!ok) { lost = `nothing to press: ${name}`; break; }
     if ((await page(p)) === was) { lost = `pressing changed nothing: ${name}`; break; }
