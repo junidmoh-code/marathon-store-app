@@ -247,11 +247,12 @@ export async function openPage(browser, base, at, job) {
   // A tap puts the cursor where the finger lands, and the two apps draw a field at different widths: typing always goes on at the end.
   const toEnd = () => p.evaluate(() => { const e = document.activeElement; if (!e || !/^(INPUT|TEXTAREA)$/.test(e.tagName) || !e.value || /^(date|time|datetime-local|month|week|file|checkbox|radio|range|color)$/.test(e.type)) return false; e.select(); return true; });
   p.type = async (sel, text) => { await p.tap(sel); if (await toEnd()) await p.keyboard.press("ArrowRight"); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
-  /** Empties the nth box that fits with the keys, types the new value and makes sure the box holds it. Three clicks do not select a number box's text. */
+  /** Selects all that is in the nth box that fits, types the new value over it with the keys and makes sure the box holds it. Three clicks do not select
+      a number box's text, and emptying it first leaves a 0 in a box that falls back to 0. */
   p.refill = async (sel, text, n = 0) => {
     const h = (await p.$$(sel))[n]; if (!h) throw new Error(`refill ${sel}: not found`);
-    const long = await h.evaluate((e) => { e.scrollIntoView({ block: "center" }); e.focus(); return e.value.length; }); await sleep(200);
-    for (let i = 0; i < long + 2; i++) { await p.keyboard.press("Backspace"); await p.keyboard.press("Delete"); }
+    await h.evaluate((e) => { e.scrollIntoView({ block: "center" }); e.focus(); }); await sleep(200); await h.evaluate((e) => e.select());
+    if (!text) await p.keyboard.press("Backspace");
     await p.keyboard.type(text, { delay: 15 }); await p.settle(); const has = await h.evaluate((e) => e.value); if (has !== text) throw new Error(`refill ${sel}: the box holds "${has}", not "${text}"`);
   };
   // Is the new app already on this screen (a saved role opens one by itself)? Going there again would open it twice, and every call it makes would count twice.
