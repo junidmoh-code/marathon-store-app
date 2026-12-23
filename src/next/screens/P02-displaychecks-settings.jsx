@@ -17,7 +17,7 @@ import { ShopContext } from "./P02-displaychecks.jsx";
 // ── Buttons that write: src/next/writes.js, the one switch for the whole new app ──
 // One key per write job. A job goes in PASSED only with its same-writes test AND its review passed, both named beside it.
 // The button is off while mayWrite(job) is false, and the handler asks again (only), so Enter, a scan or a double tap cannot get round it.
-const PASSED = {};
+export const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 const only = (job, fn) => (...a) => (mayWrite(job) ? fn(...a) : undefined);
 const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;   // as in P02-displaychecks.jsx
