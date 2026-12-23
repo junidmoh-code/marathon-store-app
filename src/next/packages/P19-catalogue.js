@@ -12,7 +12,8 @@ export default {
     "products.names": { title: "Name Clean-up", job: "Suggested names to approve.", card: "ai_studio", role: "ai_studio" },
   },
   hosts: [
-    { for: /^products\.(list|detail)$/, Host: screen(() => import("../hosts/P19-catalogue.jsx"), "CatalogueHost") },
+    // ONE admin engine for P19's and P20's screens (products.add, .add.saving, .distribute included).
+    { for: /^products\.(list|detail|add|distribute)/, Host: screen(() => import("../hosts/P19-catalogue.jsx"), "AdminHost") },
     { for: /^products\.names$/, Host: screen(() => import("../hosts/P19-catalogue.jsx"), "NamesHost") },
   ],
 };

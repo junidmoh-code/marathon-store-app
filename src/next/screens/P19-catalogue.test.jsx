@@ -67,7 +67,10 @@ describe("the package file", () => {
     expect(pkg.more["products.names"]).toMatchObject({ card: "ai_studio", role: "ai_studio" });
     expect(SCREENS["products.detail"]).toBeUndefined();   // added only by packages.js, never twice
     for (const k of ["products.list", "products.detail", "products.names"]) expect(pkg.hosts.filter((h) => h.for.test(k)), k).toHaveLength(1);
-    for (const k of Object.keys(SCREENS)) if (k !== "products.list") expect(pkg.hosts.some((h) => h.for.test(k)), k).toBe(false);
+    // The admin host is shared with P20: its add and distribute screens are held by it too, nothing else.
+    for (const k of ["products.add", "products.add.saving", "products.distribute"]) expect(pkg.hosts.filter((h) => h.for.test(k)), k).toHaveLength(1);
+    for (const k of Object.keys(SCREENS)) if (!/^products\.(list|add|distribute)/.test(k)) expect(pkg.hosts.some((h) => h.for.test(k)), k).toBe(false);
+    expect(pkg.hosts.find((h) => h.for.test("products.add")).Host.name).toBe("AdminHost");
     for (const s of Object.values(pkg.screens)) { const mod = await s.load(); expect(mod[s.name], s.name).toBeTruthy(); }
   });
 });

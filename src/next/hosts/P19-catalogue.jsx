@@ -36,15 +36,17 @@ const names = createHost(({ app }) => useNameReviewEngine({ products: app.produc
 
 export const useAdmin = admin.use, useProductDetail = detail.use, useNameReview = names.use;
 
-/** Mounted while products.list or products.detail is open: the list's engine, and the detail's for the product on top. */
-export function CatalogueHost({ app, onExit, onHeld }) {
+/** The one admin host, for P19 and P20 alike (products.list, .detail, .add, .add.saving, .distribute): the
+ *  list's and add flow's engine, run once, and the detail's for the product on top. P20 reads it with useAdmin. */
+export function AdminHost({ app, onExit, onHeld }) {
   const nav = useNav();
-  const open = (nav.stacks.products || []).filter((s) => s.key === "products.detail").pop();
+  const stack = nav.stacks[nav.tab]?.some((s) => s.key === "products.detail") ? nav.stacks[nav.tab] : nav.stacks.products || NONE;
+  const open = stack.filter((s) => s.key === "products.detail").pop();
   const id = open?.params?.productId;
   const product = id ? (app.products || NONE).find((x) => x.id === id) : null;
   const A = admin.use(), D = detail.use();
-  // A save on its way, a receive, a photo going up, or P20's half-typed product: kept while another tab is in front.
-  const busy = !!(A?.addFormBusy || (D && (D.recvBusy || D.priceSaving || D.photoUploading || D.boxUploading || D.typeBusy || D.savingPrintedBarcode || D.distribOpen || D.printOpen)));
+  // A save on its way, a receive, a photo going up, or P20's half-typed or saving product: kept while another tab is in front.
+  const busy = !!(A && (A.addFormBusy || A.saving)) || !!(D && (D.recvBusy || D.priceSaving || D.photoUploading || D.boxUploading || D.typeBusy || D.savingPrintedBarcode || D.distribOpen || D.printOpen));
   useEffect(() => { onHeld(busy); }, [busy, onHeld]);
   return (
     <>
@@ -53,6 +55,8 @@ export function CatalogueHost({ app, onExit, onHeld }) {
     </>
   );
 }
+
+export const CatalogueHost = AdminHost;
 
 /** Mounted while products.names is open, and only for the owner. */
 export function NamesHost({ app }) {
