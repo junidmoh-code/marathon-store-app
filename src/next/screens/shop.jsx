@@ -66,7 +66,7 @@ function Browse({ S }) {
   const wide = isWide(S), searchBox = useRef(null); useWideKeys(wide && scr.active, searchBox);
   return (
     <>
-      <Page title="Order" stick={1} footer={wide && <OrderSide S={S} />}
+      <Page title="Order" stick={1} side={wide && <OrderSide S={S} />}
         context={S.singleShop || wide ? <span className="nx-context nx-l2" style={{ color: "var(--m-l2)" }}>{shopName}</span>
           : <button type="button" className="nx-context" onClick={() => setShops(true)} aria-label={`Ordering for ${shopName}. Change shop`}>{shopName}<Icon name="down" size={15} /></button>}
         trail={<>

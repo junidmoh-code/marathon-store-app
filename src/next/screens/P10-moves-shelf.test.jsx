@@ -62,13 +62,52 @@ describe("on (as today)", () => {
     await minute(); expect(S.list).toHaveLength(2);
     expect(seen?.engineReady).toBe(true);
   });
-  it("Restock's row calls it too while Restock is in front", async () => {
+  it("Restock's row calls it while Restock is in front", async () => {
     S.on = true;
     await act(async () => { root = create(inStock(<ShelfChecksRow />)); }); await flush();
     expect(S.list).toEqual([{ loc: "central" }]);
     await minute(); expect(S.list).toHaveLength(2);
     // The way into Shelf Checks is there whatever the answer (here: no website orders waiting).
     expect(root.root.findAll((i) => i.props["data-to"] === "stock.shelfchecks")).toHaveLength(1);
+  });
+  // As App.jsx mounts them: Restock's row lives in Restock (kept under whatever is pushed on it); the package's
+  // ShelfHost is mounted while stock.shelfchecks is in the stack.
+  const at = (keys, tab = "stock") => {
+    const n2 = { ...nav, tab, stacks: { stock: keys.map((key) => ({ key })) } };
+    return <NavProvider nav={n2}>{keys.includes("stock.restock") && <ShelfChecksRow />}{keys.includes("stock.shelfchecks") && <ShelfHost />}<Probe /></NavProvider>;
+  };
+  const go = async (keys, tab) => { await act(async () => { if (root) root.update(at(keys, tab)); else root = create(at(keys, tab)); }); await flush(); };
+  it("Restock, then Refill History over it, then back: one call, not two (as today's Source tab)", async () => {
+    S.on = true;
+    await go(["stock.restock"]); expect(S.list).toHaveLength(1);
+    await go(["stock.restock", "stock.restock.history"]); await go(["stock.restock"]);
+    expect(S.list).toHaveLength(1);
+    await minute(); expect(S.list).toHaveLength(2);   // the minute's refresh runs on, as today
+  });
+  it("Restock, then Shelf Checks, then back: one call, and Shelf Checks reads the same engine", async () => {
+    S.on = true;
+    await go(["stock.restock"]); expect(S.list).toHaveLength(1);
+    await go(["stock.restock", "stock.shelfchecks"]);
+    expect(S.list).toHaveLength(1); expect(seen?.engineReady).toBe(true);
+    await minute(); expect(S.list).toHaveLength(2);   // one engine: one call a minute, not two
+    await go(["stock.restock"]); expect(S.list).toHaveLength(2);
+  });
+  it("Shelf Checks opened with no Restock under it reads once by itself", async () => {
+    S.on = true;
+    await go(["stock.home", "stock.shelfchecks"]); expect(S.list).toEqual([{ loc: "central" }]);
+    expect(seen?.engineReady).toBe(true);
+  });
+  it("another screen on top of Restock, or another bottom tab, stops it; coming back reads again (as leaving Source)", async () => {
+    S.on = true;
+    await go(["stock.restock"]); await go(["stock.restock", "stock.transit"]); await go(["stock.restock"]);
+    expect(S.list).toHaveLength(2);
+    await go(["stock.restock"], "shop"); await minute(); await go(["stock.restock"]);
+    expect(S.list).toHaveLength(3);
+  });
+  it("off: Restock, History, Shelf Checks and back make no call at all", async () => {
+    S.on = false;
+    for (const k of [["stock.restock"], ["stock.restock", "stock.restock.history"], ["stock.restock"], ["stock.restock", "stock.shelfchecks"], ["stock.restock"]]) await go(k);
+    await minute(); expect(S.list).toEqual([]);
   });
   it("Restock's row is there before the first answer, and also outside the Stock tab (no call then)", async () => {
     S.on = true;
