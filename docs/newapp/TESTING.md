@@ -101,7 +101,7 @@ npx vitest run src/next/boot.test.js
 npm test
 ```
 - The first must list only your own files (PACKAGES.md), and for a lift what the lifter wrote.
-- `lift.test.js` puts every moved piece back into App.jsx and proves it is the original, byte for byte.
+- `lift.test.js` puts every moved piece back into App.jsx and every other lifted file, and proves each is the original, byte for byte.
 - `boot.test.js` guards how the app starts.
 - `npm test` runs everything. Tests that fail on `redesign/newapp` without your work are not yours: run it there too and name them.
 
