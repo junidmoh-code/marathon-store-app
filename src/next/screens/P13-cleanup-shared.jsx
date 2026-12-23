@@ -8,7 +8,7 @@ import { labelFor } from "../../components/stock/locations";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useNav, useScreen } from "../nav";
 import { writeSwitch } from "../writes";
-import { openOldApp } from "../registry";
+import { CART_FIRST, useLeave } from "./lead-exits";
 import { ProductPic } from "./shared";
 
 // ── The merge hand-over ──────────────────────────────────────────────────────
@@ -52,12 +52,16 @@ export const mayWrite = writeSwitch(PASSED);
 export const Untested = () => <span className="nx-t-c1 nx-yellow" data-testid="untested" style={{ display: "block", textAlign: "center", marginTop: 4 }}>Not tested yet</span>;
 /** In place of the paid tongue-label reader while "labelRead" is off: the reader is not mounted at all (no camera, no
  *  paid read). Its options stay one tap away in the current app. door: the screen key to open there. */
-export const ReaderOff = ({ door }) => (
+export function ReaderOff({ door }) {
+  const { held, leave } = useLeave();   // leaving goes through lead-exits: off while a cart or an order is in hand
+  return (
   <div style={{ display: "grid", gap: 8 }} data-testid="reader-off">
     <Untested />
-    <button type="button" className="nx-btn nx-btn--tint" data-act="reader-current" onClick={() => openOldApp(door)}>Read the Label in the Current App</button>
+    <button type="button" className="nx-btn nx-btn--tint" data-act="reader-current" disabled={held} onClick={() => leave(door)}>Read the Label in the Current App</button>
+    {held && <span className="nx-t-c1 nx-l2" style={{ textAlign: "center" }}>{CART_FIRST}</span>}
   </div>
-);
+  );
+}
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
 /** Every location with its quantity, as today's chips. locs comes from locationsHolding. */
