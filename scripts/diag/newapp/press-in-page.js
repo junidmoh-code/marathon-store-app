@@ -43,8 +43,8 @@ export function inPage() {
     const el = K.els[i]; if (!el?.isConnected) return null;
     let r = el.getBoundingClientRect();
     const spot = () => { r = el.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.3, .5], [.7, .5], [.5, .25], [.5, .75], [.12, .5], [.88, .5], [.1, .12], [.9, .88]]) { const x = r.x + r.width * fx, y = r.y + r.height * fy; if (x > 0 && y > 0 && x < innerWidth && y < innerHeight && owns(el, document.elementFromPoint(x, y))) return { x, y }; } return null; };
-    const away = r.top < 100 || r.bottom > innerHeight - 110;
-    if (away || !spot()) { el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); await K.frame(); await K.frame(); }
+    const out = r.width < innerWidth && (r.left < 0 || r.right > innerWidth); const away = out || r.top < 100 || r.bottom > innerHeight - 110;
+    if (away || !spot()) { el.scrollIntoView({ block: "center", inline: out ? "center" : "nearest", behavior: "instant" }); await K.frame(); await K.frame(); }
     return spot();
   };
 
@@ -80,7 +80,10 @@ export function inPage() {
   const shifts = []; const take = (list) => { for (const e of list) shifts.push({ at: e.startTime, value: e.value, sources: (e.sources || []).map((s) => ({ n: s.node, a: s.previousRect, b: s.currentRect })) }); };
   let po = null; try { po = new PerformanceObserver((l) => take(l.getEntries())); po.observe({ type: "layout-shift", buffered: true }); } catch { /* not this browser */ }
   K.now = () => performance.now();
-  K.shifts = (since, may) => { if (po) take(po.takeRecords()); const out = []; for (const s of shifts) { if (s.at < since) continue; for (const { n, a, b } of s.sources) { const el = n?.nodeType === 1 ? n : n?.parentElement; if (!el || !el.isConnected || el.closest(HIDDEN) || (may && el.closest(may))) continue; const d = [b.x - a.x, b.y - a.y, b.width - a.width, b.height - a.height]; if (Math.max(Math.abs(d[0]), Math.abs(d[1])) < 1) continue; out.push({ el: K.name(el), what: `browser saw it jump ${round(d[0])} across, ${round(d[1])} down, ${Math.round(s.at)} ms after the page opened`, px: round(Math.max(...d.map(Math.abs))) }); } } return out.slice(0, 5); };
+  // when a key changed a search field: only then may found rows change place
+  const keys = []; document.addEventListener("input", (e) => { if (e.target.type === "search") keys.push(performance.now()); }, true);
+  /** after: ms after a key press in search in which `may` counts; without it `may` always counts. */
+  K.shifts = (since, may, after) => { if (po) take(po.takeRecords()); const out = []; for (const s of shifts) { if (s.at < since) continue; for (const { n, a, b } of s.sources) { const el = n?.nodeType === 1 ? n : n?.parentElement; if (!el || !el.isConnected || el.closest(HIDDEN) || (may && el.closest(may) && (!after || keys.some((t) => s.at >= t && s.at - t <= after)))) continue; const d = [b.x - a.x, b.y - a.y, b.width - a.width, b.height - a.height]; if (Math.max(Math.abs(d[0]), Math.abs(d[1])) < 1) continue; out.push({ el: K.name(el), what: `browser saw it jump ${round(d[0])} across, ${round(d[1])} down, ${Math.round(s.at)} ms after the page opened`, px: round(Math.max(...d.map(Math.abs))) }); } } return out.slice(0, 5); };
 
   // ── things that are wrong while nothing is pressed ──
   const scrollsX = (el) => { for (let n = el.parentElement; n; n = n.parentElement) if (/auto|scroll/.test(getComputedStyle(n).overflowX) && !/nx-scroll|nx-sheet__b/.test(n.className)) return true; return false; };
@@ -130,6 +133,21 @@ export function inPage() {
     mo.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
   };
   K.answer = () => (K.tap.up && K.tap.seen > 0 ? Math.max(0, Math.round(K.tap.seen - K.tap.up)) : null);
+
+  // ── something that appears must be in its final place, and take a tap there, on its very first frame ──
+  K.lands = (sel) => {
+    const L = (K.land = { sel, first: null, hit: null });
+    const look = () => { if (L.first) return; const el = [...document.querySelectorAll(sel)].find(shown); if (!el) return; const r = el.getBoundingClientRect(); L.first = [r.x, r.y, r.width, r.height]; const x = r.x + r.width / 2, y = r.y + r.height / 2, h = document.elementFromPoint(x, y); L.hit = owns(el, h) ? null : h ? K.name(h) : `nothing: its middle is at ${round(y)}, off the glass`; mo.disconnect(); };
+    const mo = new MutationObserver(look); mo.observe(document, { subtree: true, childList: true, attributes: true });
+    if ([...document.querySelectorAll(sel)].some(shown)) L.early = true;
+  };
+  K.landed = () => {
+    const L = K.land, el = [...document.querySelectorAll(L.sel)].find(shown); if (L.early) return [{ el: L.sel, what: "was there before the step, so this proves nothing" }]; if (!el || !L.first) return [{ el: L.sel, what: "never appeared" }];
+    const r = el.getBoundingClientRect(), d = [r.x, r.y, r.width, r.height].map((v, i) => round(L.first[i] - v)), out = [];
+    if (d.some((v) => Math.abs(v) > 0.5)) out.push({ el: K.name(el), what: `on its first frame it is ${d[0]} across, ${d[1]} down from its final place, size ${round(L.first[2])}x${round(L.first[3])} (final ${round(r.width)}x${round(r.height)})` });
+    if (L.hit) out.push({ el: K.name(el), what: `on its first frame a tap on it reaches ${L.hit}` });
+    return out;
+  };
 
   // ── the phone's keyboard: the glass gets shorter, the page does not ──
   K.keyboard = (up) => { const v = window.visualViewport; if (up) Object.defineProperty(v, "height", { configurable: true, get: () => innerHeight - up }); else delete v.height; v.dispatchEvent(new Event("resize")); };

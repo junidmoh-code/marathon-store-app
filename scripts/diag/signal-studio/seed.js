@@ -1,6 +1,7 @@
 // MADE-UP DATA for the redesign QA build and its screenshots. No real customer, phone, PIN or staff member.
 import { JUNID_EMAIL } from "../../../src/config/superAdmins.js";
 import { photo } from "./photos.js";
+import { addMore, moreAnswer } from "./more.js";
 import { TAXONOMY_SEED } from "../../../src/utils/productTaxonomy.js";
 import { ROLE_DEFAULT_PERMS, permFlagsFor } from "../../../src/components/permissionCatalog.js";
 import { SEED_REGISTRY } from "../../../src/utils/networkRegistry.js";
@@ -477,7 +478,7 @@ export function buildSeed() {
   const stock = buildStock(refill_requests);
   const extras = buildExtras(orders, insights_log, stock);
   extras.settings.hubSneakerCount = buildHubCount(stock, extras.settings.displaySlots);
-  return {
+  return addMore({
     ...extras,
     users: USERS,
     products: Object.fromEntries(PRODUCTS.map((p) => [p.id, p])),
@@ -489,5 +490,12 @@ export function buildSeed() {
     refill_requests,
     transfers: buildTransfers(),
     customers: buildCustomers(),
-  };
+    // One row, so that /stock_targets answers with something: the Decision Queue and Introduce Products wait for that (P15, P09).
+    // Of a product that does not exist, at In Transit, which is no shop and no hub: no list, count or suggestion can take it up.
+    stock_targets: { in_transit: { "qa-none": { M: { target: 0, minQty: 0 } } } },
+  }, MADE);
 }
+
+// What a job asks for by name on top of all this: more.js.
+const MADE = { PRODUCTS, SHOES, CLOTHES, NOW, DAY, HOUR, enc };
+export const extraAnswer = (name, data) => moreAnswer(name, data, { ...MADE, usual: (x, of = name) => { const a = CALLABLES[of]; return typeof a === "function" ? a(x) : a ?? { ok: true }; } });
