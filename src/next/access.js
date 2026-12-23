@@ -1,0 +1,45 @@
+// ─── WHO MAY OPEN WHAT (S145-REDESIGN) ───────────────────────────────────────
+// The SAME checks as today's home cards (engine/home.jsx) and route gates
+// (engine/root.jsx), made from the same functions, without the counts beside
+// them: those counts read data, and a tab bar is on screen all day.
+// scripts/diag/newapp/access.mjs opens the old home and this list as each kind of
+// person on made-up data and fails if they differ.
+import { ROLE_TO_PERMISSION, ROLES } from "../engine/core";
+import { isCardHidden } from "../components/hiddenCards";
+import { canVerifyBrand } from "../components/concrete/concreteStore";
+import { CONCRETE_PRODUCTS_CARD } from "../config/temporaryCards";
+import { hasSlipScope } from "../components/cardrecon/slipScope";
+import { enginePolicyVisibleForViewer } from "../config/enginePolicy";
+import { SCREENS, AREAS, areaOf } from "./registry";
+
+/** The keys of the cards this person has today. `app` is what useAppEngine() returns. */
+export function cardsFor(app) {
+  const { authUser: user, permRecord: perm, isSuperAdmin: owner, hasPermission: has, canAccessStock: stock, deviceIdentity: device } = app;
+  const role = (r) => has(ROLE_TO_PERMISSION[r]);
+  const all = {
+    assistant: role(ROLES.ASSISTANT), warehouse: role(ROLES.WAREHOUSE), source: role(ROLES.SOURCE),
+    stock_locator: stock && !isCardHidden("stock", perm, owner),
+    barcodes: true, price_labels: true, photo_replacement: true, stock_audit: app.stockAuditRouteOpen,
+    display_checks: app.displayChecksRouteOpen, insights: role(ROLES.INSIGHTS), display: role(ROLES.DISPLAY), customer: role(ROLES.CUSTOMER),
+    customers: role(ROLES.CUSTOMERS_DB), admin: role(ROLES.ADMIN),
+    stock, health: stock, missing_products: stock, attention: stock, total_stock: stock, marketing: stock,
+    new_arrivals: owner || has("shopify_publish"), concrete_products: CONCRETE_PRODUCTS_CARD && canVerifyBrand(user, perm),
+    black_friday: owner, bf_candidates: owner, shopify_publish: app.shopifyRouteOpen, social: app.socialRouteOpen,
+    broadcast: role(ROLES.BROADCAST_GROUPS), user_mgmt: role(ROLES.USER_MANAGEMENT),
+    push_alerts: owner, cost_watch: owner, mirror_fleet: owner, online_orders: owner, shipping: owner, network: owner,
+    device_codes: owner || device?.canManageCodes === true, card_recon: role(ROLES.CARD_RECON), card_slip: hasSlipScope(perm),
+    tv_ad: app.tvAdRouteOpen, ai_studio: app.aiStudioRouteOpen,
+    engine_policy: enginePolicyVisibleForViewer({ email: user?.email, permFlags: perm?.permFlags }),
+    // Not cards of the list, but rows beside it or screens opened from inside another.
+    hub_count: app.hubCountRouteOpen, stock_hold: app.stockHoldRouteOpen, display_registration: app.displayRegRouteOpen, returns: role(ROLES.RETURNS),
+  };
+  return new Set(Object.keys(all).filter((k) => all[k] && !isCardHidden(k, perm, owner)));
+}
+
+/** canOpen(key): may this person open this screen? Screens with no card are open to whoever has something in that area. */
+export function accessFor(app) {
+  const cards = cardsFor(app);
+  const canOpen = (key) => { const x = SCREENS[key]; return !!x && (x.card ? cards.has(x.card) : areaHas(areaOf(key))); };
+  const areaHas = (area) => area === "you" || Object.entries(SCREENS).some(([k, x]) => areaOf(k) === area && x.card && cards.has(x.card));
+  return { cards, canOpen, areas: AREAS.filter((a) => (a.key === "shop" ? cards.has("assistant") || cards.has("display_checks") || cards.has("card_slip") : areaHas(a.key))) };
+}

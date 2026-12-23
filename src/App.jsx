@@ -327,7 +327,8 @@ import { styleCodeProgress } from "./utils/styleCodeCapture";
 import {
   ProductIcon, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION, STATUS, subSizeOptions, FONT, BG, CARD, BLUE,
   BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab, useAuthReady, resolveProductById, useProducts, HUB_LABELS, SHOP_LABELS, getProductHubs,
-  useOrders, logInsight, getSADateString, useRestockLogRaw, tsMs, useReturnsLog, useCustomersDb, RoleIcons, useIsNarrow,
+  useOrders, logInsight, getSADateString, useRestockLogRaw, tsMs, useReturnsLog, useCustomersDb, matchCustomers, RoleIcons, useIsNarrow,
+  getSAPastDateString,
 } from "./engine/core";
 import { useHomeEngine } from "./engine/home";
 import { useAssistantEngine } from "./engine/assistant";
@@ -1661,34 +1662,7 @@ function setCustomerOptIn(phone, optedIn) {
     update(ref(database, `customers/${key}`), { optedIn, phone: existing?.phone || phone });
   }).catch(err => console.warn("setCustomerOptIn failed:", err));
 }
-/*@lifted core18: useCustomersDb, useCustomerIndex (engine/core.jsx)*/
-
-// Match against the customer index. `mode` picks the field to prefix-match.
-// Returns up to 5 hits, newest first. Empty query → empty list.
-function matchCustomers(customers, query, mode) {
-  const q = (query || "").trim();
-  if (!q) return [];
-  const hits = [];
-  if (mode === "phone") {
-    // Match on national significant digits so a typed local "0…" query finds
-    // customers stored in international "+27…" form (and vice-versa).
-    const needle = saSignificantDigits(q);
-    if (!needle) return [];
-    for (const c of customers) {
-      if (saSignificantDigits(c.phone).startsWith(needle)) hits.push(c);
-    }
-  } else {
-    const needle = q.toLowerCase();
-    for (const c of customers) {
-      if ((c.name || "").toLowerCase().startsWith(needle)) hits.push(c);
-    }
-  }
-  // Shared comparator (src/insights/customerIndex.js) so the ordering staff see
-  // is asserted by unit test in the layer that owns it. Same contract as before:
-  // most recent first, missing dates last.
-  hits.sort(byMostRecentOrder);
-  return hits.slice(0, 5);
-}
+/*@lifted core18: useCustomersDb, useCustomerIndex, matchCustomers (engine/core.jsx)*/
 
 // Floating dropdown rendered absolutely under an input. `onPick` receives
 // the chosen customer; `onAddNew` is the manual-entry escape hatch.
@@ -12359,11 +12333,7 @@ const SOURCE_TRANSFER_ROLES   = ["store", "warehouse", "admin"];
 // groups — re-printing all of them per rebuild would bury every other console
 // signal, including the per-fulfil legacy-movement warning below.
 const _warnedCatalogCollisions = new Set();
-// Returns YYYY-MM-DD for `daysAgo` days before today in SA time.
-function getSAPastDateString(daysAgo) {
-  const t = serverNowMs() + 2 * 60 * 60 * 1000 - daysAgo * 24 * 60 * 60 * 1000;
-  return new Date(t).toISOString().slice(0, 10);
-}
+/*@lifted core23: getSAPastDateString (engine/core.jsx)*/
 
 const HISTORY_RETENTION_DAYS = 5;
 

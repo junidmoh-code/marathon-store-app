@@ -6,6 +6,7 @@
 // Only transform and opacity move. At rest no screen has a transform, so sheets
 // and fixed things inside it are safe.
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { overlaysOpen, topOverlay, useOverlayCount } from "./overlays";
 
 const NavCtx = createContext(null);
 export const useNav = () => useContext(NavCtx);
@@ -15,17 +16,18 @@ export const useScreen = () => useContext(ScreenCtx);
 let seq = 0;
 const entry = (key, params) => ({ key, params: params || {}, id: ++seq });
 
-/** tabs: [{ key, root }] this person has. Returns the nav object for <NavProvider>. */
-export function useNavState(tabs, first) {
-  const [tab, setTabRaw] = useState(first);
-  const [stacks, setStacks] = useState(() => Object.fromEntries(tabs.map((t) => [t.key, [entry(t.root)]])));
+/** tabs: [{ key, root }] this person has; start: { tab, keys } the place to open on. Returns the nav object for <NavProvider>. */
+export function useNavState(tabs, start) {
+  const [tab, setTabRaw] = useState(start.tab);
+  const [stacks, setStacks] = useState(() => Object.fromEntries(tabs.map((t) => [t.key, t.key === start.tab ? [entry(t.root), ...start.keys.map((k) => entry(k))] : [entry(t.root)]])));
   const [leaving, setLeaving] = useState(null);           // { tab, item } sliding out
-  const st = useRef(); st.current = { tab, stacks };
+  const st = useRef(); st.current = { tab, stacks, first: tabs[0].key };
   const scrollers = useRef(new Map());                    // screen id → its scroll box
   // Tabs can change when permissions arrive: every tab always has a root.
   const full = useMemo(() => { const o = { ...stacks }; for (const t of tabs) if (!o[t.key]) o[t.key] = [entry(t.root)]; return o; }, [stacks, tabs]);
   useEffect(() => { if (full !== stacks) setStacks((s) => ({ ...full, ...s })); }, [full]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const push = useCallback((key, params) => { const t = st.current.tab; setStacks((s) => ({ ...s, [t]: [...(s[t] || []), entry(key, params)] })); }, []);
+  const moved = useRef(false);                            // nothing slides while the app is opening
+  const push = useCallback((key, params) => { moved.current = true; const t = st.current.tab; setStacks((s) => ({ ...s, [t]: [...(s[t] || []), entry(key, params)] })); }, []);
   const popNow = useCallback((slide = true) => {
     const { tab: t, stacks: s } = st.current; const list = s[t] || []; if (list.length < 2) return false;
     if (slide) setLeaving({ tab: t, item: list[list.length - 1] });
@@ -39,21 +41,27 @@ export function useNavState(tabs, first) {
       if ((cur.stacks[t] || []).length > 1) return popToRoot(t);
       scrollers.current.get(cur.stacks[t]?.[0]?.id)?.scrollTo({ top: 0, behavior: "smooth" }); return undefined;
     }
-    setLeaving(null); setTabRaw(t);
+    moved.current = !open; setLeaving(null); setTabRaw(t);
     if (open) setStacks((s) => ({ ...s, [t]: [(s[t] || [entry(open.root || open.key)])[0], ...(open.key ? [entry(open.key, open.params)] : [])] }));
     return undefined;
   }, [popToRoot]);
-  // ── Android's back button and the browser's: one guard entry while there is somewhere to go back to ──
-  const guard = useRef(false), ignore = useRef(false); const depth = (full[tab] || []).length;
+  // ── Android's back and the browser's ──
+  // One spare history entry stands in front of the real one. Back uses it up: that
+  // closes what is on top (alert, sheet), or goes one screen back, or to the first
+  // tab. With nothing left to go back to, the next press leaves the app.
+  const guard = useRef(false); const overlays = useOverlayCount(); const depth = (full[tab] || []).length;
+  const arm = useCallback(() => { const { tab: t, stacks: s, first: f } = st.current; if (!guard.current && (overlaysOpen() || (s[t] || []).length > 1 || t !== f)) { guard.current = true; window.history.pushState({ nx: 1 }, ""); } }, []);
+  useEffect(arm, [arm, depth, tab, overlays]);
   useEffect(() => {
-    if (depth > 1 && !guard.current) { guard.current = true; window.history.pushState({ nx: 1 }, ""); }
-    else if (depth <= 1 && guard.current) { guard.current = false; ignore.current = true; window.history.back(); }
-  }, [depth, tab]);
-  useEffect(() => {
-    const on = (e) => { if (ignore.current) { ignore.current = false; return; } if (!guard.current) return; guard.current = false; popNow(!e.hasUAVisualTransition); if ((st.current.stacks[st.current.tab] || []).length > 2) { guard.current = true; window.history.pushState({ nx: 1 }, ""); } };
+    const on = (e) => {
+      if (!guard.current) return; guard.current = false;
+      const o = topOverlay();
+      if (o) o.close(); else if (!popNow(!e.hasUAVisualTransition) && st.current.tab !== st.current.first) setTabRaw(st.current.first);
+      setTimeout(arm, 80);
+    };
     window.addEventListener("popstate", on); return () => window.removeEventListener("popstate", on);
-  }, [popNow]);
-  return useMemo(() => ({ tab, stacks: full, leaving, clearLeaving: () => setLeaving(null), push, pop: popNow, popToRoot, setTab, scrollers: scrollers.current }), [tab, full, leaving, push, popNow, popToRoot, setTab]);
+  }, [popNow, arm]);
+  return useMemo(() => ({ tab, stacks: full, leaving, clearLeaving: () => setLeaving(null), push, pop: popNow, popToRoot, setTab, moved, scrollers: scrollers.current }), [tab, full, leaving, push, popNow, popToRoot, setTab]);
 }
 export const NavProvider = ({ nav, children }) => <NavCtx.Provider value={nav}>{children}</NavCtx.Provider>;
 
@@ -69,7 +77,7 @@ export function Stack({ tab, screens, missing: Missing }) {
 }
 
 function Screen({ id, depth, state, active, first, children }) {
-  const nav = useNav(); const el = useRef(null); const [pos, setPos] = useState(first ? "top" : "right"); const [rest, setRest] = useState(false);
+  const nav = useNav(); const el = useRef(null); const [pos, setPos] = useState(first || !nav.moved.current ? "top" : "right"); const [rest, setRest] = useState(false);
   useLayoutEffect(() => {
     if (state === "top" && pos === "right") { el.current.getBoundingClientRect(); setPos("top"); return; }   // measured once, so the slide has a start
     setPos(state === "out" ? "gone" : state === "under" ? "under" : "top");

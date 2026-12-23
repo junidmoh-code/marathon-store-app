@@ -37,6 +37,8 @@
   "STATUS_CONFIG",
   "ProductPhoto",
   "STUDIO_GROUND",
-  "isStudioTile"
+  "isStudioTile",
+  "matchCustomers",
+  "getSAPastDateString"
  ]
 }

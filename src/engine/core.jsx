@@ -8,7 +8,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { database, auth, functions } from "../firebase";
 import { filterMergedProducts, followMerge } from "../utils/mergedProducts";
-import { saDateString } from "../utils/serverTime";
+import { serverNowMs, saDateString } from "../utils/serverTime";
 import { markScreenReady } from "../offline/screenReady";
 import { useMirroredPath } from "../offline/useMirroredPath";
 import { useOrdersGap } from "../offline/useOrdersGap.js";
@@ -17,8 +17,9 @@ import { useNewestOrdersWindow } from "../offline/newestOrdersWindow.js";
 import { PrimaryPhoto } from "../components/shared/PrimaryPhoto.jsx";
 import { notePendingUpdate } from "../offline/pendingWrites";
 import { subscribeLivePath, subscribeLiveQuery, childQueryKey } from "../utils/sharedLiveRead";
-import { buildCustomerIndex } from "../insights/customerIndex";
+import { buildCustomerIndex, byMostRecentOrder } from "../insights/customerIndex";
 import { detectPlatform, narrowBreakpointFor } from "../device/platform";
+import { saSignificantDigits } from "../utils/phone";
 import { orderActionName, stampPatch, stampRecord } from "../device/deviceStamp";
 import { applyMovement } from "../components/stock/applyMovement";
 import { listenerRetryDelay } from "../utils/listenerRetry";
@@ -887,6 +888,33 @@ function useCustomersDb() {
 function useCustomerIndex() {
   const customersDb = useCustomersDb();
   return useMemo(() => buildCustomerIndex(customersDb), [customersDb]);
+}
+
+// Match against the customer index. `mode` picks the field to prefix-match.
+// Returns up to 5 hits, newest first. Empty query → empty list.
+function matchCustomers(customers, query, mode) {
+  const q = (query || "").trim();
+  if (!q) return [];
+  const hits = [];
+  if (mode === "phone") {
+    // Match on national significant digits so a typed local "0…" query finds
+    // customers stored in international "+27…" form (and vice-versa).
+    const needle = saSignificantDigits(q);
+    if (!needle) return [];
+    for (const c of customers) {
+      if (saSignificantDigits(c.phone).startsWith(needle)) hits.push(c);
+    }
+  } else {
+    const needle = q.toLowerCase();
+    for (const c of customers) {
+      if ((c.name || "").toLowerCase().startsWith(needle)) hits.push(c);
+    }
+  }
+  // Shared comparator (src/insights/customerIndex.js) so the ordering staff see
+  // is asserted by unit test in the layer that owns it. Same contract as before:
+  // most recent first, missing dates last.
+  hits.sort(byMostRecentOrder);
+  return hits.slice(0, 5);
 }/*@end core18*/
 /*@lift core19*/
 
@@ -1343,6 +1371,12 @@ function useIsNarrow(px = 980) {
 // "Schedule for Tomorrow".
 
 const SEND_CONFIRM_MS = 15000;/*@end core22*/
+/*@lift core23*/
+// Returns YYYY-MM-DD for `daysAgo` days before today in SA time.
+function getSAPastDateString(daysAgo) {
+  const t = serverNowMs() + 2 * 60 * 60 * 1000 - daysAgo * 24 * 60 * 60 * 1000;
+  return new Date(t).toISOString().slice(0, 10);
+}/*@end core23*/
 
 export {
   sendWhatsAppTemplate, ProductIcon, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION, STATUS, SIZE_MIN, SIZE_MAX,
@@ -1350,6 +1384,6 @@ export {
   resolveProductById, useProducts, HUB_LABELS, SHOP_LABELS, CR_HUB_BY_UNIVERSE, NO_UNAVAILABLE, NO_LAST_PAIR, crHubsNow, getProductHubs, useOrders,
   useHubOrders, writeOrder, updateOrder, logInsight, getSADateString, CLOTHING_CR_REASON, CLOTHING_CR_UNDO_REASON, CLOTHING_CR_UNCOUNTED_REASON,
   CLOTHING_CR_UNCOUNTED_UNDO_REASON, fireCRRefill, reverseCRRefill, fireCRUncounted, reverseCRUncounted, ORDER_SETTLE_MS, settleOrderWrite, runCRLeg,
-  useRestockLogRaw, EMPTY_RESTOCK_ROWS, tsMs, useReturnsLog, useCustomersDb, useCustomerIndex, HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS, RoleIcons,
-  useIsNarrow, SEND_CONFIRM_MS,
+  useRestockLogRaw, EMPTY_RESTOCK_ROWS, tsMs, useReturnsLog, useCustomersDb, useCustomerIndex, matchCustomers, HUB2_DISPATCH_HOLD_MS,
+  HELD_DISPATCH_HUBS, RoleIcons, useIsNarrow, SEND_CONFIRM_MS, getSAPastDateString,
 };
