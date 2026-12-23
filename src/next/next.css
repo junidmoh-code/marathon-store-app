@@ -111,6 +111,8 @@ button.nx-row:active:not(:disabled), .nx-row[data-press]:active { background: va
 @media (max-width: 350px) { .nx-seg__b { font-size: .6875rem !important; } .nx-seg__b small { margin-left: 2px !important; } }
 .nx-seg__b[aria-pressed="true"] { font-weight: 600 !important; } .nx-seg__b small { font: inherit; color: var(--m-l2); margin-left: 4px; font-variant-numeric: tabular-nums; }
 .nx-search { display: flex; align-items: center; gap: 0; min-width: 0; }
+/* Straight in the page, not under the title: the page's own margin, and room before what follows. */
+.nx-scroll > .nx-search { margin: 0 var(--m-side) 12px; }
 .nx-search__f { flex: 1; min-width: 0; box-sizing: border-box; height: 44px; margin: -4px 0; border: 0 solid transparent; border-width: 4px 0; border-radius: 10px / 14px; background: var(--m-f2) padding-box; display: flex; align-items: center; gap: 6px; padding: 0 0 0 8px; color: var(--m-l2); }
 .nx-search input { flex: 1; min-width: 0; height: 36px; color: var(--m-l1); font: 400 1.0625rem/1.375rem var(--m-font); user-select: text; -webkit-user-select: text; } .nx-search input::placeholder, .nx-field input::placeholder { color: var(--m-l3); opacity: 1; } .nx-search input::-webkit-search-cancel-button { display: none; }
 .nx-search .nx-ib { width: 40px; height: 44px; color: var(--m-l2); } .nx-search .nx-ib[data-on] { color: var(--m-accent-text); }
@@ -205,7 +207,7 @@ button.nx-size::after { content: ""; position: absolute; inset: -8px -2px; }
 /* ── Tablet: sheets become centred form sheets; computer: the tab bar is a sidebar ── */
 @media (min-width: 768px) {
   .nx-sheet { left: 50%; right: auto; width: 540px; margin-left: -270px; bottom: auto; top: 7.5%; max-height: 85%; height: auto !important; border-radius: 14px; transform: translateY(115%); } .nx-sheet__h::before { display: none; }
-  .nx-group, .nx-under > * { max-width: 680px; margin-inline: auto; width: calc(100% - 32px); } .nx-under > * { width: 100%; }
+  .nx-group, .nx-scroll > .nx-search, .nx-under > * { max-width: 680px; margin-inline: auto; width: calc(100% - 32px); } .nx-under > * { width: 100%; }
   .nx-sheet .nx-group { width: auto; }
 }
 @media (min-width: 1100px) {
