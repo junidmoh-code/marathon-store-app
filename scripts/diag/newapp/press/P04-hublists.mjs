@@ -3,12 +3,13 @@ const cr = { as: "warehouse", role: "warehouse", store: { warehouseHub: "hub2", 
 const disp = { as: "warehouse", role: "warehouse", store: { warehouseHub: "hub1", "tabState:warehouse": "refills" } };
 
 export const screens = [
-  { name: "clothing-refills", ...cr, steps: [
+  // The list under the segments is meant to change with them (Open / History / one shop): it may change size.
+  { name: "clothing-refills", ...cr, may: "[data-testid=cr-open], [data-testid=cr-history], [data-testid=cr-list]", steps: [
     { name: "history", do: (p) => p.say(".nx-seg__b", "History") },
     { name: "one shop", do: (p) => p.say(".nx-seg__b", "Marathon PE") },
     { name: "back to open", do: (p) => p.say(".nx-seg__b", "Open") },
   ] },
-  { name: "clothing-refill", ...cr, go: (p) => p.tap("[data-act=open-refill]"), steps: [
+  { name: "clothing-refills-detail", ...cr, go: (p) => p.tap("[data-act=open-refill]"), steps: [
     { name: "one less", do: (p) => p.tap('[aria-label^="Less size"]') },
     { name: "one more", do: (p) => p.tap('[aria-label^="More size"]') },
     { name: "a size refused and back", do: async (p) => { await p.tap("[data-act=cr-reject]"); await p.tap("[data-act=cr-reject]"); } },
