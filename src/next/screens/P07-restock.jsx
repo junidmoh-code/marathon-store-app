@@ -118,15 +118,16 @@ function Line({ Q, row, gone }) {
     const undo = Q.goneUndo(row);
     return (
       <div className="nx-item" data-row={row.rowKey} data-gone="" style={{ opacity: 0.55 }}>
-        <span className="nx-row__t"><span>Size {formatSize(row.size)}</span><span className="nx-t-fn nx-l2">{Q.goneLabel(row) || "No longer open"}</span></span>
+        <span className="nx-row__t"><span>Size {formatSize(row.size, row)}</span><span className="nx-t-fn nx-l2">{Q.goneLabel(row) || "No longer open"}</span></span>
         {undo && <button type="button" className="nx-cap nx-cap--grey nx-live" data-act="undo" disabled={!mayWrite("undo")} onClick={guard("undo", undo.onClick)}>Undo</button>}{undo && !mayWrite("undo") && <NotYet />}
       </div>
     );
   }
   return (
     <div className="nx-item" data-row={row.rowKey} data-origin={row.origin} style={{ opacity: L.busy ? 0.6 : 1, flexWrap: "wrap" }}>
-      <span className="nx-row__t" style={{ minWidth: 0, flex: "1 1 0" }}>
-        <span className="nx-clip"><b>Size {formatSize(row.size)}</b> <span className="nx-amber nx-num">×{L.remaining}</span></span>
+      {/* Never narrower than the size and its count (320 px, 24 Dec): with no room, Fulfil and Out of Stock drop below. */}
+      <span className="nx-row__t" style={{ minWidth: 112, flex: "1 1 112px" }}>
+        <span className="nx-clip"><b>Size {formatSize(row.size, row)}</b> <span className="nx-amber nx-num">×{L.remaining}</span></span>
         <span className="nx-t-fn nx-l2 nx-clip">
           {[L.sent > 0 && `${L.sent} sent`, row.policyCap && `keeps ${row.policyCap.keep}`, row.webRef && `Website ${row.webRef}`].filter(Boolean).join(" · ") || " "}
         </span>
@@ -147,10 +148,13 @@ function QueueBody({ S, Q }) {
   return (
     <>
       <Group footer={Q.releaseErr ? <Warn text={Q.releaseErr} /> : Q.viewingOnly ? <Warn text="You need a stock role to transfer. Viewing only." /> : undefined}>
-        <Row title={<span className="nx-clip" style={{ display: "block" }}>{Q.statusText}</span>} data-testid="status"
-          right={<>
+        {/* The status text wraps beside its capsules, never under them (390 sheet, 24 Dec). */}
+        <div className="nx-row" data-testid="status">
+          <span className="nx-t-sub" style={{ flex: "1 1 0", minWidth: 0, overflowWrap: "anywhere" }}>{Q.statusText}</span>
+          <>
             {Q.hasDetail && <button type="button" className="nx-cap nx-cap--grey nx-live" onClick={Q.toggleDetail} aria-expanded={Q.detailOpen} data-act="detail">{Q.detailOpen ? "Hide" : "Details"}</button>}
-          </>} />
+          </>
+        </div>
       </Group>
 
       {Q.detailOpen && Q.hasDetail && <>

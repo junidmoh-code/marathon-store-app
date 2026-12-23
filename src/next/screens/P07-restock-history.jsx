@@ -25,7 +25,7 @@ function DayStep({ H }) {
       <IconButton icon="back" label="Previous day" data-act="day-back" disabled={!H.dayBack} onClick={H.goBack} />
       <span className="nx-row__t" style={{ textAlign: "center" }}>
         <span className="nx-t-h nx-clip">{H.dayTitle}</span>
-        <span className="nx-t-fn nx-l2 nx-clip">{`${fmtDay(H.day)} · SA time`}</span>
+        <span className="nx-t-fn nx-l2">{`${fmtDay(H.day)} · SA time`}</span>
       </span>
       <IconButton icon="chevron" label="Next day" data-act="day-forward" disabled={!H.dayForward} onClick={H.goForward} />
     </div>
