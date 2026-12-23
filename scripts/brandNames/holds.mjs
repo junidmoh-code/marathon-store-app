@@ -7,6 +7,8 @@ const { nameKey, readName } = require("../../functions/lib/product-rename.cjs");
 const { kindOf } = require("../../functions/blackFriday/na.cjs");
 export { nameKey };
 const PAPER_BAG = /paper\s*-?\s*bag/i;
+// What is left when a brand is taken out of "(Nike)", "Shirt - Lacoste" or "shirt, Lacoste, navy".
+const LEFTOVER = /[([]\s*[)\]]|([-–,/&+])\s*\1|[-–,/&+(:#|]\s*$|["'*]\s+["'*]|\(\s|\s[)\]]|\s[/:;]/;
 const words = (s) => nameKey(s).split(/[\s,]+/).filter(Boolean);
 
 /** names: Map(nameKey → Set(pid)) over EVERY product, switched-off and merged ones too. */
@@ -25,6 +27,7 @@ export function holdsFor(rows, products) {
   for (const r of rows) {
     const p = products[r.k] || {}; const others = [...(idx.get(nameKey(r.to)) || [])].filter((x) => x !== r.k); const same = byTo.get(nameKey(r.to)).filter((x) => x.k !== r.k);
     if (readName(r.to) !== r.to) held.set(r.k, "not a valid name");
+    else if (LEFTOVER.test(r.to) && !LEFTOVER.test(r.from)) held.set(r.k, "loose punctuation would be left in the name");
     else if (others.length) held.set(r.k, `another product already has this name (${others.slice(0, 3).join(", ")})`);
     else if (same.length) held.set(r.k, `would end up the same as ${same.slice(0, 3).map((x) => x.k).join(", ")}, also being corrected`);
     else if (kindOf({ ...p, name: r.from }) !== kindOf({ ...p, name: r.to }) || normalHeadwearKind(r.from) !== normalHeadwearKind(r.to) || headwearCategoryKeyFor(r.from, p.categoryKey) !== headwearCategoryKeyFor(r.to, p.categoryKey) || PAPER_BAG.test(r.from) !== PAPER_BAG.test(r.to)) held.set(r.k, "the app would sort it as a different kind of product");
