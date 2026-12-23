@@ -228,7 +228,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 - **Start:** NOW
 - **Lines:** C019-C025 C036 C096-C100
-- **Screens, already in the registry:** `stock.count`
+- **Screens, already in the registry:** `stock.count` `stock.count.session` `stock.count.review`
 - **Screens to add in your package file, under `more`:**
   ```js
   // stock.count.session: already in the registry since 23 Dec, card `stock_admin`: do not put it under `more`
@@ -245,6 +245,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 - **Start:** NOW
 - **Lines:** C018 C033-C035 C083-C094 C116-C119 C162 C163
+- **Screens, already in the registry:** `stock.duplicates`
 - **Screens to add in your package file, under `more`:**
   ```js
   "stock.cleanup": { title: "Hub Clean-up", job: "Register displays, count, and clear leftovers.", card: "hub_count", role: "hub_sneaker_count" },
@@ -264,7 +265,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 - **Start:** NOW
 - **Lines:** C026 C027 C029-C032 C170 C263
-- **Screens, already in the registry:** `stock.displays`
+- **Screens, already in the registry:** `stock.displays` `stock.displays.records`
 - **Screens to add in your package file, under `more`:**
   ```js
   // stock.displays.records: already in the registry since 23 Dec, card `stock_admin`: do not put it under `more`
