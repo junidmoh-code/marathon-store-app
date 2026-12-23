@@ -48,7 +48,8 @@ import { RowHistory } from "./displayRowUi";
 import { displayStores } from "./hubCleanupCore";
 import { labelFor } from "./locations";
 import { formatSize } from "../../utils/sizeLabel";
-import { BORDER, GREEN, GRAY, FONT } from "./ui";
+import { GREEN, GRAY, FONT } from "./ui";
+import { T, R, sg } from "../../theme/tokens";
 
 export default function ProductDisplayHistory({ productId, registry }) {
   // Shaped as { [store]: { [productId]: { [rowId]: row } } } — the node's own
@@ -107,13 +108,13 @@ export default function ProductDisplayHistory({ productId, registry }) {
 
   return (
     <div style={{ fontFamily: FONT, marginTop: 18 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: GRAY, letterSpacing: ".6px", textTransform: "uppercase", marginBottom: 8 }}>
+      <div style={{ ...sg.groupLabel, marginBottom: 8 }}>
         Display history
       </div>
       {!settled ? (
-        <div style={{ fontSize: 12.5, color: GRAY }}>Loading…</div>
+        <div style={{ fontSize: 13, color: T.label2 }}>Loading…</div>
       ) : mine.length === 0 ? (
-        <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.5 }}>
+        <div style={{ ...sg.card, borderRadius: R.md, padding: 12, fontSize: 13, color: T.label3, lineHeight: 1.5 }}>
           This product has never been registered on a shop's display wall — or its display predates the
           record. Nothing here moves stock either way.
         </div>
@@ -123,12 +124,12 @@ export default function ProductDisplayHistory({ productId, registry }) {
             const open = rowIsOpen(r);
             return (
               <div key={`${r.store}/${r.rowId}`}
-                   style={{ border: BORDER, borderRadius: 12, padding: 11, background: "rgba(255,255,255,.02)" }}>
+                   style={{ ...sg.card, borderRadius: R.md, padding: 12 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: open ? GREEN : GRAY }}>
                   {open ? "On display now" : "Closed"} · {labelFor(r.store, registry)} · size {formatSize(rowSizeText(r))}
                   {!open && r.closedReason ? ` · ${CLOSE_REASON_TEXT[r.closedReason] || r.closedReason}` : ""}
                 </div>
-                <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.64)", marginTop: 2 }}>
+                <div style={{ fontSize: 12, color: T.label3, marginTop: 4 }}>
                   {OPEN_VIA_TEXT[r.openedVia] || "source not recorded"}
                   {r.bookedHub ? ` · booked at ${labelFor(r.bookedHub, registry)}` : ""}
                 </div>

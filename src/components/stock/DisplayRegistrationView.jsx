@@ -79,6 +79,7 @@ import { formatSize } from "../../utils/sizeLabel";
 import { stockSizeKey } from "../../utils/sizeKey";
 import { SizePicker, HistoryToggle } from "./displayRowUi";
 import { FONT } from "./ui";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { primaryThumbUrl } from "../../utils/primaryPhoto";
 import { startLabelPrint } from "./productLabel";
@@ -137,55 +138,54 @@ export function requestLine(r) {
 
 // ── PALETTE ─────────────────────────────────────────────────────────────────
 // No amber anywhere (owner: "no orange colour should be used"). One ink, one
-// accent, three weights of grey — the restraint IS the design.
-const INK = "#F0F2F7";
-const DIM = "rgba(240,242,247,.642)";
-const FAINT = "rgba(240,242,247,.34)";
-const LINE = "1px solid rgba(255,255,255,.09)";
-const ACCENT = "#E8730A";
-const GOOD = "#4ADE80";
-const BAD = "#F87171";
-const SURFACE = "rgba(255,255,255,.035)";
+// accent, a few greys — the restraint IS the design.
+const INK = T.label;
+const DIM = T.label2;
+const FAINT = T.label3;
+const LINE = `1px solid ${T.separator}`;
+const ACCENT = T.accent;
+const GOOD = T.greenText;
+const BAD = T.redText;
+const SURFACE = T.card;
 
 const sheet = {
   page: { minHeight: "100vh", background: "transparent", color: INK, fontFamily: FONT,
           padding: "22px 18px 72px", maxWidth: 640, margin: "0 auto",
           WebkitFontSmoothing: "antialiased", letterSpacing: "-0.01em" },
-  h1: { fontSize: 26, fontWeight: 700, letterSpacing: "-0.03em", margin: 0 },
+  h1: { ...TYPE.title1, margin: 0 },
   sub: { fontSize: 13, color: DIM, marginTop: 4, lineHeight: 1.45 },
   // One slim full-width bar (store picker, Requested, duplicates) — shorter
   // than a product card (Junid, 8 Dec 2026).
   bar: { width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center",
-         justifyContent: "space-between", gap: 8, marginTop: 10, padding: "9px 14px",
-         borderRadius: 11, border: LINE, background: SURFACE, color: INK, cursor: "pointer",
+         justifyContent: "space-between", gap: 8, marginTop: 8, padding: "9px 14px", minHeight: 44,
+         borderRadius: R.md, border: `1px solid ${T.cardRim}`, background: SURFACE, color: INK, cursor: "pointer",
          fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, letterSpacing: "-0.01em", textAlign: "left" },
-  menu: { marginTop: 4, border: LINE, borderRadius: 11, background: "#111214", overflow: "hidden" },
+  menu: { marginTop: 4, border: `1px solid ${T.cardRim}`, borderRadius: R.md, background: T.elev1, overflow: "hidden" },
   menuItem: (on) => ({ display: "block", width: "100%", textAlign: "left", border: "none", cursor: "pointer",
-                       fontFamily: "inherit", fontSize: 14, padding: "10px 14px",
-                       background: on ? "rgba(255,255,255,.08)" : "transparent", color: on ? INK : DIM }),
+                       fontFamily: "inherit", fontSize: 14, padding: "10px 14px", minHeight: 44,
+                       background: on ? T.accentSoft : "transparent", color: on ? T.accentText : DIM }),
   search: { width: "100%", boxSizing: "border-box", marginTop: 10,
-            padding: "14px 16px", borderRadius: 14, border: LINE,
+            padding: "14px 16px", borderRadius: R.md, border: `1px solid ${T.cardRim}`,
             background: SURFACE, color: INK, fontSize: 16, fontFamily: "inherit",
             outline: "none", letterSpacing: "-0.01em" },
-  card: { border: LINE, borderRadius: 14, padding: 12, marginTop: 8,
-          background: SURFACE, display: "flex", gap: 13, alignItems: "flex-start" },
+  card: { ...sg.card, padding: 14, marginTop: 8,
+          display: "flex", gap: 12, alignItems: "flex-start" },
   name: { fontSize: 15, fontWeight: 600, letterSpacing: "-0.015em", lineHeight: 1.3 },
-  meta: { fontSize: 12.5, color: FAINT, marginTop: 3 },
+  meta: { fontSize: 13, color: FAINT, marginTop: 4, fontVariantNumeric: "tabular-nums" },
   row: { display: "flex", gap: 8, marginTop: 11, flexWrap: "wrap" },
   btn: (tone) => ({
-    border: "none", cursor: "pointer", fontFamily: "inherit", fontWeight: 600,
-    padding: "9px 15px", borderRadius: 11, fontSize: 13.5, letterSpacing: "-0.01em",
-    background: tone === "primary" ? ACCENT : "rgba(255,255,255,.07)",
-    color: tone === "primary" ? "#fff" : INK,
+    ...(tone === "primary" ? sg.tinted : sg.quiet),
+    cursor: "pointer", fontFamily: "inherit", minHeight: 44,
+    padding: "8px 14px", borderRadius: R.sm, fontSize: 14, letterSpacing: "-0.01em",
   }),
-  note: (tone) => ({ marginTop: 16, padding: "12px 14px", borderRadius: 12, fontSize: 13.5, lineHeight: 1.5,
-                     background: tone === "err" ? "rgba(248,113,113,.10)" : "rgba(74,222,128,.10)",
+  note: (tone) => ({ marginTop: 16, padding: "12px 14px", borderRadius: R.md, fontSize: 14, lineHeight: 1.5,
+                     background: tone === "err" ? `linear-gradient(${T.redSoft}, ${T.redSoft}), ${T.elev1}` : `linear-gradient(${T.greenSoft}, ${T.greenSoft}), ${T.elev1}`,
                      color: tone === "err" ? BAD : GOOD }),
-  empty: { textAlign: "center", color: FAINT, padding: "56px 12px", fontSize: 13.5, lineHeight: 1.6 },
-  thumb: { width: 46, height: 58, objectFit: "cover", borderRadius: 9, flexShrink: 0,
-           background: "rgba(255,255,255,.05)" },
-  pill: { display: "inline-block", padding: "3px 9px", borderRadius: 999, fontSize: 11.5,
-          fontWeight: 600, background: "rgba(255,255,255,.07)", color: DIM, marginRight: 6 },
+  empty: { ...sg.card, marginTop: 8, textAlign: "center", color: DIM, padding: "40px 20px", fontSize: 14, lineHeight: 1.6 },
+  thumb: { width: 46, height: 58, objectFit: "cover", borderRadius: R.sm, flexShrink: 0,
+           background: T.elev3 },
+  pill: { display: "inline-block", padding: "3px 9px", borderRadius: 999, fontSize: 12,
+          fontWeight: 600, background: T.fill2, color: DIM, marginRight: 6 },
 };
 
 // PRINT LABELS LIVES HERE NOW (Junid, 9 Dec 2026, S46). The home screen's
@@ -799,7 +799,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
             ? "Nothing matches that here."
             : `Every shoe in the warehouse already has a display record for ${division.label}. Search to correct one.`}
           {!q && (
-            <div style={{ marginTop: 10, color: "rgba(240,242,247,.609)" }}>
+            <div style={{ marginTop: 10, color: FAINT }}>
               This list can only see shoes the warehouse still holds. Search for a shoe whose warehouse stock has run out.
             </div>
           )}
@@ -824,14 +824,14 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       {toast && (
         <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)",
                                     bottom: "calc(18px + env(safe-area-inset-bottom, 0px))", zIndex: 50,
-                                    padding: "9px 14px", borderRadius: 11, fontSize: 13, maxWidth: "88vw",
-                                    background: toast.tone === "err" ? "#2a1414" : "#10241a",
+                                    padding: "9px 14px", borderRadius: R.md, fontSize: 13, maxWidth: "88vw",
+                                    background: toast.tone === "err" ? `linear-gradient(${T.redSoft}, ${T.redSoft}), ${T.elev1}` : `linear-gradient(${T.greenSoft}, ${T.greenSoft}), ${T.elev1}`,
                                     color: toast.tone === "err" ? BAD : GOOD, border: LINE }}>
           {toast.text}
         </div>
       )}
 
-      {!isAdmin && <div style={{ ...sheet.empty, paddingTop: 24 }}>Registering is admin-only.</div>}
+      {!isAdmin && <div style={{ ...sheet.empty, padding: "16px 20px" }}>Registering is admin-only.</div>}
     </div>
   );
 }

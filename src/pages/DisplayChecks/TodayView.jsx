@@ -12,7 +12,9 @@
 // live listener then moves the card into Completed on its own.
 
 import { useEffect, useMemo, useState } from "react";
-import { FONT, MONO, BLUE, BLUE_SOFT, AMBER, INK, PANEL, META } from "./tokens";
+import { MONO, BLUE, AMBER, INK, PANEL, META } from "./tokens";
+import { T, R } from "../../theme/tokens";
+import { StateBlock } from "../../theme/ui";
 import { deriveFeed, isOnlinePick } from "./feedModel";
 import WebsiteOrdersStrip from "./WebsiteOrdersStrip";
 import CheckCard from "./CheckCard";
@@ -22,28 +24,28 @@ import { styleCodeProgressForFootwear } from "../../utils/styleCodeCapture";
 function StatTile({ label, value, sub }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-      <div style={{ ...META, fontSize: 10 }}>{label}</div>
-      <div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: INK, fontVariantNumeric: "tabular-nums" }}>
+      <div style={{ ...META }}>{label}</div>
+      <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 800, color: INK, fontVariantNumeric: "tabular-nums" }}>
         {value}
       </div>
-      {sub != null && <div style={{ ...META, fontSize: 10, color: "rgba(240,242,247,.622)" }}>{sub}</div>}
+      {sub != null && <div style={{ ...META }}>{sub}</div>}
     </div>
   );
 }
 
 function StatStrip({ stats }) {
   return (
-    <div style={{ ...PANEL, padding: "16px 18px", marginBottom: 18,
-                  display: "flex", gap: 24, alignItems: "flex-end", flexWrap: "wrap" }}>
+    <div style={{ ...PANEL, padding: 16, marginBottom: 16,
+                  display: "flex", gap: 16, alignItems: "flex-end", flexWrap: "wrap" }}>
       <StatTile label="Assigned" value={stats.assigned} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 160 }}>
-        <div style={{ ...META, fontSize: 10 }}>Completion</div>
-        <div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: INK, fontVariantNumeric: "tabular-nums" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 112 }}>
+        <div style={{ ...META }}>Completion</div>
+        <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 800, color: INK, fontVariantNumeric: "tabular-nums" }}>
           {stats.done} / {stats.assigned}
         </div>
-        <div style={{ height: 4, borderRadius: 999, background: "rgba(255,255,255,.07)", overflow: "hidden" }}>
+        <div style={{ height: 6, borderRadius: 999, background: T.fill, overflow: "hidden" }}>
           <div style={{ height: "100%", width: `${stats.completionPct}%`, background: BLUE,
-                        boxShadow: `0 0 10px ${BLUE}`, transition: "width .4s ease" }} />
+                        transition: "width .4s ease" }} />
         </div>
       </div>
       <StatTile label="Outstanding" value={stats.outstanding}
@@ -58,11 +60,11 @@ function Section({ title, count, defaultOpen, children }) {
   return (
     <div style={{ marginTop: 20 }}>
       <button type="button" onClick={() => setOpen((o) => !o)}
-              style={{ ...META, fontSize: 11, background: "none", border: "none", cursor: "pointer",
-                       color: "rgba(240,242,247,.646)", padding: "8px 0", display: "flex",
+              style={{ ...META, fontSize: 12, background: "rgba(8,10,15,.78)", border: `1px solid ${T.cardRim}`, borderRadius: R.sm, cursor: "pointer",
+                       color: T.label2, padding: "0 12px", minHeight: 44, display: "flex",
                        alignItems: "center", gap: 8, width: "100%", textAlign: "left" }}>
         <span style={{ transform: open ? "rotate(90deg)" : "none", transition: "transform .15s", display: "inline-block" }}>›</span>
-        {title} <span style={{ color: "rgba(240,242,247,.616)" }}>({count})</span>
+        {title} <span style={{ color: T.label3 }}>({count})</span>
       </button>
       {open && <div style={{ marginTop: 8 }}>{children}</div>}
     </div>
@@ -100,7 +102,7 @@ export default function TodayView({ store, active, activeItems, completedItems, 
   if (!store) {
     return (
       <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center",
-                    ...META, color: "rgba(240,242,247,.628)" }}>
+                    ...META, color: T.label2 }}>
         NO STORE IN SCOPE
       </div>
     );
@@ -111,13 +113,11 @@ export default function TodayView({ store, active, activeItems, completedItems, 
   // caught up" in a compliance tool.
   if (ready && error) {
     return (
-      <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center",
-                    display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ ...META, color: AMBER }}>FEED UNAVAILABLE</div>
-        <div style={{ fontFamily: FONT, fontSize: 14, color: "rgba(240,242,247,.64)" }}>
+      <div style={{ ...PANEL }}>
+        <StateBlock tone="warn" title={<span style={{ color: AMBER }}>FEED UNAVAILABLE</span>}>
           Today's checks couldn't be read for this store. This isn't an empty day — it's a read
           error{typeof error === "string" ? ` (${error})` : ""}. It clears on its own once the feed is reachable.
-        </div>
+        </StateBlock>
       </div>
     );
   }
@@ -133,26 +133,24 @@ export default function TodayView({ store, active, activeItems, completedItems, 
       <StatStrip stats={feed.stats} />
 
       {!ready && (
-        <div style={{ ...META, textAlign: "center", padding: "24px 0", color: "rgba(240,242,247,.622)" }}>
+        <div style={{ ...META, textAlign: "center", padding: "24px 0", color: T.label2 }}>
           LOADING FEED…
         </div>
       )}
 
       {nothingYet && (
-        <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center",
-                      display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ ...META, color: BLUE_SOFT }}>NOTHING OUTSTANDING</div>
-          <div style={{ fontFamily: FONT, fontSize: 14, color: "rgba(240,242,247,.64)" }}>
+        <div style={{ ...PANEL }}>
+          <StateBlock title="NOTHING OUTSTANDING">
             No clothing or perfume has sold today, or every display has been checked. New checks appear here the moment an item sells.
-          </div>
+          </StateBlock>
         </div>
       )}
 
       {/* Outstanding — the work you can act on, always expanded */}
       {gridRows.length > 0 && (
         <div>
-          <div style={{ ...META, fontSize: 11, color: "rgba(240,242,247,.646)", padding: "8px 0 12px" }}>
-            OUTSTANDING <span style={{ color: "rgba(240,242,247,.616)" }}>({gridRows.length})</span>
+          <div style={{ ...META, fontSize: 12, color: T.label2, padding: "8px 0 12px" }}>
+            OUTSTANDING <span style={{ color: T.label3 }}>({gridRows.length})</span>
           </div>
           <CardGrid>
             {gridRows.map((c) => (

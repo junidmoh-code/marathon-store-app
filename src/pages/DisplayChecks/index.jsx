@@ -23,7 +23,7 @@
 // the module's mount, so leave/return rehydrates exactly where the user was.
 // Net listener churn is LOWER than before, never higher.
 //
-// STYLING: Marathon Glass — pitch-black ground, frosted panels, electric blue.
+// STYLING: Signal Studio — glass cards over the backdrop, one orange accent.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePermissions } from "../../components/PermissionsContext";
@@ -40,6 +40,7 @@ import {
   noteDisplayCheckSwitches,
 } from "../../config/displayChecks";
 import { FONT, BLUE, BLUE_SOFT, INK, GLASS_BG, GLASS_BORDER, META } from "./tokens";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 import TodayView from "./TodayView";
 import AvailabilityView from "./AvailabilityView";
 import AnalyticsView from "./AnalyticsView";
@@ -75,7 +76,7 @@ function OnDutyStrip({ name }) {
   const now = useTick();
   const clock = now.toLocaleTimeString("en-GB", { hour12: false });
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, ...META, color: "rgba(240,242,247,.6)" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, ...META, color: T.label2 }}>
       <style>{`@keyframes dcPulse{0%,100%{opacity:1}50%{opacity:.35}}`}</style>
       <span style={{ width: 7, height: 7, borderRadius: "50%", background: BLUE, boxShadow: `0 0 8px ${BLUE}`, display: "inline-block", animation: "dcPulse 2.6s ease-in-out infinite" }} />
       <span style={{ fontVariantNumeric: "tabular-nums" }}>ON DUTY · {(name || "—").toUpperCase()} · {clock}</span>
@@ -86,7 +87,7 @@ function OnDutyStrip({ name }) {
 function OnDutyLine() {
   const now = useTick();
   return (
-    <span style={{ display: "block", ...META, fontSize: 9.5, color: "rgba(240,242,247,.634)", marginTop: 1, fontVariantNumeric: "tabular-nums" }}>
+    <span style={{ display: "block", ...META, fontSize: 11, letterSpacing: "0.04em", color: T.label3, marginTop: 1, fontVariantNumeric: "tabular-nums" }}>
       ON DUTY · {now.toLocaleTimeString("en-GB", { hour12: false })}
     </span>
   );
@@ -212,9 +213,9 @@ export default function DisplayChecks({ onExit, products }) {
         const on = s.id === store;
         return (
           <button key={s.id} type="button" onClick={() => requestSwitch(s.id)} data-testid={`dc-store-${s.id}`}
-                  style={{ ...META, letterSpacing: "0.08em", cursor: "pointer", padding: "6px 12px", borderRadius: 999,
-                           background: on ? "rgba(232,115,10,.18)" : GLASS_BG, border: on ? `1px solid ${BLUE}` : GLASS_BORDER,
-                           color: on ? BLUE_SOFT : "rgba(240,242,247,.64)" }}>
+                  style={{ ...TYPE.footnote, fontFamily: FONT, fontWeight: 600, cursor: "pointer", padding: "0 11px", minHeight: 44, borderRadius: R.pill,
+                           background: on ? T.accentSoft : T.card, border: `1px solid ${on ? T.accentLine : T.cardRim}`,
+                           color: on ? T.accentText : T.label2 }}>
             {s.label}
           </button>
         );
@@ -251,15 +252,15 @@ export default function DisplayChecks({ onExit, products }) {
 
   return (
     <div style={{ minHeight: "100vh", background: "transparent", color: INK, fontFamily: FONT, position: "relative", overflowX: "clip", display: "flex" }}>
-      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(1100px 520px at 82% -14%, rgba(232,115,10,.12), transparent 58%)" }} />
+      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "transparent" }} />
 
       {/* SIDEBAR — desktop chrome. display:none when narrow keeps the content
           column's tree position stable, so a rotation never remounts the tabs. */}
       <aside style={{ display: wide ? "flex" : "none", zIndex: 1, width: 246, flexShrink: 0, boxSizing: "border-box",
                       position: "sticky", top: "env(safe-area-inset-top, 0px)", alignSelf: "flex-start", height: "100vh", flexDirection: "column", padding: "22px 14px 16px",
-                      background: "rgba(255,255,255,.02)", borderRight: GLASS_BORDER, overflowY: "auto" }}>
-        <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "rgba(240,242,247,.634)", padding: "2px 10px", textAlign: "left", alignSelf: "flex-start" }}>‹ BACK</button>
-        <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.01em", padding: "12px 10px 14px" }}>Display Checks</div>
+                      background: T.card, borderRight: GLASS_BORDER, overflowY: "auto" }}>
+        <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: T.label2, padding: "14px 10px", margin: "-12px 0", textAlign: "left", alignSelf: "flex-start" }}>‹ BACK</button>
+        <div style={{ ...TYPE.title2, fontWeight: 800, padding: "12px 10px 14px" }}>Display Checks</div>
         {storeToggle && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "0 6px 14px" }}>{storeToggle}</div>}
         <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {visibleTabs.map((t) => {
@@ -267,19 +268,19 @@ export default function DisplayChecks({ onExit, products }) {
             return (
               <button key={t.key} type="button" onClick={() => switchTab(t.key)}
                       style={{ display: "flex", alignItems: "center", width: "100%", textAlign: "left", boxSizing: "border-box",
-                               fontFamily: FONT, fontSize: 14, fontWeight: 650, cursor: "pointer",
-                               background: on ? "rgba(232,115,10,.12)" : "transparent", border: "1px solid " + (on ? BLUE : "transparent"),
-                               color: on ? BLUE_SOFT : "rgba(240,242,247,.646)", borderRadius: 10, padding: "10px 13px" }}>
+                               fontFamily: FONT, fontSize: 14, fontWeight: 600, cursor: "pointer", minHeight: 44,
+                               background: on ? T.accentSoft : "transparent", border: "1px solid " + (on ? T.accentLine : "transparent"),
+                               color: on ? T.accentText : T.label2, borderRadius: R.sm, padding: "10px 13px" }}>
                 {t.label}
               </button>
             );
           })}
         </nav>
         <div style={{ flex: 1, minHeight: 14 }} />
-        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", background: "rgba(255,255,255,.04)", border: GLASS_BORDER, borderRadius: 13 }}>
-          <span style={{ width: 32, height: 32, flexShrink: 0, borderRadius: "50%", background: "rgba(232,115,10,.2)", border: `1px solid ${BLUE}`, color: BLUE_SOFT, fontSize: 13, fontWeight: 800, display: "grid", placeItems: "center" }}>{(displayName[0] || "?").toUpperCase()}</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", ...sg.well }}>
+          <span style={{ width: 32, height: 32, flexShrink: 0, borderRadius: "50%", background: T.accentSoft, border: `1px solid ${T.accentLine}`, color: BLUE_SOFT, fontSize: 13, fontWeight: 800, display: "grid", placeItems: "center" }}>{(displayName[0] || "?").toUpperCase()}</span>
           <span style={{ minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 12.5, fontWeight: 750, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayName}</span>
+            <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayName}</span>
             <OnDutyLine />
           </span>
         </div>
@@ -292,19 +293,19 @@ export default function DisplayChecks({ onExit, products }) {
           <div style={{ display: wide ? "none" : "block" }}>
             <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "rgba(240,242,247,.634)", padding: "6px 12px 6px 0", margin: "-6px 0", textAlign: "left" }}>‹ BACK</button>
-                <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.01em" }}>Display Checks</div>
+                <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: T.label2, padding: "15px 12px 15px 0", margin: "-15px 0", textAlign: "left" }}>‹ BACK</button>
+                <div style={{ ...TYPE.title1 }}>Display Checks</div>
                 <OnDutyStrip name={displayName} />
               </div>
-              <div style={{ ...META, textAlign: "right", paddingTop: 22 }}><div>{storeLabel.toUpperCase()}</div></div>
+              <div style={{ ...META, color: T.label2, textAlign: "right", paddingTop: 22 }}><div>{storeLabel.toUpperCase()}</div></div>
             </div>
-            {storeToggle && <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>{storeToggle}</div>}
-            <div style={{ display: "flex", gap: 4, marginBottom: 18, borderBottom: "1px solid rgba(255,255,255,.06)", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+            {storeToggle && <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>{storeToggle}</div>}
+            <div style={{ display: "flex", gap: 2, padding: 3, marginBottom: 16, ...sg.card, borderRadius: R.md, overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
               {visibleTabs.map((t) => {
                 const on = t.key === tab;
                 return (
                   <button key={t.key} type="button" onClick={() => switchTab(t.key)}
-                          style={{ fontFamily: FONT, fontSize: 14, fontWeight: 650, cursor: "pointer", background: "none", border: "none", padding: "10px 14px", flexShrink: 0, whiteSpace: "nowrap", color: on ? INK : "rgba(240,242,247,.628)", borderBottom: on ? `2px solid ${BLUE}` : "2px solid transparent", marginBottom: -1 }}>
+                          style={{ fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: "pointer", background: on ? T.accentSoft : "transparent", border: `1px solid ${on ? T.accentLine : "transparent"}`, borderRadius: R.sm, padding: "0 4px", minHeight: 44, flex: "1 0 auto", whiteSpace: "nowrap", color: on ? T.accentText : T.label2 }}>
                     {t.label}
                   </button>
                 );
@@ -314,8 +315,8 @@ export default function DisplayChecks({ onExit, products }) {
 
           {/* DESKTOP content header — active tab + store. Hidden when narrow. */}
           <div style={{ display: wide ? "flex" : "none", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 22 }}>
-            <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.01em" }}>{activeLabel}</div>
-            <div style={{ ...META, color: "rgba(240,242,247,.64)" }}>{storeLabel.toUpperCase()}</div>
+            <div style={{ ...TYPE.largeTitle }}>{activeLabel}</div>
+            <div style={{ ...META, color: T.label2 }}>{storeLabel.toUpperCase()}</div>
           </div>
 
           {bodies}

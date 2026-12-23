@@ -23,6 +23,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { FONT, MONO, BLUE, AMBER, INK, PANEL, META } from "./tokens";
+import { T, R } from "../../theme/tokens";
 import { formatSaTime, isOnlinePick } from "./feedModel";
 import { OnlineBadge, CheckProperlyBanner } from "./CheckCard";
 import { PACKER_INSTRUCTION } from "../../utils/onlineOrders";
@@ -117,40 +118,42 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
   }
 
   const btn = (bg, color) => ({
-    fontFamily: FONT, fontSize: 16, fontWeight: 750, width: "100%", padding: "16px 14px",
+    fontFamily: FONT, fontSize: 16, fontWeight: 700, width: "100%", padding: "16px 14px",
     borderRadius: 14, minHeight: 56, cursor: busy ? "default" : "pointer",
     opacity: busy ? 0.6 : 1, color, background: bg, border: "none",
   });
 
   return (
     <div
+      className="sg-scrim"
       onClick={busy ? undefined : onClose}
-      style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.6)",
+      style={{ position: "fixed", inset: 0, zIndex: 60, background: T.scrim,
                display: "flex", alignItems: wide ? "center" : "flex-end", justifyContent: "center",
                padding: wide ? 20 : 0, boxSizing: "border-box",
                backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" }}
     >
       <div
         ref={sheetRef}
+        className={wide ? "sg-dialog" : "sg-sheet"}
         role="dialog"
         aria-modal="true"
         aria-label={`Complete display check: ${name}`}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        style={{ ...PANEL, background: "rgba(10,12,16,.94)", width: "100%", maxWidth: 520,
-                 borderRadius: wide ? 20 : "20px 20px 0 0", padding: 20, display: "flex",
+        style={{ ...PANEL, background: T.elev1, width: "100%", maxWidth: 520,
+                 borderRadius: wide ? R.lg : `${R.lg}px ${R.lg}px 0 0`, padding: 20, display: "flex",
                  flexDirection: "column", gap: 16, maxHeight: "88vh", overflowY: "auto", outline: "none" }}
       >
         {/* Header: product identity */}
         <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-          <div style={{ width: 72, height: 72, flexShrink: 0, borderRadius: 12, overflow: "hidden",
-                        background: "rgba(255,255,255,.05)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ width: 72, height: 72, flexShrink: 0, borderRadius: R.sm, overflow: "hidden",
+                        background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <PrimaryPhoto product={product} productId={check.productId} snapshot={check.photoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              fallback={<span style={{ ...META, fontSize: 9 }}>NO IMAGE</span>} />
+              fallback={<span style={{ ...META }}>NO IMAGE</span>} />
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontFamily: FONT, fontSize: 17, fontWeight: 720, color: INK, lineHeight: 1.2 }}>{name}</div>
-            <div style={{ ...META, fontSize: 11, marginTop: 4, display: "flex", gap: 10 }}>
+            <div style={{ fontFamily: FONT, fontSize: 17, fontWeight: 700, color: INK, lineHeight: 1.2 }}>{name}</div>
+            <div style={{ ...META, fontSize: 12, marginTop: 4, display: "flex", gap: 10 }}>
               {size && <span style={{ fontFamily: MONO }}>{size}</span>}
               {!online && soldAt && <span>SOLD {soldAt}</span>}
             </div>
@@ -159,7 +162,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
         </div>
 
         {error && (
-          <div style={{ ...META, color: AMBER, fontSize: 11, letterSpacing: "0.08em" }}>{String(error).toUpperCase()}</div>
+          <div style={{ ...META, color: T.amberText, fontSize: 12 }}>{String(error).toUpperCase()}</div>
         )}
 
         {/* ── OPTIONAL STYLE-CODE CAPTURE ────────────────────────────────────
@@ -180,8 +183,8 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
         {online && check.checkProperly === true && <CheckProperlyBanner />}
 
         {online && (
-          <div style={{ fontFamily: FONT, fontSize: 15, fontWeight: 700, color: "#4ACA7A", border: "1px solid rgba(74,202,122,.35)",
-                        background: "rgba(74,202,122,.08)", borderRadius: 12, padding: "12px 14px" }}>
+          <div style={{ fontFamily: FONT, fontSize: 15, fontWeight: 700, color: T.greenText, border: "1px solid rgba(48,209,88,.45)",
+                        background: T.greenSoft, borderRadius: R.sm, padding: "12px 14px" }}>
             {PACKER_INSTRUCTION}
           </div>
         )}
@@ -189,50 +192,50 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
         {online ? (
           // ── A website order pick: its own two results ──
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <button type="button" disabled={busy} onClick={() => complete("handed")} style={btn("#4ACA7A", "#04140a")}>
+            <button type="button" disabled={busy} onClick={() => complete("handed")} style={btn(T.green, T.greenInk)}>
               Handed to packer
             </button>
             <button type="button" disabled={busy} onClick={() => complete("not_found")}
-                    style={btn("rgba(255,255,255,.06)", INK)}>
+                    style={btn(T.fill, INK)}>
               Not found
             </button>
             <button type="button" disabled={busy} onClick={onClose}
-                    style={{ ...META, fontSize: 11, background: "none", border: "none",
-                             color: "rgba(240,242,247,.628)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
+                    style={{ ...META, fontSize: 12, background: "none", border: "none",
+                             color: T.label2, cursor: busy ? "default" : "pointer", padding: "8px", minHeight: 44 }}>
               Cancel
             </button>
           </div>
         ) : override ? (
           // ── Soft-block: the system contradicts the no-stock claim, calmly ──
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ border: `1px solid ${AMBER}`, borderRadius: 14, padding: "16px 16px",
-                          background: "rgba(232,165,74,.08)" }}>
-              <div style={{ ...META, color: AMBER, fontSize: 12, letterSpacing: "0.1em" }}>INVENTORY SHOWS {override.stockQty} × {size || "—"}</div>
+            <div style={{ border: `1px solid ${AMBER}`, borderRadius: R.sm, padding: "16px 16px",
+                          background: T.amberSoft }}>
+              <div style={{ ...META, color: T.amberText, fontSize: 12 }}>INVENTORY SHOWS {override.stockQty} × {size || "—"}</div>
               <div style={{ fontFamily: FONT, fontSize: 15, color: INK, marginTop: 6 }}>Check the shelf again.</div>
             </div>
-            <button type="button" disabled={busy} onClick={() => setOverride(null)} style={btn(BLUE, "#0D1016")}>
+            <button type="button" disabled={busy} onClick={() => setOverride(null)} style={btn(BLUE, T.accentInk)}>
               Check again
             </button>
             <button type="button" disabled={busy} onClick={() => complete("no_stock", true)}
-                    style={{ ...META, fontSize: 12, letterSpacing: "0.1em", background: "none",
-                             border: "none", color: "rgba(240,242,247,.64)", cursor: busy ? "default" : "pointer",
-                             padding: "6px", textDecoration: "underline" }}>
+                    style={{ ...META, fontSize: 12, background: "none",
+                             border: "none", color: T.label2, cursor: busy ? "default" : "pointer",
+                             padding: "6px", minHeight: 44, textDecoration: "underline" }}>
               Still not there — record no stock
             </button>
           </div>
         ) : (
           // ── The two results ──
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <button type="button" disabled={busy} onClick={() => complete("confirmed")} style={btn(BLUE, "#0D1016")}>
+            <button type="button" disabled={busy} onClick={() => complete("confirmed")} style={btn(BLUE, T.accentInk)}>
               Display Confirmed
             </button>
             <button type="button" disabled={busy} onClick={() => complete("no_stock")}
-                    style={btn("rgba(255,255,255,.06)", INK)}>
+                    style={btn(T.fill, INK)}>
               No Stock Available
             </button>
             <button type="button" disabled={busy} onClick={onClose}
-                    style={{ ...META, fontSize: 11, background: "none", border: "none",
-                             color: "rgba(240,242,247,.628)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
+                    style={{ ...META, fontSize: 12, background: "none", border: "none",
+                             color: T.label2, cursor: busy ? "default" : "pointer", padding: "8px", minHeight: 44 }}>
               Cancel
             </button>
           </div>
