@@ -19,7 +19,7 @@ vi.mock("./P15-health-copied.jsx", () => ({
   retryRowsOf: () => [{ dest: "hub2", pid: "p1", sizeKey: "M", retryCount: 2, source: "central" }], retryCountOf: () => 1, decodeSizeKey: (k) => k,
   SNR_REASON: { cooldown: "Refused recently" }, UNARMED_REASON: {}, DIVISION_REASON: { REASON: {}, keep: () => "keep" },
 }));
-vi.mock("../engine", () => ({ useRoot: () => S.root }));
+vi.mock("../engine", () => ({ useRoot: () => S.root, useShop: () => S.shop, shopNow: () => S.shop }));
 // The one write switch: off as on the preview, unless a test says this is the made-up build.
 vi.mock("../writes", () => ({ MADE_UP: false, writeSwitch: (passed) => (job) => S.madeUp === true || passed[job] === true }));
 vi.mock("./P15-health-decisions-copied.jsx", () => ({ useDecisionQueue: () => S.queue, locLabel: (l) => ({ hub2: "Hub 2", central: "Central" }[l] || l), allLocsFor: () => ["hub2", "central"], defaultDestFor: () => "hub2" }));
@@ -63,7 +63,7 @@ async function draw(el) { let r; await act(async () => { r = create(el, mock());
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", { innerWidth: 390, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }) });
-  S.pushed = []; S.old = []; S.fixed = []; S.health = health(); S.root = root(); S.attention = null; S.queue = null; S.madeUp = false;
+  S.pushed = []; S.old = []; S.fixed = []; S.health = health(); S.root = root(); S.attention = null; S.queue = null; S.madeUp = false; S.shop = null;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -105,6 +105,11 @@ describe("Inventory Health", () => {
     let r = await draw(<Health />); await act(async () => { hb(r, "data-act", "old-central").props.onClick(); }); expect(S.old).toEqual(["stock.health"]);
     S.root = root({ access: { canOpen: () => true } }); r = await draw(<Health />); expect(hb(r, "data-to", "stock.restock")).toBeUndefined();
     await act(async () => { hb(r, "data-act", "old-central").props.onClick(); }); expect(S.old).toEqual(["stock.health", "stock.health"]);
+  });
+  it("never leaves for today's app while a cart is in hand (lead-exits)", async () => {
+    S.shop = { cart: [{ id: "x" }] }; const r = await draw(<Health />);
+    const b = hb(r, "data-act", "old-central"); expect(b.props.disabled).toBe(true); expect(text(r)).toContain("Place the order or empty the cart first.");
+    await act(async () => { b.props.onClick(); }); expect(S.old).toEqual([]);
   });
   it("loads quietly before the reads answer", async () => { S.health = null; expect(text(await draw(<Health />))).toContain("Loading"); });
 });
