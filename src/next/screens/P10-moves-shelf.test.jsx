@@ -67,5 +67,13 @@ describe("on (as today)", () => {
     await act(async () => { root = create(inStock(<ShelfChecksRow />)); }); await flush();
     expect(S.list).toEqual([{ loc: "central" }]);
     await minute(); expect(S.list).toHaveLength(2);
+    // The way into Shelf Checks is there whatever the answer (here: no website orders waiting).
+    expect(root.root.findAll((i) => i.props["data-to"] === "stock.shelfchecks")).toHaveLength(1);
+  });
+  it("Restock's row is there before the first answer, and also outside the Stock tab (no call then)", async () => {
+    S.on = true;
+    await act(async () => { root = create(<NavProvider nav={{ ...nav, tab: "shop" }}><ScreenCtx.Provider value={{ top: true, active: true }}><ShelfChecksRow /></ScreenCtx.Provider></NavProvider>); });
+    await flush(); expect(S.list).toEqual([]);
+    expect(root.root.findAll((i) => i.props["data-to"] === "stock.shelfchecks")).toHaveLength(1);
   });
 });

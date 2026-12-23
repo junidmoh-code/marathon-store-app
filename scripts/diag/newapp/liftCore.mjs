@@ -200,10 +200,25 @@ function cutInner(A, h) {
 
 // ── everything that moves out of one file ────────────────────────────────────
 /** app: App.jsx, whose hooks each get a file of their own beside engine/core.jsx. */
+/** "given": names from the top of the file (an import, or a piece that moves) that the new app may replace, such as what starts sending on opening. */
+function givenOf(A, h) {
+  if (h.given == null) return null;
+  if (h.inner) refuse('"given" is for a whole piece, not for one handler.');
+  if (!Array.isArray(h.given) || !h.given.length || new Set(h.given).size !== h.given.length || h.given.some((n) => typeof n !== "string")) refuse('"given" is a list of names, each once.');
+  for (const n of h.given) if (!A.B[n] || !A.uses[n]) refuse(`"given" names "${n}", which is not at the top level of this file.`);
+  return h.given;
+}
 export function plan(A, entries, { app = false, roots = [] } = {}) {
   const { src, body, B, uses, isImport, stmtOf, names } = A;
-  const hooks = entries.map((h) => { try { const c = h.inner ? cutInner(A, h) : cutHook(A, h); return app && c.plain ? { ...c, call: `${c.hook}({ ${c.plain.join(", ")} })` } : c; } catch (e) { if (e instanceof Refusal) e.message = `${h.component}: ${e.message}.`; throw e; } });
+  const hooks = entries.map((h) => { try { const c = { ...(h.inner ? cutInner(A, h) : cutHook(A, h)), given: givenOf(A, h) }; return app && c.plain ? { ...c, call: `${c.hook}({ ${c.plain.join(", ")} })` } : c; } catch (e) { if (e instanceof Refusal) e.message = `${h.component}: ${e.message}.`; throw e; } });
   const inOrder = [...hooks].sort((a, b) => a.start - b.start); inOrder.forEach((h, k) => { if (k && h.start < inOrder[k - 1].end) refuse(`${h.hook} lies inside what ${inOrder[k - 1].hook} already takes.`); });
+  for (const h of hooks) for (const n of h.given || []) {
+    if (uses[n].some((u) => u.at >= h.range[0] && u.at < h.range[1])) refuse(`${h.hook}: "${n}" is used in the parameters, where it cannot be replaced.`);
+    if (!uses[n].some((u) => u.at >= h.start && u.at < h.end)) refuse(`${h.hook}: "given" names "${n}", which this piece does not use itself.`);
+    const called = new Set(); walk(A.prog.node, (x) => { if (x.type === "CallExpression" && x.callee.type === "Identifier" && x.callee.name === n) called.add(x.callee.start); });
+    if (uses[n].some((u) => u.at >= h.start && u.at < h.end && !called.has(u.at))) refuse(`${h.hook}: "${n}" is not only called (${n}(...)) in this piece. "given" is for a fixed function: a value could be old by the time it is read.`);
+    if (B[n].constantViolations.length) refuse(`"given" names "${n}", which is given a new value in this file.`);
+  }
   const inHook = (at) => hooks.some((h) => at >= h.start && at < h.end);
   const inParams = (at) => hooks.some((h) => at >= h.range[0] && at < h.range[1]);
   // every top-level piece the hooks need, and what those need
@@ -216,6 +231,9 @@ export function plan(A, entries, { app = false, roots = [] } = {}) {
     // What runs at load and touches a moved piece goes with it, or the new app would get the piece without it.
     if (!app) for (const i of A.acts) if (!move.has(i) && local.some((n) => move.has(stmtOf[n]) && uses[n].some((u) => u.top === i))) q.push(i);
   } while (q.length);
+  // Replaced here, but still today's own in a function that moves along: that would only look switched off.
+  for (const h of hooks) for (const n of h.given || []) { const u = uses[n].find((x) => move.has(x.top)); if (u) refuse(`${h.hook}: "${n}" is also used by "${names(body[u.top])[0] || "a piece"}", which moves along and would keep today's own.`); }
+  for (const h of hooks) if (h.given) for (const n of ["_none", `today_${h.hook}`]) if (new RegExp(`\\b${n}\\b`).test(src)) refuse(`${h.hook}: the name "${n}" is already used in this file.`);
   for (const h of hooks) if (move.has(h.i)) refuse(`${h.component}: the logic of another piece needs ${h.component} itself, so it would be moved whole. Lift the inner one only, or choose an earlier "last".`);
   const moved = [...move].sort((a, b) => a - b); const from = (i) => (i ? body[i - 1].node.end : 0);   // each piece carries the comments above it
   for (const i of moved) if (body[i].isExportDefaultDeclaration()) refuse(`the logic needs "${names(body[i])[0] || "the default export"}", which is this file's default export and cannot move.`);
@@ -258,7 +276,10 @@ export function importsFor({ A }, ok, path = (v) => v) {
   return out;
 }
 /** The new function. With an early return it also says when it did NOT stop early: engineReady. */
-export const hookText = (h, marker) => h.inner ? `export function ${h.hook}(${h.params}) {\n  return ${block(h.hook, h.text)};\n}\n` : `export function ${h.hook}(${h.params}) {${block(h.hook, h.text)}\n  return {${marker && h.early ? "\n    engineReady: true,   // it came to its end; anything else it returns is a drawing (or null) and a stop" : ""}\n${wrap(h.declared).replace(/^/gm, "  ")}\n  };\n}\n`;
+/** With "given", a second argument only the new app passes. Without it the hook reads today's own, at the moment it runs. */
+const todayOf = (h) => (h.given ? `const today_${h.hook} = {${h.given.map((n) => ` get ${n}() { return ${n}; }`).join(",")} };\n` : "");
+const paramsOf = (h) => (h.given ? `${h.params.trim() || "_none"}, { ${h.given.map((n) => `${n} = today_${h.hook}.${n}`).join(", ")} } = {}` : h.params);
+export const hookText = (h, marker) => h.inner ? `export function ${h.hook}(${h.params}) {\n  return ${block(h.hook, h.text)};\n}\n` : `${todayOf(h)}export function ${h.hook}(${paramsOf(h)}) {${block(h.hook, h.text)}\n  return {${marker && h.early ? "\n    engineReady: true,   // it came to its end; anything else it returns is a drawing (or null) and a stop" : ""}\n${wrap(h.declared).replace(/^/gm, "  ")}\n  };\n}\n`;
 /** What stays in the component where the piece was. */
 export function callBack(h, where, marker) {
   if (h.inner) return `/*@lifted ${h.hook} (${where})*/${h.call}/*@back*/`;

@@ -14,7 +14,7 @@ import { orderWhenLabel, parseTypedOrderNumber, rankOrdersForNumber, shortCustom
 import { serverNowMs } from "../../utils/serverTime";
 import { useTrack } from "../hosts/P06-track";
 import { useRoot } from "../engine";
-import { Button, Group, Page, Row, Search, SkeletonRows, State } from "../kit";
+import { Button, Group, Page, Row, Search, SkeletonRows, State, showToast } from "../kit";
 import { OrderPic } from "./shared";
 
 const TITLE = "Track an Order";
@@ -121,13 +121,17 @@ function Narrow({ T }) {
   const found = T.found && T.cfg;
   const search = <Search value={T.orderId} onChange={(v) => T.setOrderId(phoneInput({ target: { value: v } }))} placeholder="Order Number" maxLength={4} inputMode={phoneKeys(T.heldOrders)}
     onKeyDown={(e) => { if (e.key === "Enter") T.doSearch(); }} data-testid="track-input" />;
-  const footer = <div className="nx-foot">{found
-    ? <Button kind="grey" data-act="again" onClick={T.reset}>Track Another Order</Button>
-    : <Button data-act="track" onClick={() => T.doSearch()}>Track Order</Button>}</div>;
+  // Track Order sits under the box, not in a bar at the bottom: with the keyboard up it stays in reach above it.
+  // With the box empty today's button does nothing; here it says what is missing at once.
+  const track = () => { if (!T.orderId.trim()) showToast({ icon: "search", text: "Type the order number first." }); else T.doSearch(); };
+  const footer = found ? <div className="nx-foot"><Button kind="grey" data-act="again" onClick={T.reset}>Track Another Order</Button></div> : null;
   return (
     <Page title={TITLE} under={found ? null : search} footer={footer}>
       {found ? <Detail T={T} /> : <>
-        <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 12px" }}>Enter your order number to see live status.</p>
+        <div style={{ padding: "0 var(--m-side) 12px", display: "grid", gap: 10 }}>
+          <Button data-act="track" onClick={track}>Track Order</Button>
+          <p className="nx-t-fn nx-l2" style={{ margin: 0 }}>Enter your order number to see live status.</p>
+        </div>
         <Picker T={T} />
         {T.searched && !T.found && !T.picks && (T.checking
           ? <p role="status" className="nx-t-sub nx-l2" style={{ margin: "12px var(--m-side)" }}>Checking…</p>

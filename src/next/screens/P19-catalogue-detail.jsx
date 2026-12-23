@@ -6,7 +6,7 @@
 // The one old part still shown as it is: PrintedBarcodeCapture, a camera reader (allowed by BUILDING.md).
 // After a receive, today's two follow-ups are other packages' screens: the first distribution (P20,
 // products.distribute) and the barcode labels (P18, stock.barcodes).
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import * as core from "../../engine/core";
 import { useProductNameEditorEngine } from "../../components/admin/ProductNameEditor.engine.jsx";
 import { copyText, useIdentityChipEngine } from "../../components/shared/IdentityLine.engine.jsx";
@@ -26,7 +26,7 @@ import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { DayHeader, Group, Page, Photo, Row, Shelf, SkeletonRows, State, SwitchRow, Warn } from "../kit";
 import { CheckRow, Field, NumberField, PickerRow } from "../parts";
-import { useNav } from "../nav";
+import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useProductDetail } from "../hosts/P19-catalogue.jsx";
 import { NOT_READY, NOT_TESTED, guard, tested } from "./P19-catalogue.jsx";
@@ -44,6 +44,14 @@ const can = (k) => tested(k);
 export function ProductDetail({ productId }) {
   const app = useRoot(), D = useProductDetail(), nav = useNav();
   const listed = (app?.products || []).find((p) => p.id === productId);
+  // As today (AdminView): when the open product disappears (deleted, merged), go back by itself, once. Only when it
+  // was there first, and only while this screen is on top, so a screen above it is never closed instead.
+  const top = useScreen().top, seen = useRef(false), left = useRef(false);
+  if (listed) seen.current = true;
+  useEffect(() => {
+    if (listed || !seen.current || left.current || !top) return;
+    left.current = true; nav.pop();
+  }, [listed, top]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!app?.products?.length) return <Page title="Product" large={false}><SkeletonRows n={6} photo={56} /></Page>;
   if (!listed) return <Page title="Product" large={false}><State icon="tag" title="This Product Is No Longer Here" text="It was deleted, or merged into another product." action={{ text: "Back to All Products", onClick: () => nav.pop() }} /></Page>;
   if (!D || D.product?.id !== productId) return <Page title={listed.name} large={false}><SkeletonRows n={6} photo={56} /></Page>;

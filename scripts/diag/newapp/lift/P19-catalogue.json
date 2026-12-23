@@ -1,5 +1,5 @@
 [
- { "component": "AdminView", "hook": "useAdminEngine", "file": "admin.jsx", "last": "detailProduct", "what": "the product list, its search and filters, and adding a product (P19 list, P20 add flow)" },
+ { "component": "AdminView", "hook": "useAdminEngine", "file": "admin.jsx", "last": "detailProduct", "given": ["startProductOutbox"], "what": "the product list, its search and filters, and adding a product (P19 list, P20 add flow)" },
  { "component": "AdminProductDetail", "hook": "useProductDetailEngine", "file": "productDetail.jsx", "last": "cardInner", "helpers": ["setProductNameCall", "productBoxApi"], "what": "one product: photo, name, type, sizes, receive, prices, hubs, delete" },
  { "component": "AdminReviewNamesTab", "hook": "useNameReviewEngine", "file": "names.jsx", "last": "runAI", "what": "AI name suggestions to approve or reject" },
  { "source": "components/admin/ProductNameEditor.jsx", "component": "ProductNameEditor", "hook": "useProductNameEditorEngine", "last": "bad", "what": "renaming a product, with the duplicate-name check" },

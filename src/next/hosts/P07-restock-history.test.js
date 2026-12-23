@@ -26,14 +26,17 @@ describe("P07-restock-history.jsx", () => {
   });
 
   // Every database touch of the old screen, and of the copy, outside comments.
-  const touches = (src) => (src.replace(/\/\/[^\n]*/g, "").match(/(?<![.\w])(get|onValue|set|update|push|remove|runTransaction|readPathOnce)\([^\n]*/g) || []).map((s) => s.trim()).sort();
+  // A call is a touch only when the name is not part of a longer word or a method (byId.get): the text before it is
+  // the start of a line or a character that is neither "." nor a word character (group 1, then left out).
+  const TOUCH = /(^|[^.\w])((?:get|onValue|set|update|push|remove|runTransaction|readPathOnce)\([^\n]*)/gm;
+  const touches = (src) => [...src.replace(/\/\/[^\n]*/g, "").matchAll(TOUCH)].map((m) => m[2].trim()).sort();
   it("reads exactly what RefillHistory.jsx reads, all inside copy marks, and writes nothing", () => {
     const old = touches(wholeSource(OLD)), copied = touches(pieces.map((p) => p.body).join("\n"));
     expect(old.length).toBeGreaterThan(0);
     expect(copied).toEqual(old);
     // Nothing outside the marks touches the database.
     const outside = text.replace(MARK, "");
-    expect(outside).not.toMatch(/(?<![.\w])(get|onValue|set|update|push|remove|runTransaction|readPathOnce)\(/);
+    expect(outside).not.toMatch(/(^|[^.\w])(get|onValue|set|update|push|remove|runTransaction|readPathOnce)\(/m);
     // Never a live listener, never a write, here or there.
     expect(old.join("\n")).not.toMatch(/onValue|set\(|update\(|push\(|remove\(|runTransaction/);
   });
