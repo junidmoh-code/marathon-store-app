@@ -15,7 +15,9 @@ import { useHouseStyle, savePrompt, addRefs, deleteRef, queueGeneration, approve
 import { STATUS, MODELS, DEFAULT_MODEL, DEFAULT_PROMPT, estimateUsd, money, subjectUrls } from "../../utils/concreteHouseStyle";
 import { isConcreteProduct } from "../../utils/concreteListing";
 import { enterConcrete } from "./P22-photos-target";
-import { NOT_TESTED, live } from "./P22-photos-live";
+import { JOBS, NOT_TESTED, anyOff, gate, mayWrite } from "./P22-photos-live";
+const no = (job) => !mayWrite(job);
+const PLATE_JOBS = JOBS.filter((j) => j.startsWith("plates."));
 
 // Words only: the old page's "for later" note, which is not exported.
 
@@ -30,7 +32,7 @@ export function HouseStyles({ house: asked }) {
   useEffect(() => { if (asked === "concrete" && setHouse) setHouse("concrete"); }, [asked, setHouse]);
   if (app && !app.isSuperAdmin) return <Page title="House Styles"><State icon="warning" title="Owner Only" text="Only the owner can change the house styles." /></Page>;
   if (!E) return <Page title="House Styles"><SkeletonRows n={4} photo={0} /></Page>;
-  const c = E.confirm, off = !live("products.settings.styles");
+  const c = E.confirm, off = anyOff(...JOBS.filter((j) => /^(styles|plates|housestyle)\./.test(j)));
   const under = <Segmented label="House" options={[["marathon", HOUSE_LABEL.marathon], ["concrete", HOUSE_LABEL.concrete]]} value={E.house} onChange={E.setHouse} />;
   return (
     <Page title="House Styles" under={under}>
@@ -44,16 +46,16 @@ export function HouseStyles({ house: asked }) {
         : !E.data ? <SkeletonRows n={4} photo={0} />
         : E.groups.map((g) => (
           <React.Fragment key={`${E.house}-${g}`}>
-            <Slot house={E.house} group={g} slot={E.data.styles[E.house][g]} busy={E.busy || off} setBusy={E.setBusy} onChanged={E.load} onMakePlate={(which, ref) => E.setConfirm({ which, ref })} />
+            <Slot house={E.house} group={g} slot={E.data.styles[E.house][g]} busy={E.busy} setBusy={E.setBusy} onChanged={E.load} onMakePlate={(which, ref) => E.setConfirm({ which, ref })} />
             {E.house === "concrete" && PLATES_OF[g] && front && (
-              <Plates off={off} only={PLATES_OF[g]} reloadKey={E.plateKey} onRefsChanged={E.load} note={E.plateMsg && PLATES_OF[g].includes(E.plateMsg.which) ? E.plateMsg.text : null} />
+              <Plates off={anyOff(...PLATE_JOBS)} only={PLATES_OF[g]} reloadKey={E.plateKey} onRefsChanged={E.load} note={E.plateMsg && PLATES_OF[g].includes(E.plateMsg.which) ? E.plateMsg.text : null} />
             )}
           </React.Fragment>
         ))}
-      {E.house === "concrete" && front && <HouseStylePanel products={app?.products || []} off={off} />}
+      {E.house === "concrete" && front && <HouseStylePanel products={app?.products || []} />}
       <Alert open={!!c} title={c ? `Make ${PLATE_LABEL[c.which]} from this photo?` : ""}
         message={c ? `One Gemini call (about R4) removes the ${c.which === "bag" ? "bag and keeps the plinth and the wall" : `garment and keeps the stand and ${c.which === "set" ? "both hangers" : "the hanger"}`}, then one test photo is made on it (about R4). The new plate waits for your approval; nothing uses it until you approve it.` : ""}
-        buttons={[{ text: "Cancel", onClick: () => E.setConfirm(null) }, { text: "Make Plate", bold: true, onClick: () => { const x = c; E.setConfirm(null); E.makePlate(x); } }]} />
+        buttons={[{ text: "Cancel", onClick: () => E.setConfirm(null) }, { text: mayWrite("plates.make") ? "Make Plate" : NOT_TESTED, bold: true, disabled: no("plates.make"), onClick: gate("plates.make", () => { const x = c; E.setConfirm(null); E.makePlate(x); }) }]} />
     </Page>
   );
 }
@@ -65,8 +67,8 @@ function Slot(props) {
   const later = isLater(house, group) && !slot.refs.length ? (house === "concrete" && (group === "caps" || group === "accessories") ? " · uses PLATE-BAG until its own" : " · for later") : "";
   return (
     <Group header={`${GROUP_LABEL[group]} · ${slot.refs.length} photo${slot.refs.length === 1 ? "" : "s"}${later}`} footer={S.msg}>
-      <Row title="Upload Photos" button disabled={busy} data-act={`upload-${house}-${group}`} onClick={() => S.fileRef.current?.click()} />
-      <input ref={S.fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { const f = e.target.files; if (f && f.length) S.upload([...f]); e.target.value = ""; }} />
+      <Row title="Upload Photos" button disabled={busy || no("styles.upload")} data-act={`upload-${house}-${group}`} onClick={gate("styles.upload", () => S.fileRef.current?.click())} />
+      <input ref={S.fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { if (no("styles.upload")) return; const f = e.target.files; if (f && f.length) S.upload([...f]); e.target.value = ""; }} />
       {slot.refs.length > 0 && (
         <div style={thumbs}>
           {slot.refs.map((r, i) => (
@@ -76,15 +78,15 @@ function Slot(props) {
           ))}
         </div>
       )}
-      <div onBlur={S.saveNote}>
-        <TextArea label="Scene note" value={S.note} onChange={S.setNote} rows={2} max={600} disabled={busy}
+      <div onBlur={gate("styles.note", S.saveNote)}>
+        <TextArea label="Scene note" value={S.note} onChange={S.setNote} rows={2} max={600} disabled={busy || no("styles.note")}
           placeholder={group === "clothing" && S.plateSlot ? "e.g. concrete wall, black stand, wooden hangers, soft daylight from the left" : group === "bags" && S.plateSlot ? "e.g. raw concrete cube plinth, grey concrete wall, soft even light" : "a short description of the scene"} />
       </div>
       <Cover open={!!S.view} onClose={() => S.setView(null)} title={GROUP_LABEL[group]}>
         {S.view && <div style={{ display: "grid", gap: 12, padding: "0 var(--m-side) 24px" }}>
           <img src={S.view.url} alt="" style={{ width: "100%", maxHeight: "62vh", objectFit: "contain", borderRadius: 10 }} />
-          {S.plates.map((w) => <Button key={w} disabled={busy} data-act={`make-plate-${w}`} onClick={() => { const r = S.view; S.setView(null); props.onMakePlate(w, r); }}>Make {PLATE_LABEL[w]} from This</Button>)}
-          <Button kind="red" disabled={busy} data-act="delete-reference" onClick={() => S.del(S.view)}>Delete Photo</Button>
+          {S.plates.map((w) => <Button key={w} disabled={busy || no("plates.make")} data-act={`make-plate-${w}`} onClick={gate("plates.make", () => { const r = S.view; S.setView(null); props.onMakePlate(w, r); })}>Make {PLATE_LABEL[w]} from This</Button>)}
+          <Button kind="red" disabled={busy || no("styles.delete")} data-act="delete-reference" onClick={gate("styles.delete", () => S.del(S.view))}>Delete Photo</Button>
         </div>}
       </Cover>
     </Group>
@@ -99,7 +101,7 @@ export function Plates({ off, only, reloadKey, onRefsChanged, note }) {
       <Group header="Concrete Plates" footer={note || P.msg || "The background is never generated: every Concrete photo is the approved plate, unchanged, with only the product changed. Every Generate asks Marathon or Concrete."}>
         {!P.plates && !P.msg && <SkeletonRows n={1} photo={0} />}
       </Group>
-      {P.keys.map((w) => <PlateCard key={w} which={w} p={P.plates[w]} busy={P.busy || (off && "off")} onAct={P.act} />)}
+      {P.keys.map((w) => <PlateCard key={w} which={w} p={P.plates[w]} busy={P.busy || (off && "off")} onAct={(a) => { if (no(`plates.${a.action}`)) return; P.act(a); }} />)}
     </>
   );
 }
@@ -159,13 +161,13 @@ function PlateCard({ which, p, busy, onAct }) {
 // Approve: approveImage refuses unless the publishing target is Concrete; see P22-photos-target.js.
 const STATUS_LABEL = { queued: "queued", running: "generating…", awaiting_approval: "awaiting approval", approved: "approved", rejected: "rejected", failed: "FAILED — flagged" };
 
-function HouseStylePanel({ products: all, off }) {
+function HouseStylePanel({ products: all }) {
   const [open, setOpen] = useState(false);
   if (!open) return <Group><Row title="Concrete House Style" sub="Reference photos, AI studio photos, approvals" chevron data-act="open-house-style" onClick={() => setOpen(true)} /></Group>;
-  return <HouseStyleOpen all={all} off={off} onClose={() => setOpen(false)} />;
+  return <HouseStyleOpen all={all} onClose={() => setOpen(false)} />;
 }
 
-function HouseStyleOpen({ all, off, onClose }) {
+function HouseStyleOpen({ all, onClose }) {
   // The target: remembered on opening, Concrete while open, the remembered one put back on closing (P22-photos-target.js).
   const [targetBusy, setTargetBusy] = useState(null);
   useLayoutEffect(() => { const t = enterConcrete(); setTargetBusy(t.busy); return t.restore; }, []);
@@ -197,7 +199,7 @@ function HouseStyleOpen({ all, off, onClose }) {
   };
   const act = async (fn, ...a) => { setBusy(true); const r = await fn(...a); setBusy(false); if (!r.ok) setMsg(r.message); };
   const save = async () => { const r = await savePrompt(draft ?? cfg?.prompt ?? DEFAULT_PROMPT, model ?? cfg?.model ?? DEFAULT_MODEL); setMsg(r.ok ? "Saved." : r.message); if (r.ok) { setDraft(null); setModel(null); } };
-  const no = busy || off, chosen = model ?? cfg?.model ?? DEFAULT_MODEL;
+  const off = (job) => busy || no(job), chosen = model ?? cfg?.model ?? DEFAULT_MODEL;
   const square = { width: "100%", height: "auto", aspectRatio: "1 / 1", borderRadius: 8 };
   return (
     <>
@@ -205,26 +207,26 @@ function HouseStyleOpen({ all, off, onClose }) {
         <Row title="Close House Style" button data-act="close-house-style" onClick={onClose} />
       </Group>
       <Group header={`Reference Photos (${refs.length})`} footer={refs.length ? "The newest 6 are sent as the style." : "Tap Add Photos. The newest 6 are sent as the style."}>
-        <Row title="Add Photos" button disabled={no} data-act="add-style-refs" onClick={() => fileRef.current?.click()} />
-        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
+        <Row title="Add Photos" button disabled={off("housestyle.refs-add")} data-act="add-style-refs" onClick={gate("housestyle.refs-add", () => fileRef.current?.click())} />
+        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { if (no("housestyle.refs-add")) return; upload(e.target.files); e.target.value = ""; }} />
         {refs.length > 0 && <div style={thumbs}>{refs.map(([id, r]) => (
           <span key={id} style={{ display: "grid", gap: 2, justifyItems: "center" }}>
             <span className="nx-ph" style={square}><img src={r.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></span>
-            <IconButton icon="close" label="Delete reference" disabled={no} onClick={() => act(deleteRef, id, r)} />
+            <IconButton icon="close" label="Delete reference" disabled={off("housestyle.ref-delete")} onClick={gate("housestyle.ref-delete", () => act(deleteRef, id, r))} />
           </span>
         ))}</div>}
       </Group>
       <Group header="House-Style Prompt">
-        <TextArea label="Prompt" value={draft ?? cfg?.prompt ?? DEFAULT_PROMPT} onChange={setDraft} rows={6} maxRows={14} disabled={off} />
+        <TextArea label="Prompt" value={draft ?? cfg?.prompt ?? DEFAULT_PROMPT} onChange={setDraft} rows={6} maxRows={14} disabled={no("housestyle.prompt-save")} />
         <div style={{ padding: "8px var(--m-side)" }}>
           <Segmented label="Model" options={Object.entries(MODELS).map(([k, m]) => [k, `${m.label} · ${money(m.estimateUsd)}`])} value={chosen} onChange={setModel} />
         </div>
-        <Row title="Save" button disabled={no || (draft === null && model === null)} data-act="save-house-style" onClick={save} />
+        <Row title="Save" button disabled={off("housestyle.prompt-save") || (draft === null && model === null)} data-act="save-house-style" onClick={gate("housestyle.prompt-save", save)} />
       </Group>
       <Group header={`Generate Studio Photos · ≈ ${money(est)} per image`}
         footer={!products.length ? "No products are marked for Concrete yet (Product Admin → All products)." : null}>
         <Row title="Select All Without One" button onClick={() => setSel(new Set(products.filter((p) => !jobs[p.id] || jobs[p.id].status === STATUS.REJECTED || jobs[p.id].status === STATUS.FAILED).map((p) => p.id)))} />
-        <Row title={`Generate ${sel.size || ""}`.trim()} button disabled={!sel.size || no} data-act="house-style-generate" onClick={() => setConfirm({ pids: [...sel] })} />
+        <Row title={`Generate ${sel.size || ""}`.trim()} button disabled={!sel.size || off("housestyle.generate")} data-act="house-style-generate" onClick={gate("housestyle.generate", () => setConfirm({ pids: [...sel] }))} />
         {products.slice(0, 300).map((p) => {
           const j = jobs[p.id], busyRow = j && (j.status === STATUS.QUEUED || j.status === STATUS.RUNNING);
           return <CheckRow key={p.id} title={p.name || p.id} on={sel.has(p.id)} disabled={busyRow || !subjectUrls(p).length}
@@ -241,15 +243,15 @@ function HouseStyleOpen({ all, off, onClose }) {
               <span><span className="nx-ph" style={square}><img src={j.subjectUrl || p.photoUrl} alt="original" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span><span className="nx-t-fn nx-l2">Original</span></span>
               <span><span className="nx-ph" style={square}><img src={j.url} alt="generated" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span><span className="nx-t-fn nx-l2">House style</span></span>
             </div>
-            <Row title="Approve" button disabled={no || !!targetBusy} data-act="house-style-approve" onClick={() => act(approveImage, p.id, j, p)} />
-            <Row title="Regenerate" button disabled={no} data-act="house-style-regenerate" onClick={() => setConfirm({ pids: [p.id] })} />
-            <Row title="Reject" red disabled={no} data-act="house-style-reject" onClick={() => act(rejectImage, p.id, j.url)} />
+            <Row title="Approve" button disabled={off("housestyle.approve") || !!targetBusy} data-act="house-style-approve" onClick={gate("housestyle.approve", () => act(approveImage, p.id, j, p))} />
+            <Row title="Regenerate" button disabled={off("housestyle.generate")} data-act="house-style-regenerate" onClick={gate("housestyle.generate", () => setConfirm({ pids: [p.id] }))} />
+            <Row title="Reject" red disabled={off("housestyle.reject")} data-act="house-style-reject" onClick={gate("housestyle.reject", () => act(rejectImage, p.id, j.url))} />
           </Group>
         );
       })}
       <Alert open={!!confirm} title={confirm ? `Generate ${confirm.pids.length} image${confirm.pids.length === 1 ? "" : "s"}?` : ""}
         message={confirm ? `Estimated total ${money(est * confirm.pids.length)} (${money(est)} each, paid Gemini generation). Each image waits for your approval before it is used.` : ""}
-        buttons={[{ text: "Cancel", disabled: busy, onClick: () => setConfirm(null) }, { text: busy ? "Queuing…" : `Spend ≈ ${confirm ? money(est * confirm.pids.length) : ""}`, bold: true, disabled: no, onClick: () => runQueue(confirm.pids) }]} />
+        buttons={[{ text: "Cancel", disabled: busy, onClick: () => setConfirm(null) }, { text: busy ? "Queuing…" : `Spend ≈ ${confirm ? money(est * confirm.pids.length) : ""}`, bold: true, disabled: off("housestyle.generate"), onClick: gate("housestyle.generate", () => runQueue(confirm.pids)) }]} />
     </>
   );
 }

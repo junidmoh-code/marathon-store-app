@@ -7,7 +7,7 @@ import { UP_NEXT_PAGE } from "../../components/photoReplacement/PhotoReplacement
 import { Button, Group, Page, SkeletonRows, State, Warn, showToast } from "../kit";
 import { ProductPic } from "./shared";
 import { useReplace } from "../hosts/P22-photos.jsx";
-import { NOT_TESTED, live } from "./P22-photos-live";
+import { NOT_TESTED, anyOff, gate, mayWrite } from "./P22-photos-live";
 
 // How a line of text is put together (the old screen's when() and sizesText(), text only).
 const when = (ms) => { if (!ms) return null; try { return new Date(ms).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return null; } };
@@ -17,7 +17,7 @@ export function PhotoReplacement() {
   const E = useReplace();
   useEffect(() => { if (E?.flash) showToast({ icon: "check", text: E.flash.replace(/^✓ /, "") }, 1800); }, [E?.flash]);
   if (!E) return <Page title="Photo Replacement"><SkeletonRows n={4} photo={56} /></Page>;
-  const p = E.current, off = !live("products.photos.replace"), busy = !!E.busy;
+  const p = E.current, off = anyOff("replace.keep", "replace.photo"), busy = !!E.busy;
   const added = p && `Added by ${E.creatorName || (p.createdBy?.uid ? "a staff member" : "unknown")}${when(productCreatedAtMs(p)) ? ` · ${when(productCreatedAtMs(p))}` : ""}${E.photoByName ? ` · photo by ${E.photoByName}` : ""}`;
   const open = (r) => { E.targetRef.current = p.id; r.current?.click(); };
   return (
@@ -42,16 +42,16 @@ export function PhotoReplacement() {
             </div>
           </Group>
           <div style={{ display: "grid", gap: 10, padding: "0 var(--m-side) 8px" }}>
-            {E.canKeep && <Button kind="tint" data-act="keep" data-testid="pr-keep" disabled={busy || off} busy={E.busy === "keep"} onClick={E.onKeep}>Use This One</Button>}
-            <Button data-act="camera" data-testid="pr-camera" disabled={busy || off} busy={E.busy === "replace"} onClick={() => open(E.cameraRef)}>{E.canKeep ? "Replace" : E.reason === "no-photo" ? "Take Photo" : "Take New Photo"}</Button>
+            {E.canKeep && <Button kind="tint" data-act="keep" data-testid="pr-keep" disabled={busy || !mayWrite("replace.keep")} busy={E.busy === "keep"} onClick={gate("replace.keep", E.onKeep)}>Use This One</Button>}
+            <Button data-act="camera" data-testid="pr-camera" disabled={busy || !mayWrite("replace.photo")} busy={E.busy === "replace"} onClick={gate("replace.photo", () => open(E.cameraRef))}>{E.canKeep ? "Replace" : E.reason === "no-photo" ? "Take Photo" : "Take New Photo"}</Button>
             <div style={{ display: "grid", gap: 10 }}>
-              <Button kind="grey" data-act="library" data-testid="pr-library" disabled={busy || off} onClick={() => open(E.libraryRef)}>Choose from Library</Button>
+              <Button kind="grey" data-act="library" data-testid="pr-library" disabled={busy || !mayWrite("replace.photo")} onClick={gate("replace.photo", () => open(E.libraryRef))}>Choose from Library</Button>
               <Button kind="grey" data-act="skip" data-testid="pr-skip" disabled={busy || E.queue.length < 2} onClick={E.skip}>Skip for Now</Button>
             </div>
           </div>
           {/* capture="environment": the phone opens its back camera, as today. */}
-          <input ref={E.cameraRef} data-testid="pr-camera-input" type="file" accept="image/*" capture="environment" hidden onChange={E.onFile} />
-          <input ref={E.libraryRef} data-testid="pr-library-input" type="file" accept="image/*" hidden onChange={E.onFile} />
+          <input ref={E.cameraRef} data-testid="pr-camera-input" type="file" accept="image/*" capture="environment" hidden onChange={gate("replace.photo", E.onFile)} />
+          <input ref={E.libraryRef} data-testid="pr-library-input" type="file" accept="image/*" hidden onChange={gate("replace.photo", E.onFile)} />
         </>}
       {E.upNext.length > 0 && (
         <Group header={`Up Next · ${E.upNextTotal}`}>
