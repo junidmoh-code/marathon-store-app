@@ -13,7 +13,7 @@ import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { fetchLaybyItems, fetchProductPhoto } from "./laybyItems";
 
-const MUTED = "rgba(255,255,255,.634)";
+const MUTED = "#A7AFBD";
 export const LAYBY_PHOTO_PX = 112;
 
 function ShoeGlyph() {
@@ -39,7 +39,7 @@ function ItemRow({ item, liveProduct, onOpenPhoto }) {
   return (
     <div data-testid="layby-item" style={{ display:"flex", alignItems:"center", gap:12, minWidth:0 }}>
       <button type="button" onClick={open || undefined} disabled={!open} aria-label={open ? `Show ${item.name || "product"} photo full screen` : "No photo"}
-              style={{ width:LAYBY_PHOTO_PX, height:LAYBY_PHOTO_PX, flexShrink:0, padding:0, border:"1px solid rgba(255,255,255,.12)", borderRadius:12, overflow:"hidden",
+              style={{ width:LAYBY_PHOTO_PX, height:LAYBY_PHOTO_PX, flexShrink:0, padding:0, border:"1px solid rgba(255,255,255,.14)", borderRadius:14, overflow:"hidden",
                        background:"rgba(255,255,255,.92)", cursor: open ? "zoom-in" : "default", display:"flex", alignItems:"center", justifyContent:"center" }}>
         {product ? (
           <PrimaryPhoto product={product} productId={item.productId} size="thumb" alt={item.name || ""}
@@ -48,7 +48,7 @@ function ItemRow({ item, liveProduct, onOpenPhoto }) {
       </button>
       <div style={{ flex:1, minWidth:0 }}>
         <div style={{ fontSize:11, fontWeight:700, color:MUTED, letterSpacing:".12em", textTransform:"uppercase" }}>Size</div>
-        <div data-testid="layby-item-size" style={{ fontSize:30, fontWeight:900, color:"#fff", lineHeight:1.05 }}>{item.size || "—"}</div>
+        <div data-testid="layby-item-size" style={{ fontSize:30, fontWeight:900, color:"#fff", lineHeight:1.05, fontVariantNumeric:"tabular-nums" }}>{item.size || "—"}</div>
         <div style={{ fontSize:12.5, color:"rgba(255,255,255,.7)", marginTop:3, overflow:"hidden", textOverflow:"ellipsis", display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", wordBreak:"break-word" }}>
           {item.name || "—"}{item.qty > 1 ? ` ×${item.qty}` : ""}
         </div>
@@ -70,7 +70,7 @@ export default function LaybyItemPhotos({ saleId, productsById, onOpenPhoto }) {
   return (
     <div data-testid="layby-items" style={{ marginTop:12, display:"flex", flexDirection:"column", gap:10 }}>
       {items == null ? (
-        <div style={{ width:LAYBY_PHOTO_PX, height:LAYBY_PHOTO_PX, borderRadius:12, background:"rgba(255,255,255,.06)" }}/>
+        <div className="sg-skel" style={{ width:LAYBY_PHOTO_PX, height:LAYBY_PHOTO_PX, borderRadius:14 }}/>
       ) : items.map((it) => (
         <ItemRow key={it.lineId} item={it} liveProduct={(it.productId && productsById?.[it.productId]) || null} onOpenPhoto={onOpenPhoto}/>
       ))}

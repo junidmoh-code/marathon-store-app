@@ -31,6 +31,7 @@ import { lookupStyleClaim, matchLabelAlias, fetchProductFollowingMerge, resolveA
 import { normaliseStyleCode, formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { searchProducts } from "../../utils/productSearch";
 import { isMergedAway } from "../../utils/mergedProducts";
+import { T, sg } from "../../theme/tokens";
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 
@@ -180,23 +181,23 @@ export default function AssistantLabelFinder({ products, onFound, onClose }) {
   }, [products, query]);
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 900, background: "#04060A", overflowY: "auto",
+    <div className="sg-scrim" style={{ position: "fixed", inset: 0, zIndex: 900, background: T.elev1, overflowY: "auto",
                   fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "14px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0 10px" }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: "#FFD6AD" }}>Find by the tongue label</div>
+          <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.018em", color: T.label }}>Find by the tongue label</div>
           <button type="button" onClick={onClose}
-            style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.75)",
-                     borderRadius: 12, padding: "10px 18px", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✕ Close</button>
+            style={{ ...sg.quiet, flexShrink: 0, minHeight: 44,
+                     borderRadius: 999, padding: "10px 18px", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✕ Close</button>
         </div>
-        <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.646)", lineHeight: 1.5, marginBottom: 12 }}>
+        <div style={{ fontSize: 13, color: T.label3, lineHeight: 1.5, marginBottom: 16 }}>
           Fold the tongue forward and photograph the printed label <u>inside</u> it — the small one with the
           style number and sizes. Not the shop barcode sticker, not the box.
         </div>
         <TongueLabelReader big busy={busy} onCode={handleCode} onTokens={handleTokens} />
         {note && (
-          <div style={{ marginTop: 14, background: "rgba(251,191,36,.07)", border: "1px solid rgba(251,191,36,.25)",
-                        borderRadius: 12, padding: "11px 13px", fontSize: 13.5, color: "#FDE9B0", lineHeight: 1.5 }}>
+          <div style={{ marginTop: 16, background: "rgba(251,191,36,.08)", border: "1px solid rgba(251,191,36,.3)",
+                        borderRadius: 14, padding: "12px", fontSize: 13.5, color: "#FDE9B0", lineHeight: 1.5 }}>
             {note.text}
             {note.warn && <div style={{ fontSize: 12, marginTop: 6, color: "#FDE9B0" }}>{note.warn}</div>}
             {/* THE SHARED PICKER ROW (shared/CandidateCards) — photo first,
@@ -208,8 +209,8 @@ export default function AssistantLabelFinder({ products, onFound, onClose }) {
             </div>
             {!showAll && (
               <button type="button" onClick={() => setShowAll(true)}
-                style={{ width: "100%", minHeight: 46, marginTop: 10, fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-                         background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.75)", borderRadius: 12 }}>
+                style={{ width: "100%", minHeight: 46, marginTop: 10, fontSize: 13.5, cursor: "pointer", fontFamily: FONT,
+                         ...sg.quiet, borderRadius: 999 }}>
                 It's not one of these — show me everything
               </button>
             )}
@@ -225,8 +226,8 @@ export default function AssistantLabelFinder({ products, onFound, onClose }) {
                   </div>
                   {rest.length > allLimit && (
                     <button type="button" onClick={() => setAllLimit((n) => n + 40)}
-                      style={{ width: "100%", minHeight: 44, marginTop: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-                               background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.75)", borderRadius: 12 }}>Show more</button>
+                      style={{ width: "100%", minHeight: 44, marginTop: 8, fontSize: 13, cursor: "pointer", fontFamily: FONT,
+                               ...sg.quiet, borderRadius: 999 }}>Show more</button>
                   )}
                 </div>
               );
@@ -236,8 +237,8 @@ export default function AssistantLabelFinder({ products, onFound, onClose }) {
         {/* Free text sits BELOW the suggestions — the escape, not the design. */}
         <div style={{ marginTop: 16 }}>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="…or search by name"
-                 style={{ width: "100%", boxSizing: "border-box", minHeight: 50, fontSize: 15, borderRadius: 12, padding: "0 14px",
-                          background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#fff", fontFamily: FONT }} />
+                 style={{ width: "100%", boxSizing: "border-box", minHeight: 50, fontSize: 16, padding: "0 14px",
+                          ...sg.field, fontFamily: FONT }} />
           {searchRows.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
               <CandidateCards suggestions={searchRows} limit={searchRows.length} photoSize={64} cta="TAP" onPick={(p) => finish(p)} />

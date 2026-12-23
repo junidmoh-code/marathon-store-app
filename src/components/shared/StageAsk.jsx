@@ -146,10 +146,10 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
 
   return (
     <div data-testid="stage-ask" role="dialog" aria-modal="true" aria-label="Photo stages" onClick={() => onDone(null)} onKeyDown={onKeyDown}
-      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 90 }}>
-      <div ref={panel} tabIndex={-1} onClick={(e) => e.stopPropagation()} style={{ outline: "none", background: "#0D1016", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
+      className="sg-scrim" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.62)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 90 }}>
+      <div ref={panel} tabIndex={-1} onClick={(e) => e.stopPropagation()} className="sg-sheet" style={{ outline: "none", background: "#0A0C10", border: "1px solid rgba(255,255,255,.14)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "22px 22px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, flex: "0 0 auto" }}>Photo stages</div>
+          <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-0.02em", flex: "0 0 auto" }}>Photo stages</div>
           {name && <div style={{ fontSize: 12, color: DIM, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{name}</div>}
         </div>
         <div data-testid="stage-tiles" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 10, alignItems: "stretch" }}>
@@ -180,7 +180,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                       return (
                         <button key={l} type="button" data-testid={`stage-style-${l}`} aria-pressed={picked} disabled={blocked} onClick={() => setStyle(l)}
                           style={{ border: picked ? "none" : "1px solid rgba(255,255,255,.16)", borderRadius: 8, height: 30, fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: blocked ? "default" : "pointer",
-                            background: picked ? (l === "concrete" ? "#E5E5E5" : BLUE) : "transparent", color: blocked ? "rgba(255,255,255,.616)" : picked ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
+                            background: picked ? (l === "concrete" ? "#E5E5E5" : BLUE) : "transparent", color: blocked ? "rgba(255,255,255,.616)" : picked ? (l === "concrete" ? "#000" : "#160A00") : "#fff" }}>
                           {LOOK_LABEL[l]}
                         </button>
                       );
@@ -213,7 +213,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                 return (
                   <button key={m} type="button" data-testid={`stage-mode-${m}`} aria-pressed={picked} disabled={off} title={off ? "This key is not set" : undefined} onClick={() => change((c) => setMode(c, m))}
                     style={{ border: "none", padding: "0 12px", height: 30, fontSize: 12, fontWeight: 700, cursor: off ? "default" : "pointer",
-                      background: picked ? BLUE : "transparent", color: off ? "rgba(255,255,255,.616)" : "#fff" }}>
+                      background: picked ? BLUE : "transparent", color: off ? "rgba(255,255,255,.616)" : picked ? "#160A00" : "#fff" }}>
                     {m === MODE_TRIAL ? "Free key" : "Paid key"}
                   </button>
                 );
@@ -236,8 +236,8 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
           {count ? summary : "Tap a tile to turn it on"}
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-          <button type="button" data-testid="stage-cancel" onClick={() => onDone(null)} style={{ flex: "0 0 auto", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, padding: "0 16px", minHeight: 48, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
-          <button type="button" data-testid="stage-go" disabled={!canGo} onClick={go} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", fontSize: 16, fontWeight: 800, cursor: canGo ? "pointer" : "default", background: canGo ? BLUE : "rgba(255,255,255,.08)", color: canGo ? "#fff" : "rgba(255,255,255,.628)" }}>
+          <button type="button" data-testid="stage-cancel" onClick={() => onDone(null)} style={{ flex: "0 0 auto", background: "rgba(140,155,180,.12)", color: "#fff", border: "1px solid rgba(160,175,200,.16)", borderRadius: 14, padding: "0 16px", minHeight: 48, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+          <button type="button" data-testid="stage-go" disabled={!canGo} onClick={go} style={{ flex: 1, minHeight: 48, borderRadius: 14, border: "none", fontSize: 16, fontWeight: 800, cursor: canGo ? "pointer" : "default", background: canGo ? BLUE : "rgba(255,255,255,.08)", color: canGo ? "#160A00" : "rgba(255,255,255,.628)" }}>
             {waiting ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : "Generate"}
           </button>
         </div>

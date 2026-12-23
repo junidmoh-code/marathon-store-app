@@ -62,7 +62,7 @@ function ProductRow({ product, onOpen }) {
         <div className="sl-rname">{product.name}</div>
         <div className="sl-rmeta">{num ? `#${num} · ` : ""}{priceText(product)}</div>
       </div>
-      <span style={{ color: "rgba(255,255,255,.646)", display: "flex" }}><ChevronRight /></span>
+      <span style={{ color: "#A7AFBD", display: "flex" }}><ChevronRight /></span>
     </button>
   );
 }

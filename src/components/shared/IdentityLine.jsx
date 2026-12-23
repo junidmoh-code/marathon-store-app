@@ -63,8 +63,8 @@ function Chip({ text, label, tone = "code", disabled }) {
   const timer = useRef(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const tones = {
-    code:  { bg: "rgba(232,115,10,.14)", border: "1px solid rgba(232,115,10,.42)", color: "#F0F2F7" },
-    alias: { bg: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.72)" },
+    code:  { bg: "rgba(140,155,180,.22)", border: "1px solid rgba(255,255,255,.18)", color: "#FFFFFF" },
+    alias: { bg: "rgba(140,155,180,.12)", border: "1px solid rgba(160,175,200,.16)", color: "rgba(240,242,247,.72)" },
   };
   const t = tones[tone] || tones.code;
   return (
@@ -76,7 +76,7 @@ function Chip({ text, label, tone = "code", disabled }) {
         timer.current = setTimeout(() => { timer.current = null; setState(null); }, 1400);
       }}
       title={`Tap to copy ${text}`}
-      style={{ fontSize: 12.5, fontWeight: 800, padding: "0 12px", borderRadius: 9,
+      style={{ fontSize: 12.5, fontWeight: 800, padding: "0 14px", borderRadius: 999, fontVariantNumeric: "tabular-nums",
                minHeight: 44, fontFamily: "inherit", cursor: disabled ? "default" : "pointer",
                letterSpacing: ".02em", maxWidth: "100%", overflow: "hidden",
                textOverflow: "ellipsis", whiteSpace: "nowrap",

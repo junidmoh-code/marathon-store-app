@@ -29,7 +29,7 @@ export function NewRowsBar({ count, onShow, style = null, testid = "new-rows-bar
         position: "fixed", bottom: "calc(env(safe-area-inset-bottom, 0px) + 90px)", left: "50%", transform: "translateX(-50%)",
         zIndex: 70, minHeight: 40, padding: "0 18px", borderRadius: 999, border: "1px solid rgba(232,115,10,.6)",
         background: "rgba(26,30,39,.96)", color: "#F0F2F7", fontFamily: FONT, fontWeight: 700, fontSize: 13,
-        boxShadow: "0 6px 20px rgba(0,0,0,.5)", cursor: "pointer", whiteSpace: "nowrap",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,.1), 0 10px 30px rgba(0,0,0,.6)", cursor: "pointer", whiteSpace: "nowrap",
         ...(style || {}),
       }}>
       {count} new, tap to show
