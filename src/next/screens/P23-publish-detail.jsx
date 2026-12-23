@@ -4,7 +4,7 @@
 // uploads and edits (useMediaStripEngine) are the old code, lifted word for word. The node and the
 // fold-back of every committed write (applyWrite) come from the list's engine in the host, as today.
 // The writes named here are the same calls with the same arguments the old page's buttons make.
-import React from "react";
+import React, { useEffect } from "react";
 import { OFFERED_CONDITIONS, pendingProposal, proposalApplyBlocker } from "../../components/shopify/shopifyPublishCore";
 import { applyNameProposal, dismissNameProposal, setCondition, setDesiredState, setRrpDiscount } from "../../components/shopify/shopifyPublishStore";
 import { publicFacts, useShopifyProductPageEngine } from "../../components/shopify/ShopifyProductPage.engine.jsx";
@@ -46,6 +46,10 @@ function Product({ V, p, node, onBack }) {
   const P = useShopifyProductPageEngine({ product: p, node, onBack, onChanged: V.applyWrite });
   const M = useMediaStripEngine({ product: p, node, onChanged: V.applyWrite });
   const done = (res) => V.applyWrite(p.id, res.node);
+  // Any write or upload of this page on its way holds the engine on a tab switch (hosts/P23-publish.jsx).
+  const writing = !!(P.busy || M.busy || M.uploading), holdPage = V.holdPage;
+  useEffect(() => { holdPage?.(p.id, writing); }, [holdPage, p.id, writing]);
+  useEffect(() => () => holdPage?.(p.id, false), [holdPage, p.id]);
   const proposal = pendingProposal(node), gate = proposal ? proposalApplyBlocker(node) : null, conf = Number(proposal?.identity?.confidence);
   const facts = P.confirming ? publicFacts(p, node, P.dialogName) : null;
   const sel = M.selected, i = M.i, isVideo = sel?.type === "video";

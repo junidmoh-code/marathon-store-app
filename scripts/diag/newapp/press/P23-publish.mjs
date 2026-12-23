@@ -5,7 +5,7 @@ const open = (p) => p.tap(".nx-item__tap");
 export const screens = [
   { name: "publish-list", ...pub, steps: [
     { name: "live products", do: (p) => p.say("Live", { in: '[aria-label="Which products"]' }), may: ".nx-item" },
-    { name: "awaiting again, then a department", do: async (p) => { await p.say("Awaiting Review", { in: '[aria-label="Which products"]' }); await p.tap('[aria-label="Department"] .nx-cap', 1); }, may: ".nx-item" },
+    { name: "awaiting again, then a department", do: async (p) => { await p.say("Awaiting Review", { in: '[aria-label="Which products"]' }); await p.tap("[data-act=dept]", 1); }, may: ".nx-item" },
     { name: "select all shown: the batch bar appears", do: (p) => p.tap("[data-act=select-all]") },
     { name: "the going-live list opens", do: (p) => p.tap("[data-act=batch]") },
   ] },

@@ -128,19 +128,21 @@ export function PublishList() {
   if (!V || !T) return <Page title="Online Shop" under={under}><SkeletonRows n={8} photo={56} /></Page>;
 
   const awaiting = V.filter === "awaiting";
+  // Today's department and shelf chips, one tap each. No kit part draws a wrapping chip row (named for
+  // S145-REDESIGN), so they are kit rows with a tick: the same one tap, 44px, nothing sideways.
   const chips = awaiting && V.catalogueTops && V.catalogueTops.length > 0 && (
-    <div style={{ display: "grid", gap: 10, padding: "0 var(--m-side) 8px" }}>
-      <div role="group" aria-label="Department" style={{ display: "flex", gap: 8, overflowX: "auto", scrollbarWidth: "none", padding: "8px 2px" }}>
-        <button type="button" className={`nx-cap ${V.catTop === "all" ? "" : "nx-cap--grey"}`} aria-pressed={V.catTop === "all"} onClick={() => V.pickTop("all")}>All Departments</button>
-        {V.catalogueTops.map(([top, n]) => <button type="button" key={top} className={`nx-cap ${V.catTop === top ? "" : "nx-cap--grey"}`} aria-pressed={V.catTop === top} onClick={() => V.pickTop(top)}>{top} <span className="nx-num" style={{ opacity: 0.65 }}>{n}</span></button>)}
-      </div>
+    <>
+      <Group header="Department">
+        <Row title="All Departments" check={V.catTop === "all"} aria-pressed={V.catTop === "all"} data-act="dept" onClick={() => V.pickTop("all")} />
+        {V.catalogueTops.map(([top, n]) => <Row key={top} title={top} count={n} check={V.catTop === top} aria-pressed={V.catTop === top} data-act="dept" onClick={() => V.pickTop(top)} />)}
+      </Group>
       {V.catalogueSubs && V.catalogueSubs.length > 1 && (
-        <div role="group" aria-label="Shelf" style={{ display: "flex", gap: 8, overflowX: "auto", scrollbarWidth: "none", padding: "8px 2px" }}>
-          <button type="button" className={`nx-cap ${V.catSub === "all" ? "" : "nx-cap--grey"}`} aria-pressed={V.catSub === "all"} onClick={() => V.setCatSub("all")}>All {V.catTop.toLowerCase()}</button>
-          {V.catalogueSubs.map(([sub, n]) => <button type="button" key={sub} className={`nx-cap ${V.catSub === sub ? "" : "nx-cap--grey"}`} aria-pressed={V.catSub === sub} onClick={() => V.setCatSub(sub)}>{sub} <span className="nx-num" style={{ opacity: 0.65 }}>{n}</span></button>)}
-        </div>
+        <Group header="Shelf">
+          <Row title={`All ${V.catTop.toLowerCase()}`} check={V.catSub === "all"} aria-pressed={V.catSub === "all"} data-act="shelf" onClick={() => V.setCatSub("all")} />
+          {V.catalogueSubs.map(([sub, n]) => <Row key={sub} title={sub} count={n} check={V.catSub === sub} aria-pressed={V.catSub === sub} data-act="shelf" onClick={() => V.setCatSub(sub)} />)}
+        </Group>
       )}
-    </div>
+    </>
   );
   const loading = !V.loadError && (!V.keys || !V.pipeline);
   const list = V.fullList;

@@ -15,7 +15,7 @@ vi.mock("firebase/storage", () => ({ ref: () => ({}), uploadBytes: async () => (
 vi.mock("firebase/functions", () => ({ httpsCallable: (_f, name) => async (payload) => { S.paid.push([name, payload]); throw new Error("never call the server in a test"); } }));
 vi.mock("../../components/PermissionsContext", () => ({ usePermissions: () => ({ hasPermission: (k) => S.perms.has(k), isSuperAdmin: false }) }));
 vi.mock("../../components/shopify/shopifyPublishStore", () => {
-  const w = (name, make) => async (pid, node, ...rest) => { S.calls.push([name, pid, ...rest]); return { ok: true, node: make(node || {}, ...rest) }; };
+  const w = (name, make) => async (pid, node, ...rest) => { S.calls.push([name, pid, ...rest]); if (S.gate) await S.gate; return { ok: true, node: make(node || {}, ...rest) }; };
   return {
     APP_STORAGE_PREFIX: "https://example.test/",
     loadPublishKeys: async () => S.keys,
@@ -95,7 +95,7 @@ const press = async (n) => { await act(async () => { await n.props.onClick(); })
 const settle = async () => { for (let i = 0; i < 6; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 const mounted = [];
 async function render(el) { let t; await act(async () => { t = TestRenderer.create(el); }); mounted.push(t); await settle(); return t; }
-const App = ({ children }) => <><PublishHost app={{ products: PRODUCTS }} onExit={() => {}} onHeld={() => {}} />{children}</>;
+const App = ({ children }) => <><PublishHost app={{ products: PRODUCTS }} onExit={() => {}} onHeld={(on) => S.held.push(on)} />{children}</>;
 
 const loc = { hash: "" };
 beforeEach(() => {
@@ -104,7 +104,7 @@ beforeEach(() => {
   vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {}, location: loc, history: { back() {} }, scrollY: 0, scrollTo() {}, open: vi.fn() });
   vi.stubGlobal("sessionStorage", { getItem: () => null, setItem() {} });
   vi.stubGlobal("requestAnimationFrame", (f) => f());
-  Object.assign(S, { calls: [], keys: ["p1", "p2", "p4"], pipeline: { p4: LIVE }, bodies: { p1: AWAIT("Runner Grey Sneaker"), p2: AWAIT("Court White Sneaker", { condition: EXC }) }, hidden: new Set(), perms: new Set(), nav: [], old: [], paid: [] });
+  Object.assign(S, { calls: [], keys: ["p1", "p2", "p4"], pipeline: { p4: LIVE }, bodies: { p1: AWAIT("Runner Grey Sneaker"), p2: AWAIT("Court White Sneaker", { condition: EXC }) }, hidden: new Set(), perms: new Set(), nav: [], old: [], paid: [], held: [], gate: null });
 });
 afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); }); vi.unstubAllGlobals(); expect(S.paid).toEqual([]); });
 
@@ -240,5 +240,19 @@ describe("the same-writes gate", () => {
     await act(async () => { find(t, (p) => p["data-testid"] === "listing-name")[0].props.onKeyDown({ key: "Enter", target: { value: "Runner Grey Trainer" } }); });
     await settle();
     expect(S.calls.filter((c) => !c[0].startsWith("load"))).toEqual([]);
+  });
+});
+
+describe("a write on its way holds the engine", () => {
+  it("a product page's write holds the host until it lands, then lets go", async () => {
+    const t = await render(<App><PublishDetail pid="p4" /></App>);
+    expect(S.held.at(-1)).toBe(false);
+    let land; S.gate = new Promise((r) => { land = r; });
+    await act(async () => { byAct(t, "rrp-70")[0].props.onClick(); });   // a tap, not waiting for the write
+    await settle();
+    expect(S.calls.filter((c) => c[0] === "setRrpDiscount")).toHaveLength(1);
+    expect(S.held.at(-1)).toBe(true);                       // in flight: a tab switch keeps the engine
+    await act(async () => { land(); }); await settle();
+    expect(S.held.at(-1)).toBe(false);                      // landed: let go
   });
 });
