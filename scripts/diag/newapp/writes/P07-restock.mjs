@@ -25,6 +25,10 @@ export const jobs = [
     old: async (p) => { await p.say("Fulfil"); await p.say("Hub 3"); await p.say("Transfer & Fulfil"); await p.wait(4000); },
     new: async (p) => { await openRestock(p); await p.tap("[data-act=from-hub3]"); await p.tap("[data-act=transfer]"); await p.wait(4000); } },
 
+  { ...src, as: "super", name: "Fulfil a request as the owner (super)",
+    old: async (p) => { await p.say("Fulfil"); await p.say("Central"); await p.say("Transfer & Fulfil"); await p.wait(4000); },
+    new: async (p) => { await openRestock(p); await p.tap("[data-act=from-central]"); await p.tap("[data-act=transfer]"); await p.wait(4000); } },
+
   { ...src, name: "Out of Stock on a request",
     old: async (p) => { await p.say("Out of Stock"); await p.wait(3000); },
     new: async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock']"); await lineNew("out")(p); await p.wait(3000); } },

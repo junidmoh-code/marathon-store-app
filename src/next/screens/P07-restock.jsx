@@ -27,9 +27,9 @@ const HISTORY = "refillhistory";
 
 // NOT TESTED YET (ALL-OUT rule, 23 Dec): a button that writes goes live only after its same-writes test and the
 // review pass. Until then every writing button here is switched off with "Not tested yet" beside it. They are on
-// only in a test build on made-up data: its fake database (scripts/diag/signal-studio/database.js) sets window.__qa,
-// which the preview, on the shop's live data, never has. When both have passed, the lead turns this into `true`.
-export const writesOn = () => typeof window !== "undefined" && !!window.__qa;
+// only in the QA build on made-up data: its vite config (scripts/diag/signal-studio/vite.config.mjs) sets the build
+// version to "qa.0" at build time, which no page or devtools can change. When both have passed, the lead turns this into `true`.
+export const writesOn = () => typeof __BUILD_VERSION__ !== "undefined" && __BUILD_VERSION__ === "qa.0"; // eslint-disable-line no-undef
 const NotYet = () => <span className="nx-t-fn nx-l3" data-testid="not-tested">Not tested yet</span>;
 
 /** The count beside a tab, as today's Source tab bar works it out. */
@@ -136,7 +136,7 @@ function QueueBody({ S, Q }) {
             <Row title={g.productName} icon={undefined} right={<Age fromMs={g.oldestMs} now={Q.now} />} />
             {g.rows.map((row) => (
               <Row key={row.rowKey} title={`Size ${formatSize(row.size)} ×${row.qty || 1}`} sub={`Raised ${fmtSaDateTime(row.createdAt)}${row.webRef ? ` · Website ${row.webRef}` : ""}`}
-                right={Q.canRelease(row) ? <button type="button" className="nx-cap nx-cap--tint nx-live" disabled={Q.releasingId !== null || !writesOn()} onClick={() => Q.releaseNow(row)} data-act="release">{Q.releasingId === row.id ? "Releasing…" : "Release Now"}</button> : null} />
+                right={Q.canRelease(row) ? <><NotYet /><button type="button" className="nx-cap nx-cap--tint nx-live" disabled onClick={() => Q.releaseNow(row)} data-act="release">{Q.releasingId === row.id ? "Releasing…" : "Release Now"}</button></> : null} />
             ))}
           </Group>
         ))}

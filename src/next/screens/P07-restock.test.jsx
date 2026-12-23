@@ -93,8 +93,8 @@ describe("Restock screen", () => {
     expect(text(r)).toContain("not tested yet");
   });
 
-  it("writing buttons work in a made-up build", () => {
-    window.__qa = {};
+  it("writing buttons work in the QA build (made-up data)", () => {
+    vi.stubGlobal("__BUILD_VERSION__", "qa.0");
     const r = draw();
     expect(act_(r, "out").props.disabled).toBe(false);
     act(() => { act_(r, "out").props.onClick(); });
