@@ -32,12 +32,12 @@ export function ShipmentRow() {
   return <NavRow to="stock.shipment" icon="truck" title="Shipment Release" sub={sub} {...{ [s?.late > 0 ? "badge" : "count"]: s?.n || undefined }} />;
 }
 
-// Adjust is the second half of the Set Quantity screen (package P08-transfer), which remembers the half in its host file.
+// Adjust is the second half of the Set Quantity screen (package P08-transfer): the half travels in the screen's params.
 const P08 = import.meta.glob("../hosts/P08-transfer.jsx");
 export async function openAdjust(nav, files = P08) {
   const { SCREEN_COMPONENTS } = await import("./index");   // asked for on the tap: the list of screens itself imports this file
   const load = SCREEN_COMPONENTS["stock.setqty"] && Object.values(files)[0];
-  if (load) { try { (await load()).setStockMode("adjust"); } catch { /* the screen says it itself when it cannot be fetched */ } nav.push("stock.setqty"); return; }
+  if (load) { if (typeof document === "undefined" || document.querySelector(".nx-tabpane[data-on] [data-act=adjust]")) nav.push("stock.setqty", { half: "adjust" }); return; }   // the half in the params, and only if this tab is still in front
   if (!mayLeave()) return;   // the cart is only in this app: asked again now, after the wait above
   try { localStorage.setItem("marathon_role", "stock"); localStorage.setItem(tabKey("stock"), "adjust"); } catch { /* no storage: it opens on its home */ }
   window.location.assign(oldAppPath());

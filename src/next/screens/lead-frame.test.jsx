@@ -75,11 +75,11 @@ describe("Adjust and the sync line (C160, C161)", () => {
   });
   it("stays on with a cart once Set Quantity is drawn here: then nothing is left behind", async () => {
     h.screens["stock.setqty"] = () => null; h.drawnShop = h.shop = CART; const t = await draw(<AdjustRow />); expect(t.root.findByType("button").props.disabled).toBe(false); expect(words(t)).not.toContain("current app");
-    const push = vi.fn(); await openAdjust({ push }, { a: async () => ({ setStockMode() {} }) }); expect(push).toHaveBeenCalledWith("stock.setqty");
+    const push = vi.fn(); await openAdjust({ push }, { a: async () => ({ setStockMode() {} }) }); expect(push).toHaveBeenCalledWith("stock.setqty", { half: "adjust" });
   });
   it("then opens that screen on its Adjust half, also when its file has to be asked for again", async () => {
     h.screens["stock.setqty"] = () => null; const push = vi.fn(), setStockMode = vi.fn(); await openAdjust({ push }, { a: async () => ({ setStockMode }) });
-    expect(setStockMode).toHaveBeenCalledWith("adjust"); expect(push).toHaveBeenCalledWith("stock.setqty"); expect(window.location.assign).not.toHaveBeenCalled();
+    expect(setStockMode).not.toHaveBeenCalled(); expect(push).toHaveBeenCalledWith("stock.setqty", { half: "adjust" }); expect(window.location.assign).not.toHaveBeenCalled();
     await openAdjust({ push }, { a: async () => { throw new Error("no line"); } }); expect(push).toHaveBeenCalledTimes(2);
   });
   it("says today's words, only to someone with today's Stock screen", async () => {
