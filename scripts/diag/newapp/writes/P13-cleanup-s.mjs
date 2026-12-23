@@ -11,6 +11,8 @@ const plant = (p, groups) => p.evaluate((groups) => {
 }, groups);
 const pairsOf = (p, n) => p.evaluate((n) => { const ids = Object.keys(window.__qa.get("products") || {}).sort(); return Array.from({ length: n }, (_, i) => [ids[i * 2], ids[i * 2 + 1]]); }, n);
 const O = { open: async (p) => { await p.say("Review duplicates →"); await p.wait(800); }, merge: async (p) => { await p.say("MERGE — one product remains"); await p.say("Done"); } };
+/** A device last in Hub Count opens on Hub Clean-up by itself; if not, it is reached through Duplicates (the Stock home has no row for it yet). */
+const cleanup = async (p) => { if (await p.at("Hub Clean-up")) return; await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.tap("[data-to='stock.cleanup']"); };
 const N = {
   open: async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.type('input[placeholder="Search stock and jobs"]', "Possible Dup"); await p.tap("[data-to='stock.duplicates.review']"); await p.wait(800); },
   merge: async (p) => { await p.tap("[data-act=merge]"); await p.say("Done"); },
@@ -35,7 +37,7 @@ const H = {
   size: async (p) => { await sayUnder(p, "WHICH SIZE ARE YOU COUNTING?"); await p.sees("Expect on this shelf"); },
 };
 const J = {
-  open: async (p, tab) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.cleanup']"); await p.tap("[data-act=hub]"); await p.wait(1200); if (tab) { await p.say(tab, { in: ".nx-seg" }); await p.wait(1500); } },
+  open: async (p, tab) => { await cleanup(p); await p.tap("[data-act=hub]"); await p.wait(1200); if (tab) { await p.say(tab, { in: ".nx-seg" }); await p.wait(1500); } },
   find: async (p, name, tab) => { await p.type(tab === "Count" ? 'input[placeholder="Or search by name"]' : 'input[placeholder="Search the catalogue by name"]', name); await p.tap("[data-act=hit]"); await p.wait(800); },
   size: async (p) => { await p.tap(".nx-sz"); await p.sees("Expect on this shelf"); },
 };
