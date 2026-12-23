@@ -18,7 +18,7 @@ const O = {
     await p.say("Search existing products"); await p.say("This shoe has no style code at all"); await p.say("Add without a style code");
   },
   size: (p, s) => p.say(s),
-  qty: (p, s, n) => p.type(s === "_" ? 'input[aria-label="Quantity received, size Quantity"]' : `input[aria-label="Quantity received, size ${s}"]`, n),
+  qty: (p, s, n) => p.type(s === "_" ? 'input[aria-label="Quantity received"]' : `input[aria-label="Quantity received, size ${s}"]`, n),
   receive: async (p, id) => { const all = await p.$$("select"); await all[all.length - 1].select(id); },
   autoBarcode: (p) => p.say("Barcode unreadable — generate a shop barcode instead"),
   pickDuplicate: (p, name) => p.say(name, { in: "[role=button]" }),
