@@ -32,6 +32,15 @@ export const jobs = [
   { ...shop, name: "re-tag list: the alert for a shop, tapped on the order screen, then another shop",
     old: async (p) => { await alert(p, "#bf-sale-list/marathon-pe"); await p.sees("re-tag list"); await p.say("Trophy"); },
     new: async (p) => { await alert(p, "#bf-sale-list/marathon-pe"); await p.sees("Sale Re-tag List"); await p.say("Trophy", { in: ".nx-seg" }); } },
+  // Opened COLD from the alert's address, in both apps, without opening Order first.
+  // Agreed by S145-REDESIGN 24 Dec: ShopHost starts on the Shop tab (src/next/App.jsx:106), so the new app also makes the
+  // Order screen's own reads and its display-slot repair (engine/assistant.jsx:488-527); final report names it.
+  // Only these paths and these writes are excused: anything else still fails, and so does the job when they are gone.
+  { ...shop, name: "re-tag list: opened cold from the alert for a shop", hash: "#bf-sale-list/marathon-pe",
+    expected: { why: "agreed by S145-REDESIGN 24 Dec: ShopHost starts on the Shop tab; final report names it",
+      differences: /^ADDED +tx settings\/displaySlots\/marathon-pe\/p\d+ /, reads: ["locations", "stock/hub1", "stock/hub2", "stock/__off__", "settings/displaySlots", "settings/displaySent", "customers", "config/assistantView",
+        "settings/displayRows_meta/openRequests/marathon-pe", "settings/displayRows_meta/openRequests/division_2", "settings/displaySellDaily/2026-12-23", "insights_rollup/popularSneakers/items"] },
+    old: (p) => p.sees("re-tag list"), new: (p) => p.sees("Sale Re-tag List") },
   { ...shop, name: "re-tag list: its address with no shop, tapped on the order screen",
     old: async (p) => { await alert(p, "#bf-sale-list"); await p.sees("re-tag list"); },
     new: async (p) => { await alert(p, "#bf-sale-list"); await p.sees("Sale Re-tag List"); } },
