@@ -15,6 +15,9 @@ const product = (r, d, id, n, rec, stock = {}) => {
   for (const [loc, qty] of Object.entries(stock)) (r.stock[loc] ||= {})[id] = Object.fromEntries(r.products[id].sizes.map((s) => [d.enc(s), { qty }]));
 };
 
+/** One more post for the made-up queue, newer than every one seed.js has. */
+const post = (d, n, more) => ({ kind: "single", status: "draft", media: [{ url: d.PRODUCTS[n].photoUrl, type: "image" }], products: [{ id: d.PRODUCTS[n].id, name: d.PRODUCTS[n].name }], platforms: { instagram: true, facebook: true, tiktok: false }, scheduledAt: d.NOW + 6 * d.HOUR, createdAt: d.NOW + n * 1000, updatedAt: d.NOW + n * 1000, ...more });
+
 export const DATA = {
   // Categories (P21) and Share Out (P20): one product with no category at all, two with none of the new ones, one legacy
   // sneaker without a key. qa-loose-1 has stock at Central only, enough for every shop.
@@ -24,6 +27,16 @@ export const DATA = {
     product(r, d, "qa-loose-3", 3, { name: "Made Up Loose Bag Plain", category: "Accessories", subcategory: "Bags", productType: "clothing", sizes: ["_"] });
     product(r, d, "qa-loose-4", 4, { name: "Made Up Loose Runner Plain", category: "Footwear", subcategory: "Sneakers", productType: "sneaker", sizes: ["7", "8"], hubs: ["hub1"] });
   },
+  // Social (P28), newest in their lists: a send the platform never confirmed (scripts/social/publish.mjs holds it as failed, needsCheck),
+  // a reel with its story twin (functions/lib/social-twin.cjs), a damaged record whose caption is no text, and 30 more style references.
+  "social-unsure": (r, d) => { r.social_posts["qa-post-unsure"] = post(d, 1, { status: "failed", needsCheck: true, caption: "Made-up unsure post in store.", results: { instagram: { state: "sending", attempts: 1, at: d.NOW - d.HOUR }, facebook: { state: "ok", attempts: 1, at: d.NOW - d.HOUR } } }); },
+  "social-twins": (r, d) => { r.social_posts["qa-post-reel"] = post(d, 2, { format: "reel", caption: "Made-up reel in store." }); r.social_posts["qa-post-story"] = post(d, 2, { format: "story", caption: "Made-up reel in store.", twinOf: "qa-post-reel", videoFrom: "qa-post-reel" }); },
+  "social-broken": (r, d) => { r.social_posts["qa-post-broken"] = post(d, 3, { caption: { text: "not a text" } }); },
+  "styles-many": (r, d) => { for (let i = 0; i < 30; i++) r.social_style_refs[`qa-ref-more-${i}`] = { type: "image", url: d.PRODUCTS[i].photoUrl, note: "", tags: ["studio"], enabled: true, addedAt: d.NOW - (10 + i) * d.DAY }; },
+  // Network (P30): the two division names are not registered yet. Offline copies: two rejects from a phone that is not in the list
+  // (src/device/deviceRejects.js: device_rejects/{South African day}/{device}/{key}).
+  "network-bare": (r) => { delete r.network.sections; },
+  "phone-unlisted": (r, d) => { const day = new Date(d.NOW + 2 * d.HOUR).toISOString().slice(0, 10); ((r.device_rejects ||= {})[day] ||= {})["qa-phone-x"] = Object.fromEntries([1, 2].map((n) => [`qa-reject-${n}`, { at: d.NOW - n * d.HOUR / 2, uid: "qa-u4", kind: "sold", ref: null, hub: "hub1", pid: d.SHOES[0].id, size: "7" }])); },
   // Concrete (P05): two asks to Hub 2, for shoes it holds.
   "hub2-concrete": (r, d) => Object.assign(r.refill_engine.pineDesigner.open, Object.fromEntries([[0, "4", 2], [6, "5", 1]].map(([i, size, qty], n) => [`qa-pd2-${n}`,
     { productId: d.SHOES[i].id, size, qty, source: "hub2", hub: "hub2", requestingLocation: "hub3", status: "open", createdAt: new Date(d.NOW - (3 - n) * d.HOUR).toISOString() }]))),
