@@ -1,0 +1,4 @@
+[
+ { "component": "MissingPricesTab", "hook": "useMissingPricesEngine", "file": "missingPrices.jsx", "last": "undoLastBatch", "what": "products with no price, setting them in a batch, and undoing the last batch" },
+ { "component": "AdminReviewCategoriesTab", "hook": "useCategoryReviewEngine", "file": "categoryReview.jsx", "last": "doUndo", "what": "suggested categories to approve or reject, and undo" }
+]
