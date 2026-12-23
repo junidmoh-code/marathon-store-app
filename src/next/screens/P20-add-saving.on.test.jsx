@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ drafts: [], retryNow: null, A: null }));
 vi.mock("../writes", () => ({ MADE_UP: true, writeSwitch: () => () => true }));
-vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A }));
+vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A, useSaveIssues: () => null }));
 vi.mock("../nav", () => ({ useNav: () => ({ tab: "stock", stacks: {}, push: vi.fn(), pop: vi.fn() }), useScreen: () => ({ id: 1, top: true }) }));
 vi.mock("../registry", () => ({ SCREENS: {} }));
 vi.mock("../../createProduct/outboxBrowser", () => ({ useSavingProducts: () => m.drafts, outbox: { retryNow: (...a) => m.retryNow(...a), dismiss: vi.fn() }, startProductOutbox: () => {} }));
