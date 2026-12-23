@@ -281,11 +281,11 @@ function Checkout({ S }) {
           <span className="nx-size">{item.size ? <>{kidsBothLabel(item.size, item.product) ?? item.size}</> : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
           <IconButton icon="clear" size={20} label={`Remove ${item.product.name}`} style={{ color: "var(--m-l3)" }} onClick={() => S.removeFromCart(idx)} /></div>)}
       </div></div>
+      <div className="nx-group"><div className="nx-group__b"><Row title="Send Marathon Club Deals" sub="The customer wants to receive them" right={<Switch label="Customer wants to receive Marathon Club deals" on={S.marketingOptIn} onChange={S.setMarketingOptIn} />} /></div></div>
       <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
         <Field S={S} mode="name" label="Name" value={S.customerName} open={S.nameDropdownOpen} setOpen={S.setNameDropdownOpen} onText={S.setCustomerName} placeholder="Required" autoCapitalize="words" />
         <Field S={S} mode="phone" label="Phone" value={S.customerPhone} open={S.phoneDropdownOpen} setOpen={S.setPhoneDropdownOpen} onText={(v) => S.setCustomerPhone(v.replace(/\D/g, "").slice(0, 10))} placeholder="0712345678" inputMode="numeric" maxLength={10} />
       </div><div className="nx-group__f nx-t-fn" style={{ minHeight: 42 }}>{S.customerPhone && !phoneOk ? <span className="nx-red">Enter a 10-digit number starting with 0 (e.g. 0712345678).</span> : null}</div></div>
-      <div className="nx-group"><div className="nx-group__b"><Row title="Send Marathon Club Deals" sub="The customer wants to receive them" right={<Switch label="Customer wants to receive Marathon Club deals" on={S.marketingOptIn} onChange={S.setMarketingOptIn} />} /></div></div>
     </Sheet>
   );
 }
