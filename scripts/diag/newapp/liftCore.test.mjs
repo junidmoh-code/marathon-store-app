@@ -78,6 +78,19 @@ describe("the lifter: handlers inside the drawing, effects, a default that calls
     no("return <i />;", "tap", /there is no const tap/);
     no("const tap = () => this.x; return <i onClick={tap} />;", "tap", /uses this/);
   });
+  it("refuses a handler in a function that can run early, a value of another case, import.meta", () => {
+    const hit = { prop: "onClick", has: "HIT" }, no = (inside, words) => expect(() => inner(inside, hit)).toThrow(words);
+    no('const el = draw(); const x = 1; function draw() { return <a onClick={() => go(x + "HIT")} />; } return el;', /lies in function draw, which could run before "x"/);
+    no('switch (id) { case 1: const x = 1; return null; default: return <a onClick={() => go(x + "HIT")} />; }', /"x" of another case/);
+    no('return <a onClick={function () { return import.meta.url + "HIT"; }} />;', /import\.meta/);
+    no('return <a onClick={() => { function q() { return import.meta.url; } go(q() + "HIT"); }} />;', /import\.meta/);
+    expect(inner('function draw(x) { return <a onClick={() => go(x + "HIT")} />; } return draw(id);', hit).engine).toContain("makeTap({ go, x })");
+    expect(inner('switch (id) { case 1: { const x = 1; return <a onClick={() => go(x + "HIT")} />; } default: return null; }', hit).engine).toContain("makeTap({ go, x })");
+  });
+  it("refuses a default that calls another parameter, and effects that are not a whole number", () => {
+    expect(() => one("const b = s; return <i>{b}</i>;", "{ store, s = store() }", "b", "function store() { return {}; }")).toThrow(/default of "s" runs something/);
+    for (const effects of [1.5, -1, "1"]) expect(() => lift(`${HEAD}export default function Old() { const b = 1; useEffect(() => {}); return <i>{b}</i>; }\n`, [{ component: "Old", hook: "useOldEngine", last: "b", effects }])).toThrow(/whole number/);
+  });
   it("refuses a handler inside what already moves", () => {
     expect(() => lift(`${HEAD}export default function Old({ id }) { const tap = () => put(id); const b = 1; return <i onClick={tap}>{b}</i>; }\n`, [{ component: "Old", hook: "useOldEngine", last: "b" }, { component: "Old", hook: "makeTap", inner: "tap" }])).toThrow(/lies inside/);
   });
