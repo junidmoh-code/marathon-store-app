@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { proposeName, brandsIn } from "./plan.mjs";
 import { holdsFor } from "./holds.mjs";
 import { isClear } from "./clear.mjs";
-import { roomSoon, readBrand, agrees } from "./localModel.mjs";
+import { roomSoon, readBrand, noteOwnCall, agrees } from "./localModel.mjs";
 import { openDb, makeUndoStore, renameOne, guard, loadJson, saveJson } from "./rename.mjs";
 
 const HOUR = 36e5;
@@ -88,7 +88,7 @@ async function main() {
     if (asked >= MAX_MODEL || failed >= 3 || Date.now() - now > 6 * 60e3) break; // well inside the 10-minute limit of a run
     const r = await roomSoon(); if (!r.ok) { log(`model not asked: ${r.why}`); break; }
     let a; asked++;
-    try { a = await readBrand(x.p.name, { keepS: r.keepS }); } catch (e) {
+    try { a = await readBrand(x.p.name, { keepS: r.keepS }); await noteOwnCall(); } catch (e) {
       failed++; unread.push(x); log(`model failed on ${x.k}: ${e.message}`); continue;
     }
     x.answered = true; answered++; const v = verdict(x.plan, a);

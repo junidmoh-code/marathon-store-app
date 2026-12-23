@@ -1,6 +1,7 @@
 // ─── THE LOCAL MODEL'S SECOND OPINION ON ONE NAME (S143-BRANDNAMES) ───
-// Ollama on this Mac only, never a paid API. Jamie uses the same model and comes first: one short request at a time, never
-// while he is using it, never when the Mac is short of memory, never a second copy, and his unload time is left as it was.
+// Ollama on this Mac only, never a paid API. Jamie uses the same model and comes first: one short request at a time, none
+// within JAMIE_IDLE_S of his last answer, none when the Mac is short of memory, never a second copy, and the model stays as
+// long after our request as after one of his. (Ollama does not show an answer still being written: then ours queues behind it.)
 // Not loaded: it may load only with 65% free (same limit as marathon-dm-agent src/core/modelRoom.js).
 import { execFile } from "node:child_process";
 export const MODEL = "qwen2.5:14b-instruct-q4_K_M";
@@ -19,9 +20,14 @@ export async function room({ fetchFn = fetch, free = freePct, now = Date.now } =
   if (f < MIN_FREE_LOADED) return { ok: false, why: `${f}% memory free` };
   const left = Math.floor((Date.parse(m.expires_at) - now()) / 1000); if (!Number.isFinite(left)) return { ok: false, why: "unload time unknown" };
   if (left < MIN_LEFT_S) return { ok: false, why: "about to unload" }; // our request could load it again
-  // Each call of Jamie's sets the unload time to 5 minutes ahead; ours keeps the time it had. So "nearly 5 minutes left" = he just used it.
-  if (left > JAMIE_KEEP_S - JAMIE_IDLE_S) return { ok: false, busy: true, why: "Jamie is using it" };
-  return { ok: true, keepS: left };
+  // Every finished call sets the unload time to 5 minutes ahead: "nearly 5 minutes left", and not by our own call = he just used it.
+  if (left > JAMIE_KEEP_S - JAMIE_IDLE_S && Math.abs(Date.parse(m.expires_at) - ownExpiry) > 500) return { ok: false, busy: true, why: "Jamie is using it" };
+  return { ok: true, keepS: JAMIE_KEEP_S };
+}
+let ownExpiry = 0;
+/** Right after our own call: remember the unload time it set, so it is not taken for a call of Jamie's. */
+export async function noteOwnCall({ fetchFn = fetch } = {}) {
+  try { const r = await fetchFn(`${URL_}/api/ps`, { signal: AbortSignal.timeout(3e3) }); ownExpiry = Date.parse(((await r.json()).models || []).find((x) => x.name === MODEL)?.expires_at) || 0; } catch { ownExpiry = 0; }
 }
 /** As room(), but gives Jamie a moment to finish. */
 export async function roomSoon({ tries = 4, sleep = (ms) => new Promise((f) => setTimeout(f, ms)), ...o } = {}) {
@@ -31,7 +37,7 @@ const SYS = "You read product names from a clothing and shoe shop. Staff misspel
 const SCHEMA = { type: "object", properties: { written: { type: "string", maxLength: 60 }, brand: { type: "string", maxLength: 60 } }, required: ["written", "brand"] };
 /** → { written, brand } or throws (off, timeout, not JSON): the caller tries again on a later run. */
 export async function readBrand(name, { fetchFn = fetch, keepS = OWN_KEEP_S } = {}) {
-  const r = await fetchFn(`${URL_}/api/chat`, { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(60e3),
+  const r = await fetchFn(`${URL_}/api/chat`, { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(keepS === OWN_KEEP_S ? 60e3 : 15e3),
     body: JSON.stringify({ model: MODEL, stream: false, keep_alive: `${keepS}s`, format: SCHEMA, options: { temperature: 0, num_ctx: 8192, num_predict: 80 }, messages: [{ role: "system", content: SYS }, { role: "user", content: String(name).slice(0, 200) }] }) });
   if (!r.ok) throw new Error(`ollama ${r.status}`);
   const j = JSON.parse((await r.json()).message.content); if (typeof j.brand !== "string" || typeof j.written !== "string") throw new Error("bad answer"); return j;
