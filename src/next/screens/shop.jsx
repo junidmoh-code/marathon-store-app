@@ -27,7 +27,10 @@ import { formatSize } from "../../utils/sizeLabel";
 import { useRoot, useShop } from "../engine";
 import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Stepper, Switch, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
+import { canTogglePreview, setWallPreview } from "../../components/assistant/orderViewPreview";
+import { openOldApp } from "../registry";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
+import { OrderSide, PhotoWall, ShopChoice, WideList, altPlace, isWide, onWall, useWideKeys } from "./shop-wide";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
 import { mayPair } from "../till";
 import { writeSwitch } from "../writes";
@@ -35,7 +38,7 @@ import { writeSwitch } from "../writes";
 // What this screen can do that no same-writes test covers yet. Off on live data; the rest of order taking is tested
 // (scripts/diag/newapp/writes/slice.mjs).
 const PASSED = {};
-const mayWrite = writeSwitch(PASSED);
+export const mayWrite = writeSwitch(PASSED);   // shop-wide.jsx asks it too: "orderWide" is the whole wide screen
 
 const isClothing = (p) => (p?.productType || "sneaker") === "clothing";
 const money = (n) => `R${n.toLocaleString("en-ZA", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -60,10 +63,11 @@ function Browse({ S }) {
   const top = useRef(null);
   useEffect(() => { top.current?.closest(".nx-scroll")?.scrollTo(0, 0); }, [S.deferredSearch, S.mode, S.lastOrders]);
   const open = S.split?.open, splitOn = open || isSplitActive(S.split);
+  const wide = isWide(S), searchBox = useRef(null); useWideKeys(wide && scr.active, searchBox);
   return (
     <>
-      <Page title="Order" stick={1}
-        context={S.singleShop ? <span className="nx-context nx-l2" style={{ color: "var(--m-l2)" }}>{shopName}</span>
+      <Page title="Order" stick={1} footer={wide && <OrderSide S={S} />}
+        context={S.singleShop || wide ? <span className="nx-context nx-l2" style={{ color: "var(--m-l2)" }}>{shopName}</span>
           : <button type="button" className="nx-context" onClick={() => setShops(true)} aria-label={`Ordering for ${shopName}. Change shop`}>{shopName}<Icon name="down" size={15} /></button>}
         trail={<>
           <IconButton icon="camera" label="Find by the tongue label" onClick={() => nav.push("shop.label")} />
@@ -71,12 +75,16 @@ function Browse({ S }) {
             { text: "Sale Re-tag List", icon: "tag", onClick: () => nav.push("shop.retag") },
             app?.access.canOpen("shop.checks") && { text: "Display Checks", icon: "check", onClick: () => nav.push("shop.checks") },
             app?.access.canOpen("shop.cardslip") && { text: "Card Slip", icon: "card", onClick: () => nav.push("shop.cardslip") },
+            // The brand list and the sort order still live inside today's wide screen. Leaving empties the cart, so not with one.
+            wide && { text: "Brand and Sort in the Current App", icon: "open", disabled: S.cart.length > 0, onClick: () => openOldApp("shop.browse") },
+            wide && canTogglePreview(S.assistantUser?.email) && { text: S.wallPreview ? "Back to the List" : "Photo Wall", icon: "grid", disabled: S.cart.length > 0, onClick: () => setWallPreview(!S.wallPreview) },
             { text: "Shop Settings", icon: "gear", gap: true, onClick: () => nav.push("shop.settings") },
           ]} />
           <Avatar />
         </>}
         under={<>
-          <Search value={S.search} onChange={S.setSearch} placeholder={S.wantsClothing ? "Search clothing" : "Search sneakers"}>
+          {wide && <ShopChoice S={S} />}
+          <Search inputRef={searchBox} value={S.search} onChange={S.setSearch} placeholder={S.wantsClothing ? "Search clothing" : "Search sneakers"}>
             <IconButton icon="sliders" size={20} label={open ? "Hide the brand, size and price search" : "Show the brand, size and price search"} aria-pressed={open} data-on={splitOn ? "" : undefined} data-testid="filter-button" onClick={() => S.setSplit(open ? emptySplit() : { ...emptySplit(), open: true })} />
           </Search>
           <Segmented label="What to show" value={S.mode} onChange={(v) => { S.setMode(v); S.resetSheet(); }} options={[["sneaker", "Sneakers"], ["clothing", "Clothing"]]} />
@@ -95,6 +103,8 @@ function Browse({ S }) {
           ? (S.products?.length === 0 || app?.products?.length === 0 || S.splitShown.loading ? <><SkeletonRows n={8} photo={76} /><p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}><EmptyNote S={S} app={app} /></p></>
             : <State icon="search" title={<EmptyNote S={S} app={app} />} action={S.search || splitOn ? { text: "Clear Search", onClick: () => { S.setSearch(""); S.setSplit(emptySplit()); } } : null} />)
           : !answered ? <SkeletonRows n={8} photo={76} />
+          : onWall(S) ? <><PhotoWall S={S} list={list.slice(0, n)} />{end}</>
+          : wide ? <><WideList S={S} list={list.slice(0, n)} products={app?.products || []} />{end}</>
           : <div role="list">{list.slice(0, n).map((p) => <ProductRow key={p.id} p={p} S={S} />)}{end}</div>}
       </Page>
       <ActionSheet open={shops} onClose={() => setShops(false)} title="Which shop is this order for?" items={S.availableShops.map((s) => ({ key: s.id, text: labelFor(s.id, S.shopRegistry), check: s.id === S.effectiveShop, onClick: () => S.requestShopSwitch(s.id) }))} />
@@ -102,7 +112,7 @@ function Browse({ S }) {
       <Checkout S={S} />
       <ShopAlerts S={S} />
       <Photos photos={S.fullPhoto} onClose={() => S.setFullPhoto(null)} />
-      {scr.active && <CartBar S={S} shopName={shopName} />}
+      {scr.active && !(wide && !S.refillCount) && <CartBar S={S} shopName={shopName} />}
     </>
   );
 }
@@ -225,7 +235,7 @@ function SizeNote({ S, p }) {
     if (note.snk && !dead) {
       if (!S.pendingDisplayPartner && S.sneakerOut(p, note.size)) {
         text = sneakerBlockNoteText(note.size, S.sneakerOutWhy(p, note.size));
-        const full = S.alternativesFor(p, note.size); const alt = full && { ...full, rows: full.rows.slice(0, MAX_ALTERNATIVES_SHOWN) };
+        const full = S.alternativesFor(p, note.size); const alt = full && (onWall(S) ? full : { ...full, rows: full.rows.slice(0, MAX_ALTERNATIVES_SHOWN) });
         extra = <Alternatives key={`${p.id}|${note.size}`} S={S} p={p} size={note.size} alt={alt} />;
       }
     } else {
@@ -241,15 +251,15 @@ function SizeNote({ S, p }) {
 }
 
 function Alternatives({ S, p, size, alt }) {
-  const told = useRef(false), rows = alt?.rows;
-  useEffect(() => { if (rows && !told.current) { told.current = true; S.logAlternativesShown("sheet", p, size, alt); } });
+  const [place, most] = altPlace(S), told = useRef(false), rows = alt?.rows && (most ? alt.rows.slice(0, most) : alt.rows);
+  useEffect(() => { if (rows && !told.current) { told.current = true; S.logAlternativesShown(place, p, size, alt); } });
   if (!rows) return null;
   if (!rows.length) return <div className="nx-t-fn nx-l2" style={{ paddingTop: 6 }}>Nothing in size {formatSize(size)} is available anywhere right now</div>;
   return (
     <>
       <div className="nx-t-fn nx-l2" style={{ padding: "8px 0 6px" }}>AVAILABLE NOW INSTEAD</div>
       <div style={{ display: "flex", gap: 8, overflowX: "auto", margin: "0 -20px", padding: "0 20px 2px", scrollbarWidth: "none" }}>
-        {rows.map((r) => <button type="button" key={r.product.id} className="nx-alt" onClick={() => { S.logAlternativePicked("sheet", p, size, r); S.pickAlternative(r); }}>
+        {rows.map((r) => <button type="button" key={r.product.id} className="nx-alt" onClick={() => { S.logAlternativePicked(place, p, size, r); S.pickAlternative(r); }}>
           <ProductPic product={r.product} size={72} /><span className="nx-clip">{r.product.name}</span><span className="nx-num">{retailPriceOf(r.product) !== null ? money(retailPriceOf(r.product)) : ""}</span></button>)}
       </div>
     </>
@@ -277,7 +287,8 @@ function Checkout({ S }) {
   const text = S.submitting ? "Placing orders…" : !S.customerName ? "Enter customer name" : !phoneOk ? "Enter a valid phone number"
     : one && first.size ? `Place order${at}, size ${formatSize(first.size, first.product)}${n > 1 ? ` × ${n}` : ""}` : `Place ${plural(n, "Order")}${at}`;
   return (
-    <Sheet open={S.checkoutOpen} onClose={S.closeCheckout} scrimCloses={false} sticky title="Checkout" footer={<>
+    // On a computer it stays while the order is being placed, as today: the end of placing empties the cart, also of a line added meanwhile.
+    <Sheet open={S.checkoutOpen} onClose={() => { if (!(S.isDesktop && S.submitting)) S.closeCheckout(); }} scrimCloses={false} sticky title="Checkout" footer={<>
       {S.submitRefusal && <div role="alert" className="nx-t-sub nx-red">{S.submitRefusal}</div>}
       <Button data-testid="place-order" disabled={!can} onClick={() => S.placeOrders()}>{text}</Button></>}>
       <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
@@ -289,7 +300,7 @@ function Checkout({ S }) {
           <ProductPic product={item.product} size={44} radius={8} />
           <span className="nx-clip2 nx-t-sub" style={{ flex: 1, minWidth: 0 }}>{item.product.name}</span>
           <span className="nx-size">{item.size ? <>{kidsBothLabel(item.size, item.product) ?? item.size}</> : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
-          <IconButton icon="clear" size={20} label={`Remove ${item.product.name}`} style={{ color: "var(--m-l3)" }} onClick={() => S.removeFromCart(idx)} /></div>)}
+          <IconButton icon="clear" size={20} label={`Remove ${item.product.name}`} style={{ color: "var(--m-l3)" }} disabled={S.isDesktop && S.submitting} onClick={() => S.removeFromCart(idx)} /></div>)}
       </div></div>
       <div className="nx-group"><div className="nx-group__b"><Row title="Send Marathon Club Deals" sub="The customer wants to receive them" right={<Switch label="Customer wants to receive Marathon Club deals" on={S.marketingOptIn} onChange={S.setMarketingOptIn} />} /></div></div>
     </Sheet>
