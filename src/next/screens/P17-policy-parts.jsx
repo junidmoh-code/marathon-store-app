@@ -159,7 +159,7 @@ export function TargetEditor({ seat, ctx, label, onDone, onFail, canWrite = fals
   const anyErr = Object.keys(errors).length > 0;
   return (
     <>
-      <Group header="Targets Here" footer={plan.stuck.length > 0 ? <Warn text={`${plan.stuck.length} ${plan.stuck.length === 1 ? "row has" : "rows have"} a record this screen cannot restore. Left as they are.`} /> : "Blank follows the category. 0 is off."}>
+      <Group header="Targets Here" footer={plan.stuck.length > 0 ? <Warn text={`${plan.stuck.length} ${plan.stuck.length === 1 ? "row has" : "rows have"} a record this screen cannot restore. Left as they are.`} /> : "Blank follows the category."}>
         {!oneSize && (
           <Row title="Every Size" right={<NumBox value={everySize} onChange={E.setAll} label={`${label} — set every size`} disabled={!canWrite} />} />
         )}

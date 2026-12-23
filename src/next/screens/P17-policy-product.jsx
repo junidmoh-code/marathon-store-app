@@ -19,8 +19,7 @@ import { decodeSizeKey } from "../../utils/sizeKey";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { Alert, Group, Page, Row, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
-import { useNav } from "../nav";
-import { SCREENS } from "../registry";
+import { useNav, useScreen } from "../nav";
 import { NOT_TESTED, viewerOf } from "../packages/P17-policy.js";
 import { writeSwitch } from "../writes";
 
@@ -28,14 +27,16 @@ import { writeSwitch } from "../writes";
 const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
 import { ProductPic } from "./shared";
-import { SeatLine, SeatSheet, plural } from "./P17-policy-parts.jsx";
+import { SeatLine, SeatSheet, Tags, plural } from "./P17-policy-parts.jsx";
+import { MergeRow } from "./P17-gap-merge.jsx";
 
 // The old card's note (EnginePolicyCard flash) stays 9 seconds; so does this one.
 const NOTE_MS = 9000;
 export const flashToast = (kind, text) => showToast({ bad: kind !== "ok", text, icon: "check" }, NOTE_MS);
 
 export function ProductStock({ productId }) {
-  const app = useRoot(), nav = useNav(), front = nav.tab === "stock";
+  // The seating read (and its barcode listener) runs while this screen is in front, on whichever tab it was opened.
+  const app = useRoot(), front = useScreen().active;
   const canRetire = useCanRetireProducts();
   const [actions, setActions] = useState(false);
   if (!app?.products) return <Page title="Product" large={false}><SkeletonRows n={4} /></Page>;
@@ -49,11 +50,11 @@ export function ProductStock({ productId }) {
           <ProductPic product={product} size={76} />
           <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
             <h1 className="nx-t-t3 nx-clip2" style={{ margin: 0 }}>{product.name}</h1>
-            {off && <span className="nx-t-fn nx-l2">{deactivationLine(product) || "Deactivated"}</span>}
+            {off && <><Tags items={[{ text: "DEACTIVATED" }]} /><span className="nx-t-fn nx-l2">{deactivationLine(product)}</span></>}
             {(product.sizes || []).length > 0 && <span className="nx-t-fn nx-l2">{plural((product.sizes || []).length, "size")}</span>}
           </div>
         </div>
-        {policy && front ? <Seating products={app.products} viewer={viewer} productId={productId} />
+        {policy ? (front && <Seating products={app.products} viewer={viewer} productId={productId} />)
           : !canRetire && <State icon="box" title="Nothing to Change Here" text="Where a product sits is set in Engine Policy." />}
         {canRetire && <Group><Row title="Deactivate, Merge or Zero" chevron onClick={() => setActions(true)} data-act="product-actions" /></Group>}
       </Page>
@@ -93,15 +94,13 @@ function Seating({ products, viewer, productId }) {
 
 // ── Deactivate, reactivate, merge, zero (ProductActions.jsx ProductActionSheet) ──
 function ProductActions({ product, products, onClose }) {
-  const nav = useNav();
   const E = useProductActionSheetEngine({ product, products, onChanged: undefined, onClose });
   const { held, busy, note, confirmZero, deactivated, totalHeld, registry } = E;
   const toggleJob = deactivated ? "product-reactivate" : "product-deactivate";
   const on = mayWrite(toggleJob) && mayWrite("product-zero"); // the note under the buttons
-  const merge = SCREENS["stock.duplicates.merge"];
   return (
     <>
-      <Group header="Stock" footer={held && totalHeld > 0 ? "Stock does not block deactivation. Zeroing these cells is a separate action." : null}>
+      <Group header={held && totalHeld > 0 ? `Still Holds ${plural(totalHeld, "Unit")}` : "Stock"} footer={held && totalHeld > 0 ? "Stock does not block deactivation. Zeroing these cells is a separate action." : null}>
         {held === null ? <Row title="Checking what it holds…" />
           : totalHeld === 0 ? <Row title="Holds no stock anywhere." />
           : held.map((r) => <Row key={r.loc} title={labelFor(r.loc, registry)} value={String(r.qty)}
@@ -110,8 +109,7 @@ function ProductActions({ product, products, onClose }) {
       <Group footer={note ? (note.tone === "err" ? <Warn text={note.text} /> : note.text) : (!on ? NOT_TESTED : null)}>
         <Row title={deactivated ? "Reactivate" : "Deactivate"} sub={deactivated ? "Put it back on the lists" : "Retire this finished line"} button red={!deactivated}
           disabled={busy || !mayWrite(toggleJob)} onClick={(...a) => { if (!mayWrite(toggleJob)) return; E.doToggle(...a); }} data-act="deactivate" />
-        <Row title="Merge Into Another Product…" button disabled={busy || !merge}
-          sub={merge ? undefined : "Not in the new app yet"} onClick={merge ? () => { onClose(); nav.push("stock.duplicates.merge", { productId: product.id, title: product.name }); } : undefined} data-act="merge" />
+        <MergeRow product={product} busy={busy} onClose={onClose} />
         {totalHeld > 0 && <Row title={`Zero Its ${plural(totalHeld, "Remaining Unit")}`} sub="Separate action" button red disabled={busy || !mayWrite("product-zero")} onClick={() => E.setConfirmZero(true)} data-act="zero" />}
       </Group>
       <Alert open={confirmZero} title={`Zero ${plural(totalHeld, "unit")}?`}

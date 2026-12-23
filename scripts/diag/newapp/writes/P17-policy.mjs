@@ -43,6 +43,21 @@ async function newEngine(p) {
   await p.tap("[data-to='stock.settings.engine']");
 }
 
+/** Both apps: the Revert button of the history entry whose text holds `text` (new rows also carry data-history=id). */
+async function revert(p, text, id) {
+  for (let i = 0; i < 20; i++) {
+    const ok = await p.evaluate((text, id) => {
+      const b = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Revert" && (() => {
+        for (let e = x.parentElement, k = 0; e && k < 4; e = e.parentElement, k++) if ((id && e.getAttribute("data-history") === id) || (text && e.textContent.includes(text))) return true;
+        return false;
+      })());
+      if (b) b.setAttribute("data-qa-revert", "1"); return !!b;
+    }, text, id || "");
+    if (ok) break; await p.wait(250);
+  }
+  await p.tap("[data-qa-revert]");
+}
+
 const O = {   // today's app
   seating: (p) => p.say("Seating"),
   arming: (p) => p.say("Arming"),
@@ -114,9 +129,9 @@ export const jobs = [
   { ...policy, name: "seating: switch off a shop that holds nothing",
     old: async (p) => { await O.seating(p); await O.product(p, CENTRAL_ONLY); await O.seat(p, "Trophy"); await O.switchOff(p); },
     new: async (p) => { await N.seating(p); await N.product(p, CENTRAL_ONLY); await N.seat(p, "Trophy", "trophy"); await N.switchOff(p); } },
-  { ...policy, name: "seating: switch off, then re-seat",
-    old: async (p) => { await O.seating(p); await O.product(p, CENTRAL_ONLY); await O.seat(p, "Trophy"); await O.switchOff(p); await O.reopen(p, "Trophy"); await O.reseat(p); },
-    new: async (p) => { await N.seating(p); await N.product(p, CENTRAL_ONLY); await N.seat(p, "Trophy", "trophy"); await N.switchOff(p); await N.reopen(p, "Trophy", "trophy"); await N.reseat(p); } },
+  { ...policy, name: "seating: a target saved, switched off, then re-seated",
+    old: async (p) => { await O.seating(p); await O.product(p, CENTRAL_ONLY); await O.seat(p, "Trophy"); await O.keep(p, "Trophy", "8", "2"); await O.previewTargets(p); await O.saveTargets(p); await O.reopen(p, "Trophy"); await O.switchOff(p); await O.reopen(p, "Trophy"); await O.reseat(p); },
+    new: async (p) => { await N.seating(p); await N.product(p, CENTRAL_ONLY); await N.seat(p, "Trophy", "trophy"); await N.keep(p, "Trophy", "8", "2"); await N.previewTargets(p); await N.saveTargets(p); await N.reopen(p, "Trophy", "trophy"); await N.switchOff(p); await N.reopen(p, "Trophy", "trophy"); await N.reseat(p); } },
   { ...policy, name: "seating: move and switch off",
     old: async (p) => { await O.seating(p); await O.product(p, SHOE); await O.seat(p, "Marathon PE"); await O.move(p, "Trophy", true); },
     new: async (p) => { await N.seating(p); await N.product(p, SHOE); await N.seat(p, "Marathon PE", "marathon-pe"); await N.move(p, "trophy", true, "Marathon PE"); } },
@@ -128,9 +143,9 @@ export const jobs = [
   { ...policy, name: "arming: switch off a shop that holds nothing",
     old: async (p) => { await O.arming(p); await O.armingFind(p, CENTRAL_ONLY); await O.seat(p, "Trophy"); await O.switchOff(p); },
     new: async (p) => { await N.arming(p); await N.armingFind(p, CENTRAL_ONLY); await N.seat(p, "Trophy", "trophy"); await N.switchOff(p); } },
-  { ...policy, name: "arming: switch off, then re-seat",
-    old: async (p) => { await O.arming(p); await O.armingFind(p, CENTRAL_ONLY); await O.seat(p, "Trophy"); await O.switchOff(p); await O.reopen(p, "Trophy"); await O.reseat(p); },
-    new: async (p) => { await N.arming(p); await N.armingFind(p, CENTRAL_ONLY); await N.seat(p, "Trophy", "trophy"); await N.switchOff(p); await N.reopen(p, "Trophy", "trophy"); await N.reseat(p); } },
+  { ...policy, name: "arming: a target saved, switched off, then re-seated",
+    old: async (p) => { await O.arming(p); await O.armingFind(p, CENTRAL_ONLY); await O.seat(p, "Trophy"); await O.keep(p, "Trophy", "8", "2"); await O.previewTargets(p); await O.saveTargets(p); await O.reopen(p, "Trophy"); await O.switchOff(p); await O.reopen(p, "Trophy"); await O.reseat(p); },
+    new: async (p) => { await N.arming(p); await N.armingFind(p, CENTRAL_ONLY); await N.seat(p, "Trophy", "trophy"); await N.keep(p, "Trophy", "8", "2"); await N.previewTargets(p); await N.saveTargets(p); await N.reopen(p, "Trophy", "trophy"); await N.switchOff(p); await N.reopen(p, "Trophy", "trophy"); await N.reseat(p); } },
   { ...policy, name: "arming: move and switch off",
     old: async (p) => { await O.arming(p); await O.armingFind(p, BOTH); await O.seat(p, "Trophy"); await O.move(p, "Marathon PE", true); },
     new: async (p) => { await N.arming(p); await N.armingFind(p, BOTH); await N.seat(p, "Trophy", "trophy"); await N.move(p, "marathon-pe", true, "Trophy"); } },
@@ -173,14 +188,76 @@ export const jobs = [
     old: async (p) => { await O.category(p, "T-Shirts"); await p.type('input[aria-label="Marathon PE Ask at"]', "1"); await O.previewPolicy(p); await O.savePolicy(p); },
     new: async (p) => { await N.category(p, "T-Shirts"); await p.type('input[aria-label="Marathon PE Ask at"]', "1"); await N.previewPolicy(p); await N.savePolicy(p); } },
   { ...policy, name: "policy: arm a store and save (T-Shirts at Hub 1)",
-    old: async (p) => { await O.category(p, "T-Shirts"); await p.say("Arm this store"); await p.type('input[aria-label="Hub 1 Keep"]', "2"); await O.previewPolicy(p); await O.savePolicy(p); },
-    new: async (p) => { await N.category(p, "T-Shirts"); await p.tap("[data-act=arm-store]"); await p.type('input[aria-label="Hub 1 Keep"]', "2"); await N.previewPolicy(p); await N.savePolicy(p); } },
+    old: async (p) => { await O.category(p, "T-Shirts"); await p.say("Arm this store"); await p.type('input[aria-label="Hub 1 — set every size"]', "2"); await O.previewPolicy(p); await O.savePolicy(p); },
+    new: async (p) => { await N.category(p, "T-Shirts"); await p.tap("[data-act=arm-store]"); await p.type('input[aria-label="Hub 1 — set every size"]', "2"); await N.previewPolicy(p); await N.savePolicy(p); } },
   { ...policy, name: "policy: stop stocking a store and save (T-Shirts at Trophy)",
     old: async (p) => { await O.category(p, "T-Shirts"); await p.say("Stop stocking here", { n: 2 }); await O.previewPolicy(p); await O.savePolicy(p); },
     new: async (p) => { await N.category(p, "T-Shirts"); await p.tap("[data-act=drop-store]", 2); await N.previewPolicy(p); await N.savePolicy(p); } },
   { ...policy, name: "policy: arm a category that has none (Slides at Hub 2)",
-    old: async (p) => { await O.category(p, "Slides"); await p.say("Arm this store"); await p.type('input[aria-label="Hub 2 Keep"]', "2"); await O.previewPolicy(p); await O.savePolicy(p); },
-    new: async (p) => { await N.category(p, "Slides"); await p.tap("[data-act=arm-store]", 1); await p.type('input[aria-label="Hub 2 Keep"]', "2"); await N.previewPolicy(p); await N.savePolicy(p); } },
+    old: async (p) => { await O.category(p, "Slides"); await p.say("Arm this store"); await p.type('input[aria-label="Hub 2 — set every size"]', "2"); await O.previewPolicy(p); await O.savePolicy(p); },
+    new: async (p) => { await N.category(p, "Slides"); await p.tap("[data-act=arm-store]", 1); await p.type('input[aria-label="Hub 2 — set every size"]', "2"); await N.previewPolicy(p); await N.savePolicy(p); } },
+
+  // ── The rest of the write keys (review r3). Keys from hosts/P17-policy-engine.jsx JOBS and the product screens.
+  // NEEDS MADE-UP DATA THE FAKE DOES NOT HAVE YET (seed.js census() / CALLABLES, not my file). Until then these stop
+  // in both apps at the first tap. What each needs, all made up:
+  //   GROUP     census.groups["footwear-all"] = { label: "Footwear", armed: false, memberCategoryKeys: ["sneakers", "running-shoes"],
+  //             policy: { hub1: { carriedOnly: true, target: 6, minQty: 2 } } } and its row in census.groupEntries (label "Footwear");
+  //             setCategoryPolicy({ action: "setGroup" }) answering { ok: true, armModel: {...} }.
+  //   FOLLOW    census.policyFollowAllowed = { "marathon-pine": ["trophy"] }, census.policyFollow = {}.
+  //   CLOTHING  census.centralFedStores = ["concrete"], census.centralFedClothing = { concrete: 2 }, no census.concreteDivision.
+  //   HISTORY   census.history entries, status "applied": { id: "h-t", kind: "targets", productName: "Velo Airstride 90 Sail Orange",
+  //             pid: "p1700000041906", loc: "marathon-pe", after: [{ sizeKey: "8", target: 4 }], before: [{ sizeKey: "8", target: null }] },
+  //             { id: "h-c", kind: "centralFed", location: "concrete", before: null, after: 2 },
+  //             { id: "h-d", kind: "concreteDivision", before: {...}, after: {...} } (an entry divisionRevertRetired() does not retire).
+  //   ROWS      setCategoryPolicy({ action: "rows" }) answering { ok: true, rows: [{ loc: "hub1", pid: "p1700000041906",
+  //             name: "Velo Airstride 90 Sail Orange", sizeKey: "8", target: 3, minQty: 1, reorderPoint: null }], total: 1, locations: ["hub1"] }
+  //             for Boots (the seeded category with 6 old rows).
+  // policy-group: arm, add a member, take one out
+  { ...policy, name: "policy-group: arm a group (Footwear)",
+    old: async (p) => { await O.category(p, "Footwear"); await p.say("Arm this group"); },
+    new: async (p) => { await N.category(p, "Footwear"); await p.tap("[data-act=arm-group]"); } },
+  { ...policy, name: "policy-group: add a category to the group (Boots)",
+    old: async (p) => { await O.category(p, "Footwear"); await p.say("+ Add a category"); await p.say("Boots"); },
+    new: async (p) => { await N.category(p, "Footwear"); await p.tap("[data-act=add-member]"); await p.say("Boots"); } },
+  { ...policy, name: "policy-group: take a category out of the group (Running Shoes)",
+    old: async (p) => { await O.category(p, "Footwear"); await p.tap('[aria-label="Remove Running Shoes from the group"]'); },
+    new: async (p) => { await N.category(p, "Footwear"); await p.tap('[aria-label="Remove Running Shoes from the group"]'); } },
+  // policy-follow: Pine follows Trophy (old and new carry the same data-action)
+  { ...policy, name: "policy-follow: make Pine follow Trophy",
+    old: (p) => p.tap("[data-action=policy-follow-on]"),
+    new: async (p) => { await newEngine(p); await p.tap("[data-action=policy-follow-on]"); } },
+  // policy-clothing: central-fed clothing at Concrete, a new number, and switched off
+  { ...policy, name: "policy-clothing: Concrete clothing per size saved",
+    old: async (p) => { await p.type('input[aria-label="Concrete clothing per size"]', "3"); await p.say("Save"); },
+    new: async (p) => { await newEngine(p); await p.type('input[aria-label="Concrete clothing per size"]', "3"); await p.tap("[data-act=central-fed-save]"); } },
+  { ...policy, name: "policy-clothing: Concrete clothing switched off",
+    old: (p) => p.say("Switch off"),
+    new: async (p) => { await newEngine(p); await p.tap("[data-act=central-fed-off]"); } },
+  // policy-revert (the division write, policy-division, is reached only through a revert today)
+  { ...policy, name: "policy-revert: a product-target entry",
+    old: (p) => revert(p, "Velo Airstride 90 Sail Orange"),
+    new: async (p) => { await newEngine(p); await revert(p, "Velo Airstride 90 Sail Orange"); } },
+  { ...policy, name: "policy-revert: a central-fed clothing entry",
+    old: (p) => revert(p, "Concrete clothing per size"),
+    new: async (p) => { await newEngine(p); await revert(p, "Concrete clothing per size"); } },
+  { ...policy, name: "policy-revert + policy-division: a Concrete-division entry",
+    old: (p) => revert(p, "", "h-d"),
+    new: async (p) => { await newEngine(p); await revert(p, "", "h-d"); } },
+  { ...policy, name: "policy-revert: a category entry (seeded: sneakers)",
+    old: (p) => revert(p, "sneakers"),
+    new: async (p) => { await newEngine(p); await revert(p, "sneakers"); } },
+  // policy-rows-save: Boots' old rows, one number changed
+  { ...policy, name: "policy-rows-save: one old row changed (Boots)",
+    old: async (p) => { await O.category(p, "Boots"); await p.say("6 old rows"); await p.type('input[aria-label="Velo Airstride 90 Sail Orange Hub 1 Keep"]', "4"); await p.say("Save 1 row"); },
+    new: async (p) => { await N.category(p, "Boots"); await p.tap("[data-act=old-rows]"); await p.type('input[aria-label="Velo Airstride 90 Sail Orange Hub 1 Keep"]', "4"); await p.tap("[data-act=save-rows]"); } },
+  // product-reactivate: deactivate, then the same sheet's Reactivate (runs on the seed as it is)
+  { ...policy, name: "product-reactivate: deactivate, then reactivate",
+    old: async (p) => { await O.seating(p); await O.product(p, SHOE); await p.say("Back"); await p.say("Store Assistant"); await p.tap(`[aria-label="Actions for ${SHOE.name}"]`); await p.say("Deactivate — retire this finished line");
+      // the sheet may stay open after the toggle (it then offers Reactivate) or close; open it again only if it closed
+      if (!(await p.evaluate(() => document.body.innerText.includes("Reactivate — put it back")))) await p.tap(`[aria-label="Actions for ${SHOE.name}"]`);
+      await p.say("Reactivate — put it back on the lists"); },
+    new: async (p) => { await N.stockProduct(p, SHOE); await p.tap("[data-act=product-actions]"); await p.tap("[data-act=deactivate]");
+      if (!(await seen(p, "[data-act=deactivate]"))) await p.tap("[data-act=product-actions]"); await p.tap("[data-act=deactivate]"); } },
 
   // ── self-check: a planted difference must be caught (another number for size 8) ──
   { ...policy, name: "self-check: another target is saved", expect: "different",
