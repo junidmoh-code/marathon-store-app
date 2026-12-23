@@ -4,6 +4,24 @@
 const stock = (tab) => ({ role: "stock", store: { "tabState:stock": tab } });
 const transit = { as: "super", size: "iphone", ...stock("intransit") };
 const T1 = "[data-transfer='qa-transfer-1']";
+// The made-up open transfers have no units in In Transit, so every line of a receive is refused (insufficient_stock)
+// and only the record is stamped. The same set-up on both sides, before anything is tapped: each line of the given
+// transfers has its units put in In Transit, as a dispatch leaves them. After the receive, both sides check that
+// units really left In Transit, and stop if none did. __qa.set is the fake database's own setter.
+const transitSetUp = (p, ids = ["qa-transfer-1"]) => p.evaluate((ids) => {
+  const parked = {};
+  for (const id of ids) for (const [pid, sizes] of Object.entries(window.__qa.get(`transfers/${id}/lines`) || {})) for (const [key, q] of Object.entries(sizes || {})) {
+    const path = `stock/in_transit/${pid}/${key}`, cur = window.__qa.get(path) || {}, qty = (Number(cur.qty) || 0) + (Number(q) || 0);
+    window.__qa.set(path, { ...cur, qty }); parked[path] = qty;
+  }
+  if (!Object.keys(parked).length) throw new Error(`no lines on ${ids.join(", ")} in the made-up data`);
+  window.__qaTransitParked = parked; return Object.keys(parked).length;
+}, ids);
+const receivedCheck = async (p) => {
+  await p.settle();
+  const moved = await p.evaluate(() => Object.entries(window.__qaTransitParked || {}).reduce((n, [path, was]) => n + Math.max(0, was - (Number((window.__qa.get(path) || {}).qty) || 0)), 0));
+  if (!(moved > 0)) throw new Error("the receive moved no units out of In Transit");
+};
 
 // Move Excess has nothing to move in the made-up data (no /stock_targets). The same set-up runs in both apps
 // before anything is tapped: one clothing size at Marathon PE gets a target of 1, so its surplus (>= 2 above
@@ -84,17 +102,17 @@ const onRestockRow = async (p) => {
 export const jobs = [
   // ── In Transit (C101) ──
   { ...transit, name: "transit: receive a transfer in full",
-    old: (p) => p.say("Receive into Hub 1"),
-    new: (p) => p.tap(`${T1} [data-act=receive]`) },
+    old: async (p) => { await transitSetUp(p); await p.say("Receive into Hub 1"); await receivedCheck(p); },
+    new: async (p) => { await transitSetUp(p); await p.tap(`${T1} [data-act=receive]`); await receivedCheck(p); } },
   { ...transit, name: "transit: receive a transfer one short on its first line",
-    old: async (p) => { await p.refill("input[type=number]", "1"); await p.say("Receive into Hub 1"); },
-    new: async (p) => { await p.tap(`${T1} button[aria-label^="Less"]`); await p.tap(`${T1} [data-act=receive]`); } },
+    old: async (p) => { await transitSetUp(p); await p.refill("input[type=number]", "1"); await p.say("Receive into Hub 1"); await receivedCheck(p); },
+    new: async (p) => { await transitSetUp(p); await p.tap(`${T1} button[aria-label^="Less"]`); await p.tap(`${T1} [data-act=receive]`); await receivedCheck(p); } },
   { ...transit, name: "transit: admin switches the transit lanes off",
     old: (p) => p.tap('[aria-label="Toggle transit lanes"]'),
     new: (p) => p.tap('[role=switch][aria-label="Transit Lanes"]') },
   { ...transit, as: "warehouse", name: "transit: a warehouse account receives (no switch for it)",
-    old: (p) => p.say("Receive into Hub 1"),
-    new: async (p) => { if (await p.$('[role=switch][aria-label="Transit Lanes"]')) throw new Error("the transit switch shows to a non-admin"); await p.tap(`${T1} [data-act=receive]`); } },
+    old: async (p) => { await transitSetUp(p); await p.say("Receive into Hub 1"); await receivedCheck(p); },
+    new: async (p) => { await transitSetUp(p); if (await p.$('[role=switch][aria-label="Transit Lanes"]')) throw new Error("the transit switch shows to a non-admin"); await p.tap(`${T1} [data-act=receive]`); await receivedCheck(p); } },
 
   // ── Excess Stock: Move Excess (C129). Admin only. ──
   { ...excess, name: "excess: move a store's surplus to Central",
@@ -166,8 +184,8 @@ export const jobs = [
 
   // ── Self-checks: a planted difference must be caught ──
   { ...transit, name: "self-check: another transfer is received", expect: "different",
-    old: (p) => p.say("Receive into Hub 1"),
-    new: (p) => p.tap("[data-transfer='qa-transfer-2'] [data-act=receive]") },
+    old: async (p) => { await transitSetUp(p, ["qa-transfer-1", "qa-transfer-2"]); await p.say("Receive into Hub 1"); await receivedCheck(p); },
+    new: async (p) => { await transitSetUp(p, ["qa-transfer-1", "qa-transfer-2"]); await p.tap("[data-transfer='qa-transfer-2'] [data-act=receive]"); await receivedCheck(p); } },
   { ...excess, name: "self-check: excess sends one fewer than the old app", expect: "different",
     old: async (p) => { await excessSetUp(p); await p.settle(); await p.say("→ Central"); await p.say("Transfer ", { in: "body" }); },
     new: async (p) => { await excessSetUp(p); await p.settle(); await p.say("To Central"); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); } },
