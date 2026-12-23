@@ -13,11 +13,27 @@ const excessSetUp = (p) => p.evaluate(() => {
   const st = window.__qa.get("stock/marathon-pe") || {}, prods = window.__qa.get("products") || {};
   for (const pid of Object.keys(st).sort()) {
     const pr = prods[pid]; if (!pr || pr.productType !== "clothing") continue;
-    for (const k of Object.keys(st[pid]).sort()) if ((st[pid][k]?.qty || 0) >= 4) { window.__qa.set(`stock_targets/marathon-pe/${pid}/${k}`, { target: 1 }); return `${pid}|${k}`; }
+    for (const k of Object.keys(st[pid]).sort()) if ((st[pid][k]?.qty || 0) >= 3) { window.__qa.set(`stock_targets/marathon-pe/${pid}/${k}`, { target: 1 }); return `${pid}|${k}`; }
   }
-  return null;
+  throw new Error("no clothing size with 3 units at Marathon PE");
 });
 const excess = { as: "super", size: "iphone", ...stock("excess") };
+
+// The made-up held lines (seed.js settings/stockHold/held) have no units parked in In Transit, so a release is
+// refused (insufficient_stock: "the fulfil never parked this line's units") and writes nothing in either app.
+// The same set-up on both sides, before anything is tapped: each held line's units are put in In Transit, as a
+// fulfil under holding leaves them. __qa.set is the fake database's own setter, not a write of the app.
+const heldSetUp = (p) => p.evaluate(() => {
+  const held = window.__qa.get("settings/stockHold/held") || {}; let n = 0;
+  for (const dest of Object.keys(held)) for (const line of Object.values(held[dest] || {})) {
+    if (!line?.productId) continue;
+    const key = (line.size == null || line.size === "" || line.size === "Free Size") ? "_" : String(line.size).replace(/[.#$/[\]]/g, "_");
+    const path = `stock/in_transit/${line.productId}/${key}`, cur = window.__qa.get(path) || {};
+    window.__qa.set(path, { ...cur, qty: (Number(cur.qty) || 0) + (Number(line.qty) || 1) }); n++;
+  }
+  if (!n) throw new Error("no held lines in the made-up data");
+  return n;
+});
 
 // Excess to Central has nothing over target in the made-up data either. The same set-up in both apps: Hub 2's
 // footwear default switched on with a run of 1 for every size Hub 2 holds 3 or more of, so those cells show
@@ -45,6 +61,16 @@ const oneWebRow = async (p) => {
   });
   await p.reload({ waitUntil: "load" });
   await p.settle(700, 15000);
+};
+
+// After the reload the new app should open on Restock again (the saved role "source", App.jsx startPlace), with
+// the Website Orders row at its top. If it does not, say where it is and what it shows, so the run tells why.
+const onRestockRow = async (p) => {
+  try { await p.waitForSelector(".nx-tabpane[data-on] [data-to='stock.shelfchecks']", { visible: true, timeout: 8000 }); }
+  catch {
+    const where = await p.text(".nx-tabpane[data-on] .nx-screen[data-pos=top] h1"), role = await p.evaluate(() => localStorage.getItem("marathon_role"));
+    throw new Error(`no Website Orders row after the reload: on "${where || "?"}" (saved role ${role}); the screen shows: ${(await p.text(".nx-tabpane[data-on] .nx-screen[data-pos=top]")).replace(/\s+/g, " ").slice(0, 200)}`);
+  }
 };
 
 export const jobs = [
@@ -87,14 +113,14 @@ export const jobs = [
   // A named delegate, not the owner (seed.js stockHold delegates hold qa-admin-plus): releases, and has no
   // owner controls in either app.
   { as: "admin-plus", size: "iphone", role: "stock_hold", name: "shipment: a delegate (not the owner) releases",
-    old: async (p) => { if ((await p.text("body")).includes("Turn OFF")) throw new Error("the old app shows the owner switch to a delegate"); await p.say("📦 Box arrived — release"); },
-    new: async (p) => { if (await p.$('[role=switch][aria-label="Holding"]')) throw new Error("the owner switch shows to a delegate"); await p.tap("[data-act=release]"); } },
+    old: async (p) => { await heldSetUp(p); if ((await p.text("body")).includes("Turn OFF")) throw new Error("the old app shows the owner switch to a delegate"); await p.say("📦 Box arrived — release"); },
+    new: async (p) => { await heldSetUp(p); if (await p.$('[role=switch][aria-label="Holding"]')) throw new Error("the owner switch shows to a delegate"); await p.tap("[data-act=release]"); } },
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the box arrived, release it",
-    old: (p) => p.say("📦 Box arrived — release"),
-    new: (p) => p.tap("[data-act=release]") },
+    old: async (p) => { await heldSetUp(p); await p.say("📦 Box arrived — release"); },
+    new: async (p) => { await heldSetUp(p); await p.tap("[data-act=release]"); } },
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: one line did not arrive; it is carried, the rest released",
-    old: async (p) => { await p.say("Check the lines"); await p.say("Not arrived"); await p.say("📦 Box arrived — release"); },
-    new: async (p) => { await p.tap("[data-act=lines]"); await p.tap("[data-act=not-arrived]"); await p.tap("[data-act=release]"); } },
+    old: async (p) => { await heldSetUp(p); await p.say("Check the lines"); await p.say("Not arrived"); await p.say("📦 Box arrived — release"); },
+    new: async (p) => { await heldSetUp(p); await p.tap("[data-act=lines]"); await p.tap("[data-act=not-arrived]"); await p.tap("[data-act=release]"); } },
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the owner names a delegate",
     // The first account in the list, as both apps list them (Object.entries of the one users read).
     old: async (p) => { const n = await p.evaluate(() => { const [uid, u] = Object.entries(window.__qa.get("users") || {})[0] || []; return u?.username || String(uid).slice(0, 6); }); await p.say(n, { in: "div[style*='flex-wrap']" }); },
@@ -123,7 +149,7 @@ export const jobs = [
   // One made-up website row on both sides (as writes/P10-moves-c.mjs does it), so the Restock row is there to tap.
   { as: "super", size: "iphone", role: "source", name: "self-check: shelf checks opened on top of Restock", expect: "different",
     old: (p) => oneWebRow(p),
-    new: async (p) => { await oneWebRow(p); await p.tap("[data-to='stock.shelfchecks']"); await p.settle(); } },
+    new: async (p) => { await oneWebRow(p); await onRestockRow(p); await p.tap("[data-to='stock.shelfchecks']"); await p.settle(); } },
 
   // ── Self-checks: a planted difference must be caught ──
   { ...transit, name: "self-check: another transfer is received", expect: "different",
