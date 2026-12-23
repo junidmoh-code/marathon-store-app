@@ -22,7 +22,7 @@ import { useRoot } from "../engine";
 import { useBarcodes } from "../hosts/P18-labels.jsx";
 import { Button, Group, Icon, IconButton, Page, Row, Search, Sheet, SkeletonRows, State, showToast } from "../kit";
 import { CheckRow, NumberField, PickerRow } from "../parts";
-import { NOT_TESTED, clearChosen, pickPrinter, printChosen, printSheet, printSheetArgs, setCopies, setSheetCopies, tapSize, testPrint, tickSize, writesOn } from "./P18-labels-act.jsx";
+import { NOT_TESTED, clearChosen, pickPrinter, previewChosen, printChosen, removeChosen, printSheet, printSheetArgs, setCopies, setSheetCopies, tapSize, testPrint, tickSize, writesOn } from "./P18-labels-act.jsx";
 import { PrinterRow, PrinterStatusRows } from "./P18-labels-printers.jsx";
 import { Photos, ProductPic, useGrow } from "./shared";
 
@@ -99,6 +99,30 @@ function LabelPreview({ E, p, canMint }) {
   );
 }
 
+/** The Studio's print tray (wide screens only, as today): every chosen size across products; a tap previews its label, ✕ takes it out. */
+function PrintTray({ E, products, canMint }) {
+  if (!E.wide) return null;
+  const last = E.lastKey ? E.sel[E.lastKey] : null, lastP = last ? products.find((x) => x.id === last.productId) : null;
+  return (
+    <>
+      <Group header={`Print Tray, ${plural(E.selList.length, "size")}`} footer={E.selList.length ? "Tap a line to preview its label." : "Open a product and tap a size."}>
+        {!E.selList.length && <Row title={<span className="nx-l2">Tray is empty.</span>} />}
+        {E.selList.map(([k, it]) => (
+          <div key={k} className="nx-item" style={{ "--nx-ph": "0px", minHeight: 60 }} data-chosen={k} aria-current={E.lastKey === k || undefined}>
+            <button type="button" className="nx-item__tap" aria-label={`Preview ${it.productName}, size ${formatSize(it.size)}`} onClick={() => previewChosen(E, k)} />
+            <span className="nx-row__t" style={{ flex: 1, minWidth: 0 }}>
+              <span className={`nx-clip${E.lastKey === k ? " nx-amber" : ""}`}>{it.productName}</span>
+              <span className="nx-t-fn nx-l2 nx-num">{`Size ${formatSize(it.size)} · ×${it.count}`}</span>
+            </span>
+            <IconButton icon="close" size={16} label={`Take ${it.productName} size ${formatSize(it.size)} out`} onClick={() => removeChosen(E, k, it)} data-act="tray-remove" />
+          </div>
+        ))}
+      </Group>
+      {lastP && <LabelPreview E={E} p={lastP} canMint={canMint} />}
+    </>
+  );
+}
+
 function SizesSheet({ E, p, canMint, onClose, onPhoto }) {
   const picked = p ? p.sizes.filter((s) => E.sel[`${p.id}|${s}`]) : [];
   const n = E.selList.length;
@@ -157,6 +181,7 @@ export function Barcodes() {
             options={[{ value: "all", label: "All" }, ...E.categories.map((c) => ({ value: c, label: c }))]} />}
         </Group>
         <PrinterGroup E={E} />
+        <PrintTray E={E} products={app.products} canMint={canMint} />
         {list.length === 0
           ? <State icon="search" title="No Products Match" text={filtered ? "Try another search, location or category." : "There are no products with sizes yet."} />
           : <>

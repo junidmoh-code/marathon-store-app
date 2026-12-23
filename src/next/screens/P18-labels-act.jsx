@@ -36,6 +36,12 @@ export function clearChosen(E) {
   E.setSel({});
   if (E.wide) E.setLastKey(null);
 }
+/** The Studio's print tray (wide screens, BarcodeCatalog.jsx drawing): a tap on a line previews it, ✕ takes it out. */
+export const previewChosen = (E, k) => E.setLastKey(k);
+export function removeChosen(E, k, it) {
+  E.toggle({ id: it.productId }, it.size);
+  if (E.lastKey === k) E.setLastKey(null);
+}
 /** Print: today's doPrint, unchanged (connect first, then reserve or read each code, then printLabels). */
 export const printChosen = (E) => E.doPrint();
 /** Test print (Phomemo only, as today). */

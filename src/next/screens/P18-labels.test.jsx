@@ -153,6 +153,49 @@ describe("Barcodes: the new screen prints what today's prints", () => {
   });
 });
 
+// ── Wide screens: today's Barcode Studio, with its print tray (take one size out, then print) ──
+async function wide(f) {
+  const was = globalThis.window.matchMedia;
+  globalThis.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  try { return await f(); } finally { globalThis.window.matchMedia = was; }
+}
+async function oldStudio() {
+  fresh();
+  let t; await act(async () => { t = TestRenderer.create(<BarcodeCatalog products={PRODUCTS} canMint myShop={null} onExit={() => {}} />); });
+  const openCard = (name) => act(() => { t.root.findAll((n) => n.type === "div" && typeof n.props.onClick === "function" && text(n).includes(name) && !text(n).includes("Print tray"))[0].props.onClick(); });
+  const boxes = () => t.root.findAll((n) => n.type === "input" && n.props.type === "checkbox");
+  openCard("Made-up Runner 1");
+  await act(async () => { boxes()[0].props.onChange(); }); await settle();
+  await act(async () => { boxes()[1].props.onChange(); }); await settle();
+  // the tray line of size 8: its ✕
+  const x = t.root.findAll((n) => n.type === "button" && text(n) === "✕" && n.parent && text(n.parent).includes("Size 8"))[0];
+  await act(async () => { x.props.onClick({ stopPropagation() {} }); }); await settle();
+  const print = t.root.findAll((n) => n.type === "button" && /Print \d+ label/.test(text(n)))[0];
+  await act(async () => { await print.props.onClick(); }); await settle();
+  return { print: rec.print, writes: db.writes };
+}
+async function newStudio() {
+  fresh();
+  const out = await probe(() => useBarcodeCatalogEngine(A.catalogArgs({ products: PRODUCTS, canMint: true, myShop: null }, () => {})));
+  const [p1] = PRODUCTS;
+  expect(out.E.wide).toBe(true);
+  await run(out, (E) => A.tapSize(E, p1, "8"));
+  await run(out, (E) => A.tapSize(E, p1, "9"));
+  await run(out, (E) => A.removeChosen(E, "p1|8", E.sel["p1|8"]));
+  expect(out.E.lastKey).toBe("p1|9");
+  await run(out, (E) => A.printChosen(E));
+  return { print: rec.print, writes: db.writes };
+}
+describe("Wide screens: the print tray takes a size out as today's Studio does", () => {
+  it("same print call, same bytes, same writes after a size is taken out of the tray", async () => {
+    const before = await wide(oldStudio), after = await wide(newStudio);
+    expect(before.print[0].items.map((i) => i.size)).toEqual(["9"]);
+    expect(after.print).toEqual(before.print);
+    expect(bytesOf(after.print[0].items)).toEqual(bytesOf(before.print[0].items));
+    expect(after.writes).toEqual(before.writes);
+  });
+});
+
 // ── The print sheet after stock is added ──
 const SHEET_PRODUCT = { id: "p1", name: "Made-up Runner 1", photoUrl: undefined };
 const SHEET_ITEMS = [{ size: "8", added: 2 }, { size: "9", added: 0 }];
