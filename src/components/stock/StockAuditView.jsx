@@ -74,7 +74,7 @@ const chip = (on) => ({
 });
 
 const fixBtn = (busy) => ({
-  padding: "7px 16px", minHeight: 44, borderRadius: 999, cursor: busy ? "default" : "pointer",
+  padding: "7px 12px", minHeight: 44, borderRadius: 999, cursor: busy ? "default" : "pointer",
   fontFamily: "inherit", fontSize: 13, fontWeight: 700, letterSpacing: "-.01em",
   border: `1px solid ${busy ? T.separator : T.accentLine}`,
   background: busy ? "transparent" : T.accentSoft,
@@ -234,7 +234,7 @@ export default function StockAuditView({ onExit, products = [], myShop = null })
                 : data.rotation?.rows?.length ? "All checked." : "Nothing to check."} />
           )
         : (
-          <div style={{ ...sg.card, padding: "0 14px" }}>
+          <div style={{ ...sg.card, padding: "0 10px" }}>
             {rows.map((r) => (
               <Row key={onHubs ? r.k : r.p}
                 photo={photoById.get(r.p)}

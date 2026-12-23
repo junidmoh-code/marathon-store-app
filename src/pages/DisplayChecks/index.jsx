@@ -305,7 +305,7 @@ export default function DisplayChecks({ onExit, products }) {
                 const on = t.key === tab;
                 return (
                   <button key={t.key} type="button" onClick={() => switchTab(t.key)}
-                          style={{ fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: "pointer", background: on ? T.accentSoft : "transparent", border: `1px solid ${on ? T.accentLine : "transparent"}`, borderRadius: R.sm, padding: "0 6px", minHeight: 44, flex: "1 0 auto", whiteSpace: "nowrap", color: on ? T.accentText : T.label2 }}>
+                          style={{ fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: "pointer", background: on ? T.accentSoft : "transparent", border: `1px solid ${on ? T.accentLine : "transparent"}`, borderRadius: R.sm, padding: "0 4px", minHeight: 44, flex: "1 0 auto", whiteSpace: "nowrap", color: on ? T.accentText : T.label2 }}>
                     {t.label}
                   </button>
                 );

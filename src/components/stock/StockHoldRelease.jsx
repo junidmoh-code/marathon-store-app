@@ -144,7 +144,7 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, paddingTop: 36 }}>
           <button onClick={onExit} style={{ ...bGray, padding: "8px 13px", minHeight: 44 }}>← Back</button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ ...TYPE.title2 }}>Shipment Release</div>
+            <div style={{ ...TYPE.headline }}>Shipment Release</div>
             <div style={{ fontSize: 12, color: T.label2 }}>The box arrived → one tap lands its stock at the hub</div>
           </div>
           <button onClick={reload} style={{ ...bGhost, padding: "8px 12px", fontSize: 12, minWidth: 44, minHeight: 44 }}>↻</button>
