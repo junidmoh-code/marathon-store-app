@@ -1,6 +1,6 @@
 // The lifter on small made-up files: what it accepts comes back the same, what it cannot prove it refuses.
 import { describe, it, expect } from "vitest";
-import { analyse, checkNames, exportsOf, look, plan, renderSource } from "./liftCore.mjs";
+import { analyse, block, checkNames, exportsOf, look, oneDown, plan, renderSource } from "./liftCore.mjs";
 import { putBack } from "../../../src/engine/appSource.js";
 
 const HEAD = `import React, { useState } from "react";\nimport { save as put } from "./store";\n`;
@@ -52,6 +52,23 @@ export { Row as Line };
   it("works on a memo component and a file without imports", () => {
     lift(`const Old = memo(function Old({ id }) { const b = id; return <i>{b}</i>; });\nexport default Old;\n`, [{ component: "Old", hook: "useOldEngine", last: "b" }]);
   });
+});
+
+describe("the lifter: files loaded later, from App.jsx's pieces one folder down", () => {
+  const app = (inside) => { const text = `const late = async () => {\n${inside}\n};\nfunction Old() { const b = async () => { await late(); return (await import('../out/z')).z; }; return <i onClick={b} />; }\n`; return { text, P: plan(analyse(text), [{ component: "Old", hook: "useOldEngine", last: "b" }], { app: true }) }; };
+  it("writes the path from src/engine and can put the old one back", () => {
+    const { text, P } = app(`  const { a } = await import("./offline/a"); return [a, import("idb")];`); const [h] = P.hooks, [p] = P.pieces;
+    expect(p.text).toContain('await /*@was "./offline/a"*/import("../offline/a")'); expect(p.text).toContain('import("idb")]');
+    expect(h.text).toContain("/*@was '../out/z'*/import('../../out/z')");
+    const left = `\n/*@lifted core1: late (x)*/\n/*@lifted useOldEngine (x)*//*@back*/`;
+    expect(putBack(left, [block("core1", p.text), block("useOldEngine", h.text)])).toBe(`${text.slice(p.start, p.end)}\n${text.slice(h.start, h.end)}`);
+  });
+  it("refuses a path it cannot follow, and import.meta", () => {
+    expect(() => app("  return import(`./x/${1}`);")).toThrow(/line 2 loads a file in a way whose path the lifter cannot follow/);
+    expect(() => app("  return import(/* later */ './x');")).toThrow(/cannot follow/);
+    expect(() => app("  return new URL('./x', import.meta.url);")).toThrow(/line 2 uses import\.meta/);
+  });
+  it("knows a path from one folder down", () => { expect(["./a", "../a", "../../a", "react"].map(oneDown)).toEqual(["../a", "../../a", "../../../a", "react"]); });
 });
 
 describe("the lifter: what it refuses", () => {
