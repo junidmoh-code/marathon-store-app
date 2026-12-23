@@ -10,9 +10,12 @@ vi.mock("../overlays", () => ({ useOverlay: () => {} }));
 vi.mock("../registry", () => ({ SCREENS: {} }));
 vi.mock("../parts/osk.jsx", () => ({ oskWanted: () => false, useOsk: (t, o = {}) => ({ props: { inputMode: o.inputMode }, focus() {}, blur() {}, node: null }) }));
 
+// P24's switch keeps Generate off everywhere; here a test can say "passed" to see what the tap would hand on.
+const TESTED = vi.hoisted(() => new Set());
+vi.mock("./P24-blackfriday-parts.jsx", () => ({ NOT_TESTED: "Not tested yet", tested: (job) => TESTED.has(job) }));
+
 const { BfBoxTools } = await import("./P24-blackfriday-box.jsx");
 const { PASSED } = await import("./P19-catalogue-box.jsx");
-const { TESTED } = await import("./P24-blackfriday-parts.jsx");
 
 const mock = () => ({ createNodeMock: () => ({ addEventListener() {}, removeEventListener() {}, toggleAttribute() {}, closest: () => null, scrollTop: 0, focus() {}, blur() {}, click() {} }) });
 let r = null;

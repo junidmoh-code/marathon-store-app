@@ -9,10 +9,11 @@ const app = { value: { access: { canOpen: () => true } } };
 vi.mock("../engine", () => ({ useRoot: () => app.value }));
 // The kit's Sheet draws into the page's overlay layer (a browser's document): here it is drawn in place.
 vi.mock("../kit", async (orig) => ({ ...(await orig()), Sheet: ({ open, title, children }) => (open ? <div data-sheet={title}>{children}</div> : null) }));
+// P24's switch (P24-blackfriday-parts.jsx) keeps Generate off everywhere; here a test can say "passed" to see the tap.
+const TESTED = vi.hoisted(() => new Set());
+vi.mock("./P24-blackfriday-parts.jsx", () => ({ NOT_TESTED: "Not tested yet", tested: (job) => TESTED.has(job) }));
 import { BfStageSheet } from "./P24-blackfriday-generate.jsx";
 import { NavProvider, ScreenCtx } from "../nav";
-import { TESTED } from "./P24-blackfriday-parts.jsx";
-
 const nav = { scrollers: new Map(), stacks: { products: [] }, tab: "products", push: vi.fn(), pop: vi.fn() };
 const mock = () => ({ addEventListener() {}, removeEventListener() {}, scrollTop: 0, toggleAttribute() {}, focus() {}, style: {}, offsetHeight: 300 });
 const draw = (el) => { let r; act(() => { r = create(<NavProvider nav={nav}><ScreenCtx.Provider value={{ id: 1, top: true, active: true }}>{el}</ScreenCtx.Provider></NavProvider>, { createNodeMock: mock }); }); return r; };
@@ -30,9 +31,15 @@ function request(over = {}) {
 }
 
 beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGlobal("window", { innerWidth: 390, innerHeight: 800, addEventListener() {}, removeEventListener() {} }); });
-afterEach(() => { vi.unstubAllGlobals(); TESTED.delete("generate"); nav.push.mockClear(); });
+afterEach(() => { vi.unstubAllGlobals(); TESTED.clear(); nav.push.mockClear(); });
 
 describe("products.bf: the photo stages sheet", () => {
+  it("P24's real switch keeps Generate off, also in the made-up-data build", async () => {
+    const real = await vi.importActual("./P24-blackfriday-parts.jsx");
+    expect(real.tested("generate")).toBe(false);
+    expect(real.KEEP_OFF.has("generate")).toBe(true);
+  });
+
   it("nothing asked: no sheet body", () => {
     const r = draw(<BfStageSheet req={null} />);
     expect(r.root.findAll((n) => n.props["data-testid"] === "stage-ask").length).toBe(0);
