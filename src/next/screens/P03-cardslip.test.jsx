@@ -56,9 +56,19 @@ afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); })
 beforeEach(() => {
   calls.length = 0; calls.fail = null; calls.reply = null;
   globalThis.document = { createElement: () => ({ getContext: () => ({ drawImage: () => {} }), toDataURL: () => "data:image/jpeg;base64,QUJDRA==" }) };
+  globalThis.window = { __qa: {} };   // made-up data: Submit is on, as in a QA build
 });
+afterEach(() => { delete globalThis.window; });
 
 describe("Card Slip, the new screen", () => {
+  it("on live data Submit is switched off, with Not tested yet beside it", async () => {
+    delete globalThis.window;
+    const t = render(engine([ABSA]));
+    await pick(files(t)[0]);
+    expect(submit(t).props.disabled).toBe(true);
+    expect(all(t)).toMatch(/Not tested yet/);
+  });
+
   it("loads, then says when no till is set up", () => {
     expect(render(null).root.findAll((n) => n.props?.["data-part"] === "Skeleton")).toHaveLength(1);
     expect(all(render(engine([])))).toMatch(/isn't set up here yet\. Tell Junid/);
@@ -76,7 +86,7 @@ describe("Card Slip, the new screen", () => {
     expect(byAct(t, "retake")).toHaveLength(1);
     expect(submit(t).props.disabled).toBe(false);
     await press(submit(t));
-    expect(calls).toEqual([{ action: "slip", pickedTid: "67000001", photos: [{ base64: "QUJDRA==" }] }]);
+    expect(calls, JSON.stringify(calls)).toEqual([{ action: "slip", pickedTid: "67000001", photos: [{ base64: "QUJDRA==" }] }]);
     expect(all(t)).toMatch(/Sent — thank you/);
     expect(all(t)).toMatch(/Received at 18:01/);
     await press(byAct(t, "again")[0]);

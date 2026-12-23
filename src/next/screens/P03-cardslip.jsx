@@ -30,6 +30,13 @@ function PickRow({ icon, title, act, inputProps, disabled }) {
   );
 }
 
+// SWITCHED OFF UNTIL TESTED (Junid, 23 Dec 22:55): the preview runs on the shop's live data, so Submit (the one
+// button that writes: cardBatchCapture "slip") stays off, with "Not tested yet" beside it, until its same-writes
+// test AND its review have passed. The lead sets SEND_TESTED to true then. On the made-up data of a QA build
+// (window.__qa exists only there, made by scripts/diag/signal-studio) it works, so that the test can run at all.
+const SEND_TESTED = false;
+const sendOn = () => SEND_TESTED || (typeof window !== "undefined" && !!window.__qa);
+
 const PAD = { padding: "0 16px" };   // the same side margin as a Group
 /** The till's name, over its groups. */
 const TillName = ({ children }) => <h2 className="nx-t-t3 nx-clip2" style={{ margin: "8px 32px 12px" }}>{children}</h2>;
@@ -102,7 +109,8 @@ function TillSlip({ till, live, sent, onSent }) {
         </Group>
       )}
       <div style={{ ...PAD, display: "grid", gap: 8, marginBottom: 24 }}>
-        <Button busy={phase === "sending"} disabled={!canSend} onClick={T.submit} data-act="submit">Submit</Button>
+        <Button busy={phase === "sending"} disabled={!canSend || !sendOn()} onClick={T.submit} data-act="submit">Submit</Button>
+        {!SEND_TESTED && <div className="nx-t-fn nx-yellow" data-testid="not-tested" style={{ textAlign: "center" }}>Not tested yet: sending is switched off on this preview.</div>}
         {phase === "sending" && <span className="nx-sr" role="status">Sending…</span>}
         <div className="nx-t-fn nx-l2" role="status" style={{ minHeight: 18, textAlign: "center" }}>{waiting}</div>
         {error && (
