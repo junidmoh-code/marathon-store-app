@@ -12,20 +12,24 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { createHost } from "../engine";
 import { useNav } from "../nav";
+import { writeSwitch } from "../writes";
 import { useCardReconEngine } from "../../components/cardrecon/CardReconScreen.engine.jsx";
 import { useTerminalSettingsEngine } from "../../components/cardrecon/TerminalSettings.engine.jsx";
 import { useCostWatchEngine } from "../../components/admin/CostWatchCard.engine.jsx";
 
-// BUTTONS THAT WRITE (Junid, 23 Dec 22:55): the preview runs on the shop's live data, so every button
-// here that sends (a slip capture, a typed total, a terminal change) is drawn switched off, with "Not
-// tested yet" beside it, until its same-writes test AND its review have passed; then the lead sets
-// WRITES_TESTED. The made-up QA build keeps them on, so that the same-writes test can run them: its
-// fake database (scripts/diag/signal-studio/database.js, never in the preview or the live build) puts
-// window.__qa = { set, get, online } and window.__writes = [] before any screen loads. That shape is
-// read ONCE, when this file loads: typing window.__qa = 1 in a console later changes nothing.
-export const WRITES_TESTED = false;
-const MADE_UP_BUILD = typeof window !== "undefined" && typeof window.__qa?.set === "function" && Array.isArray(window.__writes);
-export const writesOn = () => WRITES_TESTED || MADE_UP_BUILD;
+// BUTTONS THAT WRITE (Junid, 23 Dec 22:55): the ONE switch, src/next/writes.js. Every control here that
+// sends is drawn switched off, with "Not tested yet" beside it, and its handler returns at once, until its
+// own job below is set true, which is only done with a named passed same-writes test and review.
+//   capture-photo   Photograph the Slip / Choose from Gallery (the pick is the send: cardBatchCapture "receive")
+//   capture-typed   the owner's typed total with a photo ("extract" then "submit")
+//   typed-only      the owner's total for a typed-total till ("typed" then "submit")
+//   replace-capture Replace the Earlier Capture (the same send, as a correction)
+//   replace-typed   Replace Today's Typed Total
+//   terminal-add    Add Terminal                       assign   Add Terminal, prefilled from Assign
+//   terminal-edit   Save (edit)                        replace-tid  Replace TID
+//   move            Save the Move                      retire   Yes, Retire      reinstate  Reinstate
+export const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 export const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;
 
 const cards = createHost(({ onExit, onHeld }) => {

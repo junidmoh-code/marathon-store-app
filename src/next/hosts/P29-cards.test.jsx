@@ -49,8 +49,10 @@ describe("P29-cards hosts", () => {
     render(<H.CostHost app={{ authUser: { email: "owner@example.invalid" } }} onExit={() => {}} onHeld={() => {}} />);
     expect(s.cost.authUser).toEqual({ email: "owner@example.invalid" });
   });
-  it("writes are off outside the made-up build", () => {
-    expect(H.WRITES_TESTED).toBe(false);
-    expect(H.writesOn()).toBe(false);
+  it("every write is off: the one switch (src/next/writes.js, not mocked here), nothing passed yet", () => {
+    expect(H.PASSED).toEqual({});
+    for (const j of ["capture-photo", "capture-typed", "typed-only", "replace-capture", "replace-typed", "terminal-add", "assign", "terminal-edit", "replace-tid", "move", "retire", "reinstate"]) {
+      expect(H.mayWrite(j), j).toBe(false);
+    }
   });
 });

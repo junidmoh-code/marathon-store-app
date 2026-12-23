@@ -12,7 +12,7 @@
 import React, { useEffect } from "react";
 import { dayLabel } from "../../components/cardrecon/CardReconScreen.engine.jsx";
 import { captureableCards, takesPhoto, typesTotal } from "../../components/cardrecon/terminalRegistry";
-import { NotTested, useCards, writesOn } from "../hosts/P29-cards.jsx";
+import { NotTested, mayWrite, useCards } from "../hosts/P29-cards.jsx";
 import { Button, Group, Icon, IconButton, Page, Row, Sheet, SkeletonRows, State, Warn } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { Field } from "../parts";
@@ -32,6 +32,9 @@ export function PickRow({ icon, title, act, inputProps, disabled }) {
     </label>
   );
 }
+
+/** The pick is the send: the engine's own onPick, behind the write switch. */
+const pick = (C, tid) => (e) => { if (!mayWrite("capture-photo")) return; return C.onPick(tid)(e); };
 
 const nameOf = (t) => t.label || `${t.storeId} · ${t.tillId}`;
 
@@ -53,12 +56,12 @@ function ReplaceRow({ C, t }) {
   const state = C.work[t.tid] || {};
   if (state.phase !== "failed" || !state.canReplace) return null;
   if (!typesTotal(t) && C.lastPhoto.current[t.tid]) {
-    return <Row button title="Replace the Earlier Capture" data-act="replace-capture" disabled={!writesOn()} sub={writesOn() ? null : <NotTested />}
-      onClick={() => C.send(t.tid, C.lastPhoto.current[t.tid], true, C.lastTyped.current[t.tid])} />;
+    return <Row button title="Replace the Earlier Capture" data-act="replace-capture" disabled={!mayWrite("replace-capture")} sub={mayWrite("replace-capture") ? null : <NotTested />}
+      onClick={() => { if (!mayWrite("replace-capture")) return; C.send(t.tid, C.lastPhoto.current[t.tid], true, C.lastTyped.current[t.tid]); }} />;
   }
   if (typesTotal(t) && C.lastTyped.current[t.tid]) {
-    return <Row button title="Replace Today's Typed Total" data-act="replace-typed" disabled={!writesOn()} sub={writesOn() ? null : <NotTested />}
-      onClick={() => C.submitTypedOnly(t.tid, true)} />;
+    return <Row button title="Replace Today's Typed Total" data-act="replace-typed" disabled={!mayWrite("replace-typed")} sub={mayWrite("replace-typed") ? null : <NotTested />}
+      onClick={() => { if (!mayWrite("replace-typed")) return; C.submitTypedOnly(t.tid, true); }} />;
   }
   return null;
 }
@@ -93,10 +96,10 @@ function Chooser({ C }) {
     <Sheet open={open} onClose={() => C.setChooserFor(null)} title={t ? nameOf(t) : " "} detent="fit" label="Capture">
       {t && (
         <div data-testid="capture-chooser">
-          {/* The pick IS the send, so these two are off until tested (see writesOn). */}
-          <Group footer={writesOn() ? null : <NotTested />}>
-            <PickRow icon="camera" title="Photograph the Slip" act="photograph" disabled={!writesOn()} inputProps={{ capture: "environment", onChange: C.onPick(t.tid) }} />
-            <PickRow icon="photos" title="Choose from Gallery / File" act="gallery" disabled={!writesOn()} inputProps={{ onChange: C.onPick(t.tid) }} />
+          {/* The pick IS the send, so these two are off until tested ("capture-photo" in the host file). */}
+          <Group footer={mayWrite("capture-photo") ? null : <NotTested />}>
+            <PickRow icon="camera" title="Photograph the Slip" act="photograph" disabled={!mayWrite("capture-photo")} inputProps={{ capture: "environment", onChange: pick(C, t.tid) }} />
+            <PickRow icon="photos" title="Choose from Gallery / File" act="gallery" disabled={!mayWrite("capture-photo")} inputProps={{ onChange: pick(C, t.tid) }} />
             {/* The owner only, as today; the server refuses anyone else regardless. */}
             {C.isOwner && <Row button icon="card" title="Type the Total" data-act="type-total" onClick={() => { C.setChooserFor(null); C.setTyped({ tid: t.tid, photo: null, text: "" }); }} />}
           </Group>
@@ -142,8 +145,9 @@ function TypedTotalSheet({ C, t }) {
           onChange={(v) => C.setTyped((prev) => (prev ? { ...prev, text: v } : prev))} />
       </Group>
       <div style={{ ...PAD, display: "grid", gap: 8, marginBottom: 16 }}>
-        <Button busy={busy} disabled={!writesOn() || !typed.photo || !hasText || C.attaching} onClick={C.submitTyped} data-act="typed-submit">Submit</Button>
-        {!writesOn() && <NotTested />}
+        <Button busy={busy} disabled={!mayWrite("capture-typed") || !typed.photo || !hasText || C.attaching} data-act="typed-submit"
+          onClick={() => { if (!mayWrite("capture-typed")) return; C.submitTyped(); }}>Submit</Button>
+        {!mayWrite("capture-typed") && <NotTested />}
         {busy && <span className="nx-sr" role="status">Sending…</span>}
         <div className="nx-t-fn nx-yellow" role="status" style={{ minHeight: 18, textAlign: "center" }}>{waiting}</div>
       </div>
@@ -164,8 +168,9 @@ function TypedOnlySheet({ C, t }) {
           onChange={(v) => C.setTyped((prev) => (prev ? { ...prev, text: v } : prev))} />
       </Group>
       <div style={{ ...PAD, display: "grid", gap: 8, marginBottom: 16 }}>
-        <Button busy={busy} disabled={!writesOn() || !hasText} onClick={() => C.submitTypedOnly(t.tid)} data-act="typed-submit">Submit</Button>
-        {!writesOn() && <NotTested />}
+        <Button busy={busy} disabled={!mayWrite("typed-only") || !hasText} data-act="typed-submit"
+          onClick={() => { if (!mayWrite("typed-only")) return; C.submitTypedOnly(t.tid); }}>Submit</Button>
+        {!mayWrite("typed-only") && <NotTested />}
         {busy && <span className="nx-sr" role="status">Sending…</span>}
         <div className="nx-t-fn nx-yellow" role="status" style={{ minHeight: 18, textAlign: "center" }}>{!busy && !hasText ? "Type the total to submit." : ""}</div>
       </div>

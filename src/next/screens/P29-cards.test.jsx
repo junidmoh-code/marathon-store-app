@@ -9,7 +9,7 @@ import TestRenderer, { act } from "react-test-renderer";
 import { readFileSync } from "node:fs";
 import { wholeSource } from "../../engine/appSource";
 
-const host = vi.hoisted(() => ({ cards: null, terms: null, cost: null }));
+const host = vi.hoisted(() => ({ cards: null, terms: null, cost: null, on: true, jobs: new Set() }));
 const nav = vi.hoisted(() => ({ push: null }));
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, storage: {}, auth: {} }));
 vi.mock("../../components/PermissionsContext", () => ({ usePermissions: () => ({ permRecord: null, user: null }) }));
@@ -20,7 +20,7 @@ vi.mock("../../utils/useMySections", () => ({ useMySections: () => ({ sections: 
 vi.mock("../../utils/useNetwork", () => ({ useNetwork: () => ({ registry: {} }) }));
 vi.mock("../hosts/P29-cards.jsx", async () => {
   const R = await import("react");
-  return { useCards: () => host.cards, useTerminals: () => host.terms, useCost: () => host.cost, writesOn: () => host.on !== false,
+  return { useCards: () => host.cards, useTerminals: () => host.terms, useCost: () => host.cost, mayWrite: (job) => { host.jobs.add(job); return host.on !== false; },
     NotTested: () => R.createElement("span", { "data-testid": "not-tested" }, "Not tested yet") };
 });
 vi.mock("../nav", () => ({ useNav: () => ({ push: nav.push }), useScreen: () => ({ top: true }) }));
@@ -68,9 +68,22 @@ describe("buttons that write, while not tested yet", () => {
     let t = render(<CardMachines />);
     expect(files(t).every((i) => i.props.disabled === true)).toBe(true);
     expect(t.root.findAll((n) => n.props?.["data-testid"] === "not-tested").length).toBeGreaterThan(0);
+    // The handler itself refuses too, not only the disabled control.
+    act(() => { files(t)[0].props.onChange({ target: { files: [{}], value: "" } }); });
+    expect(host.cards.onPick).not.toHaveBeenCalled();
     host.cards = cards({ isOwner: true, typed: { tid: TYPED.tid, photo: null, text: "5" } });
     t = render(<CardMachines />);
     expect(byAct(t, "typed-submit")[0].props.disabled).toBe(true);
+    act(() => { byAct(t, "typed-submit")[0].props.onClick(); });
+    expect(host.cards.submitTypedOnly).not.toHaveBeenCalled();
+    host.cards = cards({ isOwner: true, typed: { tid: CAM.tid, photo: { base64: "QQ==" }, text: "5" } });
+    t = render(<CardMachines />);
+    act(() => { byAct(t, "typed-submit")[0].props.onClick(); });
+    expect(host.cards.submitTyped).not.toHaveBeenCalled();
+    host.cards = cards({ work: { [CAM.tid]: { phase: "failed", reason: "dup", canReplace: true } }, lastPhoto: { current: { [CAM.tid]: "QQ==" } } });
+    t = render(<CardMachines />);
+    act(() => { byAct(t, "replace-capture")[0].props.onClick(); });
+    expect(host.cards.send).not.toHaveBeenCalled();
     host.cards = cards({ isOwner: true }); host.terms = terms({ form: { mode: "move", tid: ROW.tid }, base: ROW });
     t = render(<CardTerminals />);
     expect(byAct(t, "ts-submit")[0].props.disabled).toBe(true);
@@ -81,6 +94,23 @@ describe("buttons that write, while not tested yet", () => {
     t = render(<CardTerminals />);
     expect(t.root.find((n) => n.props?.["data-alert"] === `Yes, Retire ${ROW.tid}`).props.disabled).toBe(true);
     expect(byAct(t, "ts-reinstate")[0].props.disabled).toBe(true);
+    act(() => { t.root.find((n) => n.props?.["data-alert"] === `Yes, Retire ${ROW.tid}`).props.onClick(); });
+    act(() => { byAct(t, "ts-reinstate")[0].props.onClick(); });
+    expect(host.terms.call).not.toHaveBeenCalled();
+    // One job per write, as the host file lists them.
+    for (const j of ["capture-photo", "capture-typed", "typed-only", "replace-capture", "move", "retire", "reinstate"]) expect(host.jobs.has(j), j).toBe(true);
+  });
+
+  it("each terminal form asks for its own job", () => {
+    host.on = false; host.jobs.clear();
+    host.cards = cards({ isOwner: true });
+    for (const [form, job] of [[{ mode: "add" }, "terminal-add"], [{ mode: "add", prefill: { tid: "ABCD1234", bank: "standard-bank", mid: "" } }, "assign"], [{ mode: "edit", tid: ROW.tid }, "terminal-edit"], [{ mode: "replace", tid: ROW.tid }, "replace-tid"]]) {
+      host.terms = terms({ form, base: form.tid ? ROW : null });
+      const t = render(<CardTerminals />);
+      expect(host.jobs.has(job), job).toBe(true);
+      submitForm(t);
+      expect(host.terms.call).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -96,7 +126,7 @@ const cards = (x = {}) => {
     chooserFor: null, setChooserFor: vi.fn(), typed: null, setTyped: vi.fn(), attaching: false, received: new Set(),
     cardGroups: [{ section: 2, name: "Section 2", cards: list }], terminalList: list, arrived: new Set(), refused: new Map(),
     summary: { line: "Waiting for 2 · 1 clean", waiting: 2, byTid: new Map() },
-    send: vi.fn(), onPick: vi.fn((tid) => `pick:${tid}`), onTypedPhoto: vi.fn((tid) => `typedPhoto:${tid}`), submitTyped: vi.fn(), submitTypedOnly: vi.fn(),
+    send: vi.fn(), onPick: vi.fn(() => () => "picked"), onTypedPhoto: vi.fn((tid) => `typedPhoto:${tid}`), submitTyped: vi.fn(), submitTypedOnly: vi.fn(),
     ...x,
   };
 };
@@ -126,7 +156,9 @@ describe("Card Machines", () => {
     expect(host.cards.setChooserFor).toHaveBeenCalledWith(CAM.tid);
     host.cards = cards({ chooserFor: CAM.tid });
     t = render(<CardMachines />);
-    expect(files(t).map((i) => [i.props.capture, i.props.onChange])).toEqual([["environment", `pick:${CAM.tid}`], [undefined, `pick:${CAM.tid}`]]);
+    expect(files(t).map((i) => i.props.capture)).toEqual(["environment", undefined]);
+    for (const i of files(t)) act(() => { i.props.onChange({ target: { files: [], value: "" } }); });
+    expect(host.cards.onPick.mock.calls).toEqual([[CAM.tid], [CAM.tid]]);
     expect(byAct(t, "type-total")).toHaveLength(0);
   });
 
