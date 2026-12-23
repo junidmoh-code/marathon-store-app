@@ -9,6 +9,7 @@ import { whyLine, numOrNull, nowLabel } from "../../components/stock/targetOverr
 import { fmtDay } from "../../components/stock/SeatingTab";
 import { useProductTargetEditorEngine } from "../../components/stock/ProductTargetEditor.engine.jsx";
 import { useSeatingActions } from "../hosts/P17-policy-seating.jsx";
+import { switchOff, reseat, moveAndSwitchOff } from "../../components/stock/seatingStore";
 import { Button, Group, Row, Sheet, SwitchRow, Warn, cx } from "../kit";
 import { CheckRow } from "../parts";
 import { NOT_TESTED, writesOn } from "../packages/P17-policy.js";
@@ -49,7 +50,7 @@ export function SeatSheet({ open, onClose, ...p }) {
 }
 
 function SeatActions(props) {
-  const { seat, label, registry, destinations, viewer } = props;
+  const { seat, label, registry, destinations, viewer, ctx, locations } = props;
   const A = useSeatingActions(props);
   const { busy, confirm, dest, alsoOff, blockers, plan, undo, scan, lines, destBlocked, destOff, run, canUndo, canSwitchOff, canMove, offToo, FAILURES, ARMED_REASONS } = A;
   const seatOn = writesOn("seating");
@@ -77,12 +78,17 @@ function SeatActions(props) {
           <div style={{ display: "grid", gap: 8, padding: "0 var(--m-side) 16px" }}>
             {!seatOn && <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>}
             <Button data-act="move" busy={busy === "move"} disabled={!!busy || !!destBlocked || !dest || !seatOn}
+/*@copy components/stock/SeatingActions.jsx:243-250 (guarded: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
               onClick={() => run("move",
-                () => A.moveAndSwitchOff({ seat, ctx: props.ctx, viewer, dest, alsoSwitchOff: offToo, locations: props.locations }),
-                (r) => `${r.moved} ${negative ? "moved with" : "moved to"} ${labelFor(dest, registry)}`
+                () => moveAndSwitchOff({ seat, ctx, viewer, dest, alsoSwitchOff: offToo, locations }),
+                // "moved to" is only true of the positive legs; a negative
+                // travels the other way, so the wording says "moved with".
+                (r) => `${r.moved} ${lines.some((l) => l.qty < 0) ? "moved with" : "moved to"} ${labelFor(dest, registry)}`
                   + (r.replayed ? ` · ${r.replayed} already sent` : "")
                   + (r.failed.length ? ` · ${r.failed.length} failed: ${r.failed.join(" · ")}` : "")
-                  + (offToo ? (r.switchedOff ? ` · ${label} switched off.` : ` · ${label} left ON (${FAILURES[r.offReason] || r.offReason || "see the row"}).`) : "."))}>
+                  + (offToo ? (r.switchedOff ? ` · ${label} switched off.` : ` · ${label} left ON (${FAILURES[r.offReason] || r.offReason || "see the row"}).`) : "."))}
+/*@end components/stock/SeatingActions.jsx:243-250*/
+            >
               {offToo ? "Move and Switch Off" : "Move Only"}
             </Button>
             <Button kind="grey" disabled={!!busy} onClick={() => { A.setConfirm(""); A.setDest(""); }}>Cancel</Button>
@@ -96,8 +102,11 @@ function SeatActions(props) {
           <div style={{ display: "grid", gap: 8, padding: "0 var(--m-side) 16px" }}>
             {!seatOn && <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>}
             <Button kind="red" data-act="switch-off-confirm" busy={busy === "off"} disabled={!!busy || !seatOn}
-              onClick={() => run("off", () => A.switchOff({ seat, ctx: props.ctx, viewer, locations: props.locations }),
-                (r) => `${label} switched off — ${r.rowCount} ${r.rowCount === 1 ? "size" : "sizes"} at 0.`)}>Confirm Switch Off</Button>
+/*@copy components/stock/SeatingActions.jsx:272-273 (guarded: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
+              onClick={() => run("off", () => switchOff({ seat, ctx, viewer, locations }),
+                (r) => `${label} switched off — ${r.rowCount} ${r.rowCount === 1 ? "size" : "sizes"} at 0.`)}
+/*@end components/stock/SeatingActions.jsx:272-273*/
+            >Confirm Switch Off</Button>
             <Button kind="grey" disabled={!!busy} onClick={() => A.setConfirm("")}>Cancel</Button>
           </div>
         </>
@@ -111,8 +120,11 @@ function SeatActions(props) {
             sub={!lines.length ? "Nothing here to move" : canSwitchOff ? "Move the stock, and switch this shop off" : "Move the stock only. Switching off needs the Full stock role"}
             disabled={!!busy || !lines.length} onClick={() => A.setConfirm("move")} />}
           {canUndo && canSwitchOff && <Row title="Re-seat" button data-act="reseat" sub={seatOn ? undefined : NOT_TESTED} disabled={!!busy || !seatOn}
-            onClick={() => run("reseat", () => A.reseat({ seat, ctx: props.ctx, locations: props.locations }),
-              (r) => `${label} re-seated — ${r.rowCount} ${r.rowCount === 1 ? "row" : "rows"} restored.`)} />}
+/*@copy components/stock/SeatingActions.jsx:306-307 (guarded: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
+              onClick={() => run("reseat", () => reseat({ seat, ctx, locations }),
+                (r) => `${label} re-seated — ${r.rowCount} ${r.rowCount === 1 ? "row" : "rows"} restored.`)}
+/*@end components/stock/SeatingActions.jsx:306-307*/
+            />}
         </Group>
       )}
 

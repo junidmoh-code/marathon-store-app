@@ -10,7 +10,8 @@ const ROOT = path.resolve(__dirname, "../../..");
 const MINE = [
   "src/next/hosts/P17-policy-engine.jsx",
   "src/next/hosts/P17-policy-seating.jsx",
-  "src/next/screens/P17-policy-category.jsx",
+  "src/next/screens/P17-policy-parts.jsx",
+  "src/next/screens/P17-policy.jsx",
 ];
 
 function blocks(file) {
