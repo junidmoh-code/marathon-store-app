@@ -41,9 +41,7 @@ export const screens = [
   { name: "setqty-warehouse", as: "warehouse", go: async (p) => { await open("stock.setqty")(p); await product(p); }, steps: [
     { name: "a count is typed", do: (p) => p.type("input[data-size='8']", "6") },
   ] },
-  { name: "setqty-shareout", as: "super", go: saved.perfume, steps: [
-    { name: "the share-out plan opens", do: (p) => p.say("button", "Start Distribution") },
-  ] },
+  { name: "setqty-shareout", as: "super", go: saved.perfume },   // today: every seeded product has a category, so the save sends the intake call and no wizard opens
   { name: "setqty-print", as: "super", go: async (p) => { await saved.shoe(p); await p.tap("[data-act=print]"); }, skip: ["answer"] },
 
   // ── Adjust (admin) ──
