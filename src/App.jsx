@@ -234,6 +234,7 @@ import {
 } from "./utils/sectionRouting";
 import { tvOrderKeyRanges, keyInOrderRanges, tvSectionFromSearch, isSharedSequenceOrderKey } from "./utils/orderNumbering";
 import { lookupOrderByNumber, rankOrdersForNumber, parseTypedOrderNumber, saDayOf, orderWhenLabel, shortCustomerName, trackableOrders, liveKeysForTyped, overlayLiveOrders } from "./utils/orderNumberLookup";
+import { readTypedOrder, liveReadForShop } from "./utils/trackingLiveRead";
 import { siblingOrderShop, mergeSharedOrders, withSharedRange, boardShowsOrder, tvSectionForShop } from "./utils/sharedOrders";
 import { useStockCells, useStockCellsState, useDisplaySlots, useDisplaySlotsState, useDisplayRowsState, useLocations, useRefillRequests, useEngineConfig, usePathState } from "./components/stock/useStock";
 import { policyKeepFor } from "./components/stock/saleRowPolicyCap";
@@ -16787,7 +16788,7 @@ function CustomerView({ orders, shop = null, onExit }) {
   const liveReadRef = useRef(liveRead);
   const ordersRef = useRef(orders);
   ordersRef.current = orders;
-  const heldOrders = useMemo(() => trackableOrders(overlayLiveOrders(orders, liveRead), revealClock).map(o => holdHub2Ready(o, revealClock)), [orders, liveRead, revealClock]);
+  const heldOrders = useMemo(() => trackableOrders(overlayLiveOrders(orders, liveReadForShop(liveRead, shop)), revealClock).map(o => holdHub2Ready(o, revealClock)), [orders, liveRead, shop, revealClock]);
   // Keep an open detail pane live: re-sync `found` from heldOrders as the reveal
   // clock ticks and as orders update — else a held order never flips to Ready at
   // its reveal, and later live status changes (Ready→Collected/OOS) stay hidden
@@ -16834,7 +16835,7 @@ function CustomerView({ orders, shop = null, onExit }) {
     let reads;
     try {
       reads = keys.map((k) => Promise.race([
-        get(ref(database, `orders/${k}`)).then((snap) => [k, snap.val()]).catch(() => null),
+        readTypedOrder(database, k, shop).then((order) => [k, order]).catch(() => null),
         timeout,
       ]));
     } catch { setChecking(false); return; }
@@ -16847,7 +16848,7 @@ function CustomerView({ orders, shop = null, onExit }) {
         if (liveReadRef.current.size > 20) liveReadRef.current = new Map([...liveReadRef.current].slice(-20));
         setLiveRead(liveReadRef.current);
         const now = serverNowMs();
-        const merged = trackableOrders(overlayLiveOrders(ordersRef.current, liveReadRef.current), now).map(o => holdHub2Ready(o, now));
+        const merged = trackableOrders(overlayLiveOrders(ordersRef.current, liveReadForShop(liveReadRef.current, shop)), now).map(o => holdHub2Ready(o, now));
         runLookup(clean, merged);
       }
     }).catch(() => {}).finally(() => { if (seq === searchSeq.current) setChecking(false); });
