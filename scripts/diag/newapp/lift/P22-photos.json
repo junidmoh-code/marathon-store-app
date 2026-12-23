@@ -1,6 +1,6 @@
 [
  { "component": "AdminReviewPhotosTab", "hook": "useReviewPhotosEngine", "file": "aiPhotos.jsx", "last": "imgBox", "what": "AI Photo Studio: the photos to review, the product picker, generate, approve, reject, keep, download, regenerate" },
- { "component": "RegenerateModal", "hook": "useRegenerateEngine", "file": "aiPhotos.jsx", "last": "ENGINES", "what": "the Regenerate options of one photo: AI, fixes, comment, box photo, keep first" },
+ { "component": "RegenerateModal", "hook": "useRegenerateEngine", "file": "aiRegenerate.jsx", "last": "ENGINES", "what": "the Regenerate options of one photo: AI, fixes, comment, box photo, keep first" },
  { "component": "StyleKitPanel", "hook": "useStyleKitEngine", "file": "styleKit.jsx", "last": "chip", "what": "the Style Kit: kits, reference photos, prompts, categories and products assigned to a kit" },
  { "source": "components/shared/StageAsk.jsx", "component": "StageSheet", "hook": "useStageSheetEngine", "last": "go", "what": "the photo stages sheet: tiles, house style, Photoroom key, Generate" },
  { "source": "components/AiSpendTab.jsx", "component": "AiSpendTab", "hook": "useAiSpendEngine", "last": "totals", "what": "what AI runs cost: the last 60 days of the usage log" },
