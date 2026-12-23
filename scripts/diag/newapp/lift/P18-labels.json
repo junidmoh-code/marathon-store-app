@@ -1,0 +1,6 @@
+[
+ { "source": "components/stock/BarcodeCatalog.jsx", "component": "BarcodeCatalog", "hook": "useBarcodeCatalogEngine", "last": "doPrint", "what": "browsing the catalogue and printing barcodes for the chosen sizes" },
+ { "source": "components/stock/BarcodePrint.jsx", "component": "BarcodePrint", "hook": "useBarcodePrintEngine", "last": "doPrint", "what": "the print sheet after stock is added: reserve the codes, print the chosen sizes" },
+ { "source": "components/stock/PriceLabels.jsx", "component": "PriceLabels", "hook": "usePriceLabelsEngine", "last": "print", "what": "the price label lines kept on this device, and printing them" },
+ { "source": "components/stock/PrinterStatus.jsx", "component": "PrinterStatus", "hook": "usePrinterStatusEngine", "last": "copy", "what": "which label printer the next label goes to" }
+]

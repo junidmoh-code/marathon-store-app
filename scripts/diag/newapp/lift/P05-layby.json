@@ -1,0 +1,4 @@
+[
+ { "source": "components/layby/LaybyTab.jsx", "component": "LaybyTab", "hook": "useLaybyTabEngine", "last": "onManual", "what": "receiving layby parcels and finding missing ones" },
+ { "source": "components/stock/Hub3PullTab.jsx", "component": "Hub3PullView", "hook": "useHub3PullViewEngine", "last": "openCard", "what": "answering the pairs one hub asks of another" }
+]
