@@ -111,7 +111,8 @@ function Refills({ H }) {
         <HubLists here="clothing" />
         {open ? (H.clothingActiveBatches.length > 0 || C.crList.rows.length > 0
           ? <div data-testid="cr-open">{C.crList.rows.map(({ item: batch, ...row }) => <OpenRow key={batch.batchKey} H={H} batch={batch} row={row} left={row.gone ? C.leftAs(batch) : null} products={products} hubLabel={hubLabel} fmtTime={C.fmtTime}
-            onOpen={() => nav.push("orders.refills.detail", { batchKey: batch.batchKey, title: batch.productName })} />)}</div>
+            onOpen={() => nav.push("orders.refills.detail", { batchKey: batch.batchKey, title: batch.productName })} />)}
+            {!C.crList.rows.length && <State icon="shirt" title="None for This Shop" text="No open requests for the shop you chose." />}</div>
           : empty || <State icon="check" title="No Open Requests" text="Shop refill requests appear here. Resolved ones move to History." />)
           : H.clothingCompletedBatches.length === 0 ? empty || <State icon="clock" title="Nothing Resolved Recently" />
             : C.shownCompleted.length === 0 ? <State icon="shirt" title="None for This Shop" text="No completed clothing refills for the shop you chose." />
