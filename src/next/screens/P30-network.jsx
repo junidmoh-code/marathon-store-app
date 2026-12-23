@@ -17,7 +17,7 @@ import { serverNowMs } from "../../utils/serverTime";
 import { useNetworkSettings } from "../hosts/P30-network.jsx";
 import { Alert, Button, Group, Page, Row, Segmented, Sheet, SwitchRow, Warn } from "../kit";
 import { Field } from "../parts";
-import { mayWrite, only, Stopped, useMsgToast, withNote, writeGate } from "./P30-network-bits.jsx";
+import { mayWrite, only, Stopped, useAllAnswered, useMsgToast, Waiting, withNote, writeGate } from "./P30-network-bits.jsx";
 
 const TITLE = "Network";
 const now = serverNowMs;   // the card's own `now` (its default)
@@ -27,7 +27,10 @@ const MODE_WORDS = { off: "Off", solved: "Solved Only", all: "All" };
 export function NetworkSettings() {
   const E = useNetworkSettings();
   useMsgToast(E?.engineReady ? E.msg : null);
+  // Drawn once /network and /locations have both answered: "First-Time Setup" (known only then) would otherwise push every division down.
+  const answered = useAllAnswered(E?.engineReady === true && !!E.settled && !!E.stockLocs?.settled);
   if (E?.engineReady !== true) return <Stopped title={TITLE} v={E} />;
+  if (!answered) return <Waiting title={TITLE} />;
   const { registry, raw, stockLocs, send, uid, needsSeed, pos, confirmSwitch, naming } = E;
   // One switch per write (P30-network-bits.jsx): each stays off, with "Not tested yet", until its own same-writes job and review pass.
   const G = { seed: writeGate("network.seed"), rename: writeGate("network.rename"), solve: writeGate("network.solve"), refill: writeGate("network.autoRefill"),
@@ -64,7 +67,8 @@ export function NetworkSettings() {
             <Group key={l.id} header={`${l.name} · ${l.type === "store" ? `store · ${l.tills.length} till${l.tills.length === 1 ? "" : "s"}` : "hub"}`}>
               <SwitchRow title="Solve" sub={G.solve.note} on={l.solve} disabled={busy || G.solve.off}
                 onChange={only("network.solve", () => E.setConfirmSwitch({ id: l.id, name: l.name, kind: "solve", to: !l.solve }))} />
-              <div className="nx-row nx-row--2" data-loc={l.id} data-auto-refill={l.autoRefill} style={{ display: "grid", gap: 2, paddingBlock: 8 }}>
+              {/* .nx-row is flex !important: a column, so the three answers get the whole width (at 320 "Solved Only" was cut) */}
+              <div className="nx-row nx-row--2" data-loc={l.id} data-auto-refill={l.autoRefill} style={{ flexDirection: "column", alignItems: "stretch", gap: 2, paddingBlock: 8 }}>
                 <span className="nx-t-fn nx-l2">Auto-refill: {withNote(AUTO_REFILL_LABELS[l.autoRefill], G.refill.note)}</span>
                 <Segmented label={`Auto-refill for ${l.name}`} value={l.autoRefill}
                   options={["off", "solved", "all"].map((m) => [m, MODE_WORDS[m]])}
