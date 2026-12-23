@@ -296,4 +296,11 @@ describe("products.names", () => {
     m.N = names({ pending: [], highCount: 0, runMsg: "Done — 0 suggested, 0 failed." }); await draw(<NameCleanup />);
     expect(text()).toContain("No Name Suggestions"); expect(text()).toContain("Done — 0 suggested");
   });
+  it("a long new name is shown whole (wrapping), exactly as Approve saves it, not only in the one-line field", async () => {
+    const long = "Northpeak Court (Made-up Long Colourway Name, Size Run 3–12)";
+    m.N = names({ pending: [row("p1", { suggested: long })], edits: { p1: `  ${long} II ` }, finalName: (x) => ({ p1: `${long} II` })[x.id] }); await draw(<NameCleanup />);
+    const whole = by("data-testid", "new-name-whole");
+    expect(textOf(whole)).toBe(`Approve saves: “${long} II”`);
+    expect(whole.props.className).not.toMatch(/nx-clip/); expect(whole.props.style).toEqual({ overflowWrap: "anywhere", minWidth: 0 });
+  });
 });
