@@ -69,6 +69,14 @@ describe("P23-publish-studio", () => {
     expect(byAct(t, "ai-add")[0].props.disabled).toBe(true);
     expect(byAct(t, "ai-replace")[0].props.disabled).toBe(true);
   });
+  it("kit parts only: no inline style in the file; the card's message is a status line; fix chips are rows", async () => {
+    const fs = await import("node:fs");
+    expect(fs.readFileSync(new URL("./P23-publish-studio.jsx", import.meta.url), "utf8")).not.toMatch(/style=\{/);
+    S.engine = engine({ err: "A re-shoot for this product is already running" });
+    const t = draw();
+    expect(t.root.findAll((n) => n.type === "span" && n.props.role === "status")[0].children).toEqual(["A re-shoot for this product is already running"]);
+    expect(byAct(t, "ai-fix").length).toBeGreaterThan(3);
+  });
   it("today's words: intro, preset price, note counter, compare check, look sheet and box as off rows", () => {
     const s = words(draw());
     for (const w of ["Regenerate asks Marathon or Concrete.", "about $0.04 an image", "0/", "goes to the image model only, never to Shopify",

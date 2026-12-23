@@ -11,7 +11,7 @@ import React from "react";
 import { PHOTO_PRESETS, PHOTO_ENGINES, FIX_PRESETS, NOTE_MAX, toggleFix, fixFits, sanitiseNote } from "../../components/shopify/aiStudioCore";
 import { LOOK_LABEL } from "../../utils/genLook";
 import { useAiStudioCardEngine } from "../../components/shopify/AiStudioCard.engine.jsx";
-import { Button, Group, Photo, Row, Warn } from "../kit";
+import { Group, Photo, Row, Warn } from "../kit";
 import { TextArea } from "../parts";
 import { NOT_TESTED, mayWrite } from "./P23-publish.jsx";
 
@@ -48,29 +48,27 @@ export function StudioCard(props) {
           {PHOTO_ENGINES.map(([v, label, hint]) => <Row key={v} title={label} sub={hint} check={S.engine === v} disabled={off} onClick={() => S.setEngine(v)} />)}
         </Group>
       )}
+      {/* Today's fix chips, one kit Row each (a check when on). A chip that will not fit is off and says why, as today's title does. */}
       <Group header="What Needs Fixing? Tap Any">
-        <div role="group" aria-label="What needs fixing" style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "10px var(--m-side)" }}>
-          {FIX_PRESETS.map(([label, instr]) => {
-            const on = S.note.includes(instr), fits = fixFits(S.note, instr);
-            return <button key={label} type="button" className={on ? "nx-cap nx-cap--tint" : "nx-cap nx-cap--grey"} aria-pressed={on} disabled={off || !fits}
-              title={fits ? undefined : `No room left: the instruction is capped at ${NOTE_MAX} characters. Untick one, or shorten what you typed.`}
-              onClick={() => S.setNote((n) => toggleFix(n, instr))}>{label}</button>;
-          })}
-        </div>
+        {FIX_PRESETS.map(([label, instr]) => {
+          const on = S.note.includes(instr), fits = fixFits(S.note, instr);
+          return <Row key={label} title={label} check={on} aria-pressed={on} data-act="ai-fix" disabled={off || !fits}
+            sub={fits ? undefined : `No room left: the instruction is capped at ${NOTE_MAX} characters. Untick one, or shorten what you typed.`}
+            onClick={() => S.setNote((n) => toggleFix(n, instr))} />;
+        })}
       </Group>
       <Group footer={`${sanitiseNote(S.note).length}/${NOTE_MAX} · goes to the image model only, never to Shopify`}>
         <TextArea label="Or tell it exactly what you want" value={S.note} disabled={off} max={NOTE_MAX} rows={2}
           placeholder="e.g. shoot it straight on, laces tucked in, keep the sole cream" onChange={(t) => S.setNote(t.slice(0, NOTE_MAX))} />
       </Group>
       {S.showWearCheck && <Group><Row icon={null} title={<Warn text={`Graded “${props.node?.condition}”. The description tells the customer those marks are there. The AI is instructed to leave every scuff, scratch and worn edge exactly as photographed, but it is an instruction, not a guarantee. Compare the marks against the original before accepting.`} />} /></Group>}
-      <Group footer={untested("studio.generate")}>
+      {/* The card's message (msg / err) is this group's footer, where Generate's result lands. */}
+      <Group footer={S.err ? <span role="status" className="nx-red">{S.err}</span> : S.msg ? <span role="status" className="nx-green">{S.msg}</span> : null}>
         <Row title="Marathon or Concrete" sub="Asked when you Generate: off until Generate is tested" disabled />
+        <Row icon="sparkle" button data-act="ai-generate" disabled={off || !mayStudio("studio.generate")} onClick={guard("studio.generate", S.generate)}
+          title={S.generating ? `Generating${S.lastLook ? `: ${LOOK_LABEL[S.lastLook]}` : ""}… (this takes a while)` : `Regenerate: Marathon ${p.label.toLowerCase()} (${price}) or Concrete`}
+          sub={untested("studio.generate")} />
       </Group>
-      <div style={{ padding: "0 var(--m-side) 20px" }}>
-        <Button data-act="ai-generate" busy={S.generating} disabled={off || !mayStudio("studio.generate")} onClick={guard("studio.generate", S.generate)}>
-          {!mayStudio("studio.generate") ? NOT_TESTED : S.generating ? `Generating${S.lastLook ? `: ${LOOK_LABEL[S.lastLook]}` : ""}… (this takes a while)` : `Regenerate: Marathon ${p.label.toLowerCase()} (${price}) or Concrete`}
-        </Button>
-      </div>
       {c && (
         <Group header="Compare" footer="Check the product itself, not the background: the item a customer receives has to be the item in this picture. If a logo, a colour, a shape or a design detail has changed, throw it away. Wear is part of the item, not a fault in the photo: if a scuff, scratch or worn edge has been tidied away, that is a reason to reject it too, on either preset, and whatever the grade says.">
           <Row icon={null} title="The photo now" right={<Photo src={c.sourceUrl} size={120} icon="photos" />} />
@@ -81,7 +79,6 @@ export function StudioCard(props) {
           <Row title={S.saving ? "Saving…" : "Use Instead of This One"} button sub={untested("studio.use")} data-act="ai-replace" disabled={S.saving || !canUse || !onReplace} onClick={guard("studio.use", () => S.useIt("replace"))} />
         </Group>
       )}
-      {(S.msg || S.err) && <p className={`nx-t-fn ${S.err ? "nx-red" : "nx-green"}`} role="status" style={{ margin: "-12px var(--m-side) 20px", fontWeight: 600 }}>{S.err || S.msg}</p>}
     </>
   );
 }

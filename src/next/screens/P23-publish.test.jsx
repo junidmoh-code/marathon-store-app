@@ -232,7 +232,7 @@ describe("Online Product (C323-C326, C331)", () => {
     // write switched on here, and a press reaches no server call.
     const gen = byAct(t, "ai-generate")[0];
     expect(gen.props.disabled).toBe(true);
-    expect(text(gen)).toBe("Not tested yet");
+    expect(text(gen)).toContain("Not tested yet");
     await act(async () => { await gen.props.onClick(); });
     expect(S.paid).toEqual([]);
     expect(S.old).toEqual([]);
