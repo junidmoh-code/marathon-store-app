@@ -426,7 +426,7 @@ function Printed({ H, products, error }) {
   return (
     <>
       <Group header="Barcode · The code already printed on the box" footer={foot}>
-        <input ref={P.fileRef} type="file" accept="image/*" capture="environment" onChange={(e) => { if (mayWrite("add.readlabel")) P.handlePhoto(e); else e.target.value = ""; }} hidden />
+        {mayWrite("add.readlabel") && <input ref={P.fileRef} type="file" accept="image/*" capture="environment" onChange={(e) => { if (mayWrite("add.readlabel")) P.handlePhoto(e); else e.target.value = ""; }} hidden />}
         <Row button icon="camera" title={busyText || "Photograph the Barcode"} sub="The barcode already printed on the box — not a label you stick on." disabled={H.saving || !!P.working || !mayWrite("add.readlabel")} data-act="barcode-photo" onClick={() => { if (mayWrite("add.readlabel")) P.setCameraOpen(true); }} />{!mayWrite("add.readlabel") && <Row title={<span className="nx-l2">{NOT_TESTED}</span>} />}
         <Field label="Number" inputMode="numeric" {...BARCODE_TYPED} value={P.typed} onChange={P.setTyped} onEnter={() => P.applyTyped()}
           suffix={<button type="button" className="nx-cap nx-cap--grey" disabled={!P.typed.trim() || !!P.working || H.saving} onClick={() => P.applyTyped()}>Set</button>} />
