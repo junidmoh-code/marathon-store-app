@@ -37,7 +37,7 @@ import { serverNowIso, serverNowMs } from "../../utils/serverTime";
 import { stampAt } from "../../device/deviceStamp";
 /*@engine*/
 import {
-  flatLines, receivedQtyOf, useInTransitEngine,
+  flatLines, receivedQtyOf, useInTransitEngine, makeCloseShort,
 } from "./InTransit.engine.jsx";
 /*@engine end*/
 
@@ -170,18 +170,7 @@ export default function InTransit({ products = [], registry: registryProp, actor
                 adjustment first (Stock → Adjust, location In Transit); closing the record here does NOT move stock.
                 {actorRole === "admin" && (
                   <button
-                    onClick={async () => {
-                      // Deliberately labelled as a claim, not a dismissal: the
-                      // admin asserts the adjustment is booked. The doc keeps
-                      // the received map + this marker as the audit trail.
-                      await update(ref(database), {
-                        [`transfers/${t.id}/status`]: "received",
-                        [`transfers/${t.id}/resolvedShort`]: true,
-                        [`transfers/${t.id}/receivedAt`]: serverNowIso(),
-                        [`transfers/${t.id}/receivedBy`]: auth.currentUser?.uid || null,
-                        ...stampAt(`transfers/${t.id}`, "close-short"),
-                      }).catch(() => flash("err", "Couldn't close the record — retry."));
-                    }}
+                    onClick={/*@lifted makeCloseShort (InTransit.engine.jsx)*/makeCloseShort({ t, flash })/*@back*/}
                     style={{ ...bGreen, display: "block", width: "100%", marginTop: 8, padding: "8px 12px" }}
                   >
                     Adjustment booked — close record (admin)
