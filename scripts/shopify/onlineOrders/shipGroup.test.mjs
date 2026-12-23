@@ -5,7 +5,7 @@ import { createFastShipper } from "./fastShip.mjs";
 import { fakeDb, increment } from "./fakeDb.testutil.mjs";
 import { groupProblems, groupRecord, groupIds, pickBooker, parcelLinesOf, isOutOfParcel } from "./shipGroup.mjs";
 import { bookShipment } from "../../shipping/bookShipment.mjs";
-import { workStops } from "../../shipping/stopCancelled.mjs";
+import { workStops, refundStops } from "../../shipping/stopCancelled.mjs";
 import doorRates from "../../shipping/fixtures/rates-door-capetown.json";
 import lockerRates from "../../shipping/fixtures/rates-locker-capetown.json";
 
@@ -179,6 +179,44 @@ describe("one parcel, one booking, the waybill on every order", () => {
   });
 });
 
+describe("cancelled and refunded members of a parcel", () => {
+  const stops = async (w, { sent = [], cancelled = [] } = {}) => workStops({ db: w.f.db, get: async (p) => (await w.f.db.ref(p).get()).val(), path: "online_orders_meta/waybillStops", client: w.c, lock: async () => "t", unlock: async () => {}, send: async (m) => sent.push(m), now: NOW, cancel: async (o) => cancelled.push(o.key) });
+  const ask = (w, id) => w.f.db.ref(`online_orders_meta/waybillStops/${id}`).set({ why: "cancelled on Shopify", at: NOW });
+
+  it("every order cancelled, the booking's holder first: the shared booking is cancelled at the end", async () => {
+    for (const order of [["9001", "9002"], ["9002", "9001"]]) {
+      const w = setup(world());
+      await w.ship("9001");
+      const cancelled = [];
+      for (const id of order) { await ask(w, id); await stops(w, { cancelled }); }
+      await stops(w, { cancelled });
+      expect(cancelled).toEqual(["9001"]);
+    }
+  });
+
+  it("a full refund of the order without the booking is told, and nothing is cancelled", async () => {
+    const w = setup(world({}, { packedLines: { 0: true } }));
+    await w.ship("9001");
+    await w.f.db.ref("online_orders/9002/shipping/bookedAt").set(Date.parse("2027-01-01"));
+    await refundStops({ db: w.f.db, get: async (p) => (await w.f.db.ref(p).get()).val(), path: "online_orders_meta/waybillStops", cases: [{ orderKey: "9002", lineIndex: 0, amountCents: 100, itemsPaidCents: 100 }], now: NOW });
+    const sent = [], cancelled = [];
+    await stops(w, { sent, cancelled });
+    expect(sent[0].text).toContain("#3320");
+    expect(cancelled).toEqual([]);
+  });
+
+  it("chat-cancelled before booking: the other order still goes, alone, and Junid is told", async () => {
+    const w = setup(world({}, {}));
+    const sent = [];
+    await ask(w, "9002");
+    await stops(w, { sent });
+    expect(sent).toHaveLength(1);
+    expect(await w.ship("9001")).toBe("shipped");
+    expect(w.c.made).toHaveLength(1);
+    expect(w.sh.sent).toHaveLength(1);
+  });
+});
+
 describe("the rules of marking", () => {
   const e = (id, over = {}) => ({ id, order: rec(Number(id), unpacked(over)) });
   it("two open website orders to one address", () => {
@@ -193,6 +231,9 @@ describe("the rules of marking", () => {
     const moved = e("9002", { shipping: { address: { address1: "9 Other Road", zip: "4001" } } });
     expect(groupProblems([e("9001"), moved])).not.toEqual([]);
     expect(groupProblems([e("9001"), moved], { differentAddressOk: true })).toEqual([]);
+  });
+  it("refuses to re-mark part of a group", () => {
+    expect(groupProblems([e("9002", { shipGroup: GROUP }), e("9003")])).not.toEqual([]);
   });
   it("same name and phone never make a group", () => {
     expect(groupIds(rec(1))).toEqual([]);

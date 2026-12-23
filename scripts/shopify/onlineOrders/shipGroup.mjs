@@ -10,7 +10,8 @@ import { isHeld, COURIER_HOLD } from "./courierHold.mjs";
 
 const DEAD_STATUSES = new Set(["cancelled", "closed", "fulfilled_elsewhere", "release_requested"]);
 /** Not part of the shared parcel (any more): cancelled, settled, fully refunded or collected in person. Pure. */
-export const isOutOfParcel = (o) => !o || DEAD_STATUSES.has(o.status) || !!o.cancelledAfterPack || o.courierHold?.refunded === true || !!o.collected;
+export const isOutOfParcel = (o) => !o || DEAD_STATUSES.has(o.status) || !!o.cancelledAfterPack || o.courierHold?.refunded === true || !!o.collected
+  || String(o.courierHold?.note || "").startsWith("Cancelled:") || o.shipping?.stop?.state === "shared"; // chat cancel (stopCancelled.mjs)
 
 /** The ids of the group this order is in ([] = none). Pure. */
 export function groupIds(order) {
@@ -115,6 +116,7 @@ export function groupProblems(entries, { differentAddressOk = false } = {}) {
     else if (!OPEN.has(o.status) || o.packClaim || o.pack) out.push(`${n} is not open (${o.status}) or is already being packed`);
     else if (o.shipping?.waybill || hasBooking(o)) out.push(`${n} already has a courier booking`);
     else if (o.shipping?.ownCourier) out.push(`${n} goes with the customer's own courier`);
+    if (groupIds(o).some((m) => !entries.some((e) => e.id === m))) out.push(`${n} is already marked with other orders: --clear them all first`);
   }
   if (!differentAddressOk && !out.length && addressesDiffer(entries.map((e) => e.order))) out.push("the delivery addresses differ (--different-address-ok sends the parcel to the lowest order number's address)");
   return out;
