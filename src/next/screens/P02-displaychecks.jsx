@@ -23,6 +23,14 @@ import { ActionSheet, Button, Cover, DayHeader, Group, Icon, IconButton, Page, R
 import { useNav, useScreen } from "../nav";
 import { ProductPic, useGlide, useGrow } from "./shared";
 
+// ── Buttons that write (Junid, 23 Dec 22:55) ──
+// The preview runs on the shop's live data, so every button that writes ships switched off, with "Not tested yet"
+// beside it, until its same-writes test and its review have passed. The lead says when to switch each one on (true).
+// On made-up data (the test builds, where window.__qa exists) they work, so the same-writes tests can run.
+const WRITES_ON = { check: false, website: false, styleCode: false };
+const writes = (k) => WRITES_ON[k] === true || (typeof window !== "undefined" && !!window.__qa);
+const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;
+
 const sizeOf = (c) => (c?.size && c.size !== "_" ? String(c.size) : null);
 const shopName = (id) => SHOP_LABELS[id] || id || "—";
 /** The photo a check carries (the sale's snapshot), drawn like any product photo. */
@@ -178,13 +186,13 @@ function WebRow({ store, row, handover, now }) {
         </span>
         {R.error && <span className="nx-t-fn nx-red" role="alert">{R.error}</span>}
         <span className="nx-order__f nx-live">
-          <span style={{ flex: 1 }} />
+          {writes("website") ? <span style={{ flex: 1 }} /> : <span style={{ flex: 1 }}><NotTested /></span>}
           {R.isReturn
-            ? <button type="button" className="nx-cap" data-act="put-back" disabled={R.busy} onClick={() => R.complete("put_back")}>Put Back</button>
+            ? <button type="button" className="nx-cap" data-act="put-back" disabled={R.busy || !writes("website")} onClick={() => R.complete("put_back")}>Put Back</button>
             : <>
-              <button type="button" className={cx("nx-cap nx-cap--grey", R.confirmNotFound && "nx-red")} data-act="notfound" disabled={R.busy}
+              <button type="button" className={cx("nx-cap nx-cap--grey", R.confirmNotFound && "nx-red")} data-act="notfound" disabled={R.busy || !writes("website")}
                 onClick={() => (R.confirmNotFound ? R.complete("not_found") : R.setConfirmNotFound(true))}>{R.confirmNotFound ? "Tap Again: Not Found" : "Not Found"}</button>
-              <button type="button" className="nx-cap" data-act="handed" disabled={R.busy} onClick={() => R.complete("handed")}>Handed Over</button>
+              <button type="button" className="nx-cap" data-act="handed" disabled={R.busy || !writes("website")} onClick={() => R.complete("handed")}>Handed Over</button>
             </>}
         </span>
       </span>
@@ -205,17 +213,21 @@ function CheckSheetSlot({ E, check, onClose, progress, products }) {
 function CheckSheet({ open, store, check, onClose, progress, product }) {
   const C = useCheckSheetEngine({ store, check, onClose, styleCodeProgress: progress, product });
   const close = () => { if (!C.busy) onClose(); };
-  const footer = C.online ? <>
-    <Button data-act="handed" busy={C.busy} onClick={() => C.complete("handed")}>Handed to Packer</Button>
-    <Button kind="grey" data-act="not-found" disabled={C.busy} onClick={() => C.complete("not_found")}>Not Found</Button>
-    <Button kind="plain" disabled={C.busy} onClick={onClose}>Cancel</Button>
-  </> : C.override ? <>
-    <Button data-act="check-again" disabled={C.busy} onClick={() => C.setOverride(null)}>Check Again</Button>
-    <Button kind="plain" data-act="record-no-stock" busy={C.busy} onClick={() => C.complete("no_stock", true)}>Still Not There, Record No Stock</Button>
-  </> : <>
-    <Button data-act="confirmed" busy={C.busy} onClick={() => C.complete("confirmed")}>Display Confirmed</Button>
-    <Button kind="grey" data-act="no-stock" disabled={C.busy} onClick={() => C.complete("no_stock")}>No Stock Available</Button>
-    <Button kind="plain" disabled={C.busy} onClick={onClose}>Cancel</Button>
+  const off = !writes(C.online ? "website" : "check");
+  const footer = <>
+    {off && <NotTested />}
+    {C.online ? <>
+      <Button data-act="handed" busy={C.busy} disabled={off} onClick={() => C.complete("handed")}>Handed to Packer</Button>
+      <Button kind="grey" data-act="not-found" disabled={C.busy || off} onClick={() => C.complete("not_found")}>Not Found</Button>
+      <Button kind="plain" disabled={C.busy} onClick={onClose}>Cancel</Button>
+    </> : C.override ? <>
+      <Button data-act="check-again" disabled={C.busy} onClick={() => C.setOverride(null)}>Check Again</Button>
+      <Button kind="plain" data-act="record-no-stock" busy={C.busy} disabled={off} onClick={() => C.complete("no_stock", true)}>Still Not There, Record No Stock</Button>
+    </> : <>
+      <Button data-act="confirmed" busy={C.busy} disabled={off} onClick={() => C.complete("confirmed")}>Display Confirmed</Button>
+      <Button kind="grey" data-act="no-stock" disabled={C.busy || off} onClick={() => C.complete("no_stock")}>No Stock Available</Button>
+      <Button kind="plain" disabled={C.busy} onClick={onClose}>Cancel</Button>
+    </>}
   </>;
   return (
     <Sheet open={open} onClose={close} scrimCloses={!C.busy} detent="content" title=" " label={`Complete display check: ${C.name}`} footer={footer}
@@ -251,9 +263,10 @@ function StyleCode({ productId, productName, existingCode, progress }) {
       <input ref={S.fileRef} type="file" accept="image/*" capture="environment" onChange={S.takePhoto} hidden />
       <Row button icon="camera" title={S.photo ? "Label Photo Added, Retake" : "Photo of the Label (Optional)"} right={S.photo ? <img src={S.photo.dataUrl} alt="Label" width={36} height={36} style={{ objectFit: "cover", borderRadius: 6 }} /> : null} onClick={() => S.fileRef.current && S.fileRef.current.click()} />
       <div style={{ display: "flex", gap: 8, padding: "8px 16px" }}>
-        <Button kind="tint" data-act="save-style-code" disabled={!S.canSave} busy={S.busy} onClick={S.save}>Save Style Code</Button>
+        <Button kind="tint" data-act="save-style-code" disabled={!S.canSave || !writes("styleCode")} busy={S.busy} onClick={S.save}>Save Style Code</Button>
         <Button kind="plain" disabled={S.busy} onClick={() => { S.setOpen(false); S.setError(null); }}>Cancel</Button>
       </div>
+      {!writes("styleCode") && <div style={{ padding: "0 16px 10px" }}><NotTested /></div>}
     </Group>
   );
 }
