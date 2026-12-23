@@ -1,0 +1,35 @@
+import fs from "node:fs";
+import { describe, expect, it } from "vitest";
+import { MADE_UP, writeSwitch } from "./writes";
+
+const files = (dir) => fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.jsx?$/.test(f) && !/\.test\.jsx?$/.test(f));
+
+describe("a button that writes", () => {
+  it("is off unless its own job has passed", () => {
+    const may = writeSwitch({ sent: true, out: "yes" });
+    expect([may("sent"), may("out"), may("other"), may("toString")]).toEqual([true, false, false, false]);
+  });
+  it("is on in the made-up-data build only", () => {
+    expect(MADE_UP).toBe(false);
+    expect(writeSwitch({}, true)("any")).toBe(true);
+    expect(writeSwitch({}, "true")("any")).toBe(false);
+  });
+  it("the preview build says false, the made-up one says true, production knows nothing of it", () => {
+    expect(fs.readFileSync("vite.next.config.mjs", "utf8")).toContain('__MADE_UP_DATA__: "false"');
+    expect(fs.readFileSync("scripts/diag/newapp/vite.qa.mjs", "utf8")).toContain('__MADE_UP_DATA__: "true"');
+    expect(fs.readFileSync("vite.config.js", "utf8")).not.toContain("MADE_UP");
+  });
+  it("the frame sends nothing by itself and shows no untested pop-up on live data", () => {
+    const app = fs.readFileSync("src/next/App.jsx", "utf8");
+    expect(app).toContain(`{mayWrite("productOutbox") && <PhotoQueuePill />}`);
+    expect(app).toContain(`{mayWrite("intakePopup") && <IntakeRefillSheet />}`);
+    expect(app.match(/<PhotoQueuePill|<IntakeRefillSheet/g)).toHaveLength(2);
+    expect(app).toContain("const PASSED = {};");
+    const own = files("src/next").filter((f) => /startProductOutbox|setOutboxSender|kickOutbox/.test(fs.readFileSync(`src/next/${f}`, "utf8")));
+    expect(own).toEqual([]);
+  });
+  it("no screen looks at the page to decide it", () => {
+    const own = files("src/next").filter((f) => /__qa|__madeUpBuild|__MADE_UP_DATA__/.test(fs.readFileSync(`src/next/${f}`, "utf8")) && f !== "writes.js");
+    expect(own).toEqual([]);
+  });
+});

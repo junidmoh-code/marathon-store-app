@@ -6,7 +6,8 @@ Old side: src/App.jsx AiStudioView, AiStatCard, AdminReviewPhotosTab, RecentPick
 src/components/shared/StageAsk.jsx; photoReplacement/PhotoReplacementScreen.jsx; AiSpendTab.jsx; concrete/ConcreteProductsCard.jsx,
 AllProductsList.jsx, ConcretePlates.jsx, HouseStylePanel.jsx; houseStyles/HouseStylesPage.jsx.
 New side: src/next/screens/P22-photos.jsx (`P`), P22-photos-replace.jsx (`R`), P22-photos-spend.jsx (`S`), P22-photos-concrete.jsx (`C`),
-P22-photos-stylekit.jsx (`K`), P22-photos-styles.jsx (`H`). Line numbers are after this check's one import line in each.
+P22-photos-stylekit.jsx (`K`), P22-photos-styles.jsx (`H`). Line numbers are after this check's one import line in each, at commit 40659ea6;
+after merging the lead's per-job gate (mayWrite/gate) into it, add 1 to `K` lines from 15 on and 2 to `H` lines from 20 on. "OFF" below means mayWrite/gate keeps it off.
 Fixes live in src/next/screens/P22-photos-more.jsx (tested in P22-photos-more.test.jsx); every write and call is unchanged and still OFF ("Not tested yet").
 
 Legend: **yes** = shown, **GAP→fixed** = missing or different, fixed in P22-photos-more.jsx, **GAP (lead)** = needs a read, a write or logic,
