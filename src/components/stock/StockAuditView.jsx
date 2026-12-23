@@ -35,6 +35,11 @@ import {
 import { serverNowMs } from "../../utils/serverTime";
 import { markHubRowFixed, markRotationRowFixed } from "./stockAuditStore";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+/*@engine*/
+import {
+  useStockAuditEngine,
+} from "./StockAuditView.engine.jsx";
+/*@engine end*/
 
 // ── the palette ──────────────────────────────────────────────────────────────
 // Deliberately narrow, and deliberately without amber (owner, 2026-09-08).
@@ -107,74 +112,10 @@ function Empty({ text }) {
 
 // myShop: the viewer's /users/{uid}/destShop. A one-shop account sees only its
 // own shop's Audit list; the hubs are shared back stock and stay as they are.
-export default function StockAuditView({ onExit, products = [], myShop = null }) {
-  const stores = auditStoresForViewer(AUDIT_STORES, myShop);
-  const [tab, setTab] = useState("oos");
-  const [hub, setHub] = useState(AUDIT_HUBS[0].id);
-  const [picked, setStore] = useState(stores[0]?.id ?? null);
-  // Derived, not frozen at mount: a grant that lands mid-session (AuthGate
-  // streams /users/{uid}) moves the screen onto the new shop at once, and a
-  // shop that is no longer in scope is never read or written.
-  const store = stores.some((s) => s.id === picked) ? picked : stores[0]?.id ?? null;
-  const [busy, setBusy] = useState(null);
-  const [note, setNote] = useState(null);
-
-  // Server-anchored, and it FOLLOWS MIDNIGHT. Frozen at mount, a tablet left on
-  // the counter overnight keeps reading and writing yesterday's results node,
-  // so the morning's checks file under the wrong day and the rows they close do
-  // not disappear.
-  const [saDate, setSaDate] = useState(() => saDateOf(serverNowMs()));
-  useEffect(() => {
-    const nextMidnight = Date.parse(`${saDate}T00:00:00.000Z`) + 864e5 - 2 * 60 * 60 * 1000;
-    const delay = Math.max(nextMidnight - serverNowMs(), 1000) + 1000;
-    const t = setTimeout(() => setSaDate(saDateOf(serverNowMs())), delay);
-    return () => clearTimeout(t);
-  }, [saDate]);
-
-  // ONE subscription pair, following whichever tab is up. Holding both would
-  // double the read for a list nobody is looking at.
-  const onHubs = tab === "oos";
-  const scope = onHubs ? hub : store;
-  // No audit shop for this viewer: subscribe to nothing on the Audit tab.
-  const snap = usePathState(onHubs ? hubSnapshotPath(hub) : store ? snapshotPath(store) : null, true);
-  const results = usePathState(onHubs ? hubResultsPath(hub, saDate) : store ? resultsPath(store, saDate) : null, true);
-
-  // Photos off the products list App already streams — no snapshot bytes, no
-  // read of our own. A renamed or merged product simply has no picture, and the
-  // row still reads because the name travelled in the snapshot.
-  const photoById = useMemo(() => {
-    const m = new Map();
-    for (const p of products || []) if (p && p.id) m.set(p.id, p.photoUrl || p.photo || null);
-    return m;
-  }, [products]);
-
-  const data = snap.value;
-  const done = results.value || {};
-  // "Not answered yet" and "the read was denied" are not "nothing has been done
-  // today" — usePathState tells the three apart, so the list waits for the
-  // answer and, if it never comes, shows the rows without offering to act.
-  const resultsKnown = results.settled && !results.error;
-
-  const rows = useMemo(() => {
-    if (!data) return [];
-    return onHubs
-      ? (data.oos?.rows || []).filter((r) => !done[r.k])
-      : (data.rotation?.rows || []).filter((r) => !done[r.p]);
-  }, [data, done, onHubs]);
-
-  const act = async (key, fn) => {
-    if (busy) return;
-    setBusy(key); setNote(null);
-    try {
-      const res = await fn();
-      if (!res?.ok) setNote(res?.reason === "not_authenticated" ? "Signed out — sign in and try again." : "Could not save.");
-    } catch (e) {
-      setNote(e?.message || "Could not save.");
-    } finally { setBusy(null); }
-  };
-
-  const chips = onHubs ? AUDIT_HUBS : stores;
-  const stale = data && data.saDate && data.saDate !== saDate;
+export default function StockAuditView({ onExit, products = [], myShop = null }) {/*@lifted useStockAuditEngine (StockAuditView.engine.jsx)*/
+  const {
+    setTab, hub, setHub, setStore, store, busy, note, onHubs, scope, snap, results, photoById, data, resultsKnown, rows, act, chips, stale,
+  } = useStockAuditEngine({ onExit, products, myShop });/*@back*/
 
   return (
     <div style={shell}>
