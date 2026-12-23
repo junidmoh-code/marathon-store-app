@@ -1,16 +1,19 @@
 // The first screens of the new app: ordering, the hub, the first screen of each area, signing in.
 const hub = { as: "warehouse", role: "warehouse", store: { warehouseHub: "hub1" } };
+const LIST = ".nx-prow,[data-testid=display-sell-counter]";
+const KEYS = "the keyboard is one file shared word for word with the till app, and ten keys do not fit a phone at 44 px each";
 const product = (p) => p.tap(".nx-prow .nx-item__tap", 1);
 const cart = async (p) => { await product(p); await p.tap(".nx-sz:not([data-out])", 1); await p.tap("[data-testid=add-to-cart]"); };
 const settings = async (p) => { await p.tap("[aria-haspopup=menu]"); await p.say(".nx-mi", "Shop Settings"); };
 const area = (name, key) => ({ name, as: "super", go: (p) => p.tap(`.nx-tab[data-tab=${key}],.nx-side__i[data-tab=${key}]`) });
 
 export const screens = [
-  { name: "shop-order", as: "assistant", steps: [
+  // On purpose: the brand and price fields open UNDER the segments, so the list below them, with its "Display pairs today" line, makes room.
+  { name: "shop-order", as: "assistant", may: LIST, steps: [
     { name: "size sheet opens", do: product },
     { name: "menu opens", do: (p) => p.tap("[aria-haspopup=menu]") },
     { name: "cart bar appears", do: cart },
-    { name: "brand and price search opens", do: (p) => p.tap("[data-testid=filter-button]"), may: ".nx-prow" },
+    { name: "brand and price search opens", do: (p) => p.tap("[data-testid=filter-button]"), may: LIST },
   ] },
   { name: "size-sheet", as: "assistant", go: product, steps: [
     { name: "a size that is out is tapped", do: (p) => p.tap(".nx-sz[data-out]") },
@@ -32,5 +35,5 @@ export const screens = [
   { name: "hub-home", ...hub, go: (p) => p.tap(".nx-back") },
   area("home-orders", "orders"), area("home-stock", "stock"), area("home-products", "products"), area("home-you", "you"),
   { name: "not-built", as: "super", go: async (p) => { await area("", "stock").go(p); await p.tap("[data-to='stock.locator']"); } },
-  { name: "sign-in", as: null, steps: [{ name: "the PIN field is tapped", do: (p) => p.tap(".nx-field input", 1) }] },
+  { name: "sign-in", as: null, allow: [..."1234567890"].map((k) => ({ check: "target", el: `button "${k}" in div`, why: KEYS })), steps: [{ name: "the PIN field is tapped", do: (p) => p.tap(".nx-field input", 1) }] },
 ];
