@@ -35,9 +35,9 @@ import { useHeldOrder, useOrderAnswered } from "./shoplist";
 import { mayPair } from "../till";
 import { writeSwitch } from "../writes";
 
-// What this screen can do that no same-writes test covers yet. Off on live data; the rest of order taking is tested
-// (scripts/diag/newapp/writes/slice.mjs).
-// Tests: slice-off.mjs (n11 and J-8eae8cb8, 24 Dec); review a0b2, 24 Dec.
+// What this screen can do that is switched on for live data one by one: a key is true only with a passed same-writes
+// test AND a review. Not in the list = off: productActions, slipAgain, refillRequest, orderWide.
+// displayPairSell: slice-off.mjs, 24 Dec; review a0b2, 24 Dec.
 const PASSED = { displayPairSell: true };
 export const mayWrite = writeSwitch(PASSED);   // shop-wide.jsx asks it too: "orderWide" is the whole wide screen
 
