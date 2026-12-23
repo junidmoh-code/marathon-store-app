@@ -25,8 +25,12 @@ describe("a button that writes", () => {
     expect(app).toContain(`{mayWrite("intakePopup") && <IntakeRefillSheet />}`);
     expect(app.match(/<PhotoQueuePill|<IntakeRefillSheet/g)).toHaveLength(2);
     expect(app).toContain("const PASSED = {};");
-    const own = files("src/next").filter((f) => /startProductOutbox|setOutboxSender|kickOutbox/.test(fs.readFileSync(`src/next/${f}`, "utf8")));
-    expect(own).toEqual([]);
+    // The one text allowed is the option that switches it OFF; notes do not count.
+    const code = (f) => fs.readFileSync(`src/next/${f}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1").replaceAll("{ startProductOutbox: () => {} }", "OFF");
+    const all = files("src/next").filter((f) => !/\.test\.jsx?$/.test(f));
+    expect(all.filter((f) => /startProductOutbox|setOutboxSender|kickOutbox/.test(code(f)))).toEqual([]);
+    // Today's Products engine starts the outbox when it opens: whoever starts it asks the switch.
+    for (const f of all.filter((x) => /\buseAdminEngine\(/.test(code(x)))) expect(code(f), f).toMatch(/mayWrite\("productOutbox"\) \? (\{\}|undefined) : (OFF|NO_OUTBOX)/);
   });
   it("the slice's untested actions ask the switch where they act, not only on the button", () => {
     const shop = fs.readFileSync("src/next/screens/shop.jsx", "utf8"), hub = fs.readFileSync("src/next/screens/hub.jsx", "utf8");

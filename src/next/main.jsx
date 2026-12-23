@@ -4,6 +4,7 @@
 // strip, push links, Bluetooth pairing, version pickup, the offline copy, the
 // device check. Only the screens differ. If main.jsx changes, change this too
 // (next/boot.test.js compares the two).
+import "./till.js";
 import { isFirebaseArgumentError } from "../utils/withoutUndefined";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
