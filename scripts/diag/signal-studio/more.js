@@ -59,6 +59,17 @@ export const DATA = {
       ((r.pos ||= {}).sales ||= {})[`qa-sale-${n}`] = { lineItems: lines };
     }
   },
+  // Concrete (P22), newest in the lists: a tee whose brand nobody has confirmed since it was marked, with a photo at a web address (the
+  // house style takes no other), and a hoodie with a made photo waiting for approval (src/utils/concreteHouseStyle.js) and a Concrete listing.
+  "concrete-more": (r, d) => {
+    const at = d.NOW - d.DAY, tee = "qa-concrete-1", hoodie = "qa-concrete-2", file = (n) => `https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/qa-made-up%2F${n}.jpg?alt=media`;
+    const mark = { concreteProduct: true, concreteProductSetBy: "qa-super", concreteProductSetAt: at, listOnConcrete: true, listOnConcreteSetBy: "qa-super", listOnConcreteSetAt: at };
+    product(r, d, tee, 5, { name: "Made Up Concrete Tee Plain", category: "Clothing", subcategory: "T-Shirts", productType: "clothing", photoUrl: file("tee"), ...mark });
+    product(r, d, hoodie, 6, { name: "Made Up Concrete Hoodie Plain", category: "Clothing", subcategory: "Hoodies", productType: "clothing", photoUrl: file("hoodie"), ...mark, brandVerifiedAt: at + 60000, brandVerifiedBy: "qa-super" });
+    Object.assign(((r.settings ||= {}).concreteOnlyIndex ||= {}), { [tee]: true, [hoodie]: true });
+    (r.concrete_house_style ||= {})[hoodie] = { status: "awaiting_approval", requestedAt: at + d.HOUR, requestedBy: "qa-super", attempts: 1, estimateUsd: 0.16, url: file("hoodie-studio"), path: "qa-made-up/hoodie-studio.jpg", model: "made-up-model", costUsd: 0.157, generatedAt: at + 2 * d.HOUR, subjectUrl: file("hoodie") };
+    (r.shopify_publish_concrete ||= {})[hoodie] = { state: "awaiting", cleanName: "Concrete Hoodie Plain", cleanNameSource: "manual", condition: "Excellent — no visible wear", updatedAt: at };
+  },
   // Concrete (P05): two asks to Hub 2, for shoes it holds.
   "hub2-concrete": (r, d) => Object.assign(r.refill_engine.pineDesigner.open, Object.fromEntries([[0, "4", 2], [6, "5", 1]].map(([i, size, qty], n) => [`qa-pd2-${n}`,
     { productId: d.SHOES[i].id, size, qty, source: "hub2", hub: "hub2", requestingLocation: "hub3", status: "open", createdAt: new Date(d.NOW - (3 - n) * d.HOUR).toISOString() }]))),
@@ -83,6 +94,19 @@ const withPhotos = (it, i, d) => {
 // A finished photo on a Black Friday row, as viewItem draws it (functions/blackFriday/core.cjs): the new photo shows at once.
 const madeRow = (row, genId) => ({ ...row, use: "generated", genId, sig: genId, aiGenId: genId, generatedUrl: row.photo, shown: row.photo, shownFrom: "ai", houseStyle: "marathon", generations: 1, generating: false, failed: null });
 
+let plates = null;
+const BOX = { left: 0.25, top: 0.2, right: 0.75, bottom: 0.8 };
+const plate = (url, which, version, at, test, more) => ({ url, sourceUrl: url, spec: which === "set" ? { items: [{ ...BOX, right: 0.48 }, { ...BOX, left: 0.52 }] } : { box: BOX }, specSource: "measured", version, madeAt: at, approvedAt: null, costZar: 3.9, test, ...more });
+const plateTest = (d, at) => ({ url: d.CLOTHES[9].photoUrl, whiteUrl: null, error: null, pid: d.CLOTHES[9].id, name: d.CLOTHES[9].name, at, costZar: 3.8 });
+const plateRows = (d) => {
+  const at = d.NOW - 2 * d.DAY, pic = (i) => d.CLOTHES[i].photoUrl, ok = { approvedAt: at + d.HOUR };
+  return {   // label, what and from: functions/newArrivals/studio/concrete.mjs PLATES
+    single: { approved: plate(pic(5), "single", "v1", at, plateTest(d, at), ok), draft: plate(pic(6), "single", "v2", at + d.DAY, plateTest(d, at + d.DAY)), making: null, label: "PLATE-SINGLE", what: "the single vertical post with one wooden hanger", from: "the pink pants photo" },
+    set: { approved: null, draft: plate(pic(7), "set", "v3", at + d.DAY, null), making: null, label: "PLATE-SET", what: "the T-bar with two wooden hangers", from: "the black tracksuit photo" },
+    bag: { approved: plate(pic(8), "bag", "v4", at, plateTest(d, at), ok), draft: null, making: null, label: "PLATE-BAG", what: "the raw concrete cube plinth in front of the grey concrete wall", from: "the bag on the plinth photo" },
+  };
+};
+
 export const ANSWERS = {
   // Black Friday (P24). bf-ticks: one tick kept on the server an hour ago (loadSelection: { at, sigs, label }). bf-made: the
   // photo queue has finished one photo (genQueue.js status), on the SECOND product to review, so bf-ticks' product keeps its photo.
@@ -106,6 +130,20 @@ export const ANSWERS = {
   "groups-down": { getBroadcastGroups: () => { once("groups", "unavailable", "Broadcast service unreachable."); return undefined; } },
   "send-down": { sendBroadcast: () => { once("send", "unavailable", "Broadcast service unreachable."); return undefined; } },
   "pin-refused": { updateStaffPassword: () => { once("pin", "internal", "Could not update PIN."); return { success: true }; } },
+  // Concrete plates (P22; functions/concretePlates/concretePlates.js viewOf): PLATE-SINGLE has a new one with its test photo beside the
+  // approved one, PLATE-SET a new one without a test, PLATE-BAG an approved one. Approve, discard, make and test change them as there.
+  "plates": { concretePlates: (x, d) => {
+    const at = d.NOW - d.DAY, p = plates || (plates = plateRows(d)), which = String(x?.which || ""), cur = p[which], view = (k) => { const { label, what, from, ...v } = p[k]; return v; };
+    if (x?.action === "get") return { ok: true, plates: JSON.parse(JSON.stringify(p)) };
+    if (!cur) throw refuse("invalid-argument", "which is single, set, bag.");
+    if (x.action === "approve" || x.action === "discard") {
+      if (!cur.draft) throw refuse("failed-precondition", `Can't ${x.action} — there is no new plate waiting.`);
+      if (x.action === "approve") cur.approved = { ...cur.draft, approvedAt: d.NOW };
+      cur.draft = null;
+    } else if (x.action === "make") cur.draft = plate(d.CLOTHES[7].photoUrl, which, `v${at + d.HOUR}`, at + d.HOUR, null);
+    else if (x.action === "test") { const test = plateTest(d, d.NOW); cur.draft = { ...cur.draft, test }; return { ok: true, which, test, kept: true, plate: view(which) }; }
+    return { ok: true, which, plate: view(which) };
+  } },
   // Central's website orders (P10): two to pull and one to put back (functions/webShelf/index.js listFor). An answered one is
   // gone from the next list, as the real record is no longer open (functions/displayChecks/completeCheck.js).
   "web-shelf": {
