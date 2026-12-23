@@ -35,6 +35,7 @@ export function makeUndoStore(dir) {
   return {
     before(k, p) { const all = loadJson(B, {}); all[k] = { name: p.name, nameChangedAt: p.nameChangedAt ?? null, previousNames: p.previousNames ?? null }; saveJson(B, all); },
     applied(row) { const all = loadJson(A, []); all.push(row); saveJson(A, all); },
+    refused(k) { const all = loadJson(A, []); if (all.at(-1)?.k === k) { all.pop(); saveJson(A, all); } },
   };
 }
 
@@ -64,7 +65,7 @@ export async function renameOne(db, row, { by, uid, store, now = Date.now, newId
   store.before(row.k, p); store.applied({ k: row.k, from: row.from, to: row.to, at: now() }); // on disk BEFORE anything is written
   let clash = false;
   const txn = await db.ref(`products/${row.k}/name`).transaction((c) => { if (c === null) return null; if (c !== row.from) { clash = true; return undefined; } clash = false; return row.to; });
-  if (!txn.committed || clash || txn.snapshot.val() !== row.to) return { ok: false, why: "name changed at the moment of writing" };
+  if (!txn.committed || clash || txn.snapshot.val() !== row.to) { store.refused(row.k); return { ok: false, why: "name changed at the moment of writing" }; }
   const at = now();
   try {
     const upd = renameUpdate({ pid: row.k, plan: { ...plan, extras: {} }, now: at, key: `${at}_${newId().slice(0, 8)}`, by: { personName: by, deviceId: null, deviceVerified: false }, uid, manager: true, proposal });

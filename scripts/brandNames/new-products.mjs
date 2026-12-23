@@ -64,10 +64,10 @@ async function main() {
   const names = copy?.products;
   if (!names || Object.keys(names).length < 5000) { log("no usable local catalogue copy; nothing applied"); return; }
   const db = openDb(); const inWindow = (k) => /^p\d{13}/.test(k) && Number(k.slice(1, 14)) >= now - LOOKBACK_MS;
-  for (const [k, w] of Object.entries(state.waiting)) if (!inWindow(k)) { review(k, w.name, w.to, `not decided within 7 days: ${w.why}`); delete state.waiting[k]; delete state.fails[k]; }
+  for (const [k, w] of Object.entries(state.waiting)) if (names[k]?.name !== w.name) delete state.waiting[k]; else if (!inWindow(k)) { review(k, w.name, w.to, `not decided within 7 days: ${w.why}`); delete state.waiting[k]; delete state.fails[k]; }
   const fresh = Object.keys(names).filter(inWindow);
   const wanted = fresh.filter((k) => firstLook(k, names[k], state.seen[k], now).do === "ask")
-    .sort((x, y) => !!proposeName(names[y].name) - !!proposeName(names[x].name) || (state.fails[x] || 0) - (state.fails[y] || 0)).slice(0, MAX_READ);
+    .sort((x, y) => !!state.waiting[x] - !!state.waiting[y] || !!proposeName(names[y].name) - !!proposeName(names[x].name) || (state.fails[x] || 0) - (state.fails[y] || 0)).slice(0, MAX_READ);
   const ask = []; let waiting = 0;
   for (const k of wanted) {
     const p = (await db.ref(`products/${k}`).once("value")).val(); if (!p) continue;
@@ -76,18 +76,20 @@ async function main() {
     const stop = f.plan ? await guard(db, k, p) : null; if (stop) { state.waiting[k] = { name: p.name, to: f.plan.to, why: stop }; waiting++; continue; }
     ask.push({ k, p, plan: f.plan });
   }
-  const good = []; let asked = 0, failed = 0;
+  const good = []; let asked = 0, failed = 0, answered = 0; const unread = [];
   for (const x of ask) {
     if (asked >= MAX_MODEL || failed >= 3) break;
     const r = await room(); if (!r.ok) { log(`model not asked: ${r.why}`); break; }
     let a; asked++;
     try { a = await readBrand(x.p.name); } catch (e) {
-      failed++; state.fails[x.k] = (state.fails[x.k] || 0) + 1; log(`model failed on ${x.k} (${state.fails[x.k]}): ${e.message}`);
-      if (state.fails[x.k] >= MAX_FAILS) { review(x.k, x.p.name, x.plan?.to, "the model could not read this name"); done(x.k, x.p.name); } continue;
+      failed++; unread.push(x); log(`model failed on ${x.k}: ${e.message}`); continue;
     }
-    x.answered = true; const v = verdict(x.plan, a);
+    x.answered = true; answered++; const v = verdict(x.plan, a);
     if (v.apply) good.push({ k: x.k, from: x.p.name, to: x.plan.to }); else { if (v.note) review(x.k, x.p.name, x.plan?.to, v.note); done(x.k, x.p.name); }
   }
+  // A failure counts against the NAME only when the model answered others in this run; otherwise the model is what failed.
+  if (answered) for (const x of unread) { state.fails[x.k] = (state.fails[x.k] || 0) + 1; if (state.fails[x.k] >= MAX_FAILS) { review(x.k, x.p.name, x.plan?.to, "the model could not read this name"); done(x.k, x.p.name); } }
+  for (const g of good) state.waiting[g.k] = { name: g.from, to: g.to, why: "agreed, not written yet" };
   for (const x of ask) if (x.plan && !x.answered && !state.seen[x.k]) state.waiting[x.k] = { name: x.p.name, to: x.plan.to, why: "the local model had no room" };
   save(); let applied = 0;
   if (good.length && !(await catchUp(db, names, copy.cursor))) { log("the change log is too far ahead of the local names; applied on a later run"); return; }
