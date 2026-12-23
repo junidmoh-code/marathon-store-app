@@ -3,8 +3,8 @@
 // Made by the lifter: do not edit. The old screen and the new app both run THIS code. The text
 // between "@lift" and "@end" is the original; src/engine/lift.test.js proves nothing changed.
 // useStyleCodeGateEngine: the style code gate: read or type the code, look it up, and decide add stock or a new product
-// makeBypassConfirm: adding without a code: the intake with the exemption recorded
-// makeNewColourway: a new colourway of a claimed code: the intake with its sibling
+// makeBypassConfirm: Add Product: a shoe added without a style code, its exemption recorded
+// makeNewColourway: Add Product: a new colourway of a style code another product holds
 import { useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";

@@ -1,5 +1,7 @@
 [
  { "source": "components/admin/StyleCodeGate.jsx", "component": "StyleCodeGate", "hook": "useStyleCodeGateEngine", "last": "claimedProduct", "what": "the style code gate: read or type the code, look it up, and decide add stock or a new product" },
+ { "source": "components/admin/StyleCodeGate.jsx", "component": "StyleCodeGate", "hook": "makeBypassConfirm", "inner": { "prop": "onConfirm", "has": "exempt:" }, "what": "Add Product: a shoe added without a style code, its exemption recorded" },
+ { "source": "components/admin/StyleCodeGate.jsx", "component": "StyleCodeGate", "hook": "makeNewColourway", "inner": { "prop": "onClick", "has": "sibling:" }, "what": "Add Product: a new colourway of a style code another product holds" },
  { "source": "components/admin/StyleCodeBypass.jsx", "component": "StyleCodeBypass", "hook": "useStyleCodeBypassEngine", "last": "runSearch", "what": "adding a shoe without a style code: name, duplicate search, reason" },
  { "source": "components/admin/NewProductForm.jsx", "component": "NewProductForm", "hook": "useNewProductFormEngine", "last": "sizeCount", "what": "what the new product form still needs before it can be saved" },
  { "source": "components/admin/DuplicateSuggestPanel.jsx", "component": "DuplicateSuggestPanel", "hook": "useDuplicateSuggestEngine", "last": "choice", "what": "products that may already be the one being typed" },
@@ -8,8 +10,6 @@
  { "source": "components/stock/InitialDistributionWizard.jsx", "component": "InitialDistributionWizard", "hook": "useInitialDistributionEngine", "last": "retryLines", "what": "sending the first stock from Central to the shops and hubs, resumable" },
  { "source": "createProduct/SavingProductsList.jsx", "component": "Row", "hook": "useSavingRowEngine", "last": "status", "what": "what one product on its way to the server says" },
  { "source": "createProduct/SaveIssuesList.jsx", "component": "SaveIssuesList", "hook": "useSaveIssuesEngine", "last": "setIssues", "effects": 1, "what": "saved products that need a person: asked on opening and every 10 minutes while in front" },
- { "source": "components/admin/StyleCodeGate.jsx", "component": "StyleCodeGate", "hook": "makeBypassConfirm", "inner": {"prop": "onConfirm", "has": "exempt: {"}, "what": "adding without a code: the intake with the exemption recorded" },
- { "source": "components/admin/StyleCodeGate.jsx", "component": "StyleCodeGate", "hook": "makeNewColourway", "inner": {"prop": "onClick", "has": "sibling: {"}, "what": "a new colourway of a claimed code: the intake with its sibling" },
  { "component": "AdminView", "hook": "makeAddStockInstead", "file": "adminAddStockInstead.jsx", "inner": {"prop": "onAddStock", "has": "window.location.hash"}, "what": "Add Product: this shoe exists already, open its page to add stock" },
  { "component": "AdminView", "hook": "makePickExisting", "file": "adminPickExisting.jsx", "inner": {"prop": "onPick", "has": "setReceivePrefill"}, "what": "Add Product: the product chosen from the look-alikes, with what was typed taken along" },
  { "component": "AdminView", "hook": "makeCaptureBoxBarcode", "file": "adminCaptureBoxBarcode.jsx", "inner": {"prop": "onCapturePrintedBarcode", "has": "printedBarcodeAuto: false"}, "what": "Add Product: the barcode printed on the box, read" },
