@@ -1,7 +1,7 @@
 // House Styles (S145-REDESIGN, P22). Today: #house-styles (HouseStylesPage, with its Slot and the Concrete plates), the owner only.
 // Every call (houseStyles, concretePlates) is the old code's, lifted word for word into the .engine.jsx files; this file only draws.
 // PAID: "Make plate", "Remake", "Upload: …" (a plate) and "Make test photo" each start Gemini calls, exactly as today, after the same questions.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HOUSE_LABEL, GROUP_LABEL, HOUSE_SHOPS } from "../../components/houseStyles/HouseStylesPage.jsx";
 import { PLATES_OF, useHouseSlotEngine } from "../../components/houseStyles/HouseStylesPage.engine.jsx";
 import { PLATE_UPLOAD, PLATE_COST, zar, useConcretePlatesEngine } from "../../components/concrete/ConcretePlates.engine.jsx";
@@ -14,7 +14,7 @@ import { useStyles } from "../hosts/P22-photos.jsx";
 import { useHouseStyle, savePrompt, addRefs, deleteRef, queueGeneration, approveImage, rejectImage } from "../../components/concrete/houseStyleStore";
 import { STATUS, MODELS, DEFAULT_MODEL, DEFAULT_PROMPT, estimateUsd, money, subjectUrls } from "../../utils/concreteHouseStyle";
 import { isConcreteProduct } from "../../utils/concreteListing";
-import { setPublishTarget } from "../../components/shopify/publishTarget";
+import { enterConcrete } from "./P22-photos-target";
 import { NOT_TESTED, live } from "./P22-photos-live";
 
 // Words only: the old page's "for later" note, which is not exported.
@@ -156,8 +156,7 @@ function PlateCard({ which, p, busy, onAct }) {
 // ─── Concrete House Style (HouseStylePanel, today inside Publishing > Concrete) ───────────────────────────────
 // Every read and save is houseStyleStore's, called with the old panel's arguments. Closed, it reads nothing (as today:
 // the "House Style" button opens it). Its plates are the ones drawn above on this page.
-// Approve: approveImage refuses unless the publishing target is Concrete. Today the Concrete tab sets that target
-// before the panel draws and puts it back to Marathon on leaving; this does the same, while the panel is open.
+// Approve: approveImage refuses unless the publishing target is Concrete; see P22-photos-target.js.
 const STATUS_LABEL = { queued: "queued", running: "generating…", awaiting_approval: "awaiting approval", approved: "approved", rejected: "rejected", failed: "FAILED — flagged" };
 
 function HouseStylePanel({ products: all, off }) {
@@ -167,7 +166,9 @@ function HouseStylePanel({ products: all, off }) {
 }
 
 function HouseStyleOpen({ all, off, onClose }) {
-  useEffect(() => { try { setPublishTarget("concrete"); } catch { /* held by a running publish */ } return () => { try { setPublishTarget("marathon"); } catch { /* a held op finishes on its own store */ } }; }, []);
+  // The target: remembered on opening, Concrete while open, the remembered one put back on closing (P22-photos-target.js).
+  const [targetBusy, setTargetBusy] = useState(null);
+  useLayoutEffect(() => { const t = enterConcrete(); setTargetBusy(t.busy); return t.restore; }, []);
   const products = useMemo(() => all.filter(isConcreteProduct), [all]);
   const { cfg, jobs, error } = useHouseStyle(true);
   const [draft, setDraft] = useState(null), [model, setModel] = useState(null), [msg, setMsg] = useState(null), [busy, setBusy] = useState(false);
@@ -200,7 +201,7 @@ function HouseStyleOpen({ all, off, onClose }) {
   const square = { width: "100%", height: "auto", aspectRatio: "1 / 1", borderRadius: 8 };
   return (
     <>
-      <Group header={`Concrete House Style · spent so far ${money(spent)}`} footer={error ? <Warn text={error} /> : msg}>
+      <Group header={`Concrete House Style · spent so far ${money(spent)}`} footer={error ? <Warn text={error} /> : targetBusy ? <Warn text={targetBusy} /> : msg}>
         <Row title="Close House Style" button data-act="close-house-style" onClick={onClose} />
       </Group>
       <Group header={`Reference Photos (${refs.length})`} footer={refs.length ? "The newest 6 are sent as the style." : "Tap Add Photos. The newest 6 are sent as the style."}>
@@ -240,7 +241,7 @@ function HouseStyleOpen({ all, off, onClose }) {
               <span><span className="nx-ph" style={square}><img src={j.subjectUrl || p.photoUrl} alt="original" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span><span className="nx-t-fn nx-l2">Original</span></span>
               <span><span className="nx-ph" style={square}><img src={j.url} alt="generated" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span><span className="nx-t-fn nx-l2">House style</span></span>
             </div>
-            <Row title="Approve" button disabled={no} data-act="house-style-approve" onClick={() => act(approveImage, p.id, j, p)} />
+            <Row title="Approve" button disabled={no || !!targetBusy} data-act="house-style-approve" onClick={() => act(approveImage, p.id, j, p)} />
             <Row title="Regenerate" button disabled={no} data-act="house-style-regenerate" onClick={() => setConfirm({ pids: [p.id] })} />
             <Row title="Reject" red disabled={no} data-act="house-style-reject" onClick={() => act(rejectImage, p.id, j.url)} />
           </Group>
