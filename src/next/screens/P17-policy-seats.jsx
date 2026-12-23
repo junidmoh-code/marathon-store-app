@@ -4,7 +4,7 @@
 // one location are the shared SeatSheet (useSeatingActions, the guarded SeatingActions.jsx copied word for word).
 // GATE: the card is engine_policy; each segment asks enginePolicyVisibleForViewer again, as the old tabs did (Gate 2c,
 // Gate 2d). Each segment's reads start when it is drawn and stop when it is left, as the old tabs' did.
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { enginePolicyVisibleForViewer } from "../../config/enginePolicy";
 import { BUCKET, BUCKET_ORDER, BUCKET_TITLE, FLAG, FLAG_LABEL } from "../../components/stock/armingCore";
 import { labelFor } from "../../components/stock/locations";
@@ -19,7 +19,7 @@ import { useNav } from "../nav";
 import { SCREENS } from "../registry";
 import { Photos, ProductPic } from "./shared";
 import { viewerOf } from "../packages/P17-policy.js";
-import { SeatLine, SeatSheet, Tags, plural } from "./P17-policy-parts.jsx";
+import { SeatLine, SeatSheet, Tags, plural, useArmingListEffects } from "./P17-policy-parts.jsx";
 import { flashToast } from "./P17-policy-product.jsx";
 
 export function SeatingArming() {
@@ -105,10 +105,9 @@ function ArmingPane({ segs, app, viewer }) {
   const E = useArmingTabEngine({ products: app.products, viewer, flash: flashToast });
   const { pairSections, section, network, titles, index, rows, page, tab, setTab, query, setQuery, loading, error, configError, configSettled, ctx, settling, openPid, setOpenPid, byId } = E;
   const [photo, setPhoto] = useState(null);
-  // These two stay in the old ArmingTab component after the lifted part (ArmingTab.jsx:254 and 262): a new tab or
-  // search starts the list from the top, and a row that leaves the list is no longer open. The same here.
-  useEffect(() => { E.setShown(PAGE); setOpenPid(""); }, [tab, query]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (openPid && !rows.some((r) => r.pid === openPid)) setOpenPid(""); }, [rows, openPid, setOpenPid]);
+  // These two stay in the old ArmingTab component after the lifted part (ArmingTab.jsx:254 and 262-264): a new tab or
+  // search starts the list from the top, and a row that leaves the list is no longer open. Copied word for word.
+  useArmingListEffects({ tab, query, rows, openPid, setOpenPid, setShown: E.setShown });
   const open = openPid ? byId[openPid] : null;
   const under = (
     <div style={{ display: "grid", gap: 8 }}>{segs}
