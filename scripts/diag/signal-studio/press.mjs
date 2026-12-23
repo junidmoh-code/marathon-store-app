@@ -85,6 +85,7 @@ const normStr = (s) => String(s)
   .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (+m >= T0 && +m < T0 + 36e5 ? "<now>" : m))
   .replace(/2026-12-23T(\d\d):(\d\d):\d\d(\.\d+)?Z/g, (m) => (Date.parse(m) >= T0 ? "<now>" : m))
   .replace(new RegExp(`\\b${P36}[0-9a-z]{4}(?![0-9])`, "g"), "<t36>")
+  .replace(/-P[\w-]{4,8}qa(?=\d{6,})/g, "-P<t>qa") // made-up push ids start with the time
   .replace(/\b\d{1,2}(s| sec)( ago)?\b/g, "<sec>")
   .replace(/blob:[^\s"')]+/g, "blob:<x>")
   .replace(/http:\/\/127\.0\.0\.1:\d+/g, "<host>")
@@ -301,9 +302,10 @@ async function pair(size, sc, path, opts = {}) {
     const aa = align(a.before.controls, a.after.controls); const old = new Set(aa.values());
     const fresh = a.after.controls.map((c, j) => j).filter((j) => !old.has(j) && cc.map.has(j));
     const layers = await pages[0].evaluate(() => window.__q.layers().length);
+    const comps = await pages[1].evaluate(() => window.__q.comps()).catch(() => []);
     const retained = a.before.controls.length ? aa.size / a.before.controls.length : 1;
     return {
-      diffs, shifts, control: a.control,
+      comps, diffs, shifts, control: a.control,
       wrote: a.fx.writes.length > 0, wroteNew: b.fx.writes.length > 0, writeSig: J(a.fx.writes),
       effect: a.fx.writes.length + a.fx.reads.length + a.fx.ext.length + a.fx.newText.length + a.fx.goneText.length + a.fx.storage.length > 0 || a.fx.url !== normStr(a.before.url),
       next: fresh.length && a.fx.url === normStr(a.before.url) && (layers > 0 || (retained >= 0.75 && fresh.length <= 30))
@@ -365,7 +367,8 @@ async function screenState(size, sc, opts = {}) {
     if (e.live.length || e.new.length) diffs.push({ cat: "errors differ", what: `on load: live only: ${e.live.join(" | ").slice(0, 300)} || new only: ${e.new.join(" | ").slice(0, 300)}` });
     const extra = opts.reduced ? await pages[1].evaluate(() => document.getAnimations().filter((x) => x.playState === "running" && x.effect?.getKeyframes().some((k) => "transform" in k)).map((x) => x.animationName || "anim")) : [];
     const sl = await Promise.all(pages.map((p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth)));
-    return { a, b, cc, diffs, extra, overflow: sl, setup: pages.map((p) => p.clickFail), errors: pages.map((p) => p.errors.length) };
+    const comps = await pages[1].evaluate(() => window.__q.comps()).catch(() => []);
+    return { comps, a, b, cc, diffs, extra, overflow: sl, setup: pages.map((p) => p.clickFail), errors: pages.map((p) => p.errors.length) };
   } finally { await Promise.all(pages.map((p) => p.done())); }
 }
 
@@ -377,7 +380,7 @@ async function pressScreen(size, sc, dir) {
   const t = performance.now();
   const rec = { screen: sc.name, size, presses: [], notPressed: [], setup: null };
   let s; try { s = await slot(() => screenState(size, sc)); } catch (e) { rec.error = String(e.message).slice(0, 300); return writeJson(`${dir}/${sc.name}.json`, rec); }
-  rec.controls = s.a.controls.length; rec.controlsNew = s.b.controls.length; rec.textNodes = s.a.text.length; rec.load = s.diffs; rec.setup = s.setup.some(Boolean) ? s.setup : null; rec.loadErrors = s.errors;
+  rec.controls = s.a.controls.length; rec.controlsNew = s.b.controls.length; rec.textNodes = s.a.text.length; rec.load = s.diffs; rec.setup = s.setup.some(Boolean) ? s.setup : null; rec.loadErrors = s.errors; rec.comps = s.comps; const reached = new Set();
   const pick = choose(s.a.controls);
   const tasks = [];
   s.a.controls.forEach((c, i) => {
@@ -392,7 +395,7 @@ async function pressScreen(size, sc, dir) {
     if (r.fail) return rec.notPressed.push({ level: task.path.length, name: task.label.join(" → "), why: r.fail });
     if (r.covered) return rec.notPressed.push({ level: task.path.length, name: task.label.join(" → "), why: "covered by something else in both builds" });
     Object.assign(p, { diffs: r.diffs, shifts: r.shifts, timing: r.timing, wrote: r.wrote || r.wroteNew, writeSig: r.writeSig, effect: r.effect, role: r.control?.role, opened: r.next ? r.next.controls.length : 0 });
-    rec.presses.push(p);
+    rec.presses.push(p); (r.comps || []).forEach((n) => reached.add(n));
     if (task.key && !r.diffs?.length && !r.shifts?.length && !r.next) { everywhere.set(task.key, (everywhere.get(task.key) || 0) + 1); p.key = task.key; }
     if (task.path.length === 1 && r.next) deeper.push({ task, next: r.next });
   };
@@ -411,6 +414,7 @@ async function pressScreen(size, sc, dir) {
     });
   }
   await Promise.all(two.map(run));
+  rec.reached = [...reached];
   rec.seconds = Math.round((performance.now() - t) / 1000);
   writeJson(`${dir}/${sc.name}.json`, rec);
   console.log(`${size} ${sc.name}: ${rec.controls} controls, ${rec.presses.length} presses, ${rec.presses.filter((p) => p.diffs?.length).length} with differences, ${rec.notPressed.length} not pressed, ${rec.seconds}s`);

@@ -100,6 +100,13 @@ export function readers() {
   Q.text = () => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode()); ) { const p = n.parentElement; if (!p || p.closest("style,script,option") || !p.getClientRects().length || getComputedStyle(p).visibility === "hidden") continue; const t = clean(n.data); if (t) out.push(t); } return out; };
   Q.layers = () => [...document.body.querySelectorAll("*")].filter((e) => { const cs = getComputedStyle(e); if (cs.position !== "fixed" && e.getAttribute("role") !== "dialog") return false; const r = e.getBoundingClientRect(); return r.width * r.height > innerWidth * innerHeight * 0.2 && +cs.zIndex !== -1 && cs.visibility !== "hidden" && cs.display !== "none"; });
   Q.rects = () => Q.els.map((e) => { if (!e.isConnected) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10); });
+  // names of the React components on the page now (needs a build made with QA_NAMES=1)
+  Q.comps = () => {
+    const root = document.getElementById("root"); const k = root && Object.keys(root).find((x) => x.startsWith("__reactContainer$")); if (!k) return [];
+    const out = new Set(); let top = root[k]; top = top?.stateNode?.current || top; const st = [top];
+    while (st.length) { const f = st.pop(); if (!f) continue; const t = f.type; const n = typeof t === "function" ? t.displayName || t.name : t && typeof t === "object" ? t.type?.name || t.render?.name : null; if (n && /^[A-Z]/.test(n)) out.add(n); if (f.sibling) st.push(f.sibling); if (f.child) st.push(f.child); }
+    return [...out];
+  };
   Q.focus = () => { const a = document.activeElement; if (!a || a === document.body) return "none"; const d = Q.describe(a); return `${d.role} "${d.name}" ${d.state.replace(/value=\S*/, "")}`; };
   // where a finger would land for control i, and whether it would really get it
   Q.aim = (i) => {

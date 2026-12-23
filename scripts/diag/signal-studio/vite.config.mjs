@@ -7,6 +7,7 @@ const SRC = process.env.QA_SRC || fileURLToPath(new URL("../../../", import.meta
 export default defineConfig({
   root: SRC, plugins: [react()], logLevel: "error",
   resolve: { alias: ["app", "auth", "database", "functions", "storage", "messaging"].map((m) => ({ find: `firebase/${m}`, replacement: `${H}${m}.js` })) },
+  ...(process.env.QA_NAMES ? { esbuild: { keepNames: true } } : {}),
   define: { __BUILD_VERSION__: JSON.stringify("qa.0") },
   build: { outDir: process.env.QA_OUT || "/tmp/s145-qa", emptyOutDir: true, minify: !!process.env.QA_MIN },
 });
