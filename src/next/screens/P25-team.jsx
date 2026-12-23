@@ -82,6 +82,8 @@ export function Team({ hash }) {
 
 /** A long name or handle goes onto a second line rather than being cut off. */
 const WRAP = { minWidth: 0, overflowWrap: "anywhere" };
+/** A switch row fills the row's width, so each choice has room and its words stay clear of its edges. */
+const SEG_FILL = { flex: 1, minWidth: 0 };
 /** The tick of a pick-one row, always there and only shown when picked, so picking another never changes a row's size. */
 const Tick = ({ on }) => <Icon name="check" size={20} className="nx-amber" style={{ opacity: on ? 1 : 0, flex: "none" }} aria-hidden="true" />;
 /** A long name in the bar is cut at a width that leaves the Back button room for its words. */
@@ -95,7 +97,7 @@ function Person({ u, onOpen }) {
       <span className="nx-avatar" style={{ width: 36, height: 36, fontSize: 13 }} aria-hidden="true">{initials(u.displayName || "?")}</span>
       <span className="nx-row__t">
         <span style={WRAP}>{u.displayName || "(no name)"}</span>
-        <span className="nx-t-fn nx-l2" style={WRAP}>@{u.username || "?"} · {roleLabel(u.role)} · {plural(count, "permission")}</span>
+        <span className="nx-t-fn nx-l2" style={WRAP}>{[`@${u.username || "?"}`, u.role ? roleLabel(u.role) : null, plural(count, "permission")].filter(Boolean).join(" · ")}</span>
       </span>
       {shop && <span className="nx-tag" title={`Restricted to ${shop}`}>{shop}</span>}
       <Icon name="chevron" size={15} className="nx-row__c" />
@@ -115,7 +117,7 @@ function AddStaffSheet({ open, onClose, onCreated }) {
         <Field label="PIN" type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} value={A.pin} onChange={A.setPin} clean={PIN} placeholder="••••" hint="4 digits. They use this to sign in." data-testid="add-pin" />
       </Group>
       <Group header="Quick Setup" footer="Fills the permissions and stock below with a typical set. Adjust anything after.">
-        <div className="nx-row"><Segmented label="Quick Setup" options={PRESETS.map((r) => [r.key, r.label])} value={A.role} onChange={A.changeRole} /></div>
+        <div className="nx-row"><div style={SEG_FILL}><Segmented label="Quick Setup" options={PRESETS.map((r) => [r.key, r.label])} value={A.role} onChange={A.changeRole} /></div></div>
       </Group>
       <Group header="Stock: What They Can Change" footer="Pick one. It lets them actually change inventory. Quick Setup and the Stock permissions set it too.">
         {STOCK_WORK.map((o) => <Row key={o.key || "none"} title={o.label} sub={o.desc} right={<Tick on={(A.stockRole || "") === (o.key || "")} />} role="radio" aria-checked={(A.stockRole || "") === (o.key || "")} onClick={() => { A.setStockRole(o.key); A.setStockTouched(true); }} />)}
@@ -177,7 +179,7 @@ function PersonDetail({ user }) {
       </Group>
 
       <Group header={<Head text="Quick Setup" saving={D.savingKey === "role"} saved={saved("role")} />} footer={mayWrite("quick-setup") ? "Fills the switches and stock below with a typical set. It grants nothing by itself." : `Fills the switches and stock below with a typical set. ${NOT_TESTED}.`}>
-        <div className="nx-row" aria-disabled={!mayWrite("quick-setup") || undefined} style={mayWrite("quick-setup") ? undefined : { opacity: 0.4, pointerEvents: "none" }}><Segmented label="Quick Setup" options={PRESETS.map((r) => [r.key, r.label])} value={D.localRole} onChange={guard("quick-setup", D.onTapRole)} /></div>
+        <div className="nx-row" aria-disabled={!mayWrite("quick-setup") || undefined} style={mayWrite("quick-setup") ? undefined : { opacity: 0.4, pointerEvents: "none" }}><div style={SEG_FILL}><Segmented label="Quick Setup" options={PRESETS.map((r) => [r.key, r.label])} value={D.localRole} onChange={guard("quick-setup", D.onTapRole)} /></div></div>
       </Group>
 
       {PERMISSION_GROUPS.map((g, i) => (
