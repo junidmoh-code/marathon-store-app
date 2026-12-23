@@ -44,7 +44,7 @@ vi.mock("../parts", async () => {
     ChoiceList: ({ options, onChange }) => h("div", { "data-choices": "" }, options.map((o) => h("button", { key: String(o.value), "data-choice": o.value, disabled: !!o.disabled, onClick: () => onChange(o.value) }, o.label))),
     CheckRow: ({ title, on, onChange }) => h("button", { "data-check": title, "aria-checked": !!on, onClick: () => onChange(!on) }),
     DateField: () => null,
-    LongList: ({ items }) => h("ul", null, items.map((i) => h("li", { key: i.id, "data-plan-row": i.id }, i.name))),
+    LongList: ({ items, Row }) => h("ul", null, items.map((i) => h("li", { key: i.id, "data-plan-row": i.id }, Row ? h(Row, i) : i.name))),
   };
 });
 // The one write switch: on here, so the buttons can be pressed (as in the made-up-data build). The "stay off" tests
@@ -131,6 +131,27 @@ describe("products.prices (Missing Prices)", () => {
     await act(async () => { r.update(<MissingPrices />); });
     await press(byAct(r, "save-next")[0]);
     expect(M.savePrice).toHaveBeenCalledTimes(1);
+  });
+  it("the whole name shows, in the list and in Set Price: nothing around it cuts it (looks check 12, 320 px)", async () => {
+    const LONG = "Test Runner Long Name Model 2 Extra Wide Made Up Colour Dusty Pink and Light Grey";
+    const P = { ...P2, id: "p-test-long", name: LONG };
+    const M = { ...base(), list: [P], pageItems: [P], liveSelected: new Set() }; E.current.missing = M;
+    const r = await draw(<MissingPrices />);
+    const cut = (n) => { for (let x = n; x; x = x.parent) if (/nx-clip/.test(String(x.props?.className || ""))) return true; return false; };
+    const holders = () => r.root.findAll((n) => n.type === "span" && n.children.includes(LONG));
+    expect(holders()).toHaveLength(1);
+    expect(holders().some(cut)).toBe(false);
+    E.current.missing = { ...M, editProduct: P };
+    await act(async () => { r.update(<MissingPrices />); });
+    expect(holders()).toHaveLength(2);
+    expect(holders().some(cut)).toBe(false);
+    // The Fill Missing Prices preview (Check Before Saving): the same whole name, no one-line cut.
+    const plan = { ok: true, count: 1, rows: [{ pid: P.id, name: LONG, fromStock: 0, toStock: 50, fromRetail: 0, toRetail: 120 }] };
+    E.current.missing = { ...M, bulkPreviewOpen: true, bulkPlan: plan };
+    await act(async () => { r.update(<MissingPrices />); });
+    const inPlan = holders().filter((n) => { for (let x = n; x; x = x.parent) if (x.props?.["data-plan-row"] === P.id) return true; return false; });
+    expect(inPlan).toHaveLength(1);
+    expect(inPlan.some(cut)).toBe(false);
   });
   it("Undo calls the engine's undo, once", async () => {
     const M = { ...base(), lastBatch: { batchId: "b1", count: 3 } }; E.current.missing = M;
