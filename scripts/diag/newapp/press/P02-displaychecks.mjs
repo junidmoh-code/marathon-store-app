@@ -24,4 +24,7 @@ export const screens = [
     { name: "a day's person is chosen", do: (p) => p.say(".nx-row", "Mon") },
     { name: "typing the wake delay", do: (p) => p.type("[data-testid=dc-wake]", "2") },
   ] },
+  { name: "checks-settings-manager", as: "grants", role: "display_checks", go: (p) => p.tap("[data-to='shop.checks.settings']"), steps: [
+    { name: "close time opens", do: (p) => p.say(".nx-field", "Close Time") },
+  ] },
 ];
