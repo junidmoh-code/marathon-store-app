@@ -16,8 +16,8 @@ import { CheckRow, PickerRow, TextArea } from "../parts";
 import { Button, Group, IconButton, NavRow, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, SwitchRow, Warn, Icon, Photo } from "../kit";
 import { Photos, ProductPic, useGrow } from "./shared";
 import { useReview } from "../hosts/P22-photos.jsx";
-import { NOT_TESTED, live } from "./P22-photos-live";
-const OFF = () => !live("products.photos");
+import { NOT_TESTED, anyOff, gate, mayWrite } from "./P22-photos-live";
+const OFF = (job) => !mayWrite(job);
 const offNote = <div style={{ padding: "0 var(--m-side) 10px" }}><Warn text={`${NOT_TESTED}. Generate, approve, reject and keep stay off here until this screen's same-writes test passes.`} /></div>;
 import { serverNowMs } from "../../utils/serverTime";
 import { RECENT_DAYS, RECENT_CAP, saDay } from "../../engine/core";
@@ -41,12 +41,12 @@ export function PhotoStudio() {
   const genText = E.runBusy ? "Generating…" : E.selectedIds.size ? `Generate ${E.selectedIds.size} Picked (${E.quality})` : "Pick Products to Generate";
   const footer = (
     <div className="nx-foot">
-      <Button data-act="generate" busy={E.runBusy} disabled={!E.selectedIds.size || OFF()} onClick={E.generateSelected}>{genText}</Button>
+      <Button data-act="generate" busy={E.runBusy} disabled={!E.selectedIds.size || OFF("photos.generate")} onClick={gate("photos.generate", E.generateSelected)}>{genText}</Button>
     </div>
   );
   return (
     <Page title="AI Studio" footer={footer} context={<div className="nx-t-sub nx-l2">{E.pending.length} to review</div>}>
-      {OFF() && offNote}
+      {anyOff("photos.generate", "photos.approve", "photos.reject", "photos.keep-angle") && offNote}
       {owner && <Group>
         {can("products.settings.stylekit") && <NavRow to="products.settings.stylekit" icon="grid" />}
         {can("products.names") && <NavRow to="products.names" icon="sparkle" />}
@@ -59,7 +59,7 @@ export function PhotoStudio() {
         <div style={{ padding: "8px var(--m-side)" }}>
           <Segmented label="Style" options={[["white", "White Background"], ["house", "House Style"]]} value={E.style} onChange={E.setStyle} />
         </div>
-        {E.pending.length > 0 && <Row title={E.bulkBusy ? "Approving…" : `Approve All (${E.pending.length})`} button disabled={E.bulkBusy || OFF()} data-act="approve-all" onClick={E.approveAll} />}
+        {E.pending.length > 0 && <Row title={E.bulkBusy ? "Approving…" : `Approve All (${E.pending.length})`} button disabled={E.bulkBusy || OFF("photos.approve-all")} data-act="approve-all" onClick={gate("photos.approve-all", E.approveAll)} />}
       </Group>
       {E.decidedCount > 0 && <div className="nx-t-fn nx-l3" style={{ padding: "0 var(--m-side) 8px" }}>{E.decidedCount} already decided (hidden).</div>}
       {E.pending.length === 0
@@ -97,20 +97,20 @@ function Proposal({ row, E, onZoom }) {
           {extras.map((u) => (
             <span key={u} style={{ display: "flex", alignItems: "center" }}>
               <button type="button" className="nx-live" aria-label="Show extra angle" onClick={() => onZoom(u)} style={{ width: 44, height: 44 }}><Photo src={u} size={40} radius={8} /></button>
-              <IconButton icon="close" size={16} label="Remove extra angle" disabled={OFF()} onClick={() => E.removeExtra(row, u)} />
+              <IconButton icon="close" size={16} label="Remove extra angle" disabled={OFF("photos.remove-extra")} onClick={gate("photos.remove-extra", () => E.removeExtra(row, u))} />
             </span>
           ))}
         </div>
       )}
       <div style={{ display: "flex", gap: 8, padding: "0 var(--m-side) 10px", flexWrap: "wrap" }}>
-        <button type="button" className="nx-cap nx-cap--grey" data-act="keep-angle" disabled={off || OFF()} onClick={() => E.keepExtra(row)}>Keep Angle</button>
+        <button type="button" className="nx-cap nx-cap--grey" data-act="keep-angle" disabled={off || OFF("photos.keep-angle")} onClick={gate("photos.keep-angle", () => E.keepExtra(row))}>Keep Angle</button>
         <button type="button" className="nx-cap nx-cap--grey" data-act="download" disabled={dl} onClick={() => E.downloadPhoto(row)}>{dl ? "Saving…" : "Download"}</button>
       </div>
       <div style={{ display: "grid", gap: 8, padding: "0 var(--m-side) 12px" }}>
-        <Button kind="tint" data-act="approve" busy={busy} disabled={off || OFF()} onClick={() => E.approve(row)}>Approve</Button>
+        <Button kind="tint" data-act="approve" busy={busy} disabled={off || OFF("photos.approve")} onClick={gate("photos.approve", () => E.approve(row))}>Approve</Button>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          <Button kind="grey" data-act="regenerate" busy={regen} disabled={off || OFF()} onClick={() => E.setRegenFor(row)}>Regenerate</Button>
-          <Button kind="plain" data-act="reject" disabled={off || OFF()} onClick={() => E.reject(row)}><span className="nx-red">Reject</span></Button>
+          <Button kind="grey" data-act="regenerate" busy={regen} disabled={off || OFF("photos.regenerate")} onClick={gate("photos.regenerate", () => E.setRegenFor(row))}>Regenerate</Button>
+          <Button kind="plain" data-act="reject" disabled={off || OFF("photos.reject")} onClick={gate("photos.reject", () => E.reject(row))}><span className="nx-red">Reject</span></Button>
         </div>
       </div>
     </Group>
@@ -130,7 +130,7 @@ function Picker({ E }) {
     : `${E.pickList.length} product${E.pickList.length === 1 ? "" : "s"} ${E.includeDone ? "available (incl. done)" : "not yet done"}${!E.includeDone && E.handledIds.size ? ` · ${E.handledIds.size} hidden` : ""}`;
   const footer = (
     <div style={{ display: "grid", gridTemplateColumns: E.selectedIds.size ? "1fr auto" : "1fr", gap: 8 }}>
-      <Button data-act="generate-selected" busy={E.runBusy} disabled={!E.selectedIds.size || OFF()} onClick={E.generateSelected}>{E.runBusy ? "Generating…" : `Generate ${E.selectedIds.size || ""} Selected (${E.quality})`}</Button>
+      <Button data-act="generate-selected" busy={E.runBusy} disabled={!E.selectedIds.size || OFF("photos.generate")} onClick={gate("photos.generate", E.generateSelected)}>{E.runBusy ? "Generating…" : `Generate ${E.selectedIds.size || ""} Selected (${E.quality})`}</Button>
       {E.selectedIds.size > 0 && <Button kind="grey" onClick={() => E.setSelectedIds(new Set())}>Clear</Button>}
     </div>
   );
@@ -200,8 +200,8 @@ function RegenerateBody({ row, E, product }) {
         : <Group footer="Re-shot in the Marathon scene using the Style Kit references (about $0.14 an image)."><Row title="House Style · Nano Banana Pro" /></Group>}
       {E.house && R.isSneaker && (
         <Group header="Box Photo" footer={R.boxErr ? <Warn text={R.boxErr} /> : R.boxUrl ? "This box shot is sent with the re-shoot so the AI reproduces the real box." : "No box photo yet: the AI will render this model's retail box from its knowledge. Add a real shot for an exact match."}>
-          <Row title={R.boxBusy ? "Uploading…" : R.boxUrl ? "Replace Box Photo" : "Add Box Photo"} button disabled={R.boxBusy || !product?.id || OFF()} right={<Photo src={R.boxUrl} size={44} icon="box" radius={8} />} onClick={() => R.boxFileRef.current?.click()} />
-          <input ref={R.boxFileRef} type="file" accept="image/*" hidden onChange={R.handleBoxFile} />
+          <Row title={R.boxBusy ? "Uploading…" : R.boxUrl ? "Replace Box Photo" : "Add Box Photo"} button disabled={R.boxBusy || !product?.id || OFF("photos.box-photo")} right={<Photo src={R.boxUrl} size={44} icon="box" radius={8} />} onClick={gate("photos.box-photo", () => R.boxFileRef.current?.click())} />
+          <input ref={R.boxFileRef} type="file" accept="image/*" hidden onChange={gate("photos.box-photo", R.handleBoxFile)} />
         </Group>
       )}
       <Group header="What Needs Fixing?">
@@ -217,7 +217,7 @@ function RegenerateBody({ row, E, product }) {
         <CheckRow title="Keep the current photo as an extra angle first" sub={`Saves it onto the product (no extra cost) so this re-shoot can't lose it${R.extraCount ? ` · ${R.extraCount} already kept` : ""}.`} on={R.keepFirst} onChange={R.setKeepFirst} />
       </Group>
       <div style={{ padding: "4px var(--m-side) 16px" }}>
-        <Button data-act="regenerate-go" disabled={OFF()} onClick={() => onSubmit({ engine: E.house ? "auto" : R.engine, note: R.note, keepFirst: R.keepFirst })}>{E.house ? "Regenerate in House Style" : `Regenerate at ${E.quality}`}</Button>
+        <Button data-act="regenerate-go" disabled={OFF("photos.regenerate")} onClick={gate("photos.regenerate", () => onSubmit({ engine: E.house ? "auto" : R.engine, note: R.note, keepFirst: R.keepFirst }))}>{E.house ? "Regenerate in House Style" : `Regenerate at ${E.quality}`}</Button>
       </div>
     </>
   );
@@ -273,7 +273,7 @@ function StageBody(props) {
         <Row title={S.count ? S.summary : "Tap a tile to turn it on"} />
       </Group>
       <div style={{ padding: "4px var(--m-side) 16px" }}>
-        <Button data-act="stage-go" disabled={!S.canGo || OFF()} onClick={S.go}>{S.waiting ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : "Generate"}</Button>
+        <Button data-act="stage-go" disabled={!S.canGo || OFF("photos.generate")} onClick={gate("photos.generate", S.go)}>{S.waiting ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : "Generate"}</Button>
       </div>
     </>
   );

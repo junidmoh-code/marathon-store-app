@@ -14,7 +14,7 @@ import { Chips } from "./P22-photos-chips";
 import { Alert, Button, Group, Icon, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
 import { ProductPic } from "./shared";
 import { useConcrete, useConcreteAll } from "../hosts/P22-photos.jsx";
-import { NOT_TESTED, live } from "./P22-photos-live";
+import { NOT_TESTED, anyOff, gate, mayWrite } from "./P22-photos-live";
 const offNote = (what) => <div style={{ padding: "0 var(--m-side) 10px" }}><Warn text={`${NOT_TESTED}. ${what} stays off here until this screen's same-writes test passes.`} /></div>;
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -27,7 +27,7 @@ export function ConcreteProducts() {
   const t = E?.toast;
   useEffect(() => {
     if (!t || !E) return;
-    showToast({ icon: "check", text: `${t.name} ${t.on ? "is now Concrete-only." : "is back on Marathon."}`, action: { text: "Undo", onClick: () => { showToast(null); E.flip(t.product, !t.on, { fromUndo: true }); } } }, 6000);
+    showToast({ icon: "check", text: `${t.name} ${t.on ? "is now Concrete-only." : "is back on Marathon."}`, action: { text: "Undo", onClick: () => { if (!mayWrite("concrete.flip")) return; showToast(null); E.flip(t.product, !t.on, { fromUndo: true }); } } }, 6000);
   }, [t]);   // eslint-disable-line react-hooks/exhaustive-deps
   const under = E && (
     <>
@@ -38,10 +38,10 @@ export function ConcreteProducts() {
   if (!E) return <Page title="Concrete Products"><SkeletonRows n={6} photo={56} /></Page>;
   return (
     <Page title="Concrete Products" under={under} context={<div className="nx-t-sub nx-l2">Switch on = Concrete-only (sold on the Concrete website only) · {E.onCount} on</div>}>
-      {!live("products.concrete") && offNote("The Concrete switch")}
+      {anyOff("concrete.flip", "concrete.confirm-brand") && offNote("The Concrete switch")}
       {app?.isSuperAdmin === true && <Group><Row title="Concrete Plates" sub="The fixed backgrounds every Concrete photo uses" icon="photos" chevron data-act="open-plates" onClick={() => setPlates(true)} /></Group>}
       <Sheet open={plates && front && app?.isSuperAdmin === true} onClose={() => setPlates(false)} title="Concrete Plates" detent="large">
-        {plates && front && app?.isSuperAdmin === true && <Plates off={!live("products.concrete")} />}
+        {plates && front && app?.isSuperAdmin === true && <Plates off={anyOff("plates.upload", "plates.approve", "plates.make", "plates.test", "plates.discard")} />}
       </Sheet>
       <Group footer={E.err ? <Warn text={E.err} /> : `${plural(E.list.length, "product")}`}>
         <Chips label="Category" value={E.category} onChange={(v) => { E.setCategory(v); E.setSub("all"); E.resetPage(); }}
@@ -60,10 +60,10 @@ export function ConcreteProducts() {
                 <span className="nx-row__t">
                   <span className="nx-clip2">{p.name || p.id}</span>
                   <span className="nx-t-fn nx-l2 nx-clip">{topCategory(p)} · {subcategoryOf(p, E.registry)}</span>
-                  {unconfirmed && <button type="button" className="nx-live nx-t-fn nx-yellow" data-act="confirm-brand" disabled={!!E.busy[p.id] || !live("products.concrete")} onClick={() => E.confirm(p)} style={{ minHeight: 44, textAlign: "left", fontWeight: 600 }}>Brand not confirmed yet. Tap to confirm</button>}
+                  {unconfirmed && <button type="button" className="nx-live nx-t-fn nx-yellow" data-act="confirm-brand" disabled={!!E.busy[p.id] || !mayWrite("concrete.confirm-brand")} onClick={gate("concrete.confirm-brand", () => E.confirm(p))} style={{ minHeight: 44, textAlign: "left", fontWeight: 600 }}>Brand not confirmed yet. Tap to confirm</button>}
                 </span>
                 <span className="nx-live" style={{ display: "grid", placeItems: "center", minWidth: 51, minHeight: 44 }}>
-                  <Switch on={on} disabled={!!E.busy[p.id] || !live("products.concrete")} label={`Concrete only: ${p.name || p.id}`} onChange={(next) => E.flip(p, next)} />
+                  <Switch on={on} disabled={!!E.busy[p.id] || !mayWrite("concrete.flip")} label={`Concrete only: ${p.name || p.id}`} onChange={gate("concrete.flip", (next) => E.flip(p, next))} />
                 </span>
               </div>
             );
@@ -88,8 +88,8 @@ export function ConcreteAllProducts() {
         </span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        <Button kind="grey" data-act="remove-concrete" disabled={E.busy || !live("products.concrete.all")} onClick={() => E.setConfirm({ on: false, ids: [...E.selected] })}>Remove</Button>
-        <Button data-act="add-concrete" disabled={E.busy || !live("products.concrete.all")} onClick={() => E.setConfirm({ on: true, ids: [...E.selected] })}>Add to Concrete</Button>
+        <Button kind="grey" data-act="remove-concrete" disabled={E.busy || !mayWrite("concrete.all")} onClick={gate("concrete.all", () => E.setConfirm({ on: false, ids: [...E.selected] }))}>Remove</Button>
+        <Button data-act="add-concrete" disabled={E.busy || !mayWrite("concrete.all")} onClick={gate("concrete.all", () => E.setConfirm({ on: true, ids: [...E.selected] }))}>Add to Concrete</Button>
       </div>
     </div>
   );
@@ -101,7 +101,7 @@ export function ConcreteAllProducts() {
   );
   return (
     <Page title="All Products" under={under} footer={bar}>
-      {E.canVerify && !live("products.concrete.all") && offNote("Adding to or removing from Concrete")}
+      {E.canVerify && !mayWrite("concrete.all") && offNote("Adding to or removing from Concrete")}
       <Group footer={!E.canVerify ? "Only the owner or a stock admin can change which products are Concrete-only." : E.msg ? (E.msg.ok ? E.msg.text : <Warn text={E.msg.text} />) : `${plural(E.list.length, "product")}`}>
         <Chips label="Category" value={E.category} onChange={(v) => { E.setCategory(v); E.setShown(PAGE); }} options={E.cats.map((x) => [x, x === "all" ? "All" : x])} />
       </Group>
@@ -118,7 +118,7 @@ export function ConcreteAllProducts() {
                   <span className="nx-t-fn nx-l2 nx-clip">{topCategory(p)}{p.brand ? ` · ${p.brand}` : ""}</span>
                 </span>
                 <span className="nx-live" style={{ display: "grid", placeItems: "center", minWidth: 51, minHeight: 44 }}>
-                  <Switch on={on} disabled={E.busy || !E.canVerify || !live("products.concrete.all")} label={`Concrete only: ${p.name || p.id}`} onChange={(next) => E.run([p.id], next)} />
+                  <Switch on={on} disabled={E.busy || !E.canVerify || !mayWrite("concrete.all")} label={`Concrete only: ${p.name || p.id}`} onChange={gate("concrete.all", (next) => E.run([p.id], next))} />
                 </span>
               </div>
             );
@@ -130,7 +130,7 @@ export function ConcreteAllProducts() {
           ? "They become Concrete-only: they come off marathonclub.co.za (within a couple of minutes, in trading hours) and appear in the Concrete publishing tab, ready to publish. Missing Products lists them under Concrete."
           : "They go back to Marathon. Any that are live on the Concrete store are switched off there. Marathon does not republish them by itself: publish them from the Marathon tab.") : ""}
         buttons={[{ text: "Cancel", disabled: E.busy, onClick: () => { if (!E.busy) E.setConfirm(null); } },
-          { text: E.busy ? "Saving…" : c ? `Yes, ${c.on ? "Add" : "Remove"} ${c.ids.length}` : "", bold: true, disabled: E.busy, onClick: () => E.run(c.ids, c.on) }]} />
+          { text: E.busy ? "Saving…" : c ? `Yes, ${c.on ? "Add" : "Remove"} ${c.ids.length}` : "", bold: true, disabled: E.busy || !mayWrite("concrete.all"), onClick: gate("concrete.all", () => E.run(c.ids, c.on)) }]} />
     </Page>
   );
 }
