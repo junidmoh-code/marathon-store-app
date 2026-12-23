@@ -15,12 +15,14 @@ const needsP13 = async (p) => { if (!(await p.evaluate(() => !!document.querySel
 const toCleanup = async (p) => { if (p.at && (await p.at("Hub Clean-up"))) return; await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.wait(800); await needsP13(p); await p.tap("[data-to='stock.cleanup']"); };
 // A hub counter (warehouse, stockRole "warehouse": no stock_admin, so no Duplicates). No stored key opens Hub Clean-up
 // in the new app: role "hub_sneaker_count" opens its first screen without a tab, stock.count (links.js screenForRole),
-// and stock.cleanup has no tab and no hash. So this takes any Hub Clean-up row on screen, else stops saying so.
+// and stock.cleanup has no tab and no hash. Hub Count carries a "Hub Clean-up" row (P12-count.jsx, only when P13 is
+// in and the person may open it): Hub Count > Hub Clean-up.
 const has = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length), sel);
 const toCleanupCounter = async (p) => {
   if (p.at && (await p.at("Hub Clean-up"))) return;
-  if (await has(p, "[data-to='stock.cleanup']")) return p.tap("[data-to='stock.cleanup']");
-  throw new Error("needs a way in to Hub Clean-up for a hub counter: role hub_sneaker_count opens Hub Count, and without stock_admin there is no Duplicates row");
+  await p.wait(800);
+  if (!(await has(p, "[data-to='stock.cleanup']"))) throw new Error("needs P13 joined: no Hub Clean-up (stock.cleanup) row on Hub Count");
+  await p.tap("[data-to='stock.cleanup']");
 };
 const hubNewCounter = (hub) => async (p) => { await toCleanupCounter(p); await p.say(hub); await p.say("Count"); await p.tap("[data-to='stock.count']"); await p.say(hub); };
 const hubNew = (hub) => async (p) => { await toCleanup(p); await p.say(hub); await p.say("Count"); await p.tap("[data-to='stock.count']"); await p.say(hub); };
