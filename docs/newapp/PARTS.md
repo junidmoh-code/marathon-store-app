@@ -46,7 +46,7 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 - `error={null}` keeps a line free under the field, so that nothing moves when an error appears. Leaving `error` out keeps no line. `hint` uses the same line. Keep both under about 40 letters: it is one line.
 - `clean` is for changing what is typed. Do not change it in your own `onChange`: the field shows what it sent until the finger leaves it.
 - `NumberField`: empty gives `null`. A number outside `min` and `max` is still given to you and named under the field, so check `numberError(value, { min, max })` before you save. A point in a whole number is refused.
-- The app's own keyboard comes up on touch-only devices of tablet size. `localStorage "nx.osk"` = `"0"` or `"1"` decides for one device.
+- The device's own keyboard comes up, on iPads too. For a screen that has none, `localStorage "nx.osk"` = `"1"` turns on the app's own keyboard on that device.
 
 **useLeaveGuard**
 - A sheet: `<Sheet onClose={leave(close)}>`. It asks, then runs `close`.

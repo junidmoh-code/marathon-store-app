@@ -9,7 +9,6 @@ const NAV = "src/next/nav.jsx", APP = "src/next/App.jsx", CSS = "src/next/next.c
 /** [file, what for, old text, new text] */
 export const EDITS = [
   [NAV, "FAULT TODAY: the app draws itself again without end, and the edge swipe is lost", `const full = useMemo(() => { const o = { ...stacks };`, `const full = useMemo(() => { if (tabs.every((t) => stacks[t.key])) return stacks; const o = { ...stacks };`],
-  [CSS, "FAULT TODAY: a red button in an alert is drawn amber", `.nx-al__b[data-stack] { grid-auto-flow: row; }`, `.nx-al__b[data-stack] { grid-auto-flow: row; } .nx-al__b button.nx-red { color: var(--m-red) !important; }`],
   [NAV, "guard", `import { overlaysOpen, topOverlay, useOverlayCount } from "./overlays";`, `import { overlaysOpen, topOverlay, useOverlayCount } from "./overlays";\nimport { anyDirty, mayLeave, useDirty } from "./parts/leave";`],
   [NAV, "SplitView", `const ScreenCtx = createContext(`, `export const ScreenCtx = createContext(`],
   [NAV, "replace asks", `const replace = useCallback((key, params) => { moved.current = false; const t = st.current.tab;`, `const replace = useCallback((key, params) => { const t = st.current.tab; if (!mayLeave([(st.current.stacks[t] || []).slice(-1)[0]?.id], () => replace(key, params))) return; moved.current = false;`],
