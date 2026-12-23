@@ -11,7 +11,7 @@ import { SHOP_IDS, SHOP_LABELS } from "../../utils/stores";
 import { listLocations } from "../../utils/networkRegistry";
 import { PRESETS, ROLES, STOCK_WORK, useAddStaffEngine, useResetPinEngine, useStaffDetailEngine } from "../../components/UserManagement.engine.jsx";
 import { useRoot } from "../engine";
-import { ownerByEmail, useTeam } from "../hosts/P25-team.jsx";
+import { NOT_TESTED, NotTested, ownerByEmail, useTeam, writesOn } from "../hosts/P25-team.jsx";
 import { Alert, Button, Group, Icon, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Switch, showToast } from "../kit";
 import { useNav } from "../nav";
 import { Field } from "../parts";
@@ -60,7 +60,7 @@ export function Team({ hash }) {
     <Page title="Team" trail={add}>
       {T?.selfNeedsStock && (
         <Group footer="You have no stock role, so receiving and transfers are refused for your account.">
-          <Row button title={T.granting ? "Granting…" : "Grant Yourself Admin Stock Access"} disabled={T.granting} data-act="grant-self" onClick={T.grantSelfStock} />
+          <Row button title={T.granting ? "Granting…" : "Grant Yourself Admin Stock Access"} value={writesOn("team") ? undefined : NOT_TESTED} disabled={T.granting || !writesOn("team")} data-act="grant-self" onClick={T.grantSelfStock} />
         </Group>
       )}
       {!T || T.loading ? <SkeletonRows n={8} photo={36} />
@@ -97,7 +97,7 @@ function AddStaffSheet({ open, onClose, onCreated }) {
   const A = useAddStaffEngine({ onClose, onCreated });
   useErrorToast(A.error, A.setError);
   return (
-    <Sheet open={open} onClose={onClose} title="Add Staff" footer={<Button busy={A.busy} disabled={!A.canSubmit} data-act="create-staff" onClick={A.submit}>Create Staff</Button>}>
+    <Sheet open={open} onClose={onClose} title="Add Staff" footer={<><Button busy={A.busy} disabled={!A.canSubmit || !writesOn("team")} data-act="create-staff" onClick={A.submit}>Create Staff</Button>{!writesOn("team") && <NotTested />}</>}>
       <Group>
         <Field label="Name" value={A.displayName} onChange={A.setDisplayName} clean={NAME} maxLength={50} placeholder="e.g. Sam Example" autoFocus hint="What others see in lists" data-testid="add-name" />
         <Field label="Username" value={A.username} onChange={A.setUsername} clean={USERNAME} placeholder="e.g. sam" autoCapitalize="none" autoCorrect="off" spellCheck={false} error={A.fieldErr.username || null} hint="Lowercase letters, numbers and _. Used to sign in." data-testid="add-username" />
@@ -118,13 +118,13 @@ function AddStaffSheet({ open, onClose, onCreated }) {
   );
 }
 
-function PermRow({ p, on, onChange, saved }) {
+function PermRow({ p, on, onChange, saved, off }) {
   return (
     <Row
       title={<>{p.label}{p.sensitive && <> <span className="nx-tag nx-red" style={{ height: 18, fontSize: 11 }}>Sensitive</span></>}</>}
       sub={p.desc}
       data-perm={p.key}
-      right={<>{saved !== undefined && <Icon name="check" size={16} className="nx-green" style={{ opacity: saved ? 1 : 0 }} />}<Switch on={on} onChange={onChange} label={p.label} /></>}
+      right={<>{saved !== undefined && <Icon name="check" size={16} className="nx-green" style={{ opacity: saved ? 1 : 0 }} />}<Switch on={on} onChange={onChange} label={p.label} disabled={off} /></>}
     />
   );
 }
@@ -148,6 +148,7 @@ function PersonDetail({ user }) {
   // "Stock set to … so this works": today a line that turns green for 3 seconds; here a message, so nothing moves.
   useEffect(() => { if (D.stockHint) showToast({ icon: "check", text: D.stockHint }); }, [D.stockHint]);
   const name = user.displayName || "";
+  const on = writesOn("person"), off = !on;
   const saved = (k) => D.savedKeys.has(k);
   const permsSaved = saved("permissions") || PERMISSION_GROUPS.some((g) => g.perms.some((p) => saved(p.key)));
   const permsSaving = PERMISSION_GROUPS.some((g) => g.perms.some((p) => D.savingKey === p.key)) || D.savingKey === "role";
@@ -158,30 +159,31 @@ function PersonDetail({ user }) {
 
   return (
     <Page title={name || "(no name)"} large={false}>
+      {off && <div className="nx-note" data-testid="not-tested"><span className="nx-t-fn nx-l2">{NOT_TESTED}: every change on this page is switched off until its same-writes test and review have passed.</span></div>}
       <Group header={<Head text="Name" saving={D.savingKey === "displayName"} saved={saved("displayName")} />} footer={`Signs in as @${user.username || "?"}`}>
-        <NameField value={name} onSave={D.setDisplayName} />
+        <NameField value={name} onSave={D.setDisplayName} disabled={off} />
       </Group>
 
       <Group header={<Head text="Quick Setup" saving={D.savingKey === "role"} saved={saved("role")} />} footer="Fills the switches and stock below with a typical set. It grants nothing by itself.">
-        <div className="nx-row"><Segmented label="Quick Setup" options={PRESETS.map((r) => [r.key, r.label])} value={D.localRole} onChange={D.onTapRole} /></div>
+        <div className="nx-row" aria-disabled={off || undefined} style={off ? { opacity: 0.4, pointerEvents: "none" } : undefined}><Segmented label="Quick Setup" options={PRESETS.map((r) => [r.key, r.label])} value={D.localRole} onChange={(k) => { if (on) D.onTapRole(k); }} /></div>
       </Group>
 
       {PERMISSION_GROUPS.map((g, i) => (
         <Group key={g.title} header={i ? g.title : <Head text={`Permissions: ${g.title}`} saving={permsSaving} saved={permsSaved} />}
           footer={i === PERMISSION_GROUPS.length - 1 ? "Staff management is for the account owner only and cannot be granted here." : undefined}>
-          {g.perms.map((p) => <PermRow key={p.key} p={p} on={D.permSet.has(p.key)} saved={saved(p.key)} onChange={(next) => D.togglePermission(p.key, next)} />)}
+          {g.perms.map((p) => <PermRow key={p.key} p={p} on={D.permSet.has(p.key)} saved={saved(p.key)} off={off} onChange={(next) => D.togglePermission(p.key, next)} />)}
         </Group>
       ))}
 
       <Group header={<Head text="Stock: What They Can Change" saving={D.savingKey === "stockRole"} saved={saved("stockRole")} />}
         footer="Pick one level: the till and the database enforce it as one. It is set for you when you switch on a Stock permission above.">
-        {STOCK_WORK.map((o) => <Row key={o.key || "none"} title={o.label} sub={o.desc} check={(D.localStockRole || "") === (o.key || "")} role="radio" aria-checked={(D.localStockRole || "") === (o.key || "")} data-stock={o.key || "none"} onClick={() => D.setStockRole(o.key)} />)}
+        {STOCK_WORK.map((o) => <Row key={o.key || "none"} title={o.label} sub={o.desc} check={(D.localStockRole || "") === (o.key || "")} role="radio" aria-checked={(D.localStockRole || "") === (o.key || "")} data-stock={o.key || "none"} disabled={off} onClick={() => D.setStockRole(o.key)} />)}
       </Group>
 
       <Group header={<Head text="Store Access" saving={D.savingKey === "destShop"} saved={saved("destShop")} />}
         footer={destLabel ? `Sees and acts on ${destLabel} orders only, enforced at the database. Keep warehouse and admin on All Stores.` : "All stores, no restriction (right for warehouse and admin). Pick a shop to lock a store assistant to one store."}>
         {[{ id: "", label: "All Stores (No Restriction)" }, ...SHOP_IDS.map((id) => ({ id, label: SHOP_LABELS[id] }))].map((o) => (
-          <Row key={o.id || "none"} title={o.label} check={(D.localDestShop || "") === o.id} role="radio" aria-checked={(D.localDestShop || "") === o.id} data-shop={o.id || "all"} onClick={() => D.chooseDestShop(o.id)} />
+          <Row key={o.id || "none"} title={o.label} check={(D.localDestShop || "") === o.id} role="radio" aria-checked={(D.localDestShop || "") === o.id} data-shop={o.id || "all"} disabled={off} onClick={() => D.chooseDestShop(o.id)} />
         ))}
       </Group>
 
@@ -189,14 +191,14 @@ function PersonDetail({ user }) {
         footer={D.localSection
           ? `Sees and works in ${D.localSection === "both" ? "both divisions" : sectionName(D.registry, Number(D.localSection))}. Central is always visible.`
           : now.length === 1 ? `Not set: follows Store Access above, so ${sectionName(D.registry, now[0])} only.` : "Not set: sees both divisions, as every account did before divisions. Pick one to limit this account."}>
-        {divisions.map((o) => <Row key={o.key} title={o.label} sub={o.desc || undefined} check={(D.localSection || "") === o.key} role="radio" aria-checked={(D.localSection || "") === o.key} data-division={o.key} onClick={() => D.chooseSection(o.key)} />)}
+        {divisions.map((o) => <Row key={o.key} title={o.label} sub={o.desc || undefined} check={(D.localSection || "") === o.key} role="radio" aria-checked={(D.localSection || "") === o.key} data-division={o.key} disabled={off} onClick={() => D.chooseSection(o.key)} />)}
       </Group>
 
       <Group header="Security">
-        <Row button title="Reset PIN" chevron data-act="reset-pin" onClick={() => { setPinKey((k) => k + 1); D.setShowResetPin(true); }} />
+        <Row button title="Reset PIN" chevron value={off ? NOT_TESTED : undefined} disabled={off} data-act="reset-pin" onClick={() => { setPinKey((k) => k + 1); D.setShowResetPin(true); }} />
       </Group>
       <Group>
-        <Row red title="Delete User" data-act="delete-user" onClick={() => D.setShowConfirmDelete(true)} />
+        <Row red title="Delete User" value={off ? NOT_TESTED : undefined} disabled={off} data-act="delete-user" onClick={() => D.setShowConfirmDelete(true)} />
       </Group>
 
       <Alert open={!!D.pendingRole} title={`Apply the ${roleLabel(D.pendingRole)} preset?`}
@@ -210,11 +212,11 @@ function PersonDetail({ user }) {
 }
 
 /** Today's name edit: saved when the field is left or Return is pressed, Escape puts it back. */
-function NameField({ value, onSave }) {
+function NameField({ value, onSave, disabled }) {
   const [draft, setDraft] = useState(value), el = useRef(null), undo = useRef(false);
   useEffect(() => { setDraft(value); }, [value]);
   return (
-    <Field label="Name" value={draft} onChange={setDraft} clean={NAME} placeholder="Display name" inputRef={el} data-testid="staff-name"
+    <Field label="Name" value={draft} onChange={setDraft} clean={NAME} placeholder="Display name" inputRef={el} data-testid="staff-name" disabled={disabled}
       onEnter={() => el.current?.blur()}
       onKeyDown={(e) => { if (e.key === "Escape") { undo.current = true; setDraft(value); e.currentTarget.blur(); } }}
       onBlur={() => { if (undo.current) { undo.current = false; return; } onSave(draft); }} />
