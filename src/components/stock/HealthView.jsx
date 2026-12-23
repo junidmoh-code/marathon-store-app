@@ -926,7 +926,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
                         sub="Chain flowing — auto-creates when stock lands" onClick={() => setScreen("awaitingUpstream")} />
               <StatCard label="Waiting for Supplier" value={count("awaitingSupplier")} tone={count("awaitingSupplier") ? AMBER : GREEN}
                         sub="Upstream empty — reorder or return excess" onClick={() => setScreen("awaitingSupplier")} />
-              <StatCard label="In Transit" value={transitOpen.length} tone={transitStale ? AMBER : transitOpen.length ? BLUE_L : GREEN}
+              <StatCard label="In Transit" value={transitOpen.length} tone={transitStale ? AMBER : transitOpen.length ? "#D3D8E2" : GREEN}
                         sub={transitStale ? `${transitStale} stale or short — chase the box` : "Cross-building sends awaiting receive"}
                         onClick={() => setScreen("intransit")} />
               <StatCard label="Excess Inventory" value={count("excess")} tone={count("excess") ? AMBER : GREEN}

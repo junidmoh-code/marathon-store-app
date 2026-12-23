@@ -30,7 +30,7 @@ export function filterProducts(products, { q = "", category = "all", concrete = 
 }
 
 const chip = (on) => ({
-  background: on ? "#E8730A" : "rgba(255,255,255,.05)", color: on ? "#fff" : "rgba(255,255,255,.65)",
+  background: on ? "#E8730A" : "rgba(255,255,255,.05)", color: on ? "#160A00" : "rgba(255,255,255,.65)",
   border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.1)"), borderRadius: 999, padding: "6px 12px",
   fontSize: 12, fontWeight: 700, cursor: "pointer",
 });

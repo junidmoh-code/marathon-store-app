@@ -81,7 +81,7 @@ export default function TaxonomyTab({ registry, source }) {
           const on = panel === key;
           return (
             <button key={key} onClick={() => setPanel(key)}
-              style={{ flex: "0 0 auto", background: on ? "#E8730A" : "rgba(255,255,255,.05)", color: on ? "#fff" : "rgba(255,255,255,.6)",
+              style={{ flex: "0 0 auto", background: on ? "#E8730A" : "rgba(255,255,255,.05)", color: on ? "#160A00" : "rgba(255,255,255,.6)",
                        border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.1)"), borderRadius: 10, padding: "9px 16px",
                        fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
               {label}

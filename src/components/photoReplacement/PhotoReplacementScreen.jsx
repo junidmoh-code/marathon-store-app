@@ -212,8 +212,8 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
                 style={{ width: "100%", height: "100%", objectFit: "contain" }}
                 fallback={<div style={{ color: GRAY, fontSize: "1rem", fontWeight: 700 }}>No photo yet</div>} />
               <span style={{ position: "absolute", top: 10, left: 10, padding: "4px 9px", borderRadius: 999, fontSize: "0.7rem", fontWeight: 800, letterSpacing: ".06em",
-                             background: reason === "no-photo" ? "rgba(251,191,36,.18)" : "rgba(232,115,10,.2)",
-                             color: reason === "no-photo" ? AMBER : BLUE_L }}>
+                             background: reason === "no-photo" ? "rgba(251,191,36,.18)" : "rgba(211,216,226,.16)",
+                             color: reason === "no-photo" ? AMBER : "#D3D8E2" }}>
                 {reason === "no-photo" ? "NO PHOTO" : "NEW PRODUCT"}
               </span>
               {busy && (

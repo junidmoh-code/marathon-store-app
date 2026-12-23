@@ -115,7 +115,7 @@ function PublisherStrip() {
 const STATUS_BADGE = {
   draft: { label: "draft", color: AMBER, border: "rgba(251,191,36,.55)" },
   approved: { label: "approved", color: GREEN, border: "rgba(74,222,128,.7)" },
-  posting: { label: "posting…", color: BLUE_L, border: "rgba(232,115,10,.5)" },
+  posting: { label: "posting…", color: "#D3D8E2", border: "rgba(211,216,226,.5)" },
   posted: { label: "posted", color: GREEN, border: "rgba(74,222,128,.8)" },
   failed: { label: "failed", color: RED, border: "rgba(248,113,113,.6)" },
   discarded: { label: "discarded", color: GRAY, border: "rgba(255,255,255,.18)" },

@@ -427,7 +427,7 @@ function Empty({ children, tone = GRAY }) {
 function AttentionCard({ row, view, lists, onAdd, onRemove }) {
   const [failed, setFailed] = useState(false);
   const showPhoto = row.photo && !failed;
-  const tone = view === VIEW_LOW ? RED : view === VIEW_OVER ? AMBER : BLUE_L;
+  const tone = view === VIEW_LOW ? RED : view === VIEW_OVER ? AMBER : "#D3D8E2";
   // Shaped HERE, not in the selector: only the ~48 cards on screen pay for it,
   // instead of every one of the thousands of rows a filter can match.
   const locations = useMemo(() => locationBreakdown(row.entry.byLocation), [row.entry]);

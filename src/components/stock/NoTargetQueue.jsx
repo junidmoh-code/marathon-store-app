@@ -449,7 +449,7 @@ export default function NoTargetQueue({ products = [] }) {
             <ProductCard
               photo={card.photo} name={card.name}
               badges={<>
-                <Badge tone={card.isNew ? GREEN : card.noStandard ? AMBER : BLUE_L}>
+                <Badge tone={card.isNew ? GREEN : card.noStandard ? AMBER : "#D3D8E2"}>
                   {card.isNew ? "NEW PRODUCT" : card.noStandard ? "NO STANDARD RUN" : locLabel(card.loc)}
                 </Badge>
                 <Badge tone={GRAY}>{card.isNew ? `CENTRAL · ${card.units} UNITS` : card.noStandard ? "SIZES NEED QUANTITIES" : "AWAITING TARGET"}</Badge>

@@ -279,7 +279,7 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
           style={{ width: "100%", padding: "12px", borderRadius: 11, border: "none", fontSize: 13.5, fontWeight: 800, fontFamily: FONT,
                    cursor: busy || totalLabels === 0 ? "not-allowed" : "pointer",
                    background: totalLabels === 0 ? "rgba(255,255,255,.05)" : "rgba(232,115,10,.92)",
-                   color: totalLabels === 0 ? "rgba(240,242,247,.622)" : "#fff",
+                   color: totalLabels === 0 ? "rgba(240,242,247,.622)" : "#160A00",
                    display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
           {busy ? "Printing…" : totalLabels === 0 ? "Queue is empty" : `Print ${totalLabels} label${totalLabels !== 1 ? "s" : ""}`}
         </button>

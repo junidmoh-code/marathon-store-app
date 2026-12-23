@@ -1058,7 +1058,7 @@ function Chip({ tone = "gray", children, onClick, title }) {
     gray:  { bg: "rgba(255,255,255,.05)", bd: "rgba(255,255,255,.14)", fg: "#c9d3e6" },
     green: { bg: "rgba(74,222,128,.12)",  bd: "rgba(74,222,128,.4)",   fg: GREEN },
     amber: { bg: "rgba(251,191,36,.1)",   bd: "rgba(251,191,36,.35)",  fg: AMBER },
-    blue:  { bg: "rgba(232,115,10,.12)",  bd: "rgba(232,115,10,.4)",   fg: BLUE_L },
+    blue:  { bg: "rgba(211,216,226,.1)",  bd: "rgba(211,216,226,.35)", fg: "#D3D8E2" },
     red:   { bg: "rgba(248,113,113,.1)",  bd: "rgba(248,113,113,.35)", fg: RED },
   }[tone];
   const style = {
@@ -1426,7 +1426,7 @@ function headlineNumber(entry) {
 // input's accent border. It repeats in every box; it is never collapsed into a
 // legend elsewhere. Validation errors render INSIDE the box they belong to, in
 // normal flow below the inputs, so they can never overlap the control below.
-const COL_TONE = { target: BLUE_L, minQty: AMBER, reorderPoint: GREEN };
+const COL_TONE = { target: "#D3D8E2", minQty: AMBER, reorderPoint: GREEN };
 
 function ColumnHeads() {
   return (

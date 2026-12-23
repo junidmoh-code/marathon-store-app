@@ -487,7 +487,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
             </select>
             <button type="button" disabled={!bulkKey || busy}
               onClick={() => setConfirm({ kind: "bulk", items: selectedList, key: bulkKey })}
-              style={{ background: bulkKey ? BLUE : "rgba(255,255,255,.06)", border: "none", color: bulkKey ? "#fff" : "rgba(255,255,255,.622)",
+              style={{ background: bulkKey ? BLUE : "rgba(255,255,255,.06)", border: "none", color: bulkKey ? "#160A00" : "rgba(255,255,255,.622)",
                        borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 800, cursor: bulkKey && !busy ? "pointer" : "not-allowed" }}>
               Assign
             </button>

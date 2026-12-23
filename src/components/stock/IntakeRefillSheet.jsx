@@ -313,7 +313,7 @@ export default function IntakeRefillSheet() {
             const on = armed === sh.id;
             return (
               <button key={sh.id} data-shop={sh.id} disabled={!!busy} onClick={() => choose(sh.id)}
-                style={{ flex: 1, minHeight: 120, borderRadius: 18, border: on ? "3px solid #fff" : "2px solid rgba(255,255,255,.15)", background: on ? (sh.id === "trophy" ? "#a855f7" : "#E8730A") : "rgba(255,255,255,.07)", color: "#fff", fontSize: 24, fontWeight: 900 }}>
+                style={{ flex: 1, minHeight: 120, borderRadius: 18, border: on ? "3px solid #fff" : "2px solid rgba(255,255,255,.15)", background: on ? (sh.id === "trophy" ? "#a855f7" : "#E8730A") : "rgba(255,255,255,.07)", color: on && sh.id !== "trophy" ? "#160A00" : "#fff", fontSize: 24, fontWeight: 900 }}>
                 {busy === sh.id ? "…" : on ? `Tap again: ${sh.label}` : sh.label}
                 <div style={{ fontSize: 13, fontWeight: 700, opacity: 0.8, marginTop: 6 }}>then {divisionNeverKeeps(sh.sideId, { categoryKey: rec.categoryKey }) ? "Hub 2" : sh.side}</div>
               </button>
@@ -376,7 +376,7 @@ export default function IntakeRefillSheet() {
         </div>
         <div style={{ padding: "14px 18px 6px" }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rec.name}</div>
-          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#FF9A3D" : stepNo === 4 ? "#f472b6" : "#3ddc84" }}>{current.title}</div>
+          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#FFFFFF" : stepNo === 4 ? "#f472b6" : "#3ddc84" }}>{current.title}</div>
           <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} {unitWord} · take each size there now, then confirm it</div>
           {rec.notice ? <div data-intake-notice style={{ fontSize: 14, color: "#ffb020", marginTop: 6 }}>{rec.notice}</div> : null}
         </div>

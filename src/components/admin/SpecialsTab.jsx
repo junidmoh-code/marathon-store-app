@@ -24,7 +24,7 @@ import { specialsCandidates } from "./adminSearch";
 
 const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}` : "—");
 const INPUT = { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12 };
-const BTN = (on) => ({ background: on ? "#E8730A" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#fff" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" });
+const BTN = (on) => ({ background: on ? "#E8730A" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#160A00" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" });
 
 export default function SpecialsTab({ products = [] }) {
   const [specials, setSpecials] = useState(null); // null = loading

@@ -377,7 +377,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
                   </div>
                   <div style={{ textAlign: "center", fontSize: 10, letterSpacing: 3, marginTop: 3, fontWeight: 700 }}>{previewCode}</div>
                 </> : (
-                  <div style={{ fontSize: 10.5, color: "#A7AFBD", textAlign: "center", padding: "16px 0 8px" }}>{canMint ? "Barcode assigned when you print." : "No code yet — a warehouse/admin must create it."}</div>
+                  <div style={{ fontSize: 10.5, color: "#666", textAlign: "center", padding: "16px 0 8px" }}>{canMint ? "Barcode assigned when you print." : "No code yet — a warehouse/admin must create it."}</div>
                 )}
               </div>
             ) : (

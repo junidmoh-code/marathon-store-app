@@ -94,7 +94,7 @@ export default function TvBackgroundsSection() {
               flex: 1, padding: "10px 12px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 14,
               letterSpacing: d === "concrete" ? 2 : 0.3,
               border: division === d ? "1px solid rgba(255,255,255,0.7)" : "1px solid rgba(255,255,255,0.15)",
-              background: division === d ? (d === "concrete" ? "#0B0B0C" : "#E8730A") : "rgba(0,0,0,0.3)", color: "#fff",
+              background: division === d ? (d === "concrete" ? "#0B0B0C" : "#E8730A") : "rgba(0,0,0,0.3)", color: division === d && d !== "concrete" ? "#160A00" : "#fff",
             }}>{d === "concrete" ? "CONCRETE" : "Marathon"}</button>
         ))}
       </div>
@@ -217,7 +217,7 @@ function DivisionBackgrounds({ division, onBusy }) {
       style={{
         flex: 1, padding: "9px 12px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 13.5,
         border: "1px solid rgba(255,255,255,0.15)",
-        background: cfg.mode === mode ? "#E8730A" : "rgba(0,0,0,0.3)", color: "#fff",
+        background: cfg.mode === mode ? "#E8730A" : "rgba(0,0,0,0.3)", color: cfg.mode === mode ? "#160A00" : "#fff",
       }}>{label}</button>
   );
 
@@ -226,7 +226,7 @@ function DivisionBackgrounds({ division, onBusy }) {
       style={{
         padding: "5px 9px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer",
         border: value === today && value !== null ? "1px solid rgba(34,197,94,0.6)" : "1px solid rgba(255,255,255,0.15)",
-        background: dayFilter === value ? "#E8730A" : "rgba(0,0,0,0.3)", color: "#fff",
+        background: dayFilter === value ? "#E8730A" : "rgba(0,0,0,0.3)", color: dayFilter === value ? "#160A00" : "#fff",
       }}>{label}</button>
   );
 

@@ -11,7 +11,7 @@ import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { getPrinterStatus, subscribePrinterStatus, printerStatusText, startUsbPrinterWatch, chooseUsbPrinter } from "./printers";
 import { FONT } from "./ui";
 
-const DOT = { usb: "#4ADE80", os: "#FFC58F", none: "#F87171", checking: "#F5A623", idle: "rgba(240,242,247,.35)" };
+const DOT = { usb: "#4ADE80", os: "#D3D8E2", none: "#F87171", checking: "#F5A623", idle: "rgba(240,242,247,.35)" };
 
 export default function PrinterStatus({ style }) {
   const s = useSyncExternalStore(subscribePrinterStatus, getPrinterStatus, getPrinterStatus);

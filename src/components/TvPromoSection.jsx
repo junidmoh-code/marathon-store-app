@@ -70,7 +70,7 @@ export default function TvPromoSection() {
       style={{
         flex: 1, padding: "9px 12px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 13.5,
         border: "1px solid rgba(255,255,255,0.15)",
-        background: cfg.style === style ? "#E8730A" : "rgba(0,0,0,0.3)", color: "#fff",
+        background: cfg.style === style ? "#E8730A" : "rgba(0,0,0,0.3)", color: cfg.style === style ? "#160A00" : "#fff",
       }}>{label}</button>
   );
 

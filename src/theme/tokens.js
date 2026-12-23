@@ -19,6 +19,8 @@ export const T = Object.freeze({
   label2: "#D3D8E2",
   label3: "#A7AFBD",     // the dimmest text allowed
 
+  info: "#D3D8E2",       // a neutral state that has to differ from orange and amber (it used to be blue)
+
   accent: "#E8730A",     // fills and large marks
   accentText: "#FF9A3D", // orange used as text or icon
   accentPale: "#FFC58F", // second-level orange text
@@ -62,7 +64,8 @@ export const SHADOW = Object.freeze({
 export const MOTION = Object.freeze({ press: "120ms", fade: "180ms", snappy: "220ms", smooth: "320ms", ease: "cubic-bezier(.2,.8,.2,1)" });
 
 // ── Style presets: spread into an inline style. None sets a width, a margin or
-// a position, so swapping one in never moves the element's neighbours.
+// a position. Each draws a 1px border: on an element that had none, take 1px
+// off its padding so its size stays the same.
 export const sg = Object.freeze({
   card:    { background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: R.lg, boxShadow: SHADOW.card },
   well:    { background: T.fill2, border: `1px solid ${T.separator}`, borderRadius: R.sm },

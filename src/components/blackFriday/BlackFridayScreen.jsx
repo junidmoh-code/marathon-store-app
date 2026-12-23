@@ -483,7 +483,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
           // No thumbnail (yet): the photo itself.
           onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }}
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", pointerEvents: "none", ...NO_CALLOUT }} />}
-        {r.use === "generated" && <span data-testid={`badge-${r.pid}`} style={{ position: "absolute", top: 3, right: 3, background: SOURCE_BADGE[r.shownFrom] ? AMBER : BLUE_L, color: "#000", borderRadius: 5, padding: "0 4px", fontSize: 9, fontWeight: 700 }}>{SOURCE_BADGE[r.shownFrom] || "AI"}</span>}
+        {r.use === "generated" && <span data-testid={`badge-${r.pid}`} style={{ position: "absolute", top: 3, right: 3, background: SOURCE_BADGE[r.shownFrom] ? AMBER : "#D3D8E2", color: "#000", borderRadius: 5, padding: "0 4px", fontSize: 9, fontWeight: 700 }}>{SOURCE_BADGE[r.shownFrom] || "AI"}</span>}
         {/* The house style the shown AI photo was made in (Junid, 30 Nov 2026). */}
         {r.houseStyle && r.use === "generated" && <span data-testid={`house-${r.pid}`} style={{ position: "absolute", bottom: 3, right: 3, background: r.houseStyle === "concrete" ? "#E5E5E5" : BLUE_L, color: "#000", borderRadius: 5, padding: "0 4px", fontSize: 9, fontWeight: 700 }}>{LOOK_LABEL[r.houseStyle] || r.houseStyle}</span>}
         {r.blurred && r.use === "generated" && <span data-testid={`blurred-${r.pid}`} style={{ position: "absolute", left: 0, right: 0, bottom: 18, background: AMBER, color: "#000", padding: "1px 0", fontSize: 9, fontWeight: 700, textAlign: "center" }}>Blurred bottom</span>}

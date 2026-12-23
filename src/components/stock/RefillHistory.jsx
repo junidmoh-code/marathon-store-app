@@ -52,9 +52,9 @@ const LOC_LABEL = {
 const loc = (k) => LOC_LABEL[k] || nameOf(k);   // a location this map does not name is named by the network registry
 
 const TONE = {
-  fulfilled: GREEN, requested: "#FFC58F", queued: AMBER, rejected: RED,
+  fulfilled: GREEN, requested: "#D3D8E2", queued: AMBER, rejected: RED,
   withdrawn: AMBER, parked: AMBER,
-  display_in: GREEN, display_out: "#FFC58F",
+  display_in: GREEN, display_out: "#D3D8E2",
 };
 // disp_ movements are EVERY order dispatched out of a hub, not only displays.
 const KIND_LABEL = { display_in: "Display → hub", display_out: "Sent out" };

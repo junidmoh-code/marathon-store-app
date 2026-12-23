@@ -100,7 +100,7 @@ function SimilarCards({ suggestions, onAddStock }) {
 }
 
 function Note({ tone, children }) {
-  const c = tone === "bad" ? RED : tone === "warn" ? AMBER : tone === "good" ? GREEN : BLUE;
+  const c = tone === "bad" ? RED : tone === "warn" ? AMBER : tone === "good" ? GREEN : "#D3D8E2";
   const bg = tone === "bad" ? "rgba(248,113,113,.09)" : tone === "warn" ? "rgba(251,191,36,.09)"
     : tone === "good" ? "rgba(74,222,128,.09)" : "rgba(232,115,10,.09)";
   return (

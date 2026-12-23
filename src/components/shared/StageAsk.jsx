@@ -168,7 +168,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                   style={{ flex: 1, minHeight: 92, border: "none", background: "transparent", padding: "10px 6px", textAlign: "center", cursor: locked ? "default" : "pointer", fontFamily: "inherit", color: n ? "#fff" : DIM,
                     display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6 }}>
                   <span data-testid={`stage-number-${stage}`} style={{ width: 30, height: 30, borderRadius: 15, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800,
-                    background: n ? BLUE : "transparent", border: n ? "none" : "2px dashed rgba(255,255,255,.25)", color: "#fff" }}>{n || ""}</span>
+                    background: n ? BLUE : "transparent", border: n ? "none" : "2px dashed rgba(255,255,255,.25)", color: n ? "#160A00" : "#fff" }}>{n || ""}</span>
                   <span style={{ fontSize: 13, fontWeight: 800, lineHeight: 1.15 }}>{TILE_LABEL[stage]}</span>
                   {hint && <span data-testid={`stage-hint-${stage}`} style={{ fontSize: 10.5, color: connected === false || !photoroom ? "#FBBF24" : DIM }}>{hint}</span>}
                 </button>

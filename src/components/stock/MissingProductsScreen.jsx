@@ -1134,7 +1134,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
             <button type="button" data-action="show-new" data-new-count={queuedN} onClick={() => act.current.barTap()}
               style={{ position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 6,
                 height: 34, padding: "0 16px", borderRadius: 17, whiteSpace: "nowrap", fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer",
-                background: "#E8730A", border: "1px solid rgba(255,197,143,.7)", color: "#fff", boxShadow: "0 10px 28px -8px rgba(0,0,0,.9)",
+                background: "#E8730A", border: "1px solid rgba(255,197,143,.7)", color: "#160A00", boxShadow: "0 10px 28px -8px rgba(0,0,0,.9)",
                 WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>
               {queuedN > 0 ? `${queuedN} new, tap to show` : "List changed, tap to update"}
             </button>
