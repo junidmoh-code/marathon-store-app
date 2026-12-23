@@ -16,8 +16,9 @@ const clothingDue = async (p) => {
 
 export const jobs = [
   { ...cr, name: "clothing refill: no stock role, reject the first size",
-    old: async (p) => { await noStockRole(p); await openOld(p); await p.say("✕", { in: CARD }); await p.say("Send", { in: CARD }); },
-    new: async (p) => { await noStockRole(p); await openNew(p); await p.tap("[data-act=cr-reject]"); await p.tap("[data-act=cr-send]"); } },
+    // p.sees stops the job when the words are not there: the account really has no stock role in both apps.
+    old: async (p) => { await noStockRole(p); await openOld(p); await p.sees("No stock role"); await p.say("✕", { in: CARD }); await p.say("Send", { in: CARD }); },
+    new: async (p) => { await noStockRole(p); await openNew(p); await p.sees("No stock role"); await p.tap("[data-act=cr-reject]"); await p.tap("[data-act=cr-send]"); } },
   { ...disp, name: "display refill: refilled, clothing (no size question)",
     old: async (p) => { await clothingDue(p); await p.say("Refilled"); },
     new: async (p) => { await clothingDue(p); await p.tap("[data-act=refilled]"); } },
