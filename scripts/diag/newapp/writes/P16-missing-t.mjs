@@ -2,7 +2,7 @@
 // Unhide, Unmark from Not Listed, the Concrete division, search, and the photo.
 // seed.js holds one hidden product (settings/missingProductsHidden). It holds no solve history and no restock, so the
 // Undo of an auto-solved row and the Unhide inside Not Listed cannot be done on it (see map/P16.tsv).
-const job = { as: "super", role: "missing_products", size: "iphone" };
+const job = { as: "super", role: "missing_products", size: "iphone", store: { "qa.more": "missing-policy" } };
 const LIVE = "[data-slot-state=live]";
 /** Today's way in to Hidden: hold the blank spot beside the title for longer than 600 ms. */
 const hold = async (p) => {

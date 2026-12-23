@@ -1,5 +1,5 @@
 // P16-missing, second file (S145T-TEST): the Concrete division, a clothing card's own page, the photo, Hidden's sort.
-const open = { as: "super", role: "missing_products" };
+const open = { as: "super", role: "missing_products", store: { "qa.more": "missing-policy" } };
 const LIVE = "[data-slot-state=live]";
 const clothing = (p) => p.say(".nx-seg__b", "Clothing");
 export const screens = [
