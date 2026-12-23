@@ -10,12 +10,16 @@ import { rowSizeText, rowTimeline } from "../../components/stock/displayRowCore"
 import { labelFor } from "../../components/stock/locations";
 import { productIsFootwear } from "../../utils/footwearLine";
 import { formatSize } from "../../utils/sizeLabel";
+import { stockSizeKey } from "../../utils/sizeKey";
 import { useRoot } from "../engine";
 import { useWall } from "../hosts/P14-displays.jsx";
 import { ActionSheet, Button, DayHeader, Icon, IconButton, Menu, Page, Search, Sheet, SkeletonRows, State, showToast } from "../kit";
 import { useNav } from "../nav";
-import { SCREENS, openOldApp } from "../registry";
+import { SCREENS } from "../registry";
 import { ProductPic } from "./shared";
+import { NOT_TESTED, writesOn } from "../packages/P14-displays.js";
+
+const Untested = ({ job }) => (writesOn(job) ? null : <span className="nx-t-fn nx-l3" data-testid="not-tested">{NOT_TESTED}</span>);
 
 // "11:42" in the shops' own clock, as the old card prints it.
 const hhmm = (v) => {
@@ -79,7 +83,7 @@ export function DisplayWall() {
             <Button kind="grey" data-act="more" onClick={() => E.setPage((p) => p + 1)}>Show {Math.min(PAGE, E.found.length - E.shown.length)} More</Button>
           </div>}
 
-          {!E.shown.length && !E.onRecord.length && !(q && E.requestList.length) && (q
+          {!E.shown.length && !E.onRecord.length && !(q && E.requestList.length) && (E.q   // the raw text, as old line 798: a search of only spaces says "Nothing matches"
             ? <State icon="search" title="No Results" text="Nothing matches that here." />
             : <State icon="check" title="All Registered" text={`Every shoe in the warehouse already has a display record for ${E.division.label}. Search to correct one. This list can only see shoes the warehouse still holds. Search for a shoe whose warehouse stock has run out.`} />)}
 
@@ -111,7 +115,8 @@ function MissingRow({ E, c }) {
           <IconButton icon="printer" size={20} label={`Print label, ${c.productName}`} data-act="print" disabled={busy || !c.product} onClick={() => E.setActing(`print-${c.productId}`)} /></span>
         <span className="nx-t-fn nx-l2">{meta}</span>
         <span className="nx-order__f nx-live" style={caps}>
-          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" disabled={noRequest} aria-busy={E.busy === c.productId || undefined} onClick={() => E.notOnWall(c)}>Not on the wall</button>
+          <Untested job="request" />
+          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" disabled={noRequest || !writesOn("request")} aria-busy={E.busy === c.productId || undefined} onClick={() => E.notOnWall(c)}>Not on the wall</button>
           <button type="button" className="nx-cap" data-act="on-wall" disabled={busy} onClick={() => E.setActing(c.productId)}>On the wall</button>
         </span>
       </span>
@@ -140,8 +145,9 @@ function RecordRow({ E, g, off }) {
         </span>
         <span className="nx-order__f nx-live" style={caps}>
           <button type="button" className="nx-cap nx-cap--grey" data-act="history" aria-expanded={hist} onClick={() => setHist((v) => !v)}>{hist ? "Hide History" : "History"}</button>
+          <Untested job="close" />
           <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" disabled={off} onClick={() => E.setActing(`fix-${g.productId}`)}>Different size</button>
-          {g.rows.map((r) => <button key={r.rowId} type="button" className="nx-cap nx-cap--grey" data-act="close-row" disabled={off} onClick={() => E.closeRow(r, "returned")}>
+          {g.rows.map((r) => <button key={r.rowId} type="button" className="nx-cap nx-cap--grey" data-act="close-row" disabled={off || !writesOn("close")} onClick={() => E.closeRow(r, "returned")}>
             {g.rows.length > 1 ? `Not there — size ${sz(r)}${shops.size > 1 ? ` (${labelFor(r.store)})` : ""}` : "Not on the wall any more"}
           </button>)}
         </span>
@@ -167,9 +173,7 @@ function RequestRow({ E, r, off }) {
         <span className={`nx-t-fn ${tone}`}>{requestLine(r)}{r.order?.id ? ` · #${r.order.id}` : ""}</span>
         {r.openIds?.length > 1 && <span className="nx-t-fn nx-red">{`${r.openIds.length} open requests for this wall (${r.openIds.map((id) => `#${id}`).join(", ")}) — send one; mark the others Stock Depleted.`}</span>}
         {E.isAdmin && r.state === "requested" && <span className="nx-order__f nx-live" style={caps}>
-          {/* Registering a REQUESTED shoe works out which hub it is booked at inside the old screen's drawing
-              (DisplayRegistrationView.jsx lines 733-734), which cannot be lifted: so this one step opens today's wall. */}
-          <button type="button" className="nx-cap nx-cap--tint" data-act="on-wall-old" disabled={off} aria-label={`${p?.name || "This shoe"} is on the wall: opens in the current app`} onClick={() => openOldApp("stock.displays")}>On the wall…</button>
+          <button type="button" className="nx-cap" data-act="on-wall" disabled={off} onClick={() => E.setActing(`req-${r.productId}`)}>On the wall</button>
         </span>}
       </span>
     </div>
@@ -180,12 +184,11 @@ function RequestRow({ E, r, off }) {
 function SizeSheet({ E }) {
   const a = E.acting;
   const [picked, setPicked] = useState(null);
-  useEffect(() => { setPicked(null); }, [a]);
   let s = null;
   if (typeof a === "string" && a.startsWith("print-")) {
     const pid = a.slice(6);
     const product = E.productsById.get(pid) || E.shown.find((c) => c.productId === pid)?.product;
-    if (product) s = { pid, product, title: "Which size is on the wall?", note: "Confirm the size, then the label prints. Nothing is recorded.", label: "Print label", pick: () => E.printNow(product) };
+    if (product) s = { pid, product, title: "Which size is on the wall?", note: "Confirm the size, then the label prints. Nothing is recorded.", job: "print", label: "Print label", pick: () => E.printNow(product) };
   } else if (typeof a === "string" && a.startsWith("fix-")) {
     const pid = a.slice(4);
     const g = E.onRecord.find((x) => x.productId === pid) || E.duplicates.find((x) => x.productId === pid);
@@ -194,16 +197,34 @@ function SizeSheet({ E }) {
       s = { pid, product: g.product, title: "Which size is actually on the wall?", note: `The record says ${g.rows.map(sz).join(", ")}. Picking replaces it. No stock moves.`,
         label: "Register", pick: (x) => E.onWall(cand, x, g.rows[0]), alt: g.product ? (x) => E.confirmAndPrint(cand, x, g.rows[0]) : null };
     }
-  } else if (a != null && !(typeof a === "string" && a.startsWith("req-"))) {
+  } else if (typeof a === "string" && a.startsWith("req-")) {
+    const pid = a.slice(4);
+    const r = E.requestList.find((x) => x.productId === pid), p = E.productsById.get(pid);
+    if (r) {
+      // WORD-FOR-WORD COPY of src/components/stock/DisplayRegistrationView.jsx lines 733-734 (the onPick of the Requested
+      // card's picker; it sits inside the old JSX, so the lifter cannot move it). Only `candidates`, `sizesOf` are read off
+      // the engine (E.). Proven by the same-writes job "displays: a requested shoe is on the wall after all".
+      const cand = { productId: r.productId, productName: p?.name || r.order?.productName || "", product: p, sizes: E.candidates.find((c) => c.productId === r.productId)?.sizes
+                              || (r.order?.displayRefillHub ? E.sizesOf(p).map((x) => ({ sizeKey: stockSizeKey(x), hub: r.order.displayRefillHub })) : []) };
+      s = { pid, product: p, title: "Which size is on the wall?", note: "Nothing is chosen for you — pick the size you are looking at. No stock moves. This also closes its open display request.", label: "Register", pick: (x) => E.onWall(cand, x) };
+    }
+  } else if (a != null) {
     const c = E.shown.find((x) => x.productId === a);
     if (c) s = { pid: a, product: c.product, title: "Which size is on the wall?", note: "Nothing is chosen for you — pick the size you are looking at. No stock moves.",
       label: "Register", pick: (x) => E.onWall(c, x), alt: c.product ? (x) => E.confirmAndPrint(c, x) : null };
   }
+  // Nothing is ever chosen for the person: the pick is forgotten whenever the sheet changes shoe OR its content goes away
+  // (the shoe left the list for a moment and came back), not only when E.acting changes.
+  const open = `${a}|${!!s}`;
+  const [pickedFor, setPickedFor] = useState(open);
+  if (pickedFor !== open) { setPickedFor(open); if (picked !== null) setPicked(null); }
   const sizes = s ? E.sizesOf(s.product) : [];
   const busy = !!s && E.busy === s.pid;
+  const job = s?.job || "register", ok = writesOn(job), altOk = writesOn("register") && writesOn("print");
   const footer = s && <div style={{ display: "grid", gap: 8 }}>
-    <Button busy={busy} disabled={!picked} data-act="confirm" onClick={() => picked && s.pick(picked)}>{picked ? `${s.label} — Size ${formatSize(picked)}` : "Pick a Size"}</Button>
-    {s.alt && <Button kind="tint" disabled={!picked || busy} data-act="confirm-print" onClick={() => picked && s.alt(picked)}>Confirm + Print Label</Button>}
+    {(!ok || (s.alt && !altOk)) && <span className="nx-t-fn nx-l3" data-testid="not-tested" style={{ textAlign: "center" }}>{NOT_TESTED}</span>}
+    <Button busy={busy} disabled={!picked || !ok} data-act="confirm" onClick={() => picked && s.pick(picked)}>{picked ? `${s.label} — Size ${formatSize(picked)}` : "Pick a Size"}</Button>
+    {s.alt && <Button kind="tint" disabled={!picked || busy || !altOk} data-act="confirm-print" onClick={() => picked && s.alt(picked)}>Confirm + Print Label</Button>}
   </div>;
   return (
     <Sheet open={!!s} onClose={() => E.setActing(null)} title={s?.title || " "} detent="content" footer={footer} label="Size">

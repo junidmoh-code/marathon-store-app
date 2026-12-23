@@ -12,6 +12,7 @@ import { labelFor } from "../../components/stock/locations";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { useRecords } from "../hosts/P14-displays.jsx";
+import { NOT_TESTED, writesOn } from "../packages/P14-displays.js";
 import { ActionSheet, Alert, Button, DayHeader, Icon, IconButton, Page, Segmented, SkeletonRows, State } from "../kit";
 
 // The words of today's tab for each kind of record (DisplayRecordsTab.jsx, CLASS_META).
@@ -70,7 +71,8 @@ export function DisplayRecords() {
         </div>}
         {!loaded ? <SkeletonRows n={5} photo={0} /> : <>
           {E.actionableCount > 0 && <div style={{ padding: "0 var(--m-side) 12px" }}>
-            <Button kind="red" busy={E.busy === "bulk"} disabled={!!E.busy} data-act="retire-all" onClick={() => E.setBulk(true)}>{`Retire All ${all} Contradicted Record${s} at ${labelFor(E.hub)}`}</Button>
+            {!writesOn("retire") && <p className="nx-t-fn nx-l3" data-testid="not-tested" style={{ margin: "0 0 6px" }}>{NOT_TESTED}</p>}
+            <Button kind="red" busy={E.busy === "bulk"} disabled={!!E.busy || !writesOn("retire")} data-act="retire-all" onClick={() => E.setBulk(true)}>{`Retire All ${all} Contradicted Record${s} at ${labelFor(E.hub)}`}</Button>
           </div>}
           {!total && <State icon="check" title="No Records" text={`${labelFor(E.hub)} has no live display records.`} />}
           {CLEANUP_CLASSES.map((cls) => {
@@ -90,7 +92,8 @@ export function DisplayRecords() {
                         <span className={`nx-t-fn ${meta.tone}`}>{row.why}</span>
                         <Evidence row={row} />
                         {actionable && <span className="nx-order__f nx-live" style={{ justifyContent: "flex-end" }}>
-                          <button type="button" className="nx-cap nx-cap--grey" data-act="retire" disabled={!!E.busy} aria-busy={E.busy === k || undefined} onClick={() => { E.setConfirm(k); E.setNote(null); }}>Retire</button>
+                          {!writesOn("retire") && <span className="nx-t-fn nx-l3" data-testid="not-tested">{NOT_TESTED}</span>}
+                          <button type="button" className="nx-cap nx-cap--grey" data-act="retire" disabled={!!E.busy || !writesOn("retire")} aria-busy={E.busy === k || undefined} onClick={() => { E.setConfirm(k); E.setNote(null); }}>Retire</button>
                         </span>}
                       </span>
                     </div>
