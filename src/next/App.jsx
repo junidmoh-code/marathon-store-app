@@ -23,7 +23,8 @@ import { NavProvider, Stack, useNavState } from "./nav";
 import { LeaveAlert } from "./parts/leaveguard";
 import { JobPill } from "./parts/progress";
 import { writeSwitch } from "./writes";
-import { SCREENS, areaOf, oldAppPath, tabKey } from "./registry";
+import { SCREENS, areaOf, oldAppPath, setExitGuard, tabKey } from "./registry";
+import { CART_FIRST, mayLeave } from "./screens/lead-exits";
 import { ClockWarningBanner, PushBanner, StoreNotes, UpdateBanner } from "./screens/lead-frame-banners";
 import { PrivacyPage } from "./screens/lead-frame-notes";
 import { measureOver, useOver } from "./screens/lead-frame-over";
@@ -36,6 +37,8 @@ import { SCREEN_COMPONENTS, SCREEN_HOSTS } from "./screens";
 // what is waiting stays on the device, and today's app sends it as always.
 const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
+// Every way out to today's app, whichever screen has it: not while a cart or an order on its way would be lost.
+setExitGuard(() => { if (mayLeave()) return true; showToast({ icon: "bag", text: CART_FIRST }); return false; });
 const PLACE = "nx.place";
 const isHub = (key) => SCREENS[key]?.card === "warehouse";   // the screens the hub's engine runs
 const drawn = (key) => !!SCREEN_COMPONENTS[key];   // is there a screen for it yet?
