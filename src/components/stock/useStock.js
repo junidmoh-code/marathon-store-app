@@ -68,6 +68,8 @@ function usePath(path, enabled = true) {
 //             gate, never `value != null`.
 //   error   — the read failed. Callers must degrade rather than block: an
 //             unreadable node means "this input is unknown", not "stop".
+// How long a cancelled narrow query waits before it is asked again.
+export const NARROW_RETRY_MS = [2000, 10_000, 30_000, 60_000];
 const UNSETTLED = Object.freeze({ value: null, settled: false, error: false });
 
 export function usePathState(path, enabled = true, narrowLive = null) {
@@ -107,6 +109,43 @@ export function usePathState(path, enabled = true, narrowLive = null) {
       const subs = [];
       const got = {};
       let fellBack = false;
+      // NEVER THE WHOLE NODE (Missing Products / Missing Footwear, S147): a
+      // cancelled query is asked again, small, for as long as the screen is
+      // open. What was last known stays on screen meanwhile; if the second ask
+      // is cancelled too, the read is reported as failed, exactly as a refused
+      // whole-node read was, and it still comes back by itself.
+      if (narrowLive.onlyNarrow) {
+        const names = Object.keys(narrowLive).filter((n) => n !== "merge" && n !== "onlyNarrow");
+        const stops = {};
+        const timers = {};
+        const failed = {};
+        let closed = false;
+        const open = (name) => {
+          const { key, make } = narrowLive[name];
+          let dead = false;
+          const stop = subscribeLiveQuery(key, make, (snap) => {
+            if (closed || dead) return;
+            failed[name] = 0;
+            got[name] = snap.val() || {};
+            if (names.every((n) => n in got && !failed[n])) {
+              setState({ path, answer: { value: narrowLive.merge(got), settled: true, error: false } });
+            }
+          }, (err) => {
+            if (closed || dead) return;
+            dead = true;
+            failed[name] = (failed[name] || 0) + 1;
+            console.warn(`Narrow read failed on /${path}; asking for it again:`, err);
+            if (failed[name] > 1) setState({ path, answer: { value: null, settled: true, error: true } });
+            timers[name] = setTimeout(() => { stops[name]?.(); open(name); }, NARROW_RETRY_MS[Math.min(failed[name], NARROW_RETRY_MS.length) - 1]);
+          });
+          stops[name] = stop;
+        };
+        for (const name of names) open(name);
+        return () => {
+          closed = true;
+          for (const name of names) { clearTimeout(timers[name]); stops[name]?.(); }
+        };
+      }
       const fallBack = (err) => {
         if (fellBack) return;
         fellBack = true;
@@ -312,7 +351,7 @@ export function useTransfers(status) {
 export const narrowRefillInMode = (mode) => mode !== "test";
 let narrowRefill = narrowRefillInMode(import.meta.env && import.meta.env.MODE);
 export function _setNarrowRefillForTests(on) { narrowRefill = !!on; }
-function refillNarrowLive() {
+function refillNarrowLive({ onlyNarrow = false } = {}) {
   if (!narrowRefill) return null;
   const k = refillLiveKeys(serverNowMs());
   const q = (fn) => () => query(ref(database, REFILL_REQUESTS_PATH), orderByChild("resolvedAt"), fn);
@@ -320,6 +359,7 @@ function refillNarrowLive() {
     open: { key: k.open, make: q(equalTo(null)) },
     recent: { key: k.recent, make: q(startAt(k.from)) },
     merge: (got) => mergeRefillAnswers(got.open, got.recent),
+    ...(onlyNarrow ? { onlyNarrow: true } : {}),
   };
 }
 
@@ -327,11 +367,13 @@ function refillNarrowLive() {
 // (Missing Products). Open + recent only, never the whole node when the mirror
 // is not serving the leg (S125, 20 Dec 2026).
 export function useRefillRequestsState() {
-  return usePathState("refill_requests", true, refillNarrowLive());
+  return usePathState("refill_requests", true, refillNarrowLive({ onlyNarrow: true }));
 }
 
-export function useRefillRequests(status) {
-  const val = usePathState("refill_requests", true, refillNarrowLive()).value;
+// `onlyNarrow`: never fall back to the whole node (Missing Footwear). Every
+// other screen keeps the fallback it had.
+export function useRefillRequests(status, { onlyNarrow = false } = {}) {
+  const val = usePathState("refill_requests", true, refillNarrowLive({ onlyNarrow })).value;
   const arr = val ? Object.entries(val).map(([id, r]) => ({ id, ...r })) : [];
   return status ? arr.filter(r => r.status === status) : arr;
 }

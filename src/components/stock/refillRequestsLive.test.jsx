@@ -144,3 +144,55 @@ describe("useRefillRequestsState (Missing Products): the same two narrow queries
     expect(st.settled).toBe(true);
   });
 });
+
+describe("Missing Products / Missing Footwear: a cancelled query never becomes the whole node (S147)", () => {
+  const hooks = {
+    "Missing Products": () => { const st = useRefillRequestsState(); return st.value && Object.keys(st.value).sort(); },
+    "Missing Footwear": () => useRefillRequests(undefined, { onlyNarrow: true }).map((r) => r.id).sort(),
+  };
+  for (const [name, use] of Object.entries(hooks)) {
+    it(`${name}: asked again small, the last known rows stay, and it recovers by itself`, () => {
+      vi.useFakeTimers();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        let got;
+        function P() { got = use(); return null; }
+        let t; act(() => { t = TestRenderer.create(<P />); });
+        act(() => { subs[openKey()].cb(snap({ a: { status: "open" } })); subs[recentKey()].cb(snap({ b: { status: "fulfilled" } })); });
+        expect(got).toEqual(["a", "b"]);
+        const key = openKey();
+        for (let i = 0; i < 6; i += 1) {
+          const dead = subs[key];
+          act(() => { dead.errCb(new Error("permission_denied")); });
+          if (i === 0) expect(got).toEqual(["a", "b"]);
+          act(() => { vi.advanceTimersByTime(60_000); });
+          expect(subs["refill_requests"]).toBeUndefined();
+          expect(subs[key]).toBeTruthy();
+          expect(subs[key]).not.toBe(dead);
+        }
+        act(() => { subs[key].cb(snap({ a: { status: "open" }, c: { status: "open" } })); });
+        expect(got).toEqual(["a", "b", "c"]);
+        const last = subs[key];
+        act(() => { last.errCb(new Error("permission_denied")); });
+        act(() => { t.unmount(); });
+        act(() => { vi.advanceTimersByTime(120_000); });
+        expect(subs[key]).toBe(last);                 // not asked for again after the screen closed
+        expect(recentKey()).toBeUndefined();
+      } finally { warn.mockRestore(); vi.useRealTimers(); }
+    });
+  }
+  it("a read that stays refused is reported as failed, not as an empty list", () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      let st;
+      function P() { st = useRefillRequestsState(); return null; }
+      act(() => { TestRenderer.create(<P />); });
+      act(() => { subs[openKey()].errCb(new Error("permission_denied")); });
+      expect(st.settled).toBe(false);
+      act(() => { vi.advanceTimersByTime(2000); });
+      act(() => { subs[openKey()].errCb(new Error("permission_denied")); });
+      expect(st).toMatchObject({ settled: true, error: true, value: null });
+    } finally { warn.mockRestore(); vi.useRealTimers(); }
+  });
+});
