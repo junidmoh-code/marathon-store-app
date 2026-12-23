@@ -13,7 +13,7 @@ export const screens = [
   { name: "missing-t-clothing-solve", ...open, go: async (p) => { await clothing(p); await p.tap(`${LIVE}.nx-item .nx-item__tap`); }, steps: [
     { name: "the division row is armed", do: (p) => p.tap(".nx-group [data-act=division]") },
   ] },
-  { name: "missing-t-hidden", ...open, go: async (p) => { await p.tap(".nx-nav__trail [aria-haspopup=menu]"); await p.say(".nx-mi", "Hidden"); }, steps: [
+  { name: "missing-t-hidden", ...open, go: async (p) => { const at = await p.evaluate(() => { const b = document.querySelector("[data-hold] > div").getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }); await p.mouse.move(...at); await p.mouse.down(); await p.wait(900); await p.mouse.up(); await p.wait(400); }, steps: [
     { name: "oldest first", do: (p) => p.tap("[data-act=sort]"), may: "[data-hidden-row]" },
   ] },
 ];

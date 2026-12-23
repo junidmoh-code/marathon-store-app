@@ -45,6 +45,11 @@ export const jobs = [
   // ── order alerts and device codes ──
   // Their third hub is locked in both apps, rightly: it is outside this person's section.
   { ...owner, name: "alerts: the second person's second hub", ...both(go("#admin/notifications"), (p) => you(p, "you.alerts"), ...same((p) => p.tap('[role=switch][aria-label$=" alerts for Lerato N."]', 1))) },
+  // The database refuses the save: the switch goes back and the person is named, in both apps.
+  { ...owner, name: "alerts: a switch that is refused goes back", store: { ...owner.store, "qa.refuse": "push_assignments/" }, ...both(go("#admin/notifications"), (p) => you(p, "you.alerts"), ...same(async (p) => {
+    const sw = '[role=switch][aria-label$=" alerts for Lerato N."]', on = () => p.$$eval(sw, (l) => l[1]?.getAttribute("aria-checked"));
+    await p.waitForSelector(sw, { visible: true }); const was = await on(); await p.tap(sw, 1); await p.sees("did not save"); await p.wait(500);
+    if ((await on()) !== was) throw new Error("the switch did not go back"); })) },
   { ...owner, name: "codes: a shop device's code made with Return", ...both(go("#admin/devices"), (p) => you(p, "you.devices"),
     async (p) => { await p.say("A shop device"); await p.type('input[aria-label="Device name"]', "Test tablet"); await p.keyboard.press("Enter"); await p.settle(); },
     async (p) => { await p.say("A Shop Device"); await p.type('input[aria-label="Device name"]', "Test tablet"); await p.keyboard.press("Enter"); await p.settle(); }) },

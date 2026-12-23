@@ -13,7 +13,7 @@ export const screens = [
     { name: "two ticked, one category: Assign asks first", do: async (p) => { await two(p); await choose(p, "T-Shirts"); await p.tap("[data-act=assign]"); } },
   ] },
   { name: "p21-s categories photo", ...owner, go: async (p) => { await assign(p); await p.tap("[data-act=photo]"); }, steps: [
-    { name: "Pick Category from the photo", do: (p) => p.say("button", "Pick Category") },
+    { name: "the list under the photo: a category is chosen and the photo closes", do: (p) => p.say("#nx-covers .nx-choice [role=radio]", "T-Shirts") },
   ] },
   { name: "p21-s uncategorised", ...owner, go: sort, steps: [
     { name: "Move…: the category list", do: (p) => p.tap("[data-act=move]") },
