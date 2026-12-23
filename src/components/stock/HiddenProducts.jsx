@@ -22,6 +22,7 @@ import { ref, update } from "firebase/database";
 import { database } from "../../firebase";
 import { usePermissions } from "../PermissionsContext";
 import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
+import { T, R, sg } from "../../theme/tokens";
 import { ProductCard, Badge } from "./healthWidgets";
 import { serverNowMs } from "../../utils/serverTime";
 import { HIDE_REASONS, reasonLabel, hiddenRows, sortAndFilterHidden, unhideUpdate } from "./hiddenProductsCore";
@@ -70,23 +71,23 @@ export default function HiddenProducts({ products = [], cards = [], hiddenMap = 
 
   // The viewing-only banner renders in BOTH branches — the empty state
   // included — matching the main list, where the banner is unconditional.
-  const banner = !canAct && <div style={{ color: AMBER, fontSize: 12, marginBottom: 10 }}>You need a stock role to unhide — viewing only.</div>;
+  const banner = !canAct && <div style={{ ...sg.warn, borderRadius: R.sm, padding: "10px 12px", fontWeight: 600, fontSize: 12.5, marginBottom: 12 }}>You need a stock role to unhide — viewing only.</div>;
 
   if (!rows.length) {
-    return <>{banner}<div style={{ ...GLASS, padding: 18, color: GRAY, fontSize: 13 }}>Nothing hidden — every stranded product is showing in the main list.</div></>;
+    return <>{banner}<div style={{ ...GLASS, ...sg.card, padding: "32px 20px", textAlign: "center", color: T.label2, fontSize: 13.5, lineHeight: 1.5 }}>Nothing hidden — every stranded product is showing in the main list.</div></>;
   }
 
   const pill = (on) => ({
-    padding: "7px 12px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-    border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)",
-    background: on ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.03)",
-    color: on ? BLUE_L : "rgba(255,255,255,.45)",
+    padding: "7px 14px", minHeight: 40, borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
+    border: on ? `1px solid ${T.accentLine}` : `1px solid ${T.separator}`,
+    background: on ? T.accentSoft : T.fill2,
+    color: on ? T.accentText : T.label2,
   });
 
   return (
     <>
       {banner}
-      <div style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
         {[["all", "All"], ...HIDE_REASONS.map((r) => [r.key, r.label]), ["none", "No reason"]].map(([key, label]) => (
           <button key={key} onClick={() => setReasonFilter(key)} style={pill(reasonFilter === key)}>{label}</button>
         ))}
@@ -109,17 +110,17 @@ export default function HiddenProducts({ products = [], cards = [], hiddenMap = 
             sub={`hidden ${fmtAt(r.at)}`}
             right={canAct && (
               <button onClick={() => unhide(r.pid)} disabled={busyPid === r.pid}
-                style={{ background: "rgba(60,110,255,.1)", border: "1px solid rgba(60,110,255,.35)", color: BLUE_L, borderRadius: 10, padding: "7px 12px", fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: FONT }}>
+                style={{ ...sg.tinted, borderRadius: R.pill, minHeight: 44, padding: "0 16px", fontSize: 13, cursor: "pointer", fontFamily: FONT }}>
                 {busyPid === r.pid ? "…" : "Unhide"}
               </button>
             )}
           >
-            {errPid[r.pid] && <div style={{ fontSize: 11.5, color: RED }}>{errPid[r.pid]}</div>}
+            {errPid[r.pid] && <div style={{ fontSize: 12, color: T.redText }}>{errPid[r.pid]}</div>}
           </ProductCard>
         );
       })}
       {!shown.length && (
-        <div style={{ ...GLASS, padding: 14, color: GRAY, fontSize: 12.5 }}>Nothing hidden matches this filter.</div>
+        <div style={{ ...GLASS, ...sg.card, padding: "24px 16px", textAlign: "center", color: T.label2, fontSize: 13 }}>Nothing hidden matches this filter.</div>
       )}
     </>
   );

@@ -9,6 +9,7 @@
 import { memo, useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../firebase";
+import { T, R } from "../theme/tokens";
 
 const FONT = "'Inter', -apple-system, sans-serif";
 const REFRESH_MS = 10 * 60 * 1000;
@@ -40,17 +41,17 @@ function SaveIssuesList({ onOpen = null }) {
   if (!issues.length) return null;
   return (
     <div data-save-issues={issues.length} style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "#FBBF24", margin: "0 2px 6px" }}>NEEDS A PERSON · {issues.length}</div>
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: ".08em", color: "#FFD15C", margin: "0 2px 8px" }}>NEEDS A PERSON · {issues.length}</div>
       {issues.map((x) => (
-        <div key={x.productId} style={{ background: "rgba(251,191,36,.07)", border: "1px solid rgba(251,191,36,.35)", borderRadius: 12, padding: "10px 12px", marginBottom: 8, fontFamily: FONT }}>
+        <div key={x.productId} style={{ background: T.card, border: "1px solid rgba(251,191,36,.45)", borderRadius: R.md, padding: "12px 14px", marginBottom: 8, fontFamily: FONT }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.5)", marginTop: 2 }}>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}</div>
+              <div style={{ fontSize: 11, color: T.label3, marginTop: 2 }}>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}</div>
             </div>
-            {onOpen && <button onClick={() => onOpen(x.productId)} style={{ background: "rgba(255,255,255,.1)", color: "#fff", border: "none", borderRadius: 9, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>Open</button>}
+            {onOpen && <button onClick={() => onOpen(x.productId)} style={{ background: T.fill, color: T.label, border: "none", borderRadius: R.pill, padding: "8px 18px", minHeight: 44, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>Open</button>}
           </div>
-          <div style={{ fontSize: 12, color: "#FBBF24", marginTop: 6 }}>Saved, but {issueText(x.missing)}.</div>
+          <div style={{ fontSize: 12, color: "#FFD15C", lineHeight: 1.45, marginTop: 6 }}>Saved, but {issueText(x.missing)}.</div>
         </div>
       ))}
     </div>

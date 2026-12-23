@@ -51,10 +51,11 @@ import {
   toggleFix, fixFits, sanitiseNote, buildGenerateRequest, readGenerateResult,
   resolveEngine, priceLabelFor, gradeAdmitsWear,
 } from "./aiStudioCore";
+import { T, R, sg } from "../../theme/tokens";
 
 const SECTION_LABEL = {
-  fontSize: 10.5, letterSpacing: ".14em", textTransform: "uppercase",
-  color: GRAY, fontWeight: 700,
+  fontSize: 11, letterSpacing: ".12em", textTransform: "uppercase",
+  color: T.label3, fontWeight: 700,
 };
 
 const generateCall = httpsCallable(functions, "generateProductPhotos");
@@ -275,7 +276,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
 
   const chip = (label, on, onClick, key) => (
     <button key={key ?? label} type="button" disabled={busy || generating || saving} onClick={onClick}
-      style={{ ...(on ? tabOn : tabOff), padding: "5px 11px", fontSize: "0.68rem" }}>
+      style={{ ...(on ? tabOn : tabOff), minHeight: 36, padding: "0 12px", fontSize: "0.74rem" }}>
       {on ? "✓ " : ""}{label}
     </button>
   );
@@ -285,36 +286,36 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
   if (!open) {
     return (
       <button type="button" disabled={busy} onClick={() => setOpen(true)}
-        style={{ ...tabOff, padding: "4px 9px", fontSize: "0.66rem" }}>
+        style={{ ...tabOff, color: T.label, minHeight: 44, padding: "0 16px", fontSize: "0.8rem" }}>
         ✦ AI Studio
       </button>
     );
   }
 
   return (
-    <div style={{ width: "100%", marginTop: 8, border: "1px solid rgba(74,127,255,.28)", borderRadius: 13,
-                  background: "rgba(74,127,255,.05)", padding: "13px 13px 14px", fontFamily: FONT }}>
+    <div style={{ width: "100%", boxSizing: "border-box", marginTop: 8, border: `1px solid ${T.cardRim}`, borderRadius: R.md,
+                  background: T.fill2, padding: 12, fontFamily: FONT }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 11 }}>
         <div>
-          <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".12em", color: BLUE_L }}>✦ AI STUDIO</div>
-          <div style={{ fontSize: 10.5, color: GRAY, marginTop: 2 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".12em", color: T.accentText }}>✦ AI STUDIO</div>
+          <div style={{ fontSize: 11, color: T.label3, marginTop: 2 }}>
             Re-shoots the selected photo. Nothing changes until you accept it.
           </div>
         </div>
         <button type="button" onClick={closeCard} aria-label="Close AI Studio"
-          style={{ ...tabOff, padding: "3px 10px", fontSize: "0.72rem" }}>×</button>
+          style={{ ...tabOff, minWidth: 44, minHeight: 44, flexShrink: 0, padding: 0, fontSize: "1.1rem" }}>×</button>
       </div>
 
-      <div style={{ fontSize: 10.5, color: GRAY, marginBottom: 11, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 11, color: T.label3, marginBottom: 11, lineHeight: 1.5 }}>
         Regenerate asks Marathon or Concrete. Marathon uses the preset below; Concrete hangs the steamed garment on
         Concrete's approved fixed plate (about R4, clothing only) — the background is never generated. Concrete ignores the
         note and the fix chips below.
       </div>
       <div style={SECTION_LABEL}>Preset</div>
-      <div style={{ display: "flex", gap: 6, margin: "6px 0 3px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "6px 0 4px" }}>
         {PHOTO_PRESETS.map((p) => chip(p.label, style === p.key, () => setStyle(p.key), p.key))}
       </div>
-      <div style={{ fontSize: 10, color: GRAY, marginBottom: 11 }}>
+      <div style={{ fontSize: 11, color: T.label3, marginBottom: 11, lineHeight: 1.45 }}>
         {preset.hint} · {price === "billed per token" ? "billed per token on OpenAI (rises with quality)" : `about ${price.replace("~", "")} an image`}
         {house && (
           <> · uses the {isClothing ? "clothing" : "sneaker"} Style Kit references
@@ -325,14 +326,14 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
 
       {product && product.id && hasBoxTools(product) && (
         <div data-testid="aistudio-boxtools" style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 11px" }}>
-          <FindBox key={`fb-${product.id}`} r={{ pid: product.id, name: product.name }} kind={boxKindOf(product)} api={boxApi} disabled={generating || saving} style={{ ...tabOff, padding: "4px 9px", fontSize: "0.7rem" }} />
-          <UploadBox key={`ub-${product.id}`} pid={product.id} kind={boxKindOf(product)} api={boxApi} disabled={generating || saving} style={{ ...tabOff, padding: "4px 9px", fontSize: "0.7rem" }} />
+          <FindBox key={`fb-${product.id}`} r={{ pid: product.id, name: product.name }} kind={boxKindOf(product)} api={boxApi} disabled={generating || saving} style={{ ...tabOff, color: T.label2, minHeight: 40, padding: "0 12px", fontSize: "0.74rem" }} />
+          <UploadBox key={`ub-${product.id}`} pid={product.id} kind={boxKindOf(product)} api={boxApi} disabled={generating || saving} style={{ ...tabOff, color: T.label2, minHeight: 40, padding: "0 12px", fontSize: "0.74rem" }} />
         </div>
       )}
       {!house && (
         <>
           <div style={SECTION_LABEL}>Which AI</div>
-          <div style={{ display: "flex", gap: 6, margin: "6px 0 11px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "6px 0 11px" }}>
             {PHOTO_ENGINES.map(([val, label, hint]) =>
               chip(`${label} · ${hint}`, engine === val, () => setEngine(val), val))}
           </div>
@@ -340,7 +341,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       )}
 
       <div style={SECTION_LABEL}>What needs fixing <span style={{ letterSpacing: 0, textTransform: "none", fontWeight: 500 }}>— tap any</span></div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 5, margin: "6px 0 11px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "6px 0 11px" }}>
         {/* A chip that will not fit is DIMMED and disabled rather than offered.
             toggleFix refuses to truncate an instruction, so without this the
             tap would silently do nothing and never tick — which reads as a
@@ -353,7 +354,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
               disabled={busy || generating || saving || !fits}
               title={fits ? undefined : `No room left — the instruction is capped at ${NOTE_MAX} characters. Untick one, or shorten what you typed.`}
               onClick={() => setNote((n) => toggleFix(n, instr))}
-              style={{ ...(on ? tabOn : tabOff), padding: "5px 11px", fontSize: "0.68rem",
+              style={{ ...(on ? tabOn : tabOff), minHeight: 36, padding: "0 12px", fontSize: "0.74rem",
                        opacity: fits ? 1 : 0.4, cursor: fits ? "pointer" : "not-allowed" }}>
               {on ? "✓ " : ""}{label}
             </button>
@@ -369,17 +370,17 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
         maxLength={NOTE_MAX}
         rows={2}
         placeholder="e.g. shoot it straight on, laces tucked in, keep the sole cream"
-        style={{ ...inputStyle, width: "100%", boxSizing: "border-box", marginTop: 6,
-                 fontSize: "0.8rem", resize: "vertical", fontFamily: FONT,
-                 border: note.trim() ? "1px solid rgba(74,127,255,.5)" : inputStyle.border }} />
-      <div style={{ fontSize: 9.5, color: GRAY, marginTop: 3 }}>
+        style={{ ...inputStyle, ...sg.field, width: "100%", boxSizing: "border-box", marginTop: 6,
+                 fontSize: "0.84rem", resize: "vertical", fontFamily: FONT,
+                 border: note.trim() ? `1px solid ${T.accentLine}` : `1px solid ${T.separator}` }} />
+      <div style={{ fontSize: 11, color: T.label3, marginTop: 3 }}>
         {sanitiseNote(note).length}/{NOTE_MAX} · goes to the image model only — never to Shopify
       </div>
 
       {showWearCheck && (
-        <div style={{ marginTop: 11, padding: "9px 11px", borderRadius: 10,
-                      background: "rgba(251,191,36,.09)", border: "1px solid rgba(251,191,36,.4)",
-                      fontSize: 10.5, color: AMBER, lineHeight: 1.5 }}>
+        <div style={{ marginTop: 11, padding: "9px 11px", borderRadius: R.sm,
+                      background: T.amberSoft, border: "1px solid rgba(251,191,36,.45)",
+                      fontSize: 11.5, color: T.amberText, lineHeight: 1.5 }}>
           ⚠ Graded <strong>“{node.condition}”</strong> — the description tells the customer those marks
           are there. The AI is instructed to leave every scuff, scratch and worn edge exactly as
           photographed, but it is an instruction, not a guarantee. Compare the marks against the
@@ -388,7 +389,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       )}
 
       <button type="button" disabled={busy || generating || saving} onClick={generate}
-        style={{ ...bBlue, padding: "9px 14px", fontSize: "0.76rem", marginTop: 11,
+        style={{ ...bBlue, borderRadius: R.sm, width: "100%", minHeight: 48, padding: "8px 14px", fontSize: "0.82rem", marginTop: 12,
                  opacity: generating ? 0.55 : 1, cursor: generating ? "wait" : "pointer" }}>
         {generating ? `Generating${lastLook ? ` — ${LOOK_LABEL[lastLook]}` : ""}… (this takes a while)` : `✦ Regenerate — Marathon ${preset.label.toLowerCase()} (${price}) or Concrete`}
       </button>
@@ -399,39 +400,39 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
         <div style={{ marginTop: 12 }}>
           <div style={{ display: "flex", gap: 8 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ ...SECTION_LABEL, fontSize: 9.5, marginBottom: 3 }}>The photo now</div>
-              <img src={candidate.sourceUrl} alt="" style={{ width: "100%", borderRadius: 9, background: "rgba(255,255,255,.08)" }} />
+              <div style={{ ...SECTION_LABEL, fontSize: 11, marginBottom: 4 }}>The photo now</div>
+              <img src={candidate.sourceUrl} alt="" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "contain", borderRadius: R.sm, background: T.elev1, border: `1px solid ${T.cardRim}`, boxSizing: "border-box", display: "block" }} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ ...SECTION_LABEL, fontSize: 9.5, marginBottom: 3, color: BLUE_L }}>Generated{candidate.houseStyle ? <span data-testid="candidate-house"> · {LOOK_LABEL[candidate.houseStyle]}</span> : null}</div>
-              <img src={candidate.proposedUrl} alt="" style={{ width: "100%", borderRadius: 9, background: "rgba(255,255,255,.08)" }} />
+              <div style={{ ...SECTION_LABEL, fontSize: 11, marginBottom: 4, color: T.accentText }}>Generated{candidate.houseStyle ? <span data-testid="candidate-house"> · {LOOK_LABEL[candidate.houseStyle]}</span> : null}</div>
+              <img src={candidate.proposedUrl} alt="" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "contain", borderRadius: R.sm, background: T.elev1, border: `1px solid ${T.cardRim}`, boxSizing: "border-box", display: "block" }} />
             </div>
           </div>
-          {candidate.blurred && <div data-testid="candidate-blurred" style={{ background: "#F59E0B", color: "#000", borderRadius: 8, padding: "6px 9px", fontSize: 11, fontWeight: 700, marginTop: 6 }}>Blurred bottom: look at the bottom of this photo before you use it.</div>}
-          <div style={{ fontSize: 10, color: GRAY, marginTop: 6, lineHeight: 1.45 }}>
+          {candidate.blurred && <div data-testid="candidate-blurred" style={{ background: T.amber, color: T.accentInk, borderRadius: R.sm, padding: "8px 10px", fontSize: 12, fontWeight: 700, marginTop: 8 }}>Blurred bottom: look at the bottom of this photo before you use it.</div>}
+          <div style={{ fontSize: 11, color: T.label3, marginTop: 8, lineHeight: 1.45 }}>
             Check the product itself, not the background: the item a customer receives has to be the
             item in this picture. If a logo, a colour, a shape or a design detail has changed, throw it
             away. Wear is part of the item, not a fault in the photo: if a scuff, scratch or worn edge
             has been tidied away, that is a reason to reject it too — on either preset, and whatever
             the grade says.
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 7 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
             <button type="button" disabled={saving} onClick={() => setCandidate(null)}
-              style={{ ...bGray, padding: "7px 11px", fontSize: "0.72rem" }}>Throw away</button>
+              style={{ ...bGray, borderRadius: R.sm, minHeight: 44, padding: "0 12px", fontSize: "0.78rem" }}>Throw away</button>
             <button type="button" disabled={saving} onClick={() => useIt("add")}
-              style={{ ...bGreen, padding: "7px 11px", fontSize: "0.72rem" }}>
+              style={{ ...bGreen, borderRadius: R.sm, minHeight: 44, padding: "0 12px", fontSize: "0.78rem" }}>
               {saving ? "Saving…" : "Add as another photo"}
             </button>
             <button type="button" disabled={saving} onClick={() => useIt("replace")}
-              style={{ ...bBlue, padding: "7px 11px", fontSize: "0.72rem" }}>
+              style={{ ...bBlue, borderRadius: R.sm, minHeight: 44, padding: "0 12px", fontSize: "0.78rem" }}>
               {saving ? "Saving…" : "Use instead of this one"}
             </button>
           </div>
         </div>
       )}
 
-      {msg && <div style={{ fontSize: 10.5, color: candidate ? BLUE_L : GREEN, marginTop: 8, fontWeight: 600 }}>{msg}</div>}
-      {err && <div style={{ fontSize: 11, color: RED, fontWeight: 700, marginTop: 8 }}>{err}</div>}
+      {msg && <div style={{ fontSize: 12, color: candidate ? T.accentPale : T.greenText, marginTop: 8, fontWeight: 600 }}>{msg}</div>}
+      {err && <div style={{ fontSize: 12, color: T.redText, fontWeight: 700, marginTop: 8 }}>{err}</div>}
     </div>
   );
 }

@@ -36,6 +36,7 @@ import {
 } from "../../utils/eanBarcode";
 import { inspectPrintedBarcode } from "../stock/printedBarcodeStore";
 import { FONT, bBlue, bGray, bGhost, input, GREEN, RED } from "../stock/ui";
+import { T, R, sg } from "../../theme/tokens";
 
 const readStyleCodeLabelFn = httpsCallable(functions, "readStyleCodeLabel");
 
@@ -52,9 +53,9 @@ export function groupForDisplay(code) {
 
 function Note({ tone = "amber", children }) {
   const tones = {
-    amber: { bg: "rgba(251,191,36,.07)", border: "rgba(251,191,36,.25)", color: "#FDE9B0" },
-    red: { bg: "rgba(248,113,113,.09)", border: "rgba(248,113,113,.4)", color: "#FFC9C9" },
-    green: { bg: "rgba(74,222,128,.08)", border: "rgba(74,222,128,.3)", color: "#B7F0CC" },
+    amber: { bg: "rgba(251,191,36,.10)", border: "rgba(251,191,36,.45)", color: "#FFD15C" },
+    red: { bg: "rgba(255,69,58,.14)", border: "rgba(255,69,58,.45)", color: "#FF8078" },
+    green: { bg: "rgba(48,209,88,.12)", border: "rgba(48,209,88,.45)", color: "#6FE08C" },
   }[tone];
   return (
     <div style={{ marginTop: 10, background: tones.bg, border: `1px solid ${tones.border}`,
@@ -236,8 +237,8 @@ export default function PrintedBarcodeCapture({
     await accept(result.code);
   };
 
-  const label = { fontSize: 11, fontWeight: 800, letterSpacing: ".07em", textTransform: "uppercase",
-                  color: "rgba(233,238,255,.5)", marginBottom: 8 };
+  const label = { fontSize: 11, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase",
+                  color: "#A7AFBD", marginBottom: 8 };
 
   // ── ACCEPTED — shown LARGE, because this number is about to become the
   //    product's identity and the operator's last chance to compare it with
@@ -246,20 +247,20 @@ export default function PrintedBarcodeCapture({
     return (
       <div>
         <div style={label}>Printed barcode</div>
-        <div style={{ background: "rgba(74,222,128,.07)", border: "1px solid rgba(74,222,128,.35)",
+        <div style={{ background: T.greenSoft, border: "1px solid rgba(48,209,88,.45)",
                       borderRadius: 14, padding: "16px 14px", textAlign: "center" }}>
           <div style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 26,
                         fontWeight: 800, color: GREEN, letterSpacing: ".06em", fontVariantNumeric: "tabular-nums",
                         wordBreak: "break-all" }}>
             {groupForDisplay(value)}
           </div>
-          <div style={{ marginTop: 7, fontSize: 12, color: "rgba(233,238,255,.5)" }}>
+          <div style={{ marginTop: 8, fontSize: 12, color: T.label2 }}>
             Check this against the box before you continue.
           </div>
         </div>
         {note && <Note tone={note.tone}>{note.text}</Note>}
         <button type="button" disabled={busy} onClick={() => { setNote(null); onClear(); }}
-          style={{ ...bGhost, width: "100%", minHeight: 46, marginTop: 10 }}>
+          style={{ ...bGhost, width: "100%", minHeight: 46, marginTop: 10, borderRadius: R.pill }}>
           Not this one — photograph it again
         </button>
       </div>
@@ -271,12 +272,12 @@ export default function PrintedBarcodeCapture({
     return (
       <div>
         <div style={label}>Printed barcode</div>
-        <div style={{ background: "rgba(248,113,113,.09)", border: "1px solid rgba(248,113,113,.45)",
+        <div style={{ background: T.redSoft, border: "1px solid rgba(255,69,58,.45)",
                       borderRadius: 14, padding: "14px" }}>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: RED, marginBottom: 6 }}>
             That barcode is already on another product
           </div>
-          <div style={{ fontSize: 12.5, color: "#FFC9C9", lineHeight: 1.55 }}>
+          <div style={{ fontSize: 12.5, color: T.label2, lineHeight: 1.55 }}>
             <b style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>{conflict.code}</b> points at{" "}
             <b>{nameOf(conflict.otherProductId)}</b>. One printed code belongs to one product, so this is the
             same product already in the catalogue — or the wrong box was photographed.
@@ -286,7 +287,7 @@ export default function PrintedBarcodeCapture({
           </div>
         </div>
         <button type="button" disabled={busy} onClick={() => { setConflict(null); setNote(null); }}
-          style={{ ...bGhost, width: "100%", minHeight: 46, marginTop: 10 }}>
+          style={{ ...bGhost, width: "100%", minHeight: 46, marginTop: 10, borderRadius: R.pill }}>
           Photograph a different barcode
         </button>
       </div>
@@ -303,11 +304,11 @@ export default function PrintedBarcodeCapture({
       <input ref={fileRef} type="file" accept="image/*" capture="environment"
              onChange={handlePhoto} style={{ display: "none" }} />
       <button type="button" disabled={busy || !!working} onClick={() => setCameraOpen(true)}
-        style={{ ...bBlue, width: "100%", minHeight: 64, fontSize: 16, fontFamily: FONT,
+        style={{ ...bBlue, width: "100%", minHeight: 60, fontSize: 16, fontFamily: FONT, borderRadius: R.pill,
                  opacity: busy || working ? 0.5 : 1, cursor: busy || working ? "not-allowed" : "pointer" }}>
         {busyText || "📷 Photograph the barcode"}
       </button>
-      <div style={{ marginTop: 7, fontSize: 11.5, color: "rgba(233,238,255,.42)", lineHeight: 1.45 }}>
+      <div style={{ marginTop: 8, fontSize: 12, color: T.label3, lineHeight: 1.45 }}>
         The barcode already printed on the box — not a label you stick on.
       </div>
 
@@ -328,16 +329,16 @@ export default function PrintedBarcodeCapture({
         <input value={typed} onChange={(e) => setTyped(e.target.value)}
                aria-label="Printed barcode number from the box"
                inputMode="numeric" placeholder="…or type the number, e.g. 6291106065114"
-               style={{ ...input, flex: 1, minHeight: 48, fontSize: 15, fontVariantNumeric: "tabular-nums" }} />
+               style={{ ...input, ...sg.field, boxSizing: "border-box", flex: 1, minWidth: 0, minHeight: 48, fontSize: 16, fontVariantNumeric: "tabular-nums" }} />
         <button type="submit" disabled={!typed.trim() || !!working || busy}
-                style={{ ...bGray, minHeight: 48, padding: "0 16px" }}>Set</button>
+                style={{ ...bGray, minHeight: 48, padding: "0 20px", borderRadius: R.pill }}>Set</button>
       </form>
 
       {/* THE DELIBERATE FALLBACK — one tap, and it says what it costs. */}
       {onUseAuto && (
         <button type="button" disabled={busy || !!working} onClick={onUseAuto}
-          style={{ ...bGhost, width: "100%", minHeight: 46, marginTop: 10, fontSize: 12.5,
-                   color: usingAuto ? GREEN : "rgba(233,238,255,.6)" }}>
+          style={{ ...bGhost, width: "100%", minHeight: 46, marginTop: 10, fontSize: 13, borderRadius: R.pill,
+                   color: usingAuto ? GREEN : T.label2 }}>
           {usingAuto
             ? "✓ Using a shop-generated barcode — tap to undo"
             : "Barcode unreadable — generate a shop barcode instead"}

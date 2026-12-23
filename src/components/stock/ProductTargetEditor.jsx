@@ -32,6 +32,7 @@ import {
   inheritedAt, nowLabel, numOrNull,
 } from "./targetOverride";
 import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, bGray, bGhost, input } from "./ui";
+import { T, sg } from "../../theme/tokens";
 
 // The identity of the numbers a preview was computed from — AND OF THE WORLD IT
 // WAS COMPUTED AGAINST. Save is enabled only while the preview in hand carries
@@ -187,7 +188,7 @@ export default function ProductTargetEditor({ seat, ctx, label, onDone, onFail, 
   const rpInherited = Object.values(inherited).find((i) => i && typeof i.reorderPoint === "number");
 
   return (
-    <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.08)" }}>
+    <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${T.separator}` }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
         <div style={{ fontWeight: 700, fontSize: ".85rem" }}>Targets here</div>
         {!oneSize && (
@@ -201,7 +202,7 @@ export default function ProductTargetEditor({ seat, ctx, label, onDone, onFail, 
       </div>
 
       {/* ── the grid ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(48px,auto) 1fr 1fr 1fr", gap: 6, alignItems: "center" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(48px,auto) 1fr 1fr 1fr", gap: 6, alignItems: "center", fontVariantNumeric: "tabular-nums", padding: 9, borderRadius: 14, background: T.fill2, border: `1px solid ${T.separator}` }}>
         <div style={HEAD}>Size</div>
         <div style={{ ...HEAD, color: BLUE_L }}>On hand</div>
         <div style={{ ...HEAD, color: GREEN }}>Keep</div>
@@ -211,8 +212,8 @@ export default function ProductTargetEditor({ seat, ctx, label, onDone, onFail, 
           const inh = inherited[k];
           return (
             <React.Fragment key={k}>
-              <div style={{ fontSize: ".8rem", fontWeight: 600, color: GRAY }}>{row.label}</div>
-              <div style={{ fontSize: ".82rem", textAlign: "center", color: row.onHand < 0 ? RED : row.onHand ? BLUE_L : GRAY }}>
+              <div style={{ fontSize: ".82rem", fontWeight: 700, color: T.label2 }}>{row.label}</div>
+              <div style={{ fontSize: ".9rem", fontWeight: 700, textAlign: "center", color: row.onHand < 0 ? RED : row.onHand ? BLUE_L : GRAY }}>
                 {row.onHand}
               </div>
               <input inputMode="numeric" value={row.target} onChange={(e) => setSize(k, e.target.value)}
@@ -221,7 +222,7 @@ export default function ProductTargetEditor({ seat, ctx, label, onDone, onFail, 
                 // nothing, and never as zero.
                 placeholder={inh ? String(inh.target) : "—"}
                 aria-label={`${label} ${row.label} keep`} disabled={!canWrite}
-                style={{ ...input, textAlign: "center", padding: "6px 4px", minWidth: 0, width: "100%", fontSize: ".85rem",
+                style={{ ...input, boxSizing: "border-box", textAlign: "center", padding: "6px 4px", minWidth: 0, width: "100%", fontSize: ".85rem", minHeight: 44, fontWeight: 700, fontVariantNumeric: "tabular-nums",
                   border: errors[k] ? "1px solid rgba(248,113,113,.6)" : input.border }} />
               <div style={{ fontSize: ".72rem", color: GRAY, textAlign: "center" }}>
                 {numOrNull(row.target) !== null ? "own row" : nowLabel(ctx, loc, pid, k, inh, row.onHand)}
@@ -238,13 +239,13 @@ export default function ProductTargetEditor({ seat, ctx, label, onDone, onFail, 
         <input inputMode="numeric" value={draft.reorderPoint} onChange={(e) => setRp(e.target.value)}
           placeholder={rpInherited ? String(rpInherited.reorderPoint) : "—"}
           aria-label={`${label} ask at`} disabled={!canWrite}
-          style={{ ...input, width: 64, textAlign: "center", padding: "6px 4px", fontSize: ".82rem" }} />
+          style={{ ...input, boxSizing: "border-box", width: 74, textAlign: "center", padding: "6px 4px", fontSize: ".82rem", minHeight: 44, fontVariantNumeric: "tabular-nums" }} />
         <span style={{ fontSize: ".72rem" }}>blank follows the category</span>
       </label>
       {errors.reorderPoint && <div style={{ color: RED, fontSize: ".72rem", marginTop: 4 }}>{errors.reorderPoint}</div>}
 
       {/* ── the preview ── */}
-      <div style={{ ...GLASS, padding: ".7rem .85rem", marginTop: 10 }}>
+      <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".7rem .85rem", marginTop: 10, borderRadius: 14, fontVariantNumeric: "tabular-nums" }}>
         <div style={{ fontWeight: 700, fontSize: ".8rem" }}>Next scan</div>
         {!preview || stale ? (
           <div style={{ color: GRAY, fontSize: ".78rem", marginTop: 4 }}>
@@ -255,7 +256,7 @@ export default function ProductTargetEditor({ seat, ctx, label, onDone, onFail, 
           <div style={{ color: GRAY, fontSize: ".78rem", marginTop: 4 }}>These are the numbers already on the rows.</div>
         ) : (
           <>
-            <div style={{ fontSize: ".78rem", color: "#e5e7eb", marginTop: 4 }}>
+            <div style={{ fontSize: ".78rem", color: "#F0F2F7", marginTop: 4 }}>
               {preview.model.changedSizes} {preview.model.changedSizes === 1 ? "size changes" : "sizes change"}
               {preview.model.retracts > 0 && ` · ${preview.model.retracts} open ${preview.model.retracts === 1 ? "refill retracts" : "refills retract"}`}
               {` · ${preview.model.unitsWanted} ${preview.model.unitsWanted === 1 ? "unit" : "units"} short after`}
@@ -277,10 +278,10 @@ export default function ProductTargetEditor({ seat, ctx, label, onDone, onFail, 
             style={{ ...bGray, opacity: (busy || Object.keys(errors).length || !plan.dirty) ? .45 : 1 }}>
             {busy === "preview" ? "Working…" : preview && !stale ? "Preview again" : "Preview"}
           </button>
-          <button onClick={save} disabled={!saveable} style={{ ...bGreen, opacity: saveable ? 1 : .35 }}>
+          <button onClick={save} disabled={!saveable} style={{ ...bGreen, ...sg.primary, minHeight: 44, opacity: saveable ? 1 : .35 }}>
             {busy === "save" ? "Saving…" : "Save targets"}
           </button>
-          <button onClick={clear} disabled={!!busy || !canWrite} style={{ ...bGhost, opacity: busy ? .5 : 1 }}>
+          <button onClick={clear} disabled={!!busy || !canWrite} style={{ ...bGhost, color: T.redText, borderColor: "rgba(255,69,58,.35)", minHeight: 44, opacity: busy ? .5 : 1 }}>
             {busy === "clear" ? "…" : "Clear override"}
           </button>
         </div>

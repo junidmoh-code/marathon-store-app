@@ -30,6 +30,7 @@ import { isConcreteProduct, needsBrandCheck } from "../../utils/concreteListing"
 import { inFootwearGroup, isPerfume } from "../stock/missingProductsCore";
 import { markConcreteProduct, confirmBrand } from "./concreteStore";
 import { ConcreteSwitch } from "./AllProductsList";
+import { FONT_SG } from "../../theme/tokens";
 
 export const CARD_PAGE = 50;
 export const UNDO_MS = 6000;
@@ -69,7 +70,7 @@ export function cardList(products, { q = "", category = "all", sub = "all", mode
 const chip = (sel) => ({
   background: sel ? "#E5E5E5" : "rgba(255,255,255,.05)", color: sel ? "#000" : "rgba(255,255,255,.65)",
   border: "1px solid " + (sel ? "#E5E5E5" : "rgba(255,255,255,.1)"), borderRadius: 999, padding: "6px 12px",
-  fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap",
+  fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", fontFamily: FONT_SG, minHeight: 36, flexShrink: 0,
 });
 
 export default function ConcreteProductsCard({ products = [], ProductPhoto = null, registry = TAXONOMY_SEED, liveOnConcrete = null, onExit }) {
@@ -146,18 +147,18 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0B0B0B", color: "#fff", paddingBottom: 90 }}>
-      <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: "#0B0B0B", padding: "14px 14px 8px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT_SG, paddingBottom: 90 }}>
+      <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: "rgba(0,0,0,.94)", padding: "14px 14px 8px", borderBottom: "1px solid rgba(255,255,255,.14)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {onExit && <button onClick={onExit} style={{ ...chip(false), padding: "6px 10px" }}>← Home</button>}
+          {onExit && <button onClick={onExit} style={{ ...chip(false), padding: "10px 14px" }}>← Home</button>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: ".04em" }}>CONCRETE PRODUCTS</div>
-            <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.45)" }}>Temporary · switch ON = Concrete-only (sold on the Concrete website only)</div>
+            <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.634)" }}>Temporary · switch ON = Concrete-only (sold on the Concrete website only)</div>
           </div>
-          <span style={{ fontSize: 12, color: "rgba(255,255,255,.55)", whiteSpace: "nowrap" }}>{onCount} on</span>
+          <span style={{ fontSize: 12, color: "rgba(255,255,255,.646)", whiteSpace: "nowrap" }}>{onCount} on</span>
         </div>
         <input value={q} onChange={(e) => { setQ(e.target.value); resetPage(); }} placeholder="Search name, code, barcode…" aria-label="Search"
-          style={{ width: "100%", boxSizing: "border-box", marginTop: 10, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.12)", color: "#fff", borderRadius: 10, padding: "10px 12px", fontSize: 14 }} />
+          style={{ width: "100%", boxSizing: "border-box", marginTop: 10, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.12)", color: "#fff", borderRadius: 12, padding: "12px 14px", fontSize: 14 }} />
         <div style={{ display: "flex", gap: 6, marginTop: 8, overflowX: "auto" }}>
           {[["all", "All"], ["on", "On"], ["off", "Off"]].map(([k, l]) => (
             <button key={k} style={chip(mode === k)} onClick={() => { setMode(k); resetPage(); }}>{l}</button>
@@ -168,7 +169,7 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
         <div style={{ display: "flex", gap: 6, marginTop: 6, overflowX: "auto" }}>
           {subs.map((s) => <button key={s} style={chip(sub === s)} onClick={() => { setSub(s); resetPage(); }}>{s === "all" ? "Every subcategory" : s}</button>)}
         </div>
-        <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.4)", marginTop: 6 }}>{list.length} product{list.length === 1 ? "" : "s"}</div>
+        <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.628)", marginTop: 6 }}>{list.length} product{list.length === 1 ? "" : "s"}</div>
         {err && <div role="alert" style={{ fontSize: 12.5, color: "#F87171", marginTop: 6, lineHeight: 1.4 }}>{err}</div>}
       </div>
 
@@ -178,11 +179,11 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
           const unconfirmed = on && isConcreteProduct(p) && needsBrandCheck(p, p.id);
           return (
             <div key={p.id} data-pid={p.id}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: on ? "rgba(229,229,229,.07)" : "rgba(255,255,255,.025)", border: "1px solid " + (on ? "rgba(229,229,229,.25)" : "rgba(255,255,255,.06)") }}>
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: on ? "rgba(36,38,42,.92)" : "rgba(8,10,15,.78)", border: "1px solid " + (on ? "rgba(229,229,229,.45)" : "rgba(255,255,255,.12)") }}>
               {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={56} /> : null}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{p.name || p.id}</div>
-                <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.45)" }}>{topCategory(p)} · {subcategoryOf(p, registry)}</div>
+                <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.634)" }}>{topCategory(p)} · {subcategoryOf(p, registry)}</div>
                 {unconfirmed && (
                   <button onClick={() => confirm(p)} disabled={!!busy[p.id]}
                     style={{ marginTop: 4, background: "none", border: "none", padding: "4px 0", color: "#FBBF24", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>
@@ -199,11 +200,11 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
             Show more ({list.length - shown} left)
           </button>
         )}
-        {!list.length && <div style={{ color: "rgba(255,255,255,.45)", fontSize: 13, padding: 20, textAlign: "center" }}>Nothing matches.</div>}
+        {!list.length && <div style={{ color: "rgba(255,255,255,.634)", fontSize: 13, padding: 20, textAlign: "center" }}>Nothing matches.</div>}
       </div>
 
       {toast && (
-        <div role="status" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 20, display: "flex", alignItems: "center", gap: 10, background: "#1C1C1C", border: "1px solid rgba(255,255,255,.18)", borderRadius: 12, padding: "10px 12px", boxShadow: "0 8px 30px rgba(0,0,0,.5)" }}>
+        <div role="status" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 20, display: "flex", alignItems: "center", gap: 10, background: "#1A1E27", border: "1px solid rgba(255,255,255,.2)", borderRadius: 16, padding: "10px 12px", boxShadow: "0 8px 30px rgba(0,0,0,.5)" }}>
           <span style={{ flex: 1, fontSize: 12.5, lineHeight: 1.35 }}>
             <b>{toast.name}</b> {toast.on ? "is now Concrete-only." : "is back on Marathon."}
           </span>

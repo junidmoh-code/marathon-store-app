@@ -49,6 +49,7 @@ import {
 } from "../../device/quarantine";
 import { DEVICE_REJECTS_NODE, tallyDeviceRejects } from "../../device/deviceRejects";
 import { deviceGatesOn } from "../../device/deviceGatesSwitch";
+import { T, R, TYPE, sg, FONT_SG } from "../../theme/tokens";
 
 // ── REJECTS PER DEVICE (2026-09-25) ──────────────────────────────────────────
 // How many times each phone pressed Out of Stock / Reject, from the per-device
@@ -166,7 +167,7 @@ export function storageWords(st, now = Date.now()) {
 }
 
 export function deviceState(d, now = Date.now(), mirrorOff = false) {
-  if (!d) return { tone: "#8e8e93", text: "no report" };
+  if (!d) return { tone: "#A7AFBD", text: "no report" };
   // RANKED ABOVE SILENCE, and that is deliberate. Switching a device off stops
   // its mirror runtime, and the health beacon is part of that runtime — so the
   // very device this was made for stops reporting and would otherwise show as
@@ -174,11 +175,11 @@ export function deviceState(d, now = Date.now(), mirrorOff = false) {
   // that is doing exactly what it was told. The last-heard time is kept in the
   // line, because a device that is excused AND silent is still worth seeing.
   if (mirrorOff) {
-    return { tone: "#0a84ff", text: `mirror OFF for this device — reading live by instruction · last heard ${ago(d.at, now)}` };
+    return { tone: "#E8730A", text: `mirror OFF for this device — reading live by instruction · last heard ${ago(d.at, now)}` };
   }
-  if (now - (d.at ?? 0) > STALE_MS) return { tone: "#8e8e93", text: `silent · last heard ${ago(d.at, now)}` };
+  if (now - (d.at ?? 0) > STALE_MS) return { tone: "#A7AFBD", text: `silent · last heard ${ago(d.at, now)}` };
   if (d.guard) return { tone: "#ff453a", text: guardWords(d.guard) };
-  if (!d.switchOn) return { tone: "#8e8e93", text: "reading live — switch off" };
+  if (!d.switchOn) return { tone: "#A7AFBD", text: "reading live — switch off" };
   // Below a live guard and the switch (both say something that needs doing
   // now), above "downloading": an evicting device IS downloading, again, and that
   // is exactly the lie this line exists to stop telling.
@@ -189,8 +190,8 @@ export function deviceState(d, now = Date.now(), mirrorOff = false) {
       text: `${n > 1 ? `the browser keeps deleting this device's copy — wiped ${n}× today` : "the browser deleted this device's copy once today"}${d.storage.persisted === false ? ", storage not protected" : ""}`,
     };
   }
-  if (d.downloading) return { tone: "#ff9f0a", text: "downloading its copy" };
-  if (!d.complete) return { tone: "#ff9f0a", text: "copy incomplete — reading live" };
+  if (d.downloading) return { tone: "#FFD15C", text: "downloading its copy" };
+  if (!d.complete) return { tone: "#FFD15C", text: "copy incomplete — reading live" };
   // A save still being confirmed is not a problem with the copy: it clears in
   // at most three minutes (pendingWrites.PENDING_TTL_MS), and a tablet that
   // went to sleep right after a save used to sit orange for hours.
@@ -199,9 +200,9 @@ export function deviceState(d, now = Date.now(), mirrorOff = false) {
 }
 
 function rejectWords(r, now) {
-  if (!r || !r.total) return { tone: "#8e8e93", text: `No rejects in ${REJECT_DAYS} days` };
+  if (!r || !r.total) return { tone: "#A7AFBD", text: `No rejects in ${REJECT_DAYS} days` };
   return {
-    tone: r.today > 0 ? "#ff453a" : "#ff9f0a",
+    tone: r.today > 0 ? "#ff453a" : "#FFD15C",
     text: `Rejects: ${r.today} today · ${r.total} in ${REJECT_DAYS} days · last ${ago(r.lastAt, now)}`,
   };
 }
@@ -210,13 +211,13 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
   const s = deviceState(d, now, mirrorOff);
   const storage = storageWords(d.storage, now);
   return (
-    <div style={{ padding: "10px 0", borderBottom: "1px solid #1c1c1e" }}>
+    <div style={{ padding: "14px 0", borderBottom: `1px solid ${T.separator}` }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
-        <span style={{ fontSize: 14, color: "#f2f2f7", flex: 1, wordBreak: "break-word" }}>{d.label || d.deviceId}</span>
-        <strong style={{ fontSize: 14, color: "#f2f2f7", whiteSpace: "nowrap" }}>{MB(d.bytesToday || 0)} today</strong>
+        <span style={{ fontSize: 14, color: "#F0F2F7", fontWeight: 700, flex: 1, wordBreak: "break-word" }}>{d.label || d.deviceId}</span>
+        <strong style={{ fontSize: 14, color: "#F0F2F7", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{MB(d.bytesToday || 0)} today</strong>
       </div>
       {quarantined && (
-        <div style={{ fontSize: 12.5, color: "#ffd60a", marginTop: 3, fontWeight: 600 }}>
+        <div style={{ fontSize: 12.5, color: "#FFD15C", marginTop: 3, fontWeight: 600 }}>
           {deviceGatesOn()
             ? 'QUARANTINED — this device shows "Show this screen to Junid" until released'
             : "QUARANTINED (paused) — the flag is kept, but the device works normally while device gates are paused"}
@@ -227,8 +228,8 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
         return <div data-testid="device-rejects" style={{ fontSize: 13, color: w.tone, marginTop: 3, fontWeight: 600 }}>{w.text}</div>;
       })()}
       <div style={{ fontSize: 12.5, color: s.tone, marginTop: 3 }}>{s.text}</div>
-      {storage && <div style={{ fontSize: 12, color: isEvicting(d, now) ? "#ff453a" : "#8e8e93", marginTop: 3 }}>{storage}</div>}
-      <div style={{ fontSize: 12, color: "#8e8e93", marginTop: 3 }}>
+      {storage && <div style={{ fontSize: 12, color: isEvicting(d, now) ? "#ff453a" : "#A7AFBD", marginTop: 3 }}>{storage}</div>}
+      <div style={{ fontSize: 12, color: T.label3, marginTop: 3 }}>
         {(d.rows || 0).toLocaleString()} records
         {d.photos != null && ` · ${d.photos.toLocaleString()} pictures`}
         {` · synced ${ago(d.lastSyncAt, now)}`}
@@ -244,9 +245,9 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
           onClick={() => onToggleOff(d.deviceId, !mirrorOff)}
           disabled={busy}
           style={{
-            background: "transparent", border: `1px solid ${mirrorOff ? "#30d158" : "#3a3a3c"}`,
-            color: mirrorOff ? "#30d158" : "#8e8e93", borderRadius: 7,
-            padding: "4px 10px", fontSize: 12, cursor: busy ? "wait" : "pointer",
+            background: T.fill2, border: `1px solid ${mirrorOff ? T.green : T.separator}`,
+            color: mirrorOff ? T.greenText : T.label2, borderRadius: R.pill,
+            padding: "6px 14px", minHeight: 36, fontSize: 12, cursor: busy ? "wait" : "pointer",
           }}
         >
           {busy ? "saving…" : mirrorOff ? "Allow this device to mirror again" : "Stop this device mirroring"}
@@ -256,7 +257,7 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
         <button
           onClick={() => onQuarantine(d.deviceId, !quarantined)}
           disabled={qBusy}
-          style={{ ...btn, marginTop: 8, padding: "6px 12px", fontSize: 13, background: quarantined ? "#30d158" : "#3a3a3c", color: "#fff" }}
+          style={{ ...btn, marginTop: 8, padding: "6px 14px", fontSize: 13, background: quarantined ? T.green : T.fill, color: quarantined ? T.greenInk : "#fff" }}
         >
           {qBusy ? "…" : (quarantined ? "Release this device" : "Quarantine this device")}
         </button>
@@ -420,7 +421,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
 
   if (!isSuperAdmin) {
     return (
-      <div style={{ padding: 24, color: "#8e8e93", background: "#000", minHeight: "100vh" }}>
+      <div style={{ padding: 24, color: T.label2, background: "transparent", minHeight: "100vh", fontFamily: FONT_SG }}>
         This screen is for the account owner only.
         <div><button onClick={onExit} style={btn}>Back</button></div>
       </div>
@@ -447,28 +448,28 @@ export default function MirrorFleetCard({ authUser, onExit }) {
   });
 
   return (
-    <div style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "16px 16px 60px" }}>
+    <div style={{ background: "transparent", minHeight: "100vh", color: "#F0F2F7", padding: "16px 16px 60px", boxSizing: "border-box", maxWidth: 760, margin: "0 auto", fontFamily: FONT_SG }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Mirror Fleet</h1>
+        <h1 style={{ ...TYPE.title1, margin: 0 }}>Mirror Fleet</h1>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={load} style={btn}>Refresh</button>
           <button onClick={onExit} style={btn}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>
+      <div style={{ fontSize: 13, color: T.label2, marginTop: 8, lineHeight: 1.45 }}>
         Each device reports its own health. Nothing here is a live subscription
         except the switch below.
       </div>
 
       {/* ── THE SWITCH ───────────────────────────────────────────────────── */}
-      <div style={{ marginTop: 18, border: `1px solid ${switchOn === false ? "#ff9f0a" : "#2c2c2e"}`, borderRadius: 10, padding: 14, background: "#1c1c1e" }}>
-        <div style={{ fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>The fleet switch</div>
-        <div style={{ fontSize: 17, fontWeight: 600, marginTop: 4, color: switchOn === false ? "#ff9f0a" : "#30d158" }}>
+      <div style={{ ...sg.card, marginTop: 20, border: `1px solid ${switchOn === false ? T.amber : T.cardRim}`, padding: 16 }}>
+        <div style={{ ...sg.groupLabel }}>The fleet switch</div>
+        <div style={{ ...TYPE.headline, marginTop: 8, color: switchOn === false ? T.amberText : T.greenText }}>
           {switchOn === null && (denied ? "Cannot read it — the rule below is not pasted yet" : "Reading…")}
           {switchOn === true && "ON — devices serve from their own copy"}
           {switchOn === false && "OFF — every device is reading live"}
         </div>
-        <div style={{ fontSize: 12.5, color: "#8e8e93", marginTop: 6 }}>
+        <div style={{ fontSize: 12.5, color: T.label3, marginTop: 6 }}>
           A change takes effect on every open device within a second. No reload,
           no deploy. A device that is offline keeps serving the copy it has
           until it can hear otherwise.
@@ -476,41 +477,41 @@ export default function MirrorFleetCard({ authUser, onExit }) {
         {switchOn !== null && !confirming && (
           <button
             onClick={() => setConfirming(true)}
-            style={{ ...btn, marginTop: 12, background: switchOn ? "#ff453a" : "#30d158", color: "#fff" }}
+            style={{ ...btn, marginTop: 16, width: "100%", minHeight: 48, fontWeight: 700, background: switchOn ? T.red : T.green, color: switchOn ? "#fff" : T.greenInk }}
           >
             {switchOn ? "Turn the mirror OFF for every device" : "Turn the mirror back ON"}
           </button>
         )}
         {confirming && (
           <div style={{ marginTop: 12 }}>
-            <div style={{ fontSize: 13, color: "#f2f2f7" }}>
+            <div style={{ fontSize: 13, color: "#F0F2F7" }}>
               {switchOn
                 ? "Every device drops to live reads immediately. Nothing is deleted — the copies stay on the devices, so turning it back on costs nobody another download."
                 : "Every device goes back to serving from the copy it already holds."}
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-              <button onClick={() => flip(!switchOn)} disabled={flipping} style={{ ...btn, background: switchOn ? "#ff453a" : "#30d158", color: "#fff" }}>
+              <button onClick={() => flip(!switchOn)} disabled={flipping} style={{ ...btn, fontWeight: 700, background: switchOn ? T.red : T.green, color: switchOn ? "#fff" : T.greenInk }}>
                 {flipping ? "…" : (switchOn ? "Yes, turn it off" : "Yes, turn it on")}
               </button>
               <button onClick={() => setConfirming(false)} style={btn}>Cancel</button>
             </div>
           </div>
         )}
-        {flipError && <div style={{ marginTop: 10, color: "#ff453a", fontSize: 13 }}>Could not change it: {flipError}</div>}
+        {flipError && <div style={{ marginTop: 10, color: T.redText, fontSize: 13 }}>Could not change it: {flipError}</div>}
         {/* A per-device toggle that failed must say so HERE, where the person
             who pressed it is looking. Without this the button simply springs
             back and the device carries on mirroring, which looks like the
             flag not working rather than the write being refused. */}
-        {offError && <div style={{ marginTop: 10, color: "#ff453a", fontSize: 13 }}>Could not change that device: {offError}</div>}
+        {offError && <div style={{ marginTop: 10, color: T.redText, fontSize: 13 }}>Could not change that device: {offError}</div>}
       </div>
 
       {!deviceGatesOn() && (
-        <div data-testid="quarantine-paused" style={{ marginTop: 12, color: "#ffd60a", fontSize: 13 }}>
+        <div data-testid="quarantine-paused" style={{ marginTop: 12, color: "#FFD15C", fontSize: 13 }}>
           Device quarantine is paused (src/device/deviceGatesSwitch.js). A flag set here is saved but does nothing until it is revived.
         </div>
       )}
-      {flagsReady === false && <div style={{ marginTop: 12, color: "#ff453a", fontSize: 13 }}>Cannot read the quarantine list, so the quarantine buttons are hidden.</div>}
-      {flagError && <div style={{ marginTop: 12, color: "#ff453a", fontSize: 13 }}>Could not change the quarantine: {flagError}</div>}
+      {flagsReady === false && <div style={{ marginTop: 12, color: T.redText, fontSize: 13 }}>Cannot read the quarantine list, so the quarantine buttons are hidden.</div>}
+      {flagError && <div style={{ marginTop: 12, color: T.redText, fontSize: 13 }}>Could not change the quarantine: {flagError}</div>}
       {rejects.ready === true && (() => {
         // Rejects from phones that have never reported to /mirror_devices
         // (mirror off, private mode): they have no row below, so they are
@@ -520,14 +521,14 @@ export default function MirrorFleetCard({ authUser, onExit }) {
         const unlisted = Object.entries(rejects.byDevice).filter(([id]) => !listed.has(id));
         if (!unlisted.length) return null;
         return (
-          <div data-testid="unlisted-rejects" style={{ marginTop: 16, border: "1px solid #ff9f0a", borderRadius: 10, padding: 12, background: "#1c1c1e" }}>
-            <div style={{ fontSize: 13, color: "#ff9f0a", fontWeight: 600 }}>Rejects from phones not in the list below</div>
+          <div data-testid="unlisted-rejects" style={{ ...sg.card, marginTop: 16, border: "1px solid rgba(251,191,36,.45)", padding: 16 }}>
+            <div style={{ fontSize: 13, color: "#FFD15C", fontWeight: 600 }}>Rejects from phones not in the list below</div>
             {unlisted.map(([id, r]) => (
-              <div key={id} style={{ fontSize: 12.5, color: "#f2f2f7", marginTop: 6 }}>
+              <div key={id} style={{ fontSize: 12.5, color: "#F0F2F7", marginTop: 6 }}>
                 {`id ${id} · ${rejectWords(r, now).text}`}
                 {flagsReady === true && (
                   <button onClick={() => setQuarantine(id, !isFlagged(id))} disabled={flagBusy === id}
-                    style={{ ...btn, marginLeft: 8, padding: "3px 10px", fontSize: 12 }}>
+                    style={{ ...btn, marginLeft: 8, padding: "3px 12px", minHeight: 32, fontSize: 12 }}>
                     {flagBusy === id ? "…" : (isFlagged(id) ? "Release" : "Quarantine")}
                   </button>
                 )}
@@ -537,14 +538,14 @@ export default function MirrorFleetCard({ authUser, onExit }) {
         );
       })()}
       {rejects.ready === false && (
-        <div style={{ marginTop: 12, color: "#8e8e93", fontSize: 13 }}>
+        <div style={{ marginTop: 12, color: T.label3, fontSize: 13 }}>
           Reject counts per device appear once the device-reject rule is pasted
           in the Firebase console (scripts/device-quarantine/print-device-quarantine-rules.mjs).
         </div>
       )}
       {flaggedUnknown.length > 0 && (
-        <div style={{ marginTop: 16, border: "1px solid #ffd60a", borderRadius: 10, padding: 12, background: "#1c1c1e" }}>
-          <div style={{ fontSize: 13, color: "#ffd60a", fontWeight: 600 }}>Quarantined, but not in the list below</div>
+        <div style={{ ...sg.card, marginTop: 16, border: "1px solid rgba(251,191,36,.45)", padding: 16 }}>
+          <div style={{ fontSize: 13, color: "#FFD15C", fontWeight: 600 }}>Quarantined, but not in the list below</div>
           {flaggedUnknown.map((id) => (
             <div key={id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8 }}>
               <code style={{ fontSize: 12, color: "#d1d1d6", wordBreak: "break-all" }}>{id}</code>
@@ -555,23 +556,23 @@ export default function MirrorFleetCard({ authUser, onExit }) {
       )}
 
       {state.error === "denied" && (
-        <div style={{ marginTop: 20, border: "1px solid #ff9f0a", borderRadius: 10, padding: 14, background: "#1c1c1e" }}>
-          <div style={{ color: "#ff9f0a", fontWeight: 600, fontSize: 14 }}>The database rules for the mirror fleet are not pasted yet</div>
-          <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 8 }}>
+        <div style={{ ...sg.card, marginTop: 20, border: "1px solid rgba(251,191,36,.45)", padding: 16 }}>
+          <div style={{ color: "#FFD15C", fontWeight: 600, fontSize: 14 }}>The database rules for the mirror fleet are not pasted yet</div>
+          <div style={{ fontSize: 13, color: T.label3, marginTop: 8 }}>
             Without them no device can read the switch — and a device that has
             never read it does not mirror at all, so the fleet is simply
             reading live. Add this beside <code>"insights_log"</code>:
           </div>
-          <pre style={{ marginTop: 10, padding: 10, background: "#000", borderRadius: 8, color: "#d1d1d6", fontSize: 12, overflowX: "auto" }}>{RULE_TEXT}</pre>
+          <pre style={{ marginTop: 10, padding: 10, background: "#000", border: `1px solid ${T.separator}`, borderRadius: R.sm, color: T.label2, fontSize: 12, overflowX: "auto" }}>{RULE_TEXT}</pre>
         </div>
       )}
 
       {state.error && state.error !== "denied" && (
-        <div style={{ marginTop: 20, color: "#ff453a", fontSize: 14 }}>Could not read the fleet: {state.error}</div>
+        <div style={{ marginTop: 20, color: T.redText, fontSize: 14 }}>Could not read the fleet: {state.error}</div>
       )}
 
       {!state.loading && !state.error && everyDevice.length === 0 && (
-        <div style={{ marginTop: 20, color: "#8e8e93", fontSize: 14 }}>
+        <div style={{ ...sg.card, marginTop: 20, padding: "24px 16px", textAlign: "center", color: T.label2, fontSize: 14, lineHeight: 1.5 }}>
           No device has reported yet. A device reports as soon as its copy has
           finished downloading, and then a few times a day.
         </div>
@@ -579,9 +580,9 @@ export default function MirrorFleetCard({ authUser, onExit }) {
 
       {everyDevice.length > 0 && (
         <>
-          <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
             <Tile label="Devices" value={devices.length} />
-            <Tile label="Serving locally" value={serving} tone={devices.length > 0 && serving === devices.length ? "#30d158" : "#ff9f0a"} />
+            <Tile label="Serving locally" value={serving} tone={devices.length > 0 && serving === devices.length ? "#30d158" : "#FFD15C"} />
             <Tile label="Bytes today" value={MB(bytes)} />
             <Tile label="Evicting" value={evicting.length} tone={evicting.length ? "#ff453a" : "#30d158"} />
           </div>
@@ -599,7 +600,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
               on their screens.
             </div>
           )}
-          <div style={{ marginTop: 18 }}>
+          <div style={{ ...sg.card, marginTop: 20, padding: "0 16px" }}>
             {devices.map((d) => (
               <DeviceRow key={d.deviceId} d={d} now={now}
                 mirrorOff={deviceOffVerdict(offMap[d.deviceId])}
@@ -610,8 +611,8 @@ export default function MirrorFleetCard({ authUser, onExit }) {
       )}
 
       {inactive.length > 0 && (
-        <div style={{ marginTop: 24, opacity: 0.45 }}>
-          <div style={{ fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>
+        <div style={{ ...sg.card, marginTop: 24, padding: "16px 16px 0", opacity: 0.45 }}>
+          <div style={{ ...sg.groupLabel }}>
             Not heard from in a week ({inactive.length}) — not counted above
           </div>
           {inactive.map((d) => (
@@ -625,16 +626,16 @@ export default function MirrorFleetCard({ authUser, onExit }) {
   );
 }
 
-function Tile({ label, value, tone = "#f2f2f7" }) {
+function Tile({ label, value, tone = "#F0F2F7" }) {
   return (
-    <div style={{ flex: 1, border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e" }}>
-      <div style={{ fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 700, marginTop: 4, color: tone }}>{value}</div>
+    <div style={{ flex: "1 1 130px", ...sg.card, padding: 16 }}>
+      <div style={{ ...sg.groupLabel }}>{label}</div>
+      <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", marginTop: 4, color: tone }}>{value}</div>
     </div>
   );
 }
 
 const btn = {
-  background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8,
-  padding: "8px 14px", fontSize: 14, cursor: "pointer",
+  background: T.fill2, color: "#F0F2F7", border: "1px solid transparent", borderRadius: R.pill,
+  padding: "8px 15px", minHeight: 40, fontSize: 14, fontWeight: 600, cursor: "pointer",
 };

@@ -33,8 +33,8 @@ function PhotoQueuePill() {
     <div data-photo-queue={n} aria-live="polite" style={{
       position: "fixed", left: 10, bottom: 14, zIndex: 9998, pointerEvents: "none",
       display: "flex", alignItems: "center", gap: 6, padding: "6px 11px", borderRadius: 999,
-      background: "rgba(20,24,38,.88)", border: "1px solid rgba(157,188,255,.35)", color: "#9DBCFF",
-      font: "600 12px/1 -apple-system, 'Segoe UI', Roboto, sans-serif", boxShadow: "0 3px 12px rgba(0,0,0,.3)",
+      background: "rgba(10,12,16,.94)", border: "1px solid rgba(255,255,255,.14)", color: "#FFC58F",
+      font: "600 12px/1 -apple-system, 'Segoe UI', Roboto, sans-serif", boxShadow: "0 3px 12px rgba(0,0,0,.45)",
     }}>
       <span aria-hidden="true">⇡</span>{label}{waiting ? " · waiting for signal" : ""}
     </div>

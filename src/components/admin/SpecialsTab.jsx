@@ -21,10 +21,11 @@ import { serverNowIso } from "../../utils/serverTime";
 import { auth } from "../../firebase";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { specialsCandidates } from "./adminSearch";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 
 const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}` : "—");
-const INPUT = { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12 };
-const BTN = (on) => ({ background: on ? "#4A7FFF" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#4A7FFF" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#fff" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" });
+const INPUT = { background: "rgba(140,155,180,.12)", border: "1px solid rgba(160,175,200,.16)", borderRadius: 12, color: "#FFFFFF", padding: "10px 12px", minHeight: 44, boxSizing: "border-box", fontSize: 16 };
+const BTN = (on) => ({ background: on ? "rgba(232,115,10,.18)" : "rgba(140,155,180,.12)", border: "1px solid " + (on ? "rgba(232,115,10,.5)" : "rgba(160,175,200,.16)"), borderRadius: 999, color: on ? "#FF9A3D" : "#D3D8E2", padding: "10px 16px", minHeight: 44, fontSize: 13, fontWeight: 700, cursor: "pointer" });
 
 export default function SpecialsTab({ products = [] }) {
   const [specials, setSpecials] = useState(null); // null = loading
@@ -127,28 +128,28 @@ export default function SpecialsTab({ products = [] }) {
   };
 
   return (
-    <div style={{ padding: "0 14px 30px" }}>
+    <div style={{ padding: "0 16px 30px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0 8px" }}>
-        <span style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>Specials</span>
-        <span style={{ background: "rgba(74,202,122,.15)", border: "1px solid rgba(74,202,122,.35)", color: "#4ACA7A", fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 12 }}>{active.length} active</span>
+        <span style={{ ...TYPE.title1, color: T.label }}>Specials</span>
+        <span style={{ background: T.greenSoft, border: "1px solid rgba(48,209,88,.45)", color: T.greenText, fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: R.pill, fontVariantNumeric: "tabular-nums" }}>{active.length} active</span>
         <button onClick={refresh} style={{ ...BTN(false), marginLeft: "auto" }}>Refresh</button>
       </div>
-      <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
+      <div style={{ fontSize: 13, lineHeight: 1.45, color: T.label2, marginBottom: 14 }}>
         A special changes the shelf price the till charges; the normal price is parked and comes back exactly when you end it.
         A special ends by itself, back at the normal price, the moment new stock of it is received from a supplier into Central or a hub. Otherwise end it here — the planned end date is a reminder only.
       </div>
 
       {notice && (
-        <div style={{ background: notice.kind === "ok" ? "rgba(74,202,122,.08)" : "rgba(255,99,99,.08)", border: `1px solid ${notice.kind === "ok" ? "rgba(74,202,122,.35)" : "rgba(255,99,99,.4)"}`, borderRadius: 10, padding: "9px 12px", marginBottom: 12, fontSize: 12, color: notice.kind === "ok" ? "#4ACA7A" : "#FF8A8A", display: "flex", gap: 10 }}>
+        <div style={{ background: notice.kind === "ok" ? T.greenSoft : T.redSoft, border: `1px solid ${notice.kind === "ok" ? "rgba(48,209,88,.45)" : "rgba(255,69,58,.45)"}`, borderRadius: 14, padding: "11px 14px", marginBottom: 12, fontSize: 13, lineHeight: 1.45, color: notice.kind === "ok" ? T.greenText : T.redText, display: "flex", alignItems: "flex-start", gap: 10 }}>
           <span style={{ flex: 1, overflowWrap: "anywhere" }}>{notice.text}</span>
-          <button onClick={() => setNotice(null)} style={{ background: "none", border: "none", color: "rgba(255,255,255,.4)", cursor: "pointer" }}>✕</button>
+          <button onClick={() => setNotice(null)} style={{ background: "none", border: "none", color: T.label2, cursor: "pointer", padding: "12px 14px", margin: "-11px -13px -11px 0" }}>✕</button>
         </div>
       )}
 
       {/* ── Active specials ── */}
-      {specials === null && <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", padding: "10px 0" }}>Loading…</div>}
+      {specials === null && <div style={{ fontSize: 13, color: T.label2, padding: "10px 0" }}>Loading…</div>}
       {specials !== null && active.length === 0 && (
-        <div style={{ textAlign: "center", padding: "26px 0", color: "rgba(255,255,255,.4)", fontSize: 13, background: "rgba(255,255,255,.02)", border: "1px dashed rgba(255,255,255,.12)", borderRadius: 12, marginBottom: 18 }}>
+        <div style={{ textAlign: "center", padding: "26px 0", color: T.label2, fontSize: 13, background: T.card, border: `1px dashed ${T.cardRim}`, borderRadius: R.lg, marginBottom: 18 }}>
           No specials running. Search below to put products on special.
         </div>
       )}
@@ -156,29 +157,29 @@ export default function SpecialsTab({ products = [] }) {
         <div style={{ marginBottom: 18 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {active.map((e) => (
-              <div key={e.pid} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, background: endSelected.has(e.pid) ? "rgba(255,99,99,.07)" : "rgba(255,255,255,.03)", border: "1px solid " + (endSelected.has(e.pid) ? "rgba(255,99,99,.4)" : "rgba(255,255,255,.07)") }}>
+              <div key={e.pid} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 14, background: endSelected.has(e.pid) ? T.redSoft : T.card, border: "1px solid " + (endSelected.has(e.pid) ? "rgba(255,69,58,.45)" : T.separator) }}>
                 <input type="checkbox" checked={endSelected.has(e.pid)} onChange={() => toggleEnd(e.pid)}
                   aria-label={`End special on ${e.name || e.pid}`}
-                  style={{ width: 16, height: 16, accentColor: "#FF6363", cursor: "pointer", flexShrink: 0 }} />
-                <PrimaryPhoto product={liveById.get(e.pid)} productId={e.pid} snapshot={e.photoUrl} alt="" style={{ width: 40, height: 40, borderRadius: 8, objectFit: "cover", background: "rgba(255,255,255,.08)", flexShrink: 0 }}
-                  fallback={<div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />} />
+                  style={{ width: 20, height: 20, accentColor: "#FF453A", cursor: "pointer", flexShrink: 0 }} />
+                <PrimaryPhoto product={liveById.get(e.pid)} productId={e.pid} snapshot={e.photoUrl} alt="" style={{ width: 44, height: 44, borderRadius: 10, objectFit: "cover", background: T.elev3, flexShrink: 0 }}
+                  fallback={<div style={{ width: 44, height: 44, borderRadius: 10, background: T.elev3, flexShrink: 0 }} />} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</div>
-                  <div style={{ fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: T.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</div>
+                  <div style={{ fontSize: 11, color: T.label3, marginTop: 2 }}>
                     Started {e.startedAt ? new Date(e.startedAt).toLocaleDateString() : "—"}{e.startedByEmail ? ` by ${e.startedByEmail}` : ""}
-                    {e.plannedEndAt ? <> · planned end {String(e.plannedEndAt).slice(0, 10)}{overdue(e) && <b style={{ color: "#FBBF24" }}> · OVERDUE</b>}</> : null}
+                    {e.plannedEndAt ? <> · planned end {String(e.plannedEndAt).slice(0, 10)}{overdue(e) && <b style={{ color: T.amberText }}> · OVERDUE</b>}</> : null}
                   </div>
                 </div>
                 <div style={{ textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: "#4ACA7A" }}>{fmt(e.price)}</div>
-                  <div style={{ fontSize: 11, color: "rgba(255,255,255,.45)", textDecoration: "line-through" }}>{fmt(e.wasPrice)}</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: T.greenText }}>{fmt(e.price)}</div>
+                  <div style={{ fontSize: 11, color: T.label3, textDecoration: "line-through" }}>{fmt(e.wasPrice)}</div>
                 </div>
               </div>
             ))}
           </div>
           {endSelected.size > 0 && (
             <button onClick={openEndPreview} disabled={busy}
-              style={{ marginTop: 10, background: "#B33", color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+              style={{ ...sg.danger, marginTop: 10, borderRadius: R.pill, padding: "10px 18px", minHeight: 44, fontSize: 14, cursor: "pointer" }}>
               End special on {endSelected.size} product{endSelected.size === 1 ? "" : "s"}…
             </button>
           )}
@@ -186,36 +187,36 @@ export default function SpecialsTab({ products = [] }) {
       )}
 
       {/* ── Put products on special ── */}
-      <div style={{ fontSize: 14, fontWeight: 800, color: "#fff", margin: "4px 0 8px" }}>Put products on special</div>
+      <div style={{ ...sg.groupLabel, color: T.label2, margin: "20px 0 8px" }}>Put products on special</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, SKU, barcode…" style={{ ...INPUT, flex: 1, minWidth: 150, fontSize: 16 }} />
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, SKU, barcode…" style={{ ...INPUT, flex: 1, minWidth: 150 }} />
       </div>
       {candidates.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
           {candidates.map((p) => (
             <label key={p.id}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 9px", borderRadius: 9, cursor: "pointer", background: addSelected.has(p.id) ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (addSelected.has(p.id) ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 14, cursor: "pointer", background: addSelected.has(p.id) ? T.accentSoft : T.card, border: "1px solid " + (addSelected.has(p.id) ? T.accentLine : T.separator) }}>
               <input type="checkbox" checked={addSelected.has(p.id)} onChange={() => toggleAdd(p.id)}
                 aria-label={`Select ${p.name || p.id}`}
-                style={{ width: 15, height: 15, accentColor: "#4A7FFF", flexShrink: 0 }} />
+                style={{ width: 20, height: 20, accentColor: "#E8730A", flexShrink: 0 }} />
               {p.photoUrl
-                ? <PrimaryPhoto product={p} alt="" style={{ width: 34, height: 34, borderRadius: 7, objectFit: "cover", background: "rgba(255,255,255,.08)", flexShrink: 0 }} />
-                : <div style={{ width: 34, height: 34, borderRadius: 7, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />}
-              <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
-              <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", fontVariantNumeric: "tabular-nums" }}>{fmt(typeof p.retailPrice === "number" && p.retailPrice > 0 ? p.retailPrice : null)}</div>
+                ? <PrimaryPhoto product={p} alt="" style={{ width: 36, height: 36, borderRadius: 8, objectFit: "cover", background: T.elev3, flexShrink: 0 }} />
+                : <div style={{ width: 36, height: 36, borderRadius: 8, background: T.elev3, flexShrink: 0 }} />}
+              <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: T.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
+              <div style={{ fontSize: 12, color: T.label2, fontVariantNumeric: "tabular-nums" }}>{fmt(typeof p.retailPrice === "number" && p.retailPrice > 0 ? p.retailPrice : null)}</div>
             </label>
           ))}
         </div>
       )}
-      {search.trim() && candidates.length === 0 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginBottom: 10 }}>No matching products (already-on-special ones are hidden).</div>}
+      {search.trim() && candidates.length === 0 && <div style={{ fontSize: 12, color: T.label2, marginBottom: 10 }}>No matching products (already-on-special ones are hidden).</div>}
 
       {addSelected.size > 0 && (
-        <div style={{ background: "rgba(74,127,255,.07)", border: "1px solid rgba(74,127,255,.35)", borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 9 }}>
+        <div style={{ background: T.card, border: `1px solid ${T.accentLine}`, borderRadius: R.md, padding: 12, display: "flex", flexDirection: "column", gap: 9 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "#9DBCFF" }}>{addSelected.size} selected</span>
-            {selectedProducts.slice(0, 4).map((p) => <span key={p.id} style={{ fontSize: 11, color: "rgba(255,255,255,.55)" }}>{(p.name || "").slice(0, 22)}</span>)}
-            {addSelected.size > 4 && <span style={{ fontSize: 11, color: "rgba(255,255,255,.4)" }}>+{addSelected.size - 4} more</span>}
-            <button onClick={() => setAddSelected(new Set())} style={{ background: "none", border: "none", color: "rgba(255,255,255,.45)", fontSize: 12, cursor: "pointer", marginLeft: "auto" }}>Clear</button>
+            <span style={{ fontSize: 12, fontWeight: 700, color: T.accentPale }}>{addSelected.size} selected</span>
+            {selectedProducts.slice(0, 4).map((p) => <span key={p.id} style={{ fontSize: 11, color: T.label2 }}>{(p.name || "").slice(0, 22)}</span>)}
+            {addSelected.size > 4 && <span style={{ fontSize: 11, color: T.label3 }}>+{addSelected.size - 4} more</span>}
+            <button onClick={() => setAddSelected(new Set())} style={{ background: "none", border: "none", color: T.label2, fontSize: 13, fontWeight: 600, cursor: "pointer", marginLeft: "auto", minHeight: 44, padding: "0 8px" }}>Clear</button>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <button onClick={() => setMode("percent")} style={BTN(mode === "percent")}>% off</button>
@@ -223,11 +224,11 @@ export default function SpecialsTab({ products = [] }) {
             {mode === "percent"
               ? <input value={percentDraft} onChange={(e) => setPercentDraft(e.target.value)} placeholder="% off e.g. 20" inputMode="decimal" style={{ ...INPUT, width: 100 }} />
               : <input value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} placeholder="Sale price (R)" inputMode="decimal" style={{ ...INPUT, width: 110 }} />}
-            <label style={{ fontSize: 11.5, color: "rgba(255,255,255,.6)", display: "flex", alignItems: "center", gap: 6 }}>
+            <label style={{ fontSize: 12, color: T.label2, display: "flex", alignItems: "center", gap: 6 }}>
               Planned end
               <input type="date" value={plannedEnd} onChange={(e) => setPlannedEnd(e.target.value)} style={{ ...INPUT, colorScheme: "dark" }} />
             </label>
-            <button onClick={openStartPreview} style={{ background: "#4A7FFF", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Preview…</button>
+            <button onClick={openStartPreview} style={{ ...sg.primary, borderRadius: R.pill, padding: "10px 22px", minHeight: 44, fontSize: 14, cursor: "pointer", marginLeft: "auto" }}>Preview…</button>
           </div>
         </div>
       )}

@@ -34,11 +34,12 @@ import { formatSize } from "../../utils/sizeLabel";
 import { DeactivatedChip, useCanRetireProducts } from "./ProductActions.jsx";
 import MergeProducts from "./MergeProducts.jsx";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
-import { GRAY, GREEN, AMBER, BLUE_L, BORDER, FONT, bGray, bBlue } from "./ui";
+import { T, R, sg } from "../../theme/tokens";
+import { GREEN, AMBER, BLUE_L, FONT, bGray, bBlue } from "./ui";
 
 function Photo({ product, size = 62 }) {
-  const empty = <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.42, flexShrink: 0 }}>👟</div>;
-  return <PrimaryPhoto product={product} fallback={empty} style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} />;
+  const empty = <div style={{ width: size, height: size, borderRadius: 10, background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.42, flexShrink: 0 }}>👟</div>;
+  return <PrimaryPhoto product={product} fallback={empty} style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0, background: T.elev3 }} />;
 }
 
 const when = (ms) => (ms ? new Date(ms).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "2-digit" }) : "never");
@@ -49,9 +50,9 @@ function MemberRow({ m, registry, recommended, chosen, onChoose }) {
     <button type="button" onClick={() => onChoose(m.id)}
       style={{
         display: "flex", gap: 12, width: "100%", textAlign: "left", cursor: "pointer",
-        padding: 12, borderRadius: 14, fontFamily: FONT,
-        background: chosen ? "rgba(74,222,128,.09)" : "rgba(255,255,255,.02)",
-        border: chosen ? "1px solid rgba(74,222,128,.5)" : BORDER,
+        padding: 12, borderRadius: R.md, fontFamily: FONT,
+        background: chosen ? T.greenSoft : T.fill2,
+        border: chosen ? "1px solid rgba(48,209,88,.55)" : `1px solid ${T.separator}`,
       }}>
       <Photo product={m} />
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -59,21 +60,21 @@ function MemberRow({ m, registry, recommended, chosen, onChoose }) {
           {m.name}
           {m.deactivated && <DeactivatedChip small />}
         </div>
-        <div style={{ fontSize: 11.5, color: GRAY, marginTop: 3 }}>
+        <div style={{ fontSize: 11.5, color: T.label3, marginTop: 3 }}>
           {m.codes.length ? `Code ${m.codes.join(" · ")}` : "No style code"}
           {m.aliases.length ? ` · answers to ${m.aliases.slice(0, 3).join(", ")}` : ""}
           {!m.hasPhoto && " · no product photo"}
         </div>
-        <div style={{ fontSize: 12, fontWeight: 700, color: m.units > 0 ? BLUE_L : GRAY, marginTop: 5, fontVariantNumeric: "tabular-nums" }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: m.units > 0 ? BLUE_L : T.label3, marginTop: 5, fontVariantNumeric: "tabular-nums" }}>
           {m.units} unit{m.units === 1 ? "" : "s"} · {m.sold} sold · last sold {when(m.lastSoldMs)}
         </div>
         {m.byLoc.length > 0 && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6 }}>
             {m.byLoc.map((l) => (
               <span key={l.loc} style={{ fontSize: 11, fontWeight: 700, borderRadius: 999, padding: "3px 8px", fontVariantNumeric: "tabular-nums",
-                                         background: "rgba(74,127,255,.09)", border: "1px solid rgba(74,127,255,.28)", color: BLUE_L }}>
+                                         background: T.fill2, border: `1px solid ${T.separator}`, color: T.label }}>
                 {labelFor(l.loc, registry)} {l.qty}
-                <span style={{ color: GRAY, fontWeight: 600 }}>
+                <span style={{ color: T.label3, fontWeight: 600 }}>
                   {" "}{l.sizes.map((s) => `${formatSize(decodeSizeKey(s.sizeKey))}×${s.qty}`).join(" ")}
                 </span>
               </span>
@@ -81,11 +82,11 @@ function MemberRow({ m, registry, recommended, chosen, onChoose }) {
           </div>
         )}
       </div>
-      <div style={{ flexShrink: 0, alignSelf: "center", textAlign: "right" }}>
+      <div style={{ flexShrink: 0, alignSelf: "center", textAlign: "right", minWidth: 72 }}>
         {chosen
           ? <span style={{ fontSize: 11, fontWeight: 800, color: GREEN, letterSpacing: ".05em" }}>KEEP</span>
-          : <span style={{ fontSize: 11, fontWeight: 700, color: GRAY }}>merge away</span>}
-        {recommended && !chosen && <div style={{ fontSize: 10, color: GRAY, marginTop: 3 }}>recommended</div>}
+          : <span style={{ fontSize: 11, fontWeight: 700, color: T.label3 }}>merge away</span>}
+        {recommended && !chosen && <div style={{ fontSize: 10, color: T.label3, marginTop: 3 }}>recommended</div>}
       </div>
     </button>
   );
@@ -141,7 +142,7 @@ export default function DuplicatesTab({ products = [], registry }) {
   }
 
   if (groups === null) {
-    return <div style={{ padding: 24, color: GRAY, fontSize: 13, fontFamily: FONT }}>
+    return <div style={{ padding: 24, color: T.label2, fontSize: 13, fontFamily: FONT }}>
       Reading stock and sales…{error && <div style={{ color: AMBER, marginTop: 8 }}>{error}</div>}
     </div>;
   }
@@ -150,7 +151,7 @@ export default function DuplicatesTab({ products = [], registry }) {
 
   return (
     <div style={{ fontFamily: FONT, maxWidth: 860 }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.55, marginBottom: 14 }}>
+      <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.55, marginBottom: 16 }}>
         <strong style={{ color: "#fff" }}>{groups.length} groups</strong> of records that look like the
         same product — worst first: the ones whose stock is <em>split</em> across copies lead, because
         those are the ones losing sales at the till. Sold counts cover {SINCE_LABEL} onward (before
@@ -160,14 +161,14 @@ export default function DuplicatesTab({ products = [], registry }) {
       </div>
 
       {groups.length === 0 && (
-        <div style={{ padding: 24, color: GRAY, fontSize: 13 }}>No duplicate groups. Nothing to decide.</div>
+        <div style={{ ...sg.card, padding: 23, color: T.label3, fontSize: 13 }}>No duplicate groups. Nothing to decide.</div>
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {shown.map((g) => {
           const chosen = picked[g.key] || g.survivorId;
           return (
-            <div key={g.key} style={{ border: BORDER, borderRadius: 18, padding: 14, background: "rgba(255,255,255,.015)" }}>
+            <div key={g.key} style={{ ...sg.card, padding: 14 }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 800, color: g.split ? AMBER : "#fff" }}>
                   {g.members.length} records · {g.units} units{g.split ? " · STOCK IS SPLIT" : ""}
@@ -189,7 +190,7 @@ export default function DuplicatesTab({ products = [], registry }) {
               </div>
               <div style={{ marginTop: 12 }}>
                 <button type="button" disabled={!canRetire} onClick={() => openMerge(g)}
-                        style={{ ...(canRetire ? bBlue : bGray), width: "100%", padding: "12px 14px", fontSize: "0.92rem", opacity: canRetire ? 1 : .5 }}>
+                        style={{ ...(canRetire ? bBlue : bGray), width: "100%", minHeight: 46, borderRadius: R.sm, padding: "12px 14px", fontSize: "0.92rem", opacity: canRetire ? 1 : .5 }}>
                   {canRetire
                     ? `Open merge — keep "${(g.members.find((m) => m.id === chosen) || {}).name}"`
                     : "Merging needs a stock admin"}
@@ -202,7 +203,7 @@ export default function DuplicatesTab({ products = [], registry }) {
 
       {groups.length > shown.length && (
         <button type="button" onClick={() => setLimit((n) => n + 25)}
-                style={{ ...bGray, width: "100%", marginTop: 16, padding: "12px 14px" }}>
+                style={{ ...bGray, background: T.card, width: "100%", minHeight: 46, borderRadius: R.sm, marginTop: 16, padding: "12px 14px" }}>
           Show 25 more · {groups.length - shown.length} left
         </button>
       )}

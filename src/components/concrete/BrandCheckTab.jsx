@@ -31,16 +31,16 @@ export default function BrandCheckTab({ products, ProductPhoto, canVerify, liveO
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 14px" }}>
-      <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.55)" }}>{queue.length} waiting. Check the photo and name, set Concrete on or off, then Confirm.</div>
+      <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.646)" }}>{queue.length} waiting. Check the photo and name, set Concrete on or off, then Confirm.</div>
       {err && <div style={{ color: "#F87171", fontSize: 13 }}>{err}</div>}
       {queue.slice(0, shown).map((p) => {
         const on = draft[p.id] ?? isOnConcrete(p);
         return (
-          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.07)" }}>
+          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: "rgba(8,10,15,.78)", border: "1px solid rgba(255,255,255,.12)" }}>
             {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={64} /> : null}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{p.name || p.id}</div>
-              <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.45)" }}>{p.brand || "no brand"}{p.category ? ` · ${p.category}` : ""}</div>
+              <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.634)" }}>{p.brand || "no brand"}{p.category ? ` · ${p.category}` : ""}</div>
             </div>
             <ConcreteSwitch on={on} disabled={busy === p.id} onChange={(next) => setDraft((d) => ({ ...d, [p.id]: next }))} />
             <button disabled={busy === p.id} onClick={async () => {
@@ -48,13 +48,13 @@ export default function BrandCheckTab({ products, ProductPhoto, canVerify, liveO
               const r = await confirmBrand(p, on, { liveOnConcrete });
               setBusy(null);
               if (!r.ok) setErr(`${p.name}: ${r.message}`);
-            }} style={{ background: "#4A7FFF", color: "#fff", border: 0, borderRadius: 10, padding: "9px 14px", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+            }} style={{ background: "#E8730A", color: "#160A00", border: 0, borderRadius: 999, padding: "9px 14px", minHeight: 44, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
               {busy === p.id ? "…" : "Confirm"}
             </button>
           </div>
         );
       })}
-      {shown < queue.length && <button onClick={() => setShown((n) => n + 40)} style={{ alignSelf: "center", background: "transparent", color: "#9DBCFF", border: "1px solid rgba(255,255,255,.15)", borderRadius: 999, padding: "8px 18px" }}>Show more</button>}
+      {shown < queue.length && <button onClick={() => setShown((n) => n + 40)} style={{ alignSelf: "center", background: "transparent", color: "#FFD6AD", border: "1px solid rgba(255,255,255,.15)", borderRadius: 999, padding: "8px 18px", minHeight: 44 }}>Show more</button>}
     </div>
   );
 }

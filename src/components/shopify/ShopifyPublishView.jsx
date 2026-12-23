@@ -70,6 +70,7 @@ import { holdTarget } from "./publishTarget.js";
 import ShopifyProductPage from "./ShopifyProductPage";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 
 const UNCAT = "Uncategorised";
 
@@ -100,13 +101,13 @@ function parseShopifyHash() {
 // "switching" are the pending marker: an intent written, the reconciler not
 // yet run.
 const STATE_BADGE = {
-  awaiting:   { label: "awaiting review", color: GRAY,    border: "rgba(255,255,255,.18)" },
-  approved:   { label: "approved",        color: "#dfe7ff", border: "rgba(255,255,255,.3)" },
-  publishing: { label: "publishing…",     color: BLUE_L,  border: "rgba(74,127,255,.5)" },
-  switching:  { label: "switching…",      color: BLUE_L,  border: "rgba(74,127,255,.5)" },
-  on:         { label: "ON — LIVE",       color: GREEN,   border: "rgba(74,222,128,.8)" },
-  off:        { label: "off",             color: GRAY,    border: "rgba(255,255,255,.18)" },
-  blocked:    { label: "blocked",         color: RED,     border: "rgba(248,113,113,.55)" },
+  awaiting:   { label: "awaiting review", color: T.label2,     border: T.cardRim, background: T.fill2 },
+  approved:   { label: "approved",        color: T.label,      border: "rgba(255,255,255,.4)", background: T.fill },
+  publishing: { label: "publishing…",     color: T.accentPale, border: T.accentLine, background: T.accentSoft },
+  switching:  { label: "switching…",      color: T.accentPale, border: T.accentLine, background: T.accentSoft },
+  on:         { label: "ON — LIVE",       color: T.greenText,  border: "rgba(48,209,88,.6)", background: T.greenSoft },
+  off:        { label: "off",             color: T.label3,     border: T.separator, background: "transparent" },
+  blocked:    { label: "blocked",         color: T.redText,    border: "rgba(255,69,58,.55)", background: T.redSoft },
 };
 
 // The chip a node shows: pending intent wins (that's what Junid is waiting
@@ -120,8 +121,8 @@ function chipFor(state, node) {
 function StateChip({ chip }) {
   const b = STATE_BADGE[chip] || STATE_BADGE.awaiting;
   return (
-    <span style={{ fontSize: 9.5, fontWeight: 800, color: b.color, border: `1px solid ${b.border}`,
-                   borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
+    <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".04em", color: b.color, background: b.background, border: `1px solid ${b.border}`,
+                   borderRadius: R.pill, padding: "2px 9px", whiteSpace: "nowrap", flexShrink: 0 }}>
       {b.label.toUpperCase()}
     </span>
   );
@@ -135,11 +136,11 @@ function Thumb({ p, node }) {
   const primary = primaryPhotoUrl(p) || effectivePhotoList(p, node).photos[0];
   if (primary) {
     return <PrimaryPhoto product={p} snapshot={primary} alt=""
-                style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 10, flexShrink: 0 }}
+                style={{ width: 64, height: 64, objectFit: "cover", borderRadius: R.sm, flexShrink: 0, background: T.elev1, border: `1px solid ${T.cardRim}`, boxSizing: "border-box" }}
                 onError={(e) => { e.currentTarget.style.display = "none"; }} />;
   }
-  return <div style={{ width: 44, height: 44, borderRadius: 10, background: "rgba(120,150,255,.08)",
-                       display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>{p?.photo || "👟"}</div>;
+  return <div style={{ width: 64, height: 64, borderRadius: R.sm, background: T.elev1, border: `1px solid ${T.cardRim}`, boxSizing: "border-box",
+                       display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, flexShrink: 0 }}>{p?.photo || "👟"}</div>;
 }
 
 // ─── BATCH CONFIRMATION ──────────────────────────────────────────────────────
@@ -161,35 +162,35 @@ function BatchPublishConfirmDialog({ items, busy, onCancel, onConfirm }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, onCancel]);
   return (
-    <div onClick={onCancel}
-      style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)",
+    <div onClick={onCancel} className="sg-scrim"
+      style={{ position: "fixed", inset: 0, zIndex: 200, background: T.scrim,
                backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)",
                display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()}
+      <div onClick={(e) => e.stopPropagation()} className="sg-dialog"
         role="dialog" aria-modal="true" aria-label="Put products on the public storefront?"
-        style={{ ...GLASS_SOLID, width: "100%", maxWidth: 460, padding: "22px 20px", fontFamily: FONT }}>
-        <div style={{ fontSize: 10.5, letterSpacing: ".14em", textTransform: "uppercase", color: GRAY, fontWeight: 700 }}>
+        style={{ ...GLASS_SOLID, borderRadius: R.lg, border: `1px solid ${T.cardRim}`, width: "100%", maxWidth: 460, padding: "20px", fontFamily: FONT }}>
+        <div style={sg.groupLabel}>
           Put {items.length} product{items.length === 1 ? "" : "s"} on the public storefront?
         </div>
         <div style={{ maxHeight: "42vh", overflowY: "auto", marginTop: 12 }}>
           {items.map((it) => (
-            <div key={it.pid} style={{ padding: "7px 0", borderBottom: "1px solid rgba(255,255,255,.04)" }}>
+            <div key={it.pid} style={{ padding: "8px 0", borderBottom: `1px solid ${T.separator}` }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: "#fff", lineHeight: 1.3, overflowWrap: "break-word" }}>
                 {it.name}
               </div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.75)", marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: T.label2, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
                 {it.condition} · {it.price}
               </div>
             </div>
           ))}
         </div>
-        <div style={{ fontSize: 11.5, color: GRAY, marginTop: 12, lineHeight: 1.45 }}>
+        <div style={{ fontSize: 12, color: T.label3, marginTop: 12, lineHeight: 1.45 }}>
           Every product above becomes publicly visible on the online store, under exactly the
           name shown. Check each name once more — the names are what the compliance rules protect.
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
-          <button ref={cancelRef} onClick={onCancel} disabled={busy} style={{ ...bGray, flex: 1 }}>Cancel</button>
-          <button onClick={onConfirm} disabled={busy} style={{ ...bGreen, flex: 1 }}>
+          <button ref={cancelRef} onClick={onCancel} disabled={busy} style={{ ...bGray, borderRadius: R.sm, minHeight: 48, flex: 1 }}>Cancel</button>
+          <button onClick={onConfirm} disabled={busy} style={{ ...bGreen, ...sg.primary, borderRadius: R.sm, minHeight: 48, flex: 1 }}>
             {busy ? "Saving…" : `Put ${items.length} live`}
           </button>
         </div>
@@ -240,7 +241,7 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
   };
 
   return (
-    <div style={{ display: "flex", gap: 11, padding: "12px 2px", borderBottom: "1px solid rgba(255,255,255,.04)" }}>
+    <div style={{ display: "flex", gap: 12, padding: 12, marginBottom: 8, background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: R.md }}>
       {selection && (
         <input type="checkbox"
           checked={selection.selected}
@@ -250,7 +251,7 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
           aria-label={`Select ${product.name || product.id} for batch publish`}
           title={selection.blocker || (selection.atCap && !selection.selected
             ? `Selection is capped at ${RECONCILE_MAX_APPLY} per batch` : undefined)}
-          style={{ width: 16, height: 16, accentColor: BLUE_L, cursor: selection.blocker ? "not-allowed" : "pointer",
+          style={{ width: 20, height: 20, accentColor: T.accent, cursor: selection.blocker ? "not-allowed" : "pointer",
                    flexShrink: 0, alignSelf: "center", opacity: selection.blocker ? 0.4 : 1 }} />
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -273,11 +274,11 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
             e.preventDefault();
             onOpen(product.id);
           }}
-          style={{ display: "flex", gap: 11, minWidth: 0, cursor: "pointer" }}>
+          style={{ display: "flex", gap: 12, minWidth: 0, cursor: "pointer" }}>
           <Thumb p={product} node={node} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ flex: 1, minWidth: 0, fontSize: 11, color: "rgba(255,255,255,.3)",
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px" }}>
+              <div style={{ flex: "1 1 120px", minWidth: 0, fontSize: 12, color: T.label3,
                             whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {product.name}
               </div>
@@ -285,36 +286,36 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
             </div>
             {/* The name a publish would ship — read-only here; the page edits it. */}
             {effective.name ? (
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", marginTop: 5, lineHeight: 1.3,
+              <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: "-0.01em", color: T.label, marginTop: 6, lineHeight: 1.3,
                             overflowWrap: "break-word" }}>
                 {effective.name}
                 {!nameVerdict.ok && (
-                  <span style={{ fontSize: 10, fontWeight: 700, color: RED, marginLeft: 7 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: T.redText, marginLeft: 7 }}>
                     {nameVerdict.problems.join(" · ")}
                   </span>
                 )}
               </div>
             ) : (
-              <div style={{ fontSize: 12.5, color: GRAY, marginTop: 5 }}>
+              <div style={{ fontSize: 13, color: T.label2, marginTop: 6 }}>
                 needs a name{effective.reason ? ` — ${effective.reason}` : ""} — tap to fix
               </div>
             )}
           </div>
-          <span style={{ color: "rgba(255,255,255,.18)", fontSize: 14, alignSelf: "center", flexShrink: 0 }}>›</span>
+          <span style={{ color: T.label3, fontSize: 18, alignSelf: "center", flexShrink: 0 }}>›</span>
         </div>
 
         {/* Everything below sits OUTSIDE the navigable element, indented to
             the thumbnail's width so the column still reads as one row. */}
-        <div style={{ marginLeft: 55 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 5, marginTop: 7 }}>
+        <div style={{ marginLeft: 76 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 8 }}>
             {!(state === "live" && on) && OFFERED_CONDITIONS.map((c) => (
               <button key={c} disabled={busy}
                 onClick={() => setGrade(c)}
-                style={{ ...(node?.condition === c ? tabOn : tabOff), padding: "4px 9px", fontSize: "0.68rem" }}>
+                style={{ ...(node?.condition === c ? tabOn : tabOff), minHeight: 36, padding: "0 12px", fontSize: "0.72rem" }}>
                 {c.split(" — ")[0]}
               </button>
             ))}
-            <span style={{ fontSize: 10.5, color: GRAY }}>
+            <span style={{ fontSize: 11, color: T.label3, fontVariantNumeric: "tabular-nums" }}>
               {photoCount} photo{photoCount === 1 ? "" : "s"}
             </span>
           </div>
@@ -323,17 +324,17 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
             // the chip alone read as "in progress", and Junid didn't know a
             // separate reconciler run had to happen before anything reached
             // Shopify. Cancelling lives on the product page.
-            <div style={{ fontSize: 10.5, color: BLUE_L, marginTop: 5 }}>
+            <div style={{ fontSize: 12, color: T.accentPale, marginTop: 6, lineHeight: 1.4 }}>
               Saved — waiting for the reconciler run to {state === "live" ? "update Shopify" : "send it to Shopify"}.
             </div>
           )}
           {selection?.blocker && (
-            <div style={{ fontSize: 10, color: GRAY, marginTop: 4 }}>
+            <div style={{ fontSize: 11, color: T.label3, marginTop: 6 }}>
               Can't batch-select — {selection.blocker}.
             </div>
           )}
           {node?.condition && state === "live" && on && (
-            <div style={{ fontSize: 10, color: GRAY, marginTop: 4 }}>{node.condition}</div>
+            <div style={{ fontSize: 11, color: T.label3, marginTop: 6 }}>{node.condition}</div>
           )}
           {state === "live" && (
             // The live row's provenance line: when it went ON (the
@@ -346,14 +347,14 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
             // back (docs/PUBLISH-AUTO-OFF.md). describeOff is the one builder
             // for that sentence; it degrades honestly for a node that went off
             // before the audit shipped.
-            <div style={{ fontSize: 10, color: GRAY, marginTop: 4 }}>
+            <div style={{ fontSize: 11, color: T.label3, marginTop: 6, lineHeight: 1.45 }}>
               {on
                 ? (node?.liveAt ? `Went live ${new Date(node.liveAt).toLocaleDateString()}` : "Live")
                 : (offStory?.text || "On Shopify, not published")}
               {node?.adminUrl && (
                 <>
                   {" · "}
-                  <a href={node.adminUrl} target="_blank" rel="noreferrer" style={{ color: BLUE_L }}>
+                  <a href={node.adminUrl} target="_blank" rel="noreferrer" style={{ color: T.accentText, fontWeight: 700 }}>
                     Shopify admin ↗
                   </a>
                 </>
@@ -361,12 +362,12 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
             </div>
           )}
           {blocked && (
-            <div style={{ fontSize: 11, color: RED, fontWeight: 700, marginTop: 5 }}>⛔ {blocked}</div>
+            <div style={{ fontSize: 12, color: T.redText, fontWeight: 700, marginTop: 6 }}>⛔ {blocked}</div>
           )}
           {staleNote && (
-            <div style={{ fontSize: 10.5, color: GRAY, marginTop: 5 }}>{staleNote}</div>
+            <div style={{ fontSize: 11, color: T.label3, marginTop: 6 }}>{staleNote}</div>
           )}
-          {error && <div style={{ fontSize: 11, color: RED, fontWeight: 700, marginTop: 5 }}>{error}</div>}
+          {error && <div style={{ fontSize: 12, color: T.redText, fontWeight: 700, marginTop: 6 }}>{error}</div>}
         </div>
       </div>
     </div>
@@ -1129,11 +1130,11 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
         ? `Couldn't load the publishing pipeline: ${loadError}`
         : sectionError;
       return (
-        <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", paddingBottom: 40 }}>
-          <div style={{ display: "flex", alignItems: "center", padding: "50px 14px 12px" }}>
+        <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", paddingBottom: 40 }}>
+          <div style={{ display: "flex", alignItems: "center", padding: "50px 16px 12px" }}>
             <button onClick={backToList} type="button"
-              style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", cursor: "pointer", fontFamily: FONT }}>
-              <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Publishing</span>
+              style={{ ...sg.quiet, borderRadius: R.sm, minHeight: 44, padding: "0 14px", cursor: "pointer", fontFamily: FONT }}>
+              <span style={{ fontSize: 13, color: T.label2, whiteSpace: "nowrap" }}>← Publishing</span>
             </button>
           </div>
           <div style={{ fontSize: 12, color: problem ? RED : GRAY, fontWeight: problem ? 700 : 400, padding: "12px 16px" }}>
@@ -1161,33 +1162,33 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
       {/* TOP BAR — same shape as the other full-page views (LabelPrintView) */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
-        <div onClick={onExit}
-          style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-          <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Switch View</span>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 16px 12px" }}>
+        <div onClick={onExit} className="sg-press"
+          style={{ ...sg.quiet, borderRadius: R.sm, minHeight: 44, boxSizing: "border-box", padding: "0 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+          <span style={{ fontSize: 13, color: T.label2, whiteSpace: "nowrap" }}>← Switch View</span>
         </div>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", letterSpacing: "0.5px" }}>Viewing as:</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#4A7FFF", letterSpacing: "0.5px" }}>{title}</div>
+          <div style={{ fontSize: 11, color: T.label3, letterSpacing: "0.5px" }}>Viewing as:</div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: T.label, letterSpacing: "0.04em" }}>{title}</div>
         </div>
         <div style={{ width: 92 }} />
       </div>
       {topSlot}
 
       {/* STICKY HEADER — search + state filter, nothing else */}
-      <div style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "10px 14px 12px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+      <div className="sg-blur" style={{ position: "sticky", top: 0, zIndex: 20, ...sg.bar, padding: "12px 16px" }}>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search the original name (as on the label)…"
-          style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+          style={{ ...inputStyle, ...sg.field, width: "100%", minHeight: 48, boxSizing: "border-box" }}
         />
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
           {STATE_FILTERS.map(({ key, label }) => (
             <button key={key} onClick={() => setFilter(key)}
-              style={{ ...(filter === key ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.74rem" }}>
+              style={{ ...(filter === key ? tabOn : tabOff), minHeight: 40, padding: "0 16px", fontSize: "0.82rem", fontVariantNumeric: "tabular-nums" }}>
               {label}
             </button>
           ))}
@@ -1207,15 +1208,15 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
             <div style={{ display: "flex", gap: 6, marginTop: 10, overflowX: "auto",
                           WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
               <button onClick={() => pickTop("all")}
-                style={{ ...(catTop === "all" ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.72rem", flexShrink: 0 }}>
+                style={{ ...(catTop === "all" ? tabOn : tabOff), minHeight: 36, padding: "0 12px", fontSize: "0.74rem", flexShrink: 0 }}>
                 All departments
               </button>
               {catalogueTops.map(([top, n]) => (
                 <button key={top} onClick={() => pickTop(top)}
-                  style={{ ...(catTop === top ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.72rem",
+                  style={{ ...(catTop === top ? tabOn : tabOff), minHeight: 36, padding: "0 12px", fontSize: "0.74rem",
                            flexShrink: 0, display: "flex", alignItems: "center", gap: 6 }}>
                   {top}
-                  <span style={{ fontSize: 10, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>
+                  <span style={{ fontSize: 11, opacity: 0.8, fontVariantNumeric: "tabular-nums" }}>{n}</span>
                 </button>
               ))}
             </div>
@@ -1223,15 +1224,15 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
               <div style={{ display: "flex", gap: 6, marginTop: 8, overflowX: "auto",
                             WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
                 <button onClick={() => setCatSub("all")}
-                  style={{ ...(catSub === "all" ? tabOn : tabOff), padding: "5px 11px", fontSize: "0.7rem", flexShrink: 0 }}>
+                  style={{ ...(catSub === "all" ? tabOn : tabOff), minHeight: 36, padding: "0 12px", fontSize: "0.72rem", flexShrink: 0 }}>
                   All {catTop.toLowerCase()}
                 </button>
                 {catalogueSubs.map(([sub, n]) => (
                   <button key={sub} onClick={() => setCatSub(sub)}
-                    style={{ ...(catSub === sub ? tabOn : tabOff), padding: "5px 11px", fontSize: "0.7rem",
+                    style={{ ...(catSub === sub ? tabOn : tabOff), minHeight: 36, padding: "0 12px", fontSize: "0.72rem",
                              flexShrink: 0, display: "flex", alignItems: "center", gap: 6 }}>
                     {sub}
-                    <span style={{ fontSize: 10, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>
+                    <span style={{ fontSize: 11, opacity: 0.8, fontVariantNumeric: "tabular-nums" }}>{n}</span>
                   </button>
                 ))}
               </div>
@@ -1240,7 +1241,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
         )}
       </div>
 
-      <div style={{ padding: "6px 14px 0" }}>
+      <div style={{ padding: "8px 16px 0" }}>
         {loadError && (
           <div style={{ fontSize: 12, color: RED, fontWeight: 700, padding: "12px 2px" }}>
             Couldn't load the publishing pipeline: {loadError}
@@ -1258,7 +1259,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
           </div>
         )}
         {!loadError && (!keys || !pipeline) && (
-          <div style={{ fontSize: 12, color: GRAY, padding: "12px 2px" }}>Loading pipeline…</div>
+          <div style={{ fontSize: 13, color: T.label2, padding: "12px 2px" }}>Loading pipeline…</div>
         )}
 
         {/* ─── ONE FLAT LIST ─────────────────────────────────────────────────
@@ -1267,18 +1268,18 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
             the window decides how much of it is on screen. */}
         {keys && pipeline && visible && (
           fullList.length === 0 ? (
-            <div style={{ fontSize: 12, color: GRAY, padding: "12px 2px", lineHeight: 1.6 }}>
+            <div style={{ fontSize: 14, color: T.label2, padding: "32px 16px", textAlign: "center", lineHeight: 1.6 }}>
               {q || (filter === "awaiting" && catTop !== "all")
                  ? "Nothing matches that search or catalogue pick."
                  : filter === "live" ? "Nothing is on the shop yet."
                  : "Nothing is waiting — every product is on the shop."}
             </div>
           ) : pendingBodies !== 0 ? (
-            <div style={{ fontSize: 12, color: GRAY, padding: "12px 2px" }}>Loading…</div>
+            <div style={{ fontSize: 13, color: T.label2, padding: "12px 2px" }}>Loading…</div>
           ) : (
             <>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 2px 2px" }}>
-                <div style={{ flex: 1, fontSize: 11.5, color: GRAY }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 2px 8px", minHeight: 36 }}>
+                <div style={{ flex: 1, fontSize: 12, fontWeight: 600, color: T.label2, fontVariantNumeric: "tabular-nums" }}>
                   {/* The count is the WHOLE list, not the window — "60" under a
                       Show more button would read as the answer to "how many
                       are waiting", which is the question this page exists to
@@ -1288,7 +1289,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
                 </div>
                 {selectableShown.length > 0 && (
                   <button onClick={() => selectAllIn(selectableShown.map((p) => p.id))}
-                    style={{ ...tabOff, padding: "5px 11px", fontSize: "0.68rem" }}>
+                    style={{ ...tabOff, color: T.label2, minHeight: 36, padding: "0 14px", fontSize: "0.74rem" }}>
                     Select all shown
                   </button>
                 )}
@@ -1305,7 +1306,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
               ))}
               {visible.length < fullList.length && (
                 <button onClick={() => setShown((n) => n + PAGE_SIZE)}
-                  style={{ ...tabOff, padding: "9px 14px", fontSize: "0.74rem", marginTop: 12 }}>
+                  style={{ ...tabOff, ...sg.quiet, width: "100%", minHeight: 48, padding: "0 14px", fontSize: "0.82rem", marginTop: 4 }}>
                   Show {Math.min(PAGE_SIZE, fullList.length - visible.length)} more
                 </button>
               )}
@@ -1314,7 +1315,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
         )}
 
         {batchNotice && (
-          <div style={{ fontSize: 12, color: BLUE_L, fontWeight: 700, padding: "12px 2px", overflowWrap: "break-word" }}>
+          <div style={{ fontSize: 13, color: T.accentPale, fontWeight: 700, padding: "12px 2px", overflowWrap: "break-word" }}>
             {batchNotice}
             <button onClick={() => setBatchNotice(null)}
               style={{ background: "none", border: "none", color: GRAY, cursor: "pointer",
@@ -1328,19 +1329,19 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
           disagree), and the one Publish Selected action behind the same
           going-live confirmation as a single publish. */}
       {selected.size > 0 && (
-        <div style={{ position: "sticky", bottom: 10, zIndex: 30, ...GLASS_SOLID, margin: "14px 14px 0",
+        <div style={{ position: "sticky", bottom: 10, zIndex: 30, ...GLASS_SOLID, ...sg.sheet, borderRadius: R.lg, margin: "16px 12px 0",
                       padding: "12px 14px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 13, fontWeight: 800, color: "#fff" }}>
+          <span style={{ fontSize: 15, fontWeight: 800, color: T.label, fontVariantNumeric: "tabular-nums" }}>
             {selected.size} of {RECONCILE_MAX_APPLY} selected
           </span>
-          <span style={{ fontSize: 10.5, color: GRAY }}>
+          <span style={{ fontSize: 11, color: T.label3 }}>
             cap {RECONCILE_MAX_APPLY} — matches the reconciler's per-run cap
           </span>
           <div style={{ flex: 1 }} />
           <button onClick={() => setSelected(new Set())} disabled={batchBusy}
-            style={{ ...bGray, padding: "8px 12px", fontSize: "0.76rem" }}>Clear</button>
+            style={{ ...bGray, borderRadius: R.sm, minHeight: 44, padding: "0 14px", fontSize: "0.82rem" }}>Clear</button>
           <button onClick={() => setBatchConfirm(true)} disabled={batchBusy || batchItems.length === 0}
-            style={{ ...bGreen, padding: "8px 12px", fontSize: "0.76rem" }}>
+            style={{ ...bGreen, ...sg.primary, borderRadius: R.sm, minHeight: 44, padding: "0 16px", fontSize: "0.82rem" }}>
             Publish selected…
           </button>
         </div>

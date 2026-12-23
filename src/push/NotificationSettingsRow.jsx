@@ -38,10 +38,11 @@
 // tapping this will change it, and the only fix is in site settings.
 
 import { PUSH_STATE } from "./registerPush";
+import { T, R, sg } from "../theme/tokens";
 
-const BLUE = "#4A7FFF";
-const BLUE_L = "#9DBCFF";
-const AMBER = "#F5A623";
+const BLUE = "#E8730A";
+const BLUE_L = "#FFD6AD";
+const AMBER = "#FFD15C";
 
 // ── THE STATES WHERE THE DEVICE IS THE OBSTACLE ─────────────────────────────
 // Keyed by PUSH_STATE. Anything not listed is a working "on". Each says what is
@@ -172,18 +173,18 @@ export default function NotificationSettingsRow({ push, mute }) {
   const showSilenceLink = known && !muted && !!trouble && !error;
 
   return (
-    <div style={{ marginTop: 34, paddingTop: 18, borderTop: "1px solid rgba(255,255,255,.07)" }}>
+    <div style={{ marginTop: 32, paddingTop: 16, borderTop: `1px solid ${T.separator}` }}>
       <div style={{
-        display: "flex", alignItems: "center", gap: 13, minHeight: 48,
-        padding: "12px 14px", borderRadius: 13,
-        border: `1px solid ${on ? "rgba(74,127,255,.35)" : "rgba(255,255,255,.08)"}`,
-        background: on ? "rgba(74,127,255,.07)" : "rgba(255,255,255,.022)",
+        display: "grid", gridTemplateColumns: "34px minmax(0, 1fr) 52px", alignItems: "center", columnGap: 12, rowGap: 8, minHeight: 48,
+        padding: "14px 16px", borderRadius: R.lg,
+        border: `1px solid ${on ? T.accentLine : T.cardRim}`,
+        background: T.card, textAlign: "left",
       }}>
         <span style={{
-          width: 34, height: 34, flex: "0 0 auto", borderRadius: 11, display: "grid", placeItems: "center",
-          color: on ? BLUE_L : "rgba(233,238,255,.4)",
-          background: on ? "rgba(74,127,255,.14)" : "rgba(255,255,255,.04)",
-          border: `1px solid ${on ? "rgba(74,127,255,.28)" : "rgba(255,255,255,.07)"}`,
+          gridColumn: 1, gridRow: 1, width: 34, height: 34, borderRadius: R.sm, display: "grid", placeItems: "center",
+          color: on ? BLUE_L : T.label3,
+          background: on ? T.accentSoft : T.fill2,
+          border: `1px solid ${on ? T.accentLine : T.separator}`,
         }}>
           {/* A struck-through bell while muted: the state is legible from
               across the room, before anybody reads the sub-line. */}
@@ -193,11 +194,11 @@ export default function NotificationSettingsRow({ push, mute }) {
           </svg>
         </span>
 
-        <span style={{ minWidth: 0, flex: 1 }}>
-          <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: "#fff" }}>
+        <span style={{ display: "contents" }}>
+          <span style={{ gridColumn: 2, gridRow: 1, display: "block", fontSize: 15, fontWeight: 700, color: "#fff" }}>
             New order alerts
           </span>
-          <span style={{ display: "block", fontSize: 11.5, lineHeight: 1.45, color: (trouble || error) ? AMBER : "rgba(233,238,255,.5)" }}>
+          <span style={{ gridColumn: "1 / -1", gridRow: 2, display: "block", fontSize: 13, lineHeight: 1.45, color: (trouble || error) ? AMBER : T.label2 }}>
             {sub}
           </span>
           {showSilenceLink && (
@@ -205,9 +206,9 @@ export default function NotificationSettingsRow({ push, mute }) {
               onClick={() => { if (!busy) setMuted(true); }}
               disabled={busy}
               style={{
-                marginTop: 5, padding: 0, border: 0, background: "transparent",
+                gridColumn: "1 / -1", gridRow: 3, justifySelf: "start", padding: "8px 0", margin: "-6px 0 -8px", border: 0, background: "transparent",
                 cursor: (busy || !known) ? "not-allowed" : "pointer",
-                color: BLUE, fontSize: 11, fontWeight: 700, fontFamily: "inherit",
+                color: BLUE_L, fontSize: 13, fontWeight: 700, fontFamily: "inherit",
               }}>
               Silence alerts on all my devices
             </button>
@@ -225,16 +226,16 @@ export default function NotificationSettingsRow({ push, mute }) {
           disabled={busy}
           onClick={onToggle}
           style={{
-            flex: "0 0 auto", width: 52, height: 30, borderRadius: 999,
+            gridColumn: 3, gridRow: 1, width: 52, height: 30, borderRadius: 999,
             cursor: busy ? "wait" : "pointer",
-            border: `1px solid ${on ? "rgba(74,127,255,.6)" : "rgba(255,255,255,.12)"}`,
-            background: on ? "rgba(74,127,255,.32)" : "rgba(255,255,255,.05)",
+            border: "1px solid transparent",
+            background: on ? T.accent : T.fill,
             position: "relative", padding: 0, opacity: busy ? 0.6 : 1,
             transition: "background .18s, border-color .18s",
           }}>
           <span style={{
-            position: "absolute", top: 3, left: on ? 25 : 3, width: 22, height: 22, borderRadius: "50%",
-            background: on ? "#fff" : "rgba(255,255,255,.45)", transition: "left .18s",
+            position: "absolute", top: 1, left: on ? 23 : 1, width: 26, height: 26, borderRadius: "50%",
+            background: "#fff", boxShadow: "0 2px 5px rgba(0,0,0,.35)", transition: "left .18s",
           }} />
         </button>
       </div>

@@ -15,6 +15,7 @@ import {
   photoReplacementQueue, photoReplacementReason, photoReplacementDone, isPhotoReplaced, photoAddedBy, canKeepCurrentPhoto, productCreatedAtMs,
 } from "../../utils/photoReplacement";
 import { serverNowMs } from "../../utils/serverTime";
+import { T, R, sg } from "../../theme/tokens";
 
 const SAST_MS = 2 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -70,7 +71,7 @@ export function upNextRows(queue, current, shown = Infinity) {
   return { rows: rest.slice(0, Math.max(0, shown)), total: rest.length };
 }
 
-const big = { width: "100%", minHeight: 64, borderRadius: 16, fontSize: "1.1rem", fontWeight: 800, cursor: "pointer", fontFamily: FONT };
+const big = { width: "100%", minHeight: 64, borderRadius: R.md, fontSize: "1.1rem", fontWeight: 800, cursor: "pointer", fontFamily: FONT };
 
 /**
  * props:
@@ -180,40 +181,40 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
   const totalDone = done.total + pending;
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "12px 14px 48px" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, padding: "12px 14px 48px" }}>
       <div style={{ maxWidth: 620, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button type="button" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
+          <button type="button" style={{ ...bGray, borderRadius: R.sm, minHeight: 44, padding: "0 14px" }} onClick={onExit}>Back</button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: "1.1rem" }}>📷 Photo Replacement</div>
-            <div data-testid="pr-counts" style={{ color: GRAY, fontSize: "0.8rem" }}>
+            <div style={{ fontWeight: 800, fontSize: "1.25rem", letterSpacing: "-0.02em" }}>📷 Photo Replacement</div>
+            <div data-testid="pr-counts" style={{ color: T.label2, fontSize: "0.82rem", fontVariantNumeric: "tabular-nums" }}>
               {queue.length} to go · {totalDone} done · you today {mineToday}
             </div>
           </div>
         </div>
 
         {flash && (
-          <div role="status" style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "rgba(74,222,128,.12)", border: "1px solid rgba(74,222,128,.4)", color: GREEN, fontWeight: 700 }}>{flash}</div>
+          <div role="status" style={{ ...sg.ok, marginTop: 12, padding: "10px 12px", borderRadius: R.sm }}>{flash}</div>
         )}
 
         {!current && (
-          <div data-testid="pr-empty" style={{ marginTop: 40, textAlign: "center" }}>
-            <div style={{ fontSize: "2.4rem" }}>✓</div>
+          <div data-testid="pr-empty" style={{ ...sg.card, marginTop: 24, padding: "32px 20px", textAlign: "center" }}>
+            <div style={{ fontSize: "2.4rem", color: T.greenText }}>✓</div>
             <div style={{ fontWeight: 800, fontSize: "1.15rem", marginTop: 6 }}>All caught up</div>
-            <div style={{ color: GRAY, marginTop: 6 }}>New products appear here by themselves.</div>
+            <div style={{ color: T.label3, marginTop: 6 }}>New products appear here by themselves.</div>
           </div>
         )}
 
         {current && (
           <div data-testid="pr-current" style={{ marginTop: 14 }}>
-            <div style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", maxHeight: "62vh", borderRadius: 18, overflow: "hidden",
-                          background: "#0b0f1a", border: "1px solid rgba(255,255,255,.08)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", maxHeight: "62vh", borderRadius: R.lg, overflow: "hidden",
+                          background: T.elev1, border: `1px solid ${T.cardRim}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <PrimaryPhoto key={current.id} product={current} size="full" alt={current.name || ""}
                 style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                fallback={<div style={{ color: GRAY, fontSize: "1rem", fontWeight: 700 }}>No photo yet</div>} />
-              <span style={{ position: "absolute", top: 10, left: 10, padding: "4px 9px", borderRadius: 999, fontSize: "0.7rem", fontWeight: 800, letterSpacing: ".06em",
-                             background: reason === "no-photo" ? "rgba(251,191,36,.18)" : "rgba(74,127,255,.2)",
-                             color: reason === "no-photo" ? AMBER : BLUE_L }}>
+                fallback={<div style={{ color: T.label3, fontSize: "1rem", fontWeight: 700 }}>No photo yet</div>} />
+              <span style={{ position: "absolute", top: 10, left: 10, padding: "4px 10px", borderRadius: R.pill, fontSize: "0.72rem", fontWeight: 800, letterSpacing: ".06em",
+                             background: "rgba(0,0,0,.72)", border: reason === "no-photo" ? `1px solid ${T.amber}` : `1px solid ${T.cardRim}`,
+                             color: reason === "no-photo" ? T.amberText : T.info }}>
                 {reason === "no-photo" ? "NO PHOTO" : "NEW PRODUCT"}
               </span>
               {busy && (
@@ -224,31 +225,31 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
             </div>
 
             <div style={{ marginTop: 12 }}>
-              <div data-testid="pr-name" style={{ fontWeight: 800, fontSize: "1.25rem", lineHeight: 1.25 }}>{current.name || current.id}</div>
-              {sizesText(current) && <div style={{ color: "#dfe7ff", fontSize: "0.88rem", marginTop: 4 }}>Sizes: {sizesText(current)}</div>}
-              <div data-testid="pr-added" style={{ color: GRAY, fontSize: "0.82rem", marginTop: 4 }}>
+              <div data-testid="pr-name" style={{ fontWeight: 800, fontSize: "1.4rem", letterSpacing: "-0.02em", lineHeight: 1.25 }}>{current.name || current.id}</div>
+              {sizesText(current) && <div style={{ color: T.label, fontSize: "0.9rem", fontWeight: 700, marginTop: 6, fontVariantNumeric: "tabular-nums" }}>Sizes: {sizesText(current)}</div>}
+              <div data-testid="pr-added" style={{ color: T.label3, fontSize: "0.82rem", marginTop: 4 }}>
                 Added by {creatorName || (current.createdBy?.uid ? "a staff member" : "unknown")}
                 {when(productCreatedAtMs(current)) ? ` · ${when(productCreatedAtMs(current))}` : ""}
                 {photoByName ? ` · photo by ${photoByName}` : ""}
               </div>
             </div>
 
-            {error && <div role="alert" style={{ marginTop: 10, color: RED, fontSize: "0.88rem" }}>{error}</div>}
+            {error && <div role="alert" style={{ ...sg.danger, borderRadius: R.sm, padding: "10px 12px", marginTop: 10, fontSize: "0.88rem" }}>{error}</div>}
 
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 14 }}>
               {canKeep && (
                 <button type="button" data-testid="pr-keep" disabled={!!busy} onClick={onKeep}
-                  style={{ ...bGreen, ...big }}>✓ Use this one</button>
+                  style={{ ...bGreen, ...big, borderRadius: R.md }}>✓ Use this one</button>
               )}
               <button type="button" data-testid="pr-camera" disabled={!!busy} onClick={() => { targetRef.current = current.id; if (cameraRef.current) cameraRef.current.click(); }}
-                style={{ ...big, background: BLUE, border: "none", color: "#fff" }}>
+                style={{ ...big, ...sg.primary }}>
                 📷 {canKeep ? "Replace" : current && reason === "no-photo" ? "Take photo" : "Take new photo"}
               </button>
               <div style={{ display: "flex", gap: 10 }}>
                 <button type="button" data-testid="pr-library" disabled={!!busy} onClick={() => { targetRef.current = current.id; if (libraryRef.current) libraryRef.current.click(); }}
-                  style={{ ...bGray, flex: 1, minHeight: 48 }}>Choose from library</button>
+                  style={{ ...bGray, borderRadius: R.sm, flex: 1, minHeight: 48 }}>Choose from library</button>
                 <button type="button" data-testid="pr-skip" disabled={!!busy || queue.length < 2} onClick={skip}
-                  style={{ ...bGray, flex: 1, minHeight: 48 }}>Skip for now</button>
+                  style={{ ...bGray, borderRadius: R.sm, flex: 1, minHeight: 48 }}>Skip for now</button>
               </div>
             </div>
             {/* capture="environment": the iPhone opens its REAR camera directly. */}
@@ -259,21 +260,21 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
 
         {upNext.length > 0 && (
           <div style={{ marginTop: 22 }}>
-            <div data-testid="pr-upnext-head" style={{ color: GRAY, fontSize: "0.75rem", fontWeight: 800, letterSpacing: ".06em", marginBottom: 8 }}>UP NEXT · {upNextTotal} · TAP ANY ONE</div>
+            <div data-testid="pr-upnext-head" style={{ color: T.label2, fontSize: "0.75rem", fontWeight: 800, letterSpacing: ".08em", marginBottom: 8, fontVariantNumeric: "tabular-nums" }}>UP NEXT · {upNextTotal} · TAP ANY ONE</div>
             {upNext.map((p) => (
               <button key={p.id} type="button" data-testid="pr-upnext-row" disabled={!!busy}
                 onClick={() => { setPickedId(p.id); setError(null); if (typeof window !== "undefined" && window.scrollTo) window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "rgba(255,255,255,.03)",
-                         border: "1px solid rgba(255,255,255,.08)", borderRadius: 12, padding: 8, marginBottom: 6, color: "#fff", fontFamily: FONT, cursor: "pointer" }}>
-                <PrimaryPhoto product={p} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 8, flexShrink: 0 }}
-                  fallback={<div style={{ width: 44, height: 44, borderRadius: 8, background: "rgba(120,150,255,.08)", flexShrink: 0 }} />} />
-                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "0.9rem" }}>{p.name || p.id}</span>
+                style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: T.card,
+                         border: `1px solid ${T.cardRim}`, borderRadius: 14, padding: 8, marginBottom: 6, color: "#fff", fontFamily: FONT, cursor: "pointer" }}>
+                <PrimaryPhoto product={p} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 10, flexShrink: 0, background: T.elev1, border: `1px solid ${T.cardRim}`, boxSizing: "border-box" }}
+                  fallback={<div style={{ width: 56, height: 56, borderRadius: 10, background: T.elev1, border: `1px solid ${T.cardRim}`, boxSizing: "border-box", flexShrink: 0 }} />} />
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "0.94rem", fontWeight: 700 }}>{p.name || p.id}</span>
               </button>
             ))}
             {/* The next page mounts when this comes near the screen. The button is the same thing by hand. */}
             {moreToMount && (
               <button ref={sentinelRef} type="button" data-testid="pr-upnext-more" onClick={() => setShown((n) => n + UP_NEXT_PAGE)}
-                style={{ ...bGray, width: "100%", minHeight: 44, marginTop: 4 }}>Show more ({upNextTotal - upNext.length} left)</button>
+                style={{ ...bGray, borderRadius: R.sm, width: "100%", minHeight: 48, marginTop: 4 }}>Show more ({upNextTotal - upNext.length} left)</button>
             )}
           </div>
         )}

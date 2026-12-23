@@ -32,6 +32,7 @@ import {
   loadRefPage, mergeRefPage, addStyleRef, editStyleRef, deleteStyleRef,
   parseTags, resolveRefExt, REF_NOTE_MAX, REF_PAGE_SIZE,
 } from "./socialStore";
+import { T, R, sg } from "../../theme/tokens";
 
 // Poster/thumbnail geometry. 640px on the long edge is plenty for a grid tile
 // and for the "recently liked" strip on the Generate tab, and small enough that
@@ -115,8 +116,8 @@ function Tile({ entry, onOpen, onEdit, onDelete, busy }) {
   const dirty = draftNote !== null || draftTags !== null;
 
   return (
-    <div style={{ ...GLASS, padding: 8, display: "flex", flexDirection: "column", gap: 6, opacity: entry.enabled === false ? 0.45 : 1 }}>
-      <div style={{ position: "relative", aspectRatio: "3 / 4", borderRadius: 10, overflow: "hidden", background: "rgba(255,255,255,.04)" }}>
+    <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", borderRadius: R.md, padding: 7, display: "flex", flexDirection: "column", gap: 6, opacity: entry.enabled === false ? 0.45 : 1 }}>
+      <div style={{ position: "relative", aspectRatio: "3 / 4", borderRadius: R.sm, overflow: "hidden", background: T.elev3 }}>
         {/* A video body is fetched only after a deliberate tap, and only this one. */}
         {isVideo && playing ? (
           <video src={entry.url} controls autoPlay playsInline
@@ -127,8 +128,8 @@ function Tile({ entry, onOpen, onEdit, onDelete, busy }) {
                  onClick={() => (isVideo ? setPlaying(true) : onOpen(entry))}
                  style={{ width: "100%", height: "100%", objectFit: "cover", cursor: "pointer" }} />
             {isVideo && (
-              <span style={{ position: "absolute", left: 7, bottom: 7, fontSize: 9, fontWeight: 800, letterSpacing: ".1em",
-                             background: "rgba(0,0,0,.6)", border: "1px solid rgba(255,255,255,.25)", borderRadius: 6, padding: "2px 6px" }}>
+              <span style={{ position: "absolute", left: 7, bottom: 7, fontSize: 11, fontWeight: 800, letterSpacing: ".1em",
+                             background: "rgba(0,0,0,.74)", border: "1px solid rgba(255,255,255,.25)", borderRadius: R.pill, padding: "2px 8px" }}>
                 ▶ VIDEO
               </span>
             )}
@@ -142,13 +143,13 @@ function Tile({ entry, onOpen, onEdit, onDelete, busy }) {
         maxLength={REF_NOTE_MAX}
         rows={2}
         onChange={(e) => setDraftNote(e.target.value)}
-        style={{ ...inputStyle, fontSize: "0.74rem", padding: "7px 9px", resize: "vertical" }}
+        style={{ ...inputStyle, ...sg.field, fontSize: 13, padding: "7px 9px", resize: "vertical" }}
       />
       <input
         value={draftTags !== null ? draftTags : (entry.tags || []).join(", ")}
         placeholder="tags, comma separated"
         onChange={(e) => setDraftTags(e.target.value)}
-        style={{ ...inputStyle, fontSize: "0.72rem", padding: "6px 9px" }}
+        style={{ ...inputStyle, ...sg.field, boxSizing: "border-box", fontSize: 12, minHeight: 40, padding: "6px 9px" }}
       />
 
       <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
@@ -161,13 +162,13 @@ function Tile({ entry, onOpen, onEdit, onDelete, busy }) {
                     });
                     setDraftNote(null); setDraftTags(null);
                   }}
-                  style={{ ...bBlue, padding: "5px 10px", fontSize: "0.7rem" }}>Save</button>
+                  style={{ ...bBlue, ...sg.tinted, minHeight: 44, padding: "5px 12px", fontSize: 12 }}>Save</button>
         )}
         <button disabled={busy} onClick={() => onEdit(entry.id, { enabled: entry.enabled === false })}
-                style={{ ...(entry.enabled === false ? tabOff : tabOn), padding: "5px 10px", fontSize: "0.7rem" }}>
+                style={{ ...(entry.enabled === false ? tabOff : tabOn), minHeight: 44, minWidth: 52, padding: "5px 12px", fontSize: 12 }}>
           {entry.enabled === false ? "Off" : "On"}
         </button>
-        <button disabled={busy} onClick={() => onDelete(entry)} style={{ ...bRed, padding: "5px 10px", fontSize: "0.7rem" }}>Delete</button>
+        <button disabled={busy} onClick={() => onDelete(entry)} style={{ ...bRed, ...sg.danger, minHeight: 44, padding: "5px 12px", fontSize: 12, marginLeft: "auto" }}>Delete</button>
       </div>
     </div>
   );
@@ -267,32 +268,32 @@ export default function StyleLibraryCard({ onNotice, notice }) {
 
   return (
     <div style={{ padding: "12px 14px 0" }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
+      <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.6, marginBottom: 12 }}>
         Photos and videos you like the look of. The generator uses these as style reference
         when it composes a post. Add anything — a shot from another shop, a video that has the
         right feel, one of your own you were happy with.
       </div>
 
-      <div style={{ ...GLASS, padding: 12, marginBottom: 14 }}>
+      <div style={{ ...GLASS, ...sg.card, padding: 13, marginBottom: 14 }}>
         <input
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Note for what you're about to add (optional)"
           maxLength={REF_NOTE_MAX}
-          style={{ ...inputStyle, width: "100%", boxSizing: "border-box", fontSize: "0.82rem" }}
+          style={{ ...inputStyle, ...sg.field, width: "100%", boxSizing: "border-box", minHeight: 46, fontSize: 14 }}
         />
         <input
           value={tags}
           onChange={(e) => setTags(e.target.value)}
           placeholder="Tags, comma separated (optional) — e.g. flat lay, outdoor, moody"
-          style={{ ...inputStyle, width: "100%", boxSizing: "border-box", fontSize: "0.8rem", marginTop: 8 }}
+          style={{ ...inputStyle, ...sg.field, width: "100%", boxSizing: "border-box", minHeight: 46, fontSize: 14, marginTop: 8 }}
         />
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
-          <button disabled={busy} onClick={() => fileRef.current?.click()} style={bBlue}>
+          <button disabled={busy} onClick={() => fileRef.current?.click()} style={{ ...bBlue, ...sg.primary, minHeight: 48, padding: "10px 20px", opacity: busy ? 0.6 : 1 }}>
             {busy ? (progress || "Working…") : "Add photos or videos"}
           </button>
           {parseTags(tags).length > 0 && (
-            <span style={{ fontSize: 11, color: GRAY }}>tags: {parseTags(tags).join(" · ")}</span>
+            <span style={{ fontSize: 12, color: T.label2 }}>tags: {parseTags(tags).join(" · ")}</span>
           )}
         </div>
         <input ref={fileRef} type="file" multiple accept="image/*,video/*" onChange={handleFiles} style={{ display: "none" }} />
@@ -304,9 +305,9 @@ export default function StyleLibraryCard({ onNotice, notice }) {
         </div>
       )}
       {error && (
-        <div style={{ fontSize: 12, color: RED, fontWeight: 700, padding: "12px 2px", lineHeight: 1.5 }}>
+        <div style={{ ...sg.danger, borderRadius: R.md, fontSize: 13, padding: "11px 13px", lineHeight: 1.5, marginBottom: 12, overflowWrap: "anywhere" }}>
           Couldn't load the library: {error}
-          <div style={{ color: GRAY, fontWeight: 400, marginTop: 6 }}>
+          <div style={{ color: T.label2, fontWeight: 400, marginTop: 6 }}>
             If this says permission denied, the /social_style_refs console rule has not been
             pasted yet — run <code>node scripts/social/print-social-rules.mjs</code>.
           </div>
@@ -315,19 +316,19 @@ export default function StyleLibraryCard({ onNotice, notice }) {
 
       {allTags.length > 0 && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
-          <button onClick={() => setTagFilter(null)} style={{ ...(tagFilter ? tabOff : tabOn), padding: "5px 11px", fontSize: "0.72rem" }}>All</button>
+          <button onClick={() => setTagFilter(null)} style={{ ...(tagFilter ? tabOff : tabOn), minHeight: 44, padding: "5px 14px", fontSize: 12 }}>All</button>
           {allTags.map(([t, n]) => (
             <button key={t} onClick={() => setTagFilter(t === tagFilter ? null : t)}
-                    style={{ ...(tagFilter === t ? tabOn : tabOff), padding: "5px 11px", fontSize: "0.72rem" }}>
+                    style={{ ...(tagFilter === t ? tabOn : tabOff), minHeight: 44, padding: "5px 14px", fontSize: 12 }}>
               {t} {n}
             </button>
           ))}
         </div>
       )}
 
-      {refs === null && !error && <div style={{ fontSize: 12, color: GRAY, padding: "12px 2px" }}>Loading…</div>}
+      {refs === null && !error && <div style={{ ...sg.card, fontSize: 13, color: T.label2, padding: "15px 17px" }}>Loading…</div>}
       {refs && refs.length === 0 && !error && (
-        <div style={{ fontSize: 12.5, color: GRAY, padding: "18px 2px", lineHeight: 1.6 }}>
+        <div style={{ ...sg.card, fontSize: 14, color: T.label2, padding: "27px 19px", textAlign: "center", lineHeight: 1.6 }}>
           Nothing yet. Add the first few and the generator will start drawing on them.
         </div>
       )}
@@ -351,7 +352,7 @@ export default function StyleLibraryCard({ onNotice, notice }) {
 
       {refs && refs.length > 0 && !done && (
         <div style={{ display: "flex", justifyContent: "center", padding: "16px 0" }}>
-          <button disabled={busy} onClick={loadMore} style={bGray}>
+          <button disabled={busy} onClick={loadMore} style={{ ...bGray, minHeight: 46, padding: "10px 22px" }}>
             {busy ? "Loading…" : `Load ${REF_PAGE_SIZE} more`}
           </button>
         </div>

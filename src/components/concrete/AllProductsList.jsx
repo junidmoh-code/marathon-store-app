@@ -30,8 +30,8 @@ export function filterProducts(products, { q = "", category = "all", concrete = 
 }
 
 const chip = (on) => ({
-  background: on ? "#4A7FFF" : "rgba(255,255,255,.05)", color: on ? "#fff" : "rgba(255,255,255,.65)",
-  border: "1px solid " + (on ? "#4A7FFF" : "rgba(255,255,255,.1)"), borderRadius: 999, padding: "6px 12px",
+  background: on ? "#E8730A" : "rgba(255,255,255,.05)", color: on ? "#160A00" : "rgba(255,255,255,.65)",
+  border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.1)"), borderRadius: 999, padding: "6px 12px",
   fontSize: 12, fontWeight: 700, cursor: "pointer",
 });
 
@@ -40,10 +40,10 @@ export function ConcreteSwitch({ on, onChange, disabled }) {
   return (
     <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={(e) => { e.stopPropagation(); onChange(!on); }}
       title={on ? "Concrete-only — tap to return it to Marathon" : "Marathon — tap to make it Concrete-only"}
-      style={{ display: "flex", alignItems: "center", gap: 6, background: on ? "rgba(214,214,214,.16)" : "transparent",
-               border: "1px solid " + (on ? "rgba(230,230,230,.6)" : "rgba(255,255,255,.14)"), color: on ? "#fff" : "rgba(255,255,255,.45)",
-               borderRadius: 999, padding: "5px 12px", minHeight: 36, fontSize: 11, fontWeight: 800, letterSpacing: ".06em", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}>
-      <span style={{ width: 8, height: 8, borderRadius: 4, background: on ? "#E5E5E5" : "rgba(255,255,255,.2)" }} />
+      style={{ display: "flex", alignItems: "center", gap: 6, background: on ? "#E5E5E5" : "transparent",
+               border: "1px solid " + (on ? "#E5E5E5" : "rgba(255,255,255,.24)"), color: on ? "#000" : "#A7AFBD",
+               borderRadius: 999, padding: "5px 8px", minHeight: 44, flexShrink: 0, fontFamily: "inherit", fontSize: 11, fontWeight: 800, letterSpacing: ".02em", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}>
+      <span style={{ width: 8, height: 8, boxSizing: "border-box", borderRadius: 2, background: on ? "#000" : "transparent", border: "1px solid " + (on ? "#000" : "#A7AFBD") }} />
       CONCRETE
     </button>
   );
@@ -76,21 +76,21 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 14px" }}>
       <input value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} placeholder="Search name, code, barcode…"
-        style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.12)", color: "#fff", borderRadius: 10, padding: "10px 12px", fontSize: 16 }} />
+        style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#fff", borderRadius: 12, padding: "12px 14px", fontSize: 16 }} />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {cats.map((c) => <button key={c} style={chip(category === c)} onClick={() => { setCategory(c); setShown(PAGE); }}>{c === "all" ? "All" : c}</button>)}
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {[["all", "Everything"], ["on", "Concrete-only"], ["off", "Marathon"]].map(([k, l]) =>
           <button key={k} style={chip(concrete === k)} onClick={() => { setConcrete(k); setShown(PAGE); }}>{l}</button>)}
-        <span style={{ marginLeft: "auto", fontSize: 12, color: "rgba(255,255,255,.5)", alignSelf: "center" }}>{list.length} products</span>
+        <span style={{ marginLeft: "auto", fontSize: 12, color: "rgba(255,255,255,.64)", alignSelf: "center" }}>{list.length} products</span>
       </div>
 
       {/* Marking takes a product off marathonclub.co.za now (Concrete-only), so
           only Junid / a stockRole admin may (Sonnet review, PR #952 B2). */}
-      {!canVerify && <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)" }}>Only Junid or an admin can change which products are Concrete-only.</div>}
+      {!canVerify && <div style={{ fontSize: 12, color: "rgba(255,255,255,.64)" }}>Only Junid or an admin can change which products are Concrete-only.</div>}
       {selected.size > 0 && canVerify && (
-        <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 3, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 12, padding: 10 }}>
+        <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 3, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", background: "#0A0C10", border: "1px solid rgba(255,255,255,.2)", borderRadius: 14, padding: 10 }}>
           <b style={{ fontSize: 13 }}>{selected.size} selected</b>
           <button disabled={busy} onClick={() => setConfirm({ on: true, ids: [...selected] })} style={{ ...chip(true), background: "#E5E5E5", color: "#000", borderColor: "#E5E5E5" }}>Add to Concrete</button>
           <button disabled={busy} onClick={() => setConfirm({ on: false, ids: [...selected] })} style={chip(false)}>Remove from Concrete</button>
@@ -106,12 +106,12 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
         return (
           <div key={p.id} onClick={() => toggleSel(p.id)}
             style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, cursor: "pointer",
-                     background: sel ? "rgba(74,127,255,.12)" : "rgba(255,255,255,.025)", border: "1px solid " + (sel ? "rgba(74,127,255,.5)" : "rgba(255,255,255,.06)") }}>
+                     background: sel ? "rgba(232,115,10,.16)" : "rgba(8,10,15,.78)", border: "1px solid " + (sel ? "rgba(232,115,10,.5)" : "rgba(255,255,255,.12)") }}>
             <input type="checkbox" readOnly checked={sel} style={{ width: 18, height: 18 }} />
             {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={48} /> : null}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name || p.id}</div>
-              <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.45)" }}>{topCategory(p)}{p.brand ? ` · ${p.brand}` : ""}</div>
+              <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.634)" }}>{topCategory(p)}{p.brand ? ` · ${p.brand}` : ""}</div>
             </div>
             <ConcreteSwitch on={on} disabled={busy || !canVerify} onChange={(next) => run([p.id], next)} />
           </div>
@@ -124,8 +124,8 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
       )}
 
       {confirm && (
-        <div role="dialog" onClick={() => !busy && setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(255,255,255,.15)", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }}>
+        <div role="dialog" className="sg-scrim" onClick={() => !busy && setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div className="sg-dialog" onClick={(e) => e.stopPropagation()} style={{ background: "#0A0C10", border: "1px solid rgba(255,255,255,.2)", borderRadius: 22, padding: 20, maxWidth: 380, width: "100%" }}>
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>
               {confirm.on ? "Add" : "Remove"} {confirm.ids.length} product{confirm.ids.length === 1 ? "" : "s"} {confirm.on ? "to" : "from"} Concrete?
             </div>

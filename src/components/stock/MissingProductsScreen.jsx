@@ -59,7 +59,7 @@
 // READS: the nodes the screen always subscribed to, through the same shared,
 // mirror-backed hooks (one listener per path for the whole app). Nothing new.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BG, FONT, GRAY, GREEN, RED, AMBER, BLUE_L } from "./ui";
+import { FONT, GREEN, RED, AMBER, BLUE_L } from "./ui";
 import { useStockCells, useStockTargetsState, useHiddenMissingProducts, usePathState, useRefillRequestsState, useStockHeld, useEngineConfigState } from "./useStock";
 import { useMySections } from "../../utils/useMySections";
 import { sectionName } from "../../utils/networkRegistry";
@@ -94,6 +94,7 @@ import { setUpdateBusy } from "../../update/updateChecker";
 import { owedBySize, figureChanged, productAtCentral, owedIndex } from "./missingFigures";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { serverNowMs } from "../../utils/serverTime";
+import { T, R, sg } from "../../theme/tokens";
 
 // The division shown first, and the order of the switch: Marathon, Concrete.
 const DIVISION_ORDER = [2, 1];
@@ -1054,37 +1055,37 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
 
   const box = (on, h) => ({
     height: h, borderRadius: 11, cursor: "pointer", fontFamily: FONT, textAlign: "center", padding: 0, WebkitTapHighlightColor: "transparent", touchAction: "manipulation",
-    border: on ? "1px solid rgba(60,110,255,.75)" : "1px solid rgba(255,255,255,.12)",
-    background: on ? "rgba(60,110,255,.22)" : "rgba(255,255,255,.03)", color: on ? "#fff" : "rgba(255,255,255,.55)",
+    border: `1px solid ${on ? T.accent : T.cardRim}`,
+    background: on ? T.accentSoft : T.fill2, color: on ? T.label : T.label2,
   });
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT }}>
       {/* COMPACT (Junid, 23 Nov 2026): every row 40 px, 4 px apart — six whole
           cards on an iPhone where three and a half fitted. */}
       <div style={{ maxWidth: 720, margin: "0 auto", padding: "4px 8px 120px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, height: 40, marginBottom: 4 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, height: 40, marginBottom: 4 }}>
           <button data-action="exit" onClick={() => (view !== "list" ? setView("list") : onExit?.())}
-            style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "0 12px", height: 40, fontWeight: 700, fontSize: 13.5, cursor: "pointer", fontFamily: FONT, flexShrink: 0 }}>← Back</button>
-          <div data-title style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap" }}>{view === "hidden" ? `Hidden (${hiddenCount})` : view === "history" ? "History" : view === "notlisted" ? `Not listed · ${section != null ? sectionName(network, section) : ""}${notListed ? ` (${notListed.length})` : ""}` : "Missing Products"}</div>
+            style={{ ...sg.quiet, borderRadius: R.sm, padding: "0 8px", height: 40, fontWeight: 700, fontSize: 13.5, cursor: "pointer", fontFamily: FONT, flexShrink: 0 }}>← Back</button>
+          <div data-title style={{ minWidth: 0, fontSize: "clamp(14px, 3.9vw, 17px)", lineHeight: "18px", fontWeight: 800, letterSpacing: "-.02em" }}>{view === "hidden" ? `Hidden (${hiddenCount})` : view === "history" ? "History" : view === "notlisted" ? `Not listed · ${section != null ? sectionName(network, section) : ""}${notListed ? ` (${notListed.length})` : ""}` : "Missing Products"}</div>
           {/* The hidden tab's entrance: the unlabelled press-and-hold spot
               (HiddenProducts.jsx HoldSpot — discretion, not access control). */}
           <HoldSpot onTrigger={() => setView("hidden")} />
           {/* HISTORY (S66, Junid 10 Dec 2026): every auto-solve with its reason, Undo. */}
           <button type="button" data-action="history" onClick={() => setView(view === "history" ? "list" : "history")}
-            style={{ flexShrink: 0, height: 40, padding: "0 10px", borderRadius: 10, cursor: "pointer", fontFamily: FONT, background: view === "history" ? "rgba(61,220,132,.18)" : "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: view === "history" ? "#3ddc84" : BLUE_L, fontSize: 13, fontWeight: 800 }}>History</button>
+            style={{ ...(view === "history" ? sg.tinted : sg.quiet), flexShrink: 0, height: 40, padding: "0 8px", borderRadius: R.sm, cursor: "pointer", fontFamily: FONT, fontSize: 13, fontWeight: 800 }}>History</button>
           {/* REFRESH (Junid, 6 Dec 2026): the same as a tap on the "N new" bar —
               new rows in, rows that left and settled cards out. Always drawn
               (hidden off the list) so the header never changes shape. */}
           <button type="button" data-action="refresh" aria-label="Refresh the list" title="Refresh the list" onClick={() => act.current.refresh()}
-            style={{ visibility: view === "list" ? "visible" : "hidden", flexShrink: 0, width: 40, height: 40, padding: 0, borderRadius: 10, cursor: "pointer", fontFamily: FONT,
-              background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, fontSize: 19, fontWeight: 800, lineHeight: "38px",
+            style={{ ...sg.quiet, visibility: view === "list" ? "visible" : "hidden", flexShrink: 0, width: 40, height: 40, padding: 0, borderRadius: R.sm, cursor: "pointer", fontFamily: FONT,
+              fontSize: 19, fontWeight: 800, lineHeight: "38px",
               WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>↻</button>
         </div>
 
         {/* Sticks just below the iPhone status bar in the installed app (the
             inset is 0 in a browser tab). */}
-        <div ref={stickyRef} style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: BG, paddingBottom: 4 }}>
+        <div ref={stickyRef} className="sg-blur" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: sg.bar.background, margin: "0 -8px", padding: "0 8px 4px" }}>
           <div aria-label="Division" style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(divisions.length, 1)}, 1fr)`, gap: 6, marginBottom: 4 }}>
             {divisions.map((sec) => {
               const on = sec === section && view === "list";
@@ -1094,7 +1095,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
                   style={{ ...box(on, 40), display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
                   <span style={{ fontSize: 15, fontWeight: 800, lineHeight: "18px" }}>{sectionName(network, sec)}</span>
                   {/* A fixed-width count box: the name never moves when the number arrives. */}
-                  <span data-division-count={sec} style={{ fontSize: 13.5, fontWeight: 700, lineHeight: "18px", minWidth: 34, textAlign: "left", fontVariantNumeric: "tabular-nums", color: on ? BLUE_L : "rgba(255,255,255,.45)" }}>{n == null ? " " : n}</span>
+                  <span data-division-count={sec} style={{ fontSize: 13.5, fontWeight: 700, lineHeight: "18px", minWidth: 34, textAlign: "left", fontVariantNumeric: "tabular-nums", color: on ? T.accentText : T.label3 }}>{n == null ? " " : n}</span>
                 </button>
               );
             })}
@@ -1109,14 +1110,14 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
               iOS does not zoom the page on focus; the clear control is laid
               over the field's right end, so it appears without moving anything. */}
           {view !== "hidden" && <div data-search style={{ position: "relative", height: 32, marginTop: 4 }}>
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="2.5" strokeLinecap="round"
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.label3} strokeWidth="2.5" strokeLinecap="round"
               style={{ position: "absolute", left: 10, top: 9, pointerEvents: "none" }}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             <input ref={searchRef} data-search-input type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
               aria-label="Search" placeholder="Search" value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); else if (e.key === "Enter") e.currentTarget.blur(); }}
               style={{ display: "block", width: "100%", height: 32, boxSizing: "border-box", margin: 0, padding: "0 40px 0 30px", borderRadius: 9, outline: "none",
-                border: "1px solid rgba(255,255,255,.12)", background: "rgba(255,255,255,.03)", color: "#fff", fontFamily: FONT, fontSize: 16, lineHeight: "30px",
+                border: `1px solid ${T.cardRim}`, background: T.fill2, color: "#fff", fontFamily: FONT, fontSize: 16, lineHeight: "30px",
                 WebkitAppearance: "none", appearance: "none" }} />
             {query && (
               <button type="button" data-action="clear-search" aria-label="Clear search" onClick={() => { setQuery(""); searchRef.current?.focus(); }}
@@ -1134,21 +1135,21 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
             <button type="button" data-action="show-new" data-new-count={queuedN} onClick={() => act.current.barTap()}
               style={{ position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 6,
                 height: 34, padding: "0 16px", borderRadius: 17, whiteSpace: "nowrap", fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer",
-                background: "#1d3a8a", border: "1px solid rgba(120,160,255,.7)", color: "#fff", boxShadow: "0 10px 28px -8px rgba(0,0,0,.9)",
+                background: "#E8730A", border: "1px solid rgba(255,197,143,.7)", color: "#160A00", boxShadow: "0 10px 28px -8px rgba(0,0,0,.9)",
                 WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>
               {queuedN > 0 ? `${queuedN} new, tap to show` : "List changed, tap to update"}
             </button>
           )}
         </div>
 
-        {!divisions.length && <div style={{ padding: 18, color: GRAY, fontSize: 14 }}>No division is open to this account.</div>}
+        {!divisions.length && <div style={{ padding: 18, color: T.label2, fontSize: 14 }}>No division is open to this account.</div>}
 
         {view === "hidden" && <HiddenProducts products={products} cards={hiddenCards} hiddenMap={hiddenMap} />}
         {view === "history" && <AutoSolveHistory />}
 
         {view === "notlisted" && section != null && (
           requestsError
-            ? <div data-read-failed style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", color: GRAY, fontSize: 15 }}>Couldn't read the refill queue</div>
+            ? <div data-read-failed style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", color: T.label2, fontSize: 15 }}>Couldn't read the refill queue</div>
             : notListed
             ? <NotListed rows={notListed} searching={terms.length > 0} byId={byId} can={nlCan} busy={nlBusy} onAct={onNotListed} limit={nlLimit} onMore={() => setNlLimit((n) => n + 200)} />
             : Array.from({ length: 6 }, (_, i) => <SkeletonRow key={i} />)
@@ -1158,7 +1159,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
           <div data-list={active} style={{ overflowAnchor: "none" }}>
             {requestsError
               ? (
-                <div data-read-failed style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", gap: 12, color: GRAY, fontSize: 15 }}>
+                <div data-read-failed style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", gap: 12, color: T.label2, fontSize: 15 }}>
                   Couldn't read the refill queue
                   <button type="button" data-action="retry" onClick={() => window.location.reload()}
                     style={{ ...box(false, 44), padding: "0 16px", fontSize: 15, fontWeight: 800 }}>Retry</button>
@@ -1167,10 +1168,10 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
               : !sliced.complete[active]
               ? Array.from({ length: 6 }, (_, i) => <SkeletonRow key={i} />)
               : !display.length
-                ? <div data-empty style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", color: GRAY, fontSize: 15 }}>Nothing to send</div>
+                ? <div data-empty style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", color: T.label2, fontSize: 15 }}>Nothing to send</div>
                 : !shown.length
                 ? (
-                  <div data-nothing-found style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, color: GRAY, fontSize: 15 }}>
+                  <div data-nothing-found style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, color: T.label2, fontSize: 15 }}>
                     Nothing found
                     {/* The screen opens on Sneakers and the search stays on
                         when the tab changes: say where the matches are. */}
@@ -1201,10 +1202,10 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
       </div>
 
       {toast && (
-        <div data-toast={toast.ok ? "ok" : "fail"} role="status" aria-live="polite"
+        <div className="sg-enter" data-toast={toast.ok ? "ok" : "fail"} role="status" aria-live="polite"
           style={{ position: "fixed", left: 12, right: 12, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 60, maxWidth: 696, margin: "0 auto",
             display: "flex", alignItems: "center", gap: 12, minHeight: 56, padding: "8px 8px 8px 16px", borderRadius: 16, boxSizing: "border-box",
-            background: "#10141f", border: `1px solid ${toast.ok ? "rgba(74,222,128,.55)" : "rgba(248,113,113,.6)"}`, boxShadow: "0 18px 50px -12px rgba(0,0,0,.9)", fontFamily: FONT }}>
+            background: T.elev2, border: `1px solid ${toast.ok ? "rgba(74,222,128,.55)" : "rgba(248,113,113,.6)"}`, boxShadow: "0 18px 50px -12px rgba(0,0,0,.9)", fontFamily: FONT }}>
           <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.3, color: toast.ok ? GREEN : RED }}>{toast.ok && toast.undo ? "✓ " : ""}{toast.text}</div>
           {toast.undo && (
             <button data-action="undo" onClick={() => {

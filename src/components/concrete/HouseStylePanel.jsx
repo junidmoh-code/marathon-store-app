@@ -13,8 +13,8 @@ import {
 import ConcretePlates from "./ConcretePlates";
 import { STATUS, MODELS, DEFAULT_MODEL, DEFAULT_PROMPT, estimateUsd, money, subjectUrls } from "../../utils/concreteHouseStyle";
 
-const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
-const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.8)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
+const box = { background: "rgba(8,10,15,.78)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 22, padding: 14 };
+const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.8)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 999, padding: "8px 14px", minHeight: 40, fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
 const STATUS_LABEL = { queued: "queued", running: "generating…", awaiting_approval: "awaiting approval", approved: "approved", rejected: "rejected", failed: "FAILED — flagged" };
 
 export default function HouseStylePanel({ products = [] }) {
@@ -64,7 +64,7 @@ export default function HouseStylePanel({ products = [] }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "0 14px 14px" }}>
       <div style={{ display: "flex", alignItems: "center" }}>
         <b style={{ fontSize: 15 }}>Concrete House Style</b>
-        <span style={{ marginLeft: 10, fontSize: 11.5, color: "rgba(255,255,255,.5)" }}>spent so far {money(spent)}</span>
+        <span style={{ marginLeft: 10, fontSize: 11.5, color: "rgba(255,255,255,.64)" }}>spent so far {money(spent)}</span>
         <button style={{ ...btn(false), marginLeft: "auto" }} onClick={() => setOpen(false)}>Close</button>
       </div>
       {error && <div style={{ color: "#F87171", fontSize: 12.5 }}>{error}</div>}
@@ -83,13 +83,13 @@ export default function HouseStylePanel({ products = [] }) {
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
         </div>
         <div style={{ border: `1px dashed ${drag ? "#E5E5E5" : "rgba(255,255,255,.18)"}`, borderRadius: 10, padding: 8, minHeight: 60 }}>
-          {!refs.length && <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", textAlign: "center", padding: 14 }}>Drop sample photos here, or tap Add photos. The newest 6 are sent as the style.</div>}
+          {!refs.length && <div style={{ fontSize: 12, color: "rgba(255,255,255,.634)", textAlign: "center", padding: 14 }}>Drop sample photos here, or tap Add photos. The newest 6 are sent as the style.</div>}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 6 }}>
             {refs.map(([id, r]) => (
               <div key={id} style={{ position: "relative", aspectRatio: "1", borderRadius: 8, overflow: "hidden", background: "#111" }}>
                 <img src={r.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 <button aria-label="Delete reference" disabled={busy} onClick={() => act(deleteRef, id, r)}
-                  style={{ position: "absolute", top: 3, right: 3, background: "rgba(0,0,0,.7)", color: "#fff", border: 0, borderRadius: 6, width: 22, height: 22, cursor: "pointer" }}>×</button>
+                  style={{ position: "absolute", top: 3, right: 3, background: "rgba(0,0,0,.7)", color: "#fff", border: 0, borderRadius: 6, width: 28, height: 28, cursor: "pointer" }}>×</button>
               </div>
             ))}
           </div>
@@ -114,7 +114,7 @@ export default function HouseStylePanel({ products = [] }) {
       <div style={box}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <b style={{ fontSize: 13 }}>Generate studio photos</b>
-          <span style={{ fontSize: 11.5, color: "rgba(255,255,255,.5)" }}>≈ {money(est)} per image</span>
+          <span style={{ fontSize: 11.5, color: "rgba(255,255,255,.64)" }}>≈ {money(est)} per image</span>
           <button style={{ ...btn(false), marginLeft: "auto" }} onClick={() => setSel(new Set(products.filter((p) => !jobs[p.id] || jobs[p.id].status === STATUS.REJECTED || jobs[p.id].status === STATUS.FAILED).map((p) => p.id)))}>Select all without one</button>
           <button style={btn(true)} disabled={!sel.size || busy} onClick={() => setConfirm({ pids: [...sel] })}>Generate {sel.size || ""}</button>
         </div>
@@ -123,16 +123,16 @@ export default function HouseStylePanel({ products = [] }) {
             const j = jobs[p.id];
             const busyRow = j && (j.status === STATUS.QUEUED || j.status === STATUS.RUNNING);
             return (
-              <label key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, opacity: busyRow ? 0.55 : 1 }}>
+              <label key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 32, fontSize: 12.5, opacity: busyRow ? 0.55 : 1 }}>
                 <input type="checkbox" disabled={busyRow || !subjectUrls(p).length} checked={sel.has(p.id)}
                   onChange={() => setSel((s) => { const n = new Set(s); n.has(p.id) ? n.delete(p.id) : n.add(p.id); return n; })} />
                 <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name || p.id}</span>
-                {j && <span style={{ color: j.status === STATUS.FAILED ? "#F87171" : j.status === STATUS.APPROVED ? "#4ADE80" : "rgba(255,255,255,.55)" }}>
+                {j && <span style={{ color: j.status === STATUS.FAILED ? "#F87171" : j.status === STATUS.APPROVED ? "#4ADE80" : "rgba(255,255,255,.646)" }}>
                   {STATUS_LABEL[j.status] || j.status}{j.costUsd ? ` · ${money(j.costUsd)}` : ""}</span>}
               </label>
             );
           })}
-          {!products.length && <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)" }}>No products are marked for Concrete yet (Product Admin → All products).</div>}
+          {!products.length && <div style={{ fontSize: 12, color: "rgba(255,255,255,.634)" }}>No products are marked for Concrete yet (Product Admin → All products).</div>}
         </div>
       </div>
 
@@ -144,10 +144,10 @@ export default function HouseStylePanel({ products = [] }) {
             const j = jobs[p.id];
             return (
               <div key={p.id} style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.08)" }}>
-                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{p.name} <span style={{ fontWeight: 400, color: "rgba(255,255,255,.5)", fontSize: 11.5 }}>· {money(j.costUsd)} · {j.model}</span></div>
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{p.name} <span style={{ fontWeight: 400, color: "rgba(255,255,255,.64)", fontSize: 11.5 }}>· {money(j.costUsd)} · {j.model}</span></div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  <figure style={{ margin: 0 }}><img src={j.subjectUrl || p.photoUrl} alt="original" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#fff", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>Original (kept)</figcaption></figure>
-                  <figure style={{ margin: 0 }}><img src={j.url} alt="generated" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#fff", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>Generated</figcaption></figure>
+                  <figure style={{ margin: 0 }}><img src={j.subjectUrl || p.photoUrl} alt="original" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#fff", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.64)" }}>Original (kept)</figcaption></figure>
+                  <figure style={{ margin: 0 }}><img src={j.url} alt="generated" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#fff", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.64)" }}>Generated</figcaption></figure>
                 </div>
                 <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
                   <button style={btn(true)} disabled={busy} onClick={() => act(approveImage, p.id, j, p)}>Approve</button>
@@ -161,8 +161,8 @@ export default function HouseStylePanel({ products = [] }) {
       )}
 
       {confirm && (
-        <div role="dialog" onClick={() => !busy && setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(255,255,255,.15)", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }}>
+        <div role="dialog" className="sg-scrim" onClick={() => !busy && setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div className="sg-dialog" onClick={(e) => e.stopPropagation()} style={{ background: "#0A0C10", border: "1px solid rgba(255,255,255,.2)", borderRadius: 22, padding: 20, maxWidth: 380, width: "100%" }}>
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>Generate {confirm.pids.length} image{confirm.pids.length === 1 ? "" : "s"}?</div>
             <div style={{ fontSize: 13, color: "rgba(255,255,255,.7)", marginBottom: 14 }}>
               Estimated total <b>{money(est * confirm.pids.length)}</b> ({money(est)} each, paid Gemini generation). Each image waits for your approval before it is used.

@@ -12,11 +12,12 @@
 // the action row have fixed sizes, so a card never changes height until its
 // own panel is opened.
 import React from "react";
-import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
+import { GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { T, R, sg } from "../../theme/tokens";
 
 const PHOTO = 92;
-const photoBox = { width: PHOTO, height: PHOTO, borderRadius: 13, flexShrink: 0, overflow: "hidden", background: "rgba(60,110,255,.1)" };
+const photoBox = { width: PHOTO, height: PHOTO, borderRadius: 13, flexShrink: 0, overflow: "hidden", background: T.elev3 };
 
 export function CardPhoto({ product, productId, snapshot, size = PHOTO, onTap }) {
   const live = product || (productId ? { id: productId, photoUrl: snapshot } : null);
@@ -31,13 +32,12 @@ export function CardPhoto({ product, productId, snapshot, size = PHOTO, onTap })
   return <div style={{ ...photoBox, width: size, height: size }}>{img}</div>;
 }
 
-const linkBtn = { background: "none", border: "none", color: "rgba(255,255,255,.5)", fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: "10px 4px", minHeight: 44, fontFamily: FONT, textDecoration: "underline", textUnderlineOffset: 3 };
+const linkBtn = { background: "none", border: "none", color: T.label2, fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: "10px 4px", minHeight: 44, fontFamily: FONT, textDecoration: "underline", textUnderlineOffset: 3 };
 
 export const primaryBtn = (tone, disabled) => ({
-  width: "100%", minHeight: 50, borderRadius: 13, fontSize: 15.5, fontWeight: 800, fontFamily: FONT,
+  ...(tone === BLUE_L ? sg.tinted : sg.ok),
+  width: "100%", minHeight: 50, borderRadius: R.pill, fontSize: 15.5, fontWeight: 800, fontFamily: FONT,
   cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.4 : 1,
-  background: tone === BLUE_L ? "rgba(60,110,255,.16)" : "rgba(74,222,128,.14)",
-  border: `1px solid ${tone === BLUE_L ? "rgba(60,110,255,.55)" : "rgba(74,222,128,.5)"}`,
   color: tone,
 });
 
@@ -51,21 +51,21 @@ export default function MissingCard({
   primary, explains, blocked, links = [], notice, panelOpen, onClosePanel, children, select,
 }) {
   return (
-    <div data-card={pid} data-card-name={name} style={{ ...GLASS, marginBottom: 12, overflow: "hidden", fontFamily: FONT }}
+    <div data-card={pid} data-card-name={name} style={{ ...sg.card, marginBottom: 12, overflow: "hidden", fontFamily: FONT }}
       {...(select ? { role: "checkbox", "aria-checked": !!select.on, tabIndex: 0, onClick: select.toggle,
         onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select.toggle(); } } } : null)}>
       <div style={{ display: "flex", gap: 13, padding: "13px 13px 0", alignItems: "flex-start", cursor: select ? "pointer" : "default" }}>
         <CardPhoto product={product} productId={pid} snapshot={photo} onTap={select ? undefined : onPhoto} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 800, fontSize: 15.5, color: "#fff", lineHeight: 1.25, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{name}</div>
-          {meta && <div style={{ fontSize: 12, color: GRAY, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta}</div>}
-          <div data-why style={{ fontSize: 13, color: "rgba(255,255,255,.85)", lineHeight: 1.35, marginTop: 6 }}>{why}</div>
+          {meta && <div style={{ fontSize: 12, color: T.label3, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta}</div>}
+          <div data-why style={{ fontSize: 13, color: T.label2, lineHeight: 1.35, marginTop: 6 }}>{why}</div>
           <div data-holds style={{ fontSize: 13, color: BLUE_L, fontWeight: 700, marginTop: 3 }}>{holds}</div>
         </div>
         {select && (
           <div aria-hidden="true" style={{ width: 30, height: 30, borderRadius: 15, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 16,
-            border: select.on ? "1px solid rgba(74,222,128,.6)" : "1px solid rgba(255,255,255,.2)",
-            background: select.on ? "rgba(74,222,128,.2)" : "rgba(255,255,255,.03)", color: select.on ? GREEN : "transparent" }}>✓</div>
+            border: select.on ? "1px solid rgba(74,222,128,.6)" : `1px solid ${T.cardRim}`,
+            background: select.on ? T.greenSoft : T.fill2, color: select.on ? GREEN : "transparent" }}>✓</div>
         )}
       </div>
 
@@ -83,7 +83,7 @@ export default function MissingCard({
         {!select && !panelOpen && primary && (
           <>
             <button data-action={primary.action} onClick={primary.onClick} disabled={!!primary.disabled} title={primary.title || undefined} style={primaryBtn(primary.tone || GREEN, primary.disabled)}>{primary.label}</button>
-            <div data-explains style={{ fontSize: 12, color: blocked ? AMBER : GRAY, lineHeight: 1.4, marginTop: 7 }}>{blocked || explains}</div>
+            <div data-explains style={{ fontSize: 12, color: blocked ? AMBER : T.label3, lineHeight: 1.4, marginTop: 7 }}>{blocked || explains}</div>
           </>
         )}
         {!select && !panelOpen && !primary && blocked && <div data-explains style={{ fontSize: 12.5, color: AMBER, lineHeight: 1.4 }}>{blocked}</div>}

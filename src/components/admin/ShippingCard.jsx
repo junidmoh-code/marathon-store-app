@@ -25,6 +25,7 @@ import { DEFAULT_SHIPPING_CONFIG, ITEM_KINDS, mergeShippingConfig } from "../../
 import { estimateParcel } from "../../shipping/estimateParcel.js";
 import { orderLines, deliveryAddress, deliveryContact, orderRef } from "../../shipping/orderShipment.js";
 import { assertSafeSegment } from "../../utils/sizeKey.js";
+import { T, R, TYPE, sg, FONT_SG } from "../../theme/tokens";
 
 export const QUOTE_TIMEOUT_MS = 60_000;
 
@@ -43,18 +44,18 @@ export const RULE_TEXT = `"config": {
 }`;
 
 const S = {
-  page: { background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "16px 16px 80px", maxWidth: 900, margin: "0 auto" },
-  btn: { background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" },
-  primary: { background: "#0a84ff", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" },
-  section: { marginTop: 22, border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e" },
-  h2: { fontSize: 13, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6, margin: "0 0 10px" },
-  row: { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid #2c2c2e" },
-  label: { fontSize: 14, minWidth: 180, flex: "1 1 180px" },
-  num: { width: 64, background: "#000", color: "#f2f2f7", border: "1px solid #3a3a3c", borderRadius: 6, padding: "4px 6px", fontSize: 14 },
-  text: { background: "#000", color: "#f2f2f7", border: "1px solid #3a3a3c", borderRadius: 6, padding: "4px 6px", fontSize: 14, minWidth: 120 },
-  unmeasured: { fontSize: 11, color: "#ff9f0a", border: "1px solid #ff9f0a", borderRadius: 4, padding: "1px 5px" },
-  measured: { fontSize: 11, color: "#30d158", border: "1px solid #30d158", borderRadius: 4, padding: "1px 5px" },
-  muted: { fontSize: 13, color: "#8e8e93" },
+  page: { background: "transparent", minHeight: "100vh", color: "#F0F2F7", padding: "16px 16px 80px", maxWidth: 900, margin: "0 auto", fontFamily: FONT_SG },
+  btn: { ...sg.quiet, borderRadius: R.pill, padding: "8px 15px", minHeight: 40, fontSize: 14, cursor: "pointer" },
+  primary: { ...sg.primary, borderRadius: R.pill, padding: "8px 19px", minHeight: 40, fontSize: 14, cursor: "pointer" },
+  section: { ...sg.card, marginTop: 20, padding: 16 },
+  h2: { ...sg.groupLabel, margin: "0 0 12px" },
+  row: { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: "10px 0", borderTop: `1px solid ${T.separator}` },
+  label: { fontSize: 14, fontWeight: 600, minWidth: 180, flex: "1 1 180px" },
+  num: { width: 66, boxSizing: "border-box", ...sg.field, background: "#000", padding: "7px 8px", fontSize: 14, fontVariantNumeric: "tabular-nums" },
+  text: { ...sg.field, background: "#000", padding: "7px 10px", fontSize: 14, minWidth: 120 },
+  unmeasured: { fontSize: 11, fontWeight: 700, color: T.amberText, border: "1px solid rgba(251,191,36,.45)", background: T.amberSoft, borderRadius: R.pill, padding: "2px 8px" },
+  measured: { fontSize: 11, fontWeight: 700, color: T.greenText, border: "1px solid rgba(48,209,88,.45)", background: T.greenSoft, borderRadius: R.pill, padding: "2px 8px" },
+  muted: { fontSize: 13, color: T.label3 },
 };
 
 function Num({ value, onChange, step = 0.1, label }) {
@@ -95,7 +96,7 @@ function RatesList({ title, block }) {
   return (
     <div style={{ marginTop: 8 }}>
       <div style={{ fontSize: 13, fontWeight: 600 }}>{title}</div>
-      {block.error && <div style={{ color: "#ff453a", fontSize: 13 }}>{block.error}</div>}
+      {block.error && <div style={{ color: T.redText, fontSize: 13 }}>{block.error}</div>}
       {!block.error && !(block.rates?.length) && <div style={S.muted}>No rates for this parcel.</div>}
       {(block.rates ?? []).map((r) => (
         <div key={r.code} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "2px 0" }}>
@@ -254,14 +255,14 @@ export default function ShippingCard({ authUser, products = null, onExit }) {
 
   if (!isSuperAdmin) {
     return (
-      <div style={{ padding: 24, color: "#8e8e93", background: "#000", minHeight: "100vh" }}>
+      <div style={{ padding: 24, color: T.label2, background: "transparent", minHeight: "100vh", fontFamily: FONT_SG }}>
         This card is for the account owner only.
         <div><button onClick={onExit} style={{ ...S.btn, marginTop: 16 }}>Back</button></div>
       </div>
     );
   }
 
-  if (!cfg) return <div style={{ ...S.page, color: "#8e8e93" }}>Reading…</div>;
+  if (!cfg) return <div style={{ ...S.page, color: T.label2 }}>Reading…</div>;
 
   const unmeasuredCount =
     ITEM_KINDS.filter((k) => cfg.items[k]?.measured !== true).length +
@@ -271,30 +272,30 @@ export default function ShippingCard({ authUser, products = null, onExit }) {
   return (
     <div style={S.page}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Shipping</h1>
+        <h1 style={{ ...TYPE.title1, margin: 0 }}>Shipping</h1>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={save} style={S.primary} disabled={saveState === "saving"}>Save</button>
           <button onClick={onExit} style={S.btn}>Back</button>
         </div>
       </div>
-      <div style={{ ...S.muted, marginTop: 4 }}>
+      <div style={{ ...S.muted, color: T.label2, marginTop: 8, lineHeight: 1.45 }}>
         Courier Guy parcels are worked out from these numbers — nobody types a size or a weight.
-        {unmeasuredCount > 0 && <> <span style={{ color: "#ff9f0a" }}>{unmeasuredCount} still unmeasured.</span></>}
+        {unmeasuredCount > 0 && <> <span style={{ color: "#FFD15C" }}>{unmeasuredCount} still unmeasured.</span></>}
       </div>
-      {saveState === "saved" && <div style={{ color: "#30d158", fontSize: 13, marginTop: 6 }}>Saved.</div>}
+      {saveState === "saved" && <div style={{ color: T.greenText, fontSize: 13, marginTop: 6 }}>Saved.</div>}
       {saveState === "denied" && (
-        <div style={{ ...S.section, borderColor: "#ff9f0a" }}>
-          <div style={{ color: "#ff9f0a", fontWeight: 600, fontSize: 14 }}>The database rule for /config/shipping has not been added yet</div>
-          <pre style={{ marginTop: 10, padding: 10, background: "#000", borderRadius: 8, color: "#d1d1d6", fontSize: 12, overflowX: "auto" }}>{RULE_TEXT}</pre>
+        <div style={{ ...S.section, borderColor: T.amber }}>
+          <div style={{ color: "#FFD15C", fontWeight: 600, fontSize: 14 }}>The database rule for /config/shipping has not been added yet</div>
+          <pre style={{ marginTop: 10, padding: 10, background: "#000", border: `1px solid ${T.separator}`, borderRadius: R.sm, color: T.label2, fontSize: 12, overflowX: "auto" }}>{RULE_TEXT}</pre>
         </div>
       )}
-      {saveState?.startsWith?.("error") && <div style={{ color: "#ff453a", fontSize: 13, marginTop: 6 }}>{saveState}</div>}
-      {loadError && <div style={{ color: "#ff9f0a", fontSize: 13, marginTop: 6 }}>Showing defaults — could not read /config/shipping: {loadError}</div>}
+      {saveState?.startsWith?.("error") && <div style={{ color: T.redText, fontSize: 13, marginTop: 6 }}>{saveState}</div>}
+      {loadError && <div style={{ color: "#FFD15C", fontSize: 13, marginTop: 6 }}>Showing defaults — could not read /config/shipping: {loadError}</div>}
 
       {/* ── live switch: shown, never enabled from here ── */}
       <div style={{ ...S.section, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <div>
-          <div style={{ fontSize: 15, fontWeight: 600 }}>Book real shipments</div>
+          <div style={{ fontSize: 15, fontWeight: 700 }}>Book real shipments</div>
           <div style={S.muted}>Enable after measurement</div>
         </div>
         <label style={{ display: "inline-flex", alignItems: "center", gap: 8, opacity: 0.5 }}>
@@ -482,7 +483,7 @@ export default function ShippingCard({ authUser, products = null, onExit }) {
           </div>
         ))}
         {!cfg.collectionContact?.mobile_number && !cfg.collectionContact?.email && (
-          <div style={{ color: "#ff9f0a", fontSize: 13, marginTop: 6 }}>A mobile or email is needed before anything can be booked.</div>
+          <div style={{ color: "#FFD15C", fontSize: 13, marginTop: 6 }}>A mobile or email is needed before anything can be booked.</div>
         )}
       </div>
 
@@ -507,9 +508,9 @@ export default function ShippingCard({ authUser, products = null, onExit }) {
                 {[test.addr.address.street_address, test.addr.address.local_area, test.addr.address.city, test.addr.address.code].filter(Boolean).join(", ")}
               </div>
               {[...test.addr.missing, ...test.contact.missing].length > 0 && (
-                <div style={{ color: "#ff9f0a", fontSize: 13 }}>Missing: {[...test.addr.missing, ...test.contact.missing].join(", ")}</div>
+                <div style={{ color: "#FFD15C", fontSize: 13 }}>Missing: {[...test.addr.missing, ...test.contact.missing].join(", ")}</div>
               )}
-              {test.parcelError && <div style={{ color: "#ff453a", fontSize: 13 }}>{test.parcelError}</div>}
+              {test.parcelError && <div style={{ color: T.redText, fontSize: 13 }}>{test.parcelError}</div>}
               {test.parcel && (
                 <div style={{ marginTop: 10, fontSize: 14 }} data-testid="ship-parcels">
                   <div><b>{test.parcel.parcelCount} {test.parcel.parcelCount === 1 ? "parcel" : "parcels"}</b> · {test.parcel.chargeableKg} kg chargeable in all</div>
@@ -521,20 +522,20 @@ export default function ShippingCard({ authUser, products = null, onExit }) {
                     </div>
                   ))}
                   <div style={{ marginTop: 4 }}>{test.parcel.dropBoxEligible ? `Drop box — locker ${test.parcel.lockerSize}` : "Door-to-door"} · {test.parcel.service}</div>
-                  {test.parcel.guessed.length > 0 && <div style={{ color: "#ff9f0a", fontSize: 13 }}>Guessed as a folded top: {test.parcel.guessed.join(", ")}</div>}
-                  {test.parcel.unmeasured.length > 0 && <div style={{ color: "#ff9f0a", fontSize: 13 }}>Built from unmeasured: {test.parcel.unmeasured.join(", ")}</div>}
+                  {test.parcel.guessed.length > 0 && <div style={{ color: "#FFD15C", fontSize: 13 }}>Guessed as a folded top: {test.parcel.guessed.join(", ")}</div>}
+                  {test.parcel.unmeasured.length > 0 && <div style={{ color: "#FFD15C", fontSize: 13 }}>Built from unmeasured: {test.parcel.unmeasured.join(", ")}</div>}
                   <button style={{ ...S.primary, marginTop: 10 }} onClick={requestQuotes} disabled={quote?.state === "waiting"}>Get live quotes</button>
                 </div>
               )}
             </div>
             <div style={{ flex: "1 1 280px" }}>
               {quote?.state === "waiting" && <div style={S.muted}>Asking Courier Guy (via the Mac mini)…</div>}
-              {quote?.state === "timeout" && <div style={{ color: "#ff9f0a", fontSize: 13 }}>The Mac mini did not answer within a minute — is com.marathon.shippingquotes running?</div>}
-              {quote?.state === "denied" && <pre style={{ padding: 10, background: "#000", borderRadius: 8, color: "#d1d1d6", fontSize: 12, overflowX: "auto" }}>{RULE_TEXT}</pre>}
-              {quote?.state === "error" && <div style={{ color: "#ff453a", fontSize: 13 }}>{quote.error}</div>}
+              {quote?.state === "timeout" && <div style={{ color: "#FFD15C", fontSize: 13 }}>The Mac mini did not answer within a minute — is com.marathon.shippingquotes running?</div>}
+              {quote?.state === "denied" && <pre style={{ padding: 10, background: "#000", border: `1px solid ${T.separator}`, borderRadius: R.sm, color: T.label2, fontSize: 12, overflowX: "auto" }}>{RULE_TEXT}</pre>}
+              {quote?.state === "error" && <div style={{ color: T.redText, fontSize: 13 }}>{quote.error}</div>}
               {quote?.state === "answered" && (
                 <>
-                  {quote.answer.error && <div style={{ color: "#ff453a", fontSize: 13 }}>{quote.answer.error}</div>}
+                  {quote.answer.error && <div style={{ color: T.redText, fontSize: 13 }}>{quote.answer.error}</div>}
                   <RatesList title="Drop box (locker)" block={quote.answer.locker} />
                   <RatesList title="Door collection" block={quote.answer.door} />
                   {quote.answer.chosen && (

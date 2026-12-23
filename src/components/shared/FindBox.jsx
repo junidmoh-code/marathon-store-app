@@ -36,8 +36,8 @@ export function isShoeRow(r) {
 }
 
 const errText = (e) => String((e && e.message) || e || "Something went wrong").replace(/^.*?:\s(?=[A-Z])/, "");
-const chip = { border: "none", borderRadius: 8, padding: "4px 8px", fontSize: 11, minHeight: 28, cursor: "pointer", fontWeight: 600 };
-const small = { ...chip, background: "rgba(255,255,255,.1)", color: "#fff" };
+const chip = { border: "none", borderRadius: 999, padding: "4px 10px", fontSize: 11, minHeight: 28, cursor: "pointer", fontWeight: 600 };
+const small = { ...chip, background: "rgba(140,155,180,.22)", color: "#fff" };
 export const FROM_TEXT = { product: "used for this product", style: "used for this style code", model: "this model's box", brand: "the brand's box", picked: "the box you picked" };
 const KIND_TEXT = { upload: "uploaded", photo: "photo", generated: "drawn (no photo found yet)" };
 
@@ -104,7 +104,7 @@ export function UploadBox({ pid, brand = null, kind = "shoe", api, onDone = () =
       <button type="button" data-testid={`uploadbox-${pid}`} disabled={disabled || busy} onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); if (fileRef.current) fileRef.current.click(); }} style={style || small}>Upload box</button>
       <input ref={fileRef} type="file" accept="image/*" data-testid={`uploadbox-file-${pid}`} onChange={pick} style={{ display: "none" }} />
       {(file || error || saved) && ((p) => (panelTarget ? createPortal(p, panelTarget) : p))(
-        <div data-testid={`uploadbox-sheet-${pid}`} onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); }} style={{ flexBasis: "100%", marginTop: 4, padding: 8, borderRadius: 10, background: "rgba(255,255,255,.05)", fontSize: 12, color: "#dfe7ff" }}>
+        <div data-testid={`uploadbox-sheet-${pid}`} onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); }} style={{ flexBasis: "100%", marginTop: 4, padding: 8, borderRadius: 10, background: "rgba(255,255,255,.05)", fontSize: 12, color: "#F0F2F7" }}>
           {file && (
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               {preview && <img src={preview} alt="Box photo" style={{ width: 64, height: 64, objectFit: "contain", background: "#fff", borderRadius: 8 }} />}
@@ -247,7 +247,7 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
         style={style || small}>{open ? "Close box" : "Find box"}</button>
       {open && ((p) => (panelTarget ? createPortal(p, panelTarget) : p))(
         <div data-testid={`findbox-panel-${r.pid}`} onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); }} style={{ flexBasis: "100%", marginTop: 4, padding: 8, borderRadius: 10, background: "rgba(255,255,255,.05)" }}>
-          <div style={{ color: "#dfe7ff", fontSize: 12, marginBottom: 6 }}>
+          <div style={{ color: "#F0F2F7", fontSize: 12, marginBottom: 6 }}>
             {brand ? <><b>{brand}</b> {kindWord(kind)}{view.known === false ? " (brand taken from the first word of the name)" : ""}</> : "Box"}
             {waiting === "find" && <span role="status" style={{ color: BLUE_L }}> · finding box…</span>}
             {waiting === "generate" && <span role="status" style={{ color: BLUE_L }}> · drawing the box…</span>}

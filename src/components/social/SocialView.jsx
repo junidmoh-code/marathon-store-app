@@ -46,6 +46,7 @@ import PolicyCard from "./PolicyCard";
 import AlbumCard from "./AlbumCard";
 import { requestPublisherRevive, loadPublisherHeartbeat } from "./socialStore";
 import { publisherStatus } from "./publisherHealth";
+import { T, R, sg } from "../../theme/tokens";
 
 const TABS = [
   { key: "queue", label: "Queue" },
@@ -97,17 +98,17 @@ function PublisherStrip() {
   const colour = st.state === "down" ? RED : st.state === "late" ? AMBER : st.state === "ok" ? GREEN : GRAY;
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
-                  padding: "8px 10px", marginBottom: 10, background: GLASS,
-                  border: `1px solid ${st.state === "down" ? "rgba(248,113,113,.5)" : "rgba(255,255,255,.12)"}`,
-                  borderRadius: 10 }}>
+    <div style={{ ...sg.card, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
+                  padding: "8px 12px", margin: "12px 14px 8px",
+                  border: `1px solid ${st.state === "down" ? "rgba(255,69,58,.5)" : T.cardRim}`,
+                  borderRadius: R.md }}>
       <span style={{ width: 8, height: 8, borderRadius: 8, background: colour, flex: "0 0 auto" }} />
-      <span style={{ fontSize: ".78rem", color: colour }}>{st.text}</span>
+      <span style={{ fontSize: 13, fontWeight: 600, color: colour, minWidth: 0 }}>{st.text}</span>
       <button onClick={revive} disabled={busy}
-              style={{ ...bGray, fontSize: ".74rem", marginLeft: "auto" }}>
+              style={{ ...bGray, fontSize: 13, minHeight: 44, borderRadius: R.sm, marginLeft: "auto" }}>
         {busy ? "asking…" : "Revive publisher"}
       </button>
-      {said && <span style={{ fontSize: ".72rem", color: GRAY, flexBasis: "100%" }}>{said}</span>}
+      {said && <span style={{ fontSize: 12, color: T.label3, flexBasis: "100%" }}>{said}</span>}
     </div>
   );
 }
@@ -115,12 +116,12 @@ function PublisherStrip() {
 const STATUS_BADGE = {
   draft: { label: "draft", color: AMBER, border: "rgba(251,191,36,.55)" },
   approved: { label: "approved", color: GREEN, border: "rgba(74,222,128,.7)" },
-  posting: { label: "posting…", color: BLUE_L, border: "rgba(74,127,255,.5)" },
+  posting: { label: "posting…", color: "#D3D8E2", border: "rgba(211,216,226,.5)" },
   posted: { label: "posted", color: GREEN, border: "rgba(74,222,128,.8)" },
   failed: { label: "failed", color: RED, border: "rgba(248,113,113,.6)" },
   discarded: { label: "discarded", color: GRAY, border: "rgba(255,255,255,.18)" },
   // A lookbook sample: shown, never scheduled, never posted.
-  sample: { label: "sample", color: "#C4A7FF", border: "rgba(196,167,255,.6)" },
+  sample: { label: "sample", color: "#FFD6AD", border: "rgba(255,197,143,.6)" },
 };
 
 // Where one queue item goes: "REEL + STORY", "STORY + FEED". The twins are
@@ -128,8 +129,8 @@ const STATUS_BADGE = {
 function SurfacesChip({ formats }) {
   if (!formats || formats.length < 2) return null;
   return (
-    <span style={{ fontSize: 9.5, fontWeight: 800, color: BLUE_L, border: "1px solid rgba(74,127,255,.45)",
-                   borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
+    <span style={{ fontSize: 11, fontWeight: 800, color: T.label2, border: `1px solid ${T.cardRim}`, background: T.fill2,
+                   borderRadius: R.pill, padding: "3px 9px", whiteSpace: "nowrap", flexShrink: 0 }}>
       {formats.map((f) => f.toUpperCase()).join(" + ")}
     </span>
   );
@@ -144,8 +145,8 @@ function FullSize({ media, large }) {
     <a href={first.url} target="_blank" rel="noopener noreferrer"
        style={{ display: "block", marginBottom: 12, width: large ? "100%" : 160, maxWidth: 420 }}>
       <img src={first.url} alt="" loading="lazy"
-           style={{ width: "100%", borderRadius: 8, border: "1px solid rgba(255,255,255,.12)", display: "block" }} />
-      <span style={{ fontSize: 10.5, color: BLUE_L }}>Open full size</span>
+           style={{ width: "100%", borderRadius: R.sm, border: `1px solid ${T.cardRim}`, background: T.elev3, display: "block" }} />
+      <span style={{ display: "inline-block", padding: "8px 0", fontSize: 12, fontWeight: 700, color: T.accentText }}>Open full size</span>
     </a>
   );
 }
@@ -157,8 +158,8 @@ function FullSize({ media, large }) {
 // transaction owns.
 function SendingChip() {
   return (
-    <span style={{ fontSize: 9.5, fontWeight: 800, color: AMBER, border: `1px solid ${AMBER}55`,
-                   borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
+    <span style={{ fontSize: 11, fontWeight: 800, color: AMBER, border: `1px solid ${AMBER}55`, background: `${AMBER}22`,
+                   borderRadius: R.pill, padding: "3px 9px", whiteSpace: "nowrap", flexShrink: 0 }}>
       GOING OUT…
     </span>
   );
@@ -167,8 +168,8 @@ function SendingChip() {
 function StatusChip({ status }) {
   const b = STATUS_BADGE[status] || STATUS_BADGE.draft;
   return (
-    <span style={{ fontSize: 9.5, fontWeight: 800, color: b.color, border: `1px solid ${b.border}`,
-                   borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
+    <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".04em", color: b.color, border: `1px solid ${b.border}`, background: T.fill2,
+                   borderRadius: R.pill, padding: "3px 9px", whiteSpace: "nowrap", flexShrink: 0 }}>
       {b.label.toUpperCase()}
     </span>
   );
@@ -181,10 +182,10 @@ function Cover({ media }) {
   const first = (media || [])[0];
   const src = first && (first.thumbUrl || (first.type === "image" ? first.url : null));
   const box = {
-    width: 56, height: 70, borderRadius: 8, flexShrink: 0,
-    background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)",
+    width: 84, height: 105, borderRadius: R.sm, flexShrink: 0,
+    background: T.elev3, border: `1px solid ${T.separator}`,
     display: "flex", alignItems: "center", justifyContent: "center",
-    fontSize: 9, color: GRAY, overflow: "hidden",
+    fontSize: 11, color: T.label3, overflow: "hidden",
   };
   if (!src) return <div style={box}>{first?.type === "video" ? "VIDEO" : "—"}</div>;
   return (
@@ -243,21 +244,21 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
   };
 
   return (
-    <div style={{ borderBottom: "1px solid rgba(255,255,255,.06)", padding: "12px 2px" }}>
-      <div onClick={() => setOpen((o) => !o)}
-           style={{ display: "flex", gap: 11, alignItems: "flex-start", cursor: "pointer" }}>
+    <div style={{ ...sg.card, padding: 11, marginBottom: 12 }}>
+      <div onClick={() => setOpen((o) => !o)} className="sg-press"
+           style={{ display: "flex", gap: 12, alignItems: "flex-start", cursor: "pointer" }}>
         <Cover media={post.media} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 13.5, fontWeight: 700 }}>{kind ? kind.label : post.kind}</span>
+            <span style={{ fontSize: 15, fontWeight: 800, letterSpacing: "-0.015em" }}>{kind ? kind.label : post.kind}</span>
             <StatusChip status={post.status} />
             <SurfacesChip formats={formats} />
             {isSendingSoon(post) && <SendingChip />}
           </div>
-          <div style={{ fontSize: 11.5, color: GRAY, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <div style={{ fontSize: 13, color: T.label2, marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {(post.caption || "").replace(/\s+/g, " ").slice(0, 90) || "no caption"}
           </div>
-          <div style={{ fontSize: 10.5, color: GRAY, marginTop: 4 }}>
+          <div style={{ fontSize: 12, color: T.label3, marginTop: 6, fontVariantNumeric: "tabular-nums" }}>
             {enabledPlatforms(post).map((k) => platform(k).label).join(" · ") || "no platform"}
             {" · "}
             {isSample ? "never scheduled" : formatSlot(post.scheduledAt)}
@@ -267,7 +268,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
       </div>
 
       {open && (
-        <div style={{ paddingLeft: 67, paddingTop: 10 }}>
+        <div style={{ paddingTop: 12, marginTop: 12, borderTop: `1px solid ${T.separator}` }}>
           {/* ── The media strip. Read-only here: a generated frame is discarded
               by discarding the post, not by quietly editing its contents. ── */}
           {asList(post.media).length > 1 && (
@@ -282,7 +283,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
           {isSample ? (
             <div style={{ fontSize: 11.5, color: GRAY, lineHeight: 1.5, marginBottom: 6 }}>{post.caption}</div>
           ) : (<>
-          <div style={{ fontSize: 10, letterSpacing: ".14em", textTransform: "uppercase", color: GRAY, fontWeight: 700, marginBottom: 5 }}>
+          <div style={{ ...sg.groupLabel, marginBottom: 6 }}>
             Caption
           </div>
           <textarea
@@ -290,16 +291,16 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
             maxLength={CAPTION_MAX}
             onChange={(e) => setDraftCaption(e.target.value)}
             rows={5}
-            style={{ ...inputStyle, width: "100%", boxSizing: "border-box", resize: "vertical", lineHeight: 1.45, fontSize: "0.85rem" }}
+            style={{ ...inputStyle, ...sg.field, width: "100%", boxSizing: "border-box", resize: "vertical", lineHeight: 1.45, fontSize: 14 }}
           />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 5, gap: 8, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 10.5, color: GRAY }}>{caption.length}/{CAPTION_MAX}</span>
+            <span style={{ fontSize: 11, color: T.label3, fontVariantNumeric: "tabular-nums" }}>{caption.length}/{CAPTION_MAX}</span>
             {captionDirty && (
               <div style={{ display: "flex", gap: 6 }}>
-                <button disabled={busy} onClick={() => setDraftCaption(null)} style={{ ...bGray, padding: "6px 11px", fontSize: "0.75rem" }}>Cancel</button>
+                <button disabled={busy} onClick={() => setDraftCaption(null)} style={{ ...bGray, minHeight: 44, padding: "6px 14px", fontSize: 13 }}>Cancel</button>
                 <button disabled={busy}
                         onClick={() => run(() => editCaption(post.id, draftCaption).then((r) => { if (r.ok) setDraftCaption(null); return r; }), "Caption saved.")}
-                        style={{ ...bBlue, padding: "6px 11px", fontSize: "0.75rem" }}>Save caption</button>
+                        style={{ ...bBlue, ...sg.tinted, minHeight: 44, padding: "6px 14px", fontSize: 13 }}>Save caption</button>
               </div>
             )}
           </div>
@@ -315,7 +316,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
           )}
 
           {/* ── Platforms ── */}
-          <div style={{ fontSize: 10, letterSpacing: ".14em", textTransform: "uppercase", color: GRAY, fontWeight: 700, margin: "14px 0 6px" }}>
+          <div style={{ ...sg.groupLabel, margin: "16px 0 8px" }}>
             Going to
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -324,7 +325,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
               return (
                 <button key={p.key} disabled={busy}
                         onClick={() => run(forAll((x) => setPlatforms(x.id, { ...x.platforms, [p.key]: !on })))}
-                        style={{ ...(on ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.74rem" }}>
+                        style={{ ...(on ? tabOn : tabOff), minHeight: 44, padding: "6px 14px", fontSize: 13 }}>
                   {p.label}
                 </button>
               );
@@ -332,7 +333,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
           </div>
 
           {/* ── Schedule ── */}
-          <div style={{ fontSize: 10, letterSpacing: ".14em", textTransform: "uppercase", color: GRAY, fontWeight: 700, margin: "14px 0 6px" }}>
+          <div style={{ ...sg.groupLabel, margin: "16px 0 8px" }}>
             Scheduled for
           </div>
           {/* ── WRITES ON COMMIT, NOT ON KEYSTROKE ────────────────────────
@@ -356,7 +357,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
               if (ms === Number(post.scheduledAt)) return;   // nothing changed
               run(forAll((x) => reschedulePost(x.id, ms)), "Rescheduled.");
             }}
-            style={{ ...inputStyle, fontSize: "0.82rem", colorScheme: "dark" }}
+            style={{ ...inputStyle, ...sg.field, minHeight: 46, maxWidth: "100%", boxSizing: "border-box", fontSize: 14, fontVariantNumeric: "tabular-nums", colorScheme: "dark" }}
           />
           <div style={{ fontSize: 10.5, color: GRAY, marginTop: 4 }}>
             South African time. An approved post with no date goes out on the next run.
@@ -366,7 +367,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
           {/* ── What each platform did ── */}
           {post.results && Object.keys(post.results).length > 0 && (
             <>
-              <div style={{ fontSize: 10, letterSpacing: ".14em", textTransform: "uppercase", color: GRAY, fontWeight: 700, margin: "14px 0 6px" }}>
+              <div style={{ ...sg.groupLabel, margin: "16px 0 8px" }}>
                 Send results
               </div>
               {PLATFORM_KEYS.filter((k) => post.results[k]).map((k) => {
@@ -394,12 +395,12 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                           <button disabled={busy}
                                   onClick={() => run(() => resolveSending(post.id, k, true), "Marked as posted — it will not be sent again.")}
-                                  style={{ ...bGreen, padding: "6px 11px", fontSize: "0.75rem" }}>
+                                  style={{ ...bGreen, ...sg.ok, minHeight: 44, padding: "6px 14px", fontSize: 13 }}>
                             Yes, it posted
                           </button>
                           <button disabled={busy}
                                   onClick={() => run(() => resolveSending(post.id, k, false), "Marked as not posted — it can be tried again.")}
-                                  style={{ ...bGray, padding: "6px 11px", fontSize: "0.75rem" }}>
+                                  style={{ ...bGray, minHeight: 44, padding: "6px 14px", fontSize: 13 }}>
                             No, it didn't
                           </button>
                         </div>
@@ -416,13 +417,13 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
             {post.status === "draft" && (
               <button disabled={busy || !!notReady}
                       onClick={() => run(forAll((x) => approvePost(x.id)), "Approved — it goes out on its scheduled run.")}
-                      style={{ ...bGreen, opacity: notReady ? 0.45 : 1, cursor: notReady ? "not-allowed" : "pointer" }}>
+                      style={{ ...bGreen, ...sg.primary, minHeight: 46, padding: "10px 22px", opacity: notReady ? 0.45 : 1, cursor: notReady ? "not-allowed" : "pointer" }}>
                 Approve
               </button>
             )}
             {post.status === "approved" && (
               <button disabled={busy} onClick={() => run(forAll((x) => unapprovePost(x.id)), "Back in the queue — it will not be posted.")}
-                      style={bGray}>
+                      style={{ ...bGray, minHeight: 46 }}>
                 Un-approve
               </button>
             )}
@@ -434,18 +435,18 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
             {post.status === "approved" && (
               <button disabled={busy}
                       onClick={() => run(forAll((x) => postNow(x.id)), "Going out on the next tick — within about two minutes.")}
-                      style={bGreen}>
+                      style={{ ...bGreen, ...sg.primary, minHeight: 46, padding: "10px 22px" }}>
                 Post now
               </button>
             )}
             {post.status === "failed" && (
               <button disabled={busy} onClick={() => run(forAll((x) => (x.status === "failed" ? retryPost(x.id, x) : { ok: true })), "Back in the queue. Anything already posted stays posted.")}
-                      style={bBlue}>
+                      style={{ ...bBlue, ...sg.tinted, minHeight: 46 }}>
                 Put back in the queue
               </button>
             )}
             {post.status !== "discarded" && post.status !== "posted" && (
-              <button disabled={busy} onClick={() => run(forAll((x) => discardPost(x.id)), "Discarded.")} style={bRed}>
+              <button disabled={busy} onClick={() => run(forAll((x) => discardPost(x.id)), "Discarded.")} style={{ ...bRed, ...sg.danger, minHeight: 46, marginLeft: "auto" }}>
                 Throw away
               </button>
             )}
@@ -466,7 +467,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
               the fact. ── */}
           {enabledPlatforms(post).includes("tiktok") && (
             <div style={{ marginTop: 12, fontSize: 11, color: GRAY, lineHeight: 1.5 }}>
-              <strong style={{ color: "#dfe7ff" }}>TikTok title:</strong> {captionFor(post, "tiktok").title || "—"}
+              <strong style={{ color: "#F0F2F7" }}>TikTok title:</strong> {captionFor(post, "tiktok").title || "—"}
             </div>
           )}
           <div style={{ fontSize: 10.5, color: GRAY, marginTop: 10 }}>
@@ -532,7 +533,7 @@ function Queue({ notice, onNotice }) {
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
         {QUEUE_FILTERS.map(({ key, label }) => (
           <button key={key} onClick={() => setFilter(key)}
-                  style={{ ...(filter === key ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.74rem" }}>
+                  style={{ ...(filter === key ? tabOn : tabOff), flex: "1 1 96px", minHeight: 44, padding: "6px 14px", fontSize: 13 }}>
             {label}
           </button>
         ))}
@@ -544,17 +545,17 @@ function Queue({ notice, onNotice }) {
         </div>
       )}
       {error && (
-        <div style={{ fontSize: 12, color: RED, fontWeight: 700, padding: "12px 2px", lineHeight: 1.5 }}>
+        <div style={{ ...sg.danger, borderRadius: R.md, fontSize: 13, padding: "11px 13px", lineHeight: 1.5, marginBottom: 10, overflowWrap: "anywhere" }}>
           Couldn't load the queue: {error}
-          <div style={{ color: GRAY, fontWeight: 400, marginTop: 6 }}>
+          <div style={{ color: T.label2, fontWeight: 400, marginTop: 6 }}>
             If this says permission denied, the /social_posts console rule has not been
             pasted yet — run <code>node scripts/social/print-social-rules.mjs</code>.
           </div>
         </div>
       )}
-      {!error && posts === null && <div style={{ fontSize: 12, color: GRAY, padding: "12px 2px" }}>Loading…</div>}
+      {!error && posts === null && <div style={{ ...sg.card, fontSize: 13, color: T.label2, padding: "15px 17px" }}>Loading…</div>}
       {!error && posts && posts.length === 0 && (
-        <div style={{ fontSize: 12.5, color: GRAY, padding: "18px 2px", lineHeight: 1.6 }}>
+        <div style={{ ...sg.card, fontSize: 14, color: T.label2, padding: "27px 19px", textAlign: "center", lineHeight: 1.6 }}>
           Nothing here.{filter === "sample" ? " Lookbook samples appear here once they are made." : ""}{filter === "draft" ? " Generate some posts and they'll queue up for you." : ""}
         </div>
       )}
@@ -588,24 +589,24 @@ export default function SocialView({ products = [], onExit }) {
   }, []);
 
   return (
-    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
+    <div className="sg-screen" style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
-        <div onClick={onExit}
-             style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-          <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Switch View</span>
+        <div onClick={onExit} className="sg-press"
+             style={{ ...sg.quiet, borderRadius: R.pill, padding: "0 13px", minHeight: 44, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+          <span style={{ fontSize: 13, color: T.label }}>← Switch View</span>
         </div>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", letterSpacing: "0.5px" }}>Viewing as:</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#4A7FFF", letterSpacing: "0.5px" }}>SOCIAL</div>
+          <div style={{ fontSize: 11, color: T.label2, letterSpacing: "0.04em" }}>Viewing as:</div>
+          <div style={{ fontSize: 17, fontWeight: 800, color: T.accentText, letterSpacing: "0.04em" }}>SOCIAL</div>
         </div>
         <div style={{ width: 92 }} />
       </div>
 
-      <div style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "10px 14px 12px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+      <div className="sg-blur" style={{ ...sg.bar, position: "sticky", top: 0, zIndex: 20, padding: "10px 14px 12px" }}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {TABS.map(({ key, label }) => (
             <button key={key} onClick={() => setTab(key)}
-                    style={{ ...(tab === key ? tabOn : tabOff), padding: "7px 14px", fontSize: "0.78rem" }}>
+                    style={{ ...(tab === key ? tabOn : tabOff), flex: "1 1 96px", minHeight: 44, padding: "7px 12px", fontSize: 13 }}>
               {label}
             </button>
           ))}

@@ -4,10 +4,11 @@
 // same everywhere: red, bold, at the top, with how long it has been waiting.
 import { useEffect, useState } from "react";
 import { webWaiting } from "../../utils/onlineOrders";
+import { T, R } from "../../theme/tokens";
 
 export const WEB_RED = "#FF453A";
-const AMBER = "#E8A54A";
-const LEVEL_COLOUR = { fresh: "#fff", late: AMBER, overdue: "#fff" };
+const AMBER = T.amber;
+const LEVEL_COLOUR = { fresh: "#fff", late: T.amberText, overdue: "#fff" };
 
 /** Re-renders every half minute so "waiting 12 min" stays true without any read. */
 export function useNowTick(everyMs = 30000) {
@@ -22,8 +23,8 @@ export function WebWaitChip({ since, now }) {
   if (!w) return null;
   return (
     <span data-testid="web-wait" data-level={w.level}
-          style={{ display: "inline-block", fontWeight: 800, fontSize: 12, borderRadius: 999, padding: "2px 9px", whiteSpace: "nowrap",
-                   background: w.level === "overdue" ? WEB_RED : w.level === "late" ? "rgba(232,165,74,.18)" : "rgba(255,255,255,.1)",
+          style={{ display: "inline-block", fontWeight: 800, fontSize: 12, lineHeight: "18px", borderRadius: R.pill, padding: "2px 10px", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums",
+                   background: w.level === "overdue" ? WEB_RED : w.level === "late" ? T.amberSoft : T.fill,
                    color: LEVEL_COLOUR[w.level], border: w.level === "late" ? `1px solid ${AMBER}` : "1px solid transparent" }}>
       {w.text}
     </span>
@@ -61,8 +62,8 @@ export function WebOrderBanner({ since, orderNumber = null, code = null, childre
   const headline = code || (orderNumber != null ? `#${orderNumber}` : null);
   return (
     <div role="status" aria-label={`Website order ${headline || ""}`.trim()} data-testid="web-order-banner"
-         style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "0 0 8px", padding: "8px 12px", borderRadius: 10,
-                  background: "rgba(255,69,58,.16)", border: `2px solid ${WEB_RED}`, color: "#fff" }}>
+         style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "0 0 8px", padding: "8px 12px", borderRadius: R.sm,
+                  background: T.redSoft, border: `2px solid ${WEB_RED}`, color: "#fff" }}>
       <WebOrderCode code={headline} />
       <WebWaitChip since={since} now={now} />
       {children}

@@ -34,6 +34,8 @@ import { isSuperAdmin as isSuperAdminEmail } from "../config/superAdmins";
 import { revokeBeforeSignOut } from "../push/registerPush";
 import { effectiveStoreIds } from "../utils/stores";
 import Login from "./Login";
+import { T } from "../theme/tokens";
+import { Spinner } from "../theme/ui";
 import { packerRedirectUrl } from "../utils/packerRedirect";
 import EnrolmentGate from "../device/EnrolmentGate";
 import {
@@ -74,9 +76,11 @@ const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 
 function LoadingScreen({ label = "Loading…" }) {
   return (
-    <div style={{ minHeight:"100vh", background:"#000",
-                  display:"flex", alignItems:"center", justifyContent:"center",
-                  color:"#555", fontFamily:FONT, fontSize:14 }}>
+    <div className="sg-screen"
+         style={{ minHeight:"100vh", background:"transparent",
+                  display:"flex", alignItems:"center", justifyContent:"center", gap:10,
+                  color:T.label2, fontFamily:FONT, fontSize:14, fontWeight:600 }}>
+      <Spinner size={20} style={{ color:T.accentText }} />
       {label}
     </div>
   );
@@ -317,7 +321,7 @@ export default function AuthGate({ children, renderTv }) {
   const toPos = permSaved ? null : packerRedirectUrl(permRecord, isSuperAdmin);
   if (toPos) {
     if (typeof window !== "undefined") window.location.replace(toPos);
-    return <div style={{ padding: 24, fontSize: 18 }}>Opening the POS for website orders… <a href={toPos}>Tap here if it doesn't open.</a></div>;
+    return <div style={{ padding: 24, fontSize: 18, color: T.label }}>Opening the POS for website orders… <a href={toPos} style={{ color: T.accentText }}>Tap here if it doesn't open.</a></div>;
   }
   const permissions   = Array.isArray(permRecord?.permissions) ? permRecord.permissions : [];
   // Fail closed for scoped users on a read error (super-admin still bypasses).

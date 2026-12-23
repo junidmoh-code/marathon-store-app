@@ -19,6 +19,7 @@ import {
 } from "./quarantine";
 import { isUpdateBusy } from "../update/updateChecker";
 import { deviceGatesOn } from "./deviceGatesSwitch";
+import { T, R, FONT_SG } from "../theme/tokens";
 
 const CHECK_EVERY_MS = 1000;
 
@@ -41,21 +42,21 @@ export function QuarantineScreen({ deviceId }) {
       style={{
         position: "fixed", inset: 0, zIndex: 2147483646, background: "#000", color: "#fff",
         display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-        padding: 24, textAlign: "center", fontFamily: "-apple-system, system-ui, sans-serif",
+        padding: 24, textAlign: "center", fontFamily: FONT_SG,
         touchAction: "none", overscrollBehavior: "contain",
       }}
     >
-      <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.2, maxWidth: 480 }}>
+      <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.2, maxWidth: 480, letterSpacing: "-0.02em" }}>
         Show this screen to {OWNER_NAME}
       </div>
-      <div style={{ fontSize: 17, color: "#d1d1d6", marginTop: 16, maxWidth: 440, lineHeight: 1.45 }}>
+      <div style={{ fontSize: 17, color: T.label2, marginTop: 16, maxWidth: 440, lineHeight: 1.45 }}>
         {OWNER_NAME} needs to look at this phone. Please bring it to {OWNER_NAME} as soon as you can.
         The app is paused on this device only. Nothing you were doing has been lost.
       </div>
-      <div style={{ marginTop: 28, fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.8 }}>
+      <div style={{ marginTop: 32, fontSize: 12, fontWeight: 700, color: T.label3, textTransform: "uppercase", letterSpacing: 0.8 }}>
         Device
       </div>
-      <div style={{ marginTop: 6, fontSize: 15, fontFamily: "ui-monospace, Menlo, monospace", color: "#ffd60a", wordBreak: "break-all", maxWidth: 440 }}>
+      <div style={{ marginTop: 8, padding: "12px 16px", background: T.fill2, borderRadius: R.sm, fontSize: 15, fontFamily: "ui-monospace, Menlo, monospace", color: T.amberText, wordBreak: "break-all", maxWidth: 440 }}>
         {deviceId}
       </div>
     </div>

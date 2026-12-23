@@ -26,6 +26,7 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { isMergedAway } from "../../utils/mergedProducts";
 import { FONT, CARD, BORDER, GRAY, RED, AMBER, BLUE_L, bGhost, bGray, input } from "./ui";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 import { labelFor } from "./locations";
 import { sizeLabelOf } from "./hubCountCore";
 import { locationsHolding, labelTokenSet, mergeTokenCandidates, exactCandidateRow, padCandidateRows } from "./hubCleanupCore";
@@ -56,11 +57,11 @@ const PAGE = 40;
 const PLAN_ERROR = "error";
 
 function Photo({ product, size = 88 }) {
-  const empty = <div style={{ width: size, height: size, borderRadius: 14, background: "rgba(120,150,255,.08)",
+  const empty = <div style={{ width: size, height: size, borderRadius: 14, background: T.elev3, flexShrink: 0,
                                  display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30 }}>👟</div>;
   return <PrimaryPhoto product={product} fallback={empty}
-                       style={{ width: size, height: size, objectFit: "cover", borderRadius: 14,
-                                border: "1px solid rgba(255,255,255,.12)" }} />;
+                       style={{ width: size, height: size, objectFit: "cover", borderRadius: 14, background: T.elev3, flexShrink: 0,
+                                border: `1px solid ${T.cardRim}` }} />;
 }
 
 // Every stock cell of one product — the operator must SEE what they are joining.
@@ -70,8 +71,8 @@ function CellList({ product, allStock, registry }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {locs.map(({ loc, qty, sizes }) => (
-        <div key={loc} style={{ background: "rgba(255,255,255,.03)", border: BORDER, borderRadius: 10, padding: "7px 9px" }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: qty < 0 ? "#FFC9C9" : "#CFE0FF" }}>
+        <div key={loc} style={{ ...sg.well, padding: "8px 10px" }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: qty < 0 ? T.redText : T.label, fontVariantNumeric: "tabular-nums" }}>
             {labelFor(loc, registry)} · {qty}
           </div>
           <div style={{ fontSize: 11, color: GRAY, marginTop: 2, lineHeight: 1.5 }}>
@@ -92,7 +93,7 @@ function TargetRow({ product, identityMap, allStock, registry, onPick }) {
   const { codes, aliases } = identityFor(product, identityMap);
   const locs = locationsHolding(product.id, allStock || {});
   return (
-    <div style={{ background: CARD, border: BORDER, borderRadius: 12, padding: 10 }}>
+    <div style={{ ...sg.card, borderRadius: R.md, padding: 12 }}>
       <button type="button" onClick={onPick}
         style={{ display: "flex", alignItems: "flex-start", gap: 11, padding: 0, width: "100%",
                  textAlign: "left", cursor: "pointer", background: "transparent", border: "none", color: "inherit" }}>
@@ -105,9 +106,9 @@ function TargetRow({ product, identityMap, allStock, registry, onPick }) {
               : locs.map(({ loc, qty }) => (
                   <span key={loc} style={{ fontSize: 11.5, fontWeight: 800, padding: "4px 8px", borderRadius: 8,
                                            fontVariantNumeric: "tabular-nums",
-                                           background: qty < 0 ? "rgba(248,113,113,.12)" : "rgba(74,127,255,.12)",
-                                           border: qty < 0 ? "1px solid rgba(248,113,113,.4)" : "1px solid rgba(74,127,255,.32)",
-                                           color: qty < 0 ? "#FFC9C9" : "#CFE0FF" }}>
+                                           background: qty < 0 ? T.redSoft : T.fill2,
+                                           border: qty < 0 ? "1px solid rgba(255,69,58,.45)" : `1px solid ${T.separator}`,
+                                           color: qty < 0 ? T.redText : T.label }}>
                     {labelFor(loc, registry)} · {qty}
                   </span>
                 ))}
@@ -138,14 +139,14 @@ function OutcomePlan({ plan, planFailed, loser, survivor, allStock, registry }) 
   if (!allStock) return null;
   if (plan === null) {
     return (
-      <div style={{ marginTop: 14, fontSize: 13, color: AMBER }}>
+      <div style={{ marginTop: 14, fontSize: 13, color: T.amberText }}>
         Checking what has already been counted at each location…
       </div>
     );
   }
   if (plan === PLAN_ERROR) {
     return (
-      <div style={{ marginTop: 14, fontSize: 13, color: RED, lineHeight: 1.55 }}>
+      <div style={{ ...sg.danger, borderRadius: R.sm, padding: 12, fontWeight: 500, marginTop: 14, fontSize: 13, lineHeight: 1.55 }}>
         The outcome could not be worked out — the count records
         {planFailed.length ? ` at ${planFailed.map((l) => labelFor(l, registry)).join(", ")}` : ""} could not be read.
         Nothing has been changed and this merge cannot go ahead until they can be. Close this and try again.
@@ -163,7 +164,7 @@ function OutcomePlan({ plan, planFailed, loser, survivor, allStock, registry }) 
   };
   return (
     <div style={{ marginTop: 16 }}>
-      <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>WHAT WILL HAPPEN</div>
+      <div style={{ ...sg.groupLabel, marginBottom: 8 }}>WHAT WILL HAPPEN</div>
       {plan.length === 0 ? (
         <div style={{ fontSize: 13, color: GRAY }}>
           {rowLabel(loser)} holds no stock anywhere. Nothing moves and nothing is removed — the record simply becomes a
@@ -176,11 +177,11 @@ function OutcomePlan({ plan, planFailed, loser, survivor, allStock, registry }) 
             const before = survivorAt(row.loc);
             const after = before + row.transferQty;
             return (
-              <div key={row.loc} style={{ background: "rgba(255,255,255,.03)", border: BORDER, borderRadius: 12, padding: "10px 12px" }}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: "#CFE0FF" }}>{label}</div>
+              <div key={row.loc} style={{ ...sg.card, borderRadius: R.md, padding: "12px 14px" }}>
+                <div style={{ fontSize: 14, fontWeight: 800, color: T.label }}>{label}</div>
                 {outcomeLines(row, label).map((line) => (
                   <div key={line.kind} style={{ fontSize: 13, marginTop: 5, lineHeight: 1.5,
-                                                color: line.kind === "remove" ? "#FFC9C9" : "#B7F0CC" }}>
+                                                color: line.kind === "remove" ? T.redText : T.greenText }}>
                     {line.kind === "remove" ? "✕ " : "→ "}{line.text}
                   </div>
                 ))}
@@ -444,38 +445,38 @@ export default function MergeProducts({
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 80, background: "#05070C", overflowY: "auto", fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <div className="sg-screen" style={{ position: "fixed", inset: 0, zIndex: 80, background: T.elev1, overflowY: "auto", fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div style={{ maxWidth: 620, margin: "0 auto", padding: "14px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0 14px" }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: BLUE_L }}>Merge products</div>
-          <button type="button" onClick={onClose} style={{ ...bGhost, padding: "10px 18px", fontSize: 14 }}>✕ Close</button>
+          <div style={{ ...TYPE.title2, fontWeight: 800, color: T.label }}>Merge products</div>
+          <button type="button" onClick={onClose} style={{ ...bGhost, ...sg.quiet, borderRadius: R.pill, minHeight: 44, padding: "0 18px", fontSize: 14 }}>✕ Close</button>
         </div>
 
         {done ? (
           <div style={{ textAlign: "center", padding: "40px 10px" }}>
             <div style={{ fontSize: 34, marginBottom: 12 }}>✅</div>
             <div style={{ fontSize: 18, fontWeight: 800 }}>Merged.</div>
-            <div style={{ fontSize: 13.5, color: GRAY, marginTop: 8, lineHeight: 1.6 }}>
+            <div style={{ fontSize: 13.5, color: T.label2, marginTop: 8, lineHeight: 1.6 }}>
               {done.moved?.length || 0} stock cell{(done.moved?.length || 0) === 1 ? "" : "s"} joined ·{" "}
               {done.removed?.length || 0} already counted and removed ·{" "}
               {done.barcodesRepointed?.length || 0} barcode{(done.barcodesRepointed?.length || 0) === 1 ? "" : "s"} repointed
               {done.duplicateRowClosed ? " · duplicate flag closed" : ""}
             </div>
             <button type="button" onClick={onMerged}
-              style={{ ...bGray, marginTop: 22, minHeight: 52, padding: "0 26px", fontSize: 15 }}>Done</button>
+              style={{ ...bGray, ...sg.primary, borderRadius: R.md, marginTop: 22, minHeight: 52, padding: "0 32px", fontSize: 16 }}>Done</button>
           </div>
         ) : !survivor ? (
           // ── SCREEN 1: choose the target ────────────────────────────────────
           <>
-            <div style={{ background: CARD, border: BORDER, borderRadius: 14, padding: 13, display: "flex", gap: 12, alignItems: "center", marginBottom: 18 }}>
+            <div style={{ ...sg.card, padding: 14, display: "flex", gap: 12, alignItems: "center", marginBottom: 24 }}>
               <Photo product={loser} size={60} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 12, color: GRAY }}>Merging away</div>
+                <div style={{ ...sg.groupLabel, fontSize: 11, marginBottom: 4 }}>Merging away</div>
                 <div style={{ fontSize: 15.5, fontWeight: 800 }}>{loser ? rowLabel(loser) : ""}</div>
               </div>
             </div>
 
-            <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 10 }}>WHICH PRODUCT IS IT REALLY?</div>
+            <div style={{ ...TYPE.headline, fontWeight: 800, marginBottom: 12 }}>WHICH PRODUCT IS IT REALLY?</div>
 
             {/* THE PRIMARY ACTION — the shared photo-capture label reader, the
                 same component and pipeline the count and register passes use.
@@ -488,7 +489,7 @@ export default function MergeProducts({
                 taps the shoe they recognise. */}
             {suggest && (
               <div style={{ marginTop: 14 }}>
-                <div style={{ fontSize: 12.5, color: suggest.exactCount ? GRAY : AMBER, marginBottom: 8, lineHeight: 1.5 }}>
+                <div style={{ fontSize: 12.5, color: suggest.exactCount ? T.label2 : T.amberText, marginBottom: 8, lineHeight: 1.5 }}>
                   {suggest.exactCount === 1
                     ? "This label found one product — tap it if it's the shoe in your hand. The rows beneath are the closest others."
                     : suggest.exactCount > 1
@@ -498,12 +499,12 @@ export default function MergeProducts({
                         : "Nothing matched this label, and there is nothing else in this catalogue to offer — search by name below."}
                 </div>
                 {suggest.sweepFailed && (
-                  <div style={{ fontSize: 12, color: AMBER, marginBottom: 8, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: T.amberText, marginBottom: 8, lineHeight: 1.5 }}>
                     The label-code index couldn't be reached, so this label's other numbers weren't fully checked.
                   </div>
                 )}
                 {suggest.unloadedIds && suggest.unloadedIds.length > 0 && (
-                  <div style={{ fontSize: 12, color: AMBER, marginBottom: 8, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: T.amberText, marginBottom: 8, lineHeight: 1.5 }}>
                     {suggest.unloadedIds.length} further product{suggest.unloadedIds.length === 1 ? "" : "s"} answer
                     {suggest.unloadedIds.length === 1 ? "s" : ""} to this label but couldn't be loaded — reload before trusting this list.
                   </div>
@@ -518,7 +519,7 @@ export default function MergeProducts({
                 </div>
                 {!showAll && (
                   <button type="button" onClick={() => setShowAll(true)}
-                    style={{ ...bGhost, width: "100%", minHeight: 48, marginTop: 10, fontSize: 13.5 }}>
+                    style={{ ...bGhost, ...sg.quiet, borderRadius: R.md, width: "100%", minHeight: 48, marginTop: 10, fontSize: 13.5 }}>
                     It's not one of these — show me everything
                   </button>
                 )}
@@ -529,14 +530,14 @@ export default function MergeProducts({
                     .map((p) => ({ product: p, code: p.styleCodeNormalised || null, field: null, reasons: ["everything else in the catalogue"] }));
                   return (
                     <div style={{ marginTop: 12 }}>
-                      <div style={{ fontSize: 12.5, color: GRAY, marginBottom: 8 }}>Everything else — {rest.length} product{rest.length === 1 ? "" : "s"}. Narrow it with the name search below.</div>
+                      <div style={{ fontSize: 12.5, color: T.label2, marginBottom: 8 }}>Everything else — {rest.length} product{rest.length === 1 ? "" : "s"}. Narrow it with the name search below.</div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         <CandidateCards suggestions={rest} limit={allLimit} photoSize={72} cta="TAP"
                                         disabled={busy} onPick={(p) => { setSurvivor(p); setError(""); }} />
                       </div>
                       {rest.length > allLimit && (
                         <button type="button" onClick={() => setAllLimit((n) => n + 40)}
-                          style={{ ...bGhost, width: "100%", minHeight: 44, marginTop: 8, fontSize: 13 }}>Show more</button>
+                          style={{ ...bGhost, ...sg.quiet, borderRadius: R.md, width: "100%", minHeight: 44, marginTop: 8, fontSize: 13 }}>Show more</button>
                       )}
                     </div>
                   );
@@ -547,14 +548,14 @@ export default function MergeProducts({
             {/* THE FALLBACK — name search, below the suggestions, unchanged. */}
             <div style={{ marginTop: 18 }}>
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="…or search by name"
-                     style={{ ...input, width: "100%", boxSizing: "border-box", minHeight: 52, fontSize: 15 }} />
+                     style={{ ...input, ...sg.field, borderRadius: 14, width: "100%", boxSizing: "border-box", minHeight: 52, fontSize: 15 }} />
             </div>
-            {error && <div style={{ color: RED, fontSize: 13, marginTop: 10 }}>{error}</div>}
+            {error && <div style={{ color: T.redText, fontSize: 13, marginTop: 10 }}>{error}</div>}
             {/* EVERY MATCH — photo, name, code, and every location with its
                 quantity, so a twin is identifiable without opening it. The
                 list is uncapped; the window below is paged and says how many
                 more there are. */}
-            <div style={{ fontSize: 12.5, color: GRAY, margin: "12px 0 8px" }}>
+            <div style={{ fontSize: 12.5, color: T.label2, margin: "12px 0 8px", fontVariantNumeric: "tabular-nums" }}>
               {candidates.length === 0
                 ? (pool.length === 0
                     ? "There is nothing else in this catalogue to merge into."
@@ -570,7 +571,7 @@ export default function MergeProducts({
             </div>
             {candidates.length > limit && (
               <button type="button" onClick={() => setLimit((n) => n + PAGE)}
-                style={{ ...bGhost, width: "100%", minHeight: 48, marginTop: 10, fontSize: 13.5 }}>
+                style={{ ...bGhost, ...sg.quiet, borderRadius: R.md, width: "100%", minHeight: 48, marginTop: 10, fontSize: 13.5 }}>
                 Show {Math.min(PAGE, candidates.length - limit)} more — {candidates.length - limit} still below
               </button>
             )}
@@ -579,23 +580,23 @@ export default function MergeProducts({
                 sticker on a box. It never read tongue labels and no longer
                 pretends to. */}
             <button type="button" onClick={() => setCameraOpen(true)}
-              style={{ ...bGhost, width: "100%", minHeight: 46, marginTop: 18, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+              style={{ ...bGhost, ...sg.quiet, borderRadius: R.md, width: "100%", minHeight: 46, marginTop: 18, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
               ⌗ Scan a shop barcode sticker instead
             </button>
           </>
         ) : (
           // ── SCREEN 2: the visual confirm — nothing commits without it ──────
           <>
-            <div style={{ fontSize: 13, color: GRAY, lineHeight: 1.55, marginBottom: 14 }}>
+            <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.55, marginBottom: 16 }}>
               Stock never moves between locations. The left product{" "}
-              <strong style={{ color: "#FFC9C9" }}>disappears</strong> from search and every list; its barcodes will
+              <strong style={{ color: T.redText }}>disappears</strong> from search and every list; its barcodes will
               scan to the survivor. What happens to its quantity at each location is worked out below — from what
               has already been counted — and is not a choice.
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              {[{ p: loser, role: "GOES AWAY", color: RED, border: "rgba(248,113,113,.4)" },
-                { p: survivor, role: "SURVIVES", color: "#4ADE80", border: "rgba(74,222,128,.4)" }].map(({ p, role, color, border }) => (
-                <div key={p.id} style={{ background: CARD, border: `1px solid ${border}`, borderRadius: 16, padding: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10 }}>
+              {[{ p: loser, role: "GOES AWAY", color: T.redText, border: "rgba(255,69,58,.55)" },
+                { p: survivor, role: "SURVIVES", color: T.greenText, border: "rgba(48,209,88,.55)" }].map(({ p, role, color, border }) => (
+                <div key={p.id} style={{ background: T.card, border: `1px solid ${border}`, borderRadius: R.md, padding: 12 }}>
                   <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: ".08em", color, marginBottom: 8 }}>{role}</div>
                   <Photo product={p} size={88} />
                   <div style={{ fontSize: 14.5, fontWeight: 800, margin: "8px 0 2px", lineHeight: 1.3 }}>{rowLabel(p)}</div>
@@ -616,23 +617,23 @@ export default function MergeProducts({
 
             <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
               <button type="button" onClick={swap} disabled={busy}
-                style={{ ...bGray, flex: 1, minHeight: 50, fontSize: 14 }}>⇄ Swap direction</button>
+                style={{ ...bGray, ...sg.quiet, borderRadius: R.md, flex: 1, minHeight: 50, fontSize: 14 }}>⇄ Swap direction</button>
               <button type="button" onClick={() => { setSurvivor(null); setError(""); }} disabled={busy}
-                style={{ ...bGhost, flex: 1, minHeight: 50, fontSize: 14 }}>Choose another</button>
+                style={{ ...bGhost, ...sg.quiet, borderRadius: R.md, flex: 1, minHeight: 50, fontSize: 14 }}>Choose another</button>
             </div>
 
-            {error && <div style={{ color: RED, fontSize: 13, marginTop: 12, lineHeight: 1.5 }}>{error}</div>}
+            {error && <div style={{ color: T.redText, fontSize: 13, marginTop: 12, lineHeight: 1.5 }}>{error}</div>}
             {!allStock && (
-              <div style={{ color: AMBER, fontSize: 12.5, marginTop: 12 }}>
+              <div style={{ color: T.amberText, fontSize: 12.5, marginTop: 12 }}>
                 Loading the full stock picture…{onEnsureStock ? "" : " (unavailable)"}
               </div>
             )}
 
             <button type="button" disabled={busy || !allStock || plan === null || plan === PLAN_ERROR} onClick={commit}
-              style={{ width: "100%", minHeight: 66, borderRadius: 15, fontSize: 18, fontWeight: 900, fontFamily: FONT,
+              style={{ width: "100%", minHeight: 66, borderRadius: R.md, fontSize: 18, fontWeight: 900, fontFamily: FONT,
                        cursor: busy || !allStock || plan === null || plan === PLAN_ERROR ? "not-allowed" : "pointer", marginTop: 16,
                        opacity: busy || !allStock || plan === null || plan === PLAN_ERROR ? 0.5 : 1,
-                       background: "rgba(248,113,113,.16)", border: "2px solid rgba(248,113,113,.55)", color: "#FFC9C9" }}>
+                       background: T.redSoft, border: "2px solid rgba(255,69,58,.6)", color: T.redText }}>
               {busy ? "Merging…" : plan === PLAN_ERROR ? "Can\u2019t merge — the outcome is unknown" : plan === null ? "Working out what happens…" : "MERGE — one product remains"}
             </button>
             <div style={{ fontSize: 11.5, color: GRAY, marginTop: 10, lineHeight: 1.5 }}>

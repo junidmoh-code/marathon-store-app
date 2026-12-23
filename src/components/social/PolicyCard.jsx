@@ -20,6 +20,7 @@ import { GRAY, GREEN, RED, BLUE_L, GLASS, bBlue, bGray, bRed, input as inputStyl
 import { loadSocialPolicy, saveSocialPolicy, DEFAULT_POLICY_TIMES } from "./socialStore";
 import { STORY_ALSO_POSTS_TO_FEED, REEL_ALSO_POSTS_TO_STORY } from "./socialCore";
 import { asList } from "../../utils/rtdbList";
+import { T, R, sg } from "../../theme/tokens";
 
 // A safety ceiling, not a design opinion. socialDailyAutopilot generates
 // sequentially and each Gemini call can take up to three minutes — the UI
@@ -88,8 +89,7 @@ const SECTIONS = [
 ];
 
 const SECTION_TITLE = {
-  fontSize: 10, letterSpacing: ".14em", textTransform: "uppercase",
-  color: GRAY, fontWeight: 700, margin: "18px 0 7px",
+  ...sg.groupLabel, color: T.label2, margin: "22px 0 8px",
 };
 
 /** "08:00" -> "8:00 AM". Falls back to the raw string rather than throwing on
@@ -201,7 +201,7 @@ export default function PolicyCard({ onNotice, notice }) {
 
   return (
     <div style={{ padding: "12px 14px 40px" }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6 }}>
+      <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.6 }}>
         This is what runs on its own, every morning at 06:00 SAST — no approval needed, the same
         automated run this queue already fills up from. Change what it makes and when here.
       </div>
@@ -209,13 +209,13 @@ export default function PolicyCard({ onNotice, notice }) {
       {/* ── Today's timeline ── */}
       <div style={SECTION_TITLE}>Today's timeline</div>
       {timeline.length === 0 ? (
-        <div style={{ fontSize: 12.5, color: GRAY, padding: "6px 2px" }}>Nothing scheduled — add a time below.</div>
+        <div style={{ fontSize: 13, color: T.label2, padding: "6px 2px" }}>Nothing scheduled — add a time below.</div>
       ) : (
-        <div style={{ ...GLASS, padding: "10px 13px", display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ ...GLASS, ...sg.card, padding: "5px 15px", display: "flex", flexDirection: "column" }}>
           {timeline.map((row, i) => (
-            <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}>
-              <span style={{ color: BLUE_L, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{formatTime12h(row.time)}</span>
-              <span style={{ color: "#dfe7ff" }}>{row.label}</span>
+            <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: i < timeline.length - 1 ? `1px solid ${T.separator}` : "none", fontSize: 14 }}>
+              <span style={{ color: T.label, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{formatTime12h(row.time)}</span>
+              <span style={{ color: T.label2, textAlign: "right" }}>{row.label}</span>
             </div>
           ))}
         </div>
@@ -226,7 +226,7 @@ export default function PolicyCard({ onNotice, notice }) {
         return (
           <React.Fragment key={s.key}>
             <div style={SECTION_TITLE}>{s.label} — {list.length} a day</div>
-            <div style={{ fontSize: 11.5, color: GRAY, marginBottom: 8 }}>{s.hint}</div>
+            <div style={{ fontSize: 12, color: T.label3, marginBottom: 10, lineHeight: 1.45 }}>{s.hint}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
               {list.map((t, i) => (
                 <div key={i} style={{ display: "flex", gap: 7, alignItems: "center" }}>
@@ -235,10 +235,10 @@ export default function PolicyCard({ onNotice, notice }) {
                     value={t}
                     disabled={busy}
                     onChange={(e) => changeTime(s.key, i, e.target.value)}
-                    style={{ ...inputStyle, colorScheme: "dark", flex: "0 0 140px" }}
+                    style={{ ...inputStyle, ...sg.field, minHeight: 46, boxSizing: "border-box", fontVariantNumeric: "tabular-nums", colorScheme: "dark", flex: "0 0 140px" }}
                   />
                   <button disabled={busy} onClick={() => removeTime(s.key, i)}
-                          style={{ ...bRed, padding: "8px 12px", fontSize: "0.78rem" }}>
+                          style={{ ...bRed, ...sg.danger, minHeight: 46, padding: "8px 14px", fontSize: 13 }}>
                     Remove
                   </button>
                 </div>
@@ -248,7 +248,7 @@ export default function PolicyCard({ onNotice, notice }) {
               )}
             </div>
             <button disabled={busy || list.length >= MAX_PER_FORMAT} onClick={() => addTime(s.key)}
-                    style={{ ...bGray, marginTop: 8, padding: "7px 13px", fontSize: "0.76rem",
+                    style={{ ...bGray, marginTop: 8, minHeight: 44, padding: "7px 15px", fontSize: 13,
                              opacity: list.length >= MAX_PER_FORMAT ? 0.45 : 1 }}>
               + Add a time
             </button>
@@ -261,10 +261,10 @@ export default function PolicyCard({ onNotice, notice }) {
 
       <div style={{ marginTop: 22, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <button disabled={busy || overTotal} onClick={save}
-                style={{ ...bBlue, padding: "12px 20px", fontSize: "0.9rem", opacity: busy || overTotal ? 0.5 : 1 }}>
+                style={{ ...bBlue, ...sg.primary, minHeight: 50, padding: "12px 32px", fontSize: 15, opacity: busy || overTotal ? 0.5 : 1 }}>
           {busy ? "Saving…" : "Save"}
         </button>
-        <span style={{ fontSize: 12, color: overTotal ? RED : GREEN, fontWeight: 700 }}>
+        <span style={{ fontSize: 14, color: overTotal ? RED : GREEN, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
           {total} post{total === 1 ? "" : "s"} a day
         </span>
       </div>

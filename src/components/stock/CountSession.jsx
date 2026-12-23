@@ -14,6 +14,7 @@ import { useStockCells } from "./useStock";
 import { activeLocations } from "./locations";
 import { Card, Field, LocationPicker, NumberInput, Toast, Empty } from "./widgets";
 import { GRAY, GREEN, AMBER, BLUE_L, BORDER, CARD, bGreen, input } from "./ui";
+import { T, sg } from "../../theme/tokens";
 import { searchProducts } from "../../utils/productSearch";
 import { formatSize } from "../../utils/sizeLabel";
 import { SizeTag } from "../SizeTag";
@@ -23,8 +24,8 @@ import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 function Thumb({ product }) {
   const url = primaryPhotoUrl(product);
   if (url) return <PrimaryPhoto product={product} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }}
-    style={{ width: 34, height: 34, objectFit: "cover", borderRadius: 7, flexShrink: 0 }} />;
-  return <div style={{ width: 34, height: 34, borderRadius: 7, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>👟</div>;
+    style={{ width: 34, height: 34, objectFit: "cover", background: T.elev3, borderRadius: 7, flexShrink: 0 }} />;
+  return <div style={{ width: 34, height: 34, borderRadius: 7, background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>👟</div>;
 }
 
 export default function CountSession({ products, registry, actorRole }) {
@@ -106,11 +107,11 @@ export default function CountSession({ products, registry, actorRole }) {
         <Field label="Location"><LocationPicker registry={registry} value={loc} onChange={setLoc} /></Field>
         <Field label="Product">
           {product ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, background: CARD, border: BORDER, borderRadius: 9, padding: "7px 10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, background: sg.well.background, border: sg.well.border, borderRadius: 14, padding: "8px 10px" }}>
               <Thumb product={product} />
               <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{product.name}</div>
               <button onClick={() => { setProductId(""); setCounts({}); setQ(""); }}
-                style={{ background: "transparent", border: "1px solid rgba(60,110,255,.3)", borderRadius: 8, padding: "5px 10px", color: BLUE_L, fontSize: 11.5, cursor: "pointer" }}>Change</button>
+                style={{ background: sg.quiet.background, border: sg.quiet.border, borderRadius: 999, padding: "10px 14px", color: BLUE_L, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Change</button>
             </div>
           ) : (
             <>
@@ -122,11 +123,11 @@ export default function CountSession({ products, registry, actorRole }) {
                     <div style={{ fontSize: 12, color: GRAY, padding: "6px 2px" }}>No products match “{q.trim()}”.</div>
                   ) : matches.map(p => (
                     <button key={p.id} onClick={() => { setProductId(p.id); setCounts({}); setQ(""); }}
-                      style={{ display: "flex", alignItems: "center", gap: 9, textAlign: "left", background: CARD, border: BORDER, borderRadius: 9, padding: "6px 9px", cursor: "pointer" }}>
+                      style={{ display: "flex", alignItems: "center", gap: 9, textAlign: "left", background: sg.well.background, border: sg.well.border, borderRadius: 12, padding: "8px 10px", minHeight: 48, flexShrink: 0, cursor: "pointer" }}>
                       <Thumb product={p} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 12.5, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
-                        {p.category && <div style={{ fontSize: 10, color: GRAY }}>{p.category}</div>}
+                        {p.category && <div style={{ fontSize: 11, color: GRAY }}>{p.category}</div>}
                       </div>
                     </button>
                   ))}
@@ -141,7 +142,7 @@ export default function CountSession({ products, registry, actorRole }) {
         <Empty>Pick a location and product to start counting. Coverage is per-size — count what you have, leave the rest.</Empty>
       ) : (
         <Card>
-          <div style={{ fontSize: 11, color: GRAY, marginBottom: 8, textTransform: "uppercase", letterSpacing: ".04em" }}>
+          <div style={{ ...sg.groupLabel, fontSize: 11, marginBottom: 12 }}>
             Counted quantity per size
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(78px, 1fr))", gap: 8 }}>
@@ -149,16 +150,16 @@ export default function CountSession({ products, registry, actorRole }) {
               const live = curState(s) === "live";
               return (
                 <div key={s}>
-                  <div style={{ fontSize: 12, color: "#fff", marginBottom: 2, textAlign: "center" }}>
-                    <SizeTag size={s} item={product} /> <span style={{ fontSize: 9, color: live ? GREEN : AMBER }}>{live ? "live" : curState(s)[0]}</span>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: "#fff", marginBottom: 2, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>
+                    <SizeTag size={s} item={product} /> <span style={{ fontSize: 11, fontWeight: 600, color: live ? GREEN : AMBER }}>{live ? "live" : curState(s)[0]}</span>
                   </div>
-                  <div style={{ fontSize: 9, color: GRAY, textAlign: "center", marginBottom: 2 }}>sys {curQty(s)}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: T.label2, textAlign: "center", marginBottom: 4, fontVariantNumeric: "tabular-nums" }}>sys {curQty(s)}</div>
                   <NumberInput value={counts[s] ?? ""} onChange={(v) => setCounts(c => ({ ...c, [s]: v }))} placeholder="count" />
                 </div>
               );
             })}
           </div>
-          <button onClick={commit} disabled={busy} style={{ ...bGreen, width: "100%", marginTop: 14, opacity: busy ? 0.6 : 1 }}>
+          <button onClick={commit} disabled={busy} style={{ ...bGreen, ...sg.primary, width: "100%", minHeight: 48, fontSize: "0.95rem", marginTop: 16, opacity: busy ? 0.6 : 1 }}>
             {busy ? "Committing…" : "Commit counts → live"}
           </button>
           <div style={{ fontSize: 11, color: GRAY, marginTop: 8 }}>

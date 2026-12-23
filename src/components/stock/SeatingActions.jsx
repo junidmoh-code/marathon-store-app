@@ -25,6 +25,7 @@ import { serverNowMs } from "../../utils/serverTime";
 import { SizeFactChip, CHIP_GRID } from "./healthWidgets";
 import ProductTargetEditor from "./ProductTargetEditor";
 import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bGray, bRed, bGreen, bGhost } from "./ui";
+import { T, sg } from "../../theme/tokens";
 
 // `locations` is the CARRIAGE CONTEXT — every location that can hold a cell,
 // in_transit and deactivated ones included, because that is what the engine's
@@ -128,8 +129,8 @@ export default function SeatingActions({ seat, product, label, registry, locatio
   const offToo = alsoOff && canSwitchOff;
   if (!canSwitchOff && !canMove) {
     return (
-      <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.08)" }}>
-        <div style={{ ...GLASS, padding: ".7rem .9rem", border: "1px solid rgba(251,191,36,.45)",
+      <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${T.separator}` }}>
+        <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".7rem .9rem", border: "1px solid rgba(251,191,36,.45)",
           color: AMBER, fontSize: ".82rem" }}>
           These write stock records straight to the database. Moving stock needs the
           Store, Warehouse or Full stock role; switching a shop off needs Full.
@@ -140,11 +141,11 @@ export default function SeatingActions({ seat, product, label, registry, locatio
   }
 
   return (
-    <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.08)" }}>
+    <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${T.separator}` }}>
 
       {/* ── the refusal ── */}
       {blockers && (
-        <div style={{ ...GLASS, padding: ".7rem .9rem", marginBottom: ".7rem",
+        <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".7rem .9rem", marginBottom: ".7rem",
           border: `1px solid ${blockers.negativeOnly ? "rgba(251,191,36,.45)" : "rgba(248,113,113,.45)"}`,
           color: blockers.negativeOnly ? AMBER : RED, fontSize: ".82rem" }}>
           {blockers.negativeOnly
@@ -156,7 +157,7 @@ export default function SeatingActions({ seat, product, label, registry, locatio
       {/* ── move and switch off ── */}
       {confirm === "move" && (
         <div style={{ marginBottom: ".7rem" }}>
-          <div style={{ fontSize: ".82rem", color: "#dfe7ff", marginBottom: 6 }}>
+          <div style={{ fontSize: ".82rem", color: "#F0F2F7", marginBottom: 6 }}>
             {lines.length} {lines.length === 1 ? "size" : "sizes"} out of {label}
           </div>
 
@@ -178,7 +179,7 @@ export default function SeatingActions({ seat, product, label, registry, locatio
                 key={l}
                 onClick={() => setDest(l)}
                 disabled={!!busy}
-                style={{ ...(dest === l ? bGreen : bGhost), padding: "7px 12px", fontSize: ".78rem" }}
+                style={{ ...(dest === l ? bGreen : bGhost), background: dest === l ? T.accentSoft : T.fill2, borderColor: dest === l ? T.accentLine : T.separator, color: dest === l ? T.accentText : T.label, minHeight: 44, padding: "7px 14px", fontSize: ".8rem" }}
               >{labelFor(l, registry)}</button>
             ))}
           </div>
@@ -205,7 +206,7 @@ export default function SeatingActions({ seat, product, label, registry, locatio
               role change on an open screen. */}
           {canSwitchOff ? (
             <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: ".7rem",
-              fontSize: ".8rem", color: "#dfe7ff", cursor: "pointer" }}>
+              fontSize: ".8rem", color: "#F0F2F7", cursor: "pointer", minHeight: 44 }}>
               <input
                 type="checkbox"
                 checked={alsoOff}
@@ -249,9 +250,9 @@ export default function SeatingActions({ seat, product, label, registry, locatio
                   + (r.failed.length ? ` · ${r.failed.length} failed: ${r.failed.join(" · ")}` : "")
                   + (offToo ? (r.switchedOff ? ` · ${label} switched off.` : ` · ${label} left ON (${FAILURES[r.offReason] || r.offReason || "see the row"}).`) : "."))}
               disabled={!!busy || !!destBlocked}
-              style={{ ...bGreen, opacity: (busy || destBlocked) ? .5 : 1 }}
+              style={{ ...bGreen, ...sg.warn, minHeight: 44, opacity: (busy || destBlocked) ? .5 : 1 }}
             >{busy === "move" ? "…" : offToo ? "Move and switch off" : "Move only"}</button>
-            <button onClick={() => { setConfirm(""); setDest(""); }} disabled={!!busy} style={bGhost}>Cancel</button>
+            <button onClick={() => { setConfirm(""); setDest(""); }} disabled={!!busy} style={{ ...bGhost, minHeight: 44 }}>Cancel</button>
           </div>
         </div>
       )}
@@ -259,7 +260,7 @@ export default function SeatingActions({ seat, product, label, registry, locatio
       {/* ── switch off ── */}
       {confirm === "off" ? (
         <div style={{ marginBottom: ".7rem" }}>
-          <div style={{ fontSize: ".82rem", color: "#dfe7ff" }}>
+          <div style={{ fontSize: ".82rem", color: "#F0F2F7" }}>
             {plan.length} {plan.length === 1 ? "size" : "sizes"} set to 0 at {label}.
           </div>
           <div style={{ fontSize: ".75rem", color: GRAY, marginTop: 4 }}>
@@ -272,9 +273,9 @@ export default function SeatingActions({ seat, product, label, registry, locatio
               onClick={() => run("off", () => switchOff({ seat, ctx, viewer, locations }),
                 (r) => `${label} switched off — ${r.rowCount} ${r.rowCount === 1 ? "size" : "sizes"} at 0.`)}
               disabled={!!busy}
-              style={{ ...bRed, opacity: busy ? .5 : 1 }}
+              style={{ ...bRed, ...sg.danger, minHeight: 44, opacity: busy ? .5 : 1 }}
             >{busy === "off" ? "…" : "Confirm"}</button>
-            <button onClick={() => setConfirm("")} disabled={!!busy} style={bGhost}>Cancel</button>
+            <button onClick={() => setConfirm("")} disabled={!!busy} style={{ ...bGhost, minHeight: 44 }}>Cancel</button>
           </div>
         </div>
       ) : confirm === "move" ? null : (
@@ -286,7 +287,7 @@ export default function SeatingActions({ seat, product, label, registry, locatio
               onClick={() => setConfirm("off")}
               disabled={!!busy || !!blockers || seat.reason === SEAT_REASON.SWITCHED_OFF}
               title={blockers ? "Move the stock out first" : "This shop does not carry this line"}
-              style={{ ...bGray, opacity: (busy || blockers || seat.reason === SEAT_REASON.SWITCHED_OFF) ? .45 : 1 }}
+              style={{ ...bGray, ...sg.danger, minHeight: 44, opacity: (busy || blockers || seat.reason === SEAT_REASON.SWITCHED_OFF) ? .45 : 1 }}
             >Switch off</button>
           )}
 
@@ -297,7 +298,7 @@ export default function SeatingActions({ seat, product, label, registry, locatio
               title={!lines.length ? "Nothing here to move"
                 : canSwitchOff ? "Move the stock, and switch this shop off"
                 : "Move the stock only — switching off needs the Full stock role"}
-              style={{ ...bGray, opacity: (busy || !lines.length) ? .45 : 1 }}
+              style={{ ...bGray, ...sg.warn, minHeight: 44, opacity: (busy || !lines.length) ? .45 : 1 }}
             >{canSwitchOff ? "Move and switch off" : "Move stock"}</button>
           )}
 
@@ -306,7 +307,7 @@ export default function SeatingActions({ seat, product, label, registry, locatio
               onClick={() => run("reseat", () => reseat({ seat, ctx, locations }),
                 (r) => `${label} re-seated — ${r.rowCount} ${r.rowCount === 1 ? "row" : "rows"} restored.`)}
               disabled={!!busy}
-              style={{ ...bGhost, opacity: busy ? .5 : 1 }}
+              style={{ ...bGhost, minHeight: 44, opacity: busy ? .5 : 1 }}
             >{busy === "reseat" ? "…" : "Re-seat"}</button>
           )}
         </div>

@@ -11,6 +11,7 @@ import { labelFor } from "./locations";
 import { Empty } from "./widgets";
 import { searchProducts } from "../../utils/productSearch";
 import { GRAY, GREEN, RED, BLUE_L, BORDER, CARD, input } from "./ui";
+import { T, sg } from "../../theme/tokens";
 import { formatSize } from "../../utils/sizeLabel";
 import { SizeTag } from "../SizeTag";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
@@ -20,8 +21,8 @@ import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 function Thumb({ product, size = 38 }) {
   const url = primaryPhotoUrl(product);
   if (url) return <PrimaryPhoto product={product} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }}
-    style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, flexShrink: 0 }} />;
-  return <div style={{ width: size, height: size, borderRadius: 8, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.45, flexShrink: 0 }}>👟</div>;
+    style={{ width: size, height: size, objectFit: "cover", background: T.elev3, borderRadius: 8, flexShrink: 0 }} />;
+  return <div style={{ width: size, height: size, borderRadius: 8, background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.45, flexShrink: 0 }}>👟</div>;
 }
 
 // uid → display name map from /users, so the ledger shows WHO did each entry
@@ -81,7 +82,7 @@ export default function MovementHistory({ products, registry }) {
     <div>
       {/* Search bar */}
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search product or barcode…"
-        style={{ ...input, width: "100%", boxSizing: "border-box", marginBottom: 10 }} />
+        style={{ ...input, width: "100%", boxSizing: "border-box", marginBottom: 12 }} />
 
       {/* No product chosen yet → show matching products WITH photos to pick from. */}
       {!product && (
@@ -91,13 +92,13 @@ export default function MovementHistory({ products, registry }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {matches.map(p => (
               <button key={p.id} onClick={() => { setProductId(p.id); setQ(""); }}
-                style={{ display: "flex", alignItems: "center", gap: 10, textAlign: "left", background: CARD, border: BORDER, borderRadius: 10, padding: "8px 10px", cursor: "pointer" }}>
+                style={{ display: "flex", alignItems: "center", gap: 10, textAlign: "left", background: T.card, border: BORDER, borderRadius: 14, padding: "8px 10px", cursor: "pointer" }}>
                 <Thumb product={p} />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
-                  {p.category && <div style={{ fontSize: 10.5, color: GRAY }}>{p.category}</div>}
+                  {p.category && <div style={{ fontSize: 11, color: GRAY }}>{p.category}</div>}
                 </div>
-                <span style={{ color: BLUE_L, fontSize: 12 }}>History ▸</span>
+                <span style={{ color: BLUE_L, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>History ▸</span>
               </button>
             ))}
           </div>
@@ -106,13 +107,13 @@ export default function MovementHistory({ products, registry }) {
 
       {/* Selected product header — photo + name + change. */}
       {product && (
-        <div style={{ display: "flex", alignItems: "center", gap: 10, background: CARD, border: BORDER, borderRadius: 10, padding: "9px 11px", marginBottom: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, background: T.card, border: BORDER, borderRadius: 18, padding: "10px 12px", marginBottom: 12 }}>
           <Thumb product={product} size={44} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{product.name}</div>
-            <div style={{ fontSize: 11, color: GRAY }}>{movements.length} movement(s)</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{product.name}</div>
+            <div style={{ fontSize: 12, color: GRAY, fontVariantNumeric: "tabular-nums" }}>{movements.length} movement(s)</div>
           </div>
-          <button onClick={() => setProductId("")} style={{ background: "transparent", border: "1px solid rgba(60,110,255,.3)", borderRadius: 9, padding: "6px 12px", color: BLUE_L, fontSize: 12, cursor: "pointer" }}>Change</button>
+          <button onClick={() => setProductId("")} style={{ background: sg.quiet.background, border: sg.quiet.border, borderRadius: 999, padding: "10px 14px", color: BLUE_L, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Change</button>
         </div>
       )}
 
@@ -125,20 +126,20 @@ export default function MovementHistory({ products, registry }) {
           : m.to ? `→ ${labelFor(m.to, registry)}`
           : m.from ? `${labelFor(m.from, registry)} →` : "";
         return (
-          <div key={m.id} style={{ borderBottom: BORDER, padding: "9px 4px", display: "flex", justifyContent: "space-between", gap: 10 }}>
+          <div key={m.id} style={{ background: T.card, border: BORDER, borderRadius: 14, padding: "11px 12px", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, color: "#fff" }}>
                 <span style={{ color: COLOR[m.type] || "#fff", fontWeight: 700 }}>{m.type}</span>
                 <span style={{ color: GRAY, marginLeft: 6 }}>size <SizeTag size={m.size} item={product} /></span>
               </div>
               <div style={{ fontSize: 11, color: GRAY, marginTop: 2 }}>{route}</div>
-              {oldNew(m, registry) && <div style={{ fontSize: 11, color: GRAY, marginTop: 2 }}>{oldNew(m, registry)}</div>}
+              {oldNew(m, registry) && <div style={{ fontSize: 11, color: T.label2, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>{oldNew(m, registry)}</div>}
               {m.reason && <div style={{ fontSize: 11, color: BLUE_L, marginTop: 2 }}>“{m.reason}”</div>}
-              <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
-                {when(m.ts)} · by <span style={{ color: "rgba(255,255,255,.7)" }}>{actorOf(m)}</span>
+              <div style={{ fontSize: 11, color: T.label3, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
+                {when(m.ts)} · by <span style={{ color: T.label2 }}>{actorOf(m)}</span>
               </div>
             </div>
-            <div style={{ color: COLOR[m.type] || "#fff", fontWeight: 700, fontSize: 16, whiteSpace: "nowrap" }}>
+            <div style={{ color: COLOR[m.type] || "#fff", fontWeight: 800, fontSize: 24, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
               {sign}{m.qty}
             </div>
           </div>

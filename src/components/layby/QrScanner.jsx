@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
+import { sg } from "../../theme/tokens";
 
 const READER_ID = "layby-qr-reader";
 
@@ -62,14 +63,14 @@ export default function QrScanner({ onScan, onClose }) {
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 18px", color:"#fff" }}>
         <div style={{ fontWeight:800, fontSize:16, letterSpacing:".04em" }}>Scan layby parcel</div>
         <button onClick={onClose}
-                style={{ background:"rgba(255,255,255,.08)", border:"1px solid rgba(255,255,255,.18)", color:"#fff", borderRadius:10, padding:"8px 14px", fontSize:13, fontWeight:700, cursor:"pointer" }}>
+                style={{ ...sg.quiet, fontWeight:700, minHeight:44, borderRadius:999, padding:"8px 18px", fontSize:14, cursor:"pointer" }}>
           Close
         </button>
       </div>
 
       <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"0 16px" }}>
         {error ? (
-          <div style={{ color:"#FF9B9B", textAlign:"center", maxWidth:340, fontSize:14, lineHeight:1.5 }}>{error}</div>
+          <div style={{ ...sg.danger, fontWeight:600, borderRadius:18, padding:"16px 18px", textAlign:"center", maxWidth:340, fontSize:14, lineHeight:1.5 }}>{error}</div>
         ) : (
           <>
             <div id={READER_ID} style={{ width:"100%", maxWidth:360, borderRadius:16, overflow:"hidden" }} />

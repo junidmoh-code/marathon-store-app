@@ -32,6 +32,7 @@ import {
   uploadTvBackground, removeTvBackground, setTvBackgroundDays, swapTvBackgroundOrder,
   backfillThumbs, encodeJpeg,
 } from "../utils/tvBackgroundOps";
+import { T, R, sg } from "../theme/tokens";
 
 function who() {
   return auth.currentUser?.email || auth.currentUser?.uid || "unknown";
@@ -69,14 +70,14 @@ export function makeTvBackgroundsIo(division) {
 const DIVISION_LABEL = { marathon: "Marathon", concrete: "Concrete" };
 const BUILT_IN = { marathon: "the built-in sneaker room", concrete: "the Concrete background" };
 
-const card = { background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16 };
-const muted = { fontSize: 12.5, color: "rgba(255,255,255,0.5)" };
-const numInput = { width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" };
+const card = { ...sg.card, padding: 15 };
+const muted = { fontSize: 13, color: T.label3 };
+const numInput = { ...sg.field, width: 76, minHeight: 46, boxSizing: "border-box", padding: "8px 12px", fontSize: 18, fontWeight: 700, fontVariantNumeric: "tabular-nums", textAlign: "right" };
 const chip = (on) => ({
-  flex: 1, minWidth: 0, padding: "4px 0", borderRadius: 5, fontSize: 10.5, fontWeight: 700, cursor: "pointer",
-  border: "none", background: on ? "rgba(74,127,255,0.85)" : "rgba(255,255,255,0.07)", color: on ? "#fff" : "rgba(255,255,255,0.4)",
+  flex: 1, minWidth: 0, minHeight: 36, padding: "4px 0", borderRadius: R.xs, fontSize: 11, fontWeight: 700, cursor: "pointer",
+  border: "none", background: on ? T.accent : T.fill2, color: on ? T.accentInk : T.label3,
 });
-const smallBtn = { padding: "6px 8px", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", background: "rgba(255,255,255,0.1)", color: "#fff" };
+const smallBtn = { minHeight: 44, padding: "6px 8px", borderRadius: R.xs, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", background: T.fill, color: T.label };
 
 export default function TvBackgroundsSection() {
   const [division, setDivision] = useState("marathon");
@@ -91,10 +92,10 @@ export default function TvBackgroundsSection() {
             disabled={busy && division !== d} title={busy && division !== d ? "Wait for the upload to finish" : undefined}
             style={{
               opacity: busy && division !== d ? 0.4 : 1,
-              flex: 1, padding: "10px 12px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 14,
+              flex: 1, minHeight: 48, padding: "10px 12px", borderRadius: R.sm, cursor: "pointer", fontWeight: 800, fontSize: 14,
               letterSpacing: d === "concrete" ? 2 : 0.3,
-              border: division === d ? "1px solid rgba(255,255,255,0.7)" : "1px solid rgba(255,255,255,0.15)",
-              background: division === d ? (d === "concrete" ? "#0B0B0C" : "#4A7FFF") : "rgba(0,0,0,0.3)", color: "#fff",
+              border: division === d ? (d === "concrete" ? "1px solid rgba(255,255,255,0.7)" : `1px solid ${T.accentLine}`) : `1px solid ${T.separator}`,
+              background: division === d ? (d === "concrete" ? "#0B0B0C" : T.accentSoft) : T.card, color: division === d && d !== "concrete" ? T.accentText : T.label,
             }}>{d === "concrete" ? "CONCRETE" : "Marathon"}</button>
         ))}
       </div>
@@ -215,18 +216,18 @@ function DivisionBackgrounds({ division, onBusy }) {
   const modeBtn = (mode, label) => (
     <button type="button" onClick={() => save({ mode })} aria-pressed={cfg.mode === mode}
       style={{
-        flex: 1, padding: "9px 12px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 13.5,
-        border: "1px solid rgba(255,255,255,0.15)",
-        background: cfg.mode === mode ? "#4A7FFF" : "rgba(0,0,0,0.3)", color: "#fff",
+        ...sg.quiet, flex: 1, minHeight: 46, padding: "9px 12px", borderRadius: R.sm, cursor: "pointer", fontSize: 14,
+        border: cfg.mode === mode ? `1px solid ${T.accentLine}` : `1px solid ${T.separator}`,
+        background: cfg.mode === mode ? T.accentSoft : T.fill2, color: cfg.mode === mode ? T.accentText : T.label2,
       }}>{label}</button>
   );
 
   const filterBtn = (value, label) => (
     <button key={label} type="button" onClick={() => setDayFilter(value)} aria-pressed={dayFilter === value}
       style={{
-        padding: "5px 9px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer",
-        border: value === today && value !== null ? "1px solid rgba(34,197,94,0.6)" : "1px solid rgba(255,255,255,0.15)",
-        background: dayFilter === value ? "#4A7FFF" : "rgba(0,0,0,0.3)", color: "#fff",
+        minHeight: 40, minWidth: 42, padding: "5px 11px", borderRadius: R.pill, fontSize: 12, fontWeight: 700, cursor: "pointer",
+        border: value === today && value !== null ? "1px solid rgba(48,209,88,0.6)" : `1px solid ${T.separator}`,
+        background: dayFilter === value ? T.accent : T.fill2, color: dayFilter === value ? T.accentInk : T.label,
       }}>{label}</button>
   );
 
@@ -236,7 +237,7 @@ function DivisionBackgrounds({ division, onBusy }) {
   return (
     <div style={{ ...card, display: "flex", flexDirection: "column", gap: 14 }}>
       <div>
-        <div style={{ fontWeight: 700 }}>{DIVISION_LABEL[division]} TV background</div>
+        <div style={{ fontWeight: 700, fontSize: 16 }}>{DIVISION_LABEL[division]} TV background</div>
         <div style={muted}>
           {cfg.photos.length === 0
             ? `No photos yet — the ${DIVISION_LABEL[division]} TV shows ${BUILT_IN[division]}.`
@@ -270,7 +271,7 @@ function DivisionBackgrounds({ division, onBusy }) {
             const idx = cfg.photos.findIndex((x) => x.id === p.id);
             return (
               <div key={p.id} style={{ background: "rgba(0,0,0,0.3)", borderRadius: 8, overflow: "hidden",
-                outline: isDefault ? "2px solid #F2B33D" : "1px solid rgba(255,255,255,0.1)" }}>
+                outline: isDefault ? `2px solid ${T.accent}` : `1px solid ${T.separator}` }}>
                 <div style={{ position: "relative" }}>
                   {/* The 320 px thumb; a photo from before thumbs shows its full
                       image until the backfill above has made one. */}
@@ -300,13 +301,13 @@ function DivisionBackgrounds({ division, onBusy }) {
                     </>
                   )}
                   <button type="button" onClick={() => save({ defaultId: p.id })} disabled={isDefault}
-                    style={{ flex: 1, padding: "6px 4px", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: isDefault ? "default" : "pointer",
-                      border: "none", background: isDefault ? "rgba(242,179,61,0.18)" : "rgba(255,255,255,0.1)", color: isDefault ? "#F2B33D" : "#fff" }}>
+                    style={{ flex: 1, minWidth: 0, minHeight: 44, padding: "6px 4px", borderRadius: R.xs, fontSize: 12, fontWeight: 700, cursor: isDefault ? "default" : "pointer",
+                      border: "none", background: isDefault ? T.accentSoft : T.fill, color: isDefault ? T.accentText : T.label }}>
                     {isDefault ? "★ Default" : "Default"}
                   </button>
                   <button type="button" onClick={() => removePhoto(p)} aria-label="Remove photo"
                     style={{ ...smallBtn,
-                      background: confirmId === p.id ? "#EF4444" : "rgba(239,68,68,0.12)", color: confirmId === p.id ? "#fff" : "#F87171" }}>
+                      background: confirmId === p.id ? T.red : T.redSoft, color: confirmId === p.id ? "#fff" : T.redText }}>
                     {confirmId === p.id ? "Sure?" : "✕"}
                   </button>
                 </div>
@@ -317,8 +318,7 @@ function DivisionBackgrounds({ division, onBusy }) {
       )}
 
       <label style={{
-        alignSelf: "flex-start", padding: "9px 16px", borderRadius: 8, cursor: "pointer",
-        background: "#4A7FFF", color: "#fff", fontWeight: 700, fontSize: 13.5,
+        ...sg.tinted, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", boxSizing: "border-box", minHeight: 46, padding: "9px 16px", borderRadius: R.sm, cursor: "pointer", fontSize: 14,
         opacity: uploading ? 0.6 : 1, pointerEvents: uploading ? "none" : "auto",
       }}>
         {uploading || `Add ${DIVISION_LABEL[division]} photos`}
@@ -336,7 +336,7 @@ function DivisionBackgrounds({ division, onBusy }) {
           )}
           {cfg.mode === "rotate" && (
             <div>
-              <div style={{ ...muted, color: "rgba(255,255,255,0.6)", marginBottom: 6 }}>Change photo every</div>
+              <div style={{ ...muted, color: T.label2, marginBottom: 6 }}>Change photo every</div>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <input type="number" min="0" value={minInput} aria-label="Rotate minutes"
                   onChange={(e) => setMinInput(e.target.value)} onBlur={commitRotate} style={numInput} />
@@ -349,11 +349,11 @@ function DivisionBackgrounds({ division, onBusy }) {
           )}
         </>
       )}
-      <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.4)" }}>
+      <div style={{ fontSize: 12, color: T.label3, lineHeight: 1.5 }}>
         Landscape photos work best — the TV fills its 16:9 screen with each one. Add as many as you like.
         Tap the days under a photo to show it only on those days; on a day with none picked, the every-day photos show.
       </div>
-      {error && <div style={{ color: "#F87171", fontSize: 12.5 }}>{error}</div>}
+      {error && <div style={{ color: T.redText, fontSize: 13 }}>{error}</div>}
     </div>
   );
 }

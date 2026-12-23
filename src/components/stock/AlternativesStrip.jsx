@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { formatSize } from "../../utils/sizeLabel";
+import { T, R, sg } from "../../theme/tokens";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 
 // ─── THE ALTERNATIVES STRIP ──────────────────────────────────────────────────
@@ -49,8 +50,7 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
     if (!requestedSize) return null;
     return (
       <div role="status" style={{ marginBottom: compact ? 8 : "0.9rem", padding: compact ? "8px 10px" : "10px 12px",
-                                  borderRadius: 10, border: "1px dashed rgba(255,255,255,.16)",
-                                  color: "rgba(233,238,255,.62)", fontSize: compact ? 11.5 : 12.5, fontWeight: 700 }}>
+                                  ...sg.warn, borderRadius: R.sm, fontSize: compact ? 11.5 : 12.5, fontWeight: 700 }}>
         Nothing in size {formatSize(requestedSize)} is available anywhere right now
       </div>
     );
@@ -59,8 +59,7 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
   const cardW = compact ? 132 : 148;
   return (
     <div style={{ marginBottom: compact ? 8 : "0.9rem" }}>
-      <div style={{ color: "rgba(233,238,255,.5)", fontSize: compact ? 10.5 : 11, fontWeight: 800,
-                    letterSpacing: ".07em", textTransform: "uppercase", marginBottom: 7 }}>
+      <div style={{ ...sg.groupLabel, fontSize: compact ? 11 : 12, marginBottom: 8 }}>
         Available now instead
       </div>
       {/* One row, scrolled sideways. A wrapped grid would push the size picker
@@ -75,10 +74,10 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
                      // NEUTRAL, not blue. Blue is "chosen" on the size chips a
                      // few pixels below, and eight blue-bordered cards next to
                      // that grid read as pre-selected.
-                     border: "1px solid rgba(255,255,255,.14)", borderRadius: 12,
-                     background: "rgba(255,255,255,.04)", color: "inherit", cursor: "pointer",
+                     border: `1px solid ${T.cardRim}`, borderRadius: R.md,
+                     background: T.card, color: "inherit", cursor: "pointer",
                      fontFamily: "inherit", overflow: "hidden" }}>
-            <div style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", background: "rgba(0,0,0,.25)" }}>
+            <div style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", background: T.elev3 }}>
               <PrimaryPhoto product={r.product} alt=""
                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
               {/* The size the customer actually asked for, called out on the
@@ -86,27 +85,27 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
                   the answer or merely a near miss. */}
               {r.hasRequestedSize && (
                 <span style={{ position: "absolute", top: 6, left: 6, padding: "2px 7px", borderRadius: 999,
-                               background: "rgba(16,185,129,.92)", color: "#04150E", fontSize: 10, fontWeight: 900,
+                               background: T.green, color: T.greenInk, fontSize: 11, fontWeight: 900,
                                letterSpacing: ".03em" }}>
                   Size {formatSize(r.matchedSize ?? requestedSize, r.product)}
                 </span>
               )}
             </div>
             <div style={{ padding: "7px 8px 9px" }}>
-              <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.25, color: "#E9EEFF",
+              <div style={{ fontSize: 12, fontWeight: 800, lineHeight: 1.25, color: T.label,
                             display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                 {r.product.name}
               </div>
-              <div style={{ marginTop: 4, fontSize: 12, fontWeight: 800, color: "#7AA2FF" }}>
+              <div style={{ marginTop: 4, fontSize: 14, fontWeight: 800, color: T.accentPale, fontVariantNumeric: "tabular-nums" }}>
                 {money(r.product.retailPrice)}
               </div>
               {/* The sizes are the point of the card. Printed in full rather
                   than counted: "4 sizes" makes the assistant tap to find out
                   whether any of them is the one in front of them. */}
-              <div style={{ marginTop: 4, fontSize: 10.5, fontWeight: 700, color: "rgba(233,238,255,.62)", lineHeight: 1.3 }}>
+              <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: T.label2, lineHeight: 1.35, fontVariantNumeric: "tabular-nums" }}>
                 {r.sizes.map((sz) => (sz === "Free Size" ? "OS" : formatSize(sz, r.product))).join(" · ")}
               </div>
-              <div style={{ marginTop: 5, fontSize: 10, fontWeight: 600, color: "rgba(157,188,255,.72)", lineHeight: 1.3 }}>
+              <div style={{ marginTop: 5, fontSize: 11, fontWeight: 600, color: T.label3, lineHeight: 1.3 }}>
                 {r.why}{r.hubLabel ? ` · ${r.hubLabel}` : ""}
               </div>
             </div>

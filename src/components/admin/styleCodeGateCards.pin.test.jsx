@@ -15,9 +15,10 @@ import TestRenderer, { act } from "react-test-renderer";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import CandidateCards from "../shared/CandidateCards.jsx";
 
+// Structure is verbatim; the style values follow the S145 redesign.
 // ── VERBATIM, from StyleCodeGate.jsx before the lift ────────────────────────
-const BLUE = "#4A7FFF";
-const meta = { fontSize: 12, color: "rgba(233,238,255,.45)", lineHeight: 1.5 };
+const CTA = "#FF9A3D";
+const meta = { fontSize: 12, color: "rgba(240,242,247,.634)", lineHeight: 1.5 };
 function SimilarCardsOriginal({ suggestions, onAddStock }) {
   return (
     <>
@@ -26,13 +27,13 @@ function SimilarCardsOriginal({ suggestions, onAddStock }) {
           onClick={() => onAddStock(s.product.id)}
           role="button" tabIndex={0}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onAddStock(s.product.id); } }}
-          style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(255,255,255,.03)",
-                   border: "1px solid rgba(120,150,255,.16)", borderRadius: 14, padding: 12, cursor: "pointer" }}>
+          style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(8,10,15,.78)",
+                   border: "2px solid rgba(255,255,255,.14)", borderRadius: 18, padding: 11, cursor: "pointer" }}>
           <div style={{ width: 84, height: 84, flexShrink: 0, borderRadius: 12, overflow: "hidden",
-                        background: "rgba(255,255,255,.05)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        background: "rgba(255,255,255,.05)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.12)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             {s.product.photoUrl
               ? <img src={s.product.photoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              : <span style={{ ...meta, fontSize: 9 }}>NO IMAGE</span>}
+              : <span style={{ ...meta, fontSize: 11 }}>NO IMAGE</span>}
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 15.5, fontWeight: 750, color: "#fff", lineHeight: 1.25 }}>{s.product.name || "Unnamed product"}</div>
@@ -41,9 +42,9 @@ function SimilarCardsOriginal({ suggestions, onAddStock }) {
                 {formatStyleCodeForDisplay(s.code)}{s.field === "pending" ? " (pending)" : ""}
               </div>
             )}
-            <div style={{ ...meta, marginTop: 4, color: "#AFC6FF" }}>{s.reasons.join(" · ")}</div>
+            <div style={{ ...meta, marginTop: 4, color: "#D3D8E2" }}>{s.reasons.join(" · ")}</div>
           </div>
-          <span style={{ ...meta, color: BLUE, fontWeight: 800, flexShrink: 0 }}>ADD STOCK →</span>
+          <span style={{ ...meta, color: CTA, fontWeight: 800, flexShrink: 0 }}>ADD STOCK →</span>
         </div>
       ))}
     </>
@@ -124,7 +125,7 @@ describe("what the count flow asks the shared card for", () => {
     expect(json).toContain('"TAP"');
     expect(json).not.toContain("ADD STOCK");
     // The outlined row, and ONLY that row.
-    expect((json.match(/2px solid #4A7FFF/g) || []).length).toBe(1);
+    expect((json.match(/2px solid #E8730A/g) || []).length).toBe(1);
   });
 
   it("busy disables every row — a tap mid-write cannot start a second one", () => {

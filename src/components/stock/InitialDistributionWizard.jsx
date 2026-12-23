@@ -44,14 +44,15 @@ import { transferMovementId } from "./transferDraft";
 import { suggestInitialDistribution, distributionDests, destLabel } from "./distributionSuggest";
 import { useNetwork } from "../../utils/useNetwork";
 import { centralId } from "./sectionRouting";
-import { GLASS_SOLID, BLUE_L, GREEN, RED, GRAY, FONT } from "./ui";
+import { GREEN, RED, GRAY, FONT } from "./ui";
+import { T, R, sg } from "../../theme/tokens";
 import { SizeStepperChip, CHIP_GRID } from "./healthWidgets";
 import { usePermissions } from "../PermissionsContext";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 
 const bBtn = (bg, color = "#fff") => ({
-  background: bg, color, border: "none", borderRadius: 10, padding: "0.65rem 1.2rem",
-  fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
+  background: bg, color, border: "none", borderRadius: R.sm, minHeight: 44, padding: "0.65rem 1.2rem",
+  fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
 });
 
 // ---- persisted batch draft (transferDraft idiom, one slot PER PRODUCT so a
@@ -216,32 +217,32 @@ export default function InitialDistributionWizard({ product, onClose }) {
   const centralLeft = sizes.reduce((n, s) => n + Math.max(0, remaining[s]), 0);
 
   const pill = (on) => ({
-    border: on ? "1px solid rgba(74,127,255,.65)" : "1px solid rgba(255,255,255,.14)",
-    background: on ? "rgba(60,110,255,.18)" : "rgba(255,255,255,.04)",
-    color: on ? "#fff" : GRAY, borderRadius: 999, padding: "6px 12px",
-    fontSize: 12, fontWeight: 700, cursor: busy ? "default" : "pointer",
+    border: on ? `1px solid ${T.accent}` : `1px solid ${T.separator}`,
+    background: on ? T.accentSoft : T.fill2,
+    color: on ? T.label : T.label2, borderRadius: R.pill, minHeight: 44, padding: "6px 14px",
+    fontSize: 13, fontWeight: 700, cursor: busy ? "default" : "pointer",
     opacity: busy ? 0.6 : 1, fontFamily: FONT,
   });
 
   const retryLines = result ? result.failed.filter((f) => f.qty > 0).map(({ dest, size, qty }) => ({ dest, size, qty })) : [];
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,.72)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+    <div className="sg-scrim" style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,.72)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
          onClick={() => !busy && onClose()}>
       {/* Centered card (owner: middle of the screen, not a bottom sheet). */}
-      <div onClick={(e) => e.stopPropagation()}
-           style={{ ...GLASS_SOLID, width: "100%", maxWidth: 560, borderRadius: 20, border: "1px solid rgba(74,127,255,.35)", boxShadow: "0 0 60px -12px rgba(60,110,255,.35), 0 30px 80px -20px rgba(0,0,0,.85)", padding: "18px 18px 16px", maxHeight: "86vh", overflowY: "auto" }}>
+      <div onClick={(e) => e.stopPropagation()} className="sg-dialog"
+           style={{ ...sg.sheet, width: "100%", maxWidth: 560, borderRadius: R.lg, padding: "18px 18px 16px", maxHeight: "86vh", overflowY: "auto" }}>
 
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
           {product.photoUrl
             ? <PrimaryPhoto product={product} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }}
-                   style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 8, flexShrink: 0 }} />
-            : <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>📦</div>}
-          <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                   style={{ width: 48, height: 48, objectFit: "cover", borderRadius: R.sm, background: T.elev3, flexShrink: 0 }} />
+            : <div style={{ width: 48, height: 48, borderRadius: R.sm, background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>📦</div>}
+          <div style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 800, letterSpacing: "-0.02em", color: T.label, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             Initial distribution — {product.name}
           </div>
-          <button onClick={() => !busy && onClose()} style={{ background: "none", border: "none", color: GRAY, fontSize: 18, cursor: "pointer", flexShrink: 0 }}>✕</button>
+          <button onClick={() => !busy && onClose()} style={{ ...sg.quiet, width: 44, height: 44, borderRadius: R.pill, color: T.label2, fontSize: 16, cursor: "pointer", flexShrink: 0 }}>✕</button>
         </div>
 
         {step === "resume" && (
@@ -266,9 +267,9 @@ export default function InitialDistributionWizard({ product, onClose }) {
                   happen (the ack-lost lines of the old batch would be sent
                   again under new movementIds). Finishing a partial batch is
                   Resume's job; anything else is a deliberate manual Transfer. */}
-              <button disabled={busy} onClick={() => { clearDistDraft(product.id); onClose(); }} style={{ ...bBtn("rgba(255,255,255,.08)", GRAY), opacity: busy ? 0.5 : 1 }}>Discard Distribution</button>
+              <button disabled={busy} onClick={() => { clearDistDraft(product.id); onClose(); }} style={{ ...bBtn("rgba(140,155,180,.22)", "#FFFFFF"), opacity: busy ? 0.5 : 1 }}>Discard Distribution</button>
               <button disabled={busy} onClick={() => runTransfers(draft.pending, draft.moved || 0)}
-                      style={{ ...bBtn("#4A7FFF"), opacity: busy ? 0.5 : 1 }}>
+                      style={{ ...bBtn("#E8730A", "#160A00"), opacity: busy ? 0.5 : 1 }}>
                 {busy ? "Resuming…" : "Resume Distribution"}
               </button>
             </div>
@@ -280,9 +281,9 @@ export default function InitialDistributionWizard({ product, onClose }) {
             <div style={{ fontSize: 13.5, color: "#fff", marginBottom: 6 }}>This product has been received successfully.</div>
             <div style={{ fontSize: 12.5, color: GRAY, marginBottom: 16 }}>Would you like to distribute it now? Skip keeps everything at Central — nothing is created.</div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button onClick={onClose} style={bBtn("rgba(255,255,255,.08)", GRAY)}>Skip for Now</button>
+              <button onClick={onClose} style={bBtn("rgba(140,155,180,.22)", "#FFFFFF")}>Skip for Now</button>
               <button onClick={start} disabled={central == null}
-                      style={{ ...bBtn("#4A7FFF"), opacity: central == null ? 0.5 : 1 }}>Start Distribution</button>
+                      style={{ ...bBtn("#E8730A", "#160A00"), opacity: central == null ? 0.5 : 1 }}>Start Distribution</button>
             </div>
           </div>
         )}
@@ -302,7 +303,7 @@ export default function InitialDistributionWizard({ product, onClose }) {
             {/* Per-destination steppers */}
             {dests.filter((d) => locsOn[d]).map((dest) => (
               <div key={dest} style={{ margin: "12px 0" }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: BLUE_L, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>
+                <div style={{ ...sg.groupLabel, color: T.label2, marginBottom: 8, fontVariantNumeric: "tabular-nums" }}>
                   {destLabel(dest, network)} · {sizes.reduce((n, s) => n + (alloc[dest]?.[s] || 0), 0)} units
                 </div>
                 <div style={CHIP_GRID}>
@@ -316,13 +317,13 @@ export default function InitialDistributionWizard({ product, onClose }) {
             ))}
 
             {/* Live remaining at Central */}
-            <div style={{ margin: "14px 0 6px", padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(255,255,255,.09)", background: "rgba(255,255,255,.03)" }}>
-              <div style={{ fontSize: 11.5, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>Remaining at Central</div>
+            <div style={{ ...sg.well, margin: "14px 0 6px", padding: "12px" }}>
+              <div style={{ ...sg.groupLabel, marginBottom: 8 }}>Remaining at Central</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                 {sizes.map((s) => (
-                  <span key={s} style={{ fontSize: 12, fontWeight: 700, borderRadius: 8, padding: "4px 9px",
+                  <span key={s} style={{ fontSize: 13, fontWeight: 700, borderRadius: R.xs, padding: "4px 10px", fontVariantNumeric: "tabular-nums",
                     color: remaining[s] < 0 ? "#fff" : remaining[s] === 0 ? GRAY : GREEN,
-                    background: remaining[s] < 0 ? "rgba(220,60,60,.35)" : "rgba(255,255,255,.05)" }}>
+                    background: remaining[s] < 0 ? "rgba(255,69,58,.35)" : T.fill2 }}>
                     {s}: {remaining[s]}
                   </span>
                 ))}
@@ -341,10 +342,10 @@ export default function InitialDistributionWizard({ product, onClose }) {
                 : "Nothing allocated yet — everything stays at Central."}
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 10 }}>
-              <button onClick={() => !busy && onClose()} style={bBtn("rgba(255,255,255,.08)", GRAY)}>Cancel</button>
+              <button onClick={() => !busy && onClose()} style={bBtn("rgba(140,155,180,.22)", "#FFFFFF")}>Cancel</button>
               <button disabled={busy || overAllocated.length > 0 || enabledLines.length === 0}
                       onClick={() => runTransfers(enabledLines)}
-                      style={{ ...bBtn("#22B36B"), opacity: busy || overAllocated.length > 0 || enabledLines.length === 0 ? 0.45 : 1 }}>
+                      style={{ ...bBtn("#E8730A", "#160A00"), opacity: busy || overAllocated.length > 0 || enabledLines.length === 0 ? 0.45 : 1 }}>
                 {busy ? "Creating transfers…" : `Create ${enabledLines.length} transfer line${enabledLines.length === 1 ? "" : "s"}`}
               </button>
             </div>
@@ -375,18 +376,18 @@ export default function InitialDistributionWizard({ product, onClose }) {
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
                         <button disabled={busy} onClick={() => setFailedQty(i, f.qty - 1)}
-                                style={{ width: 24, height: 24, borderRadius: 8, border: "1px solid rgba(60,110,255,.3)", background: "rgba(60,110,255,.08)", color: BLUE_L, fontWeight: 800, cursor: "pointer" }}>−</button>
+                                style={{ ...sg.quiet, width: 44, height: 44, borderRadius: R.sm, fontSize: 18, fontWeight: 800, cursor: "pointer" }}>−</button>
                         <span style={{ minWidth: 20, textAlign: "center", fontSize: 13.5, fontWeight: 800, color: f.qty > 0 ? "#fff" : GRAY }}>{f.qty}</span>
                         <button disabled={busy} onClick={() => setFailedQty(i, f.qty + 1)}
-                                style={{ width: 24, height: 24, borderRadius: 8, border: "1px solid rgba(60,110,255,.3)", background: "rgba(60,110,255,.08)", color: BLUE_L, fontWeight: 800, cursor: "pointer" }}>+</button>
+                                style={{ ...sg.quiet, width: 44, height: 44, borderRadius: R.sm, fontSize: 18, fontWeight: 800, cursor: "pointer" }}>+</button>
                       </div>
                     </div>
                   ))}
                 </div>
                 <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                  <button disabled={busy} onClick={() => !busy && onClose()} style={{ ...bBtn("rgba(255,255,255,.08)", GRAY), opacity: busy ? 0.5 : 1 }}>Close (keep for later)</button>
+                  <button disabled={busy} onClick={() => !busy && onClose()} style={{ ...bBtn("rgba(140,155,180,.22)", "#FFFFFF"), opacity: busy ? 0.5 : 1 }}>Close (keep for later)</button>
                   <button disabled={busy || retryLines.length === 0} onClick={() => runTransfers(retryLines, result.moved)}
-                          style={{ ...bBtn("#4A7FFF"), opacity: busy || retryLines.length === 0 ? 0.5 : 1 }}>
+                          style={{ ...bBtn("#E8730A", "#160A00"), opacity: busy || retryLines.length === 0 ? 0.5 : 1 }}>
                     {busy ? "Retrying…" : "Retry failed lines"}
                   </button>
                 </div>
@@ -394,7 +395,7 @@ export default function InitialDistributionWizard({ product, onClose }) {
             )}
             {result.failed.length === 0 && (
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                <button onClick={onClose} style={bBtn("#4A7FFF")}>Done</button>
+                <button onClick={onClose} style={bBtn("#E8730A", "#160A00")}>Done</button>
               </div>
             )}
           </div>

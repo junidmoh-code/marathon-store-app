@@ -20,10 +20,11 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../firebase";
 import { toAuthPassword, usernameToEmail } from "../utils/auth-utils";
 import OnScreenKeyboard, { isTouchOnlyDevice } from "./OnScreenKeyboard";
+import { T, TYPE, R, SHADOW, sg } from "../theme/tokens";
+import { Spinner } from "../theme/ui";
 
 const FONT   = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
-const BLUE   = "#4A7FFF";
-const BLUE_L = "#6A9FFF";
+const BLUE   = T.accent;
 
 export default function Login() {
   const [username, setUsername] = useState("");
@@ -88,31 +89,34 @@ export default function Login() {
     }
   };
 
+  // The focus ring is signal.css's own, so no `outline` here.
   const inputStyle = {
-    width:"100%", padding:"10px 12px",
-    background:"rgba(255,255,255,.03)", border:"1px solid rgba(60,110,255,.2)",
-    borderRadius:10, color:"#fff", fontSize:15, fontFamily:"inherit",
-    outline:"none", boxSizing:"border-box",
+    ...sg.field, borderRadius: 14,
+    width:"100%", height:50, padding:"0 14px",
+    fontSize:16, fontFamily:"inherit", boxSizing:"border-box",
   };
+  const fieldLabel = { ...TYPE.footnote, color:T.label2, fontWeight:600, display:"block", marginBottom:6 };
 
   return (
-    <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT,
+    <div className="sg-screen"
+         style={{ minHeight:"100vh", background:"transparent", color:T.label, fontFamily:FONT,
                   display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
                   padding:"1rem", boxSizing:"border-box", gap:12 }}>
-      <form onSubmit={submit}
-            style={{ width:"100%", maxWidth:360,
-                     background:"rgba(4,5,10,1)", border:"1px solid rgba(60,110,255,.12)",
-                     borderRadius:14, padding:"2rem 1.5rem",
-                     boxShadow:"0 0 12px rgba(60,110,255,.15)" }}>
-        <h1 style={{ margin:0, marginBottom:"0.4rem", fontSize:"1.4rem", fontWeight:700, letterSpacing:"0.02em" }}>
+      {/* border-box: without it the card's own padding pushed it past the screen. */}
+      <form onSubmit={submit} className="sg-edge"
+            style={{ ...sg.card, borderRadius:R.xl, boxShadow:SHADOW.float, position:"relative",
+                     width:"100%", maxWidth:380, boxSizing:"border-box",
+                     padding:"clamp(20px, 4vh, 32px) 20px clamp(12px, 2vh, 20px)" }}>
+        <h1 style={{ ...TYPE.largeTitle, margin:0, marginBottom:6, textAlign:"center",
+                     fontSize:"clamp(22px, 6.6vw, 28px)", lineHeight:1.2 }}>
           Marathon staff sign-in
         </h1>
-        <p style={{ margin:0, marginBottom:"1.5rem", color:"#888", fontSize:"0.85rem" }}>
+        <p style={{ ...TYPE.footnote, margin:0, marginBottom:"clamp(16px, 3vh, 28px)", color:T.label3, textAlign:"center" }}>
           Enter your username and 4-digit PIN.
         </p>
 
         <label style={{ display:"block", marginBottom:12 }}>
-          <span style={{ color:"#888", fontSize:"0.78rem", display:"block", marginBottom:4 }}>Username</span>
+          <span style={fieldLabel}>Username</span>
           <input value={username}
                  ref={usernameRef}
                  onChange={(e) => setUsername(e.target.value)}
@@ -123,8 +127,8 @@ export default function Login() {
                  style={inputStyle} />
         </label>
 
-        <label style={{ display:"block", marginBottom:18 }}>
-          <span style={{ color:"#888", fontSize:"0.78rem", display:"block", marginBottom:4 }}>PIN</span>
+        <label style={{ display:"block", marginBottom:20 }}>
+          <span style={fieldLabel}>PIN</span>
           <input value={pin}
                  ref={pinRef}
                  onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
@@ -138,25 +142,26 @@ export default function Login() {
         </label>
 
         <button type="submit" disabled={!canSubmit}
-                style={{ width:"100%", padding:"0.85rem",
-                         background:BLUE, color:"#fff", border:"none",
-                         borderRadius:10, fontSize:15, fontWeight:700,
+                style={{ ...sg.primary, width:"100%", height:52, padding:"0 16px",
+                         borderRadius:14, fontSize:16, fontFamily:"inherit",
+                         display:"flex", alignItems:"center", justifyContent:"center", gap:8,
                          cursor: busy ? "default" : "pointer",
                          opacity: canSubmit ? 1 : 0.5 }}>
+          {busy && <Spinner />}
           {busy ? "Signing in…" : "Sign in"}
         </button>
 
         {error && (
-          <div style={{ marginTop:12, padding:"8px 12px",
-                        background:"rgba(248,113,113,.08)",
-                        border:"1px solid rgba(248,113,113,.3)",
-                        color:"#F87171", fontSize:13, borderRadius:8 }}>
+          <div style={{ ...sg.danger, ...TYPE.footnote, fontWeight:600, marginTop:12, padding:"8px 12px",
+                        borderRadius:R.sm, textAlign:"center", wordBreak:"break-word" }}>
             {error}
           </div>
         )}
 
-        <div style={{ marginTop:20, textAlign:"center", fontSize:12, color:"#555" }}>
-          Admin? <a href="#admin" style={{ color:BLUE_L, textDecoration:"none" }}>Sign in with Google</a>
+        <div style={{ marginTop:16, paddingTop:12, borderTop:`1px solid ${T.separator}`,
+                      textAlign:"center", ...TYPE.footnote, color:T.label3 }}>
+          Admin? <a href="#admin" style={{ display:"inline-block", padding:"12px 6px", margin:"-12px -6px",
+                                           color:T.accentText, textDecoration:"none", fontWeight:600 }}>Sign in with Google</a>
         </div>
       </form>
 

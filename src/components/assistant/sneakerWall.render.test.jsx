@@ -81,7 +81,7 @@ describe("a tile is the photo and nothing else", () => {
   it("has no hover or touch state in code — only the 2px accent ring in CSS — and no double-tap", () => {
     const t = tile(mount(), KOBE.name);
     for (const k of ["onPointerEnter", "onPointerLeave", "onMouseEnter", "onFocus", "onDoubleClick", "onTouchEnd"]) expect(t.props[k]).toBeUndefined();
-    expect(WALL).toContain(".sw-tile:hover::after,.sw-tile:focus-visible::after{box-shadow:inset 0 0 0 2px #5b63ff}");
+    expect(WALL).toContain(".sw-tile:hover::after,.sw-tile:focus-visible::after{box-shadow:inset 0 0 0 2px #E8730A}");
     expect(WALL).not.toMatch(/sw-ov|sw-szrow|sw-tools|data-open/);
   });
   it("a product without a photo shows its name on the dark ground", () => {

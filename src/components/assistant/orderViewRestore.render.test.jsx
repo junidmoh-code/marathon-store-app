@@ -259,7 +259,7 @@ describe("KEEP #5 — no-stock size pills", () => {
       .find(b => b.children.includes(label));
     const out = sz("7");
     expect(out.props.style.textDecoration).toBe("line-through");
-    expect(out.props.style.color).toBe("rgba(233,238,255,.62)");
+    expect(out.props.style.color).toBe("rgba(240,242,247,.62)");
     expect(out.props.style.cursor).not.toBe("not-allowed");
     expect(out.props.title).toBeUndefined();
     const ok = sz("6");

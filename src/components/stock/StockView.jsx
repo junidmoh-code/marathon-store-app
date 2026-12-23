@@ -9,6 +9,7 @@ import { usePermissions } from "../PermissionsContext";
 import { useLocations } from "./useStock";
 import { useSyncStatus } from "./offlineQueue";
 import { FONT, BG, BLUE_L, GRAY, GREEN, AMBER, tabOn, tabOff } from "./ui";
+import { T, sg } from "../../theme/tokens";
 
 import Transfer from "./Transfer";
 import Adjust from "./Adjust";
@@ -138,9 +139,9 @@ export default function StockView({ products = [], orders = [], ordersScope = nu
       const on = tab === k;
       return (
         <button key={k} onClick={() => setTab(k)}
-          style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", textAlign: "left", cursor: "pointer", fontFamily: FONT, fontSize: 13, fontWeight: 600, borderRadius: 10, padding: "9px 11px",
-                   background: on ? "rgba(74,127,255,.13)" : "transparent", border: on ? "1px solid rgba(74,127,255,.42)" : "1px solid transparent",
-                   color: on ? "#9DBCFF" : "rgba(233,238,255,.55)", transition: "background .14s, color .14s" }}>
+          style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", textAlign: "left", cursor: "pointer", fontFamily: FONT, fontSize: 13, fontWeight: 600, borderRadius: 12, padding: "9px 11px",
+                   background: on ? T.accentSoft : "transparent", border: on ? `1px solid ${T.accentLine}` : "1px solid transparent",
+                   color: on ? T.accentText : T.label2, transition: "background .14s, color .14s" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: .9 }}>{TAB_ICON[k]}</svg>
           <span style={{ flex: 1 }}>{label}</span>
           {/* (recount's ⚠ badge removed — Counted is a permanent tool now.) */}
@@ -148,26 +149,26 @@ export default function StockView({ products = [], orders = [], ordersScope = nu
       );
     };
     return (
-      <div style={{ height: "100vh", background: "#000", color: "#f3f6ff", fontFamily: FONT, display: "grid", gridTemplateColumns: "230px minmax(0,1fr)", overflow: "hidden" }}>
+      <div style={{ height: "100vh", background: "transparent", color: T.label, fontFamily: FONT, display: "grid", gridTemplateColumns: "230px minmax(0,1fr)", overflow: "hidden" }}>
         {/* RAIL */}
-        <aside style={{ background: "rgba(255,255,255,.015)", borderRight: "1px solid rgba(255,255,255,.08)", padding: "22px 13px 16px", display: "flex", flexDirection: "column", gap: 3, overflow: "auto" }}>
+        <aside style={{ background: T.card, borderRight: `1px solid ${T.separator}`, padding: "22px 13px 16px", display: "flex", flexDirection: "column", gap: 3, overflow: "auto" }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "0 9px 6px" }}>
             <span style={{ fontSize: 19, fontWeight: 800, fontStyle: "italic", letterSpacing: -.6 }}>marathon</span>
-            <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 5, color: "#4A7FFF" }}>CLUB</span>
+            <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 5, color: "#FF9A3D" }}>CLUB</span>
           </div>
-          <button onClick={onExit} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.08)", color: "rgba(233,238,255,.6)", borderRadius: 10, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: FONT, marginBottom: 8 }}>← Exit</button>
+          <button onClick={onExit} style={{ display: "flex", alignItems: "center", gap: 8, background: sg.quiet.background, border: sg.quiet.border, color: T.label2, borderRadius: 12, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: FONT, marginBottom: 8 }}>← Exit</button>
           {TAB_GROUPS.map(([label, keys]) => {
             const items = keys.filter(k => TABS.some(([tk]) => tk === k));
             if (!items.length) return null;
             return (
               <div key={label}>
-                <div style={{ fontSize: 9, letterSpacing: ".2em", textTransform: "uppercase", color: "rgba(233,238,255,.3)", padding: "12px 9px 6px", fontWeight: 700 }}>{label}</div>
+                <div style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", color: T.label3, padding: "14px 9px 6px", fontWeight: 700 }}>{label}</div>
                 {items.map(k => navBtn(k, TABS.find(([tk]) => tk === k)[1]))}
               </div>
             );
           })}
           <div style={{ flex: 1 }} />
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 11px", borderRadius: 11, background: "rgba(255,255,255,.022)", border: "1px solid rgba(255,255,255,.08)", fontSize: 11.5, color: syncing ? AMBER : "rgba(233,238,255,.55)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 11px", borderRadius: 12, background: sg.well.background, border: sg.well.border, fontSize: 11.5, fontVariantNumeric: "tabular-nums", color: syncing ? AMBER : T.label2 }}>
             <span style={{ width: 7, height: 7, borderRadius: "50%", flexShrink: 0, background: syncing ? AMBER : GREEN, boxShadow: `0 0 8px ${syncing ? AMBER : GREEN}` }} />
             {syncing ? `Syncing ${pending}…` : "All synced · live"}
           </div>
@@ -175,9 +176,9 @@ export default function StockView({ products = [], orders = [], ordersScope = nu
 
         {/* MAIN */}
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <div style={{ padding: "20px 28px 16px", borderBottom: "1px solid rgba(255,255,255,.08)", background: "radial-gradient(800px 280px at 15% -60%, rgba(74,127,255,.08), transparent)" }}>
-            <div style={{ fontSize: 23, fontWeight: 800, letterSpacing: -.4 }}>{title}</div>
-            <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.55)", marginTop: 3 }}>{sub}</div>
+          <div style={{ padding: "20px 28px 16px", borderBottom: `1px solid ${T.separator}` }}>
+            <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em" }}>{title}</div>
+            <div style={{ fontSize: 13, color: T.label2, marginTop: 3 }}>{sub}</div>
           </div>
           <div style={{ flex: 1, overflow: "auto", padding: "18px 28px 48px" }}>
             <div style={{ maxWidth: 1120, margin: "0 auto" }}>{content}</div>
@@ -188,22 +189,22 @@ export default function StockView({ products = [], orders = [], ordersScope = nu
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT }}>
       <div style={{ padding: "14px 16px 8px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <button onClick={onExit} style={{ background: "none", border: "none", padding: 0, color: BLUE_L, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: FONT }}>← Exit</button>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>Stock</div>
-        <div style={{ fontSize: 11, color: syncing ? AMBER : GRAY, minWidth: 64, textAlign: "right" }}>
+        <button onClick={onExit} style={{ background: "none", border: "none", padding: "13px 0", margin: "-13px 0", minWidth: 64, textAlign: "left", color: BLUE_L, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: FONT }}>← Exit</button>
+        <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-0.02em" }}>Stock</div>
+        <div style={{ fontSize: 11, fontVariantNumeric: "tabular-nums", color: syncing ? AMBER : GRAY, minWidth: 64, textAlign: "right" }}>
           {syncing ? `syncing ${pending}…` : ""}
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "6px 12px 12px", WebkitOverflowScrolling: "touch" }}>
+      <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "8px 16px 12px", WebkitOverflowScrolling: "touch" }}>
         {TABS.map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k)} style={tab === k ? tabOn : tabOff}>{label}</button>
+          <button key={k} onClick={() => setTab(k)} style={{ ...(tab === k ? tabOn : tabOff), flexShrink: 0, whiteSpace: "nowrap", minHeight: 44, padding: "7px 16px", fontSize: "0.85rem" }}>{label}</button>
         ))}
       </div>
 
-      <div style={{ padding: "4px 12px 40px" }}>{content}</div>
+      <div style={{ padding: "4px 16px 40px" }}>{content}</div>
     </div>
   );
 }

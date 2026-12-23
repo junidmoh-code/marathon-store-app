@@ -48,19 +48,20 @@ import { isSuperAdmin as isSuperAdminEmail } from "../config/superAdmins";
 import { useNetwork } from "../utils/useNetwork";
 import { listLocations } from "../utils/networkRegistry";
 import { accountSections, sectionChoiceOf, sectionPatch, sectionName } from "./sectionAccess";
+import { T, R, TYPE, sg } from "../theme/tokens";
 
 // ─── Design tokens (iOS-Dark-Mode grouped-list aesthetic) ────────────────────
 const FONT       = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 const BG         = "#000";
-const CARD       = "#1c1c1e";              // iOS grouped-list bg
-const CARD_HOVER = "#2c2c2e";
-const DIVIDER    = "rgba(84,84,88,.6)";
-const BLUE       = "#4A7FFF";
-const BLUE_L     = "#6A9FFF";
-const GREEN      = "#34C759";              // iOS switch-on / "Saved"
+const CARD       = "rgba(8,10,15,.78)";    // grouped-list glass
+const CARD_HOVER = "rgba(140,155,180,.12)";
+const DIVIDER    = "rgba(160,175,200,.16)";
+const BLUE       = "#E8730A";
+const BLUE_L     = "#FF9A3D";
+const GREEN      = "#30D158";              // "Saved"
 const RED        = "#FF453A";
-const TEXT_2     = "#8e8e93";
-const TEXT_3     = "#3a3a3c";
+const TEXT_2     = "#A7AFBD";
+const TEXT_3     = "#A7AFBD";
 
 // Permission catalog + derivations (PERMISSION_GROUPS / ALL_PERMISSIONS /
 // STOCK_PERM_KEYS) and ROLE_DEFAULT_PERMS live in ./permissionCatalog — pure data
@@ -281,18 +282,17 @@ function UserManagementAuthed({ authUser, onExit }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: 60 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, paddingBottom: 60 }}>
       {/* Global keyframes for the toggle busy-spinner. */}
       <style>{"@keyframes umSpin{to{transform:rotate(360deg)}}"}</style>
       {!isDetail && selfNeedsStock && (
-        <div style={{ margin: "8px 16px 0", background: "rgba(60,110,255,.10)", border: "1px solid rgba(60,110,255,.35)",
-                      borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: "#cfe0ff", lineHeight: 1.5 }}>
+        <div style={{ margin: "12px 16px 0", background: T.elev1, border: `1px solid ${T.accentLine}`,
+                      borderRadius: R.md, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: "#F0F2F7", lineHeight: 1.5 }}>
             You have no <b>stock role</b>, so receiving/transfers will be denied for your account. Grant yourself Admin stock access?
           </div>
           <button onClick={grantSelfStock} disabled={granting}
-                  style={{ background: "rgba(60,110,255,.25)", border: "1px solid rgba(60,110,255,.5)", color: "#fff",
-                           borderRadius: 9, padding: "8px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", opacity: granting ? 0.6 : 1 }}>
+                  style={{ ...sg.tinted, borderRadius: R.pill, minHeight: 44, padding: "8px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", opacity: granting ? 0.6 : 1 }}>
             {granting ? "Granting…" : "Grant Admin"}
           </button>
         </div>
@@ -331,10 +331,10 @@ function UserManagementAuthed({ authUser, onExit }) {
 
 function NotAuthorized({ onExit }) {
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT,
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT,
                   display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "1rem", gap: 16 }}>
-      <div style={{ fontSize: 22, fontWeight: 600 }}>Not authorized</div>
-      <div style={{ color: TEXT_2, fontSize: 14, textAlign: "center", maxWidth: 320 }}>
+      <div style={{ ...TYPE.title2, color: T.label }}>Not authorized</div>
+      <div style={{ color: T.label2, fontSize: 14, textAlign: "center", maxWidth: 320 }}>
         Only a super-admin (Junid or Jafer) can manage staff accounts.
       </div>
       <button onClick={onExit} style={primaryBtn}>Back to home</button>
@@ -346,7 +346,7 @@ function NotFoundView({ onBack }) {
   return (
     <div style={{ padding: "60px 16px 24px", maxWidth: 600, margin: "0 auto" }}>
       <TopBar title="Staff" onBack={onBack} />
-      <div style={{ marginTop: 60, textAlign: "center", color: TEXT_2 }}>
+      <div style={{ marginTop: 60, textAlign: "center", color: T.label2 }}>
         That user no longer exists.
       </div>
     </div>
@@ -361,13 +361,13 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
   // dedicated large-title row below the bar.
   return (
     <>
-      <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 10, background: "rgba(0,0,0,.85)", backdropFilter: "blur(10px)",
+      <div className="sg-blur" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 10, background: "rgba(4,6,10,.88)",
                     borderBottom: `1px solid ${DIVIDER}`, padding: "12px 16px",
                     display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <button onClick={onExit} style={{ ...linkBtn, display: "flex", alignItems: "center", gap: 4 }}>
           <ChevronLeft /> Exit
         </button>
-        <div style={{ fontSize: 17, fontWeight: 600 }}>Staff</div>
+        <div style={{ ...TYPE.headline }}>Staff</div>
         <div style={{ width: 50 }} aria-hidden />
       </div>
 
@@ -376,25 +376,25 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between",
                       gap: 12, padding: "6px 4px 14px" }}>
           <div>
-            <div style={{ fontSize: 28, fontWeight: 700, color: "#fff", letterSpacing: "-0.01em", lineHeight: 1.1 }}>
+            <div style={{ ...TYPE.largeTitle, color: T.label }}>
               Staff
             </div>
-            <div style={{ fontSize: 12, color: TEXT_2, marginTop: 4 }}>
+            <div style={{ ...TYPE.footnote, color: T.label2, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
               {loading ? "Loading…" : `${users.length} ${users.length === 1 ? "member" : "members"}`}
             </div>
           </div>
           <button onClick={onAdd}
-                  style={{ ...primaryBtn, padding: "8px 14px", fontSize: 13, whiteSpace: "nowrap", flexShrink: 0 }}>
+                  style={{ ...primaryBtn, ...sg.primary, minHeight: 44, padding: "9px 17px", fontSize: 14, whiteSpace: "nowrap", flexShrink: 0 }}>
             + Add staff
           </button>
         </div>
 
-        <div style={{ background: CARD, borderRadius: 12, overflow: "hidden" }}>
+        <div style={{ ...sg.card, overflow: "hidden" }}>
           {users.map((u, i) => (
             <UserRow key={u.uid} user={u} onClick={() => onSelect(u.uid)} divider={i < users.length - 1} />
           ))}
           {!loading && users.length === 0 && (
-            <div style={{ padding: 24, textAlign: "center", color: TEXT_2, fontSize: 14 }}>
+            <div style={{ padding: "32px 24px", textAlign: "center", color: T.label2, fontSize: 14, lineHeight: 1.5 }}>
               No staff yet. Tap "+ Add staff" to create the first account.
             </div>
           )}
@@ -423,32 +423,33 @@ function UserRow({ user, onClick, divider }) {
          onTouchStart={() => setActive(true)}
          onTouchEnd={() => setActive(false)}
          onTouchCancel={() => setActive(false)}
-         style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px",
+         style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", minHeight: 64,
                   cursor: "pointer",
-                  background: active ? "#3a3a3c" : hover ? CARD_HOVER : "transparent",
+                  border: "none",
+                  background: active ? "rgba(140,155,180,.22)" : hover ? CARD_HOVER : "transparent",
                   borderBottom: divider ? `1px solid ${DIVIDER}` : "none",
                   transform: active ? "scale(0.99)" : "scale(1)",
                   transition: "background 80ms, transform 80ms",
                   width: "100%", textAlign: "left",
-                  border: "none", color: "inherit", font: "inherit",
+                  color: "inherit", font: "inherit",
                   appearance: "none" }}>
       <AvatarCircle name={user.displayName} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 15, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+        <div style={{ fontSize: 15, fontWeight: 600, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                       display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {user.displayName || "(no name)"}
           </span>
           {user.destShop && SHOP_LABELS[user.destShop] && (
             <span title={`Restricted to ${SHOP_LABELS[user.destShop]}`}
-                  style={{ flexShrink: 0, fontSize: 10, color: BLUE_L, border: `1px solid ${BLUE}`,
-                           padding: "1px 5px", borderRadius: 4, fontWeight: 600 }}>
+                  style={{ flexShrink: 0, fontSize: 11, color: BLUE_L, border: "1px solid transparent", background: T.accentSoft,
+                           padding: "0 8px", borderRadius: R.pill, fontWeight: 700 }}>
               {SHOP_LABELS[user.destShop]}
             </span>
           )}
         </div>
-        <div style={{ fontSize: 12, color: TEXT_2, marginTop: 1, display: "flex", alignItems: "center", gap: 6 }}>
-          <span>@{user.username || "?"}</span>
+        <div style={{ fontSize: 12, color: TEXT_2, marginTop: 1, display: "flex", alignItems: "center", gap: 6, minWidth: 0, whiteSpace: "nowrap" }}>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>@{user.username || "?"}</span>
           <span>·</span>
           <RoleBadge role={user.role} />
           <span>·</span>
@@ -463,10 +464,10 @@ function UserRow({ user, onClick, divider }) {
 function AvatarCircle({ name }) {
   const initials = initialsFromName(name);
   return (
-    <div style={{ width: 36, height: 36, borderRadius: 999, flexShrink: 0,
-                  background: "linear-gradient(135deg, rgba(60,110,255,.4), rgba(106,159,255,.6))",
+    <div style={{ width: 40, height: 40, borderRadius: 999, flexShrink: 0,
+                  background: T.accentSoft, boxShadow: `inset 0 0 0 1px ${T.accentLine}`,
                   display: "flex", alignItems: "center", justifyContent: "center",
-                  fontSize: 13, fontWeight: 600, color: "#fff", letterSpacing: "0.02em" }}>
+                  fontSize: 13, fontWeight: 700, color: T.accentPale, letterSpacing: "0.02em" }}>
       {initials}
     </div>
   );
@@ -475,7 +476,7 @@ function AvatarCircle({ name }) {
 function RoleBadge({ role }) {
   const label = ROLES.find((r) => r.key === role)?.label || role || "—";
   return (
-    <span style={{ fontSize: 11, color: BLUE_L, fontWeight: 500 }}>{label}</span>
+    <span style={{ fontSize: 12, color: BLUE_L, fontWeight: 600 }}>{label}</span>
   );
 }
 
@@ -738,15 +739,15 @@ function UserDetailView({ user, onBack }) {
         {error && <ErrorBanner onDismiss={() => setError(null)}>{error}</ErrorBanner>}
 
         {/* Identity card */}
-        <div style={{ background: CARD, borderRadius: 12, padding: "20px 16px",
-                      display: "flex", alignItems: "center", gap: 14, marginBottom: 22 }}>
+        <div style={{ ...sg.card, padding: "20px 16px",
+                      display: "flex", alignItems: "center", gap: 14, marginBottom: 24 }}>
           <AvatarCircle name={user.displayName} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <InlineEditField
               value={user.displayName || ""}
               onSave={setDisplayName}
               placeholder="Display name"
-              style={{ fontSize: 19, fontWeight: 600, color: "#fff" }}
+              style={{ ...TYPE.title2, color: "#fff" }}
             />
             <div style={{ fontSize: 13, color: TEXT_2, marginTop: 2 }}>@{user.username}</div>
           </div>
@@ -757,15 +758,15 @@ function UserDetailView({ user, onBack }) {
             (ghost pills, "Quick setup" label) so it doesn't read as a second
             role selector competing with the toggles. */}
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 4px 8px", marginTop: 6, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 11, color: TEXT_2, letterSpacing: "0.04em", textTransform: "uppercase" }}>Quick setup</span>
-          <span style={{ fontSize: 11, color: TEXT_3 }}>fills the toggles below</span>
+          <span style={{ ...sg.groupLabel, color: T.label2 }}>Quick setup</span>
+          <span style={{ fontSize: 12, color: T.label2 }}>fills the toggles below</span>
         </div>
         <div style={{ display: "flex", gap: 8, marginBottom: 22, flexWrap: "wrap" }}>
           {PRESETS.map((r) => (
             <button key={r.key}
                     onClick={() => onTapRole(r.key)}
-                    style={{ flex: 1, minWidth: 92, padding: "9px 10px",
-                             background: "transparent", border: `1px solid ${localRole === r.key ? BLUE : TEXT_3}`,
+                    style={{ flex: 1, minWidth: 92, padding: "9px 10px", minHeight: 44,
+                             background: localRole === r.key ? T.accentSoft : T.card, border: `1px solid ${localRole === r.key ? T.accentLine : T.cardRim}`,
                              color: localRole === r.key ? BLUE_L : "#fff",
                              borderRadius: 999, fontSize: 13, fontWeight: 600, cursor: "pointer",
                              fontFamily: FONT, transition: "all 160ms cubic-bezier(.2,.9,.3,1)" }}>
@@ -776,9 +777,9 @@ function UserDetailView({ user, onBack }) {
 
         <SectionRow label="Permissions" saved={savedKeys.has("permissions") || ALL_PERMISSIONS.some((p) => savedKeys.has(p.key))} />
         {PERMISSION_GROUPS.map((group) => (
-          <div key={group.title} style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 11, color: TEXT_2, padding: "0 4px 6px", fontWeight: 600 }}>{group.title}</div>
-            <div style={{ background: CARD, borderRadius: 12, overflow: "hidden" }}>
+          <div key={group.title} style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 13, color: T.label2, padding: "0 4px 8px", fontWeight: 700 }}>{group.title}</div>
+            <div style={{ ...sg.card, overflow: "hidden" }}>
               {group.perms.map((p, i) => (
                 <PermissionRow
                   key={p.key}
@@ -793,7 +794,7 @@ function UserDetailView({ user, onBack }) {
             </div>
           </div>
         ))}
-        <div style={{ fontSize: 11, color: TEXT_2, padding: "2px 4px 0", marginBottom: 22, lineHeight: 1.5,
+        <div style={{ fontSize: 12, color: T.label2, padding: "0 4px", marginBottom: 24, lineHeight: 1.5,
                       display: "flex", alignItems: "center", gap: 6 }}>
           <LockIcon /> Staff management is Super-Admin only and can't be granted here.
         </div>
@@ -804,23 +805,23 @@ function UserDetailView({ user, onBack }) {
           value={localStockRole}
           onChange={setStockRole}
         />
-        <div style={{ fontSize: 11, padding: "6px 4px 0", marginBottom: 22, lineHeight: 1.5,
-                      color: stockHint ? GREEN : TEXT_2, transition: "color 200ms" }}>
+        <div style={{ fontSize: 12, padding: "8px 4px 0", marginBottom: 24, lineHeight: 1.5,
+                      color: stockHint ? GREEN : T.label2, transition: "color 200ms" }}>
           {stockHint || "The one thing that isn’t a toggle — you pick a single level, because the till & database enforce it as one. Auto-set when you switch on a Stock permission above."}
         </div>
 
         <SectionRow label="Store Access" saved={savedKeys.has("destShop")} saving={savingKey === "destShop"} />
-        <div style={{ background: CARD, borderRadius: 12, overflow: "hidden", marginBottom: 8 }}>
+        <div style={{ ...sg.card, overflow: "hidden", marginBottom: 8 }}>
           {[{ id: "", label: "All stores (no restriction)" },
             ...SHOP_IDS.map((id) => ({ id, label: SHOP_LABELS[id] }))].map((opt, i, arr) => {
             const on = (localDestShop || "") === opt.id;
             return (
-              <div key={opt.id || "none"} onClick={() => chooseDestShop(opt.id)}
-                   style={{ display: "flex", alignItems: "center", padding: "12px 16px", cursor: "pointer",
+              <div key={opt.id || "none"} onClick={() => chooseDestShop(opt.id)} className="sg-press"
+                   style={{ display: "flex", alignItems: "center", padding: "12px 16px", minHeight: 48, boxSizing: "border-box", cursor: "pointer",
                             borderBottom: i < arr.length - 1 ? `1px solid ${DIVIDER}` : "none" }}>
                 <div style={{ flex: 1, minWidth: 0, fontSize: 15, color: "#fff" }}>{opt.label}</div>
                 <div style={{ width: 20, height: 20, borderRadius: "50%", flexShrink: 0,
-                              border: `2px solid ${on ? BLUE : DIVIDER}`,
+                              border: `2px solid ${on ? BLUE : "rgba(160,175,200,.4)"}`,
                               display: "flex", alignItems: "center", justifyContent: "center",
                               transition: "border-color 160ms" }}>
                   {on && <div style={{ width: 10, height: 10, borderRadius: "50%", background: BLUE }} />}
@@ -829,7 +830,7 @@ function UserDetailView({ user, onBack }) {
             );
           })}
         </div>
-        <div style={{ fontSize: 11, color: TEXT_2, padding: "0 4px", marginBottom: 22, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: T.label2, padding: "0 4px", marginBottom: 24, lineHeight: 1.5 }}>
           {localDestShop
             ? <>Sees &amp; acts on <span style={{ color: BLUE_L }}>{SHOP_LABELS[localDestShop]}</span> orders only — enforced at the database. Keep warehouse &amp; admin on “All stores”.</>
             : "All stores — no restriction (correct for warehouse & admin). Pick a shop to lock a store assistant to one store."}
@@ -845,7 +846,7 @@ function UserDetailView({ user, onBack }) {
           value={localSection}
           onChange={chooseSection}
         />
-        <div style={{ fontSize: 11, color: TEXT_2, padding: "6px 4px 0", marginBottom: 22, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: T.label2, padding: "8px 4px 0", marginBottom: 24, lineHeight: 1.5 }}>
           {localSection
             ? <>Sees &amp; works in <span style={{ color: BLUE_L }}>{localSection === "both" ? "both divisions" : sectionName(registry, Number(localSection))}</span>. Central is always visible.</>
             : (() => {
@@ -858,17 +859,17 @@ function UserDetailView({ user, onBack }) {
         </div>
 
         <SectionRow label="Security" />
-        <div style={{ background: CARD, borderRadius: 12, overflow: "hidden", marginBottom: 32 }}>
+        <div style={{ ...sg.card, overflow: "hidden", marginBottom: 32 }}>
           <button onClick={() => setShowResetPin(true)}
                   style={tappableRow}>
-            <span style={{ color: BLUE }}>Reset PIN</span>
+            <span style={{ color: BLUE_L, fontWeight: 600 }}>Reset PIN</span>
             <ChevronRight />
           </button>
         </div>
 
         {/* Danger zone */}
         <button onClick={() => setShowConfirmDelete(true)}
-                style={{ ...tappableRow, background: CARD, borderRadius: 12, color: RED, fontWeight: 500 }}>
+                style={{ ...tappableRow, ...sg.card, color: T.redText, fontWeight: 700 }}>
           Delete user
         </button>
       </div>
@@ -907,13 +908,13 @@ function UserDetailView({ user, onBack }) {
 
 function TopBar({ title, onBack }) {
   return (
-    <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 10, background: "rgba(0,0,0,.85)", backdropFilter: "blur(10px)",
+    <div className="sg-blur" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 10, background: "rgba(4,6,10,.88)",
                   borderBottom: `1px solid ${DIVIDER}`, padding: "12px 16px",
                   display: "flex", alignItems: "center", justifyContent: "space-between" }}>
       <button onClick={onBack} style={{ ...linkBtn, display: "flex", alignItems: "center", gap: 2 }}>
         <ChevronLeft /> Staff
       </button>
-      <div style={{ fontSize: 17, fontWeight: 600 }}>{title}</div>
+      <div style={{ ...TYPE.headline }}>{title}</div>
       <div style={{ width: 50 }} />
     </div>
   );
@@ -924,11 +925,11 @@ function TopBar({ title, onBack }) {
 // what made granting feel like nothing happened).
 function SectionRow({ label, hint, saved, saving }) {
   return (
-    <div style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "0 4px 6px", marginTop: 6 }}>
-      <div style={{ fontSize: 11, color: TEXT_2, letterSpacing: "0.05em", textTransform: "uppercase" }}>
+    <div style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "0 4px 8px", marginTop: 8 }}>
+      <div style={{ ...sg.groupLabel, color: T.label2 }}>
         {label}
       </div>
-      {hint && <div style={{ fontSize: 11, color: TEXT_3 }}>{hint}</div>}
+      {hint && <div style={{ fontSize: 12, color: T.label3 }}>{hint}</div>}
       <div style={{ flex: 1 }} />
       <SavedChip saved={saved} saving={saving} />
     </div>
@@ -937,10 +938,10 @@ function SectionRow({ label, hint, saved, saving }) {
 
 function SavedChip({ saved, saving }) {
   if (saving) {
-    return <span style={{ fontSize: 10.5, color: TEXT_2, opacity: 0.9 }}>Saving…</span>;
+    return <span style={{ fontSize: 11, color: TEXT_2, opacity: 0.9 }}>Saving…</span>;
   }
   return (
-    <span style={{ fontSize: 10.5, color: GREEN, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 3,
+    <span style={{ fontSize: 11, color: GREEN, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 3,
                    opacity: saved ? 1 : 0, transform: saved ? "translateY(0)" : "translateY(-2px)",
                    transition: "opacity 220ms, transform 220ms" }}>
       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="3.5"
@@ -955,19 +956,19 @@ function SavedChip({ saved, saving }) {
 // pick-one settings (Stock work, Store access).
 function RadioList({ options, value, onChange, bg = CARD }) {
   return (
-    <div style={{ background: bg, borderRadius: 12, overflow: "hidden" }}>
+    <div style={{ ...sg.card, background: bg, overflow: "hidden" }}>
       {options.map((opt, i) => {
         const on = (value || "") === (opt.key || "");
         return (
-          <div key={opt.key || "none"} onClick={() => onChange(opt.key)}
-               style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 14px", cursor: "pointer",
+          <div key={opt.key || "none"} onClick={() => onChange(opt.key)} className="sg-press"
+               style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 16px", cursor: "pointer",
                         borderBottom: i < options.length - 1 ? `1px solid ${DIVIDER}` : "none" }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, color: "#fff" }}>{opt.label}</div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: "#fff" }}>{opt.label}</div>
               {opt.desc && <div style={{ fontSize: 12, color: TEXT_2, marginTop: 1 }}>{opt.desc}</div>}
             </div>
             <div style={{ width: 20, height: 20, borderRadius: "50%", flexShrink: 0,
-                          border: `2px solid ${on ? BLUE : DIVIDER}`,
+                          border: `2px solid ${on ? BLUE : "rgba(160,175,200,.4)"}`,
                           display: "flex", alignItems: "center", justifyContent: "center", transition: "border-color 160ms" }}>
               {on && <div style={{ width: 10, height: 10, borderRadius: "50%", background: BLUE }} />}
             </div>
@@ -997,8 +998,8 @@ function InlineEditField({ value, onSave, placeholder, style }) {
       onChange={(e) => setDraft(e.target.value.slice(0, 50))}
       onBlur={async () => { setEditing(false); await onSave(draft); }}
       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setDraft(value); setEditing(false); } }}
-      style={{ ...style, background: "rgba(60,110,255,.08)", border: `1px solid ${BLUE}`,
-               borderRadius: 6, padding: "2px 6px", outline: "none", width: "100%", boxSizing: "border-box",
+      style={{ ...style, background: "rgba(232,115,10,.08)", border: `1px solid ${BLUE}`,
+               borderRadius: 12, padding: "2px 8px", outline: "none", width: "100%", boxSizing: "border-box",
                fontFamily: FONT }}
     />
   );
@@ -1009,10 +1010,10 @@ function PermissionRow({ perm, checked, onToggle, saving, saved, divider }) {
     <div style={{ display: "flex", alignItems: "center", padding: "11px 16px", gap: 12,
                   borderBottom: divider ? `1px solid ${DIVIDER}` : "none" }}>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 15, color: "#fff", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 15, fontWeight: 600, color: "#fff", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           {perm.label}
-          {perm.sensitive && <span style={{ fontSize: 9.5, color: RED, border: `1px solid ${RED}`,
-                                            padding: "0 4px", borderRadius: 3, fontWeight: 600 }}>SENSITIVE</span>}
+          {perm.sensitive && <span style={{ fontSize: 11, color: T.redText, border: "1px solid rgba(255,69,58,.45)",
+                                            padding: "0 6px", borderRadius: R.pill, fontWeight: 700 }}>SENSITIVE</span>}
           <span style={{ fontSize: 10, color: GREEN, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 2,
                          opacity: saved ? 1 : 0, transition: "opacity 200ms" }}>
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="4"
@@ -1044,7 +1045,7 @@ function Toggle({ on, onChange, busy, disabled }) {
             onClick={() => { if (!disabled) onChange(!on); }}
             style={{ width: 51, height: 31, borderRadius: 999, border: "none", padding: 0, position: "relative",
                      flexShrink: 0, cursor: disabled ? "default" : "pointer",
-                     background: on ? GREEN : "#39393d",
+                     background: on ? T.accent : T.fill,
                      opacity: disabled ? 0.5 : 1,
                      transition: "background 260ms cubic-bezier(.4,0,.2,1)" }}>
       <span style={{ position: "absolute", top: 2, left: 2, height: 27,
@@ -1085,7 +1086,7 @@ function ResetPinModal({ userName, busy, onClose, onSave }) {
     <ModalShell onClose={onClose}>
       <form onSubmit={submit}>
         <div style={modalTitle}>Reset PIN for {userName}</div>
-        <div style={{ color: TEXT_2, fontSize: 13, marginBottom: 16 }}>
+        <div style={{ color: T.label2, fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>
           Enter a new 4-digit PIN. They will sign in with this PIN immediately.
         </div>
         <input
@@ -1103,7 +1104,7 @@ function ResetPinModal({ userName, busy, onClose, onSave }) {
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
           <button type="button" onClick={onClose} style={{ ...secondaryBtn, flex: 1 }}>Cancel</button>
           <button type="submit" disabled={!canSave}
-                  style={{ ...primaryBtn, flex: 1, opacity: canSave ? 1 : 0.45, cursor: canSave ? "pointer" : "default" }}>
+                  style={{ ...primaryBtn, ...sg.primary, flex: 1, opacity: canSave ? 1 : 0.45, cursor: canSave ? "pointer" : "default" }}>
             {busy ? "Saving…" : "Save PIN"}
           </button>
         </div>
@@ -1222,8 +1223,8 @@ function AddStaffModal({ onClose, onCreated }) {
             {PRESETS.map((r) => (
               <button key={r.key} type="button"
                       onClick={() => changeRole(r.key)}
-                      style={{ flex: 1, minWidth: 88, padding: "8px 10px",
-                               background: "transparent", border: `1px solid ${role === r.key ? BLUE : TEXT_3}`,
+                      style={{ flex: 1, minWidth: 88, padding: "8px 10px", minHeight: 40,
+                               background: role === r.key ? T.accentSoft : T.fill2, border: `1px solid ${role === r.key ? T.accentLine : T.separator}`,
                                color: role === r.key ? BLUE_L : "#fff",
                                borderRadius: 999, fontSize: 12.5, fontWeight: 600, cursor: "pointer",
                                fontFamily: FONT, transition: "all 150ms" }}>
@@ -1238,26 +1239,26 @@ function AddStaffModal({ onClose, onCreated }) {
             options={STOCK_WORK}
             value={stockRole}
             onChange={(k) => { setStockRole(k); setStockTouched(true); }}
-            bg="#2c2c2e"
+            bg="rgba(140,155,180,.12)"
           />
         </FormField>
 
         <FormField label="Permissions" hint="Defaults are based on role. Adjust as needed.">
           {PERMISSION_GROUPS.map((group) => (
             <div key={group.title} style={{ marginBottom: 8 }}>
-              <div style={{ fontSize: 10.5, color: TEXT_2, padding: "2px 2px 4px", fontWeight: 600 }}>{group.title}</div>
-              <div style={{ background: "#2c2c2e", borderRadius: 9, overflow: "hidden" }}>
+              <div style={{ fontSize: 11, color: TEXT_2, padding: "2px 2px 6px", fontWeight: 700 }}>{group.title}</div>
+              <div style={{ ...sg.well, overflow: "hidden" }}>
                 {group.perms.map((p, i) => (
                   <div key={p.key}
-                       onClick={() => togglePerm(p.key)}
+                       onClick={() => togglePerm(p.key)} className="sg-press"
                        style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px",
                                 borderBottom: i < group.perms.length - 1 ? `1px solid ${DIVIDER}` : "none",
                                 cursor: "pointer" }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, color: "#fff", display: "flex", alignItems: "center", gap: 6 }}>
                         {p.label}
-                        {p.sensitive && <span style={{ fontSize: 9, color: RED, border: `1px solid ${RED}`,
-                                                    padding: "0 4px", borderRadius: 3 }}>SENSITIVE</span>}
+                        {p.sensitive && <span style={{ fontSize: 11, color: T.redText, border: "1px solid rgba(255,69,58,.45)",
+                                                    padding: "0 6px", borderRadius: R.pill }}>SENSITIVE</span>}
                       </div>
                       <div style={{ fontSize: 11, color: TEXT_2, marginTop: 1 }}>{p.desc}</div>
                     </div>
@@ -1273,13 +1274,13 @@ function AddStaffModal({ onClose, onCreated }) {
           ))}
         </FormField>
 
-        {error && <div style={{ marginTop: 4, padding: "8px 10px", background: "rgba(255,69,58,.1)",
-                                 border: `1px solid ${RED}`, borderRadius: 8, color: RED, fontSize: 13 }}>{error}</div>}
+        {error && <div style={{ marginTop: 4, padding: "10px 12px", ...sg.danger, fontWeight: 600,
+                                 borderRadius: R.sm, fontSize: 13 }}>{error}</div>}
 
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
           <button type="button" onClick={onClose} style={{ ...secondaryBtn, flex: 1 }}>Cancel</button>
           <button type="submit" disabled={!canSubmit}
-                  style={{ ...primaryBtn, flex: 1.4, opacity: canSubmit ? 1 : 0.45, cursor: canSubmit ? "pointer" : "default" }}>
+                  style={{ ...primaryBtn, ...sg.primary, flex: 1.4, opacity: canSubmit ? 1 : 0.45, cursor: canSubmit ? "pointer" : "default" }}>
             {busy ? "Creating…" : "Create staff"}
           </button>
         </div>
@@ -1290,8 +1291,8 @@ function AddStaffModal({ onClose, onCreated }) {
 
 function FormField({ label, hint, error, children }) {
   return (
-    <div style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 11, color: TEXT_2, marginBottom: 4, letterSpacing: "0.05em", textTransform: "uppercase" }}>
+    <div style={{ marginBottom: 20 }}>
+      <div style={{ ...sg.groupLabel, marginBottom: 8 }}>
         {label}
       </div>
       {children}
@@ -1307,7 +1308,7 @@ function ConfirmDialog({ title, body, confirmLabel, danger, busy, onConfirm, onC
   return (
     <ModalShell onClose={busy ? null : onCancel} narrow>
       <div style={{ ...modalTitle, marginBottom: 8 }}>{title}</div>
-      <div style={{ color: TEXT_2, fontSize: 13, marginBottom: 18 }}>{body}</div>
+      <div style={{ color: T.label2, fontSize: 14, lineHeight: 1.5, marginBottom: 20 }}>{body}</div>
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={onCancel} disabled={busy} style={{ ...secondaryBtn, flex: 1, opacity: busy ? 0.5 : 1 }}>
           Cancel
@@ -1325,14 +1326,14 @@ function ConfirmDialog({ title, body, confirmLabel, danger, busy, onConfirm, onC
 
 function ModalShell({ onClose, narrow, children }) {
   return (
-    <div onClick={onClose || undefined}
+    <div onClick={onClose || undefined} className="sg-scrim"
          style={{ position: "fixed", inset: 0, zIndex: 10000,
-                  background: "rgba(0,0,0,.65)", backdropFilter: "blur(6px)",
+                  background: T.scrim, backdropFilter: "blur(6px)",
                   display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()}
-           style={{ width: "100%", maxWidth: narrow ? 340 : 420,
-                    background: "#1c1c1e", border: `1px solid ${DIVIDER}`,
-                    borderRadius: 16, padding: 20, fontFamily: FONT, color: "#fff",
+      <div onClick={(e) => e.stopPropagation()} className="sg-dialog"
+           style={{ width: "100%", maxWidth: narrow ? 340 : 420, boxSizing: "border-box",
+                    ...sg.sheet,
+                    borderRadius: R.lg, padding: 20, fontFamily: FONT, color: "#fff",
                     maxHeight: "85vh", overflowY: "auto" }}>
         {children}
       </div>
@@ -1342,12 +1343,12 @@ function ModalShell({ onClose, narrow, children }) {
 
 function ErrorBanner({ children, onDismiss }) {
   return (
-    <div style={{ background: "rgba(255,69,58,.1)", border: `1px solid ${RED}`,
-                  borderRadius: 10, padding: "10px 12px", color: RED, fontSize: 13,
+    <div style={{ ...sg.danger, background: T.elev1, fontWeight: 600,
+                  borderRadius: R.md, padding: "10px 12px", fontSize: 13,
                   display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
                   marginBottom: 16 }}>
       <div style={{ flex: 1 }}>{children}</div>
-      <button onClick={onDismiss} style={{ background: "transparent", border: "none", color: RED, cursor: "pointer", fontSize: 18, padding: "0 4px" }}>×</button>
+      <button onClick={onDismiss} style={{ background: "transparent", border: "none", color: T.redText, cursor: "pointer", fontSize: 20, minWidth: 32, minHeight: 32, padding: "0 4px" }}>×</button>
     </div>
   );
 }
@@ -1356,7 +1357,7 @@ function ErrorBanner({ children, onDismiss }) {
 
 function ChevronRight() {
   return (
-    <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke={TEXT_3} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke={TEXT_3} strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="2 2 8 8 2 14"/>
     </svg>
   );
@@ -1378,10 +1379,10 @@ function LockIcon() {
 
 // ─── Inline style presets ────────────────────────────────────────────────────
 
-const linkBtn      = { background: "transparent", border: "none", color: BLUE, cursor: "pointer", fontSize: 15, padding: "4px 4px", fontFamily: FONT };
-const primaryBtn   = { background: BLUE, color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: FONT };
-const secondaryBtn = { background: "transparent", border: `1px solid ${TEXT_3}`, color: "#fff", borderRadius: 10, padding: "10px 16px", fontSize: 14, fontWeight: 500, cursor: "pointer", fontFamily: FONT };
-const dangerBtn    = { background: RED, color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: FONT };
-const tappableRow  = { width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "13px 16px", background: "transparent", border: "none", color: "#fff", cursor: "pointer", fontSize: 15, fontFamily: FONT };
-const textInput    = { width: "100%", boxSizing: "border-box", background: "#2c2c2e", border: "none", borderRadius: 9, padding: "10px 12px", color: "#fff", fontSize: 15, fontFamily: FONT, outline: "none" };
-const modalTitle   = { fontSize: 17, fontWeight: 600, marginBottom: 6 };
+const linkBtn      = { background: "transparent", border: "none", color: BLUE_L, cursor: "pointer", fontSize: 15, fontWeight: 600, padding: "10px 4px", margin: "-6px 0", fontFamily: FONT };
+const primaryBtn   = { ...sg.primary, borderRadius: R.pill, padding: "11px 17px", fontSize: 14, cursor: "pointer", fontFamily: FONT };
+const secondaryBtn = { ...sg.quiet, borderRadius: R.pill, padding: "11px 17px", fontSize: 14, cursor: "pointer", fontFamily: FONT };
+const dangerBtn    = { background: T.red, color: "#fff", border: "1px solid transparent", borderRadius: R.pill, padding: "11px 17px", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: FONT };
+const tappableRow  = { width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: "transparent", border: "none", color: "#fff", cursor: "pointer", fontSize: 15, fontFamily: FONT };
+const textInput    = { width: "100%", boxSizing: "border-box", ...sg.field, padding: "11px 12px", fontSize: 16, fontFamily: FONT, outline: "none" };
+const modalTitle   = { ...TYPE.headline, fontSize: 18, marginBottom: 6 };

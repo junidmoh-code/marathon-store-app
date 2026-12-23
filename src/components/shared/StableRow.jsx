@@ -27,9 +27,9 @@ export function NewRowsBar({ count, onShow, style = null, testid = "new-rows-bar
     <button type="button" data-testid={testid} onClick={tap}
       style={{
         position: "fixed", bottom: "calc(env(safe-area-inset-bottom, 0px) + 90px)", left: "50%", transform: "translateX(-50%)",
-        zIndex: 70, minHeight: 40, padding: "0 18px", borderRadius: 999, border: "1px solid rgba(60,110,255,.6)",
-        background: "rgba(20,32,70,.96)", color: "#cfe0ff", fontFamily: FONT, fontWeight: 700, fontSize: 13,
-        boxShadow: "0 6px 20px rgba(0,0,0,.5)", cursor: "pointer", whiteSpace: "nowrap",
+        zIndex: 70, minHeight: 40, padding: "0 18px", borderRadius: 999, border: "1px solid rgba(232,115,10,.6)",
+        background: "rgba(26,30,39,.96)", color: "#F0F2F7", fontFamily: FONT, fontWeight: 700, fontSize: 13,
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,.1), 0 10px 30px rgba(0,0,0,.6)", cursor: "pointer", whiteSpace: "nowrap",
         ...(style || {}),
       }}>
       {count} new, tap to show
@@ -65,7 +65,7 @@ export function StableRow({ row, children, goneText = "Gone", undo = null, style
       {settled && (
         <div style={{ position: "absolute", top: 8, right: 8, display: "flex", alignItems: "center", gap: 8, zIndex: 2 }}>
           <span data-testid="stable-row-label" role="status"
-            style={{ padding: "6px 12px", borderRadius: 999, background: "rgba(10,14,24,.92)", border: "1px solid rgba(255,255,255,.2)", color: "#fff", fontWeight: 800, fontSize: 12, fontFamily: FONT }}>
+            style={{ padding: "6px 12px", borderRadius: 999, background: "rgba(10,12,16,.92)", border: "1px solid rgba(255,255,255,.2)", color: "#fff", fontWeight: 800, fontSize: 12, fontFamily: FONT }}>
             {label}
           </span>
           {undoEl}

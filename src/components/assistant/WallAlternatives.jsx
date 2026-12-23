@@ -24,21 +24,21 @@ export const ALT_PANEL_MAX = 18;
 const STRIP_CSS = `
   .alt-strip{margin-top:12px;min-width:0}
   .alt-strip[hidden]{display:none}
-  .alt-line{min-height:15px;font-size:12px;font-weight:600;color:#8b8b95;padding:0 0 8px}
+  .alt-line{min-height:15px;font-size:12px;font-weight:600;color:#A7AFBD;padding:0 0 8px}
   /* One row, sideways only: snap per tile, no visible scrollbar (touch and
      trackpad still scroll it), never a vertical overflow. */
   .alt-row{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-bottom:2px}
   .alt-row::-webkit-scrollbar{display:none}
   .alt-tile{position:relative;flex:0 0 110px;width:110px;height:88px;scroll-snap-align:start;border-radius:12px;overflow:hidden;background:#0a0a0a;border:0;padding:0;cursor:pointer;display:block}
   .alt-tile::after{content:"";position:absolute;inset:0;border-radius:12px;pointer-events:none;z-index:3;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .12s}
-  .alt-tile:hover::after{box-shadow:inset 0 0 0 2px #5b63ff}
+  .alt-tile:hover::after{box-shadow:inset 0 0 0 2px #E8730A}
   .alt-tile img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:0;transition:opacity .2s}
   .alt-tile img.ok{opacity:1}
   .alt-tile .sw-noimg{font-size:10.5px;padding:8px}
-  .alt-tile:focus-visible{outline:2px solid #b9beff;outline-offset:2px}
+  .alt-tile:focus-visible{outline:2px solid #FFC58F;outline-offset:2px}
   /* The size the customer asked for — the strip's green, on every tile. */
-  .alt-sz{position:absolute;top:5px;left:5px;z-index:2;padding:1px 6px;border-radius:999px;background:rgba(16,185,129,.92);color:#04150E;font-size:10.5px;font-weight:900;font-variant-numeric:tabular-nums}
-  .alt-none{border:1px dashed rgba(255,255,255,.16);border-radius:10px;padding:10px 12px;color:#8b8b95;font-size:12px;font-weight:700}
+  .alt-sz{position:absolute;top:5px;left:5px;z-index:2;padding:1px 6px;border-radius:999px;background:#30D158;color:#03210B;font-size:11px;font-weight:900;font-variant-numeric:tabular-nums}
+  .alt-none{border:1px dashed rgba(255,255,255,.18);border-radius:12px;padding:10px 12px;color:#A7AFBD;font-size:12px;font-weight:700}
   @media(prefers-reduced-motion:reduce){.alt-tile img{transition:none}}
 `;
 

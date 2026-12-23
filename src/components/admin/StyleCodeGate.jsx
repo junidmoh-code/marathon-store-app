@@ -49,6 +49,7 @@ import {
 import { buildLinkSuggestions } from "../../utils/linkSuggestions";
 import CandidateCards from "../shared/CandidateCards";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 
 const resolveStyleCodeFn = httpsCallable(functions, "resolveStyleCode");
 // Read-only any-token ownership — the pre-duplicate step's server half
@@ -56,31 +57,31 @@ const resolveStyleCodeFn = httpsCallable(functions, "resolveStyleCode");
 // local ranking alone cannot see them.
 const labelAliasFn = httpsCallable(functions, "labelAlias");
 
-const BLUE = "#4A7FFF";
-const AMBER = "#FBBF24";
-const RED = "#F87171";
-const GREEN = "#4ADE80";
+const BLUE = "#E8730A";
+const AMBER = "#FFD15C";
+const RED = "#FF8078";
+const GREEN = "#6FE08C";
 
 const panel = {
-  background: "rgba(4,5,10,1)", border: "1px solid rgba(60,110,255,.12)", borderRadius: 18,
-  padding: "22px 20px 24px", marginBottom: "1.5rem", boxShadow: "0 0 12px rgba(60,110,255,.15)",
+  ...sg.card,
+  padding: "19px 15px 19px", marginBottom: "1.5rem",
   display: "flex", flexDirection: "column", gap: 18,
 };
 const bigInput = {
-  background: "#08090C", border: "2px solid rgba(74,127,255,.28)", borderRadius: 12,
-  padding: "16px 18px", color: "#fff", fontSize: 20, fontWeight: 700, outline: "none",
+  ...sg.field, borderRadius: 14,
+  padding: "16px 18px", fontSize: 20, fontWeight: 700, outline: "none",
   width: "100%", boxSizing: "border-box", minHeight: 58, letterSpacing: ".06em",
   fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", textTransform: "uppercase",
 };
 const btn = (bg, color, extra = {}) => ({
-  background: bg, color, border: "none", borderRadius: 13, padding: "16px 24px",
+  background: bg, color: bg === BLUE ? "#160A00" : color, border: "none", borderRadius: 999, padding: "16px 24px",
   fontSize: 15, fontWeight: 800, cursor: "pointer", minHeight: 54, width: "100%", ...extra,
 });
 const label = {
-  fontSize: 11.5, fontWeight: 800, letterSpacing: ".09em", textTransform: "uppercase",
-  color: "rgba(233,238,255,.62)", marginBottom: 9,
+  fontSize: 12, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase",
+  color: "#D3D8E2", marginBottom: 8,
 };
-const meta = { fontSize: 12, color: "rgba(233,238,255,.45)", lineHeight: 1.5 };
+const meta = { fontSize: 12, color: "#A7AFBD", lineHeight: 1.5 };
 
 // ─── SIMILAR-PRODUCT CARDS — the pre-duplicate question, one renderer ────────
 // (Owner spec 2026-08-13.) Ranked near matches from linkSuggestions.js —
@@ -100,12 +101,12 @@ function SimilarCards({ suggestions, onAddStock }) {
 }
 
 function Note({ tone, children }) {
-  const c = tone === "bad" ? RED : tone === "warn" ? AMBER : tone === "good" ? GREEN : BLUE;
-  const bg = tone === "bad" ? "rgba(248,113,113,.09)" : tone === "warn" ? "rgba(251,191,36,.09)"
-    : tone === "good" ? "rgba(74,222,128,.09)" : "rgba(74,127,255,.09)";
+  const c = tone === "bad" ? RED : tone === "warn" ? AMBER : tone === "good" ? GREEN : "#D3D8E2";
+  const bg = tone === "bad" ? "rgba(255,69,58,.12)" : tone === "warn" ? "rgba(251,191,36,.10)"
+    : tone === "good" ? "rgba(48,209,88,.10)" : "rgba(140,155,180,.12)";
   return (
-    <div style={{ background: bg, border: `1px solid ${c}55`, borderRadius: 12, padding: "12px 14px",
-                  fontSize: 12.5, color: c, lineHeight: 1.55 }}>
+    <div style={{ background: bg, border: `1px solid ${c}55`, borderRadius: 14, padding: "12px 14px",
+                  fontSize: 13, color: c, lineHeight: 1.55 }}>
       {children}
     </div>
   );
@@ -438,8 +439,8 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
   return (
     <div style={panel}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 19, fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>Add Sneaker</span>
-        <span style={{ ...meta, fontSize: 11.5 }}>Step 1 of 2 · Style code</span>
+        <span style={{ ...TYPE.title1, color: T.label }}>Add Sneaker</span>
+        <span style={{ ...TYPE.caption, color: T.accentText, background: T.accentSoft, borderRadius: R.pill, padding: "3px 10px" }}>Step 1 of 2 · Style code</span>
       </div>
 
       {/* ── STEP: ENTER ─────────────────────────────────────────────────── */}
@@ -464,8 +465,8 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
               <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 {labelPhoto.dataUrl && (
                   <img src={labelPhoto.dataUrl} alt="label"
-                       style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 10,
-                                border: "1px solid rgba(60,110,255,.25)",
+                       style={{ width: 96, height: 96, objectFit: "cover", borderRadius: R.sm, background: T.elev3,
+                                border: `1px solid ${T.separator}`,
                                 opacity: photoMatchesCode ? 1 : 0.4 }} />
                 )}
                 {!photoMatchesCode && (
@@ -505,7 +506,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
             />
             {!!normalised && (
               <div style={{ ...meta, marginTop: 8 }}>
-                Will be saved as <b style={{ color: "rgba(233,238,255,.75)" }}>{normalised}</b>
+                Will be saved as <b style={{ color: T.label }}>{normalised}</b>
                 {!isKnownStyleCodeFormat(normalised) && " · unusual format, but we'll still look it up"}
               </div>
             )}
@@ -514,7 +515,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
           {error && <Note tone="bad">{error}</Note>}
 
           <button type="button" disabled={!canSubmit} onClick={lookup}
-            style={btn(canSubmit ? BLUE : "rgba(74,127,255,.14)", canSubmit ? "#fff" : "rgba(233,238,255,.35)",
+            style={btn(canSubmit ? BLUE : "rgba(140,155,180,.12)", canSubmit ? "#fff" : "#A7AFBD",
                        { cursor: canSubmit ? "pointer" : "not-allowed" })}>
             {busy === "resolving" ? "Checking…"
               : STYLE_CODE_LOOKUP_ENABLED ? "Continue" : "Save this code and continue"}
@@ -527,7 +528,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
           {!bypassOpen && (
             <button type="button" onClick={() => setBypassOpen(true)}
               style={{ ...meta, fontSize: 12, background: "none", border: "none",
-                       color: "rgba(233,238,255,.42)", cursor: "pointer", padding: "10px 4px",
+                       color: T.label2, cursor: "pointer", padding: "10px 4px", minHeight: 44,
                        textDecoration: "underline", textUnderlineOffset: 3, alignSelf: "center" }}>
               This shoe has no style code
             </button>
@@ -548,7 +549,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
           )}
 
           <button type="button" onClick={onCancel}
-            style={{ ...meta, background: "none", border: "none", cursor: "pointer", padding: 8 }}>
+            style={{ ...meta, fontSize: 14, fontWeight: 600, color: T.label2, background: "none", border: "none", cursor: "pointer", padding: 8, minHeight: 44 }}>
             Cancel
           </button>
         </>
@@ -575,11 +576,11 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
           <SimilarCards suggestions={similarStep.suggestions} onAddStock={onAddStock} />
 
           <button type="button" onClick={() => { setSimilarStep(null); onProceed(similarStep.payload); }}
-            style={btn("rgba(74,222,128,.14)", "#B7F0CC", { border: "2px solid rgba(74,222,128,.5)" })}>
+            style={btn("rgba(140,155,180,.22)", "#FFFFFF", { border: "2px solid rgba(255,255,255,.14)" })}>
             None of these — it's a new shoe, open the form
           </button>
           <button type="button" onClick={() => { setSimilarStep(null); setStep("enter"); }}
-            style={{ ...meta, background: "none", border: "none", cursor: "pointer", padding: 8 }}>
+            style={{ ...meta, fontSize: 14, fontWeight: 600, color: T.label2, background: "none", border: "none", cursor: "pointer", padding: 8, minHeight: 44 }}>
             ← Different code
           </button>
         </>
@@ -656,12 +657,13 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
                   tabIndex={selectable ? 0 : undefined}
                   onKeyDown={selectable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedProductId(p.id); } } : undefined}
                   style={{ display: "flex", gap: 14, alignItems: "center",
-                           background: chosen ? "rgba(74,127,255,.14)" : "rgba(255,255,255,.03)",
-                           border: `${chosen ? 2 : 1}px solid ${chosen ? BLUE : "rgba(120,150,255,.16)"}`,
+                           background: chosen ? T.accentSoft : T.fill2,
+                           border: `1px solid ${chosen ? BLUE : T.separator}`,
+                           boxShadow: chosen ? `inset 0 0 0 1px ${T.accent}` : "none",
                            borderRadius: 14, padding: 12,
                            cursor: selectable ? "pointer" : "default" }}>
                   <div style={{ width: 84, height: 84, flexShrink: 0, borderRadius: 12, overflow: "hidden",
-                                background: "rgba(255,255,255,.05)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center" }}>
                     {full.photoUrl
                       ? <PrimaryPhoto product={full} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                       : <span style={{ ...meta, fontSize: 9 }}>NO IMAGE</span>}
@@ -676,7 +678,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
                     )}
                   </div>
                   {selectable && (
-                    <span style={{ ...meta, color: chosen ? BLUE : "rgba(233,238,255,.35)", fontWeight: 800 }}>
+                    <span style={{ ...meta, color: chosen ? T.accentText : T.label3, fontWeight: 800 }}>
                       {chosen ? "SELECTED" : "TAP"}
                     </span>
                   )}
@@ -702,7 +704,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
 
             <button type="button" disabled={!ready}
               onClick={ready ? () => onAddStock(target.productId) : undefined}
-              style={btn(ready ? BLUE : "rgba(74,127,255,.14)", ready ? "#fff" : "rgba(233,238,255,.35)",
+              style={btn(ready ? BLUE : "rgba(140,155,180,.12)", ready ? "#fff" : "#A7AFBD",
                          { cursor: ready ? "pointer" : "not-allowed" })}>
               {mustChoose ? "Select a product first" : "Add stock to this product"}
             </button>
@@ -725,13 +727,13 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
                   suggestedBrand: null, suggestedImageUrl: null, model: null,
                 })}
                 style={{ ...meta, fontSize: 12, background: "none", border: "none",
-                         color: "rgba(233,238,255,.42)", cursor: "pointer", padding: "10px 4px",
+                         color: T.label2, cursor: "pointer", padding: "10px 4px", minHeight: 44,
                          textDecoration: "underline", textUnderlineOffset: 3, alignSelf: "center" }}>
                 None of these — it's a new colourway of this code
               </button>
             )}
             <button type="button" onClick={() => { setStep("enter"); setResult(null); setSelectedProductId(null); }}
-              style={{ ...meta, background: "none", border: "none", cursor: "pointer", padding: 8 }}>
+              style={{ ...meta, fontSize: 14, fontWeight: 600, color: T.label2, background: "none", border: "none", cursor: "pointer", padding: 8, minHeight: 44 }}>
               ← Different code
             </button>
           </>
@@ -755,7 +757,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
               match, and they can only do that if the picture is big enough to
               actually look at. */}
           <div style={{ width: "100%", aspectRatio: "1 / 1", maxHeight: 340, borderRadius: 16,
-                        overflow: "hidden", background: "rgba(255,255,255,.05)",
+                        overflow: "hidden", background: T.elev3,
                         display: "flex", alignItems: "center", justifyContent: "center" }}>
             {result.model && result.model.imageUrl
               ? <img src={result.model.imageUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
@@ -767,7 +769,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
               {[result.model?.brand, result.model?.model].filter(Boolean).join(" ") || "Unnamed"}
             </div>
             {result.model?.colorwayName && (
-              <div style={{ fontSize: 14, color: "rgba(233,238,255,.7)", marginTop: 4 }}>{result.model.colorwayName}</div>
+              <div style={{ fontSize: 14, color: T.label2, marginTop: 4 }}>{result.model.colorwayName}</div>
             )}
             <div style={{ ...meta, marginTop: 8, fontFamily: "ui-monospace, monospace" }}>{result.displayCode}</div>
           </div>
@@ -790,7 +792,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
             ✓ Confirm — this is it
           </button>
           <button type="button" onClick={rejectFetched}
-            style={btn("rgba(255,255,255,.06)", "rgba(233,238,255,.9)")}>
+            style={btn("rgba(140,155,180,.22)", "#FFFFFF")}>
             ✗ Not this shoe — enter it myself
           </button>
           <div style={{ ...meta, textAlign: "center" }}>
@@ -840,12 +842,12 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
               save now would only lose the claim. A retry settles it. */}
           {!result?.claimOrphaned && (
             <button type="button" onClick={rejectFetched}
-              style={btn("rgba(255,255,255,.06)", "rgba(233,238,255,.9)")}>
+              style={btn("rgba(140,155,180,.22)", "#FFFFFF")}>
               Add it anyway — enter the details
             </button>
           )}
           <button type="button" onClick={() => { setStep("enter"); setResult(null); }}
-            style={{ ...meta, background: "none", border: "none", cursor: "pointer", padding: 8 }}>
+            style={{ ...meta, fontSize: 14, fontWeight: 600, color: T.label2, background: "none", border: "none", cursor: "pointer", padding: 8, minHeight: 44 }}>
             ← Back
           </button>
         </>
@@ -877,7 +879,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
             Enter the details
           </button>
           <button type="button" onClick={() => { setStep("enter"); setResult(null); }}
-            style={{ ...meta, background: "none", border: "none", cursor: "pointer", padding: 8 }}>
+            style={{ ...meta, fontSize: 14, fontWeight: 600, color: T.label2, background: "none", border: "none", cursor: "pointer", padding: 8, minHeight: 44 }}>
             ← Different code
           </button>
         </>

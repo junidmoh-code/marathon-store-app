@@ -34,7 +34,7 @@ import { computeUnintroduced, destsFrom } from "./introduceExistingCore";
 import { usePermissions } from "../PermissionsContext";
 import { applyMovement } from "./applyMovement";
 import { decodeSizeKey, encodeSizeKey } from "../../utils/sizeKey";
-import { FONT, BG, GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen } from "./ui";
+import { FONT, BG, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen } from "./ui";
 import { StatCard, DetailShell, ProductCard, Badge, SizeStepperChip, SizeFactChip, CHIP_GRID } from "./healthWidgets";
 import RefillQueue from "./RefillQueue";
 // The store-source clothing excess screen (MoveExcess) is NOT deleted — it
@@ -49,6 +49,7 @@ import { currentNetwork } from "../../utils/networkStore";
 import NoTargetQueue from "./NoTargetQueue";
 import { serverNowMs } from "../../utils/serverTime";
 import { sizeRank } from "./hubSizeRank";
+import { T, R, sg } from "../../theme/tokens";
 
 const LOC_LABEL = { "marathon-pe": "Marathon PE", trophy: "Trophy", hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pine": "Pine", central: "Central" };
 // A location this map does not name (Concrete, the Concrete Stockroom, any
@@ -116,10 +117,8 @@ function AutoRefillSummary({ shadow, openIndex, failedRefills, byId }) {
   const hubRows = shown.filter((r) => bufferDest(r.dest));
 
   const pill = (on) => ({
-    padding: "7px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer",
-    border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)",
-    background: on ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.03)",
-    color: on ? BLUE_L : "rgba(255,255,255,.45)",
+    ...(on ? sg.tinted : sg.quiet),
+    padding: "0 16px", minHeight: 40, borderRadius: R.pill, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
   });
 
   const summaryCard = (c) => {
@@ -140,21 +139,21 @@ function AutoRefillSummary({ shadow, openIndex, failedRefills, byId }) {
 
   return (
     <>
-      <div style={{ ...GLASS, padding: "11px 14px", marginBottom: 12, color: GRAY, fontSize: 12 }}>
-        Monitoring only — staff fulfil these in <b style={{ color: "#fff" }}>Warehouse → Clothing</b> (store refills)
-        and <b style={{ color: "#fff" }}>Source → Hub 2 Refill</b> (hub restock). Shadow entries are read-only previews.
+      <div style={{ ...sg.card, padding: "11px 14px", marginBottom: 12, color: GRAY, fontSize: 12 }}>
+        Monitoring only — staff fulfil these in <b style={{ color: T.label }}>Warehouse → Clothing</b> (store refills)
+        and <b style={{ color: T.label }}>Source → Hub 2 Refill</b> (hub restock). Shadow entries are read-only previews.
       </div>
       <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
         <button onClick={() => setDestFilter("all")} style={pill(destFilter === "all")}>All</button>
         {dests.map((d) => <button key={d} onClick={() => setDestFilter(d)} style={pill(destFilter === d)}>{locLabel(d)}</button>)}
       </div>
-      {storeRows.length > 0 && <div style={{ fontSize: 10.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", margin: "2px 2px 8px" }}>Waiting for Hub 2 ({storeRows.length})</div>}
+      {storeRows.length > 0 && <div style={{ ...sg.groupLabel, margin: "4px 4px 8px" }}>Waiting for Hub 2 ({storeRows.length})</div>}
       {storeRows.map(summaryCard)}
-      {hubRows.length > 0 && <div style={{ fontSize: 10.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", margin: "10px 2px 8px" }}>Waiting for Central ({hubRows.length})</div>}
+      {hubRows.length > 0 && <div style={{ ...sg.groupLabel, margin: "20px 4px 8px" }}>Waiting for Central ({hubRows.length})</div>}
       {hubRows.map(summaryCard)}
       {failedRefills.length > 0 && (
         <>
-          <div style={{ fontSize: 10.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", margin: "10px 2px 8px" }}>Rejected by warehouse (48h)</div>
+          <div style={{ ...sg.groupLabel, margin: "20px 4px 8px" }}>Rejected by warehouse (48h)</div>
           {failedRefills.map((r, i) => (
             <ProductCard key={i} photo={byId.get(r.pid)?.photoUrl} name={byId.get(r.pid)?.name || r.pid}
               badges={<Badge tone={RED}>REJECTED</Badge>}
@@ -163,7 +162,7 @@ function AutoRefillSummary({ shadow, openIndex, failedRefills, byId }) {
         </>
       )}
       {!rows.length && !failedRefills.length && (
-        <div style={{ ...GLASS, padding: 18, color: GRAY, fontSize: 13 }}>Nothing planned or in flight — every managed size is at target.</div>
+        <div style={{ ...sg.card, padding: 18, color: GRAY, fontSize: 13 }}>Nothing planned or in flight — every managed size is at target.</div>
       )}
     </>
   );
@@ -195,12 +194,12 @@ function NegativeFixChip({ row, actorRole }) {
     setState(res.ok ? null : "failed");
   };
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 7, border: `1px solid ${RED}55`, background: "rgba(150,20,20,.1)", borderRadius: 10, padding: "5px 6px 5px 10px", fontSize: 12 }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 7, border: `1px solid ${RED}55`, background: T.redSoft, borderRadius: R.sm, padding: "5px 6px 5px 10px", fontSize: 12 }}>
       <span style={{ fontWeight: 800, color: "#fff" }}>{row.size}</span>
       <span style={{ fontWeight: 700, color: RED }}>{row.qty} · {locLabel(row.loc)}</span>
       {actorRole === "admin" && (
         <button onClick={fix} disabled={state === "busy"}
-          style={{ border: "1px solid rgba(60,110,255,.35)", background: "rgba(60,110,255,.1)", color: BLUE_L, borderRadius: 7, padding: "2px 8px", fontSize: 10.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
+          style={{ ...sg.tinted, borderRadius: R.pill, padding: "7px 12px", fontSize: 11.5, cursor: "pointer", fontFamily: FONT }}>
           {state === "busy" ? "…" : state === "failed" ? "Retry" : "Fix → 0"}
         </button>
       )}
@@ -236,7 +235,7 @@ function RecountChip({ row, actorRole }) {
       ? `Stock was routed round this count — recount ${locLabel(row.source)} (a Count or Adjust clears this)`
       : null;
   return (
-    <span style={{ display: "inline-flex", flexDirection: "column", gap: 3, border: `1px solid ${RED}55`, background: "rgba(150,20,20,.1)", borderRadius: 10, padding: "5px 6px 5px 10px", fontSize: 12 }}>
+    <span style={{ display: "inline-flex", flexDirection: "column", gap: 3, border: `1px solid ${RED}55`, background: T.redSoft, borderRadius: R.sm, padding: "5px 6px 5px 10px", fontSize: 12 }}>
     <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
       <span style={{ fontWeight: 800, color: "#fff" }}>{row.size || "One size"}</span>
       <span style={{ fontWeight: 700, color: RED }}>
@@ -247,12 +246,12 @@ function RecountChip({ row, actorRole }) {
           lifts via the arrival movement it books, not via this button. */}
       {canClear && row.rejections != null && (
         <button onClick={clear} disabled={state === "busy" || state === "cleared"}
-          style={{ border: "1px solid rgba(60,110,255,.35)", background: "rgba(60,110,255,.1)", color: BLUE_L, borderRadius: 7, padding: "2px 8px", fontSize: 10.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
+          style={{ ...sg.tinted, borderRadius: R.pill, padding: "7px 12px", fontSize: 11.5, cursor: "pointer", fontFamily: FONT }}>
           {state === "busy" ? "…" : state === "cleared" ? "Cleared ✓" : state === "failed" ? "Retry" : "Recounted — ask again"}
         </button>
       )}
     </span>
-      {routed && <span data-routed style={{ fontSize: 11, color: "rgba(255,255,255,.7)" }}>{routed}</span>}
+      {routed && <span data-routed style={{ fontSize: 11, color: T.label2 }}>{routed}</span>}
     </span>
   );
 }
@@ -582,21 +581,21 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
             sub={`Sizes a location rejected ${REFUSAL_WRITEOFF_REJECTS} times in a row with no stock movement of that size there in between (before 5 Dec 2026: refused on 2 different days) — their count was erased so the size flows again. ${writeoffList.length} write-off${writeoffList.length === 1 ? "" : "s"}, ${units} unit${units === 1 ? "" : "s"} (newest first).`}
             count={writeoffList.length} onBack={back}>
             {digestLine && (
-              <div data-digest-status={digestLine.tone} style={{ ...GLASS, padding: 14, fontSize: 13, lineHeight: 1.5,
+              <div data-digest-status={digestLine.tone} style={{ ...sg.card, padding: 14, fontSize: 13, lineHeight: 1.5,
                 color: digestLine.tone === "fail" ? RED : digestLine.tone === "warn" ? AMBER : GREEN }}>
                 {digestLine.text}
               </div>
             )}
             {writeoffState.error && (
-              <div style={{ ...GLASS, padding: 16, color: RED, fontSize: 13 }}>Could not read the write-offs.</div>
+              <div style={{ ...sg.card, padding: 16, color: RED, fontSize: 13 }}>Could not read the write-offs.</div>
             )}
             {writeoffState.settled && !writeoffState.error && writeoffList.length === 0 && (
-              <div style={{ ...GLASS, padding: 20, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Nothing has been written off</div>
+              <div style={{ ...sg.card, padding: 24, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Nothing has been written off</div>
             )}
             {[...groups.entries()].map(([pid, rows]) => (
               <ProductCard key={pid} photo={byId.get(pid)?.photoUrl} name={nameOf(pid) !== pid ? nameOf(pid) : rows[0].productName}
                 badges={<Badge tone={AMBER}>WRITTEN OFF</Badge>}>
-                <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)", lineHeight: 1.6 }}>
+                <div style={{ fontSize: 12, color: T.label2, lineHeight: 1.6 }}>
                   {rows.map((r) => (
                     <div key={r.id} data-writeoff-row={r.id} style={{ marginBottom: 8 }}>
                       <SizeFactChip size={r.size} value={`${r.location} · ${r.units} written off${r.left != null ? ` · ${r.left} left` : ""}`} tone={AMBER} />
@@ -631,12 +630,12 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
             sub={`Shop sizes below their keep, with stock at the hub or Central, and no request on its way. Checked every scan${shops.length ? ` for ${shops.join(" and ")}` : ""}${(snr.shops || []).includes("marathon-pine") ? "" : " (Pine has no keep numbers, so nothing there can be short)"}.${summary ? ` ${summary}.` : ""}${count("shortNotRequested") > items("shortNotRequested").length ? ` Showing ${items("shortNotRequested").length} of ${count("shortNotRequested")}.` : ""}`}
             count={count("shortNotRequested")} onBack={back}>
             {count("shortNotRequested") === 0 && (
-              <div style={{ ...GLASS, padding: 20, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Every short shop size has a request on its way 🎉</div>
+              <div style={{ ...sg.card, padding: 24, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Every short shop size has a request on its way 🎉</div>
             )}
             {groupByProduct(items("shortNotRequested")).map(([pid, rows]) => (
               <ProductCard key={pid} photo={byId.get(pid)?.photoUrl} name={nameOf(pid)}
                 badges={<Badge tone={RED}>NOTHING ASKED</Badge>}>
-                <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)", lineHeight: 1.6 }}>
+                <div style={{ fontSize: 12, color: T.label2, lineHeight: 1.6 }}>
                   {rows.map((r) => (
                     <div key={`${r.loc}|${r.size}`} data-snr-row={`${r.loc}|${r.size}`} style={{ marginBottom: 6 }}>
                       <SizeFactChip size={r.size || "one size"}
@@ -661,12 +660,12 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
         return (
           <DetailShell title="Unarmed Footwear" sub={`Sizes holding units at a hub where no policy, rule or row arms THAT size — the engine will never restock those units; the product's other sizes may be armed. Legacy sneakers with no category key are governed since 15 Sep; what is left needs a decision.${count("unarmedFootwear") > items("unarmedFootwear").length ? ` Showing the largest ${items("unarmedFootwear").length} of ${count("unarmedFootwear")}.` : ""}`} count={count("unarmedFootwear")} onBack={back}>
             {count("unarmedFootwear") === 0 && (
-              <div style={{ ...GLASS, padding: 20, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Every stocked shoe at every hub is armed 🎉</div>
+              <div style={{ ...sg.card, padding: 24, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Every stocked shoe at every hub is armed 🎉</div>
             )}
             {groupByProduct(items("unarmedFootwear")).map(([pid, rows]) => (
               <ProductCard key={pid} photo={byId.get(pid)?.photoUrl} name={nameOf(pid)}
                 badges={<Badge tone={AMBER}>{rows[0]?.key || "NO CATEGORY"}</Badge>}>
-                <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)", lineHeight: 1.6 }}>
+                <div style={{ fontSize: 12, color: T.label2, lineHeight: 1.6 }}>
                   {rows.map((r, i) => (
                     <div key={i} style={{ marginBottom: 6 }}>
                       <div>{locLabel(r.loc)} · {r.units} unit{r.units === 1 ? "" : "s"} unarmed</div>
@@ -685,10 +684,10 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
         return (
           <DetailShell title="Footwear Policy Drift" sub="Every footwear category at Hub 1 and Hub 2 follows ONE footwear policy (Engine Policy → Footwear). Each line is a way that is no longer true — a category with its own numbers, a category left out, Hub 1 and Hub 2 not matching. Fix it on the Engine Policy card; the next scan clears the line." count={count("footwearPolicyDrift")} onBack={back}>
             {count("footwearPolicyDrift") === 0 && (
-              <div style={{ ...GLASS, padding: 20, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Footwear is one policy 🎉</div>
+              <div style={{ ...sg.card, padding: 24, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Footwear is one policy 🎉</div>
             )}
             {items("footwearPolicyDrift").map((d, i) => (
-              <div key={i} style={{ ...GLASS, padding: "12px 14px", marginBottom: 8, fontSize: 13, color: "rgba(255,255,255,.85)" }}>
+              <div key={i} style={{ ...sg.card, padding: "12px 14px", marginBottom: 8, fontSize: 13, color: "rgba(255,255,255,.85)" }}>
                 <Badge tone={RED}>{String(d.kind || "").replace(/_/g, " ").toUpperCase()}</Badge>
                 <div style={{ marginTop: 6 }}>{d.detail}</div>
               </div>
@@ -718,7 +717,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
         return (
           <DetailShell title="Concrete Division Policy" sub={`Every product seated at Pine, Concrete and Hub 3, every size, checked by the hourly scan against Junid's policy (12 Nov 2026): everything that is not footwear at Pine and Concrete keeps 2 per size (5 per design with no size), from Central — no perfume at Concrete; where Pine follows Trophy (Engine Policy card) Trophy's numbers are the correct ones for Pine; Hub 3 holds footwear only, its sneakers keeping 2 per size, ask at 1. Seating-tab switch-offs count as correct. Read-only — fix a line on the Engine Policy card or the Seating tab; the next scan clears it.${count("divisionPolicy") > items("divisionPolicy").length ? ` Showing ${items("divisionPolicy").length} of ${count("divisionPolicy")} cells.` : ""}`} count={count("divisionPolicy")} onBack={back}>
             {!dp && (
-              <div style={{ ...GLASS, padding: 20, textAlign: "center", color: GRAY, fontWeight: 700, fontSize: 14 }}>No division audit in the latest scan — the Concrete division key is off, or the scan has not run since this card was added.</div>
+              <div style={{ ...sg.card, padding: 24, textAlign: "center", color: GRAY, fontWeight: 700, fontSize: 14 }}>No division audit in the latest scan — the Concrete division key is off, or the scan has not run since this card was added.</div>
             )}
             {dp && (
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
@@ -728,7 +727,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
               </div>
             )}
             {dp && count("divisionPolicy") === 0 && (
-              <div style={{ ...GLASS, padding: 20, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Every seated product keeps exactly what the policy says 🎉</div>
+              <div style={{ ...sg.card, padding: 24, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Every seated product keeps exactly what the policy says 🎉</div>
             )}
             {Object.values(byPid).map((g) => (
               <ProductCard key={`${g.loc}|${g.pid}`} photo={byId.get(g.pid)?.photoUrl} name={nameOf(g.pid)}
@@ -747,7 +746,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
         return (
           <DetailShell title="Unorderable Footwear" sub={`Shoes with units somewhere in the network but no stock cell at Hub 1 or Hub 2. The order sheet reads only the two hubs, so every size shows dashed, and a hub policy cannot arm a product the hub does not hold. Seat it (Engine Policy → Seating → Move) or transfer it.${count("unorderableFootwear") > items("unorderableFootwear").length ? ` Showing the largest ${items("unorderableFootwear").length} of ${count("unorderableFootwear")}.` : ""}`} count={count("unorderableFootwear")} onBack={back}>
             {count("unorderableFootwear") === 0 && (
-              <div style={{ ...GLASS, padding: 20, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Every stocked shoe has a hub cell 🎉</div>
+              <div style={{ ...sg.card, padding: 24, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>Every stocked shoe has a hub cell 🎉</div>
             )}
             {items("unorderableFootwear").map((r) => (
               <ProductCard key={r.pid} photo={byId.get(r.pid)?.photoUrl} name={nameOf(r.pid)}
@@ -764,11 +763,11 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
         return (
           <DetailShell title="Sale Shortfalls" sub={`A sale or layby rang more units than the cell held. The sale stands; the cell stopped at 0; the difference is recorded on the movement. Per cell, over the scan's ledger window (a flow, not a stock figure). Count the shelf.${count("shortfalls") > rows.length ? ` Showing the newest ${rows.length} of ${count("shortfalls")}.` : ""}`} count={count("shortfalls")} onBack={back}>
             {rows.length === 0 && (
-              <div style={{ ...GLASS, padding: 20, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>No recent shortfalls 🎉</div>
+              <div style={{ ...sg.card, padding: 24, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>No recent shortfalls 🎉</div>
             )}
             {groupByProduct(rows).map(([pid, prows]) => (
               <ProductCard key={pid} photo={byId.get(pid)?.photoUrl} name={nameOf(pid)} badges={<Badge tone={AMBER}>SHORTFALL</Badge>}>
-                <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)", lineHeight: 1.6 }}>
+                <div style={{ fontSize: 12, color: T.label2, lineHeight: 1.6 }}>
                   {prows.map((r, i) => (
                     <div key={i}>{locLabel(r.loc)} · size {r.size} · {r.uncovered} of {r.sold} sold uncovered{r.withheldReturns ? ` · ${r.withheldReturns} return unit(s) held back` : ""} · {r.events} event(s) · last {fmtTs(r.lastTs)}</div>
                   ))}
@@ -785,7 +784,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
             sub={strandedKnown ? `Hourly sweep · last ${fmtTs(strandedTransit.computedAt)} · ${strandedTransit.released || 0} released last run` : strandedState.error ? "Could not read the sweep's report" : strandedState.settled ? "The hourly sweep has not run yet" : "Loading…"}
             count={strandedKnown ? strandedRows.length : null} onBack={back}>
             {strandedKnown && strandedRows.length === 0 && (
-              <div style={{ ...GLASS, padding: 20, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>
+              <div style={{ ...sg.card, padding: 24, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>
                 Nothing parked that the sweep cannot land 🎉
               </div>
             )}
@@ -793,10 +792,10 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
               <ProductCard key={`${r.kind}|${r.lineId}`} photo={byId.get(r.productId)?.photoUrl}
                 name={r.productName || nameOf(r.productId)}
                 badges={<Badge tone={r.kind === "pending" ? AMBER : RED}>{r.kind === "pending" ? "PENDING" : r.kind === "failed" ? "FAILED" : "NEEDS A DECISION"}</Badge>}>
-                <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)", lineHeight: 1.5 }}>
+                <div style={{ fontSize: 12, color: T.label2, lineHeight: 1.5 }}>
                   <div>Size {r.size || r.sizeKey} · {r.qty ?? r.inTransitQty ?? "?"} unit(s) · to {HUB_NAMES[r.dest] || nameOf(r.dest)}{r.shipmentId ? ` · shipment ${r.shipmentId}` : ""}</div>
-                  <div style={{ color: "rgba(255,255,255,.55)" }}>{r.why || r.reason}</div>
-                  <div style={{ color: "rgba(255,255,255,.35)", fontSize: 11 }}>{r.productId} · {r.lineId}</div>
+                  <div style={{ color: T.label3 }}>{r.why || r.reason}</div>
+                  <div style={{ color: T.label3, fontSize: 11 }}>{r.productId} · {r.lineId}</div>
                 </div>
               </ProductCard>
             ))}
@@ -813,7 +812,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
             sub={liveNegatives == null ? "Loading live stock…" : actorRole === "admin" ? "Live — Fix books a correcting adjustment to 0; the chip disappears when it lands" : "Live — an admin can zero these"}
             count={liveNegatives == null ? count("negativeCells") : rows.length} onBack={back}>
             {liveNegatives != null && rows.length === 0 && (
-              <div style={{ ...GLASS, padding: 20, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>
+              <div style={{ ...sg.card, padding: 24, textAlign: "center", color: GREEN, fontWeight: 700, fontSize: 14 }}>
                 No negative counts anywhere 🎉
               </div>
             )}
@@ -834,7 +833,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
         return (
           <DetailShell title="Engine Activity" sub="Recent scans" count={runs.length} onBack={back}>
             {runs.map((r) => (
-              <div key={r.id} style={{ ...GLASS, padding: "11px 13px", marginBottom: 8, display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12.5 }}>
+              <div key={r.id} style={{ ...sg.card, padding: "11px 13px", marginBottom: 8, display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12.5 }}>
                 <span style={{ fontWeight: 700 }}>{fmtTs(r.finishedAt || r.startedAt)}</span>
                 <span style={{ color: r.error ? RED : GRAY }}>
                   {r.error ? String(r.error).slice(0, 60)
@@ -850,41 +849,41 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
   })();
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+    <div className="sg-screen" style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT }}>
       <div style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <button onClick={screen ? () => setScreen(null) : onExit}
-                style={{ background: "none", border: "none", padding: 0, color: BLUE_L, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: FONT }}>
+                style={{ background: "none", border: "none", padding: "14px 8px", margin: "-14px -8px", color: T.accentText, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
           {screen ? "← Dashboard" : "← Exit"}
         </button>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>Inventory Health</div>
+        <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-.02em" }}>Inventory Health</div>
         <div style={{ minWidth: 40 }} />
       </div>
 
-      <div style={{ padding: "4px 12px 40px" }}>
+      <div style={{ padding: "4px 16px 40px" }}>
         {detail || (
           <>
             {/* Only when something is actually held: the automatic per-product hold for stock just received into Central. */}
             {heldForReceive > 0 && (
-              <div style={{ ...GLASS, padding: "9px 14px", marginBottom: 12, border: "1px solid rgba(251,191,36,.45)", color: AMBER, fontSize: 12, fontWeight: 700 }}>
+              <div style={{ ...sg.warn, borderRadius: R.sm, padding: "10px 14px", marginBottom: 12, fontSize: 13 }}>
                 {`${heldForReceive} Central refill${heldForReceive === 1 ? "" : "s"} held for stock received in the last 2 hours`}
               </div>
             )}
 
             {/* Hero: score + engine state */}
-            <div style={{ ...GLASS, padding: "16px 16px", marginBottom: 12, display: "flex", alignItems: "center", gap: 16 }}>
+            <div className="sg-edge" style={{ ...sg.card, position: "relative", padding: "20px 16px", marginBottom: 16, display: "flex", alignItems: "center", gap: 16 }}>
               <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: 40, fontWeight: 800, color: scoreTone, lineHeight: 1 }}>{score == null ? "—" : `${score}%`}</div>
-                <div style={{ fontSize: 9.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".07em", marginTop: 4 }}>Inventory Health</div>
+                <div style={{ fontSize: 48, fontWeight: 800, letterSpacing: "-.03em", fontVariantNumeric: "tabular-nums", color: scoreTone, lineHeight: 1 }}>{score == null ? "—" : `${score}%`}</div>
+                <div style={{ ...sg.groupLabel, fontSize: 11, marginTop: 6 }}>Inventory Health</div>
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
                   {Object.entries(config?.mode || {}).map(([loc, mode]) => (
-                    <span key={loc} style={{ fontSize: 10.5, padding: "3px 8px", borderRadius: 8, border: `1px solid ${MODE_COLOR[mode] || GRAY}`, color: MODE_COLOR[mode] || GRAY }}>
+                    <span key={loc} style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: R.pill, border: `1px solid ${MODE_COLOR[mode] || GRAY}`, color: MODE_COLOR[mode] || GRAY }}>
                       {locLabel(loc)} · {mode}
                     </span>
                   ))}
                 </div>
-                <div style={{ color: GRAY, fontSize: 11 }}>
+                <div style={{ color: T.label3, fontSize: 12 }}>
                   {lastRun ? `Last scan ${fmtTs(lastRun.finishedAt || lastRun.startedAt)}` : "No scans yet"}
                   {managed ? ` · ${managed.toLocaleString()} managed sizes` : ""}
                 </div>
@@ -892,7 +891,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
             </div>
 
             {/* Stat card grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(158px, 1fr))", gap: 10 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(158px, 42vw), 1fr))", gridAutoRows: "1fr", gap: 10 }}>
               <StatCard label="Auto Refill Status" value={modeSummary} tone={modeTone}
                         sub={lastRun?.counts ? `${lastRun.counts.intents || 0} created · ${lastRun.counts.shadow || 0} planned last scan` : undefined}
                         onClick={() => setScreen("activity")} />
@@ -926,7 +925,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
                         sub="Chain flowing — auto-creates when stock lands" onClick={() => setScreen("awaitingUpstream")} />
               <StatCard label="Waiting for Supplier" value={count("awaitingSupplier")} tone={count("awaitingSupplier") ? AMBER : GREEN}
                         sub="Upstream empty — reorder or return excess" onClick={() => setScreen("awaitingSupplier")} />
-              <StatCard label="In Transit" value={transitOpen.length} tone={transitStale ? AMBER : transitOpen.length ? BLUE_L : GREEN}
+              <StatCard label="In Transit" value={transitOpen.length} tone={transitStale ? AMBER : transitOpen.length ? "#D3D8E2" : GREEN}
                         sub={transitStale ? `${transitStale} stale or short — chase the box` : "Cross-building sends awaiting receive"}
                         onClick={() => setScreen("intransit")} />
               <StatCard label="Excess Inventory" value={count("excess")} tone={count("excess") ? AMBER : GREEN}

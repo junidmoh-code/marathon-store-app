@@ -23,6 +23,7 @@
 import React, { memo, useEffect, useRef, useState } from "react";
 import { FONT, GREEN, BLUE, BLUE_L, AMBER } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { T } from "../../theme/tokens";
 
 export const CARD_H = 94;
 export const CARD_GAP = 4;
@@ -40,13 +41,13 @@ const BTN_H = 40;
 
 const shell = {
   height: CARD_H, boxSizing: "border-box", padding: "4px 6px 4px 4px", borderRadius: 14, fontFamily: FONT,
-  background: "rgba(255,255,255,.035)", border: "1px solid rgba(255,255,255,.09)",
+  background: T.card, border: `1px solid ${T.cardRim}`,
   display: "flex", gap: 8, overflow: "hidden",
 };
 const NO_PICK = Object.freeze([]);
 // A settled card: the same box, dimmer; its content greyed and inert, the done
 // row (absolute, over the button row) the only thing that takes a tap.
-const settledShell = { ...shell, position: "relative", background: "rgba(255,255,255,.015)", border: "1px solid rgba(255,255,255,.05)" };
+const settledShell = { ...shell, position: "relative", background: "rgba(8,10,15,.55)", border: `1px solid ${T.separator}` };
 const greyed = { display: "flex", gap: 8, flex: 1, minWidth: 0, opacity: 0.38, filter: "grayscale(1)", pointerEvents: "none" };
 // A location: a neutral outline until chosen, then filled blue with a tick.
 // Never green: green means one thing on this screen — Solve, ready to go.
@@ -55,17 +56,17 @@ const chip = (on) => ({
   // left room for the tick; "Marathon PE" fits whole at iPhone width
   whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "0 3px 0 12px", cursor: "pointer",
   WebkitTapHighlightColor: "transparent", touchAction: "manipulation",
-  background: on ? BLUE : "transparent",
-  border: `1px solid ${on ? BLUE : "rgba(255,255,255,.2)"}`,
-  color: on ? "#fff" : "rgba(255,255,255,.88)",
+  background: on ? BLUE : T.fill2,
+  border: `1px solid ${on ? BLUE : T.cardRim}`,
+  color: on ? T.accentInk : T.label,
 });
 // Solve: the main action. Green and solid only once a location is chosen.
 const solveBtn = (ready, busy) => ({
   width: 56, flexShrink: 0, height: BTN_H, borderRadius: 11, fontFamily: FONT, fontSize: 14.5, fontWeight: 800, padding: 0,
   cursor: ready ? "pointer" : "default", WebkitTapHighlightColor: "transparent", touchAction: "manipulation",
   background: ready || busy ? GREEN : "transparent",
-  border: `1px solid ${ready || busy ? GREEN : "rgba(255,255,255,.1)"}`,
-  color: ready || busy ? "#052e14" : "rgba(255,255,255,.28)",
+  border: `1px solid ${ready || busy ? GREEN : T.separator}`,
+  color: ready || busy ? "#052e14" : T.label3,
   opacity: busy ? 0.75 : 1,
 });
 // THE DIVISION BUTTON (Junid, 23 Nov 2026): where Hide was, beside the stock
@@ -90,7 +91,7 @@ const divisionTag = (busy) => ({
 const divisionConfirm = {
   position: "absolute", left: 0, right: 0, top: 0, height: TOP_H, boxSizing: "border-box", zIndex: 1,
   display: "flex", alignItems: "center", justifyContent: "center", padding: "0 8px", borderRadius: 9,
-  background: "#1a1430", border: "1px dashed rgba(196,160,255,.85)", color: "#e4d4ff",
+  background: T.elev3, border: "1px dashed rgba(196,160,255,.85)", color: "#e4d4ff",
   fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
 };
 
@@ -101,14 +102,14 @@ export function Slot({ children, ...rest }) {
 }
 
 export function SkeletonRow() {
-  const bar = (w, h) => ({ width: w, height: h, borderRadius: 6, background: "rgba(255,255,255,.06)" });
+  const bar = (w, h) => ({ width: w, height: h, borderRadius: 6, background: T.fill2 });
   return (
     <div data-skeleton aria-hidden="true" style={{ height: CARD_H + CARD_GAP }}>
       <div style={shell}>
-        <div style={{ width: PHOTO, height: PHOTO, borderRadius: 11, background: "rgba(255,255,255,.06)", flexShrink: 0 }} />
+        <div style={{ width: PHOTO, height: PHOTO, borderRadius: 11, background: T.fill2, flexShrink: 0 }} />
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
           <div style={{ paddingTop: 3 }}><div style={bar("78%", 12)} /><div style={{ ...bar("40%", 11), marginTop: 8 }} /></div>
-          <div style={{ height: BTN_H, borderRadius: 11, background: "rgba(255,255,255,.04)" }} />
+          <div style={{ height: BTN_H, borderRadius: 11, background: T.fill2 }} />
         </div>
       </div>
     </div>
@@ -164,7 +165,7 @@ function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = fals
       {/* Greyed and inert when settled — the same boxes in the same places. */}
       <div style={settled ? greyed : { display: "contents" }}>
       <button type="button" aria-label="Look at the photo" onClick={() => onPhoto?.(live)}
-        style={{ position: "relative", width: PHOTO, height: PHOTO, borderRadius: 11, flexShrink: 0, overflow: "hidden", border: "none", padding: 0, background: "rgba(60,110,255,.1)", cursor: "zoom-in" }}>
+        style={{ position: "relative", width: PHOTO, height: PHOTO, borderRadius: 11, flexShrink: 0, overflow: "hidden", border: "none", padding: 0, background: T.elev3, cursor: "zoom-in" }}>
         <PrimaryPhoto product={live} productId={row.pid} snapshot={row.photo || null} alt="" width={PHOTO} height={PHOTO} style={{ width: PHOTO, height: PHOTO, objectFit: "cover", display: "block" }} />
       </button>
       <div style={{ flex: 1, minWidth: 0, height: INNER, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
@@ -238,7 +239,7 @@ function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = fals
       {/* THE DONE ROW: laid over the button row's own 40 px, so nothing moves. */}
       {settled && (
         <div data-done-row style={{ position: "absolute", left: PHOTO + 12, right: 6, bottom: 4, height: BTN_H, display: "flex", alignItems: "center", gap: 8 }}>
-          <span data-done-label style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 800, color: "rgba(255,255,255,.62)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <span data-done-label style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 800, color: T.label3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {undoBusy ? "Undoing…" : settled}
           </span>
           {onUndo && (

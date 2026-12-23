@@ -15,7 +15,7 @@ import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "../components/shared
 
 // FIND BOX / UPLOAD BOX on a just-added shoe (S38-BOXFIX, 6 Dec 2026): the box its AI photos are made with.
 const boxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
-const boxBtn = { background: "rgba(255,255,255,.08)", color: "#fff", border: "1px solid rgba(255,255,255,.14)", borderRadius: 9, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer" };
+const boxBtn = { background: "rgba(140,155,180,.22)", color: "#FFFFFF", border: "1px solid rgba(160,175,200,.16)", borderRadius: 999, padding: "7px 16px", minHeight: 44, fontSize: 13, fontWeight: 600, cursor: "pointer" };
 
 const FONT = "'Inter', -apple-system, sans-serif";
 
@@ -40,32 +40,32 @@ export function warningText(w) {
 }
 
 const pill = (bg, fg) => ({ background: bg, color: fg, borderRadius: 999, padding: "2px 9px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" });
-const btn = (bg, fg = "#fff") => ({ background: bg, color: fg, border: "none", borderRadius: 9, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT });
+const btn = (bg, fg = "#fff") => ({ background: bg, color: bg === "#E8730A" ? "#160A00" : fg, border: "none", borderRadius: 999, padding: "8px 16px", minHeight: 44, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT });
 
 function Row({ d, onFix, onReceived }) {
   const res = d.result || null;
   const warnings = res ? (res.warnings || []).map(warningText).filter(Boolean) : [];
   const rejected = d.status === REJECTED;
   const waiting = d.status === QUEUED && d.error && d.error.retrying && !d.sending;
-  const status = rejected ? ["Not saved", "rgba(239,68,68,.2)", "#FCA5A5"]
+  const status = rejected ? ["Not saved", "rgba(255,69,58,.16)", "#FF8078"]
     // On the phone's disk already = it cannot be lost, so it says Saved at once
     // (S25-FASTSAVE, Junid: "Saved within about 1 second"); the server part is
     // named plainly beside it, and the SKU appears when the server answers.
-    : d.status === QUEUED ? (!d.onDisk ? [waiting ? "Waiting for signal…" : "Saving…", "rgba(251,191,36,.16)", "#FBBF24"]
-      : [waiting ? "Saved on this phone · waiting for signal" : "Saved on this phone · sending…", "rgba(74,127,255,.18)", "#9DBCFF"])
-    : d.status === CREATED ? [d.extras && d.extras.form && d.extras.form.photoBlob ? "Saved · sending photo…" : "Saved · finishing…", "rgba(74,127,255,.18)", "#9DBCFF"]
-    : ["Saved", "rgba(34,197,94,.16)", "#86EFAC"];
+    : d.status === QUEUED ? (!d.onDisk ? [waiting ? "Waiting for signal…" : "Saving…", "rgba(251,191,36,.16)", "#FFD15C"]
+      : [waiting ? "Saved on this phone · waiting for signal" : "Saved on this phone · sending…", "rgba(232,115,10,.18)", "#FFC58F"])
+    : d.status === CREATED ? [d.extras && d.extras.form && d.extras.form.photoBlob ? "Saved · sending photo…" : "Saved · finishing…", "rgba(232,115,10,.18)", "#FFC58F"]
+    : ["Saved", "rgba(48,209,88,.16)", "#6FE08C"];
   return (
-    <div data-saving-product={d.status} style={{ background: rejected ? "rgba(239,68,68,.08)" : "rgba(255,255,255,.04)", border: `1px solid ${rejected ? "rgba(239,68,68,.5)" : "rgba(255,255,255,.09)"}`, borderRadius: 12, padding: "10px 12px", marginBottom: 8 }}>
+    <div data-saving-product={d.status} style={{ background: rejected ? "rgba(255,69,58,.16)" : "rgba(8,10,15,.78)", border: `1px solid ${rejected ? "rgba(255,69,58,.45)" : "rgba(255,255,255,.14)"}`, borderRadius: 16, padding: "12px 14px", marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{d.name}</div>
-          {res && <div style={{ fontSize: 11, color: "rgba(255,255,255,.5)", marginTop: 2 }}>SKU {res.sku}{res.received && res.received.length ? ` · received ${res.received.map((r) => `${r.size}×${r.added}`).join(", ")}` : ""}</div>}
+          {res && <div style={{ fontSize: 11, color: "#A7AFBD", marginTop: 2 }}>SKU {res.sku}{res.received && res.received.length ? ` · received ${res.received.map((r) => `${r.size}×${r.added}`).join(", ")}` : ""}</div>}
         </div>
         <span style={pill(status[1], status[2])}>{status[0]}</span>
       </div>
       {d.unsaved && d.status !== DONE && (
-        <div style={{ fontSize: 12, color: "#FBBF24", marginTop: 6 }}>
+        <div style={{ fontSize: 12, color: "#FFD15C", marginTop: 6 }}>
           {d.status === QUEUED ? "This phone could not keep a copy. Keep the app open until it says Saved."
             : d.status === CREATED ? "This phone could not keep a copy. Keep the app open until the photo has gone."
             : "This phone could not keep a copy. Tap Fix before closing the app, or what was typed is lost."}
@@ -73,29 +73,29 @@ function Row({ d, onFix, onReceived }) {
       )}
       {waiting && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
-          <div style={{ flex: 1, fontSize: 12, color: "rgba(255,255,255,.55)" }}>No connection to the server yet. It keeps trying by itself — nothing is lost.</div>
-          <button onClick={() => outbox.retryNow(d.key)} style={btn("rgba(255,255,255,.1)")}>Try now</button>
+          <div style={{ flex: 1, fontSize: 12, color: "#D3D8E2" }}>No connection to the server yet. It keeps trying by itself — nothing is lost.</div>
+          <button onClick={() => outbox.retryNow(d.key)} style={btn("rgba(140,155,180,.22)")}>Try now</button>
         </div>
       )}
       {rejected && (
         <>
-          <div style={{ fontSize: 13, color: "#FCA5A5", marginTop: 6, fontWeight: 600 }}>
+          <div style={{ fontSize: 13, color: "#FF8078", marginTop: 6, fontWeight: 600 }}>
             {d.error && d.error.featureMissing ? "The quick save is not available right now. Open it in the form and save again — everything you entered is kept." : (d.error && d.error.message) || "The server refused this product."}
           </div>
           <div style={{ marginTop: 8 }}>
-            <button onClick={() => onFix(d.key)} style={btn("#EF4444")}>Open in the form — everything is kept</button>
+            <button onClick={() => onFix(d.key)} style={btn("#B3261E")}>Open in the form — everything is kept</button>
           </div>
         </>
       )}
       {d.status === CREATED && d.followError && (
-        <div style={{ fontSize: 12, color: "#FBBF24", marginTop: 6 }}>The product is saved. Its photo is still being sent — it keeps trying by itself.</div>
+        <div style={{ fontSize: 12, color: "#FFD15C", marginTop: 6 }}>The product is saved. Its photo is still being sent — it keeps trying by itself.</div>
       )}
-      {warnings.map((w, i) => <div key={i} style={{ fontSize: 13, color: "#FCA5A5", marginTop: 6, fontWeight: 600 }}>{w}</div>)}
-      {(d.notes || []).map((n, i) => <div key={`n${i}`} style={{ fontSize: 12, color: "rgba(255,255,255,.6)", marginTop: 6 }}>{n}</div>)}
+      {warnings.map((w, i) => <div key={i} style={{ fontSize: 13, color: "#FF8078", marginTop: 6, fontWeight: 600 }}>{w}</div>)}
+      {(d.notes || []).map((n, i) => <div key={`n${i}`} style={{ fontSize: 12, color: "#A7AFBD", marginTop: 6 }}>{n}</div>)}
       {res && (d.status === CREATED || d.status === DONE) && (
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
           {res.received && res.received.length > 0 && (
-            <button onClick={() => onReceived(d)} style={btn("#4A7FFF")}>{res.recvLoc === "central" ? "Distribute / print labels" : res.printedBarcode ? "Received" : "Print labels"}</button>
+            <button onClick={() => onReceived(d)} style={btn("#E8730A")}>{res.recvLoc === "central" ? "Distribute / print labels" : res.printedBarcode ? "Received" : "Print labels"}</button>
           )}
           {d.payload && d.payload.productId && d.payload.form && hasBoxTools({ categoryKey: d.payload.form.categoryKey, category: d.payload.form.category, name: d.name }) && (
             <>
@@ -103,7 +103,7 @@ function Row({ d, onFix, onReceived }) {
               <UploadBox pid={d.payload.productId} kind={boxKindOf({ categoryKey: d.payload.form.categoryKey, category: d.payload.form.category, name: d.name })} api={boxApi} style={boxBtn} />
             </>
           )}
-          {d.status === DONE && <button onClick={() => outbox.dismiss(d.key)} style={btn("rgba(255,255,255,.08)", "rgba(255,255,255,.7)")}>{warnings.length ? "Understood" : "Hide"}</button>}
+          {d.status === DONE && <button onClick={() => outbox.dismiss(d.key)} style={btn("rgba(140,155,180,.12)", "#D3D8E2")}>{warnings.length ? "Understood" : "Hide"}</button>}
         </div>
       )}
     </div>
@@ -115,7 +115,7 @@ function SavingProductsList({ onFix, onReceived }) {
   if (!drafts.length) return null;
   return (
     <div data-saving-products style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "rgba(255,255,255,.45)", margin: "0 2px 6px" }}>NEW PRODUCTS</div>
+      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "#D3D8E2", margin: "0 2px 8px" }}>NEW PRODUCTS</div>
       {drafts.map((d) => <Row key={d.key} d={d} onFix={onFix} onReceived={onReceived} />)}
     </div>
   );

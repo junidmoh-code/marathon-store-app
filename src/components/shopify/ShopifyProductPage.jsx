@@ -28,6 +28,7 @@ import {
   pendingProposal, proposalApplyBlocker,
 } from "./shopifyPublishCore";
 import { describeOff } from "./publishAudit";
+import { T, R, sg } from "../../theme/tokens";
 import { buildDescriptionHtml } from "./publishShared";
 import { approveName, publishProduct, setDesiredState, setCondition, setRrpDiscount,
          applyNameProposal, dismissNameProposal } from "./shopifyPublishStore";
@@ -37,7 +38,7 @@ import MediaStrip from "./MediaStrip";
 // The uppercase section label used across the full-page views.
 const SECTION_LABEL = {
   fontSize: 10.5, letterSpacing: ".14em", textTransform: "uppercase",
-  color: GRAY, fontWeight: 700,
+  color: T.label3, fontWeight: 700,
 };
 
 // ─── SUGGESTED FROM THE PHOTO ────────────────────────────────────────────────
@@ -64,37 +65,37 @@ export function NameProposalCard({ product, node, busy, onApply, onDismiss }) {
   const identity = proposal.identity;
   const conf = Number(identity?.confidence);
   return (
-    <div style={{ border: "1px solid rgba(74,127,255,.35)", background: "rgba(74,127,255,.06)",
-                  borderRadius: 12, padding: "12px 13px", marginTop: 10 }}>
-      <div style={{ fontSize: 10, letterSpacing: ".12em", textTransform: "uppercase",
-                    color: BLUE_L, fontWeight: 800 }}>
+    <div style={{ border: `1px solid ${T.accentLine}`, background: T.accentSoft,
+                  borderRadius: R.sm, padding: 12, marginTop: 12 }}>
+      <div style={{ fontSize: 11, letterSpacing: ".12em", textTransform: "uppercase",
+                    color: T.accentPale, fontWeight: 800 }}>
         Suggested from the photo
       </div>
-      <div style={{ fontSize: 15, fontWeight: 800, color: "#fff", marginTop: 8, lineHeight: 1.35,
+      <div style={{ fontSize: 17, fontWeight: 800, color: T.label, marginTop: 8, lineHeight: 1.35,
                     overflowWrap: "break-word" }}>
         {proposal.name}
       </div>
-      <div style={{ fontSize: 11.5, color: GRAY, marginTop: 6, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12, color: T.label2, marginTop: 6, lineHeight: 1.5 }}>
         Now: {proposal.previousName ? `“${proposal.previousName}”` : "no listing name yet"}
       </div>
       {identity?.text && (
-        <div style={{ fontSize: 11, color: "rgba(255,255,255,.55)", marginTop: 7, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: T.label2, marginTop: 7, lineHeight: 1.5 }}>
           The model thinks this is <span style={{ color: "#fff", fontWeight: 700 }}>{identity.text}</span>
           {Number.isFinite(conf) ? ` — ${Math.round(conf * 100)}% sure` : ""}.
           {" "}That is a guess for searching in the shop only; it never goes on the storefront.
         </div>
       )}
       {!gate.ok && (
-        <div style={{ fontSize: 10.5, color: RED, marginTop: 7 }}>{gate.reason}</div>
+        <div style={{ fontSize: 12, color: T.redText, marginTop: 7 }}>{gate.reason}</div>
       )}
       <div style={{ display: "flex", gap: 8, marginTop: 11 }}>
         <button disabled={busy || !gate.ok} onClick={() => onApply(proposal.proposedAt)}
-          style={{ ...bBlue, padding: "7px 12px", fontSize: "0.72rem",
+          style={{ ...bBlue, borderRadius: R.sm, minHeight: 44, padding: "0 14px", fontSize: "0.82rem",
                    opacity: busy || !gate.ok ? 0.5 : 1 }}>
           Use this name
         </button>
         <button disabled={busy} onClick={() => onDismiss(proposal.proposedAt)}
-          style={{ ...bGray, padding: "7px 12px", fontSize: "0.72rem" }}>
+          style={{ ...bGray, borderRadius: R.sm, minHeight: 44, padding: "0 14px", fontSize: "0.82rem" }}>
           Keep the old one
         </button>
       </div>
@@ -135,32 +136,32 @@ export function PublishConfirmDialog({ facts, busy, onCancel, onConfirm }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, onCancel]);
   return (
-    <div onClick={onCancel}
-      style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)",
+    <div onClick={onCancel} className="sg-scrim"
+      style={{ position: "fixed", inset: 0, zIndex: 200, background: T.scrim,
                backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)",
                display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()}
+      <div onClick={(e) => e.stopPropagation()} className="sg-dialog"
         role="dialog" aria-modal="true" aria-label="Put on the public storefront?"
-        style={{ ...GLASS_SOLID, width: "100%", maxWidth: 420, padding: "22px 20px", fontFamily: FONT }}>
+        style={{ ...GLASS_SOLID, borderRadius: R.lg, border: `1px solid ${T.cardRim}`, width: "100%", maxWidth: 420, padding: "20px", fontFamily: FONT }}>
         <div style={SECTION_LABEL}>
           Put on the public storefront?
         </div>
-        <div style={{ fontSize: 19, fontWeight: 800, color: "#fff", marginTop: 10, lineHeight: 1.3, overflowWrap: "break-word" }}>
+        <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: T.label, marginTop: 10, lineHeight: 1.3, overflowWrap: "break-word" }}>
           {facts.name}
         </div>
-        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.75)", marginTop: 12 }}>
+        <div style={{ fontSize: 13, color: T.label2, marginTop: 12 }}>
           {facts.condition || "— no condition set —"}
         </div>
-        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.75)", marginTop: 4 }}>
+        <div style={{ fontSize: 15, fontWeight: 800, color: T.label, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
           {facts.price} · {facts.photoCount} photo{facts.photoCount === 1 ? "" : "s"}
         </div>
-        <div style={{ fontSize: 11.5, color: GRAY, marginTop: 12, lineHeight: 1.45 }}>
+        <div style={{ fontSize: 12, color: T.label3, marginTop: 12, lineHeight: 1.45 }}>
           This makes the product publicly visible on the online store, under exactly the
           name above. Check the name once more — it is what the compliance rules protect.
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
-          <button ref={cancelRef} onClick={onCancel} disabled={busy} style={{ ...bGray, flex: 1 }}>Cancel</button>
-          <button onClick={onConfirm} disabled={busy} style={{ ...bGreen, flex: 1 }}>
+          <button ref={cancelRef} onClick={onCancel} disabled={busy} style={{ ...bGray, borderRadius: R.sm, minHeight: 48, flex: 1 }}>Cancel</button>
+          <button onClick={onConfirm} disabled={busy} style={{ ...bGreen, ...sg.primary, borderRadius: R.sm, minHeight: 48, flex: 1 }}>
             {busy ? "Saving…" : "Put it live"}
           </button>
         </div>
@@ -320,38 +321,38 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
   const price = Number(product?.retailPrice);
 
   const section = (label, children) => (
-    <div style={{ padding: "16px 2px 4px" }}>
+    <div style={{ ...sg.card, padding: 12, marginTop: 12 }}>
       <div style={SECTION_LABEL}>{label}</div>
-      <div style={{ marginTop: 9 }}>{children}</div>
+      <div style={{ marginTop: 10 }}>{children}</div>
     </div>
   );
 
   return (
-    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
       {/* TOP BAR — same shape as the list page's (LabelPrintView treatment) */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 16px 12px" }}>
         {/* A real button, not a clickable div: this is the way back out of a
             page that owns every editing action (reviewer finding,
             2026-08-14). Styled to match the other full-page views' back
             control exactly — same tokens, no new values. */}
         <button onClick={onBack} type="button"
-          style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontFamily: FONT }}>
-          <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Publishing</span>
+          style={{ ...sg.quiet, borderRadius: R.sm, minHeight: 44, padding: "0 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontFamily: FONT }}>
+          <span style={{ fontSize: 13, color: T.label2, whiteSpace: "nowrap" }}>← Publishing</span>
         </button>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", letterSpacing: "0.5px" }}>Viewing as:</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#4A7FFF", letterSpacing: "0.5px" }}>SHOPIFY PRODUCT</div>
+          <div style={{ fontSize: 11, color: T.label3, letterSpacing: "0.5px" }}>Viewing as:</div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: T.label, letterSpacing: "0.04em" }}>SHOPIFY PRODUCT</div>
         </div>
         <div style={{ width: 92 }} />
       </div>
 
-      <div style={{ padding: "0 14px" }}>
+      <div style={{ padding: "0 16px" }}>
         {/* HEADER — original name (the reference), price, state */}
         <div style={{ padding: "6px 2px 0" }}>
-          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)" }}>
+          <div style={{ fontSize: 13, color: T.label2, overflowWrap: "break-word" }}>
             In the shop system: {product.name}
           </div>
-          <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", marginTop: 4 }}>
+          <div style={{ fontSize: 17, fontWeight: 800, color: T.label, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
             {price > 0 ? `R ${price.toFixed(2)}` : "no price set"} · {photoList.photos.length} photo{photoList.photos.length === 1 ? "" : "s"}
             {videoCount > 0 ? ` · ${videoCount} video${videoCount === 1 ? "" : "s"}` : ""}
           </div>
@@ -373,11 +374,11 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
                 approve(); // Enter saves; it NEVER publishes — that path always goes through the dialog.
               }}
               placeholder={effective.needsAI ? `needs a name — ${effective.reason}` : "Cleaned listing name…"}
-              style={{ ...inputStyle, width: "100%", boxSizing: "border-box",
-                       border: !verdict.ok && draft !== "" ? "1px solid rgba(248,113,113,.6)" : inputStyle.border }}
+              style={{ ...inputStyle, ...sg.field, width: "100%", minHeight: 48, boxSizing: "border-box", fontWeight: 700,
+                       border: !verdict.ok && draft !== "" ? `1px solid ${T.red}` : `1px solid ${T.separator}` }}
             />
             {!verdict.ok && draft !== "" && (
-              <div style={{ fontSize: 10.5, color: RED, marginTop: 4 }}>{verdict.problems.join(" · ")}</div>
+              <div style={{ fontSize: 12, color: T.redText, marginTop: 6 }}>{verdict.problems.join(" · ")}</div>
             )}
             {nameLocked ? (
               // NOT a dead sentence any more. "Switch it off to rename" was the
@@ -387,8 +388,8 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
               // only say "off". The action is here, it records off_to_rename,
               // and the row then says so and offers Publish once the new name
               // is saved.
-              <div style={{ marginTop: 5 }}>
-                <div style={{ fontSize: 10, color: GRAY }}>
+              <div style={{ marginTop: 6 }}>
+                <div style={{ fontSize: 12, color: T.label3, lineHeight: 1.45 }}>
                   Listing is ON — it has to come off the shop to be renamed. The reconciler
                   re-syncs the name at the next turn-on.
                 </div>
@@ -398,17 +399,17 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
                     detail: "switched off from the product page so its listing name could be changed",
                   }),
                   (res) => onChanged(product.id, res.node))}
-                  style={{ ...bGray, padding: "7px 12px", fontSize: "0.72rem", marginTop: 7 }}>
+                  style={{ ...bGray, borderRadius: R.sm, minHeight: 44, padding: "0 14px", fontSize: "0.82rem", marginTop: 8 }}>
                   Take it off the shop to rename
                 </button>
               </div>
             ) : needsSave && verdict.ok ? (
               <button disabled={busy} onClick={approve}
-                style={{ ...bBlue, padding: "7px 12px", fontSize: "0.72rem", marginTop: 7 }}>
+                style={{ ...bBlue, borderRadius: R.sm, minHeight: 44, padding: "0 16px", fontSize: "0.82rem", marginTop: 8 }}>
                 Save name
               </button>
             ) : nameSaved ? (
-              <div style={{ fontSize: 10, color: GRAY, marginTop: 5 }}>Name saved.</div>
+              <div style={{ fontSize: 12, color: T.label3, marginTop: 6 }}>Name saved.</div>
             ) : null}
             <NameProposalCard
               product={product} node={node} busy={busy}
@@ -426,17 +427,17 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
 
         {section("Condition — sets the grade in the description", (
           <>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {OFFERED_CONDITIONS.map((c) => (
                 <button key={c} disabled={busy || nameLocked}
                   onClick={() => run(() => setCondition(product.id, node, c), (res) => onChanged(product.id, res.node))}
-                  style={{ ...(node?.condition === c ? tabOn : tabOff), padding: "6px 11px", fontSize: "0.72rem" }}>
+                  style={{ ...(node?.condition === c ? tabOn : tabOff), minHeight: 40, padding: "0 14px", fontSize: "0.78rem" }}>
                   {c}
                 </button>
               ))}
             </div>
             {nameLocked && (
-              <div style={{ fontSize: 10, color: GRAY, marginTop: 5 }}>
+              <div style={{ fontSize: 12, color: T.label3, marginTop: 8 }}>
                 Listing is ON — switch it off to change the condition.
               </div>
             )}
@@ -446,68 +447,68 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
         {section("RRP on the website — struck through above the price", (
           price > 0 ? (
             <>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {RRP_DISCOUNT_CHOICES.map((pct) => (
                   <button key={pct} disabled={busy || !node?.state}
                     onClick={() => run(() => setRrpDiscount(product.id, node, pct), (res) => onChanged(product.id, res.node))}
-                    style={{ ...(rrpDiscountPctOf(node) === pct ? tabOn : tabOff), padding: "6px 11px", fontSize: "0.72rem" }}>
+                    style={{ ...(rrpDiscountPctOf(node) === pct ? tabOn : tabOff), minHeight: 40, minWidth: 56, padding: "0 14px", fontSize: "0.78rem", fontVariantNumeric: "tabular-nums" }}>
                     {`${pct}%`}
                   </button>
                 ))}
               </div>
-              <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)", marginTop: 6 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: T.label, marginTop: 8, fontVariantNumeric: "tabular-nums" }}>
                 {rrpPreview(price, rrpDiscountPctOf(node))?.label}
               </div>
-              <div style={{ fontSize: 10, color: GRAY, marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: T.label3, marginTop: 4, lineHeight: 1.45 }}>
                 {node?.state
                   ? "Shown on Shopify only — the till price never changes. The website updates within a few minutes."
                   : "Available once the product is in publishing."}
               </div>
             </>
           ) : (
-            <div style={{ fontSize: 11.5, color: GRAY }}>No price set — no RRP is shown on the website.</div>
+            <div style={{ fontSize: 12, color: T.label3 }}>No price set — no RRP is shown on the website.</div>
           )
         ))}
 
         {section("Description — exactly as it will appear on Shopify", (
           descriptionHtml ? (
             <div
-              style={{ border: "1px solid rgba(255,255,255,.08)", borderRadius: 10, padding: "12px 14px",
-                       fontSize: 12.5, lineHeight: 1.55, color: "rgba(255,255,255,.75)" }}
+              style={{ ...sg.well, padding: "12px 14px",
+                       fontSize: 13, lineHeight: 1.55, color: T.label2 }}
               // The EXACT template the reconciler pushes (publishShared.js) —
               // fixed copy plus the escaped condition string, no user html.
               dangerouslySetInnerHTML={{ __html: descriptionHtml }}
             />
           ) : (
-            <div style={{ fontSize: 11.5, color: GRAY }}>
+            <div style={{ fontSize: 12, color: T.label3 }}>
               Pick a condition grade — the description is generated from it, and there is no default.
             </div>
           )
         ))}
 
         {/* STATE + THE PRIMARY ACTION */}
-        <div style={{ marginTop: 18, borderTop: "1px solid rgba(255,255,255,.08)", padding: "14px 2px 0" }}>
+        <div style={{ ...sg.card, marginTop: 16, padding: 12 }}>
           {blocked && (
-            <div style={{ fontSize: 12, color: RED, fontWeight: 700, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 13, color: T.redText, fontWeight: 700, lineHeight: 1.5, marginBottom: 8 }}>
               ⛔ Blocked: {blocked}
-              <div style={{ fontSize: 11, color: GRAY, fontWeight: 400, marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: T.label3, fontWeight: 400, marginTop: 4 }}>
                 Fix the reason above, then Publish again — publishing clears the block and the
                 reconciler re-checks everything before anything goes public.
               </div>
             </div>
           )}
           {staleNote && (
-            <div style={{ fontSize: 11, color: GRAY, lineHeight: 1.5, marginBottom: 8 }}>{staleNote}</div>
+            <div style={{ fontSize: 12, color: T.label3, lineHeight: 1.5, marginBottom: 8 }}>{staleNote}</div>
           )}
           {isLive && (
-            <div style={{ fontSize: 11, color: GRAY, marginBottom: 8 }}>
+            <div style={{ fontSize: 12, color: T.label2, marginBottom: 10, lineHeight: 1.45 }}>
               {on
                 ? (node?.liveAt ? `Went live ${new Date(node.liveAt).toLocaleDateString()}` : "Live")
                 : (offStory?.text || "On Shopify, not published")}
               {node?.adminUrl && (
                 <>
                   {" · "}
-                  <a href={node.adminUrl} target="_blank" rel="noreferrer" style={{ color: BLUE_L }}>
+                  <a href={node.adminUrl} target="_blank" rel="noreferrer" style={{ color: T.accentText, fontWeight: 700 }}>
                     Shopify admin ↗
                   </a>
                 </>
@@ -520,7 +521,7 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
               off since 22 August. This is a SENTENCE, not an action: nothing
               here switches a product on. */}
           {isLive && !on && offStory?.renamedSince && (
-            <div style={{ fontSize: 11.5, color: GREEN, fontWeight: 700, marginBottom: 8, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 13, color: T.greenText, fontWeight: 700, marginBottom: 8, lineHeight: 1.5 }}>
               The new name is saved — this is ready to go back on the shop.
             </div>
           )}
@@ -531,12 +532,12 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
             // Publish. While pending, the switch waits for the reconciler.
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               {pending && (
-                <span style={{ fontSize: 11, color: BLUE_L }}>
+                <span style={{ fontSize: 12, color: T.accentPale }}>
                   Saved — waiting for the reconciler run to update Shopify.
                 </span>
               )}
               <button disabled={busy || pending || on} onClick={requestSwitchOn}
-                style={{ ...(on ? tabOn : tabOff), padding: "8px 16px", fontSize: "0.76rem" }}>
+                style={{ ...(on ? tabOn : tabOff), minHeight: 44, minWidth: 80, padding: "0 16px", fontSize: "0.82rem" }}>
                 On
               </button>
               <button disabled={busy || pending || !on}
@@ -544,7 +545,7 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
                   reasonCode: "switched_off",
                   detail: "switched off with the On/Off control on the product page",
                 }), (res) => onChanged(product.id, res.node))}
-                style={{ ...(!on ? tabOn : tabOff), padding: "8px 16px", fontSize: "0.76rem" }}>
+                style={{ ...(!on ? tabOn : tabOff), minHeight: 44, minWidth: 80, padding: "0 16px", fontSize: "0.82rem" }}>
                 Off
               </button>
             </div>
@@ -552,7 +553,7 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
             // A publish intent the reconciler hasn't applied yet — cancellable
             // without a dialog (cancelling only reduces exposure).
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 11, color: BLUE_L }}>
+              <span style={{ fontSize: 12, color: T.accentPale }}>
                 Saved — waiting for the reconciler run to send it to Shopify.
               </span>
               <button disabled={busy}
@@ -561,17 +562,17 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
                   detail: "the pending publish was cancelled from the product page",
                 }), (res) => onChanged(product.id, res.node))}
                 style={{ background: "none", border: "none", cursor: "pointer", fontFamily: FONT,
-                         fontSize: "0.76rem", fontWeight: 700, color: GRAY, padding: "8px 4px" }}>
+                         fontSize: "0.82rem", fontWeight: 700, color: T.label2, minHeight: 44, padding: "0 10px" }}>
                 Cancel
               </button>
             </div>
           ) : (
             <button disabled={busy || !verdict.ok} onClick={requestPublish}
-              style={{ ...bBlue, padding: "10px 18px", fontSize: "0.82rem", opacity: verdict.ok ? 1 : 0.4 }}>
+              style={{ ...bBlue, ...sg.primary, borderRadius: R.sm, width: "100%", minHeight: 52, padding: "0 18px", fontSize: "0.95rem", opacity: verdict.ok ? 1 : 0.4 }}>
               Publish
             </button>
           )}
-          {error && <div style={{ fontSize: 11, color: RED, fontWeight: 700, marginTop: 8 }}>{error}</div>}
+          {error && <div style={{ fontSize: 12, color: T.redText, fontWeight: 700, marginTop: 8 }}>{error}</div>}
         </div>
       </div>
 

@@ -58,7 +58,8 @@ import { database, auth } from "../../firebase";
 import { useRefillRequests, useStockCells, useEngineOpen, useEngineConfig, useStockHoldConfig } from "./useStock";
 import { usePermissions } from "../PermissionsContext";
 import { applyMovement } from "./applyMovement";
-import { GRAY, GREEN, RED, AMBER, BLUE, FONT, bGreen } from "./ui";
+import { GRAY, GREEN, RED, AMBER, FONT } from "./ui";
+import { T, R, SHADOW, sg } from "../../theme/tokens";
 import { serverNowIso, serverNowMs } from "../../utils/serverTime";
 import { formatDuration, refillAgeTone } from "../../utils/duration";
 import { partitionSatisfied, lockedRefillIds } from "./refillSatisfied";
@@ -157,7 +158,7 @@ const SHOP_DESTS = { has: (loc) => isStore(loc) };
 const SOURCE_REFILL_REASON = "source_refill";
 const SOURCE_UNCOUNTED_REASON = "source_uncounted_send";
 
-const TONE_COLOR = { normal: GRAY, amber: AMBER, red: RED };
+const TONE_STYLE = { normal: sg.quiet, amber: sg.warn, red: sg.danger };
 const parseMs = (iso) => Date.parse(iso || "");
 const fmtSaDateTime = (iso) => {
   const t = parseMs(iso);
@@ -177,11 +178,10 @@ function useNowMinute() {
 
 function AgePill({ elapsedMs, raisedIso }) {
   const tone = refillAgeTone(elapsedMs);
-  const color = TONE_COLOR[tone];
   return (
     <span title={raisedIso ? `raised ${fmtSaDateTime(raisedIso)}` : undefined}
-          style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700,
-                   color, border: `1px solid ${color}55`, background: `${color}14`, borderRadius: 999, padding: "3px 9px",
+          style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11,
+                   ...TONE_STYLE[tone], borderRadius: R.pill, padding: "3px 9px",
                    fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
       {tone === "red" && <span aria-hidden>●</span>}
       waiting {formatDuration(elapsedMs)}
@@ -190,28 +190,29 @@ function AgePill({ elapsedMs, raisedIso }) {
 }
 
 function Photo({ url, photo }) {
-  if (url) return <img src={url} alt="" style={{ width: 48, height: 48, borderRadius: 10, objectFit: "cover", flexShrink: 0 }} />;
+  if (url) return <img src={url} alt="" style={{ width: 52, height: 52, borderRadius: R.sm, objectFit: "cover", background: T.elev3, flexShrink: 0 }} />;
   return (
-    <span style={{ width: 48, height: 48, borderRadius: 10, background: "rgba(255,255,255,.06)", display: "inline-flex",
+    <span style={{ width: 52, height: 52, borderRadius: R.sm, background: T.elev3, display: "inline-flex",
                    alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>{photo || ""}</span>
   );
 }
 
-// The one card surface — the app's navy card idiom (home page / hub cards).
+// The one card surface: calm near-black, neutral rim.
 const CARD = {
   background: "rgba(4,5,10,1)",
-  border: "1px solid rgba(60,110,255,.45)",
-  borderRadius: 14,
+  border: `1px solid ${T.cardRim}`,
+  borderRadius: R.lg,
   padding: 14,
-  boxShadow: "0 0 10px rgba(60,110,255,.12)",
+  boxShadow: SHADOW.card,
   fontFamily: FONT,
 };
 const BTN = {
-  flex: 1, minHeight: 44, padding: "10px 12px", borderRadius: 10, cursor: "pointer",
+  flex: 1, minHeight: 44, padding: "10px 12px", borderRadius: R.sm, cursor: "pointer",
   fontWeight: 700, fontSize: 13, fontFamily: FONT,
   display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
 };
-const BTN_NEUTRAL = { ...BTN, border: "1px solid rgba(255,255,255,.12)", background: "rgba(255,255,255,.03)", color: "rgba(255,255,255,.75)" };
+const BTN_NEUTRAL = { ...BTN, ...sg.quiet };
+const STEP_BTN = { ...sg.quiet, width: 44, height: 44, borderRadius: R.sm, fontSize: 18, fontWeight: 800, cursor: "pointer" };
 
 // ─── THE SHARED SUPPLY PANEL ─────────────────────────────────────────────────
 // One inline panel for every row: supply chips with live counted quantity, a
@@ -276,20 +277,20 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
   };
 
   return (
-    <div style={{ marginTop: 10, borderTop: "1px solid rgba(60,110,255,.15)", paddingTop: 10 }}>
-      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".8px", color: "rgba(255,255,255,.45)", marginBottom: 7 }}>SUPPLY FROM</div>
+    <div style={{ marginTop: 10, borderTop: `1px solid ${T.separator}`, paddingTop: 12 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".08em", color: T.label3, marginBottom: 8 }}>SUPPLY FROM</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
         {sources.map((l) => {
           const a = avail ? avail[l.id] : undefined;
           const active = pick === l.id;
           return (
             <button key={l.id} onClick={() => setPick(l.id)} disabled={busy}
-                    style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 40, padding: "7px 10px", borderRadius: 10,
-                             border: active ? "1px solid rgba(60,110,255,.7)" : "1px solid rgba(255,255,255,.1)",
-                             background: active ? "rgba(60,110,255,.16)" : "rgba(255,255,255,.03)",
-                             color: active ? "#6A9FFF" : "rgba(255,255,255,.65)", fontWeight: 700, fontSize: 11, cursor: "pointer", fontFamily: FONT }}>
+                    style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "8px 12px", borderRadius: R.sm,
+                             border: active ? `1px solid ${T.accent}` : `1px solid ${T.separator}`,
+                             background: active ? T.accentSoft : T.fill2,
+                             color: active ? T.accentText : T.label2, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: FONT }}>
               {l.label || labelFor(l.id, locationsReg)}
-              <span style={{ fontSize: 10, fontWeight: 600, color: a == null ? "rgba(255,255,255,.35)" : (a > 0 ? GREEN : RED) }}>
+              <span style={{ fontSize: 12, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: a == null ? T.label3 : (a > 0 ? GREEN : RED) }}>
                 {avail == null ? "…" : (a == null ? "uncounted" : a)}
               </span>
             </button>
@@ -298,30 +299,30 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
       </div>
       {/* Fixed space from the first paint (Junid, 6 Dec 2026): the counts load after the panel opens, and the
           note / stepper appearing then would push Transfer & Fulfil down under the finger. */}
-      <div aria-hidden={!willNotDeduct} style={{ fontSize: 10, color: "rgba(255,255,255,.4)", marginBottom: 8, minHeight: 14, visibility: willNotDeduct ? "visible" : "hidden" }}>
+      <div aria-hidden={!willNotDeduct} style={{ fontSize: 12, lineHeight: "16px", color: T.amberText, marginBottom: 8, minHeight: 16, visibility: willNotDeduct ? "visible" : "hidden" }}>
         {willNotDeduct ? <>Not counted at {labelFor(pick, locationsReg)} — units will be added to {destLabel} only.</> : null}
       </div>
       {(cap > 1 || wantQty > 1) && (
         <div aria-hidden={!(cap > 1)} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, visibility: cap > 1 ? "visible" : "hidden" }}>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontWeight: 600 }}>Quantity</span>
+          <span style={{ fontSize: 13, color: T.label2, fontWeight: 600 }}>Quantity</span>
           <button onClick={() => setQty(q - 1)} disabled={busy}
-                  style={{ width: 34, height: 34, borderRadius: 8, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.04)", color: "#fff", fontWeight: 800, cursor: "pointer" }}>−</button>
-          <span style={{ minWidth: 24, textAlign: "center", fontWeight: 800, color: "#fff", fontSize: 15 }}>{q}</span>
+                  style={STEP_BTN}>−</button>
+          <span style={{ minWidth: 28, textAlign: "center", fontWeight: 800, color: T.label, fontSize: 20, fontVariantNumeric: "tabular-nums" }}>{q}</span>
           <button onClick={() => setQty(q + 1)} disabled={busy}
-                  style={{ width: 34, height: 34, borderRadius: 8, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.04)", color: "#fff", fontWeight: 800, cursor: "pointer" }}>+</button>
-          <span style={{ fontSize: 10, color: "rgba(255,255,255,.35)" }}>of {cap} open</span>
+                  style={STEP_BTN}>+</button>
+          <span style={{ fontSize: 12, color: T.label3 }}>of {cap} open</span>
         </div>
       )}
-      {err && <div style={{ fontSize: 11, color: RED, marginBottom: 8 }}>{err}</div>}
+      {err && <div style={{ fontSize: 12, fontWeight: 600, color: RED, marginBottom: 8 }}>{err}</div>}
       <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={confirm} disabled={busy || !pick} style={{ ...bGreen, flex: 1, minHeight: 44, opacity: busy || !pick ? 0.6 : 1 }}>
+        <button onClick={confirm} disabled={busy || !pick} style={{ ...BTN, ...sg.primary, minHeight: 48, fontSize: 14, opacity: busy || !pick ? 0.6 : 1 }}>
           {busy ? "Transferring…" : "Transfer & Fulfil"}
         </button>
         <button onClick={onCancel} disabled={busy} style={{ ...BTN_NEUTRAL, flex: "0 0 auto" }}>Cancel</button>
       </div>
       {onWithoutTransfer && (
         <button onClick={onWithoutTransfer} disabled={busy}
-                style={{ marginTop: 8, width: "100%", padding: 7, borderRadius: 8, border: "none", background: "transparent", color: "rgba(255,255,255,.35)", fontSize: 10, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}>
+                style={{ marginTop: 4, width: "100%", minHeight: 44, padding: 7, borderRadius: R.sm, border: "none", background: "transparent", color: T.label3, fontSize: 12, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}>
           Complete without stock transfer
         </button>
       )}
@@ -346,28 +347,28 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
   const sent = row.sent || 0;
   return (
     <div data-size={row.size} data-origin={row.origin} data-row={row.rowKey}
-         style={{ borderTop: "1px solid rgba(255,255,255,.06)", marginTop: 10, paddingTop: 10,
+         style={{ borderTop: `1px solid ${T.separator}`, paddingTop: 12,
                   opacity: busy ? 0.6 : 1, transition: "opacity 120ms ease" }}>
       {/* ONE ROW, ALWAYS: size + count on the left, Fulfil and Out of Stock
           side by side on the right. The row never wraps — the left side
           shrinks (and truncates) instead, so Out of Stock can never fall to a
           line of its own under Fulfil on a phone. */}
       <div data-line-actions style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap" }}>
-        <span style={{ display: "inline-flex", alignItems: "baseline", gap: 7, minWidth: 0, flex: "1 1 auto", overflow: "hidden", whiteSpace: "nowrap" }}>
-          <span style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}><SizeTag size={row.size} item={row} /></span>
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: BLUE, fontVariantNumeric: "tabular-nums" }}>×{remaining}</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, flex: "1 1 auto", overflow: "hidden", whiteSpace: "nowrap" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, minWidth: 48, height: 48, padding: "0 8px", boxSizing: "border-box", borderRadius: 14, background: "#fff", fontSize: 18, fontWeight: 800, letterSpacing: "-.02em", color: "#05070B", fontVariantNumeric: "tabular-nums" }}><SizeTag size={row.size} item={row} /></span>
+          <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-.02em", color: T.accentText, fontVariantNumeric: "tabular-nums" }}>×{remaining}</span>
           {sent > 0 && <span style={{ fontSize: 11, color: GRAY }}>· {sent} sent</span>}
           {row.policyCap && <span data-policy-cap style={{ fontSize: 11, color: GRAY }}>· keeps {row.policyCap.keep}</span>}
-          {row.webRef && <span data-web-ref style={{ fontSize: 10, fontWeight: 800, letterSpacing: ".08em", color: "#4ACA7A", border: "1px solid rgba(74,202,122,.45)", borderRadius: 999, padding: "1px 7px" }}>WEBSITE · {row.webRef}</span>}
+          {row.webRef && <span data-web-ref style={{ fontSize: 10, fontWeight: 800, letterSpacing: ".08em", color: T.greenText, border: "1px solid rgba(48,209,88,.45)", borderRadius: 999, padding: "1px 7px" }}>WEBSITE · {row.webRef}</span>}
         </span>
         <button disabled={busy} onClick={onToggleFulfil}
-                style={{ ...BTN, ...SHRINKABLE, padding: "10px 16px",
-                         border: fulfilOpen ? "1px solid rgba(74,222,128,.5)" : "1px solid rgba(255,255,255,.12)",
-                         background: fulfilOpen ? "rgba(74,222,128,.08)" : "rgba(255,255,255,.03)",
-                         color: fulfilOpen ? GREEN : "rgba(255,255,255,.8)" }}>
+                style={{ ...BTN, ...SHRINKABLE, minHeight: 48, borderRadius: 14, padding: "10px clamp(12px, 4.4vw, 24px)", fontSize: 15, fontWeight: 800,
+                         border: fulfilOpen ? "1px solid rgba(48,209,88,.45)" : `1px solid ${T.accent}`,
+                         background: fulfilOpen ? T.greenSoft : T.accent,
+                         color: fulfilOpen ? T.greenText : T.accentInk }}>
           {canAct ? "Fulfil" : "Available"}
         </button>
-        <button disabled={busy} onClick={onOutOfStock} style={{ ...BTN_NEUTRAL, ...SHRINKABLE, padding: "10px 14px", color: "rgba(255,255,255,.55)" }}>
+        <button disabled={busy} onClick={onOutOfStock} style={{ ...BTN_NEUTRAL, ...SHRINKABLE, minHeight: 48, borderRadius: 14, padding: "10px clamp(6px, 2.2vw, 12px)", border: "1px solid transparent", background: "transparent", color: T.redText }}>
           Out of Stock
         </button>
       </div>
@@ -904,7 +905,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   const statusLine = (
     <button type="button" onClick={() => hasDetail && setDetailOpen((v) => !v)}
             style={{ display: "block", width: "100%", textAlign: "left", border: "none", background: "transparent",
-                     color: GRAY, fontSize: 12.5, fontFamily: FONT, padding: "4px 2px", margin: "0 0 10px",
+                     color: T.label2, fontSize: 14, fontWeight: 600, fontFamily: FONT, padding: "8px 4px", margin: "0 0 6px", minHeight: 44,
                      cursor: hasDetail ? "pointer" : "default", lineHeight: 1.5,
                      // ONE line, always (Junid, 6 Dec 2026): a longer status must not wrap and push the list.
                      whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -923,17 +924,17 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
         <div key={`wait-${g.key}`} style={{ ...CARD, padding: "9px 12px", opacity: 0.85 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <Photo url={g.photoUrl} photo={g.photo} />
-            <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.productName}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, color: T.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.productName}</span>
             {Number.isFinite(g.oldestMs) && g.oldestMs !== Infinity && <AgePill elapsedMs={now - g.oldestMs} raisedIso={g.oldestIso} />}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6 }}>
             {g.rows.map((row) => (
               <div key={row.rowKey} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ flex: 1, fontSize: 12, color: GRAY }}>size {String(row.size)} ×{row.qty || 1} · raised {fmtSaDateTime(row.createdAt)}{row.webRef && <span data-web-ref style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, color: "#4ACA7A" }}>WEBSITE · {row.webRef}</span>}</span>
+                <span style={{ flex: 1, fontSize: 12, color: GRAY }}>size {String(row.size)} ×{row.qty || 1} · raised {fmtSaDateTime(row.createdAt)}{row.webRef && <span data-web-ref style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: T.greenText }}>WEBSITE · {row.webRef}</span>}</span>
                 {actorRole === "admin" && row.origin === "request" && (
                   <button onClick={() => releaseNow(row)} disabled={releasingId !== null}
-                          style={{ border: "1px solid rgba(74,127,255,.5)", background: "rgba(74,127,255,.12)", color: "#cfe0ff",
-                                   borderRadius: 9, minHeight: 34, padding: "5px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer",
+                          style={{ ...sg.quiet,
+                                   borderRadius: R.sm, minHeight: 44, padding: "5px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer",
                                    opacity: releasingId !== null ? 0.5 : 1, flexShrink: 0, fontFamily: FONT }}>
                     {releasingId === row.id ? "Releasing…" : "Release now"}
                   </button>
@@ -1111,19 +1112,22 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   };
 
   const cardEls = drawCards.map((card) => (
-    <div key={card.drawKey} style={CARD}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <Photo url={card.photoUrl} photo={card.photo} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, color: "#fff", fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{card.productName}</div>
-          <div style={{ fontSize: 11.5, color: GRAY, marginTop: 2 }}>
-            {card.lines.length} size{card.lines.length === 1 ? "" : "s"}
+    <div key={card.drawKey} className="sh-refill" style={{ fontFamily: FONT }}>
+      <div className="sh-refill__top">
+        {card.photoUrl
+          ? <img src={card.photoUrl} alt="" className="sh-refill__photo" />
+          : <span className="sh-refill__photo">{card.photo || ""}</span>}
+        <div style={{ minWidth: 0 }}>
+          <div className="sh-refill__name">{card.productName}</div>
+          <div className="sh-refill__meta">
+            <span>{card.lines.length} size{card.lines.length === 1 ? "" : "s"}</span>
+            {Number.isFinite(card.oldestMs) && card.oldestMs !== Infinity && (
+              <AgePill elapsedMs={now - card.oldestMs} raisedIso={card.oldestIso} />
+            )}
           </div>
         </div>
-        {Number.isFinite(card.oldestMs) && card.oldestMs !== Infinity && (
-          <AgePill elapsedMs={now - card.oldestMs} raisedIso={card.oldestIso} />
-        )}
       </div>
+      <div className="sh-refill__lines">
       {card.lines.map(({ item, key, gone }) => {
         const row = item.row;
         const c = gone ? completedFor(row) : null;
@@ -1134,6 +1138,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
           </StableRow>
         );
       })}
+      </div>
     </div>
   ));
 
@@ -1154,8 +1159,8 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   const completedBlock = completedSale.length > 0 && (
     <div style={{ marginTop: 14 }}>
       <button type="button" onClick={() => setCompletedOpen((v) => !v)}
-              style={{ border: "none", background: "transparent", color: GRAY, fontSize: 12, fontWeight: 600,
-                       cursor: "pointer", padding: "8px 2px", fontFamily: FONT }}>
+              style={{ ...sg.quiet, borderRadius: R.pill, color: T.label2, fontSize: 13, fontWeight: 600, minHeight: 44,
+                       cursor: "pointer", padding: "8px 16px", fontFamily: FONT }}>
         Completed today · {completedSale.length} {completedOpen ? "▴" : "▾"}
       </button>
       {completedOpen && (
@@ -1172,7 +1177,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
                   </span>
                 </span>
                 <button onClick={() => onSaleUndo?.(c)}
-                        style={{ ...BTN_NEUTRAL, flex: "0 0 auto", minHeight: 40, fontSize: 11 }}>Undo</button>
+                        style={{ ...BTN_NEUTRAL, flex: "0 0 auto", fontSize: 12 }}>Undo</button>
               </div>
             );
           })}
@@ -1187,9 +1192,9 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
       {statusLine}
       {detail}
       {!canTransfer && pick.length > 0 && (
-        <div style={{ color: AMBER, fontSize: 11.5, margin: "0 2px 10px" }}>You need a stock role to transfer — viewing only.</div>
+        <div style={{ ...sg.warn, borderRadius: R.sm, padding: "8px 12px", fontSize: 13, margin: "0 0 12px" }}>You need a stock role to transfer — viewing only.</div>
       )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {cardEls}
         {shadowEls}
       </div>

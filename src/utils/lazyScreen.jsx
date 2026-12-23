@@ -23,6 +23,8 @@
 //      area, with a small "Loading…" — and with the preload it is normally
 //      never seen.
 import { Component, Suspense, lazy, useState } from "react";
+import { T, sg } from "../theme/tokens";
+import { Spinner } from "../theme/ui";
 
 const loaders = [];
 const RETRY_WAITS_MS = [1000, 3000];
@@ -54,7 +56,9 @@ export function isFetchFailure(err, nav = typeof navigator !== "undefined" ? nav
   return FETCH_FAILED.test(String((err && err.message) || err || ""));
 }
 
-const box = { padding: "28px 18px", textAlign: "center", color: "rgba(233,238,255,.6)", fontFamily: "'Inter', -apple-system, sans-serif", fontSize: 14 };
+const box = { padding: "28px 18px", textAlign: "center", color: T.label2, fontFamily: "'Inter', -apple-system, sans-serif", fontSize: 14 };
+const failedCard = { ...sg.card, maxWidth: 420, margin: "16px auto", width: "calc(100% - 32px)", boxSizing: "border-box" };
+const failedButton = { minHeight: 44, borderRadius: 12, padding: "0 18px", fontSize: 14, fontFamily: "inherit", cursor: "pointer" };
 
 class LoadBoundary extends Component {
   constructor(props) { super(props); this.state = { failed: false, crash: null }; }
@@ -67,13 +71,13 @@ class LoadBoundary extends Component {
     if (this.state.crash) throw this.state.crash;
     if (!this.state.failed) return this.props.children;
     return (
-      <div role="alert" data-lazy-screen-failed={this.props.name} style={box}>
-        <div style={{ color: "#fff", fontWeight: 700, marginBottom: 6 }}>This screen could not be loaded.</div>
-        <div style={{ marginBottom: 14 }}>The connection dropped, or the app was updated while it was open.</div>
+      <div role="alert" data-lazy-screen-failed={this.props.name} style={{ ...box, ...failedCard }}>
+        <div style={{ color: T.label, fontWeight: 800, fontSize: 17, marginBottom: 6 }}>This screen could not be loaded.</div>
+        <div style={{ color: T.label3, marginBottom: 16 }}>The connection dropped, or the app was updated while it was open.</div>
         <button onClick={() => { this.setState({ failed: false }); this.props.onRetry(); }}
-          style={{ background: "#4A7FFF", color: "#fff", border: "none", borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer", marginRight: 8 }}>Try again</button>
+          style={{ ...sg.primary, ...failedButton, marginRight: 8, marginBottom: 8 }}>Try again</button>
         <button onClick={() => { try { window.location.reload(); } catch { /* no window */ } }}
-          style={{ background: "rgba(255,255,255,.1)", color: "#fff", border: "none", borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Reload the app</button>
+          style={{ ...sg.quiet, ...failedButton }}>Reload the app</button>
       </div>
     );
   }
@@ -100,7 +104,7 @@ export function lazyScreen(loader, name = "screen") {
     const [Inner, setInner] = useState(() => lazy(loadMarked));
     return (
       <LoadBoundary name={name} onRetry={() => setInner(() => lazy(loadMarked))}>
-        <Suspense fallback={<div data-lazy-screen-loading={name} style={box}>Loading…</div>}>
+        <Suspense fallback={<div data-lazy-screen-loading={name} style={box}><Spinner style={{ color: T.accentText, verticalAlign: "-3px", marginRight: 8 }} />Loading…</div>}>
           <Inner {...props} />
         </Suspense>
       </LoadBoundary>

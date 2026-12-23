@@ -24,6 +24,7 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, bBlue, bGray } from "../stock/ui";
 import { POST_KINDS, PLATFORMS, FORMATS } from "./socialCore";
+import { T, R, sg } from "../../theme/tokens";
 
 // The Generate tab's own labels for FORMATS ["feed","story","reel"] — kept
 // here rather than in socialCore.js because the wording ("Reel — video, made
@@ -48,8 +49,7 @@ const MAX_KINDS = 4;
 let runInFlight = false;
 
 const SECTION = {
-  fontSize: 10, letterSpacing: ".14em", textTransform: "uppercase",
-  color: GRAY, fontWeight: 700, margin: "16px 0 7px",
+  ...sg.groupLabel, color: T.label2, margin: "20px 0 8px",
 };
 
 export default function GenerateCard({ products = [], onNotice, notice, onGenerated }) {
@@ -108,7 +108,7 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
 
   return (
     <div style={{ padding: "12px 14px 0" }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6 }}>
+      <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.6 }}>
         Everything made here lands in the queue as a draft. Nothing is posted until you approve it.
       </div>
 
@@ -116,12 +116,12 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {FORMATS.map((f) => (
           <button key={f} disabled={busy} onClick={() => setFormatChecked(f)}
-                  style={{ ...(format === f ? tabOn : tabOff), padding: "7px 13px", fontSize: "0.76rem" }}>
+                  style={{ ...(format === f ? tabOn : tabOff), minHeight: 44, padding: "7px 15px", fontSize: 13 }}>
             {FORMAT_INFO[f].label}
           </button>
         ))}
       </div>
-      <div style={{ fontSize: 11.5, color: GRAY, marginTop: 6, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12, color: T.label2, marginTop: 8, lineHeight: 1.5 }}>
         {FORMAT_INFO[format].hint}
       </div>
 
@@ -130,17 +130,17 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
         {kindChoices.map((k) => {
           const on = picked.includes(k.key);
           return (
-            <div key={k.key} onClick={() => !busy && toggleKind(k.key)}
-                 style={{ ...GLASS, padding: "11px 13px", cursor: busy ? "default" : "pointer",
-                          borderColor: on ? "rgba(74,127,255,.55)" : undefined,
-                          background: on ? "rgba(74,127,255,.08)" : undefined }}>
+            <div key={k.key} onClick={() => !busy && toggleKind(k.key)} className="sg-press"
+                 style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", borderRadius: R.md, padding: "13px 15px", cursor: busy ? "default" : "pointer",
+                          border: on ? `1px solid ${T.accent}` : `1px solid ${T.cardRim}`,
+                          background: on ? "linear-gradient(90deg, rgba(232,115,10,.2), rgba(8,10,15,.8))" : T.card }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                <span style={{ fontSize: 13.5, fontWeight: 700, color: on ? BLUE_L : "#fff" }}>{k.label}</span>
-                <span style={{ fontSize: 11, color: k.generates ? AMBER : GREEN, fontWeight: 700, whiteSpace: "nowrap" }}>
+                <span style={{ fontSize: 15, fontWeight: 700, color: on ? T.accentPale : T.label }}>{k.label}</span>
+                <span style={{ fontSize: 12, color: k.generates ? AMBER : GREEN, fontWeight: 700, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                   {k.generates ? `~$${k.costUSD.toFixed(3)}` : "no image cost"}
                 </span>
               </div>
-              <div style={{ fontSize: 11.5, color: GRAY, marginTop: 3 }}>{k.hint}</div>
+              <div style={{ fontSize: 12, color: T.label3, marginTop: 4, lineHeight: 1.45 }}>{k.hint}</div>
             </div>
           );
         })}
@@ -152,15 +152,15 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
       <div style={SECTION}>Look</div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         <button disabled={busy} onClick={() => setStyle("house")}
-                style={{ ...(style === "house" ? tabOn : tabOff), padding: "7px 13px", fontSize: "0.76rem" }}>
+                style={{ ...(style === "house" ? tabOn : tabOff), minHeight: 44, padding: "7px 15px", fontSize: 13 }}>
           Our backdrop
         </button>
         <button disabled={busy} onClick={() => setStyle("white")}
-                style={{ ...(style === "white" ? tabOn : tabOff), padding: "7px 13px", fontSize: "0.76rem" }}>
+                style={{ ...(style === "white" ? tabOn : tabOff), minHeight: 44, padding: "7px 15px", fontSize: 13 }}>
           Clean white — advertising
         </button>
       </div>
-      <div style={{ fontSize: 11.5, color: GRAY, marginTop: 6, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12, color: T.label2, marginTop: 8, lineHeight: 1.5 }}>
         {style === "house"
           ? "Shot in your painted backdrop, matched from the photos in the Style library and the AI Studio Style Kit."
           : "Plain white studio. This is the advertising look — for an ordinary post, use the backdrop."}
@@ -173,22 +173,22 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
           return (
             <button key={p.key} disabled={busy}
                     onClick={() => setPlatformSel((c) => ({ ...c, [p.key]: !on }))}
-                    style={{ ...(on ? tabOn : tabOff), padding: "7px 13px", fontSize: "0.76rem" }}>
+                    style={{ ...(on ? tabOn : tabOff), minHeight: 44, padding: "7px 15px", fontSize: 13 }}>
               {p.label}
             </button>
           );
         })}
       </div>
-      <div style={{ fontSize: 11.5, color: GRAY, marginTop: 6 }}>
+      <div style={{ fontSize: 12, color: T.label2, marginTop: 8 }}>
         A starting position only — you change it per post in the queue.
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", margin: "20px 0 6px" }}>
         <button disabled={busy || !picked.length} onClick={run}
-                style={{ ...bBlue, padding: "12px 20px", fontSize: "0.9rem", opacity: busy || !picked.length ? 0.5 : 1 }}>
+                style={{ ...bBlue, ...sg.primary, minHeight: 50, padding: "12px 24px", fontSize: 15, opacity: busy || !picked.length ? 0.5 : 1 }}>
           {busy ? "Making them…" : `Generate ${picked.length} post${picked.length === 1 ? "" : "s"}`}
         </button>
-        <span style={{ fontSize: 12, color: cost > 0 ? AMBER : GREEN, fontWeight: 700 }}>
+        <span style={{ fontSize: 14, color: cost > 0 ? AMBER : GREEN, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
           about ${cost.toFixed(3)}
         </span>
       </div>
@@ -206,7 +206,7 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
       )}
 
       {report && (
-        <div style={{ ...GLASS, padding: 13, marginTop: 12 }}>
+        <div style={{ ...GLASS, ...sg.card, padding: 15, marginTop: 12 }}>
           <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>What happened</div>
           {(report.created || []).map((c) => (
             <div key={c.postId} style={{ fontSize: 11.5, color: GREEN, marginBottom: 3 }}>
@@ -229,7 +229,7 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
             {" "}Style references sent: {report.styleRefs?.sent ?? 0} of {report.styleRefs?.inLibrary ?? 0} in the library.
           </div>
           {(report.created || []).length > 0 && (
-            <button onClick={onGenerated} style={{ ...bGray, marginTop: 11, padding: "8px 14px", fontSize: "0.78rem" }}>
+            <button onClick={onGenerated} style={{ ...bGray, marginTop: 11, minHeight: 44, padding: "8px 16px", fontSize: 13 }}>
               Go to the queue
             </button>
           )}

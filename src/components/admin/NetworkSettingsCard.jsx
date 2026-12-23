@@ -36,13 +36,14 @@ import {
   sectionNameUpdate, SECTION_NAME_MAX,
   POS_FLAGS, posSwitchState, posFlagUpdate, recyclerTillUpdate,
 } from "./networkSettingsCore";
+import { T, R, TYPE, sg, FONT_SG } from "../../theme/tokens";
 
-const page = { minHeight: "100vh", background: "#000", color: "#f2f2f7", padding: 16, maxWidth: 760, margin: "0 auto", fontFamily: "-apple-system, system-ui, sans-serif" };
-const box = { border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e", marginTop: 16 };
-const label = { fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 };
-const btn = { background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" };
-const on = { ...btn, background: "#123a1e", color: "#30d158" };
-const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: "1px solid #2c2c2e" };
+const page = { minHeight: "100vh", background: "transparent", color: "#F0F2F7", padding: 16, maxWidth: 760, margin: "0 auto", fontFamily: FONT_SG };
+const box = { ...sg.card, padding: 16, marginTop: 20 };
+const label = { ...sg.groupLabel };
+const btn = { ...sg.quiet, borderRadius: R.md, padding: "8px 13px", minHeight: 40, fontSize: 14, cursor: "pointer" };
+const on = { ...btn, ...sg.tinted, fontWeight: 600 };
+const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 0", borderTop: "1px solid rgba(160,175,200,.16)" };
 
 const defaultWrite = (updates) => update(ref(database), updates);
 
@@ -64,7 +65,7 @@ export function switchQuestion({ name, kind, to }) {
 
 function Choice({ value, options, onPick, busy }) {
   return (
-    <span style={{ display: "inline-flex", gap: 6 }}>
+    <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
       {options.map((o) => (
         <button key={o.value} type="button" disabled={busy} aria-pressed={value === o.value}
           style={value === o.value ? on : btn} onClick={() => value !== o.value && onPick(o.value)}>
@@ -121,11 +122,11 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
   return (
     <div style={page}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 style={{ margin: 0 }}>Network</h2>
+        <h2 style={{ ...TYPE.title1, margin: 0 }}>Network</h2>
         <button type="button" style={btn} onClick={onExit}>Done</button>
       </div>
-      {error && <p style={{ color: "#ff6961" }}>The network settings could not be read. Nothing here can be changed until the database rule for /network is in place.</p>}
-      {msg && <p role="status" style={{ color: msg.bad ? "#ff6961" : "#30d158" }}>{msg.text}</p>}
+      {error && <p style={{ color: "#FF8078" }}>The network settings could not be read. Nothing here can be changed until the database rule for /network is in place.</p>}
+      {msg && <p role="status" style={{ color: msg.bad ? "#FF8078" : "#6FE08C" }}>{msg.text}</p>}
 
       {needsSeed && (
         <div style={box}>
@@ -145,7 +146,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
               onSubmit={(e) => { e.preventDefault(); const nm = naming.text; send(sectionNameUpdate(section, nm, now(), uid), `Division named ${nm.trim()}.`); setNaming(null); }}>
               <input aria-label={`Name of division ${section}`} value={naming.text} maxLength={SECTION_NAME_MAX} autoFocus
                 onChange={(e) => setNaming({ section, text: e.target.value })}
-                style={{ ...btn, flex: 1, cursor: "text" }} />
+                style={{ ...btn, ...sg.field, boxSizing: "border-box", flex: 1, minWidth: 0, fontSize: 16, cursor: "text" }} />
               <button type="submit" style={on} disabled={busy || !naming.text.trim()}>Save</button>
               <button type="button" style={btn} onClick={() => setNaming(null)}>Cancel</button>
             </form>
@@ -160,7 +161,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
             <div style={{ ...row, flexWrap: "wrap" }} key={l.id} data-loc={l.id} data-solve={l.solve ? "on" : "off"} data-auto-refill={l.autoRefill}>
               <span>
                 <strong>{l.name}</strong>
-                <span style={{ color: "#8e8e93" }}> · {l.type === "store" ? `store · ${l.tills.length} till${l.tills.length === 1 ? "" : "s"}` : "hub"}</span>
+                <span style={{ color: T.label3 }}> · {l.type === "store" ? `store · ${l.tills.length} till${l.tills.length === 1 ? "" : "s"}` : "hub"}</span>
               </span>
               <span style={{ display: "inline-flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
@@ -170,7 +171,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
                     {l.solve ? "On" : "Off"}
                   </button>
                 </span>
-                <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                   <span style={{ ...label, fontSize: 11 }}>Auto-refill</span>
                   <span role="group" aria-label={`Auto-refill for ${l.name}`}>
                     <Choice value={l.autoRefill} busy={busy}
@@ -185,7 +186,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
       ))}
 
       {confirmSwitch && (
-        <div style={{ ...box, borderColor: "#ff9f0a" }} role="alertdialog">
+        <div style={{ ...box, borderColor: "#FFD15C" }} role="alertdialog">
           <p>{switchQuestion(confirmSwitch)}</p>
           <button type="button" style={on} disabled={busy}
             onClick={() => {
@@ -214,7 +215,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
             options={[{ value: null, label: "None" }, ...pos.tills.map((t) => ({ value: t.tillId, label: t.name }))]}
             onPick={(t) => send(recyclerTillUpdate(registry, t, now(), uid), t ? "Recycler till set." : "No recycler till.")} />
         </div>
-        <p style={{ color: "#8e8e93", fontSize: 13 }}>Concrete starts with all of these off: card-only, manager-only price edits, no recycler. A till picks a change up without a restart.</p>
+        <p style={{ color: T.label3, fontSize: 13, lineHeight: 1.5, marginBottom: 0 }}>Concrete starts with all of these off: card-only, manager-only price edits, no recycler. A till picks a change up without a restart.</p>
       </div>
 
       <div style={box}>
@@ -225,7 +226,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
             options={[{ value: "shared", label: "Any store" }, { value: "section", label: "Its own section only" }]}
             onPick={(scope) => send(creditScopeUpdate(scope, now(), uid, raw?.creditScopeSince > 0 ? registry.creditScope : null), scope === "shared" ? "Credit is spendable at any store." : "Credit is spendable only in the section that issued it.")} />
         </div>
-        <p style={{ color: "#8e8e93", fontSize: 13 }}>Credit issued before sections existed carries no section and stays spendable everywhere.</p>
+        <p style={{ color: T.label3, fontSize: 13, lineHeight: 1.5, marginBottom: 0 }}>Credit issued before sections existed carries no section and stays spendable everywhere.</p>
       </div>
     </div>
   );

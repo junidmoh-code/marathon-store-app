@@ -27,6 +27,7 @@ import { mergeFrameTokens } from "../../utils/labelFrames";
 import { chooseFromLabelRead } from "./hubCleanupCore";
 import { learnLabelLayout } from "./hubCleanupStore";
 import { FONT, bBlue, bGray, bGhost, input } from "./ui";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 
 // The tongue-label OCR — the SAME reader the style-code gate uses at intake.
 const readStyleCodeLabelFn = httpsCallable(functions, "readStyleCodeLabel");
@@ -43,13 +44,13 @@ export function cameraStreamAvailable() {
 
 function BigButton({ children, onClick, tone = "blue", disabled, style }) {
   const tones = {
-    blue: { background: "rgba(74,127,255,.18)", border: "2px solid rgba(74,127,255,.55)", color: "#D7E3FF" },
-    green: { background: "rgba(74,222,128,.18)", border: "2px solid rgba(74,222,128,.6)", color: "#B7F0CC" },
-    ghost: { background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(233,238,255,.75)" },
+    blue: { background: T.accent, border: "2px solid transparent", color: T.accentInk },
+    green: { background: T.greenSoft, border: "2px solid rgba(48,209,88,.6)", color: T.greenText },
+    ghost: { background: T.fill2, border: `1px solid ${T.separator}`, color: T.label2 },
   };
   return (
     <button type="button" disabled={disabled} onClick={onClick}
-      style={{ width: "100%", minHeight: 58, borderRadius: 15, fontSize: 17, fontWeight: 800, fontFamily: FONT,
+      style={{ width: "100%", minHeight: 58, borderRadius: R.md, fontSize: 17, fontWeight: 800, fontFamily: FONT,
                cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.45 : 1,
                ...tones[tone], ...style }}>
       {children}
@@ -134,16 +135,16 @@ export function LabelCamera({
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.96)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 18px", color: "#fff" }}>
-        <div style={{ fontWeight: 800, fontSize: 15 }}>{title}</div>
-        <button onClick={onClose} style={{ ...bGhost, padding: "10px 16px", fontSize: 13 }}>Close</button>
+        <div style={{ ...TYPE.headline, fontWeight: 800 }}>{title}</div>
+        <button onClick={onClose} style={{ ...bGhost, ...sg.quiet, borderRadius: R.pill, minHeight: 44, padding: "0 20px", fontSize: 14 }}>Close</button>
       </div>
       {error ? (
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
           <div style={{ textAlign: "center", maxWidth: 320 }}>
-            <div style={{ color: "#FF9B9B", fontSize: 14, lineHeight: 1.5, marginBottom: 14 }}>
+            <div style={{ color: T.redText, fontSize: 14, lineHeight: 1.5, marginBottom: 14 }}>
               Camera stream unavailable — take a single photo instead.
             </div>
-            <button onClick={onFallback} style={{ ...bBlue, minHeight: 50, padding: "0 20px", fontSize: 14 }}>📷 Take one photo</button>
+            <button onClick={onFallback} style={{ ...bBlue, ...sg.primary, borderRadius: R.md, minHeight: 50, padding: "0 20px", fontSize: 14 }}>📷 Take one photo</button>
           </div>
         </div>
       ) : (
@@ -152,12 +153,12 @@ export function LabelCamera({
             <video ref={videoRef} playsInline muted style={{ maxWidth: "100%", maxHeight: "100%" }} />
           </div>
           <div style={{ padding: "14px 18px 30px" }}>
-            <div style={{ color: "rgba(255,255,255,.6)", fontSize: 12.5, textAlign: "center", marginBottom: 10 }}>
+            <div style={{ color: T.label2, fontSize: 13, textAlign: "center", marginBottom: 10 }}>
               {hint}
             </div>
             <button onClick={shoot} disabled={shooting}
-              style={{ width: "100%", minHeight: 62, borderRadius: 15, fontSize: 17, fontWeight: 800, fontFamily: FONT, cursor: "pointer",
-                       background: "rgba(74,127,255,.2)", border: "2px solid rgba(74,127,255,.6)", color: "#D7E3FF",
+              style={{ width: "100%", minHeight: 62, borderRadius: R.md, fontSize: 17, fontWeight: 800, fontFamily: FONT, cursor: "pointer",
+                       background: T.accent, border: "2px solid transparent", color: T.accentInk,
                        opacity: shooting ? 0.6 : 1 }}>
               {shooting ? "Capturing 3 frames…" : shootLabel}
             </button>
@@ -346,8 +347,8 @@ export function TongueLabelReader({ busy, big = false, onCode, onTokens = null, 
       )}
       <div id={qrId} style={{ display: "none" }} />
       {readNote && (
-        <div style={{ marginTop: 10, background: "rgba(251,191,36,.07)", border: "1px solid rgba(251,191,36,.25)",
-                      borderRadius: 11, padding: "9px 12px", fontSize: 12.5, color: "#FDE9B0" }}>
+        <div style={{ marginTop: 10, background: T.amberSoft, border: "1px solid rgba(251,191,36,.45)",
+                      borderRadius: R.sm, padding: "10px 12px", fontSize: 13, lineHeight: 1.45, color: T.amberText }}>
           {readNote.text}
 
           {readNote.options && (
@@ -377,7 +378,7 @@ export function TongueLabelReader({ busy, big = false, onCode, onTokens = null, 
                       tokensAgreed: false,
                     });
                   }}
-                  style={{ ...bBlue, fontSize: 13.5, minHeight: 42, fontVariantNumeric: "tabular-nums" }}>{c}</button>
+                  style={{ ...bBlue, ...sg.tinted, borderRadius: R.sm, fontSize: 14, minHeight: 44, fontVariantNumeric: "tabular-nums" }}>{c}</button>
               ))}
             </div>
           )}
@@ -391,8 +392,8 @@ export function TongueLabelReader({ busy, big = false, onCode, onTokens = null, 
               style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <input value={typed} onChange={(e) => setTyped(e.target.value)}
                  placeholder="…or type the style number, e.g. CT8527-016"
-                 style={{ ...input, flex: 1, minHeight: 48, fontSize: 15 }} />
-          <button type="submit" disabled={!typed.trim() || reading || busy} style={{ ...bGray, minHeight: 48, padding: "0 16px" }}>Set</button>
+                 style={{ ...input, ...sg.field, boxSizing: "border-box", flex: 1, minWidth: 0, minHeight: 48, fontSize: 15 }} />
+          <button type="submit" disabled={!typed.trim() || reading || busy} style={{ ...bGray, ...sg.quiet, borderRadius: R.sm, minHeight: 48, padding: "0 20px" }}>Set</button>
         </form>
       )}
     </div>

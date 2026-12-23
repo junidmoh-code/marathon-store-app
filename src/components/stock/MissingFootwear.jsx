@@ -44,7 +44,8 @@ import { ref, get, push, update, query, orderByChild, equalTo } from "firebase/d
 import { database, auth } from "../../firebase";
 import { useStockCells, useStockHeld } from "./useStock";
 import { usePermissions } from "../PermissionsContext";
-import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
+import { GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
+import { T, R, sg } from "../../theme/tokens";
 import { SizeFactChip, CHIP_GRID } from "./healthWidgets";
 import MissingCard, { primaryBtn } from "./MissingCard";
 import { effectiveCategoryKey } from "../../utils/productTaxonomy.js";
@@ -94,16 +95,16 @@ const QUEUED_HOLD_MS = 90000;
 // A destination pill: a full-size tap target that plainly reads on or off.
 const bigPill = (on) => ({
   minHeight: 46, padding: "10px 20px", borderRadius: 999, fontSize: 14.5, fontWeight: 800, cursor: "pointer", fontFamily: FONT,
-  border: on ? "1px solid rgba(60,110,255,.7)" : "1px solid rgba(255,255,255,.16)",
-  background: on ? "rgba(60,110,255,.24)" : "rgba(255,255,255,.03)",
-  color: on ? "#fff" : "rgba(255,255,255,.55)",
+  border: on ? `1px solid ${T.accent}` : `1px solid ${T.separator}`,
+  background: on ? T.accentSoft : T.fill2,
+  color: on ? T.label : T.label2,
 });
 
 const destChip = (on) => ({
-  padding: "8px 13px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-  border: on ? "1px solid rgba(60,110,255,.55)" : "1px solid rgba(255,255,255,.1)",
-  background: on ? "rgba(60,110,255,.15)" : "rgba(255,255,255,.03)",
-  color: on ? BLUE_L : "rgba(255,255,255,.5)",
+  minHeight: 44, padding: "8px 15px", borderRadius: R.pill, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
+  border: on ? `1px solid ${T.accentLine}` : `1px solid ${T.separator}`,
+  background: on ? T.accentSoft : T.fill2,
+  color: on ? T.accentPale : T.label2,
 });
 
 // THE LOGIC, AS A HOOK (Junid, 22 Nov 2026). The Missing Products screen lists
@@ -578,7 +579,7 @@ export function useSneakerRequest({ products = [], section: sectionProp = null, 
   // What was just queued — the card has left the list, so its confirmation is
   // said here (it used to sit on a card that never went away).
   const queuedStrip = !sectionProp && waiting.length > 0 ? (
-    <div data-queued-strip style={{ ...GLASS, padding: "9px 12px", marginBottom: 10, fontSize: 12, color: "rgba(255,255,255,.75)" }}>
+    <div data-queued-strip style={{ ...sg.card, borderRadius: R.md, padding: "12px 14px", marginBottom: 12, fontSize: 13, lineHeight: 1.5, color: T.label2 }}>
       <b style={{ color: GREEN }}>{waiting.length} queued at Central</b> — off this list until Central picks {waiting.length === 1 ? "it" : "them"}; back here if a request is cancelled.
       {waiting.filter((w) => solved[w.card.pid]?.ok).map((w) => (
         <div key={w.card.pid} style={{ marginTop: 5, color: GRAY }}><b style={{ color: "#fff" }}>{w.card.name}</b>: {solved[w.card.pid].msg}</div>
@@ -619,7 +620,7 @@ export function useSneakerRequest({ products = [], section: sectionProp = null, 
         blocked={solveBlocked ? `Request unavailable — ${solveBlocked}` : null}
         notice={sResult && !sOpen ? { ok: sResult.ok, text: sResult.msg } : null}
         panelOpen={sOpen} onClosePanel={() => setSolvePid(null)}>
-        <div style={{ fontSize: 11, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 7 }}>Request into</div>
+        <div style={{ ...sg.groupLabel, marginBottom: 8 }}>Request into</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
           {SOLVE_HUBS.map((h) => (
             <button key={h} role="checkbox" aria-checked={sHubs.includes(h)} data-dest={h} onClick={() => togglePick(card, h)} style={bigPill(sHubs.includes(h))}>
@@ -648,12 +649,12 @@ export function useSneakerRequest({ products = [], section: sectionProp = null, 
             </div>
           </>
         ) : (
-          <div style={{ fontSize: 12.5, color: GRAY, marginBottom: 9 }}>
+          <div style={{ ...sg.warn, fontWeight: 600, borderRadius: R.sm, padding: "9px 12px", fontSize: 13, lineHeight: 1.45, marginBottom: 10 }}>
             Nothing to raise at {hubNames(sHubs).join(" + ")} — every size is already queued there, or Central has none.
           </div>
         )}
         {sResult && !sResult.ok && <div data-notice style={{ fontSize: 13, fontWeight: 700, color: RED, lineHeight: 1.4, marginBottom: 8 }}>{sResult.msg}</div>}
-        {confirmBlocked && <div data-confirm-blocked style={{ fontSize: 12.5, color: AMBER, lineHeight: 1.4, marginBottom: 8 }}>{confirmBlocked}</div>}
+        {confirmBlocked && <div data-confirm-blocked style={{ ...sg.warn, fontWeight: 600, borderRadius: R.sm, padding: "9px 12px", fontSize: 13, lineHeight: 1.4, marginBottom: 8 }}>{confirmBlocked}</div>}
         <button data-action="confirm-request" onClick={() => solve(card)} disabled={!!confirmBlocked}
                 title={confirmBlocked || undefined} style={primaryBtn(BLUE_L, !!confirmBlocked)}>
           {solveBusy === card.pid ? "Requesting…" : sHubs.length ? `Request ${pieces} for ${hubNames(sHubs).join(" + ")}` : "Request"}
@@ -662,7 +663,7 @@ export function useSneakerRequest({ products = [], section: sectionProp = null, 
     );
   };
 
-  const viewOnly = !canAct ? <div style={{ color: AMBER, fontSize: 12.5, marginBottom: 10 }}>You need a stock role to raise requests — viewing only.</div> : null;
+  const viewOnly = !canAct ? <div style={{ ...sg.warn, borderRadius: R.sm, padding: "9px 12px", fontSize: 13, marginBottom: 12 }}>You need a stock role to raise requests — viewing only.</div> : null;
   // THE ONE-TAP SURFACE (Junid, 22 Nov 2026): what the Missing Products screen
   // needs to know, BEFORE a card is drawn, what a request into each hub would
   // raise (planFor — the function the write plans with), whether the other
@@ -698,7 +699,7 @@ export default function MissingFootwear({ products = [], section = null }) {
       {m.queuedStrip}
       {m.viewOnly}
       {!m.cards.length
-        ? <div style={{ ...GLASS, padding: 18, color: GRAY, fontSize: 13 }}>{m.waiting.length ? "Nothing left to do here — everything else is queued at Central." : "No stranded sneakers — everything at Central is also held by a hub."}</div>
+        ? <div style={{ ...sg.card, padding: "32px 20px", textAlign: "center", color: T.label2, fontSize: 14, lineHeight: 1.5 }}>{m.waiting.length ? "Nothing left to do here — everything else is queued at Central." : "No stranded sneakers — everything at Central is also held by a hub."}</div>
         : m.cards.map(m.renderCard)}
     </>
   );
