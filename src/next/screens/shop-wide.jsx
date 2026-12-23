@@ -74,8 +74,18 @@ export function useWideKeys(on, search) {
 /** Every shop one tap away, as today; the question before it changes is the phone's (ShopAlerts). */
 export const ShopChoice = ({ S }) => (S.singleShop ? null : <Segmented label="Order for" value={S.effectiveShop} onChange={(id) => S.requestShopSwitch(id)} options={S.availableShops.map((s) => [s.id, labelFor(s.id, S.shopRegistry)])} />);
 
+/** The product whose Product Actions are open: always the live one, never a copy from when it was opened, so after Deactivate the
+ *  sheet says Reactivate. S.base is all this store's wall can show; when the product leaves it (deactivated at a store that hides
+ *  those, or merged away) the sheet closes, as today's does together with its card. */
+export function useActionsProduct(S, onGone) {
+  const [id, setId] = useState(null);
+  const live = (id && S.base?.find((x) => x.id === id)) || null, gone = !!id && !live;
+  useEffect(() => { if (gone) { setId(null); onGone?.(); } }, [gone]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return [live, (p) => setId(p?.id ?? null)];
+}
+
 export function WideList({ S, list, products }) {
-  const [admin, setAdmin] = useState(null); const canRetire = useCanRetireProducts() && mayWrite("productActions"), settle = useAfterWindow();
+  const [admin, setAdmin] = useActionsProduct(S); const canRetire = useCanRetireProducts() && mayWrite("productActions"), settle = useAfterWindow();
   const cart = useMemo(() => inOrder(S.cart), [S.cart]), gate = sizeGate(S);
   return (
     <>

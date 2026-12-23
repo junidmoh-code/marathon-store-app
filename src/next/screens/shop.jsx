@@ -30,7 +30,7 @@ import { useNav, useScreen } from "../nav";
 import { canTogglePreview, setWallPreview } from "../../components/assistant/orderViewPreview";
 import { openOldApp } from "../registry";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
-import { OrderSide, PhotoWall, ShopChoice, WideList, altPlace, isWide, onWall, useWideKeys } from "./shop-wide";
+import { OrderSide, PhotoWall, ShopChoice, WideList, altPlace, isWide, onWall, useActionsProduct, useWideKeys } from "./shop-wide";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
 import { mayPair } from "../till";
 import { writeSwitch } from "../writes";
@@ -186,7 +186,8 @@ export function sizeState(S, p, s) {
 }
 
 function SizeSheet({ S, products }) {
-  const p = S.selected; const canRetire = useCanRetireProducts(); const [admin, setAdmin] = useState(null);
+  const p = S.selected; const canRetire = useCanRetireProducts();
+  const [admin, setAdmin] = useActionsProduct(S, S.resetSheet);   // gone from the wall: the sizes under it close too, or a retired shoe could still be added
   return (
     <>
       <Sheet open={!!p} onClose={S.resetSheet} scrimCloses={false} detent="content" label={p?.name} title=" " footer={p && <SizeFooter S={S} p={p} />}

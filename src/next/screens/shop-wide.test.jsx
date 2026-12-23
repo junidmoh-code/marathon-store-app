@@ -17,7 +17,7 @@ vi.mock("../kit", async (real) => ({ ...(await real()), showToast: (t) => h.toas
 
 import { groupOrderLines, quickAddSizeState } from "../../components/assistant/assistantOrderModel";
 import { Photos, turnTo } from "./lead-settings-photos";
-import { OrderSide, REST, SETTLE, ShopChoice, WideList, altPlace, inOrder, isWide, keepLines, onWall, sizeGate, tapToAdd } from "./shop-wide";
+import { OrderSide, REST, SETTLE, ShopChoice, WideList, altPlace, inOrder, isWide, keepLines, onWall, sizeGate, tapToAdd, useActionsProduct } from "./shop-wide";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const shoe = { id: "p1", name: "Test Shoe", sizes: ["6", "7", "8"], retailPrice: 100 };
@@ -57,6 +57,14 @@ describe("the list", () => {
   it("Product Actions only for who may retire a product", () => {
     const has = () => { const n = draw(<WideList S={shop()} list={[shoe]} products={[]} />).findAll((x) => x.type === "button" && /^Product actions/.test(x.props["aria-label"] || "")).length; act(() => r.unmount()); return n; };
     expect(has()).toBe(0); h.retire = true; expect(has()).toBe(1); h.off.add("productActions"); expect(has()).toBe(0);
+  });
+  it("Product Actions follow the live product, and close when it leaves the wall", () => {
+    const gone = vi.fn(); let now, open; const Probe = ({ base }) => { [now, open] = useActionsProduct({ base }, gone); return null; };
+    draw(<Probe base={[shoe, tee]} />); expect(now).toBe(null); act(() => open(shoe)); expect(now).toBe(shoe);
+    const retired = { ...shoe, deactivated: { at: 1 } }; act(() => r.update(<Probe base={[retired, tee]} />)); expect(now).toBe(retired); expect(gone).not.toHaveBeenCalled();
+    act(() => r.update(<Probe base={[tee]} />)); expect(now).toBe(null); expect(gone).toHaveBeenCalledTimes(1);
+    act(() => r.update(<Probe base={[shoe, tee]} />)); expect(now).toBe(null);   // it comes back: the sheet does not open by itself
+    act(() => open(tee)); expect(now).toBe(tee); act(() => open(null)); expect(now).toBe(null); expect(gone).toHaveBeenCalledTimes(1);
   });
   it("off until it passed its test: a computer is then no wide screen, no wall, and logs as a phone", () => {
     const S = shop({ wallPreview: true }); expect([isWide(S), onWall(S)]).toEqual([true, true]); expect(isWide(shop({ isDesktop: false }))).toBe(false);

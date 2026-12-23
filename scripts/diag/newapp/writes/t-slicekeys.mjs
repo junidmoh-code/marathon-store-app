@@ -32,6 +32,9 @@ const deactivate = async (p) => { await p.say("Deactivate — retire", { in: SHE
 const reactivate = async (p) => { await p.say("Reactivate — put it back", { in: SHEET }); await p.sees("Reactivated"); };
 /** Marathon Pine's rule (config/assistantVisibility.js) for this store: retired products stay on the wall. Made-up data only. */
 const keepsRetired = (p) => p.evaluate(() => window.__qa.set("config/assistantView", { showDeactivatedShops: { "marathon-pe": true } }));
+/** Agreed by the lead (24 Dec 2026), for these two paths only and only this shoe's sizes: the new app's row is inside the size
+ *  sheet, and opening the size sheet reads what is reserved per size in today's app too. Today's "⋯" is on the card and skips it. */
+const SIZE_READS = ["3", "4", "5", "5_5", "6", "7", "8", "9", "10", "11"].flatMap((s) => ["online_reservations", "customer_order_holds"].map((at) => `${at}/${ID}/${s}`));
 /** The first big button, whatever it says: what a finger does that taps the same place again. */
 const sameButton = async (p, must = true) => {
   const ok = await p.evaluate((s) => { const b = [...document.querySelectorAll(`${s} button`)].find((x) => /^(Deactivate|Reactivate) —/.test(x.textContent.trim())); b?.setAttribute("data-qa-toggle", ""); return !!b; }, SHEET);
@@ -83,7 +86,7 @@ export const jobs = [
   // productActions, on a phone: product, Product Actions, then today's own sheet
   { ...owner, name: "productActions: deactivate", ...act(async (p, A) => { await A.open(p); await deactivate(p); }) },
   { ...owner, name: "productActions: deactivate, a shop person with stock rights", as: "shopstaff-plus", ...act(async (p, A) => { await A.open(p); await deactivate(p); }) },
-  { ...owner, name: "productActions: deactivate, straight from the card", ...act(async (p, A) => { await A.open(p); await deactivate(p); }, N, OD) },
+  { ...owner, name: "productActions: deactivate, straight from the card", allowReads: SIZE_READS, ...act(async (p, A) => { await A.open(p); await deactivate(p); }, N, OD) },
   { ...owner, name: "productActions: the same button twice", ...act(async (p, A) => { await A.open(p); await twice(p); }) },
   { ...owner, name: "productActions: the same button twice, store that keeps retired products", ...act(async (p, A) => { await keepsRetired(p); await A.open(p); await twice(p); }) },
   { ...owner, name: "productActions: deactivate, close, open again, reactivate, store that keeps retired products", ...act(async (p, A) => { await keepsRetired(p); await A.open(p); await deactivate(p); await A.leave(p); await A.open(p); await reactivate(p); }) },
