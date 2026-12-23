@@ -1,7 +1,7 @@
 // ─── P05-layby: Layby (Receiving, Exceptions, the parcel scanner), Marathon Pulls, Concrete Requests ───
 // Drawing only. What is read, matched and written is the old code, run by the hosts in
 // src/next/hosts/P05-layby.jsx (the lifted LaybyTab and Hub3PullView engines).
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import QrScanner from "../../components/layby/QrScanner";
 import { ageLabel, isLaybyException, normalizeInvoiceNo } from "../../components/layby/contract";
 import { DEST_LABEL, sendLines, stepChoice } from "../../components/stock/hub3PullCore";
@@ -23,6 +23,8 @@ const PASSED = {};   // job: true only with a named passed same-writes test and 
 const mayWrite = writeSwitch(PASSED);
 const NOT_YET = "Not tested yet. This button is switched off here until it is tested; use the current app for now.";
 const LAYBY_AT = "Layby parcels are kept at the hubs that store them.";
+// "Type the Number" on the scanner: Layby Receiving opens with its invoice field focused. Nothing is received by it.
+const typeNext = { now: false };
 const items = (n) => (typeof n === "number" ? `${n} item${n === 1 ? "" : "s"}` : "—");
 
 // ── Layby ──────────────────────────────────────────────────────────────────────
@@ -36,6 +38,8 @@ function LaybyList({ H, E }) {
   const nav = useNav(), scr = useScreen();
   const seg = <Segmented label="Which parcels" value={E.sub} onChange={E.setSub} options={[["receiving", "Receiving", E.receiving.length || null], ["exceptions", "Exceptions", E.exceptions.length || null]]} />;
   const scan = () => { if (!mayWrite("scan")) return; E.setFlash(null); E.setScanning(true); nav.push("orders.layby.scan"); };
+  const field = useRef(null);
+  useEffect(() => { if (scr.active && typeNext.now && E.sub === "receiving" && field.current) { typeNext.now = false; field.current.focus(); } }, [scr.active, E.sub]);
   const [n, end] = useGrow(E.receiving.length, E.sub); const off = !mayWrite("receive"), noScan = !mayWrite("scan"); const typed = () => { if (!mayWrite("receive")) return; E.onManual(); };
   return (
     <>
@@ -49,7 +53,7 @@ function LaybyList({ H, E }) {
           </Group>
           <div className="nx-form" style={{ margin: "0 var(--m-side) 22px", maxWidth: 680 }}>
             <div className="nx-field">
-              <input aria-label="Invoice number" placeholder="Invoice number, e.g. L-00045" value={E.manual} autoCapitalize="characters" autoComplete="off" enterKeyHint="go"
+              <input ref={field} aria-label="Invoice number" placeholder="Invoice number, e.g. L-00045" value={E.manual} autoCapitalize="characters" autoComplete="off" enterKeyHint="go"
                 onChange={(e) => E.setManual(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") typed(); }} data-testid="layby-manual" />
               <button type="button" className="nx-cap nx-cap--tint" data-act="receive-typed" disabled={!E.manual.trim() || E.busy || off} onClick={typed}>Receive</button>
             </div>
@@ -104,11 +108,23 @@ export function LaybyScan() {
   // The reader restarts when onScan changes, so it is given one that never does.
   const onScan = useCallback((raw) => done.current(raw), []);
   const close = () => { E?.setScanning(false); if (scr.top) nav.pop(); };
+  // Back to Layby Receiving with the invoice field focused: only moves and focuses, writes nothing.
+  const typeIt = () => {
+    typeNext.now = true; E?.setScanning(false); E?.setSub("receiving"); if (!scr.top) return;
+    const st = nav.stacks?.[nav.tab] || []; if (st[st.length - 2]?.key === "orders.layby") nav.pop(); else nav.replace("orders.layby");
+  };
   if (gate) return gate;
   return (
     <>
       <Page title="Scan a Parcel" large={false}>{!mayWrite("scan") ? <><State icon="warning" title="Not Tested Yet" text={NOT_YET} /><CurrentAppRow screen="orders.layby" may={[mayWrite("scan")]} /></> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
-      <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}>{/* the old reader's Close, given a 44px reach */}<style>{"[data-testid=layby-scanner] button{min-width:44px;min-height:44px}"}</style><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
+      <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}>
+        {/* The old reader draws its own title and Close over the whole screen: the Cover's header is hidden under it (one title, one Close).
+            The old reader's Close is given a 44px reach. */}
+        <style>{".nx-cover:has([data-testid=layby-scanner]) > .nx-nav{visibility:hidden}[data-testid=layby-scanner] button{min-width:44px;min-height:44px}"}</style>
+        <QrScanner onScan={onScan} onClose={close} />
+        <div style={{ position: "fixed", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)", zIndex: 1001, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+          <Button kind="tint" data-act="type-number" style={{ pointerEvents: "auto", width: "auto", minWidth: 200 }} onClick={typeIt}>Type the Number</Button>
+        </div></div>}</Cover>
     </>
   );
 }
