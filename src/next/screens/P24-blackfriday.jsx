@@ -13,6 +13,7 @@ import { useBlackFriday } from "../hosts/P24-blackfriday.jsx";
 import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
 import { BfBoxTools } from "./P24-blackfriday-box.jsx";
 import { BfStageSheet } from "./P24-blackfriday-generate.jsx";
+import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
 import { useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine, useBfPostNowEngine, useBfSchedulingEngine, isApprovedRow, rowsOf } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
 import { SENDING_STALE_MS, naTitle } from "../../components/blackFriday/BlackFridayScreen.jsx";
 import { totalText } from "../../components/blackFriday/stockTotal";
@@ -26,7 +27,7 @@ const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number
 const dayLabel = (ms) => (ms ? new Date(ms).toLocaleDateString("en-ZA", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }) : "");
 const SOURCE_BADGE = { upload: "YOURS", web: "WEB" };
 // Every action that saves, posts or makes a photo, by the name it is switched on with.
-const WRITES = ["approve", "reject", "reset", "repost", "use", "generate", "replace", "findOnline", "approveBig", "bulk", "undo", "postNow", "schedule"];
+const WRITES = ["approve", "reject", "reset", "repost", "use", "generate", "replace", "findOnline", "approve-all", "bulk", "undo", "postNow", "schedule"];
 
 
 export default BlackFriday;
@@ -75,13 +76,6 @@ export function BlackFriday() {
   );
 }
 
-/** "Approve all 30+": the old card's own closure (BlackFridayScreen.jsx), word for word. */
-async function approveBig({ ensureAll, setNote, mainRef, d, run, api, sigOfRow, settle, findRow, undoOne, undoWith }) {
-  if (!tested("approveBig")) return;
-  if (!(await ensureAll("review"))) { setNote("Not every 30+ product could be loaded — nothing approved. Tap again."); return; }
-  const dd = mainRef.current || d;
-  run(() => api.approveBig(Object.fromEntries(dd.review.filter((x) => x.big).map((x) => [x.pid, sigOfRow(x)]))), { reload: true, undo: (x) => { if (!x || !x.pids || !x.pids.length) return null; settle(x.pids.map((pid) => ({ pid, row: findRow(pid) || { pid, name: pid, tab: "review", big: true }, label: "Approved ✓", undo: undoOne(x.undo, pid) }))); return { text: `Approved ${x.pids.length} with 30+`, reverse: undoWith(x.undo || {}) }; } });
-}
 
 /** What sits above the lists on each tab: the recovered ticks, Approved's posting controls, the empty and not-loaded words. */
 function TabTop({ E }) {
@@ -105,7 +99,7 @@ function TabTop({ E }) {
       {tab === "review" && (
         <Group>
           <SwitchRow title={`Show under 13${E.t.underReview != null ? ` (${E.t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}`} on={E.showUnder} onChange={(v) => { E.setShowUnder(v); guard("bf.select", E.clearSel)(); }} />
-          {tab === "review" && E.bigToReview > 0 && <Row title={`Approve all 30+ (${E.bigToReview})`} sub={tested("approveBig") ? null : NOT_TESTED} button disabled={!tested("approveBig") || E.busy} onClick={guard("approveBig", () => approveBig(E))} data-testid="approve-big" />}
+          <ApproveAll30 E={E} />
         </Group>
       )}
       {/* An empty tab is only ever called empty on the SERVER's word (S89). */}
