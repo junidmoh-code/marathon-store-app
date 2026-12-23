@@ -24,6 +24,11 @@ import {
 } from "./styleCodeGateLogic";
 import { searchProducts } from "../../utils/productSearch";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+/*@engine*/
+import {
+  useStyleCodeBypassEngine,
+} from "./StyleCodeBypass.engine.jsx";
+/*@engine end*/
 
 const BLUE = "#4A7FFF";
 const AMBER = "#FBBF24";
@@ -31,39 +36,10 @@ const RED = "#F87171";
 
 const meta = { fontSize: 12, color: "rgba(233,238,255,.45)", lineHeight: 1.5 };
 
-export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
-  const [name, setName] = useState("");
-  const [searchedName, setSearchedName] = useState("");
-  const [duplicatesShown, setDuplicatesShown] = useState(false);
-  const [reason, setReason] = useState(null);
-
-  const trimmed = name.trim();
-
-  // Typing on after a search invalidates it — the results no longer describe
-  // the product being created.
-  useEffect(() => {
-    if (trimmed !== searchedName) setDuplicatesShown(false);
-  }, [trimmed, searchedName]);
-
-  const matches = useMemo(() => {
-    if (!searchedName) return [];
-    try {
-      return (searchProducts(products || [], searchedName) || []).slice(0, 8);
-    } catch {
-      return [];
-    }
-  }, [products, searchedName]);
-
-  const readiness = bypassReadiness({
-    name, duplicatesShown, searchedName, reason, validReasons: EXEMPT_REASON_KEYS,
-  });
-  const ready = readiness === BYPASS_READY;
-
-  function runSearch() {
-    if (trimmed.length < 3) return;
-    setSearchedName(trimmed);
-    setDuplicatesShown(true);
-  }
+export default function StyleCodeBypass({ products, onCancel, onConfirm }) {/*@lifted useStyleCodeBypassEngine (StyleCodeBypass.engine.jsx)*/
+  const {
+    name, setName, searchedName, duplicatesShown, reason, setReason, trimmed, matches, readiness, ready, runSearch,
+  } = useStyleCodeBypassEngine({ products, onCancel, onConfirm });/*@back*/
 
   return (
     <div style={{ border: `1px solid ${AMBER}55`, background: "rgba(251,191,36,.06)",

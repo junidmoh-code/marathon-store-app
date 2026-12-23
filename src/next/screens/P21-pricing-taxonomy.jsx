@@ -9,9 +9,10 @@ import { TAXONOMY_TOPS } from "../../utils/productTaxonomy.js";
 import { runSizes } from "../../utils/sizeRuns.js";
 import { REFILL_LANES } from "../../utils/taxonomyCategoryCreate.js";
 import { Button, Group, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
-import { Field, PickerRow } from "../parts";
+import { CurrentAppRow, Field, PickerRow } from "../parts";
 import { useTaxonomyScreen } from "../hosts/P21-pricing.jsx";
 import { NOT_TESTED, Note, WriteButton, gate, mayWrite } from "./P21-pricing-shared.jsx";
+import { runHeader } from "./P21-pricing-more.jsx";
 
 // The words today's panel uses for each refill lane.
 const LANE = { clothing: "Clothing", sneaker: "Sneaker", none: "No Refill" };
@@ -23,6 +24,7 @@ export function Taxonomy() {
   const live = T.source === "live";
   return (
     <Page title="Categories and Sizes" under={<Segmented label="Panel" options={[["sizes", "Size Runs"], ["categories", "Categories"]]} value={T.panel} onChange={T.setPanel} />} stick={52}>
+      <CurrentAppRow screen="products.settings" may={["taxonomy.size", "taxonomy.create", "taxonomy.edit"].map(mayWrite)} />
       {!live && <Note tone="warn">Read-only: the live list is not loaded ({T.source === "loading" ? "still loading" : "read failed or not set up"}). Adding sizes or categories is off until it loads, because a change written over the built-in list could split the real one.</Note>}
       {T.panel === "sizes" ? <Sizes registry={T.registry} live={live} /> : <Cats registry={T.registry} live={live} />}
     </Page>
@@ -44,7 +46,7 @@ function RunGroup({ runKey, run, runs, usedBy, live }) {
   const line = R.error || (R.verdict && !R.verdict.ok ? R.verdict.message : null);
   const hint = R.done ? `Added ${R.done}` : R.verdict?.ok ? `Will be added as ${R.verdict.size}, in order. Every category on this run gets it.` : undefined;
   return (
-    <Group header={`${run.label || runKey} · ${run.sizes.length} sizes`} footer={usedBy.length ? `Used by ${usedBy.join(" · ")}` : undefined}>
+    <Group header={runHeader(run, runKey)} footer={usedBy.length ? `Used by ${usedBy.join(" · ")}` : undefined}>
       <Row title={run.sizes.join(" · ")} />
       <Field label="Add Size" placeholder="e.g. 5XL" value={R.input} onChange={(t) => { R.setInput(t); R.setError(null); }} onEnter={mayWrite("taxonomy.size") ? gate("taxonomy.size", R.add) : undefined} disabled={!live || R.busy} error={line} hint={hint} data-testid={`add-size-${runKey}`} />
       <Row button title={!mayWrite("taxonomy.size") ? `Add Size · ${NOT_TESTED}` : R.busy ? "Adding…" : "Add Size"} data-act="add-size" disabled={!mayWrite("taxonomy.size") || !live || R.busy || !R.verdict || !R.verdict.ok} onClick={gate("taxonomy.size", R.add)} />

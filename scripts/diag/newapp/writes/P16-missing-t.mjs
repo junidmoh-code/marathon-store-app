@@ -2,11 +2,12 @@
 // Unhide, Unmark from Not Listed, the Concrete division, search, and the photo.
 // seed.js holds one hidden product (settings/missingProductsHidden). It holds no solve history and no restock, so the
 // Undo of an auto-solved row and the Unhide inside Not Listed cannot be done on it (see map/P16.tsv).
-const job = { as: "super", role: "missing_products", size: "iphone" };
+const job = { as: "super", role: "missing_products", size: "iphone", store: { "qa.more": "missing-policy" } };
 const LIVE = "[data-slot-state=live]";
-/** Today's way in to Hidden: hold the blank spot beside the title for longer than 600 ms. */
-const hold = async (p) => {
-  const at = await p.evaluate(() => { const r = document.querySelector("[data-title]").nextElementSibling.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+/** The way in to Hidden, in both apps: hold the blank spot for longer than 600 ms. Today it is beside the title, in the new app above it ([data-hold]). */
+const hold = (sel) => async (p) => {
+  await p.waitForSelector(sel, { visible: true, timeout: 5000 });
+  const at = await p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
   await p.mouse.move(...at); await p.mouse.down(); await p.wait(900); await p.mouse.up(); await p.settle();
 };
 const O = {
@@ -15,7 +16,7 @@ const O = {
   undoToast: (p) => p.tap("[data-action=undo]"), undoCard: (p) => p.tap("[data-action=card-undo]"),
   refresh: (p) => p.tap("[data-action=refresh]"), notListed: (p) => p.tap("[data-not-listed-line]"), unmark: (p) => p.tap("[data-action=not-listed-unmark]"),
   concrete: (p) => p.tap("[data-division='1']"), search: (p, t) => p.type("[data-search-input]", t),
-  hidden: hold, sort: (p) => p.say("Newest first"), unhide: (p) => p.say("Unhide"),
+  hidden: hold("[data-title] + div"), sort: (p) => p.say("Newest first"), unhide: (p) => p.say("Unhide"),
   photo: async (p) => { await p.tap(`${LIVE} [aria-label='Look at the photo']`); await p.waitForSelector("[aria-label='Product photo'] img", { timeout: 3000 }); },
 };
 const N = {
@@ -24,7 +25,7 @@ const N = {
   undoToast: (p) => p.tap(".nx-toast__a"), undoCard: (p) => p.tap("[data-act=card-undo]"),
   refresh: (p) => p.tap("[data-act=refresh]"), notListed: (p) => p.tap("[data-act=not-listed]"), unmark: (p) => p.tap("[data-act=not-listed-unmark]"),
   concrete: (p) => p.tap("[aria-label=Division] .nx-seg__b", 1), search: (p, t) => p.type(".nx-search input", t),
-  hidden: async (p) => { await p.tap(".nx-nav__trail [aria-haspopup=menu]"); await p.say("Hidden", { in: "#nx-menus" }); }, sort: (p) => p.tap("[data-act=sort]"), unhide: (p) => p.tap("[data-act=unhide]"),
+  hidden: hold("[data-hold] > div"), sort: (p) => p.tap("[data-act=sort]"), unhide: (p) => p.tap("[data-act=unhide]"),
   photo: async (p) => { await p.tap(`${LIVE} [aria-label='Look at the photo']`); await p.waitForSelector("#nx-covers img", { timeout: 3000 }); },
 };
 const both = (f) => ({ old: (p) => f(p, O), new: (p) => f(p, N) });

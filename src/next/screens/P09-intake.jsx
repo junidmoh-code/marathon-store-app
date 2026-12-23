@@ -7,6 +7,7 @@ import React from "react";
 import { nameOf } from "../../components/stock/sectionRouting";
 import { useIntroduce } from "../hosts/P09-intake-introduce.jsx";
 import { Button, Group, Page, Row, SkeletonRows, State, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { mayWrite } from "./P09-intake-tested";
 import { ProductPic } from "./shared";
 
@@ -64,6 +65,7 @@ export function IntroduceProducts() {
   const bufferName = nameOf(bufferLoc, network);
   return (
     <Page title={title} footer={footer}>
+      {isAdmin && migratable.length > 0 && <CurrentAppRow screen="stock.health" may={[on]} />}
       <Group header={`${plural(migratable.length, "existing product", "existing products")} ready for the engine`}
         footer={<>
           <span style={{ display: "block", marginBottom: 8 }}>

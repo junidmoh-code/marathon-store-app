@@ -152,6 +152,29 @@ describe("the lifter: what it refuses", () => {
   });
 });
 
+describe('"given": a function the new app may leave out', () => {
+  const src = `${HEAD}export function Old({ id }) {\n  const [a] = useState(id);\n  useState(() => put(a));\n  const b = a + 1;\n  return <i>{b}</i>;\n}\n`;
+  const entry = { component: "Old", hook: "useOldEngine", last: "b" };
+  it("today's call and today's text stay; only a second argument changes it", () => {
+    const plain = lift(src, [entry]), g = lift(src, [{ ...entry, given: ["put"] }]);
+    expect(g.old).toBe(plain.old);                                   // the old screen passes nothing new
+    expect(putBack(g.old, [g.engine])).toBe(src);
+    expect(g.engine).toContain("const today_useOldEngine = { get put() { return put; } };");
+    expect(g.engine).toContain("export function useOldEngine({ id }, { put = today_useOldEngine.put } = {}) {");
+  });
+  it("refuses a name it could not replace", () => {
+    const no = (given, why) => expect(() => lift(src, [{ ...entry, given }])).toThrow(why);
+    no(["zz"], /not at the top level/); no(["React"], /not at the top level|does not use itself/); no([], /list of names/); no("put", /list of names/); no(["put", "put"], /each once/);
+    const with_ = (a, b) => () => lift(src.replace(a, b), [{ ...entry, given: ["put"] }]);
+    expect(with_("() => put(a)", "() => a.run(put)")).toThrow(/not only called/);
+    expect(with_("export function Old", "const h = () => put(1);\nexport function Old")).not.toThrow();       // h is not used by the piece
+    expect(with_("export function Old({ id }) {", "const h = () => put(1);\nexport function Old({ id }) {\n  useState(() => h());")).toThrow(/also used by "h"/);
+    expect(with_("export function Old({ id }) {\n", "const _none = 5;\nexport function Old() {\n  const id = _none;\n")).toThrow(/"_none" is already used/);
+    expect(with_("{ id }", "{ id, today_useOldEngine }")).toThrow(/already used/);
+    expect(() => lift(src.replace("{ id }", "{ id = put }").replace("() => put(a)", "0"), [{ ...entry, given: ["put"] }])).toThrow(/parameters/);
+  });
+});
+
 it("looking: says where the drawing starts and which name to use", () => {
   const [row] = look(`${HEAD}export function Old({ id }) {\n  const [a] = useState(id);\n  if (!a) return null;\n  const b = a + 1;\n  return <i>{b}</i>;\n}\n`);
   expect(row).toMatchObject({ name: "Old", last: "b", drawing: 7, early: ["5 null"] });
