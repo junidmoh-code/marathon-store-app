@@ -28,7 +28,7 @@ const addOld = async (p, name = NAME) => {
   await p.say("Barcode unreadable — generate a shop barcode instead");
   const selects = await p.$$("select");
   await selects[selects.length - 1].select("central");
-  await p.type('input[aria-label="Quantity received, size Quantity"]', "1");
+  await p.type('input[aria-label="Quantity received"]', "1");
   await p.say("Save Product");
 };
 const addNew = async (p, name = NAME) => {
