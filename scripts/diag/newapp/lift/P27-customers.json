@@ -1,0 +1,5 @@
+[
+ { "component": "CustomersView", "hook": "useCustomersEngine", "file": "customers.jsx", "last": "drillDetail", "helpers": ["setCustomerOptIn"], "what": "Customers: the list from the log, opt-in, insights, the old per-customer broadcast (CustomersView)" },
+ { "component": "CustomerDrillModal", "hook": "useCustomerDrillEngine", "file": "customerDrill.jsx", "last": "rets", "what": "Customers: one customer's orders and returns (CustomerDrillModal)" },
+ { "component": "BroadcastGroupsView", "hook": "useBroadcastGroupsEngine", "file": "broadcastGroups.jsx", "last": "closeModal", "helpers": ["bcastRelTime", "MAX_PHOTOS", "MAX_VIDEOS"], "what": "Group Broadcast: groups, caption, media, send and history (BroadcastGroupsView; sendBroadcast is a real send)" }
+]
