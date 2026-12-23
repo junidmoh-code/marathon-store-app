@@ -15,7 +15,7 @@ import { captureableCards, takesPhoto, typesTotal } from "../../components/cardr
 import { NotTested, mayWrite, useCards } from "../hosts/P29-cards.jsx";
 import { Button, Group, Icon, IconButton, Page, Row, Sheet, SkeletonRows, State, Warn } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { Field } from "../parts";
+import { CurrentAppRow, Field } from "../parts";
 
 // A phone browser opens a file input only when its label can see it: the input
 // stays drawn (as today), just not visible.
@@ -227,6 +227,7 @@ export function CardMachines() {
 
   return (
     <Page title="Card Machines" context={day} trail={gear}>
+      <CurrentAppRow screen="you.cards" may={["capture-photo", "replace-capture", "capture-typed", "typed-only", "replace-typed"].map(mayWrite)} />
       {C && C.summary.line && (
         <div className={`nx-t-sub ${C.summary.waiting === 0 ? "nx-green" : "nx-l2"}`} aria-live="polite" style={{ ...PAD, fontWeight: 600, margin: "0 0 12px" }} data-testid="card-summary">{C.summary.line}</div>
       )}

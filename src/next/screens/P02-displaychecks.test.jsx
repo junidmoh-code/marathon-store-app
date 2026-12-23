@@ -10,7 +10,16 @@ vi.mock("html5-qrcode", () => ({ Html5Qrcode: function () {}, Html5QrcodeSupport
 vi.mock("../../components/stock/barcodeListener", () => ({ installBarcodeListener: () => () => {}, subscribeBarcode: () => () => {} }));
 
 import { useAvailabilityEngine } from "../../pages/DisplayChecks/AvailabilityView.engine.jsx";
-import { keyHandlerOf } from "./P02-displaychecks.jsx";
+import { keyHandlerOf, mayWrite } from "./P02-displaychecks.jsx";
+import { mayWrite as mayWriteSettings } from "./P02-displaychecks-settings.jsx";
+
+// No mock of ../writes here: in a normal build every write job of the package is off.
+describe("Display Checks write switch", () => {
+  it("keeps every write job off until it has passed", () => {
+    for (const job of ["check", "nostock", "override", "web-handed", "web-notfound", "web-putback", "stylecode"]) expect(mayWrite(job)).toBe(false);
+    for (const job of ["switch", "scope", "config", "roster"]) expect(mayWriteSettings(job)).toBe(false);
+  });
+});
 
 describe("Display Checks Availability", () => {
   it("finds the old search box's Enter handler in the lifted inputPanel", () => {

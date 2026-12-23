@@ -11,7 +11,7 @@ import BarcodePrint from "../../components/stock/BarcodePrint";                 
 import InitialDistributionWizard from "../../components/stock/InitialDistributionWizard"; // bridge until P20
 import { useRoot } from "../engine";
 import { Button, Group, Page, Row, Search, Segmented, SkeletonRows, State, showToast } from "../kit";
-import { Field, NumberField, PickerRow } from "../parts";
+import { CurrentAppRow, Field, NumberField, PickerRow } from "../parts";
 import { ProductPic } from "./shared";
 import { setStockMode, useAdjust, useSetQty, useStockMode } from "../hosts/P08-transfer.jsx";
 import { NOT_TESTED, mayWrite, stockWho } from "../packages/P08-transfer.js";
@@ -110,10 +110,10 @@ function useSetQtyPart() {
       )}
     </>
   );
-  const footer = ready ? (<>{!mayWrite("setqty-save") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}
+  const footer = ready ? (<div className="nx-foot">{!mayWrite("setqty-save") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}
     <Button busy={busy} disabled={!pendingChanges.length || !mayWrite("setqty-save")} onClick={() => { if (!mayWrite("setqty-save")) return; E.commit(); }} data-act="commit">
       {pendingChanges.length ? `${intent.label}, ${plural(pendingChanges.length, "size")}` : "Enter a New Count"}
-    </Button></>
+    </Button></div>
   ) : null;
   return { body, footer };
 }
@@ -140,7 +140,7 @@ function useAdjustPart() {
       </Group>
     </>
   );
-  const footer = <>{!mayWrite("adjust-apply") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<Button busy={busy} disabled={!mayWrite("adjust-apply")} onClick={() => { if (!mayWrite("adjust-apply")) return; E.submit(); }} data-act="adjust">Apply Adjustment</Button></>;
+  const footer = <div className="nx-foot">{!mayWrite("adjust-apply") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<Button busy={busy} disabled={!mayWrite("adjust-apply")} onClick={() => { if (!mayWrite("adjust-apply")) return; E.submit(); }} data-act="adjust">Apply Adjustment</Button></div>;
   return { body, footer };
 }
 
@@ -154,5 +154,5 @@ export function StockSetQty() {
     return <Page title="Set Quantity"><State icon="warning" title="Needs a Stock Role" text="Setting on-hand quantity needs a stock role (warehouse or admin)." /></Page>;
   }
   const { body, footer } = mode === "adjust" ? adj : sq;
-  return <Page title="Set Quantity" under={under} footer={footer}>{body}</Page>;
+  return <Page title="Set Quantity" under={under} footer={footer}><CurrentAppRow screen="stock.setqty" may={(mode === "adjust" ? ["adjust-apply"] : ["setqty-save", "print-barcodes"]).map(mayWrite)} />{body}</Page>;
 }
