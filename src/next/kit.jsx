@@ -15,7 +15,8 @@ const layer = (id) => document.getElementById(id);
 export function Page({ title, back, context, trail, under, stick = 0, large = true, footer, children, ...rest }) {
   const nav = useNav(), scr = useScreen(); const box = useRef(null), bar = useRef(null);
   const list = nav.stacks[nav.tab] || [], prev = list[list.length - 2];
-  const backTitle = back || prev?.params?.title || SCREENS[prev?.key]?.title || "Back";
+  const longTitle = back || prev?.params?.title || SCREENS[prev?.key]?.title || "Back";
+  const backTitle = longTitle.length > 10 && window.innerWidth < 360 ? "Back" : longTitle;   // as an iPhone does when it does not fit
   useEffect(() => { const n = box.current; nav.scrollers.set(scr.id, n); const on = () => bar.current?.toggleAttribute("data-solid", n.scrollTop > (large ? 34 : 4)); on(); n.addEventListener("scroll", on, { passive: true }); return () => { n.removeEventListener("scroll", on); nav.scrollers.delete(scr.id); }; }, [scr.id, large, nav.scrollers]);
   return (
     <>

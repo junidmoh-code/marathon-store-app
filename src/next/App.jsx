@@ -24,6 +24,7 @@ import { screenForHash, screenForRole } from "./links";
 import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./engine";
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
+import { LeaveAlert } from "./parts/leaveguard";
 import { SCREENS, areaOf, oldAppPath, tabKey } from "./registry";
 import { NotBuilt } from "./screens/notbuilt";
 import { OwnerSignIn, SignIn } from "./screens/signin";
@@ -67,13 +68,15 @@ function startPlace(access) {
 
 function Shell() {
   const engine = useAppEngine();
-  const stockHoldAllowed = useHoldAccess(engine);
+  const [stockSeen, setStockSeen] = useState(false);
+  const stockHoldAllowed = useHoldAccess(engine, stockSeen);
   const app = { ...engine, stockHoldAllowed };
   const access = accessFor(app);
   const areaKeys = access.areas.map((a) => a.root).join(",");
   const areas = useMemo(() => access.areas, [areaKeys]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [start] = useState(() => startPlace(access));
   const nav = useNavState(areas, start);
+  useEffect(() => { if (nav.tab === "stock") setStockSeen(true); }, [nav.tab]);
   const [hub, setHub] = useState(() => read("warehouseHub"));
   // The same saved value the old hub picker writes.
   const pickHub = useCallback((h) => { try { localStorage.setItem("warehouseHub", h); } catch { /* not remembered */ } setHub(h); }, []);
@@ -198,6 +201,7 @@ function Frame({ children }) {
       {["nx-float", "nx-sheets", "nx-covers", "nx-menus", "nx-alerts", "nx-toasts"].map((id) => <div key={id} id={id} className="nx-layer" />)}
       {children}
       <Toasts />
+      <LeaveAlert />
     </div>
   );
 }

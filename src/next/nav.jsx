@@ -8,10 +8,11 @@
 import React, { Suspense, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Boundary } from "./boundary";
 import { overlaysOpen, topOverlay, useOverlayCount } from "./overlays";
+import { anyDirty, mayLeave, useDirty } from "./parts/leave";
 
 const NavCtx = createContext(null);
 export const useNav = () => useContext(NavCtx);
-const ScreenCtx = createContext({ top: true, active: true });
+export const ScreenCtx = createContext({ top: true, active: true });
 export const useScreen = () => useContext(ScreenCtx);
 
 let seq = 0;
@@ -25,18 +26,19 @@ export function useNavState(tabs, start) {
   const st = useRef(); st.current = { tab, stacks, first: tabs[0].key };
   const scrollers = useRef(new Map());                    // screen id → its scroll box
   // Tabs can change when permissions arrive: every tab always has a root.
-  const full = useMemo(() => { const o = { ...stacks }; for (const t of tabs) if (!o[t.key]) o[t.key] = [entry(t.root)]; return o; }, [stacks, tabs]);
+  const full = useMemo(() => { if (tabs.every((t) => stacks[t.key])) return stacks; const o = { ...stacks }; for (const t of tabs) if (!o[t.key]) o[t.key] = [entry(t.root)]; return o; }, [stacks, tabs]);
   useEffect(() => { if (full !== stacks) setStacks((s) => ({ ...full, ...s })); }, [full]);   // eslint-disable-line react-hooks/exhaustive-deps
   const moved = useRef(false);                            // nothing slides while the app is opening
   const push = useCallback((key, params) => { moved.current = true; const t = st.current.tab; setStacks((s) => ({ ...s, [t]: [...(s[t] || []), entry(key, params)] })); }, []);
   /** Swap the top screen for another: back still goes where it went. */
-  const replace = useCallback((key, params) => { moved.current = false; const t = st.current.tab; setStacks((s) => ({ ...s, [t]: [...(s[t] || []).slice(0, -1), entry(key, params)] })); }, []);
+  const replace = useCallback((key, params) => { const t = st.current.tab; if (!mayLeave([(st.current.stacks[t] || []).slice(-1)[0]?.id], () => replace(key, params))) return; moved.current = false; setStacks((s) => ({ ...s, [t]: [...(s[t] || []).slice(0, -1), entry(key, params)] })); }, []);
   const popNow = useCallback((slide = true) => {
     const { tab: t, stacks: s } = st.current; const list = s[t] || []; if (list.length < 2) return false;
+    if (!mayLeave([list[list.length - 1].id], () => popNow(slide))) return true;
     if (slide) setLeaving({ tab: t, item: list[list.length - 1] });
     setStacks((x) => ({ ...x, [t]: (x[t] || []).slice(0, -1) })); return true;
   }, []);
-  const popToRoot = useCallback((t = st.current.tab) => setStacks((s) => ((s[t] || []).length > 1 ? { ...s, [t]: s[t].slice(0, 1) } : s)), []);
+  const popToRoot = useCallback((t = st.current.tab) => mayLeave((st.current.stacks[t] || []).slice(1).map((x) => x.id), () => popToRoot(t)) && setStacks((s) => ((s[t] || []).length > 1 ? { ...s, [t]: s[t].slice(0, 1) } : s)), []);
   /** A tap on the tab you are in goes back to its first screen, then to its top. */
   const setTab = useCallback((t, open) => {
     const cur = st.current;
@@ -44,10 +46,14 @@ export function useNavState(tabs, start) {
       if ((cur.stacks[t] || []).length > 1) return popToRoot(t);
       scrollers.current.get(cur.stacks[t]?.[0]?.id)?.scrollTo({ top: 0, behavior: "smooth" }); return undefined;
     }
+    // A tab this person lost is left without asking.
+    const mine = t !== cur.tab && tabs.some((x) => x.key === cur.tab) ? cur.stacks[cur.tab] || [] : [];
+    const drop = (gone) => { setStacks((s) => { const l = s[cur.tab] || [], i = l.findIndex((x) => gone.some((g) => g === String(x.id) || g.startsWith(`${x.id}:`))); return i > 0 ? { ...s, [cur.tab]: l.slice(0, i) } : s; }); setTab(t, open); };
+    if (!mayLeave([...mine, ...(open ? cur.stacks[t] || [] : [])].map((x) => x.id), drop)) return undefined;
     moved.current = !open; setLeaving(null); setTabRaw(t);
     if (open) setStacks((s) => ({ ...s, [t]: [(s[t] || [entry(open.root || open.key)])[0], ...(open.key ? [entry(open.key, open.params)] : [])] }));
     return undefined;
-  }, [popToRoot]);
+  }, [popToRoot, tabs]);
   /** Open a screen from outside its stack (an alert, a link): its tab, then the screen over that tab's first one. */
   const open = useCallback((key, params) => { const t = key.split(".")[0]; const root = tabs.find((x) => x.key === t); if (!root) return; setTab(t, root.root === key ? {} : { key, params }); }, [setTab, tabs]);
   /** Close what this person may no longer open, and put a tab's right first screen under it. */
@@ -56,14 +62,14 @@ export function useNavState(tabs, start) {
   // One spare history entry stands in front of the real one. Back uses it up: that
   // closes what is on top (alert, sheet), or goes one screen back, or to the first
   // tab. With nothing left to go back to, the next press leaves the app.
-  const guard = useRef(false); const overlays = useOverlayCount(); const depth = (full[tab] || []).length;
-  const arm = useCallback(() => { const { tab: t, stacks: s, first: f } = st.current; if (!guard.current && (overlaysOpen() || (s[t] || []).length > 1 || t !== f)) { guard.current = true; window.history.pushState({ nx: 1 }, ""); } }, []);
-  useEffect(arm, [arm, depth, tab, overlays]);
+  const guard = useRef(false); const overlays = useOverlayCount(), dirty = useDirty(); const depth = (full[tab] || []).length;
+  const arm = useCallback(() => { const { tab: t, stacks: s, first: f } = st.current; if (!guard.current && (overlaysOpen() || anyDirty() || (s[t] || []).length > 1 || t !== f)) { guard.current = true; window.history.pushState({ nx: 1 }, ""); } }, []);
+  useEffect(arm, [arm, depth, tab, overlays, dirty]);
   useEffect(() => {
     const on = (e) => {
       if (!guard.current) return; guard.current = false;
       const o = topOverlay();
-      if (o) o.close(); else if (!popNow(!e.hasUAVisualTransition) && st.current.tab !== st.current.first) setTabRaw(st.current.first);
+      if (o) o.close(); else if (!popNow(!e.hasUAVisualTransition)) { const { tab: t, stacks: s, first: f } = st.current; const home = () => { if (t !== f) setTabRaw(f); }; if (mayLeave((s[t] || []).map((x) => x.id), home)) home(); }
       setTimeout(arm, 80);
     };
     window.addEventListener("popstate", on); return () => window.removeEventListener("popstate", on);
