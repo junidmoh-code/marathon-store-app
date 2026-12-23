@@ -2,6 +2,7 @@
 import { JUNID_EMAIL } from "../../../src/config/superAdmins.js";
 import { photo } from "./photos.js";
 import { TAXONOMY_SEED } from "../../../src/utils/productTaxonomy.js";
+import { ROLE_DEFAULT_PERMS, permFlagsFor } from "../../../src/components/permissionCatalog.js";
 import { SEED_REGISTRY } from "../../../src/utils/networkRegistry.js";
 
 export const PROFILES = {
@@ -9,6 +10,8 @@ export const PROFILES = {
   assistant: { uid: "qa-assistant", email: "thandi@example.invalid" },
   warehouse: { uid: "qa-warehouse", email: "sipho@example.invalid" },
   tv: { uid: "qa-tv", email: null, anonymous: true },
+  // One per kind of account in the tab check (scripts/diag/newapp/tabs.mjs): the PIN presets, then the same with every condition met.
+  ...Object.fromEntries(["admin", "admin-plus", "hubstaff", "hubstaff-plus", "shopstaff", "shopstaff-plus", "grants"].map((k) => [k, { uid: `qa-${k}`, email: `${k}@example.invalid` }])),
   none: null,
 };
 
@@ -234,7 +237,13 @@ function buildTransfers() {
 }
 
 // ── people ──
+const preset = (key, stockRole, more) => ({ displayName: `Preset ${key}`, email: `${key}@example.invalid`, username: key, permissions: ROLE_DEFAULT_PERMS[{ admin: "admin", hubstaff: "warehouse", shopstaff: "store_assistant" }[key.split("-")[0]]], ...(stockRole ? { stockRole } : {}), ...more });
+const GRANTS = ["display_checks", "display_manager", "shopify_publish", "card_recon", "photo_generation", "engine_policy"];
 const USERS = {
+  "qa-admin": preset("admin", "admin"), "qa-admin-plus": preset("admin-plus", "admin"),
+  "qa-hubstaff": preset("hubstaff", "warehouse"), "qa-hubstaff-plus": preset("hubstaff-plus", "admin"),
+  "qa-shopstaff": preset("shopstaff", null), "qa-shopstaff-plus": preset("shopstaff-plus", "admin"),
+  "qa-grants": { displayName: "Extra Grants", email: "grants@example.invalid", username: "grants", destShop: "marathon-pe", permissions: GRANTS, permFlags: permFlagsFor(GRANTS), cardSlipTills: { "marathon-pe": { "till-1": true } } },
   "qa-super": { displayName: "Owner", email: JUNID_EMAIL, username: "owner", stockRole: "admin", permissions: [] },
   "qa-assistant": { displayName: "Thandi M.", email: "thandi@example.invalid", username: "thandi", destShop: "marathon-pe", permissions: ["store_assistant", "place_orders"] },
   "qa-warehouse": { displayName: "Sipho K.", email: "sipho@example.invalid", username: "sipho", stockRole: "warehouse", permissions: ["warehouse", "source"] },
@@ -383,7 +392,7 @@ function buildExtras(orders, log, stock) {
       stockAudit: { hub: Object.fromEntries(["hub1", "hub2"].map((h) => [h, { latest: { saDate: sd, at: today(400), oos: { total: 9, rows: SHOES.slice(0, 9).map((p, i) => ({ k: `${p.id}_${i}`, p: p.id, n: p.name, s: size(p, i), r: "no_stock", q: i % 3, w: h, c: 1 + (i % 2) })) } } }])),
         ...Object.fromEntries(["marathon-pe", "trophy"].map((st) => [st, { latest: { saDate: sd, at: today(400), rotation: { walked: 12, rows: SHOES.slice(4, 14).map((p, i) => ({ p: p.id, n: p.name, z: [{ s: size(p, i), q: 2 }, { s: size(p, i + 1), q: 1 }] })) } } }])) },
       displaySlots: slots, displayRows: rows, displaySent: { marathon: sent }, restockWindowDays: 40, missingProductsHidden: missingHidden,
-      stockHold: { config: { enabled: true, delegates: { "qa-u8": true } }, held: { hub1: Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`h${i}`, { productId: SHOES[i].id, productName: SHOES[i].name, size: size(SHOES[i], i), qty: 2 + i, from: "central", to: "hub1", heldAt: NOW - (5 + i) * HOUR, releaseMs: NOW + (i - 1) * HOUR, shipmentId: "ship-am" }])) } },
+      stockHold: { config: { enabled: true, delegates: { "qa-u8": true, "qa-admin-plus": true, "qa-hubstaff-plus": true, "qa-shopstaff-plus": true } }, held: { hub1: Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`h${i}`, { productId: SHOES[i].id, productName: SHOES[i].name, size: size(SHOES[i], i), qty: 2 + i, from: "central", to: "hub1", heldAt: NOW - (5 + i) * HOUR, releaseMs: NOW + (i - 1) * HOUR, shipmentId: "ship-am" }])) } },
       tvAd: { enabled: false, mediaUrl: PRODUCTS[2].photoUrl, mediaType: "image", intervalSeconds: 300, durationSeconds: 15, updatedAt: NOW - DAY },
       tvPromo: { enabled: true, title: "Holiday hours", text: "Open 08:00 to 18:00 all week", updatedAt: NOW - DAY },
       tvBackgrounds: { photos: promoPhotos, intervalSeconds: 30 },
