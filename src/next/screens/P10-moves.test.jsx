@@ -20,7 +20,7 @@ vi.mock("../kit", async () => {
     Switch: ({ on, onChange, label, disabled }) => h("button", { type: "button", role: "switch", "aria-label": label, disabled, onClick: () => onChange(!on) }),
     Stepper: ({ onMinus, onPlus, label, minusOff, plusOff }) => h("span", null, h("button", { type: "button", "aria-label": `Less ${label}`, disabled: minusOff, onClick: onMinus }), h("button", { type: "button", "aria-label": `More ${label}`, disabled: plusOff, onClick: onPlus })),
     Segmented: ({ options, onChange, label }) => h("div", { "aria-label": label }, options.map(([v, t]) => h("button", { type: "button", key: v, onClick: () => onChange(v) }, t))),
-    Search: () => h("input"), Menu: ({ label }) => h("span", null, label), Photo: () => h("span"),
+    Search: () => h("input"), Menu: ({ label, items = [] }) => h("span", null, label, items.map((i) => h("button", { type: "button", key: i.key || i.text, "data-menu": label, disabled: i.disabled, onClick: i.onClick }, i.text))), Photo: () => h("span"),
     State: ({ title, text }) => h("div", null, title, text), SkeletonRows: () => h("div", { "aria-label": "Loading" }),
     Warn: ({ text }) => h("span", null, text), showToast: vi.fn(),
   };
@@ -40,7 +40,7 @@ vi.mock("../../components/online/WebOrderBadge", async () => {
 });
 vi.mock("../hosts/P10-moves.jsx", () => ({
   useTransit: () => S.transit, useExcess: () => S.excess, useShelf: () => S.shelf, useMovementsEngine: () => S.movements, useExcessCentral: () => S.central,
-  stockActorRole: (app) => (app?.isSuperAdmin ? "admin" : (app?.permRecord?.stockRole || null)), SHELF_PROPS: { loc: "central", stripOnly: true },
+  stockActorRole: (app) => (app?.isSuperAdmin ? "admin" : (app?.permRecord?.stockRole || null)), SHELF_PROPS: { loc: "central", stripOnly: true }, shelfListOff: false,
 }));
 vi.mock("../engine", () => ({ useRoot: () => S.app }));
 // The one write switch (src/next/writes.js) is on here, as in the made-up-data build, so each call can be checked;
@@ -130,6 +130,15 @@ describe("Excess Stock", () => {
   it("transfers through the engine's transferTo() for an admin", async () => {
     S.app = { isSuperAdmin: false, permRecord: { stockRole: "admin" } }; S.excess = engine(); await show(<ExcessScreen />);
     await tap(q("[data-act=transfer]")); expect(S.excess.transferTo).toHaveBeenCalledWith(card, "central");
+  });
+  it("prints a pick list only through its own switch key", async () => {
+    const route = { from: "marathon-pe", to: "central", units: 3 };
+    S.app = { isSuperAdmin: true }; S.excess = { ...engine(), routes: [route] }; await show(<ExcessScreen />);
+    await tap(q('[data-menu="Print Pick Lists"]')); expect(S.excess.printRoute).toHaveBeenCalledWith(route);
+    await act(async () => root.unmount());
+    S.untested = ["print-picklist"]; S.excess = { ...engine(), routes: [route] }; await show(<ExcessScreen />);
+    const b = q('[data-menu="Print Pick Lists"]'); expect(b.disabled).toBe(true); expect(b.textContent).toContain("Not tested yet");
+    b.click(); expect(S.excess.printRoute).not.toHaveBeenCalled(); S.untested = null;
   });
   it("draws the hub section only where MoveExcess does (no buffer hub, a hub recommendation)", async () => {
     S.app = { isSuperAdmin: true }; S.excess = { ...engine(), destView: "hub" }; await show(<ExcessScreen />);
@@ -222,6 +231,6 @@ describe("Not tested yet", () => {
   it("the real switch keeps every P10 key off outside the made-up-data build", async () => {
     const real = await vi.importActual("../writes");
     const may = real.writeSwitch({});
-    for (const k of ["receive", "finalize", "switch", "move-excess", "excess-central-send", "excess-central-undo", "shipment-release", "not-arrived", "delegate", "holding"]) expect(may(k)).toBe(false);
+    for (const k of ["receive", "finalize", "switch", "move-excess", "excess-central-send", "excess-central-undo", "shipment-release", "not-arrived", "delegate", "holding", "print-picklist", "shelf-list"]) expect(may(k)).toBe(false);
   });
 });

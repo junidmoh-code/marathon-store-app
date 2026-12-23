@@ -19,7 +19,7 @@ import { Group, NavRow, Page, Photo, Row, SkeletonRows, State } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { openOldApp } from "../registry";
 import { isOnlineReturn } from "../../pages/DisplayChecks/feedModel";
-import { SHELF_PROPS, useShelf } from "../hosts/P10-moves.jsx";
+import { SHELF_PROPS, shelfListOff, useShelf } from "../hosts/P10-moves.jsx";
 
 const WAIT_MS = 4000;
 const byWait = (rows) => [...rows].sort((a, b) => (Number(a.createdAt || a.activatedAt) || 0) - (Number(b.createdAt || b.activatedAt) || 0));
@@ -52,6 +52,7 @@ export function ShelfChecksScreen() {
   // Central's list is off): today the strip then draws nothing. Here: loading for a moment, then a plain answer.
   const [waited, setWaited] = useState(false);
   useEffect(() => { const id = setTimeout(() => setWaited(true), WAIT_MS); return () => clearTimeout(id); }, []);
+  if (E?.gated) return <Page title="Shelf Checks"><State icon="globe" title="Not Tested Yet" text="Reading Central's website orders is switched off here until its test has passed." /></Page>;
   if (!E || !E.engineReady) return <Page title="Shelf Checks">{waited
     ? <State icon="globe" title="Nothing to Show" text="No website orders have reached Central, or this account does not see them. The list is read again every minute." />
     : <SkeletonRows n={4} photo={60} />}</Page>;
@@ -83,7 +84,7 @@ export function ShelfChecksRow() {
   useEffect(() => { if (count > 0) setSeen(true); }, [count]);
   return (
     <>
-      {front && <Watch onCount={setCount} />}
+      {front && !shelfListOff && <Watch onCount={setCount} />}
       {(seen || count > 0) && (
         <Group><NavRow to="stock.shelfchecks" icon="globe" title="Website Orders" badge={count || undefined} sub={count ? "Pull them and put them on the morning stock run" : "None waiting"} /></Group>
       )}

@@ -66,7 +66,10 @@ export function ExcessScreen() {
     options={[["hub", `To ${E.hubViewLabel}`, E.destTotals.hub], ["central", "To Central", E.destTotals.central]]} />;
   const places = [{ text: `All Places (${E.shown.length})`, icon: E.locFilter === "all" ? "check" : undefined, onClick: () => E.setLocFilter("all") },
     ...E.sources.map((l) => ({ key: l, text: `${E.label(l)} (${E.locCount(l)})`, icon: E.locFilter === l ? "check" : undefined, onClick: () => E.setLocFilter(l) }))];
-  const prints = E.routes.map((r) => ({ key: `${r.from}>${r.to}`, text: `${E.label(r.from)} → ${E.label(r.to)} (${r.units})`, icon: "printer", disabled: !r.units, onClick: () => E.printRoute(r) }));
+  // Printing sends a pick list to the printer: a write job of its own, off until it passes.
+  const mayPrint = mayWrite("print-picklist");
+  const prints = E.routes.map((r) => ({ key: `${r.from}>${r.to}`, text: `${E.label(r.from)} → ${E.label(r.to)} (${r.units})${mayPrint ? "" : " · Not tested yet"}`, icon: "printer",
+    disabled: !r.units || !mayPrint, onClick: () => { if (!mayWrite("print-picklist")) return; E.printRoute(r); } }));
   const trail = <><Menu label="Place" icon="sliders" items={places} /><Menu label="Print Pick Lists" icon="printer" items={prints} /></>;
 
   // The garment heading goes over the first card of its group (shelf order, as today).

@@ -5,6 +5,7 @@ import { useMoveExcessEngine } from "../../components/stock/MoveExcess.engine.js
 import { useMovementHistoryEngine } from "../../components/stock/MovementHistory.engine.jsx";
 import { useShelfChecksEngine } from "../../components/online/ShelfChecksPanel.engine.jsx";
 import { useLocations } from "../../components/stock/useStock";
+import { writeSwitch } from "../writes";
 import { useExcessToCentralEngine } from "./P10-moves-excess-central.jsx";
 import { createHost } from "../engine";
 
@@ -53,7 +54,13 @@ export const MovementsHost = movements.Host, useMovementsEngine = movements.use;
 // Central's website orders: Source mounts <ShelfChecksPanel loc="central" stripOnly /> today.
 // The engine stops early (null) until the first list arrives, and when this account may not call it.
 export const SHELF_PROPS = { loc: "central", stripOnly: true };
-const shelf = createHost(() => {
+// READY, NOT ON: if S145 decides that opening the list counts as a write (webShelfList also drops out-of-date
+// checks on the server), set SHELF_LIST_GATED true. Then no webShelfList call is made, here or in the Restock
+// row, until the "shelf-list" key passes; the screen says "Not tested yet". Decided once, when the file loads.
+export const SHELF_LIST_GATED = false;
+const shelfPASSED = {};
+export const shelfListOff = SHELF_LIST_GATED && !writeSwitch(shelfPASSED)("shelf-list");
+const shelf = createHost(shelfListOff ? () => ({ engineReady: false, gated: true }) : () => {
   const v = useShelfChecksEngine(SHELF_PROPS);
   return v?.engineReady === true ? v : { engineReady: false };
 });
