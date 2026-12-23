@@ -23,7 +23,8 @@ export function groupIds(order) {
 }
 
 const byNumber = (a, b) => (Number(a.order.orderNumber) || 0) - (Number(b.order.orderNumber) || 0);
-export const hasBooking = (o) => !!o?.shipping?.shipmentId || (!!o?.shipping?.courierBooking && o.shipping.courierBooking.state !== "failed");
+// partial: some parcels of a split were created before a refusal. Nobody else may book those lines again.
+export const hasBooking = (o) => !!o?.shipping?.shipmentId || !!o?.shipping?.partial || (!!o?.shipping?.courierBooking && o.shipping.courierBooking.state !== "failed");
 
 /**
  * Who books the one parcel: the member that already has a booking (or an unconfirmed claim), even if it has since left
@@ -55,6 +56,11 @@ export function sharedShipping(booker) {
   return out;
 }
 
+const refuse = (db, id, why) => db.ref(`${ONLINE_ORDERS_PATH}/${id}`).update({
+  fulfilState: "courier_failed", "fulfil/state": "courier_failed", courierError: why,
+  attention: { kind: ATTENTION_KIND.COURIER_FAILED, reason: `Packed, but not shipped: ${why}`, at: Date.now() }, attentionOpen: true,
+});
+
 /**
  * Ship a grouped order. The caller holds every member's ship lock. shipOne(id, order) is poll.mjs shipOrder.
  * → "shipped" | "group_waiting" (a member is not packed yet) | "group_held" | "group_booking" (no waybill yet) |
@@ -85,11 +91,7 @@ export async function shipGroup({ db, log = () => {} }, id, shipOne) {
   const short = live.find((m) => partShipBlockers(m.id, m.order).length);
   if (short) {
     if (short.order.fulfilState === "pending") {
-      const why = partShipReason(partShipBlockers(short.id, short.order));
-      await db.ref(`${ONLINE_ORDERS_PATH}/${short.id}`).update({
-        fulfilState: "courier_failed", "fulfil/state": "courier_failed", courierError: why,
-        attention: { kind: ATTENTION_KIND.COURIER_FAILED, reason: `Packed, but not shipped: ${why}`, at: Date.now() }, attentionOpen: true,
-      });
+      await refuse(db, short.id, partShipReason(partShipBlockers(short.id, short.order)));
     }
     return "group_held";
   }
@@ -101,9 +103,14 @@ export async function shipGroup({ db, log = () => {} }, id, shipOne) {
     booker.order = await read(booker.id);
   }
   // Past the courier step only: done, or booked and waiting on Shopify.
-  const past = ["done", "failed"].includes(booker.order.fulfilState) || (gone && !!sharedShipping(booker).waybill);
+  const past = ["done", "failed"].includes(booker.order.fulfilState) || (gone && (!!sharedShipping(booker).waybill || !!booker.order.shipping?.partial));
   if (!past) return "group_booking";
   const shared = sharedShipping(booker);
+  if (gone && !shared.waybill && booker.order.shipping?.partial) {
+    const why = `part of this parcel is already booked with The Courier Guy under #${booker.order.orderNumber}, which has left it: cancel those parcels in the portal first`;
+    for (const m of live) if (m.order.fulfilState === "pending") await refuse(db, m.id, why);
+    return "group_held";
+  }
   for (const m of live) {
     if (m.id === booker.id || m.order.fulfilState !== "pending") continue;
     const patch = Object.fromEntries(Object.entries(shared).map(([k, v]) => [`shipping/${k}`, v]));
@@ -114,7 +121,7 @@ export async function shipGroup({ db, log = () => {} }, id, shipOne) {
   return "shipped";
 }
 
-const norm = (v) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const norm = (v) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); // "1/23" is not "123"
 const addressKey = (o) => { const a = o?.shipping?.address ?? {}; return norm(`${a.address1 ?? a.street ?? ""}|${a.address2 ?? ""}|${a.zip ?? a.code ?? a.postalCode ?? ""}`); };
 const OPEN = new Set(["new", "picking", "ready", "needs_attention"]);
 export const addressesDiffer = (orders) => new Set(orders.map(addressKey)).size > 1;

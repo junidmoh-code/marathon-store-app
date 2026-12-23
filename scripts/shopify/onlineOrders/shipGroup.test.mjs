@@ -233,6 +233,20 @@ describe("cancelled and refunded members of a parcel", () => {
   });
 });
 
+describe("a half-booked split, and addresses", () => {
+  it("the order holding created parcels has left: the others book nothing again", async () => {
+    const w = setup(world({ cancelledAfterPack: true, shipping: { partial: { count: 2, shipments: [{ waybill: "A1" }] }, courierBooking: { state: "failed" } } }, {}));
+    expect(await w.ship("9002")).toBe("group_held");
+    expect(w.c.made).toHaveLength(0);
+    expect(w.o("9002").fulfilState).toBe("courier_failed");
+  });
+  it("1/23 and 123 are different addresses", () => {
+    const at = (id, address1) => ({ id, order: rec(Number(id), unpacked({ shipping: { address: { address1, zip: "7441" } } })) });
+    expect(groupProblems([at("9001", "1/23 Main Road"), at("9002", "123 Main Road")])).not.toEqual([]);
+    expect(groupProblems([at("9001", "23 Main Road."), at("9002", "23  main road")])).toEqual([]);
+  });
+});
+
 describe("the rules of marking", () => {
   const e = (id, over = {}) => ({ id, order: rec(Number(id), unpacked(over)) });
   it("two open website orders to one address", () => {
