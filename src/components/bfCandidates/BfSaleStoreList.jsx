@@ -9,11 +9,10 @@ import React, { useEffect, useState } from "react";
 import { FONT, BG, GLASS, GRAY, AMBER, RED, bGray, tabOn, tabOff } from "../stock/ui";
 /*@engine*/
 import {
-  useBfSaleStoreListEngine,
+  price, useBfSaleStoreListEngine,
 } from "./BfSaleStoreList.engine.jsx";
 /*@engine end*/
-
-const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
+/*@lifted core1: price (BfSaleStoreList.engine.jsx)*/
 
 export default function BfSaleStoreList({ api, store = null, onExit }) {/*@lifted useBfSaleStoreListEngine (BfSaleStoreList.engine.jsx)*/
   const {

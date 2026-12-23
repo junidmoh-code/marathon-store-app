@@ -5,10 +5,10 @@
 // its size sheet, exactly as the old finder does (close, resetSheet, setSelected).
 // Sale Re-tag List (shop.retag, you.retag): today's BfSaleStoreList (#bf-sale-list[/<shop>]). Its one read,
 // the bfSaleStoreList callable, is the old list's own code (BfSaleStoreList.engine.jsx). Read only.
-import React, { useState } from "react";
+import React, { useRef } from "react";
 import { useLabelFinderEngine } from "../../components/assistant/AssistantLabelFinder.engine.jsx";
 import { TongueLabelReader } from "../../components/stock/TongueLabelReader";
-import { useBfSaleStoreListEngine } from "../../components/bfCandidates/BfSaleStoreList.engine.jsx";
+import { price, useBfSaleStoreListEngine } from "../../components/bfCandidates/BfSaleStoreList.engine.jsx";
 import { bfCandidatesApi } from "../../components/bfCandidates/bfCandidatesApi";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useShop } from "../engine";
@@ -31,7 +31,8 @@ export function ShopLabel() {
 function LabelFinder({ S }) {
   const nav = useNav();
   // The old finder's onFound: it closes, and the product opens on the order with its sizes.
-  const found = (p) => { nav.pop(); S.resetSheet(); S.setSelected(p); };
+  const done = useRef(false);   // once: a second tap (or a tap while the label opens the shoe by itself) must not go back twice
+  const found = (p) => { if (done.current) return; done.current = true; nav.pop(); S.resetSheet(); S.setSelected(p); };
   const E = useLabelFinderEngine({ products: S.base, onFound: found, onClose: () => nav.pop() });
   const { busy, note, query, setQuery, showAll, setShowAll, allLimit, setAllLimit, finish, offerable, handleCode, handleTokens, searchRows } = E;
   // "Show me everything": every other product the finder may offer, under the rows already shown (the old drawing's own list).
@@ -90,20 +91,21 @@ function Candidate({ r, size, disabled, onPick }) {
 }
 
 // ── Sale Re-tag List ──
-const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
-/** The shop in the address (#bf-sale-list/<shop>), read as the old app reads it. */
+/** The shop in the address (#bf-sale-list/<shop>), read as the old app reads it (App.jsx, the #bf-sale-list route). */
 const shopOf = (hash) => (hash ? decodeURIComponent(String(hash).split("/")[1] || "") || null : null);
 
 export function SaleRetag({ hash }) {
   const nav = useNav();
   const { data, error, setAt, stores, shown } = useBfSaleStoreListEngine({ api: bfCandidatesApi, store: shopOf(hash), onExit: () => nav.pop() });
-  const label = (s) => `${s.name} (${s.items.length}${(s.back || []).length ? ` + ${s.back.length} back` : ""})`;
+  // Today's button words: "Trophy (6 + 2 back)". The shop shown is always named over the title, with its counts.
+  const counts = (s) => `${s.items.length}${(s.back || []).length ? ` + ${s.back.length} back` : ""}`;
+  const label = (s) => `${s.name} (${counts(s)})`;
   // Two or three shops: segments. More: one row each, with a tick. One tap either way, as today's buttons.
   const pick = stores.length > 1 && stores.length <= 3
-    ? <Segmented label="Shop" value={shown?.loc} onChange={setAt} options={stores.map((s) => [s.loc, s.name, s.items.length])} />
+    ? <Segmented label="Shop" value={shown?.loc} onChange={setAt} options={stores.map((s) => [s.loc, s.name, counts(s)])} />
     : null;
   return (
-    <Page title="Sale Re-tag List" under={pick}>
+    <Page title="Sale Re-tag List" under={pick} context={shown ? <span className="nx-context nx-l2" data-testid="retag-shop" style={{ color: "var(--m-l2)" }}>{label(shown)}</span> : null}>
       <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 8px" }}>One sale price for every customer. In-store only.</p>
       {stores.length > 3 && (
         <Group header="Shop">

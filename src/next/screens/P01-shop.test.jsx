@@ -11,7 +11,7 @@ vi.mock("../engine", () => ({ useShop: () => shop, useRoot: () => null, useCopy:
 vi.mock("./shared", () => ({ ProductPic: () => null }));
 vi.mock("../../components/stock/TongueLabelReader", () => ({ TongueLabelReader: () => null }));
 vi.mock("../../components/assistant/AssistantLabelFinder.engine.jsx", () => ({ useLabelFinderEngine: (a) => { finderArgs = a; return finder; } }));
-vi.mock("../../components/bfCandidates/BfSaleStoreList.engine.jsx", () => ({ useBfSaleStoreListEngine: (a) => { listArgs = a; return list; } }));
+vi.mock("../../components/bfCandidates/BfSaleStoreList.engine.jsx", () => ({ price: (p) => `R${p}`, useBfSaleStoreListEngine: (a) => { listArgs = a; return list; } }));
 vi.mock("../../components/bfCandidates/bfCandidatesApi", () => ({ bfCandidatesApi: { storeList: () => null, thumb: (u) => `thumb:${u}` } }));
 const { ShopLabel, SaleRetag } = await import("./P01-shop.jsx");
 const { TongueLabelReader } = await import("../../components/stock/TongueLabelReader");
@@ -35,8 +35,9 @@ it("Find by Label: the old finder's engine gets the shop's catalogue, and a pick
   // The rows offered, then everything else: only the product not already offered.
   expect(r.root.findAll((n) => n.type === "div" && n.props["data-candidate"]).map((n) => n.props["data-candidate"])).toEqual(["a", "b", "c"]);
   const tap = r.root.find((n) => n.type === "div" && n.props["data-candidate"] === "b").find((n) => n.type === "button");
-  act(() => { tap.props.onClick(); });
-  expect(nav.pop).toHaveBeenCalledTimes(1);
+  // A double tap goes back once only.
+  act(() => { tap.props.onClick(); tap.props.onClick(); });
+  expect(nav.pop).toHaveBeenCalledTimes(1); expect(shop.setSelected).toHaveBeenCalledTimes(1);
   expect(shop.resetSheet).toHaveBeenCalled(); expect(shop.setSelected).toHaveBeenCalledWith(base[1]);
 });
 
@@ -53,6 +54,11 @@ it("Sale Re-tag List: the shop in the address is passed as today, and both lists
   expect(listArgs.store).toBe("trophy");
   const t = text(r);
   expect(t).toContain("R199"); expect(t).toContain("2 here · ends Mon 30 Nov"); expect(t).toContain("sale ended (was R150)");
+  // Today's words for the shop shown, and the "+ back" count on each shop's button.
+  expect(t).toContain("Trophy (1 + 1 back)"); expect(t).toContain("1 + 1 back");
+  // One shop only: still named, with its counts.
+  const one = { ...list, stores: [list.stores[0]] };
+  list = one; const r1 = draw(<SaleRetag hash="#bf-sale-list" />); expect(text(r1)).toContain("Trophy (1 + 1 back)"); list = { ...one, stores: [one.stores[0], { loc: "pe", name: "PE", items: [], back: [] }] };
   const segs = r.root.findAll((n) => n.type === "button" && n.props.className === "nx-seg__b");
   act(() => { segs[1].props.onClick(); });
   expect(list.setAt).toHaveBeenCalledWith("pe");

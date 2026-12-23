@@ -5,6 +5,13 @@
 // useBfSaleStoreListEngine: the sale re-tag list of each shop
 import { useEffect, useState } from "react";
 
+/*@lift core1*/
+
+const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);/*@end core1*/
+
+export {
+  price,
+};
 
 export function useBfSaleStoreListEngine({ api, store = null, onExit }) {/*@lift useBfSaleStoreListEngine*/
   const [data, setData] = useState(null);
