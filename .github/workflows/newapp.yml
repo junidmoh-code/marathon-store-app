@@ -3,7 +3,8 @@
 # This workflow must never gain a deploy step, a secret or a live address.
 #
 # What runs where (the account may run 20 jobs at once, so a package branch only gets its own jobs):
-#   newapp/Pnn-...                      build, unit tests, that package's same-writes and press jobs
+#   newapp/Pnn-...                      build, unit tests, that package's same-writes jobs; its press jobs too when the
+#                                       message of the pushed commit has [press] in it
 #   redesign/newapp, newapp/T-joined    all of it: every package, the access test, the whole npm test
 #   any other newapp/ branch            build and unit tests
 # The browser jobs of the full set take at most 9 places, and only one full set runs at a time: the newest push waits,
@@ -65,6 +66,8 @@ jobs:
           compression-level: 1
       - name: Decide which tests this branch gets
         id: plan
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           cat > "$RUNNER_TEMP/plan.mjs" <<'JS'
           import fs from "node:fs"; import { execFileSync } from "node:child_process";
@@ -81,7 +84,7 @@ jobs:
             for (let r = 0; r < runners; r++) out.push({ name: [kind, size, pkg || "all", `${r + 1}of${runners}`].filter(Boolean).join("-"), kind, size, pkg: here, of, parts: Array.from({ length: side }, (_, i) => r * side + i + 1).join(" ") });
           };
           if (pkg || full) { add("writes", "", 65, 3); if (full) for (const s of SIZES) add("press", s, 110, 3); }
-          if (pkg) {   // one press job for a package, the three sizes side by side, so 20 places go round 30 branches
+          if (pkg && /\[press\]/i.test(process.env.MESSAGE || "")) {   // one press job for a package, the three sizes side by side, so 20 places go round 30 branches
             const n = count("press"), of = Math.max(1, Math.ceil(n / 25));
             for (let r = 1; r <= of; r++) out.push({ name: `press-${pkg}-${r}of${of}`, kind: "press", size: SIZES.join(" "), pkg, of, parts: String(r) });
           }
@@ -89,20 +92,9 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `browser=${JSON.stringify(out)}\nsuite=${JSON.stringify(full ? [1, 2, 3, 4] : [])}\nfull=${full}\n`);
           JS
           node "$RUNNER_TEMP/plan.mjs"
-
-  unit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      # In the same job as the build: one place and one install per push, not two. The browser jobs start even when these fail.
       - name: Unit tests of src/next (with boot.test) and lift.test
+        if: ${{ !cancelled() }}
         run: npx vitest run src/next src/engine/lift.test.js --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/out/unit.json" 2>&1 | tee "$RUNNER_TEMP/unit.log"
       - name: Who may open what (access test)
         if: ${{ !cancelled() }}
@@ -118,7 +110,7 @@ jobs:
 
   browser:
     needs: build
-    if: ${{ needs.build.outputs.browser != '[]' }}
+    if: ${{ !cancelled() && needs.build.outputs.browser != '' && needs.build.outputs.browser != '[]' }}
     name: ${{ matrix.t.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -166,7 +158,7 @@ jobs:
             node scripts/diag/newapp/testpart.mjs "$KIND" "$RUNNER_TEMP/newapp-build" "$p/$OF" "$PKG" $size > "$RUNNER_TEMP/out/$NAME.$s.part$p.log" 2>&1 & pids+=($!)
           done; done
           bad=0; for i in "${pids[@]}"; do wait "$i" || bad=1; done
-          cat "$RUNNER_TEMP"/out/*.log; exit $bad
+          cat "$RUNNER_TEMP"/out/*.log; echo "load of this machine (4 processors): $(cat /proc/loadavg)"; exit $bad
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -176,7 +168,7 @@ jobs:
 
   suite:
     needs: build
-    if: ${{ needs.build.outputs.suite != '[]' }}
+    if: ${{ !cancelled() && needs.build.outputs.suite != '' && needs.build.outputs.suite != '[]' }}
     name: npm-test-${{ matrix.part }}of4
     runs-on: ubuntu-latest
     timeout-minutes: 30
