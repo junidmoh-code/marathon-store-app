@@ -1,7 +1,7 @@
 // ─── A HUB'S ORDER QUEUE (S145-REDESIGN) ─────────────────────────────────────
 // Every rule and write is the engine's (engine/warehouse.jsx). Taps are never
 // more than today: Sent and Out are one tap on the row, a substitute is two.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { HUB_LABELS, STATUS, getSADateString, getSAPastDateString, resolveProductById, subSizeOptions } from "../../engine/core";
 import { DISPOSITION, PULL_STATUS, ageLabel, dispositionOf, formatLaybyMoney, isLaybyException, isPullExpired, isPullResolved, pullStatusOf, storageHubOf } from "../../components/layby/contract";
 import { fetchLaybyItems, fetchProductPhoto } from "../../components/layby/laybyItems";
@@ -20,11 +20,16 @@ import { hubQueueDay } from "../../utils/onlineOrders.js";
 import { sendConfirmCopy, sendFlowInit, sendFlowReduce, sentBannerCopy } from "../../utils/sendConfirm";
 import { serverNowIso } from "../../utils/serverTime";
 import { formatSize } from "../../utils/sizeLabel";
+import { Boundary } from "../boundary";
 import { useHub, useRoot } from "../engine";
 import { Alert, Button, DayHeader, Group, Icon, Menu, Page, Row, Segmented, Sheet, SkeletonRows, State, ToastView, cx } from "../kit";
+import { screen } from "../lazy";
 import { useNav, useScreen } from "../nav";
 import { Avatar, OrderPic, Photos, clock, useGlide, useGrow } from "./shared";
 import { writeSwitch } from "../writes";
+
+/** The parcel's products by photo (C232), from P05-layby. Fetched when a layby row is opened; if it cannot be, the row's own lines still say everything. */
+const LaybyItems = screen(() => import("./P05-layby.jsx"), "LaybyItems");
 
 // What the queue can do that no same-writes test covers yet. Off on live data; Sent, Out, another size, display pairs
 // from the row, the label from the row and the layby buttons are tested (scripts/diag/newapp/writes/slice.mjs).
@@ -235,6 +240,7 @@ function LaybyRow({ H, o, onReject }) {
         {back && !done && <span className="nx-t-fn nx-yellow">Cancelled at the store. Pull it, remove the label, return the units to stock.</span>}
         {act.refused && <span className="nx-t-fn nx-yellow">Already {resolvedLookOf(act.refused).label.toLowerCase()} on another device. Nothing changed.</span>}
         {open && <span className="nx-t-fn" style={{ display: "grid", gap: 3, padding: "4px 0" }}>{items.map((i) => <span key={i.lineId}>{i.name || "—"}, size {i.size || "—"}{i.qty > 1 ? ` × ${i.qty}` : ""}</span>)}{facts.map(([k, v]) => <span key={k}><span className="nx-l2">{k}</span>  {v || "—"}</span>)}{done && pullStatusOf(p) === PULL_STATUS.REJECTED && p.rejectionReason && <span>“{p.rejectionReason}”</span>}</span>}
+        {open && <Boundary quiet name="Layby item photos"><Suspense fallback={null}><LaybyItems pull={p} productsById={H.whProductsById} onOpenPhoto={H.setLaybyPhoto} /></Suspense></Boundary>}
         <span className="nx-order__f nx-live"><span className="nx-tag">{first?.size ? <SizeTag size={first.size} /> : "Parcel"}</span><span style={{ flex: 1 }} />
           {done ? <span className="nx-dot nx-t-fn" style={{ color: look.color }}>{tidy(look.label)}{look.by && p[look.by] ? ` by ${labelFor(p[look.by])}` : ""}</span> : act.refused ? null
             : back ? <button type="button" className="nx-cap" disabled={act.busy} onClick={act.back}>Return to Stock</button>
