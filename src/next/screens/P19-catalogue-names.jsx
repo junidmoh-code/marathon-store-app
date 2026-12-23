@@ -56,6 +56,8 @@ function Suggestion({ N, row, product }) {
         </span>
       </div>
       <Field label="New Name" {...SUGGESTED_FIELD} value={N.edits[row.id] ?? row.suggested ?? ""} onChange={(t) => N.setEdits((s) => ({ ...s, [row.id]: t }))} disabled={busy} data-testid="suggested-name" title="Suggested name (editable)" />
+      {/* A long name is cut in the one-line field (320 px): the name Approve saves, whole and wrapping. */}
+      {!!N.finalName(row) && <Row title={<span className="nx-t-sub nx-l2" style={{ overflowWrap: "anywhere", minWidth: 0 }} data-testid="new-name-whole">Approve saves: “{N.finalName(row)}”</span>} />}
       <Row button title={busy ? "Saving…" : "Approve"} disabled={off || busy || !N.finalName(row)} data-act="approve-name" onClick={guard("names-decide", () => N.approve(row))} />
       <Row red title="Reject" disabled={off || busy} data-act="reject-name" onClick={guard("names-decide", () => N.reject(row))} />
     </Group>
