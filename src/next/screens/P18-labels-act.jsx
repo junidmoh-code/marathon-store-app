@@ -7,6 +7,15 @@
 import { keyOf } from "../../components/stock/BarcodeCatalog.engine.jsx";
 import { newLine } from "../../components/stock/PriceLabels.engine.jsx";
 
+/** Junid, 23 Dec 22:55: a button that writes goes in switched off, with "Not tested yet" beside it, until its
+ *  same-writes test AND its review have passed. Barcode printing reserves codes (/products_meta, /products/<id>/barcodes,
+ *  /barcodes) and Test Print / a failed USB connect write printer_diag: those buttons wait for this. Price labels write
+ *  nothing to the database and are not held back. Turn on only after writes/P18-labels.mjs passed and the review said yes. */
+export const WRITES_READY = false;
+/** The test build runs on made-up data (window.__qa is its fake database): there the buttons work, so the tests can prove them (as P08). */
+export const writesOn = () => WRITES_READY || (typeof window !== "undefined" && !!window.__qa);
+export const NOT_TESTED = "Not tested yet";
+
 /** The props today's App.jsx gives <BarcodeCatalog products canMint myShop /> (src/App.jsx, role BARCODES):
  *  products, canMint and myShop are the same values of useAppEngine() (src/engine/root.jsx:94 for canMint). */
 export const catalogArgs = (app, onExit) => ({ products: app.products, canMint: app.canMint, onExit, myShop: app.myShop });
