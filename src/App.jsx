@@ -2874,22 +2874,22 @@ function CustomersView({ onExit }) {
         {tab === "list" && (
           <div>
             <input placeholder="Search by name or phone…" value={search} onChange={e => setSearch(e.target.value)}
-              style={{ ...inputStyle, marginBottom:"1.25rem" }} />
+              style={{ ...inputStyle, minHeight:48, marginBottom:16 }} />
             {displayList.length === 0 ? (
-              <div style={{ textAlign:"center", color:"#A7AFBD", padding:"4rem", fontSize:"0.9rem" }}>
+              <div style={{ ...sg.card, textAlign:"center", color:T.label2, padding:"48px 20px", ...TYPE.body }}>
                 {customerList.length === 0 ? "No customers yet — orders will appear here." : "No customers match your search."}
               </div>
             ) : (
-              <div style={{ display:"flex", flexDirection:"column", gap:"0.75rem" }}>
+              <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
                 {displayList.map((c, i) => (
-                  <div key={i} style={{ background:CARD, border:BORDER, borderRadius:RADIUS, padding:"1.1rem 1.25rem", display:"flex", alignItems:"center", gap:"1rem" }}>
-                    <div style={{ width:40, height:40, borderRadius:"50%", background:"rgba(232,115,10,.1)", border:BORDER, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"1.1rem", color:BLUE_L, flexShrink:0 }}>
+                  <div key={i} style={{ ...sg.card, padding:14, display:"flex", alignItems:"center", gap:12 }}>
+                    <div style={{ width:40, height:40, borderRadius:"50%", background:T.accentSoft, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:"800", fontSize:17, color:T.accentPale, flexShrink:0 }}>
                       {(c.name || "?")[0].toUpperCase()}
                     </div>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ fontWeight:"700", color:"#fff", fontSize:"0.95rem" }}>{c.name}</div>
-                      <div style={{ color:"#A7AFBD", fontSize:"0.78rem" }}>{c.phone || "No phone"}</div>
-                      <div style={{ color:"#A7AFBD", fontSize:"0.72rem", marginTop:"0.2rem" }}>
+                      <div style={{ fontWeight:"700", color:T.label, fontSize:15, overflowWrap:"anywhere" }}>{c.name}</div>
+                      <div style={{ color:T.label2, fontSize:13, fontVariantNumeric:"tabular-nums", overflowWrap:"anywhere" }}>{c.phone || "No phone"}</div>
+                      <div style={{ color:T.label3, fontSize:12, lineHeight:1.45, marginTop:4 }}>
                         {c.orderCount} order{c.orderCount !== 1 ? "s" : ""} · First: {fmt(c.firstOrderAt)} · Last: {fmt(c.lastOrderAt)}
                       </div>
                     </div>
@@ -2897,15 +2897,17 @@ function CustomersView({ onExit }) {
                     <label style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:"0.25rem", cursor:"pointer", flexShrink:0 }}>
                       <div style={{
                         width:44, height:24, borderRadius:"999px", position:"relative", cursor:"pointer",
-                        background: c.optedIn ? BLUE : "#333", transition:"background 0.2s",
+                        background: c.optedIn ? T.accent : T.fill, transition:"background 0.2s",
                       }} onClick={() => setCustomerOptIn(c.phone, !c.optedIn)}>
+                        {/* a taller hit area for the 24px track */}
+                        <span aria-hidden="true" style={{ position:"absolute", top:-10, bottom:-10, left:-4, right:-4 }} />
                         <div style={{
                           width:18, height:18, borderRadius:"50%", background:"#fff",
                           position:"absolute", top:3, left: c.optedIn ? 23 : 3,
                           transition:"left 0.2s",
                         }} />
                       </div>
-                      <span style={{ fontSize:"0.6rem", color: c.optedIn ? BLUE_L : "#A7AFBD" }}>
+                      <span style={{ fontSize:11, marginTop:4, color: c.optedIn ? T.accentText : T.label3 }}>
                         {c.optedIn ? "Marketing on" : "No marketing"}
                       </span>
                     </label>
@@ -2920,22 +2922,22 @@ function CustomersView({ onExit }) {
         {tab === "broadcast" && (
           <div>
             {/* Opted-in count */}
-            <div style={{ background:CARD, border:BORDER, borderRadius:RADIUS, padding:"1.25rem 1.5rem", marginBottom:"1.5rem", display:"flex", alignItems:"center", gap:"1rem" }}>
-              <div style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"3rem", color:BLUE, lineHeight:1, letterSpacing:"0.05em" }}>{optedInList.length}</div>
+            <div style={{ ...sg.card, padding:"16px 20px", marginBottom:16, display:"flex", alignItems:"center", gap:16 }}>
+              <div style={{ fontWeight:"800", fontSize:48, color:T.accentText, lineHeight:1, letterSpacing:"-0.02em", fontVariantNumeric:"tabular-nums" }}>{optedInList.length}</div>
               <div>
-                <div style={{ fontWeight:"700", color:"#fff" }}>Opted-in customers</div>
-                <div style={{ color:"#A7AFBD", fontSize:"0.8rem" }}>These customers will receive your broadcast</div>
+                <div style={{ fontWeight:"700", color:T.label }}>Opted-in customers</div>
+                <div style={{ color:T.label3, fontSize:13 }}>These customers will receive your broadcast</div>
               </div>
             </div>
 
             {/* Note about template */}
-            <div style={{ background:"rgba(232,115,10,.08)", border:"1px solid rgba(232,115,10,.3)", borderRadius:RADIUS, padding:"0.85rem 1rem", marginBottom:"1.25rem", color:"#FF9A3D", fontSize:"0.8rem" }}>
+            <div style={{ background:T.amberSoft, border:"1px solid rgba(251,191,36,.45)", borderRadius:RADIUS_IN, padding:"12px 16px", marginBottom:16, color:T.amberText, fontSize:13, lineHeight:1.45, overflowWrap:"anywhere" }}>
               ⚠️ Broadcasts use WhatsApp template <strong>marathon_broadcast</strong> with your message as the first variable. Create this template in Meta Business Manager to enable sending.
             </div>
 
             {/* Message compose */}
-            <div style={{ background:CARD, border:BORDER, borderRadius:RADIUS, padding:"1.25rem", marginBottom:"1rem" }}>
-              <div style={{ color:"#A7AFBD", fontSize:"0.8rem", marginBottom:"0.5rem" }}>Message</div>
+            <div style={{ ...sg.card, padding:16, marginBottom:24 }}>
+              <div style={{ ...sg.groupLabel, marginBottom:8 }}>Message</div>
               <textarea
                 placeholder="Type your broadcast message here…"
                 value={broadcastMsg} onChange={e => setBroadcastMsg(e.target.value)}
@@ -2945,33 +2947,33 @@ function CustomersView({ onExit }) {
               <button
                 onClick={sendBroadcast}
                 disabled={!broadcastMsg.trim() || !optedInList.length || sending}
-                style={{
-                  marginTop:"0.85rem", width:"100%", padding:"0.85rem",
-                  ...(broadcastMsg.trim() && optedInList.length && !sending ? bGreen : bGray),
+                style={{ fontFamily:"inherit", 
+                  marginTop:12, width:"100%", minHeight:48, padding:"12px",
+                  ...(broadcastMsg.trim() && optedInList.length && !sending ? bPrimary : bGray),
                   fontSize:"1rem",
                 }}>
                 {sending ? "Sending…" : `Send to ${optedInList.length} customer${optedInList.length !== 1 ? "s" : ""} →`}
               </button>
-              {sendResult && <div style={{ marginTop:"0.65rem", color:"#4ADE80", fontSize:"0.85rem", textAlign:"center" }}>{sendResult}</div>}
+              {sendResult && <div style={{ marginTop:12, color:T.greenText, fontSize:14, fontWeight:600, textAlign:"center" }}>{sendResult}</div>}
             </div>
 
             {/* Broadcast history */}
-            <div style={{ fontWeight:"700", color:"#fff", marginBottom:"0.75rem" }}>Broadcast History</div>
+            <div style={{ fontWeight:"800", fontSize:17, color:T.label, marginBottom:12 }}>Broadcast History</div>
             {broadcasts.length === 0 ? (
-              <div style={{ color:"#A7AFBD", textAlign:"center", padding:"2rem", fontSize:"0.85rem" }}>No broadcasts sent yet</div>
+              <div style={{ ...sg.card, color:T.label2, textAlign:"center", padding:"32px 20px", fontSize:14 }}>No broadcasts sent yet</div>
             ) : (
-              <div style={{ display:"flex", flexDirection:"column", gap:"0.65rem" }}>
+              <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
                 {broadcasts.map((b, i) => (
-                  <div key={i} style={{ background:CARD, border:BORDER, borderRadius:"12px", padding:"1rem 1.25rem" }}>
-                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"0.4rem" }}>
-                      <span style={{ color:"#A7AFBD", fontSize:"0.75rem" }}>
+                  <div key={i} style={{ ...sg.card, borderRadius:RADIUS_IN, padding:"14px 16px" }}>
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, marginBottom:6 }}>
+                      <span style={{ color:T.label3, fontSize:12, fontVariantNumeric:"tabular-nums" }}>
                         {new Date(b.sentAt).toLocaleString([], { day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" })}
                       </span>
-                      <span style={{ background:"rgba(232,115,10,.12)", color:BLUE_L, border:BORDER, borderRadius:"999px", padding:"1px 8px", fontSize:"0.72rem", fontWeight:"600" }}>
+                      <span style={{ ...sg.quiet, color:T.label2, borderRadius:999, padding:"2px 10px", fontSize:12, flexShrink:0 }}>
                         {b.recipientCount} sent
                       </span>
                     </div>
-                    <div style={{ color:"#ccc", fontSize:"0.87rem" }}>{b.message}</div>
+                    <div style={{ color:T.label2, fontSize:14, lineHeight:1.45, overflowWrap:"anywhere" }}>{b.message}</div>
                   </div>
                 ))}
               </div>
@@ -2993,40 +2995,40 @@ function CustomersView({ onExit }) {
       const on = tab === key;
       return (
         <button key={key} onClick={() => setTab(key)}
-          style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", textAlign: "left", cursor: "pointer", fontFamily: FONT, fontSize: 13, fontWeight: 600, borderRadius: 10, padding: "9px 11px",
-                   background: on ? "rgba(232,115,10,.13)" : "transparent", border: on ? "1px solid rgba(232,115,10,.42)" : "1px solid transparent",
-                   color: on ? "#FFD6AD" : "rgba(240,242,247,.646)", transition: "background .14s, color .14s" }}>
+          style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", minHeight: 44, flexShrink: 0, textAlign: "left", cursor: "pointer", fontFamily: FONT, fontSize: 13.5, fontWeight: 600, borderRadius: R.sm, padding: "9px 11px",
+                   background: on ? T.accentSoft : "transparent", border: on ? sg.tinted.border : "1px solid transparent",
+                   color: on ? T.accentText : T.label2, transition: "background .14s, color .14s" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: .9 }}>{NAV_ICON[key]}</svg>
           <span style={{ flex: 1 }}>{label}</span>
         </button>
       );
     };
     return (
-      <div style={{ height: "100vh", maxHeight: "100dvh", background: "#000", color: "#F0F2F7", fontFamily: FONT, display: "grid", gridTemplateColumns: "240px minmax(0,1fr)", overflow: "hidden" }}>
-        <aside style={{ background: "rgba(255,255,255,.015)", borderRight: "1px solid rgba(255,255,255,.08)", padding: "22px 13px 16px", display: "flex", flexDirection: "column", gap: 3, overflow: "auto" }}>
+      <div style={{ height: "100vh", maxHeight: "100dvh", background: "transparent", color: T.label, fontFamily: FONT, display: "grid", gridTemplateColumns: "240px minmax(0,1fr)", overflow: "hidden" }}>
+        <aside style={{ background: "rgba(4,6,10,.82)", borderRight: `1px solid ${T.separator}`, padding: "22px 13px 16px", display: "flex", flexDirection: "column", gap: 3, overflow: "auto" }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "0 9px 10px" }}>
             <span style={{ fontSize: 19, fontWeight: 800, fontStyle: "italic", letterSpacing: "-0.6px" }}>marathon</span>
-            <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 5, color: "#FF9A3D" }}>CLUB</span>
+            <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 5, color: T.accentText }}>CLUB</span>
           </div>
-          <button onClick={handleExit} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.08)", color: "rgba(240,242,247,.6)", borderRadius: 10, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: FONT, marginBottom: 8 }}>&larr; Exit</button>
-          <div style={{ fontSize: 9, letterSpacing: ".2em", textTransform: "uppercase", color: "rgba(240,242,247,.616)", padding: "6px 9px", fontWeight: 700 }}>Customers</div>
+          <button onClick={handleExit} style={{ ...sg.quiet, display: "flex", alignItems: "center", gap: 8, minHeight: 44, flexShrink: 0, color: T.label2, borderRadius: R.sm, padding: "9px 12px", fontSize: 13, cursor: "pointer", fontFamily: FONT, marginBottom: 6 }}>&larr; Exit</button>
+          <div style={{ ...sg.groupLabel, fontSize: 11, padding: "6px 9px" }}>Customers</div>
           {NAV.map(navItem)}
           <div style={{ flex: 1 }} />
           <div style={{ display: "flex", gap: 8 }}>
-            <div style={{ flex: 1, background: "rgba(255,255,255,.022)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 11, padding: "9px 10px" }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: "#FFD6AD", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{customerList.length}</div>
-              <div style={{ fontSize: 9.5, color: "rgba(240,242,247,.634)", marginTop: 3, letterSpacing: ".04em", textTransform: "uppercase", fontWeight: 600 }}>Total</div>
+            <div style={{ ...sg.well, flex: 1, padding: "9px 10px" }}>
+              <div style={{ fontSize: 22, fontWeight: 800, color: T.accentText, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{customerList.length}</div>
+              <div style={{ fontSize: 11, color: T.label3, marginTop: 4, letterSpacing: ".04em", textTransform: "uppercase", fontWeight: 600 }}>Total</div>
             </div>
-            <div style={{ flex: 1, background: "rgba(255,255,255,.022)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 11, padding: "9px 10px" }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: "#4ADE80", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{optedInList.length}</div>
-              <div style={{ fontSize: 9.5, color: "rgba(240,242,247,.634)", marginTop: 3, letterSpacing: ".04em", textTransform: "uppercase", fontWeight: 600 }}>Opt-in</div>
+            <div style={{ ...sg.well, flex: 1, padding: "9px 10px" }}>
+              <div style={{ fontSize: 22, fontWeight: 800, color: T.label, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{optedInList.length}</div>
+              <div style={{ fontSize: 11, color: T.label3, marginTop: 4, letterSpacing: ".04em", textTransform: "uppercase", fontWeight: 600 }}>Opt-in</div>
             </div>
           </div>
         </aside>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <div style={{ padding: "20px 32px 16px", borderBottom: "1px solid rgba(255,255,255,.08)", background: "radial-gradient(800px 280px at 15% -60%, rgba(232,115,10,.08), transparent)" }}>
-            <div style={{ fontSize: 23, fontWeight: 800, letterSpacing: "-0.4px" }}>{tab === "insights" ? "Customer Insights" : tab === "list" ? "Customer List" : "Broadcast"}</div>
-            <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.646)", marginTop: 3 }}>{tab === "insights" ? "Who your customers are, how they behave, and who to keep." : tab === "list" ? "Every customer, searchable, with marketing opt-in." : "Message your opted-in customers on WhatsApp."}</div>
+          <div style={{ padding: "20px 32px 16px", borderBottom: `1px solid ${T.separator}`, background: "rgba(4,6,10,.6)" }}>
+            <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px" }}>{tab === "insights" ? "Customer Insights" : tab === "list" ? "Customer List" : "Broadcast"}</div>
+            <div style={{ fontSize: 13, color: T.label2, marginTop: 3 }}>{tab === "insights" ? "Who your customers are, how they behave, and who to keep." : tab === "list" ? "Every customer, searchable, with marketing opt-in." : "Message your opted-in customers on WhatsApp."}</div>
           </div>
           <div style={{ flex: 1, overflow: "auto", padding: "22px 32px 56px" }}>
             <div style={{ maxWidth: 1400, margin: "0 auto" }}>
@@ -3041,23 +3043,23 @@ function CustomersView({ onExit }) {
 
   return (
     <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, maxWidth: isWide ? 1120 : 430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding: isWide ? "34px 24px 10px" : "50px 14px 10px" }}>
-        <div onClick={handleExit} style={{ color:"#FF9A3D", fontSize:13, fontWeight:500, cursor:"pointer" }}>← Exit</div>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, padding: isWide ? "34px 24px 10px" : "50px 14px 10px" }}>
+        <div onClick={handleExit} className="sg-press" style={{ ...sg.quiet, minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", borderRadius:R.pill, padding:"0 14px", fontSize:13, whiteSpace:"nowrap", color:T.label2, cursor:"pointer" }}>← Exit</div>
         <div style={{ display:"flex", alignItems:"center", gap:5 }}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
-          <div style={{ fontSize:13, fontWeight:600, color:"#fff" }}>CUSTOMERS</div>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2" strokeLinecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+          <div style={{ fontSize:14, fontWeight:800, color:T.label, letterSpacing:"0.02em" }}>CUSTOMERS</div>
         </div>
-        <div style={{ fontSize:10, color:"rgba(255,255,255,.628)" }}>{customerList.length} · {optedInList.length} opt-in</div>
+        <div style={{ fontSize:11, color:T.label3, textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{customerList.length} · {optedInList.length} opt-in</div>
       </div>
-      <div style={{ borderBottom:"1px solid rgba(232,115,10,.08)", padding: isWide ? "0 24px" : "0 1.5rem", display:"flex" }}>
+      <div style={{ borderBottom:`1px solid ${T.separator}`, padding: isWide ? "0 24px" : "0 8px", display:"flex" }}>
         {[["insights","Insights"],["list","Customer List"],["broadcast","Broadcast"]].map(([k,l]) => (
-          <button key={k} onClick={() => setTab(k)} style={{ ...(tab===k ? ulTabOn : ulTabOff) }}>
+          <button key={k} onClick={() => setTab(k)} style={{ ...(tab===k ? ulTabOn : ulTabOff), flex:"1 1 auto", minWidth:0, minHeight:44, padding:"10px 6px" }}>
             {l}
           </button>
         ))}
       </div>
 
-      <div style={{ padding: isWide ? "1.5rem 24px" : "1.5rem" }}>
+      <div style={{ padding: isWide ? "1.5rem 24px" : 16 }}>
 
         {content}
       </div>
@@ -3068,35 +3070,35 @@ function CustomersView({ onExit }) {
 
 // ─── CUSTOMER INSIGHTS ────────────────────────────────────────────────────────
 function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt }) {
-  const card = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16, boxShadow: "0 16px 40px -30px rgba(0,0,0,.85)" };
+  const card = { ...sg.card, minWidth: 0 };
   const kpi = (value, label, sub, color) => (
-    <div style={{ ...card, padding: "16px 18px" }}>
-      <div style={{ fontSize: 30, fontWeight: 800, color: color || "#FFD6AD", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      <div style={{ fontSize: 12.5, fontWeight: 700, color: "#fff", marginTop: 8 }}>{label}</div>
-      {sub && <div style={{ fontSize: 11, color: "rgba(240,242,247,.634)", marginTop: 2 }}>{sub}</div>}
+    <div style={{ ...card, padding: "16px" }}>
+      <div style={{ fontSize: 30, fontWeight: 800, color: color || T.label, letterSpacing: "-0.02em", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      <div style={{ fontSize: 13, fontWeight: 700, color: T.label2, marginTop: 8 }}>{label}</div>
+      {sub && <div style={{ fontSize: 12, color: T.label3, marginTop: 2 }}>{sub}</div>}
     </div>
   );
   const rankRow = (i, name, sub, value, onClick) => (
     <button key={i + name} onClick={onClick} disabled={!onClick}
-      style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", textAlign: "left", padding: "10px 14px", background: "transparent", border: "none", borderTop: i > 0 ? "1px solid rgba(255,255,255,.05)" : "none", cursor: onClick ? "pointer" : "default", fontFamily: FONT }}>
-      <span style={{ width: 18, fontSize: 12, fontWeight: 800, color: i < 3 ? "#FFD6AD" : "rgba(240,242,247,.616)", textAlign: "right", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{i + 1}</span>
-      <div style={{ width: 30, height: 30, borderRadius: "50%", background: "rgba(232,115,10,.12)", border: "1px solid rgba(232,115,10,.25)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "#FFD6AD", flexShrink: 0 }}>{(name || "?")[0].toUpperCase()}</div>
+      style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", textAlign: "left", minHeight: 52, padding: "10px 14px", background: "transparent", border: "none", borderTop: i > 0 ? `1px solid ${T.separator}` : "none", cursor: onClick ? "pointer" : "default", fontFamily: FONT }}>
+      <span style={{ width: 18, fontSize: 12, fontWeight: 800, color: i < 3 ? T.accentText : T.label3, textAlign: "right", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{i + 1}</span>
+      <div style={{ width: 30, height: 30, borderRadius: "50%", background: T.accentSoft, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: T.accentPale, flexShrink: 0 }}>{(name || "?")[0].toUpperCase()}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
-        {sub && <div style={{ fontSize: 11, color: "rgba(240,242,247,.628)", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
+        <div style={{ fontSize: 14, fontWeight: 700, color: T.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
+        {sub && <div style={{ fontSize: 12, color: T.label3, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
       </div>
-      <div style={{ fontSize: 14, fontWeight: 800, color: "#fff", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{value}</div>
-      {onClick && <span style={{ color: "rgba(240,242,247,.616)", flexShrink: 0, fontSize: 15 }}>›</span>}
+      <div style={{ fontSize: 15, fontWeight: 800, color: T.label, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{value}</div>
+      {onClick && <span style={{ color: T.label3, flexShrink: 0, fontSize: 17 }}>›</span>}
     </button>
   );
   const board = (title, subtitle, items, render) => (
     <div style={{ ...card, overflow: "hidden" }}>
-      <div style={{ padding: "14px 16px 11px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
-        <div style={{ fontSize: 13.5, fontWeight: 800, color: "#fff" }}>{title}</div>
-        {subtitle && <div style={{ fontSize: 11, color: "rgba(240,242,247,.628)", marginTop: 2 }}>{subtitle}</div>}
+      <div style={{ padding: "14px 16px 12px", borderBottom: `1px solid ${T.separator}` }}>
+        <div style={{ fontSize: 15, fontWeight: 800, color: T.label }}>{title}</div>
+        {subtitle && <div style={{ fontSize: 12, color: T.label3, marginTop: 2 }}>{subtitle}</div>}
       </div>
       <div>
-        {items.length === 0 ? <div style={{ padding: 22, textAlign: "center", color: "rgba(240,242,247,.622)", fontSize: 12.5 }}>Nothing yet in this window.</div> : items.map((it, i) => render(it, i))}
+        {items.length === 0 ? <div style={{ padding: 24, textAlign: "center", color: T.label3, fontSize: 13 }}>Nothing yet in this window.</div> : items.map((it, i) => render(it, i))}
       </div>
     </div>
   );
@@ -3116,13 +3118,13 @@ function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt 
     return (
       <div>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height={150} style={{ display: "block" }}>
-          <defs><linearGradient id="ctGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#E8730A" stopOpacity=".38" /><stop offset="1" stopColor="#E8730A" stopOpacity="0" /></linearGradient></defs>
+          <defs><linearGradient id="ctGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={T.accent} stopOpacity=".38" /><stop offset="1" stopColor={T.accent} stopOpacity="0" /></linearGradient></defs>
           <path d={area} fill="url(#ctGrad)" />
-          <path d={line} fill="none" stroke="#FF9A3D" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-          {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={2.6} fill="#FFD6AD" />)}
+          <path d={line} fill="none" stroke={T.accentText} strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+          {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={2.6} fill={T.accentPale} />)}
         </svg>
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
-          {data.map((d, i) => <div key={i} style={{ flex: 1, textAlign: "center", fontSize: 9.5, color: "rgba(240,242,247,.628)", overflow: "hidden" }}>{data.length <= 12 || i % 3 === 0 ? d.label : ""}</div>)}
+          {data.map((d, i) => <div key={i} style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center", whiteSpace: "nowrap", fontSize: 11, letterSpacing: "-0.04em", color: T.label3 }}>{data.length <= 12 || i % 3 === 0 ? d.label : ""}</div>)}
         </div>
       </div>
     );
@@ -3131,36 +3133,36 @@ function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {/* Period toggle */}
-      <div style={{ display: "inline-flex", background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, padding: 3, alignSelf: "flex-start" }}>
+      <div style={{ ...sg.well, display: "inline-flex", background: T.card, borderRadius: R.pill, padding: 3, alignSelf: "flex-start" }}>
         {[["all", "All time"], ["month", "This month"]].map(([k, l]) => {
           const on = period === k;
-          return <button key={k} onClick={() => setPeriod(k)} style={{ padding: "7px 16px", borderRadius: 10, border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: 700, fontFamily: FONT, background: on ? "rgba(232,115,10,.22)" : "transparent", color: on ? "#F0F2F7" : "rgba(240,242,247,.64)" }}>{l}</button>;
+          return <button key={k} onClick={() => setPeriod(k)} style={{ minHeight: 44, padding: "0 18px", borderRadius: R.pill, border: "none", cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: FONT, background: on ? T.accentSoft : "transparent", color: on ? T.accentText : T.label2 }}>{l}</button>;
         })}
       </div>
 
       {/* KPIs */}
-      <div style={{ display: "grid", gridTemplateColumns: isWide ? "repeat(4,1fr)" : "repeat(2,1fr)", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isWide ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", gap: 12 }}>
         {kpi(stats.total, "Total customers", "all time")}
         {kpi(stats.newInPeriod.length, period === "month" ? "New this month" : "New (all-time)", period === "month" ? "joined this month" : "distinct customers")}
-        {kpi(stats.avgNewPerDay.toFixed(1), "New / day", period === "month" ? "avg this month" : "avg all-time", "#4ADE80")}
-        {kpi(`${repeatPct}%`, "Repeat rate", `${stats.repeat.length} with 2+ orders`, "#FBBF24")}
+        {kpi(stats.avgNewPerDay.toFixed(1), "New / day", period === "month" ? "avg this month" : "avg all-time")}
+        {kpi(`${repeatPct}%`, "Repeat rate", `${stats.repeat.length} with 2+ orders`)}
       </div>
 
       {/* New-customer trend + weekday, side by side on desktop */}
-      <div style={{ display: "grid", gridTemplateColumns: isWide ? "1.55fr 1fr" : "1fr", gap: 16 }}>
-      <div style={{ ...card, padding: "16px 18px 14px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 12 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 800, color: "#fff" }}>New customers over time</div>
-          <div style={{ fontSize: 12, color: "rgba(240,242,247,.64)" }}>{period === "month" ? "this month, by day" : "last 12 months"}</div>
+      <div style={{ display: "grid", gridTemplateColumns: isWide ? "minmax(0,1.55fr) minmax(0,1fr)" : "minmax(0,1fr)", gap: 16 }}>
+      <div style={{ ...card, padding: "16px 16px 14px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "4px 12px", marginBottom: 12 }}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: T.label }}>New customers over time</div>
+          <div style={{ fontSize: 12, color: T.label3 }}>{period === "month" ? "this month, by day" : "last 12 months"}</div>
         </div>
         <TrendChart data={stats.trend} />
       </div>
 
       {/* Busiest weekday */}
-      <div style={{ ...card, padding: "16px 18px 14px" }}>
+      <div style={{ ...card, padding: "16px 16px 14px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 800, color: "#fff" }}>By weekday</div>
-          <div style={{ fontSize: 12, color: "rgba(240,242,247,.64)" }}>Busiest: <b style={{ color: "#FFD6AD" }}>{stats.newInPeriod.length ? DOW[stats.peakDow] : "—"}</b></div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: T.label }}>By weekday</div>
+          <div style={{ fontSize: 12, color: T.label3 }}>Busiest: <b style={{ color: T.accentText }}>{stats.newInPeriod.length ? DOW[stats.peakDow] : "—"}</b></div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 128 }}>
           {stats.dow.map((v, d) => {
@@ -3168,9 +3170,9 @@ function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt 
             const h = v === 0 ? 0 : Math.max(6, v / stats.dowMax * 100);
             return (
               <div key={d} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: peak ? "#FFD6AD" : "rgba(240,242,247,.64)", marginBottom: 4 }}>{v || ""}</div>
-                <div style={{ width: "100%", height: `${h}%`, borderRadius: "6px 6px 0 0", background: peak ? "linear-gradient(180deg,#F58A2A,#E8730A)" : "linear-gradient(180deg,rgba(232,115,10,.5),rgba(232,115,10,.14))", boxShadow: peak ? "0 0 14px rgba(232,115,10,.5)" : "none" }} />
-                <div style={{ fontSize: 10.5, color: peak ? "#FFD6AD" : "rgba(240,242,247,.628)", marginTop: 6, fontWeight: peak ? 700 : 500 }}>{DOW[d]}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: peak ? T.accentText : T.label2, fontVariantNumeric: "tabular-nums", marginBottom: 4 }}>{v || ""}</div>
+                <div style={{ width: "100%", height: `${h}%`, borderRadius: "6px 6px 0 0", background: peak ? `linear-gradient(180deg,${T.accentText},${T.accent})` : `linear-gradient(180deg,${T.accentLine},${T.accentSoft})`, boxShadow: peak ? `0 0 14px ${T.accentGlow}` : "none" }} />
+                <div style={{ fontSize: 11, color: peak ? T.accentText : T.label3, marginTop: 6, fontWeight: peak ? 700 : 500 }}>{DOW[d]}</div>
               </div>
             );
           })}
@@ -3179,7 +3181,7 @@ function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt 
       </div>
 
       {/* Leaderboards */}
-      <div style={{ display: "grid", gridTemplateColumns: isWide ? "1fr 1fr" : "1fr", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isWide ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", gap: 16 }}>
         {board("Most orders", "Top customers — tap to dig in", stats.mostOrders, (c, i) => rankRow(i, c.name, c.phone || "no phone", c[stats.orderKey], () => onDrill(c)))}
         {board("Most returns", "Returns per customer — tap to dig in", stats.mostReturns, (c, i) => rankRow(i, c.name, `${c.all} order${c.all !== 1 ? "s" : ""} · ${Math.round(c.returns / Math.max(1, c.all) * 100)}% returned`, c.returns, () => onDrill(c)))}
         {board("Newest customers", period === "month" ? "Joined this month" : "Most recent first order", stats.newest, (c, i) => rankRow(i, c.name, fmt(c.first), `${c.all}×`, () => onDrill(c)))}
@@ -3194,52 +3196,52 @@ function CustomerDrillModal({ drill, detail, onClose, fmt }) {
   const orders = detail?.orders || [];
   const rets = detail?.rets || [];
   const chip = (label, value) => (
-    <div style={{ flex: 1, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 12, padding: "10px 12px", minWidth: 0 }}>
-      <div style={{ fontSize: 18, fontWeight: 800, color: "#fff", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      <div style={{ fontSize: 10.5, color: "rgba(240,242,247,.634)", marginTop: 4, textTransform: "uppercase", letterSpacing: ".04em", fontWeight: 600 }}>{label}</div>
+    <div style={{ ...sg.well, borderRadius: RADIUS_IN, padding: "10px 12px", minWidth: 0 }}>
+      <div style={{ fontSize: 17, fontWeight: 800, color: T.label, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      <div style={{ fontSize: 11, color: T.label3, marginTop: 4, textTransform: "uppercase", letterSpacing: ".04em", fontWeight: 600 }}>{label}</div>
     </div>
   );
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)", backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, maxHeight: "84vh", overflow: "auto", background: "#0A0C10", border: "1px solid rgba(255,255,255,.12)", borderRadius: 20, boxShadow: "0 40px 100px -30px rgba(0,0,0,.9)", fontFamily: FONT }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 13, padding: "18px 18px 14px", borderBottom: "1px solid rgba(255,255,255,.07)", position: "sticky", top: 0, background: "#0A0C10", zIndex: 1 }}>
-          <div style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(232,115,10,.14)", border: "1px solid rgba(232,115,10,.3)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 800, color: "#FFD6AD", flexShrink: 0 }}>{(drill.name || "?")[0].toUpperCase()}</div>
+    <div onClick={onClose} className="sg-scrim" style={{ position: "fixed", inset: 0, zIndex: 200, background: T.scrim, backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} className="sg-dialog" style={{ width: "100%", maxWidth: 560, maxHeight: "84vh", overflow: "auto", background: T.elev1, border: BORDER, borderRadius: RADIUS, boxShadow: SHADOW.float, fontFamily: FONT }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 13, padding: "16px 16px 12px", borderBottom: `1px solid ${T.separator}`, position: "sticky", top: 0, background: T.elev1, zIndex: 1 }}>
+          <div style={{ width: 44, height: 44, borderRadius: "50%", background: T.accentSoft, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 800, color: T.accentPale, flexShrink: 0 }}>{(drill.name || "?")[0].toUpperCase()}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 800, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{drill.name || "Unknown"}</div>
-            <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.64)" }}>{drill.phone || "No phone on file"}</div>
+            <div style={{ fontSize: 17, fontWeight: 800, color: T.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{drill.name || "Unknown"}</div>
+            <div style={{ fontSize: 13, color: T.label3, fontVariantNumeric: "tabular-nums" }}>{drill.phone || "No phone on file"}</div>
           </div>
-          <button onClick={onClose} style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.12)", color: "rgba(240,242,247,.7)", borderRadius: 9, width: 30, height: 30, cursor: "pointer", fontSize: 16, lineHeight: 1, fontFamily: FONT }}>×</button>
+          <button onClick={onClose} style={{ ...sg.quiet, color: T.label2, borderRadius: R.pill, width: 44, height: 44, padding: 0, flexShrink: 0, cursor: "pointer", fontSize: 20, lineHeight: 1, fontFamily: FONT }}>×</button>
         </div>
         <div style={{ padding: 16 }}>
-          <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(112px,1fr))", gap: 8, marginBottom: 16 }}>
             {chip("Orders", orders.length)}
             {chip("Returns", rets.length)}
             {chip("First", orders.length ? fmt(orders[orders.length - 1].timestamp) : "—")}
             {chip("Last", orders.length ? fmt(orders[0].timestamp) : "—")}
           </div>
-          <div style={{ fontSize: 11, color: "rgba(240,242,247,.628)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", margin: "4px 0 8px" }}>Orders</div>
-          {orders.length === 0 ? <div style={{ color: "rgba(240,242,247,.622)", fontSize: 12.5, padding: "8px 0" }}>No orders on record.</div> : (
+          <div style={{ ...sg.groupLabel, margin: "4px 0 8px" }}>Orders</div>
+          {orders.length === 0 ? <div style={{ color: T.label3, fontSize: 13, padding: "8px 0" }}>No orders on record.</div> : (
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
               {orders.slice(0, 40).map((o, i) => (
-                <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 11, padding: "9px 12px" }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 800, color: "#FFD6AD", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>#{o.orderNumber || "—"}</span>
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: T.fill2, border: `1px solid ${T.separator}`, borderRadius: R.sm, padding: "10px 12px" }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: T.accentText, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>#{o.orderNumber || "—"}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12.5, fontWeight: 600, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.productName}{o.size ? ` · Sz ${o.size}` : ""}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: T.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.productName}{o.size ? ` · Sz ${o.size}` : ""}</div>
                   </div>
-                  <span style={{ fontSize: 11, color: "rgba(240,242,247,.628)", flexShrink: 0 }}>{new Date(o.timestamp).toLocaleDateString([], { day: "numeric", month: "short" })}</span>
+                  <span style={{ fontSize: 11, color: T.label3, flexShrink: 0 }}>{new Date(o.timestamp).toLocaleDateString([], { day: "numeric", month: "short" })}</span>
                 </div>
               ))}
             </div>
           )}
           {rets.length > 0 && (
             <>
-              <div style={{ fontSize: 11, color: "rgba(248,113,113,.7)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", margin: "16px 0 8px" }}>Returns</div>
+              <div style={{ ...sg.groupLabel, color: T.redText, margin: "16px 0 8px" }}>Returns</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
                 {rets.slice(0, 20).map((r, i) => (
-                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(248,113,113,.07)", border: "1px solid rgba(248,113,113,.2)", borderRadius: 11, padding: "9px 12px" }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 800, color: "#F87171", flexShrink: 0 }}>#{r.orderNumber || "—"}</span>
-                    <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.productName}{r.size ? ` · Sz ${r.size}` : ""}</div>
-                    <span style={{ fontSize: 11, color: "rgba(240,242,247,.628)", flexShrink: 0 }}>{r.timestamp ? new Date(r.timestamp).toLocaleDateString([], { day: "numeric", month: "short" }) : ""}</span>
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, background: T.redSoft, border: "1px solid rgba(255,69,58,.3)", borderRadius: R.sm, padding: "10px 12px" }}>
+                    <span style={{ fontSize: 13, fontWeight: 800, color: T.redText, flexShrink: 0 }}>#{r.orderNumber || "—"}</span>
+                    <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: T.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.productName}{r.size ? ` · Sz ${r.size}` : ""}</div>
+                    <span style={{ fontSize: 11, color: T.label3, flexShrink: 0 }}>{r.timestamp ? new Date(r.timestamp).toLocaleDateString([], { day: "numeric", month: "short" }) : ""}</span>
                   </div>
                 ))}
               </div>
@@ -17754,7 +17756,7 @@ function ClothingSoldSections({ items, sectionOf, renderItem, emptyMessage }) {
     .sort((a, b) => orderIdx(a[0]) - orderIdx(b[0]) || a[0].localeCompare(b[0]));
 
   if (!sections.length) {
-    return <div style={{ textAlign:"center", color:"#A7AFBD", padding:"3rem 1rem", fontSize:"0.95rem" }}><EmptyListText>{emptyMessage || "Nothing to show."}</EmptyListText></div>;
+    return <div style={{ textAlign:"center", color:T.label2, padding:"3rem 1rem", ...TYPE.body }}><EmptyListText>{emptyMessage || "Nothing to show."}</EmptyListText></div>;
   }
 
   return (
@@ -17765,11 +17767,11 @@ function ClothingSoldSections({ items, sectionOf, renderItem, emptyMessage }) {
           <div key={label}>
             {/* Non-collapsible type header — a labelled divider, always open. */}
             <div style={{ display:"flex", alignItems:"center", gap:8, margin:"0 2px 10px" }}>
-              <div style={{ fontSize:11, fontWeight:800, color:"#FF9A3D", letterSpacing:"1px", textTransform:"uppercase" }}>{label}</div>
-              <div style={{ background:"rgba(232,115,10,.12)", color:"#FF9A3D", border:"1px solid rgba(232,115,10,.3)", borderRadius:999, padding:"1px 8px", fontSize:10, fontWeight:700 }}>
+              <div style={{ ...sg.groupLabel, color:T.label2, minWidth:0, overflowWrap:"anywhere" }}>{label}</div>
+              <div style={{ ...sg.quiet, color:T.label2, borderRadius:999, padding:"1px 8px", fontSize:11, flexShrink:0, fontVariantNumeric:"tabular-nums" }}>
                 {list.length}{units !== list.length ? ` · ${units}u` : ""}
               </div>
-              <div style={{ height:1, flex:1, background:"rgba(232,115,10,.12)" }} />
+              <div style={{ height:1, flex:1, background:T.separator }} />
             </div>
             <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
               {list.map((item, i) => <div key={item.key || i}>{renderItem(item)}</div>)}
@@ -17847,29 +17849,29 @@ function ClothingRefillSheet({ group, fromLoc, fromLabel, availAt, storeQtyAt, a
   };
 
   return (
-    <div style={{ marginTop:10, background:"rgba(232,115,10,.05)", border:"1px solid rgba(232,115,10,.25)", borderRadius:12, padding:12 }}>
-      <div style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,.628)", letterSpacing:".6px", marginBottom:8 }}>PULL FROM <span style={{ color:BLUE_L }}>{fromLabel}</span></div>
+    <div style={{ ...sg.well, borderRadius:RADIUS_IN, marginTop:10, padding:12 }}>
+      <div style={{ fontSize:11, fontWeight:700, color:T.label3, letterSpacing:".6px", marginBottom:8 }}>PULL FROM <span style={{ color:T.accentText }}>{fromLabel}</span></div>
       <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
         {outSizes.map(s => {
           const avail = availAt(s.size);
           const q = qtys[s.size] || 0;
           return (
             <div key={s.size} style={{ display:"flex", alignItems:"center", gap:10 }}>
-              <div style={{ minWidth:56 }}><span style={{ fontSize:13, fontWeight:700, color:"#fff" }}>Size <SizeTag size={s.size} item={group} /></span></div>
-              <div style={{ fontSize:11, color: avail > 0 ? "rgba(255,255,255,.634)" : "#F5A623", flex:1 }}>
+              <div style={{ minWidth:56 }}><span style={{ fontSize:14, fontWeight:700, color:T.label }}>Size <SizeTag size={s.size} item={group} /></span></div>
+              <div style={{ fontSize:12, color: avail > 0 ? T.label3 : T.amberText, flex:1, minWidth:0 }}>
                 need {s.outstanding}{s.refilled > 0 ? ` · ${s.refilled} done` : ""} · {avail} at {fromLabel}
               </div>
               {avail > 0 ? (
-                <div style={{ display:"flex", alignItems:"center", gap:0, border:"1px solid rgba(232,115,10,.3)", borderRadius:8, overflow:"hidden" }}>
-                  <button onClick={() => setQ(s.size, q - 1, avail)} disabled={q <= 0} style={{ width:28, height:30, border:"none", background:"rgba(255,255,255,.04)", color:"#fff", cursor: q<=0?"default":"pointer", fontSize:16 }}>−</button>
+                <div style={{ display:"flex", alignItems:"center", gap:0, border:`1px solid ${T.separator}`, borderRadius:R.sm, overflow:"hidden", flexShrink:0 }}>
+                  <button onClick={() => setQ(s.size, q - 1, avail)} disabled={q <= 0} style={{ fontFamily:"inherit", width:36, height:44, border:"none", background:T.fill2, color:T.label, cursor: q<=0?"default":"pointer", fontSize:18 }}>−</button>
                   <input value={q} onChange={e => setQ(s.size, e.target.value, avail)} inputMode="numeric"
-                         style={{ width:34, height:30, textAlign:"center", border:"none", background:"rgba(0,0,0,.3)", color: q>avail?"#F87171":"#fff", fontSize:13, fontWeight:700, outline:"none" }} />
-                  <button onClick={() => setQ(s.size, q + 1, avail)} disabled={q >= avail} style={{ width:28, height:30, border:"none", background:"rgba(255,255,255,.04)", color:"#fff", cursor: q>=avail?"default":"pointer", fontSize:16 }}>+</button>
+                         style={{ fontFamily:"inherit", width:40, height:44, textAlign:"center", border:"none", background:"rgba(0,0,0,.3)", color: q>avail?T.redText:T.label, fontSize:15, fontWeight:700, outline:"none" }} />
+                  <button onClick={() => setQ(s.size, q + 1, avail)} disabled={q >= avail} style={{ fontFamily:"inherit", width:36, height:44, border:"none", background:T.fill2, color:T.label, cursor: q>=avail?"default":"pointer", fontSize:18 }}>+</button>
                 </div>
               ) : (
                 <button onClick={() => onMarkOut(group.store, group.productId, s.size)}
                         title={`${fromLabel} has none — flag this size out at ${fromLabel}`}
-                        style={{ padding:"6px 11px", borderRadius:8, border:"1px solid rgba(245,166,35,.45)", background:"rgba(245,166,35,.1)", color:"#F5A623", fontWeight:700, fontSize:11, cursor:"pointer" }}>
+                        style={{ fontFamily:"inherit", ...sg.warn, minHeight:44, flexShrink:0, padding:"6px 12px", borderRadius:R.sm, fontSize:12, cursor:"pointer" }}>
                   Out here
                 </button>
               )}
@@ -17877,11 +17879,11 @@ function ClothingRefillSheet({ group, fromLoc, fromLabel, availAt, storeQtyAt, a
           );
         })}
       </div>
-      {msg && <div style={{ marginTop:10, fontSize:11, color:"#F59E0B", fontWeight:600 }}>{msg}</div>}
+      {msg && <div style={{ marginTop:10, fontSize:12, color:T.amberText, fontWeight:600, overflowWrap:"anywhere" }}>{msg}</div>}
       <div style={{ display:"flex", gap:8, marginTop:12 }}>
-        <button onClick={onClose} style={{ padding:"9px 12px", borderRadius:10, border:"1px solid rgba(255,255,255,.12)", background:"rgba(255,255,255,.04)", color:"rgba(255,255,255,.7)", fontWeight:600, fontSize:12, cursor:"pointer" }}>Cancel</button>
+        <button onClick={onClose} style={{ fontFamily:"inherit", ...sg.quiet, minHeight:44, padding:"9px 14px", borderRadius:R.sm, color:T.label2, fontSize:13, cursor:"pointer" }}>Cancel</button>
         <button onClick={confirm} disabled={busy || movingTotal <= 0}
-                style={{ flex:1, padding:"9px 12px", borderRadius:10, border:"1px solid rgba(74,222,128,.5)", background: movingTotal>0?"rgba(74,222,128,.15)":"rgba(255,255,255,.03)", color: movingTotal>0?"#4ADE80":"rgba(255,255,255,.622)", fontWeight:700, fontSize:13, cursor: (busy||movingTotal<=0)?"default":"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
+                style={{ fontFamily:"inherit", ...(movingTotal>0 ? sg.primary : sg.quiet), color: movingTotal>0?T.accentInk:T.label3, fontWeight:700, flex:1, minWidth:0, minHeight:44, padding:"9px 12px", borderRadius:R.sm, fontSize:13, cursor: (busy||movingTotal<=0)?"default":"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           {busy ? "Transferring…" : `Transfer ${movingTotal} → ${SHOP_LABELS[group.store] || group.store}`}
         </button>
@@ -17898,7 +17900,7 @@ function ClothingRefillSheet({ group, fromLoc, fromLabel, availAt, storeQtyAt, a
 function ClothingSoldCard({ group, showStore, onViewPhoto, allCells, registry, actorRole, canTransfer, refillFrom, onMarkOut, onClearOut, onRefilled }) {
   const [openSheet, setOpenSheet] = useState(false);
   const done = group.done;
-  const accent = done ? "rgba(74,222,128,.5)" : "rgba(232,115,10,.6)";
+  const accent = done ? "rgba(48,209,88,.45)" : T.cardRim;
   const hasPhotos = onViewPhoto && Array.isArray(group.photos) && group.photos.length > 0;
   // Availability of THIS product at the tab-wide picked hub, per size.
   const hubCells = (refillFrom && allCells && allCells[refillFrom] && allCells[refillFrom][group.productId]) || {};
@@ -17912,25 +17914,25 @@ function ClothingSoldCard({ group, showStore, onViewPhoto, allCells, registry, a
     <div style={{
       background:CARD, border:`1px solid ${accent}`,
       borderLeft: done ? `3px solid ${accent}` : `1px solid ${accent}`,
-      borderRadius:14, padding:14,
+      borderRadius:RADIUS, padding:14,
       opacity: done ? 0.9 : 1,
-      boxShadow: done ? "none" : "0 0 10px rgba(232,115,10,.15)",
+      boxShadow: done ? "none" : SHADOW.card,
     }}>
       <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:10 }}>
         <div onClick={hasPhotos ? () => onViewPhoto(group.photos) : undefined}
              title={hasPhotos ? "Tap to enlarge" : undefined}
-             style={{ position:"relative", flexShrink:0, cursor: hasPhotos ? "zoom-in" : "default", borderRadius:10 }}>
-          <ProductPhoto productId={group.productId} url={group.photoUrl} photo={group.photo} size={48} radius={10}/>
+             style={{ position:"relative", flexShrink:0, cursor: hasPhotos ? "zoom-in" : "default", borderRadius:RADIUS_IN }}>
+          <ProductPhoto productId={group.productId} url={group.photoUrl} photo={group.photo} size={48} radius={14}/>
           {hasPhotos && (
-            <div style={{ position:"absolute", right:-3, bottom:-3, width:16, height:16, borderRadius:"50%", background:"rgba(4,6,10,.95)", border:"1px solid rgba(232,115,10,.5)", display:"flex", alignItems:"center", justifyContent:"center" }}>
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>
+            <div style={{ position:"absolute", right:-3, bottom:-3, width:16, height:16, borderRadius:"50%", background:"rgba(4,6,10,.95)", border:`1px solid ${T.accentLine}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>
             </div>
           )}
         </div>
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>{group.productName}</div>
-          <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:3, color:"rgba(255,255,255,.634)", fontSize:11 }}>
-            {showStore && <><span style={{ color:BLUE_L, fontWeight:600 }}>{SHOP_LABELS[group.store] || group.store}</span><span style={{ opacity:.4 }}>·</span></>}
+          <div style={{ fontWeight:700, color:T.label, fontSize:15, overflowWrap:"anywhere" }}>{group.productName}</div>
+          <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:4, flexWrap:"wrap", color:T.label3, fontSize:12 }}>
+            {showStore && <><span style={{ color:T.accentText, fontWeight:600 }}>{SHOP_LABELS[group.store] || group.store}</span><span style={{ opacity:.4 }}>·</span></>}
             {showStore ? (
               <span>{relativeTimeFromIso(group.ts)}</span>
             ) : (() => {
@@ -17939,18 +17941,18 @@ function ClothingSoldCard({ group, showStore, onViewPhoto, allCells, registry, a
               return (
                 <span style={{
                   display:"inline-flex", alignItems:"center", padding:"1px 8px", borderRadius:999,
-                  fontSize:10, fontWeight:700, letterSpacing:".3px", textTransform:"uppercase",
-                  color: fresh ? "#D3D8E2" : "#F5A623",
-                  background: fresh ? "rgba(211,216,226,.12)" : "rgba(245,166,35,.1)",
-                  border: `1px solid ${fresh ? "rgba(211,216,226,.4)" : "rgba(245,166,35,.4)"}`,
+                  fontSize:11, fontWeight:700, letterSpacing:".3px", textTransform:"uppercase",
+                  color: fresh ? T.info : T.amberText,
+                  background: fresh ? "rgba(211,216,226,.12)" : T.amberSoft,
+                  border: `1px solid ${fresh ? "rgba(211,216,226,.4)" : "rgba(251,191,36,.45)"}`,
                 }}>{label}</span>
               );
             })()}
           </div>
         </div>
         <div style={{ textAlign:"center", flexShrink:0 }}>
-          <div style={{ fontWeight:800, fontSize:22, color: done ? "#4ADE80" : "#FF9A3D", lineHeight:1 }}>{done ? "✓" : group.total}</div>
-          <div style={{ fontSize:9, color:"rgba(255,255,255,.628)", fontWeight:700, letterSpacing:".5px" }}>{done ? "DONE" : "TO REFILL"}</div>
+          <div style={{ fontWeight:800, fontSize:24, color: done ? T.greenText : T.accentText, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{done ? "✓" : group.total}</div>
+          <div style={{ fontSize:11, color:T.label3, fontWeight:700, letterSpacing:".5px", marginTop:2 }}>{done ? "DONE" : "TO REFILL"}</div>
         </div>
       </div>
 
@@ -17958,16 +17960,16 @@ function ClothingSoldCard({ group, showStore, onViewPhoto, allCells, registry, a
       <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginBottom: done ? 0 : 10 }}>
         {group.sizes.map(s => {
           const zero = s.outstanding === 0;
-          const border = s.outHub ? "rgba(245,166,35,.4)" : zero ? "rgba(74,222,128,.4)" : "rgba(211,216,226,.25)";
-          const bg = s.outHub ? "rgba(245,166,35,.08)" : zero ? "rgba(74,222,128,.08)" : "rgba(211,216,226,.08)";
+          const border = s.outHub ? "rgba(251,191,36,.45)" : zero ? "rgba(48,209,88,.45)" : T.separator;
+          const bg = s.outHub ? T.amberSoft : zero ? T.greenSoft : T.fill2;
           return (
             <div key={s.size} title={`sold ${s.sold} · refilled ${s.refilled}${s.outHub ? ` · out at ${labelFor(s.outHub, registry)}` : ""}${refillFrom ? ` · ${availAt(s.size)} at ${hubLabel}` : ""}`}
-                 style={{ display:"inline-flex", alignItems:"center", gap:5, background:bg, border:`1px solid ${border}`, borderRadius:8, padding:"4px 8px", opacity: zero ? 0.75 : 1 }}>
-              <span style={{ fontSize:12, fontWeight:700, color:"#fff" }}><SizeTag size={s.size} item={group} /></span>
+                 style={{ display:"inline-flex", alignItems:"center", gap:5, background:bg, border:`1px solid ${border}`, borderRadius:R.sm, padding:"6px 10px", opacity: zero ? 0.75 : 1 }}>
+              <span style={{ fontSize:13, fontWeight:700, color:T.label }}><SizeTag size={s.size} item={group} /></span>
               {zero
-                ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-                : <span style={{ fontSize:11, color:BLUE_L, fontWeight:700 }}>×{s.outstanding}{s.refilled > 0 ? <span style={{ color:"rgba(255,255,255,.622)" }}> /{s.sold}</span> : null}</span>}
-              {s.outHub && !zero && <span style={{ fontSize:9, color:"#F5A623", fontWeight:800, letterSpacing:".3px" }}>OUT</span>}
+                ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={T.greenText} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                : <span style={{ fontSize:12, color:T.accentText, fontWeight:700 }}>×{s.outstanding}{s.refilled > 0 ? <span style={{ color:T.label3 }}> /{s.sold}</span> : null}</span>}
+              {s.outHub && !zero && <span style={{ fontSize:11, color:T.amberText, fontWeight:800, letterSpacing:".3px" }}>OUT</span>}
             </div>
           );
         })}
@@ -17976,16 +17978,16 @@ function ClothingSoldCard({ group, showStore, onViewPhoto, allCells, registry, a
       {!done && !openSheet && (
         <div style={{ display:"flex", gap:8 }}>
           {!canTransfer ? (
-            <div style={{ flex:1, padding:"10px 12px", borderRadius:10, border:"1px dashed rgba(255,255,255,.15)", color:"rgba(255,255,255,.628)", fontSize:11.5, textAlign:"center" }}>
+            <div style={{ flex:1, padding:"12px", borderRadius:RADIUS_IN, border:`1px dashed ${T.cardRim}`, color:T.label3, fontSize:12, textAlign:"center" }}>
               Refill needs stock permission — ask an admin for a stock role.
             </div>
           ) : !refillFrom ? (
-            <div style={{ flex:1, padding:"10px 12px", borderRadius:10, border:"1px dashed rgba(245,166,35,.35)", color:"#F5A623", fontSize:11.5, textAlign:"center" }}>
+            <div style={{ flex:1, padding:"12px", borderRadius:RADIUS_IN, border:"1px dashed rgba(251,191,36,.45)", color:T.amberText, fontSize:12, textAlign:"center" }}>
               Pick a “Refill from” hub above to transfer.
             </div>
           ) : (
             <button onClick={() => setOpenSheet(true)}
-                    style={{ flex:1, padding:"11px 12px", borderRadius:10, border:"1px solid rgba(74,222,128,.5)", background:"rgba(74,222,128,.12)", color:"#4ADE80", cursor:"pointer", fontWeight:700, fontSize:13, display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
+                    style={{ fontFamily:"inherit", ...sg.tinted, flex:1, minHeight:44, padding:"11px 12px", borderRadius:RADIUS_IN, cursor:"pointer", fontSize:14, display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
               Refill from {hubLabel}
             </button>
@@ -18001,11 +18003,11 @@ function ClothingSoldCard({ group, showStore, onViewPhoto, allCells, registry, a
       {/* Out-flagged sizes — a tag naming the hub, tap to clear (pending or done). */}
       {group.sizes.some(s => s.outHub) && (
         <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:10, alignItems:"center" }}>
-          <span style={{ fontSize:10, color:"#F5A623", fontWeight:800, letterSpacing:".4px" }}>OUT:</span>
+          <span style={{ fontSize:11, color:T.amberText, fontWeight:800, letterSpacing:".4px" }}>OUT:</span>
           {group.sizes.filter(s => s.outHub).map(s => (
             <button key={s.size} onClick={() => onClearOut(group.store, group.productId, s.size)}
                     title={`Out at ${labelFor(s.outHub, registry)} — tap to clear`}
-                    style={{ display:"inline-flex", alignItems:"center", gap:4, padding:"3px 8px", borderRadius:999, border:"1px solid rgba(245,166,35,.4)", background:"rgba(245,166,35,.08)", color:"#F5A623", fontSize:10.5, fontWeight:700, cursor:"pointer" }}>
+                    style={{ fontFamily:"inherit", display:"inline-flex", alignItems:"center", gap:4, minHeight:44, padding:"3px 14px", borderRadius:999, border:"1px solid rgba(251,191,36,.45)", background:T.amberSoft, color:T.amberText, fontSize:12, fontWeight:700, cursor:"pointer" }}>
               <SizeTag size={s.size} item={group} /> @{labelFor(s.outHub, registry)} ✕
             </button>
           ))}
@@ -18046,14 +18048,14 @@ function ClothingSoldScopePanel({ events, isBacklog, onViewPhoto, allCells, regi
   const cardProps = { showStore: isBacklog, onViewPhoto, allCells, registry, actorRole, canTransfer, refillFrom, onMarkOut, onClearOut, onRefilled };
 
   if (!pending.length && !completed.length) return (
-    <div style={{ textAlign:"center", color:"#A7AFBD", padding:"4rem 1rem" }}>
+    <div style={{ ...sg.card, textAlign:"center", color:T.label2, padding:"48px 20px" }}>
       <ProductIcon size={32} opacity={0.5}/>
       <div style={{ fontSize:"1rem", marginTop:"0.75rem" }}>
         {hiddenByHub > 0
           ? `${labelFor(refillFrom, registry)} can't fill anything here — ${hiddenByHub} item${hiddenByHub !== 1 ? "s" : ""} need a different hub.`
           : isBacklog ? "No older clothing sales pending." : "No clothing sold here today or yesterday."}
       </div>
-      <div style={{ fontSize:"0.85rem", color:"#333", marginTop:"0.5rem" }}>
+      <div style={{ fontSize:13, color:T.label3, marginTop:8 }}>
         {hiddenByHub > 0 ? "Switch the “Refill from” hub above." : "Clothing sold at the till appears here for restocking."}
       </div>
     </div>
@@ -18064,11 +18066,11 @@ function ClothingSoldScopePanel({ events, isBacklog, onViewPhoto, allCells, regi
   return (
     <div>
       {/* Summary headline — pending units across pending products */}
-      <div style={{ background:"rgba(4,6,10,1)", border:"1px solid rgba(232,115,10,.6)", borderRadius:14, padding:"14px 16px", marginBottom:14, display:"flex", alignItems:"center", gap:14, boxShadow:"0 0 16px rgba(232,115,10,.2)" }}>
-        <div style={{ fontWeight:800, fontSize:36, color:"#FF9A3D", lineHeight:1, letterSpacing:"-1px" }}>{pendingUnits}</div>
+      <div style={{ ...sg.card, padding:"14px 16px", marginBottom:14, display:"flex", alignItems:"center", gap:16 }}>
+        <div style={{ fontWeight:800, fontSize:36, color:T.accentText, lineHeight:1, letterSpacing:"-1px", fontVariantNumeric:"tabular-nums" }}>{pendingUnits}</div>
         <div style={{ flex:1 }}>
-          <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Units to refill</div>
-          <div style={{ color:"rgba(255,255,255,.64)", fontSize:11, marginTop:3, lineHeight:1.4 }}>
+          <div style={{ fontWeight:700, color:T.label, fontSize:15 }}>Units to refill</div>
+          <div style={{ color:T.label3, fontSize:12, marginTop:3, lineHeight:1.4 }}>
             {pending.length} product{pending.length !== 1 ? "s" : ""} {refillFrom ? `fillable from ${labelFor(refillFrom, registry)}` : "pending"}{completed.length ? ` · ${completed.length} refilled` : ""}{hiddenByHub > 0 ? ` · ${hiddenByHub} on other hubs` : ""}
           </div>
         </div>
@@ -18079,14 +18081,14 @@ function ClothingSoldScopePanel({ events, isBacklog, onViewPhoto, allCells, regi
       )}
 
       {pending.length === 0 && completed.length > 0 && !showCompleted && (
-        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(74,222,128,.4)", borderRadius:16, padding:"22px 18px", textAlign:"center", boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ filter:"drop-shadow(0 0 6px rgba(74,222,128,.35))" }}>
+        <div style={{ ...sg.card, border:"1px solid rgba(48,209,88,.45)", padding:"22px 18px", textAlign:"center" }}>
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke={T.green} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ filter:"drop-shadow(0 0 6px rgba(48,209,88,.35))" }}>
             <circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/>
           </svg>
-          <div style={{ color:"#fff", fontSize:14, fontWeight:700, marginTop:10 }}>All caught up</div>
-          <div style={{ color:"rgba(255,255,255,.646)", fontSize:12, marginTop:4 }}>{completed.length} product{completed.length !== 1 ? "s" : ""} refilled.</div>
+          <div style={{ color:T.label, fontSize:16, fontWeight:700, marginTop:10 }}>All caught up</div>
+          <div style={{ color:T.label3, fontSize:13, marginTop:4 }}>{completed.length} product{completed.length !== 1 ? "s" : ""} refilled.</div>
           <button onClick={() => setShowCompleted(true)}
-                  style={{ marginTop:14, padding:"8px 16px", borderRadius:10, border:"1px solid rgba(232,115,10,.5)", background:"rgba(232,115,10,.12)", color:BLUE_L, fontWeight:600, fontSize:12, cursor:"pointer" }}>
+                  style={{ fontFamily:"inherit", ...sg.tinted, marginTop:14, minHeight:44, padding:"8px 18px", borderRadius:999, fontSize:13, cursor:"pointer" }}>
             Show Refilled
           </button>
         </div>
@@ -18103,9 +18105,9 @@ function ClothingSoldScopePanel({ events, isBacklog, onViewPhoto, allCells, regi
       {showCompleted && completed.length > 0 && (
         <>
           <div style={{ marginTop:18, marginBottom:10, display:"flex", alignItems:"center", gap:8 }}>
-            <div style={{ height:1, flex:1, background:"rgba(255,255,255,.06)" }} />
-            <div style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,.628)", letterSpacing:"1.2px" }}>REFILLED</div>
-            <div style={{ height:1, flex:1, background:"rgba(255,255,255,.06)" }} />
+            <div style={{ height:1, flex:1, background:T.separator }} />
+            <div style={{ fontSize:11, fontWeight:700, color:T.label3, letterSpacing:"1.2px" }}>REFILLED</div>
+            <div style={{ height:1, flex:1, background:T.separator }} />
           </div>
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
             {completed.map(g => <ClothingSoldCard key={g.key} group={g} {...cardProps} />)}
@@ -18272,7 +18274,7 @@ function ClothingSoldView({ products }) {
   const resetWindow    = () => { setBacklogWindow({ from: defaultFrom, to: dayBeforeYest }); setSearch(""); };
   const isDefaultWindow = backlogWindow.from === defaultFrom && backlogWindow.to === dayBeforeYest;
 
-  const dateInput = { padding:"7px 9px", borderRadius:10, border:"1px solid rgba(232,115,10,.25)", background:"rgba(255,255,255,.03)", color:"#fff", fontSize:12, colorScheme:"dark", outline:"none" };
+  const dateInput = { ...sg.field, minHeight:44, boxSizing:"border-box", minWidth:0, padding:"7px 10px", fontSize:13, colorScheme:"dark", outline:"none" };
   const isBacklog = scope === "backlog";
   const backlogTotal = (eventsByScope.backlog || []).length;
   const panelEvents = isBacklog ? backlogEvents : (eventsByScope[scope] || []);
@@ -18287,22 +18289,22 @@ function ClothingSoldView({ products }) {
           const badge = pendingUnits(eventsByScope[key] || []);
           return (
             <button key={key} onClick={() => setScope(key)}
-                    style={{
+                    style={{ fontFamily:"inherit", 
                       flex:"1 0 auto",
-                      padding:"10px 12px",
-                      borderRadius:14,
-                      border: active ? "1px solid rgba(232,115,10,.6)" : "1px solid rgba(255,255,255,.08)",
-                      background: active ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.02)",
-                      color: active ? BLUE_L : (backlog ? "rgba(255,255,255,.628)" : "rgba(255,255,255,.646)"),
+                      minHeight:44, padding:"10px 12px",
+                      borderRadius:RADIUS_IN,
+                      border: active ? sg.tinted.border : sg.quiet.border,
+                      background: active ? T.accentSoft : T.fill2,
+                      color: active ? T.accentText : (backlog ? T.label3 : T.label2),
                       fontWeight:700, fontSize:13, cursor:"pointer",
                       display:"flex", alignItems:"center", justifyContent:"center", gap:8, whiteSpace:"nowrap",
-                      boxShadow: active ? "0 0 12px rgba(232,115,10,.18)" : "none",
+                      boxShadow: "none",
                       transition:"background 120ms ease, border-color 120ms ease",
                     }}>
               <span>{label}</span>
               <span style={{
-                background: active ? "rgba(232,115,10,.25)" : "rgba(255,255,255,.06)",
-                color: active ? "#fff" : "rgba(255,255,255,.64)",
+                background: active ? T.accentSoft : T.fill,
+                color: active ? T.label : T.label2,
                 borderRadius:999, padding:"1px 8px", fontSize:11, fontWeight:700, minWidth:22, textAlign:"center",
               }}>{badge}</span>
             </button>
@@ -18314,21 +18316,21 @@ function ClothingSoldView({ products }) {
           card. Required (no default); until it's picked, cards can't transfer. */}
       {canTransfer && (
         <div style={{ marginBottom:12 }}>
-          <div style={{ fontSize:10, fontWeight:800, color:"rgba(255,255,255,.628)", letterSpacing:".6px", textTransform:"uppercase", marginBottom:6 }}>Refill from</div>
-          <div style={{ display:"flex", gap:7, flexWrap:"wrap" }}>
+          <div style={{ ...sg.groupLabel, marginBottom:8 }}>Refill from</div>
+          <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
             {refillSourceOpts.map(o => {
               const on = refillFrom === o.id;
               return (
                 <button key={o.id} onClick={() => setRefillFrom(o.id)}
-                        style={{ padding:"7px 12px", borderRadius:999, cursor:"pointer", fontSize:12, fontWeight:700,
-                                 border: on ? "1px solid #E8730A" : "1px solid rgba(232,115,10,.22)",
-                                 background: on ? "rgba(232,115,10,.2)" : "rgba(255,255,255,.03)", color: on ? "#fff" : "rgba(255,255,255,.646)" }}>
+                        style={{ fontFamily:"inherit", minHeight:44, padding:"7px 16px", borderRadius:999, cursor:"pointer", fontSize:13, fontWeight:700,
+                                 border: on ? sg.tinted.border : sg.quiet.border,
+                                 background: on ? T.accentSoft : T.fill2, color: on ? T.accentText : T.label2 }}>
                   {o.label}
                 </button>
               );
             })}
           </div>
-          {!refillFrom && <div style={{ fontSize:11, color:"#F5A623", marginTop:6 }}>Pick a hub to refill from — availability shows on each card.</div>}
+          {!refillFrom && <div style={{ fontSize:12, color:T.amberText, marginTop:8 }}>Pick a hub to refill from — availability shows on each card.</div>}
         </div>
       )}
 
@@ -18336,37 +18338,37 @@ function ClothingSoldView({ products }) {
         <div style={{ marginBottom:14, display:"flex", flexDirection:"column", gap:10 }}>
           {/* Search — live filter by product name / category */}
           <div style={{ position:"relative" }}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.628)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={T.label3} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
                  style={{ position:"absolute", left:11, top:"50%", transform:"translateY(-50%)" }}><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
             <input value={search} onChange={e => setSearch(e.target.value)}
                    placeholder={`Search ${backlogTotal} products by name or category…`}
-                   style={{ width:"100%", boxSizing:"border-box", padding:"10px 34px 10px 34px", borderRadius:12, border:"1px solid rgba(232,115,10,.25)", background:"rgba(255,255,255,.03)", color:"#fff", fontSize:13, outline:"none" }} />
+                   style={{ fontFamily:"inherit", ...sg.field, width:"100%", minHeight:44, boxSizing:"border-box", padding:"10px 44px 10px 34px", fontSize:14, outline:"none" }} />
             {search && (
               <button onClick={() => setSearch("")} aria-label="Clear search"
-                      style={{ position:"absolute", right:8, top:"50%", transform:"translateY(-50%)", width:22, height:22, borderRadius:"50%", border:"none", background:"rgba(255,255,255,.08)", color:"rgba(255,255,255,.6)", cursor:"pointer", fontSize:15, lineHeight:1 }}>×</button>
+                      style={{ fontFamily:"inherit", position:"absolute", right:0, top:"50%", transform:"translateY(-50%)", width:44, height:44, borderRadius:"50%", border:"none", background:"transparent", color:T.label2, cursor:"pointer", fontSize:20, lineHeight:1 }}>×</button>
             )}
           </div>
           {/* Date range — bounded ts window, capped at 90 days */}
           <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-            <span style={{ fontSize:11, color:"rgba(255,255,255,.628)" }}>From</span>
+            <span style={{ fontSize:12, color:T.label3 }}>From</span>
             <input type="date" value={backlogWindow.from} min={maxBack} max={backlogWindow.to}
                    onChange={e => e.target.value && setFrom(e.target.value)} style={dateInput} />
-            <span style={{ fontSize:11, color:"rgba(255,255,255,.628)" }}>to</span>
+            <span style={{ fontSize:12, color:T.label3 }}>to</span>
             <input type="date" value={backlogWindow.to} min={backlogWindow.from} max={dayBeforeYest}
                    onChange={e => e.target.value && setTo(e.target.value)} style={dateInput} />
             {!(isDefaultWindow && !search) && (
               <button onClick={resetWindow}
-                      style={{ padding:"6px 12px", borderRadius:10, border:"1px solid rgba(255,255,255,.12)", background:"rgba(255,255,255,.04)", color:"rgba(255,255,255,.7)", fontWeight:600, fontSize:11, cursor:"pointer" }}>Reset</button>
+                      style={{ fontFamily:"inherit", ...sg.quiet, minHeight:44, padding:"6px 14px", borderRadius:R.sm, color:T.label2, fontSize:12, cursor:"pointer" }}>Reset</button>
             )}
           </div>
-          <div style={{ fontSize:11, color:"rgba(255,255,255,.628)", lineHeight:1.4 }}>
+          <div style={{ fontSize:12, color:T.label3, lineHeight:1.4, overflowWrap:"anywhere" }}>
             {search
               ? `${backlogEvents.length} of ${backlogTotal} products match “${search}”`
               : `${backlogTotal} product${backlogTotal !== 1 ? "s" : ""} sold ${backlogWindow.from === backlogWindow.to ? `on ${backlogWindow.from}` : `${backlogWindow.from} → ${backlogWindow.to}`} — mostly already restocked; work the daily tabs first.`}
           </div>
         </div>
       ) : (
-        <div style={{ fontSize:11, color:"rgba(255,255,255,.628)", marginBottom:14, lineHeight:1.4 }}>
+        <div style={{ fontSize:12, color:T.label2, marginBottom:14, lineHeight:1.4 }}>
           {`Sold today & yesterday at ${SHOP_LABELS[scope] || scope} — refill it.`}
         </div>
       )}
@@ -18388,22 +18390,22 @@ function ClothingSoldView({ products }) {
       {/* 60-second accidental-transfer undo — reverses only untouched store cells. */}
       {undo && (
         <div style={{ position:"fixed", left:12, right:12, bottom:"calc(16px + env(safe-area-inset-bottom, 0px))", zIndex:70, maxWidth:430, margin:"0 auto",
-                      background:"rgba(4,6,10,.97)", border:"1px solid rgba(74,222,128,.5)", borderRadius:14, padding:"12px 14px",
-                      display:"flex", alignItems:"center", gap:12, boxShadow:"0 10px 30px rgba(0,0,0,.5)" }}>
+                      background:T.elev1, border:"1px solid rgba(48,209,88,.45)", borderRadius:R.md, padding:"12px 14px",
+                      display:"flex", alignItems:"center", gap:12, boxShadow:SHADOW.float }}>
           <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ color:"#fff", fontSize:13, fontWeight:700 }}>Refilled {undo.units} unit{undo.units !== 1 ? "s" : ""} → {SHOP_LABELS[undo.store] || undo.store}</div>
-            <div style={{ color:"rgba(255,255,255,.64)", fontSize:11, marginTop:2 }}>{undo.productName} · from {labelFor(undo.from, registry)}</div>
+            <div style={{ color:T.label, fontSize:14, fontWeight:700, overflowWrap:"anywhere" }}>Refilled {undo.units} unit{undo.units !== 1 ? "s" : ""} → {SHOP_LABELS[undo.store] || undo.store}</div>
+            <div style={{ color:T.label3, fontSize:12, marginTop:2, overflowWrap:"anywhere" }}>{undo.productName} · from {labelFor(undo.from, registry)}</div>
           </div>
           <button onClick={runUndo}
-                  style={{ padding:"8px 14px", borderRadius:10, border:"1px solid rgba(248,113,113,.5)", background:"rgba(248,113,113,.12)", color:"#F87171", fontWeight:800, fontSize:12.5, cursor:"pointer", whiteSpace:"nowrap" }}>
+                  style={{ fontFamily:"inherit", ...sg.danger, minHeight:44, padding:"8px 14px", borderRadius:R.sm, fontWeight:800, fontSize:13, cursor:"pointer", whiteSpace:"nowrap", fontVariantNumeric:"tabular-nums" }}>
             Undo ({undoLeft}s)
           </button>
         </div>
       )}
       {undoMsg && !undo && (
         <div style={{ position:"fixed", left:12, right:12, bottom:"calc(16px + env(safe-area-inset-bottom, 0px))", zIndex:70, maxWidth:430, margin:"0 auto",
-                      background:"rgba(4,6,10,.97)", border:"1px solid rgba(232,115,10,.4)", borderRadius:14, padding:"11px 14px",
-                      color:"rgba(255,255,255,.85)", fontSize:12, boxShadow:"0 10px 30px rgba(0,0,0,.5)" }}>
+                      background:T.elev1, border:BORDER, borderRadius:R.md, padding:"12px 14px",
+                      color:T.label2, fontSize:13, boxShadow:SHADOW.float }}>
           {undoMsg}
         </div>
       )}
@@ -18921,10 +18923,10 @@ function SourceView({ onExit, orders, returnsLog, products }) {
               const active = mode === val;
               return (
                 <button key={val} onClick={() => setLineOf(h)(val)} aria-pressed={active} data-hub-line={val}
-                        style={{ flex: 1, minHeight: 44, padding: "10px 12px", borderRadius: 14, cursor: "pointer",
-                                 border: active ? "1px solid rgba(232,115,10,.6)" : "1px solid rgba(255,255,255,.08)",
-                                 background: active ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.02)",
-                                 color: active ? BLUE_L : "rgba(255,255,255,.646)", fontWeight: 700, fontSize: 13 }}>
+                        style={{ fontFamily:"inherit", flex: 1, minHeight: 44, padding: "10px 12px", borderRadius: RADIUS_IN, cursor: "pointer",
+                                 border: active ? sg.tinted.border : sg.quiet.border,
+                                 background: active ? T.accentSoft : T.fill2,
+                                 color: active ? T.accentText : T.label2, fontWeight: 700, fontSize: 14 }}>
                   {label}{hubLineCounts[h]?.[val] ? <span style={{ fontVariantNumeric: "tabular-nums" }}>{` · ${hubLineCounts[h][val]}`}</span> : null}
                 </button>
               );
@@ -18987,41 +18989,41 @@ function SourceView({ onExit, orders, returnsLog, products }) {
       const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
       return (
         <button key={key} onClick={() => setTab(key)}
-          style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13, fontWeight:600, borderRadius:10, padding:"9px 11px",
-                   background: on ? "rgba(232,115,10,.13)" : "transparent", border: on ? "1px solid rgba(232,115,10,.42)" : "1px solid transparent",
-                   color: on ? "#FFD6AD" : "rgba(240,242,247,.646)", transition:"background .14s, color .14s" }}>
+          style={{ display:"flex", alignItems:"center", gap:11, width:"100%", minHeight:44, flexShrink:0, textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13.5, fontWeight:600, borderRadius:R.sm, padding:"9px 11px",
+                   background: on ? T.accentSoft : "transparent", border: on ? sg.tinted.border : "1px solid transparent",
+                   color: on ? T.accentText : T.label2, transition:"background .14s, color .14s" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0, opacity:.9 }}>{SOURCE_TAB_ICON[key]}</svg>
           <span style={{ flex:1 }}>{label}</span>
           {badge > 0 && (
-            <span style={{ background:"#F59E0B", color:"#000", fontSize:10.5, fontWeight:800, minWidth:19, height:19, borderRadius:"50%", padding:"0 5px", display:"inline-flex", alignItems:"center", justifyContent:"center" }}>{badge}</span>
+            <span style={{ background:T.amber, color:"#000", fontSize:11, fontWeight:800, minWidth:19, height:19, borderRadius:"50%", padding:"0 5px", display:"inline-flex", alignItems:"center", justifyContent:"center" }}>{badge}</span>
           )}
         </button>
       );
     };
     return (
-      <div style={{ height:"100vh", maxHeight:"100dvh", background:"#000", color:"#F0F2F7", fontFamily:FONT, display:"grid", gridTemplateColumns:"236px minmax(0,1fr)", overflow:"hidden" }}>
+      <div style={{ height:"100vh", maxHeight:"100dvh", background:"transparent", color:T.label, fontFamily:FONT, display:"grid", gridTemplateColumns:"236px minmax(0,1fr)", overflow:"hidden" }}>
         {/* RAIL */}
-        <aside style={{ background:"rgba(255,255,255,.015)", borderRight:"1px solid rgba(255,255,255,.08)", padding:"22px 13px 16px", display:"flex", flexDirection:"column", gap:3, overflow:"auto" }}>
+        <aside style={{ background:"rgba(4,6,10,.82)", borderRight:`1px solid ${T.separator}`, padding:"22px 13px 16px", display:"flex", flexDirection:"column", gap:3, overflow:"auto" }}>
           <div style={{ display:"flex", alignItems:"baseline", gap:8, padding:"0 9px 10px" }}>
             <span style={{ fontSize:19, fontWeight:800, fontStyle:"italic", letterSpacing:-.6 }}>marathon</span>
-            <span style={{ fontSize:9.5, fontWeight:700, letterSpacing:5, color:"#FF9A3D" }}>CLUB</span>
+            <span style={{ fontSize:9.5, fontWeight:700, letterSpacing:5, color:T.accentText }}>CLUB</span>
           </div>
-          <button onClick={onExit} style={{ display:"flex", alignItems:"center", gap:8, background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.08)", color:"rgba(240,242,247,.6)", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, cursor:"pointer", fontFamily:FONT, marginBottom:8 }}>&larr; Exit</button>
-          <div style={{ fontSize:9, letterSpacing:".2em", textTransform:"uppercase", color:"rgba(240,242,247,.616)", padding:"6px 9px", fontWeight:700 }}>Restock</div>
+          <button onClick={onExit} style={{ ...sg.quiet, display:"flex", alignItems:"center", gap:8, minHeight:44, flexShrink:0, color:T.label2, borderRadius:R.sm, padding:"9px 12px", fontSize:13, cursor:"pointer", fontFamily:FONT, marginBottom:6 }}>&larr; Exit</button>
+          <div style={{ ...sg.groupLabel, fontSize:11, padding:"6px 9px" }}>Restock</div>
           {viewTabs.map(navItem)}
           <div style={{ flex:1 }} />
           <div style={{ display:"flex", gap:8 }}>
-            <div style={{ flex:1, background:"rgba(255,255,255,.022)", border:"1px solid rgba(255,255,255,.08)", borderRadius:11, padding:"9px 10px" }}>
-              <div style={{ fontSize:18, fontWeight:800, color: totalPending ? "#FFD6AD" : "rgba(240,242,247,.64)", lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{totalPending}</div>
-              <div style={{ fontSize:9.5, color:"rgba(240,242,247,.634)", marginTop:3, letterSpacing:".04em", textTransform:"uppercase", fontWeight:600 }}>To restock</div>
+            <div style={{ ...sg.well, flex:1, padding:"9px 10px" }}>
+              <div style={{ fontSize:22, fontWeight:800, color: totalPending ? T.accentText : T.label3, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{totalPending}</div>
+              <div style={{ fontSize:11, color:T.label3, marginTop:4, letterSpacing:".04em", textTransform:"uppercase", fontWeight:600 }}>To restock</div>
             </div>
           </div>
         </aside>
         {/* MAIN */}
         <div style={{ minWidth:0, display:"flex", flexDirection:"column", overflow:"hidden" }}>
-          <div style={{ padding:"20px 30px 14px", borderBottom:"1px solid rgba(255,255,255,.08)", background:"radial-gradient(800px 280px at 15% -60%, rgba(232,115,10,.08), transparent)" }}>
-            <div style={{ fontSize:23, fontWeight:800, letterSpacing:-.4 }}>{activeLabel}</div>
-            <div style={{ fontSize:12.5, color:"rgba(240,242,247,.646)", marginTop:3 }}>What sold &mdash; and what to restock.</div>
+          <div style={{ padding:"20px 30px 16px", borderBottom:`1px solid ${T.separator}`, background:"rgba(4,6,10,.6)" }}>
+            <div style={{ fontSize:24, fontWeight:800, letterSpacing:-.5 }}>{activeLabel}</div>
+            <div style={{ fontSize:13, color:T.label2, marginTop:3 }}>What sold &mdash; and what to restock.</div>
           </div>
           <div style={{ flex:1, overflow:"auto", padding:"14px 30px 48px" }}>
             <div style={{ maxWidth:1160, margin:"0 auto", display:"flex", flexDirection:"column", gap:16 }}>
@@ -19037,22 +19039,22 @@ function SourceView({ onExit, orders, returnsLog, products }) {
     <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
       {/* TOP BAR */}
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 10px", position:"relative" }}>
-        <div onClick={onExit} style={{ color:"#FF9A3D", fontSize:13, fontWeight:500, cursor:"pointer" }}>← Exit</div>
+        <div onClick={onExit} className="sg-press" style={{ ...sg.quiet, minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", borderRadius:R.pill, padding:"0 14px", fontSize:13, whiteSpace:"nowrap", color:T.label2, cursor:"pointer" }}>← Exit</div>
         <div style={{ display:"flex", alignItems:"center", gap:5 }}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="1.6" strokeLinecap="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
-          <div style={{ fontSize:13, fontWeight:600, color:"#fff" }}>SOURCE</div>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="1.6" strokeLinecap="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+          <div style={{ fontSize:14, fontWeight:800, color:T.label, letterSpacing:"0.02em" }}>SOURCE</div>
         </div>
         {/* Right side intentionally empty — the Held pill is gone: a hold is an
             ordinary refill request in the hub queues now (owner spec 2026-08-08). */}
-        <div style={{ width:44 }} />
+        <div style={{ width:68 }} />
       </div>
-      <div style={{ height:1, background:"linear-gradient(90deg,transparent,rgba(232,115,10,.25),transparent)", margin:"0 14px" }}/>
+      <div style={{ height:1, background:`linear-gradient(90deg,transparent,${T.accentLine},transparent)`, margin:"0 14px" }}/>
       {/* TOP TABS — driven by viewTabs, the SAME list the desktop nav uses.
           This was a hardcoded four-entry copy, so every tab added to the list
           (Hub 1 Refill) existed on desktop and was unreachable on mobile — the
           devices the shop floor actually uses. Never re-inline this list.
           (CodeRabbit, PR #291 — Major.) */}
-      <div style={{ display:"flex", gap:0, padding:"0 13px 10px", borderBottom:"1px solid rgba(255,255,255,.05)", marginBottom:4, marginTop:8, overflowX:"auto" }}>
+      <div style={{ display:"flex", gap:0, padding:"0 8px", borderBottom:`1px solid ${T.separator}`, marginBottom:4, marginTop:8, overflowX:"auto" }}>
         {/* flex:"0 0 auto" + nowrap, NOT flex:1. The container is overflowX:auto,
             but a flex:1 item SHRINKS before its container ever scrolls — so with
             six tabs the labels compress and "Refill History" wraps on a 430px
@@ -19061,14 +19063,14 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         {viewTabs.map(([key, label]) => {
           const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
           return (
-            <div key={key} onClick={() => setTab(key)}
-                 style={{ flex:"0 0 auto", whiteSpace:"nowrap", padding:"10px 11px", fontSize:12, fontWeight:600, textAlign:"center", cursor:"pointer", borderBottom:"2px solid " + (tab===key ? "#E8730A" : "transparent"), color: tab===key ? "#FF9A3D" : "rgba(255,255,255,.622)" }}>
+            <div key={key} onClick={() => setTab(key)} className="sg-press"
+                 style={{ flex:"0 0 auto", whiteSpace:"nowrap", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", justifyContent:"center", padding:"10px 11px", fontSize:13, fontWeight:600, fontVariantNumeric:"tabular-nums", textAlign:"center", cursor:"pointer", borderBottom:"2px solid " + (tab===key ? T.accent : "transparent"), color: tab===key ? T.accentText : T.label2 }}>
               {label}{badge > 0 && ` ${badge}`}
             </div>
           );
         })}
       </div>
-      <div style={{ padding:"1.5rem" }}>
+      <div style={{ padding:16 }}>
         {content}
       </div>
     </div>
@@ -19244,26 +19246,26 @@ function ReturnsView({ orders, products = [], onExit }) {
   // Search box (icon + input) — sits in the header on desktop, in the body on mobile.
   const searchEl = (
     <div style={{ position:"relative", width:"100%", maxWidth: isWide ? 300 : 560 }}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", opacity:.4 }}><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:T.label3 }}><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search order # or customer…"
-        style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.14)", borderRadius:11, color:"#fff", fontSize:13.5, padding:"10px 12px 10px 36px", outline:"none" }}/>
+        style={{ fontFamily:"inherit", ...sg.field, width:"100%", minHeight:44, boxSizing:"border-box", fontSize:14, padding:"10px 12px 10px 36px", outline:"none" }}/>
     </div>
   );
 
   // Filter chips with live counts.
   const filterEl = (
-    <div style={{ display:"flex", gap:7, marginBottom:16, flexWrap:"wrap" }}>
+    <div style={{ display:"flex", gap:8, marginBottom:16, flexWrap:"wrap" }}>
       {[["all","All",filtered.length],["toreturn","To return",toReturnCount],["returned","Returned",returnedCount]].map(([key,label,n]) => {
         const on = retFilter === key;
         return (
           <button key={key} onClick={() => setRetFilter(key)}
-            style={{ display:"inline-flex", alignItems:"center", gap:7, padding:"7px 13px", borderRadius:999, fontSize:12.5, fontWeight:700, cursor:"pointer",
-                     background: on ? "rgba(232,115,10,.16)" : "rgba(255,255,255,.03)",
-                     border: "1px solid " + (on ? "rgba(232,115,10,.45)" : "rgba(255,255,255,.1)"),
-                     color: on ? "#FFD6AD" : "rgba(240,242,247,.646)" }}>
+            style={{ fontFamily:"inherit", display:"inline-flex", alignItems:"center", gap:8, minHeight:44, padding:"7px 14px", borderRadius:999, fontSize:13, fontWeight:700, cursor:"pointer",
+                     background: on ? T.accentSoft : T.card,
+                     border: on ? sg.tinted.border : sg.quiet.border,
+                     color: on ? T.accentText : T.label2 }}>
             {label}
             <span style={{ fontSize:11, fontWeight:800, minWidth:18, textAlign:"center", borderRadius:999, padding:"1px 6px", fontVariantNumeric:"tabular-nums",
-                           background: on ? "rgba(232,115,10,.3)" : "rgba(255,255,255,.06)", color: on ? "#fff" : "rgba(240,242,247,.64)" }}>{n}</span>
+                           background: on ? T.accentSoft : T.fill, color: on ? T.label : T.label2 }}>{n}</span>
           </button>
         );
       })}
@@ -19271,12 +19273,12 @@ function ReturnsView({ orders, products = [], onExit }) {
   );
 
   const failureEl = failure ? (
-    <div role="alert" style={{ marginBottom:16, padding:"11px 14px", borderRadius:12, fontSize:12.5, lineHeight:1.5, display:"flex", gap:10, alignItems:"flex-start",
-        background: failure.kind === "notice" ? "rgba(245,158,11,.1)" : "rgba(239,68,68,.1)",
-        border: "1px solid " + (failure.kind === "notice" ? "rgba(245,158,11,.35)" : "rgba(239,68,68,.35)"),
-        color: failure.kind === "notice" ? "#FBBF24" : "#F87171" }}>
-      <span style={{ flex:1 }}><strong>#{failure.orderId}</strong> — {failure.message}</span>
-      <span onClick={() => setFailure(null)} style={{ cursor:"pointer", opacity:.7, fontWeight:700 }}>×</span>
+    <div role="alert" style={{ marginBottom:16, padding:"12px 14px", borderRadius:RADIUS_IN, fontSize:13, lineHeight:1.5, display:"flex", gap:10, alignItems:"flex-start",
+        background: failure.kind === "notice" ? T.amberSoft : T.redSoft,
+        border: "1px solid " + (failure.kind === "notice" ? "rgba(251,191,36,.45)" : "rgba(255,69,58,.45)"),
+        color: failure.kind === "notice" ? T.amberText : T.redText }}>
+      <span style={{ flex:1, minWidth:0, overflowWrap:"anywhere" }}><strong>#{failure.orderId}</strong> — {failure.message}</span>
+      <span onClick={() => setFailure(null)} className="sg-press" style={{ cursor:"pointer", opacity:.8, fontWeight:700, fontSize:20, width:44, height:44, margin:"-12px -12px -12px 0", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center" }}>×</span>
     </div>
   ) : null;
 
@@ -19286,23 +19288,23 @@ function ReturnsView({ orders, products = [], onExit }) {
     const isReturned = isRet(order);
     const isExpanded = expandedId === order.id;
     return (
-      <div style={{ background:"rgba(255,255,255,.024)", border: isReturned ? "1px solid rgba(74,222,128,.28)" : isExpanded ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.08)", borderRadius:16, overflow:"hidden", transition:"border-color .18s, box-shadow .18s", boxShadow: isExpanded ? "0 18px 44px -26px rgba(232,115,10,.55)" : "none", opacity: isReturned ? .78 : 1 }}>
-        <div style={{ display:"flex", alignItems:"center", gap:13, padding:14 }}>
-          <ProductPhoto productId={order.productId} product={liveProductOf(products, order.productId)} url={order.productPhotoUrl} photo={order.productPhoto} size={52} radius={11}/>
-          <div style={{ flex:1, minWidth:0 }}>
+      <div style={{ background:T.fill2, border: isReturned ? "1px solid rgba(48,209,88,.3)" : isExpanded ? sg.tinted.border : sg.quiet.border, borderRadius:RADIUS_IN, overflow:"hidden", transition:"border-color .18s, box-shadow .18s", boxShadow: isExpanded ? `0 18px 44px -26px ${T.accentGlow}` : "none", opacity: isReturned ? .78 : 1 }}>
+        <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:12, padding:12 }}>
+          <ProductPhoto productId={order.productId} product={liveProductOf(products, order.productId)} url={order.productPhotoUrl} photo={order.productPhoto} size={52} radius={12}/>
+          <div style={{ flex:"1 1 160px", minWidth:0 }}>
             <div style={{ display:"flex", alignItems:"center", gap:8 }}>
               <span className="ret-siri" style={{ fontSize:14, fontWeight:800, letterSpacing:".04em", fontVariantNumeric:"tabular-nums" }}>#{order.id}</span>
-              <span style={{ fontSize:9.5, fontWeight:700, color:"rgba(240,242,247,.628)", textTransform:"uppercase", letterSpacing:".07em" }}>{order.status === STATUS.COLLECTED ? "Collected" : "Ready"}</span>
+              <span style={{ fontSize:11, fontWeight:700, color:T.label3, textTransform:"uppercase", letterSpacing:".07em" }}>{order.status === STATUS.COLLECTED ? "Collected" : "Ready"}</span>
             </div>
-            <div style={{ fontSize:14, fontWeight:600, color:"#fff", marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{order.productName}</div>
+            <div style={{ fontSize:14, fontWeight:600, color:T.label, marginTop:3, overflowWrap:"anywhere" }}>{order.productName}</div>
             <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:6, minWidth:0 }}>
-              <span style={{ flexShrink:0, fontSize:11, fontWeight:700, color:"#F0F2F7", background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.25)", borderRadius:7, padding:"2px 8px" }}>Size <SizeTag item={order} size={order.size}/></span>
-              <span style={{ fontSize:11.5, color:"rgba(240,242,247,.64)", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", minWidth:0 }}>{order.customerName || "—"}</span>
+              <span style={{ flexShrink:0, fontSize:12, fontWeight:700, color:T.label, background:T.fill, border:`1px solid ${T.separator}`, borderRadius:R.xs, padding:"2px 8px" }}>Size <SizeTag item={order} size={order.size}/></span>
+              <span style={{ fontSize:12, color:T.label3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", minWidth:0 }}>{order.customerName || "—"}</span>
             </div>
           </div>
-          <div style={{ flexShrink:0 }}>
+          <div style={{ flexShrink:0, marginLeft:"auto" }}>
             {isReturned ? (
-              <span style={{ display:"inline-flex", alignItems:"center", gap:5, color:"#4ADE80", fontSize:12, fontWeight:700, background:"rgba(74,222,128,.12)", border:"1px solid rgba(74,222,128,.3)", borderRadius:999, padding:"5px 13px" }}>
+              <span style={{ ...sg.ok, display:"inline-flex", alignItems:"center", gap:5, fontSize:12, borderRadius:999, padding:"5px 13px" }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 Returned
               </span>
@@ -19313,7 +19315,7 @@ function ReturnsView({ orders, products = [], onExit }) {
               // of both — a control that opens onto a dead end. The row is now
               // read-only history. submitReturn and the whole reversal path stay
               // in the file, deliberately unwired; see the note on submitReturn.
-              <span style={{ display:"inline-flex", alignItems:"center", gap:5, color:"rgba(240,242,247,.628)", fontSize:11.5, fontWeight:600, background:"rgba(255,255,255,.03)", border:"1px solid rgba(255,255,255,.08)", borderRadius:999, padding:"5px 12px", whiteSpace:"nowrap" }}>
+              <span style={{ display:"inline-flex", alignItems:"center", gap:5, color:T.label3, fontSize:12, fontWeight:600, border:sg.quiet.border, borderRadius:999, padding:"5px 12px", whiteSpace:"nowrap" }}>
                 Stock stays put
               </span>
             )}
@@ -19355,7 +19357,7 @@ function ReturnsView({ orders, products = [], onExit }) {
   const body = (
     <>
       <style>{`
-        .ret-siri{background:linear-gradient(90deg,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;animation:retSiri 4s linear infinite}
+        .ret-siri{background:linear-gradient(90deg,${T.accentText},${T.accentText},${T.accentPale},${T.accentText},${T.accentText},${T.accentText},${T.accentText});background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;animation:retSiri 4s linear infinite}
         @keyframes retSiri{from{background-position:0 0}to{background-position:300% 0}}
         @media (prefers-reduced-motion: reduce){.ret-siri{animation:none}}
       `}</style>
@@ -19366,36 +19368,36 @@ function ReturnsView({ orders, products = [], onExit }) {
   // ── DESKTOP WORKSPACE (>=1024px). Mobile keeps the single column below. ──
   if (isWide) {
     return (
-      <div style={{ height:"100vh", maxHeight:"100dvh", background:"#000", color:"#F0F2F7", fontFamily:FONT, display:"grid", gridTemplateColumns:"236px minmax(0,1fr)", overflow:"hidden" }}>
+      <div style={{ height:"100vh", maxHeight:"100dvh", background:"transparent", color:T.label, fontFamily:FONT, display:"grid", gridTemplateColumns:"236px minmax(0,1fr)", overflow:"hidden" }}>
         {/* RAIL */}
-        <aside style={{ background:"rgba(255,255,255,.015)", borderRight:"1px solid rgba(255,255,255,.08)", padding:"22px 13px 16px", display:"flex", flexDirection:"column", gap:3, overflow:"auto" }}>
+        <aside style={{ background:"rgba(4,6,10,.82)", borderRight:`1px solid ${T.separator}`, padding:"22px 13px 16px", display:"flex", flexDirection:"column", gap:3, overflow:"auto" }}>
           <div style={{ display:"flex", alignItems:"baseline", gap:8, padding:"0 9px 10px" }}>
             <span style={{ fontSize:19, fontWeight:800, fontStyle:"italic", letterSpacing:-.6 }}>marathon</span>
-            <span style={{ fontSize:9.5, fontWeight:700, letterSpacing:5, color:"#FF9A3D" }}>CLUB</span>
+            <span style={{ fontSize:9.5, fontWeight:700, letterSpacing:5, color:T.accentText }}>CLUB</span>
           </div>
-          <button onClick={onExit} style={{ display:"flex", alignItems:"center", gap:8, background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.08)", color:"rgba(240,242,247,.6)", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, cursor:"pointer", fontFamily:FONT, marginBottom:10 }}>&larr; Exit</button>
-          <div style={{ display:"flex", alignItems:"center", gap:10, background:"rgba(232,115,10,.1)", border:"1px solid rgba(232,115,10,.32)", borderRadius:11, padding:"10px 12px" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFD6AD" strokeWidth="2" strokeLinecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
-            <div style={{ fontSize:13.5, fontWeight:800, color:"#F0F2F7" }}>Returns</div>
+          <button onClick={onExit} style={{ ...sg.quiet, display:"flex", alignItems:"center", gap:8, minHeight:44, flexShrink:0, color:T.label2, borderRadius:R.sm, padding:"9px 12px", fontSize:13, cursor:"pointer", fontFamily:FONT, marginBottom:8 }}>&larr; Exit</button>
+          <div style={{ display:"flex", alignItems:"center", gap:10, background:T.accentSoft, border:sg.tinted.border, borderRadius:R.sm, padding:"10px 12px" }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2" strokeLinecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+            <div style={{ fontSize:13.5, fontWeight:800, color:T.label }}>Returns</div>
           </div>
           <div style={{ flex:1 }} />
           <div style={{ display:"flex", gap:8 }}>
-            <div style={{ flex:1, background:"rgba(255,255,255,.022)", border:"1px solid rgba(255,255,255,.08)", borderRadius:11, padding:"9px 10px" }}>
-              <div style={{ fontSize:18, fontWeight:800, color: toReturnCount ? "#FFD6AD" : "rgba(240,242,247,.64)", lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{toReturnCount}</div>
-              <div style={{ fontSize:9.5, color:"rgba(240,242,247,.634)", marginTop:3, letterSpacing:".04em", textTransform:"uppercase", fontWeight:600 }}>To return</div>
+            <div style={{ ...sg.well, flex:1, padding:"9px 10px" }}>
+              <div style={{ fontSize:22, fontWeight:800, color: toReturnCount ? T.accentText : T.label3, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{toReturnCount}</div>
+              <div style={{ fontSize:11, color:T.label3, marginTop:4, letterSpacing:".04em", textTransform:"uppercase", fontWeight:600 }}>To return</div>
             </div>
-            <div style={{ flex:1, background:"rgba(255,255,255,.022)", border:"1px solid rgba(255,255,255,.08)", borderRadius:11, padding:"9px 10px" }}>
-              <div style={{ fontSize:18, fontWeight:800, color: returnedCount ? "#4ADE80" : "rgba(240,242,247,.64)", lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{returnedCount}</div>
-              <div style={{ fontSize:9.5, color:"rgba(240,242,247,.634)", marginTop:3, letterSpacing:".04em", textTransform:"uppercase", fontWeight:600 }}>Returned</div>
+            <div style={{ ...sg.well, flex:1, padding:"9px 10px" }}>
+              <div style={{ fontSize:22, fontWeight:800, color: returnedCount ? T.greenText : T.label3, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{returnedCount}</div>
+              <div style={{ fontSize:11, color:T.label3, marginTop:4, letterSpacing:".04em", textTransform:"uppercase", fontWeight:600 }}>Returned</div>
             </div>
           </div>
         </aside>
         {/* MAIN */}
         <div style={{ minWidth:0, display:"flex", flexDirection:"column", overflow:"hidden" }}>
-          <div style={{ padding:"20px 30px 18px", borderBottom:"1px solid rgba(255,255,255,.08)", background:"radial-gradient(800px 280px at 15% -60%, rgba(232,115,10,.08), transparent)", display:"flex", alignItems:"center", gap:24 }}>
+          <div style={{ padding:"20px 30px 18px", borderBottom:`1px solid ${T.separator}`, background:"rgba(4,6,10,.6)", display:"flex", alignItems:"center", gap:24 }}>
             <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ fontSize:23, fontWeight:800, letterSpacing:-.4 }}>Returns</div>
-              <div style={{ fontSize:12.5, color:"rgba(240,242,247,.646)", marginTop:3 }}>Find a recent sale, then confirm — it reverses the dispatch and restocks the item.</div>
+              <div style={{ fontSize:24, fontWeight:800, letterSpacing:-.5 }}>Returns</div>
+              <div style={{ fontSize:13, color:T.label2, marginTop:3 }}>Find a recent sale, then confirm — it reverses the dispatch and restocks the item.</div>
             </div>
             {searchEl}
           </div>
@@ -19413,15 +19415,15 @@ function ReturnsView({ orders, products = [], onExit }) {
     <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
       {/* TOP BAR */}
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 10px" }}>
-        <div onClick={onExit} style={{ color:"#FF9A3D", fontSize:13, fontWeight:500, cursor:"pointer" }}>← Exit</div>
+        <div onClick={onExit} className="sg-press" style={{ ...sg.quiet, minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", borderRadius:R.pill, padding:"0 14px", fontSize:13, whiteSpace:"nowrap", color:T.label2, cursor:"pointer" }}>← Exit</div>
         <div style={{ display:"flex", alignItems:"center", gap:5 }}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
-          <div style={{ fontSize:13, fontWeight:600, color:"#fff" }}>RETURNS</div>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2" strokeLinecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+          <div style={{ fontSize:14, fontWeight:800, color:T.label, letterSpacing:"0.02em" }}>RETURNS</div>
         </div>
-        <div style={{ fontSize:10, color:"rgba(255,255,255,.628)" }}>{last3DaysOrders.length} done</div>
+        <div style={{ fontSize:11, color:T.label3, minWidth:68, textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{last3DaysOrders.length} done</div>
       </div>
 
-      <div style={{ padding:"1.25rem" }}>
+      <div style={{ padding:16 }}>
         <div style={{ marginBottom:14 }}>{searchEl}</div>
         {body}
       </div>
