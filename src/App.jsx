@@ -19450,25 +19450,25 @@ function groupCount(arr, keyFn) {
 }
 
 const INSIGHT_ACTION = {
-  placed:       { label:"Placed",       color:"#4ADE80", bg:"rgba(74,222,128,.15)" },
-  ready:        { label:"Ready",        color:"#FF9A3D", bg:"rgba(232,115,10,.15)" },
-  out_of_stock: { label:"Out of Stock", color:"#F87171", bg:"rgba(248,113,113,.15)" },
-  tomorrow:     { label:"Tomorrow",     color:"#D3D8E2",   bg:"rgba(211,216,226,.12)" },
+  placed:       { label:"Placed",       color:T.greenText, bg:T.greenSoft },
+  ready:        { label:"Ready",        color:T.accentText, bg:T.accentSoft },
+  out_of_stock: { label:"Out of Stock", color:T.redText, bg:T.redSoft },
+  tomorrow:     { label:"Tomorrow",     color:T.info,   bg:T.fill2 },
 };
 
 function InsightStatCard({ icon, label, value, color=BLUE, sub, photoEl }) {
   return (
-    <div style={{ background:CARD, border:BORDER, borderRadius:RADIUS, padding:"1.25rem", boxShadow:GLOW }}>
+    <div style={{ ...sg.card, padding:"1.25rem" }}>
       <div style={{ fontSize:"1.5rem", marginBottom:"0.25rem" }}>{photoEl || icon}</div>
-      <div style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"2.2rem", color, lineHeight:1, letterSpacing:"0.02em" }}>{value}</div>
-      {sub && <div style={{ color:"#A7AFBD", fontSize:"0.75rem", marginTop:"0.2rem" }}>{sub}</div>}
-      <div style={{ color:"#A7AFBD", fontSize:"0.72rem", marginTop:"0.3rem", textTransform:"uppercase", letterSpacing:"0.05em" }}>{label}</div>
+      <div style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"2.2rem", color, lineHeight:1, letterSpacing:"-0.02em", fontVariantNumeric:"tabular-nums" }}>{value}</div>
+      {sub && <div style={{ color:T.label3, fontSize:"0.75rem", marginTop:"0.2rem" }}>{sub}</div>}
+      <div style={{ color:T.label3, fontSize:"0.72rem", marginTop:"0.3rem", textTransform:"uppercase", letterSpacing:"0.05em" }}>{label}</div>
     </div>
   );
 }
 
 function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }) {
-  if (!items.length) return <div style={{ color:"rgba(240,242,247,.616)", textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>{emptyMsg}</div>;
+  if (!items.length) return <div style={{ color:T.label3, textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>{emptyMsg}</div>;
   const max = Math.max(...items.map(i=>i.value), 1);
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
@@ -19478,7 +19478,7 @@ function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }
           <div key={label}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6, gap:8 }}>
               <div style={{ display:"flex", alignItems:"center", gap:9, flex:1, minWidth:0 }}>
-                {idx < 3 && <span style={{ fontSize:10, fontWeight:800, color:"rgba(240,242,247,.616)", fontVariantNumeric:"tabular-nums", width:12 }}>{idx+1}</span>}
+                {idx < 3 && <span style={{ fontSize:11, fontWeight:800, color:T.label3, fontVariantNumeric:"tabular-nums", width:12 }}>{idx+1}</span>}
                 {photoMap && <ProductThumb name={lookupName} photoMap={photoMap} size={28} />}
                 <span style={{ color:"#F0F2F7", fontSize:12.5, fontWeight:600, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{label}</span>
               </div>
@@ -19532,14 +19532,14 @@ function InsightsDatePicker({ mode, setMode, dateStr, setDateStr }) {
     padding:"0.45rem 1rem", minHeight:"44px",
   });
   const navBtn = {
-    background:CARD, border:BORDER, borderRadius:"8px",
-    color:"#A7AFBD", cursor:"pointer", fontSize:"1rem",
+    ...sg.quiet, borderRadius:12,
+    cursor:"pointer", fontSize:"1rem",
     padding:"0.4rem 0.75rem", minHeight:"44px", minWidth:"44px",
     display:"flex", alignItems:"center", justifyContent:"center",
   };
 
   return (
-    <div style={{ background:BG, borderBottom:"1px solid rgba(232,115,10,.08)", padding:"0.75rem 1.5rem" }}>
+    <div style={{ background:"transparent", borderBottom:`1px solid ${T.separator}`, padding:"12px 16px" }}>
       {/* Mode toggle */}
       <div style={{ display:"flex", gap:"0.4rem", marginBottom:"0.65rem", flexWrap:"wrap" }}>
         {[["day","Day"],["week","Week"],["month","Month"],["year","Year"],["all","All Time"]].map(([k, label]) => (
@@ -19562,8 +19562,8 @@ function InsightsDatePicker({ mode, setMode, dateStr, setDateStr }) {
               value={dateStr}
               onChange={e => e.target.value && setDateStr(e.target.value)}
               style={{
-                flex:1, background:"#1a1a1a", border:"1px solid #333", borderRadius:"8px",
-                color:"#fff", fontSize:"0.95rem", padding:"0.5rem 0.75rem",
+                ...sg.field, flex:1, minWidth:0,
+                fontSize:"0.95rem", padding:"0.5rem 0.75rem",
                 minHeight:"44px", outline:"none", colorScheme:"dark",
               }}
             />
@@ -19585,7 +19585,7 @@ function InsightsDatePicker({ mode, setMode, dateStr, setDateStr }) {
 // series. One y-axis (both series are the same unit: order counts).
 function InsightTrendChart({ labels, series, height = 180 }) {
   const [hi, setHi] = useState(null);
-  if (!labels || labels.length === 0) return <div style={{ color: "rgba(240,242,247,.616)", textAlign: "center", padding: "2.5rem 1rem", fontSize: 13 }}>No sales in this period.</div>;
+  if (!labels || labels.length === 0) return <div style={{ color: T.label3, textAlign: "center", padding: "2.5rem 1rem", fontSize: 13 }}>No sales in this period.</div>;
   const W = 620, H = 150, PL = 6, PR = 6, PT = 10, PB = 8;
   const iw = W - PL - PR, ih = H - PT - PB;
   const n = labels.length;
@@ -19603,26 +19603,26 @@ function InsightTrendChart({ labels, series, height = 180 }) {
     <div>
       {series.length > 1 && (
         <div style={{ display: "flex", gap: 14, marginBottom: 10 }}>
-          {series.map(s => <span key={s.name} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: "rgba(240,242,247,.6)" }}><span style={{ width: 9, height: 9, borderRadius: 3, background: s.color }} />{s.name}</span>)}
+          {series.map(s => <span key={s.name} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: T.label3 }}><span style={{ width: 9, height: 9, borderRadius: 3, background: s.color }} />{s.name}</span>)}
         </div>
       )}
       <div style={{ position: "relative" }}>
         <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={height} preserveAspectRatio="none" style={{ display: "block", overflow: "visible" }}>
           <defs>{built.map((s, si) => s.area && <linearGradient key={si} id={`itg${si}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={s.color} stopOpacity="0.3" /><stop offset="100%" stopColor={s.color} stopOpacity="0" /></linearGradient>)}</defs>
-          {[0.5, 1].map((f, i) => <line key={i} x1={PL} x2={W - PR} y1={PT + ih - f * ih} y2={PT + ih - f * ih} stroke="rgba(255,255,255,.587)" strokeWidth="1" />)}
+          {[0.5, 1].map((f, i) => <line key={i} x1={PL} x2={W - PR} y1={PT + ih - f * ih} y2={PT + ih - f * ih} stroke="rgba(255,255,255,.07)" strokeWidth="1" />)}
           {built.map((s, si) => s.area && <path key={si} d={s.area} fill={`url(#itg${si})`} />)}
           {built.map((s, si) => <path key={si} d={s.line} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={s.fill ? 1 : 0.85} />)}
-          {hi !== null && <line x1={X(hi)} x2={X(hi)} y1={PT} y2={PT + ih} stroke="rgba(255,255,255,.604)" strokeWidth="1" />}
+          {hi !== null && <line x1={X(hi)} x2={X(hi)} y1={PT} y2={PT + ih} stroke="rgba(255,255,255,.2)" strokeWidth="1" />}
           {hi !== null && built.map((s, si) => <circle key={si} cx={s.pts[hi][0]} cy={s.pts[hi][1]} r="4" fill="#fff" stroke={s.color} strokeWidth="2" vectorEffect="non-scaling-stroke" />)}
           {labels.map((d, i) => { const bw = iw / Math.max(1, n); return <rect key={i} x={X(i) - bw / 2} y={PT} width={bw} height={ih} fill="transparent" onMouseEnter={() => setHi(i)} onMouseLeave={() => setHi(null)} style={{ cursor: "crosshair" }} />; })}
         </svg>
         <div style={{ position: "relative", height: 14, marginTop: 4 }}>
-          {labelIdx.map(i => <span key={i} style={{ position: "absolute", left: `${(X(i) / W) * 100}%`, transform: "translateX(-50%)", fontSize: 9.5, color: "rgba(240,242,247,.622)", whiteSpace: "nowrap" }}>{labels[i]}</span>)}
+          {labelIdx.map(i => <span key={i} style={{ position: "absolute", left: `${(X(i) / W) * 100}%`, transform: "translateX(-50%)", fontSize: 11, color: T.label3, whiteSpace: "nowrap" }}>{labels[i]}</span>)}
         </div>
         {hi !== null && (
-          <div style={{ position: "absolute", top: -6, left: `${(X(hi) / W) * 100}%`, transform: "translate(-50%,-100%)", pointerEvents: "none", background: "rgba(10,12,16,.96)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 8, padding: "6px 10px", whiteSpace: "nowrap", fontSize: 11, boxShadow: "0 8px 20px rgba(0,0,0,.5)", minWidth: 120 }}>
-            <div style={{ color: "rgba(240,242,247,.64)", marginBottom: 4 }}>{labels[hi]}</div>
-            {series.map(s => <div key={s.name} style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 2 }}><span style={{ width: 7, height: 7, borderRadius: 2, background: s.color }} /><span style={{ color: "rgba(240,242,247,.6)" }}>{s.name}</span><b style={{ color: "#fff", marginLeft: "auto", paddingLeft: 14, fontVariantNumeric: "tabular-nums" }}>{s.data[hi]}</b></div>)}
+          <div style={{ position: "absolute", top: -6, left: `${(X(hi) / W) * 100}%`, transform: "translate(-50%,-100%)", pointerEvents: "none", background: T.elev1, border: `1px solid ${T.cardRim}`, borderRadius: 12, padding: "6px 10px", whiteSpace: "nowrap", fontSize: 11, boxShadow: "0 8px 20px rgba(0,0,0,.5)", minWidth: 120 }}>
+            <div style={{ color: T.label3, marginBottom: 4 }}>{labels[hi]}</div>
+            {series.map(s => <div key={s.name} style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 2 }}><span style={{ width: 7, height: 7, borderRadius: 2, background: s.color }} /><span style={{ color: T.label3 }}>{s.name}</span><b style={{ color: "#fff", marginLeft: "auto", paddingLeft: 14, fontVariantNumeric: "tabular-nums" }}>{s.data[hi]}</b></div>)}
           </div>
         )}
       </div>
@@ -19711,7 +19711,7 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
           {show && <span style={{ marginLeft: "auto", fontSize: 11.5, fontWeight: 800, color: good ? "#4ADE80" : "#F87171", fontVariantNumeric: "tabular-nums" }}>{dv > 0 ? "▲" : "▼"} {Math.abs(dv)}%</span>}
         </div>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: "#fff" }}>{label}</div>
-        <div style={{ fontSize: 10.5, color: "rgba(240,242,247,.628)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}{deltas ? " · vs prev" : ""}</div>
+        <div style={{ fontSize: 11, color: T.label3, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}{deltas ? " · vs prev" : ""}</div>
       </div>
     );
   };
@@ -19731,7 +19731,7 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
             <div style={{ fontSize: 30, fontWeight: 800, color: "#fff", letterSpacing: "-.02em", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{topProd?.value || "—"}</div>
           </div>
           <div style={{ fontSize: 12.5, fontWeight: 700, color: "#fff" }}>Top Product</div>
-          <div style={{ fontSize: 10.5, color: "rgba(240,242,247,.628)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{topProd?.label || "No orders yet"}</div>
+          <div style={{ fontSize: 11, color: T.label3, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{topProd?.label || "No orders yet"}</div>
         </div>
       </div>
 
@@ -19743,19 +19743,19 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>Lost to out-of-stock</div>
-            <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.646)" }}><b style={{ color: "#F87171" }}>{oosLog.length}</b> orders couldn't be filled — that's <b style={{ color: "#fff" }}>{lostPct}%</b> of demand this period.</div>
+            <div style={{ fontSize: 11.5, color: T.label3 }}><b style={{ color: "#F87171" }}>{oosLog.length}</b> orders couldn't be filled — that's <b style={{ color: "#fff" }}>{lostPct}%</b> of demand this period.</div>
           </div>
         </div>
       )}
 
       {/* Sales vs OOS trend (hero) */}
       <div style={{ ...GLASS_STOCK, padding: "16px 17px 12px" }}>
-        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 750, color: "#fff" }}>Sales vs out-of-stock <span style={{ color: "rgba(240,242,247,.628)", fontWeight: 600 }}>· {filterLabel}</span></div>
-          <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.64)" }}>{netSales.length} sold{topHour ? ` · peak ${topHour.label.toUpperCase()}` : ""}</div>
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12, gap: 8, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 13.5, fontWeight: 750, color: "#fff" }}>Sales vs out-of-stock <span style={{ color: T.label3, fontWeight: 600 }}>· {filterLabel}</span></div>
+          <div style={{ fontSize: 11.5, color: T.label3 }}>{netSales.length} sold{topHour ? ` · peak ${topHour.label.toUpperCase()}` : ""}</div>
         </div>
         <InsightTrendChart labels={series.labels} series={[
-          { name: "Net sales", color: "#FF9A3D", data: series.sales, fill: true },
+          { name: "Net sales", color: T.info, data: series.sales, fill: true },
           { name: "Out of stock", color: "#F87171", data: series.oos },
         ]} />
       </div>
@@ -19768,15 +19768,15 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
         </div>
         <div style={{ ...GLASS_STOCK, padding: "16px 17px" }}>
           <div style={{ fontSize: 13.5, fontWeight: 750, color: "#fff", marginBottom: 14 }}>Busiest hours</div>
-          {hourData.length === 0 ? <div style={{ color: "rgba(240,242,247,.616)", textAlign: "center", padding: "1.5rem", fontSize: 13 }}>No sales yet.</div> : (
-            <div style={{ display: "flex", alignItems: "flex-end", gap: 5, height: 120 }}>
+          {hourData.length === 0 ? <div style={{ color: T.label3, textAlign: "center", padding: "1.5rem", fontSize: 13 }}>No sales yet.</div> : (
+            <div style={{ display: "flex", alignItems: "flex-end", gap: 5, height: 120, overflowX: "auto" }}>
               {hourData.map((h, i) => {
                 const peak = topHour && h.label === topHour.label;
                 return (
-                  <div key={i} title={`${h.label} · ${h.value}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0 }}>
-                    <div style={{ fontSize: 9, color: peak ? "#FFD6AD" : "rgba(240,242,247,.622)", fontWeight: 700 }}>{h.value}</div>
+                  <div key={i} title={`${h.label} · ${h.value}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 28 }}>
+                    <div style={{ fontSize: 11, color: peak ? "#FFD6AD" : "rgba(240,242,247,.622)", fontWeight: 700 }}>{h.value}</div>
                     <div style={{ width: "100%", height: `${Math.max(4, (h.value / maxHour) * 92)}px`, borderRadius: "4px 4px 2px 2px", background: peak ? "linear-gradient(180deg,#F58A2A,#E8730A)" : "rgba(232,115,10,.35)" }} />
-                    <div style={{ fontSize: 8.5, color: "rgba(240,242,247,.616)", whiteSpace: "nowrap" }}>{h.label}</div>
+                    <div style={{ fontSize: 11, color: T.label3, whiteSpace: "nowrap" }}>{h.label}</div>
                   </div>
                 );
               })}
@@ -19787,22 +19787,22 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
 
       {/* Recent activity */}
       <div style={{ ...GLASS_STOCK, padding: "16px 17px" }}>
-        <div style={{ fontSize: 13.5, fontWeight: 750, color: "#fff", marginBottom: 10 }}>Recent activity <span style={{ color: "rgba(240,242,247,.622)", fontWeight: 600 }}>· {filterLabel}</span></div>
+        <div style={{ fontSize: 13.5, fontWeight: 750, color: "#fff", marginBottom: 10 }}>Recent activity <span style={{ color: T.label3, fontWeight: 600 }}>· {filterLabel}</span></div>
         {periodLog.length === 0
-          ? <div style={{ color: "rgba(240,242,247,.616)", textAlign: "center", padding: "1.5rem", fontSize: 13 }}>No activity in this period.</div>
+          ? <div style={{ color: T.label3, textAlign: "center", padding: "1.5rem", fontSize: 13 }}>No activity in this period.</div>
           : periodLog.slice(0, 30).map((e, i) => {
-              const ac = INSIGHT_ACTION[e.action] || { color: "#A7AFBD", bg: "rgba(255,255,255,.06)", label: e.action };
+              const ac = INSIGHT_ACTION[e.action] || { color: T.label3, bg: "rgba(255,255,255,.06)", label: e.action };
               return (
                 <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderTop: i ? "1px solid rgba(255,255,255,.06)" : "none" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                     <ProductThumb name={e.productName} productId={e.productId} photoMap={productPhotoMap} size={34} />
                     <div style={{ minWidth: 0 }}>
                       <span style={{ fontWeight: 600, color: "#fff", fontSize: "0.88rem" }}>{e.productName}</span>
-                      <span style={{ color: "rgba(240,242,247,.622)", marginLeft: "0.4rem", fontSize: "0.78rem" }}>Sz {e.size}</span>
+                      <span style={{ color: T.label3, marginLeft: "0.4rem", fontSize: "0.78rem" }}>Sz {e.size}</span>
                       <span style={{ marginLeft: "0.4rem", background: ac.bg, color: ac.color, borderRadius: "999px", padding: "1px 8px", fontSize: "0.7rem", fontWeight: 700 }}>{ac.label}</span>
                     </div>
                   </div>
-                  <div style={{ color: "rgba(240,242,247,.622)", fontSize: "0.72rem", whiteSpace: "nowrap", flexShrink: 0 }}>
+                  <div style={{ color: T.label3, fontSize: "0.72rem", whiteSpace: "nowrap", flexShrink: 0 }}>
                     #{e.orderNumber} · {new Date(e.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </div>
                 </div>
@@ -19838,40 +19838,40 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
           style={{ ...inputStyle, flex:1, minWidth:"180px" }} />
       </div>
       {query.trim() && (
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"1rem", marginBottom:"1rem" }}>
-          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.25rem" }}>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(240px,100%), 1fr))", gap:"1rem", marginBottom:"1rem" }}>
+          <div style={{ ...sg.card, padding:"1.25rem" }}>
             <div style={{ fontWeight:"700", marginBottom:"0.75rem", color:"#fff", fontSize:"0.9rem" }}>Orders by Product</div>
             <InsightBarChart items={productCounts} color={BLUE} emptyMsg="No orders found" photoMap={productPhotoMap} />
           </div>
-          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.25rem" }}>
+          <div style={{ ...sg.card, padding:"1.25rem" }}>
             <div style={{ fontWeight:"700", marginBottom:"0.75rem", color:"#fff", fontSize:"0.9rem" }}>Size Breakdown</div>
             <InsightBarChart items={sizeCounts} color="#FF9A3D" emptyMsg="No orders found" />
           </div>
         </div>
       )}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.25rem" }}>
+      <div style={{ ...sg.card, padding:"1.25rem" }}>
         <div style={{ fontWeight:"700", marginBottom:"0.75rem", color:"#fff", fontSize:"0.9rem" }}>
           Order History {query?`· "${query}"`:""}
-          <span style={{ color:"#A7AFBD", marginLeft:"0.5rem", fontWeight:"400", fontSize:"0.8rem" }}>{filtered.length} entries</span>
+          <span style={{ color:T.label3, marginLeft:"0.5rem", fontWeight:"400", fontSize:"0.8rem" }}>{filtered.length} entries</span>
         </div>
         {filtered.length===0
-          ? <div style={{ color:"#A7AFBD", textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>No orders found</div>
+          ? <div style={{ color:T.label3, textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>No orders found</div>
           : <div style={{ maxHeight:"420px", overflowY:"auto" }}>
               {filtered.map((e,i)=>{
-                const ac=INSIGHT_ACTION[e.action]||{color:"#A7AFBD",bg:"#333",label:e.action};
+                const ac=INSIGHT_ACTION[e.action]||{color:T.label3,bg:"#333",label:e.action};
                 return (
-                  <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.5rem 0", borderBottom:"1px solid rgba(232,115,10,.08)" }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:"0.45rem" }}>
+                  <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.5rem 0", gap:8, borderBottom:`1px solid ${T.separator}` }}>
+                    <div style={{ display:"flex", alignItems:"center", gap:"0.45rem", minWidth:0 }}>
                       <ProductThumb name={e.productName} productId={e.productId} photoMap={productPhotoMap} size={32} />
                       <div>
                         <span style={{ fontWeight:"600", color:"#fff", fontSize:"0.85rem" }}>{e.productName}</span>
-                        <span style={{ color:"#A7AFBD", fontSize:"0.78rem", marginLeft:"0.4rem" }}>Sz {e.size}</span>
+                        <span style={{ color:T.label3, fontSize:"0.78rem", marginLeft:"0.4rem" }}>Sz {e.size}</span>
                         <span style={{ marginLeft:"0.4rem", background:ac.bg, color:ac.color, borderRadius:"999px", padding:"1px 7px", fontSize:"0.7rem", fontWeight:"600" }}>{ac.label}</span>
                       </div>
                     </div>
-                    <div style={{ textAlign:"right" }}>
-                      <div style={{ color:"#A7AFBD", fontSize:"0.75rem" }}>{e.customerName}</div>
-                      <div style={{ color:"#A7AFBD", fontSize:"0.7rem" }}>{new Date(e.timestamp).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div>
+                    <div style={{ textAlign:"right", flexShrink:0 }}>
+                      <div style={{ color:T.label3, fontSize:"0.75rem" }}>{e.customerName}</div>
+                      <div style={{ color:T.label3, fontSize:"0.7rem" }}>{new Date(e.timestamp).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div>
                     </div>
                   </div>
                 );
@@ -19921,7 +19921,7 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
 
   if (oosLog.length === 0) {
     return (
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"3rem", textAlign:"center", color:"rgba(255,255,255,.628)", fontSize:14 }}>
+      <div style={{ ...sg.card, padding:"3rem", textAlign:"center", color:T.label3, fontSize:14 }}>
         <ProductIcon size={32} opacity={0.4}/>
         <div style={{ marginTop:12 }}>No out-of-stock events in this period</div>
       </div>
@@ -19931,11 +19931,11 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
   return (
     <div>
       {/* SUMMARY BOX */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(232,115,10,.35)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
-        <div style={{ fontWeight:800, fontSize:42, color:"#FF9A3D", lineHeight:1, letterSpacing:"-1.5px" }}>{totalOOS}</div>
+      <div style={{ ...sg.card, border:`1px solid ${T.accentLine}`, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14 }}>
+        <div style={{ fontWeight:800, fontSize:42, color:T.accentText, lineHeight:1, letterSpacing:"-1.5px", fontVariantNumeric:"tabular-nums" }}>{totalOOS}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Total Out of Stock</div>
-          <div style={{ color:"rgba(255,255,255,.628)", fontSize:11, marginTop:2 }}>{byProductData.length} product{byProductData.length !== 1 ? "s" : ""} affected · {filterLabel}</div>
+          <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>{byProductData.length} product{byProductData.length !== 1 ? "s" : ""} affected · {filterLabel}</div>
         </div>
       </div>
 
@@ -19945,23 +19945,23 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
           const isOpen = openProduct === p.name;
           const sizes = Object.entries(p.sizes).sort((a, b) => b[1] - a[1]);
           return (
-            <div key={p.name} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, overflow:"hidden", transition:"all 0.2s" }}>
+            <div key={p.name} style={{ ...sg.card, boxShadow:"none", borderRadius:12, overflow:"hidden", transition:"all 0.2s" }}>
               <div onClick={() => setOpenProduct(isOpen ? null : p.name)}
                    style={{ display:"flex", alignItems:"center", padding:"12px 14px", cursor:"pointer", gap:12 }}>
                 <ProductThumb name={p.name} photoMap={productPhotoMap} size={36}/>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.name}</div>
-                  <div style={{ color:"rgba(255,255,255,.628)", fontSize:11, marginTop:2 }}>{Object.keys(p.sizes).length} size{Object.keys(p.sizes).length !== 1 ? "s" : ""} affected</div>
+                  <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>{Object.keys(p.sizes).length} size{Object.keys(p.sizes).length !== 1 ? "s" : ""} affected</div>
                 </div>
-                <div style={{ background:"rgba(232,115,10,.15)", color:"#FF9A3D", border:"1px solid rgba(255,255,255,.08)", borderRadius:999, padding:"4px 12px", fontSize:13, fontWeight:700 }}>{p.total}</div>
+                <div style={{ ...sg.quiet, fontVariantNumeric:"tabular-nums", borderRadius:999, padding:"4px 12px", fontSize:13, fontWeight:700 }}>{p.total}</div>
                 <span style={{ color:"#FF9A3D", fontSize:14, transition:"transform 0.2s", display:"inline-block", transform: isOpen ? "rotate(90deg)" : "rotate(0deg)" }}>›</span>
               </div>
               {isOpen && (
-                <div style={{ borderTop:"1px solid rgba(232,115,10,.1)", padding:"10px 14px 14px", display:"flex", flexWrap:"wrap", gap:6 }}>
+                <div style={{ borderTop:`1px solid ${T.separator}`, padding:"10px 14px 14px", display:"flex", flexWrap:"wrap", gap:6 }}>
                   {sizes.map(([size, count]) => (
-                    <div key={size} style={{ background:"rgba(232,115,10,.08)", border:"1px solid rgba(255,255,255,.08)", borderRadius:8, padding:"6px 10px", display:"flex", alignItems:"center", gap:6 }}>
+                    <div key={size} style={{ ...sg.well, padding:"6px 10px", display:"flex", alignItems:"center", gap:6 }}>
                       <span style={{ fontSize:12, fontWeight:700, color:"#fff" }}>Size <SizeTag size={size} item={p} /></span>
-                      <span style={{ background:"rgba(232,115,10,.2)", color:"#FF9A3D", borderRadius:999, padding:"2px 7px", fontSize:10, fontWeight:700 }}>×{count}</span>
+                      <span style={{ background:"rgba(232,115,10,.2)", color:T.accentText, borderRadius:999, padding:"2px 7px", fontSize:11, fontWeight:700 }}>×{count}</span>
                     </div>
                   ))}
                 </div>
@@ -20023,10 +20023,10 @@ function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, ca
   const Panel = ({ heading, sizes }) => {
     const max = sizes.length ? Math.max(...sizes.map(s => s.value)) : 1;
     return (
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:18 }}>
+      <div style={{ ...sg.card, padding:18 }}>
         <div style={{ marginBottom:14 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>{heading}</div>
-          <div style={{ color:"rgba(255,255,255,.628)", fontSize:11, marginTop:2 }}>{catFilter === "all" ? "All categories" : catFilter} · {sizes.reduce((n, s) => n + s.value, 0)} order{sizes.reduce((n, s) => n + s.value, 0) !== 1 ? "s" : ""} placed</div>
+          <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>{catFilter === "all" ? "All categories" : catFilter} · {sizes.reduce((n, s) => n + s.value, 0)} order{sizes.reduce((n, s) => n + s.value, 0) !== 1 ? "s" : ""} placed</div>
         </div>
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
           {sizes.map(({ label, value }) => {
@@ -20049,7 +20049,7 @@ function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, ca
                     transition:"width 0.4s",
                   }}/>
                 </div>
-                <div style={{ width:36, textAlign:"right", color: isPeak ? "#FF9A3D" : "rgba(255,255,255,.7)", fontSize:14, fontWeight: isPeak ? 800 : 600 }}>{value}</div>
+                <div style={{ width:36, fontVariantNumeric:"tabular-nums", textAlign:"right", color: isPeak ? "#FF9A3D" : "rgba(255,255,255,.7)", fontSize:14, fontWeight: isPeak ? 800 : 600 }}>{value}</div>
               </div>
             );
           })}
@@ -20067,7 +20067,7 @@ function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, ca
           const on = catFilter === cat;
           return (
             <button key={cat} onClick={() => setCat(cat)}
-                    style={{ padding:"6px 14px", borderRadius:999, border: on ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.1)", background: on ? "rgba(232,115,10,.15)" : "rgba(255,255,255,.04)", color: on ? "#FF9A3D" : "rgba(255,255,255,.64)", cursor:"pointer", fontWeight:600, fontSize:12, textTransform:"capitalize" }}>
+                    style={{ ...AD.chip(on), textTransform:"capitalize" }}>
               {cat}
             </button>
           );
@@ -20076,7 +20076,7 @@ function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, ca
 
       {/* No data in either group → single empty state. */}
       {!showSneaker && !showClothing && (
-        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"3rem", textAlign:"center", color:"rgba(255,255,255,.628)", fontSize:14 }}>
+        <div style={{ ...sg.card, padding:"3rem", textAlign:"center", color:T.label3, fontSize:14 }}>
           No orders in this period
         </div>
       )}
@@ -20085,7 +20085,7 @@ function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, ca
           (action === "placed"), NOT ready / collected sales. The label makes
           the distinction explicit so the totals here aren't mis-read against
           the Sales Summary / Overview · Net Sales totals. */}
-      <div style={{ background:"rgba(232,115,10,.05)", border:"1px solid rgba(232,115,10,.18)", borderRadius:10, padding:"8px 12px", marginBottom:12, color:"rgba(255,255,255,.646)", fontSize:11, lineHeight:1.45 }}>
+      <div style={{ ...sg.well, padding:"8px 12px", marginBottom:12, color:T.label3, fontSize:11, lineHeight:1.45 }}>
         Counts orders <strong style={{ color:"#fff" }}>placed at checkout</strong> (demand) — not ready / collected sales. A return doesn't erase the original demand, so totals here will differ from Net Sales.
       </div>
 
@@ -20137,10 +20137,10 @@ function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, cate
   return (
     <div>
       {/* BUSIEST HOURS — vertical bar chart */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:18, marginBottom:12 }}>
+      <div style={{ ...sg.card, padding:18, marginBottom:12 }}>
         <div style={{ marginBottom:14 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Busiest Hours</div>
-          <div style={{ color:"rgba(255,255,255,.628)", fontSize:11, marginTop:2 }}>
+          <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>
             {placed.length === 0
               ? "No orders in this period"
               : <>Peak hour: <span style={{ color:"#FF9A3D", fontWeight:700 }}>{peakHour ? `${peakHour.hour % 12 || 12}${peakHour.hour < 12 ? "AM" : "PM"}` : "—"}</span> · {placed.length} order{placed.length !== 1 ? "s" : ""} total</>}
@@ -20154,7 +20154,7 @@ function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, cate
                 const pct = d.value === 0 ? 0 : Math.max(6, (d.value / hourMax) * 100);
                 return (
                   <div key={d.hour} title={`${d.label} — ${d.value} order${d.value !== 1 ? "s" : ""}`}
-                       style={{ flex:1, height:"100%", display:"flex", flexDirection:"column", justifyContent:"flex-end", alignItems:"center" }}>
+                       style={{ flex:1, minWidth:0, height:"100%", display:"flex", flexDirection:"column", justifyContent:"flex-end", alignItems:"center" }}>
                     <div style={{
                       width:"100%",
                       height:`${pct}%`,
@@ -20169,7 +20169,7 @@ function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, cate
             </div>
             <div style={{ display:"flex", gap:3, marginTop:6, padding:"0 4px" }}>
               {hourData.map(d => (
-                <div key={d.hour} style={{ flex:1, textAlign:"center", color: d.value === hourMax && d.value > 0 ? "#FF9A3D" : "rgba(255,255,255,.616)", fontSize:9, fontWeight: d.value === hourMax && d.value > 0 ? 700 : 500 }}>
+                <div key={d.hour} style={{ flex:1, minWidth:0, display:"flex", justifyContent:"center", whiteSpace:"nowrap", textAlign:"center", color: d.value === hourMax && d.value > 0 ? "#FF9A3D" : "rgba(255,255,255,.616)", fontSize:11, fontWeight: d.value === hourMax && d.value > 0 ? 700 : 500 }}>
                   {d.hour % 3 === 0 ? d.label : ""}
                 </div>
               ))}
@@ -20179,10 +20179,10 @@ function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, cate
       </div>
 
       {/* BUSIEST DAYS */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:18 }}>
+      <div style={{ ...sg.card, padding:18 }}>
         <div style={{ marginBottom:14 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Busiest Days</div>
-          <div style={{ color:"rgba(255,255,255,.628)", fontSize:11, marginTop:2 }}>
+          <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>
             {placed.length === 0
               ? "No orders in this period"
               : <>Peak day: <span style={{ color:"#FF9A3D", fontWeight:700 }}>{peakDay?.value > 0 ? peakDay.label : "—"}</span></>}
@@ -20224,46 +20224,46 @@ function InsightReturnsTab({ returnsLog, productPhotoMap, filterStart, filterEnd
   return (
     <div>
       {filtered.length === 0 ? (
-        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"3rem", textAlign:"center", color:"rgba(255,255,255,.628)", fontSize:14 }}>
+        <div style={{ ...sg.card, padding:"3rem", textAlign:"center", color:T.label3, fontSize:14 }}>
           <ProductIcon size={32} opacity={0.4}/>
           <div style={{ marginTop:12 }}>No returns in this period</div>
         </div>
       ) : (
         <>
           {/* Summary card */}
-          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(232,115,10,.35)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
-            <div style={{ fontWeight:800, fontSize:42, color:"#FF9A3D", lineHeight:1, letterSpacing:"-1.5px" }}>{filtered.length}</div>
+          <div style={{ ...sg.card, border:`1px solid ${T.accentLine}`, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14 }}>
+            <div style={{ fontWeight:800, fontSize:42, color:T.accentText, lineHeight:1, letterSpacing:"-1.5px", fontVariantNumeric:"tabular-nums" }}>{filtered.length}</div>
             <div style={{ flex:1 }}>
               <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Total Returns</div>
-              <div style={{ color:"rgba(255,255,255,.628)", fontSize:11, marginTop:2 }}>Items logged via Returns view · {filterLabel}</div>
+              <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>Items logged via Returns view · {filterLabel}</div>
             </div>
           </div>
 
           {/* Most returned products bar chart */}
-          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:16, marginBottom:12 }}>
+          <div style={{ ...sg.card, padding:16, marginBottom:12 }}>
             <div style={{ fontWeight:700, marginBottom:12, color:"#fff", fontSize:13 }}>Most Returned Products</div>
             <InsightBarChart items={byProduct} color={BLUE} photoMap={productPhotoMap} />
           </div>
 
           {/* Return Log */}
-          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:16 }}>
-            <div style={{ fontWeight:700, marginBottom:10, color:"#fff", fontSize:13 }}>Return Log <span style={{ color:"rgba(255,255,255,.628)", fontWeight:400, fontSize:11 }}>· {filtered.length} entries</span></div>
+          <div style={{ ...sg.card, padding:16 }}>
+            <div style={{ fontWeight:700, marginBottom:10, color:"#fff", fontSize:13 }}>Return Log <span style={{ color:T.label3, fontWeight:400, fontSize:11 }}>· {filtered.length} entries</span></div>
             <div style={{ maxHeight:"380px", overflowY:"auto" }}>
               {filtered.slice(0, 50).map((r, i) => (
-                <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"8px 0", borderBottom:"1px solid rgba(232,115,10,.08)" }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"8px 0", borderBottom:`1px solid ${T.separator}` }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:8, minWidth:0 }}>
                     <ProductThumb name={r.productName} photoMap={productPhotoMap} size={32} />
                     <div>
-                      <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" }}>
                         <span style={{ fontWeight:800, fontSize:14, color:"#FF9A3D", letterSpacing:"0.5px" }}>#{r.orderNumber}</span>
-                        <span style={{ color:"#ccc", fontWeight:600, fontSize:13 }}>{r.productName}</span>
+                        <span style={{ color:T.label2, fontWeight:600, fontSize:13 }}>{r.productName}</span>
                       </div>
-                      <span style={{ color:"rgba(255,255,255,.628)", fontSize:11 }}>Size <SizeTag size={r.size} item={r} /></span>
+                      <span style={{ color:T.label3, fontSize:11 }}>Size <SizeTag size={r.size} item={r} /></span>
                     </div>
                   </div>
                   <div style={{ textAlign:"right", flexShrink:0 }}>
-                    <div style={{ color:"rgba(255,255,255,.64)", fontSize:11 }}>{r.customerName}</div>
-                    <div style={{ color:"rgba(255,255,255,.616)", fontSize:10 }}>{new Date(r.timestamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</div>
+                    <div style={{ color:T.label3, fontSize:11 }}>{r.customerName}</div>
+                    <div style={{ color:T.label3, fontSize:11 }}>{new Date(r.timestamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</div>
                   </div>
                 </div>
               ))}
@@ -20326,16 +20326,16 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
   return (
     <div>
       {/* SUMMARY CARD — mirrors OOS Tracker visual */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(232,115,10,.35)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
-        <div style={{ fontWeight:800, fontSize:42, color:"#FF9A3D", lineHeight:1, letterSpacing:"-1.5px" }}>{totalUnits}</div>
+      <div style={{ ...sg.card, border:`1px solid ${T.accentLine}`, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14 }}>
+        <div style={{ fontWeight:800, fontSize:42, color:T.accentText, lineHeight:1, letterSpacing:"-1.5px", fontVariantNumeric:"tabular-nums" }}>{totalUnits}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Clothing Units Requested</div>
-          <div style={{ color:"rgba(255,255,255,.628)", fontSize:11, marginTop:2 }}>{totalRequests} request{totalRequests !== 1 ? "s" : ""} · {distinctProducts} product{distinctProducts !== 1 ? "s" : ""} · {filterLabel}</div>
+          <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>{totalRequests} request{totalRequests !== 1 ? "s" : ""} · {distinctProducts} product{distinctProducts !== 1 ? "s" : ""} · {filterLabel}</div>
         </div>
       </div>
 
       {rows.length === 0 ? (
-        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"3rem", textAlign:"center", color:"rgba(255,255,255,.628)", fontSize:14 }}>
+        <div style={{ ...sg.card, padding:"3rem", textAlign:"center", color:T.label3, fontSize:14 }}>
           <ProductIcon size={32} opacity={0.4}/>
           <div style={{ marginTop:12 }}>No clothing refill requests in this period</div>
         </div>
@@ -20344,21 +20344,21 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
           {rows.map(r => {
             const sizeEntries = Object.entries(r.sizes).sort((a, b) => b[1] - a[1]);
             return (
-              <div key={r.productName} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderLeft:"3px solid rgba(232,115,10,.55)", borderRadius:12, padding:"12px 14px" }}>
+              <div key={r.productName} style={{ ...sg.card, boxShadow:"none", borderLeft:"3px solid rgba(232,115,10,.55)", borderRadius:12, padding:"12px 14px" }}>
                 <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                   <ProductThumb name={r.productName} photoMap={productPhotoMap} size={40}/>
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ fontWeight:700, fontSize:13, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r.productName}</div>
-                    <div style={{ color:"rgba(255,255,255,.628)", fontSize:10, marginTop:2 }}>last {fmtAgo(r.lastAt)}</div>
+                    <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>last {fmtAgo(r.lastAt)}</div>
                   </div>
-                  <div style={{ background:"rgba(232,115,10,.15)", color:"#FF9A3D", border:"1px solid rgba(232,115,10,.35)", borderRadius:999, padding:"4px 12px", fontSize:13, fontWeight:700 }}>×{r.total}</div>
+                  <div style={{ ...sg.quiet, fontVariantNumeric:"tabular-nums", borderRadius:999, padding:"4px 12px", fontSize:13, fontWeight:700 }}>×{r.total}</div>
                 </div>
                 {sizeEntries.length > 0 && (
                   <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginTop:10 }}>
                     {sizeEntries.map(([sz, count]) => (
-                      <span key={sz} style={{ display:"inline-flex", alignItems:"center", gap:5, background:"rgba(232,115,10,.08)", border:"1px solid rgba(232,115,10,.22)", borderRadius:7, padding:"3px 9px", fontSize:11, fontWeight:600, color:"#fff" }}>
+                      <span key={sz} style={{ display:"inline-flex", alignItems:"center", gap:5, ...sg.well, borderRadius:8, padding:"3px 9px", fontSize:11, fontWeight:600, color:"#fff" }}>
                         <span><SizeTag size={sz} item={r} /></span>
-                        <span style={{ background:"rgba(232,115,10,.2)", color:BLUE_L, borderRadius:999, padding:"0 6px", fontSize:10, fontWeight:700 }}>{count}</span>
+                        <span style={{ background:"rgba(232,115,10,.2)", color:BLUE_L, borderRadius:999, padding:"0 6px", fontSize:11, fontWeight:700 }}>{count}</span>
                       </span>
                     ))}
                   </div>
@@ -20463,11 +20463,11 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
   return (
     <div>
       {/* SUMMARY BOX — mirrors InsightOOSTrackerTab layout */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.6)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+      <div style={{ ...sg.card, border:"1px solid rgba(255,69,58,.45)", padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14 }}>
         <div style={{ fontWeight:800, fontSize:42, color:"#F87171", lineHeight:1, letterSpacing:"-1.5px" }}>{totalEvents}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Stock Depleted Events</div>
-          <div style={{ color:"rgba(255,255,255,.628)", fontSize:11, marginTop:2 }}>{distinctSkus} product–size combo{distinctSkus !== 1 ? "s" : ""} · {filterLabel}</div>
+          <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>{distinctSkus} product–size combo{distinctSkus !== 1 ? "s" : ""} · {filterLabel}</div>
         </div>
       </div>
 
@@ -20477,10 +20477,7 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
           const on = hubFilter === val;
           return (
             <button key={val} onClick={() => setHubFilter(val)}
-                    style={{ padding:"7px 14px", borderRadius:999, fontSize:12, fontWeight:600, cursor:"pointer",
-                             background: on ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.03)",
-                             border: "1px solid " + (on ? "rgba(232,115,10,.5)" : "rgba(255,255,255,.08)"),
-                             color: on ? BLUE_L : "rgba(255,255,255,.646)" }}>
+                    style={AD.chip(on)}>
               {label}
             </button>
           );
@@ -20489,14 +20486,13 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
       <div style={{ marginBottom:12 }}>
         <input type="search" placeholder="Search product name…"
                value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
-               style={{ width:"100%", boxSizing:"border-box", padding:"9px 12px", borderRadius:10, fontSize:13,
-                        background:"rgba(255,255,255,.03)", border:"1px solid rgba(255,255,255,.1)", color:"#fff",
+               style={{ ...AD.field, width:"100%",
                         outline:"none" }}/>
       </div>
 
       {/* EMPTY STATE / LIST */}
       {rows.length === 0 ? (
-        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"3rem", textAlign:"center", color:"rgba(255,255,255,.628)", fontSize:14 }}>
+        <div style={{ ...sg.card, padding:"3rem", textAlign:"center", color:T.label3, fontSize:14 }}>
           <ProductIcon size={32} opacity={0.4}/>
           <div style={{ marginTop:12 }}>No display stock depletions in this period{searchTerm || hubFilter !== "all" ? " for the current filters" : ""}.</div>
         </div>
@@ -20508,14 +20504,14 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontWeight:700, fontSize:13, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r.productName}</div>
                 <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:4, flexWrap:"wrap" }}>
-                  <span style={{ background:"rgba(232,115,10,.1)", border:"1px solid rgba(255,255,255,.08)", color:"#fff", borderRadius:8, padding:"2px 8px", fontSize:11, fontWeight:600 }}>Size <SizeTag size={r.size} item={r} /></span>
+                  <span style={{ ...sg.well, color:"#fff", borderRadius:8, padding:"2px 8px", fontSize:11, fontWeight:600 }}>Size <SizeTag size={r.size} item={r} /></span>
                   {r.hubs.map(h => (
-                    <span key={h} style={{ background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.1)", color:"rgba(255,255,255,.6)", borderRadius:8, padding:"2px 8px", fontSize:10, fontWeight:600 }}>{hubLabel(h)}</span>
+                    <span key={h} style={{ background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.1)", color:T.label3, borderRadius:8, padding:"2px 8px", fontSize:11, fontWeight:600 }}>{hubLabel(h)}</span>
                   ))}
-                  <span style={{ color:"rgba(255,255,255,.628)", fontSize:10 }}>· last {fmtAgo(r.lastAt)}</span>
+                  <span style={{ color:T.label3, fontSize:11 }}>· last {fmtAgo(r.lastAt)}</span>
                 </div>
               </div>
-              <div style={{ background:"rgba(248,113,113,.15)", color:"#F87171", border:"1px solid rgba(248,113,113,.4)", borderRadius:999, padding:"4px 12px", fontSize:13, fontWeight:700 }}>×{r.count}</div>
+              <div style={{ ...sg.danger, fontVariantNumeric:"tabular-nums", borderRadius:999, padding:"4px 12px", fontSize:13, fontWeight:700 }}>×{r.count}</div>
             </div>
           ))}
         </div>
@@ -20588,21 +20584,21 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
   return (
     <div>
       {/* ── Headline ── */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(232,115,10,.35)", borderRadius:14, padding:"16px 18px", marginBottom:14, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
-        <div style={{ fontWeight:800, fontSize:42, color:BLUE, lineHeight:1, flexShrink:0, letterSpacing:"-1.5px" }}>{totalNet}</div>
+      <div style={{ ...sg.card, border:`1px solid ${T.accentLine}`, padding:"16px 18px", marginBottom:14, display:"flex", alignItems:"center", gap:14 }}>
+        <div style={{ fontWeight:800, fontSize:42, color:T.accentText, lineHeight:1, flexShrink:0, letterSpacing:"-1.5px", fontVariantNumeric:"tabular-nums" }}>{totalNet}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Net Sales · {filterLabel}</div>
-          <div style={{ color:"rgba(255,255,255,.64)", fontSize:11, marginTop:3, lineHeight:1.4 }}>Same as Net Sales total above, broken down by product. Ready orders minus returns. {ranked.length} product{ranked.length!==1?"s":""}.</div>
+          <div style={{ color:T.label3, fontSize:11, marginTop:3, lineHeight:1.4 }}>Same as Net Sales total above, broken down by product. Ready orders minus returns. {ranked.length} product{ranked.length!==1?"s":""}.</div>
         </div>
       </div>
 
       {/* ── Ranked product list ── */}
       {ranked.length === 0 ? (
-        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"3rem", textAlign:"center", color:"#A7AFBD", fontSize:"0.9rem" }}>
+        <div style={{ ...sg.card, padding:"3rem", textAlign:"center", color:T.label3, fontSize:"0.9rem" }}>
           No sales recorded in this period
         </div>
       ) : (
-        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.5rem", display:"flex", flexDirection:"column", gap:"0" }}>
+        <div style={{ ...sg.card, padding:16, display:"flex", flexDirection:"column", gap:"0" }}>
           {ranked.map(({ name, net }, idx) => {
             const isOpen  = expanded.has(name);
             const sizes   = sizesByProduct[name] || {};
@@ -20612,13 +20608,13 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
 
             return (
               <div key={name}
-                style={{ borderBottom: isLast ? "none" : "1px solid #1e1e1e", paddingTop: idx===0?"0":"0.85rem", paddingBottom:"0.85rem", cursor:"pointer" }}
+                style={{ borderBottom: isLast ? "none" : `1px solid ${T.separator}`, paddingTop: idx===0?"0":"0.85rem", paddingBottom:"0.85rem", cursor:"pointer" }}
                 onClick={() => toggleCard(name)}>
 
                 {/* ── Card header row ── */}
                 <div style={{ display:"flex", alignItems:"center", gap:"0.75rem" }}>
                   {/* Rank */}
-                  <span style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", letterSpacing:"0.04em", fontSize:"1rem", color:"#A7AFBD", width:"1.4rem", textAlign:"right", flexShrink:0 }}>
+                  <span style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", letterSpacing:"0.04em", fontSize:"1rem", color:T.label3, width:"1.4rem", textAlign:"right", flexShrink:0 }}>
                     {idx + 1}
                   </span>
                   {/* Thumbnail */}
@@ -20626,12 +20622,12 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
                   {/* Name + count + arrow */}
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"0.35rem" }}>
-                      <span style={{ fontWeight:"600", color:"#fff", fontSize:"0.9rem", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{name}</span>
+                      <span style={{ fontWeight:"600", color:"#fff", fontSize:"0.9rem", minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{name}</span>
                       <div style={{ display:"flex", alignItems:"center", gap:"0.45rem", flexShrink:0, marginLeft:"0.5rem" }}>
-                        <span style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"1.15rem", color: idx===0 ? BLUE : "#ccc", letterSpacing:"0.03em" }}>
+                        <span style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"1.15rem", color: idx===0 ? T.accentText : T.label2, fontVariantNumeric:"tabular-nums", letterSpacing:"0.03em" }}>
                           {net} sold
                         </span>
-                        <span style={{ fontSize:"0.65rem", color:"#A7AFBD", transition:"transform 0.2s", display:"inline-block", transform: isOpen?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
+                        <span style={{ fontSize:11, color:T.label3, transition:"transform 0.2s", display:"inline-block", transform: isOpen?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
                       </div>
                     </div>
                     <div style={{ background:"rgba(232,115,10,.08)", borderRadius:"4px", height:"8px" }}>
@@ -20648,12 +20644,12 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
 
                 {/* ── Expanded size breakdown ── */}
                 {isOpen && (
-                  <div style={{ marginTop:"0.75rem", marginLeft:"calc(1.4rem + 44px + 1.5rem)", background:"#0f0f0f", borderRadius:"10px", padding:"0.6rem 0.9rem" }}>
+                  <div style={{ marginTop:"0.75rem", marginLeft:"calc(1.4rem + 44px + 1.5rem)", ...sg.well, padding:"0.6rem 0.9rem" }}>
                     {sizeRows.length === 0 ? (
-                      <div style={{ color:"#A7AFBD", fontSize:"0.82rem" }}>No size data</div>
+                      <div style={{ color:T.label3, fontSize:"0.82rem" }}>No size data</div>
                     ) : sizeRows.map(([sz, count]) => (
-                      <div key={sz} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.25rem 0", borderBottom:"1px solid rgba(232,115,10,.08)" }}>
-                        <span style={{ color:"#A7AFBD", fontSize:"0.82rem" }}>Size <SizeTag size={sz} /></span>
+                      <div key={sz} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.25rem 0", borderBottom:`1px solid ${T.separator}` }}>
+                        <span style={{ color:T.label3, fontSize:"0.82rem" }}>Size <SizeTag size={sz} /></span>
                         <span style={{ color:BLUE_L, fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"1rem", letterSpacing:"0.03em" }}>{count} sold</span>
                       </div>
                     ))}
@@ -20760,7 +20756,7 @@ function InsightReorderTab({ productPhotoMap }) {
     slow_mover: { label: "Slow mover", bg: "rgba(251,146,60,.12)", border: "rgba(251,146,60,.5)", color: "#FDBA74" },
     skip:       { label: "Skip",       bg: "rgba(255,255,255,.04)", border: "rgba(255,255,255,.18)", color: "rgba(255,255,255,.64)" },
   };
-  const PRIORITY_COLOR = { high: "#F87171", medium: "#F59E0B", low: "rgba(255,255,255,.45)" };
+  const PRIORITY_COLOR = { high: "#F87171", medium: "#F59E0B", low: T.label3 };
   const ACTION_ORDER   = ["reorder", "review", "slow_mover", "skip"];
   const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
 
@@ -20785,21 +20781,21 @@ function InsightReorderTab({ productPhotoMap }) {
   }, [latest && latest.generatedAt]);
 
   // ── Style fragments reused inside the render below.
-  const cardBase = { background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"14px 16px", marginBottom:10 };
-  const sectionLabel = { fontSize:10, fontWeight:700, color:"rgba(255,255,255,.622)", textTransform:"uppercase", letterSpacing:"1.5px", marginBottom:8 };
+  const cardBase = { ...sg.card, padding:"14px 16px", marginBottom:10 };
+  const sectionLabel = { fontSize:11, fontWeight:700, color:T.label3, textTransform:"uppercase", letterSpacing:"1.5px", marginBottom:8 };
   const runBtnStyle = (disabled) => ({
-    background: disabled ? "rgba(232,115,10,.15)" : "rgba(232,115,10,.22)",
-    color: disabled ? "rgba(255,255,255,.628)" : "#fff",
-    border: "1px solid " + (disabled ? "rgba(232,115,10,.3)" : "rgba(232,115,10,.55)"),
-    borderRadius: 10, padding: "9px 18px", fontSize: 13, fontWeight: 700,
+    ...(disabled ? sg.quiet : sg.tinted),
+    color: disabled ? T.label3 : T.accentText, minHeight: 44,
+    fontFamily: FONT,
+    borderRadius: 14, padding: "9px 18px", fontSize: 13, fontWeight: 700,
     cursor: disabled ? "not-allowed" : "pointer",
-    boxShadow: disabled ? "none" : "0 0 8px rgba(232,115,10,.3)",
+    boxShadow: "none",
   });
 
   // ── Loading skeleton: first paint before either subscription has fired.
   if (!allLoaded) {
     return (
-      <div style={{ ...cardBase, borderColor:"rgba(232,115,10,.15)", padding:"3rem", textAlign:"center", color:"rgba(255,255,255,.628)", fontSize:13 }}>
+      <div style={{ ...cardBase, padding:"3rem", textAlign:"center", color:T.label3, fontSize:13 }}>
         Loading…
       </div>
     );
@@ -20807,9 +20803,9 @@ function InsightReorderTab({ productPhotoMap }) {
 
   // ── Trigger error banner (renders above everything when present).
   const TriggerErrorBanner = () => triggerError ? (
-    <div style={{ background:"rgba(248,113,113,.1)", border:"1px solid rgba(248,113,113,.45)", borderRadius:12, padding:"10px 14px", marginBottom:10, display:"flex", alignItems:"center", gap:10 }}>
-      <div style={{ fontSize:12, color:"#F87171", flex:1 }}>{triggerError}</div>
-      <button onClick={() => setTriggerError(null)} style={{ background:"transparent", border:"none", color:"#F87171", cursor:"pointer", fontSize:18, lineHeight:1, padding:0 }}>×</button>
+    <div style={{ ...sg.danger, fontWeight:600, borderRadius:14, padding:"10px 14px", marginBottom:10, display:"flex", alignItems:"center", gap:10 }}>
+      <div style={{ fontSize:12, color:T.redText, flex:1, minWidth:0, overflowWrap:"anywhere" }}>{triggerError}</div>
+      <button onClick={() => setTriggerError(null)} style={{ background:"transparent", border:"none", color:T.redText, cursor:"pointer", fontSize:18, lineHeight:1, padding:0, minWidth:44, minHeight:44, margin:"-12px -12px -12px 0" }}>×</button>
     </div>
   ) : null;
 
@@ -20818,7 +20814,7 @@ function InsightReorderTab({ productPhotoMap }) {
     return (
       <div>
         <TriggerErrorBanner />
-        <div style={{ ...cardBase, borderColor:"rgba(232,115,10,.3)", padding:"2.5rem 1.5rem", textAlign:"center" }}>
+        <div style={{ ...cardBase, border:`1px solid ${T.accentLine}`, padding:"2.5rem 1.5rem", textAlign:"center" }}>
           <div style={{ marginBottom:14, display:"flex", justifyContent:"center" }}>
             <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter:"drop-shadow(0 0 8px rgba(232,115,10,.45))" }}>
               <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
@@ -20826,15 +20822,15 @@ function InsightReorderTab({ productPhotoMap }) {
             </svg>
           </div>
           <div style={{ fontWeight:700, color:"#fff", fontSize:15, marginBottom:6 }}>No reorder analysis yet</div>
-          <div style={{ color:"rgba(255,255,255,.634)", fontSize:12, marginBottom:22, maxWidth:300, marginLeft:"auto", marginRight:"auto", lineHeight:1.5 }}>
+          <div style={{ color:T.label3, fontSize:12, marginBottom:22, maxWidth:300, marginLeft:"auto", marginRight:"auto", lineHeight:1.5 }}>
             Run a fresh analysis to surface what to reorder for the next cycle and which products have gone quiet.
           </div>
           {isSuperAdmin ? (
-            <button onClick={() => runAnalysis(false)} disabled={!canRun} style={runBtnStyle(!canRun)}>
+            <button onClick={() => runAnalysis(false)} disabled={!canRun} style={{ ...runBtnStyle(!canRun), ...(canRun ? sg.primary : null) }}>
               {triggering ? "Starting…" : "Run Analysis"}
             </button>
           ) : (
-            <div style={{ color:"rgba(255,255,255,.622)", fontSize:11 }}>Only the super-admin can trigger a fresh analysis.</div>
+            <div style={{ color:T.label3, fontSize:11 }}>Only the super-admin can trigger a fresh analysis.</div>
           )}
         </div>
       </div>
@@ -20855,11 +20851,11 @@ function InsightReorderTab({ productPhotoMap }) {
 
       {/* RUNNING BANNER */}
       {running && (
-        <div style={{ background:"rgba(232,115,10,.1)", border:"1px solid rgba(232,115,10,.55)", borderRadius:14, padding:"14px 16px", marginBottom:10, display:"flex", alignItems:"center", gap:12, boxShadow:"0 0 12px rgba(232,115,10,.2)" }}>
+        <div style={{ ...sg.card, border:`1px solid ${T.accentLine}`, padding:"14px 16px", marginBottom:10, display:"flex", alignItems:"center", gap:12 }}>
           <div style={{ width:14, height:14, borderRadius:"50%", border:"2px solid rgba(232,115,10,.3)", borderTopColor:"#E8730A", animation:"spin 0.9s linear infinite", flexShrink:0 }} />
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ fontWeight:700, color:"#fff", fontSize:13 }}>Analysis in progress…</div>
-            <div style={{ color:"rgba(255,255,255,.646)", fontSize:11, marginTop:2 }}>
+            <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>
               Started {fmtDate(status?.startedAt)} · typically 4–5 minutes
             </div>
           </div>
@@ -20870,15 +20866,15 @@ function InsightReorderTab({ productPhotoMap }) {
 
       {/* ERROR BANNER */}
       {errored && (
-        <div style={{ background:"rgba(248,113,113,.1)", border:"1px solid rgba(248,113,113,.5)", borderRadius:14, padding:"14px 16px", marginBottom:10 }}>
+        <div style={{ background:T.redSoft, border:"1px solid rgba(255,69,58,.45)", borderRadius:R.lg, padding:"14px 16px", marginBottom:10 }}>
           <div style={{ display:"flex", alignItems:"flex-start", gap:10 }}>
             <div style={{ fontSize:18, lineHeight:1 }}>⚠</div>
             <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ fontWeight:700, color:"#F87171", fontSize:13 }}>Last analysis failed</div>
-              <div style={{ color:"rgba(255,255,255,.6)", fontSize:11, marginTop:4, lineHeight:1.5, wordBreak:"break-word" }}>
+              <div style={{ fontWeight:700, color:T.redText, fontSize:13 }}>Last analysis failed</div>
+              <div style={{ color:T.label2, fontSize:11, marginTop:4, lineHeight:1.5, wordBreak:"break-word" }}>
                 {status?.errorMessage || "Unknown error."}
               </div>
-              <div style={{ color:"rgba(255,255,255,.622)", fontSize:10, marginTop:6 }}>
+              <div style={{ color:T.label3, fontSize:11, marginTop:6 }}>
                 Failed {fmtDate(status?.erroredAt)}
               </div>
               {isSuperAdmin && (
@@ -20897,13 +20893,13 @@ function InsightReorderTab({ productPhotoMap }) {
         // the visible recommendations may be stale. CR finding #3.
         <div style={{ opacity: running || errored ? 0.55 : 1, transition:"opacity 150ms ease" }}>
           {/* HEADER: summary text + run-again button */}
-          <div style={{ ...cardBase, borderColor:"rgba(232,115,10,.55)", boxShadow:"0 0 14px rgba(232,115,10,.15)" }}>
+          <div style={{ ...cardBase, border:`1px solid ${T.accentLine}` }}>
             <div style={sectionLabel}>Plan Summary</div>
             <div style={{ color:"#fff", fontSize:13, lineHeight:1.55, marginBottom:12 }}>
               {summary || "No summary provided."}
             </div>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
-              <div style={{ color:"rgba(255,255,255,.628)", fontSize:11 }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, flexWrap:"wrap" }}>
+              <div style={{ color:T.label3, fontSize:11 }}>
                 Generated {fmtDate(latest.generatedAt)}
               </div>
               {isSuperAdmin && !running && (
@@ -20919,7 +20915,7 @@ function InsightReorderTab({ productPhotoMap }) {
           {meta && (
             <div style={{ ...cardBase, padding:"12px 14px" }}>
               <div style={sectionLabel}>Run Details</div>
-              <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:8, fontSize:11 }}>
+              <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(170px,100%), 1fr))", gap:8, fontSize:11 }}>
                 <MetaRow label="Cycle" value={`${meta.cycleDays ?? "?"} days`} />
                 <MetaRow label="Active products" value={`${meta.activeProductsTotal ?? 0}${meta.paginatedActive ? " (top 200)" : ""}`} />
                 <MetaRow label="Dormant products" value={`${meta.dormantProductsTotal ?? 0}${meta.paginatedDormant ? " (top 200)" : ""}`} />
@@ -20932,8 +20928,8 @@ function InsightReorderTab({ productPhotoMap }) {
 
           {/* DATA QUALITY NOTES (model-emitted) */}
           {qualityNotes.length > 0 && (
-            <div style={{ ...cardBase, borderColor:"rgba(245,158,11,.35)", background:"rgba(245,158,11,.05)" }}>
-              <div style={{ ...sectionLabel, color:"#F59E0B" }}>Data Quality Notes</div>
+            <div style={{ ...cardBase, border:"1px solid rgba(251,191,36,.45)", background:T.amberSoft }}>
+              <div style={{ ...sectionLabel, color:T.amberText }}>Data Quality Notes</div>
               <ul style={{ margin:0, padding:"0 0 0 18px", color:"rgba(255,255,255,.7)", fontSize:11, lineHeight:1.6 }}>
                 {qualityNotes.map((n, i) => <li key={i}>{n}</li>)}
               </ul>
@@ -20951,7 +20947,7 @@ function InsightReorderTab({ productPhotoMap }) {
                   <span style={{ background:style.bg, border:`1px solid ${style.border}`, color:style.color, padding:"3px 10px", borderRadius:999, fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.5px" }}>
                     {style.label}
                   </span>
-                  <span style={{ color:"rgba(255,255,255,.634)", fontSize:11, fontWeight:600 }}>{list.length}</span>
+                  <span style={{ color:T.label3, fontSize:11, fontWeight:600 }}>{list.length}</span>
                 </div>
                 <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
                   {list.map(rec => {
@@ -20959,19 +20955,19 @@ function InsightReorderTab({ productPhotoMap }) {
                       ? Object.entries(rec.suggestedQuantity).filter(([, q]) => q > 0)
                       : [];
                     return (
-                      <div key={rec.productId || rec.productName} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(232,115,10,.22)", borderLeft:`3px solid ${style.border}`, borderRadius:12, padding:"12px 14px" }}>
+                      <div key={rec.productId || rec.productName} style={{ ...sg.card, boxShadow:"none", borderLeft:`3px solid ${style.border}`, borderRadius:14, padding:"12px 14px" }}>
                         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                           <ProductThumb name={rec.productName} productId={rec.productId} photoMap={productPhotoMap} size={40}/>
                           <div style={{ flex:1, minWidth:0 }}>
                             <div style={{ fontWeight:700, fontSize:13, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{rec.productName || "(no name)"}</div>
                             <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:3 }}>
                               {rec.priority && (
-                                <span style={{ fontSize:10, fontWeight:700, color:PRIORITY_COLOR[rec.priority] || PRIORITY_COLOR.low, textTransform:"uppercase", letterSpacing:"0.5px" }}>
+                                <span style={{ fontSize:11, fontWeight:700, color:PRIORITY_COLOR[rec.priority] || PRIORITY_COLOR.low, textTransform:"uppercase", letterSpacing:"0.5px" }}>
                                   {rec.priority}
                                 </span>
                               )}
                               {action === "reorder" && rec.totalSuggested != null && (
-                                <span style={{ color:"rgba(255,255,255,.646)", fontSize:10 }}>· {rec.totalSuggested} units</span>
+                                <span style={{ color:T.label3, fontSize:11 }}>· {rec.totalSuggested} units</span>
                               )}
                             </div>
                           </div>
@@ -20985,16 +20981,16 @@ function InsightReorderTab({ productPhotoMap }) {
                         {sizes.length > 0 && (
                           <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginTop:10 }}>
                             {sizes.map(([sz, count]) => (
-                              <span key={sz} style={{ display:"inline-flex", alignItems:"center", gap:5, background:"rgba(232,115,10,.08)", border:"1px solid rgba(232,115,10,.22)", borderRadius:7, padding:"3px 9px", fontSize:11, fontWeight:600, color:"#fff" }}>
+                              <span key={sz} style={{ display:"inline-flex", alignItems:"center", gap:5, ...sg.well, borderRadius:8, padding:"3px 9px", fontSize:11, fontWeight:600, color:"#fff" }}>
                                 <span><SizeTag size={sz} item={rec} /></span>
-                                <span style={{ background:"rgba(232,115,10,.2)", color:BLUE_L, borderRadius:999, padding:"0 6px", fontSize:10, fontWeight:700 }}>{count}</span>
+                                <span style={{ background:"rgba(232,115,10,.2)", color:BLUE_L, borderRadius:999, padding:"0 6px", fontSize:11, fontWeight:700 }}>{count}</span>
                               </span>
                             ))}
                           </div>
                         )}
 
                         {rec.reasoning && (
-                          <div style={{ color:"rgba(255,255,255,.62)", fontSize:11, lineHeight:1.55, marginTop:sizes.length > 0 ? 10 : 8 }}>
+                          <div style={{ color:T.label3, fontSize:11, lineHeight:1.55, marginTop:sizes.length > 0 ? 10 : 8 }}>
                             {rec.reasoning}
                           </div>
                         )}
@@ -21030,11 +21026,11 @@ function InsightReorderTab({ productPhotoMap }) {
                   <div key={i} style={{ padding:"6px 0", borderBottom: i < sleepers.length - 1 ? "1px solid rgba(255,255,255,.05)" : "none" }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", gap:8 }}>
                       <span style={{ color:"#fff", fontSize:12, fontWeight:600, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", flex:1 }}>{s.productName}</span>
-                      <span style={{ color:"rgba(255,255,255,.634)", fontSize:10, flexShrink:0 }}>
+                      <span style={{ color:T.label3, fontSize:11, flexShrink:0 }}>
                         last {s.lastSaleDate || "—"} · {s.totalSales ?? 0} sales
                       </span>
                     </div>
-                    {s.note && <div style={{ color:"rgba(255,255,255,.646)", fontSize:11, marginTop:3, lineHeight:1.5 }}>{s.note}</div>}
+                    {s.note && <div style={{ color:T.label3, fontSize:11, marginTop:3, lineHeight:1.5 }}>{s.note}</div>}
                   </div>
                 ))}
               </div>
@@ -21050,8 +21046,8 @@ function InsightReorderTab({ productPhotoMap }) {
 function MetaRow({ label, value }) {
   return (
     <div style={{ display:"flex", justifyContent:"space-between", gap:6, alignItems:"baseline" }}>
-      <span style={{ color:"rgba(255,255,255,.628)" }}>{label}</span>
-      <span style={{ color:"#fff", fontWeight:600 }}>{value}</span>
+      <span style={{ color:T.label3 }}>{label}</span>
+      <span style={{ color:"#fff", fontWeight:600, fontVariantNumeric:"tabular-nums", textAlign:"right" }}>{value}</span>
     </div>
   );
 }
@@ -21363,14 +21359,14 @@ function InsightsView({ onExit, ordersHeld = false }) {
   // row of separate pills, and reused for store + category.
   const STORE_OPTS = insightsStoreOptions(insNet, canSeeIns, (s) => SHOP_LABELS[s] || s);
   const seg = (options, val, setVal) => (
-    <div style={{ display: "inline-flex", background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, padding: 3, gap: 2 }}>
+    <div style={{ display: "inline-flex", background: T.fill2, border: `1px solid ${T.separator}`, borderRadius: 999, padding: 3, gap: 2, maxWidth: "100%", flexWrap: "wrap" }}>
       {options.map(([v, l]) => {
         const on = val === v;
         return (
           <button key={v} onClick={() => setVal(v)}
-            style={{ border: 0, background: on ? "rgba(232,115,10,.22)" : "transparent", color: on ? "#fff" : "rgba(240,242,247,.64)",
-                     fontSize: 12, fontWeight: 700, padding: "7px 14px", borderRadius: 9, cursor: "pointer", fontFamily: FONT,
-                     boxShadow: on ? "0 0 8px rgba(232,115,10,.3)" : "none", whiteSpace: "nowrap" }}>{l}</button>
+            style={{ border: 0, background: on ? T.accentSoft : "transparent", color: on ? T.accentText : T.label2,
+                     fontSize: 12, fontWeight: 700, padding: "7px 14px", minHeight: 38, borderRadius: 999, cursor: "pointer", fontFamily: FONT,
+                     boxShadow: "none", whiteSpace: "nowrap" }}>{l}</button>
         );
       })}
     </div>
@@ -21378,9 +21374,8 @@ function InsightsView({ onExit, ordersHeld = false }) {
   const storePills = () => (tab === "reorder" ? null : seg(STORE_OPTS, storeFilter, setStoreFilter));
   const auditBtn = (
     <button onClick={() => setAuditOpen(true)}
-      style={{ background: audit.diff !== 0 ? "rgba(248,113,113,.12)" : "rgba(232,115,10,.08)",
-               border: audit.diff !== 0 ? "1px solid rgba(248,113,113,.4)" : "1px solid rgba(232,115,10,.3)",
-               color: audit.diff !== 0 ? "#F87171" : "#FFD6AD", borderRadius:11, padding:"9px 14px", fontSize:12.5, fontWeight:700, cursor:"pointer",
+      style={{ ...(audit.diff !== 0 ? AD.danger : AD.quiet),
+               padding:"9px 14px", fontSize:12.5, fontWeight:700, cursor:"pointer",
                display:"flex", alignItems:"center", justifyContent:"center", gap:8, whiteSpace:"nowrap", fontFamily:FONT }}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 9v2m0 4h.01M5 19h14a2 2 0 002-2v-1a8 8 0 10-16 0v1a2 2 0 002 2z"/></svg>
       Run Order Audit{audit.diff !== 0 && <span style={{ fontWeight:800 }}>· {audit.diff}</span>}
@@ -21391,36 +21386,36 @@ function InsightsView({ onExit, ordersHeld = false }) {
   //    over the active report. Mobile keeps the tab strip below. ──
   if (isDesktop) {
     return (
-      <div style={{ height:"100vh", maxHeight:"100dvh", background:"#000", color:"#F0F2F7", fontFamily:FONT, display:"grid", gridTemplateColumns:"236px minmax(0,1fr)", overflow:"hidden" }}>
-        <aside style={{ background:"rgba(255,255,255,.015)", borderRight:"1px solid rgba(255,255,255,.08)", padding:"22px 13px 16px", display:"flex", flexDirection:"column", gap:3, overflow:"auto" }}>
+      <div style={{ height:"100vh", maxHeight:"100dvh", background:"transparent", color:T.label, fontFamily:FONT, display:"grid", gridTemplateColumns:"236px minmax(0,1fr)", overflow:"hidden" }}>
+        <aside style={{ background:"rgba(4,6,10,.82)", borderRight:`1px solid ${T.separator}`, padding:"22px 13px 16px", display:"flex", flexDirection:"column", gap:3, overflow:"auto" }}>
           <div style={{ display:"flex", alignItems:"baseline", gap:8, padding:"0 9px 6px" }}>
             <span style={{ fontSize:19, fontWeight:800, fontStyle:"italic", letterSpacing:-.6 }}>marathon</span>
-            <span style={{ fontSize:9.5, fontWeight:700, letterSpacing:5, color:"#FF9A3D" }}>CLUB</span>
+            <span style={{ fontSize:11, fontWeight:700, letterSpacing:5, color:T.accentText }}>CLUB</span>
           </div>
-          <button onClick={handleExit} style={{ display:"flex", alignItems:"center", gap:8, background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.08)", color:"rgba(240,242,247,.6)", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, cursor:"pointer", fontFamily:FONT, marginBottom:8 }}>← Exit</button>
-          <div style={{ fontSize:9, letterSpacing:".2em", textTransform:"uppercase", color:"rgba(240,242,247,.616)", padding:"10px 9px 6px", fontWeight:700 }}>Reports</div>
+          <button onClick={handleExit} style={{ display:"flex", alignItems:"center", gap:8, ...sg.quiet, color:T.label2, borderRadius:14, minHeight:44, padding:"9px 12px", fontSize:12.5, fontWeight:600, cursor:"pointer", fontFamily:FONT, marginBottom:8 }}>← Exit</button>
+          <div style={{ fontSize:11, letterSpacing:".2em", textTransform:"uppercase", color:T.label3, padding:"10px 9px 6px", fontWeight:700 }}>Reports</div>
           {TABS.map(t => {
             const on = tab === t.key;
             return (
               <button key={t.key} onClick={() => setTab(t.key)}
                 style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13, fontWeight:600, borderRadius:10, padding:"9px 11px",
-                         background: on ? "rgba(232,115,10,.13)" : "transparent", border: on ? "1px solid rgba(232,115,10,.42)" : "1px solid transparent",
-                         color: on ? "#FFD6AD" : "rgba(240,242,247,.646)" }}>
+                         background: on ? T.accentSoft : "transparent", border: on ? `1px solid ${T.accentLine}` : "1px solid transparent",
+                         color: on ? T.accentText : T.label2 }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ flexShrink:0, opacity:.9 }}>{INSIGHT_TAB_ICON[t.key] || <path d="M4 20V10M10 20V4M16 20v-7" />}</svg>
                 <span style={{ flex:1 }}>{t.label}</span>
               </button>
             );
           })}
           <div style={{ flex:1 }} />
-          <div style={{ padding:"9px 11px", borderRadius:11, background:"rgba(255,255,255,.022)", border:"1px solid rgba(255,255,255,.08)", fontSize:11, color:"rgba(240,242,247,.64)" }}>
-            <span style={{ color:"#FFD6AD", fontWeight:800, fontVariantNumeric:"tabular-nums" }}>{allTimeEventCount.toLocaleString()}</span> events in view
+          <div style={{ padding:"9px 11px", ...sg.well, fontSize:11, color:T.label3 }}>
+            <span style={{ color:T.label, fontWeight:800, fontVariantNumeric:"tabular-nums" }}>{allTimeEventCount.toLocaleString()}</span> events in view
           </div>
         </aside>
 
         <div style={{ minWidth:0, display:"flex", flexDirection:"column", overflow:"hidden" }}>
-          <div style={{ padding:"20px 28px 14px", borderBottom:"1px solid rgba(255,255,255,.08)", background:"radial-gradient(800px 280px at 15% -60%, rgba(232,115,10,.08), transparent)" }}>
-            <div style={{ fontSize:23, fontWeight:800, letterSpacing:-.4 }}>{(TABS.find(t=>t.key===tab)||{}).label || "Insights"}</div>
-            <div style={{ fontSize:12.5, color:"rgba(240,242,247,.64)", marginTop:3 }}>Internal insights · {filterLabel}</div>
+          <div style={{ padding:"20px 28px 14px", borderBottom:`1px solid ${T.separator}`, background:"rgba(4,6,10,.6)" }}>
+            <div style={{ ...TYPE.title1 }}>{(TABS.find(t=>t.key===tab)||{}).label || "Insights"}</div>
+            <div style={{ fontSize:12.5, color:T.label3, marginTop:3 }}>Internal insights · {filterLabel}</div>
             <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap", marginTop:14 }}>
               {storePills()}
               <div style={{ flex:1 }} />
@@ -21445,14 +21440,14 @@ function InsightsView({ onExit, ordersHeld = false }) {
     <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
       {/* TOP BAR */}
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 0" }}>
-        <div onClick={handleExit} style={{ color:"#FF9A3D", fontSize:13, fontWeight:500, cursor:"pointer" }}>← Exit</div>
+        <div onClick={handleExit} className="sg-press" style={{ color:T.accentText, fontSize:13, fontWeight:600, cursor:"pointer", padding:"13px 8px", margin:"-13px -8px" }}>← Exit</div>
         <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round" style={{ filter:"drop-shadow(0 0 4px rgba(232,115,10,.5))" }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2" strokeLinecap="round" style={{ filter:"drop-shadow(0 0 4px rgba(232,115,10,.5))" }}>
             <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
           </svg>
           <div style={{ fontSize:12, fontWeight:700, color:"#fff", letterSpacing:"0.5px" }}>INTERNAL INSIGHTS</div>
         </div>
-        <div style={{ fontSize:10, color:"#FF9A3D", fontWeight:500 }}>{allTimeEventCount} entries</div>
+        <div style={{ fontSize:11, color:T.label3, fontWeight:600, fontVariantNumeric:"tabular-nums" }}>{allTimeEventCount} entries</div>
       </div>
       {/* Store filter — All / Marathon PE / Trophy / Pine. Hidden on the AI
           Reorder tab (global analysis, not store-sliced). */}
@@ -21461,23 +21456,19 @@ function InsightsView({ onExit, ordersHeld = false }) {
           const on = storeFilter === val;
           return (
             <button key={val} onClick={() => setStoreFilter(val)}
-              style={{ flexShrink:0, padding:"7px 12px", borderRadius:999, fontSize:11.5, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap",
-                       background: on ? "rgba(232,115,10,.22)" : "rgba(255,255,255,.03)",
-                       border: "1px solid " + (on ? "rgba(232,115,10,.55)" : "rgba(255,255,255,.08)"),
-                       color: on ? "#fff" : "rgba(255,255,255,.64)",
-                       boxShadow: on ? "0 0 6px rgba(232,115,10,.35)" : "none" }}>
+              style={{ ...AD.chip(on), flexShrink:0, whiteSpace:"nowrap" }}>
               {label}
             </button>
           );
         })}
       </div>
       {/* TAB BAR */}
-      <div style={{ display:"flex", overflowX:"auto", scrollbarWidth:"none", padding:"10px 14px 0", gap:0, borderBottom:"1px solid rgba(255,255,255,.06)", marginBottom:12 }}>
+      <div style={{ display:"flex", overflowX:"auto", scrollbarWidth:"none", padding:"10px 14px 0", gap:0, borderBottom:`1px solid ${T.separator}`, marginBottom:12 }}>
         {TABS.map(t => {
           const on = tab === t.key;
           return (
             <div key={t.key} onClick={() => setTab(t.key)}
-                 style={{ padding:"8px 14px", fontSize:12, fontWeight: on ? 600 : 500, color: on ? "#FF9A3D" : "rgba(255,255,255,.616)", borderBottom: on ? "2px solid #E8730A" : "2px solid transparent", whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:5 }}>
+                 style={{ padding:"8px 14px", minHeight:44, boxSizing:"border-box", fontSize:13, fontWeight:600, color: on ? T.accentText : T.label2, borderBottom: on ? `2px solid ${T.accent}` : "2px solid transparent", whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:5 }}>
               {t.icon ? <span style={{ fontSize:13 }}>{t.icon}</span> : null} {t.label}
             </div>
           );
@@ -21495,10 +21486,8 @@ function InsightsView({ onExit, ordersHeld = false }) {
         <button onClick={() => setAuditOpen(true)}
                 style={{
                   width:"100%",
-                  background: audit.diff !== 0 ? "rgba(248,113,113,.12)" : "rgba(232,115,10,.08)",
-                  border: audit.diff !== 0 ? "1px solid rgba(248,113,113,.4)" : "1px solid rgba(232,115,10,.3)",
-                  color: audit.diff !== 0 ? "#F87171" : "#D3D8E2",
-                  borderRadius:10, padding:"10px 14px", fontSize:13, fontWeight:600, cursor:"pointer",
+                  ...(audit.diff !== 0 ? AD.danger : AD.quiet),
+                  padding:"10px 14px", fontSize:13, fontWeight:600, cursor:"pointer",
                   display:"flex", alignItems:"center", justifyContent:"center", gap:8,
                 }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 9v2m0 4h.01M5 19h14a2 2 0 002-2v-1a8 8 0 10-16 0v1a2 2 0 002 2z"/></svg>
@@ -21522,54 +21511,54 @@ function InsightsView({ onExit, ordersHeld = false }) {
 // ─── AUDIT MODAL ──────────────────────────────────────────────────────────────
 function AuditModal({ audit, onClose }) {
   const Section = ({ title, children, count, danger }) => (
-    <div style={{ marginBottom:16, background:"rgba(4,6,10,1)", border: danger ? "1px solid rgba(248,113,113,.4)" : "1px solid rgba(232,115,10,.2)", borderRadius:10, padding:14 }}>
+    <div style={{ marginBottom:16, ...sg.well, border: danger ? "1px solid rgba(255,69,58,.45)" : `1px solid ${T.separator}`, borderRadius:14, padding:14 }}>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
-        <div style={{ fontSize:12, fontWeight:700, color: danger ? "#F87171" : "#FF9A3D", textTransform:"uppercase", letterSpacing:"0.8px" }}>{title}</div>
-        {count != null && <div style={{ fontSize:11, fontWeight:700, color:"#fff", background: danger ? "rgba(248,113,113,.2)" : "rgba(232,115,10,.2)", padding:"2px 9px", borderRadius:999 }}>{count}</div>}
+        <div style={{ fontSize:12, fontWeight:700, color: danger ? T.redText : T.label3, textTransform:"uppercase", letterSpacing:"0.8px" }}>{title}</div>
+        {count != null && <div style={{ fontSize:11, fontWeight:700, color: danger ? T.redText : T.label, fontVariantNumeric:"tabular-nums", background: danger ? T.redSoft : T.fill, padding:"2px 9px", borderRadius:999 }}>{count}</div>}
       </div>
       {children}
     </div>
   );
   const Row = ({ label, value, highlight }) => (
-    <div style={{ display:"flex", justifyContent:"space-between", padding:"4px 0", borderBottom:"1px solid rgba(255,255,255,.05)" }}>
-      <span style={{ color:"rgba(255,255,255,.6)", fontSize:12 }}>{label}</span>
-      <span style={{ color: highlight ? "#F87171" : "#fff", fontSize:12, fontWeight:600 }}>{value}</span>
+    <div style={{ display:"flex", justifyContent:"space-between", padding:"4px 0", gap:8, borderBottom:`1px solid ${T.separator}` }}>
+      <span style={{ color:T.label3, fontSize:12 }}>{label}</span>
+      <span style={{ color: highlight ? T.redText : "#fff", fontSize:12, fontWeight:600, fontVariantNumeric:"tabular-nums", textAlign:"right" }}>{value}</span>
     </div>
   );
   const fmt = (s) => s ? String(s).slice(0, 19).replace("T", " ") : "—";
 
   const OrderTable = ({ orders }) => {
-    if (!orders.length) return <div style={{ color:"rgba(255,255,255,.628)", fontSize:11, padding:"4px 0" }}>None.</div>;
+    if (!orders.length) return <div style={{ color:T.label3, fontSize:11, padding:"4px 0" }}>None.</div>;
     return (
       <div style={{ overflowX:"auto", marginTop:6 }}>
-        <table style={{ width:"100%", fontSize:10, borderCollapse:"collapse", color:"#ddd" }}>
+        <table style={{ width:"100%", fontSize:11, borderCollapse:"collapse", color:T.label2, fontVariantNumeric:"tabular-nums" }}>
           <thead>
-            <tr style={{ color:"rgba(255,255,255,.64)" }}>
-              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.1)" }}>#</th>
-              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.1)" }}>status</th>
-              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.1)" }}>customer</th>
-              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.1)" }}>product</th>
-              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.1)" }}>created</th>
-              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.1)" }}>readyAt</th>
-              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.1)" }}>collectedAt</th>
-              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.1)" }}>oosAt</th>
-              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.1)" }}>tomorrowAt</th>
-              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.1)" }}>flags</th>
+            <tr style={{ color:T.label3 }}>
+              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>#</th>
+              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>status</th>
+              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>customer</th>
+              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>product</th>
+              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>created</th>
+              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>readyAt</th>
+              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>collectedAt</th>
+              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>oosAt</th>
+              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>tomorrowAt</th>
+              <th style={{ textAlign:"left", padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>flags</th>
             </tr>
           </thead>
           <tbody>
             {orders.map(o => (
               <tr key={o.id}>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)", color:"#FF9A3D", fontWeight:700 }}>{o.id}</td>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)", color: o.status ? "#fff" : "#F87171" }}>{o.status === undefined ? "(undefined)" : (o.status || "(empty)")}</td>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{o.customerName || "—"}</td>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{(o.productName || "—") + (o.size ? ` Sz${formatSize(o.size, o)}` : "")}</td>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{fmt(o.createdAt)}</td>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{fmt(o.readyAt)}</td>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{fmt(o.collectedAt)}</td>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{fmt(o.outOfStockAt)}</td>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{fmt(o.comingTomorrowAt)}</td>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)", fontSize:9, color:"#F87171" }}>
+                <td style={{ padding:"4px 6px", borderBottom:`1px solid ${T.separator}`, color:T.accentText, fontWeight:700 }}>{o.id}</td>
+                <td style={{ padding:"4px 6px", borderBottom:`1px solid ${T.separator}`, color: o.status ? "#fff" : T.redText }}>{o.status === undefined ? "(undefined)" : (o.status || "(empty)")}</td>
+                <td style={{ padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>{o.customerName || "—"}</td>
+                <td style={{ padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>{(o.productName || "—") + (o.size ? ` Sz${formatSize(o.size, o)}` : "")}</td>
+                <td style={{ padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>{fmt(o.createdAt)}</td>
+                <td style={{ padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>{fmt(o.readyAt)}</td>
+                <td style={{ padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>{fmt(o.collectedAt)}</td>
+                <td style={{ padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>{fmt(o.outOfStockAt)}</td>
+                <td style={{ padding:"4px 6px", borderBottom:`1px solid ${T.separator}` }}>{fmt(o.comingTomorrowAt)}</td>
+                <td style={{ padding:"4px 6px", borderBottom:`1px solid ${T.separator}`, fontSize:11, color:T.redText }}>
                   {[o.deleted&&"deleted", o.removed&&"removed", o.archived&&"archived"].filter(Boolean).join(",") || "—"}
                 </td>
               </tr>
@@ -21581,16 +21570,16 @@ function AuditModal({ audit, onClose }) {
   };
 
   return (
-    <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.85)", zIndex:9999, display:"flex", alignItems:"flex-start", justifyContent:"center", padding:"calc(20px + env(safe-area-inset-top, 0px)) 8px calc(20px + env(safe-area-inset-bottom, 0px))", overflowY:"auto" }}
+    <div className="sg-scrim" style={{ position:"fixed", inset:0, background:T.scrim, zIndex:9999, display:"flex", alignItems:"flex-start", justifyContent:"center", padding:"calc(20px + env(safe-area-inset-top, 0px)) 8px calc(20px + env(safe-area-inset-bottom, 0px))", overflowY:"auto" }}
          onClick={onClose}>
       <div onClick={e => e.stopPropagation()}
-           style={{ width:"100%", maxWidth:560, background:"#000", border:"1px solid rgba(232,115,10,.4)", borderRadius:14, padding:16, color:"#fff", fontFamily:FONT, boxShadow:"0 0 32px rgba(232,115,10,.2)" }}>
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12, paddingBottom:10, borderBottom:"1px solid rgba(232,115,10,.2)" }}>
+           className="sg-dialog" style={{ width:"100%", maxWidth:560, ...sg.sheet, borderRadius:22, padding:16, color:"#fff", fontFamily:FONT }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12, paddingBottom:10, borderBottom:`1px solid ${T.separator}` }}>
           <div>
             <div style={{ fontSize:14, fontWeight:800, color:"#fff" }}>Order Audit</div>
-            <div style={{ fontSize:11, color:"rgba(255,255,255,.628)", marginTop:2 }}>{audit.today} · live snapshot</div>
+            <div style={{ fontSize:11, color:T.label3, marginTop:2 }}>{audit.today} · live snapshot</div>
           </div>
-          <button onClick={onClose} style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", color:"#fff", borderRadius:8, padding:"6px 12px", fontSize:12, cursor:"pointer" }}>Close</button>
+          <button onClick={onClose} style={AD.quiet}>Close</button>
         </div>
 
         {/* Reconciliation */}
@@ -21628,14 +21617,14 @@ function AuditModal({ audit, onClose }) {
           <Row label="Found" value={audit.totalToday} />
           <Row label="Missing" value={audit.gaps.length} highlight={audit.gaps.length > 0} />
           {audit.gaps.length > 0 && (
-            <div style={{ marginTop:8, padding:8, background:"rgba(248,113,113,.06)", border:"1px solid rgba(248,113,113,.2)", borderRadius:6, color:"#F87171", fontSize:11, wordBreak:"break-all" }}>
+            <div style={{ marginTop:8, padding:8, background:T.redSoft, border:"1px solid rgba(255,69,58,.45)", borderRadius:12, color:T.redText, fontSize:11, wordBreak:"break-all" }}>
               {audit.gaps.map(n => `#${n.toString().padStart(3,"0")}`).join("  ")}
             </div>
           )}
         </Section>
 
         <Section title="Duplicate order numbers" count={audit.dups.length} danger={audit.dups.length > 0}>
-          {audit.dups.length === 0 ? <div style={{ color:"rgba(255,255,255,.628)", fontSize:11 }}>None.</div> :
+          {audit.dups.length === 0 ? <div style={{ color:T.label3, fontSize:11 }}>None.</div> :
             audit.dups.map(d => <Row key={d.orderNumber} label={`#${d.orderNumber}`} value={`${d.count}×`} highlight />)}
         </Section>
 
@@ -21658,7 +21647,7 @@ function AuditModal({ audit, onClose }) {
 
         <Section title="UNACCOUNTED orders (the ghosts)" count={audit.unaccounted.length} danger={audit.unaccounted.length > 0}>
           {audit.unaccounted.length === 0
-            ? <div style={{ color:"rgba(74,222,128,.7)", fontSize:11 }}>All today's orders fall into a known status. ✓</div>
+            ? <div style={{ color:T.greenText, fontSize:11 }}>All today's orders fall into a known status. ✓</div>
             : <OrderTable orders={audit.unaccounted} />}
         </Section>
 
@@ -22026,10 +22015,10 @@ function BroadcastGroupsView({ authUser, onExit }) {
       <div style={{ maxWidth:430, margin:"0 auto", padding:"1rem", display:"flex", flexDirection:"column", gap:"1rem" }}>
 
         <BroadcastSection title="Groups" trailing={hasGroups ? `${selectedIds.size} selected` : null}>
-          {groups === null && !loadError && <div style={{ color:"#A7AFBD", fontSize:"0.85rem", padding:"0.5rem 0" }}>Loading groups…</div>}
+          {groups === null && !loadError && <div style={{ color:T.label3, fontSize:"0.85rem", padding:"0.5rem 0" }}>Loading groups…</div>}
           {loadError && <BroadcastErrorBlock onRetry={fetchGroups}>{loadError}</BroadcastErrorBlock>}
           {groups && groups.length === 0 && !loadError && (
-            <div style={{ color:"#A7AFBD", fontSize:"0.85rem", padding:"0.5rem 0" }}>No groups returned by the broadcast service.</div>
+            <div style={{ color:T.label3, fontSize:"0.85rem", padding:"0.5rem 0" }}>No groups returned by the broadcast service.</div>
           )}
           {groups && groups.map(g => (
             <BroadcastGroupRow key={g.id} group={g} selected={selectedIds.has(g.id)} onToggle={() => toggleGroup(g.id)} />
@@ -22042,24 +22031,24 @@ function BroadcastGroupsView({ authUser, onExit }) {
             onChange={e => setCaption(e.target.value.slice(0, 1024))}
             placeholder="Write your broadcast message…"
             rows={4}
-            style={{ width:"100%", background:"transparent", color:"#fff", border:"none", outline:"none", padding:"0.25rem 0", fontSize:"0.95rem", fontFamily:FONT, resize:"vertical" }}
+            style={{ width:"100%", background:"transparent", color:"#fff", border:"none", outline:"none", padding:"0.25rem 0", fontSize:"1rem", boxSizing:"border-box", fontFamily:FONT, resize:"vertical" }}
           />
         </BroadcastSection>
 
         <BroadcastSection
           title="Media"
           trailing={(photoCount < MAX_PHOTOS || videoCount < MAX_VIDEOS) ? (
-            <button onClick={() => fileInputRef.current?.click()} style={{ ...bBlue, padding:"0.35rem 0.75rem" }}>+ Add</button>
+            <button onClick={() => fileInputRef.current?.click()} style={{ ...bBlue, padding:"0.35rem 0.9rem", minHeight:44, margin:"-10px 0" }}>+ Add</button>
           ) : null}
         >
           <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/3gpp,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.mov,.3gp,.webm" onChange={handleAddMedia} style={{ display:"none" }} />
-          <div style={{ fontSize:"0.75rem", color:"#9CA3AF", marginBottom: media.length > 0 ? "0.55rem" : "0.4rem" }}>
-            Photos: <span style={{ color: photoCount >= MAX_PHOTOS ? "#F87171" : "#fff", fontWeight:600 }}>{photoCount}/{MAX_PHOTOS}</span>
-            <span style={{ color:"#A7AFBD", padding:"0 8px" }}>·</span>
-            Videos: <span style={{ color: videoCount >= MAX_VIDEOS ? "#F87171" : "#fff", fontWeight:600 }}>{videoCount}/{MAX_VIDEOS}</span>
+          <div style={{ fontSize:"0.75rem", fontVariantNumeric:"tabular-nums", color:T.label3, marginBottom: media.length > 0 ? "0.55rem" : "0.4rem" }}>
+            Photos: <span style={{ color: photoCount >= MAX_PHOTOS ? T.redText : "#fff", fontWeight:600 }}>{photoCount}/{MAX_PHOTOS}</span>
+            <span style={{ color:T.label3, padding:"0 8px" }}>·</span>
+            Videos: <span style={{ color: videoCount >= MAX_VIDEOS ? T.redText : "#fff", fontWeight:600 }}>{videoCount}/{MAX_VIDEOS}</span>
           </div>
           {media.length === 0 && (
-            <div style={{ color:"#A7AFBD", fontSize:"0.85rem" }}>Optional. Up to {MAX_PHOTOS} photos (JPG/PNG/WEBP, 16 MB each) and {MAX_VIDEOS} videos (MP4/MOV, 200 MB each).</div>
+            <div style={{ color:T.label3, fontSize:"0.85rem" }}>Optional. Up to {MAX_PHOTOS} photos (JPG/PNG/WEBP, 16 MB each) and {MAX_VIDEOS} videos (MP4/MOV, 200 MB each).</div>
           )}
           {media.length > 0 && (
             <div style={{ display:"flex", flexWrap:"wrap", gap:"0.5rem" }}>
@@ -22070,9 +22059,9 @@ function BroadcastGroupsView({ authUser, onExit }) {
 
         {(hasGroups || hasCaption || hasDoneMedia) && (
           <BroadcastSection>
-            <div style={{ color:"#9CA3AF", fontSize:"0.85rem", marginBottom:"0.75rem", lineHeight:1.4 }}>
+            <div style={{ color:T.label3, fontSize:"0.85rem", marginBottom:"0.75rem", lineHeight:1.4 }}>
               {hasGroups
-                ? <>Sending to <span style={{ color:BLUE_L, fontWeight:600 }}>{selectedIds.size}</span> group{selectedIds.size === 1 ? "" : "s"} · ~<span style={{ color:BLUE_L, fontWeight:600 }}>{totalRecipients.toLocaleString()}</span> recipient{totalRecipients === 1 ? "" : "s"}</>
+                ? <>Sending to <span style={{ color:T.accentText, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>{selectedIds.size}</span> group{selectedIds.size === 1 ? "" : "s"} · ~<span style={{ color:T.accentText, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>{totalRecipients.toLocaleString()}</span> recipient{totalRecipients === 1 ? "" : "s"}</>
                 : "Select at least one group to send."}
             </div>
             <button
@@ -22080,9 +22069,9 @@ function BroadcastGroupsView({ authUser, onExit }) {
               disabled={!canSend}
               style={{
                 width:"100%", padding:"0.9rem",
-                background: canSend ? BLUE : "rgba(232,115,10,.15)",
-                color: canSend ? "#fff" : "rgba(255,255,255,.628)",
-                border:"none", borderRadius:RADIUS, fontSize:"1rem", fontWeight:600,
+                ...(canSend ? sg.primary : sg.quiet),
+                color: canSend ? T.accentInk : T.label3,
+                borderRadius:RADIUS_IN, fontSize:"1rem", fontWeight:700, fontFamily:FONT, minHeight:52,
                 cursor: canSend ? "pointer" : "default",
               }}>
               {anyMediaPending ? "Uploading media…" : "Send Broadcast"}
@@ -22091,7 +22080,7 @@ function BroadcastGroupsView({ authUser, onExit }) {
         )}
 
         <BroadcastSection title="Recent Broadcasts">
-          {history.length === 0 && <div style={{ color:"#A7AFBD", fontSize:"0.85rem" }}>No broadcasts yet.</div>}
+          {history.length === 0 && <div style={{ color:T.label3, fontSize:"0.85rem" }}>No broadcasts yet.</div>}
           {history.map(item => <BroadcastHistoryRow key={item.id} item={item} />)}
         </BroadcastSection>
       </div>
@@ -22116,13 +22105,13 @@ function BroadcastGroupsView({ authUser, onExit }) {
 
 function BroadcastTopBar({ onExit, onRefresh, refreshing }) {
   return (
-    <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:10, background:"rgba(0,0,0,.85)", backdropFilter:"blur(10px)", borderBottom:BORDER, padding:"0.75rem 1rem", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-      <button onClick={onExit} style={{ background:"transparent", border:"none", color:BLUE, cursor:"pointer", fontSize:"0.9rem", fontWeight:600, padding:"4px 8px", display:"flex", alignItems:"center", gap:6 }}>
+    <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:10, ...sg.bar, backdropFilter:"blur(10px)", padding:"0.75rem 1rem", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+      <button onClick={onExit} style={{ background:"transparent", border:"none", color:T.accentText, cursor:"pointer", fontSize:"0.9rem", fontWeight:600, padding:"13px 10px", margin:"-9px -2px", fontFamily:FONT, display:"flex", alignItems:"center", gap:6 }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         Exit
       </button>
-      <div style={{ fontSize:"0.95rem", fontWeight:600, color:"#fff" }}>Group Broadcast</div>
-      <button onClick={onRefresh} disabled={refreshing} style={{ background:"transparent", border:"none", color:BLUE, cursor: refreshing ? "default" : "pointer", padding:"4px 8px", opacity: refreshing ? 0.4 : 1 }}>
+      <div style={{ ...TYPE.headline, color:T.label }}>Group Broadcast</div>
+      <button onClick={onRefresh} disabled={refreshing} style={{ background:"transparent", border:"none", color:T.accentText, cursor: refreshing ? "default" : "pointer", padding:"13px 13px", margin:"-9px -5px", opacity: refreshing ? 0.4 : 1 }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ animation: refreshing ? "bcastSpin 1s linear infinite" : "none" }}>
           <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
         </svg>
@@ -22133,11 +22122,11 @@ function BroadcastTopBar({ onExit, onRefresh, refreshing }) {
 
 function BroadcastSection({ title, trailing, children }) {
   return (
-    <div style={{ background:CARD, border:BORDER, borderRadius:RADIUS, padding:"0.9rem", boxShadow:GLOW }}>
+    <div style={{ ...sg.card, padding:14, minWidth:0 }}>
       {title && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"0.6rem", gap:8 }}>
-          <div style={{ fontSize:"0.7rem", fontWeight:800, color:BLUE, letterSpacing:"2px", textTransform:"uppercase" }}>{title}</div>
-          {trailing != null && <div style={{ fontSize:"0.75rem", color:"#A7AFBD" }}>{trailing}</div>}
+          <div style={{ ...sg.groupLabel }}>{title}</div>
+          {trailing != null && <div style={{ fontSize:"0.75rem", color:T.label3, fontVariantNumeric:"tabular-nums" }}>{trailing}</div>}
         </div>
       )}
       {children}
@@ -22147,10 +22136,10 @@ function BroadcastSection({ title, trailing, children }) {
 
 function BroadcastErrorBlock({ children, onRetry }) {
   return (
-    <div style={{ background:"rgba(248,113,113,.08)", border:"1px solid rgba(248,113,113,.3)", borderRadius:10, padding:"0.7rem", color:"#F87171", fontSize:"0.85rem", display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
-      <div>{children}</div>
+    <div style={{ ...sg.danger, fontWeight:600, borderRadius:14, padding:"0.7rem", fontSize:"0.85rem", display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
+      <div style={{ minWidth:0, overflowWrap:"anywhere" }}>{children}</div>
       {onRetry && (
-        <button onClick={onRetry} style={{ background:"transparent", border:"1px solid rgba(248,113,113,.3)", color:"#F87171", borderRadius:10, padding:"0.35rem 0.75rem", fontWeight:600, fontSize:"0.8rem", cursor:"pointer" }}>Retry</button>
+        <button onClick={onRetry} style={{ ...AD.danger, flexShrink:0 }}>Retry</button>
       )}
     </div>
   );
@@ -22158,15 +22147,15 @@ function BroadcastErrorBlock({ children, onRetry }) {
 
 function BroadcastGroupRow({ group, selected, onToggle }) {
   return (
-    <div onClick={onToggle} style={{ display:"flex", alignItems:"center", gap:10, padding:"0.6rem 0", borderBottom:"1px solid rgba(255,255,255,.04)", cursor:"pointer" }}>
-      <div style={{ width:22, height:22, borderRadius:6, background: selected ? BLUE : "transparent", border: selected ? `1px solid ${BLUE}` : "1px solid rgba(255,255,255,.18)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-        {selected && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+    <div onClick={onToggle} style={{ display:"flex", alignItems:"center", gap:10, padding:"0.6rem 0", borderBottom:`1px solid ${T.separator}`, minHeight:44, cursor:"pointer" }}>
+      <div style={{ width:22, height:22, borderRadius:6, background: selected ? T.accent : "transparent", border: selected ? `1px solid ${T.accent}` : `1px solid ${T.cardRim}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+        {selected && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.accentInk} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
       </div>
       <div style={{ flex:1, minWidth:0 }}>
         <div style={{ fontSize:"0.9rem", color:"#fff", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{group.name || group.id}</div>
-        <div style={{ fontSize:"0.75rem", color:"#A7AFBD", display:"flex", alignItems:"center", gap:6, marginTop:2 }}>
+        <div style={{ fontSize:"0.75rem", color:T.label3, fontVariantNumeric:"tabular-nums", display:"flex", alignItems:"center", gap:6, marginTop:2 }}>
           <span>{(group.participantCount || 0).toLocaleString()} {group.participantCount === 1 ? "person" : "people"}</span>
-          {group.isAdmin && <span style={{ background:"rgba(232,115,10,.15)", color:BLUE_L, padding:"1px 7px", borderRadius:999, fontSize:"0.7rem", fontWeight:600 }}>admin</span>}
+          {group.isAdmin && <span style={{ background:T.accentSoft, color:T.accentText, padding:"1px 7px", borderRadius:999, fontSize:"0.7rem", fontWeight:600 }}>admin</span>}
         </div>
       </div>
     </div>
@@ -22175,14 +22164,14 @@ function BroadcastGroupRow({ group, selected, onToggle }) {
 
 function BroadcastMediaThumb({ item, onRemove }) {
   return (
-    <div style={{ position:"relative", width:72, height:72, borderRadius:10, overflow:"hidden", background:"rgba(255,255,255,.05)", border:BORDER, flexShrink:0 }}>
+    <div style={{ position:"relative", width:72, height:72, borderRadius:14, overflow:"hidden", background:T.elev3, border:BORDER, flexShrink:0 }}>
       {item.kind === "image"
         ? <img src={item.previewUrl} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} />
         : <div style={{ width:"100%", height:"100%", display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
           </div>}
       {item.status === "uploading" && (
-        <div style={{ position:"absolute", inset:0, background:"rgba(0,0,0,.55)", display:"flex", alignItems:"center", justifyContent:"center", color:BLUE_L, fontSize:"0.7rem", fontWeight:600 }}>Uploading…</div>
+        <div style={{ position:"absolute", inset:0, background:"rgba(0,0,0,.55)", display:"flex", alignItems:"center", justifyContent:"center", color:T.accentText, fontSize:"0.7rem", fontWeight:600 }}>Uploading…</div>
       )}
       {item.status === "error" && (
         <div
@@ -22191,13 +22180,13 @@ function BroadcastMediaThumb({ item, onRemove }) {
           style={{ position:"absolute", inset:0, background:"rgba(150,20,20,.7)", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", color:"#fff", textAlign:"center", padding:4, cursor: item.error ? "pointer" : "default" }}>
           <div style={{ fontSize:"0.7rem", fontWeight:600 }}>Failed</div>
           {item.error && (
-            <div style={{ fontSize:"0.55rem", marginTop:2, opacity:0.9, lineHeight:1.15, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden", padding:"0 2px" }}>
+            <div style={{ fontSize:11, marginTop:2, opacity:0.9, lineHeight:1.15, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden", padding:"0 2px" }}>
               {item.error}
             </div>
           )}
         </div>
       )}
-      <button onClick={onRemove} style={{ position:"absolute", top:3, right:3, width:20, height:20, borderRadius:999, background:"rgba(0,0,0,.7)", border:"none", color:"#fff", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", padding:0 }}>
+      <button onClick={onRemove} style={{ position:"absolute", top:3, right:3, width:28, height:28, borderRadius:999, background:"rgba(0,0,0,.7)", border:"none", color:"#fff", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", padding:0 }}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -22209,16 +22198,16 @@ function BroadcastHistoryRow({ item }) {
   const rel  = when ? bcastRelTime(when) : "";
   const errored = item.status && item.status !== "ok";
   return (
-    <div style={{ padding:"0.6rem 0", borderBottom:"1px solid rgba(255,255,255,.04)" }}>
+    <div style={{ padding:"0.6rem 0", borderBottom:`1px solid ${T.separator}` }}>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
-        <div style={{ fontSize:"0.8rem", color:"#A7AFBD" }}>{rel}</div>
-        {errored && <span style={{ color:"#F87171", fontSize:"0.7rem", fontWeight:600 }}>FAILED</span>}
+        <div style={{ fontSize:"0.8rem", color:T.label3 }}>{rel}</div>
+        {errored && <span style={{ color:T.redText, fontSize:"0.7rem", fontWeight:600 }}>FAILED</span>}
       </div>
-      <div style={{ fontSize:"0.78rem", color:"#9CA3AF", marginTop:2 }}>
+      <div style={{ fontSize:"0.78rem", color:T.label3, marginTop:2, fontVariantNumeric:"tabular-nums" }}>
         {(item.groupCount || 0)} group{item.groupCount === 1 ? "" : "s"} · ~{(item.totalRecipients || 0).toLocaleString()} recipient{item.totalRecipients === 1 ? "" : "s"} · {(item.mediaCount || 0)} media
       </div>
       {item.captionPreview && (
-        <div style={{ fontSize:"0.82rem", color:"#fff", marginTop:4, fontStyle:"italic" }}>"{item.captionPreview}"</div>
+        <div style={{ fontSize:"0.82rem", color:T.label, marginTop:4, fontStyle:"italic", overflowWrap:"anywhere" }}>"{item.captionPreview}"</div>
       )}
     </div>
   );
@@ -22236,18 +22225,18 @@ function bcastRelTime(date) {
 function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, donePhotoCount, doneVideoCount, sending, sendError, sendSuccess, onCancel, onConfirm }) {
   const success = !!sendSuccess;
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(0,0,0,.7)", backdropFilter:"blur(4px)", display:"flex", alignItems:"center", justifyContent:"center", padding:"1rem" }}>
-      <div style={{ width:"100%", maxWidth:400, background:CARD, border:BORDER_BRIGHT, borderRadius:RADIUS, padding:"1.25rem", boxShadow:GLOW, fontFamily:FONT }}>
-        <h2 style={{ margin:0, fontSize:"1.1rem", color:"#fff", fontWeight:600 }}>
+    <div className="sg-scrim" style={{ position:"fixed", inset:0, zIndex:10000, background:T.scrim, backdropFilter:"blur(4px)", display:"flex", alignItems:"center", justifyContent:"center", padding:"1rem" }}>
+      <div className="sg-dialog" style={{ width:"100%", maxWidth:400, ...sg.sheet, borderRadius:22, padding:"1.25rem", fontFamily:FONT, maxHeight:"100%", overflowY:"auto", boxSizing:"border-box", overflowWrap:"anywhere" }}>
+        <h2 style={{ margin:0, ...TYPE.title2, color:T.label }}>
           {success ? "Broadcast sent" : "Confirm broadcast"}
         </h2>
 
         {!success && (
           <>
-            <div style={{ marginTop:"0.85rem", fontSize:"0.85rem", color:"#9CA3AF", lineHeight:1.4 }}>
-              Sending to <span style={{ color:BLUE_L, fontWeight:600 }}>{selectedGroups.length}</span> group{selectedGroups.length === 1 ? "" : "s"}, ~<span style={{ color:BLUE_L, fontWeight:600 }}>{totalRecipients.toLocaleString()}</span> recipient{totalRecipients === 1 ? "" : "s"}:
+            <div style={{ marginTop:"0.85rem", fontSize:"0.85rem", color:T.label2, lineHeight:1.4 }}>
+              Sending to <span style={{ color:T.accentText, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>{selectedGroups.length}</span> group{selectedGroups.length === 1 ? "" : "s"}, ~<span style={{ color:T.accentText, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>{totalRecipients.toLocaleString()}</span> recipient{totalRecipients === 1 ? "" : "s"}:
             </div>
-            <ul style={{ margin:"0.5rem 0 0", padding:"0 0 0 1rem", color:"#bbb", fontSize:"0.82rem", maxHeight:150, overflowY:"auto" }}>
+            <ul style={{ margin:"0.5rem 0 0", padding:"0 0 0 1rem", color:T.label2, fontSize:"0.82rem", maxHeight:150, overflowY:"auto" }}>
               {selectedGroups.map(g => (
                 <li key={g.id}>{g.name || g.id} ({(g.participantCount || 0).toLocaleString()})</li>
               ))}
@@ -22255,28 +22244,28 @@ function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, doneP
 
             {caption && (
               <div style={{ marginTop:"0.85rem" }}>
-                <div style={{ fontSize:"0.7rem", color:"#A7AFBD", letterSpacing:"1.5px", textTransform:"uppercase", fontWeight:600 }}>Caption</div>
-                <div style={{ marginTop:4, fontSize:"0.85rem", color:"#ddd", lineHeight:1.4, maxHeight:120, overflow:"auto", whiteSpace:"pre-wrap" }}>{caption}</div>
+                <div style={{ fontSize:"0.7rem", color:T.label3, letterSpacing:"1.5px", textTransform:"uppercase", fontWeight:600 }}>Caption</div>
+                <div style={{ marginTop:4, fontSize:"0.85rem", color:T.label2, lineHeight:1.4, maxHeight:120, overflow:"auto", whiteSpace:"pre-wrap" }}>{caption}</div>
               </div>
             )}
 
             {(donePhotoCount > 0 || doneVideoCount > 0) && (
-              <div style={{ marginTop:"0.6rem", fontSize:"0.8rem", color:"#9CA3AF" }}>
+              <div style={{ marginTop:"0.6rem", fontSize:"0.8rem", color:T.label3 }}>
                 Media: {donePhotoCount} photo{donePhotoCount === 1 ? "" : "s"}, {doneVideoCount} video{doneVideoCount === 1 ? "" : "s"}
               </div>
             )}
 
             {sendError && (
-              <div style={{ marginTop:"0.85rem", color:"#F87171", fontSize:"0.85rem", background:"rgba(248,113,113,.08)", border:"1px solid rgba(248,113,113,.3)", borderRadius:10, padding:"0.6rem" }}>
+              <div style={{ marginTop:"0.85rem", fontSize:"0.85rem", ...sg.danger, fontWeight:600, borderRadius:14, padding:"0.6rem" }}>
                 {sendError}
               </div>
             )}
 
             <div style={{ marginTop:"1rem", display:"flex", gap:"0.6rem" }}>
-              <button onClick={onCancel} disabled={sending} style={{ flex:1, padding:"0.7rem", background:"transparent", border:"1px solid rgba(255,255,255,.18)", color:"#9CA3AF", borderRadius:RADIUS, fontSize:"0.9rem", fontWeight:600, cursor: sending ? "default" : "pointer", opacity: sending ? 0.5 : 1 }}>
+              <button onClick={onCancel} disabled={sending} style={{ flex:1, padding:"0.7rem", ...sg.quiet, color:T.label2, borderRadius:RADIUS_IN, minHeight:48, fontFamily:FONT, fontSize:"0.9rem", fontWeight:600, cursor: sending ? "default" : "pointer", opacity: sending ? 0.5 : 1 }}>
                 Cancel
               </button>
-              <button onClick={onConfirm} disabled={sending} style={{ flex:1.4, padding:"0.7rem", background: sending ? "rgba(232,115,10,.4)" : BLUE, border:"none", color:"#fff", borderRadius:RADIUS, fontSize:"0.9rem", fontWeight:600, cursor: sending ? "default" : "pointer" }}>
+              <button onClick={onConfirm} disabled={sending} style={{ flex:1.4, padding:"0.7rem", ...(sending ? sg.tinted : sg.primary), borderRadius:RADIUS_IN, minHeight:48, fontFamily:FONT, fontSize:"0.9rem", fontWeight:600, cursor: sending ? "default" : "pointer" }}>
                 {sending ? "Sending…" : (sendError ? "Retry" : "Confirm & Send")}
               </button>
             </div>
@@ -22285,14 +22274,14 @@ function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, doneP
 
         {success && (
           <>
-            <div style={{ marginTop:"0.85rem", color:"#4ADE80", fontSize:"0.9rem" }}>
+            <div style={{ marginTop:"0.85rem", color:T.greenText, fontSize:"0.9rem" }}>
               Broadcast queued successfully.
             </div>
-            <div style={{ marginTop:"0.6rem", fontSize:"0.78rem", color:"#A7AFBD", lineHeight:1.5 }}>
-              {sendSuccess.broadcastId && <div>Broadcast ID: <code style={{ color:"#9CA3AF" }}>{sendSuccess.broadcastId}</code></div>}
+            <div style={{ marginTop:"0.6rem", fontSize:"0.78rem", color:T.label3, lineHeight:1.5 }}>
+              {sendSuccess.broadcastId && <div>Broadcast ID: <code style={{ color:T.label3 }}>{sendSuccess.broadcastId}</code></div>}
               {sendSuccess.durationMs != null && <div>Took {(sendSuccess.durationMs / 1000).toFixed(1)} s</div>}
             </div>
-            <button onClick={onCancel} style={{ marginTop:"1rem", width:"100%", padding:"0.7rem", background:BLUE, border:"none", color:"#160A00", borderRadius:RADIUS, fontSize:"0.9rem", fontWeight:600, cursor:"pointer" }}>
+            <button onClick={onCancel} style={{ marginTop:"1rem", width:"100%", padding:"0.7rem", ...sg.primary, borderRadius:RADIUS_IN, minHeight:48, fontFamily:FONT, fontSize:"0.9rem", fontWeight:700, cursor:"pointer" }}>
               Done
             </button>
           </>
