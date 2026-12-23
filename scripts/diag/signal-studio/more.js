@@ -70,6 +70,16 @@ export const DATA = {
     (r.concrete_house_style ||= {})[hoodie] = { status: "awaiting_approval", requestedAt: at + d.HOUR, requestedBy: "qa-super", attempts: 1, estimateUsd: 0.16, url: file("hoodie-studio"), path: "qa-made-up/hoodie-studio.jpg", model: "made-up-model", costUsd: 0.157, generatedAt: at + 2 * d.HOUR, subjectUrl: file("hoodie") };
     (r.shopify_publish_concrete ||= {})[hoodie] = { state: "awaiting", cleanName: "Concrete Hoodie Plain", cleanNameSource: "manual", condition: "Excellent — no visible wear", updatedAt: at };
   },
+  // Restock (P07): the tee sold at Hub 2 today, already answered (restock_requests/{date}/{product}/{size}, App.jsx writeSourceResponse), and a
+  // preview the engine wrote in shadow mode for Hub 1 (functions/refill-scan.cjs, SHDWrr rows).
+  "source-more": (r, d) => {
+    const day = Object.keys(r.restock_requests)[0], sale = Object.values(r.restock_log[day]).find((e) => e.hub === "hub2" && e.productId === d.CLOTHES[0].id) || Object.values(r.restock_log[day]).find((e) => e.hub === "hub2" && e.size !== "_");
+    (r.restock_requests[day][sale.productId] ||= {})[d.enc(sale.size)] = { response: "available", respondedOn: day };
+    const p = d.SHOES[4], at = new Date(d.NOW - d.HOUR).toISOString();
+    r.refill_requests[`SHDWrr-hub1-${p.id}-6`] = { productId: p.id, size: "6", qty: 2, requestingLocation: "hub1", status: "open", shadow: true, requestSource: "scan", createdFrom: { engine: true, shadow: true, runId: "qa-run", source: "central" }, createdAt: at };
+  },
+  // Find by the tongue label (P01): one style number claimed by one shoe (/style_code_index/{code}, functions/lib/style-code-siblings.cjs).
+  "code-index": (r, d) => { const p = d.SHOES[2]; r.style_code_index = { ...r.style_code_index, [p.styleCode.replace(/[^A-Z0-9]/gi, "").toUpperCase()]: { productId: p.id, claimedAt: d.NOW - 90 * d.DAY, claimedBy: "qa-super" } }; },
   // Catalogue (P19): one shoe with two extra angles, and two shoes saved without a style code, each with its reason (src/config/styleCode.js).
   "catalogue-more": (r, d) => {
     const more = (p, x) => { r.products[p.id] = { ...r.products[p.id], ...x }; }, exempt = (reason) => ({ styleCodeExempt: true, styleCodeExemptReason: reason, styleCodeExemptBy: "qa-super", styleCodeExemptAt: d.NOW - d.DAY });
@@ -150,6 +160,8 @@ export const ANSWERS = {
     else if (x.action === "test") { const test = plateTest(d, d.NOW); cur.draft = { ...cur.draft, test }; return { ok: true, which, test, kept: true, plate: view(which) }; }
     return { ok: true, which, plate: view(which) };
   } },
+  // Sale re-tag list (P01): two products whose sale has ended (functions/bfCandidates/core.cjs storeList, `back`).
+  "retag-back": { bfSaleStoreList: (x, d) => { const a = d.usual(x); return { ...a, stores: a.stores.map((s, i) => (i ? s : { ...s, back: [d.SHOES[1], d.SHOES[3]].map((p, k) => ({ pid: p.id, name: p.name, was: 299 + k * 100, qty: 2 + k, photo: p.photoUrl, endedAt: d.NOW - (5 + k) * d.HOUR })) })) }; } },
   // Catalogue (P19): the words of a label filed against that shoe (functions/lib/label-identity.cjs buildIdentityMap), and a box that is
   // found while the brand has others to choose from (functions/boxFinder/core.cjs viewOf).
   "catalogue-more": {
