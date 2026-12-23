@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- [S143-BRANDNAMES] Brand check on newly added products, every 30 minutes, low priority. Local model only.
+     Runs from its own checkout of merged main. State, review list and undo folder: ~/.marathon/brandnames.
+     Stop: launchctl bootout gui/$(id -u)/com.marathon.brandnames -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.marathon.brandnames</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>--max-old-space-size=256</string>
+    <string>/Users/marathonclub/brain/workers/S143-BRANDNAMES/live/scripts/brandNames/new-products.mjs</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/marathonclub/brain/workers/S143-BRANDNAMES/live</string>
+  <key>StartInterval</key><integer>1800</integer>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>GOOGLE_APPLICATION_CREDENTIALS</key><string>/Users/marathonclub/.config/marathon/shopify-reconciler-sa.json</string>
+    <key>HOME</key><string>/Users/marathonclub</string>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StandardOutPath</key><string>/Users/marathonclub/.marathon/brandnames/job.log</string>
+  <key>StandardErrorPath</key><string>/Users/marathonclub/.marathon/brandnames/job.err.log</string>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>10</integer>
+</dict>
+</plist>
