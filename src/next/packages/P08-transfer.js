@@ -11,10 +11,14 @@ export function stockWho(app) {
 }
 
 /** Buttons that write stock stay off on the preview (live data) until their same-writes test and review pass
- *  (Junid's all-out brief, 23 Dec). The test build runs on made-up data (window.__qa is its fake database),
- *  so the buttons work there and the tests can prove them. Set a job to true only after both have passed. */
+ *  (Junid's all-out brief, 23 Dec). Only the test build on made-up data has the build-time constant "qa.0"
+ *  (scripts/diag/signal-studio/vite.config.mjs; the real build stamps a git hash), so the buttons work there and the
+ *  tests can prove them. A runtime check (a window global) could be switched on from the page; this cannot.
+ *  Set a job to true only after both have passed. */
 export const TESTED = { setqty: false, adjust: false, transfer: false };
-export const writesOn = (job) => TESTED[job] === true || (typeof window !== "undefined" && !!window.__qa);
+/* global __BUILD_VERSION__ -- compile-time constant injected by vite define */
+const QA_BUILD = typeof __BUILD_VERSION__ !== "undefined" && __BUILD_VERSION__ === "qa.0";
+export const writesOn = (job) => TESTED[job] === true || QA_BUILD;
 export const NOT_TESTED = "Not tested yet";
 
 export default {
