@@ -38,9 +38,15 @@ Some old screens keep reads and writes in the component that draws them. You may
 
 `node scripts/diag/newapp/stmts.mjs src/App.jsx ReturnsView` lists the top-level pieces of a component, so you can choose `last`. (`submitReturn` above is only an example of the form; use a name that is really there.)
 
-Read the top of `scripts/diag/newapp/lift.mjs` before you start: it is the authority on the format. If your checkout's lifter reads only `lift.json`, support for the folder has not arrived: fetch `redesign/newapp` again, or commit the entry and ask the lead to run it. App.jsx and the engine files are made again by the lead when packages are joined, because two lifts change the same file. So commit your entry; never edit App.jsx or `src/engine/` by hand.
+Commit your entry only. App.jsx and `src/engine/` are made again by the lead when packages are joined, because every lift changes the same file; never edit them by hand.
 
-**In any other old file:** the lifter does not do those yet. In this order: (1) look once more for a store or core file with the same job, there often is one; (2) if the old component takes its data and actions as props, see what its parent passes, and call the same; (3) write down which file and which lines, build the rest, and put it in your hand-in as a question. Do not copy it.
+**In any other old file:** the same tool, with a `source`. The logic moves to `X.engine.jsx` beside the old file, and you commit the result yourself:
+```
+node scripts/diag/newapp/lift.mjs --look components/stock/CountSession.jsx
+```
+says what can be moved and which `last` to use. **LIFTING.md** has the steps, a real example, what is refused and why, and a table of all old files. First look once more for a store or core file with the same job; there often is one. If the old component takes its data and actions as props, call what its parent passes.
+
+Guarded files (LIFTING.md) are not lifted without the owner's word: write down the file and lines, build the rest, and ask in your hand-in. Do not copy.
 
 ### 4. The package file
 `src/next/packages/P11-locator.js` is picked up by itself.
