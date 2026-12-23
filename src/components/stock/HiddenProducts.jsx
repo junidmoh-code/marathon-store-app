@@ -25,19 +25,48 @@ import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
 import { ProductCard, Badge } from "./healthWidgets";
 import { serverNowMs } from "../../utils/serverTime";
 import { HIDE_REASONS, reasonLabel, hiddenRows, sortAndFilterHidden, unhideUpdate } from "./hiddenProductsCore";
-/*@engine*/
-import {
-  fmtAt, useHiddenProductsEngine,
-} from "./HiddenProducts.engine.jsx";
-/*@engine end*/
-/*@lifted core1: fmtAt (HiddenProducts.engine.jsx)*/
+
+const fmtAt = (ms) => {
+  if (!ms) return "—";
+  const d = new Date(ms);
+  const today = new Date(serverNowMs()).toDateString() === d.toDateString();
+  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return today ? `today ${hm}` : `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${hm}`;
+};
 
 // `cards` is the FULL card list (before the hide partition) so each row can
 // say whether its product is still stranded; `hiddenMap` is the node itself.
-export default function HiddenProducts({ products = [], cards = [], hiddenMap = null }) {/*@lifted useHiddenProductsEngine (HiddenProducts.engine.jsx)*/
-  const {
-    canAct, byId, busyPid, errPid, reasonFilter, setReasonFilter, sort, setSort, rows, shown, unhide,
-  } = useHiddenProductsEngine({ products, cards, hiddenMap });/*@back*/
+export default function HiddenProducts({ products = [], cards = [], hiddenMap = null }) {
+  const { permRecord, isSuperAdmin } = usePermissions();
+  const actorRole = isSuperAdmin ? "admin" : (permRecord?.stockRole || null);
+  const canAct = ["store", "warehouse", "admin"].includes(actorRole);
+
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const [busyPid, setBusyPid] = useState(null);
+  const [errPid, setErrPid] = useState({});
+  // Sort + filter by reason and by date hidden — the scale controls: with
+  // hundreds of seasonal entries parked here, "show me only Seasonal, oldest
+  // first" is how a batch gets reviewed and unhidden.
+  const [reasonFilter, setReasonFilter] = useState("all");
+  const [sort, setSort] = useState("newest");
+
+  const rows = useMemo(() => hiddenRows(hiddenMap, cards), [hiddenMap, cards]);
+  const shown = useMemo(() => sortAndFilterHidden(rows, { reason: reasonFilter, sort }), [rows, reasonFilter, sort]);
+
+  // Unhide is ONE action — delete the entry; the card (if the product is
+  // still stranded) reappears in the main list via the same subscription
+  // that removed it. Nothing else is written.
+  const unhide = async (pid) => {
+    if (busyPid || !canAct) return;
+    setBusyPid(pid);
+    try {
+      await update(ref(database), unhideUpdate([pid]));
+      setErrPid((e) => { const n = { ...e }; delete n[pid]; return n; });
+    } catch (e) {
+      setErrPid((prev) => ({ ...prev, [pid]: `Couldn't unhide — retry. (${e?.message || "error"})` }));
+    }
+    setBusyPid(null);
+  };
 
   // The viewing-only banner renders in BOTH branches — the empty state
   // included — matching the main list, where the banner is unconditional.

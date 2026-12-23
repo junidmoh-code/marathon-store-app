@@ -16,14 +16,6 @@
 import React, { memo } from "react";
 import { FONT, GRAY, BLUE_L, AMBER } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
-/*@engine*/
-import {
-  useNotListedRowEngine,
-} from "./NotListed.engine.jsx";
-export {
-  actionFor,
-} from "./NotListed.engine.jsx";
-/*@engine end*/
 
 export const NOT_LISTED_LINE_H = 40;
 const ROW_H = 56;
@@ -39,13 +31,22 @@ export function NotListedLine({ n, onOpen }) {
     </button>
   );
 }
-/*@lifted core1: actionFor (NotListed.engine.jsx)*/
+
+// What can be done about a reason from this screen, if anything.
+//   unhide       Hidden → Unhide (the hidden tab's own write)
+//   unmark       Marked for the other division → Unmark (the division button's write)
+//   policy       needs Junid's numbers or seats → open the Engine Policy card
+export function actionFor(reason) {
+  if (reason === "hidden") return "unhide";
+  if (reason === "markedConcrete" || reason === "markedMarathon") return "unmark";
+  if (reason === "noPolicy" || reason === "noSize" || reason === "emptyRows" || reason === "bothShops") return "policy";
+  return null;
+}
 const ACTION_LABEL = { unhide: "Unhide", unmark: "Unmark", policy: "Engine Policy" };
 
-const Row = memo(function Row({ row, product, can, busy, onAct }) {/*@lifted useNotListedRowEngine (NotListed.engine.jsx)*/
-  const {
-    act, allowed,
-  } = useNotListedRowEngine({ row, product, can, busy, onAct });/*@back*/
+const Row = memo(function Row({ row, product, can, busy, onAct }) {
+  const act = actionFor(row.reason);
+  const allowed = act && can[act];
   return (
     <div data-not-listed-row={row.pid} data-reason={row.reason}
       style={{ height: ROW_H, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 10, padding: "6px 6px 6px 6px",

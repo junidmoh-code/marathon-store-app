@@ -23,18 +23,14 @@
 import React, { memo, useEffect, useRef, useState } from "react";
 import { FONT, GREEN, BLUE, BLUE_L, AMBER } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
-/*@engine*/
-import {
-  NO_PICK, useMissingRowEngine,
-} from "./MissingRow.engine.jsx";
-export {
-  DIVISION_CONFIRM_MS,
-} from "./MissingRow.engine.jsx";
-/*@engine end*/
 
 export const CARD_H = 94;
 export const CARD_GAP = 4;
-/*@lifted core1: DIVISION_CONFIRM_MS (MissingRow.engine.jsx)*/
+// THE DIVISION BUTTON TAKES TWO TAPS (Junid, 24 Nov 2026): the first arms it
+// ("Tap again to move to Concrete"), a second on the same button within this
+// window marks the product. Anything else — the window running out — and the
+// first tap did nothing.
+export const DIVISION_CONFIRM_MS = 4000;
 // Inside the 1 px border and 4 px padding: 94 − 2 − 8 = 84.
 const INNER = 84;
 const PHOTO = INNER;
@@ -47,7 +43,7 @@ const shell = {
   background: "rgba(255,255,255,.035)", border: "1px solid rgba(255,255,255,.09)",
   display: "flex", gap: 8, overflow: "hidden",
 };
-/*@lifted core2: NO_PICK (MissingRow.engine.jsx)*/
+const NO_PICK = Object.freeze([]);
 // A settled card: the same box, dimmer; its content greyed and inert, the done
 // row (absolute, over the button row) the only thing that takes a tap.
 const settledShell = { ...shell, position: "relative", background: "rgba(255,255,255,.015)", border: "1px solid rgba(255,255,255,.05)" };
@@ -141,10 +137,27 @@ export function SkeletonRow() {
  *           they are: [{ id, name, off }]. An `off` chip (no longer offered)
  *           keeps its place drawn disabled and takes no tap.
  */
-function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = false, canAct = true, onPick, onSolve, divisionLabel = null, onDivision, onPhoto, onHide = null, settled = null, onUndo = null, undoBusy = false, chips = null }) {/*@lifted useMissingRowEngine (MissingRow.engine.jsx)*/
-  const {
-    live, ready, armed, disarm, tapDivision,
-  } = useMissingRowEngine({ row, product, twinProduct, selected, busy, canAct, onPick, onSolve, divisionLabel, onDivision, onPhoto, onHide, settled, onUndo, undoBusy, chips });/*@back*/
+function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = false, canAct = true, onPick, onSolve, divisionLabel = null, onDivision, onPhoto, onHide = null, settled = null, onUndo = null, undoBusy = false, chips = null }) {
+  const live = product || { id: row.pid, photoUrl: row.photo };
+  const ready = canAct && !busy && !settled && selected.length > 0;
+  // Armed = the first tap landed; a second within DIVISION_CONFIRM_MS marks.
+  const [armed, setArmed] = useState(false);
+  const armTimer = useRef(null);
+  useEffect(() => () => clearTimeout(armTimer.current), []);
+  const disarm = () => { clearTimeout(armTimer.current); setArmed(false); };
+  // A card that settles while armed is not armed any more.
+  useEffect(() => { if (settled) disarm(); }, [settled]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const tapDivision = () => {
+    if (busy) return;
+    if (!armed) {
+      setArmed(true);
+      clearTimeout(armTimer.current);
+      armTimer.current = setTimeout(() => setArmed(false), DIVISION_CONFIRM_MS);
+      return;
+    }
+    disarm();
+    onDivision?.(row);
+  };
   return (
     <div data-card={row.pid} data-card-name={row.name} data-card-kind={row.kind} data-restock={row.restock ? "1" : undefined} data-settled={settled || undefined}
       style={settled ? settledShell : row.restock ? { ...shell, border: `1px solid ${AMBER}`, background: "rgba(251,191,36,.06)" } : shell}>
