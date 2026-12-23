@@ -167,6 +167,17 @@ describe("products.detail", () => {
   it("a product that is gone says so", async () => {
     m.D = null; await draw(<ProductDetail productId="gone" />);
     expect(text()).toContain("This Product Is No Longer Here");
+    expect(m.nav.pop).not.toHaveBeenCalled();
+  });
+  it("as today: when the open product disappears, it goes back by itself, once", async () => {
+    m.D = detail(); await draw(<ProductDetail productId="p1" />);
+    expect(m.nav.pop).not.toHaveBeenCalled();
+    m.app = { ...m.app, products: [SHIRT] };
+    await act(async () => { r.update(<ProductDetail productId="p1" />); });
+    expect(m.nav.pop).toHaveBeenCalledTimes(1);
+    m.app = { ...m.app, products: [SHIRT, { ...SHIRT, id: "p3" }] };
+    await act(async () => { r.update(<ProductDetail productId="p1" />); });
+    expect(m.nav.pop).toHaveBeenCalledTimes(1);
   });
   it("draws every section of today's page", async () => {
     m.D = detail(); await draw(<ProductDetail productId="p1" />);
