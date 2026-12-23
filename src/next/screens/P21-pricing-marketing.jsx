@@ -5,7 +5,7 @@ import React from "react";
 import { asStoredPrice } from "../../utils/priceBatch";
 import { useMarketingPriceEditEngine } from "../../components/stock/MarketingView.engine.jsx";
 import { Button, Group, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
-import { Field } from "../parts";
+import { CurrentAppRow, Field } from "../parts";
 import { useMarketing } from "../hosts/P21-pricing.jsx";
 import { NOT_TESTED, Note, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, gate, mayWrite, plural } from "./P21-pricing-shared.jsx";
 
@@ -34,6 +34,7 @@ export function Marketing() {
 
   return (
     <Page title="Marketing Lists" under={lists} stick={52} footer={foot}>
+      <CurrentAppRow screen="products.marketing" may={["marketing.remove", "marketing.apply", "marketing.undo", "marketing.save"].map(mayWrite)} />
       <Group><Row title={open?.label} sub={`${open?.blurb || ""} · picked from Attention · tick to reprice`} /></Group>
       {M.guardDown && <Note tone="warn" action={{ text: "Try Again", act: "retry-guard", onClick: M.reloadSpecials }}>The on-special guard cannot read the specials list. Products on special are not marked here.</Note>}
       {M.error && <Note tone="bad">{M.error}</Note>}
