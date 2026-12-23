@@ -23,7 +23,7 @@ const excess = { as: "super", size: "iphone", ...stock("excess") };
 // refused (insufficient_stock: "the fulfil never parked this line's units") and writes nothing in either app.
 // The same set-up on both sides, before anything is tapped: each held line's units are put in In Transit, as a
 // fulfil under holding leaves them. __qa.set is the fake database's own setter, not a write of the app.
-const heldSetUp = (p) => p.evaluate(() => {
+export const heldSetUp = (p) => p.evaluate(() => {
   const held = window.__qa.get("settings/stockHold/held") || {}; let n = 0;
   for (const dest of Object.keys(held)) for (const line of Object.values(held[dest] || {})) {
     if (!line?.productId) continue;
