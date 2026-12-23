@@ -23,6 +23,7 @@ vi.mock("../../components/PermissionsContext", () => ({ usePermissions: () => ({
 vi.mock("../../components/stock/introduceExistingCore", async (orig) => ({ ...(await orig()), migrateToEngine: async (...a) => { D.calls.push(a); return {}; } }));
 vi.mock("../nav", () => ({ useNav: () => ({ stacks: {}, tab: "stock", scrollers: new Map(), pop() {} }), useScreen: () => ({ id: "t", canBack: false, active: true }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null }));
+vi.mock("../parts", () => ({ CurrentAppRow: () => null }));   // its own test: parts/currentapp.test.jsx
 vi.mock("../engine", () => ({ createHost: (f) => ({ Host: () => null, use: () => f({ app: { products: [{ id: "c1", name: "Tee", productType: "clothing", sizes: ["M"] }] }, onHeld: () => {} }) }) }));
 
 fakePage();

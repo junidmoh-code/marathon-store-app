@@ -28,7 +28,7 @@ export function useFind(area, orders, hubOf) {
 
 function Results({ area, q, app, orders, onProduct, onOrder }) {
   const low = q.toLowerCase();
-  const jobs = Object.keys(SCREENS).filter((k) => areaOf(k) === area && SCREENS[k].card && !/^orders\.(hub|queue|detail|refills\.detail|layby\.scan)$/.test(k) && app.access.canOpen(k) && SCREENS[k].title.toLowerCase().includes(low));
+  const jobs = Object.keys(SCREENS).filter((k) => areaOf(k) === area && SCREENS[k].card && !/^orders\.(hub|queue|detail|refills\.detail|layby\.scan)$/.test(k) && app.access.canOpen(k) && (app.isSuperAdmin === true || !/^products\.settings\.(stylekit|spend)$/.test(k)) && SCREENS[k].title.toLowerCase().includes(low));
   const found = useMemo(() => {
     if (area === "orders") {
       const n = digits(q); const byName = /[a-z]/i.test(q);
