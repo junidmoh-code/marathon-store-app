@@ -1,0 +1,14 @@
+[
+  { "source": "components/cardrecon/CardReconScreen.jsx", "component": "CardReconScreen", "hook": "useCardReconEngine", "last": "submitTypedOnly", "what": "the card machines of this account's section: registry, arrivals, today's card sales and the capture" },
+  { "source": "components/cardrecon/CardReconScreen.jsx", "helpers": ["dayLabel"] },
+  { "source": "components/cardrecon/TerminalSettings.jsx", "component": "TerminalSettings", "hook": "useTerminalSettingsEngine", "last": "setAssignDone", "effects": 1, "what": "the terminal list: POS tills, unassigned portal terminals and the admin call" },
+  { "source": "components/cardrecon/TerminalSettings.jsx", "component": "TerminalForm", "hook": "useTerminalFormEngine", "last": "submit", "what": "add, edit or replace one terminal" },
+  { "source": "components/cardrecon/TerminalSettings.jsx", "component": "MoveForm", "hook": "useMoveFormEngine", "last": "pickTill", "what": "a terminal carried to another till" },
+  { "source": "components/cardrecon/TerminalSettings.jsx", "helpers": ["CAPTURE_LABEL", "BANK_LABEL", "sastWhen", "placementsOf", "placementEntries", "storeName", "tillName"] },
+  { "source": "components/admin/CostWatchCard.jsx", "component": "CostWatchCard", "hook": "useCostWatchEngine", "last": "shown", "what": "what the database costs: today, yesterday and the suggestions" },
+  { "source": "components/admin/CostWatchCard.jsx", "component": "Suggestion", "hook": "useSuggestionEngine", "last": "onCopy", "what": "copying one suggested prompt" },
+  { "source": "components/admin/CostWatchCard.jsx", "helpers": ["money", "pct", "RULE_TEXT"] },
+ { "source": "components/cardrecon/TerminalSettings.jsx", "component": "MoveForm", "hook": "makeMoveSubmit", "inner": {"prop": "onSubmit", "has": "effectiveFrom: atMs"}, "what": "the Moved form's submit" },
+ { "source": "components/cardrecon/TerminalSettings.jsx", "component": "TerminalSettings", "hook": "makeSaveMove", "inner": {"prop": "onSubmit", "has": "action: \"move\""}, "what": "saving a terminal's move" },
+ { "source": "components/cardrecon/TerminalSettings.jsx", "component": "TerminalSettings", "hook": "makeSaveTerminal", "inner": {"prop": "onSubmit", "has": "action: \"replace\""}, "what": "saving an added, edited or replaced terminal" }
+]

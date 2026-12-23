@@ -1,0 +1,5 @@
+{
+ "components/stockLocator/StockLocator.jsx": "52ca8257f76b5e37bc1bfa806f829e529285d8000762759ebf4a1d8e2c15abce",
+ "components/stock/NetworkTotals.jsx": "26efd0b7e154d540450c73ebb8adb789a384bfe9ca035906b2a3828c2ca3ba7c",
+ "components/stock/StockAuditView.jsx": "1380b79c82fd24064ed3b48f7b848a001f0e0d28f508d111df234fea4cade9e5"
+}

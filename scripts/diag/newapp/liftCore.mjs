@@ -65,6 +65,19 @@ function componentOf(A, name) {
 const PURE = /^(StringLiteral|NumericLiteral|BooleanLiteral|NullLiteral|RegExpLiteral|BigIntLiteral|TemplateLiteral|TemplateElement|Identifier|MemberExpression|OptionalMemberExpression|ArrayExpression|ObjectExpression|ObjectProperty|SpreadElement|UnaryExpression|BinaryExpression|LogicalExpression|ConditionalExpression|FunctionExpression|ArrowFunctionExpression)$/;
 // These are never undefined, whatever is in them, so the second default can never act.
 const ALWAYS_SOMETHING = /^(ObjectExpression|ArrayExpression|NewExpression|FunctionExpression|ArrowFunctionExpression)$/;
+/** true: this expression can be shown to never give undefined. */
+const something = (e) => /^(NullLiteral|StringLiteral|NumericLiteral|BooleanLiteral|TemplateLiteral)$/.test(e?.type || "") || ALWAYS_SOMETHING.test(e?.type || "") || (e?.type === "LogicalExpression" && e.operator !== "&&" && something(e.right));
+const endsReturning = (t) => t?.type === "ReturnStatement" || (t?.type === "BlockStatement" && endsReturning(t.body.at(-1))) || (t?.type === "TryStatement" && !t.finalizer && endsReturning(t.block) && endsReturning(t.handler?.body));
+/** A default such as "= deviceStorage()": a function of this file, called with nothing, that never gives undefined. Then the second default never acts. */
+function callThatGivesSomething(A, e) {
+  if (e.type !== "CallExpression" || e.callee.type !== "Identifier" || e.arguments.length || A.stmtOf[e.callee.name] == null || A.B[e.callee.name].constantViolations.length) return false;
+  let fn; const st = A.body[A.stmtOf[e.callee.name]].node, d = st.declaration || st;
+  if (d.type === "FunctionDeclaration") fn = d; else fn = d.declarations?.find((x) => x.id.name === e.callee.name)?.init;
+  if (!isFn(fn) || fn.async || fn.generator || fn.params.length) return false;
+  if (fn.body.type !== "BlockStatement") return something(fn.body);
+  const all = []; walk(fn.body, (n) => { if (n.type === "ReturnStatement") all.push(n.argument); }, innerFn);
+  return endsReturning(fn.body) && all.every(something);
+}
 function parameters(A, fn, sc, who, inCut) {
   let text = A.src.slice(fn.params[0]?.start ?? 0, fn.params.at(-1)?.end ?? 0);
   const range = [fn.params[0]?.start ?? -1, fn.params.at(-1)?.end ?? -1];
@@ -87,7 +100,7 @@ function parameters(A, fn, sc, who, inCut) {
       if (v.type !== "Identifier") no(`"${A.src.slice(q.start, q.end)}" is taken apart further`);
       // The default is written in both places. The second one never acts, unless the first gave
       // undefined; then it is worked out twice, so it may not DO anything.
-      if (q.value.type === "AssignmentPattern" && !ALWAYS_SOMETHING.test(q.value.right.type) && has(q.value.right, (x) => !PURE.test(x.type), innerFn)) no(`the default of "${v.name}" runs something`);
+      if (q.value.type === "AssignmentPattern" && !ALWAYS_SOMETHING.test(q.value.right.type) && !(callThatGivesSomething(A, q.value.right) && !sc[q.value.right.callee.name]) && has(q.value.right, (x) => !PURE.test(x.type), innerFn)) no(`the default of "${v.name}" runs something`);
       const key = A.src.slice(q.key.start, q.key.end);
       return key === v.name ? key : `${key}: ${v.name}`;
     }).join(", ") + " }";
@@ -114,8 +127,15 @@ function returnsIn(list) {
 // ── one hook: a run of statements cut out of a component ─────────────────────
 function cutHook(A, h) {
   const { src } = A; const { i, fn, sc } = componentOf(A, h.component); const list = fn.body.body;
-  const last = list.findLastIndex((t) => /^(Variable|Function)Declaration$/.test(t.type) && declares(t).includes(h.last));
+  let last = list.findLastIndex((t) => /^(Variable|Function)Declaration$/.test(t.type) && declares(t).includes(h.last));
   if (last < 0) refuse(`there is no "${h.last}" at the top level of ${h.component} (that is its "last")`);
+  // "effects": 1 also takes the effect that stands right after "last": an effect has no name to point at.
+  if (h.effects != null && !(Number.isInteger(h.effects) && h.effects >= 0)) refuse('"effects" must be a whole number');
+  for (let k = 0; k < (h.effects || 0); k += 1) {
+    const e = list[last + 1]; const c = e?.type === "ExpressionStatement" && e.expression.type === "CallExpression" && src.slice(e.expression.callee.start, e.expression.callee.end);
+    if (!/^(React\.)?use(Layout)?Effect$/.test(c || "")) refuse(`"effects" asks for ${h.effects}, but what follows (line ${e?.loc.start.line ?? "none"}) is not an effect`);
+    last += 1;
+  }
   const cut = list.slice(0, last + 1); const start = fn.body.start + 1, end = list[last].end;
   const lineAt = (at) => src.slice(0, at).split("\n").length;
   const P = parameters(A, fn, sc, h.component, (at) => at >= start && at < end);
@@ -141,11 +161,64 @@ function cutHook(A, h) {
   return { ...h, i, start, end, declared, usedAfter, early: returns.length, onlyJsx: returns.every((r) => r.kind === "drawing"), params: P.text, call: `${h.hook}(${P.call})`, plain: P.plain, range: P.range, text: src.slice(start, end) };
 }
 
+// ── one handler inside the drawing ───────────────────────────────────────────
+/** The function itself moves, word for word, into makeX({ what it uses from around it }), which gives it back.
+ *  inner: "name" (const name = () => {}) or { prop: "onClick", has: "some words in it" } (an inline handler). */
+function cutInner(A, h) {
+  const { src } = A; const { i, fn } = componentOf(A, h.component); const found = [];
+  const say = typeof h.inner === "string" ? `const ${h.inner} = a function` : `${h.inner.prop}={a function with "${h.inner.has}"}`;
+  A.body[i].traverse({ Function(p) {
+    if (p.node.start < fn.body.start || p.node.end > fn.body.end || !/^(Arrow)?FunctionExpression$/.test(p.node.type)) return;
+    const up = p.parentPath;
+    if (typeof h.inner === "string" ? up.isVariableDeclarator() && up.node.init === p.node && up.node.id.name === h.inner
+      : up.isJSXExpressionContainer() && up.parentPath.isJSXAttribute() && up.parentPath.node.name.name === h.inner.prop && h.inner.has && src.slice(p.node.start, p.node.end).includes(h.inner.has)) found.push(p);
+  } });
+  if (found.length !== 1) refuse(`${found.length ? `${found.length} places have` : "there is no"} ${say} in it`);
+  const F = found[0], { start, end } = F.node; const line = F.node.loc.start.line;
+  if (has(F.node, (n) => n.type === "ThisExpression" || n.type === "Super" || (n.type === "Identifier" && n.name === "arguments"), ownThis) || has(F.node, (n) => n.type === "MetaProperty")) refuse(`the handler at line ${line} uses this, arguments or import.meta`);
+  const names = new Set(); walk(F.node, (n) => { if (n.type === "Identifier" || n.type === "JSXIdentifier") names.add(n.name); });
+  const takes = [];
+  for (const n of names) {
+    const b = F.parentPath.scope.getBinding(n); if (!b || b.scope.path.isProgram()) continue;       // nowhere, or of the whole file
+    const inside = (r) => r.node.start >= start && r.node.end <= end;
+    const bad = b.constantViolations[0];
+    if (!b.referencePaths.some(inside) && !b.constantViolations.some(inside)) continue;                 // only the same word: a key, or a name of its own
+    // It gets what is around it when it is made, not when it is tapped. That is the same only for a value that is there by then and never changes.
+    if (bad) refuse(`the handler at line ${line} uses "${n}", which is given a new value at line ${bad.node.loc.start.line}`);
+    if (b.kind !== "hoisted" && (b.identifier.start > start || (b.path.isVariableDeclarator() && b.path.node.start <= start && b.path.node.end >= end))) refuse(`the handler at line ${line} uses "${n}", which has no value yet when the handler is made`);
+    // A "function draw() {}" around the handler can be called above the line that gives n its value; another case of a switch may never have run.
+    if (b.kind !== "hoisted" && b.kind !== "param") {
+      for (let p = F.parentPath; p && p !== b.scope.path; p = p.parentPath) if (p.isFunctionDeclaration()) refuse(`the handler at line ${line} lies in function ${p.node.id?.name}, which could run before "${n}" has a value`);
+      if (b.scope.path.isSwitchStatement() && !b.scope.path.node.cases.some((c) => b.identifier.start >= c.start && b.identifier.end <= c.end && start >= c.start && end <= c.end)) refuse(`the handler at line ${line} uses "${n}" of another case, which may have no value`);
+    }
+    takes.push(n);
+  }
+  if (A.B[h.hook] || A.globals.has(h.hook) || F.scope.hasBinding(h.hook)) refuse(`the name ${h.hook} is already used in this file`);
+  const list = takes.length ? `{ ${takes.join(", ")} }` : "";
+  return { ...h, i, start, end, declared: [], usedAfter: takes, early: 0, onlyJsx: true, params: list, call: `${h.hook}(${list})`, plain: null, range: [-1, -1], text: src.slice(start, end) };
+}
+
 // ── everything that moves out of one file ────────────────────────────────────
 /** app: App.jsx, whose hooks each get a file of their own beside engine/core.jsx. */
+/** "given": names from the top of the file (an import, or a piece that moves) that the new app may replace, such as what starts sending on opening. */
+function givenOf(A, h) {
+  if (h.given == null) return null;
+  if (h.inner) refuse('"given" is for a whole piece, not for one handler.');
+  if (!Array.isArray(h.given) || !h.given.length || new Set(h.given).size !== h.given.length || h.given.some((n) => typeof n !== "string")) refuse('"given" is a list of names, each once.');
+  for (const n of h.given) if (!A.B[n] || !A.uses[n]) refuse(`"given" names "${n}", which is not at the top level of this file.`);
+  return h.given;
+}
 export function plan(A, entries, { app = false, roots = [] } = {}) {
   const { src, body, B, uses, isImport, stmtOf, names } = A;
-  const hooks = entries.map((h) => { try { const c = cutHook(A, h); return app && c.plain ? { ...c, call: `${c.hook}({ ${c.plain.join(", ")} })` } : c; } catch (e) { if (e instanceof Refusal) e.message = `${h.component}: ${e.message}.`; throw e; } });
+  const hooks = entries.map((h) => { try { const c = { ...(h.inner ? cutInner(A, h) : cutHook(A, h)), given: givenOf(A, h) }; return app && c.plain ? { ...c, call: `${c.hook}({ ${c.plain.join(", ")} })` } : c; } catch (e) { if (e instanceof Refusal) e.message = `${h.component}: ${e.message}.`; throw e; } });
+  const inOrder = [...hooks].sort((a, b) => a.start - b.start); inOrder.forEach((h, k) => { if (k && h.start < inOrder[k - 1].end) refuse(`${h.hook} lies inside what ${inOrder[k - 1].hook} already takes.`); });
+  for (const h of hooks) for (const n of h.given || []) {
+    if (uses[n].some((u) => u.at >= h.range[0] && u.at < h.range[1])) refuse(`${h.hook}: "${n}" is used in the parameters, where it cannot be replaced.`);
+    if (!uses[n].some((u) => u.at >= h.start && u.at < h.end)) refuse(`${h.hook}: "given" names "${n}", which this piece does not use itself.`);
+    const called = new Set(); walk(A.prog.node, (x) => { if (x.type === "CallExpression" && x.callee.type === "Identifier" && x.callee.name === n) called.add(x.callee.start); });
+    if (uses[n].some((u) => u.at >= h.start && u.at < h.end && !called.has(u.at))) refuse(`${h.hook}: "${n}" is not only called (${n}(...)) in this piece. "given" is for a fixed function: a value could be old by the time it is read.`);
+    if (B[n].constantViolations.length) refuse(`"given" names "${n}", which is given a new value in this file.`);
+  }
   const inHook = (at) => hooks.some((h) => at >= h.start && at < h.end);
   const inParams = (at) => hooks.some((h) => at >= h.range[0] && at < h.range[1]);
   // every top-level piece the hooks need, and what those need
@@ -158,6 +231,9 @@ export function plan(A, entries, { app = false, roots = [] } = {}) {
     // What runs at load and touches a moved piece goes with it, or the new app would get the piece without it.
     if (!app) for (const i of A.acts) if (!move.has(i) && local.some((n) => move.has(stmtOf[n]) && uses[n].some((u) => u.top === i))) q.push(i);
   } while (q.length);
+  // Replaced here, but still today's own in a function that moves along: that would only look switched off.
+  for (const h of hooks) for (const n of h.given || []) { const u = uses[n].find((x) => move.has(x.top)); if (u) refuse(`${h.hook}: "${n}" is also used by "${names(body[u.top])[0] || "a piece"}", which moves along and would keep today's own.`); }
+  for (const h of hooks) if (h.given) for (const n of ["_none", `today_${h.hook}`]) if (new RegExp(`\\b${n}\\b`).test(src)) refuse(`${h.hook}: the name "${n}" is already used in this file.`);
   for (const h of hooks) if (move.has(h.i)) refuse(`${h.component}: the logic of another piece needs ${h.component} itself, so it would be moved whole. Lift the inner one only, or choose an earlier "last".`);
   const moved = [...move].sort((a, b) => a - b); const from = (i) => (i ? body[i - 1].node.end : 0);   // each piece carries the comments above it
   for (const i of moved) if (body[i].isExportDefaultDeclaration()) refuse(`the logic needs "${names(body[i])[0] || "the default export"}", which is this file's default export and cannot move.`);
@@ -167,11 +243,25 @@ export function plan(A, entries, { app = false, roots = [] } = {}) {
   const coreNames = pieces.flatMap((p) => p.names); const coreExported = moved.flatMap((i) => (body[i].isExportNamedDeclaration() ? names(body[i]) : []));
   // A moved name can be read from the old file, but no longer given a value there.
   for (const n of coreNames) { const r = B[n].constantViolations.find((v) => !inCore(v.node.start) && !(!app && inHook(v.node.start))); if (r) refuse(`"${n}" is kept for the whole file and given a new value at line ${r.node.loc.start.line}, outside the moved piece. It would have to exist twice.`); }
-  if (app) for (const s of [...pieces, ...hooks]) { const m = /\bimport\(\s*["'`]\.|import\.meta\.url/.exec(src.slice(s.start, s.end)); if (m) refuse(`the moved text loads a file by a path beside App.jsx (${m[0]}), which is another place from src/engine.`); }
+  // App.jsx's pieces go one folder down: a file loaded by a path beside App.jsx gets the path from there.
+  const inMoved = (at) => inCore(at) || inHook(at); const paths = [];
+  if (app) walk(A.prog.node, (n) => {
+    if (!inMoved(n.start)) return;
+    if (n.type === "MetaProperty" && n.meta.name === "import") refuse(`line ${n.loc.start.line} uses import.meta, which means another file in src/engine.`);
+    if (n.type !== "ImportExpression" && !(n.type === "CallExpression" && n.callee.type === "Import")) return;
+    const arg = n.source || n.arguments[0], text = src.slice(n.start, n.end), path = arg.type === "StringLiteral" ? src.slice(arg.start, arg.end) : null;
+    if (!path || text !== `import(${path})` || path.includes("*/")) refuse(`line ${n.loc.start.line} loads a file in a way whose path the lifter cannot follow.`);
+    if (/^\.\.?\//.test(arg.value)) paths.push({ start: n.start, end: n.end, by: `/*@was ${path}*/import(${path[0]}${oneDown(arg.value)}${path[0]})` });
+  });
+  const textOf = (s) => cutOut(src.slice(s.start, s.end), paths.filter((p) => p.start >= s.start && p.end <= s.end).sort((a, b) => a.start - b.start).map((p) => ({ start: p.start - s.start, end: p.end - s.start, by: p.by })));
+  for (const s of [...hooks, ...pieces]) s.text = textOf(s);
   for (const st of body) if (st.isImportDeclaration() && (st.node.attributes?.length || st.node.specifiers.some((x) => x.imported?.type === "StringLiteral"))) refuse(`an import at line ${st.node.loc.start.line} has a form the lifter does not write.`);
   const stay = A.acts.filter((i) => !move.has(i)).map((i) => body[i].node.loc.start.line);
   return { A, hooks, pieces, inHook, inParams, inCore, coreNames, coreExported, moved, stay };
 }
+
+/** A path from src/, written from src/engine/. */
+export const oneDown = (v) => (v.startsWith("./") ? `../${v.slice(2)}` : v.startsWith("../") ? `../${v}` : v);
 
 // ── writing ──────────────────────────────────────────────────────────────────
 export const wrap = (list) => { const o = []; let l = "  "; for (const n of list) { if ((l + n).length > 150) { o.push(l.trimEnd()); l = "  "; } l += n + ", "; } o.push(l.trimEnd()); return o.join("\n"); };
@@ -186,9 +276,13 @@ export function importsFor({ A }, ok, path = (v) => v) {
   return out;
 }
 /** The new function. With an early return it also says when it did NOT stop early: engineReady. */
-export const hookText = (h, marker) => `export function ${h.hook}(${h.params}) {${block(h.hook, h.text)}\n  return {${marker && h.early ? "\n    engineReady: true,   // it came to its end; anything else it returns is a drawing (or null) and a stop" : ""}\n${wrap(h.declared).replace(/^/gm, "  ")}\n  };\n}\n`;
+/** With "given", a second argument only the new app passes. Without it the hook reads today's own, at the moment it runs. */
+const todayOf = (h) => (h.given ? `const today_${h.hook} = {${h.given.map((n) => ` get ${n}() { return ${n}; }`).join(",")} };\n` : "");
+const paramsOf = (h) => (h.given ? `${h.params.trim() || "_none"}, { ${h.given.map((n) => `${n} = today_${h.hook}.${n}`).join(", ")} } = {}` : h.params);
+export const hookText = (h, marker) => h.inner ? `export function ${h.hook}(${h.params}) {\n  return ${block(h.hook, h.text)};\n}\n` : `${todayOf(h)}export function ${h.hook}(${paramsOf(h)}) {${block(h.hook, h.text)}\n  return {${marker && h.early ? "\n    engineReady: true,   // it came to its end; anything else it returns is a drawing (or null) and a stop" : ""}\n${wrap(h.declared).replace(/^/gm, "  ")}\n  };\n}\n`;
 /** What stays in the component where the piece was. */
 export function callBack(h, where, marker) {
+  if (h.inner) return `/*@lifted ${h.hook} (${where})*/${h.call}/*@back*/`;
   const take = `const {\n${wrap(h.usedAfter).replace(/^/gm, "  ")}\n  } = `;
   if (!h.early) return `/*@lifted ${h.hook} (${where})*/\n  ${take}${h.call};/*@back*/`;
   const stop = marker ? "if (engine_?.engineReady !== true) return engine_;" : "if (isDrawing(engine_)) return engine_;";

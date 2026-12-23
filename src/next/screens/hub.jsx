@@ -3,7 +3,7 @@
 // more than today: Sent and Out are one tap on the row, a substitute is two.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { HUB_LABELS, STATUS, getSADateString, getSAPastDateString, resolveProductById, subSizeOptions } from "../../engine/core";
-import { DISPOSITION, PULL_STATUS, ageLabel, dispositionOf, formatLaybyMoney, isLaybyException, isPullExpired, isPullResolved, pullStatusOf, storageHubOf } from "../../components/layby/contract";
+import { DISPOSITION, PULL_STATUS, ageLabel, dispositionOf, formatLaybyMoney, isPullExpired, isPullResolved, pullStatusOf } from "../../components/layby/contract";
 import { fetchLaybyItems, fetchProductPhoto } from "../../components/layby/laybyItems";
 import { resolvedLookOf } from "../../components/layby/LaybyTab";
 import { markPullSent, rejectPull, returnPullToStock } from "../../components/layby/useLayby";
@@ -23,7 +23,11 @@ import { formatSize } from "../../utils/sizeLabel";
 import { useHub, useRoot } from "../engine";
 import { Alert, Button, DayHeader, Group, Icon, Menu, Page, Row, Segmented, Sheet, SkeletonRows, State, ToastView, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
+import { MissingParcels, answered, missingParcels, missingText } from "./lead-frame-layby";
+import { EmptyList } from "./lead-frame-notes";
 import { Avatar, OrderPic, Photos, clock, useGlide, useGrow } from "./shared";
+import { LaybyItems } from "./P05-layby-items";
+import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { writeSwitch } from "../writes";
 
 // What the queue can do that no same-writes test covers yet. Off on live data; Sent, Out, another size, display pairs
@@ -56,11 +60,11 @@ export const actions = (H, order) => {
 /** The hub's other lists, one tap away, at the top of each of them. */
 export function HubLists({ here }) {
   const H = useHub(), nav = useNav(); if (!H) return null;
-  const late = H.selectedHub === "hubC" ? 0 : (H.laybys || []).filter((l) => storageHubOf(l) === H.selectedHub && isLaybyException(l, H.nowTick)).length;
+  const late = missingParcels(H).length;
   const rows = H.tabDefs.filter(([k]) => k !== here && HUB_LISTS[k]);
   if (!rows.length) return null;
   return <Group inset={58}>{rows.map(([k, , badge]) => <Row key={k} icon={HUB_LISTS[k][1]} title={k === "queue" ? "Order Queue" : { clothing: "Clothing Refills", refills: "Display Refills", layby: "Layby", marathon: "Marathon Pulls", concrete: "Concrete Requests" }[k]} chevron
-    sub={k === "layby" && late ? <span className="nx-red">{late} parcel{late > 1 ? "s" : ""} missing in transit, find {late > 1 ? "them" : "it"} today</span> : null} value={badge || (k === "queue" && H.incomingCount) || null} onClick={() => nav.replace(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>;
+    sub={k === "layby" ? <span className={late ? "nx-red" : undefined}>{missingText(late, answered(H))}</span> : null} value={badge || (k === "queue" && H.incomingCount) || null} onClick={() => nav.replace(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>;
 }
 
 export function HubHome() {
@@ -68,6 +72,7 @@ export function HubHome() {
   if (!H) return <Page title={hubName(hub)}><SkeletonRows n={4} photo={29} /></Page>;
   return (
     <Page title={hubName(H.selectedHub)} trail={<Avatar />}>
+      <MissingParcels H={H} />
       <Group inset={58}>{H.tabDefs.filter(([k]) => HUB_LISTS[k]).map(([k, , badge]) => <Row key={k} icon={HUB_LISTS[k][1]} title={{ queue: "Order Queue", clothing: "Clothing Refills", refills: "Display Refills", layby: "Layby", marathon: "Marathon Pulls", concrete: "Concrete Requests" }[k]} value={k === "queue" ? (H.incomingCount ? `${H.incomingCount} incoming` : "Clear") : null} count={k === "queue" ? null : badge} chevron onClick={() => nav.push(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>
     </Page>
   );
@@ -113,7 +118,7 @@ function Queue({ H }) {
             : <OrderRow key={`${H.queueDateOf(o) || ""}:${o.id}`} H={H} o={o} onSub={() => setSub(o)} onOpen={() => nav.push("orders.detail", { orderKey: orderCardKey(o.id, o.createdAt), title: `${o.id}` })} />} />)}
         </div>
         {!days.length && (loading ? <SkeletonRows n={6} /> : failed ? <State icon="warning" title="The orders could not be loaded" text="Check the connection. They appear here by themselves when it is back." />
-          : H.filter === "incoming" ? <State icon="check" title="All caught up" text="New orders appear here on their own." /> : <State icon="tray" title="Nothing here" text="No orders in the last 3 days." />)}
+          : <EmptyList>{H.filter === "incoming" ? <State icon="check" title="All caught up" text="New orders appear here on their own." /> : <State icon="tray" title="Nothing here" text="No orders in the last 3 days." />}</EmptyList>)}
       </Page>
       <Substitute H={H} order={sub} onClose={() => setSub(null)} />
       <SendFlow H={H} />
@@ -220,14 +225,15 @@ export function useLaybyActs(H, pull) {
   return { busy, refused, send: run("markPullSent", () => markPullSent(pull, H.selectedHub), `${no} marked sent to store.`), back: run("returnPullToStock", () => returnPullToStock(pull, H.selectedHub), `${no} returned to stock.`), reject: (reason) => run("rejectPull", () => rejectPull(pull, reason, H.selectedHub), `${no} rejected. Store notified.`)() };
 }
 function LaybyRow({ H, o, onReject }) {
-  const p = o._pull, act = useLaybyActs(H, p), { items, product } = useLaybyItem(p, H.whProductsById); const [open, setOpen] = useState(false);
+  const p = o._pull, act = useLaybyActs(H, p), { items, product } = useLaybyItem(p, H.whProductsById); const [open, setOpen] = useState(false), [inside, setInside] = useState(false);
   const done = isPullResolved(p), back = dispositionOf(p) === DISPOSITION.RETURN_TO_STOCK, late = !done && !back && isPullExpired(p.dueDate, H.nowTick); const look = done ? resolvedLookOf(pullStatusOf(p)) : null;
   const tidy = (s) => s.charAt(0) + s.slice(1).toLowerCase(); const first = items[0];
   const facts = [["Customer", p.customerName], ["Phone", p.customerPhone], ["Items", typeof p.itemCount === "number" ? String(p.itemCount) : null], ["Balance", formatLaybyMoney(p.balanceRemaining)], !back && ["Due", p.dueDate], ["For Store", labelFor(p.requestingStore)]].filter(Boolean);
   return (
     <div className="nx-item nx-order" data-glide={`layby:${p.pullId || p.key || o.id}`} data-layby={p.pullId || p.key}>
       <button type="button" className="nx-item__tap" aria-label={`Layby ${p.invoiceNo}`} aria-expanded={open} onClick={() => setOpen((x) => !x)} />
-      <OrderPic order={{ productId: first?.productId }} product={product} size={60} />
+      {!items.length ? <OrderPic order={{ productId: first?.productId }} product={product} size={60} /> : <button type="button" className="nx-live" style={{ padding: 0, borderRadius: 10 }} aria-label={`What is in ${p.invoiceNo || "the parcel"}`} data-act="layby-items" onClick={() => { const url = primaryPhotoUrl(product); if (items.length <= 1 && url) H.setLaybyPhoto([url]); else setInside(true); }}><OrderPic order={{ productId: first?.productId }} product={product} size={60} /></button>}
+      <Sheet open={inside} onClose={() => setInside(false)} title={p.invoiceNo || "Layby"} detent="content"><LaybyItems pull={p} productsById={H.whProductsById} onOpenPhoto={H.setLaybyPhoto} /></Sheet>
       <span className="nx-order__t">
         <span className="nx-order__h"><b className="nx-num" style={{ fontSize: "1.25rem" }}>{p.invoiceNo || "—"}</b><span className="nx-t-fn nx-l2 nx-clip">Layby · {ageLabel(p.requestedAt, H.nowTick)} ago</span></span>
         <span className="nx-t-sub nx-clip2">{first?.name || p.customerName || "Parcel"}{items.length > 1 ? ` and ${items.length - 1} more` : ""}</span>
@@ -266,7 +272,7 @@ export function OrderDetail({ orderKey }) {
   const leave = (fn) => () => { if (!off && fn() && !a.needsSize && scr.top) nav.pop(); };
   return (
     <>
-      <Page title={o.id} back="Order Queue" large={false} trail={o.status === STATUS.READY && mayWrite("reprintFromOrder") ? <Menu label="Order actions" items={[{ text: "Reprint Label", icon: "printer", onClick: () => H.reprintDispatchLabel(o) }]} /> : null}
+      <Page title={o.id} back="Order Queue" large={false} trail={o.status === STATUS.READY && mayWrite("reprintFromOrder") ? <Menu label="Order actions" items={[{ text: "Reprint Label", icon: "printer", onClick: () => { if (mayWrite("reprintFromOrder")) H.reprintDispatchLabel(o); } }]} /> : null}
         footer={incoming && <div className="nx-foot">{off && <div className="nx-t-fn nx-l2" style={{ textAlign: "center" }}>{a.off ? "Not tested yet: use the current app." : "Not tested yet here: use the buttons in the queue."}</div>}<Button data-act="sent" disabled={off} onClick={leave(a.send)}>{a.needsSize ? "Send Display Pair…" : "Mark as Sent"}</Button><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}><Button kind="red" data-act="out" disabled={off} onClick={leave(a.out)}>{a.needsSize ? "Out of Stock…" : "Out of Stock"}</Button><Button kind="grey" data-act="sub" disabled={!a.canSub} onClick={() => setSub(o)}>Substitute Size</Button></div></div>}>
         <button type="button" className="nx-hero" aria-label="View full photo" disabled={!url} onClick={() => setPhoto([url])}><OrderPic order={o} product={product} size="100%" full /></button>
         <div style={{ padding: "16px var(--m-side) 20px", display: "grid", gap: 4 }}><h1 className="nx-t-t2" style={{ margin: 0 }}>{o.productName}</h1><div style={{ display: "flex", gap: 12, alignItems: "center" }}><Status status={o.status} /><span className="nx-t-fn nx-l2">{new Date(o.createdAt).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div><Flags o={o} /></div>

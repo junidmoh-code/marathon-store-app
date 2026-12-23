@@ -3,30 +3,32 @@
 // every permission are today's own: AuthGate and useAppEngine() are the same code
 // the old app runs. `role` is kept in step with the open screen, because the
 // engine decides from it which orders to download, exactly as today.
-import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./next.css";
-import AppErrorBoundary from "../AppErrorBoundary";
 import AuthGate from "../components/AuthGate";
 import { usePermissions } from "../components/PermissionsContext";
-import UpdateBanner from "../update/UpdateBanner";
 import { ResumeUpdatingMarker } from "../offline/ResumeUpdatingMarker.jsx";
 import { REACTIVATED_EVENT } from "../utils/deactivation";
 import PhotoQueuePill from "../createProduct/PhotoQueuePill.jsx";
-import IntakeRefillSheet from "../components/stock/IntakeRefillSheet.jsx";
-import PushBanner from "../push/PushBanner";
-import ClockWarningBanner from "../components/ClockWarningBanner";
+import { IntakeSheet as IntakeRefillSheet } from "./screens/P09-intake-sheet.jsx";
 import { InsightsLogProvider } from "../insights/InsightsLogProvider";
 import { useAppEngine } from "../engine/root";
 import { ROLES, STATUS, resolveProductById } from "../engine/core";
 import { accessFor, useHoldAccess } from "./access";
-import { Boundary } from "./boundary";
-import { screenForHash, screenForRole } from "./links";
+import { Boundary, FrameBoundary } from "./boundary";
+import { screenForHash, screenForRole, stockTabOf, tabFor } from "./links";
 import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./engine";
+import { saveShopJob, savedShopJob, useOrderStart } from "./orderstart";
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
 import { LeaveAlert } from "./parts/leaveguard";
+import { JobPill } from "./parts/progress";
 import { writeSwitch } from "./writes";
-import { SCREENS, areaOf, oldAppPath, tabKey } from "./registry";
+import { SCREENS, areaOf, oldAppPath, setExitGuard, tabKey } from "./registry";
+import { CART_FIRST, mayLeave } from "./screens/lead-exits";
+import { ClockWarningBanner, PushBanner, StoreNotes, UpdateBanner } from "./screens/lead-frame-banners";
+import { PrivacyPage } from "./screens/lead-frame-notes";
+import { measureOver, useOver } from "./screens/lead-frame-over";
 import { NotBuilt } from "./screens/notbuilt";
 import { OwnerSignIn, SignIn } from "./screens/signin";
 import { SCREEN_COMPONENTS, SCREEN_HOSTS } from "./screens";
@@ -36,9 +38,11 @@ import { SCREEN_COMPONENTS, SCREEN_HOSTS } from "./screens";
 // what is waiting stays on the device, and today's app sends it as always.
 const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
+// Every way out to today's app, whichever screen has it: not while a cart or an order on its way would be lost.
+setExitGuard(() => { if (mayLeave()) return true; showToast({ icon: "bag", text: CART_FIRST }); return false; });
 const PLACE = "nx.place";
 const isHub = (key) => SCREENS[key]?.card === "warehouse";   // the screens the hub's engine runs
-const OldApp = lazy(() => import("../App.jsx"));
+const drawn = (key) => !!SCREEN_COMPONENTS[key];   // is there a screen for it yet?
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // Shop TVs stay as they are: the customer screens belong to today's app.
@@ -61,9 +65,9 @@ function startPlace(access) {
   const list = Object.keys(SCREENS).find((k) => SCREENS[k].role === "warehouse" && SCREENS[k].tab && SCREENS[k].tab === read("tabState:warehouse"));
   const queue = { tab: "orders", keys: read("warehouseHub") ? ["orders.hub", list || "orders.queue"] : [] };
   if (role === ROLES.WAREHOUSE && access.canOpen("orders.queue")) return queue;
-  if (role === ROLES.ASSISTANT && access.canOpen("shop.browse")) return { tab: "shop", keys: [] };
+  if (role === ROLES.ASSISTANT && access.canOpen("shop.browse")) { const job = savedShopJob(); return { tab: "shop", keys: job && access.canOpen(job) ? [job] : [] }; }
   // Any other job this device was last in, or that an alert saved.
-  const saved = screenForRole(role, read(tabKey(role)));
+  const saved = screenForRole(role, tabFor(role, read(tabKey(role)), access.canOpen("stock.count.session")));
   if (saved && access.canOpen(saved)) return over(saved);
   const last = read(PLACE);
   if (last && has(last)) return { tab: last, keys: [] };
@@ -107,6 +111,9 @@ function Shell() {
   // What must stay while another tab is in front: { shop, hub, <a package's host> }.
   const [held, setHeld] = useState({});
   const hold = useCallback((id, on) => setHeld((h) => (!!h[id] === !!on ? h : { ...h, [id]: !!on })), []);
+  const orderOn = useOrderStart(inShop, top, !!held.shop);
+  useEffect(() => { if (inShop) saveShopJob(top); }, [inShop, top]);
+  useEffect(() => { const t = stockTabOf(top); if (t) try { localStorage.setItem(tabKey("stock"), t); } catch { /* not remembered */ } }, [top]);
   const holdShop = useCallback((on) => hold("shop", on), [hold]), holdHub = useCallback((on) => hold("hub", on), [hold]);
   const hubOn = !!hub && (inHub || held.hub);
   const role = inHub ? ROLES.WAREHOUSE : inShop ? ROLES.ASSISTANT : hubOn ? ROLES.WAREHOUSE : null;
@@ -128,14 +135,14 @@ function Shell() {
   }, [app.orders, app.orderNetwork]);
 
   const manage = areas.length > 0 && ["you.insights", "you.customers", "you.broadcast", "you.social", "you.cards", "you.team", "you.network"].some(access.canOpen);
-  useRootHost(useMemo(() => ({ ...app, access, areas, hub, pickHub, manage }), [app, access, areas, hub, pickHub, manage]));
+  useRootHost(useMemo(() => ({ ...app, access, areas, hub, pickHub, manage, drawn }), [app, access, areas, hub, pickHub, manage]));
   const label = (a) => (a.key === "you" && manage ? "Manage" : a.label);
 
   return (
     <InsightsLogProvider authReady={app.insightsAuthReady}>
     <NavProvider nav={nav}>
       <CopyWatch />
-      {(inShop || held.shop) && access.canOpen("shop.browse") && <ShopHost products={app.products} orders={app.sharedOrders} onExit={goHome} onHeld={holdShop} />}
+      {orderOn && access.canOpen("shop.browse") && <ShopHost products={app.products} orders={app.sharedOrders} onExit={goHome} onHeld={holdShop} />}
       {hubOn && access.canOpen("orders.queue") && <HubHost key={hub} products={app.products} onExit={goHome} onLost={loseHub} onHeld={holdHub} />}
       {/^(orders|stock|products|you)\.home$/.test(top) && <HomeHost app={app} />}
       {SCREEN_HOSTS.filter((h) => held[h.id] || stack.some((s) => h.for.test(s.key))).map((h) => <HostSlot key={h.id} h={h} app={app} onExit={goHome} hold={hold} />)}
@@ -147,6 +154,7 @@ function Shell() {
         ))}
       </main>
       <Tabs areas={areas} label={label} nav={nav} incoming={access.canOpen("orders.queue") ? incomingHere : 0} />
+      <JobPill />
       <PushBanner banner={app.foregroundPush.banner} onOpen={app.foregroundPush.open} onDismiss={app.foregroundPush.dismiss} />
       <ClockWarningBanner />
     </NavProvider>
@@ -190,22 +198,27 @@ function Tabs({ areas, label, nav, incoming }) {
 
 /** The frame. While the phone's keyboard is up the frame is the part of the glass above it. */
 function Frame({ children }) {
-  const el = useRef(null);
+  const el = useRef(null), was = useRef(null), rest = useRef(0);
   useLayoutEffect(() => { document.documentElement.classList.add("nx"); }, []);
+  const fit = useCallback(() => {
+    const vv = window.visualViewport;
+    const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|file|button)$/.test(a.type); };
+    const n = el.current; if (!n) return;
+    const up = !!vv && window.innerHeight - vv.height > 120 && typing(), seen = up ? vv.offsetTop : 0;
+    const over = measureOver(seen, up), top = Math.max(seen, over);   // below what lies above the app (lead-frame-over.js)
+    // Everything has just moved: a tap already on its way was meant for what stood there before.
+    if (!up) { if (was.current !== null && was.current !== over) { n.toggleAttribute("data-moving", true); clearTimeout(rest.current); rest.current = setTimeout(() => n.toggleAttribute("data-moving", false), 400); } was.current = over; }
+    n.toggleAttribute("data-kb", up); n.toggleAttribute("data-over", over > 0);
+    n.style.top = up || over ? `${top}px` : ""; n.style.bottom = up ? "auto" : ""; n.style.height = up ? `${seen + vv.height - top}px` : "";
+    n.style.setProperty("--m-bot", up ? "0px" : "");
+    if (up) document.activeElement.scrollIntoView({ block: "nearest" });
+  }, []);
+  useOver(fit);
   useEffect(() => {
     const vv = window.visualViewport; if (!vv) return undefined;
-    const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|file|button)$/.test(a.type); };
-    const fit = () => {
-      const n = el.current; if (!n) return;
-      const up = window.innerHeight - vv.height > 120 && typing();
-      n.toggleAttribute("data-kb", up);
-      n.style.top = up ? `${vv.offsetTop}px` : ""; n.style.bottom = up ? "auto" : ""; n.style.height = up ? `${vv.height}px` : "";
-      n.style.setProperty("--m-bot", up ? "0px" : "");
-      if (up) document.activeElement.scrollIntoView({ block: "nearest" });
-    };
     vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
     return () => { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); };
-  }, []);
+  }, [fit]);
   return (
     <div className="nx-app" ref={el}>
       {["nx-float", "nx-sheets", "nx-covers", "nx-menus", "nx-alerts", "nx-toasts"].map((id) => <div key={id} id={id} className="nx-layer" />)}
@@ -225,17 +238,18 @@ function Gate({ children }) {
 }
 
 export default function App() {
-  if (window.location.pathname === "/privacy") return <Suspense fallback={null}><OldApp /></Suspense>;
+  if (window.location.pathname === "/privacy") return <PrivacyPage />;
   return (
     <>
       <UpdateBanner />
       <ResumeUpdatingMarker />
       <AuthGate renderTv={() => <ToTv />} LoginScreen={SignIn}>
-        <AppErrorBoundary>
-          <Gate><Frame><Shell /><Notices /></Frame></Gate>
+        <FrameBoundary name="The app">
+          <Gate><Frame><Shell /><Notices /><StoreNotes /></Frame></Gate>
           {mayWrite("productOutbox") && <PhotoQueuePill />}
+          {/* It covers everything and has no Close: this key goes on only when every key inside it has passed. */}
           {mayWrite("intakePopup") && <IntakeRefillSheet />}
-        </AppErrorBoundary>
+        </FrameBoundary>
       </AuthGate>
     </>
   );

@@ -42,7 +42,7 @@ export const SCREENS = {
   "stock.count.session": s("Stock Take", "Count one place.", "stock_admin", { ...ST, tab: "count" }),
   "stock.count.review": s("Counted Stock", "Look at the differences and post them.", "stock_admin", { ...ST, tab: "recount" }),
   "stock.audit": s("Stock Audit", "Out of stock checks and the audit list.", "stock_audit", { role: "stock_audit" }),
-  "stock.setqty": s("Set Quantity", "Correct how many are really there.", "stock", { ...ST, tab: "setqty" }),
+  "stock.setqty": s("Set Quantity", "Correct how many are really there.", "stock", { ...ST, tab: "setqty", also: "adjust" }),
   "stock.displays": s("Display Registration", "Record which pair stands on each display.", "display_registration", { role: "display_registration" }),
   "stock.displays.records": s("Display Records", "Records that the shop floor contradicts.", "stock_admin", { ...ST, tab: "displayrecs" }),
   "stock.duplicates": s("Duplicates", "Two records of the same product.", "stock_admin", { ...ST, tab: "duplicates" }),
@@ -65,7 +65,7 @@ export const SCREENS = {
   "products.photos": s("AI Studio", "Make and approve product photos and names.", "ai_studio", { role: "ai_studio" }),
   "products.photos.replace": s("Photo Replacement", "Re-photograph new products.", "photo_replacement", { hash: "#photo-replacement" }),
   "products.arrivals": s("New Arrivals", "New uploads waiting for approval.", "new_arrivals", { hash: "#new-arrivals" }),
-  "products.publish": s("Online Shop", "Clean names, set condition, publish.", "shopify_publish", { role: "shopify_publish" }),
+  "products.publish": s("Online Shop", "Clean names, set condition, publish.", "shopify_publish", { role: "shopify_publish", hash: "#shopify" }),
   "products.concrete": s("Concrete Products", "Mark clothing that belongs to Concrete only.", "concrete_products", { hash: "#concrete-products" }),
   "products.bf": s("Black Friday", "Price groups, approval and WhatsApp.", "black_friday", { hash: "#black-friday" }),
   "products.bf.candidates": s("Sale Candidates", "Slow stock that could go on sale.", "bf_candidates", { hash: "#bf-candidates" }),
@@ -103,8 +103,12 @@ export const areaOf = (key) => key.split(".")[0];
 export const oldAppPath = () => (/\/new\.html$/.test(window.location.pathname) ? "/" : "/old.html");
 /** Where today's app remembers which part of a screen was open. */
 export const tabKey = (role) => (role === "admin" ? "marathon_admin_section" : `tabState:${role}`);
+/** Asked before every way out to today's app; the frame sets it (App.jsx): not while a cart or an order on its way would be lost. */
+let mayGo = () => true;
+export const setExitGuard = (f) => { mayGo = f; };
 /** hash: a longer address that brought the person here, passed on as it was. */
 export function openOldApp(key, hash) {
+  if (!mayGo()) return;
   const x = SCREENS[key] || {};
   try { if (x.role) localStorage.setItem("marathon_role", x.role); else localStorage.removeItem("marathon_role"); if (x.tab) localStorage.setItem(tabKey(x.role), x.tab); } catch { /* no storage: it opens on its home */ }
   window.location.assign(oldAppPath() + (hash || x.hash || ""));
