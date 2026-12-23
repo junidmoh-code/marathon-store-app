@@ -55,7 +55,8 @@ describe("P25-team package", () => {
     expect(devices).toContain('if (!mayWrite("make-code")) return;'); expect(devices).toContain('if (!mayWrite("revoke")) return;');
     expect(devices).not.toMatch(/C\.create\(\)\}|=> C\.revoke/);
     expect(alerts).toContain('if (!mayWrite("alert-hub")) return; P.toggleHub');
-    expect(team + devices + alerts).not.toMatch(/__qa|writesOn|TESTED\b(?<!NOT_TESTED)/);
+    // No TESTED except as NOT_TESTED: blank out each NOT_TESTED first (no lookbehind, which old Safari cannot parse).
+    expect((team + devices + alerts).replace(/NOT_TESTED\b/g, " ")).not.toMatch(/__qa|writesOn|TESTED\b/);
   });
   it("the lift entry names components and helpers that are in the old files", () => {
     const entries = JSON.parse(read("scripts/diag/newapp/lift/P25-team.json"));
