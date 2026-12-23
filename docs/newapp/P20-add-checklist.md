@@ -164,3 +164,11 @@ Legend: **yes** = shown, **GAP→fixed** = missing or different, fixed in P20-ad
 ## Count
 7 gaps found, 7 fixed in src/next/screens/P20-add-more.jsx (tested in P20-add-more.test.jsx). Writes untouched; Save stays off.
 Open, not fixable from code alone: how the two cameras look inside the kit Cover (C199, C206) needs one look in a browser.
+
+## The print.open key: what switching it on lets through
+One key, two buttons (src/next/screens/P20-add-parts.jsx and P20-add-saving.jsx, the comments beside PASSED name the same):
+
+- **Print Labels** on the step after a save (P20-add-parts.jsx PrintStep): `H.setPrintOpen(false)`, then the print sheet opens (`stock.barcodes`, P18's BarcodePrint, whose engine reserves the barcodes as it opens; today's app if that screen is not built).
+- **Distribute / print labels**, **Print labels** or **Received** on a Still Saving row (P20-add-saving.jsx): AdminView's `onDraftReceived` (engine/admin.jsx `openReceivedFollowUp`). It sets `lastReceived` and `distribUsesPrintedBarcode`; for stock at Central of an unknown kind it reads `products/<id>/category` and `products/<id>/productType`; then a sneaker or clothing item at Central asks the server for the intake pop-up (`requestIntakePopup`, callable `intakeAutoSolveRestock`), any other kind at Central opens Share Out (`setDistribProduct`), and stock received elsewhere without a printed barcode opens the print step (`setPrintOpen(true)`).
+
+Not covered by print.open: Share Out's own Create (`distribute.create`), Try Now (`saving.trynow`), and starting today's outbox (`productOutbox`).

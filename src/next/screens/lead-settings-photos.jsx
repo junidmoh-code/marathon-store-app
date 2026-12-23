@@ -22,7 +22,7 @@ export function Photos({ photos, original = null, onClose }) {
   const show = (k) => { const to = turnTo(k, n), el = box.current; setI(to); if (el) el.scrollLeft = to * el.clientWidth; };
   const go = useRef(show); go.current = show; const now = useRef(at); now.current = at;
   // A studio photo left out from before the one on screen: that one stays on screen.
-  const lost = (u, k) => { if (n < 2 || !isStudio(u)) return; setBad({ of: last.current, urls: [...(bad?.of === last.current ? bad.urls : []), u] }); if (k < at) setI(at - 1); };
+  const lost = (u, k) => { if (n < 2 || !isStudio(u)) return; const of = last.current; setBad((b) => ({ of, urls: [...(b?.of === of ? b.urls : []), u] })); if (k < at) setI((x) => Math.max(0, x - 1)); };
   useLayoutEffect(() => { if (open && bad && box.current) box.current.scrollLeft = now.current * box.current.clientWidth; }, [bad]);   // eslint-disable-line react-hooks/exhaustive-deps
   const kind = !list.some(isStudio) ? null : isStudio(list[at]) ? "Studio" : list[at] === original ? "Original" : null;
   useLayoutEffect(() => { if (open) { setI(0); if (box.current) box.current.scrollLeft = 0; } }, [open, photos]);

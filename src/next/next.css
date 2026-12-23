@@ -51,7 +51,7 @@ input[class*="nx-"]:focus { outline: none; }
 .nx-scroll::-webkit-scrollbar { display: none; }
 
 /* ── Nav bar and large title ── */
-.nx-nav { position: sticky; top: 0; z-index: 20; height: calc(44px + var(--m-top)); padding: var(--m-top) 4px 0; display: grid; grid-template-columns: minmax(76px,1fr) minmax(0,auto) minmax(76px,1fr); align-items: center; }
+.nx-nav { position: sticky; top: 0; z-index: 20; height: calc(44px + var(--m-top)); padding: var(--m-top) 4px 0; display: grid; grid-template-columns: minmax(76px,1fr) minmax(0,auto) minmax(max-content,1fr); align-items: center; } .nx-nav__trail { min-width: 76px; }
 .nx-nav::before { content: ""; position: absolute; inset: 0; background: var(--m-bar); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: 0 var(--m-hair) 0 var(--m-sep); opacity: 0; transition: opacity 180ms linear; pointer-events: none; }
 .nx-nav[data-solid]::before { opacity: 1; }
 .nx-nav > * { position: relative; }
@@ -183,7 +183,7 @@ button.nx-size::after { content: ""; position: absolute; inset: -8px -2px; }
 .nx-foot, .nx-footslot:not(:empty):not(:has(.nx-foot)) { padding: 10px 16px; display: grid; gap: 8px; background: #101114; box-shadow: 0 calc(-1 * var(--m-hair)) 0 var(--m-sep); }
 .nx-foot { position: absolute; left: 0; right: 0; bottom: calc(var(--m-tab) + var(--m-bot)); z-index: 15; } .nx-footslot .nx-foot { position: relative; left: auto; right: auto; bottom: auto; }
 .nx-screen:has(.nx-foot, .nx-footslot:not(:empty)) .nx-scroll { padding-bottom: calc(var(--m-tab) + var(--m-bot) + max(150px, var(--nx-foot, 0px) + 24px)); }
-.nx-hero { display: block; width: 100%; height: 280px; padding: 0; background: #1B1C20; opacity: 1 !important; } .nx-hero .nx-ph { border-radius: 0; } .nx-hero .nx-ph img { object-fit: contain; }
+.nx-hero { display: block; width: 100%; height: 280px; padding: 0; background: #1B1C20; opacity: 1 !important; } .nx-hero .nx-ph { border-radius: 0; width: 100%; height: 100%; } .nx-hero .nx-ph, .nx-hero .nx-ph > span { grid-template: minmax(0, 1fr) / minmax(0, 1fr); } .nx-hero .nx-ph img { object-fit: contain; min-height: 0; }
 .nx-app:has(.nx-cart) .nx-scroll { --nx-float: 72px; }
 .nx-cart { animation: nx-rise 320ms cubic-bezier(.32,.72,0,1); } @keyframes nx-rise { from { opacity: 0; } }
 

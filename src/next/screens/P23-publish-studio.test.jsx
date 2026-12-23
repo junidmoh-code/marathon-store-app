@@ -63,7 +63,14 @@ describe("P23-publish-studio", () => {
     await pressAll(t, ["ai-generate", "ai-add", "ai-replace", "ai-throw"]);
     expect(S.calls).toEqual([["useIt", "add"], ["useIt", "replace"], ["setCandidate", null]]);
   });
-  it("without onReplace / onAdd (as wired on the product page today) the save rows stay off even when passed", async () => {
+  it("guard 8: the words before Replace sit just above it; none when there is nothing to say", () => {
+    const t = draw({ ...props, replaceWarn: "Replacing the first photo changes the main photo." });
+    const rows = t.root.findAll((n) => typeof n.type === "string" && n.props["data-act"]).map((n) => n.props["data-act"]);
+    expect(rows.indexOf("ai-replace-warn")).toBe(rows.indexOf("ai-replace") - 1);
+    expect(words(t)).toContain("Replacing the first photo changes the main photo.");
+    expect(byAct(draw(), "ai-replace-warn")).toEqual([]);
+  });
+  it("without onReplace / onAdd (no selected photo, so no handlers) the save rows stay off even when passed", async () => {
     S.passed = new Set(["studio.use"]);
     const t = draw({ ...props, onReplace: undefined, onAdd: undefined });
     expect(byAct(t, "ai-add")[0].props.disabled).toBe(true);

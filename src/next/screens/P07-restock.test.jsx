@@ -12,11 +12,11 @@ vi.mock("../hosts/P07-restock-queue", () => ({
 }));
 vi.mock("../../components/stock/locations", () => ({ labelFor: (id) => id }));
 vi.mock("react-dom", async (real) => ({ ...(await real()), createPortal: (x) => x }));
-vi.mock("../nav", () => ({ useNav: () => ({ push: vi.fn() }), useScreen: () => ({ top: true, active: true }) }));
+vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => ({ push: vi.fn() }), useScreen: () => ({ top: true, active: true }) }));
 vi.mock("../registry", () => ({ SCREENS: {} }));
 // The one write switch, mocked: h.on stands for a passed job (or the made-up build). The real one is checked below.
 vi.mock("../writes", () => ({ MADE_UP: true, writeSwitch: () => () => h.on }));
-vi.mock("../engine", () => ({ useRoot: () => ({ products: [] }) }));
+vi.mock("../engine", () => ({ useShop: () => null, shopNow: () => null, useRoot: () => ({ products: [] }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null, useGrow: (n) => [n, null] }));
 vi.mock("./P10-moves.jsx", () => ({ ShelfChecksRow: () => null }));
 vi.mock("../kit", () => {

@@ -15,7 +15,9 @@ import { useRoot } from "../engine";
 import { writeSwitch } from "../writes";
 import { fmtTs, groupByProduct, locLabel, useHealth } from "../hosts/P15-health.jsx";
 import { Group, Menu, Icon, NavRow, Page, Row, SkeletonRows, State, Warn } from "../kit";
-import { SCREENS, openOldApp } from "../registry";
+import { SCREENS } from "../registry";
+import { CART_FIRST, useLeave } from "./lead-exits";
+import { CurrentAppRow } from "../parts";
 import { ProductPic, useGrow } from "./shared";
 import { DIVISION_REASON, SNR_REASON, UNARMED_REASON, autoRefillRoute, decodeSizeKey, retryCountOf, retryRowsOf, useAutoRefillRows, useNegativeFix, useRecount } from "./P15-health-copied.jsx";
 // BUTTONS THAT WRITE: the one switch (src/next/writes.js). Off, with "Not tested yet" beside them, until the same-writes
@@ -51,7 +53,11 @@ export const CHECKS = {
   strandedTransit: { title: "Stranded in Transit" },
 };
 
-const OldRow = ({ id, title, sub, count, value }) => <Row title={title} sub={sub} count={count} value={value} chevron data-act={`old-${id}`} onClick={() => openOldApp("stock.health")} />;
+/** Opens today's app on Inventory Health (where every card is), never while a cart or an order is in hand (lead-exits). */
+function OldRow({ id, title, sub, count, value }) {
+  const { held, leave } = useLeave();
+  return <Row title={title} sub={held ? CART_FIRST : sub} count={count} value={value} chevron disabled={held} data-act={`old-${id}`} onClick={() => leave("stock.health")} />;
+}
 /** Another package's screen when it exists and this person may open it; else the current app. */
 function Elsewhere({ to, params, id, title, sub, count, badge }) {
   const app = useRoot();
@@ -310,8 +316,12 @@ export function HealthDetail({ check }) {
     }
     default: body = null;
   }
+  // The two checks with a button of their own, and only for the people who have it (NegativeLine, RecountLine).
+  const job = check === "negative" && actorRole === "admin" && H.liveNegatives?.length ? "fix0"
+    : check === "recountNeeded" && (actorRole === "admin" || actorRole === "warehouse") && items(check).length ? "recounted" : null;
   return (
     <Page title={c.title} large={false}>
+      {job && <CurrentAppRow screen="stock.health" may={[mayWrite(job)]} />}
       <About text={about} />
       {body}
     </Page>

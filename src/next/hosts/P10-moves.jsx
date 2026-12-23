@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useInTransitEngine } from "../../components/stock/InTransit.engine.jsx";
 import { useMoveExcessEngine } from "../../components/stock/MoveExcess.engine.jsx";
 import { useMovementHistoryEngine } from "../../components/stock/MovementHistory.engine.jsx";
+import { useNav } from "../nav";
 import { useShelfChecksEngine } from "../../components/online/ShelfChecksPanel.engine.jsx";
 import { useLocations } from "../../components/stock/useStock";
 import { writeSwitch } from "../writes";
@@ -65,8 +66,16 @@ const shelfOn = createHost(() => {
 });
 const shelfOff = createHost(() => OFF);
 const OFF = { engineReady: false, gated: true };
+// ONE engine for Central's list, as today's Source has one panel across its tabs. While Restock is in the Stock
+// stack, Restock's row (screens/P10-moves.jsx ShelfChecksRow) mounts it, and keeps it while Restock, Refill
+// History or Shelf Checks is on top: going to either and back makes no new call, and the minute's refresh runs on.
+// This host mounts it only when Shelf Checks was opened with no Restock under it. Never both at once.
+export const SHELF_TRIO = /^stock\.(restock|restock\.history|shelfchecks)$/;
+export const ShelfEngine = shelfOn.Host;
 export function ShelfHost(props) {
+  const nav = useNav();
   const [on] = useState(mayOpenShelf);
-  return on ? <shelfOn.Host {...props} /> : <shelfOff.Host {...props} />;
+  const underRestock = (nav?.stacks?.stock || []).some((x) => x.key === "stock.restock");
+  return !on ? <shelfOff.Host {...props} /> : underRestock ? null : <shelfOn.Host {...props} />;
 }
 export const useShelf = () => { const a = shelfOn.use(), b = shelfOff.use(); return a ?? b ?? null; };

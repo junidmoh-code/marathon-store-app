@@ -143,6 +143,10 @@ describe("the photo viewer", () => {
     act(() => r.update(<Photos photos={["e"]} onClose={() => {}} />)); expect(title(root)).toBe("Photo"); expect(root.findAllByType("button")).toHaveLength(0);
     act(() => r.update(<Photos photos={null} onClose={() => {}} />)); expect(root.findAllByType("section")).toHaveLength(0);
   });
+  it("two studio photos that fail together are both left out, and the one on screen stays", () => {
+    const list = [studio, studio.replace("p1", "p2"), "own", "side"], root = draw(<Photos photos={list} original="own" onClose={() => {}} />), big = () => root.findAll((x) => x.type === "div" && x.props.className === "nx-pv__one").map((x) => x.findByType("img"));
+    press(root, "Photo 4"); const [one, two] = big(); act(() => { one.props.onError(); two.props.onError(); }); expect(big().map((x) => x.props.src)).toEqual(["own", "side"]); expect(title(root)).toBe("2 of 2");
+  });
   it("a tap beside the photo closes, a tap on it does not", () => {
     const close = vi.fn(); const root = draw(<Photos photos={["a"]} onClose={close} />); const one = root.find((x) => x.type === "div" && x.props.className === "nx-pv__one"); const el = {};
     act(() => one.props.onClick({ target: {}, currentTarget: el })); expect(close).not.toHaveBeenCalled(); act(() => one.props.onClick({ target: el, currentTarget: el })); expect(close).toHaveBeenCalled();

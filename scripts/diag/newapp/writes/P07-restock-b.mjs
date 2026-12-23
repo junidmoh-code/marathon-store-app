@@ -6,7 +6,19 @@
 // screen remembers the same. So the jobs compare the reads (the new app may read
 // nothing today's does not) and that one device value.
 const src = { as: "warehouse", role: "source", size: "iphone" };
-const openHistory = async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock.history']"); await p.wait(1500); };
+// Role "source" boots the new app straight onto Restock, as the old one boots onto Source. Tapping the Stock tab
+// there pops to Stock home and Restock opens a second time (extra reads), so from Restock go the way today's app
+// does: the History tab of its List bar, one tap. Only when Restock is not on screen go through Stock home.
+// (onRestock is S145B's check from writes/P07-restock.mjs, a0ad22b1.)
+const onRestock = (p) => p.evaluate(() => {
+  const seen = (sel) => [...document.querySelectorAll(sel)].some((e) => e.getClientRects().length && !e.closest("[inert]"));
+  return (seen("[aria-label=List]") || seen("[data-act=fulfil]")) && !seen("[data-to='stock.restock']");
+});
+const openHistory = async (p) => {
+  if (await onRestock(p)) await p.say("History", { in: "[aria-label=List]" });
+  else { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock.history']"); }
+  await p.wait(1500);
+};
 const oldHistory = async (p) => { await p.say("Refill History"); await p.wait(1500); };
 
 export const jobs = [

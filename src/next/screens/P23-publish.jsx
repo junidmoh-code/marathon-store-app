@@ -11,6 +11,7 @@ import { RECONCILE_MAX_APPLY } from "../../components/shopify/publishShared";
 import { PAGE_SIZE, chipFor, useProductListRowEngine } from "../../components/shopify/ShopifyPublishView.engine.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { Button, Group, Icon, IconButton, Page, Photo, Row, Search, Segmented, Sheet, SkeletonRows, State } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { useNav } from "../nav";
 import { useRoot } from "../engine";
 import { SCREENS } from "../registry";
@@ -175,6 +176,7 @@ export function PublishList({ hash } = {}) {
   return (
     <>
       <Page title={T.tab === "concrete" ? "Concrete Online Shop" : "Online Shop"} under={under} footer={footer}>
+        <CurrentAppRow screen="products.publish" may={[mayWrite("grade"), mayWrite("batch")]} />
         {chips}
         {/* As today: the Concrete tab's House Styles (P22's screen), only where that screen exists and may be opened. */}
         {T.tab === "concrete" && SCREENS["products.settings.styles"] && app?.access?.canOpen("products.settings.styles") && (

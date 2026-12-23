@@ -82,7 +82,8 @@ describe("the card's tap handlers are MissingRow.jsx's own, unchanged", () => {
   it("while off, each card offers the current app", () => {
     const src = CARD.join("\n");
     expect(src).toContain('const cardOn = () => ["solve", "hide"].every((k) => mayWrite(k));');
-    expect(src).toContain('const openCurrent = () => openOldApp("stock.missing");');
+    expect(src).toContain('const openCurrent = () => leave("stock.missing");');
+    expect(src.match(/disabled={held}/g).length).toBe(2);
     expect(src.match(/!cardOn\(\)/g).length).toBe(2);   // the list card and Send to Shops
   });
 });

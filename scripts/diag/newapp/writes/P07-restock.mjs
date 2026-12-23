@@ -14,7 +14,14 @@
 // - A request row offers Central only as its source (P07-restock-queue.jsx, sources for a request), so there is no
 //   "Fulfil from another place" job.
 const src = { as: "warehouse", role: "source", size: "iphone" };
-const go = async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock']"); };
+// Role "source" boots the new app straight onto Restock (App.jsx screenForRole), as the old one boots onto Source.
+// Tapping the Stock tab there pops to Stock home and Restock opens a second time (an extra webShelfList read), so
+// only go there when Restock is not already on screen (its List bar or a Fulfil line drawn, no Restock link).
+const onRestock = (p) => p.evaluate(() => {
+  const seen = (sel) => [...document.querySelectorAll(sel)].some((e) => e.getClientRects().length && !e.closest("[inert]"));
+  return (seen("[aria-label=List]") || seen("[data-act=fulfil]")) && !seen("[data-to='stock.restock']");
+});
+const go = async (p) => { if (await onRestock(p)) return; await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock']"); };
 const openSheet = async (p, n = 0) => { await go(p); await p.tap("[data-act=fulfil]", n); };
 
 export const jobs = [
