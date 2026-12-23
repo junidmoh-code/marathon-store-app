@@ -26,7 +26,7 @@ import { Group, Page, Row, State } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useAdmin } from "../hosts/P19-catalogue.jsx";
-import { issueText } from "../../createProduct/SaveIssuesList.jsx";
+import { NeedsPerson } from "./P20-add-issues.jsx";
 import { writeSwitch } from "../writes";
 
 /** Jobs that write, each off until its same-writes test (writes/P20-add-distribute.mjs) AND review have passed:
@@ -59,20 +59,11 @@ export function useSaveIssues() {
 }
 /* ---- end of the copy ---- */
 
-const hhmm = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
-
-/** Saved products whose background steps are overdue: today's NEEDS A PERSON block. */
+/** Saved products whose background steps are overdue: today's NEEDS A PERSON block, drawn by S145F's NeedsPerson.
+ *  Its own component so the read runs only while it is drawn (the Products tab in front), as today.
+ *  When lift-P20 is joined: <NeedsPerson issues={useSaveIssuesEngine({}).issues} />. No onOpen: AdminView gives none. */
 export function SaveIssues() {
-  const issues = useSaveIssues();
-  if (!issues.length) return null;
-  return (
-    <Group header={`Needs a Person · ${issues.length}`}>
-      {issues.map((x) => (
-        <Row key={x.productId} data-save-issue={x.productId} title={<span className="nx-clip">{x.name}</span>}
-          sub={<>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}<br /><span className="nx-yellow">Saved, but {issueText(x.missing)}.</span></>} />
-      ))}
-    </Group>
-  );
+  return <NeedsPerson issues={useSaveIssues()} />;
 }
 
 // The same callable the old list gives FindBox and UploadBox (SavingProductsList.jsx: boxApi). It is not exported there.

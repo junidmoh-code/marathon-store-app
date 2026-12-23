@@ -140,7 +140,7 @@ describe("products.distribute", () => {
     expect(stepper("data-line", "marathon-pe:8", "More").props.disabled).toBe(true);   // 1 + 0 remaining = its max
     await tap(stepper("data-line", "marathon-pe:8", "Less")); expect(m.V.setQty).toHaveBeenCalledWith("marathon-pe", "8", 0);
     expect(words(act$("create").children)).toBe("Create 2 Transfer Lines");
-    expect(act$("create").props.disabled).toBe(true); expect(text()).toContain("Not tested yet");
+    expect(act$("create").props.disabled).toBe(true); expect(text()).toContain("Not tested yet"); await tap(act$("create")); expect(m.V.runTransfers).not.toHaveBeenCalled();   // off: the handler returns first
     expect(m.guard.dirty).toBe(false);
     await tap(act$("cancel")); expect(m.nav.pop).toHaveBeenCalled();
   });
@@ -165,7 +165,7 @@ describe("products.distribute", () => {
     expect(text()).toContain("Storage is blocked on this device.");
     await tap(stepper("data-failed", 0, "Less")); expect(m.V.setFailedQty).toHaveBeenCalledWith(0, 1);
     await tap(stepper("data-failed", 0, "More")); expect(m.V.setFailedQty).toHaveBeenCalledWith(0, 3);
-    expect(act$("retry").props.disabled).toBe(true);
+    expect(act$("retry").props.disabled).toBe(true); await tap(act$("retry")); expect(m.V.runTransfers).not.toHaveBeenCalled();   // off: the handler returns first
     await tap(act$("keep"));
     expect(m.D.setDistribOpen).toHaveBeenCalledWith(false); expect(m.D.setPrintOpen).not.toHaveBeenCalled(); /* gated: print.open */ expect(m.A.setDistribProduct).not.toHaveBeenCalled();
   });
