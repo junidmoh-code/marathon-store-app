@@ -5,7 +5,7 @@ import { act, create } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const S = vi.hoisted(() => ({ calls: [] }));
-vi.mock("../nav", () => { const nav = { tab: "products", stacks: { products: [] }, scrollers: new Map(), push() {}, pop() {} }; return { useNav: () => nav, useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }; });
+vi.mock("../nav", async (real) => { const nav = { tab: "products", stacks: { products: [] }, scrollers: new Map(), push() {}, pop() {} }; return { ...(await real()), useNav: () => nav, useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }; });
 vi.mock("../overlays", () => ({ useOverlay: () => {} }));
 vi.mock("../registry", () => ({ SCREENS: {}, openOldApp() {} }));
 vi.mock("../../components/shared/PrimaryPhoto.jsx", () => ({ PrimaryPhoto: () => null }));
