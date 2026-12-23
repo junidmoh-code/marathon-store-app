@@ -1,9 +1,9 @@
-// P03-cardslip, more jobs (S145T-TEST). The fake cardBatchCapture answers { ok: true } without a receipt, so "Sent" is never
-// reached: both apps end on "did not confirm it kept the slip". What is compared is what was sent.
+// P03-cardslip, more jobs (S145T-TEST). The fake cardBatchCapture used to answer { ok: true } without a receipt, so "Sent" was never
+// reached. Now it is: seed.js answers a receipt, so both apps end on "Sent — thank you". What is compared is what was sent.
 import { photo } from "./P01-shop-t.mjs";
 const who = { as: "grants", role: "card_slip", size: "iphone" };
 const A = photo("slip-a", [230, 230, 220]), B = photo("slip-b", [200, 210, 240]);
-const NOT_KEPT = "The server did not confirm it kept the slip";
+const NOT_KEPT = "Sent — thank you";   // seed.js now keeps the slip and answers a receipt (name kept from before)
 const attach = async (p, file) => { const h = await p.$("input[type=file][capture]"); if (!h) throw new Error("no camera box on the screen"); await h.uploadFile(file); await p.wait(1200); await p.sees("Photo attached"); };
 // The new app opens on Card Slip by itself for a device last in that job; if not, it is reached from Shop.
 const open = async (p) => { if (!(await p.$("[data-act=take-photo], [data-testid=slip-portal]"))) { await p.tap(".nx-tab[data-tab=shop]"); await p.tap("[data-to='shop.cardslip']"); } };
@@ -12,7 +12,7 @@ const O = { open: async () => {}, submit: (p) => p.say("Submit") }, N = { open, 
 const both = (f) => ({ old: (p) => f(p, O), new: (p) => f(p, N) });
 
 export const jobs = [
-  { ...who, name: "card slip: not kept, then submitted again", ...both(async (p, S) => { await S.open(p); await attach(p, A); await S.submit(p); await p.sees(NOT_KEPT); await S.submit(p); await p.wait(600); await p.sees(NOT_KEPT); }) },
+  { ...who, name: "card slip: sent, then the same photo sent again", ...both(async (p, S) => { await S.open(p); await attach(p, A); await S.submit(p); await p.sees(NOT_KEPT); await (S === O ? p.say("Send it again") : p.tap("[data-act=again]")); await attach(p, A); await S.submit(p); await p.wait(600); await p.sees(NOT_KEPT); }) },
   { ...who, name: "card slip: typed-total till, the photo alone", ...both(async (p, S) => { await till(p, "trophy", "till-2"); await S.open(p); await attach(p, A); await S.submit(p); await p.sees(NOT_KEPT); }) },
   // Opening the screen asks the server for this person's tills (one call, no slip).
   { ...who, name: "card slip: a till whose machine is not set up", ...both(async (p, S) => { await S.open(p); await till(p, "concrete", "till-9"); await p.sees("set up here yet"); }) },
