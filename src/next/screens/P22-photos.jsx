@@ -12,7 +12,7 @@ import { useRegenerateEngine } from "../../engine/aiRegenerate";
 import { useRoot } from "../engine";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
-import { CheckRow, PickerRow, TextArea } from "../parts";
+import { CheckRow, CurrentAppRow, PickerRow, TextArea } from "../parts";
 import { Button, Group, IconButton, NavRow, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, SwitchRow, Warn, Icon, Photo } from "../kit";
 import { Photos, ProductPic, useGrow } from "./shared";
 import { useReview } from "../hosts/P22-photos.jsx";
@@ -47,6 +47,7 @@ export function PhotoStudio() {
   return (
     <Page title="AI Studio" footer={footer} context={<div className="nx-t-sub nx-l2">{E.pending.length} to review</div>}>
       {OFF() && offNote}
+      <CurrentAppRow screen="products.photos" may={[live("products.photos")]} />
       {owner && <Group>
         {can("products.settings.stylekit") && <NavRow to="products.settings.stylekit" icon="grid" />}
         {can("products.names") && <NavRow to="products.names" icon="sparkle" />}
