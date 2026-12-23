@@ -1,0 +1,6 @@
+[
+ { "source": "components/stock/DisplayRegistrationView.jsx", "component": "DisplayRegistrationWall", "hook": "useDisplayWallEngine", "last": "closeRow", "what": "registering what is on the wall" },
+ { "source": "components/stock/DisplayRecordsTab.jsx", "component": "DisplayRecordsTab", "hook": "useDisplayRecordsEngine", "last": "toggle", "what": "display records the shop floor contradicts" },
+ { "source": "components/LabelPrintView.jsx", "component": "LabelPrintView", "hook": "useLabelPrintEngine", "last": "printBatch", "what": "the label print queue" },
+ { "source": "components/stock/DisplayRegistrationView.jsx", "component": "DisplayRegistrationWall", "hook": "makeRequestedOnWall", "inner": {"prop": "onPick", "has": "r.order?.displayRefillHub"}, "what": "a requested shoe that is on the wall after all" }
+]
