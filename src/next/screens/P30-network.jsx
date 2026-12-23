@@ -17,7 +17,7 @@ import { serverNowMs } from "../../utils/serverTime";
 import { useNetworkSettings } from "../hosts/P30-network.jsx";
 import { Alert, Button, Group, Page, Row, Segmented, Sheet, SwitchRow, Warn } from "../kit";
 import { Field } from "../parts";
-import { Stopped, useMsgToast } from "./P30-network-bits.jsx";
+import { Stopped, useMsgToast, withNote, writeGate } from "./P30-network-bits.jsx";
 
 const TITLE = "Network";
 const now = serverNowMs;   // the card's own `now` (its default)
@@ -28,7 +28,8 @@ export function NetworkSettings() {
   const E = useNetworkSettings();
   useMsgToast(E?.engineReady ? E.msg : null);
   if (E?.engineReady !== true) return <Stopped title={TITLE} v={E} />;
-  const { registry, raw, stockLocs, busy, send, uid, needsSeed, pos, confirmSwitch, naming } = E;
+  const { registry, raw, stockLocs, send, uid, needsSeed, pos, confirmSwitch, naming } = E;
+  const gate = writeGate("you.network"), busy = E.busy || gate.off;   // switched off until tested: every control here writes
 
   const confirm = () => {
     const c = confirmSwitch; E.setConfirmSwitch(null);
@@ -43,7 +44,7 @@ export function NetworkSettings() {
 
       {needsSeed && (
         <Group header="First-Time Setup" footer="Something the apps need is not registered yet (Concrete, or the two division names). This adds only what is missing, new locations switched off, and changes nothing for Marathon PE, Trophy, Hub 1 or Hub 2.">
-          <Row button title="Set Up the Network" disabled={busy} data-act="seed"
+          <Row button title="Set Up the Network" value={gate.note} disabled={busy} data-act="seed"
             onClick={() => send(seedUpdate(raw, stockLocs.value, now(), uid), "Network registered.")} />
         </Group>
       )}
@@ -57,10 +58,10 @@ export function NetworkSettings() {
           </Group>
           {listLocations(registry, { section }).map((l) => (
             <Group key={l.id} header={`${l.name} · ${l.type === "store" ? `store · ${l.tills.length} till${l.tills.length === 1 ? "" : "s"}` : "hub"}`}>
-              <SwitchRow title="Solve" on={l.solve} disabled={busy}
+              <SwitchRow title="Solve" sub={gate.note} on={l.solve} disabled={busy}
                 onChange={() => E.setConfirmSwitch({ id: l.id, name: l.name, kind: "solve", to: !l.solve })} />
               <div className="nx-row nx-row--2" data-loc={l.id} data-auto-refill={l.autoRefill} style={{ display: "grid", gap: 2, paddingBlock: 8 }}>
-                <span className="nx-t-fn nx-l2">Auto-refill: {AUTO_REFILL_LABELS[l.autoRefill]}</span>
+                <span className="nx-t-fn nx-l2">Auto-refill: {withNote(AUTO_REFILL_LABELS[l.autoRefill], gate.note)}</span>
                 <Segmented label={`Auto-refill for ${l.name}`} value={l.autoRefill}
                   options={["off", "solved", "all"].map((m) => [m, MODE_WORDS[m]])}
                   onChange={(m) => { if (!busy && m !== l.autoRefill) E.setConfirmSwitch({ id: l.id, name: l.name, kind: "autoRefill", to: m }); }} />
@@ -72,20 +73,20 @@ export function NetworkSettings() {
 
       <Group header="Concrete: At the Till" footer="Concrete starts with all of these off: card-only, manager-only price edits, no recycler. A till picks a change up without a restart.">
         {POS_FLAGS.map((f) => (
-          <SwitchRow key={f.key} title={f.label} on={pos.flags[f.key]} disabled={busy}
+          <SwitchRow key={f.key} title={f.label} sub={gate.note} on={pos.flags[f.key]} disabled={busy}
             onChange={(v) => send(posFlagUpdate(registry, f.key, v, now(), uid), `${f.label}: ${v ? "on" : "off"}.`)} />
         ))}
       </Group>
       <Group header="Cash Recycler Till">
         {[{ value: null, label: "None" }, ...pos.tills.map((t) => ({ value: t.tillId, label: t.name }))].map((o) => (
-          <Row key={String(o.value)} title={o.label} check={pos.recyclerTill === o.value} disabled={busy} data-act="recycler"
+          <Row key={String(o.value)} title={o.label} check={pos.recyclerTill === o.value} value={gate.note} disabled={busy} data-act="recycler"
             onClick={() => { if (pos.recyclerTill !== o.value) send(recyclerTillUpdate(registry, o.value, now(), uid), o.value ? "Recycler till set." : "No recycler till."); }} />
         ))}
       </Group>
 
       <Group header="Store Credit, Laybys and Owed Money: Where Can Credit Be Spent?" footer="Credit issued before sections existed carries no section and stays spendable everywhere.">
         {[{ value: "shared", label: "Any store" }, { value: "section", label: "Its own section only" }].map((o) => (
-          <Row key={o.value} title={o.label} check={registry.creditScope === o.value} disabled={busy} data-act="credit-scope"
+          <Row key={o.value} title={o.label} check={registry.creditScope === o.value} value={gate.note} disabled={busy} data-act="credit-scope"
             onClick={() => { if (registry.creditScope !== o.value) send(creditScopeUpdate(o.value, now(), uid, raw?.creditScopeSince > 0 ? registry.creditScope : null), o.value === "shared" ? "Credit is spendable at any store." : "Credit is spendable only in the section that issued it."); }} />
         ))}
       </Group>

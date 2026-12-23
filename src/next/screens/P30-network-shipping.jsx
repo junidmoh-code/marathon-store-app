@@ -14,7 +14,7 @@ import { orderRef } from "../../shipping/orderShipment.js";
 import { RULE_TEXT, summariseContents } from "../../components/admin/ShippingCard.jsx";
 import { useShipping } from "../hosts/P30-network.jsx";
 import { Button, Group, Page, Row, Switch, SwitchRow, Warn } from "../kit";
-import { Lines, NumRow, Stopped, TextRow } from "./P30-network-bits.jsx";
+import { Lines, NumRow, Stopped, TextRow, writeGate } from "./P30-network-bits.jsx";
 
 const TITLE = "Shipping";
 const Pre = ({ children }) => <pre className="nx-t-c1 nx-l2" style={{ margin: 0, padding: "10px 16px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{children}</pre>;
@@ -45,9 +45,10 @@ export function ShippingSettings() {
   const E = useShipping();
   if (E?.engineReady !== true) return <Stopped title={TITLE} v={E} rows={10} />;
   const { cfg, live, loadError, saveState, patch, save, refInput, setRefInput, order, orderState, quote, loadOrder, test, requestQuotes, unmeasuredCount } = E;
+  const gate = writeGate("you.shipping");   // Save and Get Live Quotes write: switched off until tested
 
   return (
-    <Page title={TITLE} footer={<div className="nx-foot"><Button busy={saveState === "saving"} onClick={save} data-act="save-shipping">Save</Button></div>}>
+    <Page title={TITLE} footer={<div className="nx-foot"><Button busy={saveState === "saving"} disabled={gate.off} onClick={save} data-act="save-shipping">{gate.off ? `Save · ${gate.note}` : "Save"}</Button></div>}>
       <Group footer={<>Courier Guy parcels are worked out from these numbers: nobody types a size or a weight.{unmeasuredCount > 0 && <span className="nx-amber"> {unmeasuredCount} still unmeasured.</span>}</>}>
         <Row title="Book Real Shipments" sub="Enable after measurement" value={live ? "On" : "Off, dry run"} right={<Switch on={live} label="Book real shipments" disabled onChange={() => {}} />} />
       </Group>
@@ -184,7 +185,7 @@ export function ShippingSettings() {
                 ))}
               </div>
               <Row title={test.parcel.dropBoxEligible ? `Drop box: locker ${test.parcel.lockerSize}` : "Door-to-door"} value={test.parcel.service} />
-              <Row button title="Get Live Quotes" data-act="get-quotes" disabled={quote?.state === "waiting"} onClick={requestQuotes} />
+              <Row button title="Get Live Quotes" value={gate.note} data-act="get-quotes" disabled={gate.off || quote?.state === "waiting"} onClick={requestQuotes} />
             </Group>
           )}
           {quote?.state === "waiting" && <Group><Row title="Asking Courier Guy (via the Mac mini)…" right={<span className="nx-spin" aria-hidden="true" />} /></Group>}

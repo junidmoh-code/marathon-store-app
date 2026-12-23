@@ -13,7 +13,7 @@ import { deviceGatesOn } from "../../device/deviceGatesSwitch";
 import { deviceOffVerdict } from "../../offline/deviceOff";
 import { useMirrorFleet } from "../hosts/P30-network.jsx";
 import { Alert, Group, Page, Row, State, Warn } from "../kit";
-import { Lines, Stopped } from "./P30-network-bits.jsx";
+import { Lines, Stopped, writeGate } from "./P30-network-bits.jsx";
 
 const TITLE = "Offline Copies";
 // The card's colours, as the app's words for them.
@@ -22,7 +22,7 @@ const tone = (hex) => TONE[hex] ?? "";
 // The leg's own words come with the card's guardWords; with no reason it is the leg alone.
 const legWords = (leg) => guardWords({ leg, reason: "" }).trim();
 
-function Device({ d, now, mirrorOff, onToggleOff, busy, quarantined, onQuarantine, qBusy, rejects, rejectsReady }) {
+function Device({ d, now, mirrorOff, onToggleOff, busy, quarantined, onQuarantine, qBusy, rejects, rejectsReady, gate }) {
   const s = deviceState(d, now, mirrorOff), storage = storageWords(d.storage, now), w = rejectsReady === true ? rejectWords(rejects, now) : null;
   return (
     <Group header={`${d.label || d.deviceId} · ${MB(d.bytesToday || 0)} today`}>
@@ -45,9 +45,9 @@ function Device({ d, now, mirrorOff, onToggleOff, busy, quarantined, onQuarantin
           {` · ${d.email || "no account"} · id ${d.deviceId}`}
         </span>
       </Lines>
-      <Row button title={busy ? "Saving…" : mirrorOff ? "Allow This Device to Mirror Again" : "Stop This Device Mirroring"} disabled={busy} data-act="device-off"
+      <Row button title={busy ? "Saving…" : mirrorOff ? "Allow This Device to Mirror Again" : "Stop This Device Mirroring"} value={gate.note} disabled={gate.off || busy} data-act="device-off"
         onClick={() => onToggleOff(d.deviceId, !mirrorOff)} />
-      {onQuarantine && <Row button red={!quarantined} title={qBusy ? "…" : quarantined ? "Release This Device" : "Quarantine This Device"} disabled={qBusy} data-act="quarantine"
+      {onQuarantine && <Row button red={!quarantined} title={qBusy ? "…" : quarantined ? "Release This Device" : "Quarantine This Device"} value={gate.note} disabled={gate.off || qBusy} data-act="quarantine"
         onClick={() => onQuarantine(d.deviceId, !quarantined)} />}
     </Group>
   );
@@ -58,9 +58,10 @@ export function MirrorFleet() {
   if (E?.engineReady !== true) return <Stopped title={TITLE} v={E} />;
   const { state, switchOn, denied, confirming, flipping, flipError, offError, flagsReady, flagError, flagBusy, rejects, everyDevice, devices, inactive,
     serving, bytes, tripped, evicting, isFlagged, flaggedUnknown, rowProps, offMap, offBusy, now } = E;
+  const gate = writeGate("you.mirror");   // the fleet switch, one device off and quarantine write: switched off until tested
   const listed = new Set(everyDevice.map((d) => d.deviceId));
   const unlisted = rejects.ready === true ? Object.entries(rejects.byDevice).filter(([id]) => !listed.has(id)) : [];
-  const row = (d) => <Device key={d.deviceId} d={d} now={now} mirrorOff={deviceOffVerdict(offMap[d.deviceId])} onToggleOff={E.toggleOff} busy={offBusy === d.deviceId} {...rowProps(d)} />;
+  const row = (d) => <Device key={d.deviceId} d={d} now={now} mirrorOff={deviceOffVerdict(offMap[d.deviceId])} onToggleOff={E.toggleOff} busy={offBusy === d.deviceId} gate={gate} {...rowProps(d)} />;
 
   return (
     <Page title={TITLE}>
@@ -70,7 +71,7 @@ export function MirrorFleet() {
           {switchOn === true && "ON: devices serve from their own copy"}
           {switchOn === false && "OFF: every device is reading live"}
         </span>} />
-        {switchOn !== null && <Row button red={switchOn} title={switchOn ? "Turn the Mirror OFF for Every Device" : "Turn the Mirror Back ON"} data-act="fleet-switch" onClick={() => E.setConfirming(true)} />}
+        {switchOn !== null && <Row button red={switchOn} title={switchOn ? "Turn the Mirror OFF for Every Device" : "Turn the Mirror Back ON"} value={gate.note} disabled={gate.off} data-act="fleet-switch" onClick={() => E.setConfirming(true)} />}
       </Group>
 
       <Group footer="Each device reports its own health. Nothing here is a live subscription except the switch above.">
@@ -90,7 +91,7 @@ export function MirrorFleet() {
         <Group header="Rejects From Phones Not in the List Below">
           {unlisted.map(([id, r]) => (
             <Row key={id} title={<span style={{ overflowWrap: "anywhere" }}>{`id ${id}`}</span>} sub={rejectWords(r, now).text} data-testid="unlisted-rejects"
-              right={flagsReady === true ? <button type="button" className="nx-cap nx-cap--grey" disabled={flagBusy === id} data-act="quarantine-unlisted"
+              right={flagsReady === true ? <button type="button" className="nx-cap nx-cap--grey" disabled={gate.off || flagBusy === id} title={gate.note || undefined} data-act="quarantine-unlisted"
                 onClick={() => E.setQuarantine(id, !isFlagged(id))}>{flagBusy === id ? "…" : isFlagged(id) ? "Release" : "Quarantine"}</button> : null} />
           ))}
         </Group>
@@ -99,7 +100,7 @@ export function MirrorFleet() {
         <Group header="Quarantined, but Not in the List Below">
           {flaggedUnknown.map((id) => (
             <Row key={id} title={<span className="nx-t-fn" style={{ overflowWrap: "anywhere" }}>{id}</span>}
-              right={<button type="button" className="nx-cap nx-cap--grey" disabled={flagBusy === id} data-act="release-unknown" onClick={() => E.setQuarantine(id, false)}>Release</button>} />
+              right={<button type="button" className="nx-cap nx-cap--grey" disabled={gate.off || flagBusy === id} title={gate.note || undefined} data-act="release-unknown" onClick={() => E.setQuarantine(id, false)}>Release</button>} />
           ))}
         </Group>
       )}
@@ -139,7 +140,7 @@ export function MirrorFleet() {
 
       <Alert open={confirming} title={switchOn ? "Turn the Mirror Off?" : "Turn the Mirror On?"}
         message={switchOn ? "Every device drops to live reads immediately. Nothing is deleted: the copies stay on the devices, so turning it back on costs nobody another download." : "Every device goes back to serving from the copy it already holds."}
-        buttons={[{ text: "Cancel", onClick: () => E.setConfirming(false) }, { text: flipping ? "…" : switchOn ? "Yes, Turn It Off" : "Yes, Turn It On", red: !!switchOn, bold: true, disabled: flipping, onClick: () => E.flip(!switchOn) }]} />
+        buttons={[{ text: "Cancel", onClick: () => E.setConfirming(false) }, { text: flipping ? "…" : switchOn ? "Yes, Turn It Off" : "Yes, Turn It On", red: !!switchOn, bold: true, disabled: gate.off || flipping, onClick: () => E.flip(!switchOn) }]} />
     </Page>
   );
 }

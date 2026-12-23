@@ -62,5 +62,19 @@ export function TextRow({ label, value, onChange, placeholder, act, inputMode, o
   );
 }
 
+// ── BUTTONS THAT WRITE (Junid, 23 Dec 22:55) ──
+// The preview runs on the shop's live data. Until a screen's same-writes test AND its review have
+// passed, every control on it that writes is drawn, switched off, with "Not tested yet" beside it.
+// Reads (Refresh, Read Order, Show) stay on. Set a key to true only when both have passed.
+export const WRITES_TESTED = Object.freeze({
+  "orders.online": false, "you.network": false, "you.shipping": false, "you.mirror": false, "you.screens": false,
+});
+export const NOT_TESTED = "Not tested yet";
+/** For a screen key: { off, note }. off: its writing controls are switched off. note: the words beside them. */
+export const writeGate = (key) => (WRITES_TESTED[key] === true ? { off: false, note: null } : { off: true, note: NOT_TESTED });
+export const NotTested = ({ note }) => (note ? <span className="nx-t-c1 nx-l3" data-testid="not-tested">{note}</span> : null);
+/** "words · Not tested yet" for a row's second line. */
+export const withNote = (text, note) => (note ? (text ? `${text} · ${note}` : note) : text);
+
 /** Lines of small print inside a group, as a row. */
 export const Lines = ({ children, tone }) => <div className="nx-row nx-row--2" style={{ alignItems: "flex-start", paddingBlock: 10 }}><span className={`nx-row__t nx-t-fn ${tone || "nx-l2"}`} style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}>{children}</span></div>;

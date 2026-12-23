@@ -11,19 +11,19 @@ import React from "react";
 import { WEEK_DAYS, photoShowsOn, photosForDay } from "../../utils/tvBackgrounds";
 import { useTvAd, useTvBackgrounds, useTvChoice, useTvPromo } from "../hosts/P30-network.jsx";
 import { Alert, Group, Page, Row, Segmented, SkeletonRows, SwitchRow, Warn, showToast } from "../kit";
-import { Lines, PickRow } from "./P30-network-bits.jsx";
+import { Lines, PickRow, withNote, writeGate } from "./P30-network-bits.jsx";
 
 const TITLE = "TV Ads";
 const DIVISION_LABEL = { marathon: "Marathon", concrete: "Concrete" };
 const BUILT_IN = { marathon: "the built-in sneaker room", concrete: "the Concrete background" };
 
 /** Minutes and seconds, saved when the field is left (today's onBlur). */
-function MinSec({ label, min, sec, setMin, setSec, commit, act }) {
+function MinSec({ label, min, sec, setMin, setSec, commit, act, off }) {
   const box = (value, set, unit, max) => (
     <label className="nx-field nx-fld">
       <span className="nx-fld__l">{unit === "min" ? label : ""}</span>
       <input type="number" inputMode="numeric" min="0" max={max} className="nx-num" aria-label={`${act} ${unit === "min" ? "minutes" : "seconds"}`} data-act={`${act}-${unit}`}
-        value={value} onChange={(e) => set(e.target.value)} onBlur={commit} style={{ textAlign: "right" }} />
+        value={value} disabled={off} onChange={(e) => set(e.target.value)} onBlur={off ? undefined : commit} style={{ textAlign: "right" }} />
       <span className="nx-fld__p">{unit}</span>
     </label>
   );
@@ -31,13 +31,13 @@ function MinSec({ label, min, sec, setMin, setSec, commit, act }) {
 }
 
 function Ad() {
-  const A = useTvAd();
+  const A = useTvAd(), gate = writeGate("you.screens");
   if (!A?.loaded) return <SkeletonRows n={4} photo={29} />;
   const s = A.settings;
   return (
     <>
       <Group header="TV Ad">
-        <SwitchRow title="Show on TV" sub={s.enabled ? "The overlay will pop up on the queue screen." : "Off: the TV never shows the overlay."} on={s.enabled} onChange={A.toggleEnabled} />
+        <SwitchRow title="Show on TV" sub={withNote(s.enabled ? "The overlay will pop up on the queue screen." : "Off: the TV never shows the overlay.", gate.note)} on={s.enabled} disabled={gate.off} onChange={A.toggleEnabled} />
       </Group>
       <Group header="Ad Creative" footer={<>{s.updatedAt ? `Last changed ${new Date(s.updatedAt).toLocaleString()}${s.updatedBy ? ` by ${s.updatedBy}` : ""}` : "Never changed."}{A.error && <Warn text={A.error} />}</>}>
         {s.mediaUrl ? (
@@ -47,23 +47,23 @@ function Ad() {
               : <img src={s.mediaUrl} alt="Current TV ad" style={{ width: "100%", maxHeight: 220, objectFit: "contain", background: "#000", borderRadius: 8 }} />}
           </div>
         ) : <Row title="No ad uploaded yet." />}
-        <PickRow icon="photos" title={A.uploading ? "Uploading…" : "Upload Image or Video"} act="upload-ad" accept="image/*,video/*" disabled={A.uploading} onChange={A.onFile} />
-        {s.mediaUrl && <Row red title={A.removing ? "Removing…" : "Remove Ad"} disabled={A.removing} data-act="remove-ad" onClick={A.removeAd} />}
+        <PickRow icon="photos" title={withNote(A.uploading ? "Uploading…" : "Upload Image or Video", gate.note)} act="upload-ad" accept="image/*,video/*" disabled={gate.off || A.uploading} onChange={A.onFile} />
+        {s.mediaUrl && <Row red title={A.removing ? "Removing…" : "Remove Ad"} value={gate.note} disabled={gate.off || A.removing} data-act="remove-ad" onClick={A.removeAd} />}
       </Group>
       <Group header="Every">
-        <MinSec label="Interval" act="interval" min={A.intervalMinInput} sec={A.intervalSecInput} setMin={A.setIntervalMinInput} setSec={A.setIntervalSecInput} commit={A.commitInterval} />
+        <MinSec label="Interval" act="interval" min={A.intervalMinInput} sec={A.intervalSecInput} setMin={A.setIntervalMinInput} setSec={A.setIntervalSecInput} commit={A.commitInterval} off={gate.off} />
       </Group>
       <Group header="For">
-        <MinSec label="Duration" act="duration" min={A.durationMinInput} sec={A.durationSecInput} setMin={A.setDurationMinInput} setSec={A.setDurationSecInput} commit={A.commitDuration} />
+        <MinSec label="Duration" act="duration" min={A.durationMinInput} sec={A.durationSecInput} setMin={A.setDurationMinInput} setSec={A.setDurationSecInput} commit={A.commitDuration} off={gate.off} />
       </Group>
       <Alert open={A.confirmRemove} title="Remove the Ad?" message="The TV stops showing it, and the switch goes off."
-        buttons={[{ text: "Cancel", onClick: () => A.setConfirmRemove(false) }, { text: "Remove", red: true, bold: true, onClick: A.removeAd }]} />
+        buttons={[{ text: "Cancel", onClick: () => A.setConfirmRemove(false) }, { text: "Remove", red: true, bold: true, disabled: gate.off, onClick: A.removeAd }]} />
     </>
   );
 }
 
 function Backgrounds() {
-  const C = useTvChoice(), B = useTvBackgrounds();
+  const C = useTvChoice(), B = useTvBackgrounds(), gate = writeGate("you.screens");
   if (!C) return null;
   const division = C.division;
   const pick = (d) => { if (C.busy && d !== division) { showToast({ bad: true, text: "Wait for the upload to finish." }); return; } C.setDivision(d); };
@@ -106,50 +106,50 @@ function Backgrounds() {
             <div className="nx-row" role="group" aria-label="Days this photo shows" style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 4, paddingBlock: 10 }}>
               {WEEK_DAYS.map((d) => {
                 const on = photoShowsOn(p, d.day);
-                return <button key={d.day} type="button" className={`nx-cap ${on ? "" : "nx-cap--grey"}`} style={{ minWidth: 0, padding: 0 }} aria-pressed={on} data-act="photo-day"
+                return <button key={d.day} type="button" className={`nx-cap ${on ? "" : "nx-cap--grey"}`} style={{ minWidth: 0, padding: 0 }} aria-pressed={on} disabled={gate.off} data-act="photo-day"
                   aria-label={on ? `Shows on ${d.label}` : `Hidden on ${d.label}`} onClick={() => B.tapDay(p, d.day)}>{d.label.slice(0, 2)}</button>;
               })}
             </div>
-            {dayFilter === null && <Row button title="Move Earlier" disabled={idx <= 0} data-act="move-earlier" onClick={() => B.move(p, -1)} />}
-            {dayFilter === null && <Row button title="Move Later" disabled={idx >= cfg.photos.length - 1} data-act="move-later" onClick={() => B.move(p, 1)} />}
-            <Row button={!isDefault} title={isDefault ? "Default" : "Make Default"} check={isDefault} disabled={isDefault} data-act="make-default" onClick={() => B.save({ defaultId: p.id })} />
-            <Row red title="Remove Photo" data-act="remove-photo" onClick={() => B.removePhoto(p)} />
+            {dayFilter === null && <Row button title="Move Earlier" value={gate.note} disabled={gate.off || idx <= 0} data-act="move-earlier" onClick={() => B.move(p, -1)} />}
+            {dayFilter === null && <Row button title="Move Later" value={gate.note} disabled={gate.off || idx >= cfg.photos.length - 1} data-act="move-later" onClick={() => B.move(p, 1)} />}
+            <Row button={!isDefault} title={isDefault ? "Default" : "Make Default"} check={isDefault} value={isDefault ? null : gate.note} disabled={gate.off || isDefault} data-act="make-default" onClick={() => B.save({ defaultId: p.id })} />
+            <Row red title="Remove Photo" value={gate.note} disabled={gate.off} data-act="remove-photo" onClick={() => B.removePhoto(p)} />
           </Group>
         );
       })}
 
       <Group footer={<>Landscape photos work best: the TV fills its 16:9 screen with each one. Add as many as you like. Tap the days under a photo to show it only on those days; on a day with none picked, the every-day photos show.{B.error && <Warn text={B.error} />}</>}>
-        <PickRow icon="photos" title={uploading || `Add ${DIVISION_LABEL[division]} Photos`} act="add-backgrounds" accept="image/*" multiple disabled={!!uploading} onChange={B.onFiles} />
+        <PickRow icon="photos" title={withNote(uploading || `Add ${DIVISION_LABEL[division]} Photos`, gate.note)} act="add-backgrounds" accept="image/*" multiple disabled={gate.off || !!uploading} onChange={B.onFiles} />
       </Group>
 
       {cfg.photos.length > 0 && (
         <Group header="On the TV" footer={cfg.mode === "rotate" && cfg.photos.length < 2 ? "Add a second photo and they will start rotating." : null}>
-          <div className="nx-row"><Segmented label="Mode" options={[["default", "Default Photo"], ["rotate", "Rotate Photos"]]} value={cfg.mode} onChange={(mode) => B.save({ mode })} /></div>
-          {cfg.mode === "rotate" && <MinSec label="Change photo every" act="rotate" min={B.minInput} sec={B.secInput} setMin={B.setMinInput} setSec={B.setSecInput} commit={B.commitRotate} />}
+          <div className="nx-row"><Segmented label="Mode" options={[["default", "Default Photo"], ["rotate", "Rotate Photos"]]} value={cfg.mode} onChange={(mode) => { if (!gate.off) B.save({ mode }); }} /></div>{gate.note && <Lines><span data-testid="not-tested">{gate.note}</span></Lines>}
+          {cfg.mode === "rotate" && <MinSec label="Change photo every" act="rotate" min={B.minInput} sec={B.secInput} setMin={B.setMinInput} setSec={B.setSecInput} commit={B.commitRotate} off={gate.off} />}
         </Group>
       )}
       <Alert open={!!asking} title="Remove This Photo?" message="It leaves this TV's photos."
-        buttons={[{ text: "Cancel", onClick: () => B.setConfirmId("") }, { text: "Remove", red: true, bold: true, onClick: () => B.removePhoto(asking) }]} />
+        buttons={[{ text: "Cancel", onClick: () => B.setConfirmId("") }, { text: "Remove", red: true, bold: true, disabled: gate.off, onClick: () => B.removePhoto(asking) }]} />
     </>
   );
 }
 
 function Promo() {
-  const P = useTvPromo();
+  const P = useTvPromo(), gate = writeGate("you.screens");
   if (P?.engineReady !== true) return <Group header="TV Promo Banner"><Row title="Loading promo banner…" /></Group>;
   const { cfg, showing, uploading } = P;
   return (
     <Group header="TV Promo Banner" footer={<>{cfg.style === "photo" ? "Fills the strip under the fifth row. A wide banner (about 1920 × 300) fits edge to edge; a transparent PNG keeps its see-through parts." : null}{P.error && <Warn text={P.error} />}</>}>
-      <SwitchRow title="TV Promo Banner" on={cfg.enabled} onChange={() => P.save({ enabled: !cfg.enabled })}
-        sub={!cfg.enabled ? "Off: the TV shows its normal footer."
+      <SwitchRow title="TV Promo Banner" on={cfg.enabled} disabled={gate.off} onChange={() => P.save({ enabled: !cfg.enabled })}
+        sub={withNote(!cfg.enabled ? "Off: the TV shows its normal footer."
           : showing === "photo" ? "Showing your photo across the bottom of the TV."
           : showing === "tape" ? "Showing the Black Friday tape (it takes itself down on 27 Nov)."
-          : "On, but nothing to show: the tape ends on Black Friday. Upload a photo to use instead."} />
-      <div className="nx-row"><Segmented label="Banner" options={[["tape", "Black Friday Tape"], ["photo", "My Photo"]]} value={cfg.style} onChange={(style) => P.save({ style })} /></div>
+          : "On, but nothing to show: the tape ends on Black Friday. Upload a photo to use instead.", gate.note)} />
+      <div className="nx-row"><Segmented label="Banner" options={[["tape", "Black Friday Tape"], ["photo", "My Photo"]]} value={cfg.style} onChange={(style) => { if (!gate.off) P.save({ style }); }} /></div>{gate.note && <Lines><span data-testid="not-tested">{gate.note}</span></Lines>}
       {cfg.style === "photo" && (cfg.photoUrl
         ? <div className="nx-row" style={{ paddingBlock: 10 }}><img src={cfg.photoUrl} alt={cfg.name || "Promo banner"} style={{ width: "100%", maxHeight: 160, objectFit: "contain", borderRadius: 8 }} /></div>
         : <Lines>No photo yet: until you add one, the tape shows.</Lines>)}
-      {cfg.style === "photo" && <PickRow icon="photos" title={uploading ? "Uploading…" : cfg.photoUrl ? "Replace Photo" : "Add Photo"} act="promo-photo" accept="image/*" disabled={uploading} onChange={P.onFile} />}
+      {cfg.style === "photo" && <PickRow icon="photos" title={withNote(uploading ? "Uploading…" : cfg.photoUrl ? "Replace Photo" : "Add Photo", gate.note)} act="promo-photo" accept="image/*" disabled={gate.off || uploading} onChange={P.onFile} />}
     </Group>
   );
 }
