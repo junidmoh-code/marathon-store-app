@@ -10,9 +10,10 @@ export const BANNER = '[data-testid="store-away-banner"]', CLOCK = "[data-nx-clo
 /** banner: where today's banner ends (0: not there, or hidden). clock: how tall the warning is. seen: how far the phone
  *  has moved the page up for its keyboard. → where the warning goes, and where the app starts. */
 export function placeOver({ banner = 0, clock = 0, seen = 0 }) { const strip = Math.max(banner, seen); return { strip, over: clock ? strip + clock : banner }; }
-export function measureOver(seen = 0) {
+export function measureOver(seen = 0, typing = false) {
   const b = document.querySelector(BANNER)?.getBoundingClientRect(), c = document.querySelector(CLOCK), banner = b?.height ? b.bottom : 0;
   c?.toggleAttribute("data-under", banner > 0);   // under the banner it needs no room for the phone's own status bar
+  c?.toggleAttribute("data-fold", typing);         // with the keyboard up a small phone has no room for five lines: then one
   const { strip, over } = placeOver({ banner, clock: c?.offsetHeight || 0, seen });
   if (c) c.style.top = `${strip}px`;
   return over;

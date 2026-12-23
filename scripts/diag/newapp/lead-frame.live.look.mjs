@@ -19,8 +19,14 @@ for (const size of ["iphone", "small"]) {
     await pic("1-home"); await press(p, "button.nx-context"); await press(p, ".nx-as__i,.nx-row", "Trophy"); await pic("2-todays-question"); await press(p, "[data-testid=store-switch-confirm]"); await pic("3-away");
     await press(p, ".nx-tab[data-tab=you]"); await press(p, "[data-to='you.device']"); await pic("4-away-back-button"); await press(p, ".nx-back"); await press(p, ".nx-tab[data-tab=shop]");
     await add(p, ".nx-app", PUSH); await pic("5-away-alert"); await add(p, "body", CLOCK); await pic("6-away-alert-clock");
-    await p.evaluate(() => document.querySelector(".nx-push").remove()); await press(p, ".nx-prow .nx-item__tap"); await pic("7-away-clock-sheet");
-    await p.reload({ waitUntil: "load" }); await wait(1900); await pic("8-away-after-reload"); await press(p, "[data-testid=store-back-home]"); await pic("9-home-again");
+    // The keyboard: headless Chrome has none, so its 253 px are taken off the visible glass and drawn as a grey block.
+    await p.evaluate(() => document.querySelector(".nx-push").remove());
+    const kb = (on) => p.evaluate((on) => { const vv = window.visualViewport; if (on) { document.querySelector(".nx-tabpane[data-on] input").focus(); Object.defineProperty(vv, "height", { configurable: true, get: () => window.innerHeight - 253 }); document.body.insertAdjacentHTML("beforeend", '<div id="kb" style="position:fixed;left:0;right:0;bottom:0;height:253px;background:#555"></div>'); } else { document.activeElement.blur(); delete vv.height; document.querySelector("#kb").remove(); } vv.dispatchEvent(new Event("resize")); }, on);
+    const clockTall = await p.evaluate(() => document.querySelector(".nx-clock").offsetHeight);
+    await kb(true); await wait(500); await pic("7-away-clock-keyboard");
+    console.log("   ", await p.evaluate((tall) => { const app = document.querySelector(".nx-app").offsetHeight, c = document.querySelector(".nx-clock").offsetHeight; const i = document.activeElement.getBoundingClientRect(), a = document.querySelector(".nx-app").getBoundingClientRect(); return `left for the app ${app} px with the clock on one line (${c} px); ${app + c - tall} px with all of it (${tall} px). Field ${Math.round(i.top)}-${Math.round(i.bottom)}, app ${Math.round(a.top)}-${Math.round(a.bottom)}`; }, clockTall));
+    await kb(false); await wait(600); await press(p, ".nx-prow .nx-item__tap"); await pic("8-away-clock-sheet");
+    await p.reload({ waitUntil: "load" }); await wait(1900); await pic("9-away-after-reload"); await press(p, "[data-testid=store-back-home]"); await pic("10-home-again");
   } catch (e) { console.log("   STOPPED", e.message); }
   if (p.errors.length) console.log("   ERRORS", [...new Set(p.errors)].slice(0, 5).join("\n     "));
   await p.done();
