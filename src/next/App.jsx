@@ -3,7 +3,7 @@
 // every permission are today's own: AuthGate and useAppEngine() are the same code
 // the old app runs. `role` is kept in step with the open screen, because the
 // engine decides from it which orders to download, exactly as today.
-import React, { Suspense,useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./next.css";
 import AuthGate from "../components/AuthGate";
 import { usePermissions } from "../components/PermissionsContext";
@@ -21,6 +21,7 @@ import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./e
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
 import { LeaveAlert } from "./parts/leaveguard";
+import { writeSwitch } from "./writes";
 import { SCREENS, areaOf, oldAppPath, tabKey } from "./registry";
 import { ClockWarningBanner, PushBanner, StoreNotes, UpdateBanner } from "./screens/lead-frame-banners";
 import { PrivacyPage } from "./screens/lead-frame-notes";
@@ -28,6 +29,11 @@ import { NotBuilt } from "./screens/notbuilt";
 import { OwnerSignIn, SignIn } from "./screens/signin";
 import { SCREEN_COMPONENTS, SCREEN_HOSTS } from "./screens";
 
+// These two act without a new tap or with buttons nobody has tested in here: a product draft left unsent on this device
+// goes out as soon as the first one starts, and the intake pop-up writes a plan. Off on live data until each has passed;
+// what is waiting stays on the device, and today's app sends it as always.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
 const PLACE = "nx.place";
 const isHub = (key) => SCREENS[key]?.card === "warehouse";   // the screens the hub's engine runs
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -224,8 +230,8 @@ export default function App() {
       <AuthGate renderTv={() => <ToTv />} LoginScreen={SignIn}>
         <FrameBoundary name="The app">
           <Gate><Frame><Shell /><Notices /><StoreNotes /></Frame></Gate>
-          <PhotoQueuePill />
-          <IntakeRefillSheet />
+          {mayWrite("productOutbox") && <PhotoQueuePill />}
+          {mayWrite("intakePopup") && <IntakeRefillSheet />}
         </FrameBoundary>
       </AuthGate>
     </>
