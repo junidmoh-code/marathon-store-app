@@ -1,6 +1,7 @@
 // The first screens of the new app: ordering, the hub, the first screen of each area, signing in.
 const hub = { as: "warehouse", role: "warehouse", store: { warehouseHub: "hub1" } };
-const LIST = ".nx-prow,[data-testid=display-sell-counter]";
+const LIST = ".nx-prow,[role=list],[data-testid=display-sell-counter]";
+const UNDER = "the brand and price fields open under the segments on purpose: only the list below them moves";
 const KEYS = "the keyboard is one file shared word for word with the till app, and ten keys do not fit a phone at 44 px each";
 const product = (p) => p.tap(".nx-prow .nx-item__tap", 1);
 const cart = async (p) => { await product(p); await p.tap(".nx-sz:not([data-out])", 1); await p.tap("[data-testid=add-to-cart]"); };
@@ -9,13 +10,13 @@ const area = (name, key) => ({ name, as: "super", go: (p) => p.tap(`.nx-tab[data
 
 export const screens = [
   // On purpose: the brand and price fields open UNDER the segments, so the list below them, with its "Display pairs today" line, makes room.
-  { name: "shop-order", as: "assistant", may: LIST, steps: [
+  { name: "shop-order", as: "assistant", may: LIST, allow: [{ check: "select", el: "div.nx-stickybar", why: UNDER }, { check: "shift", el: "div.nx-stickybar", why: UNDER }], steps: [
     { name: "size sheet opens", do: product },
     { name: "menu opens", do: (p) => p.tap("[aria-haspopup=menu]") },
     { name: "cart bar appears", do: cart, lands: "[data-testid=cart-bar]" },
     { name: "brand and price search opens", do: (p) => p.tap("[data-testid=filter-button]"), may: LIST },
   ] },
-  { name: "size-sheet", as: "assistant", go: product, allow: [{ check: "cut", el: "nx-alt", why: "one-line names under Available now instead are the design lead's choice" }], steps: [
+  { name: "size-sheet", as: "assistant", go: product, allow: [{ check: "cut", el: "nx-alt", why: "one-line names under Available now instead are the design lead's choice" }, { check: "shift", el: "div.nx-sheet__", why: "the note stands on the sheet's foot: the foot grows up over the sizes, and the sizes and buttons themselves stay" }], steps: [
     { name: "a size that is out is tapped", do: (p) => p.tap(".nx-sz[data-out]") },
     { name: "one more pair", do: (p) => p.tap(".nx-stepb", 1) },
   ] },
