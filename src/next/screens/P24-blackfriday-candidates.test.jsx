@@ -1,0 +1,66 @@
+// P24 products.bf.candidates on made-up data: the old card's words, tabs and Select work, and no price, extend,
+// Not for sale or photo button can be tapped before its same-writes test ("Not tested yet").
+import React from "react";
+import { act, create } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const host = { value: null };
+vi.mock("../hosts/P24-blackfriday.jsx", () => ({ useBfCandidates: () => host.value }));
+import { BfCandidates, CandRow } from "./P24-blackfriday-candidates.jsx";
+import { NavProvider, ScreenCtx } from "../nav";
+
+const cand = (pid, over = {}) => ({ pid, name: `Jacket ${pid}`, qty: 12, arrivedOn: "3 Jun", received: 20, sold: 1, stockPrice: 250, retailPrice: 400, photo: `https://x/${pid}.jpg`, ...over });
+function fake(over = {}) {
+  const rows = [cand("a"), cand("b", { sale: { price: 199, until: "30 Dec" } })];
+  return {
+    api: { thumb: (u) => u }, view: { meta: { builtAt: 0 }, cutoffs: null, more: false, posting: null }, tab: "clothing", rows, loading: false, error: null, toast: null, selecting: false,
+    list: { rows: rows.map((r) => ({ item: r, key: r.pid })), newCount: 0, showNew: vi.fn() }, counts: { clothing: 2, sneakers: 0, onSale: 1, removed: 3 }, cutoff: "jul", cutoffLabel: "July",
+    endsLine: "Sale ends 31 Dec", ticks: new Set(), busyPids: new Set(), making: {}, failed: {}, boxOffers: {}, restoring: new Set(), names: {}, picked: [], bulk: {}, bulkText: "", dialog: null,
+    fileRef: { current: null }, listRef: { current: null },
+    setTab: vi.fn(), setTicks: vi.fn(), setSelecting: vi.fn(), setCutoff: vi.fn(), setDialog: vi.fn(), refreshNow: vi.fn(), openRemoved: vi.fn(), tick: vi.fn(), load: vi.fn(), more: vi.fn(),
+    saveSale: vi.fn(), doExtend: vi.fn(), doEnd: vi.fn(), doRemove: vi.fn(), undoRemove: vi.fn(), generate: vi.fn(), replace: vi.fn(), useCurrent: vi.fn(), uploadPicked: vi.fn(), ...over,
+  };
+}
+const WRITE_FNS = ["saveSale", "doExtend", "doEnd", "doRemove", "undoRemove", "generate", "replace", "useCurrent"];
+const nav = { scrollers: new Map(), stacks: { products: [] }, tab: "products", push: vi.fn(), pop: vi.fn() };
+const mock = () => ({ addEventListener() {}, removeEventListener() {}, scrollTop: 0, toggleAttribute() {} });
+const draw = (el) => { let r; act(() => { r = create(<NavProvider nav={nav}><ScreenCtx.Provider value={{ id: 2, top: true, active: true }}>{el}</ScreenCtx.Provider></NavProvider>, { createNodeMock: mock }); }); return r; };
+const text = (r) => JSON.stringify(r.toJSON());
+
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGlobal("window", { innerWidth: 390, innerHeight: 800, addEventListener() {}, removeEventListener() {} }); });
+afterEach(() => { vi.unstubAllGlobals(); host.value = null; });
+
+describe("products.bf.candidates", () => {
+  it("draws the old card's words for each row, the sale line, the tabs and Removed", () => {
+    host.value = fake();
+    const r = draw(<BfCandidates />), t = text(r);
+    expect(r.root.findAll((n) => n.type === "input" && n.props.type === "file")).toHaveLength(0);   // Replace photo is off: no picker drawn
+    for (const w of ["Jacket a", "on hand", "Stock ", "R250", "Retail ", "R199", "On sale until ", "Sale ends 31 Dec", "1 on sale", "Removed (3)", "Not tested yet", "Clothing"]) expect(t).toContain(w);
+  });
+
+  it("every saving button is off and none of them reaches the engine", () => {
+    const C = host.value = fake();
+    const r = draw(<BfCandidates />);
+    const caps = r.root.findAll((n) => n.type === "button" && /nx-cap\b/.test(n.props.className || "") && !/Select all/.test(JSON.stringify(n.props.children)));
+    expect(caps.length).toBeGreaterThan(5);
+    for (const b of caps) { expect(b.props.disabled).toBe(true); expect(b.props.onClick).toBeUndefined(); }
+    const inputs = r.root.findAll((n) => n.type === "input" && /Sale price/.test(n.props["aria-label"] || ""));
+    for (const i of inputs) expect(i.props.disabled).toBe(true);
+    for (const k of WRITE_FNS) expect(C[k]).not.toHaveBeenCalled();
+  });
+
+  it("Select and the tabs work (no writes)", () => {
+    const C = host.value = fake();
+    const r = draw(<BfCandidates />);
+    act(() => { r.root.find((n) => n.props["data-testid"] === "cand-select" && n.type === "button").props.onClick(); });
+    expect(C.setSelecting).toHaveBeenCalled(); expect(C.setTicks).toHaveBeenCalled();
+    for (const k of WRITE_FNS) expect(C[k]).not.toHaveBeenCalled();
+  });
+
+  it("a row in Select mode ticks it", () => {
+    const C = host.value = fake({ selecting: true });
+    const r = draw(<CandRow r={cand("a")} lr={{ key: "a" }} C={C} />);
+    act(() => { r.root.find((n) => n.type === "button" && n.props.role === "checkbox").props.onClick(); });
+    expect(C.tick).toHaveBeenCalledWith("a");
+  });
+});

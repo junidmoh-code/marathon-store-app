@@ -21,6 +21,8 @@ const T = {
 // After a save: Set Qty of the perfume into Central (the share-out question), or of the sneaker at Hub 1 (Print Barcodes).
 const saved = {
   perfume: async (p) => { await open("stock.setqty")(p); await find(PERFUME)(p); await p.type("input[data-size='_']", "30"); await p.tap("[data-act=commit]"); await p.wait(900); },
+  // qa-loose-1 (more.js "uncategorised"): no category, so today's share-out wizard opens after a receipt into Central.
+  loose: async (p) => { await open("stock.setqty")(p); await find("Made Up Loose Tee Plain")(p); await p.type("input[data-size='S']", "45"); await p.tap("[data-act=commit]"); await p.wait(900); },
   shoe: async (p) => { await open("stock.setqty")(p); await product(p); await where(p, "Hub 1"); await p.type("input[data-size='8']", "9"); await p.tap("[data-act=commit]"); await p.wait(900); },
 };
 
@@ -42,6 +44,9 @@ export const screens = [
     { name: "a count is typed", do: (p) => p.type("input[data-size='8']", "6") },
   ] },
   { name: "setqty-shareout", as: "super", go: saved.perfume },   // today: every seeded product has a category, so the save sends the intake call and no wizard opens
+  { name: "setqty-shareout-loose", as: "super", store: { "qa.more": "uncategorised" }, go: saved.loose, steps: [
+    { name: "the share-out plan opens", do: (p) => p.say("button", "Start Distribution") },
+  ] },
   { name: "setqty-print", as: "super", go: async (p) => { await saved.shoe(p); await p.tap("[data-act=print]"); }, skip: ["answer"] },
 
   // ── Adjust (admin) ──

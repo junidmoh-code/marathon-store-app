@@ -8,6 +8,7 @@
 //   cancel      intake pop-up: Yes, Cancel <place> (intakeAutoSolveCancel)
 //   leave       intake pop-up: Can't Finish, Leave It for the Owner (record write "left")
 //   putback-ok  intake pop-up: OK on the put-back notice (record write "putBackAck")
+//   notice-ok   intake pop-up: OK on "Nothing to Move" (record write "noticeAck", makeAckNotice)
 import { writeSwitch } from "../writes";
 
 export const PASSED = {};

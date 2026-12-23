@@ -17,7 +17,7 @@ export function putBack(left, engines) {
   const part = (id) => { if (parts[id] == null) throw new Error(`the moved piece "${id}" is not in the engine file: run scripts/diag/newapp/lift.mjs again`); return parts[id]; };
   return left
     .replace(/\n\/\*@engine\*\/[\s\S]*?\/\*@engine end\*\//, "")
-    .replace(/\/\*@lifted (use\w+) \([\s\S]*?\/\*@back\*\//g, (_, id) => part(id))
+    .replace(/\/\*@lifted ((?:use|make)\w+) \([\s\S]*?\/\*@back\*\//g, (_, id) => part(id))
     .replace(/\n\/\*@lifted (core\d+): [^\n]*\*\//g, (_, id) => part(id));
 }
 export function appSource() {
