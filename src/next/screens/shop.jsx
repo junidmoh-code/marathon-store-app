@@ -274,6 +274,10 @@ function Checkout({ S }) {
     <Sheet open={S.checkoutOpen} onClose={S.closeCheckout} scrimCloses={false} sticky title="Checkout" footer={<>
       {S.submitRefusal && <div role="alert" className="nx-t-sub nx-red">{S.submitRefusal}</div>}
       <Button data-testid="place-order" disabled={!can} onClick={() => S.placeOrders()}>{text}</Button></>}>
+      <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
+        <Field S={S} mode="name" label="Name" value={S.customerName} open={S.nameDropdownOpen} setOpen={S.setNameDropdownOpen} onText={S.setCustomerName} placeholder="Required" autoCapitalize="words" />
+        <Field S={S} mode="phone" label="Phone" value={S.customerPhone} open={S.phoneDropdownOpen} setOpen={S.setPhoneDropdownOpen} onText={(v) => S.setCustomerPhone(v.replace(/\D/g, "").slice(0, 10))} placeholder="0712345678" inputMode="numeric" maxLength={10} />
+      </div><div className="nx-group__f nx-t-fn" style={{ minHeight: 42 }}>{S.customerPhone && !phoneOk ? <span className="nx-red">Enter a 10-digit number starting with 0 (e.g. 0712345678).</span> : null}</div></div>
       <div className="nx-group"><div className="nx-group__h nx-t-fn">Order</div><div className="nx-group__b" style={{ "--nx-inset": "72px" }}>
         {lines.map(({ item, idx }) => <div key={idx} className="nx-row" style={{ minHeight: 60, padding: "8px 4px 8px 16px" }}>
           <ProductPic product={item.product} size={44} radius={8} />
@@ -282,10 +286,6 @@ function Checkout({ S }) {
           <IconButton icon="clear" size={20} label={`Remove ${item.product.name}`} style={{ color: "var(--m-l3)" }} onClick={() => S.removeFromCart(idx)} /></div>)}
       </div></div>
       <div className="nx-group"><div className="nx-group__b"><Row title="Send Marathon Club Deals" sub="The customer wants to receive them" right={<Switch label="Customer wants to receive Marathon Club deals" on={S.marketingOptIn} onChange={S.setMarketingOptIn} />} /></div></div>
-      <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
-        <Field S={S} mode="name" label="Name" value={S.customerName} open={S.nameDropdownOpen} setOpen={S.setNameDropdownOpen} onText={S.setCustomerName} placeholder="Required" autoCapitalize="words" />
-        <Field S={S} mode="phone" label="Phone" value={S.customerPhone} open={S.phoneDropdownOpen} setOpen={S.setPhoneDropdownOpen} onText={(v) => S.setCustomerPhone(v.replace(/\D/g, "").slice(0, 10))} placeholder="0712345678" inputMode="numeric" maxLength={10} />
-      </div><div className="nx-group__f nx-t-fn" style={{ minHeight: 42 }}>{S.customerPhone && !phoneOk ? <span className="nx-red">Enter a 10-digit number starting with 0 (e.g. 0712345678).</span> : null}</div></div>
     </Sheet>
   );
 }
