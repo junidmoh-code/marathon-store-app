@@ -1,5 +1,5 @@
 // P16-missing side views: the buttons that write are off ("Not tested yet") on the preview, reach the very
-// engine function when switched on (window.__qa), and the screens put the engine's view where today's has it.
+// engine function when the one switch (src/next/writes.js) is on, and the screens put the engine's view where today's has it.
 import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const hidden = { unhide: vi.fn(), setReasonFilter: vi.fn(), setSort: vi.fn() };
 const history = { onUndo: vi.fn() };
 let B;
+let madeUp = false;
 
 vi.mock("../kit", () => {
   const Pass = ({ children }) => <div>{children}</div>;
@@ -19,6 +20,7 @@ vi.mock("../kit", () => {
   };
 });
 vi.mock("./shared", () => ({ ProductPic: () => null }));
+vi.mock("../writes", () => ({ MADE_UP: false, writeSwitch: () => () => madeUp }));
 vi.mock("../hosts/P16-missing.jsx", () => ({ useMissing: () => B }));
 vi.mock("../../utils/networkRegistry", () => ({ sectionName: (_n, s) => `S${s}` }));
 vi.mock("../../components/stock/hiddenProductsCore", () => ({ HIDE_REASONS: [{ key: "seasonal", label: "Seasonal" }], reasonLabel: (r) => r || "No reason" }));
@@ -53,10 +55,10 @@ const makeB = () => ({
 const btn = (root, act) => root.root.findAll((n) => n.type === "button" && (n.props["data-act"] === act || n.props["data-undo"] === act));
 const warns = (root) => root.root.findAll((n) => n.props["data-warn"] !== undefined && n.type === "span");
 
-beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGlobal("window", {}); B = makeB(); vi.clearAllMocks(); });
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); madeUp = false; B = makeB(); vi.clearAllMocks(); });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("on the preview (no made-up database) every writing button is off with Not tested yet", () => {
+describe("on the preview (the one switch off) every writing button is off with Not tested yet", () => {
   it("Hidden: Unhide off", async () => {
     let r; await act(async () => { r = create(<HiddenProducts B={B} />); });
     expect(btn(r, "unhide")[0].props.disabled).toBe(true);
@@ -84,8 +86,8 @@ describe("on the preview (no made-up database) every writing button is off with 
   });
 });
 
-describe("on the test build (window.__qa) the buttons reach the engine's own functions", () => {
-  beforeEach(() => { vi.stubGlobal("window", { __qa: {} }); });
+describe("on the made-up-data build (the one switch on) the buttons reach the engine's own functions", () => {
+  beforeEach(() => { madeUp = true; });
   it("Unhide, Undo, Not Listed", async () => {
     let r; await act(async () => { r = create(<HiddenProducts B={B} />); });
     btn(r, "unhide")[0].props.onClick(); expect(hidden.unhide).toHaveBeenCalledWith("p1");

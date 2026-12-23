@@ -14,17 +14,22 @@
 //                                                   ("hidden" / "history" / "notlisted"), and back to "list" on
 //                                                   leaving, so the list underneath stops and starts as today.
 // Use ONE of the two ways: a screen sets `view`, and Missing's own Covers open on that same `view`.
-// Every button that writes is off with "Not tested yet" until its same-writes test and review pass (writesOn).
+// Every button that writes is off with "Not tested yet" until its same-writes test and review pass: the one switch, src/next/writes.js (S145-ANSWERS answer 1).
 import React, { useEffect } from "react";
 import { Group, Menu, Page, Row, Search, SkeletonRows, State, Warn } from "../kit";
 import { ProductPic } from "./shared";
 import { useMissing } from "../hosts/P16-missing.jsx";
-import { NOT_TESTED, writesOn } from "../packages/P16-missing.js";
+import { writeSwitch } from "../writes";
 import { fmtAt, useHiddenProductsEngine } from "../../components/stock/HiddenProducts.engine.jsx";
 import { useAutoSolveHistoryEngine, when } from "../../components/stock/AutoSolveHistory.engine.jsx";
 import { HIDE_REASONS, reasonLabel } from "../../components/stock/hiddenProductsCore";
 import { actionFor } from "../../components/stock/NotListed";
 import { sectionName } from "../../utils/networkRegistry";
+
+// Jobs whose same-writes test AND review have passed (name the test beside each). None yet.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
+const NOT_TESTED = "Not tested yet";
 
 // The words on the Not Listed buttons (NotListed.jsx line 45, ACTION_LABEL; a constant, not exported).
 const ACTION_LABEL = { unhide: "Unhide", unmark: "Unmark", policy: "Engine Policy" };
@@ -43,7 +48,7 @@ export function HiddenProducts({ B }) {
   // The viewing-only line shows in both cases, the empty one included (HiddenProducts.jsx lines 42-47).
   const banner = !H.canAct && <div className="nx-note nx-t-fn" data-view-only><Warn text="Viewing only. You need a stock role to unhide." /></div>;
   if (!H.rows.length) return <>{banner}<State icon="check" title="Nothing Hidden" text="Every stranded product is showing in the main list." /></>;
-  const unhideOn = writesOn("unhide");
+  const unhideOn = mayWrite("unhide");
   return (
     <div data-hidden>
       {banner}
@@ -66,7 +71,7 @@ export function HiddenProducts({ B }) {
             </span>
             {H.canAct && (
               <button type="button" className="nx-cap nx-cap--tint" data-act="unhide" aria-busy={busy || undefined}
-                disabled={busy || !unhideOn} onClick={() => H.unhide(r.pid)}>{busy ? "…" : "Unhide"}</button>
+                disabled={busy || !unhideOn} onClick={() => { if (!mayWrite("unhide")) return; H.unhide(r.pid); }}>{busy ? "…" : "Unhide"}</button>
             )}
           </div>
         );
@@ -81,7 +86,7 @@ export function HiddenProducts({ B }) {
 export function AutoSolveHistory({ canUndo = true }) {
   const H = useAutoSolveHistoryEngine({ canUndo });
   if (!H.rows.length) return H.log.settled ? <State icon="clock" title="Nothing Solved Yet" /> : <SkeletonRows n={5} photo={44} />;
-  const undoOn = writesOn("history");
+  const undoOn = mayWrite("history");
   let anyUndo = false;
   return (
     <div data-history>
@@ -102,7 +107,7 @@ export function AutoSolveHistory({ canUndo = true }) {
             </span>
             {canRow ? (
               <button type="button" className="nx-cap nx-cap--tint" data-undo={u.key} aria-busy={busy || undefined}
-                disabled={busy || !undoOn} onClick={() => H.onUndo(u)}>{busy ? "…" : "Undo"}</button>
+                disabled={busy || !undoOn} onClick={() => { if (!mayWrite("history")) return; H.onUndo(u); }}>{busy ? "…" : "Undo"}</button>
             ) : null}
           </div>
         );
@@ -131,7 +136,7 @@ export function NotListed({ B }) {
     const allowed = act && B.nlCan[act];
     const job = act && ACTION_JOB[act];
     const busy = !!B.nlBusy[r.pid];
-    const untested = !!job && !writesOn(job);
+    const untested = !!job && !mayWrite(job);
     if (allowed && untested) offShown = true;
     const p = B.byId.get(r.pid);
     return (
@@ -146,7 +151,7 @@ export function NotListed({ B }) {
         </span>
         {allowed && (
           <button type="button" className="nx-cap nx-cap--tint" data-act={`not-listed-${act}`} aria-label={ACTION_LABEL[act]} aria-busy={busy || undefined}
-            disabled={busy || untested} onClick={() => B.onNotListed(act, r)}>{busy ? "…" : ACTION_LABEL[act]}</button>
+            disabled={busy || untested} onClick={() => { if (job && !mayWrite(job)) return; B.onNotListed(act, r); }}>{busy ? "…" : ACTION_LABEL[act]}</button>
         )}
       </div>
     );
