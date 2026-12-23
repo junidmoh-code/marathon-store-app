@@ -58,10 +58,12 @@ function TillSlip({ till, live, sent, onSent }) {
     );
   }
 
-  // Today's status keeps its row from the start ("Checking…" until the server answers), so nothing below it moves.
-  const today = !portal && phase !== "sent" && (
-    <Row icon={sent ? "check" : "clock"} title={sent === undefined ? <span className="nx-l2">Checking today's slip…</span> : sent ? <span className="nx-green">Today's slip is in</span> : "No slip sent yet today"}
-      value={sent ? `Sent at ${clockOf(sent.at)}` : null} role="status" data-testid={sent === undefined ? undefined : "slip-today"} />
+  // Today's status keeps its row from the start, so nothing below it moves. While it is not known (no answer yet, a
+  // failed ask, an answer for another day, or a till the answer leaves out) today's screen says nothing, and the
+  // answer may never come: so the row stays empty then, never a "Checking…" that can stay for ever.
+  const today = !portal && phase !== "sent" && (sent === undefined ? <Row title={<span aria-hidden="true">{"\u00a0"}</span>} data-testid="slip-today-unknown" />
+    : <Row icon={sent ? "check" : "clock"} title={sent ? <span className="nx-green">Today's slip is in</span> : "No slip sent yet today"}
+      value={sent ? `Sent at ${clockOf(sent.at)}` : null} role="status" data-testid="slip-today" />
   );
 
   if (phase === "sent" && receipt) {
