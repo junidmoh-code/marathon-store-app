@@ -200,10 +200,23 @@ function cutInner(A, h) {
 
 // ── everything that moves out of one file ────────────────────────────────────
 /** app: App.jsx, whose hooks each get a file of their own beside engine/core.jsx. */
+/** "given": names from the top of the file (an import, or a piece that moves) that the new app may replace, such as what starts sending on opening. */
+function givenOf(A, h) {
+  if (h.given == null) return null;
+  if (h.inner) refuse('"given" is for a whole piece, not for one handler.');
+  if (!Array.isArray(h.given) || !h.given.length || new Set(h.given).size !== h.given.length || h.given.some((n) => typeof n !== "string")) refuse('"given" is a list of names, each once.');
+  for (const n of h.given) if (!A.B[n] || !A.uses[n]) refuse(`"given" names "${n}", which is not at the top level of this file.`);
+  return h.given;
+}
 export function plan(A, entries, { app = false, roots = [] } = {}) {
   const { src, body, B, uses, isImport, stmtOf, names } = A;
-  const hooks = entries.map((h) => { try { const c = h.inner ? cutInner(A, h) : cutHook(A, h); return app && c.plain ? { ...c, call: `${c.hook}({ ${c.plain.join(", ")} })` } : c; } catch (e) { if (e instanceof Refusal) e.message = `${h.component}: ${e.message}.`; throw e; } });
+  const hooks = entries.map((h) => { try { const c = { ...(h.inner ? cutInner(A, h) : cutHook(A, h)), given: givenOf(A, h) }; return app && c.plain ? { ...c, call: `${c.hook}({ ${c.plain.join(", ")} })` } : c; } catch (e) { if (e instanceof Refusal) e.message = `${h.component}: ${e.message}.`; throw e; } });
   const inOrder = [...hooks].sort((a, b) => a.start - b.start); inOrder.forEach((h, k) => { if (k && h.start < inOrder[k - 1].end) refuse(`${h.hook} lies inside what ${inOrder[k - 1].hook} already takes.`); });
+  for (const h of hooks) for (const n of h.given || []) {
+    if (uses[n].some((u) => u.at >= h.range[0] && u.at < h.range[1])) refuse(`${h.hook}: "${n}" is used in the parameters, where it cannot be replaced.`);
+    if (!uses[n].some((u) => u.at >= h.start && u.at < h.end)) refuse(`${h.hook}: "given" names "${n}", which this piece does not use itself.`);
+    if (B[n].constantViolations.length) refuse(`"given" names "${n}", which is given a new value in this file.`);
+  }
   const inHook = (at) => hooks.some((h) => at >= h.start && at < h.end);
   const inParams = (at) => hooks.some((h) => at >= h.range[0] && at < h.range[1]);
   // every top-level piece the hooks need, and what those need
@@ -258,7 +271,10 @@ export function importsFor({ A }, ok, path = (v) => v) {
   return out;
 }
 /** The new function. With an early return it also says when it did NOT stop early: engineReady. */
-export const hookText = (h, marker) => h.inner ? `export function ${h.hook}(${h.params}) {\n  return ${block(h.hook, h.text)};\n}\n` : `export function ${h.hook}(${h.params}) {${block(h.hook, h.text)}\n  return {${marker && h.early ? "\n    engineReady: true,   // it came to its end; anything else it returns is a drawing (or null) and a stop" : ""}\n${wrap(h.declared).replace(/^/gm, "  ")}\n  };\n}\n`;
+/** With "given", a second argument only the new app passes. Without it the hook reads today's own, at the moment it runs. */
+const todayOf = (h) => (h.given ? `const today_${h.hook} = {${h.given.map((n) => ` get ${n}() { return ${n}; }`).join(",")} };\n` : "");
+const paramsOf = (h) => (h.given ? `${h.params.trim() || "_none"}, { ${h.given.map((n) => `${n} = today_${h.hook}.${n}`).join(", ")} } = {}` : h.params);
+export const hookText = (h, marker) => h.inner ? `export function ${h.hook}(${h.params}) {\n  return ${block(h.hook, h.text)};\n}\n` : `${todayOf(h)}export function ${h.hook}(${paramsOf(h)}) {${block(h.hook, h.text)}\n  return {${marker && h.early ? "\n    engineReady: true,   // it came to its end; anything else it returns is a drawing (or null) and a stop" : ""}\n${wrap(h.declared).replace(/^/gm, "  ")}\n  };\n}\n`;
 /** What stays in the component where the piece was. */
 export function callBack(h, where, marker) {
   if (h.inner) return `/*@lifted ${h.hook} (${where})*/${h.call}/*@back*/`;
