@@ -8,7 +8,17 @@ const m = vi.hoisted(() => ({ calls: [], issues: [], adminCalls: 0, detailCalls:
 vi.mock("../nav", () => ({ useNav: () => m.nav }));
 vi.mock("../../firebase", () => ({ functions: { fake: true } }));
 vi.mock("firebase/functions", () => ({ httpsCallable: (f, name, opts) => async (data) => { m.calls.push({ name, opts, data }); return { data: { issues: m.issues } }; } }));
-vi.mock("../../engine/admin", () => ({ useAdminEngine: () => { m.adminCalls += 1; return { addFormBusy: m.adminBusy, saving: false, insightsLog: m.log, receivePrefill: null, setReceivePrefill() {} }; } }));
+// The real outbox start is a spy; the admin stand-in starts it as engine/admin.jsx does (lift-L: the second
+// argument's startProductOutbox, by default the real one, called once on mount).
+vi.mock("../../createProduct/outboxBrowser", () => ({ startProductOutbox: vi.fn() }));
+vi.mock("../../engine/admin", async () => {
+  const { useEffect } = await import("react");
+  const real = (await import("../../createProduct/outboxBrowser")).startProductOutbox;
+  return { useAdminEngine: (args, { startProductOutbox = real } = {}) => {
+    m.adminCalls += 1; useEffect(() => { startProductOutbox(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+    return { addFormBusy: m.adminBusy, saving: false, insightsLog: m.log, receivePrefill: null, setReceivePrefill() {} };
+  } };
+});
 vi.mock("../../engine/productDetail", () => ({ useProductDetailEngine: (args) => { m.detailCalls += 1; m.detailArgs = args; return { product: args.product, recvBusy: false }; } }));
 vi.mock("../../engine/names", () => ({ useNameReviewEngine: () => ({ pending: [] }) }));
 vi.mock("../../components/admin/duplicateGate", () => ({ prefillIsFresh: () => false }));
@@ -48,6 +58,16 @@ describe("AdminHost", () => {
     await act(async () => { r = create(<AdminHost app={app} onExit={() => {}} onHeld={onHeld} />); });
     expect(onHeld).toHaveBeenLastCalledWith(true);
     expect(m.adminCalls).toBeLessThan(6);
+  });
+});
+
+describe("the product outbox", () => {
+  it("opening Products does not start sending this device's unsent products while its write is off", async () => {
+    const { startProductOutbox } = await import("../../createProduct/outboxBrowser");
+    startProductOutbox.mockClear();
+    await act(async () => { r = create(<AdminHost app={app} onExit={() => {}} onHeld={() => {}} />); });
+    expect(m.adminCalls).toBeGreaterThan(0);
+    expect(startProductOutbox).not.toHaveBeenCalled();
   });
 });
 

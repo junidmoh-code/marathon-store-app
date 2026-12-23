@@ -5,6 +5,7 @@
 // the screens. Nothing here reads or writes by itself.
 import React, { useEffect, useState } from "react";
 import { createHost } from "../engine";
+import { writeSwitch } from "../writes";
 import { useNav } from "../nav";
 import { useAdminEngine } from "../../engine/admin";
 import { useProductDetailEngine } from "../../engine/productDetail";
@@ -51,8 +52,14 @@ const saveIssues = createHost(useSaveIssuesRead);
 // engines it draws: a host that read admin.use() while drawing <admin.Host> would draw again on every new
 // value and loop ("Maximum update depth exceeded").
 const useBusy = (busy, onBusy) => { useEffect(() => { onBusy?.(busy); }, [busy, onBusy]); };
+// Today's AdminView starts sending this device's unsent products (startProductOutbox) when it opens. That writes,
+// so here it is off until its same-writes job AND review pass: the same switch and key as the base shell's
+// PhotoQueuePill ("productOutbox"). While off, the engine is given a start that does nothing (lift-L's 2nd argument).
+const PASSED = {};   // "productOutbox": true only with a named passed same-writes job AND review
+const mayWrite = writeSwitch(PASSED);
+const NO_OUTBOX = { startProductOutbox: () => {} };
 const admin = createHost(({ app, onExit, onBusy }) => {
-  const A = useAdminEngine({ products: app.products || NONE, orders: app.orders || NONE, onExit });
+  const A = useAdminEngine({ products: app.products || NONE, orders: app.orders || NONE, onExit }, mayWrite("productOutbox") ? {} : NO_OUTBOX);
   useBusy(!!(A && (A.addFormBusy || A.saving)), onBusy);   // P20's half-typed or saving product
   return A;
 });
