@@ -10,5 +10,5 @@ export default {
   more: {
     "stock.introduce": { title: "Introduce Products", job: "Start stock for products that exist but were never placed.", card: "health", role: "health" },
   },
-  hosts: [{ for: /^stock\.introduce$/, Host: screen(() => import("../hosts/P09-intake.jsx"), "IntroduceHost") }],
+  hosts: [{ for: /^stock\.introduce$/, Host: screen(() => import("../hosts/P09-intake-introduce.jsx"), "IntroduceHost") }],
 };

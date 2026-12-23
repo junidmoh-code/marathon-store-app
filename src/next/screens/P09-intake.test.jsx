@@ -1,9 +1,12 @@
-// @vitest-environment jsdom
-// P09-intake: Introduce Products hands migrateToEngine exactly what today's IntroduceExisting hands it,
-// and only an admin gets the button. Made-up stock; the writer itself is a fake that records.
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+// P09-intake: Introduce Products.
+// (a) the logic copied from the guarded IntroduceExisting.jsx is found there unchanged, word for word;
+// (b) the new screen hands migrateToEngine exactly what today's screen hands it, and only an admin gets the
+//     button. Made-up stock; the writer itself is a fake that records. The browser same-writes job is in
+//     scripts/diag/newapp/writes/P09-intake.mjs.
+import fs from "node:fs";
+import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw as drawIt, fakePage } from "./P09-intake-testkit";
 
 const D = vi.hoisted(() => ({
   products: [{ id: "c1", name: "Tee One", productType: "clothing", sizes: ["S", "M", "L"] }, { id: "c2", name: "Jeans Two", productType: "clothing", sizes: ["30", "32"] }, { id: "s1", name: "Shoe", category: "Footwear", sizes: ["8"] }],
@@ -23,47 +26,66 @@ vi.mock("../../components/stock/introduceExistingCore", async (orig) => ({
 }));
 vi.mock("../nav", () => ({ useNav: () => ({ stacks: {}, tab: "stock", scrollers: new Map(), pop() {} }), useScreen: () => ({ id: "t", canBack: false, active: true }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null }));
-vi.mock("../engine", () => ({ useRoot: () => ({ products: D.products, ...D.perm }), createHost: (f) => ({ Host: () => null, use: () => f() }) }));
+// The host runs inside the screen here: the same hook, given today's products.
+vi.mock("../engine", () => ({ createHost: (f) => ({ Host: () => null, use: () => f({ app: { products: D.products }, onHeld: () => {} }) }) }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("./P09-intake-tested", () => ({ TESTED: { introduce: true } }));   // the switch is on here; its off state has its own test below
+
+fakePage();
 const { default: IntroduceExisting } = await import("../../components/stock/IntroduceExisting.jsx");
 const { IntroduceProducts } = await import("./P09-intake.jsx");
-const tick = () => new Promise((r) => setTimeout(r, 0));
-let root, box;
-beforeEach(() => { box = document.createElement("div"); document.body.appendChild(box); root = createRoot(box); D.calls = []; });
-afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ""; D.perm = { isSuperAdmin: false, permRecord: { stockRole: "admin" } }; });
+let S = null;
+beforeEach(() => { D.calls = []; });
+afterEach(async () => { if (S) await S.done(); S = null; D.perm = { isSuperAdmin: false, permRecord: { stockRole: "admin" } }; });
+const draw = async (el) => { if (S) await S.done(); S = await drawIt(el); return S; };
+const act_ = (p) => S.find((x) => x["data-act"] === p);
 
-const draw = async (el) => { await act(async () => { root.render(el); await tick(); }); };
-const press = async (el) => { await act(async () => { el.click(); await tick(); await tick(); }); };
-const button = (re) => [...document.querySelectorAll("button")].find((b) => re.test(b.textContent));
+describe("the copy from IntroduceExisting.jsx", () => {
+  it("is found unchanged, word for word, in the old file", () => {
+    const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+    const mine = read("../hosts/P09-intake-introduce.jsx"), old = read("../../components/stock/IntroduceExisting.jsx");
+    const m = /\/\*@copy IntroduceExisting\.jsx (\d+)-(\d+)\*\/\n([\s\S]*?)\/\*@end copy\*\//.exec(mine);
+    expect(m).toBeTruthy();
+    const [, from, to, text] = m;
+    expect(text.length).toBeGreaterThan(1000);
+    expect(old.split("\n").slice(Number(from) - 1, Number(to)).join("\n") + "\n").toBe(text);
+  });
+});
 
 describe("Introduce Products", () => {
   it("applies with the same list and the same options as today", async () => {
     await draw(<IntroduceExisting products={D.products} />);
-    await press(button(/^Introduce 1 products to the engine$/));
-    await draw(null); await draw(<IntroduceProducts />);
-    await press(document.querySelector("[data-act=introduce]"));
+    await S.tap(S.button(/^Introduce 1 products to the engine$/));
+    await draw(<IntroduceProducts />);
+    await S.tap(act_("introduce"));
     expect(D.calls).toHaveLength(2);
     const [[oldItems, oldOpts], [newItems, newOpts]] = D.calls;
     expect(newItems).toEqual(oldItems);
     expect(oldItems.map((i) => [i.pid, i.migratable])).toEqual([["c1", true], ["c2", false]]);
     const plain = ({ onProgress, ...o }) => ({ ...o, onProgress: typeof onProgress });
     expect(plain(newOpts)).toEqual(plain(oldOpts));
-    expect(document.body.textContent).toContain("1 of 1 products introduced");
+    expect(S.text()).toContain("1 of 1 products introduced");
+  });
+  it("shows the same preview numbers as today", async () => {
+    await draw(<IntroduceExisting products={D.products} />);
+    const old = S.text();
+    await draw(<IntroduceProducts />);
+    const now = S.text();
+    for (const bit of ["S1 M2 L2 XL1 XXL1 XXXL1", "50 requests per hourly scan"]) { expect(old).toContain(bit); expect(now).toContain(bit); }
   });
   it("shows no button to someone who is not an admin, as today", async () => {
     D.perm = { isSuperAdmin: false, permRecord: { stockRole: "warehouse" } };
     await draw(<IntroduceExisting products={D.products} />);
-    expect(button(/^Introduce /)).toBeUndefined();
-    await draw(null); await draw(<IntroduceProducts />);
-    expect(document.querySelector("[data-act=introduce]")).toBeNull();
-    expect(document.body.textContent).toContain("Admin only");
+    expect(S.button(/^Introduce /)).toBeNull();
+    await draw(<IntroduceProducts />);
+    expect(act_("introduce")).toBeNull();
+    expect(S.text()).toContain("Admin only");
   });
   it("waits while the targets have not answered", async () => {
     const keep = D.targets; D.targets = null;
     await draw(<IntroduceProducts />);
-    expect(document.querySelector("[role=status]")).toBeTruthy();
-    expect(document.querySelector("[data-act=introduce]")).toBeNull();
+    expect(S.find((p) => p.role === "status")).toBeTruthy();
+    expect(act_("introduce")).toBeNull();
     D.targets = keep;
   });
 });
