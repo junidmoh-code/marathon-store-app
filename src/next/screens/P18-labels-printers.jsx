@@ -38,6 +38,23 @@ export function PrinterStatusRows() {
   );
 }
 
+/** Today's PrinterStatus strip as one block of text, for a Group footer or under a list (P14's label screen:
+ *  old LabelPrintView line 286 shows <PrinterStatus /> when transport === "xprinter"). Same engine as the rows. */
+export function PrinterStatusLine() {
+  const P = usePrinterStatusEngine({});
+  const n = P.lines.length, tail = `${P.sub}${P.printedNote}`.replace(/^ · /, "");
+  return (
+    <span style={{ display: "grid", gap: 2, justifyItems: "start" }} data-testid="printer-status-line">
+      <span><span className={`nx-dot ${TONE[P.s.state] || "nx-l2"}`}>{P.head}</span>{tail ? <span className="nx-l2">{` ${tail}`}</span> : null}</span>
+      {n > 0 && <button type="button" className="nx-btn nx-btn--plain" style={{ minHeight: 44, padding: 0 }} aria-expanded={P.open} onClick={() => P.setOpen((o) => !o)}>{`${P.open ? "Hide" : "Show"} ${n} USB Attempt${n === 1 ? "" : "s"}`}</button>}
+      {P.open && n > 0 && <pre className="nx-t-fn" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word", fontFamily: "ui-monospace, monospace" }}>{P.lines.join("\n")}</pre>}
+      {P.open && n > 0 && <button type="button" className="nx-btn nx-btn--plain" style={{ minHeight: 44, padding: 0 }} onClick={P.copy}>{P.copied ? "Copied" : "Copy Details"}</button>}
+      {P.noneAllowed && <button type="button" className="nx-btn nx-btn--plain" style={{ minHeight: 44, padding: 0 }} onClick={() => chooseUsbPrinter()}>Choose USB Printer…</button>}
+      {P.noneAllowed && <button type="button" className="nx-btn nx-btn--plain" style={{ minHeight: 44, padding: 0 }} onClick={() => chooseUsbPrinter({ showAll: true })}>Not Listed? Show Every USB Device</button>}
+    </span>
+  );
+}
+
 /** "Printers" in the menu of Barcodes and Price Labels (same card, so the same people). setTransportState: the screen's own
  *  engine state; coming back from Printers it shows the printer this device now keeps, as today's screens read it on opening. */
 export function PrintersMenu({ setTransportState }) {
