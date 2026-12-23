@@ -87,7 +87,7 @@ function EnginePolicyList() {
               title={<span style={{ display: "flex", gap: 12, alignItems: "center" }}><Photo src={c.imageUrl} size={44} icon="tag" radius={10} />
                 <span style={{ display: "grid", gap: 4, minWidth: 0 }}>
                   <span className="nx-clip">{c.underGroup ? `${c.label}` : c.label}</span>
-                  <span className="nx-t-fn nx-l2">{`${c.underGroup ? `In ${allLabel(E, c.underGroup)} · ` : ""}${plural(c.products, "product")} · ${c.units} on hand`}</span>
+                  <span className="nx-t-fn nx-l2">{`${c.underGroup ? `In ${allLabel(E, c.underGroup)} · ` : ""}${c.products == null ? "—" : plural(c.products, "product")} · ${c.units ?? "—"} on hand`}</span>
                   <Tags items={chipTags(c)} />
                 </span></span>} />
           ))}
@@ -292,8 +292,8 @@ function CategoryDetail({ E, c }) {
         {c.isGroup && <MemberList g={c} E={E} />}
 
         <Group>
-          <Row title="On Hand" value={String(c.units)} />
-          <Row title="Products" value={String(c.products)} />
+          <Row title="On Hand" value={String(c.units ?? "—")} />
+          <Row title="Products" value={String(c.products ?? "—")} />
           <Row title="Locations" value={String(carriedCount(c))} />
           <Row title="Old Rows" data-act="old-rows" value={String(c.ownRowCells || 0)} chevron={c.ownRowCells > 0} onClick={c.ownRowCells > 0 ? () => E.openRows(c.key, null) : undefined} />
         </Group>
@@ -378,7 +378,7 @@ function MemberList({ g, E }) {
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add a Category" detent="large">
         <Group footer="Categories that share no size with this group's run are listed last.">
           {sorted.map((c) => (
-            <Row key={c.key} title={c.label} value={String(c.products)} sub={overlaps(c) ? undefined : "Different sizes"} button disabled={!!busy || !on}
+            <Row key={c.key} title={c.label} value={String(c.products ?? "—")} sub={overlaps(c) ? undefined : "Different sizes"} button disabled={!!busy || !on}
               onClick={() => { setAdding(false); E.addMember(c.key); }} />
           ))}
         </Group>
