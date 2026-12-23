@@ -99,7 +99,7 @@ function ProductActions({ product, products, onClose }) {
   const on = mayWrite(toggleJob) && mayWrite("product-zero"); // the note under the buttons
   return (
     <>
-      <Group header="Stock" footer={held && totalHeld > 0 ? "Stock does not block deactivation. Zeroing these cells is a separate action." : null}>
+      <Group header={held && totalHeld > 0 ? `Still Holds ${plural(totalHeld, "Unit")}` : "Stock"} footer={held && totalHeld > 0 ? "Stock does not block deactivation. Zeroing these cells is a separate action." : null}>
         {held === null ? <Row title="Checking what it holds…" />
           : totalHeld === 0 ? <Row title="Holds no stock anywhere." />
           : held.map((r) => <Row key={r.loc} title={labelFor(r.loc, registry)} value={String(r.qty)}
