@@ -11,12 +11,14 @@ const plant = (p, groups) => p.evaluate((groups) => {
 }, groups);
 const pairsOf = (p, n) => p.evaluate((n) => { const ids = Object.keys(window.__qa.get("products") || {}).sort(); return Array.from({ length: n }, (_, i) => [ids[i * 2], ids[i * 2 + 1]]); }, n);
 const O = { open: async (p) => { await p.say("Review duplicates →"); await p.wait(800); }, merge: async (p) => { await p.say("MERGE — one product remains"); await p.say("Done"); } };
-/** A device last in Hub Count opens on Hub Clean-up by itself; if not, it is reached through Duplicates (the Stock home has no row for it yet). */
-const cleanup = async (p) => { if (await p.at("Hub Clean-up")) return; await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.tap("[data-to='stock.cleanup']"); };
+/** A device last in Hub Count opens on Hub Clean-up by itself; if not, by its row on the Stock home. */
+const cleanup = async (p) => { if (await p.at("Hub Clean-up")) return; await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.cleanup']"); };
 const N = {
-  open: async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.type('input[placeholder="Search stock and jobs"]', "Possible Dup"); await p.tap("[data-to='stock.duplicates.review']"); await p.wait(800); },
+  open: async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates.review']"); await p.wait(800); },
   merge: async (p) => { await p.tap("[data-act=merge]"); await p.say("Done"); },
 };
+/** Both apps show a photo here only from products/<id>/photo, which the made-up shoes have empty. */
+const photos = (p) => p.evaluate((ids) => ids.forEach((id) => window.__qa.set(`products/${id}/photo`, "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80'><rect width='80' height='80' fill='gray'/></svg>")), [WHITE, GUM]);
 const PAIR = [[WHITE, GUM]], THREE = [[WHITE, GUM, SAIL]];
 const groupsLeft = async (p, want) => { const n = await p.evaluate(() => { const b = [...document.querySelectorAll("button")].find((e) => /^show more/i.test(e.textContent.trim())); return b ? 1 : 0; }); if (n !== want) throw new Error(want ? "no Show More on the list" : "Show More is still there"); };
 
@@ -32,7 +34,7 @@ const sayUnder = async (p, words) => {
     return h ? all.find((e) => e.tagName === "BUTTON" && !h.contains(e) && (h.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING))?.textContent.trim() : null; }, words);
   if (!t) throw new Error(`nothing under "${words}"`); await p.say(t); };
 const H = {
-  open: async (p, tab) => { await p.say("Hub count & displays"); await sayUnder(p, "Choose hub"); await p.wait(1200); if (tab) { await p.say(tab); await p.wait(1500); } },
+  open: async (p, tab) => { await p.say("Hub count & displays"); await p.sees("Choose hub"); await sayUnder(p, "Choose hub"); await p.wait(1200); if (tab) { await p.say(tab); await p.wait(1500); } },
   find: async (p, name, tab) => { await p.type(tab === "Count" ? 'input[placeholder="…or search by name"]' : 'input[placeholder="Search the catalogue by name…"]', name); await p.say(name); await p.wait(800); },
   size: async (p) => { await sayUnder(p, "WHICH SIZE ARE YOU COUNTING?"); await p.sees("Expect on this shelf"); },
 };
@@ -53,7 +55,7 @@ export const jobs = [
     new: async (p) => { await plant(p, PAIR); await N.open(p); await p.tap("[data-act=merge]"); await p.tap("[data-act=choose-another]"); await p.type('input[placeholder="Or search by name"]', OTHER); await p.tap("[data-act=target]"); await N.merge(p); } },
   { ...base, name: "possible duplicates: merge, Choose Another, by a typed style number",
     old: async (p) => { await plant(p, PAIR); const code = await codeOf(p); await O.open(p); await p.say("MERGE"); await p.say("Choose another"); await p.type('input[placeholder="…or type the style number, e.g. CT8527-016"]', code); await p.say("Set"); await p.wait(1200); await p.say(OTHER); await O.merge(p); },
-    new: async (p) => { await plant(p, PAIR); const code = await codeOf(p); await N.open(p); await p.tap("[data-act=merge]"); await p.tap("[data-act=choose-another]"); await p.type('input[placeholder="…or type the style number, e.g. CT8527-016"]', code); await p.say("Set"); await p.wait(1200); await p.tap("[data-act=pick]"); await N.merge(p); } },
+    new: async (p) => { await plant(p, PAIR); const code = await codeOf(p); await N.open(p); await p.tap("[data-act=merge]"); await p.tap("[data-act=choose-another]"); await p.type('input[placeholder="…or type the style number, e.g. CT8527-016"]', code); await p.say("Set"); await p.wait(1200); await p.tap(`[data-act=pick][aria-label$=": ${OTHER}"]`); await N.merge(p); } },
   { ...list, name: "duplicate records: two of one name, keep the one it suggests, merge",
     old: async (p) => { await twin(p); await p.say("Open merge"); await O.merge(p); },
     new: async (p) => { await twin(p); await newList(p); await p.tap("[data-act=open-merge]"); await N.merge(p); } },
@@ -62,8 +64,8 @@ export const jobs = [
     old: async (p) => { await plant(p, await pairsOf(p, 12)); await O.open(p); await groupsLeft(p, 1); await p.say("Show more"); await p.wait(500); await groupsLeft(p, 0); },
     new: async (p) => { await plant(p, await pairsOf(p, 12)); await N.open(p); await groupsLeft(p, 1); await p.say("Show More"); await p.wait(500); await groupsLeft(p, 0); } },
   { ...base, quiet: true, name: "possible duplicates: the photo larger, then Not the Same and Cancel",
-    old: async (p) => { await plant(p, PAIR); await O.open(p); await p.tap("[data-testid=dup-col] img"); await p.tap('div[style*="z-index: 9999"]'); await p.say("NOT THE SAME"); await p.say("Cancel"); await p.wait(500); },
-    new: async (p) => { await plant(p, PAIR); await N.open(p); await p.tap('[aria-label="Show the photo larger"]'); await p.tap(".nx-cover .nx-back"); await p.tap("[data-act=not-same]"); await p.say("Cancel"); await p.wait(500); } },
+    old: async (p) => { await photos(p); await plant(p, PAIR); await O.open(p); await p.tap("[data-testid=dup-col] img"); await p.tap('div[style*="z-index: 9999"]'); await p.say("NOT THE SAME"); await p.say("Cancel"); await p.wait(500); },
+    new: async (p) => { await photos(p); await plant(p, PAIR); await N.open(p); await p.tap('[aria-label="Show the photo larger"]'); await p.tap(".nx-cover .nx-back"); await p.tap("[data-act=not-same]"); await p.say("Cancel"); await p.wait(500); } },
 
   { ...base, name: "hub clean-up: count a size, the shelf matches",
     old: async (p) => { await counted(H)(p); await p.say("✓ SHELF MATCHES"); await p.wait(1500); },
