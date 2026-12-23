@@ -18,6 +18,18 @@ const oldCand = async (p) => { await p.say("BF Candidates"); await p.wait(600); 
 const newCand = async (p) => { await open(p, "products.bf.candidates"); await p.wait(600); };
 
 export const jobs = [
+  // ── Opening alone (keys bf.open, bfc.open): both cards save things just by opening (the saved selection, Find-box
+  // work, landed photos, the photo queue's clean-up). Open, look, leave: the same writes in both apps.
+  { ...owner, name: "black friday: open the card and wait (bf.open)",
+    old: async (p) => { await p.say("Black Friday"); await p.wait(3000); },
+    new: async (p) => { await open(p, "products.bf"); await p.wait(3000); } },
+  { ...owner, name: "bf candidates: open the card and wait (bfc.open)",
+    old: async (p) => { await p.say("BF Candidates"); await p.wait(3000); },
+    new: async (p) => { await open(p, "products.bf.candidates"); await p.wait(3000); } },
+  { ...owner, name: "black friday: Select, tick one, Done (bf.select: the selection is saved)",
+    old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await p.tap("[data-testid^=row-]", 0); await p.wait(6000); await p.tap("[data-testid=select-toggle]"); await p.wait(1200); },
+    new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await p.tap("[data-testid^=sel-]", 0); await p.wait(6000); await p.tap("[data-testid=select-toggle]"); await p.wait(1200); } },
+
   // ── Black Friday ──
   { ...owner, name: "black friday: approve the first product to review",
     old: async (p) => { await oldBf(p); await p.tap(rowBtn("approve"), 0); await p.wait(1200); },
