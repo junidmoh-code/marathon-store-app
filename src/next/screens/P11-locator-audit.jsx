@@ -10,6 +10,7 @@ import { markHubRowFixed, markRotationRowFixed } from "../../components/stock/st
 import { locationLabel } from "../../config/stockAudit";
 import { formatSize } from "../../utils/sizeLabel";
 import { useAudit } from "../hosts/P11-locator.jsx";
+import { writeSwitch } from "../writes";
 import { Icon, Page, Segmented, SkeletonRows, State } from "../kit";
 import { ProductPic, useGlide } from "./shared";
 
@@ -17,10 +18,12 @@ import { ProductPic, useGlide } from "./shared";
 const ANSWER = { out_of_stock: "Sold out", coming_tomorrow: "Tomorrow" };
 const hubDetail = (r) => [`${ANSWER[r.r] || r.r} · ${formatSize(r.s)}`, `${locationLabel(r.w)} says ${r.q}`, ...(r.c > 1 ? [`${r.c} customers`] : [])].join(" · ");
 const rotationDetail = (r) => { const sizes = (r.z || []).map((z) => `${formatSize(z.s)} ${z.q}`).join(", "); return r.slow ? `${sizes} · slow` : sizes; };
-// BUTTONS THAT WRITE (Junid, 22:55): "Fixed" stays switched off, with "Not tested yet" beside it, until its
-// same-writes test and its review have passed. It is on only in the made-up test build (whose fake database
-// sets window.__qa), so writes.mjs can prove its writes. Turn this into `true` after the review.
-const writesOn = () => typeof window !== "undefined" && !!window.__qa;
+// THE ONE WRITE SWITCH (src/next/writes.js): each "Fixed" stays off, with "Not tested yet" beside it, until
+// its same-writes test and its review have passed. One key per write job:
+//   fixedHub       markHubRowFixed       (writes/P11-locator.mjs "audit: out of stock line fixed, ...")
+//   fixedRotation  markRotationRowFixed  (writes/P11-locator.mjs "audit: audit line fixed, ...")
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
 const RedLine = ({ text, testid }) => <div className="nx-note" role="alert" data-testid={testid}><Icon name="warning" size={20} className="nx-red" /><div className="nx-t-sub nx-red" style={{ flex: 1, minWidth: 0 }}>{text}</div></div>;
 
 export function StockAudit() {
@@ -45,14 +48,14 @@ export function StockAudit() {
     : data.rotation?.walked ? "Batch Done" : data.rotation?.rows?.length ? "All Checked" : "Nothing to Check"}
     text={!onHubs && data.rotation?.walked ? `${data.rotation.walked} checked.` : undefined} />;
   else body = <div ref={box} role="list">{rows.map((r) => {
-    const key = onHubs ? r.k : r.p;
+    const key = onHubs ? r.k : r.p, job = onHubs ? "fixedHub" : "fixedRotation", on = mayWrite(job);
     return (
       <div key={key} role="listitem" className="nx-item" data-glide={key} data-row={key} style={{ "--nx-ph": "56px", minHeight: 72 }}>
         <ProductPic product={{ id: r.p, photoUrl: A.photoById.get(r.p) }} size={56} />
         <span className="nx-row__t"><span className="nx-clip">{r.n}</span><span className="nx-t-fn nx-l2 nx-clip2">{onHubs ? hubDetail(r) : rotationDetail(r)}</span></span>
-        {!writesOn() && <span className="nx-t-c1 nx-l3" data-testid="not-tested">Not tested yet</span>}
-        <button type="button" className="nx-cap nx-cap--tint" data-act="fixed" disabled={!writesOn() || busy === key || !resultsKnown}
-          onClick={() => A.act(key, () => (onHubs ? markHubRowFixed({ hub, row: r }) : markRotationRowFixed({ store, row: r })))}>Fixed</button>
+        {!on && <span className="nx-t-c1 nx-l3" data-testid="not-tested">Not tested yet</span>}
+        <button type="button" className="nx-cap nx-cap--tint" data-act="fixed" disabled={!on || busy === key || !resultsKnown}
+          onClick={() => { if (!mayWrite(job)) return; A.act(key, () => (onHubs ? markHubRowFixed({ hub, row: r }) : markRotationRowFixed({ store, row: r }))); }}>Fixed</button>
       </div>
     );
   })}</div>;
