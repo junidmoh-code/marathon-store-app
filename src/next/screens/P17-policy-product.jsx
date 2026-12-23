@@ -18,7 +18,7 @@ import { isDeactivated, deactivationLine } from "../../utils/deactivation";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
-import { Alert, Group, Menu, Page, Row, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
+import { Alert, Group, Page, Row, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
 import { NOT_TESTED, viewerOf, writesOn } from "../packages/P17-policy.js";
@@ -39,8 +39,7 @@ export function ProductStock({ productId }) {
   const viewer = viewerOf(app), policy = enginePolicyVisibleForViewer(viewer), off = isDeactivated(product);
   return (
     <>
-      <Page title={product.name} large={false}
-        trail={canRetire ? <Menu label="Product actions" items={[{ text: "Deactivate, Merge or Zero…", icon: "tools", onClick: () => setActions(true) }]} /> : null}>
+      <Page title={product.name} large={false}>
         <div style={{ display: "flex", gap: 14, alignItems: "center", padding: "12px var(--m-side) 16px" }}>
           <ProductPic product={product} size={76} />
           <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
