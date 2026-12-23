@@ -20,6 +20,7 @@ import { newArrivalsApi } from "../../components/newArrivals/newArrivalsApi";
 import { useNewArrivalsEngine, PAUSE_SWITCHES } from "../../components/newArrivals/NewArrivalsScreen.engine.jsx";
 import { STAGE_SHORT } from "../../../functions/lib/photo-stages.mjs";
 import { hasBoxTools } from "../../../functions/lib/box-kinds.mjs";
+import { StageSheet } from "./P22-photos.jsx";
 import {
   TABS, GROUPS, REJECT_CHIPS, priceText, sizesText, statusLine, destinationLines, actionsFor, whenText, shopifyNameLine, needsStockPrice, PRICE_TABS,
   priceField, changedPrices, generationsOf, costText, totalCostText, spentText, canPick, currentGenId, stockText, isGroupTab, groupLabel, genCode,
@@ -122,7 +123,7 @@ function Arrivals({ api: raw, initialTab, storage }) {
       </Page>
       <Viewer v={viewer} onClose={() => setViewer(null)} />
       <ToastView t={toast} onClose={() => (undo ? E.setUndo(null) : E.setToasts([]))} />
-      {lookSheet}
+      <StageSheet req={lookSheet} />
     </>
   );
 }
