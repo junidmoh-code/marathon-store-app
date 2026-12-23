@@ -28,7 +28,7 @@ import AuthGate from "../../../src/components/AuthGate";
 import { auth } from "../../../src/firebase";
 import { useAppEngine } from "../../../src/engine/root";
 import { useHomeEngine } from "../../../src/engine/home";
-import { accessFor } from "../../../src/next/access";
+import { accessFor, useHoldAccess } from "../../../src/next/access";
 import { SCREENS } from "../../../src/next/registry";
 import StockView from "../../../src/components/stock/StockView";
 
@@ -38,7 +38,8 @@ function Probe({ withStock }) {
   const app = useAppEngine(); const pressed = React.useRef(null);
   const home = useHomeEngine({ onSelect: (r) => { pressed.current = r; }, orders: app.orders, returnsLog: app.returnsLog, products: app.products, hasPermission: app.hasPermission,
     canAccessStock: app.canAccessStock, isSuperAdmin: app.isSuperAdmin, push: app.push, mute: app.mute });
-  now = { app, home, pressed, access: accessFor(app) };
+  const stockHoldAllowed = useHoldAccess(app);   // as the new frame does
+  now = { app, home, pressed, access: accessFor({ ...app, stockHoldAllowed }) };
   return <>
     <old-card id="hub_count">{home.hubCountCard}</old-card>
     <old-card id="stock_hold">{home.stockHoldCard}</old-card>
@@ -73,6 +74,8 @@ async function look(p, withStock) {
   return out;
 }
 
+// Not a card of today's home but part of one: whoever has it must have that card. Who has the tab itself is the last test below.
+const PART_OF = { stock_admin: "stock" };
 const PEOPLE = people([...new Set(Object.values(SCREENS).map((x) => x.card).filter(Boolean))]);
 describe("the new app opens exactly the cards today's home shows", () => {
   const all = {}; const more = {}, fewer = {};
@@ -81,7 +84,7 @@ describe("the new app opens exactly the cards today's home shows", () => {
     vi.spyOn(console, "error").mockImplementation(() => {}); vi.spyOn(console, "warn").mockImplementation(() => {});
     for (const p of PEOPLE) {
       const r = all[p.name] = await look(p, false); const opens = (k) => r.old.has(k) && !r.refused.includes(k);
-      for (const k of new Set([...r.old, ...r.cards])) { if (r.cards.has(k) && !opens(k)) add(more, k, p.name); if (!r.cards.has(k) && opens(k)) add(fewer, k, p.name); }
+      for (const k of new Set([...r.old, ...r.cards])) { if (r.cards.has(k) && !opens(PART_OF[k] || k)) add(more, k, p.name); if (!r.cards.has(k) && opens(k)) add(fewer, k, p.name); }
       for (const [key, x] of Object.entries(SCREENS)) if (x.card && r.canOpen(key) !== r.cards.has(x.card)) add(more, `screen ${key} disagrees with its card`, p.name);
     }
     if (process.env.ACCESS_SHOW) for (const [n, r] of Object.entries(all)) process.stdout.write(`${n}\t${[...r.old].join(" ")}\tREFUSED ${r.refused.join(" ")}\tAREAS ${r.areas.join(" ")}\n`);
@@ -109,7 +112,7 @@ describe("a screen that is one tab of the old Stock screen", () => {
   const TAB = { "stock.transfer": "Transfer", "stock.transit": "In Transit", "stock.setqty": "Set Qty", "stock.movements": "History", "stock.excess": "Move Excess" };
   it("is open to exactly the people who have that tab", async () => {
     const wrong = [];
-    for (const p of people([]).filter((x) => /^(owner|preset admin|preset warehouse|only stock_management|only stock role (admin|warehouse)|everything)$/.test(x.name))) {
+    for (const p of people(["stock"]).filter((x) => /^(owner|owner with no record|everything, hides (hub_sneaker_count|customers_db)|preset admin|preset warehouse|only stock_management|only stock role (admin|warehouse)|everything)$/.test(x.name))) {
       const r = await look(p, true); expect(r.tabs.some((t) => t.includes("Transfer"))).toBe(true);
       for (const [key, name] of Object.entries(TAB)) { const had = r.tabs.some((t) => t.trim() === name); if (had !== r.canOpen(key)) wrong.push(`${key}: ${p.name} ${had ? "has the tab but not the screen" : "is given the screen but has no such tab"}`); }
     }
