@@ -10,19 +10,22 @@ import { useNav } from "../nav";
 
 /** The parcels today's banner counts. It is not shown at the hub without layby (hubC has the queue alone). */
 export const missingParcels = (H) => (H && H.selectedHub !== "hubC" ? (H.laybys || []).filter((l) => storageHubOf(l) === H.selectedHub && isLaybyException(l, H.nowTick)) : []);
-export const missingText = (n) => (n ? `${n} parcel${n > 1 ? "s" : ""} missing in transit, find ${n > 1 ? "them" : "it"} today` : "No parcels missing");
+/** An empty list also means "still loading" or "refused" (useLayby gives [] for all three). Only once a parcel of any
+ *  hub or state has come do we know the answer, so only then may the words say that none is missing. */
+export const answered = (H) => !!H?.laybys?.length;
+export const missingText = (n, known) => (!known ? "Missing parcels show here" : n ? `${n} parcel${n > 1 ? "s" : ""} missing in transit, find ${n > 1 ? "them" : "it"} today` : "No parcels missing");
 
 export function MissingParcels({ H }) {
-  const nav = useNav(), [open, setOpen] = useState(false); const list = missingParcels(H), n = list.length;
+  const nav = useNav(), [open, setOpen] = useState(false); const list = missingParcels(H), n = list.length, known = answered(H);
   if (H.selectedHub === "hubC") return null;
   // Where the Layby screen is drawn it has this list as its second half; until then the list opens here.
   // (Asked for on the tap: the list of screens itself imports this file.)
   const go = async () => { const { SCREEN_COMPONENTS } = await import("./index"); if (SCREEN_COMPONENTS["orders.layby"]) { H.setLaybySub("exceptions"); nav.push("orders.layby"); } else setOpen(true); };
   return (
     <>
-      <Group inset={58}><Row icon={n ? "warning" : "check"} data-testid="missing-parcels" data-act="missing" chevron={n > 0} onClick={n ? go : undefined}
+      <Group inset={58}><Row icon={n ? "warning" : known ? "check" : "parcel"} data-testid="missing-parcels" data-act="missing" chevron={n > 0} onClick={n ? go : undefined}
         title={n ? <span className="nx-red" style={{ fontWeight: 600 }}>{n} Layby Parcel{n > 1 ? "s" : ""} Missing</span> : <span className="nx-l2">Layby Parcels</span>}
-        sub={n ? `Not scanned in. Find ${n > 1 ? "them" : "it"} today.` /* one line, as tall as "None missing" */ : "None missing in transit"} /></Group>
+        sub={n ? `Not scanned in. Find ${n > 1 ? "them" : "it"} today.` /* one line, as tall as "None missing" */ : known ? "None missing in transit" : missingText(0, false)} /></Group>
       <Sheet open={open} onClose={() => setOpen(false)} title="Missing Parcels"><MissingList list={list} now={H.nowTick} /></Sheet>
     </>
   );

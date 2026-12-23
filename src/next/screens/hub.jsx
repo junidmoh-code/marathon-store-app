@@ -25,7 +25,7 @@ import { useHub, useRoot } from "../engine";
 import { Alert, Button, DayHeader, Group, Icon, Menu, Page, Row, Segmented, Sheet, SkeletonRows, State, ToastView, cx } from "../kit";
 import { screen } from "../lazy";
 import { useNav, useScreen } from "../nav";
-import { MissingParcels, missingParcels, missingText } from "./lead-frame-layby";
+import { MissingParcels, answered, missingParcels, missingText } from "./lead-frame-layby";
 import { EmptyList } from "./lead-frame-notes";
 import { Avatar, OrderPic, Photos, clock, useGlide, useGrow } from "./shared";
 import { writeSwitch } from "../writes";
@@ -67,7 +67,7 @@ export function HubLists({ here }) {
   const rows = H.tabDefs.filter(([k]) => k !== here && HUB_LISTS[k]);
   if (!rows.length) return null;
   return <Group inset={58}>{rows.map(([k, , badge]) => <Row key={k} icon={HUB_LISTS[k][1]} title={k === "queue" ? "Order Queue" : { clothing: "Clothing Refills", refills: "Display Refills", layby: "Layby", marathon: "Marathon Pulls", concrete: "Concrete Requests" }[k]} chevron
-    sub={k === "layby" ? <span className={late ? "nx-red" : undefined}>{missingText(late)}</span> : null} value={badge || (k === "queue" && H.incomingCount) || null} onClick={() => nav.replace(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>;
+    sub={k === "layby" ? <span className={late ? "nx-red" : undefined}>{missingText(late, answered(H))}</span> : null} value={badge || (k === "queue" && H.incomingCount) || null} onClick={() => nav.replace(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>;
 }
 
 export function HubHome() {

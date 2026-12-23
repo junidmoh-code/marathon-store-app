@@ -13,7 +13,7 @@ import { SCREENS } from "../registry";
 import { SignOutRow } from "./settings";
 import { useFind } from "./find";
 import { InstallNotes } from "./lead-frame-notes";
-import { AdjustRow, ShipmentRow, SyncLine } from "./lead-frame-stock";
+import { AdjustRow, ShipmentCount, ShipmentRow, SyncLine } from "./lead-frame-stock";
 import { Avatar, ProductPic, clock, initials, personName } from "./shared";
 import { CART_FIRST, useLeave } from "./lead-exits";
 
@@ -55,7 +55,7 @@ export function OrdersHome() {
       })}</Group>)}
       <Rows header="Customers" rows={[["orders.track", "search"], ["orders.online", "globe"]]} />
       <Rows header="Screens" rows={[["orders.tv", "screen"]]} />
-      <Rows rows={[["orders.settings", "gear"]]} />
+      {app?.drawn?.("orders.settings") && <Rows rows={[["orders.settings", "gear"]]} />}
     </Page>
   );
 }
@@ -64,7 +64,7 @@ function useRecent(products) { return useMemo(() => { try { const ids = JSON.par
 const Pics = ({ title, list, onOpen }) => (list.length ? <section style={{ marginBottom: 24 }}><div className="nx-group__h nx-t-fn" style={{ paddingLeft: 32 }}>{title}</div><Shelf items={list.map((p) => ({ key: p.id, label: p.name, node: <ProductPic product={p} size={64} />, onClick: () => onOpen(p) }))} /></section> : null);
 export function StockHome() {
   const app = useRoot(), find = useFind("stock"), recent = useRecent(app?.products);
-  return <Page title="Stock" trail={<Avatar />} under={find.field}>{find.sheets}{find.results || <><Pics title="Looked Up on This Device" list={recent} onOpen={find.openProduct} /><StockJobs /></>}</Page>;
+  return <ShipmentCount><Page title="Stock" trail={<Avatar />} under={find.field}>{find.sheets}{find.results || <><Pics title="Looked Up on This Device" list={recent} onOpen={find.openProduct} /><StockJobs /></>}</Page></ShipmentCount>;
 }
 export function ProductsHome() {
   const app = useRoot(), find = useFind("products"); const all = app?.products;
@@ -76,7 +76,7 @@ const StockJobs = () => (
     <Rows header="Find" rows={[["stock.locator", "search"], ["stock.totals", "sum"], ["stock.movements", "clock"]]} />
     <Rows header="Send" rows={[["stock.restock", "restock"], ["stock.restock.history", "clock"], ["stock.transfer", "swap"], ["stock.transit", "truck"], ["stock.excess", "parcel"]]} />
     <Rows header="Receive" rows={[["stock.shipment", "truck", null, ShipmentRow]]} />
-    <Rows header="Count" rows={[["stock.count", "count"], ["stock.count.session", "count"], ["stock.count.review", "check"], ["stock.audit", "check"], ["stock.setqty", "plus"], ["stock.count.session", "swap", "Adjust", AdjustRow],["stock.displays", "shoe"], ["stock.displays.records", "shoe"], ["stock.duplicates", "photos"]]} />
+    <Rows header="Count" rows={[["stock.count", "count"], ["stock.count.session", "count"], ["stock.count.review", "check"], ["stock.audit", "check"], ["stock.setqty", "plus"], ["stock.count.session", "swap", "Adjust", AdjustRow], ["stock.displays", "shoe"], ["stock.displays.records", "shoe"], ["stock.duplicates", "photos"]]} />
     <Rows header="Labels" rows={[["stock.barcodes", "barcode"], ["stock.labels", "tag"]]} />
     <Rows header="Watch" rows={[["stock.health", "pulse"], ["stock.missing", "question"], ["stock.attention", "warning"]]} />
     <Rows rows={[["stock.settings", "gear"]]} />

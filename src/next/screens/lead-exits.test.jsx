@@ -3,22 +3,22 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ shop: null, old: null, subs: new Set() }));
+const h = vi.hoisted(() => ({ shop: null, old: null, subs: new Set(), app: { access: { canOpen: () => false, cards: new Set() }, permRecord: {} } }));
 vi.mock("../engine", async () => {
   const { useSyncExternalStore } = await import("react");
-  const app = { access: { canOpen: () => false, cards: new Set() }, permRecord: {} };
-  return { useRoot: () => app, useHome: () => null, useShop: () => useSyncExternalStore((f) => { h.subs.add(f); return () => h.subs.delete(f); }, () => h.shop), shopNow: () => h.shop };
+  return { useRoot: () => h.app, useHome: () => null, useShop: () => useSyncExternalStore((f) => { h.subs.add(f); return () => h.subs.delete(f); }, () => h.shop), shopNow: () => h.shop };
 });
 vi.mock("../nav", () => ({ useNav: () => ({ push() {}, pop() {} }), useScreen: () => ({ id: "1", active: true, canBack: true }) }));
 vi.mock("../kit", async (real) => ({ ...(await real()), Page: ({ children }) => <main>{children}</main> }));
 vi.mock("../registry", async (real) => ({ ...(await real()), openOldApp: (...a) => h.old(...a) }));
 vi.mock("./settings", () => ({ SignOutRow: () => null }));
+vi.mock("./lead-frame-notes", () => ({ InstallNotes: () => null }));
 vi.mock("./find", () => ({ useFind: () => ({}) }));
 vi.mock("./shared", () => ({ Avatar: () => null, ProductPic: () => null, clock: () => "", initials: () => "T", personName: () => "Test" }));
 vi.mock("../../utils/useMySections", () => ({ useMySections: () => ({ canSee: () => true, registry: {} }) }));
 vi.mock("../../utils/sectionRouting", () => ({ orderIsAtHub: () => false, warehouseHubGroups: () => [] }));
 
-import { YouHome } from "./homes";
+import { OrdersHome, YouHome } from "./homes";
 import { NotBuilt } from "./notbuilt";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -47,4 +47,9 @@ describe.each([
     draw(el()); shop({ cart: [{}], submitting: false }); expect(out().props.disabled).toBe(true); act(() => out().props.onClick()); expect(h.old).not.toHaveBeenCalled();
     shop({ cart: [], submitting: false }); expect(out().props.disabled).toBeFalsy(); expect(text()).not.toContain(FIRST); act(() => out().props.onClick()); expect(h.old).toHaveBeenCalledTimes(1);
   });
+});
+
+it("Orders Settings has a row only when there is a screen behind it", () => {
+  const was = h.app, rows = () => r.root.findAll((n) => n.type === "button" && n.props["data-to"] === "orders.settings").length;
+  try { for (const there of [true, false]) { h.app = { access: { canOpen: (k) => k === "orders.settings", cards: new Set() }, orders: [], drawn: (k) => there && k === "orders.settings" }; draw(<OrdersHome />); expect(rows()).toBe(there ? 1 : 0); act(() => r.unmount()); } } finally { h.app = was; }
 });

@@ -8,5 +8,7 @@ import { openOldApp } from "../registry";
 
 export const CART_FIRST = "Place the order or empty the cart first.";
 const inHand = (S) => !!S && (S.cart?.length > 0 || S.submitting === true);
-const leave = (key, hash) => { if (!inHand(shopNow())) openOldApp(key, hash); };
+/** Asked at the moment of leaving. */
+export const mayLeave = () => !inHand(shopNow());
+const leave = (key, hash) => { if (mayLeave()) openOldApp(key, hash); };
 export const useLeave = () => ({ held: inHand(useShop()), leave });

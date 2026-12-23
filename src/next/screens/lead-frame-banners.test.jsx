@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const h = vi.hoisted(() => {
   const floor = { id: "nx-float" };
-  globalThis.document = { getElementById: () => floor, addEventListener() {}, removeEventListener() {}, visibilityState: "visible", querySelectorAll: () => [] };
+  globalThis.document = { getElementById: () => floor, querySelector: () => null, body: {}, addEventListener() {}, removeEventListener() {}, visibilityState: "visible", querySelectorAll: () => [] };
   globalThis.window = Object.assign(globalThis.window || {}, { addEventListener() {}, removeEventListener() {}, location: { pathname: "/", search: "", hash: "" } });
   const on = (get) => { const subs = new Set(); return { subs, sub: (f) => { subs.add(f); f(get()); return () => subs.delete(f); }, tell: () => subs.forEach((f) => f(get())) }; };
   const st = { update: false, hosted: false, tv: false, offset: 0, bt: null, apply: 0, connect: 0, flush: 0 };

@@ -10,52 +10,72 @@ const h = vi.hoisted(() => {
   globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } };
   globalThis.window = Object.assign(globalThis.window || {}, { location: { pathname: "/new.html", search: "", hash: "", assign: null, reload: null }, navigator: { userAgent: "" }, matchMedia: () => ({ matches: false }),
     addEventListener: (n, f) => { (on[n] ||= new Set()).add(f); }, removeEventListener: (n, f) => { on[n]?.delete(f); } });
-  return { store, fire: (n) => on[n]?.forEach((f) => f({})), held: {}, reads: 0, front: true, sync: { pending: 0, syncing: false }, empty: null, can: () => true, screens: {} };
+  return { store, fire: (n) => on[n]?.forEach((f) => f({})), held: {}, reads: 0, front: true, sync: { pending: 0, syncing: false }, empty: null, can: () => true, screens: {}, drawnShop: null, shop: null };
 });
 vi.mock("../../components/stock/stockHoldStore", () => ({ loadHeld: async () => { h.reads++; if (h.held instanceof Error) throw h.held; return h.held; }, loadHoldConfig: async () => ({ enabled: true, delegates: { u1: true } }) }));
 vi.mock("../../components/stock/offlineQueue", () => ({ useSyncStatus: () => h.sync }));
 vi.mock("../../utils/serverTime", () => ({ serverNowMs: () => Date.parse("2026-12-23T18:00:00Z") }));
 vi.mock("../../offline/resumeFreshness", () => ({ currentEmptyListState: () => h.empty, subscribeFreshness: () => () => {} }));
 vi.mock("../../offline/nodes", () => ({ MIRROR_LEGS: [] })); vi.mock("../../offline/serving", () => ({ isLegServing: () => false }));
-vi.mock("../engine", () => ({ useRoot: () => ({ access: { canOpen: h.can } }) }));
+vi.mock("../engine", () => ({ useRoot: () => ({ access: { canOpen: h.can }, drawn: (k) => !!h.screens[k] }), useShop: () => h.drawnShop, shopNow: () => h.shop }));
 vi.mock("../nav", () => ({ useNav: () => ({ push() {} }), useScreen: () => ({ active: h.front }) }));
 vi.mock("./index", () => ({ SCREEN_COMPONENTS: h.screens }));
-vi.mock("../kit", () => { const Row = ({ title, sub, count, badge, onClick, ...p }) => <button onClick={onClick} data-act={p["data-act"]} data-count={count} data-badge={badge}>{title}|{sub}</button>; return { Row, NavRow: Row, Group: ({ header, footer, children }) => <section>{header}{children}{footer}</section> }; });
+vi.mock("../kit", () => { const Row = ({ title, sub, count, badge, onClick, disabled, ...p }) => <button onClick={onClick} disabled={disabled} data-act={p["data-act"]} data-count={count} data-badge={badge}>{title}|{sub}</button>; return { Row, NavRow: Row, Group: ({ header, footer, children }) => <section>{header}{children}{footer}</section> }; });
 
 const { default: StockHoldCard } = await import("../../components/stock/StockHoldCard.jsx");
 const { default: AppErrorBoundary } = await import("../../AppErrorBoundary.jsx");
-const { ShipmentRow, SyncLine, openAdjust } = await import("./lead-frame-stock.jsx");
+const { AdjustRow, ShipmentCount, ShipmentRow, SyncLine, openAdjust } = await import("./lead-frame-stock.jsx");
 const { EmptyList, INSTALL_KEY, IOS_KEY, InstallNotes, PrivacyPage, wantsIosHint } = await import("./lead-frame-notes.jsx");
 const { Boundary, FrameBoundary } = await import("../boundary.jsx");
 const OLD = fs.readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
 
+const Ship = ({ rows = true }) => <ShipmentCount>{rows && <ShipmentRow />}</ShipmentCount>;
 const open = []; const draw = async (el) => { let t; await act(async () => { t = create(el); }); open.push(t); return t; };
 const words = (t) => { const walk = (n) => (n == null ? "" : typeof n === "string" ? n : Array.isArray(n) ? n.map(walk).join("") : walk(n.children)); return walk(t.toJSON()).replace(/\s+/g, " ").trim(); };
 const button = (t, text) => t.root.findAll((n) => n.type === "button" && n.children.some((c) => String(c).startsWith(text)))[0];
 const tap = (b) => act(async () => { await b.props.onClick(); });
-beforeEach(() => { h.store.clear(); Object.assign(h, { held: {}, reads: 0, front: true, sync: { pending: 0, syncing: false }, empty: null, can: () => true }); delete h.screens["stock.setqty"]; Object.assign(window.location, { hash: "", assign: vi.fn(), reload: vi.fn() }); window.__pwaInstallPrompt = null; window.navigator.userAgent = ""; });
+beforeEach(() => { h.store.clear(); Object.assign(h, { held: {}, reads: 0, front: true, sync: { pending: 0, syncing: false }, empty: null, can: () => true, drawnShop: null, shop: null }); delete h.screens["stock.setqty"]; Object.assign(window.location, { hash: "", assign: vi.fn(), reload: vi.fn() }); window.__pwaInstallPrompt = null; window.navigator.userAgent = ""; });
 afterEach(async () => { while (open.length) { const t = open.pop(); await act(async () => t.unmount()); } vi.restoreAllMocks(); });
 
 describe("Shipment Release: the number waiting (C158)", () => {
   const line = (shipmentId, qty) => ({ shipmentId, qty, productName: "Testing shoe" });
   it.each([["nothing", {}], ["one, late", { hub1: { a: line("2026-12-23_1400", 2) } }], ["over a day late", { hub1: { a: line("2026-12-21_1400", 1) } }], ["three, not all late", { hub1: { a: line("2026-12-23_1400", 2), b: line("2026-12-24_1400", 3) }, hub2: { c: line("2026-12-23_1400", 1) } }]])("%s: the same number, units and age as today's card, from one read", async (_, held) => {
-    h.held = held; const t = await draw(<ShipmentRow />); expect(h.reads).toBe(1);
+    h.held = held; const t = await draw(<Ship />); expect(h.reads).toBe(1);
     const old = words(await draw(<StockHoldCard viewer={{ uid: "u1", email: "testing@example.com" }} onOpen={() => {}} />)); const b = t.root.findByType("button").props;
     const n = Number(old.match(/(\d+) shipments?/)?.[1] || 0); expect(old).toContain("Shipment Release"); expect(Number(b["data-count"] || b["data-badge"] || 0)).toBe(n);
     if (!n) { expect(words(t)).toContain("Nothing waiting"); return; }
     expect(words(t)).toContain(old.match(/\d+ units?/)[0]); const age = old.match(/oldest (.+?) past its window/); if (age) expect(words(t)).toContain(age[0]); expect(!!b["data-badge"]).toBe(!!age);
   });
   it("reads only while in front, again on coming back, and keeps its line when the read fails", async () => {
-    h.front = false; const t = await draw(<ShipmentRow />); expect(h.reads).toBe(0); expect(words(t)).toContain("Boxes land when you confirm them");
-    h.front = true; await act(async () => t.update(<ShipmentRow />)); expect(h.reads).toBe(1); await act(async () => t.update(<ShipmentRow />)); expect(h.reads).toBe(1);
-    h.held = new Error("no line"); h.front = false; await act(async () => t.update(<ShipmentRow />)); h.front = true; await act(async () => t.update(<ShipmentRow />)); expect(words(t)).toContain("Boxes land when you confirm them");
+    h.front = false; const t = await draw(<Ship />); expect(h.reads).toBe(0); expect(words(t)).toContain("Boxes land when you confirm them");
+    h.front = true; await act(async () => t.update(<Ship />)); expect(h.reads).toBe(1); await act(async () => t.update(<Ship />)); expect(h.reads).toBe(1);
+    h.held = new Error("no line"); h.front = false; await act(async () => t.update(<Ship />)); h.front = true; await act(async () => t.update(<Ship />)); expect(words(t)).toContain("Boxes land when you confirm them");
   });
+});
+
+it("a search that takes the rows away and brings them back does not read again, and someone without the job never reads", async () => {
+  h.held = { hub1: { a: { shipmentId: "2026-12-23_1400", qty: 2, productName: "Testing shoe" } } }; const t = await draw(<Ship />); expect(words(t)).toContain("2 units");
+  await act(async () => t.update(<Ship rows={false} />)); await act(async () => t.update(<Ship />)); expect(h.reads).toBe(1); expect(words(t)).toContain("2 units");
+  h.can = () => false; await draw(<Ship rows={false} />); expect(h.reads).toBe(1);
 });
 
 describe("Adjust and the sync line (C160, C161)", () => {
   it("opens today's Adjust tab until Set Quantity is drawn here", async () => {
     const push = vi.fn(); await openAdjust({ push }, {}); expect(push).not.toHaveBeenCalled(); expect(window.location.assign).toHaveBeenCalledWith("/");
     expect([h.store.get("marathon_role"), h.store.get("tabState:stock")]).toEqual(["stock", "adjust"]);
+  });
+  const CART = { cart: [{}], submitting: false }, PLACING = { cart: [], submitting: true };
+  it.each([["something in the cart", CART], ["an order being placed", PLACING]])("does not leave with %s, and says why in the line that is always there", async (_, S) => {
+    const free = await draw(<AdjustRow />); expect(words(free)).toBe("Adjust|Opens in the current app"); expect(free.root.findByType("button").props.disabled).toBeFalsy();
+    h.drawnShop = h.shop = S; const t = await draw(<AdjustRow />); expect(words(t)).toBe("Adjust|Place the order or empty the cart first."); expect(t.root.findByType("button").props.disabled).toBe(true);
+    await openAdjust({ push() {} }, {}); expect(window.location.assign).not.toHaveBeenCalled(); expect(h.store.get("marathon_role")).toBeUndefined();
+  });
+  it("a cart that fills between drawing and tapping is not lost", async () => {
+    const t = await draw(<AdjustRow />); h.shop = CART; await act(async () => { await t.root.findByType("button").props.onClick(); }); expect(window.location.assign).not.toHaveBeenCalled();
+  });
+  it("stays on with a cart once Set Quantity is drawn here: then nothing is left behind", async () => {
+    h.screens["stock.setqty"] = () => null; h.drawnShop = h.shop = CART; const t = await draw(<AdjustRow />); expect(t.root.findByType("button").props.disabled).toBe(false); expect(words(t)).not.toContain("current app");
+    const push = vi.fn(); await openAdjust({ push }, { a: async () => ({ setStockMode() {} }) }); expect(push).toHaveBeenCalledWith("stock.setqty");
   });
   it("then opens that screen on its Adjust half, also when its file has to be asked for again", async () => {
     h.screens["stock.setqty"] = () => null; const push = vi.fn(), setStockMode = vi.fn(); await openAdjust({ push }, { a: async () => ({ setStockMode }) });

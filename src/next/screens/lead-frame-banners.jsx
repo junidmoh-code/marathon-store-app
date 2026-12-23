@@ -2,8 +2,8 @@
 // Update ready, an alert while the app is open, a wrong device clock, working in
 // another shop, the question before switching shop, and the Bluetooth hand-off to
 // the till. When each one shows and what its button calls is today's: the same
-// stores and functions, only the drawing is new. Nothing here pushes a list: the
-// notes float above the tab bar, and the shop strip has its own place at the top.
+// stores and functions, only the drawing is new. The notes float above the tab bar
+// and push nothing; the shop strip and the clock warning have a place at the top.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { btHandoff } from "../../btHandoff/handoff.js";
@@ -14,6 +14,7 @@ import { backToHome, cancelSwitch, confirmSwitch, isAwayFromHome, useActiveStore
 import { onServerTimeOffsetChange, serverNowMs } from "../../utils/serverTime";
 import { Button, Icon, IconButton, Sheet } from "../kit";
 import { useScreen } from "../nav";
+import { overChanged } from "./lead-frame-over";
 import { writeSwitch } from "../writes";
 
 // What writes or sends here: switchStore and backHome (a line in the shop-switch log), and btSend (orders to the till,
@@ -61,14 +62,16 @@ export function PushBanner({ banner, onOpen, onDismiss }) {
 }
 
 // ── This device's clock is wrong (components/ClockWarningBanner.jsx): stays until it is right, cannot be closed ──
+// Above the whole app, so no sheet or keyboard hides it, and it hides nothing itself (lead-frame-over.js).
 export function ClockWarningBanner() {
   const [offset, setOffset] = useState(0), [tick, setTick] = useState(0);
   useEffect(() => onServerTimeOffsetChange(setOffset), []);
   const wrong = shouldWarn(offset);
   useEffect(() => { if (!wrong) return undefined; const t = setInterval(() => setTick((n) => n + 1), 60 * 1000); return () => clearInterval(t); }, [wrong]);
   const today = useMemo(() => formatSaDate(serverNowMs()), [offset, tick]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (!wrong) return undefined; overChanged(); return overChanged; }, [wrong]);
   if (!wrong) return null;
-  return <Float><div className="nx-fnote" role="alert" aria-live="assertive" data-testid="clock-warning"><Icon name="warning" size={20} className="nx-red" /><span><b>{clockWarningText(offset)}</b> <span className="nx-l2">Today is {today}.</span></span></div></Float>;
+  return createPortal(<div className="nx-clock" data-nx-clock="" role="alert" aria-live="assertive" data-testid="clock-warning"><Icon name="warning" size={20} className="nx-red" /><span><b>{clockWarningText(offset)}</b> <span className="nx-l2">Today is {today}.</span></span></div>, document.body);
 }
 
 // ── Working in another shop, and the question before switching (components/ActiveStoreLayer.jsx) ──
@@ -87,13 +90,13 @@ export function StoreNotes() {
 }
 function AwayStrip({ s }) {
   const home = storeName(s.homeShop);
-  return <div className="nx-away" role="status" data-testid="nx-away"><span><b className="nx-clip">Working in {storeName(s.activeShop)}</b><small className="nx-clip">Your store: {home}</small></span><button type="button" className="nx-away__b" data-act="back-home" onClick={backToHome}>Back to {home}</button></div>;
+  return <div className="nx-away" role="status" data-testid="nx-away"><span><b className="nx-clip">Working in {storeName(s.activeShop)}</b><small className="nx-clip">Your store: {home}</small></span><button type="button" className="nx-away__b" data-act="back-home" onClick={() => { if (mayWrite("backHome")) backToHome(); }}>Back to {home}</button></div>;
 }
 function SwitchQuestion({ from, to }) {
   useEffect(() => { if (!to) return undefined; const on = (e) => { if (e.key === "Escape") { e.preventDefault(); cancelSwitch(); } }; window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); }, [to]);
   const a = storeName(from), b = storeName(to);
   return (
-    <Sheet open={!!to} onClose={cancelSwitch} detent="fit" title="Switching Store" footer={<><Button data-act="switch-yes" onClick={confirmSwitch}>{`Yes, switch to ${b}`}</Button><Button kind="grey" data-act="switch-no" onClick={cancelSwitch}>Cancel</Button></>}>
+    <Sheet open={!!to} onClose={cancelSwitch} detent="fit" title="Switching Store" footer={<><Button data-act="switch-yes" onClick={() => { if (mayWrite("switchStore")) confirmSwitch(); }}>{`Yes, switch to ${b}`}</Button><Button kind="grey" data-act="switch-no" onClick={cancelSwitch}>Cancel</Button></>}>
       <div className="nx-ask" data-testid="nx-store-switch">
         <Icon name="warning" size={44} className="nx-yellow" />
         <p className="nx-t-t3">You are leaving {a} and working in <span className="nx-amber">{b}</span>.</p>
