@@ -12,13 +12,12 @@ import { useLabels } from "../hosts/P14-displays.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P14-displays.js";
 import { Button, Group, Icon, Menu, Page, Row, Search, SkeletonRows, State, Stepper, showToast } from "../kit";
 import { ProductPic, useGrow } from "./shared";
+// Today's USB printer status strip (PrinterStatus, LabelPrintView line 194, shown when transport === "xprinter") is P18's:
+// it needs newapp/P18-labels (484a9391) joined, where P18-labels-printers.jsx exports it.
+import { PrinterStatusLine } from "./P18-labels-printers.jsx";
 
 const TITLE = "Display Labels";
 const plural = (n, w) => `${n} ${w}${n !== 1 ? "s" : ""}`;
-// TODO(P18 join): today's USB printer status (PrinterStatus.jsx, shown when transport === "xprinter", old LabelPrintView
-// line 286) is P18's: import { PrinterStatusRows } from "./P18-labels-printers.jsx" here once newapp/P18-labels is joined.
-// Until then nothing is drawn in its place (S145-ANSWERS answer 3).
-const PrinterStatusLine = () => null;
 
 export function DisplayLabels() {
   const app = useRoot(), E = useLabels();
@@ -39,6 +38,7 @@ export function DisplayLabels() {
     </Menu>}
   </div>;
 
+  // LabelPrintView.jsx lines 100-104: drawing only, no write (for a later lift, gaps/P14.md).
   const empty = E.query.trim() ? `No products match “${E.query}”.`
     : E.storeId !== "all" ? `No ${E.cat !== "all" ? `${E.cat.toLowerCase()} ` : ""}products with stock at ${labelFor(E.storeId, E.registry)}.`
     : E.cat !== "all" ? `No ${E.cat} products.` : "No products yet.";
