@@ -93,7 +93,7 @@ function StepperBar({ onBack, onForward, backEnabled, forwardEnabled, title, sub
       <button type="button" aria-label={backLabel} onClick={onBack} disabled={!backEnabled} style={ARROW(backEnabled)}>‹</button>
       <div style={{ flex: 1, textAlign: "center", minWidth: 0 }}>
         <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-0.02em", color: T.label, fontFamily: FONT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
-        {sub && <div style={{ fontSize: 12, color: T.label3, marginTop: 2 }}>{sub}</div>}
+        {sub && <div style={{ fontSize: 11, color: T.label3, marginTop: 2 }}>{sub}</div>}
       </div>
       <button type="button" aria-label={forwardLabel} onClick={onForward} disabled={!forwardEnabled} style={ARROW(forwardEnabled)}>›</button>
     </div>

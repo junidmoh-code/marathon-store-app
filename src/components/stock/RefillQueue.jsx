@@ -1112,11 +1112,11 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   };
 
   const cardEls = drawCards.map((card) => (
-    <div key={card.drawKey} style={CARD}>
+    <div key={card.drawKey} style={{ ...CARD, paddingBottom: 6 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <Photo url={card.photoUrl} photo={card.photo} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 800, color: T.label, fontSize: 16, letterSpacing: "-0.015em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{card.productName}</div>
+          <div style={{ fontWeight: 800, color: T.label, fontSize: 16, lineHeight: "20px", letterSpacing: "-0.015em", overflow: "hidden", overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{card.productName}</div>
           <div style={{ fontSize: 12, color: T.label3, marginTop: 2 }}>
             {card.lines.length} size{card.lines.length === 1 ? "" : "s"}
           </div>
