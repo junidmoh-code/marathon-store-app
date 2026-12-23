@@ -12,7 +12,7 @@ const oldMove = async (p, name, sub) => { const n = await oldRow(p, name); const
 
 const O = {
   one: async (p, name, label) => { await p.tap(`[aria-label="Assign a category to ${name}"]`); await p.say(label); },
-  bulk: async (p) => { await p.tap(`[aria-label="Select ${TEE}"]`); await p.tap(`[aria-label="Select ${CAP}"]`); await p.select('select[aria-label="Assign selected to"]', "t-shirts"); await p.settle(); await p.say("Assign"); await p.say("Assign 2"); },
+  bulk: async (p) => { await p.tap(`[aria-label="Select ${TEE}"]`); await p.tap(`[aria-label="Select ${CAP}"]`); await p.select('select[aria-label="Assign selected to"]', "t-shirts"); await p.settle(); await p.tap('select[aria-label="Assign selected to"] + button'); await p.say("Assign 2"); },
   sort2: async (p) => { await p.tap("input[type=checkbox]", await oldRow(p, TEE)); await p.tap("input[type=checkbox]", await oldRow(p, CAP)); await p.select('select:has(option[value="Bags"])', "Bags"); await p.settle(); await p.say("Review & assign"); await p.say("Assign 2"); },
 };
 const N = {
@@ -34,7 +34,7 @@ export const jobs = [
     new: async (p) => { await half(p); await p.tap("[data-act=stamp]"); await p.say("Assign 1"); await p.wait(800); } },
   { ...assign, name: "categories: from the large photo",
     old: async (p) => { await p.tap(`[aria-label="Open photo of ${TEE}"]`); await p.select(`select[aria-label="Assign a category to ${TEE}"]`, "t-shirts"); await p.wait(1000); },
-    new: async (p) => { await half(p); await p.tap(`[aria-label="Open photo of ${TEE}"]`); await p.say("Pick Category"); await p.say("T-Shirts", { in: "#nx-sheets" }); await p.wait(1000); } },
+    new: async (p) => { await half(p); await p.tap(`[aria-label="Open photo of ${TEE}"]`); await p.say("T-Shirts", { in: ".nx-cover" }); /* the categories are listed in the photo cover itself */ await p.wait(1000); } },
   { ...sort, name: "uncategorised: move one, then Undo",
     old: async (p) => { await oldMove(p, CAP, "Caps & Hats"); await p.wait(600); await p.say("Undo"); await p.wait(800); },
     new: async (p) => { await half(p, "Uncategorised"); await p.tap(`${row(CAP)} [data-act=move]`); await p.say("Caps & Hats", { in: "#nx-sheets" }); await p.wait(600); await p.tap("[data-act=undo]"); await p.wait(800); } },

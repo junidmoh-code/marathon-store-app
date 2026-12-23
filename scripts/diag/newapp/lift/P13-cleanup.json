@@ -1,0 +1,12 @@
+[
+ { "source": "components/stock/DuplicatesReview.jsx", "component": "DuplicatesReview", "hook": "useDuplicatesReviewEngine", "last": "afterMerged", "what": "the list of possible duplicates: its reads, keepers, not-the-same and what follows a merge" },
+ { "source": "components/stock/DuplicatesTab.jsx", "component": "DuplicatesTab", "hook": "useDuplicatesTabEngine", "last": "openMerge", "what": "duplicate record groups: stock, sales, the chosen survivor" },
+ { "source": "components/stock/MergeProducts.jsx", "component": "OutcomePlan", "hook": "useOutcomePlanEngine", "last": "survivorAt", "what": "what a merge does at each location" },
+ { "source": "components/stock/MergeProducts.jsx", "component": "MergeProducts", "hook": "useMergeProductsEngine", "last": "commit", "what": "merging two products: the target, the plan and the one merge call" },
+ { "source": "components/stock/HubCleanup.jsx", "component": "HubCleanup", "hook": "useHubCleanupEngine", "last": "doLinkNote", "what": "hub clean-up: the hub's frozen stock, register, count and leftovers, every write" },
+ { "source": "components/stock/HubCleanup.jsx", "helpers": ["countCardHubs", "shopCodesOf"] },
+ { "source": "components/stock/HubCleanup.jsx", "component": "LinkPanel", "hook": "useLinkPanelEngine", "last": "everything", "what": "linking a label nothing owns" },
+ { "source": "components/stock/HubCleanup.jsx", "component": "ChoosePanel", "hook": "useChoosePanelEngine", "last": "rows", "what": "choosing between the products a code is on" },
+ { "source": "components/stock/HubCleanup.jsx", "component": "RegisterPanel", "hook": "useRegisterPanelEngine", "last": "SKIP_LABELS", "what": "registering one display: style number, size, shop, quantity" },
+ { "source": "components/stock/HubCleanup.jsx", "component": "CountPanel", "hook": "useCountPanelEngine", "last": "record_", "what": "counting one size of one product" }
+]

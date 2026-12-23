@@ -22,9 +22,11 @@ import { formatSize } from "../../utils/sizeLabel";
 import { createPortal } from "react-dom";
 import { useHub, useRoot } from "../engine";
 import { writeSwitch } from "../writes";
-import { Button, DayHeader, Group, Icon, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, Warn } from "../kit";
+import { Button, DayHeader, Group, Icon, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, Warn, showToast } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { HubLists, orderRules } from "./hub";
+import { useHubGate } from "./hubgate";
+import { CurrentAppRow } from "../parts";
 import { OrderPic, Photos, ProductPic, clock, useGlide, useGrow } from "./shared";
 
 // BUTTONS THAT WRITE (Junid, 23 Dec 22:55): switched off with "Not tested yet" beside them on the live preview until their
@@ -66,8 +68,10 @@ function Day({ d, open, onToggle, render }) {
   const [n, end] = useGrow(d.items.length, d.key);
   return <section><DayHeader label={d.label} count={d.items.length} open={open} onToggle={onToggle} />{open && <>{d.items.slice(0, n).map(render)}{end}</>}</section>;
 }
-/** The hub's list is what the engine reads for: the same tab as today's warehouse page (the display records are read only on "refills"). */
-function useMainTab(H, tab) { useEffect(() => { if (H && H.mainTab !== tab) H.setMainTab(tab); }, [H?.mainTab]); }   // eslint-disable-line react-hooks/exhaustive-deps
+const CLOTHING_AT = "Clothing refills are answered at the hubs that send clothing.", DISPLAY_AT = "This hub has no display refills.";
+/** The hub's list is what the engine reads for: the same tab as today's warehouse page (the display records are read only on "refills").
+ *  Only behind useHubGate: at a hub without the tab the engine puts it back, and this would ask again for ever. */
+function useMainTab(H, tab) { const asks = useRef(0); useEffect(() => { if (H && H.mainTab !== tab && asks.current++ < 3) H.setMainTab(tab); }, [H?.mainTab]); }   // eslint-disable-line react-hooks/exhaustive-deps
 const loadState = (H) => ({ failed: H.liveOrders?.error === true, loading: H.liveOrders?.settled === false && H.liveOrders?.error !== true });
 
 /** A087: the size chips of one refill. Sent (with how many), refused, or still asked for. */
@@ -95,9 +99,8 @@ function NewBar({ count, onShow }) {
 
 // ─── orders.refills ───────────────────────────────────────────────────────────
 export function ClothingRefills() {
-  const H = useHub(), hub = useRoot()?.hub;
-  if (!H) return <Page title="Clothing Refills" back={hubName(hub)}><SkeletonRows n={6} photo={60} /></Page>;
-  return <Refills H={H} />;
+  const H = useHub(), gate = useHubGate("clothing", "Clothing Refills", CLOTHING_AT);
+  return gate || <Refills H={H} />;
 }
 function Refills({ H }) {
   useMainTab(H, "clothing");
@@ -113,16 +116,17 @@ function Refills({ H }) {
   return (
     <>
       <Page title="Clothing Refills" back={hubName(H.selectedHub)} stick={shops.length ? 98 : 56} under={segs}
-        trail={open ? <IconButton icon="restock" label="Refresh" data-act="refresh" onClick={C.crList.refresh} /> : null}>
+        trail={<IconButton icon="restock" label="Refresh" data-act="refresh" onClick={() => { C.crList.refresh(); showToast({ icon: "restock", text: "Refreshed" }, 1500); }} />}>
         <HubLists here="clothing" />
-        {open ? (H.clothingActiveBatches.length > 0 || C.crList.rows.length > 0
+        <CurrentAppRow screen="orders.refills" may={[mayWrite("crSend"), mayWrite("crUndo")]} />
+        <div data-testid="cr-list" style={{ minHeight: "60vh" }}>{open ? (H.clothingActiveBatches.length > 0 || C.crList.rows.length > 0
           ? <div data-testid="cr-open">{C.crList.rows.map(({ item: batch, ...row }) => <OpenRow key={batch.batchKey} H={H} batch={batch} row={row} left={row.gone ? C.leftAs(batch) : null} products={products} hubLabel={hubLabel} fmtTime={C.fmtTime}
             onOpen={() => nav.push("orders.refills.detail", { batchKey: batch.batchKey, title: batch.productName })} />)}
             {!C.crList.rows.length && <State icon="shirt" title="None for This Shop" text="No open requests for the shop you chose." />}</div>
           : empty || <State icon="check" title="No Open Requests" text="Shop refill requests appear here. Resolved ones move to History." />)
           : H.clothingCompletedBatches.length === 0 ? empty || <State icon="clock" title="Nothing Resolved Recently" />
             : C.shownCompleted.length === 0 ? <State icon="shirt" title="None for This Shop" text="No completed clothing refills for the shop you chose." />
-              : <div data-testid="cr-history"><Days section="clothing-done" items={C.shownCompleted} dateOf={(b) => b.resolvedAt || b.createdAt} render={(b) => <DoneRow key={b.batchKey} H={H} batch={b} products={products} fmtTime={C.fmtTime} />} /></div>}
+              : <div data-testid="cr-history"><Days section="clothing-done" items={C.shownCompleted} dateOf={(b) => b.resolvedAt || b.createdAt} render={(b) => <DoneRow key={b.batchKey} H={H} batch={b} products={products} fmtTime={C.fmtTime} />} /></div>}</div>
       </Page>
       {open && scr.top && scr.active && <NewBar count={C.crList.newCount} onShow={C.crList.showNew} />}
       {scr.top && <Photos photos={H.crPhoto} onClose={() => H.setCrPhoto(null)} />}
@@ -170,9 +174,10 @@ function DoneRow({ H, batch, products, fmtTime }) {
 
 // ─── orders.refills.detail ───────────────────────────────────────────────────
 export function ClothingRefill({ batchKey }) {
-  const H = useHub(); const last = useRef(null);
+  const H = useHub(), gate = useHubGate("clothing", "Clothing Refill", CLOTHING_AT, { large: false }); const last = useRef(null);
   const live = H?.clothingActiveBatches.find((b) => b.batchKey === batchKey); if (live) last.current = live; const batch = live || last.current;
-  if (!H || !batch) return <Page title="Clothing Refill" large={false}><State icon="shirt" title="This Refill Is No Longer Open" /></Page>;
+  if (gate) return gate;
+  if (!batch) return <Page title="Clothing Refill" large={false}><State icon="shirt" title="This Refill Is No Longer Open" /></Page>;
   // A refill that has left the open list (sent here, or resolved elsewhere) is shown read-only, as today's card is
   // once it has left (StableRow: every control off). Sending it again would act on lines already resolved.
   return <Fulfil H={H} batch={batch} gone={!live} />;
@@ -201,6 +206,7 @@ function Fulfil({ H, batch, gone }) {
             <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><Tags batch={batch} /></span>
           </span>
         </div>
+        {!batch.shadow && <CurrentAppRow screen="orders.refills" may={[mayWrite("crSend")]} />}
         {gone && <div className="nx-t-fn nx-yellow" role="status" data-testid="cr-gone" style={{ padding: "0 var(--m-side) 12px", fontWeight: 600 }}>No longer open. Nothing more can be sent from here.</div>}
         {batch.shadow ? <Group header="Sizes" footer="Shadow preview. The engine would create this request for real in Live Mode. Nothing to do yet.">
           {E.pending.map((it) => <Row key={it.orderId} title={<SizeTag size={it.size} item={it} />} value={`× ${it.qty}`} />)}
@@ -236,9 +242,8 @@ function SizeLine({ H, E, it, off }) {
 
 // ─── orders.display ──────────────────────────────────────────────────────────
 export function DisplayRefills() {
-  const H = useHub(), hub = useRoot()?.hub;
-  if (!H) return <Page title="Display Refills" back={hubName(hub)}><SkeletonRows n={6} photo={60} /></Page>;
-  return <Display H={H} />;
+  const H = useHub(), gate = useHubGate("refills", "Display Refills", DISPLAY_AT);
+  return gate || <Display H={H} />;
 }
 function Display({ H }) {
   useMainTab(H, "refills");
@@ -249,16 +254,20 @@ function Display({ H }) {
   // Footwear always asks which size is going on the display, with nothing chosen. Clothing and one-size keep the direct action.
   const refilled = (order) => { const r = orderRules(H, order); if (productIsFootwear(r.product)) setSheet({ order, options: r.sizes, picked: null }); else setStatus(order, "refilled", order.sentSize || order.size || null); };
   const nothing = !due.length && !done.length;
+  const dueNow = due.filter((o) => !o._revivedDepleted), revived = due.filter((o) => o._revivedDepleted);
+  const dueRow = (o) => <DueRow key={o.id} H={H} o={o} onRefilled={() => refilled(o)} onDepleted={() => setStatus(o, "stockDepleted")} />;
   return (
     <>
       <Page title="Display Refills" back={hubName(H.selectedHub)}>
         <HubLists here="refills" />
+        <CurrentAppRow screen="orders.display" may={["displayRefilled", "displayDepleted", "displayUndo"].map(mayWrite)} />
         {nothing ? (loading ? <SkeletonRows n={6} photo={60} /> : failed ? <State icon="warning" title="The Refills Could Not Be Loaded" text="Check the connection. They appear here by themselves when it is back." />
           : <State icon="swap" title="No Display Refills Pending" text={`Partner orders sent from ${hubName(H.selectedHub)} appear here 15 minutes after they are marked sent.`} />) : <>
           {due.length > 0 && <div className="nx-t-fn nx-l2" style={{ padding: "4px var(--m-side) 8px" }} data-testid="due-head"><b className="nx-amber nx-t-h nx-num">{due.length}</b> {due.length === 1 ? "Display Refill" : "Display Refills"} due. Put each item back on the display shelf, then tap Refilled.</div>}
           {!due.length && !show && <State icon="check" title="All Caught Up" text={`${plural(done.length, "task")} resolved.`} />}
-          <div ref={box} data-testid="due">{due.length > 0 && <Days section="refills-due" items={due} older dateOf={(o) => o._revivedAt || o.displayRefillScheduledAt} render={(o) => <DueRow key={o.id} H={H} o={o} onRefilled={() => refilled(o)} onDepleted={() => setStatus(o, "stockDepleted")} />} />}</div>
-          {done.length > 0 && <Group><Row button title={`${show ? "Hide" : "Show"} Completed (${done.length})`} data-act="show-completed" onClick={() => H.setShowRefilledCompleted((v) => !v)} /></Group>}
+          <div ref={box} data-testid="due">{dueNow.length > 0 && <Days section="refills-due" items={dueNow} older dateOf={(o) => o.displayRefillScheduledAt} render={dueRow} />}</div>
+          {revived.length > 0 && <div data-testid="due-revived"><div className="nx-t-fn nx-l2" style={{ padding: "12px var(--m-side) 4px", fontWeight: 600 }}>Stock Has Arrived</div>{revived.map(dueRow)}</div>}
+          {done.length > 0 && <div data-testid="done-toggle"><Group><Row button title={`${show ? "Hide" : "Show"} Completed (${done.length})`} data-act="show-completed" onClick={() => H.setShowRefilledCompleted((v) => !v)} /></Group></div>}
           {show && done.length > 0 && <div data-testid="done"><Days section="refills-done" items={done} older dateOf={(o) => o.displayRefilledAt || o.displayRefillStockDepletedAt} render={(o) => <DoneDisplayRow key={o.id} H={H} o={o} />} /></div>}
         </>}
       </Page>

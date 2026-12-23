@@ -55,6 +55,7 @@ export function HomeHost({ app }) {
   return null;
 }
 export const useShop = () => useSyncExternalStore(shop.sub, shop.get);
+export const shopNow = () => shop.get();   // for a tap: the shop as it is at that moment, not as last drawn
 export const useHub = () => useSyncExternalStore(hub.sub, hub.get);
 export const useHome = () => useSyncExternalStore(home.sub, home.get);
 

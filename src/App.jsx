@@ -347,6 +347,10 @@ import { useSourceEngine } from "./engine/source";
 import { useAdminEngine } from "./engine/admin";
 import { useProductDetailEngine } from "./engine/productDetail";
 import { useNameReviewEngine } from "./engine/names";
+import { makeAddStockInstead } from "./engine/adminAddStockInstead";
+import { makePickExisting } from "./engine/adminPickExisting";
+import { makeCaptureBoxBarcode } from "./engine/adminCaptureBoxBarcode";
+import { makeClearBoxBarcode } from "./engine/adminClearBoxBarcode";
 import { useMissingPricesEngine } from "./engine/missingPrices";
 import { useCategoryReviewEngine } from "./engine/categoryReview";
 import { useReviewPhotosEngine } from "./engine/aiPhotos";
@@ -3732,10 +3736,7 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
         <StyleCodeGate
           products={products}
           onCancel={() => { setShowAdd(false); setCategoryChosen(false); }}
-          onAddStock={(productId) => {
-            setShowAdd(false); setIntake(null); setCategoryChosen(false);
-            if (productId) window.location.hash = "product/" + productId;
-          }}
+          onAddStock={/*@lifted makeAddStockInstead (engine/adminAddStockInstead.jsx)*/makeAddStockInstead({ setShowAdd, setIntake, setCategoryChosen })/*@back*/}
           onProceed={/*@lifted makeGateProceed (engine/adminGateProceed.jsx)*/makeGateProceed({ setIntake, setForm })/*@back*/}
         />
       )}
@@ -3760,20 +3761,12 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
               typed={form.name}
               products={products}
               locationIds={dupLocationIds}
-              onPick={(p) => {
-                if (!p?.id) return;
-                // Everything already typed travels with them. Sizes are filtered
-                // against the TARGET product on arrival (splitPrefillSizes), and
-                // anything it cannot hold is named on screen rather than dropped.
-                setReceivePrefill({ productId: p.id, loc: recvLoc, qtys: recvQtys, at: serverNowMs() });
-                setShowAdd(false); setIntake(null); setCategoryChosen(false);
-                window.location.hash = "product/" + p.id;
-              }}
+              onPick={/*@lifted makePickExisting (engine/adminPickExisting.jsx)*/makePickExisting({ setReceivePrefill, recvLoc, recvQtys, setShowAdd, setIntake, setCategoryChosen })/*@back*/}
 
             />
           }
-          onCapturePrintedBarcode={(code) => setForm((f) => ({ ...f, printedBarcode: code, printedBarcodeAuto: false }))}
-          onClearPrintedBarcode={() => setForm((f) => ({ ...f, printedBarcode: null }))}
+          onCapturePrintedBarcode={/*@lifted makeCaptureBoxBarcode (engine/adminCaptureBoxBarcode.jsx)*/makeCaptureBoxBarcode({ setForm })/*@back*/}
+          onClearPrintedBarcode={/*@lifted makeClearBoxBarcode (engine/adminClearBoxBarcode.jsx)*/makeClearBoxBarcode({ setForm })/*@back*/}
           onUseAutoBarcode={useAutoBarcode}
           saving={saving} saveAttempted={saveAttempted} onSave={addProduct}
         />

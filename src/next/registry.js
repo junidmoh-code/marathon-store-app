@@ -103,8 +103,12 @@ export const areaOf = (key) => key.split(".")[0];
 export const oldAppPath = () => (/\/new\.html$/.test(window.location.pathname) ? "/" : "/old.html");
 /** Where today's app remembers which part of a screen was open. */
 export const tabKey = (role) => (role === "admin" ? "marathon_admin_section" : `tabState:${role}`);
+/** Asked before every way out to today's app; the frame sets it (App.jsx): not while a cart or an order on its way would be lost. */
+let mayGo = () => true;
+export const setExitGuard = (f) => { mayGo = f; };
 /** hash: a longer address that brought the person here, passed on as it was. */
 export function openOldApp(key, hash) {
+  if (!mayGo()) return;
   const x = SCREENS[key] || {};
   try { if (x.role) localStorage.setItem("marathon_role", x.role); else localStorage.removeItem("marathon_role"); if (x.tab) localStorage.setItem(tabKey(x.role), x.tab); } catch { /* no storage: it opens on its home */ }
   window.location.assign(oldAppPath() + (hash || x.hash || ""));

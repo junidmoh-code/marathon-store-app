@@ -18,7 +18,7 @@ const guard = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; ret
 const offNote = (job) => (mayWrite(job) ? undefined : NOT_TESTED);
 import { Alert, Button, Group, Icon, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Switch, showToast } from "../kit";
 import { useNav } from "../nav";
-import { Field } from "../parts";
+import { CurrentAppRow, Field } from "../parts";
 import { initials, useGrow } from "./shared";
 
 const roleLabel = (role) => ROLES.find((r) => r.key === role)?.label || role || "—";
@@ -62,6 +62,7 @@ export function Team({ hash }) {
   const add = <IconButton icon="plus" label="Add Staff" data-act="add-staff" disabled={!T} onClick={() => { setAddKey((k) => k + 1); T.setShowAdd(true); }} />;
   return (
     <Page title="Team" trail={add}>
+      <CurrentAppRow screen="you.team" may={["grant-admin", "create-staff"].map(mayWrite)} />
       {T?.selfNeedsStock && (
         <Group footer="You have no stock role, so receiving and transfers are refused for your account.">
           <Row button title={T.granting ? "Granting…" : "Grant Yourself Admin Stock Access"} value={offNote("grant-admin")} disabled={T.granting || !mayWrite("grant-admin")} data-act="grant-self" onClick={guard("grant-admin", T.grantSelfStock)} />
@@ -80,6 +81,13 @@ export function Team({ hash }) {
   );
 }
 
+/** A long name or handle goes onto a second line rather than being cut off. */
+const WRAP = { minWidth: 0, overflowWrap: "anywhere" };
+/** The tick of a pick-one row, always there and only shown when picked, so picking another never changes a row's size. */
+const Tick = ({ on }) => <Icon name="check" size={20} className="nx-amber" style={{ opacity: on ? 1 : 0, flex: "none" }} aria-hidden="true" />;
+/** A long name in the bar is cut at a width that leaves the Back button room for its words. */
+const BarTitle = ({ text }) => <span style={{ display: "block", maxWidth: "min(calc(100vw - 184px), 560px)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", margin: "0 auto" }}>{text}</span>;
+
 function Person({ u, onOpen }) {
   const count = Array.isArray(u.permissions) ? u.permissions.length : 0;
   const shop = u.destShop && SHOP_LABELS[u.destShop];
@@ -87,8 +95,8 @@ function Person({ u, onOpen }) {
     <button type="button" className="nx-row nx-row--2" data-person={u.uid} onClick={onOpen}>
       <span className="nx-avatar" style={{ width: 36, height: 36, fontSize: 13 }} aria-hidden="true">{initials(u.displayName || "?")}</span>
       <span className="nx-row__t">
-        <span className="nx-clip">{u.displayName || "(no name)"}</span>
-        <span className="nx-t-fn nx-l2 nx-clip">@{u.username || "?"} · {roleLabel(u.role)} · {plural(count, "permission")}</span>
+        <span style={WRAP}>{u.displayName || "(no name)"}</span>
+        <span className="nx-t-fn nx-l2" style={WRAP}>@{u.username || "?"} · {roleLabel(u.role)} · {plural(count, "permission")}</span>
       </span>
       {shop && <span className="nx-tag" title={`Restricted to ${shop}`}>{shop}</span>}
       <Icon name="chevron" size={15} className="nx-row__c" />
@@ -111,7 +119,7 @@ function AddStaffSheet({ open, onClose, onCreated }) {
         <div className="nx-row"><Segmented label="Quick Setup" options={PRESETS.map((r) => [r.key, r.label])} value={A.role} onChange={A.changeRole} /></div>
       </Group>
       <Group header="Stock: What They Can Change" footer="Pick one. It lets them actually change inventory. Quick Setup and the Stock permissions set it too.">
-        {STOCK_WORK.map((o) => <Row key={o.key || "none"} title={o.label} sub={o.desc} check={(A.stockRole || "") === (o.key || "")} role="radio" aria-checked={(A.stockRole || "") === (o.key || "")} onClick={() => { A.setStockRole(o.key); A.setStockTouched(true); }} />)}
+        {STOCK_WORK.map((o) => <Row key={o.key || "none"} title={o.label} sub={o.desc} right={<Tick on={(A.stockRole || "") === (o.key || "")} />} role="radio" aria-checked={(A.stockRole || "") === (o.key || "")} onClick={() => { A.setStockRole(o.key); A.setStockTouched(true); }} />)}
       </Group>
       {PERMISSION_GROUPS.map((g, i) => (
         <Group key={g.title} header={i ? g.title : `Permissions: ${g.title}`} footer={i ? undefined : "Defaults follow Quick Setup. Adjust as needed."}>
@@ -163,7 +171,8 @@ function PersonDetail({ user }) {
     .concat([{ key: "both", label: "Both Divisions", desc: "For an admin who works across the whole network." }]);
 
   return (
-    <Page title={name || "(no name)"} large={false}>
+    <Page title={<BarTitle text={name || "(no name)"} />} large={false}>
+      <CurrentAppRow screen="you.team" may={PERSON_JOBS.map(mayWrite)} />
       {anyOff && <div className="nx-note" data-testid="not-tested"><span className="nx-t-fn nx-l2">{NOT_TESTED}: a change marked so is switched off until its same-writes test and review have passed.</span></div>}
       <Group header={<Head text="Name" saving={D.savingKey === "displayName"} saved={saved("displayName")} />} footer={mayWrite("name") ? `Signs in as @${user.username || "?"}` : `Signs in as @${user.username || "?"}. Name: ${NOT_TESTED}.`}>
         <NameField value={name} onSave={guard("name", D.setDisplayName)} disabled={!mayWrite("name")} />
@@ -182,13 +191,13 @@ function PersonDetail({ user }) {
 
       <Group header={<Head text="Stock: What They Can Change" saving={D.savingKey === "stockRole"} saved={saved("stockRole")} />}
         footer="Pick one level: the till and the database enforce it as one. It is set for you when you switch on a Stock permission above.">
-        {STOCK_WORK.map((o) => <Row key={o.key || "none"} title={o.label} sub={o.desc} check={(D.localStockRole || "") === (o.key || "")} role="radio" aria-checked={(D.localStockRole || "") === (o.key || "")} data-stock={o.key || "none"} value={offNote("stock-level")} disabled={!mayWrite("stock-level")} onClick={guard("stock-level", () => D.setStockRole(o.key))} />)}
+        {STOCK_WORK.map((o) => <Row key={o.key || "none"} title={o.label} sub={o.desc} right={<Tick on={(D.localStockRole || "") === (o.key || "")} />} role="radio" aria-checked={(D.localStockRole || "") === (o.key || "")} data-stock={o.key || "none"} value={offNote("stock-level")} disabled={!mayWrite("stock-level")} onClick={guard("stock-level", () => D.setStockRole(o.key))} />)}
       </Group>
 
       <Group header={<Head text="Store Access" saving={D.savingKey === "destShop"} saved={saved("destShop")} />}
         footer={destLabel ? `Sees and acts on ${destLabel} orders only, enforced at the database. Keep warehouse and admin on All Stores.` : "All stores, no restriction (right for warehouse and admin). Pick a shop to lock a store assistant to one store."}>
         {[{ id: "", label: "All Stores (No Restriction)" }, ...SHOP_IDS.map((id) => ({ id, label: SHOP_LABELS[id] }))].map((o) => (
-          <Row key={o.id || "none"} title={o.label} check={(D.localDestShop || "") === o.id} role="radio" aria-checked={(D.localDestShop || "") === o.id} data-shop={o.id || "all"} value={offNote("store-access")} disabled={!mayWrite("store-access")} onClick={guard("store-access", () => D.chooseDestShop(o.id))} />
+          <Row key={o.id || "none"} title={o.label} right={<Tick on={(D.localDestShop || "") === o.id} />} role="radio" aria-checked={(D.localDestShop || "") === o.id} data-shop={o.id || "all"} value={offNote("store-access")} disabled={!mayWrite("store-access")} onClick={guard("store-access", () => D.chooseDestShop(o.id))} />
         ))}
       </Group>
 
@@ -196,7 +205,7 @@ function PersonDetail({ user }) {
         footer={D.localSection
           ? `Sees and works in ${D.localSection === "both" ? "both divisions" : sectionName(D.registry, Number(D.localSection))}. Central is always visible.`
           : now.length === 1 ? `Not set: follows Store Access above, so ${sectionName(D.registry, now[0])} only.` : "Not set: sees both divisions, as every account did before divisions. Pick one to limit this account."}>
-        {divisions.map((o) => <Row key={o.key} title={o.label} sub={o.desc || undefined} check={(D.localSection || "") === o.key} role="radio" aria-checked={(D.localSection || "") === o.key} data-division={o.key} value={offNote("division")} disabled={!mayWrite("division")} onClick={guard("division", () => D.chooseSection(o.key))} />)}
+        {divisions.map((o) => <Row key={o.key} title={o.label} sub={o.desc || undefined} right={<Tick on={(D.localSection || "") === o.key} />} role="radio" aria-checked={(D.localSection || "") === o.key} data-division={o.key} value={offNote("division")} disabled={!mayWrite("division")} onClick={guard("division", () => D.chooseSection(o.key))} />)}
       </Group>
 
       <Group header="Security">
