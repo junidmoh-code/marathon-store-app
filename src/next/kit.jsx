@@ -15,7 +15,8 @@ const layer = (id) => document.getElementById(id);
 export function Page({ title, back, context, trail, under, stick = 0, large = true, footer, children, ...rest }) {
   const nav = useNav(), scr = useScreen(); const box = useRef(null), bar = useRef(null);
   const list = nav.stacks[nav.tab] || [], prev = list[list.length - 2];
-  const backTitle = back || prev?.params?.title || SCREENS[prev?.key]?.title || "Back";
+  const longTitle = back || prev?.params?.title || SCREENS[prev?.key]?.title || "Back";
+  const backTitle = longTitle.length > 10 && window.innerWidth < 360 ? "Back" : longTitle;   // as an iPhone does when it does not fit
   useEffect(() => { const n = box.current; nav.scrollers.set(scr.id, n); const on = () => bar.current?.toggleAttribute("data-solid", n.scrollTop > (large ? 34 : 4)); on(); n.addEventListener("scroll", on, { passive: true }); return () => { n.removeEventListener("scroll", on); nav.scrollers.delete(scr.id); }; }, [scr.id, large, nav.scrollers]);
   return (
     <>
@@ -69,7 +70,7 @@ export function Segmented({ options, value, onChange, label }) {
   return <div className="nx-seg" role="group" aria-label={label}><span aria-hidden="true" className="nx-seg__th" style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${Math.max(0, i) * 100}%)`, opacity: i < 0 ? 0 : 1 }} />{options.map(([v, text, count]) => <button type="button" key={v} className="nx-seg__b" aria-pressed={v === value} onClick={() => onChange(v)}>{text}{count != null && <small>{count}</small>}</button>)}</div>;
 }
 export function Search({ value, onChange, placeholder, children, inputRef, ...p }) {
-  return <div className="nx-search"><label className="nx-search__f"><Icon name="search" size={18} /><input ref={inputRef} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={value} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} {...p} />{value ? <IconButton icon="clear" size={18} label="Clear search" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange("")} /> : null}{children}</label></div>;
+  return <div className="nx-search"><label className="nx-search__f"><Icon name="search" size={18} /><input ref={inputRef} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={value} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} {...p} /><IconButton icon="clear" size={18} label="Clear search" style={{ visibility: value ? "visible" : "hidden" }} onMouseDown={(e) => e.preventDefault()} onClick={() => onChange("")} />{children}</label></div>;
 }
 /** The search field under the large title of an area's first screen (see screens/find.jsx). */
 export const RootSearch = (p) => <Search {...p} />;

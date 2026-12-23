@@ -19,7 +19,7 @@ function Rows({ header, footer, rows }) {
   const app = useRoot(), badges = useBadges();
   const list = rows.filter(([k]) => app?.access.canOpen(k));
   if (!list.length) return null;
-  return <Group header={header} footer={footer} inset={58}>{list.map(([k, icon, title]) => <NavRow key={k} to={k} icon={icon} title={title} {...{ [k === "stock.health" ? "badge" : "count"]: badges[SCREENS[k].card] }} />)}</Group>;
+  return <Group header={header} footer={footer} inset={58}>{list.map(([k, icon, title]) => <NavRow key={k} to={k} icon={icon} title={title} {...{ [k === "stock.health" ? "badge" : "count"]: k === "stock.restock.history" ? undefined : badges[SCREENS[k].card] }} />)}</Group>;
 }
 
 /** For someone who takes no orders but has a job in the shop. */
@@ -69,8 +69,8 @@ export function ProductsHome() {
 const StockJobs = () => (
   <>
     <Rows header="Find" rows={[["stock.locator", "search"], ["stock.totals", "sum"], ["stock.movements", "clock"]]} />
-    <Rows header="Send" rows={[["stock.restock", "restock"], ["stock.restock.history", "clock"], ["stock.transfer", "swap"], ["stock.sendhub", "send"], ["stock.transit", "truck"], ["stock.excess", "parcel"]]} />
-    <Rows header="Receive" rows={[["stock.intake", "box"], ["stock.shipment", "truck"]]} />
+    <Rows header="Send" rows={[["stock.restock", "restock"], ["stock.restock.history", "clock"], ["stock.transfer", "swap"], ["stock.transit", "truck"], ["stock.excess", "parcel"]]} />
+    <Rows header="Receive" rows={[["stock.shipment", "truck"]]} />
     <Rows header="Count" rows={[["stock.count", "count"], ["stock.audit", "check"], ["stock.setqty", "plus"], ["stock.displays", "shoe"]]} />
     <Rows header="Labels" rows={[["stock.barcodes", "barcode"], ["stock.labels", "tag"]]} />
     <Rows header="Watch" rows={[["stock.health", "pulse"], ["stock.missing", "question"], ["stock.attention", "warning"]]} />
