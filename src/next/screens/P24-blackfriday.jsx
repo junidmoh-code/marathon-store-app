@@ -14,11 +14,12 @@ import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPa
 import { BfBoxTools } from "./P24-blackfriday-box.jsx";
 import { BfStageSheet } from "./P24-blackfriday-generate.jsx";
 import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
+import { BfFailedLine, BfMaxPerWindow } from "./P24-blackfriday-more.jsx";
 import { useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine, useBfPostNowEngine, useBfSchedulingEngine, isApprovedRow, rowsOf } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
 import { SENDING_STALE_MS, naTitle } from "../../components/blackFriday/BlackFridayScreen.jsx";
 import { totalText } from "../../components/blackFriday/stockTotal";
 import { receiveText } from "../../components/newArrivals/newArrivalsView";
-import { plainFailure, LOOK_LABEL } from "../../utils/genLook";
+import { LOOK_LABEL } from "../../utils/genLook";
 import { serverNowMs } from "../../utils/serverTime";
 
 // The old card's own small words (BlackFridayScreen.jsx).
@@ -156,7 +157,7 @@ export function BfRow({ r, gen: working, picked }) {
         {(badge || n > 1) && <span className="nx-t-fn nx-l2 nx-clip" data-testid={badge ? `badge-${r.pid}` : undefined}>{[badge, n > 1 ? `${n} photos` : null].filter(Boolean).join(" · ")}</span>}
         {gen && !still && <span className="nx-t-fn nx-yellow" data-testid={`gen-${r.pid}`}>{gen}</span>}
         {r.changedSinceApproval && <span className="nx-t-fn nx-yellow">Photo changed — approve again</span>}
-        {r.failed && r.tab !== "approved" && !gen && !r.generating && <span className="nx-t-fn nx-red nx-clip" data-testid={`failed-${r.pid}`}>{r.failed.aiRejected ? "AI photo rejected — app photo used" : `Failed: ${plainFailure(r.failed.reason)}`}</span>}
+        <BfFailedLine r={r} gen={gen} still={still} onRetry={E.on.retry} />
         {r.postedN > 0 ? <span className="nx-t-fn nx-green nx-clip" data-testid={`posted-${r.pid}`}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}{r.postedGroupsN ? ` · ${r.postedGroupsN} group${r.postedGroupsN === 1 ? "" : "s"}` : ""}</span>
           : r.posted ? <span className="nx-t-fn nx-green">Posted</span> : null}
         {Array.isArray(r.postedGroups) && r.postedGroups.length > 0 && r.postedN > 0 && <span className="nx-t-fn nx-l2 nx-clip" data-testid={`posted-groups-${r.pid}`}>{r.postedGroups.join(", ")}</span>}
@@ -226,7 +227,7 @@ function Scheduling({ E }) {
             {!S.today || !S.today[1] || !S.today[1].length ? <Row title="No posting windows left today." data-testid="scheduling-no-times" /> : S.today[1].map((sl) => <Row key={`${S.today[0]}|${sl.i}`} title={sl.at} value={`${sl.size} photos${sl.status === "done" ? " ✓ sent" : ""}`} sub={!brain.sameDay && !ok ? NOT_TESTED : null} data-testid={`sched-slot-${S.today[0]}|${sl.i}`} />)}
           </Group>
           <Group header="Max per window" footer="5–30. The poster also lowers it by itself if a big album has trouble sending.">
-            <Row title={`${S.albumMax} photos per album`} sub={ok ? null : NOT_TESTED} data-testid="scheduling-max" />
+            <BfMaxPerWindow S={S} busy={E.busy} />
           </Group>
         </>
       )}

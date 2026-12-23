@@ -12,6 +12,7 @@ import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBfCandidates } from "../hosts/P24-blackfriday.jsx";
 import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { CandBoxTools } from "./P24-blackfriday-more.jsx";
 import { price, TAB_LABEL, CUTOFFS, MAX_PICK, useBfCandidateRowEngine, useBfExtendEngine } from "../../components/bfCandidates/BfCandidatesScreen.engine.jsx";
 
 const WRITES = ["sale", "extend", "endSale", "notForSale", "undoRemove", "generate", "replace", "use"];
@@ -123,6 +124,7 @@ export function CandRow({ r, lr, C }) {
                 <>
                   {R.chosen && r.ownPhoto && <Act act="use" onClick={() => C.useCurrent(r)}>Use current photo</Act>}
                   <Act act="generate" kind="tint" onClick={() => C.generate(r)}>{R.chosen ? "Regenerate" : "Generate"}</Act>
+                  <CandBoxTools r={r} C={C} />
                   <Act act="replace" onClick={() => C.replace(r)}>Replace photo</Act>
                   {R.chosen && <span className="nx-t-fn nx-l2">{r.posted ? "Already posted; this photo goes with the next post" : "Posting with the photo shown"}</span>}
                 </>
@@ -209,7 +211,7 @@ function Float({ C }) {
   const scr = useScreen();
   const el = typeof document !== "undefined" ? document.getElementById("nx-float") : null;
   const stale = C.stale && C.loading && C.rows.length > 0, err = C.error && C.rows.length > 0;
-  if (!el || !scr.active || C.selecting || !(C.list.newCount > 0 || stale || err || C.toast)) return null;
+  if (!el || !scr.active || !(C.list.newCount > 0 || stale || err || C.toast)) return null;   // shown in Select mode too, as today
   return createPortal(
     <div className="nx-float" style={{ display: "grid", gap: 6 }}>
       {C.list.newCount > 0 && <Button kind="tint" onClick={C.list.showNew} data-testid="new-rows-bar">{C.list.newCount} new, tap to show</Button>}

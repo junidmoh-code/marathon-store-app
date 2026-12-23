@@ -69,7 +69,8 @@ export function BfMaxPerWindow({ S, busy, onSave = null }) {
 export function CandBoxTools({ r, C }) {
   if (!r || !C || !C.api || !C.api.boxFind || !hasBoxTools(r)) return null;
   const kind = boxKindOf(r), shoe = isShoeRow(r);
-  const onGenerate = shoe ? (row, boxKey) => { if (!tested("generate")) return; C.generate(row, null, boxKey); } : null;
+  // "Generate with this box" only while generate may write (it is on the never-on list): not drawn as live otherwise.
+  const onGenerate = shoe && tested("generate") ? (row, boxKey) => { if (!tested("generate")) return; C.generate(row, null, boxKey); } : null;
   const offer = shoe ? (C.boxOffers && C.boxOffers[r.pid]) || null : null;
   return (
     <div data-testid={`cand-box-${r.pid}`} style={{ flexBasis: "100%", minWidth: 0 }}>
