@@ -9,12 +9,25 @@ import React, { useMemo, useState } from "react";
 import { HUB_LABELS, getProductHubs } from "../../engine/core";
 import { useSavingProducts } from "../../createProduct/outboxBrowser";
 import { useRoot } from "../engine";
-import { ActionSheet, Alert, Icon, IconButton, Menu, NavRow, Group, Page, Search, SkeletonRows, State } from "../kit";
+import { ActionSheet, Alert, Icon, IconButton, Menu, NavRow, Group, Page, Row, Search, SkeletonRows, State } from "../kit";
 import { LongList } from "../parts";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
+import { writeSwitch } from "../writes";
 import { useAdmin } from "../hosts/P19-catalogue.jsx";
 import { ProductPic } from "./shared";
+
+// SAME-WRITES GATE (Junid, 23 Dec 22:55): on the preview (live data) a control that writes stays off and says
+// "Not tested yet" until its same-writes job (scripts/diag/newapp/writes/P19-catalogue.mjs) AND its review have
+// passed; then its key goes in here. Keys: photo, box-photo, name, type, sizes, receive, prices, shoebox,
+// printed-barcode, hubs, delete, names-decide, names-bulk, names-run.
+export const PASSED = {};   // "delete": true only with a named passed same-writes job AND review
+export const tested = writeSwitch(PASSED);   // the one switch (../writes.js): on in the made-up-data build only
+/** A handler that does nothing while its write is switched off (the button is off too). */
+export const guard = (k, fn) => (...a) => { if (!tested(k)) return undefined; return fn?.(...a); };
+export const NOT_TESTED = "Not tested yet";
+// Waits for a shared helper the lead lifts out of App.jsx (setProductNameCall, productBoxApi).
+export const NOT_READY = "Not ready yet";
 
 /** "Sneaker · Hub 1, Hub 2 · 12 sizes": the line today's row (AdminProductRow) puts under the name. */
 export function rowMeta(product) {
@@ -28,7 +41,7 @@ export function rowMeta(product) {
 
 function ProductRow({ product, meta, rowKey, on }) {
   return (
-    <div className="nx-item" style={{ "--nx-ph": "56px" }} data-product={rowKey}>
+    <div className="nx-item" data-product={rowKey}>
       <button type="button" className="nx-item__tap" aria-label={product.name} data-act="open-product" onClick={() => on.open(rowKey)} />
       <ProductPic product={product} size={56} />
       <span className="nx-row__t"><span className="nx-clip2">{product.name}</span><span className="nx-t-fn nx-l2 nx-clip">{meta}</span></span>
@@ -79,11 +92,15 @@ export function ProductList() {
   return (
     <>
       <Page title="All Products" context={context} trail={trail} under={under}>
-        <div className="nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 6px", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }} data-testid="product-count">
-          <span className="nx-num">{plural(total, "product")}</span>
-          {stats.exempt > 0 && <button type="button" className={stats.exemptPct >= 10 ? "nx-yellow nx-num" : "nx-l2 nx-num"} style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} data-act="no-code" onClick={() => setWhy(true)}>· {stats.exempt} no-code ({stats.exemptPct}%)</button>}
-        </div>
-        {can("products.add.saving") && saving.length > 0 && <Group inset={58}><NavRow to="products.add.saving" icon="clock" count={saving.length} /></Group>}
+        <Group>
+          <Row title="Products" value={<span className="nx-num" data-testid="product-count">{plural(total, "product")}</span>} />
+          {stats.exempt > 0 && <Row title="No Style Code" data-act="no-code" onClick={() => setWhy(true)} chevron
+            value={<span className={stats.exemptPct >= 10 ? "nx-yellow nx-num" : "nx-num"}>{stats.exempt} no-code ({stats.exemptPct}%)</span>} />}
+          {/* Today the list shows the products on their way (SavingProductsList) and the saved ones that need a person
+              (SaveIssuesList, asked from the server when the screen opens). Both live on P20's screen; the link is always
+              there, so the "needs a person" items are one tap away even when nothing is on its way. */}
+          {can("products.add.saving") && <NavRow to="products.add.saving" icon="clock" count={saving.length || undefined} sub="On the way, and saved products that need a person" />}
+        </Group>
         {list.length === 0
           ? <State icon={A.productSearch.trim() ? "search" : "tag"} title={A.productSearch.trim() ? "No Results" : "No Products Here Yet"}
             text={A.productSearch.trim() ? "No products match your search." : `No ${A.typeFilter} products yet.`}
