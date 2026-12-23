@@ -41,8 +41,9 @@ import {
 import { TOP_CATEGORIES, UNCATEGORIZED_TOP } from "../../utils/productCategory";
 import { listsHolding } from "./attentionLists";
 import { useAttentionLists } from "./useAttentionLists";
-import { FONT, GLASS, GLASS_SOLID, GRAY, GREEN, RED, AMBER, BLUE_L, input } from "./ui";
+import { FONT, GLASS_SOLID, GRAY, GREEN, RED, AMBER, BLUE_L, input } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { T, R, sg } from "../../theme/tokens";
 
 const DAY_MS = 86400000;
 const PAGE = 48;
@@ -57,40 +58,40 @@ const VIEWS = [
 // here are BREAKPOINTS (three-up on a phone, auto-fill on a desk) and hover —
 // neither of which a style object can express.
 const CSS = `
-  .atn-wrap{padding:14px 12px 40px}
-  .atn-seg{display:flex;gap:4px;margin-bottom:10px;padding:4px;border-radius:13px;
-    background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
-  .atn-seg button{flex:1 1 0;min-width:0;border:none;border-radius:10px;padding:9px 4px;cursor:pointer;
-    background:transparent;color:#9CA3AF;font-weight:700;font-size:12px;white-space:nowrap;
+  .atn-wrap{padding:14px 16px 40px}
+  .atn-seg{display:flex;gap:4px;margin-bottom:12px;padding:4px;border-radius:999px;
+    background:rgba(8,10,15,.78);border:1px solid rgba(255,255,255,.14)}
+  .atn-seg button{flex:1 1 0;min-width:0;min-height:40px;border:none;border-radius:999px;padding:9px 4px;cursor:pointer;
+    background:transparent;color:#D3D8E2;font-weight:700;font-size:13px;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
   .atn-seg button:hover{color:#FFD6AD}
   .atn-seg button[aria-pressed="true"]{background:rgba(232,115,10,.18);color:#fff;
     box-shadow:inset 0 0 0 1px rgba(232,115,10,.45)}
   /* One line, always: the bar scrolls sideways rather than growing a second row. */
   .atn-bar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;
-    margin-bottom:12px;padding-bottom:2px;scrollbar-width:none}
+    margin-bottom:16px;padding-bottom:2px;scrollbar-width:none}
   .atn-bar::-webkit-scrollbar{display:none}
   .atn-bar>*{flex:0 0 auto}
   .atn-bar .atn-search{flex:1 1 110px;min-width:92px}
-  .atn-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+  .atn-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
   .atn-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
   .atn-body{padding:8px 9px 10px}
-  .atn-name{font-size:11px}
-  .atn-meta{font-size:9px}
-  .atn-badge-n{font-size:13px}
-  .atn-badge-u{font-size:8.5px}
+  .atn-name{font-size:12px}
+  .atn-meta{font-size:11px}
+  .atn-badge-n{font-size:14px}
+  .atn-badge-u{font-size:11px}
   .atn-init{font-size:26px}
   @media(min-width:640px){
     .atn-wrap{padding:18px 22px 44px}
     .atn-seg{max-width:560px;gap:6px}
-    .atn-seg button{font-size:13px;padding:10px 8px}
+    .atn-seg button{padding:10px 8px}
     .atn-kpis{max-width:420px;gap:10px}
     .atn-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
     .atn-body{padding:10px 12px 12px}
     .atn-name{font-size:12.5px}
-    .atn-meta{font-size:10.5px}
+    .atn-meta{font-size:11px}
     .atn-badge-n{font-size:16px}
-    .atn-badge-u{font-size:9.5px}
+    .atn-badge-u{font-size:11px}
     .atn-init{font-size:38px}
   }
 `;
@@ -199,20 +200,20 @@ export default function AttentionView({ products, onExit }) {
   const activeView = VIEWS.find((v) => v.id === view);
 
   return (
-    <div className="atn-wrap" style={{ fontFamily: FONT, color: "#fff", maxWidth: 1640, margin: "0 auto" }}>
+    <div className="atn-wrap sg-screen" style={{ fontFamily: FONT, color: "#fff", maxWidth: 1640, margin: "0 auto" }}>
       <style>{CSS}</style>
 
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <button onClick={onExit} style={{ background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
+        <button onClick={onExit} style={{ ...sg.quiet, borderRadius: R.pill, padding: "0 14px", minHeight: 44, flexShrink: 0, whiteSpace: "nowrap", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: FONT }}>← Back</button>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-.01em" }}>Attention</div>
-          <div style={{ fontSize: 12.5, color: GRAY, marginTop: 2 }}>{activeView?.blurb}</div>
+          <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-.02em" }}>Attention</div>
+          <div style={{ fontSize: 13, color: T.label2, marginTop: 2 }}>{activeView?.blurb}</div>
         </div>
         <button
           onClick={() => setReloadToken((n) => n + 1)}
           disabled={busy}
-          style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#F0F2F7", borderRadius: 10, padding: "9px 14px", fontWeight: 700, fontSize: 12.5, cursor: busy ? "default" : "pointer", opacity: busy ? 0.55 : 1, fontFamily: FONT }}
+          style={{ ...sg.quiet, borderRadius: R.pill, padding: "0 16px", minHeight: 44, fontWeight: 700, fontSize: 13, cursor: busy ? "default" : "pointer", opacity: busy ? 0.55 : 1, fontFamily: FONT }}
         >
           {busy ? "Loading…" : "Refresh"}
         </button>
@@ -272,11 +273,9 @@ export default function AttentionView({ products, onExit }) {
             aria-pressed={hideJustArrived}
             title="Stock delivered inside the window hasn't had a chance to sell yet"
             style={{
-              borderRadius: 10, padding: "7px 11px", fontWeight: 700, fontSize: 11.5, cursor: "pointer",
+              ...(hideJustArrived ? sg.tinted : sg.quiet),
+              borderRadius: R.pill, padding: "0 14px", minHeight: 44, fontWeight: 700, fontSize: 12.5, cursor: "pointer",
               fontFamily: FONT, whiteSpace: "nowrap",
-              background: hideJustArrived ? "rgba(232,115,10,.16)" : "rgba(255,255,255,.04)",
-              border: hideJustArrived ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.12)",
-              color: hideJustArrived ? BLUE_L : GRAY,
             }}
           >
             {hideJustArrived ? "✓ " : ""}Exclude new
@@ -290,13 +289,13 @@ export default function AttentionView({ products, onExit }) {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search…"
           aria-label="Search products"
-          style={{ ...input, padding: "7px 11px", fontSize: 12.5, borderRadius: 10, maxWidth: 320, minWidth: 0 }}
+          style={{ ...input, ...sg.field, padding: "7px 14px", minHeight: 44, fontSize: 13, borderRadius: R.pill, maxWidth: 320, minWidth: 0 }}
         />
       </div>
 
       {/* Headline numbers for the current filter */}
       <div className="atn-kpis">
-        <Kpi label="Styles" value={busy ? "…" : count(stats.styles)} tone={BLUE_L} />
+        <Kpi label="Styles" value={busy ? "…" : count(stats.styles)} tone="#fff" />
         <Kpi label="Units" value={busy ? "…" : count(stats.units)} tone="#fff" />
       </div>
 
@@ -332,7 +331,7 @@ export default function AttentionView({ products, onExit }) {
             <div style={{ display: "flex", justifyContent: "center", marginTop: 20 }}>
               <button
                 onClick={() => setLimit((n) => n + PAGE)}
-                style={{ background: "rgba(232,115,10,.12)", border: "1px solid rgba(232,115,10,.4)", color: BLUE_L, borderRadius: 11, padding: "11px 20px", fontWeight: 700, fontSize: "0.85rem", cursor: "pointer", fontFamily: FONT }}
+                style={{ ...sg.tinted, borderRadius: R.pill, padding: "0 24px", minHeight: 44, fontSize: "0.85rem", cursor: "pointer", fontFamily: FONT }}
               >
                 Show more — {count(rows.length - shown.length)} left
               </button>
@@ -367,18 +366,18 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
         aria-expanded={open}
         style={{
           display: "flex", alignItems: "center", gap: 5, fontFamily: FONT, cursor: "pointer", whiteSpace: "nowrap",
-          background: open ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.04)",
-          border: open ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.12)",
-          borderRadius: 10, padding: "7px 10px",
+          background: open ? T.accentSoft : T.card,
+          border: `1px solid ${open ? T.accentLine : T.cardRim}`,
+          borderRadius: R.pill, padding: "0 14px", minHeight: 44,
         }}
       >
-        <span style={{ fontSize: 8.5, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: ".06em" }}>{label}</span>
-        <span style={{ fontSize: 11.5, fontWeight: 700, color: "#fff" }}>{value}</span>
-        <span style={{ fontSize: 8, color: GRAY, transform: open ? "rotate(180deg)" : "none", transition: "transform 120ms" }}>▼</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: T.label3, textTransform: "uppercase", letterSpacing: ".06em" }}>{label}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>{value}</span>
+        <span style={{ fontSize: 8, color: T.label3, transform: open ? "rotate(180deg)" : "none", transition: "transform 120ms" }}>▼</span>
       </button>
 
       {open && (
-        <div style={{
+        <div className="sg-pop" style={{
           ...GLASS_SOLID, position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 40,
           minWidth: 200, maxWidth: 300, padding: 6,
           maxHeight: scroll ? 320 : undefined, overflowY: scroll ? "auto" : undefined,
@@ -392,9 +391,9 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
                 onClick={() => { onPick(o.id); setOpen(false); }}
                 style={{
                   display: "block", width: "100%", textAlign: "left", fontFamily: FONT, cursor: "pointer",
-                  background: on ? "rgba(232,115,10,.16)" : "transparent",
+                  background: on ? T.accentSoft : "transparent",
                   border: "none", borderRadius: 8, padding: "9px 10px",
-                  color: on ? "#fff" : "#FFD6AD", fontSize: 12.5, fontWeight: on ? 800 : 600,
+                  color: on ? T.label : T.label2, fontSize: 13, fontWeight: on ? 800 : 600,
                 }}
               >
                 {on ? "✓ " : ""}{o.label}
@@ -409,16 +408,16 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
 
 function Kpi({ label, value, sub, tone }) {
   return (
-    <div style={{ ...GLASS, padding: "12px 15px" }}>
-      <div style={{ fontSize: 10.5, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: ".06em" }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 800, color: tone, marginTop: 5, lineHeight: 1 }}>{value}</div>
-      {sub && <div style={{ fontSize: 10.5, color: GRAY, marginTop: 5 }}>{sub}</div>}
+    <div style={{ ...sg.card, padding: "13px 16px" }}>
+      <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: "-.02em", fontVariantNumeric: "tabular-nums", color: tone, lineHeight: 1.05 }}>{value}</div>
+      <div style={{ ...sg.groupLabel, fontSize: 11, marginTop: 6 }}>{label}</div>
+      {sub && <div style={{ fontSize: 11, color: T.label3, marginTop: 5 }}>{sub}</div>}
     </div>
   );
 }
 
 function Empty({ children, tone = GRAY }) {
-  return <div style={{ ...GLASS, padding: "48px 20px", textAlign: "center", color: tone, fontSize: 13.5 }}>{children}</div>;
+  return <div style={{ ...sg.card, padding: "48px 20px", textAlign: "center", color: tone === GRAY ? T.label2 : tone, fontSize: 14 }}>{children}</div>;
 }
 
 // One product. The photo tile is a SQUARE and never stretches to the grid row,
@@ -433,8 +432,8 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
   const locations = useMemo(() => locationBreakdown(row.entry.byLocation), [row.entry]);
 
   return (
-    <div style={{ ...GLASS, overflow: "hidden" }}>
-      <div style={{ position: "relative", aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", flexShrink: 0 }}>
+    <div style={{ ...sg.card, borderRadius: R.md, overflow: "hidden" }}>
+      <div style={{ position: "relative", aspectRatio: "1 / 1", background: T.elev3, flexShrink: 0 }}>
         {showPhoto ? (
           <PrimaryPhoto
             product={row.product}
@@ -452,7 +451,7 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
 
         <div style={{ position: "absolute", top: 6, left: 6, background: "rgba(0,0,0,.74)", border: `1px solid ${tone}66`, borderRadius: 9, padding: "3px 7px" }}>
           <span className="atn-badge-n" style={{ fontWeight: 800, color: tone }}>{count(row.total)}</span>
-          <span className="atn-badge-u" style={{ color: GRAY, marginLeft: 3 }}>{row.total === 1 ? "unit" : "units"}</span>
+          <span className="atn-badge-u" style={{ color: T.label3, marginLeft: 3 }}>{row.total === 1 ? "unit" : "units"}</span>
         </div>
 
         <div style={{ position: "absolute", bottom: 6, right: 6 }}>
@@ -460,7 +459,7 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
         </div>
 
         {row.justArrived && (
-          <div style={{ position: "absolute", top: 6, right: 6, background: "rgba(0,0,0,.74)", border: `1px solid ${GREEN}66`, color: GREEN, borderRadius: 999, padding: "2px 6px", fontSize: 8, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".04em" }}>
+          <div style={{ position: "absolute", bottom: 6, left: 6, background: "rgba(0,0,0,.74)", border: `1px solid ${GREEN}66`, color: GREEN, borderRadius: 999, padding: "2px 7px", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".04em" }}>
             new
           </div>
         )}
@@ -470,7 +469,7 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
         <div className="atn-name" style={{ fontWeight: 700, lineHeight: 1.3, height: "2.6em", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
           {row.name}
         </div>
-        <div className="atn-meta" style={{ color: GRAY, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <div className="atn-meta" style={{ color: T.label3, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {[row.brand, row.subcategory || row.category].filter(Boolean).join(" · ")}
         </div>
 
@@ -479,7 +478,7 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
             because sizes are a follow-up question, not something worth spending
             the grid's whole surface on. */}
         {locations.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 3, borderTop: "1px solid rgba(255,255,255,.07)", marginTop: 8, paddingTop: 8 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 3, borderTop: `1px solid ${T.separator}`, marginTop: 8, paddingTop: 8 }}>
             {locations.map((l) => (
               <LocChip key={l.loc} label={l.label} qty={l.qty} shop={l.shop} sizes={l.sizes} />
             ))}
@@ -545,13 +544,12 @@ function AddToList({ productId, lists, onAdd, onRemove }) {
         title={inAny ? "Picked — tap to change" : "Add to Marketing or Display"}
         aria-expanded={open}
         style={{
-          width: 28, height: 28, borderRadius: 9, cursor: "pointer", fontFamily: FONT,
+          width: 36, height: 36, borderRadius: 999, cursor: "pointer", fontFamily: FONT,
           display: "flex", alignItems: "center", justifyContent: "center",
-          fontSize: 15, fontWeight: 800, lineHeight: 1,
+          fontSize: 17, fontWeight: 800, lineHeight: 1,
           background: inAny ? "rgba(74,222,128,.9)" : "rgba(0,0,0,.72)",
           border: inAny ? `1px solid ${GREEN}` : "1px solid rgba(255,255,255,.28)",
           color: inAny ? "#04140a" : "#fff",
-          backdropFilter: "blur(6px)",
         }}
       >
         {inAny ? "✓" : "+"}
@@ -561,12 +559,12 @@ function AddToList({ productId, lists, onAdd, onRemove }) {
         <>
           {/* Full-screen catcher: one click anywhere else closes the menu. */}
           <div onClick={close} style={{ position: "fixed", inset: 0, zIndex: 4500 }} />
-          <div style={{
+          <div className="sg-pop" style={{
             ...GLASS_SOLID, position: "fixed", left, zIndex: 4600,
             ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }),
             width: PANEL_W, padding: 7,
           }}>
-            <div style={{ fontSize: 9.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", padding: "4px 7px 7px" }}>
+            <div style={{ ...sg.groupLabel, fontSize: 11, padding: "4px 7px 7px" }}>
               Add to
             </div>
             {lists.map((l) => {
@@ -580,15 +578,15 @@ function AddToList({ productId, lists, onAdd, onRemove }) {
                     display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left",
                     fontFamily: FONT, cursor: busy ? "default" : "pointer", border: "none", borderRadius: 8,
                     padding: "10px 9px", background: on ? "rgba(74,222,128,.14)" : "transparent",
-                    color: on ? "#fff" : "#FFD6AD",
+                    color: on ? T.label : T.label2,
                   }}
                 >
                   <span style={{ color: on ? GREEN : "rgba(255,255,255,.61)", fontSize: 13 }}>{on ? "✓" : "＋"}</span>
                   <span style={{ flex: 1 }}>
                     <span style={{ display: "block", fontSize: 12.5, fontWeight: on ? 800 : 700 }}>{l.label}</span>
-                    <span style={{ display: "block", fontSize: 10, color: GRAY, marginTop: 1 }}>{l.blurb}</span>
+                    <span style={{ display: "block", fontSize: 11, color: T.label3, marginTop: 1 }}>{l.blurb}</span>
                   </span>
-                  <span style={{ fontSize: 10, color: GRAY }}>{l.count}</span>
+                  <span style={{ fontSize: 11, color: T.label3 }}>{l.count}</span>
                 </button>
               );
             })}
@@ -655,10 +653,10 @@ function LocChip({ label, qty, shop, sizes }) {
         aria-expanded={open}
         title={`Sizes at ${label}`}
         style={{
-          fontFamily: FONT, cursor: "pointer", fontSize: 9.5, borderRadius: 6, padding: "3px 6px", whiteSpace: "nowrap",
-          background: open ? `${accent}26` : "rgba(255,255,255,.04)",
-          border: open ? `1px solid ${accent}` : "1px solid rgba(255,255,255,.12)",
-          color: open ? "#fff" : "#FFD6AD",
+          fontFamily: FONT, cursor: "pointer", fontSize: 11, borderRadius: 999, padding: "3px 7px", whiteSpace: "nowrap",
+          background: open ? `${accent}26` : T.fill2,
+          border: open ? `1px solid ${accent}` : `1px solid ${T.separator}`,
+          color: open ? T.label : T.label2,
         }}
       >
         <b style={{ color: accent }}>{qty}</b> {label}
@@ -678,15 +676,15 @@ function LocChip({ label, qty, shop, sizes }) {
             pointerEvents: "none",
           }}
         >
-          <div style={{ fontSize: 9.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 6 }}>
+          <div style={{ ...sg.groupLabel, fontSize: 11, marginBottom: 6 }}>
             {label} · {qty} {qty === 1 ? "unit" : "units"}
           </div>
           {sizes.length === 0 ? (
-            <div style={{ fontSize: 10.5, color: GRAY }}>No sizes recorded.</div>
+            <div style={{ fontSize: 11, color: T.label3 }}>No sizes recorded.</div>
           ) : (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
               {sizes.slice(0, CHIP_CAP).map((sz) => (
-                <span key={sz.size} style={{ fontSize: 10.5, border: `1px solid ${accent}40`, background: `${accent}14`, borderRadius: 6, padding: "3px 7px", whiteSpace: "nowrap" }}>
+                <span key={sz.size} style={{ fontSize: 11, border: `1px solid ${accent}40`, background: `${accent}14`, borderRadius: 6, padding: "3px 7px", whiteSpace: "nowrap" }}>
                   <b style={{ color: "#fff" }}>{sz.size}</b>
                   <span style={{ color: GRAY, marginLeft: 4 }}>{sz.qty}</span>
                 </span>
