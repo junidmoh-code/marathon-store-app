@@ -51,7 +51,7 @@ input[class*="nx-"]:focus { outline: none; }
 .nx-scroll::-webkit-scrollbar { display: none; }
 
 /* ── Nav bar and large title ── */
-.nx-nav { position: sticky; top: 0; z-index: 20; height: calc(44px + var(--m-top)); padding: var(--m-top) 4px 0; display: grid; grid-template-columns: minmax(76px,1fr) minmax(0,auto) minmax(76px,1fr); align-items: center; }
+.nx-nav { position: sticky; top: 0; z-index: 20; height: calc(44px + var(--m-top)); padding: var(--m-top) 4px 0; display: grid; grid-template-columns: minmax(76px,1fr) minmax(0,auto) minmax(max-content,1fr); align-items: center; } .nx-nav__trail { min-width: 76px; }
 .nx-nav::before { content: ""; position: absolute; inset: 0; background: var(--m-bar); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: 0 var(--m-hair) 0 var(--m-sep); opacity: 0; transition: opacity 180ms linear; pointer-events: none; }
 .nx-nav[data-solid]::before { opacity: 1; }
 .nx-nav > * { position: relative; }
