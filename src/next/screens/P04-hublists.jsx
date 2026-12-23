@@ -173,9 +173,11 @@ export function ClothingRefill({ batchKey }) {
   const H = useHub(); const last = useRef(null);
   const live = H?.clothingActiveBatches.find((b) => b.batchKey === batchKey); if (live) last.current = live; const batch = live || last.current;
   if (!H || !batch) return <Page title="Clothing Refill" large={false}><State icon="shirt" title="This Refill Is No Longer Open" /></Page>;
-  return <Fulfil H={H} batch={batch} />;
+  // A refill that has left the open list (sent here, or resolved elsewhere) is shown read-only, as today's card is
+  // once it has left (StableRow: every control off). Sending it again would act on lines already resolved.
+  return <Fulfil H={H} batch={batch} gone={!live} />;
 }
-function Fulfil({ H, batch }) {
+function Fulfil({ H, batch, gone }) {
   useMainTab(H, "clothing");
   const app = useRoot(), nav = useNav(), scr = useScreen(); const products = app?.products || [];
   const fmtTime = (iso) => (iso ? clock(iso) : "—");
@@ -190,7 +192,7 @@ function Fulfil({ H, batch }) {
   return (
     <>
       <Page title={batch.productName} back="Clothing Refills" large={false}
-        footer={!batch.shadow && <div className="nx-foot"><div className="nx-t-fn nx-l2" data-testid="cr-note">{note} <Untested /></div><Button data-act="cr-send" busy={E.busy} disabled={!E.canSend || !mayWrite()} onClick={E.send}>{say}</Button></div>}>
+        footer={!batch.shadow && <div className="nx-foot"><div className="nx-t-fn nx-l2" data-testid="cr-note">{note} <Untested /></div><Button data-act="cr-send" disabled={gone || E.busy || !E.canSend || !mayWrite()} onClick={E.send}>{E.busy ? "Sending…" : gone ? "No Longer Open" : say}</Button></div>}>
         <div style={{ display: "flex", gap: 14, alignItems: "center", padding: "12px var(--m-side) 16px" }} data-order-card={E.focusKeys}>
           {E.hasPhotos ? <button type="button" className="nx-live" style={{ borderRadius: 10 }} aria-label="View photo" onClick={() => H.setCrPhoto(E.photos)}>{pic}</button> : pic}
           <span style={{ display: "grid", gap: 4, minWidth: 0 }}>
@@ -199,12 +201,13 @@ function Fulfil({ H, batch }) {
             <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><Tags batch={batch} /></span>
           </span>
         </div>
+        {gone && <div className="nx-t-fn nx-yellow" role="status" data-testid="cr-gone" style={{ padding: "0 var(--m-side) 12px", fontWeight: 600 }}>No longer open. Nothing more can be sent from here.</div>}
         {batch.shadow ? <Group header="Sizes" footer="Shadow preview. The engine would create this request for real in Live Mode. Nothing to do yet.">
           {E.pending.map((it) => <Row key={it.orderId} title={<SizeTag size={it.size} item={it} />} value={`× ${it.qty}`} />)}
         </Group> : <>
           {E.resolved.length > 0 && <Group header="Done"><div style={{ padding: "12px 16px" }}><SizeChips items={E.resolved} /></div></Group>}
           <Group header="Sizes" footer={E.msg ? <Warn text={E.msg} /> : null}>
-            {E.pending.map((it) => <SizeLine key={it.orderId} H={H} E={E} it={it} />)}
+            {E.pending.map((it) => <SizeLine key={it.orderId} H={H} E={E} it={it} off={gone} />)}
           </Group>
         </>}
       </Page>
@@ -212,7 +215,7 @@ function Fulfil({ H, batch }) {
     </>
   );
 }
-function SizeLine({ H, E, it }) {
+function SizeLine({ H, E, it, off }) {
   const cap = E.capOf(it), q = E.displayQ(it), rejected = !!E.rejects[it.orderId], size = formatSize(it.size, it);
   return (
     <Row title={<span style={{ display: "flex", gap: 6, alignItems: "center" }}><b><SizeTag size={it.size} item={it} /></b>{it.webRef && <span className="nx-t-fn" data-web-ref style={{ color: "var(--m-green)" }}>{it.webRef}</span>}</span>} sub={`${it.qty} asked`} data-line={it.orderId}
@@ -220,12 +223,12 @@ function SizeLine({ H, E, it }) {
         <span style={{ display: "flex", alignItems: "center", gap: 6, width: 156, justifyContent: "flex-end" }}>
           {rejected ? <span className="nx-red nx-t-sub" style={{ fontWeight: 600 }}>Rejected</span> : <>
             <input type="number" inputMode="numeric" min="0" max={cap} value={q || ""} placeholder="0" aria-label={`Units of size ${size}`} data-act="cr-qty"
-              disabled={!H.canFulfilCR || cap <= 0} onChange={(e) => E.setQ(it.orderId, e.target.value, cap)} className="nx-num"
+              disabled={off || !H.canFulfilCR || cap <= 0} onChange={(e) => E.setQ(it.orderId, e.target.value, cap)} className="nx-num"
               style={{ width: 56, height: 36, borderRadius: 8, border: 0, background: "var(--m-f1)", color: "var(--m-l1)", font: "600 17px var(--m-font)", textAlign: "center", padding: 0 }} />
-            <Stepper label={`size ${size}`} minusOff={q <= 0} plusOff={q >= cap || !H.canFulfilCR} onMinus={() => E.setQ(it.orderId, q - 1, cap)} onPlus={() => E.setQ(it.orderId, q + 1, cap)} />
+            <Stepper label={`size ${size}`} minusOff={off || q <= 0} plusOff={off || q >= cap || !H.canFulfilCR} onMinus={() => E.setQ(it.orderId, q - 1, cap)} onPlus={() => E.setQ(it.orderId, q + 1, cap)} />
           </>}
         </span>
-        <IconButton icon={rejected ? "returns" : "close"} label={rejected ? `Undo reject, size ${size}` : `Reject size ${size}`} aria-pressed={rejected} data-act="cr-reject" size={20}
+        <IconButton icon={rejected ? "returns" : "close"} label={rejected ? `Undo reject, size ${size}` : `Reject size ${size}`} aria-pressed={rejected} data-act="cr-reject" size={20} disabled={off}
           style={{ color: rejected ? "var(--m-l2)" : "var(--m-red)", marginRight: -10 }} onClick={() => E.toggleReject(it.orderId)} />
       </span>} />
   );
@@ -300,7 +303,7 @@ function SizeSheet({ sheet, setSheet, onSend }) {
   const s = sheet; const picked = s?.picked;
   return (
     <Sheet open={!!s} onClose={() => setSheet(null)} title="Which Size Is on the Display?" detent="medium"
-      footer={<Button data-act="display-size-send" disabled={!picked || !mayWrite()} onClick={() => onSend(s.order, picked)}>{picked ? `Size ${formatSize(picked)} Is on the Display` : "Pick a Size"}</Button>}>
+      footer={<div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 8 }}><Button kind="grey" onClick={() => setSheet(null)}>Cancel</Button><Button data-act="display-size-send" disabled={!picked || !mayWrite()} onClick={() => onSend(s.order, picked)}>{picked ? `Size ${formatSize(picked)} Is on the Display` : "Pick a Size"}</Button></div>}>
       {s && <>
         <p className="nx-t-sub nx-l2" style={{ margin: "0 0 14px" }}>{s.order.id} · {s.order.productName}. The size of the pair you are putting out now, not the one that was sent. It goes on the display register, and the till uses it to take the sale off the right hub.</p>
         {s.options.length ? <div className="nx-sizes">{s.options.map((sz) => <button type="button" key={sz} className="nx-sz" data-size={sz} aria-pressed={picked === sz} onClick={() => setSheet((v) => ({ ...v, picked: sz }))}><b><SizeTag size={sz} item={s.order} /></b></button>)}</div>
