@@ -78,10 +78,10 @@ export function normaliser() {
     .replace(/(<now(?:\+\d+m)?>_)([0-9a-f]{8})(?![0-9a-z])/g, (_, t, d) => t + id(d))
     .replace(/http:\/\/127\.0\.0\.1:\d+/g, "<host>").replace(/\/assets\/[\w.-]+/g, "/assets/<file>").replace(/blob:[^\s"')]+/g, "blob:<x>");
   // A kept scroll place ({ scrollY, anchor: { pid, top }, heights }): pixels differ in two layouts and are not compared. Which row it holds on to, that it holds one
-  // at all, and whether any heights are kept are compared (agreed with S145E-PRODUCTS for bf.card.ui).
+  // at all, and whether any heights are kept are compared, each field on its own line, so a job can agree to one field by name and to nothing else.
   const place = (s) => {
-    if (!s.startsWith("{") || !s.includes('"scrollY":')) return s; let o; try { o = JSON.parse(s); } catch { return s; }
-    if ("scrollY" in o) o.scrollY = "<px>"; if (o.anchor && "top" in o.anchor) o.anchor.top = "<px>"; if (o.heights && typeof o.heights === "object") o.heights = Object.keys(o.heights).length ? "<some>" : "<none>"; return JSON.stringify(o);
+    if (!s.startsWith("{") || !s.includes('"scrollY":')) return null; let o; try { o = JSON.parse(s); } catch { return null; }
+    if ("scrollY" in o) o.scrollY = "<px>"; if (o.anchor && "top" in o.anchor) o.anchor.top = "<px>"; if (o.heights && typeof o.heights === "object") o.heights = Object.keys(o.heights).length ? "<some>" : "<none>"; return o;
   };
   const norm = (v, key = "") => {
     if (Array.isArray(v)) return v.map((x) => norm(x));
@@ -89,7 +89,7 @@ export function normaliser() {
       const seen = new Map(); return Object.fromEntries(Object.keys(v).sort().map((k) => { const n = str(k), c = (seen.get(n) || 0) + 1; seen.set(n, c); return [c > 1 ? `${n} (${c})` : n, norm(v[k], k)]; }));
     }
     if (typeof v === "number") return /(Ms|duration|elapsed|latency)$/i.test(key) && v >= 0 && v < 120000 ? "<dur>" : isTime(v) ? when(v) : v;
-    return typeof v === "string" ? str(place(v)) : v;
+    if (typeof v !== "string") return v; const o = place(v); return o ? norm(o) : str(v);
   };
   return norm;
 }

@@ -9,10 +9,14 @@ const bf = {
   old: async (p, tab = "review") => { await p.say("Black Friday"); await p.tap(`[data-testid=tab-${tab}]`); await p.wait(600); },
   new: async (p, tab = "review") => { await open(p, "products.bf"); await p.tap(".nx-seg__b", SEG[tab]); await p.wait(600); },
 };
+// 1.2 seconds after a list opens, both apps look ahead at the other two lists. Both wait past that, or a choice made
+// faster in one app changes which lists it asks for, and in which order (S145E: P24-blackfriday-calls.test.jsx).
 const cand = {
-  old: async (p) => { await p.say("BF Candidates"); await p.wait(600); },
-  new: async (p) => { await open(p, "products.bf.candidates"); await p.wait(600); },
+  old: async (p) => { await p.say("BF Candidates"); await p.wait(2000); },
+  new: async (p) => { await open(p, "products.bf.candidates"); await p.wait(2000); },
 };
+const HEIGHTS = { why: "today's card keeps its measured row heights as a first guess for the next time (EST_ROW and a new measurement stand in when there are none); the new list measures anew and keeps none",
+  differences: /^DEVICE +bf\.card\.ui › heights: old "<some>" +new "<none>"$/ };
 const id = (x) => `[data-testid=${x}]`;
 /** Both screens carry the old card's test ids: the same steps after the screen is open. */
 const both = (name, steps, tab) => ({ ...owner, name, old: async (p) => { await bf.old(p, tab); await steps(p, "old"); }, new: async (p) => { await bf.new(p, tab); await steps(p, "new"); } });
@@ -27,7 +31,7 @@ const tick = { old: "input[aria-label^='Select ']", new: "[role=checkbox][aria-l
 const select = { old: (p) => p.say("Select"), new: (p) => p.tap(id("cand-select")) };
 const later = async (p) => { await p.wait(600); await p.say("Extend", { in: "[role=dialog]" }); await p.wait(1200); };
 
-export const jobs = [
+const all = [
   // ── Black Friday ──
   both("black friday: open the first photo, Approve there", async (p) => { await p.tap("[data-testid^=thumb-]", 0); await p.wait(700); await p.tap(id("viewer-approve")); await p.wait(1500); }),
   both("black friday: open the first photo, next product, Approve there", async (p) => { await p.tap("[data-testid^=thumb-]", 0); await p.wait(700); await p.tap(id("viewer-next-product")); await p.wait(1200); await p.tap(id("viewer-approve")); await p.wait(1500); }),
@@ -71,3 +75,4 @@ export const jobs = [
     old: async (p) => { await cand.old(p); await select.old(p); await p.tap(tick.old, 3); await p.say("Not for sale"); await p.wait(1200); },
     new: async (p) => { await cand.new(p); await select.new(p); await p.tap(tick.new, 3); await p.tap(tick.new, 4); await p.tap("[data-testid=cand-select-bar] [data-act=notForSale]"); await p.wait(1200); } },
 ];
+export const jobs = all.map((j) => (j.name.startsWith("black friday:") ? { ...j, expected: HEIGHTS } : j));
