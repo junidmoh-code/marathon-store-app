@@ -484,5 +484,8 @@ export function buildSeed() {
     refill_requests,
     transfers: buildTransfers(),
     customers: buildCustomers(),
+    // One row, so that /stock_targets answers with something: the Decision Queue and Introduce Products wait for that (P15, P09).
+    // Of a product that does not exist, at In Transit, which is no shop and no hub: no list, count or suggestion can take it up.
+    stock_targets: { in_transit: { "qa-none": { M: { target: 0, minQty: 0 } } } },
   };
 }
