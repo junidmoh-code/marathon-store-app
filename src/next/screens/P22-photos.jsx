@@ -12,11 +12,11 @@ import { useRegenerateEngine } from "../../engine/aiRegenerate";
 import { useRoot } from "../engine";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
-import { CheckRow, PickerRow, TextArea } from "../parts";
+import { CheckRow, CurrentAppRow, PickerRow, TextArea } from "../parts";
 import { Button, Group, IconButton, NavRow, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, SwitchRow, Warn, Icon, Photo } from "../kit";
 import { Photos, ProductPic, useGrow } from "./shared";
 import { useReview } from "../hosts/P22-photos.jsx";
-import { NOT_TESTED, anyOff, gate, mayWrite } from "./P22-photos-live";
+import { NOT_TESTED, Untested, anyOff, gate, mayWrite, untested } from "./P22-photos-live";
 import { StudioLine, QUALITY_HINT, ENGINE_HINT, StyleHint, houseTag } from "./P22-photos-more";
 import { StudioStats } from "./P22-photos-studio-stats";
 const OFF = (job) => !mayWrite(job);
@@ -44,11 +44,13 @@ export function PhotoStudio() {
   const footer = (
     <div className="nx-foot">
       <Button data-act="generate" busy={E.runBusy} disabled={!E.selectedIds.size || OFF("photos.generate")} onClick={gate("photos.generate", E.generateSelected)}>{genText}</Button>
+      <Untested job="photos.generate" />
     </div>
   );
   return (
     <Page title="AI Studio" footer={footer} context={<StudioLine n={E.pending.length} owner={owner} />}>
       {anyOff("photos.generate", "photos.approve", "photos.reject", "photos.keep-angle") && offNote}
+      <CurrentAppRow screen="products.photos" may={["photos.generate", "photos.approve", "photos.reject", "photos.keep-angle", "photos.approve-all", "photos.regenerate", "photos.remove-extra", "photos.box-photo"].map(mayWrite)} />
       {owner && <Group>
         {can("products.settings.stylekit") && <NavRow to="products.settings.stylekit" icon="grid" />}
         {can("products.names") && <NavRow to="products.names" icon="sparkle" />}
@@ -64,7 +66,7 @@ export function PhotoStudio() {
           <Segmented label="Style" options={[["white", "White Background"], ["house", "House Style"]]} value={E.style} onChange={E.setStyle} />
         </div>
         <StyleHint house={E.house} />
-        {E.pending.length > 0 && <Row title={E.bulkBusy ? "Approving…" : `Approve All (${E.pending.length})`} button disabled={E.bulkBusy || OFF("photos.approve-all")} data-act="approve-all" onClick={gate("photos.approve-all", E.approveAll)} />}
+        {E.pending.length > 0 && <Row title={E.bulkBusy ? "Approving…" : `Approve All (${E.pending.length})`} button sub={untested("photos.approve-all")} disabled={E.bulkBusy || OFF("photos.approve-all")} data-act="approve-all" onClick={gate("photos.approve-all", E.approveAll)} />}
       </Group>
       {E.decidedCount > 0 && <div className="nx-t-fn nx-l3" style={{ padding: "0 var(--m-side) 8px" }}>{E.decidedCount} already decided (hidden).</div>}
       {E.pending.length === 0
@@ -102,20 +104,21 @@ function Proposal({ row, E, onZoom }) {
           {extras.map((u) => (
             <span key={u} style={{ display: "flex", alignItems: "center" }}>
               <button type="button" className="nx-live" aria-label="Show extra angle" onClick={() => onZoom(u)} style={{ width: 44, height: 44 }}><Photo src={u} size={40} radius={8} /></button>
-              <IconButton icon="close" size={16} label="Remove extra angle" disabled={OFF("photos.remove-extra")} onClick={gate("photos.remove-extra", () => E.removeExtra(row, u))} />
+              <IconButton icon="close" size={16} label="Remove extra angle" disabled={OFF("photos.remove-extra")} onClick={gate("photos.remove-extra", () => E.removeExtra(row, u))} /><Untested job="photos.remove-extra" />
             </span>
           ))}
         </div>
       )}
       <div style={{ display: "flex", gap: 8, padding: "0 var(--m-side) 10px", flexWrap: "wrap" }}>
-        <button type="button" className="nx-cap nx-cap--grey" data-act="keep-angle" disabled={off || OFF("photos.keep-angle")} onClick={gate("photos.keep-angle", () => E.keepExtra(row))}>Keep Angle</button>
+        <button type="button" className="nx-cap nx-cap--grey" data-act="keep-angle" disabled={off || OFF("photos.keep-angle")} onClick={gate("photos.keep-angle", () => E.keepExtra(row))}>Keep Angle</button><Untested job="photos.keep-angle" />
         <button type="button" className="nx-cap nx-cap--grey" data-act="download" disabled={dl} onClick={() => E.downloadPhoto(row)}>{dl ? "Saving…" : "Download"}</button>
       </div>
       <div style={{ display: "grid", gap: 8, padding: "0 var(--m-side) 12px" }}>
         <Button kind="tint" data-act="approve" busy={busy} disabled={off || OFF("photos.approve")} onClick={gate("photos.approve", () => E.approve(row))}>Approve</Button>
+        <Untested job="photos.approve" />
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          <Button kind="grey" data-act="regenerate" busy={regen} disabled={off || OFF("photos.regenerate")} onClick={gate("photos.regenerate", () => E.setRegenFor(row))}>Regenerate</Button>
-          <Button kind="plain" data-act="reject" disabled={off || OFF("photos.reject")} onClick={gate("photos.reject", () => E.reject(row))}><span className="nx-red">Reject</span></Button>
+          <div><Button kind="grey" data-act="regenerate" busy={regen} disabled={off || OFF("photos.regenerate")} onClick={gate("photos.regenerate", () => E.setRegenFor(row))}>Regenerate</Button><Untested job="photos.regenerate" /></div>
+          <div><Button kind="plain" data-act="reject" disabled={off || OFF("photos.reject")} onClick={gate("photos.reject", () => E.reject(row))}><span className="nx-red">Reject</span></Button><Untested job="photos.reject" /></div>
         </div>
       </div>
     </Group>
@@ -135,7 +138,7 @@ function Picker({ E }) {
     : `${E.pickList.length} product${E.pickList.length === 1 ? "" : "s"} ${E.includeDone ? "available (incl. done)" : "not yet done"}${!E.includeDone && E.handledIds.size ? ` · ${E.handledIds.size} hidden` : ""}`;
   const footer = (
     <div style={{ display: "grid", gridTemplateColumns: E.selectedIds.size ? "1fr auto" : "1fr", gap: 8 }}>
-      <Button data-act="generate-selected" busy={E.runBusy} disabled={!E.selectedIds.size || OFF("photos.generate")} onClick={gate("photos.generate", E.generateSelected)}>{E.runBusy ? "Generating…" : `Generate ${E.selectedIds.size || ""} Selected (${E.quality})`}</Button>
+      <div><Button data-act="generate-selected" busy={E.runBusy} disabled={!E.selectedIds.size || OFF("photos.generate")} onClick={gate("photos.generate", E.generateSelected)}>{E.runBusy ? "Generating…" : `Generate ${E.selectedIds.size || ""} Selected (${E.quality})`}</Button><Untested job="photos.generate" /></div>
       {E.selectedIds.size > 0 && <Button kind="grey" onClick={() => E.setSelectedIds(new Set())}>Clear</Button>}
     </div>
   );
@@ -205,7 +208,7 @@ function RegenerateBody({ row, E, product }) {
         : <Group footer="Re-shot in the Marathon scene using the Style Kit references (about $0.14 an image)."><Row title="House Style · Nano Banana Pro" /></Group>}
       {E.house && R.isSneaker && (
         <Group header="Box Photo" footer={R.boxErr ? <Warn text={R.boxErr} /> : R.boxUrl ? "This box shot is sent with the re-shoot so the AI reproduces the real box." : "No box photo yet: the AI will render this model's retail box from its knowledge. Add a real shot for an exact match."}>
-          <Row title={R.boxBusy ? "Uploading…" : R.boxUrl ? "Replace Box Photo" : "Add Box Photo"} button disabled={R.boxBusy || !product?.id || OFF("photos.box-photo")} right={<Photo src={R.boxUrl} size={44} icon="box" radius={8} />} onClick={gate("photos.box-photo", () => R.boxFileRef.current?.click())} />
+          <Row title={R.boxBusy ? "Uploading…" : R.boxUrl ? "Replace Box Photo" : "Add Box Photo"} button sub={untested("photos.box-photo")} disabled={R.boxBusy || !product?.id || OFF("photos.box-photo")} right={<Photo src={R.boxUrl} size={44} icon="box" radius={8} />} onClick={gate("photos.box-photo", () => R.boxFileRef.current?.click())} />
           <input ref={R.boxFileRef} type="file" accept="image/*" hidden onChange={gate("photos.box-photo", R.handleBoxFile)} />
         </Group>
       )}
@@ -223,22 +226,24 @@ function RegenerateBody({ row, E, product }) {
       </Group>
       <div style={{ padding: "4px var(--m-side) 16px" }}>
         <Button data-act="regenerate-go" disabled={OFF("photos.regenerate")} onClick={gate("photos.regenerate", () => onSubmit({ engine: E.house ? "auto" : R.engine, note: R.note, keepFirst: R.keepFirst }))}>{E.house ? "Regenerate in House Style" : `Regenerate at ${E.quality}`}</Button>
+        <Untested job="photos.regenerate" />
       </div>
     </>
   );
 }
 
 /** The photo stages sheet (StageAsk): drawn here from the request the old hook made; its logic is StageAsk.engine.jsx. */
-export function StageSheet({ req }) {
+/** `job`: the write switch key its Generate asks (Photo Studio: photos.generate; New Arrivals passes arrivals.generate). */
+export function StageSheet({ req, job = "photos.generate" }) {
   return (
     <Sheet open={!!req} onClose={() => req?.props.onDone(null)} title="Photo Stages" detent="content" label="Photo stages">
-      {req && <StageBody key={req.key} {...req.props} />}
+      {req && <StageBody key={req.key} {...req.props} job={job} />}
     </Sheet>
   );
 }
 function StageBody(props) {
   const S = useStageSheetEngine(props), nav = useNav(), app = useRoot();
-  const { name, need, concrete, photoroom, count: batch = 1, onDone } = props;
+  const { name, need, concrete, photoroom, count: batch = 1, onDone, job } = props;
   const openStyles = () => { onDone(null); if (SCREENS["products.settings.styles"] && app?.access?.canOpen("products.settings.styles")) nav.push("products.settings.styles", { house: "concrete" }); };
   return (
     <>
@@ -259,11 +264,14 @@ function StageBody(props) {
           );
         })}
       </div>
+      {photoroom && S.connected === false && <div className="nx-note nx-t-fn nx-l2" data-why="photoroom">Photoroom tiles cannot be chosen: no Photoroom key is connected.</div>}
       <Group header={`${TILE_LABEL[STAGE_GEMINI]}: House Style`}
         footer={S.noPlates ? "Concrete has no approved plate yet. Upload Concrete references first on House Styles." : S.needBlock || null}>
         <div style={{ padding: "8px var(--m-side)" }}>
           <Segmented label="House style" options={LOOKS.filter((l) => concrete || l === "marathon").map((l) => [l, LOOK_LABEL[l]])} value={S.style}
             onChange={(l) => { if (!(l === "concrete" && (S.concreteBlocked || S.checkingPlates))) S.setStyle(l); }} />
+          {/* Today the blocked choice is greyed; until Segmented can grey one option, say why in words beside it. */}
+          {concrete && (S.checkingPlates || S.concreteBlocked) && <div className="nx-t-fn nx-l2" data-why="concrete">{S.checkingPlates ? "Concrete: checking its plates…" : "Concrete cannot be chosen: no approved plate for this product yet."}</div>}
         </div>
         {(S.noPlates || (S.needBlock && need !== "footwear" && PLATE_LABEL[need])) && <Row title="Open House Styles" button onClick={openStyles} />}
       </Group>
@@ -278,7 +286,8 @@ function StageBody(props) {
         <Row title={S.count ? S.summary : "Tap a tile to turn it on"} />
       </Group>
       <div style={{ padding: "4px var(--m-side) 16px" }}>
-        <Button data-act="stage-go" disabled={!S.canGo || OFF("photos.generate")} onClick={gate("photos.generate", S.go)}>{S.waiting ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : "Generate"}</Button>
+        <Button data-act="stage-go" disabled={!S.canGo || OFF(job)} onClick={gate(job, S.go)}>{S.waiting ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : "Generate"}</Button>
+        <Untested job={job} />
       </div>
     </>
   );

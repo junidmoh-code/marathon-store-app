@@ -26,6 +26,7 @@ vi.mock("../../components/stock/introduceExistingCore", async (orig) => ({
 }));
 vi.mock("../nav", () => ({ useNav: () => ({ stacks: {}, tab: "stock", scrollers: new Map(), pop() {} }), useScreen: () => ({ id: "t", canBack: false, active: true }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null }));
+vi.mock("../parts", () => ({ CurrentAppRow: () => null }));   // its own test: parts/currentapp.test.jsx
 // The host runs inside the screen here: the same hook, given today's products.
 vi.mock("../engine", () => ({ createHost: (f) => ({ Host: () => null, use: () => f({ app: { products: D.products }, onHeld: () => {} }) }) }));
 
