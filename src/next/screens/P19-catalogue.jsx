@@ -14,14 +14,15 @@ import { LongList } from "../parts";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
 import { writeSwitch } from "../writes";
-import { useAdmin } from "../hosts/P19-catalogue.jsx";
+import { useAdmin, useSaveIssues } from "../hosts/P19-catalogue.jsx";
+import { issueText } from "../../createProduct/SaveIssuesList.jsx";
 import { ProductPic } from "./shared";
 import { Chips } from "./P19-catalogue-chips.jsx";
 
 // SAME-WRITES GATE (Junid, 23 Dec 22:55): on the preview (live data) a control that writes stays off and says
 // "Not tested yet" until its same-writes job (scripts/diag/newapp/writes/P19-catalogue.mjs) AND its review have
 // passed; then its key goes in here. Keys: photo, box-photo, name.save, type, sizes, receive, prices, shoebox,
-// printed-barcode, hubs, delete, names-decide, names-bulk, names-run.
+// printed-barcode, hubs, delete, names-decide, names-bulk, names-run, issues.open.
 export const PASSED = {};   // "delete": true only with a named passed same-writes job AND review
 export const tested = writeSwitch(PASSED);   // the one switch (../writes.js): on in the made-up-data build only
 /** A handler that does nothing while its write is switched off (the button is off too). */
@@ -51,12 +52,37 @@ function ProductRow({ product, meta, rowKey, on }) {
   );
 }
 
+// Same as SaveIssuesList.jsx (not exported there).
+const hhmm = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+
+/** Today's NEEDS A PERSON block (SaveIssuesList, drawn on the list by AdminView): products saved with the instant
+ *  Save whose background steps are still missing 30 minutes later, in today's words. The list is read once, by the
+ *  host (useSaveIssues). "Open" stays off ("Not tested yet", key issues.open) until its job and review pass. */
+export function NeedsPerson({ issues, onOpen }) {
+  const list = Array.isArray(issues) ? issues : [];
+  if (!list.length) return null;
+  const off = !tested("issues.open");
+  return (
+    <Group header={`Needs a Person · ${list.length}`}>
+      {list.map((x) => (
+        <React.Fragment key={x.productId}>
+          <Row data-save-issue={x.productId} title={<span className="nx-clip">{x.name}</span>}
+            sub={<>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}<br /><span className="nx-yellow">Saved, but {issueText(x.missing)}.</span></>} />
+          <Row button data-act="issue-open" data-product={x.productId} title="Open" sub={off ? NOT_TESTED : undefined}
+            disabled={off} onClick={guard("issues.open", () => onOpen(x.productId))} />
+        </React.Fragment>
+      ))}
+    </Group>
+  );
+}
+
 const plural = (n, w) => `${n.toLocaleString("en-ZA")} ${w}${n === 1 ? "" : "s"}`;
 
 export function ProductList() {
   const app = useRoot(), nav = useNav(), A = useAdmin();
   const [why, setWhy] = useState(false);
   const saving = useSavingProducts();
+  const issues = useSaveIssues();
   const can = (k) => !!SCREENS[k] && !!app?.access.canOpen(k);
   const tabs = A?.categoryTabs || [];
 
@@ -99,11 +125,11 @@ export function ProductList() {
           <Row title="Products" value={<span className="nx-num" data-testid="product-count">{plural(total, "product")}</span>} />
           {stats.exempt > 0 && <Row title="No Style Code" data-act="no-code" onClick={() => setWhy(true)} chevron
             value={<span className={stats.exemptPct >= 10 ? "nx-yellow nx-num" : "nx-num"}>{stats.exempt} no-code ({stats.exemptPct}%)</span>} />}
-          {/* Today the list shows the products on their way (SavingProductsList) and the saved ones that need a person
-              (SaveIssuesList, asked from the server when the screen opens). Both live on P20's screen; the link is always
-              there, so the "needs a person" items are one tap away even when nothing is on its way. */}
-          {can("products.add.saving") && <NavRow to="products.add.saving" icon="clock" count={saving.length || undefined} sub="On the way, and saved products that need a person" />}
+          {/* Today the list shows the products on their way (SavingProductsList, nothing when none): here a link to
+              P20's Still Saving, shown only while one is on its way. */}
+          {saving.length > 0 && can("products.add.saving") && <NavRow to="products.add.saving" icon="clock" count={saving.length} sub="On the way" />}
         </Group>
+        <NeedsPerson issues={issues} onOpen={(id) => nav.push("products.detail", { productId: id })} />
         {list.length === 0
           ? <State icon={A.productSearch.trim() ? "search" : "tag"} title={A.productSearch.trim() ? "No Results" : "No Products Here Yet"}
             text={A.productSearch.trim() ? "No products match your search." : `No ${A.typeFilter} products yet.`}

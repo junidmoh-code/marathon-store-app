@@ -5,8 +5,8 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ app: null, A: null, D: null, N: null, nav: null, saving: [], E: null, nameCall: undefined, copied: [], priceWhy: null, codes: [] }));
-vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A, useProductDetail: () => m.D, useNameReview: () => m.N }));
+const m = vi.hoisted(() => ({ app: null, A: null, D: null, N: null, nav: null, saving: [], issues: null, E: null, nameCall: undefined, copied: [], priceWhy: null, codes: [] }));
+vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A, useProductDetail: () => m.D, useNameReview: () => m.N, useSaveIssues: () => m.issues }));
 vi.mock("../engine", () => ({ useRoot: () => m.app }));
 vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => m.nav, useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }));
 vi.mock("../overlays", () => ({ useOverlay: () => {} }));
@@ -37,7 +37,7 @@ vi.mock("../parts", async (orig) => ({ ...(await orig()), LongList: ({ items, ke
 
 const listMod = await import("./P19-catalogue.jsx");
 const { ProductList, rowMeta, PASSED, tested } = listMod;
-const ALL = ["photo", "box-photo", "name.save", "type", "sizes", "receive", "prices", "shoebox", "printed-barcode", "hubs", "delete", "names-decide", "names-bulk", "names-run"];
+const ALL = ["photo", "box-photo", "name.save", "type", "sizes", "receive", "prices", "shoebox", "printed-barcode", "hubs", "delete", "names-decide", "names-bulk", "names-run", "issues.open"];
 const allOn = () => { for (const k of ALL) PASSED[k] = true; };
 const detailMod = await import("./P19-catalogue-detail.jsx");
 const namesMod = await import("./P19-catalogue-names.jsx");
@@ -64,7 +64,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   m.nav = { tab: "products", stacks: { products: [{ key: "products.home", params: {}, id: 1 }, { key: "products.list", params: {}, id: 2 }] }, scrollers: new Map(), push: vi.fn(), pop: vi.fn() };
   m.app = { products: [SHOE, SHIRT], isSuperAdmin: true, access: { canOpen: () => true } };
-  m.saving = []; for (const k of Object.keys(PASSED)) delete PASSED[k]; m.E = null; m.nameCall = undefined; m.copied = []; m.priceWhy = null; m.codes = []; m.boxApi = undefined;
+  m.saving = []; m.issues = null; for (const k of Object.keys(PASSED)) delete PASSED[k]; m.E = null; m.nameCall = undefined; m.copied = []; m.priceWhy = null; m.codes = []; m.boxApi = undefined;
   for (const [k, x] of Object.entries(pkg.more)) SCREENS[k] = SCREENS[k] || x;   // as packages.js does in the app
 });
 afterEach(async () => { if (r) await act(async () => { r.unmount(); }); r = null; });
@@ -127,6 +127,23 @@ describe("products.list", () => {
     expect(m.A.setProductSearch).toHaveBeenCalledWith("");
     m.A = admin({ filteredProducts: [] }); await draw(<ProductList />);
     expect(text()).toContain("No Footwear products yet.");
+  });
+  it("Needs a Person: today's rows from the host's one read; Open is off until tested; the saving link only while one is on its way", async () => {
+    SCREENS["products.add.saving"] = SCREENS["products.add.saving"] || { title: "Still Saving" };
+    m.A = admin(); await draw(<ProductList />);
+    expect(text()).not.toContain("Needs a Person");
+    expect(all((x) => x.props["data-to"] === "products.add.saving")).toHaveLength(0);
+    m.saving = [{ key: "k1" }];
+    m.issues = [{ productId: "p9", name: "Test Trainer Nine", sku: "TT-9", savedAt: Date.UTC(2026, 0, 1, 8, 5), missing: ["photo", "barcode"] }];
+    await draw(<ProductList />);
+    expect(text()).toContain("Needs a Person · 1"); expect(text()).toContain("Test Trainer Nine"); expect(text()).toContain("SKU TT-9 · saved ");
+    expect(text()).toContain("Saved, but no photo arrived — search for it below and add the photo (the phone that saved it may have been cleared); no barcode — open it from Stock → Barcodes and print a label.");
+    expect(all((x) => x.props["data-to"] === "products.add.saving")).toHaveLength(1);
+    const open = by("data-act", "issue-open");
+    expect(open.props.disabled).toBe(true); expect(textOf(open)).toContain("Not tested yet");
+    await press(open); expect(m.nav.push).not.toHaveBeenCalled();
+    allOn(); await draw(<ProductList />);
+    await press(by("data-act", "issue-open")); expect(m.nav.push).toHaveBeenCalledWith("products.detail", { productId: "p9" });
   });
   it("rowMeta is today's AdminProductRow line", () => {
     expect(rowMeta(SHIRT)).toBe("Clothing · Hub 2 · 1 size");

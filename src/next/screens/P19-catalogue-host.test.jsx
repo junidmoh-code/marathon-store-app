@@ -4,15 +4,18 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ adminCalls: 0, detailCalls: 0, adminBusy: false, nav: null, log: [], detailArgs: null }));
+const m = vi.hoisted(() => ({ calls: [], issues: [], adminCalls: 0, detailCalls: 0, adminBusy: false, nav: null, log: [], detailArgs: null }));
 vi.mock("../nav", () => ({ useNav: () => m.nav }));
+vi.mock("../../firebase", () => ({ functions: { fake: true } }));
+vi.mock("firebase/functions", () => ({ httpsCallable: (f, name, opts) => async (data) => { m.calls.push({ name, opts, data }); return { data: { issues: m.issues } }; } }));
 vi.mock("../../engine/admin", () => ({ useAdminEngine: () => { m.adminCalls += 1; return { addFormBusy: m.adminBusy, saving: false, insightsLog: m.log, receivePrefill: null, setReceivePrefill() {} }; } }));
 vi.mock("../../engine/productDetail", () => ({ useProductDetailEngine: (args) => { m.detailCalls += 1; m.detailArgs = args; return { product: args.product, recvBusy: false }; } }));
 vi.mock("../../engine/names", () => ({ useNameReviewEngine: () => ({ pending: [] }) }));
 vi.mock("../../components/admin/duplicateGate", () => ({ prefillIsFresh: () => false }));
 vi.mock("../../utils/serverTime", async (orig) => ({ ...(await orig()), serverNowMs: () => 0 }));
 
-const { AdminHost, useAdmin, useProductDetail } = await import("../hosts/P19-catalogue.jsx");
+import fs from "node:fs";
+const { AdminHost, useAdmin, useProductDetail, useSaveIssues } = await import("../hosts/P19-catalogue.jsx");
 
 const app = { products: [{ id: "p1", name: "Test Runner One" }], orders: [] };
 let r = null, seen = null;
@@ -20,7 +23,7 @@ function Reader() { const A = useAdmin(), D = useProductDetail(); seen = { A, D 
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  m.adminCalls = 0; m.detailCalls = 0; m.adminBusy = false; seen = null;
+  m.calls = []; m.issues = []; m.adminCalls = 0; m.detailCalls = 0; m.adminBusy = false; seen = null;
   m.nav = { tab: "products", stacks: { products: [{ key: "products.list", params: {} }, { key: "products.detail", params: { productId: "p1" } }] }, pop: vi.fn() };
 });
 afterEach(async () => { if (r) await act(async () => { r.unmount(); }); r = null; });
@@ -45,5 +48,30 @@ describe("AdminHost", () => {
     await act(async () => { r = create(<AdminHost app={app} onExit={() => {}} onHeld={onHeld} />); });
     expect(onHeld).toHaveBeenLastCalledWith(true);
     expect(m.adminCalls).toBeLessThan(6);
+  });
+});
+
+describe("Needs a Person (productSaveIssues)", () => {
+  it("is read once while the list is open, as today's list reads it on opening, and every screen gets the rows", async () => {
+    m.nav = { tab: "products", stacks: { products: [{ key: "products.list", params: {} }] }, pop: vi.fn() };
+    m.issues = [{ productId: "p9", name: "Test Trainer Nine", sku: "TT-9", savedAt: 0, missing: ["photo"] }];
+    let a = null, b = null;
+    function ListReader() { a = useSaveIssues(); return null; }
+    function OtherReader() { b = useSaveIssues(); return null; }
+    await act(async () => { r = create(<><AdminHost app={app} onExit={() => {}} onHeld={() => {}} /><ListReader /><OtherReader /></>); });
+    expect(m.calls).toEqual([{ name: "productSaveIssues", opts: { timeout: 20000 }, data: {} }]);
+    expect(a).toEqual(m.issues); expect(b).toBe(a);
+    await act(async () => { r.update(<><AdminHost app={app} onExit={() => {}} onHeld={() => {}} /><ListReader /><OtherReader /></>); });
+    expect(m.calls).toHaveLength(1);
+  });
+  it("the read is a word-for-word copy of SaveIssuesList.jsx", () => {
+    const mine = fs.readFileSync(new URL("../hosts/P19-catalogue.jsx", import.meta.url), "utf8");
+    const old = fs.readFileSync(new URL("../../createProduct/SaveIssuesList.jsx", import.meta.url), "utf8");
+    const from = mine.indexOf("  const [issues, setIssues] = useState([]);"), to = mine.indexOf("  }, []);\n", from) + "  }, []);\n".length;
+    expect(from).toBeGreaterThan(0);
+    const copy = mine.slice(from, to);
+    expect(copy.split("\n").length).toBeGreaterThan(14);
+    expect(old).toContain(copy);
+    expect(old).toContain("const REFRESH_MS = 10 * 60 * 1000;"); expect(mine).toContain("const REFRESH_MS = 10 * 60 * 1000;");
   });
 });
