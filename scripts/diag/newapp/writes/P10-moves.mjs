@@ -97,12 +97,13 @@ export const jobs = [
     old: async (p) => { await p.type('input[placeholder="Search product or barcode…"]', "Velo"); await p.say("History ▸"); },
     new: async (p) => { await p.type("input[type=search]", "Velo"); await p.tap("[data-act=history]"); } },
 
-  // ── Shelf Checks (A104, C238, C239): Central's website-orders strip. Reads only; the made-up callable returns
-  //    no rows (scripts/diag/signal-studio/seed.js has no webShelfList answer). Runs once P07 draws the strip row
-  //    on stock.restock (screens/P10-moves.jsx ShelfChecksRow). ──
-  { as: "super", size: "iphone", role: "source", name: "shelf checks: open Central's list", quiet: true,
+  // ── Shelf Checks (A104, C238, C239): opening Source. Today SourceView mounts ShelfChecksPanel loc="central"
+  //    stripOnly, which calls webShelfList({ loc: "central" }) at once; the new Restock's ShelfChecksRow does the
+  //    same through the same engine. That call is a write (it drops out-of-date checks on the server): key
+  //    shelfChecksOpen, which this job lets pass. Nothing is tapped on either side. ──
+  { as: "super", size: "iphone", role: "source", name: "shelf checks: open",
     old: (p) => p.settle(),
-    new: async (p) => { if (await p.$("[data-to='stock.shelfchecks']")) await p.tap("[data-to='stock.shelfchecks']"); await p.settle(); } },
+    new: (p) => p.settle() },
 
   // ── Self-checks: a planted difference must be caught ──
   { ...transit, name: "self-check: another transfer is received", expect: "different",

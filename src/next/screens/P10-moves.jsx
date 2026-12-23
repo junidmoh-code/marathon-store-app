@@ -20,7 +20,8 @@ import { useWebsiteOrderRowEngine, useWebsiteOrdersEngine } from "../../pages/Di
 import { Group, NavRow, Page, Photo, Row, SkeletonRows, State } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { writeSwitch } from "../writes";
-import { SHELF_PROPS, shelfListOff, useShelf } from "../hosts/P10-moves.jsx";
+import { openOldApp } from "../registry";
+import { SHELF_PROPS, mayOpenShelf, useShelf } from "../hosts/P10-moves.jsx";
 
 // The one write switch (src/next/writes.js): a key goes true here only with its passed same-writes job and review.
 const PASSED = {};
@@ -66,7 +67,9 @@ export function ShelfChecksScreen() {
   // Central's list is off): today the strip then draws nothing. Here: loading for a moment, then a plain answer.
   const [waited, setWaited] = useState(false);
   useEffect(() => { const id = setTimeout(() => setWaited(true), WAIT_MS); return () => clearTimeout(id); }, []);
-  if (E?.gated) return <Page title="Shelf Checks"><State icon="globe" title="Not Tested Yet" text="Reading Central's website orders is switched off here until its test has passed." /></Page>;
+  // Opening the list is itself a write (key shelfChecksOpen): while it is off, nothing is called; today's app has it.
+  if (E?.gated) return <Page title="Shelf Checks"><State icon="globe" title="Not Tested Yet" text="Central's website orders are read here once this screen's test has passed. Until then they are in Source in the current app."
+    action={{ text: "Open in the Current App", onClick: () => openOldApp("stock.restock") }} /></Page>;
   if (!E || !E.engineReady) return <Page title="Shelf Checks">{waited
     ? <State icon="globe" title="Nothing to Show" text="No website orders have reached Central, or this account does not see them. The list is read again every minute." />
     : <SkeletonRows n={4} photo={60} />}</Page>;
@@ -90,15 +93,18 @@ function Watch({ onCount }) {
   return null;
 }
 
-/** For P07: the top row of Restock. Nothing until a website order waits; then it keeps its place. */
+/** For P07: the top row of Restock. Nothing until a website order waits; then it keeps its place. While opening the
+ *  list is not tested (key shelfChecksOpen), no list is read: the row always shows, says so, and opens today's app. */
 export function ShelfChecksRow() {
   const nav = useNav(), scr = useScreen();
+  const [on] = useState(mayOpenShelf);   // decided once per mount: Watch, and so the engine, is never mounted while off
   const front = nav.tab === "stock" && scr.active !== false;
   const [count, setCount] = useState(0), [seen, setSeen] = useState(false);
   useEffect(() => { if (count > 0) setSeen(true); }, [count]);
+  if (!on) return <Group><Row icon="globe" title="Website Orders" sub="Not tested yet: open them in the current app" chevron onClick={() => openOldApp("stock.restock")} data-act="shelf-old" /></Group>;
   return (
     <>
-      {front && !shelfListOff && <Watch onCount={setCount} />}
+      {front && <Watch onCount={setCount} />}
       {(seen || count > 0) && (
         <Group><NavRow to="stock.shelfchecks" icon="globe" title="Website Orders" badge={count || undefined} sub={count ? "Pull them and put them on the morning stock run" : "None waiting"} /></Group>
       )}

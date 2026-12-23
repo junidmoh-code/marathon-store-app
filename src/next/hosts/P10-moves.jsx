@@ -1,5 +1,5 @@
 // P10-moves hosts: each runs one lifted engine, word for word today's, only while its screen is open.
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useInTransitEngine } from "../../components/stock/InTransit.engine.jsx";
 import { useMoveExcessEngine } from "../../components/stock/MoveExcess.engine.jsx";
 import { useMovementHistoryEngine } from "../../components/stock/MovementHistory.engine.jsx";
@@ -54,14 +54,19 @@ export const MovementsHost = movements.Host, useMovementsEngine = movements.use;
 // Central's website orders: Source mounts <ShelfChecksPanel loc="central" stripOnly /> today.
 // The engine stops early (null) until the first list arrives, and when this account may not call it.
 export const SHELF_PROPS = { loc: "central", stripOnly: true };
-// READY, NOT ON: if S145 decides that opening the list counts as a write (webShelfList also drops out-of-date
-// checks on the server), set SHELF_LIST_GATED true. Then no webShelfList call is made, here or in the Restock
-// row, until the "shelf-list" key passes; the screen says "Not tested yet". Decided once, when the file loads.
-export const SHELF_LIST_GATED = false;
+// Opening the list is a write (S145-REDESIGN: webShelfList also drops out-of-date checks on the server), under the
+// one switch's key "shelfChecksOpen". Decided once per mount, so the hooks never change order: while it is off
+// the engine is not mounted at all, so there is no webShelfList call and no timer.
 const shelfPASSED = {};
-export const shelfListOff = SHELF_LIST_GATED && !writeSwitch(shelfPASSED)("shelf-list");
-const shelf = createHost(shelfListOff ? () => ({ engineReady: false, gated: true }) : () => {
+export const mayOpenShelf = () => writeSwitch(shelfPASSED)("shelfChecksOpen");
+const shelfOn = createHost(() => {
   const v = useShelfChecksEngine(SHELF_PROPS);
   return v?.engineReady === true ? v : { engineReady: false };
 });
-export const ShelfHost = shelf.Host, useShelf = shelf.use;
+const shelfOff = createHost(() => OFF);
+const OFF = { engineReady: false, gated: true };
+export function ShelfHost(props) {
+  const [on] = useState(mayOpenShelf);
+  return on ? <shelfOn.Host {...props} /> : <shelfOff.Host {...props} />;
+}
+export const useShelf = () => { const a = shelfOn.use(), b = shelfOff.use(); return a ?? b ?? null; };
