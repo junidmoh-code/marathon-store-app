@@ -261,6 +261,9 @@ function RejectSheet({ H, o, onClose }) {
 }
 
 // ── One order ──
+/** The size in words: "_" is how a product without sizes is stored. Drawing only. */
+const sizeWords = (size, o) => (size === "_" || size === "Free Size" ? "One Size" : formatSize(size, o));
+const titleOf = (o) => { const s = o.sentSize || o.size; if (!s) return o.id; const w = sizeWords(s, o); return `${o.id} · ${w === "One Size" ? w : `Size ${w}`}${o.qty > 1 ? ` × ${o.qty}` : ""}`; };
 export function OrderDetail({ orderKey }) {
   const H = useHub(), nav = useNav(), scr = useScreen(); const [sub, setSub] = useState(null), [photo, setPhoto] = useState(null); const last = useRef(null);
   const live = useMemo(() => H?.hubOrders.find((x) => !x.isLayby && orderCardKey(x.id, x.createdAt) === orderKey), [H, orderKey]);
@@ -272,12 +275,12 @@ export function OrderDetail({ orderKey }) {
   const leave = (fn) => () => { if (!off && fn() && !a.needsSize && scr.top) nav.pop(); };
   return (
     <>
-      <Page title={o.size ? `${o.id} · Size ${formatSize(o.sentSize || o.size, o)}${o.qty > 1 ? ` × ${o.qty}` : ""}` : o.id} back="Order Queue" large={false} trail={o.status === STATUS.READY && mayWrite("reprintFromOrder") ? <Menu label="Order actions" items={[{ text: "Reprint Label", icon: "printer", onClick: () => { if (mayWrite("reprintFromOrder")) H.reprintDispatchLabel(o); } }]} /> : null}
+      <Page title={titleOf(o)} back="Order Queue" large={false} trail={o.status === STATUS.READY && mayWrite("reprintFromOrder") ? <Menu label="Order actions" items={[{ text: "Reprint Label", icon: "printer", onClick: () => { if (mayWrite("reprintFromOrder")) H.reprintDispatchLabel(o); } }]} /> : null}
         footer={incoming && <div className="nx-foot">{off && <div className="nx-t-fn nx-l2" style={{ textAlign: "center" }}>{a.off ? "Not tested yet: use the current app." : "Not tested yet here: use the buttons in the queue."}</div>}<Button data-act="sent" disabled={off} onClick={leave(a.send)}>{a.needsSize ? "Send Display Pair…" : "Mark as Sent"}</Button><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}><Button kind="red" data-act="out" disabled={off} onClick={leave(a.out)}>{a.needsSize ? "Out of Stock…" : "Out of Stock"}</Button><Button kind="grey" data-act="sub" disabled={!a.canSub} onClick={() => setSub(o)}>Substitute Size</Button></div></div>}>
         <button type="button" className="nx-hero" aria-label="View full photo" disabled={!url} onClick={() => setPhoto([url])}><OrderPic order={o} product={product} size="100%" full /></button>
         <div style={{ padding: "16px var(--m-side) 20px", display: "grid", gap: 4 }}><h1 className="nx-t-t2" style={{ margin: 0 }}>{o.productName}</h1><div style={{ display: "flex", gap: 12, alignItems: "center" }}><Status status={o.status} /><span className="nx-t-fn nx-l2">{new Date(o.createdAt).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div><Flags o={o} /></div>
         <Group header="Item">
-          <Row title="Size" value={o.size ? formatSize(o.size, o) : "None on the order"} />{o.sentSize && String(o.sentSize) !== String(o.size) && <Row title="Size Sent" value={formatSize(o.sentSize, o)} />}
+          <Row title="Size" value={o.size ? sizeWords(o.size, o) : "None on the order"} />{o.sentSize && String(o.sentSize) !== String(o.size) && <Row title="Size Sent" value={sizeWords(o.sentSize, o)} />}
           {o.qty > 1 && <Row title="Quantity" value={o.qty} />}{o.requestDisplayPartner && <Row title="Display Partner" value="Asked for" />}{o.requestDisplay && <Row title="Display" value="Asked for" />}
         </Group>
         <Group header="Customer"><Row title="Name" value={o.customerName} />{o.customerPhone && <Row title="Phone" value={o.customerPhone} />}</Group>
