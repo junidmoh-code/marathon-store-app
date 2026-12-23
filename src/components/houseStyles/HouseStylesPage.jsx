@@ -9,57 +9,29 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import ConcretePlates, { fileToJpegBase64, makeAndTest } from "../concrete/ConcretePlates";
+/*@engine*/
+import {
+  PLATES_OF, useHouseSlotEngine, useHouseStylesEngine,
+} from "./HouseStylesPage.engine.jsx";
+/*@engine end*/
 
 export const HOUSE_LABEL = Object.freeze({ marathon: "Marathon", concrete: "Concrete" });
 export const GROUP_LABEL = Object.freeze({ clothing: "Clothing", bags: "Bags", caps: "Caps", accessories: "Accessories", footwear: "Footwear" });
 export const HOUSE_SHOPS = Object.freeze({ marathon: "Marathon PE, Trophy · Hub 1, Hub 2", concrete: "Concrete, Pine · Hub 3" });
 const LATER = new Set(["bags", "caps", "accessories", "footwear"]);
-// The Concrete groups with plates of their own, and those plates (caps and accessories stand on PLATE-BAG for now).
-const PLATES_OF = Object.freeze({ clothing: ["single", "set"], bags: ["bag"] });
+/*@lifted core1: PLATES_OF (HouseStylesPage.engine.jsx)*/
 const PLATE_LABEL = Object.freeze({ single: "PLATE-SINGLE", set: "PLATE-SET", bag: "PLATE-BAG" });
 const isLater = (house, group) => LATER.has(group) && !(house === "concrete" && PLATES_OF[group]);
-
-const callHS = (data) => httpsCallable(functions, "houseStyles", { timeout: 120000 })(data).then((r) => r.data);
+/*@lifted core2: callHS (HouseStylesPage.engine.jsx)*/
 
 const BG = "#0B0D12";
 const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
 const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.85)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
 
-function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
-  const fileRef = useRef(null);
-  const [note, setNote] = useState(slot.note || "");
-  const [msg, setMsg] = useState(null);
-  const [view, setView] = useState(null);
-  useEffect(() => { setNote(slot.note || ""); }, [slot.note]);
-  const upload = async (files) => {
-    const list = [...files].filter((f) => f.type.startsWith("image/") || /\.(heic|jpe?g|png|webp)$/i.test(f.name));
-    if (!list.length) return;
-    setBusy(true);
-    let ok = 0; const bad = [];
-    for (const f of list) {
-      setMsg(`Uploading ${ok + bad.length + 1} of ${list.length}…`);
-      try { await callHS({ action: "add", house, group, image: await fileToJpegBase64(f, 3072) }); ok++; }
-      catch (e) { bad.push(`${f.name}: ${e?.message || e}`); }
-    }
-    setBusy(false);
-    setMsg(bad.length ? bad.join(" · ") : `${ok} photo${ok === 1 ? "" : "s"} added.`);
-    onChanged();
-  };
-  const del = async (r) => {
-    setBusy(true);
-    try { await callHS({ action: "delete", house, group, id: r.id }); setMsg("Deleted."); setView(null); }
-    catch (e) { setMsg(String(e?.message || e)); }
-    setBusy(false); onChanged();
-  };
-  const saveNote = async () => {
-    if (note.trim() === (slot.note || "")) return;
-    setBusy(true);
-    try { await callHS({ action: "note", house, group, note }); setMsg("Scene note saved."); }
-    catch (e) { setMsg(String(e?.message || e)); }
-    setBusy(false); onChanged();
-  };
-  const plates = house === "concrete" ? PLATES_OF[group] || [] : [];
-  const plateSlot = plates.length > 0;
+function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {/*@lifted useHouseSlotEngine (HouseStylesPage.engine.jsx)*/
+  const {
+    fileRef, note, setNote, msg, view, setView, upload, del, saveNote, plates, plateSlot,
+  } = useHouseSlotEngine({ house, group, slot, busy, setBusy, onChanged, onMakePlate });/*@back*/
   return (
     <div style={box} data-testid={`slot-${house}-${group}`}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
@@ -98,28 +70,10 @@ function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
   );
 }
 
-export default function HouseStylesPage({ onExit }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [house, setHouse] = useState(() => (typeof window !== "undefined" && /concrete/.test(window.location.hash) ? "concrete" : "marathon"));
-  const [plateKey, setPlateKey] = useState(0);
-  const [plateMsg, setPlateMsg] = useState(null);
-  const [confirm, setConfirm] = useState(null); // { which, ref }
-  const load = useCallback(async () => {
-    try { setData(await callHS({ action: "get" })); setError(null); }
-    catch (e) { setError(`House styles could not be read — ${e?.message || e}`); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
-  const makePlate = async ({ which, ref }) => {
-    setBusy(true);
-    try {
-      const r = await makeAndTest({ which, refPath: ref.path, say: (text) => { setPlateMsg({ which, text }); setPlateKey((k) => k + 1); } });
-      setPlateMsg({ which, text: r.testError ? `The plate is ready, but the test photo failed — ${r.testError}. Check the plate below.` : "The new plate and its test photo are ready — check them below, then Approve plate or Remake." });
-    } catch (e) { setPlateMsg({ which, text: String(e?.message || e) }); }
-    setBusy(false); setPlateKey((k) => k + 1);
-  };
-  const groups = data?.groups || ["clothing", "bags", "caps", "accessories", "footwear"];
+export default function HouseStylesPage({ onExit }) {/*@lifted useHouseStylesEngine (HouseStylesPage.engine.jsx)*/
+  const {
+    data, error, busy, setBusy, house, setHouse, plateKey, plateMsg, confirm, setConfirm, load, makePlate, groups,
+  } = useHouseStylesEngine({ onExit });/*@back*/
   return (
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: "Inter, system-ui, sans-serif", padding: "14px 14px calc(40px + env(safe-area-inset-bottom))" }}>
       <div style={{ maxWidth: 680, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}>

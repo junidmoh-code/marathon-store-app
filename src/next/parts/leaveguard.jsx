@@ -24,5 +24,5 @@ export function useLeaveGuard(dirty, options) {
 /** Once, in the frame, beside <Toasts />. */
 export function LeaveAlert() {
   const a = useAsk(); useEffect(hostAsk, []);
-  return <Alert open={!!a} title={a?.title} message={a?.message} buttons={a ? [{ text: "Keep Editing", bold: true, onClick: a.stay }, { text: a.leaveText, red: true, onClick: a.leave }] : []} />;
+  return <Alert open={!!a} title={a?.title} message={a?.message} buttons={a ? [{ text: "Keep Editing", bold: true, cancel: true, onClick: a.stay }, { text: a.leaveText, red: true, onClick: a.leave }] : []} />;
 }

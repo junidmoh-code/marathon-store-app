@@ -167,11 +167,25 @@ export function plan(A, entries, { app = false, roots = [] } = {}) {
   const coreNames = pieces.flatMap((p) => p.names); const coreExported = moved.flatMap((i) => (body[i].isExportNamedDeclaration() ? names(body[i]) : []));
   // A moved name can be read from the old file, but no longer given a value there.
   for (const n of coreNames) { const r = B[n].constantViolations.find((v) => !inCore(v.node.start) && !(!app && inHook(v.node.start))); if (r) refuse(`"${n}" is kept for the whole file and given a new value at line ${r.node.loc.start.line}, outside the moved piece. It would have to exist twice.`); }
-  if (app) for (const s of [...pieces, ...hooks]) { const m = /\bimport\(\s*["'`]\.|import\.meta\.url/.exec(src.slice(s.start, s.end)); if (m) refuse(`the moved text loads a file by a path beside App.jsx (${m[0]}), which is another place from src/engine.`); }
+  // App.jsx's pieces go one folder down: a file loaded by a path beside App.jsx gets the path from there.
+  const inMoved = (at) => inCore(at) || inHook(at); const paths = [];
+  if (app) walk(A.prog.node, (n) => {
+    if (!inMoved(n.start)) return;
+    if (n.type === "MetaProperty" && n.meta.name === "import") refuse(`line ${n.loc.start.line} uses import.meta, which means another file in src/engine.`);
+    if (n.type !== "ImportExpression" && !(n.type === "CallExpression" && n.callee.type === "Import")) return;
+    const arg = n.source || n.arguments[0], text = src.slice(n.start, n.end), path = arg.type === "StringLiteral" ? src.slice(arg.start, arg.end) : null;
+    if (!path || text !== `import(${path})` || path.includes("*/")) refuse(`line ${n.loc.start.line} loads a file in a way whose path the lifter cannot follow.`);
+    if (/^\.\.?\//.test(arg.value)) paths.push({ start: n.start, end: n.end, by: `/*@was ${path}*/import(${path[0]}${oneDown(arg.value)}${path[0]})` });
+  });
+  const textOf = (s) => cutOut(src.slice(s.start, s.end), paths.filter((p) => p.start >= s.start && p.end <= s.end).sort((a, b) => a.start - b.start).map((p) => ({ start: p.start - s.start, end: p.end - s.start, by: p.by })));
+  for (const s of [...hooks, ...pieces]) s.text = textOf(s);
   for (const st of body) if (st.isImportDeclaration() && (st.node.attributes?.length || st.node.specifiers.some((x) => x.imported?.type === "StringLiteral"))) refuse(`an import at line ${st.node.loc.start.line} has a form the lifter does not write.`);
   const stay = A.acts.filter((i) => !move.has(i)).map((i) => body[i].node.loc.start.line);
   return { A, hooks, pieces, inHook, inParams, inCore, coreNames, coreExported, moved, stay };
 }
+
+/** A path from src/, written from src/engine/. */
+export const oneDown = (v) => (v.startsWith("./") ? `../${v.slice(2)}` : v.startsWith("../") ? `../${v}` : v);
 
 // ── writing ──────────────────────────────────────────────────────────────────
 export const wrap = (list) => { const o = []; let l = "  "; for (const n of list) { if ((l + n).length > 150) { o.push(l.trimEnd()); l = "  "; } l += n + ", "; } o.push(l.trimEnd()); return o.join("\n"); };
