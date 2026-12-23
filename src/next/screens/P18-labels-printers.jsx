@@ -10,7 +10,7 @@ import { TRANSPORTS, chooseUsbPrinter, defaultTransportId, rememberTransport } f
 import { usePrinterStatusEngine } from "../../components/stock/PrinterStatus.engine.jsx";
 import { Group, Menu, Page, Row } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { PickerRow } from "../parts";
+import { CurrentAppRow, PickerRow } from "../parts";
 import { NOT_TESTED, printerWatchMayStart } from "./P18-labels-act.jsx";
 
 const mayWatch = printerWatchMayStart;
@@ -90,7 +90,8 @@ export function Printers() {
       <Group header="This Device" footer="Barcodes, Price Labels and the print sheet start with this printer. Choosing another one there changes it here too.">
         <PrinterRow value={transport} onPick={pick} />
       </Group>
-      {transport === "xprinter" && <Group header="USB Label Printer"><PrinterStatusRows /></Group>}
+      {/* Only the USB printer has something switched off. Below the choice, so choosing a printer moves nothing under the finger. */}
+      {transport === "xprinter" && <><CurrentAppRow screen="stock.barcodes" may={[mayWatch()]} /><Group header="USB Label Printer"><PrinterStatusRows /></Group></>}
     </Page>
   );
 }

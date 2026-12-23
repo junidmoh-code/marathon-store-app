@@ -13,13 +13,14 @@ import { RRP_DISCOUNT_CHOICES, rrpDiscountPctOf, rrpPreview } from "../../utils/
 import { Alert, Button, Group, Page, Photo, Row, Shelf, SkeletonRows, State, SwitchRow } from "../kit";
 import { useNav } from "../nav";
 import { StudioCard } from "./P23-publish-studio";
-import { Field } from "../parts";
+import { CurrentAppRow, Field } from "../parts";
 import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
 import { holdTarget } from "../../components/shopify/publishTarget.js";
 import { NOT_TESTED, gate as guard, mayWrite } from "./P23-publish.jsx";
 import { AdminLinkRow, MediaBadges, ShopifyLineRow } from "./P23-publish-more.jsx";
 
 const untested = (k) => (mayWrite(k) ? undefined : NOT_TESTED);
+const DETAIL_JOBS = ["cancel-publish", "publish", "media", "off-to-rename", "save-name", "use-name", "keep-name", "condition", "rrp", "switch-on", "switch-off"];
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const money = (price) => (price > 0 ? `R ${price.toFixed(2)}` : "No price set");
@@ -81,6 +82,7 @@ function Product({ V, p, node, onBack }) {
   return (
     <>
       <Page title="Online Product" large={false} footer={footer}>
+        <CurrentAppRow screen="products.publish" may={DETAIL_JOBS.map((j) => mayWrite(j))} />
         <div style={{ padding: "8px var(--m-side) 16px", display: "grid", gap: 4 }}>
           <h1 className="nx-t-t2" style={{ margin: 0, overflowWrap: "anywhere" }}>{node?.cleanName || P.effective.name || p.name}</h1>
           <span className="nx-t-fn nx-l2">In the shop system: {p.name}</span>

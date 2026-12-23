@@ -14,7 +14,8 @@ import { orderRef } from "../../shipping/orderShipment.js";
 import { RULE_TEXT, summariseContents } from "../../components/admin/ShippingCard.jsx";
 import { useShipping } from "../hosts/P30-network.jsx";
 import { Button, Group, Page, Row, Switch, SwitchRow, Warn } from "../kit";
-import { Lines, NumRow, only, Stopped, TextRow, writeGate } from "./P30-network-bits.jsx";
+import { CurrentAppRow } from "../parts";
+import { Lines, mayWrite, NumRow, only, Stopped, TextRow, writeGate } from "./P30-network-bits.jsx";
 
 const TITLE = "Shipping";
 const Pre = ({ children }) => <pre className="nx-t-c1 nx-l2" style={{ margin: 0, padding: "10px 16px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{children}</pre>;
@@ -50,6 +51,7 @@ export function ShippingSettings() {
 
   return (
     <Page title={TITLE} footer={<div className="nx-foot"><Button busy={saveState === "saving"} disabled={G.save.off} onClick={only("shipping.save", save)} data-act="save-shipping">{G.save.off ? `Save · ${G.save.note}` : "Save"}</Button></div>}>
+      <CurrentAppRow screen="you.shipping" may={[mayWrite("shipping.save"), mayWrite("shipping.quotes")]} />
       <Group footer={<>Courier Guy parcels are worked out from these numbers: nobody types a size or a weight.{unmeasuredCount > 0 && <span className="nx-amber"> {unmeasuredCount} still unmeasured.</span>}</>}>
         <Row title="Book Real Shipments" sub="Enable after measurement" value={live ? "On" : "Off, dry run"} right={<Switch on={live} label="Book real shipments" disabled onChange={() => {}} />} />
       </Group>

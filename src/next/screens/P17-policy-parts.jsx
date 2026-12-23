@@ -20,6 +20,7 @@ import { writeSwitch } from "../writes";
 // same-writes test AND review. Every button is off while !mayWrite(job), and every handler checks it first.
 const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
+export { mayWrite as maySeat };   // Seating and Arming asks the same switch for its way to the current app
 const SEAT_JOB = { move: "seat-move", off: "seat-switch-off", reseat: "seat-reseat" };
 
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

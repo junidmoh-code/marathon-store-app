@@ -14,6 +14,7 @@ import { progressRow } from "../../components/online/ShelfProgressCard.jsx";
 import { OPEN_STATUSES, resolveLabel } from "../../components/onlineOrders/attention";
 import { useOnlineOrders } from "../hosts/P30-network.jsx";
 import { Alert, Group, Page, Row, SkeletonRows, Switch, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { Lines, mayWrite, NotTested, only, Stopped, useMsgToast, withNote, writeGate } from "./P30-network-bits.jsx";
 
 const TITLE = "Website Orders";
@@ -71,6 +72,7 @@ export function WebsiteOrders() {
 
   return (
     <Page title={TITLE}>
+      <CurrentAppRow screen="orders.online" may={["feeds", "resolve", "escalation", "release"].map((j) => mayWrite(`online.${j}`))} />
       <Group header="Staff Feeds" footer={cfg.error ? <Warn text="The switch could not be read. The rule for /config/onlineOrders may be missing." /> : "Hub picks, shop floor entries and the walk-in guard. Website orders come in and hold stock either way."}>
         <Row title="Website Orders for Staff" value={withNote(!cfg.settled ? "Reading…" : cfg.enabled ? "On" : "Off", G.feeds.note)}
           right={<Switch on={cfg.enabled} label="Toggle online orders" disabled={G.feeds.off || !cfg.settled || busy === "switch"} onChange={only("online.feeds", () => E.setConfirming(true))} />} />

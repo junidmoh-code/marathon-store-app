@@ -23,7 +23,7 @@ vi.mock("../engine", () => ({ useRoot: () => S.root, useShop: () => S.shop, shop
 // The one write switch: off as on the preview, unless a test says this is the made-up build.
 vi.mock("../writes", () => ({ MADE_UP: false, writeSwitch: (passed) => (job) => S.madeUp === true || passed[job] === true }));
 vi.mock("./P15-health-decisions-copied.jsx", () => ({ useDecisionQueue: () => S.queue, locLabel: (l) => ({ hub2: "Hub 2", central: "Central" }[l] || l), allLocsFor: () => ["hub2", "central"], defaultDestFor: () => "hub2" }));
-vi.mock("../nav", () => ({
+vi.mock("../nav", async (real) => ({ ...(await real()),
   useNav: () => ({ tab: "stock", stacks: { stock: [] }, scrollers: new Map(), push: (k, p) => S.pushed.push([k, p]), pop() {} }),
   useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }),
 }));

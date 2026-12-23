@@ -13,8 +13,9 @@ import { deviceGatesOn } from "../../device/deviceGatesSwitch";
 import { deviceOffVerdict } from "../../offline/deviceOff";
 import { useMirrorFleet } from "../hosts/P30-network.jsx";
 import { Alert, Group, Page, Row, State, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { RULE_TEXT } from "../hosts/P30-network-mirror-rules.jsx";
-import { Lines, only, Stopped, withNote, writeGate } from "./P30-network-bits.jsx";
+import { Lines, mayWrite, only, Stopped, withNote, writeGate } from "./P30-network-bits.jsx";
 
 const Pre = ({ children }) => <pre className="nx-t-c1 nx-l2" style={{ margin: 0, padding: "10px 16px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{children}</pre>;
 
@@ -72,6 +73,7 @@ export function MirrorFleet() {
 
   return (
     <Page title={TITLE}>
+      <CurrentAppRow screen="you.mirror" may={[mayWrite("mirror.fleet"), mayWrite("mirror.deviceOff"), mayWrite("mirror.quarantine")]} />
       <Group header="The Fleet Switch" footer={<>A change takes effect on every open device within a second. No reload, no deploy. A device that is offline keeps serving the copy it has until it can hear otherwise.{flipError && <Warn text={`Could not change it: ${flipError}`} />}{offError && <Warn text={`Could not change that device: ${offError}`} />}</>}>
         <Row title={<span className={switchOn === false ? "nx-yellow" : switchOn ? "nx-green" : ""}>
           {switchOn === null && (denied ? "Cannot read it: the rule below is not pasted yet" : "Reading…")}
