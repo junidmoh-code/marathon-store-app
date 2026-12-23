@@ -29,18 +29,18 @@ export const jobs = [
     new: async (p) => { await p.tap(`${T1} button[aria-label^="Less"]`); await p.tap(`${T1} [data-act=receive]`); } },
   { ...transit, name: "transit: admin switches the transit lanes off",
     old: (p) => p.tap('[aria-label="Toggle transit lanes"]'),
-    new: (p) => p.tap("[data-act=transit-switch]") },
+    new: (p) => p.tap('[role=switch][aria-label="Transit Lanes"]') },
   { ...transit, as: "warehouse", name: "transit: a warehouse account receives (no switch for it)",
     old: (p) => p.say("Receive into Hub 1"),
-    new: async (p) => { if (await p.$("[data-act=transit-switch]")) throw new Error("the transit switch shows to a non-admin"); await p.tap(`${T1} [data-act=receive]`); } },
+    new: async (p) => { if (await p.$('[role=switch][aria-label="Transit Lanes"]')) throw new Error("the transit switch shows to a non-admin"); await p.tap(`${T1} [data-act=receive]`); } },
 
   // ── Excess Stock: Move Excess (C129). Admin only. ──
   { ...excess, name: "excess: move a store's surplus to Central",
     old: async (p) => { await excessSetUp(p); await p.settle(); await p.say("→ Central"); await p.say("Transfer ", { in: "body" }); },
-    new: async (p) => { await excessSetUp(p); await p.settle(); await p.tap("[data-dest=central]"); await p.tap("[data-act=transfer]"); } },
+    new: async (p) => { await excessSetUp(p); await p.settle(); await p.say("To Central"); await p.tap("[data-act=transfer]"); } },
   { ...excess, name: "excess: move one fewer than recommended to Central",
     old: async (p) => { await excessSetUp(p); await p.settle(); await p.say("→ Central"); await p.say("−"); await p.say("Transfer ", { in: "body" }); },
-    new: async (p) => { await excessSetUp(p); await p.settle(); await p.tap("[data-dest=central]"); await p.tap("[data-act=less]"); await p.tap("[data-act=transfer]"); } },
+    new: async (p) => { await excessSetUp(p); await p.settle(); await p.say("To Central"); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); } },
 
   // ── Shipment Release (C159): the owner, and the switch ──
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the box arrived, release it",
@@ -48,7 +48,7 @@ export const jobs = [
     new: (p) => p.tap("[data-act=release]") },
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the owner turns holding off",
     old: (p) => p.say("Turn OFF"),
-    new: (p) => p.tap("[data-act=hold-switch]") },
+    new: (p) => p.tap('[role=switch][aria-label="Holding"]') },
 
   // ── Movement History (C130): reads only ──
   { as: "super", size: "iphone", ...stock("history"), name: "movements: find a product and open its history", quiet: true,
@@ -68,5 +68,5 @@ export const jobs = [
     new: (p) => p.tap("[data-transfer='qa-transfer-2'] [data-act=receive]") },
   { as: "super", size: "iphone", role: "stock_hold", name: "self-check: holding switched instead of released", expect: "different",
     old: (p) => p.say("📦 Box arrived — release"),
-    new: (p) => p.tap("[data-act=hold-switch]") },
+    new: (p) => p.tap('[role=switch][aria-label="Holding"]') },
 ];
