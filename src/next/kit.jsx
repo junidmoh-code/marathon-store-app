@@ -124,9 +124,19 @@ export function ActionSheet({ open, onClose, title, message, items = [], cancel 
   useOverlay(open, onClose);
   return <Over id="nx-menus" open={open} onScrim={onClose} label={title}><div className="nx-as"><div className="nx-as__b">{(title || message) && <div className="nx-as__t nx-t-fn">{title && <b style={{ display: "block" }}>{title}</b>}{message}</div>}{items.filter(Boolean).map((i) => <button type="button" key={i.key || i.text} className="nx-as__i" data-red={i.red ? "" : undefined} disabled={i.disabled} onClick={() => { onClose(); i.onClick(); }}>{i.text}{i.check ? "  ✓" : ""}</button>)}</div><div className="nx-as__b"><button type="button" className="nx-as__i nx-as__c" onClick={onClose}>{cancel}</button></div></div></Over>;
 }
-/** buttons: [{ text, onClick, red, bold }]. The first is what the back button does. */
+/** Escape is the alert's Cancel: the button called "Cancel", or the one marked cancel: true. Without one it does nothing. */
+const alerts = [];
+function useEscape(open, buttons) {
+  const now = useRef(buttons); now.current = buttons;
+  useEffect(() => {
+    if (!open) return undefined; const me = {}; alerts.push(me);
+    const key = (e) => { if (e.key !== "Escape" || e.repeat || e.isComposing || alerts[alerts.length - 1] !== me) return; const c = now.current.find((b) => b.cancel) || now.current.find((b) => b.text === "Cancel"); if (!c || c.disabled) return; e.preventDefault(); e.stopImmediatePropagation(); c.onClick(); };
+    window.addEventListener("keydown", key, true); return () => { alerts.splice(alerts.indexOf(me), 1); window.removeEventListener("keydown", key, true); };
+  }, [open]);
+}
+/** buttons: [{ text, onClick, red, bold, cancel }]. The first is what the back button does. */
 export function Alert({ open, title, message, buttons = [] }) {
-  useOverlay(open, () => buttons[0]?.onClick());
+  useOverlay(open, () => buttons[0]?.onClick()); useEscape(open, buttons);
   return <Over id="nx-alerts" open={open} ms={200} role="alertdialog" label={title}><div className="nx-al"><div className="nx-al__t"><span className="nx-t-h">{title}</span>{message && <span className="nx-t-fn">{message}</span>}</div><div className="nx-al__b" data-stack={buttons.length > 2 || buttons.some((b) => b.text.length > 15) ? "" : undefined}>{buttons.map((b) => <button type="button" key={b.text} className={cx("nx-alb", b.red && "nx-red")} style={{ fontWeight: b.bold ? 600 : 400 }} disabled={b.disabled} onClick={b.onClick}>{b.text}</button>)}</div></div></Over>;
 }
 /** A menu that opens from its own button. items: [{ text, icon, onClick, red, gap }]. button(open) draws the trigger. */

@@ -5,7 +5,7 @@
 // its size sheet, exactly as the old finder does (close, resetSheet, setSelected).
 // Sale Re-tag List (shop.retag, you.retag): today's BfSaleStoreList (#bf-sale-list[/<shop>]). Its one read,
 // the bfSaleStoreList callable, is the old list's own code (BfSaleStoreList.engine.jsx). Read only.
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { useLabelFinderEngine } from "../../components/assistant/AssistantLabelFinder.engine.jsx";
 import { TongueLabelReader } from "../../components/stock/TongueLabelReader";
 import { price, useBfSaleStoreListEngine } from "../../components/bfCandidates/BfSaleStoreList.engine.jsx";
@@ -14,7 +14,13 @@ import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useShop } from "../engine";
 import { Button, Group, Icon, Page, Photo, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
 import { useNav } from "../nav";
+import { writeSwitch } from "../writes";
 import { ProductPic } from "./shared";
+
+// Reading a label photo costs money (readStyleCodeLabel) and saves what it read, so it is a write job:
+// "labelRead": true only with a named passed same-writes test AND review.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 /** A heading over a plain list, in the look of a group's header. */
@@ -45,7 +51,7 @@ function LabelFinder({ S }) {
         Fold the tongue forward and photograph the printed label <u>inside</u> it, the small one with the style number and sizes. Not the shop barcode sticker, not the box.
       </p>
       <div data-testid="label-reader" style={{ padding: "0 var(--m-side)" }}>
-        <TongueLabelReader big busy={busy} onCode={handleCode} onTokens={handleTokens} />
+        {mayWrite("labelRead") ? <TongueLabelReader big busy={busy} onCode={handleCode} onTokens={handleTokens} /> : <TypedLabel busy={busy} onCode={handleCode} />}
       </div>
       {busy && !note && <div style={{ marginTop: 12 }}><SkeletonRows n={3} photo={76} /></div>}
       {note && (
@@ -70,6 +76,31 @@ function LabelFinder({ S }) {
       </div>
       <div style={{ height: 40 }} />
     </Page>
+  );
+}
+
+/** While the photo reader is switched off it is not mounted at all: no camera, no paid read. The style number can still
+ *  be typed, with the reader's own rules and words (TongueLabelReader, applyTyped). */
+function TypedLabel({ busy, onCode }) {
+  const [typed, setTyped] = useState(""), [bad, setBad] = useState(null);
+  const apply = () => {
+    if (busy) return;
+    const v = typed.trim(); if (!v) return;
+    const formatted = formatStyleCodeForDisplay(v);
+    if (!formatted) { setBad(`“${v}” doesn't look like a style number — check the label inside the tongue.`); return; }
+    setTyped(""); setBad(null);
+    onCode(formatted, { source: "manual", labelPhoto: null });
+  };
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <Button kind="grey" disabled data-act="label-photo">Photograph the Tongue Label</Button>
+      <Warn text="Not tested yet. Type the style number instead." />
+      <form onSubmit={(e) => { e.preventDefault(); apply(); }} style={{ display: "grid", gap: 10 }}>
+        <label className="nx-field"><span>Code</span><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="CT8527-016" data-testid="label-typed" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="search" /></label>
+        {bad && <Warn text={bad} />}
+        <Button disabled={!typed.trim() || busy} onClick={apply} data-act="label-set">Find</Button>
+      </form>
+    </div>
   );
 }
 
