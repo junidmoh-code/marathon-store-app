@@ -22,42 +22,12 @@ import React, { useEffect, useRef, useState } from "react";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 /*@engine*/
 import {
-  useIdentityChipEngine,
+  copyText, useIdentityChipEngine,
 } from "./IdentityLine.engine.jsx";
 /*@engine end*/
 
 const GRAY = "rgba(233,238,255,.5)";
-
-async function copyText(text) {
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch { /* fall through to the legacy path */ }
-  try {
-    const el = document.createElement("textarea");
-    el.value = text;
-    el.setAttribute("readonly", "");
-    el.contentEditable = "true";
-    el.style.position = "fixed";
-    el.style.opacity = "0";
-    document.body.appendChild(el);
-    // iOS Safari ignores a bare select() on a readonly textarea — it needs the
-    // focus and an explicit range, which is why the plain pattern returns false
-    // on the very devices this app runs on. The primary navigator.clipboard
-    // path works on the HTTPS origin; this is the degraded case, and a visible
-    // "copy failed" beats a dead tap either way.
-    el.focus();
-    el.select();
-    if (typeof el.setSelectionRange === "function") el.setSelectionRange(0, text.length);
-    const ok = document.execCommand && document.execCommand("copy");
-    document.body.removeChild(el);
-    return !!ok;
-  } catch {
-    return false;
-  }
-}
+/*@lifted core1: copyText (IdentityLine.engine.jsx)*/
 
 function Chip({ text, label, tone = "code", disabled }) {/*@lifted useIdentityChipEngine (IdentityLine.engine.jsx)*/
   const {
