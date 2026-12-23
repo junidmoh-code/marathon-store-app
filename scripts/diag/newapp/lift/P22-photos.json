@@ -10,5 +10,8 @@
  { "source": "components/houseStyles/HouseStylesPage.jsx", "component": "Slot", "hook": "useHouseSlotEngine", "last": "plateSlot", "what": "one house style group: upload, delete, scene note" },
  { "source": "components/houseStyles/HouseStylesPage.jsx", "component": "HouseStylesPage", "hook": "useHouseStylesEngine", "last": "groups", "what": "House Styles: which house, the groups, make a plate from a photo" },
  { "source": "components/concrete/ConcretePlates.jsx", "component": "ConcretePlates", "hook": "useConcretePlatesEngine", "last": "keys", "what": "the Concrete plates: upload, make, test, approve, discard" },
- { "source": "components/newArrivals/NewArrivalsScreen.jsx", "component": "NewArrivalsScreen", "hook": "useNewArrivalsEngine", "last": "floating", "what": "New Arrivals: the list per tab and group, prices, approve, skip, undo, love, generate, pause" }
+ { "source": "components/newArrivals/NewArrivalsScreen.jsx", "component": "NewArrivalsScreen", "hook": "useNewArrivalsEngine", "last": "floating", "what": "New Arrivals: the list per tab and group, prices, approve, skip, undo, love, generate, pause" },
+ { "source": "components/concrete/HouseStylePanel.jsx", "component": "HouseStylePanel", "hook": "makeUploadRefs", "inner": "upload", "what": "adding reference photos" },
+ { "source": "components/concrete/HouseStylePanel.jsx", "component": "HouseStylePanel", "hook": "makeRunQueue", "inner": "runQueue", "what": "queueing AI studio photos" },
+ { "source": "components/concrete/HouseStylePanel.jsx", "component": "HouseStylePanel", "hook": "makeStyleAct", "inner": "act", "what": "one house style action, with its message" }
 ]
