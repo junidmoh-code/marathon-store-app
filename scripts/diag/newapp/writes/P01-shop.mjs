@@ -7,7 +7,7 @@ const TYPED = 'input[placeholder^="…or type the style number"]';
 const SHOE = "Velo Airstride 90 Sail Orange";
 
 const O = { open: async (p) => { await p.tap("[data-testid=filter-button]"); await p.tap("[data-testid=split-camera]"); }, search: 'input[placeholder="…or search by name"]' };
-const N = { open: async (p) => { await p.tap('.nx-nav [aria-label="Find by the tongue label"]'); await p.tap("[data-testid=label-reader] input"); }, search: "[data-testid=label-name-search]" };
+const N = { open: async (p) => { await p.tap('.nx-nav [aria-label="Find by the tongue label"]'); await p.tap("[data-testid=label-reader] input"); await p.wait(300); }, search: "[data-testid=label-name-search]" };
 /** Waits for the slip's print() (fired after the slip's images load), and stops the job if there is none. */
 const printed = async (p) => {
   for (let i = 0; i < 20; i++) { if (await p.evaluate(() => (window.__log || []).some((e) => e.k === "print"))) return; await p.wait(250); }
@@ -15,14 +15,20 @@ const printed = async (p) => {
 };
 /** An alert's link tapped while the app is open: the address changes under the open page. */
 const alert = async (p, hash) => { await p.settle(); await p.evaluate((h) => { window.location.hash = h; }, hash); await p.wait(1200); await p.settle(); };
-const typed = async (p, A, code) => { await A.open(p); await p.type(TYPED, code); await p.say("Set"); await p.wait(1500); };
+// The new screen: with the photo reader switched off (labelRead, not tested yet) only the typed field is there; with it on, the reader's own.
+const typed = async (p, A, code) => {
+  await A.open(p);
+  if (A === N && await p.$("[data-testid=label-typed]")) { await p.type("[data-testid=label-typed]", code); await p.tap("[data-act=label-set]"); }
+  else { await p.type(TYPED, code); await p.say("Set"); }
+  await p.wait(1500);
+};
 
 export const jobs = [
   { ...shop, name: "find by label: a typed style number",
     old: (p) => typed(p, O, "QA1000-100"), new: (p) => typed(p, N, "QA1000-100") },
   { ...shop, name: "find by label: name search, the shoe opens with its sizes",
-    old: async (p) => { await O.open(p); await p.type(O.search, "Airstride"); await p.say(SHOE, { in: "[role=button]" }); await p.sees("Add Size"); },
-    new: async (p) => { await N.open(p); await p.type(N.search, "Airstride"); await p.tap("[data-candidate] .nx-item__tap"); await p.sees("Add Size"); } },
+    old: async (p) => { await O.open(p); await p.type(O.search, "Airstride"); await p.say(SHOE, { in: "[role=button]" }); await p.sees("Select a Size"); },
+    new: async (p) => { await N.open(p); await p.type(N.search, "Airstride"); await p.tap("[data-candidate] .nx-item__tap"); await p.sees("Select a Size"); } },
   { ...shop, name: "find by label: show me everything",
     old: async (p) => { await typed(p, O, "QA1000-100"); await p.say("It's not one of these"); },
     new: async (p) => { await typed(p, N, "QA1000-100"); await p.tap("[data-act=show-all]"); } },
@@ -36,6 +42,8 @@ export const jobs = [
   // Agreed by S145-REDESIGN 24 Dec: ShopHost starts on the Shop tab (src/next/App.jsx:106), so the new app also makes the
   // Order screen's own reads and its display-slot repair (engine/assistant.jsx:488-527); final report names it.
   // Only these paths and these writes are excused: anything else still fails, and so does the job when they are gone.
+  // The day in settings/displaySellDaily/2026-12-23 does not move: writes.mjs runs both apps on its own fixed clock
+  // (T0, 23 Dec 2026 10:00 in Johannesburg), the same way writes/slice.mjs names it for its first-open job.
   { ...shop, name: "re-tag list: opened cold from the alert for a shop", hash: "#bf-sale-list/marathon-pe",
     expected: { why: "agreed by S145-REDESIGN 24 Dec: ShopHost starts on the Shop tab; final report names it",
       differences: /^ADDED +tx settings\/displaySlots\/marathon-pe\/p\d+ /, reads: ["locations", "stock/hub1", "stock/hub2", "stock/__off__", "settings/displaySlots", "settings/displaySent", "customers", "config/assistantView",
