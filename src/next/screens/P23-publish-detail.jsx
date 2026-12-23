@@ -5,7 +5,7 @@
 // fold-back of every committed write (applyWrite) come from the list's engine in the host, as today.
 // The writes named here are the same calls with the same arguments the old page's buttons make.
 import React, { useEffect, useRef } from "react";
-import { OFFERED_CONDITIONS, pendingProposal, proposalApplyBlocker } from "../../components/shopify/shopifyPublishCore";
+import { CONDITIONS, OFFERED_CONDITIONS, pendingProposal, proposalApplyBlocker } from "../../components/shopify/shopifyPublishCore";
 import { applyNameProposal, dismissNameProposal, setCondition, setDesiredState, setRrpDiscount } from "../../components/shopify/shopifyPublishStore";
 import { publicFacts, useShopifyProductPageEngine } from "../../components/shopify/ShopifyProductPage.engine.jsx";
 import { PHASE_TEXT, fmtBytes, fmtDuration, shopifyLine, useMediaStripEngine } from "../../components/shopify/MediaStrip.engine.jsx";
@@ -25,6 +25,14 @@ const DETAIL_JOBS = ["cancel-publish", "publish", "media", "off-to-rename", "sav
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const money = (price) => (price > 0 ? `R ${price.toFixed(2)}` : "No price set");
+/** The grade as the record has it, read ONCE for both the Condition group and the Description hint, so the two never
+ *  disagree. Set only when it is one of today's grades (the same test as the description: CONDITIONS). */
+export function gradeNow(node) {
+  const c = node?.condition;
+  if (CONDITIONS.includes(c)) return { set: true, text: c };
+  if (c) return { set: false, text: `“${c}” is not one of the grades, so nothing is chosen yet. Tap the grade below to set it.` };
+  return { set: false, text: "No grade is chosen yet: the grade below is an option, not the product's grade. Tap it to set it." };
+}
 
 /** C331: before the product's publishing record is in hand. */
 export function PublishDetail({ pid }) {
@@ -68,6 +76,7 @@ function Product({ V, p, node, onBack }) {
   const proposal = pendingProposal(node), gate = proposal ? proposalApplyBlocker(node) : null, conf = Number(proposal?.identity?.confidence);
   const facts = P.confirming ? publicFacts(p, node, P.dialogName) : null;
   const sel = M.selected, i = M.i, isVideo = sel?.type === "video";
+  const grade = gradeNow(node);   // one reading for Condition and Description
   // AI Studio's save (studio.use, off until tested): today's handlers, made from THIS drawing's M, with the
   // guards from S145L's review (P23-publish-studio-use.js). The store is the one this product was opened from.
   const storeLoaded = useRef(T?.tab).current, storeNow = useRef(); storeNow.current = T?.tab;
@@ -153,6 +162,7 @@ function Product({ V, p, node, onBack }) {
         )}
 
         <Group header="Condition" footer={P.nameLocked ? "The listing is on. Switch it off to change the condition." : "Sets the grade in the description."}>
+          {!grade.set && <Row data-act="grade-now" title={<span className="nx-amber nx-t-sub">{grade.text}</span>} />}
           {OFFERED_CONDITIONS.map((c) => <Row key={c} title={c} check={node?.condition === c} data-act="condition" sub={untested("condition")} disabled={P.busy || P.nameLocked || !mayWrite("condition")} onClick={guard("condition", () => run(() => setCondition(p.id, node, c), done))} />)}
         </Group>
 
@@ -167,7 +177,7 @@ function Product({ V, p, node, onBack }) {
           {P.descriptionHtml
             // The template the reconciler pushes (publishShared.js): fixed words and the escaped condition, no typed html.
             ? <div className="nx-t-sub nx-l2" style={{ padding: "12px 16px" }} dangerouslySetInnerHTML={{ __html: P.descriptionHtml }} />
-            : <Row title={<span className="nx-l2 nx-t-sub">Pick a condition grade. The description is made from it, and there is no default.</span>} />}
+            : <Row data-act="description-none" title={<span className="nx-l2 nx-t-sub">{grade.set ? "The description is made from the grade." : "No description yet: it is made from the grade, and no grade is chosen. Set it under Condition."}</span>} />}
         </Group>
 
         <Group header="On the Shop" footer={P.isLive ? error : undefined}>

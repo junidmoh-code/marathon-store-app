@@ -6,7 +6,7 @@
 // INTENT only; the reconciler, outside the app, is what talks to Shopify.
 import React, { useEffect } from "react";
 import "../parts/parts.css";
-import { OFFERED_CONDITIONS, STATE_FILTERS, effectivePhotoList } from "../../components/shopify/shopifyPublishCore";
+import { OFFERED_CONDITIONS, STATE_FILTERS, blockStatus, effectivePhotoList } from "../../components/shopify/shopifyPublishCore";
 import { RECONCILE_MAX_APPLY } from "../../components/shopify/publishShared";
 import { PAGE_SIZE, chipFor, useProductListRowEngine } from "../../components/shopify/ShopifyPublishView.engine.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
@@ -53,6 +53,10 @@ function Thumb({ p, node }) {
   return <Photo src={effectivePhotoList(p, node).photos[0]} size={56} icon={p?.productType === "clothing" ? "shirt" : "shoe"} />;
 }
 
+/** The blocked line with its reason. The engine hands on only "blocked or not" (today's row draws "⛔ true", i.e. no
+ *  reason); the reason is today's own blockStatus(node, name).reason, with plain words when the record has none. */
+export const blockedLine = (node, name) => `Blocked: ${blockStatus(node, name).reason || "reason not given"}`;
+
 /** One product. The whole row opens it; the tick (batch) and the grade stay on the row, as today. */
 function PublishRow({ V, p, onOpen, go }) {
   const node = V.nodes[p.id] || null;
@@ -64,9 +68,10 @@ function PublishRow({ V, p, onOpen, go }) {
     <div className="nx-item" data-publish-row={p.id} style={{ "--nx-ph": "56px", alignItems: "flex-start" }}>
       <button type="button" className="nx-item__tap" aria-label={`Open ${R.effective.name || p.name || p.id}`} onClick={() => onOpen(p.id)} />
       {selection && (
-        <button type="button" role="checkbox" aria-checked={!!selection.selected} data-act="select" disabled={tickOff} title={tickTitle(selection)}
+        // The kit's tick (parts: nx-tick, as CheckRow draws it) on a kit button (nx- class: no browser square), inside the row's margin.
+        <button type="button" role="checkbox" className="nx-tickbtn" aria-checked={!!selection.selected} data-act="select" disabled={tickOff} title={tickTitle(selection)}
           aria-label={`Select ${p.name || p.id} for batch publish`} onClick={selection.onToggle}
-          style={{ width: 44, height: 44, margin: "6px -12px 0 -10px", display: "grid", placeItems: "center", flex: "none", opacity: selection.blocker ? 0.4 : 1 }}>
+          style={{ width: 44, minWidth: 44, height: 44, marginTop: 6, display: "grid", placeItems: "center", flex: "none", opacity: selection.blocker ? 0.4 : 1 }}>
           <span className="nx-tick" data-on={selection.selected ? "" : undefined}><Icon name="check" size={16} /></span>
         </button>
       )}
@@ -86,18 +91,19 @@ function PublishRow({ V, p, onOpen, go }) {
             {node?.adminUrl && <> · <a href={node.adminUrl} target="_blank" rel="noreferrer" className="nx-amber" style={{ ...live, display: "inline-block", padding: "12px 0", margin: "-12px 0" }}>Shopify Admin</a></>}
           </span>
         )}
-        {R.blocked && <span className="nx-t-fn nx-red" style={{ fontWeight: 600 }}>Blocked: {R.blocked}</span>}
+        {R.blocked && <span className="nx-t-fn nx-red" data-blocked="" style={{ fontWeight: 600 }}>{blockedLine(node, R.effective.name)}</span>}
         {R.staleNote && <span className="nx-t-fn nx-l2">{R.staleNote}</span>}
         {R.error && <span className="nx-t-fn nx-red" role="alert" style={{ fontWeight: 600 }}>{R.error}</span>}
-      </span>
-      {!(R.state === "live" && R.on) && (
-        <span style={{ ...live, display: "grid", gap: 8, marginTop: 18, flex: "none" }}>
+        {/* The grade sits under the words (not in a column of its own), so on a phone the name keeps the row's width. */}
+        {!(R.state === "live" && R.on) && (
+        <span style={{ ...live, display: "flex", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
           {OFFERED_CONDITIONS.map((c) => (
             <button key={c} type="button" className={`nx-cap ${node?.condition === c ? "" : "nx-cap--grey"}`} data-act="grade" disabled={R.busy || !mayWrite("grade")} title={mayWrite("grade") ? undefined : NOT_TESTED}
               aria-pressed={node?.condition === c} aria-label={`Condition ${c}`} onClick={gate("grade", () => go(R.setGrade)(c))}>{c.split(" — ")[0]}</button>
           ))}
         </span>
-      )}
+        )}
+      </span>
     </div>
   );
 }
