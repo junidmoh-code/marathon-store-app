@@ -36,9 +36,9 @@ vi.mock("../lazy", () => ({ screen: (load, name) => ({ load, name }) }));
 vi.mock("../parts", async (orig) => ({ ...(await orig()), LongList: ({ items, keyOf = (x) => x.id, Row, props = (x) => x, on }) => <>{items.map((x) => <Row key={keyOf(x)} rowKey={keyOf(x)} {...props(x)} on={on} />)}</> }));
 
 const listMod = await import("./P19-catalogue.jsx");
-const { ProductList, rowMeta, TESTED, tested } = listMod;
+const { ProductList, rowMeta, PASSED, tested } = listMod;
 const ALL = ["photo", "box-photo", "name", "type", "sizes", "receive", "prices", "shoebox", "printed-barcode", "hubs", "delete", "names-decide", "names-bulk", "names-run"];
-const allOn = () => { for (const k of ALL) TESTED.add(k); };
+const allOn = () => { for (const k of ALL) PASSED[k] = true; };
 const detailMod = await import("./P19-catalogue-detail.jsx");
 const namesMod = await import("./P19-catalogue-names.jsx");
 const pkg = (await import("../packages/P19-catalogue.js")).default;
@@ -64,7 +64,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   m.nav = { tab: "products", stacks: { products: [{ key: "products.home", params: {}, id: 1 }, { key: "products.list", params: {}, id: 2 }] }, scrollers: new Map(), push: vi.fn(), pop: vi.fn() };
   m.app = { products: [SHOE, SHIRT], isSuperAdmin: true, access: { canOpen: () => true } };
-  m.saving = []; TESTED.clear(); m.E = null; m.nameCall = undefined; m.copied = []; m.priceWhy = null; m.codes = [];
+  m.saving = []; for (const k of Object.keys(PASSED)) delete PASSED[k]; m.E = null; m.nameCall = undefined; m.copied = []; m.priceWhy = null; m.codes = [];
   for (const [k, x] of Object.entries(pkg.more)) SCREENS[k] = SCREENS[k] || x;   // as packages.js does in the app
 });
 afterEach(async () => { if (r) await act(async () => { r.unmount(); }); r = null; });
@@ -183,14 +183,13 @@ describe("products.detail", () => {
     expect(text()).not.toContain("Box Photo"); expect(text()).not.toContain("Shoebox Option");
     expect(text()).toContain("Clothing cannot be stocked at Hub 1.");
   });
-  it("the gate: nothing is marked tested; every control is off unless the build version is exactly qa.0", () => {
-    expect(TESTED.size).toBe(0);
+  it("the gate: the one write switch (../writes.js); nothing has passed, so every write is off and its handler does nothing", async () => {
+    expect(Object.keys(PASSED)).toEqual([]);
     expect(ALL.some((k) => tested(k))).toBe(false);
-    const was = globalThis.__BUILD_VERSION__;
-    for (const v of [undefined, "", "qa", "qa.1", "QA.0", " qa.0", "3f9a1c2.1766476800000", 0, null]) { globalThis.__BUILD_VERSION__ = v; expect(tested("delete"), String(v)).toBe(false); }
-    globalThis.__BUILD_VERSION__ = "qa.0"; expect(ALL.every((k) => tested(k))).toBe(true);
-    if (was === undefined) delete globalThis.__BUILD_VERSION__; else globalThis.__BUILD_VERSION__ = was;
     expect(tested("delete")).toBe(false);
+    m.D = detail(); await draw(<ProductDetail productId="p1" />);
+    await act(async () => { by("data-act", "delete-product").props.onClick(); by("data-size", "6").props.onClick(); });   // even when pressed anyway
+    expect(m.D.handleDelete).not.toHaveBeenCalled(); expect(m.D.toggleSize).not.toHaveBeenCalled();
   });
   it("rename: today's editor logic (lifted), drawn with rows; Save is off until tested", async () => {
     const E = { editing: false, draft: "Test Runner One", setDraft: vi.fn(), status: null, setStatus: vi.fn(), saving: false, canSave: true, start: vi.fn(), cancel: vi.fn(), save: vi.fn(), message: null, bad: false };
@@ -211,9 +210,9 @@ describe("products.detail", () => {
   it("after a receive: the first distribution and the labels are the other packages' screens", async () => {
     SCREENS["products.distribute"] = SCREENS["products.distribute"] || { title: "Send First Stock Out" };
     m.D = detail({ distribOpen: true, printOpen: false, lastReceived: { productId: "p1", items: [{ size: "7", added: 2 }] } }); await draw(<ProductDetail productId="p1" />);
-    await press(by("data-act", "distribute"));
+    // opened by itself, as today's wizard
     expect(m.D.setDistribOpen).toHaveBeenCalledWith(false); expect(m.D.setPrintOpen).toHaveBeenCalledWith(true);
-    expect(m.nav.push).toHaveBeenCalledWith("products.distribute", { productId: "p1", title: "Test Runner One" });
+    expect(m.nav.push).toHaveBeenCalledWith("products.distribute", { productId: "p1", from: "detail" });
     m.D = detail({ printOpen: true, lastReceived: { productId: "p1", items: [{ size: "7", added: 2 }] } }); await draw(<ProductDetail productId="p1" />);
     await press(by("data-act", "print-labels"));
     expect(m.nav.push).toHaveBeenCalledWith("stock.barcodes", { productId: "p1", items: [{ size: "7", added: 2 }] });
