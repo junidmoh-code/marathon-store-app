@@ -333,7 +333,7 @@ function SizeGaps({ c, whose }) {
 function MemberList({ g, E }) {
   const nav = useNav();
   const groupable = E.groupable, busy = E.busy;
-/*@copy components/stock/EnginePolicyCard.jsx:1343-1353 (guarded: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
+/*@copy components/stock/EnginePolicyCard.jsx:1343-1354 (guarded: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
   const members = g.members || [];
   const [adding, setAdding] = useState(false);
   // ONLY CATEGORIES WHOSE RUN OVERLAPS THE GROUP'S ARE SUGGESTED FIRST. A group
@@ -345,7 +345,8 @@ function MemberList({ g, E }) {
   const run = new Set(g.sizeRun || []);
   const overlaps = (c) => !run.size || (c.sizeRun || []).some((s) => run.has(s));
   const candidates = groupable.filter((c) => !(g.memberCategoryKeys || []).includes(c.key));
-/*@end components/stock/EnginePolicyCard.jsx:1343-1353*/
+  const sorted = [...candidates].sort((a, b) => (overlaps(b) - overlaps(a)) || a.label.localeCompare(b.label));
+/*@end components/stock/EnginePolicyCard.jsx:1343-1354*/
   const on = policyOn();
   return (
     <>
