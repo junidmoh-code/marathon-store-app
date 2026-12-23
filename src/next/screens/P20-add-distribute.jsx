@@ -24,12 +24,14 @@ import { useNav } from "../nav";
 import { useAdmin, useProductDetail } from "../hosts/P19-catalogue.jsx";
 import { useDistribution, productIdOf } from "../hosts/P20-add-distribute.jsx";
 import { ProductPic } from "./shared";
-import { WRITES_TESTED } from "./P20-add-parts.jsx";
 
 /** Buttons that create transfers stay off until their same-writes test and review have passed (Junid, 22:55).
- *  The package's one switch (P20-add-parts.jsx): on only in the made-up test database (window.__qa), so that the
- *  same-writes test can press them; the live database never has it. */
-export const TRANSFERS_TESTED = WRITES_TESTED;
+ *  TESTED becomes true only with the run and the review that proved it named in the commit. Decided at build
+ *  time (Junid's order): on also in the made-up-data build (version "qa.0", only the fake firebase), so the
+ *  same-writes test can press them; the preview and the real app have a real version and keep them off. */
+const TESTED = false;
+const QA = typeof __BUILD_VERSION__ === "string" && __BUILD_VERSION__ === "qa.0";
+export const TRANSFERS_TESTED = TESTED || QA;
 const NOT_TESTED = "Not tested yet";
 
 const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
