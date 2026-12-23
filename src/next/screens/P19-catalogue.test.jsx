@@ -94,6 +94,7 @@ describe("products.list", () => {
     m.A = admin(); await draw(<ProductList />);
     expect(text()).toContain("Test Runner One"); expect(text()).toContain("Sneaker · Hub 1, Hub 2 · 2 sizes");
     expect(text()).toContain("3 no-code (12%)");
+    expect(text()).toContain("Add products, set sizes & pricing, and manage the catalogue.");
     await press(by("data-act", "open-product"));
     expect(m.nav.push).toHaveBeenCalledWith("products.detail", { productId: "p1" });
   });
@@ -154,6 +155,7 @@ describe("products.detail", () => {
     m.D = detail(); await draw(<ProductDetail productId="p1" />);
     for (const t of ["Never sold · 0 orders all-time", "Replace Photo", "Box Photo", "Name", "Style Code", "Type", "Available Sizes", "Receive Stock", "Pricing (ZAR)", "Shoebox Option", "Identifiers", "Hubs", "Delete Product", "Add Box Photo"]) expect(text(), t).toContain(t);
     expect(text()).toContain("Not ready yet");   // here the fake core has no rename callable
+    expect(text()).toContain("2 sizes · 2 hubs");   // today's desktop rail chips (P19-catalogue-more.jsx)
     expect(by("data-act", "find-box").props["data-api"]).toBe("no");
     m.boxApi = { boxFind: () => {} }; await draw(<ProductDetail productId="p1" />);
     expect(by("data-act", "find-box").props["data-api"]).toBe("yes"); expect(by("data-act", "upload-box").props["data-api"]).toBe("yes");

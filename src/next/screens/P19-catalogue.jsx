@@ -17,6 +17,7 @@ import { writeSwitch } from "../writes";
 import { useAdmin } from "../hosts/P19-catalogue.jsx";
 import { ProductPic } from "./shared";
 import { Chips } from "./P19-catalogue-chips.jsx";
+import { LIST_SEARCH, ListContext } from "./P19-catalogue-more.jsx";
 
 // SAME-WRITES GATE (Junid, 23 Dec 22:55): on the preview (live data) a control that writes stays off and says
 // "Not tested yet" until its same-writes job (scripts/diag/newapp/writes/P19-catalogue.mjs) AND its review have
@@ -85,16 +86,16 @@ export function ProductList() {
   </>;
   // The category, one tap as today (the old pills with their counts), wrapping at 320 px.
   const under = <>
-    <Search value={A?.productSearch || ""} onChange={(t) => A?.setProductSearch(t)} placeholder="Name, code or photo number" />
+    <Search value={A?.productSearch || ""} onChange={(t) => A?.setProductSearch(t)} placeholder={LIST_SEARCH} />
     {A && tabs.length > 0 && <Chips label="Which products" value={A.typeFilter} onChange={A.setTypeFilter} options={tabs.map(([v, label, count]) => [v, `${label} (${count.toLocaleString("en-ZA")})`])} />}
   </>;
 
-  if (!A) return <Page title="All Products" trail={trail} under={under}><SkeletonRows n={8} photo={56} /></Page>;
+  if (!A) return <Page title="All Products" context={<ListContext />} trail={trail} under={under}><SkeletonRows n={8} photo={56} /></Page>;
   const list = A.filteredProducts, stats = A.styleCodeStats, total = (app?.products || []).length;
   const reasons = Object.entries(stats.exemptByReason || {}).map(([r, k]) => `${r}: ${k}`).join("\n");
   return (
     <>
-      <Page title="All Products" trail={trail} under={under}>
+      <Page title="All Products" context={<ListContext />} trail={trail} under={under}>
         <Group>
           <Row title="Products" value={<span className="nx-num" data-testid="product-count">{plural(total, "product")}</span>} />
           {stats.exempt > 0 && <Row title="No Style Code" data-act="no-code" onClick={() => setWhy(true)} chevron
