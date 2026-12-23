@@ -1,8 +1,7 @@
 // P10-moves: In Transit, Excess Stock, Excess to Central, Shipment Release, Movement History, Shelf Checks.
 // Press and layout: run at small, iphone and iphoneMax (320, 390, 440), filter "p10-".
-// Shelf Checks (stock.shelfchecks) is not here: it is reached only from the row P07 puts on Restock, and that row
-// shows only once a website order waits. The made-up webShelfList answers with no rows, so the screen cannot be
-// reached on made-up data. Its empty state is drawn by kit parts only.
+// Shelf Checks is reached from the row P07 puts on Restock, which shows once a website order waits: the made-up
+// rows below make one wait.
 const stock = (key) => async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap(`[data-to='${key}']`); };
 
 // Excess to Central has nothing over target in the made-up data: the same set-up as the writes jobs (Hub 2's
@@ -15,7 +14,48 @@ const centralSetUp = (p) => p.evaluate(() => {
 });
 const hub2 = async (p) => { if (await p.$('[aria-label="Hub"]')) await p.say('[aria-label="Hub"] .nx-seg__b', "Hub 2"); };
 
+// In Transit's close-short needs a short-received transfer, and Shelf Checks needs website rows: the same made-up
+// set-ups as writes/P10-moves-c.mjs (the fake database's own setter, and a webShelfList answer found by the fake's
+// CALLABLES lookup, put in before the page's first script, then the page is loaded once more).
+const shortSetUp = (p) => p.evaluate(() => {
+  const t = window.__qa.get("transfers/qa-transfer-1"); if (!t) throw new Error("no qa-transfer-1 in the made-up data");
+  const received = {}; let first = true;
+  for (const pid of Object.keys(t.lines || {})) for (const sk of Object.keys(t.lines[pid] || {})) {
+    const q = Number(t.lines[pid][sk]) || 0; (received[pid] = received[pid] || {})[sk] = first ? Math.max(0, q - 1) : q; first = false;
+  }
+  window.__qa.set("transfers/qa-transfer-1", { ...t, status: "discrepancy", received });
+});
+const AT = Date.parse("2026-12-23T08:00:00Z"), MIN = 60000;
+const WEB_ROWS = [
+  { key: "qa-web-1", checkId: "qa-check-1", kind: "online_pick", orderNumber: 1768, ref: "#1768", productId: "qa-web-p1", productName: "Made-up Tee", size: "M", qty: 1, createdAt: AT - 90 * MIN },
+  { key: "qa-web-2", checkId: "qa-check-2", kind: "online_pick", orderNumber: 1771, ref: "#1771", productId: "qa-web-p2", productName: "Made-up Hoodie With a Long Name for Wrapping", size: "L", qty: 2, createdAt: AT - 60 * MIN },
+  { key: "qa-web-3", checkId: "qa-check-3", kind: "online_return", orderNumber: 1702, ref: "#1702", productId: "qa-web-p3", productName: "Made-up Shorts", size: "S", qty: 1, createdAt: AT - 30 * MIN },
+];
+const shelfSetUp = async (p) => {
+  await p.evaluateOnNewDocument((rows) => {
+    Object.defineProperty(Object.prototype, "webShelfList", {
+      configurable: true, enumerable: false, writable: true,
+      value: () => {
+        const done = new Set((window.__calls || []).filter((c) => c.name === "completeDisplayCheck").map((c) => c.data?.key));
+        return { ok: true, on: true, checks: [], today: {}, webRows: rows.filter((r) => !done.has(r.key)) };
+      },
+    });
+  }, WEB_ROWS);
+  await p.reload({ waitUntil: "load" });
+  await p.waitForSelector("[data-to='stock.shelfchecks']", { timeout: 15000 });
+  await p.tap("[data-to='stock.shelfchecks']");
+  await p.waitForSelector("[data-web-row]", { timeout: 8000 });
+};
+
 export const screens = [
+  { name: "p10-transit-close", as: "super", go: async (p) => { await shortSetUp(p); await stock("stock.transit")(p); }, steps: [
+    { name: "a short record is closed", do: (p) => p.tap("[data-act=close-short]"), may: "[data-transfer]" },
+  ] },
+  { name: "p10-shelfchecks", as: "super", role: "source", go: shelfSetUp, may: "[data-web-row]", steps: [
+    { name: "found", do: (p) => p.tap("[data-act=found]"), may: "[data-web-row]" },
+    { name: "not found asks twice", do: (p) => p.tap("[data-act=not-found]"), may: "[data-web-row]" },
+    { name: "a return put back", do: (p) => p.tap("[data-act=put-back]"), may: "[data-web-row]" },
+  ] },
   { name: "p10-transit", as: "super", go: stock("stock.transit"), steps: [
     { name: "one fewer arrived", do: (p) => p.tap("[data-transfer] button[aria-label^=Less]") },
     { name: "transit lanes switched", do: (p) => p.tap('[role=switch][aria-label="Transit Lanes"]') },
