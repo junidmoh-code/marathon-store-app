@@ -74,7 +74,7 @@ function ResultTag({ record }) {
   const overridden = noStock && record.resultOverridden === true;
   const who = (record.completedBy && (record.completedBy.name || record.completedBy.uid)) || "—";
   const when = formatSaTime(record.completedAt);
-  const color = overridden ? AMBER : noStock ? T.info : BLUE_SOFT;
+  const color = overridden ? AMBER : noStock ? T.info : T.greenText;
   const label = overridden ? "NO STOCK · OVERRIDDEN" : noStock ? "NO STOCK" : "CONFIRMED";
   return (
     <div style={{ ...META, fontSize: 11, color, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

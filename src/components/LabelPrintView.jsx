@@ -371,6 +371,6 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
 }
 
 const qtyBtn = {
-  width: 40, height: 44, borderRadius: 12, border: `1px solid ${T.separator}`, background: T.fill2,
+  width: 34, height: 44, borderRadius: 12, border: `1px solid ${T.separator}`, background: T.fill2,
   color: T.label, fontSize: 17, fontWeight: 800, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FONT,
 };
