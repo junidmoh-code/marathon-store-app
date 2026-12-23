@@ -31,7 +31,7 @@ export function isClear(name, plan = proposeName(name)) {
   const found = brandsIn(name); // read in the name AS TYPED: a rewritten opening ("Essentially", "Loro pain at shirt") finds none, or another brand
   if (found.length !== 1 || found[0].brand !== plan.brand || !SURE.has(plan.brand)) return false;
   if (/([&+/,:;–-]|\band)\s*$/i.test(name.slice(0, found[0].at))) return false; // "Golf & Nike shorts"
-  const plain = (s) => s.toLowerCase().split(/[\s,.\-/&#+():*]+/).every((w) => !w || w.length === 1 || /\d/.test(w) || PLAIN.has(w) || LINE.has(w));
+  const plain = (s) => s.toLowerCase().split(/[\s,.\-/&#+():*]+/).every((w) => !w || /\d/.test(w) || PLAIN.has(w) || LINE.has(w));
   const before = name.slice(0, found[0].at);
   // A brand that moves: every other word must be plain. Only a spelling put right at the front changes nothing else.
   if (before.trim() && !(plain(before) && plain(name.slice(found[0].at + found[0].len)))) return false;
