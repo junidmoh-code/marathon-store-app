@@ -3,12 +3,13 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ app: null, shop: null, push: null, old: null }));
+const h = vi.hoisted(() => ({ app: null, shop: null, push: null, old: null, wide: false }));
 vi.mock("../engine", () => ({ useRoot: () => h.app, useShop: () => h.shop }));
 vi.mock("../nav", () => ({ useNav: () => ({ push: h.push, pop: () => {}, stacks: {}, tab: "you", scrollers: new Map() }), useScreen: () => ({ id: "1", active: true, top: true }) }));
 vi.mock("../kit", async (real) => ({ ...(await real()), Page: ({ title, children }) => <main title={title}>{children}</main> }));
 vi.mock("../registry", async (real) => ({ ...(await real()), openOldApp: (...a) => h.old(...a) }));
-vi.mock("./shared", () => ({ initials: () => "T", personName: () => "Test" }));
+vi.mock("./shop-wide", () => ({ isWide: () => h.wide }));
+vi.mock("./shared",() => ({ initials: () => "T", personName: () => "Test" }));
 vi.mock("../../push/NotificationSettingsRow.jsx", () => ({ notificationSetting: () => null }));
 vi.mock("../../offline/MirrorDot.jsx", () => ({ mirrorStatus: () => "ok", useMirrorState: () => null }));
 vi.mock("../../offline/MirrorDownloadGate", () => ({ downloadLine: () => "" }));
@@ -96,6 +97,11 @@ describe("Printers in This Device", () => {
     h.app = person(["barcodes"]); expect(rows(draw(YouDevice))).toContain("open:stock.settings.printers");
     act(() => r.unmount()); h.app = person(["assistant"]); expect(rows(draw(YouDevice))).not.toContain("open:stock.settings.printers");
   });
+});
+
+it("Shop Settings says when the wide screen is still off, and only on a computer", () => {
+  h.app = person(["assistant"]); const said = (isDesktop, wide) => { h.shop = { ...h.shop, isDesktop }; h.wide = wide; draw(ShopSettings); const t = JSON.stringify(r.toJSON()); act(() => r.unmount()); h.wide = false; return t.includes("Wide Screen") && t.includes("Not tested yet"); };
+  expect([said(true, false), said(true, true), said(false, false)]).toEqual([true, false, false]);
 });
 
 describe("Display Check Settings in Shop Settings", () => {
