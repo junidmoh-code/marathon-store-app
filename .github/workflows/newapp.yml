@@ -1,0 +1,38 @@
+# The new app: build and test every push in the cloud (Junid, 23 Dec 2026, 23:31).
+# Made-up data only: every firebase entry point in this build is a fake.
+# This workflow must never gain a deploy step, a secret or a live address.
+name: newapp
+on:
+  push:
+    branches: ["newapp/**", "redesign/newapp"]
+permissions:
+  contents: read
+concurrency:
+  # A newer push replaces the older run of the same package branch, never one of redesign/newapp.
+  group: newapp-${{ github.ref == 'refs/heads/redesign/newapp' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/redesign/newapp' }}
+env:
+  # Any test that reaches for the database emulator gets a dead port, not the live project.
+  FIREBASE_DATABASE_EMULATOR_HOST: 127.0.0.1:9
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+      - name: Build on made-up data
+        run: npx vite build --config scripts/diag/newapp/vite.qa.mjs
+        env:
+          QA_OUT: ${{ runner.temp }}/newapp-build
+      - name: Unit tests of src/next (with boot.test) and lift.test
+        if: ${{ !cancelled() }}
+        run: npx vitest run src/next src/engine/lift.test.js
