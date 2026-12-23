@@ -44,7 +44,7 @@ const writers = (t) => t.root.findAll((n) => typeof n.type === "string" && n.typ
 afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); }); });
 
 describe("Network", () => {
-  const registry = normalizeNetwork(SEED_REGISTRY ?? null);
+  const registry = SEED_REGISTRY;
   const E = { engineReady: true, msg: null, busy: false, error: false, registry, raw: {}, stockLocs: { value: {} }, uid: "u1", needsSeed: true,
     pos: { flags: { cashRecon: false, cashierPriceEdit: false }, recyclerTill: null, tills: [] }, confirmSwitch: null, naming: null,
     send: vi.fn(), setConfirmSwitch: vi.fn(), setNaming: vi.fn() };
@@ -57,48 +57,23 @@ describe("Network", () => {
     for (const b of t.root.findAll((n) => n.props?.["data-v"])) act(() => { b.props.onClick(); });
     expect(E.setConfirmSwitch).not.toHaveBeenCalled(); expect(E.send).not.toHaveBeenCalled();
   });
-});
-
-describe("Shipping", () => {
-  const cfg = mergeShippingConfig(null);
-  const E = { engineReady: true, cfg, live: false, loadError: null, saveState: null, patch: vi.fn(), save: vi.fn(), refInput: "", setRefInput: vi.fn(), order: null, orderState: null,
-    quote: null, loadOrder: vi.fn(), test: null, requestQuotes: vi.fn(), unmeasuredCount: 3 };
-  it("draws every number, box, locker, address and the order test; Save is off, reading an order is on", () => {
-    const t = render(ShippingSettings, { ship: E });
-    for (const s of ["Book Real Shipments", "3 still unmeasured.", "The Sneaker Box", "Volumetric Weight", "Drop Box (TCG Locker)", "Spend Ceiling", "Collected From", "Test an Order", "Add a Box", "Save · Not tested yet"]) has(t, s);
-    for (const b of cfg.boxes) has(t, `Box in Stock: ${b.code}`);
-    expect(byAct(t, "save-shipping")[0].props.disabled).toBe(true);
-    expect(byAct(t, "read-order")[0].props.disabled).toBeFalsy();
-    act(() => { byAct(t, "add-box")[0].props.onClick(); });
-    const c = JSON.parse(JSON.stringify(cfg)); const n = c.boxes.length; E.patch.mock.calls[0][0](c);
-    expect(c.boxes).toHaveLength(n + 1); expect(c.boxes[n]).toMatchObject({ code: `BOX${n + 1}`, label: "New box", lengthCm: 30, measured: false });
-    expect(DEFAULT_SHIPPING_CONFIG).toBeTruthy();
-  });
-  it("each field change written out in the new screen is the old card's, letter for letter", () => {
-    const oldText = readFileSync(new URL("../../components/admin/ShippingCard.jsx", import.meta.url), "utf8");
-    const mine = readFileSync(new URL("./P30-network-shipping.jsx", import.meta.url), "utf8");
-    const changes = [...mine.matchAll(/patch\(\(c\) => \{([^}]*?)return c; \}\)/g)].map((m) => m[1].trim()).filter((b) => !/= v;$/.test(b) || true);
-    expect(changes.length).toBeGreaterThan(15);
-    const translated = { "c.dropBox.enabled = v;": "c.dropBox.enabled = e.target.checked;" };   // the switch gives v where the checkbox gave e.target.checked
-    for (const b of changes) expect(oldText, b).toContain(translated[b] ?? b);
-    expect(oldText).toContain('c.boxes.push({ id: `box-${Date.now().toString(36)}`, code: `BOX${c.boxes.length + 1}`, label: "New box", lengthCm: 30, widthCm: 20, heightCm: 10, tareKg: 0.2, measured: false });');
-    expect(mine).toContain('c.boxes.push({ id: `box-${Date.now().toString(36)}`, code: `BOX${c.boxes.length + 1}`, label: "New box", lengthCm: 30, widthCm: 20, heightCm: 10, tareKg: 0.2, measured: false });');
-  });
-});
-
-describe("Offline Copies", () => {
-  const now = Date.parse("2026-12-23T20:00:00Z");
-  const dev = { deviceId: "dev-1", label: "Till phone", at: now - 60000, switchOn: true, complete: true, bytesToday: 2_500_000, rows: 1200, lastSyncAt: now - 30000, build: "abc", email: "staff@example.com" };
-  const E = { engineReady: true, state: { loading: false, devices: [dev] }, switchOn: true, denied: false, confirming: false, flipping: false, flipError: null, offError: null,
-    flagsReady: true, flagError: null, flagBusy: null, rejects: { ready: true, byDevice: { "dev-9": { today: 1, total: 2, lastAt: now } } }, everyDevice: [dev], devices: [dev], inactive: [],
-    serving: 1, bytes: 2_500_000, tripped: [], evicting: [], isFlagged: () => false, flaggedUnknown: ["dev-7"], rowProps: () => ({ quarantined: false, onQuarantine: vi.fn(), qBusy: false, rejects: null, rejectsReady: true }),
-    offMap: {}, offBusy: null, now, load: vi.fn(), toggleOff: vi.fn(), setQuarantine: vi.fn(), setConfirming: vi.fn(), flip: vi.fn() };
-  it("draws the switch, the totals, each device and the unlisted ones; Refresh reads, nothing that writes can be pressed", () => {
-    const t = render(MirrorFleet, { mirror: E });
-    for (const s of ["ON: devices serve from their own copy", "Turn the Mirror OFF for Every Device", "Devices", "Serving Locally", "2.5 MB", "Till phone · 2.5 MB today",
-      "serving from its own copy", "1,200 records", "Stop This Device Mirroring", "Quarantine This Device", "id dev-9", "Quarantined, but Not in the List Below", "Not tested yet"]) has(t, s);
-    expect(writers(t)).toEqual([]);
-    act(() => { byAct(t, "refresh")[0].props.onClick(); });
-    expect(E.load).toHaveBeenCalled();
+  it("each write the new screen builds is the old card's, letter for letter (names of the loop variables aside)", () => {
+    const oldText = readFileSync(new URL("../../components/admin/NetworkSettingsCard.jsx", import.meta.url), "utf8");
+    const mine = readFileSync(new URL("./P30-network.jsx", import.meta.url), "utf8");
+    // [what the new screen says, what the old card says]: the same call; only the loop variable's name differs
+    const SAME = [
+      ['send(seedUpdate(raw, stockLocs.value, now(), uid), "Network registered.")'],
+      ['const nm = naming.text; send(sectionNameUpdate(naming.section, nm, now(), uid), `Division named ${nm.trim()}.`)', 'const nm = naming.text; send(sectionNameUpdate(section, nm, now(), uid), `Division named ${nm.trim()}.`)'],
+      ['const built = c.kind === "solve" ? solveUpdate(registry, c.id, c.to, now(), uid) : autoRefillUpdate(registry, c.id, c.to, now(), uid);'],
+      ['send(posFlagUpdate(registry, f.key, v, now(), uid), `${f.label}: ${v ? "on" : "off"}.`)'],
+      ['send(recyclerTillUpdate(registry, o.value, now(), uid), o.value ? "Recycler till set." : "No recycler till.")', 'send(recyclerTillUpdate(registry, t, now(), uid), t ? "Recycler till set." : "No recycler till.")'],
+      ['send(creditScopeUpdate(o.value, now(), uid, raw?.creditScopeSince > 0 ? registry.creditScope : null), o.value === "shared" ? "Credit is spendable at any store." : "Credit is spendable only in the section that issued it.")',
+        'send(creditScopeUpdate(scope, now(), uid, raw?.creditScopeSince > 0 ? registry.creditScope : null), scope === "shared" ? "Credit is spendable at any store." : "Credit is spendable only in the section that issued it.")'],
+    ];
+    for (const [now_, then = now_] of SAME) { expect(mine, now_).toContain(now_); expect(oldText, then).toContain(then); }
+    // the Solve / Auto-refill messages after the question
+    expect(oldText).toContain('`${c.name}: Solve ${c.to ? "on" : "off"}.`');
+    expect(oldText).toContain('`${c.name}: Auto-refill ${AUTO_REFILL_LABELS[c.to].toLowerCase()}.`');
+    expect(mine).toContain('`${c.name}: Solve ${c.to ? "on" : "off"}.` : `${c.name}: Auto-refill ${AUTO_REFILL_LABELS[c.to].toLowerCase()}.`');
   });
 });

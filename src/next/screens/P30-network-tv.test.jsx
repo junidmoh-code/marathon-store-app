@@ -12,7 +12,7 @@ vi.mock("../../firebase", () => ({ database: {}, functions: {}, storage: {}, aut
 vi.mock("../hosts/P30-network.jsx", () => ({ useTvAd: () => h.ad, useTvChoice: () => h.choice, useTvBackgrounds: () => h.bg, useTvPromo: () => h.promo }));
 vi.mock("../engine", () => ({ useRoot: () => ({}) }));
 vi.mock("../nav", () => ({ useNav: () => ({ pop: () => {} }) }));
-vi.mock("./P30-network-bits.jsx", async (orig) => ({ ...(await orig()), writeGate: () => (gate.off ? { off: true, note: "Not tested yet" } : { off: false, note: null }) }));
+vi.mock("../writes", () => ({ MADE_UP: false, writeSwitch: () => () => !gate.off }));   // the one switch, turned by the test
 vi.mock("../kit", async () => {
   const R = await import("react");
   const box = (name) => ({ children, title, sub, value, header, footer, text, right, button, icon, check, red, ...p }) =>
@@ -50,12 +50,14 @@ afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); })
 
 describe("TV Ads, the new screen", () => {
   it("loads each part on its own", () => {
+    gate.off = false;
     const t = render({ ad: null, choice: { division: "marathon", setDivision: fn(), busy: false }, bg: React.createElement("div"), promo: React.createElement("div") });
     expect(t.root.findAll((n) => n.props?.["data-part"] === "Skeleton")).toHaveLength(1);
     has(t, "Loading backgrounds…"); has(t, "Loading promo banner…");
   });
 
   it("draws the ad, every photo with its days, the mode and the banner", () => {
+    gate.off = false;
     const t = render({ ad: ad(), choice: { division: "marathon", setDivision: fn(), busy: false }, bg: bg(), promo: promo() });
     for (const s of ["Show on TV", "The overlay will pop up on the queue screen.", "Remove Ad", "Every", "For", "TV Background", "2 photos. Today the TV rotates",
       "On TV Now · Default · Wall one", "Wall two", "Move Earlier", "Make Default", "Remove Photo", "Add Marathon Photos", "Default Photo", "Rotate Photos",
@@ -70,7 +72,8 @@ describe("TV Ads, the new screen", () => {
     expect(sw(t, "TV Promo Banner").props.disabled).toBe(true);
     for (const a of ["remove-ad", "photo-day", "move-later", "make-default", "remove-photo"]) for (const b of byAct(t, a)) expect(b.props.disabled).toBe(true);
     for (const i of t.root.findAll((n) => n.type === "input")) expect(i.props.disabled).toBe(true);
-    act(() => { t.root.find((n) => n.props?.["data-v"] === "default").props.onClick(); });
+    expect(byAct(t, "open-current-app")).toHaveLength(1);   // backgrounds save thumbnails when opened: not opened at all
+    expect(t.root.findAll((n) => n.props?.["data-v"] === "default")).toHaveLength(0);
     act(() => { t.root.find((n) => n.props?.["data-v"] === "photo").props.onClick(); });
     expect(B.save).not.toHaveBeenCalled(); expect(Pr.save).not.toHaveBeenCalled();
     has(t, "Not tested yet");
@@ -95,10 +98,29 @@ describe("TV Ads, the new screen", () => {
   });
 
   it("an upload pins the TV chosen, as today", () => {
+    gate.off = false;
     const C = { division: "marathon", setDivision: fn(), busy: true };
     const t = render({ ad: ad(), choice: C, bg: bg(), promo: promo() });
     act(() => { t.root.find((n) => n.props?.["data-v"] === "concrete").props.onClick(); });
     expect(C.setDivision).not.toHaveBeenCalled();
     expect(toasts[0].text).toMatch(/Wait for the upload to finish/);
+  });
+
+  it("each call the new screen writes out is today's, letter for letter", async () => {
+    const { readFileSync } = await import("node:fs");
+    const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+    const mine = read("./P30-network-tv.jsx");
+    const bg = read("../../components/TvBackgroundsSection.jsx") + read("../../components/TvBackgroundsSection.engine.jsx");
+    const promoOld = read("../../components/TvPromoSection.jsx"), adOld = read("../../components/TvAdSettingsCard.jsx");
+    // [in the new screen, in today's file]
+    const SAME = [
+      ["B.tapDay(p, d.day)", "tapDay(p, d.day)", bg], ["B.move(p, -1)", "move(p, -1)", bg], ["B.move(p, 1)", "move(p, 1)", bg],
+      ["B.save({ defaultId: p.id })", "save({ defaultId: p.id })", bg], ["B.save({ mode })", "save({ mode })", bg], ["B.removePhoto(p)", "removePhoto(p)", bg],
+      ["commit={only(\"tv.bg.rotate\", B.commitRotate)}", "onBlur={commitRotate}", bg],
+      ["P.save({ enabled: !cfg.enabled })", "save({ enabled: !cfg.enabled })", promoOld], ["P.save({ style })", "save({ style })", promoOld],
+      ["commit={only(\"tv.ad.interval\", A.commitInterval)}", "onBlur={commitInterval}", adOld], ["commit={only(\"tv.ad.duration\", A.commitDuration)}", "onBlur={commitDuration}", adOld],
+    ];
+    for (const [now, then, old] of SAME) { expect(mine, now).toContain(now); expect(old, then).toContain(then); }
+    expect(mine).toContain("onBlur={off ? undefined : commit}");   // the fields save when left, as today
   });
 });

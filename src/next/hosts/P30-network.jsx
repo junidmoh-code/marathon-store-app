@@ -13,6 +13,7 @@ import { useMirrorFleetEngine } from "../../components/admin/MirrorFleetCard.eng
 import { useTvAdEngine } from "../../components/TvAdSettingsCard.engine.jsx";
 import { useTvBackgroundsChoiceEngine, useDivisionBackgroundsEngine } from "../../components/TvBackgroundsSection.engine.jsx";
 import { useTvPromoEngine } from "../../components/TvPromoSection.engine.jsx";
+import { mayWrite } from "../screens/P30-network-bits.jsx";
 
 const ready = (v) => v?.engineReady === true;
 /** Keep the host alive (whatever tab is in front) while `held` is true: a save or an upload on its way. */
@@ -73,7 +74,9 @@ export function ScreensHost({ onExit, onHeld }) {
     <>
       <tvAd.Host onExit={onExit} />
       <choice.Host v={c} />
-      <division.Host key={c.division} division={c.division} onBusy={c.setBusy} />
+      {/* Opening today's backgrounds makes the missing thumbnails and saves them (TvBackgroundsSection.engine.jsx, the
+          backfillThumbs effect): a write with no tap. So nothing of it mounts until its job "tv-backgrounds" may write. */}
+      {mayWrite("tv-backgrounds") && <division.Host key={c.division} division={c.division} onBusy={c.setBusy} />}
       <promo.Host />
       <TvHeld onHeld={onHeld} />
     </>

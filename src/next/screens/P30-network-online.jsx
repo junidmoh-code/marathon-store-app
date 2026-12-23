@@ -11,10 +11,10 @@ import React, { useState } from "react";
 import { KIND_WORDS, saWhen } from "../../components/admin/OnlineOrdersSettingsCard.engine.jsx";
 import { useShelfProgressEngine } from "../../components/online/ShelfProgressCard.engine.jsx";
 import { progressRow } from "../../components/online/ShelfProgressCard.jsx";
-import { resolveLabel } from "../../components/onlineOrders/attention";
+import { OPEN_STATUSES, resolveLabel } from "../../components/onlineOrders/attention";
 import { useOnlineOrders } from "../hosts/P30-network.jsx";
 import { Alert, Group, Page, Row, SkeletonRows, Switch, Warn } from "../kit";
-import { Lines, NotTested, Stopped, useMsgToast, withNote, writeGate } from "./P30-network-bits.jsx";
+import { Lines, mayWrite, NotTested, only, Stopped, useMsgToast, withNote, writeGate } from "./P30-network-bits.jsx";
 
 const TITLE = "Website Orders";
 const count = (s) => (s.settled && !s.error ? s.rows.length : null);
@@ -64,13 +64,16 @@ export function WebsiteOrders() {
   const hatch = (r, kind) => { setLastEsc(r); E.escHatch(r, kind); };
   const asking = confirmEsc && lastEsc && confirmEsc.startsWith(`${lastEsc.key}|`) ? confirmEsc.slice(lastEsc.key.length + 1) : null;
   const releasingRow = openRows.find((r) => r.orderId === releasing);
-  const gate = writeGate("orders.online"), nt = <NotTested note={gate.note} />;
+  // One switch per write (P30-network-bits.jsx): each stays off, with "Not tested yet", until its own same-writes job and review pass.
+  const G = { feeds: writeGate("online.feeds"), resolve: writeGate("online.resolve"), esc: writeGate("online.escalation"), release: writeGate("online.release") };
+  // The card listens to each open status on its own; until every one has answered, the count is not known yet.
+  const openSettled = OPEN_STATUSES.every((st) => st in (E.open || {}));
 
   return (
     <Page title={TITLE}>
       <Group header="Staff Feeds" footer={cfg.error ? <Warn text="The switch could not be read. The rule for /config/onlineOrders may be missing." /> : "Hub picks, shop floor entries and the walk-in guard. Website orders come in and hold stock either way."}>
-        <Row title="Website Orders for Staff" value={withNote(!cfg.settled ? "Reading…" : cfg.enabled ? "On" : "Off", gate.note)}
-          right={<Switch on={cfg.enabled} label="Toggle online orders" disabled={gate.off || !cfg.settled || busy === "switch"} onChange={() => E.setConfirming(true)} />} />
+        <Row title="Website Orders for Staff" value={withNote(!cfg.settled ? "Reading…" : cfg.enabled ? "On" : "Off", G.feeds.note)}
+          right={<Switch on={cfg.enabled} label="Toggle online orders" disabled={G.feeds.off || !cfg.settled || busy === "switch"} onChange={only("online.feeds", () => E.setConfirming(true))} />} />
       </Group>
 
       <Group header="Order Numbers and Codes" footer="A website order is its Shopify number everywhere. Each pair a hub sends gets its own three-letter code (never I or O) as its hub order number: letters mean website, digits mean walk-in.">
@@ -85,7 +88,7 @@ export function WebsiteOrders() {
             const act = resolveLabel(r.kind);
             return (
               <Item key={r.orderId} data-testid="attention-row" actions={act && (<>
-                <button type="button" className="nx-cap nx-cap--grey" data-act="resolve" disabled={gate.off || busy === r.orderId} onClick={() => E.resolve(r)}>{busy === r.orderId ? "Saving…" : act}</button>{nt}</>)}>
+                <button type="button" className="nx-cap nx-cap--grey" data-act="resolve" disabled={G.resolve.off || busy === r.orderId} onClick={only("online.resolve", () => E.resolve(r))}>{busy === r.orderId ? "Saving…" : act}</button><NotTested note={G.resolve.note} /></>)}>
                 <span><b>{r.ref}</b> <span className="nx-l2">· {r.customer}</span></span>
                 <span className="nx-t-fn nx-amber">{KIND_WORDS[r.kind] || r.kind}</span>
                 {r.reason && <span className="nx-t-fn">{r.reason}</span>}
@@ -101,8 +104,8 @@ export function WebsiteOrders() {
           : !esc.error && esc.rows.length === 0 ? <Row title="Nothing is being escalated." />
           : esc.rows.map((r) => (
             <Item key={r.key} data-testid="escalation-row" actions={<>
-              {r.canMarkUnavailable && <button type="button" className="nx-cap nx-cap--grey" data-act="esc-unavailable" disabled={gate.off || lineBusy(r)} onClick={() => hatch(r, "unavailable")}>Mark Unavailable</button>}
-              <button type="button" className="nx-cap nx-cap--grey" data-act="esc-resolved" disabled={gate.off || lineBusy(r)} onClick={() => hatch(r, "resolved")}>Resolved by Hand</button>{nt}
+              {r.canMarkUnavailable && <button type="button" className="nx-cap nx-cap--grey" data-act="esc-unavailable" disabled={G.esc.off || lineBusy(r)} onClick={only("online.escalation", () => hatch(r, "unavailable"))}>Mark Unavailable</button>}
+              <button type="button" className="nx-cap nx-cap--grey" data-act="esc-resolved" disabled={G.esc.off || lineBusy(r)} onClick={only("online.escalation", () => hatch(r, "resolved"))}>Resolved by Hand</button><NotTested note={G.esc.note} />
             </>}>
               <span><b>{r.ref}</b> <span className="nx-l2">· line {r.lineIndex + 1} · {r.title}{r.size ? ` size ${r.size}` : ""}{r.qty > 1 ? ` ×${r.qty}` : ""}</span></span>
               <span className="nx-t-fn">{r.where}</span>
@@ -112,10 +115,11 @@ export function WebsiteOrders() {
           ))}
       </Group>
 
-      <Group header={`Open Orders (${openRows.length})`} footer="An order already rung at a till by hand must not be packed as well. Release it here and its picks and holds go.">
+      <Group header={`Open Orders (${openSettled ? openRows.length : "…"})`} footer="An order already rung at a till by hand must not be packed as well. Release it here and its picks and holds go.">
+        {!openSettled && openRows.length === 0 && <Row title="Reading…" />}
         {openRows.map((r) => (
           <Item key={r.orderId} data-testid="open-order-row" actions={<>
-            <button type="button" className="nx-cap nx-cap--grey" data-act="rung-by-hand" disabled={gate.off || busy === r.orderId} onClick={() => E.setReleasing(r.orderId)}>{busy === r.orderId ? "Saving…" : "Rung by Hand"}</button>{nt}</>}>
+            <button type="button" className="nx-cap nx-cap--grey" data-act="rung-by-hand" disabled={G.release.off || busy === r.orderId} onClick={only("online.release", () => E.setReleasing(r.orderId))}>{busy === r.orderId ? "Saving…" : "Rung by Hand"}</button><NotTested note={G.release.note} /></>}>
             <span><b>{r.ref}</b> <span className="nx-l2">· {r.customer} · {r.lines} line{r.lines === 1 ? "" : "s"}</span></span>
             <span className="nx-t-c1 nx-l2">{r.status}{r.createdAt ? ` · ${saWhen(r.createdAt)}` : ""}</span>
           </Item>
@@ -126,12 +130,12 @@ export function WebsiteOrders() {
 
       <Alert open={E.confirming} title={cfg.enabled ? "Turn Website Orders Off for Staff?" : "Turn Website Orders On for Staff?"}
         message={cfg.enabled ? "Orders still come in and hold stock; staff see nothing." : "Hubs and shops then see website picks."}
-        buttons={[{ text: "Cancel", onClick: () => E.setConfirming(false) }, { text: cfg.enabled ? "Turn Off" : "Turn On", bold: true, red: cfg.enabled, disabled: gate.off || busy === "switch", onClick: E.flip }]} />
+        buttons={[{ text: "Cancel", onClick: () => E.setConfirming(false) }, { text: cfg.enabled ? "Turn Off" : "Turn On", bold: true, red: cfg.enabled, disabled: G.feeds.off || busy === "switch", onClick: only("online.feeds", E.flip) }]} />
       <Alert open={!!asking} title={asking === "unavailable" ? "Mark Unavailable Now?" : "Resolved by Hand?"}
         message={lastEsc ? `${lastEsc.ref} line ${lastEsc.lineIndex + 1}. ${asking === "unavailable" ? "The chain stops and the customer is asked." : "The chain and the customer agent stop; nothing more is sent."}` : ""}
-        buttons={[{ text: "Cancel", onClick: () => E.setConfirmEsc(null) }, { text: asking === "unavailable" ? "Ask the Customer" : "Stop Everything", red: true, bold: true, disabled: gate.off, onClick: () => lastEsc && E.escHatch(lastEsc, asking) }]} />
+        buttons={[{ text: "Cancel", onClick: () => E.setConfirmEsc(null) }, { text: asking === "unavailable" ? "Ask the Customer" : "Stop Everything", red: true, bold: true, disabled: G.esc.off, onClick: () => mayWrite("online.escalation") && lastEsc && E.escHatch(lastEsc, asking) }]} />
       <Alert open={!!releasingRow} title={`Release ${releasingRow?.ref || ""}?`} message="It was rung at a till by hand. Its picks and holds go; it is never packed."
-        buttons={[{ text: "Cancel", onClick: () => E.setReleasing(null) }, { text: "Release It", red: true, bold: true, disabled: gate.off || busy === releasing, onClick: () => E.release(releasingRow) }]} />
+        buttons={[{ text: "Cancel", onClick: () => E.setReleasing(null) }, { text: "Release It", red: true, bold: true, disabled: G.release.off || busy === releasing, onClick: only("online.release", () => E.release(releasingRow)) }]} />
     </Page>
   );
 }

@@ -3,6 +3,7 @@ import React, { useEffect } from "react";
 import { Icon, Page, SkeletonRows, State, showToast } from "../kit";
 import { useNav } from "../nav";
 import { useRoot } from "../engine";
+import { writeSwitch } from "../writes";
 import { isSuperAdmin as isSuperAdminEmail } from "../../config/superAdmins";
 
 /** The account owner, by the very check each card makes (Junid or Jafer). */
@@ -33,7 +34,8 @@ export function PickRow({ icon = "photos", title, act, accept, multiple, onChang
     <label className="nx-row nx-row--button" data-press="" data-act={act} aria-disabled={disabled || undefined} style={{ cursor: disabled ? "default" : "pointer" }}>
       <span className="nx-row__ic"><Icon name={icon} size={18} /></span>
       <span className="nx-row__t"><span>{title}</span></span>
-      <input type="file" accept={accept} multiple={multiple} style={HIDDEN_INPUT} disabled={disabled} onChange={onChange} />
+      {/* the file field exists only while it may be used: switched off, there is nothing to pick a file with */}
+      {!disabled && <input type="file" accept={accept} multiple={multiple} style={HIDDEN_INPUT} onChange={onChange} />}
     </label>
   );
 }
@@ -62,19 +64,17 @@ export function TextRow({ label, value, onChange, placeholder, act, inputMode, o
   );
 }
 
-// ── BUTTONS THAT WRITE (Junid, 23 Dec 22:55) ──
-// The preview runs on the shop's live data. Until a screen's same-writes test AND its review have
-// passed, every control on it that writes is drawn, switched off, with "Not tested yet" beside it.
-// Reads (Refresh, Read Order, Show) stay on. Set a key to true only when both have passed.
-export const WRITES_TESTED = Object.freeze({
-  "orders.online": false, "you.network": false, "you.shipping": false, "you.mirror": false, "you.screens": false,
-});
+// ── BUTTONS THAT WRITE: the one switch (src/next/writes.js, answer 1 of 23 Dec) ──
+// One key per write job. Each writing control is drawn switched off, with "Not tested yet" beside it, and its
+// handler returns at once, until that job's same-writes test AND its review have passed (then: "job": true).
+// Reads (Refresh, Read Order, Show) are not behind it. The made-up-data build turns every job on (put in by the build).
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 export const NOT_TESTED = "Not tested yet";
-/** For a screen key: { off, note }. off: its writing controls are switched off. note: the words beside them. */
-// On a test build (made-up data: the fake database puts window.__qa there, the preview and the live app never
-// have it) the controls are on, so that the same-writes test can press them.
-const madeUpData = () => typeof window !== "undefined" && !!window.__qa;
-export const writeGate = (key) => (WRITES_TESTED[key] === true || madeUpData() ? { off: false, note: null } : { off: true, note: NOT_TESTED });
+/** For one write job: { off, note }. off: its control is switched off. note: the words beside it. */
+export const writeGate = (job) => (mayWrite(job) ? { off: false, note: null } : { off: true, note: NOT_TESTED });
+/** The handler of a writing control: does nothing unless the job may write (Enter, a double tap cannot get round it). */
+export const only = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn(...a); };
 export const NotTested = ({ note }) => (note ? <span className="nx-t-c1 nx-l3" data-testid="not-tested">{note}</span> : null);
 /** "words · Not tested yet" for a row's second line. */
 export const withNote = (text, note) => (note ? (text ? `${text} · ${note}` : note) : text);

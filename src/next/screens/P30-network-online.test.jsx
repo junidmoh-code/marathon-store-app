@@ -13,7 +13,7 @@ vi.mock("firebase/functions", () => ({ httpsCallable: (_f, name) => async (data)
 vi.mock("../hosts/P30-network.jsx", () => ({ useOnlineOrders: () => host.v }));
 vi.mock("../engine", () => ({ useRoot: () => ({ authUser: { email: "nobody@example.com" } }) }));
 vi.mock("../nav", () => ({ useNav: () => ({ pop: () => {} }) }));
-vi.mock("./P30-network-bits.jsx", async (orig) => ({ ...(await orig()), writeGate: () => (gate.off ? { off: true, note: "Not tested yet" } : { off: false, note: null }) }));
+vi.mock("../writes", () => ({ MADE_UP: false, writeSwitch: () => () => !gate.off }));   // the one switch, turned by the test
 vi.mock("../kit", async () => {
   const R = await import("react");
   const box = (name) => ({ children, title, sub, value, header, footer, text, right, button, icon, check, red, ...p }) =>
@@ -27,9 +27,10 @@ vi.mock("../kit", async () => {
 });
 
 const { WebsiteOrders } = await import("./P30-network-online.jsx");
+const { OPEN_STATUSES } = await import("../../components/onlineOrders/attention");
 
 const engine = (extra = {}) => ({
-  engineReady: true, msg: null, busy: null, confirmEsc: null, releasing: null, confirming: false,
+  open: Object.fromEntries(OPEN_STATUSES.map((s) => [s, null])), engineReady: true, msg: null, busy: null, confirmEsc: null, releasing: null, confirming: false,
   cfg: { settled: true, enabled: false, error: false },
   att: { settled: true, error: false, rows: [{ orderId: "o1", ref: "#1001", customer: "A Person", kind: "no_stock", reason: "None left", at: 1766487600000, order: {} }] },
   esc: { settled: true, error: false, rows: [{ key: "o2_0", orderId: "o2", lineIndex: 0, ref: "#1002", title: "Runner", size: "8", qty: 1, where: "Hub 2", next: "Central", nextAt: null, agent: null, canMarkUnavailable: true }] },
