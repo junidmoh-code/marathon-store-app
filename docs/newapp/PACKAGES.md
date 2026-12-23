@@ -25,7 +25,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 - A line whose screen is `cmp.something` is a shared part (see components.md): use the part inside your screens. `retired` means nobody can reach it today: build nothing.
 - **Old code** was read once to make this list. Read it again yourself before you build: the code decides, not this page.
 - `role`, `tab` and `hash` in a `more` line are where the old app has that job. The "Open in the Current App" button uses them.
-- "Guarded" files are listed in `.github/scripts/junid-approved-guard.sh`. They may not change.
+- "Guarded" files are listed in `.github/scripts/junid-approved-guard.sh`. They never change, but since 23 Dec 2026 the new screens may share their logic: "Guarded files" in BUILDING.md.
 
 `node docs/newapp/check.mjs` proves that all 561 lines are in exactly one package or in the slice, and that the names on this page exist in the code.
 
@@ -161,7 +161,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 - **Calls:** the picking claim, the transfer movement and the request answer, exactly as RefillQueue does them.
 - **Take care:**
   - Logic to lift: `SourceView`, `ClothingSoldView` and `ClothingRefillSheet` in App.jsx, and the inside of `RefillQueue`.
-  - RefillQueue.jsx, RefillHistory.jsx and their cores are guarded files: they must not change at all, not even by a lift, without the owner's word. If the logic cannot be called as it stands, stop and ask the lead.
+  - RefillQueue.jsx, RefillHistory.jsx and their cores are guarded files: they never change, not even by a lift. Share their logic by one of the two ways in "Guarded files" in BUILDING.md.
   - The highest-risk package: it moves stock and answers refill requests. Do the same-writes test first, the looks second.
   - The shelf checks strip at the top of Source (A104) is P10's. Leave a row for it only if P10 is merged.
 
@@ -175,7 +175,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 - **Calls:** applyMovement, manualTransferClear, readStyleCodeLabel.
 - **Take care:**
   - stock.setqty holds two old tabs: Set Qty and Adjust. Adjust is for `actorRole === "admin"` only. Set Qty is for admin, warehouse, or the `stock_add` permission (`canStock` in StockView.jsx). The registry card is only `stock`, so your screen must check this itself.
-  - Transfer.jsx is a guarded file and keeps most of its logic inside the component. See "Logic inside a component" in BUILDING.md.
+  - Transfer.jsx is a guarded file and keeps most of its logic inside the component. Share it by one of the two ways in "Guarded files" in BUILDING.md.
   - The saved draft on the device must keep the same key and shape.
 
 ## P09-intake
@@ -190,7 +190,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 - **Calls:** intakeAutoSolveChoose, intakeAutoSolveConfirm, intakeAutoSolveCancel, intakeAutoSolveRestock.
 - **Take care:**
   - Intake is not a page today. It is a pop-up that opens by itself after stock is received (`requestIntakePopup`). The new app already shows the old pop-up everywhere (src/next/App.jsx). Draw a new one with the same props and tell the lead, who swaps it. It has no registry row and needs none.
-  - IntroduceExisting.jsx is a guarded file: read and call, never change.
+  - IntroduceExisting.jsx is a guarded file: never changed; share its logic as "Guarded files" in BUILDING.md says.
 
 ## P10-moves
 
@@ -228,11 +228,11 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 - **Start:** NOW
 - **Lines:** C019-C025 C036 C096-C100
-- **Screens, already in the registry:** `stock.count`
+- **Screens, already in the registry:** `stock.count` `stock.count.session` `stock.count.review`
 - **Screens to add in your package file, under `more`:**
   ```js
-  "stock.count.session": { title: "Stock Take", job: "Count one place.", card: "stock", role: "stock" },
-  "stock.count.review": { title: "Counted Stock", job: "Look at the differences and post them.", card: "stock", role: "stock" },
+  // stock.count.session: already in the registry since 23 Dec, card `stock_admin`: do not put it under `more`
+  // stock.count.review: already in the registry since 23 Dec, card `stock_admin`: do not put it under `more`
   ```
 - **Old code to call:** `src/components/stock/HubSneakerCount.jsx` `src/components/stock/hubCountStore.js` `src/components/stock/hubCountCore.js` `src/components/stock/CountModeToggle.jsx` `src/components/stock/EnginePauseToggle.jsx` `src/components/stock/CountSession.jsx` `src/components/stock/CountedStockReview.jsx` `src/components/stock/applyMovement.js`
 - **Calls:** applyMovement, setCellState, the hub count store.
@@ -245,10 +245,12 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 - **Start:** NOW
 - **Lines:** C018 C033-C035 C083-C094 C116-C119 C162 C163
+- **Screens, already in the registry:** `stock.duplicates`
 - **Screens to add in your package file, under `more`:**
   ```js
   "stock.cleanup": { title: "Hub Clean-up", job: "Register displays, count, and clear leftovers.", card: "hub_count", role: "hub_sneaker_count" },
-  "stock.duplicates": { title: "Duplicates", job: "Two records of the same product.", card: "hub_count", role: "hub_sneaker_count" },
+  // stock.duplicates (today's Stock tab, DuplicatesTab.jsx): already in the registry since 23 Dec, card `stock_admin`: do not put it under `more`
+  // DuplicatesReview.jsx opens with the hub_count card today: give it a key of its own, stock.duplicates.review, card "hub_count"
   "stock.duplicates.merge": { title: "Merge Products", job: "Join two records into one.", card: "hub_count", role: "hub_sneaker_count" },
   ```
 - **Sheets and covers inside those screens (not screen keys):** `stock.scan`
@@ -263,10 +265,10 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 - **Start:** NOW
 - **Lines:** C026 C027 C029-C032 C170 C263
-- **Screens, already in the registry:** `stock.displays`
+- **Screens, already in the registry:** `stock.displays` `stock.displays.records`
 - **Screens to add in your package file, under `more`:**
   ```js
-  "stock.displays.records": { title: "Display Records", job: "Records that the shop floor contradicts.", card: "stock", role: "stock" },
+  // stock.displays.records: already in the registry since 23 Dec, card `stock_admin`: do not put it under `more`
   "stock.displays.labels": { title: "Display Labels", job: "Print the labels for registered displays.", card: "display_registration", role: "display_registration" },
   ```
 - **Old code to call:** `src/components/stock/DisplayRegistrationView.jsx` `src/components/stock/displayRegistrationStore.js` `src/components/stock/displayRequestStore.js` `src/components/stock/displayOutbox.js` `src/components/stock/displayRowStore.js` `src/components/stock/DisplayRecordsTab.jsx` `src/components/stock/displayRecordCleanup.js` `src/components/LabelPrintView.jsx` `src/components/stock/printDispatch.js`
@@ -289,7 +291,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 - **Old code to call:** `src/components/stock/HealthView.jsx` `src/components/stock/healthWidgets.jsx` `src/components/stock/NoTargetQueue.jsx` `src/components/stock/actionReasons.js` `src/components/stock/AttentionView.jsx` `src/components/stock/attentionCore.js` `src/components/stock/attentionLists.js` `src/components/stock/useAttentionLists.js` `src/components/stock/useStock.js`
 - **Calls:** reads of refill_engine; the target decisions exactly as NoTargetQueue does them.
 - **Take care:**
-  - HealthView.jsx and NoTargetQueue.jsx are guarded files. Read and call, never change.
+  - HealthView.jsx and NoTargetQueue.jsx are guarded files: never changed; share their logic as "Guarded files" in BUILDING.md says.
   - stock.health is one row per check with its count; stock.health.detail is one list used for all of them, with `{ check }` in its params.
   - HealthView also shows Hub 2's restock list inside itself. Link to stock.restock instead, only for people who can open it; for the others say so to the lead.
 
@@ -306,7 +308,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 - **Calls:** seatDivisionSolve; claimSolve, releaseSolveClaim and readLiveProduct (exported by MissingProductsScreen.jsx).
 - **Take care:**
   - `useSneakerRequest` (MissingFootwear) and `useProductSolve` (NetworkTransfer) are exported hooks, but they return drawn old cards. Use what they compute and draw the rest again; if you cannot separate the two, it needs a lift.
-  - MissingFootwear.jsx, NetworkTransfer.jsx and the cores are guarded files.
+  - MissingFootwear.jsx, NetworkTransfer.jsx and the cores are guarded files: never changed; share their logic as "Guarded files" in BUILDING.md says.
   - The claim that stops two people solving the same product must be taken and given back at the same moments as today.
 
 ## P17-policy
@@ -323,7 +325,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 - **Old code to call:** `src/components/stock/EnginePolicyCard.jsx` `src/components/stock/enginePolicyCore.js` `src/config/enginePolicy.js` `src/components/stock/ArmingTab.jsx` `src/components/stock/armingStore.js` `src/components/stock/SeatingTab.jsx` `src/components/stock/seatingStore.js` `src/components/stock/SeatingActions.jsx` `src/components/stock/ProductActions.jsx` `src/components/stock/ProductTargetEditor.jsx` `src/components/stock/targetOverride.js`
 - **Calls:** setCategoryPolicy, the seating, arming and target stores.
 - **Take care:**
-  - READ THE TWO RULES IN RULES.md AGAIN. This package draws the screens for the numbers. It never changes a number, a default, a limit, a check or a formula. Nearly every file here is guarded.
+  - READ THE TWO RULES IN RULES.md AGAIN. This package draws the screens for the numbers. It never changes a number, a default, a limit, a check or a formula. Nearly every file here is guarded: share the logic as "Guarded files" in BUILDING.md says.
   - The old card is `<EnginePolicyCard viewer products />`. The gate is three checks deep (card, route, component). Keep the last one in your screen: `enginePolicyVisibleForViewer`.
   - stock.product has several doors today (ProductActions is a "..." menu on Health, Attention and Missing rows). Draw it once; the other packages link to it when it exists.
   - The display history sheet (C148) is not used by any screen today. Nothing to build.
