@@ -1,0 +1,12 @@
+[
+  { "source": "components/blackFriday/BlackFridayScreen.jsx", "component": "BlackFridayScreen", "hook": "useBlackFridayEngine", "last": "tabDone", "what": "the Black Friday card: lists, taps, photos, queue, selection" },
+  { "source": "components/blackFriday/BlackFridayScreen.jsx", "component": "Row", "hook": "useBfRowEngine", "last": "btn", "what": "one Black Friday row: its buttons, long press, total stock" },
+  { "source": "components/blackFriday/BlackFridayScreen.jsx", "component": "PhotoViewer", "hook": "useBfViewerEngine", "last": "img", "what": "the opened photos of one product" },
+  { "source": "components/blackFriday/BlackFridayScreen.jsx", "component": "ViewImg", "hook": "useBfViewImgEngine", "last": "ready", "what": "one opened photo, from the phone's copy" },
+  { "source": "components/blackFriday/BlackFridayScreen.jsx", "component": "ZoomView", "hook": "useBfZoomEngine", "last": "onEnd", "what": "pinch and double tap on an opened photo" },
+  { "source": "components/blackFriday/BlackFridayScreen.jsx", "component": "PostNowButton", "hook": "useBfPostNowEngine", "last": "look", "what": "Done approving: post, pause, resume" },
+  { "source": "components/blackFriday/BlackFridayScreen.jsx", "component": "SchedulingPanel", "hook": "useBfSchedulingEngine", "last": "on", "what": "the Scheduling panel's values" },
+  { "source": "components/bfCandidates/BfCandidatesScreen.jsx", "component": "BfCandidatesScreen", "hook": "useBfCandidatesEngine", "last": "endsLine", "what": "the sale candidates card: lists, sale, extend, photos" },
+  { "source": "components/bfCandidates/BfCandidatesScreen.jsx", "component": "Row", "hook": "useBfCandidateRowEngine", "last": "put", "what": "one candidate row's price box" },
+  { "source": "components/bfCandidates/BfCandidatesScreen.jsx", "component": "ExtendSheet", "hook": "useBfExtendEngine", "last": "setEndDay", "what": "the Extend sheet's date" }
+]
