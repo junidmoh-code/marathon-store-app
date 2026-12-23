@@ -6,7 +6,7 @@ import { typeOf } from "../../utils/missingPrices";
 import { ActionSheet, Button, Group, IconButton, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
 import { CheckRow, Field } from "../parts";
 import { useBulkPricing } from "../hosts/P21-pricing.jsx";
-import { Note, Pager, PreviewSheet, PriceFlagLine, ProductRow, Tick, fmt, plural } from "./P21-pricing-shared.jsx";
+import { Note, Pager, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, plural } from "./P21-pricing-shared.jsx";
 
 // The names today's history list gives each kind of batch.
 const KIND = { single_edit: "Single Edit", bulk_fill: "Bulk Fill", bulk_change: "Bulk Change", special_start: "Special Started", special_end: "Special Ended", restore: "Restore" };
@@ -73,7 +73,7 @@ export function BulkPricing() {
 
       <ActionSheet open={filters} onClose={() => setFilters(false)} title="Show"
         items={B.categories.map((c) => ({ key: c, text: c === "all" ? "All" : c, check: B.filter === c, onClick: () => { B.setFilter(c); B.setPage(1); } }))} />
-      <PreviewSheet open={B.previewOpen}
+      <PreviewSheet job="pricing.apply" open={B.previewOpen}
         title={B.special ? `Put ${B.plan?.count ?? 0} products on special` : B.mode === "percent" ? `Apply ${pct}% to ${B.plan?.count ?? 0} products` : "Set prices"}
         subtitle={B.special ? "Retail only. The normal price comes back by itself when new stock arrives." : undefined}
         plan={B.plan?.ok ? B.plan : null} busy={B.busy} confirmLabel="Apply" onConfirm={B.applyPlan} onCancel={() => B.setPreviewOpen(false)} />
@@ -104,7 +104,7 @@ function RestoreSheet({ B }) {
   const drift = c?.drift || [];
   return (
     <Sheet open={!!c} onClose={close} scrimCloses={!B.busy} title="Restore Batch" detent="content"
-      footer={<Button data-act="confirm-restore" busy={B.busy} onClick={B.doRestore}>Restore</Button>}>
+      footer={<WriteButton job="pricing.restore" data-act="confirm-restore" busy={B.busy} onClick={B.doRestore}>Restore</WriteButton>}>
       {c && (
         <>
           <p className="nx-t-sub nx-l2" style={{ margin: "0 0 16px" }}>{c.record.label || c.batchId}: returns {plural(c.record.count, "product")} to the exact prices they held before the batch.</p>

@@ -77,11 +77,11 @@ export function Specials() {
         })}
       </div>
 
-      <PreviewSheet open={!!S.startPreview}
+      <PreviewSheet job="specials.start" open={!!S.startPreview}
         title={S.mode === "percent" ? `Start special: ${S.percentDraft.trim()}% off` : `Start special at ${fmt(Number(S.priceDraft))}`}
         subtitle={S.plannedEnd.trim() ? `Planned end ${S.plannedEnd.trim()} (reminder only)` : "No planned end: runs until you end it"}
         plan={S.startPreview} busy={S.busy} confirmLabel="Start Special" onConfirm={S.doStart} onCancel={() => S.setStartPreview(null)} />
-      <PreviewSheet open={!!S.endPreview} title="End special: normal prices come back"
+      <PreviewSheet job="specials.end" open={!!S.endPreview} title="End special: normal prices come back"
         plan={S.endPreview} busy={S.busy} confirmLabel="End Special" onConfirm={S.doEnd} onCancel={() => S.setEndPreview(null)} />
     </Page>
   );

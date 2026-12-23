@@ -8,7 +8,7 @@ import { Button, Group, IconButton, Page, Segmented, Sheet, SkeletonRows, State,
 import { Field } from "../parts";
 import { useMarketing } from "../hosts/P21-pricing.jsx";
 import { ProductPic } from "./shared";
-import { Note, PreviewSheet, PriceFlagLine, ProductRow, Tick, fmt, plural } from "./P21-pricing-shared.jsx";
+import { NOT_TESTED, Note, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, live, plural } from "./P21-pricing-shared.jsx";
 
 const SKIPPED = " ⚠ The on-special check could not read /specials for this write.";
 
@@ -40,7 +40,7 @@ export function Marketing() {
       {M.error && <Note tone="bad">{M.error}</Note>}
       {M.notice && <Note tone={M.notice.kind === "ok" ? "ok" : "bad"} onClose={() => M.setNotice(null)} testid="notice">{M.notice.text}</Note>}
       {M.lastBatch && (
-        <Note testid="undo-note" onClose={() => M.setLastBatch(null)} action={{ text: M.priceBusy ? "Undoing…" : "Undo", act: "undo", disabled: M.priceBusy, onClick: M.undoLastBatch }}>
+        <Note testid="undo-note" onClose={() => M.setLastBatch(null)} action={{ text: M.priceBusy ? "Undoing…" : "Undo", act: "undo", job: "marketing.undo", disabled: M.priceBusy, onClick: M.undoLastBatch }}>
           Prices changed on {plural(M.lastBatch.count, "product")}. Still undoable.
         </Note>
       )}
@@ -58,13 +58,13 @@ export function Marketing() {
                   tick={can ? <Tick on={on} label={`Select ${c.name}`} onChange={() => M.toggleSelect(c.id)} /> : <span style={{ width: 22, flex: "none" }} />}
                   title={c.missing ? "Removed from catalogue" : c.name}
                   sub={c.missing ? <span className="nx-yellow">{c.id}</span> : <><b className={retail !== null ? undefined : "nx-yellow"}>{retail !== null ? fmt(retail) : "No price"}</b> · stock {fmt(stock)}{onSpecial && <b className="nx-green"> · On Special</b>}</>}
-                  right={<IconButton icon="close" size={18} label={`Remove from ${open.label}`} data-act="remove" disabled={M.busy} onClick={() => M.removeItem(c.id)} style={{ color: "var(--m-l2)", marginRight: -10 }} />} />
+                  right={<IconButton icon="close" size={18} label={live("marketing.remove") ? `Remove from ${open.label}` : `Remove from ${open.label}: ${NOT_TESTED}`} data-act="remove" data-job="marketing.remove" disabled={M.busy || !live("marketing.remove")} onClick={() => M.removeItem(c.id)} style={{ color: "var(--m-l2)", marginRight: -10 }} />} />
               );
             })}
           </div>
         )}
 
-      <PreviewSheet open={M.previewOpen} title={M.mode === "percent" ? `Apply ${M.percentDraft.trim()}% to ${M.plan?.count ?? 0} products` : "Set prices"}
+      <PreviewSheet job="marketing.apply" open={M.previewOpen} title={M.mode === "percent" ? `Apply ${M.percentDraft.trim()}% to ${M.plan?.count ?? 0} products` : "Set prices"}
         plan={M.plan?.ok ? M.plan : null} busy={M.priceBusy} confirmLabel="Apply" onConfirm={M.applyPlan} onCancel={() => M.setPreviewOpen(false)} />
       {M.editTarget && <PriceEdit key={M.editTarget.id} M={M} />}
     </Page>
@@ -89,14 +89,14 @@ function PriceEdit({ M }) {
   const close = () => { if (!E.saving) M.setEditTarget(null); };
   return (
     <Sheet open onClose={close} scrimCloses={!E.saving} title="Edit Price" detent="content" label={`Edit price: ${t.name || t.id}`}
-      footer={<Button data-act="save-price" busy={E.saving} onClick={E.save}>Save</Button>}>
+      footer={<WriteButton job="marketing.save" data-act="save-price" busy={E.saving} onClick={E.save}>Save</WriteButton>}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "0 0 16px" }}>
         <ProductPic product={t} size={48} />
         <span className="nx-row__t"><span className="nx-t-h nx-clip2">{t.name}</span>{onSpecial && <span className="nx-t-fn nx-green">On special: retail is the special price. End the special to change the normal price.</span>}</span>
       </div>
       <Group footer={E.err ? <Warn text={E.err} /> : <PriceFlagLine pid={t.id} categoryKey={t.categoryKey} stockPrice={E.stockDraft} retailPrice={E.retailDraft} />}>
-        <Field label="Stock Price" prefix="R" inputMode="decimal" value={E.stockDraft} onChange={E.setStockDraft} onEnter={E.save} disabled={E.saving} data-testid="stock-price" />
-        <Field label="Retail Price" prefix="R" inputMode="decimal" value={E.retailDraft} onChange={E.setRetailDraft} onEnter={E.save} disabled={E.saving} data-testid="retail-price" />
+        <Field label="Stock Price" prefix="R" inputMode="decimal" value={E.stockDraft} onChange={E.setStockDraft} onEnter={live("marketing.save") ? E.save : undefined} disabled={E.saving} data-testid="stock-price" />
+        <Field label="Retail Price" prefix="R" inputMode="decimal" value={E.retailDraft} onChange={E.setRetailDraft} onEnter={live("marketing.save") ? E.save : undefined} disabled={E.saving} data-testid="retail-price" />
       </Group>
       {E.err && <PriceFlagLine pid={t.id} categoryKey={t.categoryKey} stockPrice={E.stockDraft} retailPrice={E.retailDraft} />}
     </Sheet>

@@ -11,7 +11,7 @@ import { Alert, Button, Cover, Group, Page, Row, Search, Segmented, Sheet, Skele
 import { ChoiceList, PickerRow } from "../parts";
 import { useCategoriesEngines } from "../hosts/P21-pricing.jsx";
 import { ProductPic, useGrow } from "./shared";
-import { Note, ProductRow, Tick, plural } from "./P21-pricing-shared.jsx";
+import { NOT_TESTED, Note, ProductRow, Tick, live, plural } from "./P21-pricing-shared.jsx";
 
 const n0 = (n) => Number(n || 0).toLocaleString();
 
@@ -61,7 +61,7 @@ function AssignBody({ A, registry, catOptions }) {
   return (
     <>
       {A.baseline > 0 && <Group footer={`Assigned ${n0(A.done)} of ${n0(A.baseline)} · ${A.pct}%`}><div style={{ padding: "14px 16px" }}><SplitBar thin parts={[[A.done, "amber", "assigned"], [A.remaining, null, "to go"]]} /></div></Group>}
-      {(A.msg || A.undo) && <Note action={A.undo ? { text: `Undo ${n0(A.undo.items.length)}`, act: "undo", disabled: A.busy, onClick: A.doUndo } : undefined}>{A.msg}</Note>}
+      {(A.msg || A.undo) && <Note action={A.undo ? { text: `Undo ${n0(A.undo.items.length)}`, act: "undo", job: "categories.assign", disabled: A.busy, onClick: A.doUndo } : undefined}>{A.msg}</Note>}
       {A.cats.length === 0 && <Note tone="warn">No categories in the registry yet.</Note>}
       {A.unstampedSneakers.length > 0 && (
         <Group footer="Already treated as Sneakers and hidden from this list. Stamping makes it real data.">
@@ -102,7 +102,7 @@ function AssignBody({ A, registry, catOptions }) {
         {A.pickFor && <p className="nx-t-sub nx-l2 nx-clip" style={{ margin: "0 0 12px" }}>{A.pickFor.name || A.pickFor.id}</p>}
         {A.groups.map((g) => (
           <Group key={g.top} header={g.label}>
-            {g.options.map((cat) => { const ok = isAssignable(registry, cat.key); return <Row key={cat.key} title={ok ? cat.label : `${cat.label} (misconfigured)`} disabled={!ok || A.busy} data-act="pick-category" onClick={() => { const t = A.pickFor; A.setPickFor(null); A.assignOne(t, cat.key); }} />; })}
+            {g.options.map((cat) => { const ok = isAssignable(registry, cat.key); return <Row key={cat.key} title={ok ? cat.label : `${cat.label} (misconfigured)`} disabled={!ok || A.busy || !live("categories.assign")} data-act="pick-category" onClick={() => { const t = A.pickFor; A.setPickFor(null); A.assignOne(t, cat.key); }} />; })}
           </Group>
         ))}
       </Sheet>
@@ -113,7 +113,7 @@ function AssignBody({ A, registry, catOptions }) {
           <div style={{ padding: "0 16px 24px", display: "grid", gap: 14 }}>
             <img src={A.photoView.photoUrl} alt={A.photoView.name || "product photo"} style={{ width: "100%", maxHeight: "56vh", objectFit: "contain", borderRadius: 14 }} />
             <span className="nx-t-fn nx-l2">{A.photoView.brand || "no brand"} · now: {A.photoView.category || "—"}{A.photoView.subcategory ? ` / ${A.photoView.subcategory}` : ""} · {A.photoView.productType || "no type"}{A.photoView.sizes?.length ? ` · ${A.photoView.sizes.join(", ")}` : ""}</span>
-            <div className="nx-form"><PickerRow label={A.savingId === A.photoView.id ? "Saving…" : "Pick Category"} title="Assign Category" value={null} placeholder="Choose" disabled={A.busy || A.savingId === A.photoView.id} options={catOptions}
+            <div className="nx-form"><PickerRow label={A.savingId === A.photoView.id ? "Saving…" : "Pick Category"} title="Assign Category" value={null} placeholder="Choose" disabled={A.busy || A.savingId === A.photoView.id || !live("categories.assign")} hint={live("categories.assign") ? undefined : NOT_TESTED} options={catOptions}
               onChange={(v) => { if (!v) return; const target = A.photoView; A.setPhotoView(null); A.assignOne(target, v); }} /></div>
           </div>
         )}
@@ -122,7 +122,7 @@ function AssignBody({ A, registry, catOptions }) {
       {/* C189: asked before every batch */}
       <Alert open={!!c} title={c?.kind === "sneakers" ? "Stamp Legacy Sneakers?" : "Assign Category?"}
         message={c ? `${plural(c.items.length, "product")} → ${labelForKey(registry, c.key)}. Writes the new category field only. Current category, product type, refill and display checks stay exactly as they are. Reversible with Undo.` : ""}
-        buttons={[{ text: "Cancel", disabled: A.busy, onClick: () => { if (!A.busy) A.setConfirm(null); } }, { text: A.busy ? "Assigning…" : `Assign ${n0(c?.items.length)}`, bold: true, disabled: A.busy, onClick: () => A.applyAssign(c.items, c.key) }]} />
+        buttons={[{ text: "Cancel", disabled: A.busy, onClick: () => { if (!A.busy) A.setConfirm(null); } }, { text: !live("categories.assign") ? NOT_TESTED : A.busy ? "Assigning…" : `Assign ${n0(c?.items.length)}`, bold: true, disabled: A.busy || !live("categories.assign"), onClick: () => A.applyAssign(c.items, c.key) }]} />
     </>
   );
 }
@@ -135,7 +135,7 @@ function SortBody({ R }) {
   return (
     <>
       {R.baseline > 0 && <Group footer={`Organised ${R.organised} of ${R.baseline}`}><div style={{ padding: "14px 16px" }}><SplitBar thin parts={[[R.organised, "amber", "organised"], [R.remaining, null, "to sort"]]} /></div></Group>}
-      {R.undo && <Note onClose={() => R.setUndo(null)} action={{ text: "Undo", act: "undo", disabled: R.busy, onClick: R.doUndo }}>Moved {R.undo.items.length} to {R.undo.sub}.</Note>}
+      {R.undo && <Note onClose={() => R.setUndo(null)} action={{ text: "Undo", act: "undo", job: "categories.sort", disabled: R.busy, onClick: R.doUndo }}>Moved {R.undo.items.length} to {R.undo.sub}.</Note>}
       <Group header={`${R.remaining} to sort`} footer="Items the auto-classifier could not type. Only the category label changes: product type is untouched, so refill and display checks are unaffected.">
         {R.list.length > 0 && <Row button title={`Select All Matching (${Math.min(R.list.length, R.SELECT_CAP)})`} data-act="select-all" onClick={R.selectAllMatching} />}
       </Group>
@@ -157,7 +157,7 @@ function SortBody({ R }) {
       {/* A019: one product, at once, still undoable */}
       <Sheet open={!!moveFor} onClose={() => setMoveFor(null)} title="Move To" detent="large">
         {moveFor && <p className="nx-t-sub nx-l2 nx-clip" style={{ margin: "0 0 12px" }}>{moveFor.name}</p>}
-        <ChoiceList options={SORT_OPTIONS} value={null} onChange={(v) => { const p = moveFor; setMoveFor(null); if (p) R.assignOne(p, v); }} />
+        <ChoiceList options={SORT_OPTIONS} value={null} onChange={(v) => { const p = moveFor; setMoveFor(null); if (p && live("categories.sort")) R.assignOne(p, v); }} />
       </Sheet>
 
       {/* A020: before and after, mandatory before any batch */}
@@ -169,7 +169,7 @@ function SortBody({ R }) {
           Product type is unchanged: auto-refill and display checks follow product type, so they are unaffected. Only the category label changes. Reversible with Undo.<br /><br />
           {R.selectedList.slice(0, 6).map((p) => p.name).join(" · ")}{k > 6 ? ` · +${k - 6} more` : ""}
         </> : ""}
-        buttons={[{ text: "Cancel", disabled: R.busy, onClick: () => { if (!R.busy) R.setConfirmOpen(false); } }, { text: R.busy ? "Assigning…" : `Assign ${k}`, bold: true, disabled: R.busy || k === 0, onClick: () => R.applyAssign(R.selectedList, sub) }]} />
+        buttons={[{ text: "Cancel", disabled: R.busy, onClick: () => { if (!R.busy) R.setConfirmOpen(false); } }, { text: !live("categories.sort") ? NOT_TESTED : R.busy ? "Assigning…" : `Assign ${k}`, bold: true, disabled: R.busy || k === 0 || !live("categories.sort"), onClick: () => R.applyAssign(R.selectedList, sub) }]} />
     </>
   );
 }

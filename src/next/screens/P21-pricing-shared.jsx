@@ -13,6 +13,22 @@ export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many
 /** Reads that sit inside a drawn row (the price-ceiling flag) only while the Products tab is in front. */
 export const useFront = () => useNav().tab === "products";
 
+// ── Price writes go live one by one (lead, 23 Dec 22:55): a button that changes a price stays off, with "Not tested
+// yet", until its same-writes job (scripts/diag/newapp/writes/P21-pricing.mjs) has passed. Add its name here then. ──
+export const TESTED = new Set([]);
+export const NOT_TESTED = "Not tested yet";
+export const live = (job) => TESTED.has(job);
+/** A full-width button that writes a price: off, and saying so, until its job is tested. */
+export function WriteButton({ job, disabled, children, ...p }) {
+  const on = live(job);
+  return (
+    <>
+      <Button {...p} data-job={job} disabled={disabled || !on}>{children}</Button>
+      {!on && <span className="nx-t-fn nx-l2" style={{ display: "block", textAlign: "center", marginTop: 6 }} data-untested={job}>{NOT_TESTED}</span>}
+    </>
+  );
+}
+
 /** A line at the top of a screen: what just happened, with what can be done about it. */
 export function Note({ tone = "ok", onClose, action, children, testid }) {
   const icon = tone === "bad" ? "warning" : tone === "warn" ? "warning" : "check";
@@ -22,7 +38,7 @@ export function Note({ tone = "ok", onClose, action, children, testid }) {
       <Icon name={icon} size={20} className={cls} />
       <div className="nx-t-sub" style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
         {children}
-        {action && <div style={{ marginTop: 10 }}><button type="button" className="nx-cap nx-cap--tint" data-act={action.act} disabled={action.disabled} onClick={action.onClick}>{action.text}</button></div>}
+        {action && <div style={{ marginTop: 10 }}><button type="button" className="nx-cap nx-cap--tint" data-act={action.act} data-job={action.job} disabled={action.disabled || (action.job && !live(action.job))} onClick={action.onClick}>{action.text}</button>{action.job && !live(action.job) && <span className="nx-t-fn nx-l2" data-untested={action.job}> {NOT_TESTED}</span>}</div>}
       </div>
       {onClose && <IconButton icon="close" size={16} label="Dismiss" onClick={onClose} disabled={action?.disabled} style={{ margin: "-12px -12px -12px 0", color: "var(--m-l2)" }} />}
     </div>
@@ -94,13 +110,13 @@ function PlanRow({ name, pid, photoUrl, badge, fromStock, toStock, fromRetail, t
 const some = (list, pick) => `${list.slice(0, 5).map(pick).join(", ")}${list.length > 5 ? ` +${list.length - 5} more` : ""}`;
 
 /** open with plan null shows nothing to write. onCancel is not offered while it writes, as today. */
-export function PreviewSheet({ open, title, subtitle, plan, busy, overwrite = null, onOverwriteChange = null, confirmLabel = "Apply", onConfirm, onCancel }) {
+export function PreviewSheet({ job, open, title, subtitle, plan, busy, overwrite = null, onOverwriteChange = null, confirmLabel = "Apply", onConfirm, onCancel }) {
   const rows = plan?.rows || [], skipped = plan?.skippedAlready || [], missing = plan?.missingPrice || [], noop = plan?.noop || [], above = plan?.aboveRetail || [];
   const counts = [subtitle, `${plural(rows.length, "product")} will change`, skipped.length && `${skipped.length} kept as is`, missing.length && `${missing.length} missing a price`, noop.length && `${noop.length} already there`, above.length && `${above.length} would cost more`].filter(Boolean).join(" · ");
   const items = rows.map((r) => ({ id: r.pid, name: r.name, pid: r.pid, photoUrl: r.photoUrl || null, badge: r.badge || (r.overwrites ? "overwrites" : ""), fromStock: r.fromStock, toStock: r.toStock, fromRetail: r.fromRetail, toRetail: r.toRetail }));
   return (
     <Sheet open={open} onClose={() => { if (!busy) onCancel(); }} scrimCloses={!busy} title="Check Before Saving" detent="large" label={title}
-      footer={<Button data-act="confirm" busy={busy} disabled={!rows.length} onClick={onConfirm}>{`${confirmLabel} · ${rows.length}`}</Button>}>
+      footer={<WriteButton job={job} data-act="confirm" busy={busy} disabled={!rows.length} onClick={onConfirm}>{`${confirmLabel} · ${rows.length}`}</WriteButton>}>
       <div style={{ padding: "0 0 12px" }}><div className="nx-t-h">{title}</div><div className="nx-t-fn nx-l2">{counts}</div></div>
       {skipped.length > 0 && (
         <Group footer={<Warn text={`${plural(skipped.length, "selected product")} ${skipped.length === 1 ? "already has" : "already have"} a price and will be kept as is.`} />}>

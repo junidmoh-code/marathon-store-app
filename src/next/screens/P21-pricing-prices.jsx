@@ -8,7 +8,7 @@ import { ActionSheet, Button, Group, IconButton, Menu, Page, Row, Search, Sheet,
 import { Field } from "../parts";
 import { useMissingPrices } from "../hosts/P21-pricing.jsx";
 import { Photos, ProductPic } from "./shared";
-import { Note, Pager, PreviewSheet, PriceFlagLine, ProductRow, Tick, plural } from "./P21-pricing-shared.jsx";
+import { Note, Pager, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, live, plural } from "./P21-pricing-shared.jsx";
 
 const missingWord = (p) => (needsCost(p) && needsRetail(p) ? "No Cost or Retail" : needsCost(p) ? "No Cost" : "No Retail");
 
@@ -38,7 +38,7 @@ export function MissingPrices() {
   return (
     <Page title="Missing Prices" trail={sort} under={search} stick={64} footer={foot}>
       {M.lastBatch && (
-        <Note testid="undo-note" onClose={() => M.setLastBatch(null)} action={{ text: M.bulkBusy ? "Undoing…" : "Undo", act: "undo", disabled: M.bulkBusy, onClick: M.undoLastBatch }}>
+        <Note testid="undo-note" onClose={() => M.setLastBatch(null)} action={{ text: M.bulkBusy ? "Undoing…" : "Undo", act: "undo", job: "prices.undo", disabled: M.bulkBusy, onClick: M.undoLastBatch }}>
           Prices applied to {plural(M.lastBatch.count, "product")}.
         </Note>
       )}
@@ -71,7 +71,7 @@ export function MissingPrices() {
         items={M.CATEGORY_FILTERS.map(([k, l]) => ({ key: k, text: `${l} (${M.summary[k] ?? 0})`, check: M.filter === k, onClick: () => { M.setFilter(k); M.setPage(1); } }))} />
       <PriceSheet M={M} />
       <Photos photos={M.photoView ? [M.photoView.url] : null} onClose={() => M.setPhotoView(null)} />
-      <PreviewSheet open={M.bulkPreviewOpen} title="Fill Missing Prices"
+      <PreviewSheet job="prices.fill" open={M.bulkPreviewOpen} title="Fill Missing Prices"
         subtitle={[M.bulkStock.trim() && `Stock R${M.bulkStock.trim()}`, M.bulkRetail.trim() && `Retail R${M.bulkRetail.trim()}`].filter(Boolean).join(" · ")}
         plan={M.bulkPlan?.ok ? M.bulkPlan : null} overwrite={M.bulkOverwrite} onOverwriteChange={M.setBulkOverwrite} busy={M.bulkBusy}
         confirmLabel="Apply" onConfirm={M.applyBulkFill} onCancel={() => M.setBulkPreviewOpen(false)} />
@@ -84,7 +84,7 @@ function PriceSheet({ M }) {
   const p = M.editProduct;
   return (
     <Sheet open={!!p} onClose={() => M.setEditProduct(null)} title="Set Price" detent="content" label="Set price"
-      footer={<Button data-act="save-next" busy={M.saving} onClick={M.savePrice}>Save and Next</Button>}>
+      footer={<WriteButton job="prices.save" data-act="save-next" busy={M.saving} onClick={M.savePrice}>Save and Next</WriteButton>}>
       {p && (
         <>
           <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "0 0 16px" }}>
@@ -94,8 +94,8 @@ function PriceSheet({ M }) {
             <span className="nx-row__t"><span className="nx-t-h nx-clip2">{p.name}</span><span className="nx-t-fn nx-l2 nx-clip">{p.brand ? `${p.brand} · ` : ""}{p.category || "—"}</span></span>
           </div>
           <Group header="Pricing (ZAR)" footer={<PriceFlagLine pid={p.id} categoryKey={p.categoryKey} stockPrice={M.costDraft} retailPrice={M.retailDraft} />}>
-            {needsCost(p) && <Field key={`c${p.id}`} label="Stock Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.costDraft} onChange={M.setCostDraft} onEnter={M.savePrice} autoFocus data-testid="cost" />}
-            {needsRetail(p) && <Field key={`r${p.id}`} label="Retail Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.retailDraft} onChange={M.setRetailDraft} onEnter={M.savePrice} autoFocus={!needsCost(p)} data-testid="retail" />}
+            {needsCost(p) && <Field key={`c${p.id}`} label="Stock Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.costDraft} onChange={M.setCostDraft} onEnter={live("prices.save") ? M.savePrice : undefined} autoFocus data-testid="cost" />}
+            {needsRetail(p) && <Field key={`r${p.id}`} label="Retail Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.retailDraft} onChange={M.setRetailDraft} onEnter={live("prices.save") ? M.savePrice : undefined} autoFocus={!needsCost(p)} data-testid="retail" />}
           </Group>
         </>
       )}

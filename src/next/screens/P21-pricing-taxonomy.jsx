@@ -11,7 +11,7 @@ import { REFILL_LANES } from "../../utils/taxonomyCategoryCreate.js";
 import { Button, Group, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
 import { Field, PickerRow } from "../parts";
 import { useTaxonomyScreen } from "../hosts/P21-pricing.jsx";
-import { Note } from "./P21-pricing-shared.jsx";
+import { NOT_TESTED, Note, WriteButton, live as tested } from "./P21-pricing-shared.jsx";
 
 // The words today's panel uses for each refill lane.
 const LANE = { clothing: "Clothing", sneaker: "Sneaker", none: "No Refill" };
@@ -46,8 +46,8 @@ function RunGroup({ runKey, run, runs, usedBy, live }) {
   return (
     <Group header={`${run.label || runKey} · ${run.sizes.length} sizes`} footer={usedBy.length ? `Used by ${usedBy.join(" · ")}` : undefined}>
       <div className="nx-row" style={{ flexWrap: "wrap", gap: 6 }}>{run.sizes.map((sz) => <span key={sz} className="nx-tag nx-num">{sz}</span>)}</div>
-      <Field label="Add Size" placeholder="e.g. 5XL" value={R.input} onChange={(t) => { R.setInput(t); R.setError(null); }} onEnter={R.add} disabled={!live || R.busy} error={line} hint={hint} data-testid={`add-size-${runKey}`} />
-      <Row button title={R.busy ? "Adding…" : "Add Size"} data-act="add-size" disabled={!live || R.busy || !R.verdict || !R.verdict.ok} onClick={R.add} />
+      <Field label="Add Size" placeholder="e.g. 5XL" value={R.input} onChange={(t) => { R.setInput(t); R.setError(null); }} onEnter={tested("taxonomy.size") ? R.add : undefined} disabled={!live || R.busy} error={line} hint={hint} data-testid={`add-size-${runKey}`} />
+      <Row button title={!tested("taxonomy.size") ? `Add Size · ${NOT_TESTED}` : R.busy ? "Adding…" : "Add Size"} data-act="add-size" disabled={!tested("taxonomy.size") || !live || R.busy || !R.verdict || !R.verdict.ok} onClick={R.add} />
     </Group>
   );
 }
@@ -94,7 +94,7 @@ function Create({ registry, runs, live }) {
       {C.derived && !C.derived.ok && <Note tone="bad">{C.derived.message}</Note>}
       {C.derived && C.derived.ok && <Group header="What Saving Will Do">{C.derived.preview.map((l, i) => <Row key={i} title={<span className="nx-t-sub">{l}</span>} />)}</Group>}
       {C.msg && <Note tone={C.msg.kind === "ok" ? "ok" : "bad"}>{C.msg.text}</Note>}
-      <div style={{ padding: "0 16px 28px" }}><Button data-act="create-category" busy={C.busy} disabled={!live || !C.derived || !C.derived.ok} onClick={C.create}>Create Category</Button></div>
+      <div style={{ padding: "0 16px 28px" }}><WriteButton job="taxonomy.create" data-act="create-category" busy={C.busy} disabled={!live || !C.derived || !C.derived.ok} onClick={C.create}>Create Category</WriteButton></div>
     </>
   );
 }
@@ -109,7 +109,7 @@ function CatRow({ cat, runs, live }) {
       <Row title={<>{cat.label || cat.key}{cat.active === false && <span className="nx-yellow nx-t-fn"> · retired</span>}</>} sub={`${cat.key} · ${runText}`}
         right={live ? <button type="button" className="nx-cap nx-cap--grey" data-act="edit-category" onClick={() => R.setEditing(true)}>Edit</button> : null} />
       <Sheet open={R.editing} onClose={() => { if (!R.busy) cancel(); }} scrimCloses={!R.busy} title="Edit Category" detent="content"
-        footer={<Button data-act="save-category" busy={R.busy} onClick={R.save}>Save</Button>}>
+        footer={<WriteButton job="taxonomy.edit" data-act="save-category" busy={R.busy} onClick={R.save}>Save</WriteButton>}>
         <Group footer={R.err ? <Warn text={R.err} /> : `${cat.key}. The key and the old fields never change here.`}>
           <Field label="Name" value={R.label} onChange={R.setLabel} disabled={R.busy} data-testid="category-label" />
           {!R.oneSize && <PickerRow label="Size Run" value={R.runKey} onChange={(v) => R.setRunKey(v ?? "")} options={runOptions} disabled={R.busy} />}
