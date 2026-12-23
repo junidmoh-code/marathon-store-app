@@ -8,7 +8,7 @@ const group = async (p) => {
 };
 export const screens = [
   { name: "duplicates review", as: "super",
-    go: async (p) => { await group(p); await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.tap("[data-to='stock.duplicates.review']"); },
+    go: async (p) => { await group(p); await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates.review']"); },
     steps: [
       { name: "keep the other one", do: (p) => p.tap("[data-act=keep]", 1) },
       { name: "open the merge", do: (p) => p.tap("[data-act=merge]"), may: ".nx-screen" },
@@ -16,13 +16,13 @@ export const screens = [
   { name: "duplicate records", as: "super",
     go: async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); } },
   { name: "merge products", as: "super",
-    go: async (p) => { await group(p); await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.tap("[data-to='stock.duplicates.review']"); await p.tap("[data-act=merge]"); },
+    go: async (p) => { await group(p); await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates.review']"); await p.tap("[data-act=merge]"); },
     steps: [
       { name: "swap direction", do: (p) => p.tap("[data-act=swap]") },
       { name: "choose another", do: (p) => p.tap("[data-act=choose-another]"), may: ".nx-screen" },
     ] },
   { name: "hub clean-up", as: "super",
-    go: async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.tap("[data-to='stock.cleanup']"); await p.tap("[data-act=hub]"); },
+    go: async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.cleanup']"); await p.tap("[data-act=hub]"); },
     steps: [
       { name: "count pass", do: (p) => p.say(".nx-seg__b", "Count") },
       { name: "leftovers pass", do: (p) => p.say(".nx-seg__b", "Leftovers") },

@@ -1,8 +1,8 @@
 // P13-cleanup: Possible Duplicates, Duplicates (records) and Merge Products: the same calls as today.
 // The made-up data has no precomputed duplicate list (config/duplicates/ready is `true`), so each job first puts one
 // group of two real catalogue products there, in both apps, before the list is opened.
-// The new app reaches Possible Duplicates and Hub Clean-up through Duplicates (stock.duplicates, on the Stock home),
-// which has a row to each, until the Stock home has rows of their own (homes.jsx, the lead's file).
+// The new app reaches Possible Duplicates and Hub Clean-up by their own rows on the Stock home (homes.jsx), as today's
+// Duplicates card does: the Duplicates tab (stock.duplicates) is opened only by the job about it.
 const group = async (p) => {
   await p.evaluate(() => {
     const ids = Object.keys(window.__qa.get("products") || {}).slice(0, 2);
@@ -14,7 +14,7 @@ const group = async (p) => {
 };
 const base = { as: "super", size: "iphone" };
 const oldReview = async (p) => { await group(p); await p.say("Review duplicates →"); await p.wait(600); };
-const newReview = async (p) => { await group(p); await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.tap("[data-to='stock.duplicates.review']"); await p.wait(600); };
+const newReview = async (p) => { await group(p); await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates.review']"); await p.wait(600); };
 
 // Hub Clean-up: the first hub on the card, then the same first choice at each step of the register panel.
 // Today's screen marks none of its buttons, so in the old app the first button after a heading is found by its text.
@@ -27,7 +27,7 @@ const textAfter = (p, words) => p.evaluate((w) => {
 }, words);
 const sayAfter = async (p, words) => { const t = await textAfter(p, words); if (!t) throw new Error(`nothing after "${words}"`); await p.say(t); };
 const oldCleanup = async (p) => { await p.say("Hub count & displays"); await p.sees("Choose hub"); await sayAfter(p, "Choose hub"); await p.wait(1200); };
-const newCleanup = async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.tap("[data-to='stock.cleanup']"); await p.tap("[data-act=hub]"); await p.wait(1200); };
+const newCleanup = async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.cleanup']"); await p.tap("[data-act=hub]"); await p.wait(1200); };
 export const jobs = [
   { ...base, name: "hub clean-up: register the first not-yet-registered shoe, label unreadable",
     old: async (p) => { await oldCleanup(p); await p.say("Register →"); await p.say("This shoe has no readable style number"); await p.say("Label is there but unreadable");
