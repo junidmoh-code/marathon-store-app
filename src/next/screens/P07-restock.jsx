@@ -36,7 +36,14 @@ const sizeText = (r) => (r?.size == null || r.size === "" ? "" : `Size ${formatS
 // Kept out of PASSED for good: release-now (no job can answer its window.prompt); available, complete-no-transfer,
 // fulfil-sale, out-of-stock-sale (no sale line exists today: SALE_RAISED_REQUESTS is false, so every sale row is
 // "covered"); undo (only a sale line that left has it) and undo-completed (Completed Today holds sale rows only).
-const PASSED = {};
+const PASSED = {
+  // "Fulfil a request: claim, transfer movement, request answer" (+ as the owner). S145T batch 3 run 51461979195, provisional, confirm on batch 4 version B. Review PASS a05064390a48d5760.
+  "fulfil-request": true,
+  // "Fulfil part of a request (one less, with the stepper)". S145T batch 3 run 51461979195, provisional, confirm on batch 4 version B. Review PASS a05064390a48d5760.
+  "fulfil-partial": true,
+  // "Out of Stock on a request" (+ as the owner). S145T batch 3 run 51461979195, provisional, confirm on batch 4 version B. Review PASS a05064390a48d5760.
+  "out-of-stock-request": true,
+};
 export const mayWrite = writeSwitch(PASSED);
 /** The handler itself refuses too, whatever the button shows. */
 const guard = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn?.(...a); };
