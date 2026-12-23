@@ -24,16 +24,23 @@ import { useHub, useRoot } from "../engine";
 import { Alert, Button, DayHeader, Group, Icon, Menu, Page, Row, Segmented, Sheet, SkeletonRows, State, ToastView, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { Avatar, OrderPic, Photos, clock, useGlide, useGrow } from "./shared";
+import { LaybyItems } from "./P05-layby-items";
+import { primaryPhotoUrl } from "../../utils/primaryPhoto";
+import { writeSwitch } from "../writes";
 
+// What the queue can do that no same-writes test covers yet. Off on live data; Sent, Out, another size, display pairs
+// from the row, the label from the row and the layby buttons are tested (scripts/diag/newapp/writes/slice.mjs).
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
 export const HUB_LISTS = { queue: ["orders.queue", "tray"], clothing: ["orders.refills", "shirt"], refills: ["orders.display", "swap"], layby: ["orders.layby", "parcel"], marathon: ["orders.pulls", "send"], concrete: ["orders.concrete", "building"] };
 const hubName = (h) => HUB_LABELS[h] || labelFor(h) || h || "Hub";
 
 /** Everything the buttons of one order need. The rules are the old card's. */
 export function orderRules(H, order) {
   const product = resolveProductById(order.productId);
-  const needsSize = displaySendNeedsSize(order, product) || (!order.requestDisplayPartner && !order.size && !order.sentSize && productIsFootwear(product));
+  const pair = displaySendNeedsSize(order, product); const needsSize = pair || (!order.requestDisplayPartner && !order.size && !order.sentSize && productIsFootwear(product));
   const { below, above } = subSizeOptions(order.size);
-  return { product, needsSize, below, above, canSub: !needsSize && !!(below || above), sizes: (Array.isArray(product?.sizes) ? product.sizes : []).map(String).map((s) => s.trim()).filter((s) => s && s !== "_"), hubLabel: HUB_LABELS[order.placedAtHub || order.hub] || H.selectedHub || "the hub" };
+  return { product, needsSize, off: needsSize && !pair && !mayWrite("sendNoSize"), below, above, canSub: !needsSize && !!(below || above), sizes: (Array.isArray(product?.sizes) ? product.sizes : []).map(String).map((s) => s.trim()).filter((s) => s && s !== "_"), hubLabel: HUB_LABELS[order.placedAtHub || order.hub] || H.selectedHub || "the hub" };
 }
 // Rows close up when one leaves, so a second quick tap would land on the next
 // order. For a moment after an action the buttons do not answer.
@@ -43,8 +50,8 @@ export const actions = (H, order) => {
   const r = orderRules(H, order);
   return {
     ...r,
-    send: once(() => (r.needsSize ? H.sendFlowDispatch(order, { type: "OPEN_SEND" }) : H.markSentAndPrint(order))),
-    out: once(() => (r.needsSize ? H.sendFlowDispatch(order, { type: "OPEN_OOS" }) : H.updateStatus(order, STATUS.OUT_OF_STOCK))),
+    send: once(() => r.off ? null : (r.needsSize ? H.sendFlowDispatch(order, { type: "OPEN_SEND" }) : H.markSentAndPrint(order))),
+    out: once(() => r.off ? null : (r.needsSize ? H.sendFlowDispatch(order, { type: "OPEN_OOS" }) : H.updateStatus(order, STATUS.OUT_OF_STOCK))),
   };
 };
 
@@ -125,7 +132,8 @@ function Day({ d, open, want = -1, onToggle, render }) {
 /** The engine's own messages, with its own clock and its own Retry. */
 function HubToast({ H }) {
   const p = H.printToast, s = H.sentBanner;
-  return <ToastView t={p ? { bad: p.kind !== "ok", text: p.text, action: p.retry ? { text: "Retry", onClick: p.retry } : null } : s ? { text: s.text } : null} onClose={() => { H.setPrintToast(null); H.setSentBanner(null); }} />;
+  const words = p && (p.retry && !mayWrite("retry") ? p.text.replace("tap Retry", "tap the button again") : p.text);   // no Retry here yet: do not name it
+  return <ToastView t={p ? { bad: p.kind !== "ok", text: words, action: p.retry && mayWrite("retry") ? { text: "Retry", onClick: p.retry } : null } : s ? { text: s.text } : null} onClose={() => { H.setPrintToast(null); H.setSentBanner(null); }} />;
 }
 
 const Flags = ({ o }) => <>
@@ -147,10 +155,11 @@ function OrderRow({ H, o, onOpen, onSub }) {
         <span className="nx-order__h">{web ? <><WebOrderCode code={o.id} size={22} /><Wait since={o.createdAt} /></> : <><b className="nx-num">{o.id}</b><span className="nx-t-fn nx-l2 nx-clip">{clock(o.createdAt)} · {o.customerName}</span></>}</span>
         <span className="nx-t-sub nx-clip2" style={web ? { fontWeight: 700 } : undefined}>{o.productName}{o.requestDisplay ? " · Display" : ""}{o.requestDisplayPartner ? " · Display partner" : ""}</span>
         <Flags o={o} />
+        {incoming && a.off && <span className="nx-t-fn nx-l2">No size on this order. Not tested yet: use the current app.</span>}
         <span className="nx-order__f nx-live">
           {incoming && a.canSub ? <button type="button" className="nx-size" aria-label={`Size ${o.size}. Send another size`} data-act="sub" onClick={onSub}><SizeText o={o} /><Icon name="down" size={12} className="nx-l2" /></button> : <span className="nx-tag"><SizeText o={o} /></span>}
           <span style={{ flex: 1 }} />
-          {incoming ? <><button type="button" className="nx-cap nx-cap--grey" data-act="out" aria-label={`${o.id} is out of stock`} onClick={a.out}>{a.needsSize ? "Out…" : "Out"}</button><button type="button" className="nx-cap" data-act="sent" aria-label={`Mark ${o.id} as sent`} onClick={a.send}>{a.needsSize ? "Send…" : "Sent"}</button></>
+          {incoming ? <><button type="button" className="nx-cap nx-cap--grey" data-act="out" disabled={a.off} aria-label={`${o.id} is out of stock`} onClick={a.out}>{a.needsSize ? "Out…" : "Out"}</button><button type="button" className="nx-cap" data-act="sent" disabled={a.off} aria-label={`Mark ${o.id} as sent`} onClick={a.send}>{a.needsSize ? "Send…" : "Sent"}</button></>
             : <><Status status={o.status} />{o.status === STATUS.READY && <Menu label="Order actions" className="nx-ib nx-order__m" items={[{ text: "Reprint Label", icon: "printer", onClick: () => H.reprintDispatchLabel(o) }]} />}</>}
         </span>
       </span>
@@ -213,14 +222,15 @@ export function useLaybyActs(H, pull) {
   return { busy, refused, send: run("markPullSent", () => markPullSent(pull, H.selectedHub), `${no} marked sent to store.`), back: run("returnPullToStock", () => returnPullToStock(pull, H.selectedHub), `${no} returned to stock.`), reject: (reason) => run("rejectPull", () => rejectPull(pull, reason, H.selectedHub), `${no} rejected. Store notified.`)() };
 }
 function LaybyRow({ H, o, onReject }) {
-  const p = o._pull, act = useLaybyActs(H, p), { items, product } = useLaybyItem(p, H.whProductsById); const [open, setOpen] = useState(false);
+  const p = o._pull, act = useLaybyActs(H, p), { items, product } = useLaybyItem(p, H.whProductsById); const [open, setOpen] = useState(false), [inside, setInside] = useState(false);
   const done = isPullResolved(p), back = dispositionOf(p) === DISPOSITION.RETURN_TO_STOCK, late = !done && !back && isPullExpired(p.dueDate, H.nowTick); const look = done ? resolvedLookOf(pullStatusOf(p)) : null;
   const tidy = (s) => s.charAt(0) + s.slice(1).toLowerCase(); const first = items[0];
   const facts = [["Customer", p.customerName], ["Phone", p.customerPhone], ["Items", typeof p.itemCount === "number" ? String(p.itemCount) : null], ["Balance", formatLaybyMoney(p.balanceRemaining)], !back && ["Due", p.dueDate], ["For Store", labelFor(p.requestingStore)]].filter(Boolean);
   return (
     <div className="nx-item nx-order" data-glide={`layby:${p.pullId || p.key || o.id}`} data-layby={p.pullId || p.key}>
       <button type="button" className="nx-item__tap" aria-label={`Layby ${p.invoiceNo}`} aria-expanded={open} onClick={() => setOpen((x) => !x)} />
-      <OrderPic order={{ productId: first?.productId }} product={product} size={60} />
+      {!items.length ? <OrderPic order={{ productId: first?.productId }} product={product} size={60} /> : <button type="button" className="nx-live" style={{ padding: 0, borderRadius: 10 }} aria-label={`What is in ${p.invoiceNo || "the parcel"}`} data-act="layby-items" onClick={() => { const url = primaryPhotoUrl(product); if (items.length <= 1 && url) H.setLaybyPhoto([url]); else setInside(true); }}><OrderPic order={{ productId: first?.productId }} product={product} size={60} /></button>}
+      <Sheet open={inside} onClose={() => setInside(false)} title={p.invoiceNo || "Layby"} detent="content"><LaybyItems pull={p} productsById={H.whProductsById} onOpenPhoto={H.setLaybyPhoto} /></Sheet>
       <span className="nx-order__t">
         <span className="nx-order__h"><b className="nx-num" style={{ fontSize: "1.25rem" }}>{p.invoiceNo || "—"}</b><span className="nx-t-fn nx-l2 nx-clip">Layby · {ageLabel(p.requestedAt, H.nowTick)} ago</span></span>
         <span className="nx-t-sub nx-clip2">{first?.name || p.customerName || "Parcel"}{items.length > 1 ? ` and ${items.length - 1} more` : ""}</span>
@@ -254,12 +264,13 @@ export function OrderDetail({ orderKey }) {
   if (live) last.current = live; const o = live || last.current;
   if (!H || !o) return <Page title="Order" large={false}><State icon="tray" title="This order is no longer here" /></Page>;
   const a = actions(H, o), product = H.whProductsById[o.productId], incoming = o.status === STATUS.INCOMING; const url = product?.photoUrl || o.productPhotoUrl;
+  const off = a.needsSize && (a.off || !mayWrite("sendFromOrder"));   // the row in the queue is tested for display pairs, this screen is not
   // Sending goes back to the queue at once; a display pair first asks for its size, over this screen.
-  const leave = (fn) => () => { if (fn() && !a.needsSize && scr.top) nav.pop(); };
+  const leave = (fn) => () => { if (!off && fn() && !a.needsSize && scr.top) nav.pop(); };
   return (
     <>
-      <Page title={o.id} back="Order Queue" large={false} trail={o.status === STATUS.READY ? <Menu label="Order actions" items={[{ text: "Reprint Label", icon: "printer", onClick: () => H.reprintDispatchLabel(o) }]} /> : null}
-        footer={incoming && <div className="nx-foot"><Button data-act="sent" onClick={leave(a.send)}>{a.needsSize ? "Send Display Pair…" : "Mark as Sent"}</Button><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}><Button kind="red" data-act="out" onClick={leave(a.out)}>{a.needsSize ? "Out of Stock…" : "Out of Stock"}</Button><Button kind="grey" data-act="sub" disabled={!a.canSub} onClick={() => setSub(o)}>Substitute Size</Button></div></div>}>
+      <Page title={o.id} back="Order Queue" large={false} trail={o.status === STATUS.READY && mayWrite("reprintFromOrder") ? <Menu label="Order actions" items={[{ text: "Reprint Label", icon: "printer", onClick: () => { if (mayWrite("reprintFromOrder")) H.reprintDispatchLabel(o); } }]} /> : null}
+        footer={incoming && <div className="nx-foot">{off && <div className="nx-t-fn nx-l2" style={{ textAlign: "center" }}>{a.off ? "Not tested yet: use the current app." : "Not tested yet here: use the buttons in the queue."}</div>}<Button data-act="sent" disabled={off} onClick={leave(a.send)}>{a.needsSize ? "Send Display Pair…" : "Mark as Sent"}</Button><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}><Button kind="red" data-act="out" disabled={off} onClick={leave(a.out)}>{a.needsSize ? "Out of Stock…" : "Out of Stock"}</Button><Button kind="grey" data-act="sub" disabled={!a.canSub} onClick={() => setSub(o)}>Substitute Size</Button></div></div>}>
         <button type="button" className="nx-hero" aria-label="View full photo" disabled={!url} onClick={() => setPhoto([url])}><OrderPic order={o} product={product} size="100%" full /></button>
         <div style={{ padding: "16px var(--m-side) 20px", display: "grid", gap: 4 }}><h1 className="nx-t-t2" style={{ margin: 0 }}>{o.productName}</h1><div style={{ display: "flex", gap: 12, alignItems: "center" }}><Status status={o.status} /><span className="nx-t-fn nx-l2">{new Date(o.createdAt).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div><Flags o={o} /></div>
         <Group header="Item">

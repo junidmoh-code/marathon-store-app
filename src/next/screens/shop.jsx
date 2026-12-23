@@ -10,8 +10,9 @@ import { MAX_ALTERNATIVES_SHOWN } from "../../components/stock/alternativesCore"
 import { ProductActionSheet, useCanRetireProducts } from "../../components/stock/ProductActions.jsx";
 import { labelFor } from "../../components/stock/locations";
 import { AssistantEmptyNote } from "../../components/assistant/AssistantEmptyNote";
-import AssistantLabelFinder from "../../components/assistant/AssistantLabelFinder";
 import { emptySplit, isSplitActive } from "../../components/assistant/splitSearchCore";
+import { hasSlipScope } from "../../components/cardrecon/slipScope";
+import { usePrefetchSlipTerminals } from "../../components/cardrecon/slipTerminals";
 import { nameSuggestionsAllowed } from "../../components/assistant/nameSuggestionRule";
 import { sneakerBlockNoteText } from "../../components/assistant/assistantOrderModel";
 import { withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
@@ -26,9 +27,14 @@ import { formatSize } from "../../utils/sizeLabel";
 import { useRoot, useShop } from "../engine";
 import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Stepper, Switch, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { useOverlay } from "../overlays";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
+import { writeSwitch } from "../writes";
+
+// What this screen can do that no same-writes test covers yet. Off on live data; the rest of order taking is tested
+// (scripts/diag/newapp/writes/slice.mjs).
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
 
 const isClothing = (p) => (p?.productType || "sneaker") === "clothing";
 const money = (n) => `R${n.toLocaleString("en-ZA", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -44,6 +50,8 @@ export function ShopBrowse() {
 
 function Browse({ S }) {
   const app = useRoot(), nav = useNav(), scr = useScreen();
+  // Card Slip: today's home starts its small read before the tap; so does this one, for the same people.
+  usePrefetchSlipTerminals(scr.active && !!app?.access.canOpen("shop.cardslip") && hasSlipScope(app.permRecord), app?.authUser?.uid);
   const [shops, setShops] = useState(false);
   const shopName = labelFor(S.effectiveShop, S.shopRegistry);
   const answered = useOrderAnswered(S), list = useHeldOrder(S, answered, scr.active);
@@ -57,7 +65,7 @@ function Browse({ S }) {
         context={S.singleShop ? <span className="nx-context nx-l2" style={{ color: "var(--m-l2)" }}>{shopName}</span>
           : <button type="button" className="nx-context" onClick={() => setShops(true)} aria-label={`Ordering for ${shopName}. Change shop`}>{shopName}<Icon name="down" size={15} /></button>}
         trail={<>
-          <IconButton icon="camera" label="Find by the tongue label" onClick={() => S.setLabelFinderOpen(true)} />
+          <IconButton icon="camera" label="Find by the tongue label" onClick={() => nav.push("shop.label")} />
           <Menu items={[
             { text: "Sale Re-tag List", icon: "tag", onClick: () => nav.push("shop.retag") },
             app?.access.canOpen("shop.checks") && { text: "Display Checks", icon: "check", onClick: () => nav.push("shop.checks") },
@@ -93,7 +101,6 @@ function Browse({ S }) {
       <Checkout S={S} />
       <ShopAlerts S={S} />
       <Photos photos={S.fullPhoto} onClose={() => S.setFullPhoto(null)} />
-      {S.labelFinderOpen && <LabelFinder S={S} />}
       {scr.active && <CartBar S={S} shopName={shopName} />}
     </>
   );
@@ -110,7 +117,7 @@ function Placed({ S }) {
       <Note icon="check" tone="nx-green" onClose={() => S.setLastOrders([])}>
         <div className="nx-t-h">{refill ? `Refill request placed, ${plural(o.length, "line")}` : `${plural(o.length, "order")} placed for ${o[0].customerName}`}</div>
         {o.map((x) => <div key={x.id} className="nx-l2 nx-t-fn" style={{ paddingTop: 2 }}><b style={{ color: "var(--m-l1)" }}>{x.id}</b>  {x.productName}{x.size ? `, size ${formatSize(x.size, x)}` : ""}{x.qty > 1 ? ` × ${x.qty}` : ""}</div>)}
-        {S.isDesktop && !refill && <button type="button" className="nx-amber" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => printOrderSlips(o).catch((e) => console.warn("reprint slip failed:", e))}>Print the Slip Again</button>}
+        {S.isDesktop && !refill && mayWrite("slipAgain") && <button type="button" className="nx-amber" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => { if (mayWrite("slipAgain")) printOrderSlips(o).catch((e) => console.warn("reprint slip failed:", e)); }}>Print the Slip Again</button>}
       </Note>
     </div>
   );
@@ -139,17 +146,12 @@ function CartBar({ S, shopName }) {
   const text = S.submitting ? (S.hasCustomerInCart ? "Placing orders…" : "Placing refill…") : S.hasCustomerInCart ? "Checkout" : `Place Refill Request${S.singleShop ? "" : `, ${shopName}`}`;
   const count = S.hasCustomerInCart ? S.customerCount : S.refillCount;
   return createPortal(
-    <div className="nx-float"><button type="button" className="nx-cart" data-testid="cart-bar" disabled={S.submitting} onClick={() => (S.hasCustomerInCart ? S.openCheckout() : S.placeRefillRequests())}>
+    <div className="nx-float"><button type="button" className="nx-cart" data-testid="cart-bar" disabled={S.submitting || (!S.hasCustomerInCart && !mayWrite("refillRequest"))} onClick={() => { if (S.hasCustomerInCart) S.openCheckout(); else if (mayWrite("refillRequest")) S.placeRefillRequests(); }}>
       <span className="nx-cart__ph">{S.cart.slice(-3).map((l, i) => <ProductPic key={i} product={l.product} size={38} />)}</span>
       <span style={{ flex: 1, textAlign: "left" }}>{text}</span>
       <span className="nx-num" style={{ minWidth: 28, height: 28, borderRadius: 14, background: "rgba(23,11,0,.16)", textAlign: "center", lineHeight: "28px", padding: "0 6px" }}>{count}</span>
       <Icon name="chevron" size={15} />
     </button></div>, el);
-}
-
-function LabelFinder({ S }) {
-  useOverlay(true, () => S.setLabelFinderOpen(false));
-  return createPortal(<AssistantLabelFinder products={S.base} onFound={(p) => { S.setLabelFinderOpen(false); S.resetSheet(); S.setSelected(p); }} onClose={() => S.setLabelFinderOpen(false)} />, document.body);
 }
 
 // ── Choosing a size ──
@@ -181,7 +183,7 @@ function SizeSheet({ S, products }) {
           <span style={{ flex: "1 1 60%", minWidth: 0, display: "grid", gap: 1 }}><span className="nx-t-h nx-clip2">{p.name}</span><span className="nx-t-sub nx-l2 nx-num">{[retailPriceOf(p) !== null ? money(retailPriceOf(p)) : "No price set", isDeactivated(p) ? "Deactivated" : p.category].filter(Boolean).join(" · ")}</span></span></>}>
         {p && <SizeBody S={S} p={p} admin={canRetire ? () => setAdmin(p) : null} />}
       </Sheet>
-      {admin && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
+      {admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
     </>
   );
 }
@@ -208,7 +210,7 @@ function SizeBody({ S, p, admin }) {
       <div className="nx-group nx-sheetgroup" style={{ marginTop: 16, marginBottom: 0 }}><div className="nx-group__b">
         <Row title="Quantity" right={<><span className="nx-num nx-t-h" data-testid="qty" style={{ minWidth: 24, textAlign: "right" }}>{S.pendingQty}</span><Stepper label="pairs" minusOff={S.pendingQty <= 1} plusOff={S.pendingQty >= 10} onMinus={() => S.setPendingQty((q) => Math.max(1, q - 1))} onPlus={() => S.setPendingQty((q) => Math.min(10, q + 1))} /></>} />
         {!clothing && <Row title="Ask for a Display Partner" right={<Switch label="Ask for a Display Partner" on={S.pendingDisplayPartner} onChange={() => { S.setPendingDisplayPartner((v) => !v); S.setNaNote(null); }} />} />}
-        {admin && <Row title="Product Actions" chevron onClick={admin} />}
+        {admin && (mayWrite("productActions") ? <Row title="Product Actions" chevron onClick={admin} /> : <Row title="Product Actions" sub="Not tested yet. Use the current app." />)}
       </div></div>
     </>
   );
@@ -259,7 +261,7 @@ function SizeFooter({ S, p }) {
   return <>
     <SizeNote S={S} p={p} />
     <Button data-testid="add-to-cart" disabled={!(sz || partner)} onClick={S.addToCart}>{text}</Button>
-    {S.cart.length > 0 && <Button kind="grey" data-testid="sheet-checkout" onClick={() => { S.resetSheet(); if (S.hasCustomerInCart) S.openCheckout(); else S.placeRefillRequests(); }}>{S.hasCustomerInCart ? `Checkout (${plural(S.customerCount, "item")})` : `Place Refill Request (${plural(S.refillCount, "item")})`}</Button>}
+    {S.cart.length > 0 && <Button kind="grey" data-testid="sheet-checkout" disabled={!S.hasCustomerInCart && !mayWrite("refillRequest")} onClick={() => { S.resetSheet(); if (S.hasCustomerInCart) S.openCheckout(); else if (mayWrite("refillRequest")) S.placeRefillRequests(); }}>{S.hasCustomerInCart ? `Checkout (${plural(S.customerCount, "item")})` : `Place Refill Request (${plural(S.refillCount, "item")})`}</Button>}
   </>;
 }
 
@@ -310,7 +312,7 @@ function Field({ S, mode, label, value, open, setOpen, onText, ...p }) {
 
 function ShopAlerts({ S }) {
   const name = (id) => labelFor(id, S.shopRegistry); const to = S.pendingShopSwitch, from = S.effectiveShop, c = S.cart.length;
-  const d = S.displaySellPrompt; const close = () => S.setDisplaySellPrompt(null);
+  const d = S.displaySellPrompt; const sellOff = !!d && !d.outSize && !mayWrite("displayPairSell"); const close = () => S.setDisplaySellPrompt(null);
   const what = d && `${d.product?.name ? `${d.product.name}, ` : ""}`;
   return (
     <>
@@ -319,11 +321,11 @@ function ShopAlerts({ S }) {
       <Alert open={!!S.destConfirm} title={`This order ships to ${name(from)}`} message="If the customer is at a different branch, tap Wrong Store and switch stores first."
         buttons={[{ text: "Wrong Store", onClick: () => { S.setDestConfirm(null); S.setCheckoutOpen(false); } }, { text: `Send to ${name(from)}`, bold: true, onClick: S.runDestConfirm }]} />
       <Alert open={!!d} title={d && (d.lastPair ? "Display is the last pair. Tell the customer." : `Display is the last size ${formatSize(d.size)} available`)}
-        message={d && (d.lastPair ? `${what}size ${formatSize(d.size)}.${d.outSize && d.stores?.length ? ` On display at ${d.stores.join(" and ")}.` : ""} ${d.outSize && d.openRequest ? "A display partner request for this shoe is already open." : "It goes to the warehouse as a display partner request."}` : `${what}on display ${d.days} days.`)}
+        message={d && (d.lastPair ? `${what}size ${formatSize(d.size)}.${d.outSize && d.stores?.length ? ` On display at ${d.stores.join(" and ")}.` : ""} ${d.outSize && d.openRequest ? "A display partner request for this shoe is already open." : sellOff ? "" : "It goes to the warehouse as a display partner request."}` : `${what}on display ${d.days} days.`) + (sellOff ? " Not tested yet here: order this one in the current app." : "")}
         buttons={d ? [
           { text: d.outSize && d.openRequest ? "OK" : "Close", onClick: close },
           d.outSize && d.showAlternatives && { text: "Show Alternatives", onClick: () => { close(); d.showAlternatives(); } },
-          !(d.outSize && d.openRequest) && { text: d.outSize ? "Request Display" : d.lastPair ? "Request Display Partner" : "Order Display Pair", bold: true, onClick: S.orderDisplayPair },
+          !sellOff && !(d.outSize && d.openRequest) && { text: d.outSize ? "Request Display" : d.lastPair ? "Request Display Partner" : "Order Display Pair", bold: true, onClick: () => { if (!sellOff) S.orderDisplayPair(); } },
         ].filter(Boolean) : []} />
     </>
   );
