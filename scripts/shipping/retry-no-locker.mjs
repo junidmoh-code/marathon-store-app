@@ -53,6 +53,8 @@ export async function retryNoLocker({ db, client, commit = false, only = null, o
   for (const [key, listed] of due) {
     const row = { key, ref: bookingRef({ ...listed, key }), town: townOf(listed), reason: doorRetryDue(listed) };
     rows.push(row);
+    // One shared parcel (shipGroup.mjs): a booking made from this order alone would leave the others' goods out of it.
+    if (listed.shipGroup) { row.skipped = "ships with other orders: tap Retry on the packing screen"; continue; }
     try {
       if (!book) {
         // What it would book now: rates and lookups only, nothing written.

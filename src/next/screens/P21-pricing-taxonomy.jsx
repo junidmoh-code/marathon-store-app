@@ -11,7 +11,7 @@ import { REFILL_LANES } from "../../utils/taxonomyCategoryCreate.js";
 import { Button, Group, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
 import { Field, PickerRow } from "../parts";
 import { useTaxonomyScreen } from "../hosts/P21-pricing.jsx";
-import { NOT_TESTED, Note, WriteButton, live as tested } from "./P21-pricing-shared.jsx";
+import { NOT_TESTED, Note, WriteButton, gate, mayWrite } from "./P21-pricing-shared.jsx";
 
 // The words today's panel uses for each refill lane.
 const LANE = { clothing: "Clothing", sneaker: "Sneaker", none: "No Refill" };
@@ -46,8 +46,8 @@ function RunGroup({ runKey, run, runs, usedBy, live }) {
   return (
     <Group header={`${run.label || runKey} · ${run.sizes.length} sizes`} footer={usedBy.length ? `Used by ${usedBy.join(" · ")}` : undefined}>
       <Row title={run.sizes.join(" · ")} />
-      <Field label="Add Size" placeholder="e.g. 5XL" value={R.input} onChange={(t) => { R.setInput(t); R.setError(null); }} onEnter={tested("taxonomy.size") ? R.add : undefined} disabled={!live || R.busy} error={line} hint={hint} data-testid={`add-size-${runKey}`} />
-      <Row button title={!tested("taxonomy.size") ? `Add Size · ${NOT_TESTED}` : R.busy ? "Adding…" : "Add Size"} data-act="add-size" disabled={!tested("taxonomy.size") || !live || R.busy || !R.verdict || !R.verdict.ok} onClick={R.add} />
+      <Field label="Add Size" placeholder="e.g. 5XL" value={R.input} onChange={(t) => { R.setInput(t); R.setError(null); }} onEnter={mayWrite("taxonomy.size") ? gate("taxonomy.size", R.add) : undefined} disabled={!live || R.busy} error={line} hint={hint} data-testid={`add-size-${runKey}`} />
+      <Row button title={!mayWrite("taxonomy.size") ? `Add Size · ${NOT_TESTED}` : R.busy ? "Adding…" : "Add Size"} data-act="add-size" disabled={!mayWrite("taxonomy.size") || !live || R.busy || !R.verdict || !R.verdict.ok} onClick={gate("taxonomy.size", R.add)} />
     </Group>
   );
 }

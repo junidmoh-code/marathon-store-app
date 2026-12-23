@@ -4,6 +4,7 @@ import React from "react";
 import { usePriceFlagEngine } from "../../components/admin/PriceFlag.engine.jsx";
 import { Button, Group, Icon, IconButton, Row, Sheet, State, SwitchRow, Warn } from "../kit";
 import { useNav } from "../nav";
+import { writeSwitch } from "../writes";
 import { LongList } from "../parts";
 import { ProductPic } from "./shared";
 
@@ -13,20 +14,20 @@ export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many
 /** Reads that sit inside a drawn row (the price-ceiling flag) only while the Products tab is in front. */
 export const useFront = () => useNav().tab === "products";
 
-// ── Writes go live one by one (lead, 23 Dec 22:55): a button that writes stays off, with "Not tested yet", until its
-// same-writes job (scripts/diag/newapp/writes/P21-pricing.mjs) and its review have passed. Add its name here then. ──
-export const TESTED = new Set([]);
+// ── The one write switch (src/next/writes.js): a button that writes stays off, with "Not tested yet", until its
+// same-writes job (scripts/diag/newapp/writes/P21-pricing.mjs) and its review have passed. Then, and only then, its
+// key goes in PASSED as `"prices.save": true`. One key per write job. The made-up-data build turns all on by itself. ──
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
+/** A handler that writes: does nothing while its job may not write, so Enter or a double tap cannot get round it. */
+export const gate = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn?.(...a); };
 export const NOT_TESTED = "Not tested yet";
-// The same-writes test must press the buttons it proves. It may switch them on only where the database is the made-up
-// one: window.__qa exists only in the QA build (scripts/diag/signal-studio/database.js), never on the preview or live.
-export const qaWrites = () => { try { return typeof window !== "undefined" && !!window.__qa && window.localStorage.getItem("qa.p21.writes") === "1"; } catch { return false; } };
-export const live = (job) => TESTED.has(job) || qaWrites();
 /** A full-width button that writes: off, and saying so, until its job is tested. */
-export function WriteButton({ job, disabled, children, ...p }) {
-  const on = live(job);
+export function WriteButton({ job, disabled, children, onClick, ...p }) {
+  const on = mayWrite(job);
   return (
     <>
-      <Button {...p} data-job={job} disabled={disabled || !on}>{children}</Button>
+      <Button {...p} data-job={job} disabled={disabled || !on} onClick={gate(job, onClick)}>{children}</Button>
       {!on && <span className="nx-t-fn nx-l2" data-untested={job}>{NOT_TESTED}</span>}
     </>
   );
@@ -36,13 +37,14 @@ export function WriteButton({ job, disabled, children, ...p }) {
 export function Note({ tone = "ok", onClose, action, children, testid }) {
   const icon = tone === "ok" ? "check" : "warning";
   const cls = tone === "bad" ? "nx-red" : tone === "warn" ? "nx-yellow" : "nx-green";
-  const off = action?.job && !live(action.job);
+  const off = action?.job && !mayWrite(action.job);
+  const press = action?.job ? gate(action.job, action.onClick) : action?.onClick;
   return (
     <div className="nx-note" role="status" data-testid={testid}>
       <Icon name={icon} size={20} className={cls} />
       <span className="nx-row__t nx-t-sub">
         <span>{children}</span>
-        {action && <span><button type="button" className="nx-cap nx-cap--tint" data-act={action.act} data-job={action.job} disabled={action.disabled || off} onClick={action.onClick}>{action.text}</button>{off && <span className="nx-t-fn nx-l2" data-untested={action.job}> {NOT_TESTED}</span>}</span>}
+        {action && <span><button type="button" className="nx-cap nx-cap--tint" data-act={action.act} data-job={action.job} disabled={action.disabled || off} onClick={press}>{action.text}</button>{off && <span className="nx-t-fn nx-l2" data-untested={action.job}> {NOT_TESTED}</span>}</span>}
       </span>
       {onClose && <IconButton icon="close" size={16} label="Dismiss" onClick={onClose} disabled={action?.disabled} />}
     </div>

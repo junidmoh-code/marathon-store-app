@@ -11,7 +11,7 @@ import { Alert, Button, Cover, Group, Page, Row, Search, Segmented, Sheet, Skele
 import { ChoiceList, PickerRow } from "../parts";
 import { useCategoriesEngines } from "../hosts/P21-pricing.jsx";
 import { ProductPic, useGrow } from "./shared";
-import { NOT_TESTED, Note, Picked, ProductRow, Tick, live, plural } from "./P21-pricing-shared.jsx";
+import { NOT_TESTED, Note, Picked, ProductRow, Tick, gate, mayWrite, plural } from "./P21-pricing-shared.jsx";
 
 const n0 = (n) => Number(n || 0).toLocaleString();
 
@@ -99,10 +99,10 @@ function AssignBody({ A, registry, catOptions }) {
 
       {/* C187: one category list, for the row that was tapped */}
       <Sheet open={!!A.pickFor} onClose={() => A.setPickFor(null)} title="Assign Category" detent="large">
-        {A.pickFor && <Group><Row title={A.pickFor.name || A.pickFor.id} /></Group>}
+        {A.pickFor && <Group><Row title={A.pickFor.name || A.pickFor.id} sub={mayWrite("categories.assign") ? undefined : NOT_TESTED} /></Group>}
         {A.groups.map((g) => (
           <Group key={g.top} header={g.label}>
-            {g.options.map((cat) => { const ok = isAssignable(registry, cat.key); return <Row key={cat.key} title={ok ? cat.label : `${cat.label} (misconfigured)`} disabled={!ok || A.busy || !live("categories.assign")} data-act="pick-category" onClick={() => { const t = A.pickFor; A.setPickFor(null); A.assignOne(t, cat.key); }} />; })}
+            {g.options.map((cat) => { const ok = isAssignable(registry, cat.key); return <Row key={cat.key} title={ok ? cat.label : `${cat.label} (misconfigured)`} disabled={!ok || A.busy || !mayWrite("categories.assign")} data-act="pick-category" onClick={() => { if (!mayWrite("categories.assign")) return; const t = A.pickFor; A.setPickFor(null); A.assignOne(t, cat.key); }} />; })}
           </Group>
         ))}
       </Sheet>
@@ -113,8 +113,8 @@ function AssignBody({ A, registry, catOptions }) {
           <>
             <div className="nx-hero"><ProductPic product={A.photoView} /></div>
             <Group><Row title={A.photoView.name || A.photoView.id} sub={`${A.photoView.brand || "no brand"} · now: ${A.photoView.category || "—"}${A.photoView.subcategory ? ` / ${A.photoView.subcategory}` : ""} · ${A.photoView.productType || "no type"}${A.photoView.sizes?.length ? ` · ${A.photoView.sizes.join(", ")}` : ""}`} /></Group>
-            <div className="nx-form"><PickerRow label={A.savingId === A.photoView.id ? "Saving…" : "Pick Category"} title="Assign Category" value={null} placeholder="Choose" disabled={A.busy || A.savingId === A.photoView.id || !live("categories.assign")} hint={live("categories.assign") ? undefined : NOT_TESTED} options={catOptions}
-              onChange={(v) => { if (!v) return; const target = A.photoView; A.setPhotoView(null); A.assignOne(target, v); }} /></div>
+            <div className="nx-form"><PickerRow label={A.savingId === A.photoView.id ? "Saving…" : "Pick Category"} title="Assign Category" value={null} placeholder="Choose" disabled={A.busy || A.savingId === A.photoView.id || !mayWrite("categories.assign")} hint={mayWrite("categories.assign") ? undefined : NOT_TESTED} options={catOptions}
+              onChange={(v) => { if (!mayWrite("categories.assign") || !v) return; const target = A.photoView; A.setPhotoView(null); A.assignOne(target, v); }} /></div>
           </>
         )}
       </Cover>
@@ -122,7 +122,7 @@ function AssignBody({ A, registry, catOptions }) {
       {/* C189: asked before every batch */}
       <Alert open={!!c} title={c?.kind === "sneakers" ? "Stamp Legacy Sneakers?" : "Assign Category?"}
         message={c ? `${plural(c.items.length, "product")} → ${labelForKey(registry, c.key)}. Writes the new category field only. Current category, product type, refill and display checks stay exactly as they are. Reversible with Undo.` : ""}
-        buttons={[{ text: "Cancel", disabled: A.busy, onClick: () => { if (!A.busy) A.setConfirm(null); } }, { text: !live("categories.assign") ? NOT_TESTED : A.busy ? "Assigning…" : `Assign ${n0(c?.items.length)}`, bold: true, disabled: A.busy || !live("categories.assign"), onClick: () => A.applyAssign(c.items, c.key) }]} />
+        buttons={[{ text: "Cancel", disabled: A.busy, onClick: () => { if (!A.busy) A.setConfirm(null); } }, { text: !mayWrite("categories.assign") ? NOT_TESTED : A.busy ? "Assigning…" : `Assign ${n0(c?.items.length)}`, bold: true, disabled: A.busy || !mayWrite("categories.assign"), onClick: gate("categories.assign", () => A.applyAssign(c.items, c.key)) }]} />
     </>
   );
 }
@@ -156,8 +156,8 @@ function SortBody({ R }) {
 
       {/* A019: one product, at once, still undoable */}
       <Sheet open={!!moveFor} onClose={() => setMoveFor(null)} title="Move To" detent="large">
-        {moveFor && <Group><Row title={moveFor.name} /></Group>}
-        <ChoiceList options={SORT_OPTIONS} value={null} onChange={(v) => { const p = moveFor; setMoveFor(null); if (p && live("categories.sort")) R.assignOne(p, v); }} />
+        {moveFor && <Group><Row title={moveFor.name} sub={mayWrite("categories.sort") ? undefined : NOT_TESTED} /></Group>}
+        <ChoiceList options={mayWrite("categories.sort") ? SORT_OPTIONS : SORT_OPTIONS.map((o) => ({ ...o, disabled: true }))} value={null} onChange={(v) => { if (!mayWrite("categories.sort")) return; const p = moveFor; setMoveFor(null); if (p) R.assignOne(p, v); }} />
       </Sheet>
 
       {/* A020: before and after, mandatory before any batch */}
@@ -169,7 +169,7 @@ function SortBody({ R }) {
           Product type is unchanged: auto-refill and display checks follow product type, so they are unaffected. Only the category label changes. Reversible with Undo.<br /><br />
           {R.selectedList.slice(0, 6).map((p) => p.name).join(" · ")}{k > 6 ? ` · +${k - 6} more` : ""}
         </> : ""}
-        buttons={[{ text: "Cancel", disabled: R.busy, onClick: () => { if (!R.busy) R.setConfirmOpen(false); } }, { text: !live("categories.sort") ? NOT_TESTED : R.busy ? "Assigning…" : `Assign ${k}`, bold: true, disabled: R.busy || k === 0 || !live("categories.sort"), onClick: () => R.applyAssign(R.selectedList, sub) }]} />
+        buttons={[{ text: "Cancel", disabled: R.busy, onClick: () => { if (!R.busy) R.setConfirmOpen(false); } }, { text: !mayWrite("categories.sort") ? NOT_TESTED : R.busy ? "Assigning…" : `Assign ${k}`, bold: true, disabled: R.busy || k === 0 || !mayWrite("categories.sort"), onClick: gate("categories.sort", () => R.applyAssign(R.selectedList, sub)) }]} />
     </>
   );
 }
