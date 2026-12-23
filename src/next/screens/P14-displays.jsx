@@ -73,6 +73,7 @@ export function DisplayWall() {
     <>
       <Page title="Display Registration" context={context} trail={trail} stick={56}
         under={<Search value={E.qInput} onChange={E.setQInput} placeholder="Search a shoe or barcode" data-testid="wall-search" />}>
+        <p className="nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px", margin: 0 }}>What is standing on the wall, and what is not.</p>
         {E.note && <Note tone={E.note.tone} onClose={() => E.setNote(null)}>{E.note.text}</Note>}
         {!E.canRequest && E.ready && <p className="nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px", margin: 0 }}>
           {E.requestable ? `Not on the wall: switch to ${E.division.label} on that device to request for this wall.` : `Display requests are not switched on for ${E.division.label}.`}
@@ -111,7 +112,8 @@ export function DisplayWall() {
 function MissingRow({ E, c }) {
   const busy = !!E.busy, none = E.noneAnywhere(c);
   const meta = c.zeroStock ? "none in the warehouse · no display record here" : none ? "none in any warehouse — nothing to send" : `${c.hubUnits} in the warehouse · no display record here`;
-  // A designer-shoes line can be registered but not requested (the old button's own test, line 777).
+  // COPY of the old button's disabled test (DisplayRegistrationView.jsx line 384, inside its JSX, so lift.mjs cannot move it):
+  // every term is an engine value or an exported function (productIsFootwear). Asked of S145L-LIFT in gaps/P14.md.
   const noRequest = busy || !E.canRequest || none || !!c.zeroStock || (!!c.product && !productIsFootwear(c.product));
   return (
     <div className="nx-item nx-order" data-wall-row={c.productId} style={{ "--nx-ph": "60px" }}>
@@ -200,6 +202,8 @@ function SizeSheet({ E }) {
     const pid = a.slice(4);
     const g = E.onRecord.find((x) => x.productId === pid) || E.duplicates.find((x) => x.productId === pid);
     if (g) {
+      // COPY of the argument the old picker passes (DisplayRegistrationView.jsx lines 245-246, inside its JSX); the calls
+      // themselves are the engine's own onWall and confirmAndPrint. Asked of S145L-LIFT in gaps/P14.md.
       const cand = { productId: g.productId, productName: g.productName, product: g.product, sizes: [] };
       s = { pid, product: g.product, title: "Which size is actually on the wall?", note: `The record says ${g.rows.map(sz).join(", ")}. Picking replaces it. No stock moves.`,
         label: "Register", pick: (x) => E.onWall(cand, x, g.rows[0]), alt: g.product ? (x) => E.confirmAndPrint(cand, x, g.rows[0]) : null };
