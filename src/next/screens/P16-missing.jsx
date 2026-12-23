@@ -9,7 +9,7 @@
 // The few lines of old DRAWING that carry a guard (which tap goes through) are written as they are in the old file,
 // with the file and line beside them.
 import React from "react";
-import { Button, Cover, Group, IconButton, Menu, Page, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
+import { Button, Cover, Group, IconButton, Page, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
 import { useNav } from "../nav";
 import { Photos, ProductPic } from "./shared";
 import { useMissing } from "../hosts/P16-missing.jsx";
@@ -19,6 +19,9 @@ import { KINDS, NO_PICK, PAGE } from "../../components/stock/MissingProductsScre
 import { useMissingRowEngine } from "../../components/stock/MissingRow.engine.jsx";
 import { sectionName } from "../../utils/networkRegistry";
 import { formatSize } from "../../utils/sizeLabel";
+// The Hidden view's entrance, as today: the unlabelled press-and-hold spot (HiddenProducts.jsx HoldSpot, C080). It draws
+// nothing, so a customer over the counter sees no "Hidden" button; a 600 ms hold opens it, a scroll cancels it.
+import { HoldSpot } from "../../components/stock/HiddenProducts";
 
 const ROW_H = 132;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -115,11 +118,12 @@ export function Missing() {
   if (!B) return <Loading />;
   const { divisions, network, section, view } = B;
   const toList = () => B.setView("list");
+  // the empty strip above the large title: hold a finger there for Hidden
+  const hold = <div data-hold style={{ display: "flex", minHeight: 30 }}><HoldSpot onTrigger={() => B.setView("hidden")} /></div>;
   const trail = (
     <>
       <IconButton icon="reload" label="Refresh the list" data-act="refresh" onClick={() => B.act.current.refresh()} />
       <IconButton icon="clock" label="History" data-act="history" onClick={() => B.setView(view === "history" ? "list" : "history")} />
-      <Menu label="More" items={[{ text: `Hidden (${B.hiddenCount})`, icon: "box", onClick: () => B.setView("hidden") }]} />
     </>
   );
   const under = divisions.length ? (
@@ -151,7 +155,7 @@ export function Missing() {
     </div>
   );
   return (
-    <Page title="Missing Products" trail={trail} under={under} stick={1}>
+    <Page title="Missing Products" trail={trail} under={under} stick={1} context={hold}>
       {anyWrites && divisions.length > 0 && <div className="nx-note nx-t-fn"><Warn text={`${NOT_TESTED}. Solve, Hide and the division mark are switched off until their same-writes test and review pass.`} /></div>}
       {body}
       {view === "list" && section != null && B.sliced.complete[B.active] && B.shown.length > B.limit && (
@@ -161,7 +165,7 @@ export function Missing() {
         <Group><Row title="Not Listed" count={B.notListed.length || "0"} chevron data-act="not-listed" onClick={() => B.setView("notlisted")} /></Group>
       )}
       <Cover open={view === "hidden"} onClose={toList} title={`Hidden (${B.hiddenCount})`}>{view === "hidden" && <HiddenProducts B={B} />}</Cover>
-      <Cover open={view === "history"} onClose={toList} title="History">{view === "history" && <AutoSolveHistory />}</Cover>
+      <Cover open={view === "history"} onClose={toList} title="History">{view === "history" && <AutoSolveHistory canUndo />}</Cover>
       <Cover open={view === "notlisted"} onClose={toList} title={`Not Listed${section != null ? ` · ${sectionName(network, section)}` : ""}${B.notListed ? ` (${B.notListed.length})` : ""}`}>
         {view === "notlisted" && <NotListed B={B} />}
       </Cover>
