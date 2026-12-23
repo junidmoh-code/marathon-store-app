@@ -123,8 +123,9 @@ function MissingRow({ E, c }) {
         <span className="nx-t-fn nx-l2">{meta}</span>
         <span className="nx-order__f nx-live" style={caps}>
           {/* Its rule (DisplayRegistrationView.jsx line 384, in the old JSX) cannot be lifted, so the request is raised in today's app. */}
-          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" disabled={held} onClick={() => leave("stock.displays")}>Not on the wall: Open in the Current App</button>
+          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" disabled={held} aria-label="Not on the wall: Open in the Current App" onClick={() => leave("stock.displays")}>Not on the wall</button>
           <button type="button" className="nx-cap" data-act="on-wall" disabled={busy} onClick={() => E.setActing(c.productId)}>On the wall</button>
+          <span className="nx-t-fn nx-l3" data-testid="leaves" style={{ flexBasis: "100%", textAlign: "right", whiteSpace: "normal" }}>Not on the wall opens in the Current App.</span>
         </span>
       </span>
     </div>
@@ -156,10 +157,11 @@ function RecordRow({ E, g, off }) {
           <button type="button" className="nx-cap nx-cap--grey" data-act="history" aria-expanded={hist} onClick={() => setHist((v) => !v)}>{hist ? "Hide History" : "History"}</button>
           <Untested job="close" />
           {/* Its picker's argument (DisplayRegistrationView.jsx lines 245-246, in the old JSX) cannot be lifted: today's app does it. */}
-          <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" disabled={held} onClick={() => leave("stock.displays")}>Different size: Open in the Current App</button>
+          <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" disabled={held} aria-label="Different size: Open in the Current App" onClick={() => leave("stock.displays")}>Different size</button>
           {g.rows.map((r) => <button key={r.rowId} type="button" className="nx-cap nx-cap--grey" data-act="close-row" disabled={off || !mayWrite("close")} onClick={() => { if (!mayWrite("close")) return; E.closeRow(r, "returned"); }}>
             {g.rows.length > 1 ? `Not there — size ${sz(r)}${shops.size > 1 ? ` (${labelFor(r.store)})` : ""}` : "Not on the wall any more"}
           </button>)}
+          <span className="nx-t-fn nx-l3" data-testid="leaves" style={{ flexBasis: "100%", textAlign: "right", whiteSpace: "normal" }}>Different size opens in the Current App.</span>
         </span>
         {hist && <span className="nx-live" data-testid="row-history" style={{ display: "grid", gap: 4, padding: "6px 0 4px" }}>
           {lines.length ? lines.map((l, i) => <span key={i} className={`nx-t-fn ${l.what === "closed" ? "nx-l3" : "nx-l2"}`}>
