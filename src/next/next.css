@@ -101,6 +101,8 @@ button.nx-row:active:not(:disabled), .nx-row[data-press]:active { background: va
 .nx-item::after { content: ""; position: absolute; right: 0; bottom: 0; left: calc(var(--m-side) + var(--nx-ph, 56px) + 12px); height: 1px; background: var(--m-sep); }
 .nx-item__tap { position: absolute !important; inset: 0; opacity: 1 !important; } .nx-item__tap:active { background: rgba(255,255,255,.05) !important; }
 .nx-item > :not(.nx-item__tap) { position: relative; } .nx-item > :not(.nx-item__tap):not(button) { pointer-events: none; } .nx-item > .nx-live { pointer-events: auto !important; }
+/* a button deeper inside the row answers itself, also when it is greyed: the tap never falls through to the row */
+.nx-item > :not(.nx-item__tap) :is(button, a, input, select, textarea, label, [role=button], [role=switch]) { pointer-events: auto; }
 
 /* ── Controls ── */
 .nx-seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); height: 32px; border-radius: 9px; background: var(--m-f1); margin: 6px 0; }

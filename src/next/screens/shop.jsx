@@ -29,6 +29,7 @@ import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, 
 import { useNav, useScreen } from "../nav";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
+import { mayPair } from "../till";
 import { writeSwitch } from "../writes";
 
 // What this screen can do that no same-writes test covers yet. Off on live data; the rest of order taking is tested
@@ -85,7 +86,7 @@ function Browse({ S }) {
           </div>}
         </>}>
         <div ref={top} />
-        <BtHandoffStatus />
+        {mayPair() && <BtHandoffStatus />}
         {S.cartClearedNote && <Note icon="info" onClose={() => S.setCartClearedNote(null)}>Shop changed to {labelFor(S.cartClearedNote.to, S.shopRegistry)}. The {plural(S.cartClearedNote.n, "item")} in the cart for {labelFor(S.cartClearedNote.from, S.shopRegistry)} were removed. Add them again if they are for {labelFor(S.cartClearedNote.to, S.shopRegistry)}.</Note>}
         <Placed S={S} />
         {/* its height is there before the number is, so the list never steps down */}
