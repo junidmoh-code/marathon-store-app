@@ -12,6 +12,11 @@ import {
 } from "./houseStyleStore";
 import ConcretePlates from "./ConcretePlates";
 import { STATUS, MODELS, DEFAULT_MODEL, DEFAULT_PROMPT, estimateUsd, money, subjectUrls } from "../../utils/concreteHouseStyle";
+/*@engine*/
+import {
+  makeUploadRefs, makeRunQueue, makeStyleAct,
+} from "./HouseStylePanel.engine.jsx";
+/*@engine end*/
 
 const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
 const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.8)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
@@ -42,23 +47,9 @@ export default function HouseStylePanel({ products = [] }) {
     );
   }
 
-  const upload = async (files) => {
-    const list = [...files].filter((f) => f.type.startsWith("image/") || /\.(heic|jpe?g|png|webp)$/i.test(f.name));
-    if (!list.length) return;
-    setBusy(true); setMsg(`Uploading ${list.length}…`);
-    const r = await addRefs(list, (n) => setMsg(`Uploaded ${n}/${list.length}…`));
-    setBusy(false);
-    const bad = r.filter((x) => !x.ok);
-    setMsg(bad.length ? bad.map((b) => b.message).join(" · ") : `${r.length} reference photo${r.length === 1 ? "" : "s"} added.`);
-  };
-  const runQueue = async (pids) => {
-    setBusy(true);
-    const r = await queueGeneration(pids, { ...cfg, model: model ?? cfg?.model ?? DEFAULT_MODEL });
-    setBusy(false); setConfirm(null);
-    setMsg(r.ok ? `${r.count} queued — the Mac mini generates them (about a minute each).` : r.message);
-    if (r.ok) setSel(new Set());
-  };
-  const act = async (fn, ...a) => { setBusy(true); const r = await fn(...a); setBusy(false); if (!r.ok) setMsg(r.message); };
+  const upload = /*@lifted makeUploadRefs (HouseStylePanel.engine.jsx)*/makeUploadRefs({ setBusy, setMsg })/*@back*/;
+  const runQueue = /*@lifted makeRunQueue (HouseStylePanel.engine.jsx)*/makeRunQueue({ setBusy, cfg, model, setConfirm, setMsg, setSel })/*@back*/;
+  const act = /*@lifted makeStyleAct (HouseStylePanel.engine.jsx)*/makeStyleAct({ setBusy, setMsg })/*@back*/;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "0 14px 14px" }}>

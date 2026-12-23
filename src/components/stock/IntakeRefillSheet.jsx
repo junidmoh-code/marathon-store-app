@@ -33,7 +33,7 @@ import { serverNowMs } from "../../utils/serverTime";
 import { divisionNeverKeeps } from "./concreteDivision";
 /*@engine*/
 import {
-  HUB_NAME, SHOPS, HUBS, sizesDone, needsBatch, INTAKE_ROOT, noticeWaiting, useIntakeEngine,
+  HUB_NAME, SHOPS, HUBS, sizesDone, needsBatch, noticeWaiting, useIntakeEngine, makeAckNotice,
 } from "./IntakeRefillSheet.engine.jsx";
 export {
   INTAKE_ROOT, RESTOCKS_ROOT, noticeWaiting, needsHubChoice, sheetSteps, newestFirst, newestRestocks, putBackKey, putBackNotices, visibleSteps,
@@ -68,9 +68,7 @@ export default function IntakeRefillSheet() {/*@lifted useIntakeEngine (IntakeRe
     </button>
   ) : null;
   if (noticeWaiting(rec)) {
-    const ackNotice = async () => {
-      try { await update(ref(database, `${INTAKE_ROOT}/${pid}`), { noticeAck: { at: serverNowMs(), by: uid || null } }); } catch { /* shown again until it saves */ }
-    };
+    const ackNotice = /*@lifted makeAckNotice (IntakeRefillSheet.engine.jsx)*/makeAckNotice({ pid, uid })/*@back*/;
     return shell(
       <div data-intake-notice style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
         <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{rec.name}</div>
