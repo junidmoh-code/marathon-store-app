@@ -3,8 +3,8 @@
 // wrote, to approve (renames the product), edit first, or reject. The owner's only, as in AI Studio today.
 // Every read and write is the engine's (engine/names.jsx, run by hosts/P19-catalogue.jsx). "Generate
 // Suggestions" starts a paid AI run, exactly as today's button does.
-import React from "react";
-import { NAME_HIGH_CONFIDENCE } from "../../engine/core";
+import React, { useEffect } from "react";
+import { NAME_HIGH_CONFIDENCE, usePersistedTab } from "../../engine/core";
 import { useRoot } from "../engine";
 import { Group, Page, Row, SkeletonRows, State } from "../kit";
 import { Field, NumberField } from "../parts";
@@ -17,6 +17,11 @@ const why = (k) => (tested(k) ? undefined : NOT_TESTED);
 
 export function NameCleanup() {
   const app = useRoot(), N = useNameReview();
+  // Today, opening Name Cleanup in AI Studio remembers it on this phone (usePersistedTab("aistudio") → tabState:aistudio
+  // = "names"), so today's AI Studio opens on it next time. The same helper, the same value; the owner only, as today.
+  const [, rememberTool] = usePersistedTab("aistudio", "photos");
+  const owner = !!app?.isSuperAdmin;
+  useEffect(() => { if (owner) rememberTool("names"); }, [owner]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (app && !app.isSuperAdmin) return <Page title="Name Clean-up"><State icon="sparkle" title="For the Owner Only" text="Name suggestions are approved by the owner, in AI Studio." /></Page>;
   if (!N) return <Page title="Name Clean-up"><SkeletonRows n={5} photo={56} /></Page>;
   return <Names N={N} app={app} />;
