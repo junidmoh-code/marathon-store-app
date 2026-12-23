@@ -7,7 +7,7 @@ export default {
   screens: {
     "stock.health": screen(file, "Health"),
     "stock.health.detail": screen(file, "HealthDetail"),
-    "stock.decisions": screen(file, "Decisions"),
+    "stock.decisions": screen(() => import("../screens/P15-health-decisions.jsx"), "Decisions"),
     "stock.attention": screen(() => import("../screens/P15-health-attention.jsx"), "Attention"),
   },
   more: {
@@ -15,7 +15,7 @@ export default {
     "stock.decisions": { title: "Decisions", job: "Products the engine has no target for.", card: "health", role: "health" },
   },
   hosts: [
-    { for: /^stock\.(health|decisions)/, Host: screen(() => import("../hosts/P15-health.jsx"), "HealthHost") },
+    { for: /^stock\.health/, Host: screen(() => import("../hosts/P15-health.jsx"), "HealthHost") },
     { for: /^stock\.attention$/, Host: screen(() => import("../hosts/P15-health.jsx"), "AttentionHost") },
   ],
   // Attention's Refresh (today a word button): two arrows round, on the 24 grid like icons.jsx.

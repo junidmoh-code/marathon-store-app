@@ -1,7 +1,7 @@
-// P15-health: Inventory Health, its checks, the Decision Queue's door, and Attention (src/next/packages/P15-health.js).
-// The only write either app makes on these screens is filing a product into Marketing or Display (Attention).
-// Every other action on Health (Fix to 0, Recounted, the Decision Queue) is done in the current app, so the new
-// screens are compared on what they READ (quiet jobs): never more than today.
+// P15-health: Inventory Health, its checks, the Decision Queue and Attention (src/next/packages/P15-health.js).
+// Writes compared with today: Attention lists; Fix to 0 and Recounted (HealthView, copied word for word); every
+// Decision Queue action (NoTargetQueue, copied word for word). Opening screens is compared on reads (quiet jobs).
+
 const stock = async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); };
 const attention = async (p) => { await stock(p); await p.tap("[data-to='stock.attention']"); };
 const health = async (p) => { await stock(p); await p.tap("[data-to='stock.health']"); };
@@ -14,8 +14,41 @@ const base = { as: "super", size: "iphone" };
 // only where the scan recorded rejections).
 const plantNegative = (p) => p.evaluate(() => { const all = window.__qa.get("products") || {}; const id = Object.keys(all).sort().find((k) => all[k]?.productType === "clothing" && (all[k].sizes || []).includes("M")); window.__qa.set(`stock/hub2/${id}/M`, { qty: -2 }); });
 const plantRecount = (p) => p.evaluate(() => { window.__qa.set("stock_exceptions/latest/recountNeeded/items/0/rejections", 3); window.__qa.set("stock_exceptions/latest/recountNeeded/items/0/source", "hub2"); });
+// The Decision Queue (NoTargetQueue.jsx, copied word for word): one made-up clothing product received at Central
+// only, so it is a NEW PRODUCT card first in the queue in both apps.
+const plantNew = (p) => p.evaluate(() => {
+  window.__qa.set("products/qa-dq-new", { id: "qa-dq-new", name: "QA Decision Tee", brand: "QA", productType: "clothing", category: "Clothing", subcategory: "T-Shirts", categoryKey: "qa-none", sizes: ["S", "M", "L"] });
+  for (const [s, q] of [["S", 2], ["M", 5], ["L", 4]]) window.__qa.set(`stock/central/qa-dq-new/${s}`, { qty: q });
+});
+const oldQueue = async (p) => { await plantNew(p); await p.say("Decision Queue"); await p.sees("QA Decision Tee"); await p.say("Introduce"); };
+const newQueue = async (p) => { await plantNew(p); await health(p); await p.tap("[data-to='stock.decisions']"); await p.sees("QA Decision Tee"); await p.tap("[data-card='central|qa-dq-new'] [data-act=open]"); };
+const card = "[data-card='central|qa-dq-new']";
 
 export const jobs = [
+  { ...base, role: "health", name: "decisions: a new product, targets only",
+    old: async (p) => { await oldQueue(p); await p.say("Targets only"); },
+    new: async (p) => { await newQueue(p); await p.tap(`${card} [data-act=targets-only]`); } },
+  { ...base, role: "health", name: "decisions: a new product, save targets and distribute",
+    old: async (p) => { await oldQueue(p); await p.say("Save targets & distribute"); },
+    new: async (p) => { await newQueue(p); await p.tap(`${card} [data-act=distribute]`); } },
+  { ...base, role: "health", name: "decisions: a new product, one size up and Hub 2 left out, then distribute",
+    old: async (p) => { await oldQueue(p); await p.say("+", { n: 1 }); await p.say("✓ Hub 2"); await p.say("Save targets & distribute"); },
+    new: async (p) => { await newQueue(p); await p.tap(`${card} [aria-label='More M']`); await p.tap(`${card} [data-act=loc-hub2]`); await p.tap(`${card} [data-act=distribute]`); } },
+  { ...base, role: "health", name: "decisions: exclude",
+    old: async (p) => { await oldQueue(p); await p.say("Exclude"); },
+    new: async (p) => { await newQueue(p); await p.tap(`${card} [data-act=exclude]`); } },
+  { ...base, role: "health", name: "decisions: remind in 30 days",
+    old: async (p) => { await oldQueue(p); await p.say("Later…"); await p.say("Remind in 30 days"); },
+    new: async (p) => { await newQueue(p); await p.tap(`${card} [data-act=later]`); await p.tap(`${card} [data-act=later-30]`); } },
+  { ...base, role: "health", name: "decisions: ignore until stock moves",
+    old: async (p) => { await oldQueue(p); await p.say("Later…"); await p.say("Ignore until stock moves"); },
+    new: async (p) => { await newQueue(p); await p.tap(`${card} [data-act=later]`); await p.tap(`${card} [data-act=later-0]`); } },
+  { ...base, role: "health", name: "decisions: transfer from Central to the default place",
+    old: async (p) => { await oldQueue(p); await p.say("Transfer", { n: 0 }); await p.say("Transfer", { n: 1 }); },
+    new: async (p) => { await newQueue(p); await p.tap(`${card} [data-act=transfer]`); await p.tap(`${card} [data-act=do-transfer]`); } },
+  { ...base, role: "health", name: "self-check (decisions): 60 days is caught against 30", expect: "different",
+    old: async (p) => { await oldQueue(p); await p.say("Later…"); await p.say("Remind in 30 days"); },
+    new: async (p) => { await newQueue(p); await p.tap(`${card} [data-act=later]`); await p.tap(`${card} [data-act=later-60]`); } },
   { ...base, role: "attention", name: "attention: file the first low product into Marketing",
     old: async (p) => { await oldAdd(p); await p.say("Marketing"); },
     new: async (p) => { await attention(p); await newAdd(p); await p.tap(".nx-mi", 0); } },

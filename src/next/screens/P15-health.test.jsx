@@ -19,6 +19,7 @@ vi.mock("./P15-health-copied.jsx", () => ({
   retryRowsOf: () => [{ dest: "hub2", pid: "p1", sizeKey: "M", retryCount: 2, source: "central" }], retryCountOf: () => 1, decodeSizeKey: (k) => k,
 }));
 vi.mock("../engine", () => ({ useRoot: () => S.root }));
+vi.mock("./P15-health-decisions-copied.jsx", () => ({ useDecisionQueue: () => S.queue, locLabel: (l) => ({ hub2: "Hub 2", central: "Central" }[l] || l), allLocsFor: () => ["hub2", "central"], defaultDestFor: () => "hub2" }));
 vi.mock("../nav", () => ({
   useNav: () => ({ tab: "stock", stacks: { stock: [] }, scrollers: new Map(), push: (k, p) => S.pushed.push([k, p]), pop() {} }),
   useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }),
@@ -28,7 +29,8 @@ vi.mock("../registry", async (orig) => { const m = await orig(); return { ...m, 
 vi.mock("../../components/stock/AttentionView.engine.jsx", () => ({ PAGE: 48, useAddToListEngine: ({ productId, lists }) => {
   const holding = new Set(lists.filter((l) => l.productIds.includes(productId)).map((l) => l.id)); return { holding, inAny: holding.size > 0, busy: false, error: null, toggle: (id) => S.pushed.push(["toggle", id, productId]) }; } }));
 
-const { Health, HealthDetail, Decisions, CHECKS, WRITES_ON } = await import("./P15-health.jsx");
+const { Health, HealthDetail, CHECKS, WRITES_ON } = await import("./P15-health.jsx");
+const { Decisions } = await import("./P15-health-decisions.jsx");
 const { Attention } = await import("./P15-health-attention.jsx");
 const pkg = (await import("../packages/P15-health.js")).default;
 const { SCREENS } = await import("../registry");
@@ -58,23 +60,23 @@ async function draw(el) { let r; await act(async () => { r = create(el, mock());
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", { innerWidth: 390, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }) });
-  S.pushed = []; S.old = []; S.fixed = []; S.health = health(); S.root = root(); S.attention = null;
+  S.pushed = []; S.old = []; S.fixed = []; S.health = health(); S.root = root(); S.attention = null; S.queue = null;
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("the copies of HealthView.jsx (guarded) are word for word", () => {
+describe("the copies of HealthView.jsx and NoTargetQueue.jsx (guarded) are word for word", () => {
   const src = (f) => fs.readFileSync(path.resolve(__dirname, f), "utf8").split("\n");
-  const old = src("../../components/stock/HealthView.jsx");
-  for (const f of ["../hosts/P15-health.jsx", "./P15-health-copied.jsx"]) {
+  for (const [f, from] of [["../hosts/P15-health.jsx", "HealthView"], ["./P15-health-copied.jsx", "HealthView"], ["./P15-health-decisions-copied.jsx", "NoTargetQueue"]]) {
+    const old = src(`../../components/stock/${from}.jsx`);
     it(f, () => {
       const lines = src(f); let blocks = 0;
       lines.forEach((l, i) => {
-        const m = /COPIED from src\/components\/stock\/HealthView\.jsx lines (\d+)-(\d+), word for word/.exec(l); if (!m) return;
+        const m = new RegExp(`COPIED from src/components/stock/${from}\\.jsx lines (\\d+)-(\\d+), word for word`).exec(l); if (!m) return;
         const end = lines.findIndex((x, j) => j > i && /── end of the copy/.test(x));
         expect(lines.slice(i + 1, end), `${f} lines ${m[1]}-${m[2]}`).toEqual(old.slice(Number(m[1]) - 1, Number(m[2]))); blocks += 1;
       });
       expect(blocks).toBeGreaterThan(0);
-      if (f.includes("copied")) { const i = lines.findIndex((l) => /line 921, the value/.test(l)); expect(old[920]).toContain(`value={${lines[i + 1]}}`); }
+      if (f === "./P15-health-copied.jsx") { const i = lines.findIndex((l) => /line 921, the value/.test(l)); expect(old[920]).toContain(`value={${lines[i + 1]}}`); }
     });
   }
 });
@@ -83,7 +85,7 @@ describe("package", () => {
   it("draws its four screens, adds the two new keys with the health card, and reads through two hosts", () => {
     expect(Object.keys(pkg.screens).sort()).toEqual(["stock.attention", "stock.decisions", "stock.health", "stock.health.detail"]);
     expect(pkg.more["stock.health.detail"].card).toBe("health"); expect(pkg.more["stock.decisions"].card).toBe("health");
-    expect(pkg.hosts[0].for.test("stock.health.detail")).toBe(true); expect(pkg.hosts[0].for.test("stock.decisions")).toBe(true); expect(pkg.hosts[0].for.test("stock.attention")).toBe(false);
+    expect(pkg.hosts[0].for.test("stock.health.detail")).toBe(true); expect(pkg.hosts[0].for.test("stock.decisions")).toBe(false); expect(pkg.hosts[0].for.test("stock.attention")).toBe(false);
     expect(pkg.hosts[1].for.test("stock.attention")).toBe(true);
   });
   it("every button that writes is off until tested and reviewed", () => { expect(Object.values(WRITES_ON).every((v) => v === false)).toBe(true); });
@@ -127,9 +129,27 @@ describe("one check", () => {
 });
 
 describe("Decisions", () => {
-  it("says how many wait and opens the queue in the current app", async () => {
-    const r = await draw(<Decisions />); expect(text(r)).toContain("17 Products Waiting");
-    await act(async () => { hb(r, "data-act", "old-decisions").props.onClick(); }); expect(S.old).toEqual(["stock.decisions"]);
+  const card = { key: "central|p0", loc: "central", pid: "p0", isNew: true, name: "Shoe Zero", sizes: [{ size: "M", qty: 4 }], units: 4, network: [{ loc: "central", units: 4 }] };
+  const queue = (over = {}) => ({ loading: false, cards: [card], newCount: 1, migratableCount: 0, isAdmin: true, canTransfer: true, openKey: "central|p0", action: { "central|p0": "wizard" },
+    edits: {}, destPick: {}, busyKey: null, doneMsg: null, dests: ["hub2"], byId: new Map(), canSee: () => true, setOpenKey() {}, setAction() {}, setEdits() {}, setLocsOn() {}, setDestPick() {},
+    locEnabled: () => true, targetOf: () => 2, distributionOf: () => ({ perLoc: [{ loc: "hub2", lines: [{ size: "M", qty: 2 }] }], remaining: { M: 2 } }),
+    saveTargets: (c, o) => S.fixed.push(["save", o.distribute]), excludeHere: () => S.fixed.push(["exclude"]), postpone() {}, transfer() {}, ...over });
+  it("draws the copied queue's cards; every button that writes is off with Not tested yet", async () => {
+    S.queue = queue(); const r = await draw(<Decisions />); const t = text(r);
+    expect(t).toContain("Shoe Zero"); expect(t).toContain("New Products at Central (1)"); expect(t).toContain("Stays at Central: M×2"); expect(t).toContain("Not tested yet");
+    for (const a of ["exclude", "targets-only", "distribute"]) expect(hb(r, "data-act", a).props.disabled, a).toBe(true);
+  });
+  it("on a test build the buttons run the copied writers", async () => {
+    vi.stubGlobal("window", { innerWidth: 390, __qa: {}, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }) });
+    S.queue = queue(); const r = await draw(<Decisions />);
+    await act(async () => { hb(r, "data-act", "distribute").props.onClick(); }); expect(S.fixed).toEqual([["save", true]]);
+  });
+  it("Set Targets and Exclude are locked for a person who is not an admin, as today", async () => {
+    S.queue = queue({ isAdmin: false }); const r = await draw(<Decisions />); expect(hb(r, "data-act", "wizard").props.disabled).toBe(true); expect(text(r)).toContain("(Admin Only)");
+  });
+  it("says when the queue is clear, and loads quietly", async () => {
+    S.queue = queue({ cards: [] }); expect(text(await draw(<Decisions />))).toContain("Queue Clear");
+    S.queue = queue({ loading: true }); expect(text(await draw(<Decisions />))).toContain("Loading");
   });
 });
 

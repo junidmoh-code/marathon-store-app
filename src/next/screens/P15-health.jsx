@@ -13,8 +13,7 @@ import React from "react";
 import { REFUSAL_WRITEOFF_REJECTS, recentCount } from "../../components/stock/refusalWriteoffsCore";
 import { useRoot } from "../engine";
 import { fmtTs, groupByProduct, locLabel, useHealth } from "../hosts/P15-health.jsx";
-import { Button, Group, Menu, Icon, NavRow, Page, Row, SkeletonRows, State, Warn } from "../kit";
-import { useNav } from "../nav";
+import { Group, Menu, Icon, NavRow, Page, Row, SkeletonRows, State, Warn } from "../kit";
 import { SCREENS, openOldApp } from "../registry";
 import { ProductPic, useGrow } from "./shared";
 import { autoRefillRoute, decodeSizeKey, retryCountOf, retryRowsOf, useAutoRefillRows, useNegativeFix, useRecount } from "./P15-health-copied.jsx";
@@ -22,7 +21,7 @@ import { autoRefillRoute, decodeSizeKey, retryCountOf, retryRowsOf, useAutoRefil
 // BUTTONS THAT WRITE (Junid, 22:55): off, with "Not tested yet" beside them, until their same-writes test AND their
 // review have passed. Then the lead switches the one that passed to true. On a test build (made-up data, the fakes
 // put window.__qa there) they are on, so writes.mjs can compare them with today's.
-export const WRITES_ON = { negativeFix: false, recount: false, attentionLists: false };
+export const WRITES_ON = { negativeFix: false, recount: false, attentionLists: false, decisions: false };
 export const writeOn = (k) => WRITES_ON[k] || (typeof window !== "undefined" && !!window.__qa);
 export const NotTested = () => <span className="nx-t-fn nx-l3" data-not-tested="">Not tested yet</span>;
 
@@ -338,20 +337,3 @@ export function HealthDetail({ check }) {
   );
 }
 
-// ════ stock.decisions ════ (P15-health-decisions.jsx when it is built; this is the door until then)
-export function Decisions() {
-  const H = useHealth(), nav = useNav();
-  const n = H ? H.count("noTarget") : 0;
-  return (
-    <Page title="Decision Queue">
-      {!H ? <SkeletonRows n={2} photo={30} /> : (
-        <div className="nx-state" data-testid="decisions" style={{ minHeight: "50vh" }}>
-          <div className="nx-t-t3">{n ? `${plural(n, "Product")} Waiting` : "Queue Clear"}</div>
-          <div className="nx-t-sub nx-l2" style={{ maxWidth: 300 }}>Genuinely new supplier products, numeric-size quantities, assortment leftovers. For now it opens in the current app, on Inventory Health: tap Decision Queue.</div>
-          <Button data-act="old-decisions" onClick={() => openOldApp("stock.decisions")} style={{ width: "100%", maxWidth: 358 }}>Open in the Current App</Button>
-          <Button kind="plain" onClick={() => nav.pop()} style={{ marginTop: 0 }}>Back</Button>
-        </div>
-      )}
-    </Page>
-  );
-}
