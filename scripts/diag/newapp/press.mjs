@@ -138,6 +138,8 @@ async function check(s, fresh, seenShapes, tell) {
         const t = await K(() => { window.__k.take(); return window.__k.now(); }); await act(); await wait(500); n++;
         const m = await K((may) => window.__k.moved({ last: true, words: true, inner: 4, may }), may); all("shift", m, `${name}: `);
         if (!m.length) all("shift", await K((t, may) => window.__k.shifts(t, may), t, may), `${name}: `);
+        // what is open now has to be right as well
+        await find(); if (on("wide")) all("wide", await K((w) => window.__k.wide(w), WIDTH), `after ${name}: `); if (on("trapped")) all("trapped", await K(() => window.__k.trapped()), `after ${name}: `); if (on("cut")) all("cut", await K(() => window.__k.cut()), `after ${name}: `);
       };
       // an order arrives: a copy of one that is waiting, placed now
       if (await K(() => { const o = window.__qa?.get("orders"); return !!o && !!document.querySelector(".nx-tabbar"); }) && s.as) {
@@ -206,7 +208,7 @@ if (!flags.includes("--self")) {
       const calm = () => p.waitForFunction(() => !document.querySelector(".nx-tabpane[data-on] .nx-skel") && !(window.__pending > 0) && document.querySelector(".nx-app"), { timeout: 6000 }).catch(() => {});
       await calm(); await wait(250); await equip(p); p.landed = s.go ? await p.evaluate(() => 0) : 0; try { if (s.go) await s.go(p); await calm(); await wait(200); } catch (e) { await p.done(); throw new Error(`could not open the screen: ${e.message}`); } return p;
     };
-    const mine = new Map(); const t = Date.now(); let did = {}; const tell = (f) => { if (f.ok) { allowed++; return; } const k = `${f.check} | ${f.el} | ${f.what.replace(/\d+ ms after.*/, "")}`; if (!mine.has(k)) mine.set(k, f); };
+    const mine = new Map(); const t = Date.now(); let did = {}; const tell = (f) => { if (f.ok) { allowed++; return; } const k = `${f.check} | ${f.el} | ${f.what.replace(/\d+ ms after.*/, "").replace(/^after [^:]*: /, "")}`; if (!mine.has(k)) mine.set(k, f); };
     try { did = await check(s, fresh, shapes, tell); } catch (e) { tell({ check: "stopped", el: s.file, what: e.message.split("\n")[0] }); }
     console.log(`\n${mine.size ? "FAIL" : "ok  "} ${s.name}  ${size}  ${Object.entries(did).map(([k, v]) => `${k} ${v}`).join(", ")}  ${Math.round((Date.now() - t) / 1000)} s`);
     for (const f of mine.values()) { console.log(`   ${f.check.padEnd(8)} ${f.el}\n            ${f.what}`); const k = `${f.check}  ${f.el}`; if (!found.has(k)) found.set(k, new Set()); found.get(k).add(s.name); }

@@ -48,8 +48,9 @@ export function inPage() {
     return spot();
   };
 
+  const HIDDEN = ".nx-screen[inert],.nx-tabpane[inert]";                    // screens under the top one. The screen behind an open sheet is watched too.
   // ── boxes: take them, watch them, say which moved ──
-  const boxes = () => { const m = new Map(); for (const el of document.body.querySelectorAll("*")) { if (el instanceof SVGElement && el.tagName !== "svg") continue; const r = el.getBoundingClientRect(); if (r.width < 0.5 || r.height < 0.5 || !inside(r)) continue; if (el.closest("[inert]") || getComputedStyle(el).visibility === "hidden" || always(el)) continue; m.set(el, [r.x, r.y, r.width, r.height, clean(el.textContent)]); } return m; };
+  const boxes = () => { const m = new Map(); for (const el of document.body.querySelectorAll("*")) { if (el instanceof SVGElement && el.tagName !== "svg") continue; const r = el.getBoundingClientRect(); if (r.width < 0.5 || r.height < 0.5 || !inside(r)) continue; if (el.closest(HIDDEN) || getComputedStyle(el).visibility === "hidden" || always(el)) continue; m.set(el, [r.x, r.y, r.width, r.height, clean(el.textContent)]); } return m; };
   let base = null, worst = null, watching = 0;
   const see = () => { for (const [el, b] of base) { if (!el.isConnected) continue; const r = el.getBoundingClientRect(); if (!r.width && !r.height) continue; const d = [r.x - b[0], r.y - b[1], r.width - b[2], r.height - b[3]]; const size = Math.max(...d.map(Math.abs)); if (size > 0.5 && size > (worst.get(el)?.size || 0)) worst.set(el, { size, d, was: b, now: [r.x, r.y, r.width, r.height] }); } };
   K.take = () => { base = boxes(); worst = new Map(); return base.size; };
@@ -79,7 +80,7 @@ export function inPage() {
   const shifts = []; const take = (list) => { for (const e of list) shifts.push({ at: e.startTime, value: e.value, sources: (e.sources || []).map((s) => ({ n: s.node, a: s.previousRect, b: s.currentRect })) }); };
   let po = null; try { po = new PerformanceObserver((l) => take(l.getEntries())); po.observe({ type: "layout-shift", buffered: true }); } catch { /* not this browser */ }
   K.now = () => performance.now();
-  K.shifts = (since, may) => { if (po) take(po.takeRecords()); const out = []; for (const s of shifts) { if (s.at < since) continue; for (const { n, a, b } of s.sources) { const el = n?.nodeType === 1 ? n : n?.parentElement; if (!el || !el.isConnected || el.closest("[inert]") || (may && el.closest(may))) continue; const d = [b.x - a.x, b.y - a.y, b.width - a.width, b.height - a.height]; if (Math.max(Math.abs(d[0]), Math.abs(d[1])) < 1) continue; out.push({ el: K.name(el), what: `browser saw it jump ${round(d[0])} across, ${round(d[1])} down, ${Math.round(s.at)} ms after the page opened`, px: round(Math.max(...d.map(Math.abs))) }); } } return out.slice(0, 5); };
+  K.shifts = (since, may) => { if (po) take(po.takeRecords()); const out = []; for (const s of shifts) { if (s.at < since) continue; for (const { n, a, b } of s.sources) { const el = n?.nodeType === 1 ? n : n?.parentElement; if (!el || !el.isConnected || el.closest(HIDDEN) || (may && el.closest(may))) continue; const d = [b.x - a.x, b.y - a.y, b.width - a.width, b.height - a.height]; if (Math.max(Math.abs(d[0]), Math.abs(d[1])) < 1) continue; out.push({ el: K.name(el), what: `browser saw it jump ${round(d[0])} across, ${round(d[1])} down, ${Math.round(s.at)} ms after the page opened`, px: round(Math.max(...d.map(Math.abs))) }); } } return out.slice(0, 5); };
 
   // ── things that are wrong while nothing is pressed ──
   const scrollsX = (el) => { for (let n = el.parentElement; n; n = n.parentElement) if (/auto|scroll/.test(getComputedStyle(n).overflowX) && !/nx-scroll|nx-sheet__b/.test(n.className)) return true; return false; };
