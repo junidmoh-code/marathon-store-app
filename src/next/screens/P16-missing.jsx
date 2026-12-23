@@ -11,6 +11,7 @@
 import React from "react";
 import { Button, Cover, Group, IconButton, Page, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
 import { useNav } from "../nav";
+import { openOldApp } from "../registry";
 import { Photos, ProductPic } from "./shared";
 import { useMissing } from "../hosts/P16-missing.jsx";
 import { AutoSolveHistory, HiddenProducts, NotListed } from "./P16-missing-more.jsx";
@@ -25,6 +26,9 @@ import { HoldSpot } from "../../components/stock/HiddenProducts";
 
 const ROW_H = 132;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+// While a card's writes are off (the one switch), it offers today's app instead, so Missing Products stays usable.
+const cardOn = () => ["pick", "solve", "hide"].every((k) => mayWrite(k));
+const openCurrent = () => openOldApp("stock.missing");
 // The words on the Not Listed buttons (NotListed.jsx ACTION_LABEL).
 const ACTION_LABEL = { unhide: "Unhide", unmark: "Unmark", policy: "Engine Policy" };
 const ACTION_JOB = { unhide: "unhide", unmark: "unmark", policy: null };
@@ -47,17 +51,23 @@ function useCard(B, d) {
   const onHide = B.canAct && row.restock ? B.onHide : null, onUndo = d.undo ? B.onCardUndo : null;
   // The old drawing's four tap handlers sit inline in its JSX, where the lifter cannot reach them. They are kept
   // here in the very same characters, under the same names (armed, disarm, ready, busy, onPick, onSolve, onHide,
-  // onUndo, undoBusy, row, d); P16-missing.test.js finds each one unchanged in MissingRow.jsx.
+  // onUndo, undoBusy, row, d); hosts/P16-missing-engine.copy.test.js finds each one unchanged in MissingRow.jsx, at
+  // its line. Each is behind the one switch with its own key (pick, solve, hide, and the Undo's own key), on the
+  // button and inside the handler; while off, the card offers "Open in the Current App".
   const { armed, disarm, ready } = E, onPick = B.onPick, onSolve = B.onSolve, undoBusy = d.undoBusy;
   const old = {
-    hide: () => { if (armed) disarm(); if (!busy) onHide(row); },             // MissingRow.jsx 195
-    pick: (d) => () => { if (armed) disarm(); if (!busy) onPick?.(row, d.id); }, // MissingRow.jsx 221 (d: the shop chip)
-    solve: () => { if (armed) disarm(); if (ready) onSolve?.(row); },          // MissingRow.jsx 229
-    undo: () => { if (!undoBusy) onUndo(row); },                                // MissingRow.jsx 245
+    // copy of src/components/stock/MissingRow.jsx line 195 (the Hide button's onClick)
+    hide: () => { if (armed) disarm(); if (!busy) onHide(row); },
+    // copy of src/components/stock/MissingRow.jsx line 221 (a shop chip's onClick; d is that chip)
+    pick: (d) => () => { if (armed) disarm(); if (!busy) onPick?.(row, d.id); },
+    // copy of src/components/stock/MissingRow.jsx line 229 (the Solve button's onClick)
+    solve: () => { if (armed) disarm(); if (ready) onSolve?.(row); },
+    // copy of src/components/stock/MissingRow.jsx line 245 (the card Undo's onClick)
+    undo: () => { if (!undoBusy) onUndo(row); },
   };
   return {
     E, row, product, busy, selected, divisionLabel, onHide, onUndo,
-    pick: (x) => old.pick(x)(),
+    pick: (x) => { if (!mayWrite("pick")) return; old.pick(x)(); },
     solve: () => { if (!mayWrite("solve")) return; old.solve(); },
     hide: () => { if (!mayWrite("hide")) return; old.hide(); },
     undo: () => { if (!mayWrite(undoJob(d.label))) return; old.undo(); },
@@ -107,11 +117,14 @@ function Card({ B, d, nav }) {
           </>
         ) : d.state === "off" ? (
           <span className="nx-t-sub nx-l3" style={{ flex: 1 }}>Off the list</span>
+        ) : B.canAct && !cardOn() ? (
+          <button type="button" className="nx-cap nx-cap--grey" data-act="open-current-app" onClick={openCurrent}
+            aria-label={`Open in the Current App (${NOT_TESTED})`} style={{ flex: 1, minWidth: 0 }}>Open in the Current App</button>
         ) : B.canAct ? (
           <>
             {(chips || row.dests).map((x) => (x.off
               ? <button key={x.id} type="button" className="nx-cap nx-cap--grey" data-dest-off={x.id} disabled aria-label={`${x.name} (not offered now)`} style={{ flex: "1 1 0", minWidth: 0, padding: "0 8px", opacity: 0.35, overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</button>
-              : <button key={x.id} type="button" className={C.selected.includes(x.id) ? "nx-cap nx-cap--tint" : "nx-cap nx-cap--grey"} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} onClick={() => C.pick(x)}
+              : <button key={x.id} type="button" className={C.selected.includes(x.id) ? "nx-cap nx-cap--tint" : "nx-cap nx-cap--grey"} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} disabled={!mayWrite("pick")} onClick={() => C.pick(x)}
                 style={{ flex: "1 1 0", minWidth: 0, padding: "0 8px", overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</button>))}
             <button type="button" className={E.ready ? "nx-cap" : "nx-cap nx-cap--grey"} data-act="solve" aria-disabled={!E.ready} aria-busy={C.busy || undefined}
               disabled={!mayWrite("solve")} onClick={C.solve} style={{ opacity: E.ready || C.busy ? 1 : 0.5 }}>Solve</button>
@@ -204,7 +217,12 @@ function SolveBody({ B, d }) {
           <span className="nx-t-h" style={{ flex: 1 }} data-done-label>{d.undoBusy ? "Undoing…" : d.label}</span>
           {C.onUndo && <Button kind="tint" disabled={d.undoBusy || !mayWrite(undoJob(d.label))} onClick={C.undo} data-act="card-undo">Undo</Button>}
         </div>
-      ) : d.state === "off" ? <span className="nx-t-sub nx-l2">Off the list</span> : B.canAct ? (
+      ) : d.state === "off" ? <span className="nx-t-sub nx-l2">Off the list</span> : B.canAct && !cardOn() ? (
+        <>
+          <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>
+          <Button kind="tint" onClick={openCurrent} data-act="open-current-app">Open in the Current App</Button>
+        </>
+      ) : B.canAct ? (
         <>
           {!mayWrite("solve") && <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>}
           <Button busy={C.busy} disabled={!E.ready || !mayWrite("solve")} onClick={C.solve} data-act="solve">
@@ -225,7 +243,7 @@ function SolveBody({ B, d }) {
         <Group header="Send To">
           {row.dests.map((x) => (
             <Row key={x.id} title={x.name} sub={`${plural(x.units, unit)} · ${x.sizes.map((s) => formatSize(s)).join(", ")}`} check={C.selected.includes(x.id)}
-              onClick={() => C.pick(x)} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} />
+              disabled={!mayWrite("pick")} onClick={() => C.pick(x)} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} />
           ))}
         </Group>
       )}

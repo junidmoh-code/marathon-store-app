@@ -46,18 +46,42 @@ describe("P16-missing-engine.jsx is MissingProductsScreen.jsx word for word", ()
 });
 
 describe("the card's tap handlers are MissingRow.jsx's own, unchanged", () => {
-  const ROW = read("src/components/stock/MissingRow.jsx");
-  const CARD = read("src/next/screens/P16-missing.jsx");
-  const texts = [
-    "() => { if (armed) disarm(); if (!busy) onHide(row); }",
-    "{ if (armed) disarm(); if (!busy) onPick?.(row, d.id); }",
-    "() => { if (armed) disarm(); if (ready) onSolve?.(row); }",
-    "() => { if (!undoBusy) onUndo(row); }",
-  ];
-  for (const t of texts) {
-    it(t, () => {
-      expect(ROW).toContain(`onClick={${t.startsWith("{") ? `() => ${t}` : t}}`);
-      expect(CARD).toContain(t);
+  // MissingRow.jsx as it is today, whole (testSetup puts its lifted pieces back).
+  const ROW = read("src/components/stock/MissingRow.jsx").split("\n");
+  const CARD = read("src/next/screens/P16-missing.jsx").split("\n");
+  // The old handler is everything between `onClick={` and its matching `}` on that line.
+  const handlerAt = (line) => {
+    const s = line.indexOf("onClick={") + "onClick={".length;
+    let depth = 1, i = s;
+    while (depth && i < line.length) { if (line[i] === "{") depth += 1; else if (line[i] === "}") depth -= 1; i += 1; }
+    return line.slice(s, i - 1);
+  };
+  // The new copy is the text after `name: ` on the line under its comment; pick's copy is `(d) => <old handler>`.
+  const copyOf = (name, oldLine) => {
+    const at = CARD.findIndex((l) => l.trim() === `// copy of src/components/stock/MissingRow.jsx line ${oldLine}` || l.trim().startsWith(`// copy of src/components/stock/MissingRow.jsx line ${oldLine} `));
+    expect(at, `comment naming MissingRow.jsx line ${oldLine}`).toBeGreaterThan(-1);
+    const m = new RegExp(`^\\s+${name}: (.*),$`).exec(CARD[at + 1]);
+    expect(m, `${name} on the line under its comment`).toBeTruthy();
+    return m[1];
+  };
+  const cases = [["hide", 195, ""], ["pick", 221, "(d) => "], ["solve", 229, ""], ["undo", 245, ""]];
+  for (const [name, line, prefix] of cases) {
+    it(`${name}: MissingRow.jsx line ${line}, character for character, with its comment above`, () => {
+      const old = handlerAt(ROW[line - 1]);
+      expect(old.length).toBeGreaterThan(10);
+      expect(copyOf(name, line)).toBe(prefix + old);
+    });
+    it(`${name}: behind the one switch with its own key, in the handler and on the button`, () => {
+      const src = CARD.join("\n");
+      const key = name === "undo" ? "undoJob(d.label)" : `"${name}"`;
+      expect(src).toContain(`${name}: (${name === "pick" ? "x" : ""}) => { if (!mayWrite(${key})) return; old.${name}(`);
+      expect(src).toContain(name === "undo" ? "disabled={d.undoBusy || !mayWrite(undoJob(d.label))}" : `disabled={!mayWrite(${key})}`);
     });
   }
+  it("while off, each card offers the current app", () => {
+    const src = CARD.join("\n");
+    expect(src).toContain('const cardOn = () => ["pick", "solve", "hide"].every((k) => mayWrite(k));');
+    expect(src).toContain('const openCurrent = () => openOldApp("stock.missing");');
+    expect(src.match(/!cardOn\(\)/g).length).toBe(2);   // the list card and Send to Shops
+  });
 });
