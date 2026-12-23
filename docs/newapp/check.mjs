@@ -51,7 +51,7 @@ for (const [n, l] of inKit) { if (!inDoc.has(n)) { notes.push(`kit.jsx has ${n},
 for (const n of inDoc.keys()) if (!inKit.has(n)) notes.push(`${n} is in components.md, not in kit.jsx (yet)`);
 
 // 6. nothing private in these files
-for (const f of fs.readdirSync(root + here)) { const t = read(here + f); if (f !== "check.mjs" && /\/Users\/|\/home\/\w|[\w.]+@(?!anthropic\.com)[\w-]+\.\w+|\b0[678]\d{8}\b/.test(t)) bad.push(`${f} holds a home folder, an e-mail address or a phone number`); }
+for (const f of fs.readdirSync(root + here, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name)) { const t = read(here + f); if (f !== "check.mjs" && /\/Users\/|\/home\/\w|[\w.]+@(?!anthropic\.com)[\w-]+\.\w+|\b0[678]\d{8}\b/.test(t)) bad.push(`${f} holds a home folder, an e-mail address or a phone number`); }
 
 for (const n of names) console.log(`${n.padEnd(18)} ${String(packs[n].ids.length).padStart(3)} lines  ${packs[n].has.length + packs[n].adds.length + packs[n].drawn.length + packs[n].lead.length} screens`);
 console.log(`\n${all.length} ids in ${names.length - 1} packages and the slice, ${new Set(all).size} different, ${homes.length} in homes.tsv, ${homes.filter((h) => h.screen === "retired").length} of them retired`);
