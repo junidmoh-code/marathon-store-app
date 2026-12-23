@@ -16,7 +16,7 @@ export const jobs = [
       await p.say("Barcode unreadable — generate a shop barcode instead");
       const selects = await p.$$("select");                      // category, then "Receive into"
       await selects[selects.length - 1].select("central");
-      await p.type('input[aria-label="Quantity received, size Quantity"]', "1");
+      await p.type('input[aria-label="Quantity received"]', "1");
       await p.say("Save Product");
       await p.sees(NAME);
     },
@@ -71,7 +71,7 @@ export const jobs = [
       await p.type('input[placeholder="e.g. Nike Air Force 1 Triple White"]', NAME);
       await p.say("Barcode unreadable — generate a shop barcode instead");
       const selects = await p.$$("select"); await selects[selects.length - 1].select("central");
-      await p.type('input[aria-label="Quantity received, size Quantity"]', "1");
+      await p.type('input[aria-label="Quantity received"]', "1");
       await p.say("Save Product");
     },
     new: async (p) => {
