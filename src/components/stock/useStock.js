@@ -112,8 +112,8 @@ export function usePathState(path, enabled = true, narrowLive = null) {
       // NEVER THE WHOLE NODE (Missing Products / Missing Footwear, S147): a
       // cancelled query is asked again, small, for as long as the screen is
       // open. What was last known stays on screen meanwhile; if the second ask
-      // is cancelled too, the read is reported as failed, exactly as a refused
-      // whole-node read was, and it still comes back by itself.
+      // is cancelled too, the read is reported as failed (with those rows, never
+      // as an empty queue), and it still comes back by itself.
       if (narrowLive.onlyNarrow) {
         const names = Object.keys(narrowLive).filter((n) => n !== "merge" && n !== "onlyNarrow");
         const stops = {};
@@ -135,7 +135,10 @@ export function usePathState(path, enabled = true, narrowLive = null) {
             dead = true;
             failed[name] = (failed[name] || 0) + 1;
             console.warn(`Narrow read failed on /${path}; asking for it again:`, err);
-            if (failed[name] > 1) setState({ path, answer: { value: null, settled: true, error: true } });
+            if (failed[name] > 1) {
+              const known = names.every((n) => n in got) ? narrowLive.merge(got) : null;
+              setState({ path, answer: { value: known, settled: true, error: true } });
+            }
             timers[name] = setTimeout(() => { stops[name]?.(); open(name); }, NARROW_RETRY_MS[Math.min(failed[name], NARROW_RETRY_MS.length) - 1]);
           });
           stops[name] = stop;

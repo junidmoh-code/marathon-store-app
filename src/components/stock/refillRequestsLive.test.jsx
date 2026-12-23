@@ -164,7 +164,7 @@ describe("Missing Products / Missing Footwear: a cancelled query never becomes t
         for (let i = 0; i < 6; i += 1) {
           const dead = subs[key];
           act(() => { dead.errCb(new Error("permission_denied")); });
-          if (i === 0) expect(got).toEqual(["a", "b"]);
+          expect(got).toEqual(["a", "b"]);
           act(() => { vi.advanceTimersByTime(60_000); });
           expect(subs["refill_requests"]).toBeUndefined();
           expect(subs[key]).toBeTruthy();
