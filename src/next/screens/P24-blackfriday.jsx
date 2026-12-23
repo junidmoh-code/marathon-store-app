@@ -1,7 +1,7 @@
 // ─── P24 BLACK FRIDAY (products.bf): Junid's Black Friday card, in the new app (S145-REDESIGN) ──────────────
 // Everything it knows and does is the old card's own engine (BlackFridayScreen.engine.jsx, run by the P24 host):
 // the same lists, counts, taps, undo, queue and saved place. This file only draws it with the kit.
-// BUTTONS THAT WRITE are off, each with "Not tested yet", until its same-writes job and review pass (TESTED in
+// BUTTONS THAT WRITE are off, each with "Not tested yet", until its same-writes job and review pass (PASSED in
 // P24-blackfriday-parts.jsx). Reading, the tabs, Select and ticking, the photos and the Scheduling view work.
 import React from "react";
 import { createPortal } from "react-dom";
@@ -10,12 +10,16 @@ import { LongList } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBlackFriday } from "../hosts/P24-blackfriday.jsx";
-import { Act, NOT_TESTED, NotTestedNote, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { BfBoxTools } from "./P24-blackfriday-box.jsx";
+import { BfStageSheet } from "./P24-blackfriday-generate.jsx";
+import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
+import { BfFailedLine, BfMaxPerWindow } from "./P24-blackfriday-more.jsx";
 import { useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine, useBfPostNowEngine, useBfSchedulingEngine, isApprovedRow, rowsOf } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
 import { SENDING_STALE_MS, naTitle } from "../../components/blackFriday/BlackFridayScreen.jsx";
 import { totalText } from "../../components/blackFriday/stockTotal";
 import { receiveText } from "../../components/newArrivals/newArrivalsView";
-import { plainFailure, LOOK_LABEL } from "../../utils/genLook";
+import { LOOK_LABEL } from "../../utils/genLook";
 import { serverNowMs } from "../../utils/serverTime";
 
 // The old card's own small words (BlackFridayScreen.jsx).
@@ -24,7 +28,7 @@ const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number
 const dayLabel = (ms) => (ms ? new Date(ms).toLocaleDateString("en-ZA", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }) : "");
 const SOURCE_BADGE = { upload: "YOURS", web: "WEB" };
 // Every action that saves, posts or makes a photo, by the name it is switched on with.
-const WRITES = ["approve", "reject", "reset", "repost", "use", "generate", "replace", "findOnline", "approveBig", "bulk", "undo", "postNow", "schedule"];
+const WRITES = ["approve", "reject", "reset", "repost", "use", "generate", "replace", "findOnline", "approve-all", "bulk", "undo", "postNow", "schedule"];
 
 
 export default BlackFriday;
@@ -32,6 +36,7 @@ export function BlackFriday() {
   const E = useBlackFriday();
   const nav = useNav();
   useWindowIsPage(!!(E && E.d));
+  if (E && E.off) return <NotOpened title="Black Friday" screenKey="products.bf" />;
   if (!E || !E.d) {
     return (
       <Page title="Black Friday">
@@ -47,7 +52,8 @@ export function BlackFriday() {
         trail={<>
           {styles && <IconButton icon="sparkle" label="House Styles" onClick={styles} data-testid="house-styles-link" />}
           <IconButton icon="returns" label="Refresh" disabled={E.busy} onClick={E.refreshAll} data-testid="refresh" />
-          <button type="button" className="nx-ib" style={{ width: "auto", padding: "0 8px" }} aria-pressed={E.selectMode} data-testid="select-toggle" onClick={() => { E.setSelectMode(!E.selectMode); E.clearSel(); }}>{E.selectMode ? "Done" : "Select"}</button>
+          <button type="button" className="nx-ib" style={{ width: "auto", padding: "0 8px" }} aria-pressed={E.selectMode} data-testid="select-toggle" disabled={!tested("bf.select")} onClick={guard("bf.select", () => { E.setSelectMode(!E.selectMode); E.clearSel(); })}>{E.selectMode ? "Done" : "Select"}</button>
+          {!tested("bf.select") && <span className="nx-t-fn nx-l3" data-testid="select-not-tested">{NOT_TESTED}</span>}
         </>}
         under={<>
           {E.pull > 0 && <div className="nx-t-fn nx-l2" data-testid="pull" role="status" style={{ textAlign: "center" }}>{E.pull >= 1 ? "Release to refresh" : "Pull to refresh"}</div>}
@@ -62,22 +68,16 @@ export function BlackFriday() {
         {!E.tabDone && <div ref={E.moreRef} data-testid="more" className="nx-t-fn nx-l2" style={{ textAlign: "center", padding: "14px 0" }}>Loading more… ({rowsOf(d, tab).length} of {E.cn ? E.cn[tab] : "…"})</div>}
         {d.rejected.length > 0 && <Rejected E={E} />}
       </Page>
-      <input ref={E.fileRef} data-testid="replace-input" type="file" accept="image/*" hidden onChange={(e) => E.uploadPicked(e.target.files && e.target.files[0])} />
+      {tested("replace") && <input ref={E.fileRef} data-testid="replace-input" type="file" accept="image/*" hidden onChange={guard("replace", (e) => E.uploadPicked(e.target.files && e.target.files[0]))} />}
       <Quick E={E} />
       {E.viewer && E.viewerRow && <Viewer key={E.viewer.pid} E={E} />}
       <FindOnline E={E} />
+      <BfStageSheet req={E.lookSheet || null} />
       <Float E={E} />
     </>
   );
 }
 
-/** "Approve all 30+": the old card's own closure (BlackFridayScreen.jsx), word for word. */
-async function approveBig({ ensureAll, setNote, mainRef, d, run, api, sigOfRow, settle, findRow, undoOne, undoWith }) {
-  if (!tested("approveBig")) return;
-  if (!(await ensureAll("review"))) { setNote("Not every 30+ product could be loaded — nothing approved. Tap again."); return; }
-  const dd = mainRef.current || d;
-  run(() => api.approveBig(Object.fromEntries(dd.review.filter((x) => x.big).map((x) => [x.pid, sigOfRow(x)]))), { reload: true, undo: (x) => { if (!x || !x.pids || !x.pids.length) return null; settle(x.pids.map((pid) => ({ pid, row: findRow(pid) || { pid, name: pid, tab: "review", big: true }, label: "Approved ✓", undo: undoOne(x.undo, pid) }))); return { text: `Approved ${x.pids.length} with 30+`, reverse: undoWith(x.undo || {}) }; } });
-}
 
 /** What sits above the lists on each tab: the recovered ticks, Approved's posting controls, the empty and not-loaded words. */
 function TabTop({ E }) {
@@ -100,8 +100,8 @@ function TabTop({ E }) {
       {E.sched && <Scheduling E={E} />}
       {tab === "review" && (
         <Group>
-          <SwitchRow title={`Show under 13${E.t.underReview != null ? ` (${E.t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}`} on={E.showUnder} onChange={(v) => { E.setShowUnder(v); E.clearSel(); }} />
-          {tab === "review" && E.bigToReview > 0 && <Row title={`Approve all 30+ (${E.bigToReview})`} sub={tested("approveBig") ? null : NOT_TESTED} button disabled={!tested("approveBig") || E.busy} onClick={() => approveBig(E)} data-testid="approve-big" />}
+          <SwitchRow title={`Show under 13${E.t.underReview != null ? ` (${E.t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}`} on={E.showUnder} onChange={(v) => { E.setShowUnder(v); guard("bf.select", E.clearSel)(); }} />
+          <ApproveAll30 E={E} />
         </Group>
       )}
       {/* An empty tab is only ever called empty on the SERVER's word (S89). */}
@@ -144,7 +144,7 @@ export function BfRow({ r, gen: working, picked }) {
   const n = (r.gallery || []).length;
   return (
     <div role="listitem" className="nx-item nx-order" data-testid={`row-${r.pid}`} data-settled={done ? "1" : undefined} data-focus={sm && picked ? "" : undefined} style={{ "--nx-ph": "72px" }} {...(still ? {} : press)}>
-      {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={r.name} data-testid={`sel-${r.pid}`} onClick={() => { if (!wasLong()) E.on.toggle(r); }} />}
+      {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={tested("bf.select") ? r.name : `${r.name}, ${NOT_TESTED}`} data-testid={`sel-${r.pid}`} disabled={!tested("bf.select")} onClick={guard("bf.select", () => { if (!wasLong()) E.on.toggle(r); })} />}
       <button type="button" className="nx-ph" style={{ width: 72, height: 96, padding: 0 }} data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} disabled={!!still || sm} onClick={() => E.on.gallery(r)}>
         {r.shown && <img src={E.on.thumb ? E.on.thumb(r.shown) : r.shown} alt="" loading="lazy" decoding="async" draggable={false} onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }} />}
       </button>
@@ -157,7 +157,7 @@ export function BfRow({ r, gen: working, picked }) {
         {(badge || n > 1) && <span className="nx-t-fn nx-l2 nx-clip" data-testid={badge ? `badge-${r.pid}` : undefined}>{[badge, n > 1 ? `${n} photos` : null].filter(Boolean).join(" · ")}</span>}
         {gen && !still && <span className="nx-t-fn nx-yellow" data-testid={`gen-${r.pid}`}>{gen}</span>}
         {r.changedSinceApproval && <span className="nx-t-fn nx-yellow">Photo changed — approve again</span>}
-        {r.failed && r.tab !== "approved" && !gen && !r.generating && <span className="nx-t-fn nx-red nx-clip" data-testid={`failed-${r.pid}`}>{r.failed.aiRejected ? "AI photo rejected — app photo used" : `Failed: ${plainFailure(r.failed.reason)}`}</span>}
+        <BfFailedLine r={r} gen={gen} still={still} onRetry={E.on.retry} />
         {r.postedN > 0 ? <span className="nx-t-fn nx-green nx-clip" data-testid={`posted-${r.pid}`}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}{r.postedGroupsN ? ` · ${r.postedGroupsN} group${r.postedGroupsN === 1 ? "" : "s"}` : ""}</span>
           : r.posted ? <span className="nx-t-fn nx-green">Posted</span> : null}
         {Array.isArray(r.postedGroups) && r.postedGroups.length > 0 && r.postedN > 0 && <span className="nx-t-fn nx-l2 nx-clip" data-testid={`posted-groups-${r.pid}`}>{r.postedGroups.join(", ")}</span>}
@@ -182,6 +182,7 @@ export function BfRow({ r, gen: working, picked }) {
             {a.useCurrent && <Act act="use" kind={a.useCurrentPrimary ? "tint" : "grey"} disabled={busy} onClick={() => E.on.use(r, "current")} data-testid={`use-current-${r.pid}`}>Use current photo</Act>}
             {a.useAi && <Act act="use" disabled={busy} onClick={() => E.on.use(r, "generated")} data-testid={`use-ai-${r.pid}`}>Use AI photo</Act>}
             {(a.generate || a.regenerate) && <Act act="generate" kind={a.generate ? "tint" : "grey"} disabled={!!gen || r.generating} onClick={() => E.on.generate(r)} data-testid={`generate-${r.pid}`}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</Act>}
+            <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />
             {a.replace && <Act act="replace" disabled={!!gen} onClick={() => E.on.replace(r)} data-testid={`replace-${r.pid}`}>Replace photo</Act>}
             {a.findOnline && <Act act="findOnline" disabled={!!gen} onClick={() => E.on.findOnline(r)} data-testid={`find-${r.pid}`}>Find online</Act>}
             {WRITES.some((w) => !tested(w)) && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
@@ -203,7 +204,7 @@ function PostNow({ E }) {
       {P.when && P.mode === "post" ? <span data-testid="post-now-last">Last pressed {P.when}. Anything approved after that waits for the next press. </span> : null}
       {!ok && <span>{NOT_TESTED}.</span>}
     </>}>
-      <div style={{ padding: 12 }}><Button kind={P.mode === "post" ? "fill" : "tint"} data-testid="post-now" data-mode={P.mode} aria-pressed={P.armed} disabled={!ok || E.busy} onClick={ok ? P.tap : undefined}>{P.label}</Button></div>
+      <div style={{ padding: 12 }}><Button kind={P.mode === "post" ? "fill" : "tint"} data-testid="post-now" data-mode={P.mode} aria-pressed={P.armed} disabled={!ok || E.busy} onClick={guard("postNow", P.tap)}>{P.label}</Button></div>
     </Group>
   );
 }
@@ -219,14 +220,14 @@ function Scheduling({ E }) {
       {!brain ? <State icon="clock" title="The posting brain has not reported yet" /> : (
         <>
           <Group footer={brain.sameDay ? `Everything you approve is posted the same day, 08:00–20:00${brain.sameDay.pending ? ` · ${brain.sameDay.pending} to go, expected finish ${brain.sameDay.finishAt}` : " · nothing waiting"}.` : "Posts approved photos 08:00–20:00."}>
-            <SwitchRow title="Posting" sub={ok ? null : NOT_TESTED} on={S.on} disabled={!ok || E.busy} onChange={() => E.run(() => E.api.brainPause(S.on), { reload: true })} />
+            <SwitchRow title="Posting" sub={ok ? null : NOT_TESTED} on={S.on} disabled={!ok || E.busy} onChange={guard("schedule", () => E.run(() => E.api.brainPause(S.on), { reload: true }))} />
             <Row title="Today" value={`posted ${brain.posted ?? 0} · remaining ${brain.remaining ?? 0} · ${brain.todayPhotos ?? 0} photos`} />
           </Group>
           <Group header={`Posting times${brain.sameDay ? " · set by the same-day pace" : ""}`}>
             {!S.today || !S.today[1] || !S.today[1].length ? <Row title="No posting windows left today." data-testid="scheduling-no-times" /> : S.today[1].map((sl) => <Row key={`${S.today[0]}|${sl.i}`} title={sl.at} value={`${sl.size} photos${sl.status === "done" ? " ✓ sent" : ""}`} sub={!brain.sameDay && !ok ? NOT_TESTED : null} data-testid={`sched-slot-${S.today[0]}|${sl.i}`} />)}
           </Group>
           <Group header="Max per window" footer="5–30. The poster also lowers it by itself if a big album has trouble sending.">
-            <Row title={`${S.albumMax} photos per album`} sub={ok ? null : NOT_TESTED} data-testid="scheduling-max" />
+            <BfMaxPerWindow S={S} busy={E.busy} />
           </Group>
         </>
       )}
@@ -249,8 +250,8 @@ function Rejected({ E }) {
 function Quick({ E }) {
   const q = E.quick;
   const items = !q ? [] : [
-    q.tab !== "approved" && { text: `${q.generations ? "Regenerate" : "Generate"}${tested("generate") ? "" : ` (${NOT_TESTED})`}`, disabled: !tested("generate") || !!E.gens[q.pid] || q.generating, onClick: () => { E.setQuick(null); E.on.generate(q); } },
-    (q.tab === "review" || q.tab === "newArrivals") && !q.noPrice && { text: `Approve${tested("approve") ? "" : ` (${NOT_TESTED})`}`, disabled: !tested("approve") || E.busy || q.generating, onClick: () => { E.setQuick(null); E.on.approve(q); } },
+    q.tab !== "approved" && { text: `${q.generations ? "Regenerate" : "Generate"}${tested("generate") ? "" : ` (${NOT_TESTED})`}`, disabled: !tested("generate") || !!E.gens[q.pid] || q.generating, onClick: guard("generate", () => { E.setQuick(null); E.on.generate(q); }) },
+    (q.tab === "review" || q.tab === "newArrivals") && !q.noPrice && { text: `Approve${tested("approve") ? "" : ` (${NOT_TESTED})`}`, disabled: !tested("approve") || E.busy || q.generating, onClick: guard("approve", () => { E.setQuick(null); E.on.approve(q); }) },
   ].filter(Boolean);
   return <ActionSheet open={!!q} onClose={() => E.setQuick(null)} title={q?.name} items={items} />;
 }
@@ -300,10 +301,10 @@ function Viewer({ E }) {
           </div>
           <div style={{ display: "grid", gap: 8, padding: "0 16px 16px" }}>
             {E.note && <p className="nx-t-fn nx-yellow" style={{ margin: 0, textAlign: "center" }} data-testid="viewer-message">{E.note}</p>}
-            {showUse && <Button kind="grey" disabled={!tested("use") || busy} onClick={() => E.useFromViewer(r, g, use.kind)} data-testid="viewer-use">{use.label}{tested("use") ? "" : ` (${NOT_TESTED})`}</Button>}
+            {showUse && <Button kind="grey" disabled={!tested("use") || busy} onClick={guard("use", () => E.useFromViewer(r, g, use.kind))} data-testid="viewer-use">{use.label}{tested("use") ? "" : ` (${NOT_TESTED})`}</Button>}
             {r.noPrice && <p className="nx-t-fn nx-yellow" style={{ margin: 0, textAlign: "center" }}>No price, set price first</p>}
-            {canRegen && <Button kind="tint" disabled={!tested("generate") || busy || !!r.generating} onClick={() => E.regenerateInViewer(r)} data-testid="viewer-regenerate">{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}{tested("generate") ? "" : ` (${NOT_TESTED})`}</Button>}
-            {kind ? <Button disabled={!tested("approve") || busy || !!r.generating} onClick={() => E.approveInViewer(r, g, kind)} data-testid="viewer-approve">Approve{tested("approve") ? "" : ` (${NOT_TESTED})`}</Button>
+            {canRegen && <Button kind="tint" disabled={!tested("generate") || busy || !!r.generating} onClick={guard("generate", () => E.regenerateInViewer(r))} data-testid="viewer-regenerate">{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}{tested("generate") ? "" : ` (${NOT_TESTED})`}</Button>}
+            {kind ? <Button disabled={!tested("approve") || busy || !!r.generating} onClick={guard("approve", () => E.approveInViewer(r, g, kind))} data-testid="viewer-approve">Approve{tested("approve") ? "" : ` (${NOT_TESTED})`}</Button>
               : isApprovedRow(r) ? <p className="nx-t-sub nx-green" style={{ margin: 0, textAlign: "center", fontWeight: 600 }} data-testid="viewer-approved">Approved ✓</p> : null}
             <div style={{ display: "flex", gap: 8 }}>
               <Button kind="grey" disabled={E.viewerIx <= 0} onClick={() => E.stepViewer(-1)} data-testid="viewer-back-product">Previous</Button>
@@ -346,7 +347,7 @@ function FindOnline({ E }) {
       {result && result.candidates.length > 0 && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {result.candidates.map((c, k) => (
-            <button type="button" key={c.imageUrl} data-testid={`cand-${k}`} disabled={!ok || !!picking} onClick={ok ? () => E.pickOnline(f.r, c) : undefined} style={{ display: "grid", gap: 4, textAlign: "left", padding: 0 }}>
+            <button type="button" key={c.imageUrl} data-testid={`cand-${k}`} disabled={!ok || !!picking} onClick={guard("findOnline", () => E.pickOnline(f.r, c))} style={{ display: "grid", gap: 4, textAlign: "left", padding: 0 }}>
               <span className="nx-ph" style={{ width: "100%", aspectRatio: "1 / 1" }}><img src={c.thumb || c.imageUrl} alt={`From ${c.site}`} referrerPolicy="no-referrer" style={{ objectFit: "contain" }} /></span>
               <span className="nx-t-fn nx-clip" style={{ fontWeight: 600 }} data-testid={`cand-site-${k}`}>{c.site}</span>
               <span className="nx-t-fn nx-l2">{picking === c.imageUrl ? "Saving at full size…" : `${c.width}×${c.height}`}</span>
@@ -389,14 +390,14 @@ function SelectBar({ E }) {
       <div className="nx-t-sub" style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{ flex: 1, fontWeight: 600 }} data-testid="select-count">{E.progress || `${E.selected.size} selected`}{!E.progress && !E.selSaved && <span className="nx-t-fn nx-l2" data-testid="sel-saving"> · saving…</span>}</span>
         {!ok && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
-        <button type="button" className="nx-cap nx-cap--grey" onClick={E.clearSel} data-testid="bulk-clear">Clear</button>
+        <button type="button" className="nx-cap nx-cap--grey" disabled={!tested("bf.select")} onClick={guard("bf.select", E.clearSel)} data-testid="bulk-clear">Clear</button>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {tab === "approved"
           ? <Act act="bulk" disabled={busy} onClick={E.bulkRemove} data-testid="bulk-remove">Remove</Act>
           : <>
             {tab === "posted"
-              ? <Act act="bulk" kind="fill" disabled={busy} onClick={E.bulkRepost} data-testid="bulk-repost">Repost</Act>
+              ? <Act act="repost" kind="fill" disabled={busy} onClick={E.bulkRepost} data-testid="bulk-repost">Repost</Act>
               : <Act act="bulk" kind="fill" disabled={busy} onClick={E.bulkApprove} data-testid="bulk-approve">{E.selLabel ? "Approve all" : "Approve"}</Act>}
             <Act act="generate" kind="tint" disabled={busy || !E.picked.some((r) => !E.gens[r.pid] && !r.generating)} onClick={E.bulkGenerate} data-testid="bulk-generate">Generate</Act>
             <Act act="bulk" red disabled={busy} onClick={E.bulkReject} data-testid="bulk-reject">Reject</Act>

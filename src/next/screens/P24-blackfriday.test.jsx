@@ -10,7 +10,7 @@ vi.mock("../hosts/P24-blackfriday.jsx", () => ({ useBlackFriday: () => host.valu
 vi.mock("../parts", () => ({ LongList: ({ sections, Row, props, keyOf }) => sections.map((s) => <div key={s.key}><b>{s.label} ({s.count})</b>{s.items.map((x) => <Row key={keyOf(x)} {...props(x)} />)}</div>) }));
 import { BlackFriday, BfRow } from "./P24-blackfriday.jsx";
 import { NavProvider, ScreenCtx } from "../nav";
-import { TESTED } from "./P24-blackfriday-parts.jsx";
+import { tested } from "./P24-blackfriday-parts.jsx";
 
 const row = (pid, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty: 40, sizes: "M-XL", kind: "clothing", big: true, shown: `https://x/${pid}.jpg`, use: "current", tab: "review", generations: 0, ...over });
 const api = new Proxy({}, { get: (o, k) => (o[k] = o[k] || vi.fn(() => Promise.resolve({ ok: true }))) });
@@ -37,21 +37,28 @@ beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGloba
 afterEach(() => { vi.unstubAllGlobals(); host.value = null; });
 
 describe("products.bf", () => {
-  it("nothing is switched on before its same-writes test and review", () => { expect([...TESTED]).toEqual([]); });
+  it("nothing is switched on before its same-writes test and review", () => { for (const a of ["approve", "reject", "bulk", "undo"]) expect(tested(a)).toBe(false); });
 
   it("draws the totals, the four tabs with counts and the Not tested line", () => {
     host.value = fake();
     const r = draw(<BlackFriday />);
     expect(byId(r, "totals").children.join("")).toContain("To review 2");
+    expect(r.root.findAll((n) => n.type === "input" && n.props.type === "file")).toHaveLength(0);   // Replace photo is off: no picker drawn
     const t = text(r);
     for (const w of ["New", "To review", "Approved", "Posted", "Not tested yet", "Approve all 30+ (2)", "Rejected (1)", "Show under 13"]) expect(t).toContain(w);
   });
 
-  it("tabs and Select work; they are not writes", () => {
+  it("opening not tested yet: Not tested yet, and the way to today's card", () => {
+    host.value = { off: true };
+    const t = text(draw(<BlackFriday />));
+    expect(t).toContain("Not tested yet"); expect(t).toContain("Open in the Current App"); expect(t).not.toContain("To review");
+  });
+
+  it("the tabs work; Select is off until bf.select is tested (it saves the selection)", () => {
     const E = host.value = fake();
     const r = draw(<BlackFriday />);
-    act(() => { byId(r, "select-toggle").props.onClick(); });
-    expect(E.setSelectMode).toHaveBeenCalledWith(true); expect(E.clearSel).toHaveBeenCalled();
+    const sel = byId(r, "select-toggle"); expect(sel.props.disabled).toBe(true); expect(byId(r, "select-not-tested").children).toEqual(["Not tested yet"]); act(() => { sel.props.onClick(); });
+    expect(E.setSelectMode).not.toHaveBeenCalled(); expect(E.clearSel).not.toHaveBeenCalled();
     const seg = r.root.find((n) => n.props.label === "Black Friday lists" && typeof n.props.onChange === "function");
     act(() => { seg.props.onChange("posted"); });
     expect(E.goTab).toHaveBeenCalledWith("posted");
@@ -81,10 +88,10 @@ describe("products.bf", () => {
     expect(calls()).toBe(0);
   });
 
-  it("a row in Select mode ticks through the engine (no write)", () => {
+  it("a row in Select mode: the tick is off until bf.select is tested", () => {
     const E = host.value = fake({ selectMode: true });
     const r = draw(<BfRow r={row("a")} gen={null} picked={false} />);
     act(() => { byId(r, "sel-a").props.onClick(); });
-    expect(E.on.toggle).toHaveBeenCalledTimes(1); expect(calls()).toBe(0);
+    expect(E.on.toggle).not.toHaveBeenCalled(); expect(calls()).toBe(0);
   });
 });

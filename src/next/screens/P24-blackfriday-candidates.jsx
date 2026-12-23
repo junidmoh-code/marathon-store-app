@@ -2,7 +2,7 @@
 // Everything it knows and does is the old card's own engine (BfCandidatesScreen.engine.jsx, run by the P24 host): the
 // same tabs, cut-off, lists kept in place, prices, extend, Not for sale and undo. This file only draws it with the kit.
 // BUTTONS THAT WRITE (a sale price, extend, end, Not for sale, photos) are off with "Not tested yet" until each one's
-// same-writes job and review pass (TESTED in P24-blackfriday-parts.jsx). Reading, tabs, cut-off, Select and the
+// same-writes job and review pass (PASSED in P24-blackfriday-parts.jsx, the one switch src/next/writes.js). Reading, tabs, cut-off, Select and the
 // Removed list work.
 import React from "react";
 import { createPortal } from "react-dom";
@@ -11,7 +11,8 @@ import { DateField, PickerRow } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBfCandidates } from "../hosts/P24-blackfriday.jsx";
-import { Act, NOT_TESTED, NotTestedNote, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { CandBoxTools } from "./P24-blackfriday-more.jsx";
 import { price, TAB_LABEL, CUTOFFS, MAX_PICK, useBfCandidateRowEngine, useBfExtendEngine } from "../../components/bfCandidates/BfCandidatesScreen.engine.jsx";
 
 const WRITES = ["sale", "extend", "endSale", "notForSale", "undoRemove", "generate", "replace", "use"];
@@ -21,7 +22,8 @@ export default BfCandidates;
 export function BfCandidates() {
   const C = useBfCandidates();
   const nav = useNav();
-  useWindowIsPage(!!C);
+  useWindowIsPage(!!C && !C.off);
+  if (C && C.off) return <NotOpened title="BF Candidates" screenKey="products.bf.candidates" />;
   if (!C) return <Page title="BF Candidates"><SkeletonRows n={5} photo={76} /></Page>;
   const { view, tab, list, counts, rows, selecting, error, loading } = C;
   // "Store re-tag lists" is P01's screen (C285): the link shows only where that screen is in the app.
@@ -63,9 +65,9 @@ export function BfCandidates() {
         )}
         {view && view.more && <Group><Row title={`Show more (${(view.total || 0) - rows.length} more)`} button onClick={C.more} /></Group>}
         {view && view.meta && view.meta.builtAt && <p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}>List built {when(view.meta.builtAt, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}
-        <Group><Row title={`Removed (${counts.removed || 0})`} chevron onClick={C.openRemoved} /></Group>
+        <Group><Row title={`Removed (${counts.removed || 0})`} chevron onClick={C.openRemoved} data-testid="cand-removed" /></Group>
       </Page>
-      <input ref={C.fileRef} aria-label="Replace photo file" type="file" accept="image/*" hidden onChange={(e) => C.uploadPicked(e.target.files && e.target.files[0])} />
+      {tested("replace") && <input ref={C.fileRef} aria-label="Replace photo file" type="file" accept="image/*" hidden onChange={guard("replace", (e) => C.uploadPicked(e.target.files && e.target.files[0]))} />}
       <Confirm C={C} />
       {C.dialog && C.dialog.type === "extend" && <Extend key="extend" C={C} />}
       <Removed C={C} />
@@ -105,7 +107,7 @@ export function CandRow({ r, lr, C }) {
         ) : !C.selecting && (
           <>
             <div className="nx-live nx-order__f" style={{ flexWrap: "wrap", gap: 8, padding: "6px 0" }}>
-              <span className="nx-search__f" style={{ flex: "0 1 120px", margin: 0 }}><input aria-label={`Sale price for ${r.name}`} inputMode="decimal" value={R.text} disabled={busy || !tested("sale")} placeholder={r.sale ? "New price" : "Sale price"} onChange={(e) => R.setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && tested("sale")) R.put(); }} /></span>
+              <span className="nx-search__f" style={{ flex: "0 1 120px", margin: 0 }}><input aria-label={`Sale price for ${r.name}`} inputMode="decimal" value={R.text} disabled={busy || !tested("sale")} placeholder={r.sale ? "New price" : "Sale price"} onChange={(e) => R.setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") guard("sale", R.put)(); }} /></span>
               <Act act="sale" kind={r.sale ? "tint" : "fill"} disabled={busy || !R.typed.price} onClick={R.put}>{r.sale ? "Edit price" : "Put on sale"}</Act>
               {r.sale && <Act act="extend" disabled={busy} onClick={() => C.setDialog({ type: "extend", pids: [r.pid], n: 1 })}>Extend</Act>}
               {r.sale && <Act act="endSale" red disabled={busy} onClick={() => C.doEnd([r.pid])}>Remove from sale</Act>}
@@ -122,6 +124,7 @@ export function CandRow({ r, lr, C }) {
                 <>
                   {R.chosen && r.ownPhoto && <Act act="use" onClick={() => C.useCurrent(r)}>Use current photo</Act>}
                   <Act act="generate" kind="tint" onClick={() => C.generate(r)}>{R.chosen ? "Regenerate" : "Generate"}</Act>
+                  <CandBoxTools r={r} C={C} />
                   <Act act="replace" onClick={() => C.replace(r)}>Replace photo</Act>
                   {R.chosen && <span className="nx-t-fn nx-l2">{r.posted ? "Already posted; this photo goes with the next post" : "Posting with the photo shown"}</span>}
                 </>
@@ -162,7 +165,7 @@ function Confirm({ C }) {
   return (
     <Sheet open={!!d} onClose={() => C.setDialog(null)} title="Not Lower Than the Stock Price" detent="content"
       footer={d && <>
-        <Button kind="red" disabled={!tested("sale") || !!C.working} onClick={() => C.saveSale(d.pids, d.price, d.need.map((n) => n.pid), d.after)}>{C.working || `Save at ${price(d.price)} anyway`}{tested("sale") ? "" : ` (${NOT_TESTED})`}</Button>
+        <Button kind="red" disabled={!tested("sale") || !!C.working} onClick={guard("sale", () => C.saveSale(d.pids, d.price, d.need.map((n) => n.pid), d.after))}>{C.working || `Save at ${price(d.price)} anyway`}{tested("sale") ? "" : ` (${NOT_TESTED})`}</Button>
         <Button kind="grey" onClick={() => C.setDialog(null)}>Go back</Button>
       </>}>
       {d && (
@@ -183,7 +186,7 @@ function Extend({ C }) {
   const X = useBfExtendEngine({ n: d.n, view: C.view, working: C.working, onClose: () => C.setDialog(null), onSave: (day) => C.doExtend(d.pids, day) });
   return (
     <Sheet open onClose={() => C.setDialog(null)} title={`Extend ${d.n === 1 ? "This Sale" : `All ${d.n} Sales`}`} detent="content"
-      footer={<Button disabled={!tested("extend") || !X.endDay || !!C.working} onClick={() => C.doExtend(d.pids, X.endDay)}>{C.working || "Extend"}{tested("extend") ? "" : ` (${NOT_TESTED})`}</Button>}>
+      footer={<Button disabled={!tested("extend") || !X.endDay || !!C.working} onClick={guard("extend", () => C.doExtend(d.pids, X.endDay))}>{C.working || "Extend"}{tested("extend") ? "" : ` (${NOT_TESTED})`}</Button>}>
       <Group footer="The sale ends at 23:59 that day."><DateField label="New end date" value={X.endDay} min={(C.view && C.view.today) || undefined} onChange={X.setEndDay} /></Group>
     </Sheet>
   );
@@ -208,7 +211,7 @@ function Float({ C }) {
   const scr = useScreen();
   const el = typeof document !== "undefined" ? document.getElementById("nx-float") : null;
   const stale = C.stale && C.loading && C.rows.length > 0, err = C.error && C.rows.length > 0;
-  if (!el || !scr.active || C.selecting || !(C.list.newCount > 0 || stale || err || C.toast)) return null;
+  if (!el || !scr.active || !(C.list.newCount > 0 || stale || err || C.toast)) return null;   // shown in Select mode too, as today
   return createPortal(
     <div className="nx-float" style={{ display: "grid", gap: 6 }}>
       {C.list.newCount > 0 && <Button kind="tint" onClick={C.list.showNew} data-testid="new-rows-bar">{C.list.newCount} new, tap to show</Button>}
