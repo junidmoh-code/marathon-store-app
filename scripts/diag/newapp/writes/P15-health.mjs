@@ -89,8 +89,18 @@ export const jobs = [
   { ...base, as: "warehouse", role: "health", name: "health (warehouse): recounted, ask again",
     old: async (p) => { await plantRecount(p); await p.say("Recount Needed"); await p.say("Recounted — ask again"); },
     new: async (p) => { await plantRecount(p); await health(p); await p.say("Recount Needed"); await p.tap("[data-act=recount]"); } },
-  // Self-check: the new app files into Display where the old one files into Marketing. Must be caught.
+  // Planted errors, one per key group; each must be caught. The new side presses the key, doing one thing differently.
+  // list-display: the new app files into Display where the old one files into Marketing.
   { ...base, role: "attention", name: "self-check: a different list is caught", expect: "different",
     old: async (p) => { await oldAdd(p); await p.say("Marketing"); },
     new: async (p) => { await attention(p); await newAdd(p); await p.tap(".nx-mi", 1); } },
+  // list-marketing: the same list, but the second product where the old one files the first.
+  { ...base, role: "attention", name: "self-check (list-marketing): another product into Marketing is caught", expect: "different",
+    old: async (p) => { await oldAdd(p); await p.say("Marketing"); },
+    new: async (p) => { await attention(p); await p.tap(".nx-prow .nx-live [aria-haspopup=menu]", 1); await p.tap(".nx-mi", 0); } },
+  // dq-ignore: "Ignore until stock moves" (until_change, with the stock fingerprint) where the old one snoozes 30 days.
+  // (dq-later has its own above: 60 days against 30.)
+  { ...base, role: "health", name: "self-check (dq-ignore): ignore until stock moves is caught against remind in 30 days", expect: "different",
+    old: async (p) => { await oldQueue(p); await p.say("Later…"); await p.say("Remind in 30 days"); },
+    new: async (p) => { await newQueue(p); await p.tap(`${card} [data-act=later]`); await p.tap(`${card} [data-act=later-0]`); } },
 ];

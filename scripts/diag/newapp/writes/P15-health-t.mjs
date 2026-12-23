@@ -63,6 +63,9 @@ const decisions = [
 const A = {
   pick: async (p, label, choice) => { await p.say(label, { in: ".atn-bar" }); await p.say(choice, { in: ".atn-bar" }); },
   add: (p) => p.tap(".atn-grid button[aria-expanded]", 0),
+  // Today's list menu closes on any scroll or resize (useAddToListEngine). Typing the search shrinks the grid and can
+  // scroll the page just as the menu opens, so the search lets go of the focus and the page settles first (both sides).
+  still: async (p) => { await p.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); }); await p.wait(600); },
 };
 const B = {
   pick: async (p, id, choice) => { await p.tap(`[data-pick=${id}]`); await p.say(choice, { in: "#nx-menus" }); },
@@ -71,8 +74,8 @@ const B = {
 };
 const attentions = [
   { ...base, role: "attention", name: "attention: take a product off the Display list",
-    old: async (p) => { await p.say("Overstock"); await p.wait(400); await p.type(".atn-search", "Poolside Slide"); await A.add(p); await p.say("Display"); },
-    new: async (p) => { await attention(p); await p.say("Overstock"); await p.wait(400); await p.type(".nx-search input", "Poolside Slide"); await B.add(p); await B.display(p); } },
+    old: async (p) => { await p.say("Overstock"); await p.wait(400); await p.type(".atn-search", "Poolside Slide"); await A.still(p); await A.add(p); await p.say("Display"); },
+    new: async (p) => { await attention(p); await p.say("Overstock"); await p.wait(400); await p.type(".nx-search input", "Poolside Slide"); await A.still(p); await B.add(p); await B.display(p); } },
   // The filters change which product is first; filing the first one proves both apps then show the same one.
   { ...base, role: "attention", name: "attention: Under 20, Clothing, by name, then the first into Marketing",
     old: async (p) => { await A.pick(p, "Qty", "Under 20"); await A.pick(p, "Category", "Clothing"); await A.pick(p, "Sort", "Name A–Z"); await A.add(p); await p.say("Marketing"); },
@@ -88,6 +91,6 @@ const attentions = [
 export const jobs = [...decisions, ...attentions, ...checks, ...doors,
   // Self-check: the old side takes the product off Display, the new side files it into Marketing. It must be caught.
   { ...base, role: "attention", name: "self-check: another list for the same product is caught", expect: "different",
-    old: async (p) => { await p.say("Overstock"); await p.wait(400); await p.type(".atn-search", "Poolside Slide"); await A.add(p); await p.say("Display"); },
-    new: async (p) => { await attention(p); await p.say("Overstock"); await p.wait(400); await p.type(".nx-search input", "Poolside Slide"); await B.add(p); await B.marketing(p); } },
+    old: async (p) => { await p.say("Overstock"); await p.wait(400); await p.type(".atn-search", "Poolside Slide"); await A.still(p); await A.add(p); await p.say("Display"); },
+    new: async (p) => { await attention(p); await p.say("Overstock"); await p.wait(400); await p.type(".nx-search input", "Poolside Slide"); await A.still(p); await B.add(p); await B.marketing(p); } },
 ];
