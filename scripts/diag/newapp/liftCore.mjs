@@ -215,6 +215,8 @@ export function plan(A, entries, { app = false, roots = [] } = {}) {
   for (const h of hooks) for (const n of h.given || []) {
     if (uses[n].some((u) => u.at >= h.range[0] && u.at < h.range[1])) refuse(`${h.hook}: "${n}" is used in the parameters, where it cannot be replaced.`);
     if (!uses[n].some((u) => u.at >= h.start && u.at < h.end)) refuse(`${h.hook}: "given" names "${n}", which this piece does not use itself.`);
+    const called = new Set(); walk(A.prog.node, (x) => { if (x.type === "CallExpression" && x.callee.type === "Identifier" && x.callee.name === n) called.add(x.callee.start); });
+    if (uses[n].some((u) => u.at >= h.start && u.at < h.end && !called.has(u.at))) refuse(`${h.hook}: "${n}" is not only called (${n}(...)) in this piece. "given" is for a fixed function: a value could be old by the time it is read.`);
     if (B[n].constantViolations.length) refuse(`"given" names "${n}", which is given a new value in this file.`);
   }
   const inHook = (at) => hooks.some((h) => at >= h.start && at < h.end);
@@ -229,6 +231,9 @@ export function plan(A, entries, { app = false, roots = [] } = {}) {
     // What runs at load and touches a moved piece goes with it, or the new app would get the piece without it.
     if (!app) for (const i of A.acts) if (!move.has(i) && local.some((n) => move.has(stmtOf[n]) && uses[n].some((u) => u.top === i))) q.push(i);
   } while (q.length);
+  // Replaced here, but still today's own in a function that moves along: that would only look switched off.
+  for (const h of hooks) for (const n of h.given || []) { const u = uses[n].find((x) => move.has(x.top)); if (u) refuse(`${h.hook}: "${n}" is also used by "${names(body[u.top])[0] || "a piece"}", which moves along and would keep today's own.`); }
+  for (const h of hooks) if (h.given) for (const n of ["_none", `today_${h.hook}`]) if (new RegExp(`\\b${n}\\b`).test(src)) refuse(`${h.hook}: the name "${n}" is already used in this file.`);
   for (const h of hooks) if (move.has(h.i)) refuse(`${h.component}: the logic of another piece needs ${h.component} itself, so it would be moved whole. Lift the inner one only, or choose an earlier "last".`);
   const moved = [...move].sort((a, b) => a - b); const from = (i) => (i ? body[i - 1].node.end : 0);   // each piece carries the comments above it
   for (const i of moved) if (body[i].isExportDefaultDeclaration()) refuse(`the logic needs "${names(body[i])[0] || "the default export"}", which is this file's default export and cannot move.`);
