@@ -10,9 +10,9 @@ export function screenForHash(hash, may = () => true) {
   if (isMissingProductsHash(hash)) return may("stock.missing") ? "stock.missing" : null;
   return Object.keys(SCREENS).find((k) => SCREENS[k].hash && (hash === SCREENS[k].hash || hash.startsWith(`${SCREENS[k].hash}/`)) && may(k)) || null;
 }
-/** tab: the old screen's remembered tab, when it had one. */
+/** tab: the old screen's remembered tab, when it had one. also: a second old tab that the same screen now holds. */
 export function screenForRole(role, tab) {
   if (!role) return null;
   const all = Object.keys(SCREENS).filter((k) => SCREENS[k].role === role);
-  return (tab && all.find((k) => SCREENS[k].tab === tab)) || all.find((k) => !SCREENS[k].tab) || all[0] || null;
+  return (tab && all.find((k) => SCREENS[k].tab === tab || SCREENS[k].also === tab)) || all.find((k) => !SCREENS[k].tab) || all[0] || null;
 }
