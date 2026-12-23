@@ -32,7 +32,7 @@
 // so nothing starts until auth says there is a user, and everything stops when
 // it says there is not.
 
-import { markMirrorFeedOk, markMirrorFeedFailed, markMirrorFeedProgress, autoRetryUpdate, resetMirrorFreshness, setMirrorSuspended } from "./resumeFreshness";
+import { markMirrorFeedOk, markMirrorFeedFailed, markMirrorFeedProgress, autoRetryUpdate, mayReopenSocket, noteSocketWorks, setFeedBesideSocket, resetMirrorFreshness, setMirrorSuspended } from "./resumeFreshness";
 import { openMirrorDb, isLostTransaction } from "./db";
 import { createRtdbAdapter } from "./rtdbAdapter";
 import { createConnectionTracker } from "./connection";
@@ -67,6 +67,10 @@ export const PASS_BACKOFF_MS = 5 * 60 * 1000;
 // A change-log read that TIMED OUT is tried again sooner than that, each time
 // a little later: nothing is wrong with the copy, only with the line (S89).
 export const FEED_RETRY_MS = [15 * 1000, 30 * 1000, 60 * 1000];
+// With the feed getting through beside it, a socket that has left a read
+// unanswered this long is taken for dead. (10 MB in front of a read is 80 s on
+// a 1 Mbps line. A phone that was away a minute reopens it on return anyway.)
+export const SOCKET_DEAD_AFTER_MS = 2 * 60 * 1000;
 const PHOTO_YIELD_MS = 1000;
 // The photo leg runs LAST and only once the data legs are complete: a picture
 // must never be downloading while a number is missing.
@@ -233,6 +237,8 @@ export async function startOfflineMirror({
     rewalkJitterMs: deviceJitterMs(SCOPED_REWALK_JITTER_MS),
     // An empty answer to a scoped read is believed only on a live connection.
     isOnline: () => connection.isConnected(),
+    startOffSocket: readBehindFlag,
+    onBesideSocket: setFeedBesideSocket,
     inUse: () => {
       try { return typeof document === "undefined" || document.visibilityState !== "hidden"; }
       catch { return true; }
@@ -361,7 +367,7 @@ export async function startOfflineMirror({
       // (a later store fenced): their readers hear of it either way.
       if (feed?.skipped && (feed.applied ?? 0) + (feed.deleted ?? 0) > 0) {
         bumpLegs(MIRROR_LEGS.filter((l) => l.feed === "changes").map((l) => l.name));
-        if (feed.paths?.length) confirmPending(feed.paths);
+        if (feed.paths?.length && !feed.offSocket) confirmPending(feed.paths);
       }
       if (feed && !feed.skipped && !failed) {
         // Screens whose rows the feed moved are woken, and this device's own
@@ -370,7 +376,10 @@ export async function startOfflineMirror({
         if ((feed.applied ?? 0) + (feed.deleted ?? 0) > 0) {
           bumpLegs(MIRROR_LEGS.filter((l) => l.feed === "changes").map((l) => l.name));
         }
-        if (feed.paths?.length) confirmPending(feed.paths);
+        // Not off the socket: this phone's own write may still be queued on it,
+        // and the row just read be the one from before it. The echo goes when
+        // the write's own record comes round, or by its three minutes.
+        if (feed.paths?.length && !feed.offSocket) confirmPending(feed.paths);
         // Two facts, not one. The feed ANSWERS (servingDecision: the copy is
         // being kept, do not fall back to whole-node live reads); and the copy
         // is CURRENT, which is true only at the end of the log.
@@ -460,6 +469,7 @@ export async function startOfflineMirror({
   // runs as soon as the pass in flight has finished.
   let passRunning = false;
   let feedTimeouts = 0; // in a row
+  const reopenSocket = () => { if (mayReopenSocket(now())) autoRetryUpdate(now(), { reopen: true }); };
   let passAgain = false;
   async function tick() {
     if (stopped) return;
@@ -490,17 +500,26 @@ export async function startOfflineMirror({
       const report = await runOnePass();
       const feedError = report.errors.find((e) => e.where === "feed");
       if (!feedError) feedTimeouts = 0;
+      // Is the socket slow, or dead? A slow one answers in the end; one that
+      // has left a read unanswered this long is reopened: for the screens
+      // reading live on it, and for a shop tablet's own orders, which the feed
+      // can only read there (whether or not this pass's feed failed on them).
+      const waitingSince = adapter.socketWaitingSince?.() ?? null;
+      if (waitingSince !== null) {
+        if (now() - waitingSince >= SOCKET_DEAD_AFTER_MS) reopenSocket();
+      } else if (!feedError && !report.feed?.offSocket) noteSocketWorks();
       if (report.feed && !report.feed.skipped && report.feed.caughtUp === false) {
         // READ ON AT ONCE. The cursor moved, so this always ends.
         signalled = true;
         ms = 0;
-      } else if (feedError && (feedError.reason === "OfflineTimeoutError" || isLostTransaction(feedError))) {
+      } else if (feedError && (feedError.reason === "OfflineTimeoutError" || feedError.reason === "FeedRestError" || isLostTransaction(feedError))) {
         ms = FEED_RETRY_MS[Math.min(feedTimeouts, FEED_RETRY_MS.length - 1)];
         feedTimeouts += 1;
         signalled = true;
-        // The log itself did not answer: the line is dead, not slow (a phone
-        // that slept). Reopen it now; the retry also asks for a pass.
-        if (/key page/.test(feedError.message ?? "")) autoRetryUpdate(now());
+        // The log itself did not answer, either way: the line is dead (a phone
+        // that slept). Reopen it now; the retry also asks for a pass. Not on
+        // every timeout after that (resumeFreshness.js SOCKET_REOPEN_EVERY_MS).
+        if (/key page/.test(feedError.message ?? "")) reopenSocket();
       } else {
         feedTimeouts = 0;
         if (report.errors.length) ms = PASS_BACKOFF_MS;
@@ -919,6 +938,7 @@ export async function startOfflineMirror({
         storage: await storageSnapshot({ now }).catch(() => null),
         cursorAt: msFromPushKey(await db.getMeta(FEED_CURSOR_META).catch(() => null)),
         caughtUpAt: state.caughtUpAt, behind: state.behind,
+        feedOffSocket: state.lastPass?.feed?.offSocket === true,
       });
       const written = await reportDeviceHealth({
         write: (path, value) => adapter.writePath(path, value),

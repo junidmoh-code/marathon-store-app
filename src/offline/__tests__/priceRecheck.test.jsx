@@ -66,6 +66,7 @@ import { useMirroredPath } from "../useMirroredPath";
 import { recheckMirroredRows } from "../rowRecheck";
 import { usePriceRecheck, runPriceRecheck, idsToRecheck, _resetPriceRecheckForTests } from "../../components/assistant/usePriceRecheck";
 import { retailPriceOf } from "../../utils/retailPrice";
+import { setFeedBesideSocket } from "../resumeFreshness";
 import { echoPriceWrite } from "../../components/admin/priceStore";
 import { _clearPendingForTests } from "../pendingWrites";
 
@@ -310,6 +311,20 @@ describe("runPriceRecheck", () => {
     // backed off for a minute, then asked again
     expect(idsToRecheck([UNPRICED_6080])).toEqual([]);
     expect(idsToRecheck([UNPRICED_6080], { now: Date.now() + 61_000 })).toEqual(["p6080"]);
+  });
+
+  it("asks the server nothing once the feed has gone ahead of the socket, even in a pass already begun", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const before = getCalls.length;
+    const res = await runPriceRecheck([UNPRICED_6080], {
+      serving: () => true,
+      openDb: async () => { setFeedBesideSocket(true); return {}; },
+      recheck: async ({ keys, read }) => { await read(`products/${keys[0]}`); return { checked: 1, patched: 0, keys: [] }; },
+    });
+    setFeedBesideSocket(false);
+    warn.mockRestore();
+    expect(res.error).toBe(true);
+    expect(getCalls.length).toBe(before);
   });
 
   it("caps a pass, and skips priced and legacy-priced products", () => {

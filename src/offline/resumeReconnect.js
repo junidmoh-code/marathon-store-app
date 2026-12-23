@@ -8,7 +8,7 @@
 // absence, bounce the socket once, then ask the mirror for a catch-up at once.
 import { goOffline, goOnline } from "firebase/database";
 import { database } from "../firebase";
-import { isMirrorSuspended, retryUpdate } from "./resumeFreshness";
+import { isMirrorSuspended, noteSocketReopened, retryUpdate } from "./resumeFreshness";
 
 export const AWAY_MIN_MS = 60 * 1000;       // shorter trips leave the socket alone (a bounce restarts any download in flight)
 export const BOUNCE_EVERY_MS = 10 * 1000;   // shared by the resume reconnect and sharedLiveRead's retry
@@ -32,6 +32,7 @@ export function bounceSocket(nowMs = Date.now(), io = { goOffline: () => goOffli
   try { if (suspended()) return false; } catch { /* unknown: bounce as usual */ }
   if (nowMs - lastBounceAt < BOUNCE_EVERY_MS) return false;
   lastBounceAt = nowMs;
+  noteSocketReopened(nowMs);
   try { io.goOffline(); io.goOnline(); } catch { /* nothing to bounce */ }
   return true;
 }
