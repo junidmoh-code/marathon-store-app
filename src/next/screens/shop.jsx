@@ -10,7 +10,6 @@ import { MAX_ALTERNATIVES_SHOWN } from "../../components/stock/alternativesCore"
 import { ProductActionSheet, useCanRetireProducts } from "../../components/stock/ProductActions.jsx";
 import { labelFor } from "../../components/stock/locations";
 import { AssistantEmptyNote } from "../../components/assistant/AssistantEmptyNote";
-import AssistantLabelFinder from "../../components/assistant/AssistantLabelFinder";
 import { emptySplit, isSplitActive } from "../../components/assistant/splitSearchCore";
 import { nameSuggestionsAllowed } from "../../components/assistant/nameSuggestionRule";
 import { sneakerBlockNoteText } from "../../components/assistant/assistantOrderModel";
@@ -24,9 +23,8 @@ import { isValidLocalSAPhone } from "../../utils/phone";
 import { retailPriceOf } from "../../utils/retailPrice";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot, useShop } from "../engine";
-import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Stepper, Switch, cx, showToast } from "../kit";
+import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Stepper, Switch, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { useOverlay } from "../overlays";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
 import { writeSwitch } from "../writes";
@@ -63,7 +61,7 @@ function Browse({ S }) {
         context={S.singleShop ? <span className="nx-context nx-l2" style={{ color: "var(--m-l2)" }}>{shopName}</span>
           : <button type="button" className="nx-context" onClick={() => setShops(true)} aria-label={`Ordering for ${shopName}. Change shop`}>{shopName}<Icon name="down" size={15} /></button>}
         trail={<>
-          <IconButton icon="camera" label="Find by the tongue label" onClick={() => (mayWrite("labelRead") ? S.setLabelFinderOpen(true) : showToast({ icon: "camera", text: "Find by label: Not tested yet. Search by name instead." }))} />
+          <IconButton icon="camera" label="Find by the tongue label" onClick={() => nav.push("shop.label")} />
           <Menu items={[
             { text: "Sale Re-tag List", icon: "tag", onClick: () => nav.push("shop.retag") },
             app?.access.canOpen("shop.checks") && { text: "Display Checks", icon: "check", onClick: () => nav.push("shop.checks") },
@@ -99,7 +97,6 @@ function Browse({ S }) {
       <Checkout S={S} />
       <ShopAlerts S={S} />
       <Photos photos={S.fullPhoto} onClose={() => S.setFullPhoto(null)} />
-      {S.labelFinderOpen && mayWrite("labelRead") && <LabelFinder S={S} />}
       {scr.active && <CartBar S={S} shopName={shopName} />}
     </>
   );
@@ -151,11 +148,6 @@ function CartBar({ S, shopName }) {
       <span className="nx-num" style={{ minWidth: 28, height: 28, borderRadius: 14, background: "rgba(23,11,0,.16)", textAlign: "center", lineHeight: "28px", padding: "0 6px" }}>{count}</span>
       <Icon name="chevron" size={15} />
     </button></div>, el);
-}
-
-function LabelFinder({ S }) {
-  useOverlay(true, () => S.setLabelFinderOpen(false));
-  return createPortal(<AssistantLabelFinder products={S.base} onFound={(p) => { S.setLabelFinderOpen(false); S.resetSheet(); S.setSelected(p); }} onClose={() => S.setLabelFinderOpen(false)} />, document.body);
 }
 
 // ── Choosing a size ──

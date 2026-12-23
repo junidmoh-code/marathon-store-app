@@ -18,8 +18,12 @@ import { database } from "../../firebase.js";
 import { TAXONOMY_TOPS } from "../../utils/productTaxonomy.js";
 import { sizeRunsOf, runSizes, sizeFamily, sizesForCat } from "../../utils/sizeRuns.js";
 import { deriveNewCategory, checksChoiceForLane, REFILL_LANES } from "../../utils/taxonomyCategoryCreate.js";
-
-const REGISTRY = "settings/productTaxonomy";
+/*@engine*/
+import {
+  useCategoriesPanelEngine, useCreateCategoryEngine, useCatRowEngine,
+} from "./TaxonomyCategoriesPanel.engine.jsx";
+/*@engine end*/
+/*@lifted core1: REGISTRY (TaxonomyCategoriesPanel.engine.jsx)*/
 
 const card = {
   background: "rgba(4,5,10,1)", border: "1px solid rgba(60,110,255,.14)",
@@ -43,14 +47,10 @@ const choiceBtn = (on) => ({
 
 const LANE_LABEL = { clothing: "Clothing lane", sneaker: "Sneaker lane", none: "No refill" };
 
-export default function CategoriesPanel({ registry, live }) {
-  const runs = useMemo(() => sizeRunsOf(registry), [registry]);
-  const cats = useMemo(
-    () => Object.values((registry && registry.cats) || {})
-      .filter((c) => c && typeof c === "object" && c.key)
-      .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || String(a.label).localeCompare(String(b.label))),
-    [registry],
-  );
+export default function CategoriesPanel({ registry, live }) {/*@lifted useCategoriesPanelEngine (TaxonomyCategoriesPanel.engine.jsx)*/
+  const {
+    runs, cats,
+  } = useCategoriesPanelEngine({ registry, live });/*@back*/
 
   return (
     <div>
@@ -64,46 +64,11 @@ export default function CategoriesPanel({ registry, live }) {
 }
 
 // ─── CREATE ──────────────────────────────────────────────────────────────────
-function CreateCard({ registry, runs, live }) {
-  const [label, setLabel] = useState("");
-  const [top, setTop] = useState("clothing");
-  const [oneSize, setOneSize] = useState(false);
-  const [sizeRunKey, setSizeRunKey] = useState("apparel");
-  const [lane, setLane] = useState("clothing");
-  const [checks, setChecks] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(null);       // {kind:'ok'|'err', text}
-
-  const forced = checksChoiceForLane(lane);
-  const derived = useMemo(
-    () => (label.trim().length >= 2
-      ? deriveNewCategory({ label, top, oneSize, sizeRunKey, refillLane: lane, displayChecks: checks }, registry)
-      : null),
-    [label, top, oneSize, sizeRunKey, lane, checks, registry],
-  );
-
-  const create = async () => {
-    if (!live || busy || !derived || !derived.ok) return;
-    setBusy(true); setMsg(null);
-    try {
-      // Never overwrite: the transaction aborts if the key appeared meanwhile.
-      const res = await runTransaction(ref(database, `${REGISTRY}/cats/${derived.key}`), (cur) => {
-        if (cur !== null) return undefined;
-        return derived.record;
-      });
-      if (!res.committed) {
-        setMsg({ kind: "err", text: `"${derived.key}" already exists — nothing was written.` });
-      } else {
-        await update(ref(database, REGISTRY), { updatedAt: serverTimestamp(), updatedBy: "taxonomy-tab" });
-        setMsg({ kind: "ok", text: `Created "${derived.record.label}". It is live in the Add Product form now.` });
-        setLabel("");
-      }
-    } catch (e) {
-      setMsg({ kind: "err", text: e && e.message ? `Write failed: ${e.message}` : "Write failed." });
-    } finally {
-      setBusy(false);
-    }
-  };
+function CreateCard({ registry, runs, live }) {/*@lifted useCreateCategoryEngine (TaxonomyCategoriesPanel.engine.jsx)*/
+  const {
+    label, setLabel, top, setTop, oneSize, setOneSize, sizeRunKey, setSizeRunKey, lane, setLane, checks, setChecks, busy, msg, setMsg, forced, derived,
+    create,
+  } = useCreateCategoryEngine({ registry, runs, live });/*@back*/
 
   return (
     <div style={{ ...card, borderColor: "rgba(74,222,128,.25)" }}>
@@ -184,47 +149,10 @@ function CreateCard({ registry, runs, live }) {
 }
 
 // ─── EXISTING CATEGORY ROW — edit label + size run, nothing else ─────────────
-function CatRow({ cat, runs, live }) {
-  const [editing, setEditing] = useState(false);
-  const [label, setLabel] = useState(cat.label || cat.key);
-  const [runKey, setRunKey] = useState(cat.sizeRunKey || "");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(null);
-  const oneSize = cat.sizeMode === "one";
-  // Reassignment stays WITHIN the size family: offering the apparel letters to
-  // a UK-sized shoe category would let one tap change what every future
-  // product of that category can be received in — nonsensically. The current
-  // run is always offerable (so Save with no change never blocks), and a
-  // category whose own sizes are MIXED or empty (a custom console shape with
-  // no family) gets every run offered — otherwise it could never be brought
-  // onto a run through this screen at all.
-  const family = sizeFamily(sizesForCat({ sizeRuns: runs }, cat));
-  const offerableRuns = Object.values(runs).filter(
-    (r) => r.key === cat.sizeRunKey || family === "mixed" || sizeFamily(r.sizes) === family,
-  );
-
-  const save = async () => {
-    if (!live || busy) return;
-    const nextLabel = label.trim();
-    if (nextLabel.length < 2) { setErr("Label too short."); return; }
-    setBusy(true); setErr(null);
-    try {
-      const updates = { [`cats/${cat.key}/label`]: nextLabel, updatedAt: serverTimestamp(), updatedBy: "taxonomy-tab" };
-      if (!oneSize && runKey && runKey !== cat.sizeRunKey && runs[runKey]
-          && offerableRuns.some((r) => r.key === runKey)) {
-        updates[`cats/${cat.key}/sizeRunKey`] = runKey;
-        // Keep the literal fallback snapshot coherent with the newly chosen run
-        // — it is only ever read when the run itself cannot be resolved.
-        updates[`cats/${cat.key}/sizes`] = runSizes(runs[runKey]);
-      }
-      await update(ref(database, REGISTRY), updates);
-      setEditing(false);
-    } catch (e) {
-      setErr(e && e.message ? e.message : "Write failed.");
-    } finally {
-      setBusy(false);
-    }
-  };
+function CatRow({ cat, runs, live }) {/*@lifted useCatRowEngine (TaxonomyCategoriesPanel.engine.jsx)*/
+  const {
+    editing, setEditing, label, setLabel, runKey, setRunKey, busy, err, setErr, oneSize, offerableRuns, save,
+  } = useCatRowEngine({ cat, runs, live });/*@back*/
 
   return (
     <div style={{ ...card, padding: "13px 16px", marginBottom: 8, opacity: cat.active === false ? 0.55 : 1 }}>
