@@ -39,6 +39,7 @@
 // What a tick detects, holds, raises, ships and mails is unchanged; the one
 // timing difference is spelled out at ATTENTION_SWEEP_MS.
 import { COURIER_HOLD, isHeld } from "./courierHold.mjs";
+import { groupIds, shipGroup } from "./shipGroup.mjs";
 import { hostname } from "node:os";
 import { PUBLISH_PATH, SYNC_PATH, storeNode, STORE, IS_MARATHON, STORES } from "../storeConfig.mjs";
 import {
@@ -1261,19 +1262,34 @@ export async function shipPendingOrder(deps, id, snapshot = null, { owner = "fas
  */
 export async function shipOrderLocked(ctx, id, snapshot, { owner }) {
   const { db, log } = ctx;
-  const token = await takeShipLock(db, id, { owner, nowMs: ctx.lockClock ? ctx.lockClock() : Date.now(), ...(ctx.lockOpts ?? {}) });
-  if (!token) {
-    log(`  · ${orderLabel(snapshot ?? {}) || id}: being shipped by the other shipper — left to it`);
-    return "locked";
-  }
+  // ORDERS SHIPPING TOGETHER (shipGroup.mjs): every member's lock, in one fixed order, so the group is shipped by one
+  // process and a hold or a stop on any of them is waited for. No group: exactly the one lock, as before.
+  const peek = snapshot ?? (await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).get()).val();
+  const group = peek?.collected ? [] : groupIds(peek);
+  const ids = group.length ? group : [String(id)];
+  const held = [];
   try {
+    for (const oid of ids) {
+      const token = await takeShipLock(db, oid, { owner, nowMs: ctx.lockClock ? ctx.lockClock() : Date.now(), ...(ctx.lockOpts ?? {}) });
+      if (!token) {
+        log(`  · ${orderLabel(snapshot ?? {}) || id}: being shipped by the other shipper — left to it`);
+        return "locked";
+      }
+      held.push([oid, token]);
+    }
     const order = (await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).get()).val();
     if (order?.status !== ORDER_STATUS.PACKED || order.fulfilState !== "pending") return "not_pending";
+    const now = order.collected ? [] : groupIds(order);
+    // Grouped (or regrouped) since the look above: the locks held are not the group's — the next pass takes them.
+    if (now.some((oid) => !ids.includes(oid))) return "locked";
+    if (now.length) return await shipGroup({ db, log }, String(id), (oid, o) => shipOrder(ctx, oid, o));
     await shipOrder(ctx, id, order);
     return "shipped";
   } finally {
-    try { await releaseShipLock(db, id, token); }
-    catch (e) { log(`  ! ${id}: ship lock not released (${String(e?.message || e).slice(0, 120)}) — it lapses when this process ends or in ${SHIP_LOCK_TTL_MS / 60000} min`); }
+    for (const [oid, token] of held) {
+      try { await releaseShipLock(db, oid, token); }
+      catch (e) { log(`  ! ${oid}: ship lock not released (${String(e?.message || e).slice(0, 120)}) — it lapses when this process ends or in ${SHIP_LOCK_TTL_MS / 60000} min`); }
+    }
   }
 }
 
@@ -1504,6 +1520,30 @@ async function shipOrder(ctx, id, order) {
     log(`  ✗ ${orderLabel(order)}: return-only record — nothing ships, courier not booked`);
     return;
   }
+  // COLLECTED IN PERSON (S135, Junid 21 Dec 2026): the POS took the stock off (its pack sale) and the customer has the
+  // goods. No courier; Shopify is marked fulfilled with NO customer notice. A failure is retried without repeating stock.
+  if (order.collected && typeof order.collected === "object") {
+    await closeHubOrders(ctx, { ...order, key: id });
+    const tries = Math.min(MAX_FULFIL_ATTEMPTS_SHOWN, (Number(order.fulfil?.attempts) || 0) + 1);
+    let res;
+    try { res = order.shopifyGid ? await fulfilParcel(ctx, id, order, { notify: false }) : { ok: false, error: "the order carries no shopifyGid" }; }
+    catch (e) { res = { ok: false, error: String(e?.message || e) }; }
+    await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).update(res.ok ? {
+      fulfilState: "done", "fulfil/state": "done", "fulfil/attempts": tries, "fulfil/at": now, "fulfil/error": null,
+      "fulfil/note": "Collected in person: no courier, no customer notice",
+      ...([ATTENTION_KIND.FULFIL_FAILED, ATTENTION_KIND.COURIER_FAILED].includes(order.attention?.kind) ? { attention: null, attentionOpen: null } : {}),
+      courierError: null, updatedAt: now,
+    } : {
+      fulfilState: "failed", "fulfil/state": "failed", "fulfil/attempts": tries, "fulfil/error": String(res.error).slice(0, 500), "fulfil/at": now,
+      attention: { kind: ATTENTION_KIND.FULFIL_FAILED, reason: `Collected in person, but Shopify was not updated: ${String(res.error).slice(0, 300)}`, at: now },
+      attentionOpen: true, updatedAt: now,
+    });
+    if (res.ok) ctx.summary.fulfilled++; else ctx.summary.fulfilFailed++;
+    // A swapped line: push both products again, as the courier path below does.
+    if (res.ok) for (const pid of new Set(linesOf(order).flatMap((l) => (l?.swappedFrom?.pid ? [l.originalPid, l.swappedFrom.pid, l.pid] : [])).filter(Boolean))) await db.ref(`${DIRTY_PATH}/${pid}`).set(ctx.increment(1));
+    log(res.ok ? `  ✓ ${orderLabel(order)}: collected in person — fulfilled on Shopify, no notice, no courier` : `  ✗ ${orderLabel(order)}: collected in person, Shopify not updated (${res.error})`);
+    return;
+  }
   // JUNID'S CONDITION HOLD (30 Oct 2026, scripts/shipping/exchangeReturn.mjs): he told Jimmy the exchange's returned
   // item is NOT in good condition ("nothing ships"). The replacement is not booked while the hold stands: the order
   // shows "Packed, courier not booked" with the reason, and the POS Retry re-checks it. His later "good" clears it.
@@ -1583,7 +1623,11 @@ async function shipOrder(ctx, id, order) {
   }
   // OWN COURIER: never booked. Re-read at the exact path (Jamie may have written the waybill a moment ago).
   let own = null;
-  if (isOwnCourier(order)) {
+  const shared = order.shipping?.sharedParcel;
+  if (shared?.from) {
+    // Its parcel is another order's booking (shipGroup.mjs): the same waybill, never a booking of its own.
+    own = { waybill: shared.waybill ?? null, company: COURIER_COMPANY };
+  } else if (isOwnCourier(order)) {
     const fresh = (await db.ref(`${ONLINE_ORDERS_PATH}/${id}/shipping/ownCourier`).get()).val();
     order = { ...order, shipping: { ...order.shipping, ownCourier: fresh ?? order.shipping?.ownCourier } };
     own = ownCourierWaybill(order);
@@ -1597,7 +1641,7 @@ async function shipOrder(ctx, id, order) {
   let booking;
   if (own) booking = null;
   else try {
-    booking = await bookShipment({ ...order, key: id }, {
+    booking = await bookShipment({ ...order, key: id, ...(order.parcelLines ? { lines: order.parcelLines } : {}) }, {
       db,
       // A BOUNDED client: the ship sweep is serial and fulfilment waits on
       // this, so reads get 2 attempts × 15 s (≈31 s worst case, door and
