@@ -9327,9 +9327,9 @@ function ShopStockPanel({ products }) {
 // see what's ready, what's still pending, and what the warehouse couldn't fill.
 //   clothingRefillStatus:  null → Pending  ·  "available" → Ready  ·  "outOfStock" → Out of stock
 const REFILL_STATUS = {
-  pending: { label: "Pending",      fg: "#F5C451", bg: "rgba(245,196,81,.12)",  bd: "rgba(245,196,81,.35)" },
-  ready:   { label: "Ready",        fg: "#4ADE80", bg: "rgba(74,222,128,.12)",  bd: "rgba(74,222,128,.4)"  },
-  oos:     { label: "Rejected",     fg: "#FF8B8B", bg: "rgba(255,90,90,.12)",   bd: "rgba(255,90,90,.4)"   },
+  pending: { label: "Pending",      fg: T.amberText, bg: T.amberSoft, bd: "rgba(251,191,36,.45)" },
+  ready:   { label: "Ready",        fg: T.greenText, bg: T.greenSoft, bd: "rgba(48,209,88,.45)" },
+  oos:     { label: "Rejected",     fg: T.redText, bg: T.redSoft, bd: "rgba(255,69,58,.45)" },
 };
 const refillStatusOf = (o) => {
   const st = o.clothingRefillStatus;
@@ -9370,32 +9370,32 @@ function RefillTrackingProductCard({ group, onViewPhoto }) {
       (rank[a.status] - rank[b.status]) || (hubSizeRankOf(a.size) - hubSizeRankOf(b.size)));
   }, [group.lines]);
   return (
-    <div style={{ background:CARD, border:"1px solid rgba(232,115,10,.45)", borderRadius:RADIUS, boxShadow:"0 0 10px rgba(232,115,10,.12)", overflow:"hidden" }}>
+    <div style={{ ...sg.card, overflow:"hidden" }}>
       <div style={{ display:"flex", alignItems:"center", gap:11, padding:11 }}>
         <div onClick={hasPhotos ? (e) => { e.stopPropagation(); onViewPhoto(group.photos); } : undefined}
              title={hasPhotos ? "Tap to enlarge" : undefined}
-             style={{ position:"relative", flexShrink:0, cursor: hasPhotos ? "zoom-in" : "default", borderRadius:10 }}>
-          <ProductPhoto productId={group.productId} url={group.photoUrl} photo={group.photo} size={48} radius={10}/>
+             style={{ position:"relative", flexShrink:0, cursor: hasPhotos ? "zoom-in" : "default", borderRadius:RADIUS_IN }}>
+          <ProductPhoto productId={group.productId} url={group.photoUrl} photo={group.photo} size={56} radius={14}/>
           {hasPhotos && (
-            <div style={{ position:"absolute", right:-4, bottom:-4, width:18, height:18, borderRadius:9, background:"rgba(4,6,10,.9)", border:"1px solid rgba(232,115,10,.5)", display:"flex", alignItems:"center", justifyContent:"center" }}>
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <div style={{ position:"absolute", right:-4, bottom:-4, width:18, height:18, borderRadius:9, background:T.elev1, border:`1px solid ${T.cardRim}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </div>
           )}
         </div>
-        <div onClick={() => setOpen(o => !o)} style={{ flex:1, minWidth:0, cursor:"pointer" }}>
-          <div style={{ fontSize:14, fontWeight:700, color:"#fff", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{group.name}</div>
+        <div onClick={() => setOpen(o => !o)} className="sg-press" style={{ flex:1, minWidth:0, cursor:"pointer" }}>
+          <div style={{ fontSize:15, fontWeight:800, color:T.label, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{group.name}</div>
           <div style={{ display:"flex", gap:5, marginTop:5, flexWrap:"wrap" }}>
             {(["pending","ready","oos"]).filter(k => group.counts[k] > 0).map(k => (
-              <span key={k} style={{ fontSize:10.5, fontWeight:700, color:REFILL_STATUS[k].fg, background:REFILL_STATUS[k].bg, border:`1px solid ${REFILL_STATUS[k].bd}`, borderRadius:999, padding:"2px 8px" }}>
+              <span key={k} style={{ fontSize:11, fontWeight:700, fontVariantNumeric:"tabular-nums", color:REFILL_STATUS[k].fg, background:REFILL_STATUS[k].bg, border:`1px solid ${REFILL_STATUS[k].bd}`, borderRadius:999, padding:"2px 8px" }}>
                 {group.counts[k]} {REFILL_STATUS[k].label}
               </span>
             ))}
           </div>
         </div>
-        <span onClick={() => setOpen(o => !o)} style={{ color:"#FF9A3D", transform: open ? "rotate(90deg)" : "none", transition:"transform .15s", fontSize:14, cursor:"pointer", padding:"0 4px" }}>▸</span>
+        <span onClick={() => setOpen(o => !o)} className="sg-press" style={{ color:T.accentText, transform: open ? "rotate(90deg)" : "none", transition:"transform .15s", fontSize:14, cursor:"pointer", padding:"0 4px" }}>▸</span>
       </div>
       {open && (
-        <div style={{ padding:"2px 11px 10px", display:"flex", flexWrap:"wrap", gap:6, borderTop:"1px solid rgba(255,255,255,.06)" }}>
+        <div style={{ padding:"2px 11px 10px", display:"flex", flexWrap:"wrap", gap:6, borderTop:`1px solid ${T.separator}` }}>
           {combined.map(c => {
             const s = REFILL_STATUS[c.status];
             const qtyText = c.status === "ready"
@@ -9403,8 +9403,8 @@ function RefillTrackingProductCard({ group, onViewPhoto }) {
               : c.status === "oos" ? `✕${c.qty}` : `×${c.qty}`;
             return (
               <span key={c.key} title={s.label}
-                    style={{ display:"inline-flex", alignItems:"center", gap:5, fontSize:12, fontWeight:700, color:s.fg, background:s.bg, border:`1px solid ${s.bd}`, borderRadius:8, padding:"4px 9px" }}>
-                <SizeTag size={c.size} item={group} /><span style={{ fontSize:10.5 }}>{qtyText}</span>
+                    style={{ display:"inline-flex", alignItems:"center", gap:5, fontSize:12, fontWeight:700, color:s.fg, background:s.bg, border:`1px solid ${s.bd}`, borderRadius:999, padding:"4px 10px" }}>
+                <SizeTag size={c.size} item={group} /><span style={{ fontSize:11 }}>{qtyText}</span>
               </span>
             );
           })}
@@ -9452,9 +9452,9 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
     if (!showEmpty) return null;
     return (
       <div style={{ textAlign:"center", padding:"3rem 1rem" }}>
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeOpacity="0.4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4l-4 4-4-4M3 7l5-3h8l5 3M3 7v13a1 1 0 001 1h16a1 1 0 001-1V7M3 7l4 4M21 7l-4 4"/></svg>
-        <div style={{ fontSize:"0.95rem", marginTop:"0.75rem", color:"rgba(255,255,255,.646)" }}>No refill requests yet.</div>
-        <div style={{ fontSize:"0.8rem", color:"#333", marginTop:"0.4rem" }}>Placed refills will show their live status here.</div>
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={T.label3} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4l-4 4-4-4M3 7l5-3h8l5 3M3 7v13a1 1 0 001 1h16a1 1 0 001-1V7M3 7l4 4M21 7l-4 4"/></svg>
+        <div style={{ fontSize:"0.95rem", fontWeight:700, marginTop:"0.75rem", color:T.label2 }}>No refill requests yet.</div>
+        <div style={{ fontSize:"0.8rem", color:T.label3, marginTop:"0.4rem" }}>Placed refills will show their live status here.</div>
       </div>
     );
   }
@@ -9463,7 +9463,7 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
     <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
       {/* Refresh: the cards as they are now (greyed ones go, waiting ones join). The bar floats at the bottom. */}
       <div style={{ display:"flex", justifyContent:"flex-end" }}>
-        <button onClick={tracked.refresh} style={{ minHeight:36, padding:"0 14px", borderRadius:999, border:"1px solid rgba(232,115,10,.35)", background:"rgba(232,115,10,.1)", color:"#FFD6AD", fontWeight:700, fontSize:12, cursor:"pointer" }}>Refresh</button>
+        <button onClick={tracked.refresh} style={{ ...sg.quiet, minHeight:40, padding:"0 16px", borderRadius:999, fontWeight:700, fontSize:12, cursor:"pointer" }}>Refresh</button>
       </div>
       <NewRowsBar count={tracked.newCount} onShow={tracked.showNew} />
       {tracked.rows.map(({ item: g, ...row }) => (
@@ -9481,14 +9481,14 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
 function RefillTrackingPage({ orders, shop, registry, products, onViewPhoto, onClose }) {
   return (
     <div style={{ position:"fixed", inset:0, zIndex:1500, background:BG, overflowY:"auto", fontFamily:FONT, paddingTop:"env(safe-area-inset-top, 0px)", paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
-      <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:1, background:"rgba(0,0,0,.85)", backdropFilter:"blur(14px)", WebkitBackdropFilter:"blur(14px)", borderBottom:"1px solid rgba(232,115,10,.2)", display:"flex", alignItems:"center", gap:10, padding:"14px 14px" }}>
+      <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:1, background:sg.bar.background, backdropFilter:"blur(14px)", WebkitBackdropFilter:"blur(14px)", borderBottom:sg.bar.borderBottom, display:"flex", alignItems:"center", gap:10, padding:"14px 14px" }}>
         <button onClick={onClose} aria-label="Back"
-                style={{ width:34, height:34, borderRadius:10, border:"1px solid rgba(232,115,10,.35)", background:"rgba(232,115,10,.1)", color:"#FFD6AD", fontSize:16, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                style={{ ...sg.quiet, width:40, height:40, borderRadius:12, fontSize:16, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
           ←
         </button>
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontSize:14, fontWeight:800, color:"#fff", letterSpacing:".02em" }}>Refill tracking</div>
-          <div style={{ fontSize:10.5, color:"rgba(255,255,255,.634)" }}>{labelFor(shop, registry)} · live status &amp; availability</div>
+          <div style={{ fontSize:17, fontWeight:800, color:T.label, letterSpacing:"-0.02em" }}>Refill tracking</div>
+          <div style={{ fontSize:11, color:T.label3 }}>{labelFor(shop, registry)} · live status &amp; availability</div>
         </div>
       </div>
       <div style={{ padding:"12px 13px 40px" }}>
