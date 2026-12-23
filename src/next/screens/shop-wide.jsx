@@ -90,7 +90,7 @@ export function WideList({ S, list, products }) {
   return (
     <>
       <div role="list" onClickCapture={settle}>{list.map((p) => <WideRow key={p.id} p={p} S={S} gate={gate} cart={cart} onAdmin={canRetire ? () => setAdmin(p) : null} />)}</div>
-      {admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
+      {canRetire && admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
     </>
   );
 }

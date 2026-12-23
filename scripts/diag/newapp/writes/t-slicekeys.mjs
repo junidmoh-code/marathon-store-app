@@ -91,6 +91,11 @@ export const jobs = [
   { ...owner, name: "productActions: the same button twice, store that keeps retired products", ...act(async (p, A) => { await keepsRetired(p); await A.open(p); await twice(p); }) },
   { ...owner, name: "productActions: deactivate, close, open again, reactivate, store that keeps retired products", ...act(async (p, A) => { await keepsRetired(p); await A.open(p); await deactivate(p); await A.leave(p); await A.open(p); await reactivate(p); }) },
   { ...owner, name: "productActions: zero its remaining units", ...act(async (p, A) => { await A.open(p); await zero(p); }) },
+  { ...owner, name: "productActions: zero, one count changed while the question was open", ...act(async (p, A) => {
+    await A.open(p); await p.say("Zero its", { in: SHEET }); await p.sees("Yes, zero them");
+    const was = await p.evaluate((at) => { const n = window.__qa.get(at); window.__qa.set(at, n + 3); return n; }, `stock/central/${ID}/3/qty`); if (!(was > 0)) throw new Error("the made-up data changed: central has none in size 3");
+    await p.say("Yes, zero them", { in: SHEET }); for (let i = 0; i < 20; i++) if (await p.sees("1 refused").then(() => true, () => false)) return; throw new Error("the changed size was not refused");
+  }) },
   { ...owner, name: "productActions: deactivate, then zero, store that keeps retired products", ...act(async (p, A) => { await keepsRetired(p); await A.open(p); await deactivate(p); await zero(p); }) },
   { ...owner, name: "productActions: merge into another product", ...act(async (p, A) => { await A.open(p); await merge(p, SHOE2); }) },
   { ...owner, name: "productActions: merge the other way round", ...act(async (p, A) => { await A.open(p); await merge(p, SHOE2, { swap: true }); }) },

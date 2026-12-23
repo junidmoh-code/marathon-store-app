@@ -37,7 +37,8 @@ describe("a button that writes", () => {
     // Only these have a passed test and review (slice-off.mjs, 24 Dec); a new name here needs both.
     expect(shop).toContain("const PASSED = { displayPairSell: true };"); expect(hub).toContain("const PASSED = { sendFromOrder: true, sendNoSize: true, reprintFromOrder: true };");
     expect(hub).toContain("onClick: once(p.retry)");
-    expect(shop).toContain(`{admin && mayWrite("productActions") && createPortal(<ProductActionSheet`);
+    for (const s of [shop, fs.readFileSync("src/next/screens/shop-wide.jsx", "utf8")]) expect(s).toContain(`{canRetire && admin && mayWrite("productActions") && createPortal(<ProductActionSheet`);
+    expect(shop).toContain("const mergeList = (S.isDesktop ? S.browse : app?.products) || [];"); expect(shop.match(/products=\{mergeList\}/g)).toHaveLength(2);
     // Find by Label is its own screen (P01): the photo reader is mounted only when "labelRead" may write.
     expect(shop).toContain(`nav.push("shop.label")`); expect(shop).not.toContain("setLabelFinderOpen(true)");
     const label = fs.readFileSync("src/next/screens/P01-shop.jsx", "utf8");
