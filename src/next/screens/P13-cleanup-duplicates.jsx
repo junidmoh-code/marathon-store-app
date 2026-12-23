@@ -10,18 +10,16 @@
 // Lines marked "as today, line N" are the old drawing's own glue, copied word for word (they could not be lifted:
 // they sit inside the old JSX). src/next/screens/P13-cleanup.test.js finds each of them unchanged in the old file.
 import React, { useState } from "react";
-import { useDuplicatesReviewEngine } from "../../components/stock/DuplicatesReview.engine.jsx";
-import { useDuplicatesTabEngine } from "../../components/stock/DuplicatesTab.engine.jsx";
 import { PAGE_SIZE, matchLine, whatWillHappen, formatPrice, relativeTime } from "../../components/stock/duplicatesReviewCore";
 import { SINCE_LABEL } from "../../components/stock/duplicateSales";
 import { loadAllStock } from "../../components/stock/hubCleanupStore";
 import { locationsHolding } from "../../components/stock/hubCleanupCore";
-import { useLocations } from "../../components/stock/useStock";
 import { labelFor } from "../../components/stock/locations";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { formatSize } from "../../utils/sizeLabel";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useRoot } from "../engine";
+import { useRecords, useReview } from "../hosts/P13-cleanup.jsx";
 import { Alert, Button, Group, NavRow, Page, Photo, SkeletonRows, State, Warn } from "../kit";
 import { SCREENS } from "../registry";
 import { Photos, ProductPic } from "./shared";
@@ -31,18 +29,18 @@ const COL = 150;   // photo size in a column: two columns fit a 320 phone
 
 // ── stock.duplicates.review (C034, and the two segments of C033) ─────────────
 export function DuplicatesReviewScreen() {
-  const app = useRoot();
+  const app = useRoot(), E = useReview();
   const products = app?.products || [];
-  const E = useDuplicatesReviewEngine({ products });
   const [asking, setAsking] = useState(null);   // the group whose "not the same" waits for Yes or Cancel, as today
   // As today, line 268: MergeProducts is drawn while merge is set and both products are in the catalogue.
-  const m = E.merge && E.productById.get(E.merge.loser) && E.productById.get(E.merge.keeper) ? E.merge : null;
+  const m = E && E.merge && E.productById.get(E.merge.loser) && E.productById.get(E.merge.keeper) ? E.merge : null;
   useOfferMerge(m ? {
     initialLoser: E.productById.get(m.loser), initialSurvivor: E.productById.get(m.keeper),
     products, allStock: E.allStock, registry: E.registry,
     onClose: () => E.setMerge(null), onMerged: E.afterMerged,
   } : null, "Duplicates");
 
+  if (!E) return <Page title="Possible Duplicates"><SkeletonRows n={3} photo={COL} /></Page>;
   const head = E.ready === undefined ? "Loading the list…"
     : `${E.groups.length} possible duplicate${E.groups.length === 1 ? "" : "s"}${E.ready?.updatedAt ? ` · Updated ${relativeTime(E.ready.updatedAt)}` : ""}`;
   return (
@@ -134,17 +132,17 @@ function StockLines({ pid, E }) {
 const when = (ms) => (ms ? new Date(ms).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "2-digit" }) : "never");   // as today, DuplicatesTab.jsx line 44
 
 export function DuplicateRecordsScreen() {
-  const app = useRoot();
+  const app = useRoot(), E = useRecords();
   const products = app?.products || [];
-  const registry = useLocations();   // what StockView reads and passes today
-  const E = useDuplicatesTabEngine({ products, registry });
+  const registry = E?.registry;   // what StockView reads and passes today (hosts/P13-cleanup.jsx)
   // As today, DuplicatesTab.jsx lines 133-139: the same four props.
-  useOfferMerge(E.merge ? {
+  useOfferMerge(E && E.merge ? {
     initialLoser: E.merge.loser, initialSurvivor: E.merge.survivor, products, allStock: E.allStock, registry,
     onEnsureStock: async () => { const s = await loadAllStock(E.locs); E.setAllStock(s); return s; },
     onClose: () => E.setMerge(null),
     onMerged: () => { E.setMerge(null); E.load(); },
   } : null, "Duplicates");
+  if (!E) return <Page title="Duplicates"><SkeletonRows n={4} photo={62} /></Page>;
   const groups = E.groups;
   const shown = groups ? groups.slice(0, E.limit) : [];
   return (

@@ -12,5 +12,9 @@ export default {
     "stock.duplicates.review": { title: "Possible Duplicates", job: "Products the Mac mini thinks are the same, to merge or dismiss.", card: "hub_count", role: "hub_sneaker_count" },
     "stock.duplicates.merge": { title: "Merge Products", job: "Join two records into one.", card: "hub_count", role: "hub_sneaker_count" },
   },
-  hosts: [],
+  hosts: [
+    { for: /^stock\.duplicates\.review$/, Host: screen(() => import("../hosts/P13-cleanup.jsx"), "ReviewHost") },
+    { for: /^stock\.duplicates$/, Host: screen(() => import("../hosts/P13-cleanup.jsx"), "RecordsHost") },
+    { for: /^stock\.cleanup$/, Host: screen(() => import("../hosts/P13-cleanup.jsx"), "CleanupHost") },
+  ],
 };
