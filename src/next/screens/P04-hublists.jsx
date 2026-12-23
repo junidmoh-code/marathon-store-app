@@ -77,7 +77,12 @@ const loadState = (H) => ({ failed: H.liveOrders?.error === true, loading: H.liv
 // A size as P04 prints it. The one-size cell "_" (and no size) reads "One Size", as the other new screens do;
 // today's app prints the bare "_" here. Display only: the stored size is passed on unchanged.
 const realSize = (sz) => sz != null && String(sz).trim() !== "" && String(sz).trim() !== "_";
-const SizeOf = ({ size, item }) => (realSize(size) ? <SizeTag size={size} item={item} /> : "One Size");
+const SizeOf = ({ size, item }) => {
+  if (!realSize(size)) return "One Size";
+  const m = String(formatSize(size, item)).match(/^(\d*[A-Za-z]+)-(\d+)$/);
+  if (!m) return <SizeTag size={size} item={item} />;
+  return <span>{m[1]}<span style={{ fontSize: "max(11px, 0.6em)", fontWeight: 700, verticalAlign: "top", marginLeft: 1, letterSpacing: 0 }}>{m[2]}</span></span>;
+};
 const sizeWords = (size, item) => (realSize(size) ? formatSize(size, item) : "One Size");
 /** A087: the size chips of one refill. Sent (with how many), refused, or still asked for. */
 export function SizeChips({ items }) {
@@ -204,8 +209,8 @@ function Fulfil({ H, batch, gone }) {
       <Page title="Refill" back="Clothing Refills" large={false}
         footer={!batch.shadow && <div className="nx-foot"><div className="nx-t-fn nx-l2" data-testid="cr-note">{note} <Untested job="crSend" /></div><Button data-act="cr-send" disabled={gone || E.busy || !E.canSend || !mayWrite("crSend")} onClick={() => { if (!mayWrite("crSend") || gone) return; E.send(); }}>{E.busy ? "Sending…" : gone ? "No Longer Open" : say}</Button></div>}>
         <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px var(--m-side) 16px" }} data-order-card={E.focusKeys}>
-          {E.hasPhotos ? <button type="button" className="nx-live" style={{ borderRadius: 10 }} aria-label="View photo" onClick={() => H.setCrPhoto(E.photos)}>{pic}</button> : pic}
-          <span style={{ display: "grid", gap: 4, minWidth: 0 }}>
+          <span style={{ flex: "none", width: 76 }}>{E.hasPhotos ? <button type="button" className="nx-live" style={{ borderRadius: 10 }} aria-label="View photo" onClick={() => H.setCrPhoto(E.photos)}>{pic}</button> : pic}</span>
+          <span style={{ display: "grid", gap: 4, minWidth: 0, flex: "1 1 0" }}>
             <span className="nx-t-t3" style={{ fontWeight: 600 }}>{batch.productName}</span>
             <span className="nx-t-fn nx-l2">{batch.destShop ? `For ${shopName(batch.destShop)} · ` : ""}{ago(batch.createdAt) || fmtTime(batch.createdAt)}</span>
             <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><Tags batch={batch} /></span>
@@ -281,7 +286,7 @@ function Display({ H }) {
   );
 }
 const waiting = (iso, now) => { const m = Math.floor((now - new Date(iso).getTime()) / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`; };
-const SizeChip = ({ o }) => { const sz = o.sentSize || o.size; return sz ? <span className="nx-tag" data-testid="display-size">{realSize(sz) ? <>Size <SizeTag size={sz} item={o} /></> : "One Size"}</span> : null; };
+const SizeChip = ({ o }) => { const sz = o.sentSize || o.size; return sz ? <span className="nx-tag" data-testid="display-size">{realSize(sz) ? <>Size <SizeOf size={sz} item={o} /></> : "One Size"}</span> : null; };
 function DueRow({ H, o, onRefilled, onDepleted }) {
   return (
     <div className="nx-item nx-order" data-glide={o.id} data-refill={o.id}>
@@ -291,7 +296,7 @@ function DueRow({ H, o, onRefilled, onDepleted }) {
         <span className="nx-t-sub nx-clip2">{o.productName}</span>
         {o._revivedDepleted && <span className="nx-t-fn nx-green" style={{ fontWeight: 600 }}>Stock has arrived. This display was waiting on stock. Put a pair on the display and tap Refilled.</span>}
         {o.displayPairRequest === true && o.displayPairStore && o.displayPairStore !== o.destShop && <span className="nx-t-fn nx-yellow" style={{ fontWeight: 600 }}>The display this refill replaces is on {labelFor(o.displayPairStore)}'s floor. The new pair goes there.</span>}
-        <span className="nx-order__f nx-live"><span style={{ flex: 1 }} /><Untested job="displayDepleted" />
+        <span className="nx-order__f nx-live" style={{ flexWrap: "wrap", justifyContent: "flex-end", rowGap: 8 }}><span style={{ flex: 1 }} /><Untested job="displayDepleted" />
           <button type="button" className="nx-cap nx-cap--grey" data-act="depleted" aria-label={`${o.id}: stock depleted`} disabled={!mayWrite("displayDepleted")} onClick={() => { if (!mayWrite("displayDepleted")) return; onDepleted(); }}>Stock Depleted</button>
           <Untested job="displayRefilled" /><button type="button" className="nx-cap" data-act="refilled" aria-label={`${o.id}: refilled`} disabled={!mayWrite("displayRefilled")} onClick={() => { if (!mayWrite("displayRefilled")) return; onRefilled(); }}>Refilled</button>
         </span>
