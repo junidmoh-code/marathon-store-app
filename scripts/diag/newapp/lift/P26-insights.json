@@ -1,0 +1,14 @@
+[
+ { "component": "InsightsView", "hook": "useInsightsEngine", "file": "insights.jsx", "last": "handleSwipe", "helpers": ["_normPhotoKey", "INSIGHT_ACTION"], "what": "Insights: period, store, the log window, the order audit and the photo map (InsightsView)" },
+ { "component": "InsightsDatePicker", "hook": "useInsightsDateEngine", "file": "insightsDate.jsx", "last": "navigate", "what": "Insights: stepping the period back and forward (InsightsDatePicker)" },
+ { "component": "InsightOverviewTab", "hook": "useInsightOverviewEngine", "file": "insightsOverview.jsx", "last": "maxHour", "what": "Insights report: Overview" },
+ { "component": "InsightSalesSummaryTab", "hook": "useInsightSalesEngine", "file": "insightsSales.jsx", "last": "toggleCard", "what": "Insights report: Sales Summary" },
+ { "component": "InsightProductSearchTab", "hook": "useInsightSearchEngine", "file": "insightsSearch.jsx", "last": "sizeCounts", "what": "Insights report: Product Search" },
+ { "component": "InsightOOSTrackerTab", "hook": "useInsightOosEngine", "file": "insightsOos.jsx", "last": "totalOOS", "what": "Insights report: Out of Stock" },
+ { "component": "InsightSizePopularityTab", "hook": "useInsightSizesEngine", "file": "insightsSizes.jsx", "last": "showClothing", "what": "Insights report: Size Popularity" },
+ { "component": "InsightBusiestTimesTab", "hook": "useInsightTimesEngine", "file": "insightsTimes.jsx", "last": "peakDay", "what": "Insights report: Busiest Times" },
+ { "component": "InsightReturnsTab", "hook": "useInsightReturnsEngine", "file": "insightsReturns.jsx", "last": "byProduct", "what": "Insights report: Returns" },
+ { "component": "InsightClothingRefillsTab", "hook": "useInsightClothingEngine", "file": "insightsClothing.jsx", "last": "fmtAgo", "what": "Insights report: Clothing Refills (reads only)" },
+ { "component": "InsightStockDepletedTab", "hook": "useInsightDepletedEngine", "file": "insightsDepleted.jsx", "last": "distinctSkus", "what": "Insights report: Stock Depleted" },
+ { "component": "InsightReorderTab", "hook": "useInsightReorderEngine", "file": "insightsReorder.jsx", "last": "groupedRecs", "what": "Insights report: AI Reorder (two listeners; analyzeReorderNeeds is paid, the owner only)" }
+]
