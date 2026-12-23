@@ -111,6 +111,12 @@ describe("Restock screen", () => {
     expect(h.chosen).toEqual([["hub2", "clothing"]]);
   });
 
+  it("puts the waiting time under the product name, not beside it", () => {
+    const r = draw();
+    const col = r.root.find((n) => n.props.className === "nx-row__t" && n.findAll((c) => c.props.className === "nx-clip2").length === 1);
+    expect(col.findAll((c) => typeof c.type === "function" && c.type.name === "Age").length).toBe(1);
+  });
+
   it("never draws the list of the tab just left", () => {
     h.Q = makeQ({ tab: "hub1refill" });
     expect(text(draw())).not.toContain("Made-up Shoe");

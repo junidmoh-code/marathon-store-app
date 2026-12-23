@@ -74,10 +74,10 @@ function ListBar({ S }) {
   );
 }
 
-function Age({ fromMs, now }) {
+function Age({ fromMs, now, pre = "", style }) {
   if (!Number.isFinite(fromMs) || fromMs === Infinity) return null;
   const ms = now - fromMs, tone = refillAgeTone(ms);
-  return <span className={`nx-t-fn nx-num ${tone === "red" ? "nx-red" : tone === "amber" ? "nx-yellow" : "nx-l2"}`} style={{ flexShrink: 0 }}>waiting {formatDuration(ms)}</span>;
+  return <span className={`nx-num ${tone === "red" ? "nx-red" : tone === "amber" ? "nx-yellow" : "nx-l2"}`} style={style}>{pre}waiting {formatDuration(ms)}</span>;
 }
 
 /** The supply sheet (today: the panel under a line). Reads the supply counts when it opens, as today. */
@@ -164,7 +164,7 @@ function QueueBody({ S, Q }) {
       {Q.detailOpen && Q.hasDetail && <>
         {Q.groupedWaiting.map((g) => (
           <Group key={`wait-${g.key}`} header={undefined}>
-            <Row title={g.productName} icon={undefined} right={<Age fromMs={g.oldestMs} now={Q.now} />} />
+            <Row title={g.productName} icon={undefined} right={<Age fromMs={g.oldestMs} now={Q.now} style={{ flexShrink: 0, fontSize: ".8125rem" }} />} />
             {g.rows.map((row) => (
               <Row key={row.rowKey} title={`${sizeText(row)} ×${row.qty || 1}`} sub={`Raised ${fmtSaDateTime(row.createdAt)}${row.webRef ? ` · Website ${row.webRef}` : ""}`}
                 right={Q.canRelease(row) ? <>{!mayWrite("release-now") && <NotYet />}<button type="button" className="nx-cap nx-cap--tint nx-live" disabled={Q.releasingId !== null || !mayWrite("release-now")} onClick={guard("release-now", () => Q.releaseNow(row))} data-act="release">{Q.releasingId === row.id ? "Releasing…" : "Release Now"}</button></> : null} />
@@ -189,8 +189,8 @@ function QueueBody({ S, Q }) {
           <Group key={card.drawKey}>
             <div className="nx-item" style={{ "--nx-ph": "56px" }}>
               <ProductPic product={product(first.productId) || { name: card.productName }} size={56} />
-              <span className="nx-row__t"><span className="nx-clip2">{card.productName}</span><span className="nx-t-fn nx-l2">{card.lines.length} size{card.lines.length === 1 ? "" : "s"}</span></span>
-              <Age fromMs={card.oldestMs} now={Q.now} />
+              {/* The name has the width (two lines), the waiting time goes under it (320 px, 24 Dec). */}
+              <span className="nx-row__t"><span className="nx-clip2">{card.productName}</span><span className="nx-t-fn nx-l2">{card.lines.length} size{card.lines.length === 1 ? "" : "s"}<Age pre=" · " fromMs={card.oldestMs} now={Q.now} /></span></span>
             </div>
             {card.lines.map(({ item, key, gone }) => <Line key={key} Q={Q} row={item.row} gone={gone} />)}
           </Group>
