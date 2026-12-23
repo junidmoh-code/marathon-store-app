@@ -1477,6 +1477,7 @@ export function createSyncEngine({
   // read beside the socket until the socket itself has answered a real read
   // (a log page, which no listener covers), nothing is downloaded or repaired.
   let ahead = false;
+  let restUsed = false;       // this pass has applied a page read beside the socket
   let restPage = null;        // a page being read beside the socket right now
   const tellBeside = () => { try { onBesideSocket(offSocket || ahead); } catch { /* the listener's bug */ } };
   const downloading = () => MIRROR_LEGS.some((l) => !isAppendOnly(l) && inFlight.has(l.name));
@@ -1539,26 +1540,23 @@ export function createSyncEngine({
           return adapter.feedRest.readPath(rowPath(leg, key));
         },
       });
-      return await restPage;
+      const res = await restPage;
+      restUsed = true;
+      return res;
     } catch (err) {
-      if (err?.name === "OfflineTimeoutError") {
-        shrinkFeedPage();
-        // Neither way answered: the next pass starts with the socket again, so
-        // a phone is never left on a way in that does not work for it.
-        if (/key page/.test(err.message ?? "")) { offSocket = false; tellBeside(); }
-      } else if (err?.name === "FeedRestError") {
-        // Back to the socket, and not only for the minute: passes come a minute
-        // apart, so by the next one the minute is over and it would be HTTPS
-        // again, failing, for as long as the socket was not asked.
-        restOffUntil = now() + FEED_REST_OFF_MS;
-        offSocket = false;
-        tellBeside();
-      }
+      if (err?.name === "OfflineTimeoutError") shrinkFeedPage();
+      else if (err?.name === "FeedRestError") restOffUntil = now() + FEED_REST_OFF_MS;
+      // WHATEVER FAILED, a page or one row, the next pass asks the socket first.
+      // It costs one short wait if the socket is still slow; staying here would
+      // ask the same failing way again on every pass, whatever the socket did.
+      offSocket = false;
+      tellBeside();
       throw err;
     } finally { restPage = null; }
   }
   async function runPass({ signal = false, onFeed = null } = {}) {
     const report = { feed: null, range: [], census: null, errors: [] };
+    restUsed = false;
     // Counted outside the try: pages already applied when a later one fails
     // are on disk, and their screens must hear of them.
     let applied = 0;
@@ -1639,7 +1637,7 @@ export function createSyncEngine({
       }
       // `caughtUp`: read to the END of the log, not merely "this pass worked".
       report.feed = { applied, deleted, paths, caughtUp };
-      if (offSocket || ahead) {
+      if (offSocket || ahead || restUsed) {
         report.feed.offSocket = true;
       }
       feedPageSize = CHANGE_PAGE_SIZE; // a whole pass got through: full pages again
@@ -1682,7 +1680,7 @@ export function createSyncEngine({
         // are on disk: say so, so their readers are woken (the cursor, and the
         // feed's freshness, are not touched).
         const c = err.committed ?? {};
-        report.feed = { applied: applied + (c.applied ?? 0), deleted: deleted + (c.deleted ?? 0), paths: [...paths, ...(c.paths ?? [])], skipped: "scope-changed", ...(ahead ? { offSocket: true } : {}) };
+        report.feed = { applied: applied + (c.applied ?? 0), deleted: deleted + (c.deleted ?? 0), paths: [...paths, ...(c.paths ?? [])], skipped: "scope-changed", ...(restUsed || ahead ? { offSocket: true } : {}) };
       } else if (err instanceof FeedCursorStuckError) {
         // Counted like a leg; a timeout is not (it costs no page, and the
         // pass backoff already spaces it).
@@ -1692,7 +1690,7 @@ export function createSyncEngine({
       } else {
         // (feedPage has already made the next page smaller.)
         if (err?.name === "OfflineTimeoutError" || err?.name === "FeedRestError") lineDown = true;
-        if (applied + deleted > 0) report.feed = { applied, deleted, paths, skipped: "failed", ...(ahead ? { offSocket: true } : {}) };
+        if (applied + deleted > 0) report.feed = { applied, deleted, paths, skipped: "failed", ...(restUsed || ahead ? { offSocket: true } : {}) };
         report.errors.push({ where: "feed", reason: err.name, message: err.message });
       }
     }

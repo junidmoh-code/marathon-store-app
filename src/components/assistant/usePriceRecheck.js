@@ -50,6 +50,11 @@ export function idsToRecheck(products, { done = checked, busy = inFlight, max = 
 }
 
 const liveRead = async (path) => {
+  // Asked again before each row: the feed may have left the socket since the
+  // pass began, and applied a price this read would answer from before. (A price
+  // it applies DURING the read is safe: the row is then no longer the one
+  // compared, and rowRecheck leaves it alone.) Tried again with the next change.
+  if (isFeedBesideSocket()) throw new Error("the feed is ahead of the socket");
   const snap = await get(ref(database, path));
   return snap.exists() ? snap.val() : null;
 };

@@ -339,6 +339,17 @@ describe("which way a row may be read", () => {
     p.rt.stop();
   }, 60_000);
 
+  test("one row that never comes over HTTPS does not keep the feed from a working socket", async () => {
+    const p = await phone({ changes: 10 });
+    p.line.restRow = () => { throw timeout("customers/c7"); };
+    await p.rt.tickOnce();
+    p.line.socketDead = false;
+    await p.next();
+    expect(await p.cursor()).toBe(lastKeyOf(10));
+    await p.same();
+    p.rt.stop();
+  }, 60_000);
+
   test("a shop's own part is asked for on the socket, patiently, never over HTTPS", async () => {
     const { scoped, restRead } = await engineFor({ scope: "pine", restRow: async () => { throw new Error("must not be asked"); } });
     expect(restRead).not.toHaveBeenCalled();
