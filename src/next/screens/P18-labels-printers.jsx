@@ -5,10 +5,11 @@
 // What is kept is today's: the transport id in this device's storage
 // (rememberTransport / defaultTransportId of components/stock/printers), and the
 // status of PrinterStatus.jsx, whose logic is lifted (PrinterStatus.engine.jsx).
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { TRANSPORTS, chooseUsbPrinter, defaultTransportId, rememberTransport } from "../../components/stock/printers";
 import { usePrinterStatusEngine } from "../../components/stock/PrinterStatus.engine.jsx";
-import { Group, Page, Row } from "../kit";
+import { Group, Menu, Page, Row } from "../kit";
+import { useNav, useScreen } from "../nav";
 import { PickerRow } from "../parts";
 
 const TONE = { usb: "nx-green", os: "nx-green", none: "nx-red", checking: "nx-yellow" };
@@ -35,6 +36,14 @@ export function PrinterStatusRows() {
       {P.noneAllowed && <Row button title="Not Listed? Show Every USB Device" onClick={() => chooseUsbPrinter({ showAll: true })} data-act="choose-usb-all" />}
     </>
   );
+}
+
+/** "Printers" in the menu of Barcodes and Price Labels (same card, so the same people). setTransportState: the screen's own
+ *  engine state; coming back from Printers it shows the printer this device now keeps, as today's screens read it on opening. */
+export function PrintersMenu({ setTransportState }) {
+  const nav = useNav(), { active } = useScreen(), was = useRef(active);
+  useEffect(() => { if (active && !was.current && setTransportState) setTransportState(defaultTransportId()); was.current = active; }, [active, setTransportState]);
+  return <Menu label="More" items={[{ text: "Printers", icon: "printer", onClick: () => nav.push("stock.settings.printers") }]} />;
 }
 
 export function Printers() {

@@ -10,7 +10,7 @@
 // for the screens that add stock (P08 Set Quantity, P20 New Product / re-order).
 // Mount it exactly where App.jsx mounts <BarcodePrint>: opening it reserves the
 // codes, as today. Because opening it writes (the reservation), mount it only when
-// writesOn() of ./P18-labels-act.jsx is true; until then open today's app for it.
+// printSheetMayOpen() of ./P18-labels-act.jsx is true; until then open today's app for it.
 import React, { useEffect, useState } from "react";
 import { useBarcodePrintEngine } from "../../components/stock/BarcodePrint.engine.jsx";
 import { code128Modules, code128Width } from "../../components/stock/barcode";
@@ -22,8 +22,8 @@ import { useRoot } from "../engine";
 import { useBarcodes } from "../hosts/P18-labels.jsx";
 import { Button, Group, Icon, IconButton, Page, Row, Search, Sheet, SkeletonRows, State, showToast } from "../kit";
 import { CheckRow, NumberField, PickerRow } from "../parts";
-import { NOT_TESTED, clearChosen, pickPrinter, previewChosen, printChosen, removeChosen, printSheet, printSheetArgs, setCopies, setSheetCopies, tapSize, testPrint, tickSize, writesOn } from "./P18-labels-act.jsx";
-import { PrinterRow, PrinterStatusRows } from "./P18-labels-printers.jsx";
+import { NOT_TESTED, clearChosen, pickPrinter, previewChosen, printChosen, removeChosen, printSheet, printSheetArgs, setCopies, setSheetCopies, tapSize, testPrint, tickSize, mayWrite, printSheetMayOpen } from "./P18-labels-act.jsx";
+import { PrinterRow, PrinterStatusRows, PrintersMenu } from "./P18-labels-printers.jsx";
 import { Photos, ProductPic, useGrow } from "./shared";
 
 const asNumber = (text) => (text === "" || text == null || Number.isNaN(Number(text)) ? null : Number(text));
@@ -50,7 +50,7 @@ function PrinterGroup({ E }) {
     <>
       <Group header="Printer">
         <PrinterRow value={E.transport} onPick={(t) => pickPrinter(E, t)} />
-        {E.transport === "phomemo" && <Row button icon="tools" title="Test Print" sub={writesOn() ? undefined : NOT_TESTED} disabled={!writesOn() || E.busy} onClick={() => testPrint(E)} data-act="test-print" />}
+        {E.transport === "phomemo" && <Row button icon="tools" title="Test Print" sub={mayWrite("barcodesTestPrint") ? undefined : NOT_TESTED} disabled={!mayWrite("barcodesTestPrint") || E.busy} onClick={() => testPrint(E)} data-act="test-print" />}
         {E.transport === "xprinter" && <PrinterStatusRows />}
       </Group>
       {E.diagText && (
@@ -129,7 +129,7 @@ function SizesSheet({ E, p, canMint, onClose, onPhoto }) {
   return (
     <Sheet open={!!p} onClose={onClose} title={p?.name || " "} detent="tall" label={p?.name}
       lead={p && <button type="button" className="nx-ib" aria-label={p.photoUrl ? "View full photo" : p.name} disabled={!p.photoUrl} onClick={onPhoto} style={{ marginRight: 4 }}><ProductPic product={p} size={36} radius={8} /></button>}
-      footer={p && <Button busy={E.busy} disabled={!writesOn() || !n} onClick={() => printChosen(E)} data-act="print">{!writesOn() ? `Print Barcodes, ${NOT_TESTED}` : n ? `Print Barcodes, ${plural(n, "Size")}` : "Choose a Size"}</Button>}>
+      footer={p && <Button busy={E.busy} disabled={!mayWrite("barcodesPrint") || !n} onClick={() => printChosen(E)} data-act="print">{!mayWrite("barcodesPrint") ? `Print Barcodes, ${NOT_TESTED}` : n ? `Print Barcodes, ${plural(n, "Size")}` : "Choose a Size"}</Button>}>
       {p && <>
         <div className="nx-sizes" style={{ padding: "4px var(--m-side) 16px" }} role="group" aria-label="Sizes">
           {p.sizes.map((s) => {
@@ -164,13 +164,13 @@ export function Barcodes() {
   const chosen = E.selList.length;
   return (
     <>
-      <Page title="Barcodes" under={search}
+      <Page title="Barcodes" under={search} trail={<PrintersMenu setTransportState={E.setTransportState} />}
         footer={chosen > 0 && (
           <div className="nx-foot" data-testid="selection-bar">
             <div className="nx-t-fn nx-l2"><b className="nx-num" style={{ color: "var(--m-l1)" }}>{plural(chosen, "size")} selected</b>  Copies start at what is on hand.</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 }}>
               <Button kind="grey" disabled={E.busy} onClick={() => clearChosen(E)} data-act="clear">Clear</Button>
-              <Button busy={E.busy} disabled={!writesOn()} onClick={() => printChosen(E)} data-act="print-all">{writesOn() ? "Print Barcodes" : `Print, ${NOT_TESTED}`}</Button>
+              <Button busy={E.busy} disabled={!mayWrite("barcodesPrint")} onClick={() => printChosen(E)} data-act="print-all">{mayWrite("barcodesPrint") ? "Print Barcodes" : `Print, ${NOT_TESTED}`}</Button>
             </div>
           </div>
         )}>
@@ -195,8 +195,17 @@ export function Barcodes() {
   );
 }
 
-/** Today's print sheet (BarcodePrint.jsx), drawn anew. Props as App.jsx gives them: product { id, name, photoUrl }, items [{ size, added }], onClose. */
-export function BarcodePrintSheet({ product, items, onClose }) {
+/** Today's print sheet (BarcodePrint.jsx), drawn anew. Props as App.jsx gives them: product { id, name, photoUrl }, items [{ size, added }], onClose.
+ *  Opening it reserves the codes (a write job of its own, "printSheetOpen"): until that has passed, it says so and reserves nothing. */
+export function BarcodePrintSheet(props) {
+  if (printSheetMayOpen()) return <PrintSheetOpen {...props} />;
+  return (
+    <Sheet open onClose={props.onClose} title="Print Barcodes" detent="fit" footer={<Button kind="grey" onClick={props.onClose} data-act="done">Done</Button>}>
+      <State icon="printer" title={NOT_TESTED} text="Printing barcodes from here is not switched on yet. Print them in the current app." />
+    </Sheet>
+  );
+}
+function PrintSheetOpen({ product, items, onClose }) {
   const P = useBarcodePrintEngine(printSheetArgs(product, items, onClose));
   const [photo, setPhoto] = useState(null);
   useEffect(() => { if (P.toast) showToast({ text: P.toast.text, bad: P.toast.kind === "err", icon: "printer" }, 3800); }, [P.toast]);
@@ -207,7 +216,7 @@ export function BarcodePrintSheet({ product, items, onClose }) {
         lead={<button type="button" className="nx-ib" aria-label={product.photoUrl ? "View full photo" : product.name} disabled={!product.photoUrl} onClick={() => setPhoto([product.photoUrl])} style={{ marginRight: 4 }}><ProductPic product={product} size={36} radius={8} /></button>}
         footer={<div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 }}>
           <Button kind="grey" onClick={close} data-act="done">Done</Button>
-          <Button busy={P.busy} disabled={!writesOn() || !P.codes} onClick={() => printSheet(P)} data-act="print-selected">{writesOn() ? "Print Selected" : `Print, ${NOT_TESTED}`}</Button>
+          <Button busy={P.busy} disabled={!mayWrite("printSheetPrint") || !P.codes} onClick={() => printSheet(P)} data-act="print-selected">{mayWrite("printSheetPrint") ? "Print Selected" : `Print, ${NOT_TESTED}`}</Button>
         </div>}>
         <div className="nx-t-h nx-clip2" style={{ padding: "0 var(--m-side) 4px" }}>{product.name}</div>
         <div className="nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 12px" }}>One permanent barcode per size, reused on every reprint. Copies start at the units you just added.</div>

@@ -11,7 +11,7 @@ import { Button, Group, Page, Row, Warn } from "../kit";
 import { useNav } from "../nav";
 import { CheckRow, Field } from "../parts";
 import { addLine, editLine, onlyDigits, pickPrinter, priceArgs, printPrices, tickAll } from "./P18-labels-act.jsx";
-import { PrinterRow, PrinterStatusRows } from "./P18-labels-printers.jsx";
+import { PrinterRow, PrinterStatusRows, PrintersMenu } from "./P18-labels-printers.jsx";
 
 function Line({ L, l, i }) {
   const hint = blank(l) ? "An empty line is left out."
@@ -32,7 +32,7 @@ export function PriceLabelsScreen() {
   const nav = useNav();
   const L = usePriceLabelsEngine(priceArgs(() => nav.pop()));
   return (
-    <Page title="Price Labels"
+    <Page title="Price Labels" trail={<PrintersMenu setTransportState={L.setTransportState} />}
       footer={<div className="nx-foot">
         {L.msg && <div role="status" className={`nx-t-fn ${L.msg.ok ? "nx-green" : "nx-red"}`}>{L.msg.text}</div>}
         <Button busy={L.busy} disabled={!L.ready} onClick={() => printPrices(L)} data-act="print-prices">{`Print ${L.total} Label${L.total === 1 ? "" : "s"}`}</Button>

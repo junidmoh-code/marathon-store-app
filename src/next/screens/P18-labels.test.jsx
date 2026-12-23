@@ -47,6 +47,8 @@ vi.mock("../../components/stock/printers/priceLabel", async (orig) => ({
   printPriceLabels: async (args) => { rec.prices.push(structuredClone(args)); return { ok: true, printed: 1, routeLabel: "Test" }; },
 }));
 vi.mock("../../components/stock/PrinterStatus", () => ({ default: () => null }));
+// The write switch on, as in the made-up build; "the switch is off on the preview" is shown at the end without it.
+vi.mock("../writes", () => ({ MADE_UP: true, writeSwitch: () => () => true }));
 
 // Just enough browser (no jsdom in this repo's tests), as oneShopScreens.render.test.jsx.
 const store = new Map();
@@ -256,5 +258,15 @@ describe("Price labels: the same lines, the same bytes, nothing written to the d
     expect(priceBytesOf(after.prices[0].lines)).toEqual(priceBytesOf(before.prices[0].lines));
     expect(after.kept).toBe(before.kept);
     expect(db.writes).toEqual([]);
+  });
+});
+
+// ── The switch itself, without the mock: on the preview every P18 write job is off ──
+describe("Write switch: off until a passed same-writes test and review", () => {
+  it("no P18 write job has passed yet, so on a build without made-up data each is off", async () => {
+    const { writeSwitch } = await vi.importActual("../writes");
+    const off = writeSwitch(A.PASSED, false);
+    for (const job of ["barcodesPrint", "barcodesTestPrint", "printSheetOpen", "printSheetPrint"]) expect(off(job)).toBe(false);
+    expect(Object.values(A.PASSED).filter((v) => v === true)).toEqual([]);
   });
 });
