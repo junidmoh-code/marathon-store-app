@@ -65,6 +65,13 @@ const steps = {
     await tap(p, `${TOP} .nx-seg__b`, 4); ok("All Time moves nothing below it", (await top()) === a && (await p.evaluate(() => window.__period.mode)) === "all"); await pic("chart-all"); await tap(p, `${TOP} .nx-seg__b`, 0); ok("Day moves nothing below it", (await top()) === a); await pic("chart-day");
     const w = await p.evaluate((q) => [...document.querySelectorAll(q + " .nx-group:first-of-type .nx-bar > span")].map((e) => e.getBoundingClientRect().width), TOP); ok("0 has no bar, 1 of 420 can be seen", w[6] === 0 && w[7] >= 2, w.map(Math.round).join(",")); await tap(p, `${TOP} button.nx-barrow`, 1); ok("a tap on a bar row", !!(await p.evaluate(() => window.__bar)));
   },
+  chips: async (p, pic) => {
+    if (!(await p.evaluate(() => document.body.textContent.includes("Chips")))) { console.log("        not in this build"); return; }
+    await push(p, "parts.chips", { title: "Chips" }); await pic("chips"); const m = () => p.evaluate((q) => { const b = [...document.querySelectorAll(q + " .nx-chip")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => +x.toFixed(1)); }); return JSON.stringify(b); }, TOP), a = await m();
+    for (let i = 0; i < 11; i++) { await tap(p, `${TOP} .nx-chip`, i, 120); } await tap(p, `${TOP} [data-chip=fb]`, 0, 200); ok("no chip moves or grows when a choice changes", (await m()) === a); await pic("chips-chosen"); ok("one, and several", (await p.evaluate(() => JSON.stringify(window.__chips))) === '{"c":"Kids","t":"sale","m":["ig","fb"]}', await p.evaluate(() => JSON.stringify(window.__chips)));
+    const small = await p.evaluate((q) => { const l = [...document.querySelectorAll(q + " .nx-chip")].filter((e) => !e.disabled); return l.filter((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2; return [r.top + r.height / 2 - 21.5, r.top + r.height / 2 + 21.5].some((y) => document.elementFromPoint(x, y) !== e); }).map((e) => e.textContent); }, TOP); ok("each has 44px to tap", !small.length, small.join("|"));
+    await push(p, "parts.fields"); await tap(p, `${TOP} .nx-fld input`); await p.keyboard.type("Shoe"); await tap(p, `${TOP} .nx-back`); ok("the question is open", await alertOpen(p)); await p.keyboard.press("Escape"); await wait(400); ok("Escape keeps editing", !(await alertOpen(p)) && (await p.evaluate(() => window.__form.name)) === "Shoe");
+  },
   progress: async (p, pic) => {
     await push(p, "parts.progress", { title: "Progress" }); await pic("progress"); await p.evaluate(() => window.__job.start()); await wait(600); await pic("progress-pill");
     const over = await p.evaluate(() => { const j = document.querySelector(".nx-job").getBoundingClientRect(); return [...document.querySelectorAll(".nx-foot, .nx-tabbar")].filter((e) => !e.closest("[inert]") && e.offsetHeight).some((e) => { const r = e.getBoundingClientRect(); return r.top < j.bottom && r.bottom > j.top; }); }); ok("the pill covers no button bar", !over);
@@ -73,6 +80,14 @@ const steps = {
   split: async (p, pic, size) => {
     const wide = size === "desktop"; await push(p, "parts.split", { title: "Products" }); await tap(p, `${TOP} .nx-ll__row button`, 2); await pic("split"); const d = await depth(p); ok(wide ? "the detail is beside the list" : "the detail slides over", d === (wide ? 2 : 3), d);
     if (wide) { await tap(p, "[data-act=deeper]"); ok("a second one has a way back", await p.evaluate(() => !!document.querySelector(".nx-pane:last-child .nx-back"))); await p.evaluate(() => window.history.back()); await wait(500); ok("back stays inside the right side", (await p.evaluate(() => document.querySelectorAll(".nx-pane").length)) === 1 && (await depth(p)) === 2); await tap(p, ".nx-pane input"); await p.keyboard.type("x"); await tap(p, ".nx-sv__l .nx-ll__row button", 4); ok("another row asks when something is typed", await alertOpen(p)); await pic("split-ask"); await answer(p, "Discard"); }
+  },
+  beside: async (p, pic, size) => {
+    if (size !== "desktop") return; await push(p, "parts.split", { title: "Products" }); await p.evaluate(() => window.__nav.pop()); await wait(500); await push(p, "parts.progress"); await p.evaluate(() => { window.__job.start(); window.__nav.pop(); }); await wait(600); await push(p, "parts.split", { title: "Products" });
+    const bottom = () => p.evaluate(() => Math.round(innerHeight - document.querySelector(".nx-job").getBoundingClientRect().bottom)), low = await bottom(); await tap(p, `${TOP} .nx-ll__row button`, 2);
+    // The catalogue's detail has no fixed buttons, so a bar of them is put in, as a Page's footer would be.
+    await p.evaluate(() => { const f = document.createElement("div"); f.className = "nx-foot"; f.innerHTML = '<button type="button" class="nx-btn nx-btn--fill">Save</button>'; document.querySelector(".nx-pane").append(f); }); await wait(500);
+    const gap = await p.evaluate(() => { const f = document.querySelector(".nx-pane .nx-foot").getBoundingClientRect(), j = document.querySelector(".nx-job").getBoundingClientRect(); return Math.round(f.top - j.bottom); }); ok("the pill stays above the buttons of a detail beside its list", gap >= 0, gap); await pic("beside");
+    await tap(p, ".nx-sv__l .nx-ll__row button", 4); ok("and comes down again when they go", (await bottom()) === low, `${await bottom()} ${low}`);
   },
   rows: async (p, pic) => {
     await push(p, "parts.rows", { title: "Rows" }); const at = (n) => p.evaluate((q, n) => { const r = document.querySelectorAll(q)[n].getBoundingClientRect(); return [r.left + r.width * 0.7, r.top + r.height / 2]; }, `${TOP} .nx-swipe`, n), x = (n) => p.evaluate((q, n) => document.querySelectorAll(q)[n].style.transform, `${TOP} .nx-swipe__c`, n);

@@ -21,6 +21,7 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 | `Table` | `{ columns: [{ key, label, text(row), tone(row), width }], rows, rowKey, onRow, total, label, first }` | `<Table label="Pairs by size" columns={cols} rows={rows} total={sum} onRow={open} />` |
 | `BarRows` | `{ items: [{ key, label, value, text, sub, pic, lit, onClick }], max, empty }` | `<Group header="Busiest Hours"><BarRows items={hours} empty="No sales yet" /></Group>` |
 | `PeriodControl` | `{ mode: "day", "week", "month", "year" or "all", onMode, text, onStep(-1 or 1), date, onDate, noNext, modes }` | `<Page title="Insights" under={<PeriodControl mode={m} onMode={setM} text={words} onStep={step} date={d} onDate={setD} />}>` |
+| `ChipRow` | `{ options: [[value, text, count]] or [{ value, label, count, disabled }], value, onChange, multiple, clearable, disabled, label }` | `<ChipRow label="Category" options={cats} value={cat} onChange={setCat} />` |
 | `Progress` | `{ done, total, label, unit, tone }` | `<Progress label="Checked" done={12} total={40} />` |
 | `Steps` | `{ steps: [{ key, title, state: "wait", "work", "done" or "fail", text }], onRetry(key) }` | `<Group inset={52}><Steps steps={steps} onRetry={again} /></Group>` |
 | `startJob` | `(id, { title, total, onOpen })` gives `{ step, set, done, fail, end }` | `const job = startJob("photos", { title: "Sending photos", total: 40 });` |
@@ -61,6 +62,12 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 **Table** is for numbers, up to about 200 rows. The first column names the row and stays in place. An empty value shows as a dash, 0 as 0. For a longer list of things use `LongList`.
 
 **BarRows, PeriodControl** only draw. Which row is `lit`, what the period is called and where a step goes come from the lifted code. With pictures of 40 in the rows use `<Group inset={68}>`.
+
+**ChipRow** is for choices of one tap when there are more than `Segmented` holds, up to about 15; more belong in a `PickerRow`. It wraps and never changes height when the choice changes. It stands in `under`, in a `Group`, in a sheet or on the page.
+- One choice: `onChange(value)`. With `clearable` a tap on the chosen one gives `null`.
+- `multiple`: `value` is a list and `onChange` gives a new list.
+
+**Alert** (in `kit.jsx`). Escape does what its Cancel does: the button with the text "Cancel", or the one you mark `cancel: true` ("Keep It", "Back"). Without either, Escape does nothing. Mark only a button that changes nothing. The phone's back button still does the first button.
 
 **SplitView.** To opt in:
 1. Wrap the list where the package file names it: the screen of the list key returns `<SplitView list={…} detail={{ key: Component }} />`.
