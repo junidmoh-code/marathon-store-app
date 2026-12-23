@@ -1,8 +1,8 @@
 // P21-pricing same writes (S145-REDESIGN): the price jobs of Admin (Missing Prices, Bulk Pricing, Specials), done in
 // today's Admin tabs and in the new Products screens, on the made-up data only. Every new write button is off with
-// "Not tested yet" until its job here has passed and been reviewed; `qa.p21.writes` switches them on ONLY where
-// window.__qa exists (the made-up database of the QA build), so these jobs can press them.
-const admin = { as: "super", role: "admin", size: "iphone", store: { "qa.p21.writes": "1" } };
+// "Not tested yet" until its job here has passed and been reviewed (the one switch, src/next/writes.js). The made-up-data
+// build (scripts/diag/newapp/vite.qa.mjs) turns them all on by itself, so these jobs can press them.
+const admin = { as: "super", role: "admin", size: "iphone" };
 const open = async (p, key) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap(`[data-to='${key}']`); };
 
 export const jobs = [

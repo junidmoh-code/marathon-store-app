@@ -46,6 +46,10 @@ vi.mock("../parts", async () => {
     LongList: ({ items }) => h("ul", null, items.map((i) => h("li", { key: i.id, "data-plan-row": i.id }, i.name))),
   };
 });
+// The one write switch: on here, so the buttons can be pressed (as in the made-up-data build). The "stay off" tests
+// below set W.real and go through the real src/next/writes.js, where nothing has passed yet.
+const W = vi.hoisted(() => ({ real: false }));
+vi.mock("../writes", async () => { const real = await vi.importActual("../writes"); return { MADE_UP: true, writeSwitch: (passed) => (job) => (W.real ? real.writeSwitch(passed)(job) : true) }; });
 vi.mock("./shared", () => ({ ProductPic: () => null, Photos: () => null, useGrow: (n) => [n, null] }));
 vi.mock("../nav", () => ({ useNav: () => ({ tab: "products" }) }));
 vi.mock("../../components/admin/PriceFlag.engine.jsx", () => ({ usePriceFlagEngine: () => ({ why: null }) }));
@@ -67,7 +71,7 @@ import { Specials } from "./P21-pricing-specials.jsx";
 import { Marketing } from "./P21-pricing-marketing.jsx";
 import { Categories } from "./P21-pricing-categories.jsx";
 import { Taxonomy } from "./P21-pricing-taxonomy.jsx";
-import { TESTED, live, qaWrites } from "./P21-pricing-shared.jsx";
+import { mayWrite } from "./P21-pricing-shared.jsx";
 
 beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
 afterEach(() => { vi.unstubAllGlobals(); E.current = {}; });
@@ -255,19 +259,21 @@ describe("products.marketing", () => {
   });
 });
 
-describe("products.categories", () => {
-  const assign = () => ({
+const categoriesAssign = () => ({
     q: "", legacyFilter: "", brandFilter: "", sel: new Set([P2.id]), bulkKey: "", confirm: null, busy: false, savingId: null, undo: null, baseline: 2, msg: "",
     photoView: null, pickFor: null, cats: [{ key: "shirts" }], groups: [{ top: "clothing", label: "Clothing", options: [{ key: "shirts", label: "Shirts" }] }],
     remaining: 1, unstampedSneakers: [], done: 1, pct: 50, legacyOptions: [], brandOptions: [], list: [P2], visible: [P2], selectedList: [P2],
     setQ: vi.fn(), setLegacyFilter: vi.fn(), setBrandFilter: vi.fn(), setSel: vi.fn(), setBulkKey: vi.fn(), setConfirm: vi.fn(), setMsg: vi.fn(), setPhotoView: vi.fn(),
     setShown: vi.fn(), setPickFor: vi.fn(), toggle: vi.fn(), selectAllMatching: vi.fn(), applyAssign: vi.fn(), assignOne: vi.fn(), doUndo: vi.fn(),
   });
-  const review = () => ({
+const categoriesReview = () => ({
     q: "", sel: new Set(), bulkSub: "", confirmOpen: false, busy: false, savingId: null, undo: null, baseline: 0, SELECT_CAP: 500, subToTop: {}, remaining: 0, organised: 0,
     list: [], subCount: () => 0, selectedList: [], setQ: vi.fn(), setBulkSub: vi.fn(), setConfirmOpen: vi.fn(), setUndo: vi.fn(),
     toggle: vi.fn(), selectAllMatching: vi.fn(), clearSel: vi.fn(), applyAssign: vi.fn(), assignOne: vi.fn(), doUndo: vi.fn(),
   });
+
+describe("products.categories", () => {
+  const assign = categoriesAssign, review = categoriesReview;
   it("Assign asks first; only the question's button writes", async () => {
     const A = { ...assign(), bulkKey: "shirts" }; E.current.categories = { assign: A, review: review(), registry: { cats: { shirts: { key: "shirts", label: "Shirts" } } }, source: "live" };
     const r = await draw(<Categories />);
@@ -276,8 +282,8 @@ describe("products.categories", () => {
     expect(A.applyAssign).not.toHaveBeenCalled();
     E.current.categories = { ...E.current.categories, assign: { ...A, confirm: { kind: "bulk", items: [P2], key: "shirts" } } };
     await act(async () => { r.update(<Categories />); });
-    const yes = r.root.findAll((n) => n.type === "button" && n.props["data-alert-button"] === "Not tested yet");
-    expect(yes[0].props.disabled).toBe(true);
+    const yes = r.root.findAll((n) => n.type === "button" && n.props["data-alert-button"] === "Assign 1");
+    expect(yes[0].props.disabled).toBe(false);
     await press(yes[0]);
     expect(A.applyAssign).toHaveBeenCalledWith([P2], "shirts");
   });
@@ -292,7 +298,7 @@ describe("products.categories", () => {
     E.current.categories = { ...E.current.categories, review: { ...R, confirmOpen: true } };
     await act(async () => { r.update(<Categories />); });
     expect(text(r)).toContain("Uncategorized: \",\"4\",\" → \",\"3");
-    await press(r.root.findAll((n) => n.type === "button" && n.props["data-alert-button"] === "Not tested yet")[0]);
+    await press(r.root.findAll((n) => n.type === "button" && n.props["data-alert-button"] === "Assign 1")[0]);
     expect(R.applyAssign).toHaveBeenCalledWith([P2], "Shirts");
   });
 });
@@ -306,8 +312,15 @@ describe("products.settings.taxonomy", () => {
   });
 });
 
-describe("price writes stay off until their same-writes job has passed", () => {
-  it("every price-writing button is off and says Not tested yet while TESTED is empty", async () => {
+describe("price writes stay off until their same-writes job has passed (the real switch, src/next/writes.js)", () => {
+  beforeEach(() => { W.real = true; });
+  afterEach(() => { W.real = false; });
+  it("nothing has passed yet, and the preview is not the made-up-data build", async () => {
+    const jobs = ["prices.save", "prices.fill", "prices.undo", "pricing.apply", "pricing.restore", "specials.start", "specials.end", "marketing.apply", "marketing.save", "marketing.remove", "marketing.undo", "categories.assign", "categories.sort", "taxonomy.size", "taxonomy.create", "taxonomy.edit"];
+    expect(jobs.filter((j) => mayWrite(j))).toEqual([]);
+    expect((await vi.importActual("../writes")).MADE_UP).toBe(false);
+  });
+  it("every price-writing button is off and says Not tested yet; Enter is off too", async () => {
     E.current.missing = { ...missingBase(), bulkPreviewOpen: true, editProduct: P2, lastBatch: { count: 1 } };
     const r = await draw(<MissingPrices />);
     for (const a of ["confirm", "save-next", "undo"]) expect(byAct(r, a)[0].props.disabled).toBe(true);
@@ -316,27 +329,20 @@ describe("price writes stay off until their same-writes job has passed", () => {
     expect(inputs.length).toBeGreaterThan(0);
     expect(inputs.filter((n) => n.props["data-enter"] === "on")).toHaveLength(0);
   });
-});
-
-describe("the test switch works only on the made-up database", () => {
-  const store = (v) => ({ getItem: (k) => (k === "qa.p21.writes" ? v : null) });
-  it("nothing is tested yet", () => { expect(TESTED.size).toBe(0); });
-  it("off with no window at all", () => { expect(qaWrites()).toBe(false); expect(live("prices.save")).toBe(false); });
-  it("off without window.__qa, even with the flag set (the preview and live)", () => {
-    vi.stubGlobal("window", { localStorage: store("1") });
-    expect(qaWrites()).toBe(false); expect(live("pricing.apply")).toBe(false);
+  it("a press that gets past the disabled button (Enter, a double tap) still writes nothing", async () => {
+    const M = { ...missingBase(), bulkPreviewOpen: true, editProduct: P2, lastBatch: { count: 1 } }; E.current.missing = M;
+    const r = await draw(<MissingPrices />);
+    for (const a of ["confirm", "save-next", "undo"]) await press(byAct(r, a)[0]);
+    expect(M.applyBulkFill).not.toHaveBeenCalled(); expect(M.savePrice).not.toHaveBeenCalled(); expect(M.undoLastBatch).not.toHaveBeenCalled();
   });
-  it("off with window.__qa but no flag", () => {
-    vi.stubGlobal("window", { __qa: {}, localStorage: store(null) });
-    expect(live("pricing.apply")).toBe(false);
-  });
-  it("off when reading the flag fails", () => {
-    vi.stubGlobal("window", { __qa: {}, localStorage: { getItem: () => { throw new Error("blocked"); } } });
-    expect(live("pricing.apply")).toBe(false);
-  });
-  it("on only with window.__qa and the flag", () => {
-    vi.stubGlobal("window", { __qa: {}, localStorage: store("1") });
-    expect(live("pricing.apply")).toBe(true);
+  it("the Assign question's button is off and writes nothing", async () => {
+    const A = { ...categoriesAssign(), confirm: { kind: "bulk", items: [P2], key: "shirts" } };
+    E.current.categories = { assign: A, review: categoriesReview(), registry: { cats: { shirts: { key: "shirts", label: "Shirts" } } }, source: "live" };
+    const r = await draw(<Categories />);
+    const yes = r.root.findAll((n) => n.type === "button" && n.props["data-alert-button"] === "Not tested yet");
+    expect(yes[0].props.disabled).toBe(true);
+    await press(yes[0]);
+    expect(A.applyAssign).not.toHaveBeenCalled();
   });
 });
 

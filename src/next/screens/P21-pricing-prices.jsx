@@ -8,7 +8,7 @@ import { ActionSheet, Button, Group, IconButton, Menu, Page, Row, Search, Sheet,
 import { Field } from "../parts";
 import { useMissingPrices } from "../hosts/P21-pricing.jsx";
 import { Photos } from "./shared";
-import { Note, Pager, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, live, plural } from "./P21-pricing-shared.jsx";
+import { Note, Pager, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, gate, mayWrite, plural } from "./P21-pricing-shared.jsx";
 
 const missingWord = (p) => (needsCost(p) && needsRetail(p) ? "No Cost or Retail" : needsCost(p) ? "No Cost" : "No Retail");
 
@@ -90,8 +90,8 @@ function PriceSheet({ M }) {
           <ProductRow product={p} title={<span className="nx-t-h">{p.name}</span>} sub={`${p.brand ? `${p.brand} · ` : ""}${p.category || "—"}`}
             act="photo" openLabel="Show the photo large" onOpen={p.photoUrl ? () => M.setPhotoView({ url: p.photoUrl, name: p.name }) : undefined} />
           <Group header="Pricing (ZAR)" footer={<PriceFlagLine pid={p.id} categoryKey={p.categoryKey} stockPrice={M.costDraft} retailPrice={M.retailDraft} />}>
-            {needsCost(p) && <Field key={`c${p.id}`} label="Stock Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.costDraft} onChange={M.setCostDraft} onEnter={live("prices.save") ? M.savePrice : undefined} autoFocus data-testid="cost" />}
-            {needsRetail(p) && <Field key={`r${p.id}`} label="Retail Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.retailDraft} onChange={M.setRetailDraft} onEnter={live("prices.save") ? M.savePrice : undefined} autoFocus={!needsCost(p)} data-testid="retail" />}
+            {needsCost(p) && <Field key={`c${p.id}`} label="Stock Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.costDraft} onChange={M.setCostDraft} onEnter={mayWrite("prices.save") ? gate("prices.save", M.savePrice) : undefined} autoFocus data-testid="cost" />}
+            {needsRetail(p) && <Field key={`r${p.id}`} label="Retail Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.retailDraft} onChange={M.setRetailDraft} onEnter={mayWrite("prices.save") ? gate("prices.save", M.savePrice) : undefined} autoFocus={!needsCost(p)} data-testid="retail" />}
           </Group>
         </>
       )}

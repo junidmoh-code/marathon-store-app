@@ -7,7 +7,7 @@ import { useMarketingPriceEditEngine } from "../../components/stock/MarketingVie
 import { Button, Group, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
 import { Field } from "../parts";
 import { useMarketing } from "../hosts/P21-pricing.jsx";
-import { NOT_TESTED, Note, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, live, plural } from "./P21-pricing-shared.jsx";
+import { NOT_TESTED, Note, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, gate, mayWrite, plural } from "./P21-pricing-shared.jsx";
 
 const SKIPPED = " ⚠ The on-special check could not read /specials for this write.";
 
@@ -57,7 +57,7 @@ export function Marketing() {
                   tick={can ? <Tick on={on} label={`Select ${c.name}`} onChange={() => M.toggleSelect(c.id)} /> : <Tick on={false} disabled label={`${c.name}: cannot be repriced here`} onChange={() => {}} />}
                   title={c.missing ? "Removed from catalogue" : c.name}
                   sub={c.missing ? <span className="nx-yellow">{c.id}</span> : <><b className={retail !== null ? undefined : "nx-yellow"}>{retail !== null ? fmt(retail) : "No price"}</b> · stock {fmt(stock)}{onSpecial && <b className="nx-green"> · On Special</b>}</>}
-                  right={<IconButton icon="close" size={18} label={live("marketing.remove") ? `Remove from ${open.label}` : `Remove from ${open.label}: ${NOT_TESTED}`} data-act="remove" data-job="marketing.remove" disabled={M.busy || !live("marketing.remove")} onClick={() => M.removeItem(c.id)} />} />
+                  right={<IconButton icon="close" size={18} label={mayWrite("marketing.remove") ? `Remove from ${open.label}` : `Remove from ${open.label}: ${NOT_TESTED}`} data-act="remove" data-job="marketing.remove" disabled={M.busy || !mayWrite("marketing.remove")} onClick={gate("marketing.remove", () => M.removeItem(c.id))} />} />
               );
             })}
           </div>
@@ -91,8 +91,8 @@ function PriceEdit({ M }) {
       footer={<WriteButton job="marketing.save" data-act="save-price" busy={E.saving} onClick={E.save}>Save</WriteButton>}>
       <ProductRow product={t} title={<span className="nx-t-h">{t.name}</span>} sub={onSpecial ? <span className="nx-green">On special: retail is the special price. End the special to change the normal price.</span> : undefined} />
       <Group footer={E.err ? <Warn text={E.err} /> : <PriceFlagLine pid={t.id} categoryKey={t.categoryKey} stockPrice={E.stockDraft} retailPrice={E.retailDraft} />}>
-        <Field label="Stock Price" prefix="R" inputMode="decimal" value={E.stockDraft} onChange={E.setStockDraft} onEnter={live("marketing.save") ? E.save : undefined} disabled={E.saving} data-testid="stock-price" />
-        <Field label="Retail Price" prefix="R" inputMode="decimal" value={E.retailDraft} onChange={E.setRetailDraft} onEnter={live("marketing.save") ? E.save : undefined} disabled={E.saving} data-testid="retail-price" />
+        <Field label="Stock Price" prefix="R" inputMode="decimal" value={E.stockDraft} onChange={E.setStockDraft} onEnter={mayWrite("marketing.save") ? gate("marketing.save", E.save) : undefined} disabled={E.saving} data-testid="stock-price" />
+        <Field label="Retail Price" prefix="R" inputMode="decimal" value={E.retailDraft} onChange={E.setRetailDraft} onEnter={mayWrite("marketing.save") ? gate("marketing.save", E.save) : undefined} disabled={E.saving} data-testid="retail-price" />
       </Group>
       {E.err && <PriceFlagLine pid={t.id} categoryKey={t.categoryKey} stockPrice={E.stockDraft} retailPrice={E.retailDraft} />}
     </Sheet>
