@@ -7,7 +7,7 @@ import { needsCost, needsRetail, createdAt, updatedAt } from "../../utils/missin
 import { ActionSheet, Button, Group, IconButton, Menu, Page, Row, Search, Sheet, SkeletonRows, State } from "../kit";
 import { Field } from "../parts";
 import { useMissingPrices } from "../hosts/P21-pricing.jsx";
-import { Photos } from "./shared";
+import { NamedPhoto, batchTag } from "./P21-pricing-more.jsx";
 import { Note, Pager, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, gate, mayWrite, plural } from "./P21-pricing-shared.jsx";
 
 const missingWord = (p) => (needsCost(p) && needsRetail(p) ? "No Cost or Retail" : needsCost(p) ? "No Cost" : "No Retail");
@@ -39,7 +39,7 @@ export function MissingPrices() {
     <Page title="Missing Prices" trail={sort} under={search} stick={64} footer={foot}>
       {M.lastBatch && (
         <Note testid="undo-note" onClose={() => M.setLastBatch(null)} action={{ text: M.bulkBusy ? "Undoing…" : "Undo", act: "undo", job: "prices.undo", disabled: M.bulkBusy, onClick: M.undoLastBatch }}>
-          Prices applied to {plural(M.lastBatch.count, "product")}.
+          Prices applied to {plural(M.lastBatch.count, "product")}{batchTag(M.lastBatch)}.
         </Note>
       )}
       {M.empty === "loading" ? <SkeletonRows n={8} photo={56} />
@@ -70,7 +70,7 @@ export function MissingPrices() {
       <ActionSheet open={filters} onClose={() => setFilters(false)} title="Show"
         items={M.CATEGORY_FILTERS.map(([k, l]) => ({ key: k, text: `${l} (${M.summary[k] ?? 0})`, check: M.filter === k, onClick: () => { M.setFilter(k); M.setPage(1); } }))} />
       <PriceSheet M={M} />
-      <Photos photos={M.photoView ? [M.photoView.url] : null} onClose={() => M.setPhotoView(null)} />
+      <NamedPhoto view={M.photoView} onClose={() => M.setPhotoView(null)} />
       <PreviewSheet job="prices.fill" open={M.bulkPreviewOpen} title="Fill Missing Prices"
         subtitle={[M.bulkStock.trim() && `Stock R${M.bulkStock.trim()}`, M.bulkRetail.trim() && `Retail R${M.bulkRetail.trim()}`].filter(Boolean).join(" · ")}
         plan={M.bulkPlan?.ok ? M.bulkPlan : null} overwrite={M.bulkOverwrite} onOverwriteChange={M.setBulkOverwrite} busy={M.bulkBusy}

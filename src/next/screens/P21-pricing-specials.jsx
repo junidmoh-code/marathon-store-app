@@ -7,6 +7,7 @@ import { DateField, Field } from "../parts";
 import { useSpecials } from "../hosts/P21-pricing.jsx";
 import { ProductPic } from "./shared";
 import { Note, Picked, PreviewSheet, ProductRow, Tick, fmt, plural } from "./P21-pricing-shared.jsx";
+import { SPECIALS_ABOUT } from "./P21-pricing-more.jsx";
 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 
@@ -37,7 +38,7 @@ export function Specials() {
   return (
     <Page title="Specials" under={<Search value={S.search} onChange={S.setSearch} placeholder="Find a product to put on special" />} stick={64} footer={foot}>
       {S.notice && <Note tone={S.notice.kind === "ok" ? "ok" : "bad"} onClose={() => S.setNotice(null)} testid="notice">{S.notice.text}</Note>}
-      <Group header={`Running · ${S.active.length}`} footer="A special ends by itself, at the normal price, when new stock of it is received from a supplier. Otherwise end it here: the planned end date is a reminder only.">
+      <Group header={`Running · ${S.active.length}`} footer={SPECIALS_ABOUT}>
         <Row button title="Refresh" data-act="refresh" onClick={S.refresh} />
       </Group>
       {S.specials === null ? <SkeletonRows n={3} photo={56} />
