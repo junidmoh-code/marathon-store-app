@@ -20,19 +20,7 @@ import { createHost } from "../engine";
 import { useCustomersEngine } from "../../engine/customers";
 import { useBroadcastGroupsEngine } from "../../engine/broadcastGroups";
 
-/** Buttons that send or write. Off, with "Not tested yet" beside them, until their same-writes job
- *  (scripts/diag/newapp/writes/P27-customers.mjs) AND a review have passed (Junid, 22:55).
- *  The one exception is the local test build, whose database, storage and server functions are all fakes
- *  (scripts/diag/signal-studio: it alone sets window.__qa): there they are on, so that the same-writes job
- *  can prove them. On the preview and in the real app there is no window.__qa, so they stay off. */
-// Read once, when this file loads: setting window.__qa afterwards (a console) changes nothing.
-const FAKES = typeof window !== "undefined" && typeof window.__qa?.set === "function";
-export const LIVE = {
-  optIn: FAKES,        // customers/{key} optedIn (setCustomerOptIn)
-  customerSend: FAKES, // sendWhatsApp per opted-in customer, then /broadcasts (the old Broadcast tab)
-  groupMedia: FAKES,   // uploadBroadcastMedia: Storage
-  groupSend: FAKES,    // sendBroadcast, then /broadcastHistory
-};
+// Buttons that send or write are switched by the one write switch (src/next/writes.js), in P27-customers-draw.jsx.
 
 /** Which of `names` still hold the value the engine started with. */
 function useAnswered(v, names) {

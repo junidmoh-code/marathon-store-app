@@ -8,6 +8,17 @@ import React, { useState } from "react";
 import { Alert, Button, Group, Icon, IconButton, Photo, Row, Search, Segmented, SkeletonRows, SplitBar, State, Switch, Warn, cx } from "../kit";
 import { CheckRow, TextArea } from "../parts";
 import { useGrow } from "./shared";
+import { writeSwitch } from "../writes";
+
+/** The one write switch (src/next/writes.js). A job is true here only with a named passed same-writes test AND a
+ *  review. Until then each control is off with "Not tested yet", and its handler refuses too.
+ *    opt-in          the marketing switch: setCustomerOptIn → customers/{key}
+ *    send-customers  Send to N Customers: sendWhatsApp per opted-in customer, then /broadcasts
+ *    add-media       Add (group broadcast): uploadBroadcastMedia → Storage
+ *    send-broadcast  Send Broadcast: opens the confirmation
+ *    confirm-send    Confirm & Send / Retry: sendBroadcast, then /broadcastHistory */
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const day = (iso) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
@@ -38,19 +49,19 @@ function CustomerRow({ c, fmt, onOptIn }) {
         <span className="nx-t-fn nx-l3">{plural(c.orderCount, "order")} · First: {fmt(c.firstOrderAt)} · Last: {fmt(c.lastOrderAt)}</span>
       </span>
       <span className="nx-live" style={{ flex: "none", display: "grid", justifyItems: "center", gap: 2, minWidth: 84 }}>
-        <Switch on={c.optedIn} label={`Marketing for ${c.name}`} disabled={!onOptIn} onChange={(v) => onOptIn?.(c.phone, v)} />
+        <Switch on={c.optedIn} label={`Marketing for ${c.name}`} disabled={!mayWrite("opt-in")} onChange={(v) => { if (!mayWrite("opt-in")) return; onOptIn(c.phone, v); }} />
         <span className={cx("nx-t-c1", c.optedIn ? "nx-amber" : "nx-l3")}>{c.optedIn ? "Marketing on" : "No marketing"}</span>
       </span>
     </div>
   );
 }
-/** search: the old screen's own; list: its displayList; all: its customerList. onOptIn null = switches off. */
+/** search: the old screen's own; list: its displayList; all: its customerList. onOptIn: the old setCustomerOptIn. */
 export function CustomerList({ E, ready, late, onOptIn }) {
   const [n, end] = useGrow(E.displayList.length, E.search);
   if (!ready) return <NotYet late={late} />;
   return (
     <>
-      {!onOptIn && <Group footer="The switches show each customer's choice. Changing one is done in today's app until this is tested."><Row title="Marketing Switches" value={<NotTested />} /></Group>}
+      {!mayWrite("opt-in") && <Group footer="The switches show each customer's choice. Changing one is done in today's app until this is tested."><Row title="Marketing Switches" value={<NotTested />} /></Group>}
       {E.displayList.length === 0
         ? <State icon="people" title={E.customerList.length === 0 ? "No Customers Yet" : "No Results"} text={E.customerList.length === 0 ? "Orders will appear here." : "No customers match your search."} />
         : <div data-testid="customer-list">{E.displayList.slice(0, n).map((c, i) => <CustomerRow key={`${c.phone}:${i}`} c={c} fmt={E.fmt} onOptIn={onOptIn} />)}{end}</div>}
@@ -120,8 +131,9 @@ export function CustomerInsights({ E, ready, late, onDrill }) {
 }
 
 // ── A010: the old broadcast to opted-in customers ──
-/** canSend false = the send button is off with "Not tested yet" (it sends a WhatsApp to every opted-in customer). */
-export function CustomerBroadcast({ E, ready, historyReady, late, canSend }) {
+/** The send button sends a WhatsApp to every opted-in customer: off with "Not tested yet" until "send-customers" passes. */
+export function CustomerBroadcast({ E, ready, historyReady, late }) {
+  const canSend = mayWrite("send-customers");
   if (!ready) return <NotYet late={late} />;
   const n = E.optedInList.length, can = canSend && !!E.broadcastMsg.trim() && n > 0 && !E.sending;
   return (
@@ -133,7 +145,7 @@ export function CustomerBroadcast({ E, ready, historyReady, late, canSend }) {
         <div className="nx-form" style={{ padding: "4px 0" }}><TextArea value={E.broadcastMsg} onChange={E.setBroadcastMsg} rows={4} placeholder="Type your broadcast message here" /></div>
       </Group>
       <div style={{ padding: "0 var(--m-side)", display: "grid", gap: 8, justifyItems: "center" }}>
-        <Button busy={E.sending} disabled={!can} data-act="customer-send" onClick={canSend ? E.sendBroadcast : undefined} style={{ width: "100%" }}>{`Send to ${plural(n, "Customer")}`}</Button>
+        <Button busy={E.sending} disabled={!can} data-act="customer-send" onClick={canSend ? () => { if (!mayWrite("send-customers")) return; E.sendBroadcast(); } : undefined} style={{ width: "100%" }}>{`Send to ${plural(n, "Customer")}`}</Button>
         {!canSend && <NotTested />}
         <span className="nx-t-fn nx-green" style={{ minHeight: 18 }} aria-live="polite">{E.sendResult || ""}</span>
       </div>
@@ -196,8 +208,9 @@ function HistoryRow({ item, rel }) {
     </div>
   );
 }
-/** The page body. canSend / canMedia false = those buttons are off with "Not tested yet". */
-export function GroupBroadcastView({ E, rel, maxPhotos, maxVideos, historyReady, late, canMedia }) {
+/** The page body. Add (media upload) is off with "Not tested yet" until "add-media" passes. */
+export function GroupBroadcastView({ E, rel, maxPhotos, maxVideos, historyReady, late }) {
+  const canMedia = mayWrite("add-media");
   const [why, setWhy] = useState(null);
   const { groups, loadError } = E;
   return (
@@ -218,10 +231,10 @@ export function GroupBroadcastView({ E, rel, maxPhotos, maxVideos, historyReady,
       </Group>
       <Group header="Media" footer={E.media.length === 0 ? `Optional. Up to ${maxPhotos} photos (JPG/PNG/WEBP, 16 MB each) and ${maxVideos} videos (MP4/MOV, 200 MB each).` : undefined}>
         <Row title={<span className="nx-num">Photos: <span className={E.photoCount >= maxPhotos ? "nx-red" : undefined}>{E.photoCount}/{maxPhotos}</span> · Videos: <span className={E.videoCount >= maxVideos ? "nx-red" : undefined}>{E.videoCount}/{maxVideos}</span></span>}
-          right={(E.photoCount < maxPhotos || E.videoCount < maxVideos) ? (canMedia ? <button type="button" className="nx-cap nx-cap--tint" data-act="add-media" onClick={() => E.fileInputRef.current?.click()}>Add</button> : <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><NotTested /><button type="button" className="nx-cap nx-cap--tint" data-act="add-media" disabled>Add</button></span>) : null} />
+          right={(E.photoCount < maxPhotos || E.videoCount < maxVideos) ? (canMedia ? <button type="button" className="nx-cap nx-cap--tint" data-act="add-media" onClick={() => { if (!mayWrite("add-media")) return; E.fileInputRef.current?.click(); }}>Add</button> : <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><NotTested /><button type="button" className="nx-cap nx-cap--tint" data-act="add-media" disabled>Add</button></span>) : null} />
         {E.media.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 16, padding: "16px var(--m-side)" }}>{E.media.map((m) => <MediaThumb key={m.id} item={m} onRemove={() => E.removeMedia(m.id)} onError={setWhy} />)}</div>}
       </Group>
-      <input ref={E.fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/3gpp,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.mov,.3gp,.webm" onChange={E.handleAddMedia} style={{ display: "none" }} disabled={!canMedia} />
+      {canMedia && <input ref={E.fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/3gpp,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.mov,.3gp,.webm" onChange={(e) => { if (!mayWrite("add-media")) return; E.handleAddMedia(e); }} style={{ display: "none" }} />}
       <Head>Recent Broadcasts</Head>
       {!historyReady ? <NotYet late={late} photo={0} />
         : E.history.length === 0 ? <Group><Row title={<span className="nx-l2">No broadcasts yet.</span>} /></Group>
@@ -231,14 +244,14 @@ export function GroupBroadcastView({ E, rel, maxPhotos, maxVideos, historyReady,
   );
 }
 /** The fixed bottom: who it goes to, and Send Broadcast (opens the confirmation, as today). */
-export function GroupSendBar({ E, canSend }) {
-  const n = E.selectedIds.size;
+export function GroupSendBar({ E }) {
+  const n = E.selectedIds.size, canSend = mayWrite("send-broadcast");
   return (
     <div className="nx-foot" style={{ display: "grid", gap: 6 }}>
       <span className="nx-t-fn nx-l2" style={{ textAlign: "center" }} data-testid="recipients">
         {E.hasGroups ? <>Sending to <b className="nx-amber">{n}</b> group{n === 1 ? "" : "s"} · ~<b className="nx-amber">{E.totalRecipients.toLocaleString()}</b> recipient{E.totalRecipients === 1 ? "" : "s"}</> : "Select at least one group to send."}
       </span>
-      <Button disabled={!canSend || !E.canSend} data-act="open-send" onClick={canSend ? () => E.setShowConfirm(true) : undefined}>{E.anyMediaPending ? "Uploading Media…" : "Send Broadcast"}</Button>
+      <Button disabled={!canSend || !E.canSend} data-act="open-send" onClick={canSend ? () => { if (!mayWrite("send-broadcast")) return; E.setShowConfirm(true); } : undefined}>{E.anyMediaPending ? "Uploading Media…" : "Send Broadcast"}</Button>
       {!canSend && <span style={{ textAlign: "center" }}><NotTested /></span>}
     </div>
   );
@@ -265,14 +278,15 @@ export function ConfirmBody({ E }) {
     </div>
   );
 }
-/** canSend false = Confirm & Send (and Retry) is off with "Not tested yet", whatever opened the sheet. */
-export function ConfirmFooter({ E, canSend }) {
+/** Confirm & Send (and Retry) is off with "Not tested yet" until "confirm-send" passes, whatever opened the sheet. */
+export function ConfirmFooter({ E }) {
+  const canSend = mayWrite("confirm-send");
   if (E.sendSuccess) return <Button onClick={E.closeModal} data-act="done">Done</Button>;
   return (
     <div style={{ display: "grid", gap: 6 }}>
       <div style={{ display: "flex", gap: 10 }}>
         <Button kind="grey" disabled={E.sending} onClick={E.closeModal} style={{ flex: 1 }} data-act="cancel-send">Cancel</Button>
-        <Button busy={E.sending} disabled={!canSend} onClick={canSend ? E.handleConfirmSend : undefined} style={{ flex: 1.4 }} data-act="confirm-send">{E.sendError ? "Retry" : "Confirm & Send"}</Button>
+        <Button busy={E.sending} disabled={!canSend} onClick={canSend ? () => { if (!mayWrite("confirm-send")) return; E.handleConfirmSend(); } : undefined} style={{ flex: 1.4 }} data-act="confirm-send">{E.sendError ? "Retry" : "Confirm & Send"}</Button>
       </div>
       {!canSend && <span style={{ textAlign: "center" }}><NotTested /></span>}
     </div>

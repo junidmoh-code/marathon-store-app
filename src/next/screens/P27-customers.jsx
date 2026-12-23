@@ -6,11 +6,12 @@
 // the hosts in hosts/P27-customers.jsx; the drawing is in P27-customers-draw.jsx. Reads exactly what the old
 // screens read, while one of these screens is open in the tab in front.
 // Every button that sends or writes is OFF with "Not tested yet" beside it until its same-writes job and a
-// review have passed (LIVE in hosts/P27-customers.jsx). No real message is ever sent by a test.
+// review have passed (the one write switch, src/next/writes.js; the jobs are listed in P27-customers-draw.jsx).
+// No real message is ever sent by a test.
 import React, { useEffect, useRef, useState } from "react";
 import { MAX_PHOTOS, MAX_VIDEOS, bcastRelTime, setCustomerOptIn } from "../../engine/core";
 import { useCustomerDrillEngine } from "../../engine/customerDrill";
-import { LIVE, useBroadcast, useCustomers } from "../hosts/P27-customers";
+import { useBroadcast, useCustomers } from "../hosts/P27-customers";
 import { Page, Segmented, Sheet, SkeletonRows, State } from "../kit";
 import { useNav } from "../nav";
 import {
@@ -38,9 +39,9 @@ export function Customers() {
   </>;
   return (
     <Page title="Customers" under={under} context={listReady ? <div className="nx-t-fn nx-l2 nx-num" data-testid="counts">{E.customerList.length} · {E.optedInList.length} opt-in</div> : <div className="nx-t-fn">&nbsp;</div>}>
-      {tab === "list" && <CustomerList E={E} ready={listReady} late={late} onOptIn={LIVE.optIn ? setCustomerOptIn : null} />}
+      {tab === "list" && <CustomerList E={E} ready={listReady} late={late} onOptIn={setCustomerOptIn} />}
       {tab === "insights" && <CustomerInsights E={E} ready={a.insightsLog && a.returnsLog} late={late} onDrill={drill} />}
-      {tab === "broadcast" && <CustomerBroadcast E={E} ready={listReady} historyReady={a.broadcasts} late={late} canSend={LIVE.customerSend} />}
+      {tab === "broadcast" && <CustomerBroadcast E={E} ready={listReady} historyReady={a.broadcasts} late={late} />}
     </Page>
   );
 }
@@ -66,9 +67,9 @@ export function GroupBroadcast() {
   const E = useBroadcast(), late = useLate();
   if (!E) return <Page title="Group Broadcast"><SkeletonRows n={6} photo={0} /></Page>;
   return (
-    <Page title="Group Broadcast" footer={<GroupSendBar E={E} canSend={LIVE.groupSend} />}>
-      <GroupBroadcastView E={E} rel={bcastRelTime} maxPhotos={MAX_PHOTOS} maxVideos={MAX_VIDEOS} historyReady={E.answered.history} late={late} canMedia={LIVE.groupMedia} />
-      <Sheet open={E.showConfirm} onClose={E.closeModal} title={E.sendSuccess ? "Broadcast Sent" : "Confirm Broadcast"} detent="content" scrimCloses={false} footer={<ConfirmFooter E={E} canSend={LIVE.groupSend} />}>
+    <Page title="Group Broadcast" footer={<GroupSendBar E={E} />}>
+      <GroupBroadcastView E={E} rel={bcastRelTime} maxPhotos={MAX_PHOTOS} maxVideos={MAX_VIDEOS} historyReady={E.answered.history} late={late} />
+      <Sheet open={E.showConfirm} onClose={E.closeModal} title={E.sendSuccess ? "Broadcast Sent" : "Confirm Broadcast"} detent="content" scrimCloses={false} footer={<ConfirmFooter E={E} />}>
         <ConfirmBody E={E} />
       </Sheet>
     </Page>

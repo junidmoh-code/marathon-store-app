@@ -1,7 +1,8 @@
 // P27-customers: Customers (A005-A010) and Group Broadcast (A130-A132), on the fakes only.
 // The send jobs run against scripts/diag/signal-studio, whose sendWhatsApp, sendBroadcast and storage are fakes
 // that only record the call: nothing can reach WhatsApp or the shop. In the new app these buttons are on only in
-// such a build (LIVE in src/next/hosts/P27-customers.jsx); on the preview they stay off until this and a review pass.
+// such a build (the one write switch, src/next/writes.js; jobs opt-in, send-customers, add-media, send-broadcast,
+// confirm-send in P27-customers-draw.jsx); on the preview they stay off until this and a review pass.
 // Not a job: adding media (a file picker the drivers cannot fill). Its button stays off.
 const you = (p) => p.tap(".nx-tab[data-tab=you],.nx-side__i[data-tab=you]");
 const customers = async (p) => { await you(p); await p.tap("[data-to='you.customers']"); };

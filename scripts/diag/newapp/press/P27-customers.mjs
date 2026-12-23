@@ -3,7 +3,7 @@
 // upload), and not a marketing switch (a write). Those are proven on the fakes by writes/P27-customers.mjs only.
 const you = (p) => p.tap(".nx-tab[data-tab=you],.nx-side__i[data-tab=you]");
 const customers = async (p) => { await you(p); await p.tap("[data-to='you.customers']"); };
-// In the QA build the send buttons are on (LIVE), so the "answer" and "select" checks, which tap one control of each
+// In the made-up-data build the one write switch turns the send buttons on, so the "answer" and "select" checks, which tap one control of each
 // kind, are skipped on every screen: they could reach a send or the marketing switch, even if only on the fakes.
 const owner = { as: "super", skip: ["answer", "select"] };
 

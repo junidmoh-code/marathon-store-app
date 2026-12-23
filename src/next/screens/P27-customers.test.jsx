@@ -41,11 +41,11 @@ describe("Customer List (A009)", () => {
     const sw = r.root.findAll((n) => n.type === "button" && n.props.role === "switch");
     expect(sw).toHaveLength(2); for (const s of sw) expect(s.props.disabled).toBe(true);
   });
-  it("with opt-in live, a switch calls the old setCustomerOptIn with the phone and the new value", () => {
+  it("without a passed job the write switch is off for every P27 job, and a tap on a switch writes nothing", () => {
+    for (const job of ["opt-in", "send-customers", "add-media", "send-broadcast", "confirm-send"]) expect(D.mayWrite(job)).toBe(false);
     const opt = vi.fn(); const r = draw(<D.CustomerList E={cust()} ready late={false} onOptIn={opt} />);
     act(() => { r.root.findAll((n) => n.type === "button" && n.props.role === "switch")[0].props.onClick(); });
-    expect(opt).toHaveBeenCalledWith("0000000001", false);
-    expect(text(r)).not.toContain("Not tested yet");
+    expect(opt).not.toHaveBeenCalled();
   });
   it("empty and no results are told apart; a read not yet answered is never an empty list", () => {
     expect(text(draw(<D.CustomerList E={cust({ customerList: [], displayList: [] })} ready late={false} onOptIn={null} />))).toContain("No Customers Yet");
@@ -120,6 +120,7 @@ describe("Group Broadcast (A130-A132): never sends", () => {
     for (const w of ["Made-up Group One", "12", "people", "admin", "g2", "1", "person", "Photos: ", "0/50", "No broadcasts yet.", "Sending to ", "Not tested yet", "Send Broadcast"]) expect(t).toContain(w);
     act(() => { r.root.findAll((n) => n.props?.["data-group"] === "g2" && n.type === "button")[0].props.onClick(); }); expect(E.toggleGroup).toHaveBeenCalledWith("g2");
     const add = acts(r, "add-media"); expect(add[0].props.disabled).toBe(true); expect(add[0].props.onClick).toBeUndefined();
+    expect(r.root.findAll((n) => n.type === "input" && n.props.type === "file")).toHaveLength(0);   // no file input at all while off
     const send = acts(r, "open-send"); expect(send[0].props.disabled).toBe(true); expect(send[0].props.onClick).toBeUndefined();
     expect(E.setShowConfirm).not.toHaveBeenCalled(); expect(E.handleConfirmSend).not.toHaveBeenCalled();
   });
@@ -144,11 +145,10 @@ describe("Group Broadcast (A130-A132): never sends", () => {
     const S = grp({ sendSuccess: { broadcastId: "made-up-id", durationMs: 1500 } }); const t2 = text(draw(<><D.ConfirmBody E={S} /><D.ConfirmFooter E={S} canSend={false} /></>));
     for (const w of ["Broadcast queued successfully.", "made-up-id", "1.5", "Done"]) expect(t2).toContain(w);
   });
-  it("Confirm & Send is off by itself too, even if the sheet were opened; on only when canSend", () => {
-    const E = grp(); const off = acts(draw(<D.ConfirmFooter E={E} canSend={false} />), "confirm-send");
+  it("Confirm & Send is off by itself too, even if the sheet were opened", () => {
+    const E = grp(); const off = acts(draw(<D.ConfirmFooter E={E} />), "confirm-send");
     expect(off[0].props.disabled).toBe(true); expect(off[0].props.onClick).toBeUndefined(); expect(E.handleConfirmSend).not.toHaveBeenCalled();
-    const on = acts(draw(<D.ConfirmFooter E={E} canSend />), "confirm-send");
-    expect(on[0].props.disabled).toBe(false); expect(on[0].props.onClick).toBe(E.handleConfirmSend);
+    expect(text(draw(<D.ConfirmFooter E={E} />))).toContain("Not tested yet");
   });
 });
 
