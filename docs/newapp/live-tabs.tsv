@@ -1,0 +1,443 @@
+# live commit 340fe2d7 (marathon-club.web.app, built 23 Dec 21:40). Any account can also have cards hidden per user (hiddenCards). PIN presets are the role defaults, not any real person's record.
+role	tab	sub-tab	shown when	file and line
+Owner (Google sign-in)	Store Assistant	-	always	src/App.jsx:3838
+Admin preset (PIN)	Store Assistant	-	always	src/App.jsx:3838
+Store assistant preset (PIN)	Store Assistant	-	always	src/App.jsx:3838
+Owner (Google sign-in)	Warehouse	-	always	src/App.jsx:3839
+Admin preset (PIN)	Warehouse	-	always	src/App.jsx:3839
+Warehouse preset (PIN)	Warehouse	-	always	src/App.jsx:3839
+Owner (Google sign-in)	Source	-	always	src/App.jsx:3840
+Admin preset (PIN)	Source	-	always	src/App.jsx:3840
+Warehouse preset (PIN)	Source	-	always	src/App.jsx:3840
+Owner (Google sign-in)	Stock Locator	-	hidden if the account hides the Stock card	src/App.jsx:3841
+Admin preset (PIN)	Stock Locator	-	hidden if the account hides the Stock card	src/App.jsx:3841
+Warehouse preset (PIN)	Stock Locator	-	hidden if the account hides the Stock card	src/App.jsx:3841
+Store assistant preset (PIN)	Stock Locator	-	only if the account has stockRole admin or warehouse; hidden if the account hides the Stock card	src/App.jsx:3841
+Owner (Google sign-in)	Barcodes	-	always	src/App.jsx:3852
+Admin preset (PIN)	Barcodes	-	always	src/App.jsx:3852
+Warehouse preset (PIN)	Barcodes	-	always	src/App.jsx:3852
+Store assistant preset (PIN)	Barcodes	-	always	src/App.jsx:3852
+Owner (Google sign-in)	Price Labels	-	always	src/App.jsx:3853
+Admin preset (PIN)	Price Labels	-	always	src/App.jsx:3853
+Warehouse preset (PIN)	Price Labels	-	always	src/App.jsx:3853
+Store assistant preset (PIN)	Price Labels	-	always	src/App.jsx:3853
+Owner (Google sign-in)	Photo Replacement	-	always	src/App.jsx:3863
+Admin preset (PIN)	Photo Replacement	-	always	src/App.jsx:3863
+Warehouse preset (PIN)	Photo Replacement	-	always	src/App.jsx:3863
+Store assistant preset (PIN)	Photo Replacement	-	always	src/App.jsx:3863
+Owner (Google sign-in)	Stock Audit	-	always	src/App.jsx:3869
+Admin preset (PIN)	Stock Audit	-	always	src/App.jsx:3869
+Warehouse preset (PIN)	Stock Audit	-	always	src/App.jsx:3869
+Store assistant preset (PIN)	Stock Audit	-	always	src/App.jsx:3869
+Owner (Google sign-in)	Display Checks	-	master switch and store switch on	src/App.jsx:3870
+Account with grant (PIN)	Display Checks	-	display_checks for a store (or owner); master switch and store switch on	src/App.jsx:3870
+Owner (Google sign-in)	Hub Count & Displays (home card)	-	stockRole admin (owner always); feature flag on	src/App.jsx:3776
+Admin preset (PIN)	Hub Count & Displays (home card)	-	stockRole admin (owner always); feature flag on	src/App.jsx:3776
+Warehouse preset (PIN)	Hub Count & Displays (home card)	-	stockRole admin (owner always); feature flag on	src/App.jsx:3776
+Store assistant preset (PIN)	Hub Count & Displays (home card)	-	stockRole admin (owner always); feature flag on	src/App.jsx:3776
+Owner (Google sign-in)	Shipment Release (home card)	-	owner or named delegate in stock-hold config	src/App.jsx:3790
+Admin preset (PIN)	Shipment Release (home card)	-	owner or named delegate in stock-hold config	src/App.jsx:3790
+Warehouse preset (PIN)	Shipment Release (home card)	-	owner or named delegate in stock-hold config	src/App.jsx:3790
+Store assistant preset (PIN)	Shipment Release (home card)	-	owner or named delegate in stock-hold config	src/App.jsx:3790
+Owner (Google sign-in)	Display Registration (home card)	-	always	src/App.jsx:3797
+Admin preset (PIN)	Display Registration (home card)	-	always	src/App.jsx:3797
+Warehouse preset (PIN)	Display Registration (home card)	-	always	src/App.jsx:3797
+Store assistant preset (PIN)	Display Registration (home card)	-	only if the account has stockRole admin or warehouse	src/App.jsx:3797
+Owner (Google sign-in)	Internal Insights	-	always	src/App.jsx:3873
+Admin preset (PIN)	Internal Insights	-	always	src/App.jsx:3873
+Owner (Google sign-in)	TV Display	-	always	src/App.jsx:3874
+Admin preset (PIN)	TV Display	-	always	src/App.jsx:3874
+Owner (Google sign-in)	Track Order	-	always	src/App.jsx:3875
+Admin preset (PIN)	Track Order	-	always	src/App.jsx:3875
+Owner (Google sign-in)	Customers	-	always	src/App.jsx:3878
+Admin preset (PIN)	Customers	-	always	src/App.jsx:3878
+Owner (Google sign-in)	Admin	-	always	src/App.jsx:3879
+Admin preset (PIN)	Admin	-	always	src/App.jsx:3879
+Owner (Google sign-in)	Stock	-	always	src/App.jsx:3880
+Admin preset (PIN)	Stock	-	always	src/App.jsx:3880
+Warehouse preset (PIN)	Stock	-	always	src/App.jsx:3880
+Store assistant preset (PIN)	Stock	-	only if the account has stockRole admin or warehouse	src/App.jsx:3880
+Owner (Google sign-in)	Inventory Health	-	always	src/App.jsx:3883
+Admin preset (PIN)	Inventory Health	-	always	src/App.jsx:3883
+Warehouse preset (PIN)	Inventory Health	-	always	src/App.jsx:3883
+Store assistant preset (PIN)	Inventory Health	-	only if the account has stockRole admin or warehouse	src/App.jsx:3883
+Owner (Google sign-in)	Missing Products	-	always	src/App.jsx:3886
+Admin preset (PIN)	Missing Products	-	always	src/App.jsx:3886
+Warehouse preset (PIN)	Missing Products	-	always	src/App.jsx:3886
+Store assistant preset (PIN)	Missing Products	-	only if the account has stockRole admin or warehouse	src/App.jsx:3886
+Owner (Google sign-in)	Attention	-	always	src/App.jsx:3890
+Admin preset (PIN)	Attention	-	always	src/App.jsx:3890
+Warehouse preset (PIN)	Attention	-	always	src/App.jsx:3890
+Store assistant preset (PIN)	Attention	-	only if the account has stockRole admin or warehouse	src/App.jsx:3890
+Owner (Google sign-in)	Total Stock	-	always	src/App.jsx:3895
+Admin preset (PIN)	Total Stock	-	always	src/App.jsx:3895
+Warehouse preset (PIN)	Total Stock	-	always	src/App.jsx:3895
+Store assistant preset (PIN)	Total Stock	-	only if the account has stockRole admin or warehouse	src/App.jsx:3895
+Owner (Google sign-in)	Marketing	-	always	src/App.jsx:3899
+Admin preset (PIN)	Marketing	-	always	src/App.jsx:3899
+Warehouse preset (PIN)	Marketing	-	always	src/App.jsx:3899
+Store assistant preset (PIN)	Marketing	-	only if the account has stockRole admin or warehouse	src/App.jsx:3899
+Owner (Google sign-in)	New Arrivals	-	always	src/App.jsx:3905
+Account with grant (PIN)	New Arrivals	-	shopify_publish	src/App.jsx:3905
+Owner (Google sign-in)	Concrete Products	-	temporary card flag on	src/App.jsx:3913
+Admin preset (PIN)	Concrete Products	-	only if the account has stockRole admin; temporary card flag on	src/App.jsx:3913
+Warehouse preset (PIN)	Concrete Products	-	only if the account has stockRole admin; temporary card flag on	src/App.jsx:3913
+Store assistant preset (PIN)	Concrete Products	-	only if the account has stockRole admin; temporary card flag on	src/App.jsx:3913
+Owner (Google sign-in)	Black Friday	-	always	src/App.jsx:3914
+Owner (Google sign-in)	BF Candidates	-	always	src/App.jsx:3916
+Owner (Google sign-in)	Shopify Publishing	-	or shopify_publish grant	src/App.jsx:3917
+Admin preset (PIN)	Shopify Publishing	-	only if the account has stockRole admin; or shopify_publish grant	src/App.jsx:3917
+Warehouse preset (PIN)	Shopify Publishing	-	only if the account has stockRole admin; or shopify_publish grant	src/App.jsx:3917
+Store assistant preset (PIN)	Shopify Publishing	-	only if the account has stockRole admin; or shopify_publish grant	src/App.jsx:3917
+Owner (Google sign-in)	Social	-	always	src/App.jsx:3922
+Admin preset (PIN)	Social	-	only if the account has stockRole admin	src/App.jsx:3922
+Warehouse preset (PIN)	Social	-	only if the account has stockRole admin	src/App.jsx:3922
+Store assistant preset (PIN)	Social	-	only if the account has stockRole admin	src/App.jsx:3922
+Owner (Google sign-in)	Group Broadcast	-	always	src/App.jsx:3926
+Admin preset (PIN)	Group Broadcast	-	always	src/App.jsx:3926
+Owner (Google sign-in)	User Management	-	or user_management on the record	src/App.jsx:3927
+Owner (Google sign-in)	Order Alerts	-	always	src/App.jsx:3934
+Owner (Google sign-in)	Cost Watch	-	always	src/App.jsx:3941
+Owner (Google sign-in)	Mirror Fleet	-	always	src/App.jsx:3948
+Owner (Google sign-in)	Online Orders	-	always	src/App.jsx:3957
+Owner (Google sign-in)	Shipping	-	always	src/App.jsx:3962
+Owner (Google sign-in)	Network	-	always	src/App.jsx:3963
+Owner (Google sign-in)	Device Codes	-	also an enrolled device whose person may make codes	src/App.jsx:3968
+Owner (Google sign-in)	Card Recon	-	always	src/App.jsx:3972
+Any account granted card_recon (PIN)	Card Recon	-	always	src/App.jsx:3972
+Owner (Google sign-in)	Card Slip	-	account has a till	src/App.jsx:3978
+Account with grant (PIN)	Card Slip	-	till list cardSlipTills (or owner); account has a till	src/App.jsx:3978
+Owner (Google sign-in)	TV Ad	-	always	src/App.jsx:3979
+Admin preset (PIN)	TV Ad	-	only if the account has stockRole admin	src/App.jsx:3979
+Warehouse preset (PIN)	TV Ad	-	only if the account has stockRole admin	src/App.jsx:3979
+Store assistant preset (PIN)	TV Ad	-	only if the account has stockRole admin	src/App.jsx:3979
+Owner (Google sign-in)	AI Studio	-	always	src/App.jsx:3985
+Account with grant (PIN)	AI Studio	-	photo_generation	src/App.jsx:3985
+Owner (Google sign-in)	Engine Policy	-	always	src/App.jsx:3999
+Account with grant (PIN)	Engine Policy	-	engine_policy	src/App.jsx:3999
+Owner (Google sign-in)	Admin	Products	always	src/App.jsx:7957
+Admin preset (PIN)	Admin	Products	always	src/App.jsx:7957
+Owner (Google sign-in)	Admin	All products	always	src/App.jsx:7957
+Admin preset (PIN)	Admin	All products	always	src/App.jsx:7957
+Owner (Google sign-in)	Admin	Assign Categories	phone labels: Assign, Pricing	src/App.jsx:7957
+Admin preset (PIN)	Admin	Assign Categories	phone labels: Assign, Pricing	src/App.jsx:7957
+Owner (Google sign-in)	Admin	Categories	always	src/App.jsx:7957
+Admin preset (PIN)	Admin	Categories	always	src/App.jsx:7957
+Owner (Google sign-in)	Admin	Missing Prices	always	src/App.jsx:7957
+Admin preset (PIN)	Admin	Missing Prices	always	src/App.jsx:7957
+Owner (Google sign-in)	Admin	Bulk Pricing	phone labels: Assign, Pricing	src/App.jsx:7957
+Admin preset (PIN)	Admin	Bulk Pricing	phone labels: Assign, Pricing	src/App.jsx:7957
+Owner (Google sign-in)	Admin	Specials	always	src/App.jsx:7957
+Admin preset (PIN)	Admin	Specials	always	src/App.jsx:7957
+Owner (Google sign-in)	Admin	Taxonomy	always	src/App.jsx:7957
+Admin preset (PIN)	Admin	Taxonomy	always	src/App.jsx:7957
+Owner (Google sign-in)	Admin	Brand Check	OFF on live (BRAND_CHECK_TAB=false)	src/config/temporaryCards.js
+Admin preset (PIN)	Admin	Brand Check	OFF on live (BRAND_CHECK_TAB=false)	src/config/temporaryCards.js
+Owner (Google sign-in)	Admin	Taxonomy > Size runs	always	src/components/admin/TaxonomyTab.jsx:80
+Admin preset (PIN)	Admin	Taxonomy > Size runs	always	src/components/admin/TaxonomyTab.jsx:80
+Owner (Google sign-in)	Admin	Taxonomy > Categories	always	src/components/admin/TaxonomyTab.jsx:80
+Admin preset (PIN)	Admin	Taxonomy > Categories	always	src/components/admin/TaxonomyTab.jsx:80
+Owner (Google sign-in)	AI Studio	Photo Studio	always	src/App.jsx:6438
+Account with grant (PIN)	AI Studio	Photo Studio	photo_generation	src/App.jsx:6438
+Owner (Google sign-in)	AI Studio	Style Kit	always	src/App.jsx:6439
+Owner (Google sign-in)	AI Studio	Name Cleanup	always	src/App.jsx:6440
+Owner (Google sign-in)	AI Studio	Reorder	always	src/App.jsx:6441
+Owner (Google sign-in)	AI Studio	Spend	always	src/App.jsx:6442
+Owner (Google sign-in)	Stock	Transfer	always	src/components/stock/StockView.jsx:31
+Admin preset (PIN)	Stock	Transfer	always	src/components/stock/StockView.jsx:31
+Warehouse preset (PIN)	Stock	Transfer	always	src/components/stock/StockView.jsx:31
+Store assistant preset (PIN)	Stock	Transfer	only if the account has stockRole admin or warehouse	src/components/stock/StockView.jsx:31
+Owner (Google sign-in)	Stock	In Transit	always	src/components/stock/StockView.jsx:32
+Admin preset (PIN)	Stock	In Transit	always	src/components/stock/StockView.jsx:32
+Warehouse preset (PIN)	Stock	In Transit	always	src/components/stock/StockView.jsx:32
+Store assistant preset (PIN)	Stock	In Transit	only if the account has stockRole admin or warehouse	src/components/stock/StockView.jsx:32
+Owner (Google sign-in)	Stock	Set Qty	Set Qty writes need a stockRole or stock_add	src/components/stock/StockView.jsx:34
+Admin preset (PIN)	Stock	Set Qty	Set Qty writes need a stockRole or stock_add	src/components/stock/StockView.jsx:34
+Warehouse preset (PIN)	Stock	Set Qty	Set Qty writes need a stockRole or stock_add	src/components/stock/StockView.jsx:34
+Store assistant preset (PIN)	Stock	Set Qty	only if the account has stockRole admin or warehouse; Set Qty writes need a stockRole or stock_add	src/components/stock/StockView.jsx:34
+Owner (Google sign-in)	Stock	History	always	src/components/stock/StockView.jsx:35
+Admin preset (PIN)	Stock	History	always	src/components/stock/StockView.jsx:35
+Warehouse preset (PIN)	Stock	History	always	src/components/stock/StockView.jsx:35
+Store assistant preset (PIN)	Stock	History	only if the account has stockRole admin or warehouse	src/components/stock/StockView.jsx:35
+Owner (Google sign-in)	Stock	Adjust	always	src/components/stock/StockView.jsx:36
+Admin preset (PIN)	Stock	Adjust	only if the account has stockRole admin	src/components/stock/StockView.jsx:36
+Warehouse preset (PIN)	Stock	Adjust	only if the account has stockRole admin	src/components/stock/StockView.jsx:36
+Store assistant preset (PIN)	Stock	Adjust	only if the account has stockRole admin	src/components/stock/StockView.jsx:36
+Owner (Google sign-in)	Stock	Count	always	src/components/stock/StockView.jsx:37
+Admin preset (PIN)	Stock	Count	only if the account has stockRole admin	src/components/stock/StockView.jsx:37
+Warehouse preset (PIN)	Stock	Count	only if the account has stockRole admin	src/components/stock/StockView.jsx:37
+Store assistant preset (PIN)	Stock	Count	only if the account has stockRole admin	src/components/stock/StockView.jsx:37
+Owner (Google sign-in)	Stock	Counted	always	src/components/stock/StockView.jsx:38
+Admin preset (PIN)	Stock	Counted	only if the account has stockRole admin	src/components/stock/StockView.jsx:38
+Warehouse preset (PIN)	Stock	Counted	only if the account has stockRole admin	src/components/stock/StockView.jsx:38
+Store assistant preset (PIN)	Stock	Counted	only if the account has stockRole admin	src/components/stock/StockView.jsx:38
+Owner (Google sign-in)	Stock	Move Excess	always	src/components/stock/StockView.jsx:39
+Admin preset (PIN)	Stock	Move Excess	only if the account has stockRole admin	src/components/stock/StockView.jsx:39
+Warehouse preset (PIN)	Stock	Move Excess	only if the account has stockRole admin	src/components/stock/StockView.jsx:39
+Store assistant preset (PIN)	Stock	Move Excess	only if the account has stockRole admin	src/components/stock/StockView.jsx:39
+Owner (Google sign-in)	Stock	Duplicates	always	src/components/stock/StockView.jsx:40
+Admin preset (PIN)	Stock	Duplicates	only if the account has stockRole admin	src/components/stock/StockView.jsx:40
+Warehouse preset (PIN)	Stock	Duplicates	only if the account has stockRole admin	src/components/stock/StockView.jsx:40
+Store assistant preset (PIN)	Stock	Duplicates	only if the account has stockRole admin	src/components/stock/StockView.jsx:40
+Owner (Google sign-in)	Stock	Display Records	always	src/components/stock/StockView.jsx:46
+Admin preset (PIN)	Stock	Display Records	only if the account has stockRole admin	src/components/stock/StockView.jsx:46
+Warehouse preset (PIN)	Stock	Display Records	only if the account has stockRole admin	src/components/stock/StockView.jsx:46
+Store assistant preset (PIN)	Stock	Display Records	only if the account has stockRole admin	src/components/stock/StockView.jsx:46
+Owner (Google sign-in)	Warehouse	Hub 1 > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 1 > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 1 > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 1 > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 1 > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 1 > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 1 > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 1 > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 1 > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 1 > Concrete	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 1 > Concrete	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 1 > Concrete	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 2 > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 2 > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 2 > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 2 > CR Orders	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 2 > CR Orders	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 2 > CR Orders	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 2 > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 2 > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 2 > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 2 > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 2 > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 2 > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 2 > Concrete	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 2 > Concrete	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 2 > Concrete	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 3 > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 3 > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 3 > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 3 > CR Orders	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 3 > CR Orders	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 3 > CR Orders	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 3 > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 3 > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 3 > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 3 > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 3 > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 3 > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Hub 3 > Marathon	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Hub 3 > Marathon	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Hub 3 > Marathon	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Concrete Stockroom > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Concrete Stockroom > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Concrete Stockroom > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Concrete Stockroom > CR Orders	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Concrete Stockroom > CR Orders	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Concrete Stockroom > CR Orders	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Concrete Stockroom > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Concrete Stockroom > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Concrete Stockroom > Display Refills	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Concrete Stockroom > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Concrete Stockroom > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Concrete Stockroom > Layby	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	Trial hub C > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Admin preset (PIN)	Warehouse	Trial hub C > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Warehouse preset (PIN)	Warehouse	Trial hub C > Order Queue	account's section includes this hub; tab set follows the network registry	src/App.jsx:15317
+Owner (Google sign-in)	Warehouse	CR Orders > Open	always	src/App.jsx:16645
+Admin preset (PIN)	Warehouse	CR Orders > Open	always	src/App.jsx:16645
+Warehouse preset (PIN)	Warehouse	CR Orders > Open	always	src/App.jsx:16645
+Owner (Google sign-in)	Warehouse	CR Orders > History	always	src/App.jsx:16646
+Admin preset (PIN)	Warehouse	CR Orders > History	always	src/App.jsx:16646
+Warehouse preset (PIN)	Warehouse	CR Orders > History	always	src/App.jsx:16646
+Owner (Google sign-in)	Warehouse	Hub 3 > Marathon > Hub 1	always	src/components/stock/hub3PullCore.js:48
+Admin preset (PIN)	Warehouse	Hub 3 > Marathon > Hub 1	always	src/components/stock/hub3PullCore.js:48
+Warehouse preset (PIN)	Warehouse	Hub 3 > Marathon > Hub 1	always	src/components/stock/hub3PullCore.js:48
+Owner (Google sign-in)	Warehouse	Hub 3 > Marathon > Hub 2	always	src/components/stock/hub3PullCore.js:48
+Admin preset (PIN)	Warehouse	Hub 3 > Marathon > Hub 2	always	src/components/stock/hub3PullCore.js:48
+Warehouse preset (PIN)	Warehouse	Hub 3 > Marathon > Hub 2	always	src/components/stock/hub3PullCore.js:48
+Owner (Google sign-in)	Source	Hub 1 Refill	network registry and account's section	src/utils/sectionRouting.js:310
+Admin preset (PIN)	Source	Hub 1 Refill	network registry and account's section	src/utils/sectionRouting.js:310
+Warehouse preset (PIN)	Source	Hub 1 Refill	network registry and account's section	src/utils/sectionRouting.js:310
+Owner (Google sign-in)	Source	Hub 2 Refill	network registry and account's section	src/utils/sectionRouting.js:310
+Admin preset (PIN)	Source	Hub 2 Refill	network registry and account's section	src/utils/sectionRouting.js:310
+Warehouse preset (PIN)	Source	Hub 2 Refill	network registry and account's section	src/utils/sectionRouting.js:310
+Owner (Google sign-in)	Source	Hub 3 Refill	network registry and account's section	src/utils/sectionRouting.js:310
+Admin preset (PIN)	Source	Hub 3 Refill	network registry and account's section	src/utils/sectionRouting.js:310
+Warehouse preset (PIN)	Source	Hub 3 Refill	network registry and account's section	src/utils/sectionRouting.js:310
+Owner (Google sign-in)	Source	Pine	network registry and account's section	src/utils/sectionRouting.js:310
+Admin preset (PIN)	Source	Pine	network registry and account's section	src/utils/sectionRouting.js:310
+Warehouse preset (PIN)	Source	Pine	network registry and account's section	src/utils/sectionRouting.js:310
+Owner (Google sign-in)	Source	Concrete (stockroom / shop tabs)	network registry and account's section	src/utils/sectionRouting.js:310
+Admin preset (PIN)	Source	Concrete (stockroom / shop tabs)	network registry and account's section	src/utils/sectionRouting.js:310
+Warehouse preset (PIN)	Source	Concrete (stockroom / shop tabs)	network registry and account's section	src/utils/sectionRouting.js:310
+Owner (Google sign-in)	Source	Other shop tabs from the registry	network registry and account's section	src/utils/sectionRouting.js:310
+Admin preset (PIN)	Source	Other shop tabs from the registry	network registry and account's section	src/utils/sectionRouting.js:310
+Warehouse preset (PIN)	Source	Other shop tabs from the registry	network registry and account's section	src/utils/sectionRouting.js:310
+Owner (Google sign-in)	Source	Refill History	network registry and account's section	src/utils/sectionRouting.js:310
+Admin preset (PIN)	Source	Refill History	network registry and account's section	src/utils/sectionRouting.js:310
+Warehouse preset (PIN)	Source	Refill History	network registry and account's section	src/utils/sectionRouting.js:310
+Owner (Google sign-in)	Source	line switch > Sneakers	where the hub tab offers it	src/App.jsx:18912
+Admin preset (PIN)	Source	line switch > Sneakers	where the hub tab offers it	src/App.jsx:18912
+Warehouse preset (PIN)	Source	line switch > Sneakers	where the hub tab offers it	src/App.jsx:18912
+Owner (Google sign-in)	Source	line switch > Clothing	where the hub tab offers it	src/App.jsx:18912
+Admin preset (PIN)	Source	line switch > Clothing	where the hub tab offers it	src/App.jsx:18912
+Warehouse preset (PIN)	Source	line switch > Clothing	where the hub tab offers it	src/App.jsx:18912
+Owner (Google sign-in)	Source	Clothing Sold view	see source view; transfer needs stockRole	src/App.jsx:18111
+Admin preset (PIN)	Source	Clothing Sold view	see source view; transfer needs stockRole	src/App.jsx:18111
+Warehouse preset (PIN)	Source	Clothing Sold view	see source view; transfer needs stockRole	src/App.jsx:18111
+Owner (Google sign-in)	Source	Refill History > requested	always	src/components/stock/RefillHistory.jsx:219
+Admin preset (PIN)	Source	Refill History > requested	always	src/components/stock/RefillHistory.jsx:219
+Warehouse preset (PIN)	Source	Refill History > requested	always	src/components/stock/RefillHistory.jsx:219
+Owner (Google sign-in)	Source	Refill History > queued	always	src/components/stock/RefillHistory.jsx:219
+Admin preset (PIN)	Source	Refill History > queued	always	src/components/stock/RefillHistory.jsx:219
+Warehouse preset (PIN)	Source	Refill History > queued	always	src/components/stock/RefillHistory.jsx:219
+Owner (Google sign-in)	Source	Refill History > fulfilled	always	src/components/stock/RefillHistory.jsx:219
+Admin preset (PIN)	Source	Refill History > fulfilled	always	src/components/stock/RefillHistory.jsx:219
+Warehouse preset (PIN)	Source	Refill History > fulfilled	always	src/components/stock/RefillHistory.jsx:219
+Owner (Google sign-in)	Source	Refill History > rejected	always	src/components/stock/RefillHistory.jsx:219
+Admin preset (PIN)	Source	Refill History > rejected	always	src/components/stock/RefillHistory.jsx:219
+Warehouse preset (PIN)	Source	Refill History > rejected	always	src/components/stock/RefillHistory.jsx:219
+Owner (Google sign-in)	Source	Refill History > withdrawn	always	src/components/stock/RefillHistory.jsx:219
+Admin preset (PIN)	Source	Refill History > withdrawn	always	src/components/stock/RefillHistory.jsx:219
+Warehouse preset (PIN)	Source	Refill History > withdrawn	always	src/components/stock/RefillHistory.jsx:219
+Owner (Google sign-in)	Source	Refill History > parked	always	src/components/stock/RefillHistory.jsx:219
+Admin preset (PIN)	Source	Refill History > parked	always	src/components/stock/RefillHistory.jsx:219
+Warehouse preset (PIN)	Source	Refill History > parked	always	src/components/stock/RefillHistory.jsx:219
+Owner (Google sign-in)	Source	Refill History > display_in (only when counted)	always	src/components/stock/RefillHistory.jsx:219
+Admin preset (PIN)	Source	Refill History > display_in (only when counted)	always	src/components/stock/RefillHistory.jsx:219
+Warehouse preset (PIN)	Source	Refill History > display_in (only when counted)	always	src/components/stock/RefillHistory.jsx:219
+Owner (Google sign-in)	Source	Refill History > display_out (only when counted)	always	src/components/stock/RefillHistory.jsx:219
+Admin preset (PIN)	Source	Refill History > display_out (only when counted)	always	src/components/stock/RefillHistory.jsx:219
+Warehouse preset (PIN)	Source	Refill History > display_out (only when counted)	always	src/components/stock/RefillHistory.jsx:219
+Owner (Google sign-in)	Store Assistant	Sneaker order	always	src/App.jsx:12890
+Admin preset (PIN)	Store Assistant	Sneaker order	always	src/App.jsx:12890
+Store assistant preset (PIN)	Store Assistant	Sneaker order	always	src/App.jsx:12890
+Owner (Google sign-in)	Store Assistant	Clothing order	always	src/App.jsx:12890
+Admin preset (PIN)	Store Assistant	Clothing order	always	src/App.jsx:12890
+Store assistant preset (PIN)	Store Assistant	Clothing order	always	src/App.jsx:12890
+Owner (Google sign-in)	Internal Insights	Overview	always	src/App.jsx:21313
+Admin preset (PIN)	Internal Insights	Overview	always	src/App.jsx:21313
+Owner (Google sign-in)	Internal Insights	Sales Summary	always	src/App.jsx:21314
+Admin preset (PIN)	Internal Insights	Sales Summary	always	src/App.jsx:21314
+Owner (Google sign-in)	Internal Insights	Product Search	always	src/App.jsx:21315
+Admin preset (PIN)	Internal Insights	Product Search	always	src/App.jsx:21315
+Owner (Google sign-in)	Internal Insights	Out of Stock	always	src/App.jsx:15290
+Admin preset (PIN)	Internal Insights	Out of Stock	always	src/App.jsx:15290
+Owner (Google sign-in)	Internal Insights	Size Popularity	always	src/App.jsx:21317
+Admin preset (PIN)	Internal Insights	Size Popularity	always	src/App.jsx:21317
+Owner (Google sign-in)	Internal Insights	Busiest Times	always	src/App.jsx:21318
+Admin preset (PIN)	Internal Insights	Busiest Times	always	src/App.jsx:21318
+Owner (Google sign-in)	Internal Insights	Returns	always	src/App.jsx:21319
+Admin preset (PIN)	Internal Insights	Returns	always	src/App.jsx:21319
+Owner (Google sign-in)	Internal Insights	Clothing Refills	always	src/App.jsx:21320
+Admin preset (PIN)	Internal Insights	Clothing Refills	always	src/App.jsx:21320
+Owner (Google sign-in)	Internal Insights	Stock Depleted	always	src/App.jsx:21321
+Admin preset (PIN)	Internal Insights	Stock Depleted	always	src/App.jsx:21321
+Owner (Google sign-in)	Internal Insights	AI Reorder	running reorder needs owner	src/App.jsx:21322
+Admin preset (PIN)	Internal Insights	AI Reorder	running reorder needs owner	src/App.jsx:21322
+Owner (Google sign-in)	Customers	Insights	always	src/App.jsx:2981
+Admin preset (PIN)	Customers	Insights	always	src/App.jsx:2981
+Owner (Google sign-in)	Customers	Customer List	always	src/App.jsx:2981
+Admin preset (PIN)	Customers	Customer List	always	src/App.jsx:2981
+Owner (Google sign-in)	Customers	Broadcast	always	src/App.jsx:2981
+Admin preset (PIN)	Customers	Broadcast	always	src/App.jsx:2981
+Owner (Google sign-in)	Display Checks	Today	always	src/pages/DisplayChecks/index.jsx:51
+Account with grant (PIN)	Display Checks	Today	display_checks for a store (or owner)	src/pages/DisplayChecks/index.jsx:51
+Owner (Google sign-in)	Display Checks	Availability	always	src/pages/DisplayChecks/index.jsx:55
+Account with grant (PIN)	Display Checks	Availability	display_checks for a store (or owner)	src/pages/DisplayChecks/index.jsx:55
+Owner (Google sign-in)	Display Checks	Analytics	managers only	src/pages/DisplayChecks/index.jsx:56
+Account with grant (PIN)	Display Checks	Analytics	display_checks for a store (or owner); managers only	src/pages/DisplayChecks/index.jsx:56
+Owner (Google sign-in)	Display Checks	Settings	managers only	src/pages/DisplayChecks/index.jsx:57
+Account with grant (PIN)	Display Checks	Settings	display_checks for a store (or owner); managers only	src/pages/DisplayChecks/index.jsx:57
+Owner (Google sign-in)	Social	Queue	always	src/components/social/SocialView.jsx:51
+Admin preset (PIN)	Social	Queue	only if the account has stockRole admin	src/components/social/SocialView.jsx:51
+Warehouse preset (PIN)	Social	Queue	only if the account has stockRole admin	src/components/social/SocialView.jsx:51
+Store assistant preset (PIN)	Social	Queue	only if the account has stockRole admin	src/components/social/SocialView.jsx:51
+Owner (Google sign-in)	Social	Album	always	src/components/social/SocialView.jsx:52
+Admin preset (PIN)	Social	Album	only if the account has stockRole admin	src/components/social/SocialView.jsx:52
+Warehouse preset (PIN)	Social	Album	only if the account has stockRole admin	src/components/social/SocialView.jsx:52
+Store assistant preset (PIN)	Social	Album	only if the account has stockRole admin	src/components/social/SocialView.jsx:52
+Owner (Google sign-in)	Social	Style library	always	src/components/social/SocialView.jsx:53
+Admin preset (PIN)	Social	Style library	only if the account has stockRole admin	src/components/social/SocialView.jsx:53
+Warehouse preset (PIN)	Social	Style library	only if the account has stockRole admin	src/components/social/SocialView.jsx:53
+Store assistant preset (PIN)	Social	Style library	only if the account has stockRole admin	src/components/social/SocialView.jsx:53
+Owner (Google sign-in)	Social	Generate	always	src/components/social/SocialView.jsx:54
+Admin preset (PIN)	Social	Generate	only if the account has stockRole admin	src/components/social/SocialView.jsx:54
+Warehouse preset (PIN)	Social	Generate	only if the account has stockRole admin	src/components/social/SocialView.jsx:54
+Store assistant preset (PIN)	Social	Generate	only if the account has stockRole admin	src/components/social/SocialView.jsx:54
+Owner (Google sign-in)	Social	Policy	always	src/components/social/SocialView.jsx:55
+Admin preset (PIN)	Social	Policy	only if the account has stockRole admin	src/components/social/SocialView.jsx:55
+Warehouse preset (PIN)	Social	Policy	only if the account has stockRole admin	src/components/social/SocialView.jsx:55
+Store assistant preset (PIN)	Social	Policy	only if the account has stockRole admin	src/components/social/SocialView.jsx:55
+Owner (Google sign-in)	New Arrivals	New	always	src/components/newArrivals/newArrivalsView.js:15
+Account with grant (PIN)	New Arrivals	New	shopify_publish	src/components/newArrivals/newArrivalsView.js:15
+Owner (Google sign-in)	New Arrivals	Approved	always	src/components/newArrivals/newArrivalsView.js:16
+Account with grant (PIN)	New Arrivals	Approved	shopify_publish	src/components/newArrivals/newArrivalsView.js:16
+Owner (Google sign-in)	New Arrivals	Done	always	src/components/newArrivals/newArrivalsView.js:17
+Account with grant (PIN)	New Arrivals	Done	shopify_publish	src/components/newArrivals/newArrivalsView.js:17
+Owner (Google sign-in)	Shopify Publishing	Marathon	or shopify_publish grant	src/components/shopify/ShopifyPublishTabs.jsx:49
+Admin preset (PIN)	Shopify Publishing	Marathon	only if the account has stockRole admin; or shopify_publish grant	src/components/shopify/ShopifyPublishTabs.jsx:49
+Warehouse preset (PIN)	Shopify Publishing	Marathon	only if the account has stockRole admin; or shopify_publish grant	src/components/shopify/ShopifyPublishTabs.jsx:49
+Store assistant preset (PIN)	Shopify Publishing	Marathon	only if the account has stockRole admin; or shopify_publish grant	src/components/shopify/ShopifyPublishTabs.jsx:49
+Owner (Google sign-in)	Shopify Publishing	Concrete	or shopify_publish grant	src/components/shopify/ShopifyPublishTabs.jsx:50
+Admin preset (PIN)	Shopify Publishing	Concrete	only if the account has stockRole admin; or shopify_publish grant	src/components/shopify/ShopifyPublishTabs.jsx:50
+Warehouse preset (PIN)	Shopify Publishing	Concrete	only if the account has stockRole admin; or shopify_publish grant	src/components/shopify/ShopifyPublishTabs.jsx:50
+Store assistant preset (PIN)	Shopify Publishing	Concrete	only if the account has stockRole admin; or shopify_publish grant	src/components/shopify/ShopifyPublishTabs.jsx:50
+Owner (Google sign-in)	Black Friday	New arrivals	always	src/components/blackFriday/BlackFridayScreen.jsx:1936
+Owner (Google sign-in)	Black Friday	Review	always	src/components/blackFriday/BlackFridayScreen.jsx:1937
+Owner (Google sign-in)	Black Friday	Approved	always	src/components/blackFriday/BlackFridayScreen.jsx:1938
+Owner (Google sign-in)	Black Friday	Posted	always	src/components/blackFriday/BlackFridayScreen.jsx:1939
+Owner (Google sign-in)	BF Candidates	Clothing	always	src/components/bfCandidates/BfCandidatesScreen.jsx:38
+Owner (Google sign-in)	BF Candidates	Sneakers	always	src/components/bfCandidates/BfCandidatesScreen.jsx:38
+Owner (Google sign-in)	BF Candidates	On sale	always	src/components/bfCandidates/BfCandidatesScreen.jsx:38
+Owner (Google sign-in)	Engine Policy	Categories	always	src/components/stock/EnginePolicyCard.jsx:901
+Account with grant (PIN)	Engine Policy	Categories	engine_policy	src/components/stock/EnginePolicyCard.jsx:901
+Owner (Google sign-in)	Engine Policy	Seating	Seating writes also need a stockRole	src/components/stock/EnginePolicyCard.jsx:902
+Account with grant (PIN)	Engine Policy	Seating	engine_policy; Seating writes also need a stockRole	src/components/stock/EnginePolicyCard.jsx:902
+Owner (Google sign-in)	Engine Policy	Arming	always	src/components/stock/EnginePolicyCard.jsx:907
+Account with grant (PIN)	Engine Policy	Arming	engine_policy	src/components/stock/EnginePolicyCard.jsx:907
+Owner (Google sign-in)	Attention	Low Stock	always	src/components/stock/AttentionView.jsx:51
+Admin preset (PIN)	Attention	Low Stock	always	src/components/stock/AttentionView.jsx:51
+Warehouse preset (PIN)	Attention	Low Stock	always	src/components/stock/AttentionView.jsx:51
+Store assistant preset (PIN)	Attention	Low Stock	only if the account has stockRole admin or warehouse	src/components/stock/AttentionView.jsx:51
+Owner (Google sign-in)	Attention	Overstock	always	src/components/stock/AttentionView.jsx:52
+Admin preset (PIN)	Attention	Overstock	always	src/components/stock/AttentionView.jsx:52
+Warehouse preset (PIN)	Attention	Overstock	always	src/components/stock/AttentionView.jsx:52
+Store assistant preset (PIN)	Attention	Overstock	only if the account has stockRole admin or warehouse	src/components/stock/AttentionView.jsx:52
+Owner (Google sign-in)	Attention	Dead Stock	always	src/components/stock/AttentionView.jsx:53
+Admin preset (PIN)	Attention	Dead Stock	always	src/components/stock/AttentionView.jsx:53
+Warehouse preset (PIN)	Attention	Dead Stock	always	src/components/stock/AttentionView.jsx:53
+Store assistant preset (PIN)	Attention	Dead Stock	only if the account has stockRole admin or warehouse	src/components/stock/AttentionView.jsx:53
+Owner (Google sign-in)	Marketing	Marketing	always	src/components/stock/attentionLists.js:30
+Admin preset (PIN)	Marketing	Marketing	always	src/components/stock/attentionLists.js:30
+Warehouse preset (PIN)	Marketing	Marketing	always	src/components/stock/attentionLists.js:30
+Store assistant preset (PIN)	Marketing	Marketing	only if the account has stockRole admin or warehouse	src/components/stock/attentionLists.js:30
+Owner (Google sign-in)	Marketing	Display	always	src/components/stock/attentionLists.js:31
+Admin preset (PIN)	Marketing	Display	always	src/components/stock/attentionLists.js:31
+Warehouse preset (PIN)	Marketing	Display	always	src/components/stock/attentionLists.js:31
+Store assistant preset (PIN)	Marketing	Display	only if the account has stockRole admin or warehouse	src/components/stock/attentionLists.js:31
+Owner (Google sign-in)	Missing Products	Sneakers	always	src/components/stock/MissingProductsScreen.jsx:100
+Admin preset (PIN)	Missing Products	Sneakers	always	src/components/stock/MissingProductsScreen.jsx:100
+Warehouse preset (PIN)	Missing Products	Sneakers	always	src/components/stock/MissingProductsScreen.jsx:100
+Store assistant preset (PIN)	Missing Products	Sneakers	only if the account has stockRole admin or warehouse	src/components/stock/MissingProductsScreen.jsx:100
+Owner (Google sign-in)	Missing Products	Clothing	always	src/components/stock/MissingProductsScreen.jsx:100
+Admin preset (PIN)	Missing Products	Clothing	always	src/components/stock/MissingProductsScreen.jsx:100
+Warehouse preset (PIN)	Missing Products	Clothing	always	src/components/stock/MissingProductsScreen.jsx:100
+Store assistant preset (PIN)	Missing Products	Clothing	only if the account has stockRole admin or warehouse	src/components/stock/MissingProductsScreen.jsx:100
+Owner (Google sign-in)	Hub Count & Displays	Register	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Admin preset (PIN)	Hub Count & Displays	Register	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Warehouse preset (PIN)	Hub Count & Displays	Register	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Store assistant preset (PIN)	Hub Count & Displays	Register	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Owner (Google sign-in)	Hub Count & Displays	Count	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Admin preset (PIN)	Hub Count & Displays	Count	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Warehouse preset (PIN)	Hub Count & Displays	Count	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Store assistant preset (PIN)	Hub Count & Displays	Count	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Owner (Google sign-in)	Hub Count & Displays	Leftovers	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Admin preset (PIN)	Hub Count & Displays	Leftovers	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Warehouse preset (PIN)	Hub Count & Displays	Leftovers	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Store assistant preset (PIN)	Hub Count & Displays	Leftovers	stockRole admin (owner always)	src/components/stock/HubCleanup.jsx:1349
+Owner (Google sign-in)	Stock Audit	Out of Stock	always	src/components/stock/StockAuditView.jsx:192
+Admin preset (PIN)	Stock Audit	Out of Stock	always	src/components/stock/StockAuditView.jsx:192
+Warehouse preset (PIN)	Stock Audit	Out of Stock	always	src/components/stock/StockAuditView.jsx:192
+Store assistant preset (PIN)	Stock Audit	Out of Stock	always	src/components/stock/StockAuditView.jsx:192
+Owner (Google sign-in)	Stock Audit	Audit	always	src/components/stock/StockAuditView.jsx:193
+Admin preset (PIN)	Stock Audit	Audit	always	src/components/stock/StockAuditView.jsx:193
+Warehouse preset (PIN)	Stock Audit	Audit	always	src/components/stock/StockAuditView.jsx:193
+Store assistant preset (PIN)	Stock Audit	Audit	always	src/components/stock/StockAuditView.jsx:193

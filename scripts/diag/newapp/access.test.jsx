@@ -1,4 +1,5 @@
 // The new app opens exactly what the old home opens, for every kind of person (people: access.mjs).
+import fs from "node:fs";
 import React from "react";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import TestRenderer, { act } from "react-test-renderer";
@@ -29,7 +30,11 @@ import { auth } from "../../../src/firebase";
 import { useAppEngine } from "../../../src/engine/root";
 import { useHomeEngine } from "../../../src/engine/home";
 import { accessFor, useHoldAccess } from "../../../src/next/access";
-import { SCREENS } from "../../../src/next/registry";
+import { SCREENS, tabKey } from "../../../src/next/registry";
+import { screenForHash, screenForRole } from "../../../src/next/links";
+import { canVerifyBrand } from "../../../src/components/concrete/concreteStore";
+import { CONCRETE_PRODUCTS_CARD } from "../../../src/config/temporaryCards";
+import { ROLES } from "../../../src/engine/core";
 import StockView from "../../../src/components/stock/StockView";
 
 const wait = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
@@ -47,6 +52,15 @@ function Probe({ withStock }) {
     {withStock && <old-stock><StockView products={app.products} orders={[]} onExit={() => {}} /></old-stock>}
   </>;
 }
+// ── Today's addresses, read out of today's code, not written down here ──
+// engine/root.jsx says which address is which screen (const wantX = …), App.jsx says who gets it (view = who ? <Screen…).
+const ROOT = fs.readFileSync(new URL("../../../src/engine/root.jsx", import.meta.url), "utf8"), OLD = fs.readFileSync(new URL("../../../src/App.jsx", import.meta.url), "utf8");
+const WANT = [...ROOT.matchAll(/^ {2}const (want\w+) = (.*);$/gm)].filter((m) => m[1] !== "wantAdmin").map((m) => ({ name: m[1], is: new Function("hash", "CONCRETE_PRODUCTS_CARD", `return ${m[2]}`), literals: [...m[2].matchAll(/(startsWith\()?"(#[^"]+)"/g)].map((x) => (x[1] ? `${x[2]}qa-place` : x[2])) }));
+const WHO = Object.fromEntries([...OLD.matchAll(/if \((want\w+)\) \{\n(?:\s*\/\/.*\n)*\s*view = (.*)\n\s*\? </g)].map((m) => [m[1], new Function("isSuperAdmin", "hasPermission", "deviceIdentity", "authUser", "permRecord", "canVerifyBrand", `return !!(${m[2]})`)]));
+const ADDRESSES = [...new Set(WANT.flatMap((w) => w.literals))];
+/** Does today's app open the screen of this address for this person? (Else it shows the owner's sign-in.) */
+const oldOpens = (hash, app) => { const w = WANT.find((x) => x.is(hash, CONCRETE_PRODUCTS_CARD)); return WHO[w.name](app.isSuperAdmin, app.hasPermission, app.deviceIdentity, app.authUser, app.permRecord, canVerifyBrand); };
+
 const text = (n) => (typeof n === "string" ? n : (n.children || []).map(text).join(""));
 
 /** Signs the person in and answers what the old home shows, what of it opens, and what the new app opens. */
@@ -68,8 +82,11 @@ async function look(p, withStock) {
     now.pressed.current = null; const before = location.hash; press(); const hash = location.hash; location.hash = before; const role = now.pressed.current; target[key] = role || hash; if (!role) continue;
     act(() => { now.app.setRole(role); }); if (now.app.role !== role) refused.push(key); act(() => { now.app.setRole(null); });
   }
+  // Every address, and every screen a phone can have been left on.
+  const links = Object.fromEntries(ADDRESSES.map((h) => [h, { old: oldOpens(h, now.app), next: screenForHash(h, now.access.canOpen) }]));
+  const left = Object.fromEntries(Object.values(ROLES).map((role) => { act(() => { now.app.setRole(role); }); const old = now.app.role === role; act(() => { now.app.setRole(null); }); const key = screenForRole(role, null); return [role, { old, key, next: !!key && now.access.canOpen(key) }]; }));
   const tabs = withStock ? tree.root.findAll((x) => x.type === "old-stock")[0].findAll((x) => x.type === "button").map(text) : null;
-  const out = { old: new Set(shown.keys()), refused, target, cards: now.access.cards, canOpen: now.access.canOpen, areas: now.access.areas.map((a) => a.key), tabs };
+  const out = { old: new Set(shown.keys()), refused, target, links, left, cards: now.access.cards, canOpen: now.access.canOpen, areas: now.access.areas.map((a) => a.key), tabs };
   await act(async () => { tree.unmount(); });
   return out;
 }
@@ -100,6 +117,24 @@ describe("the new app opens exactly the cards today's home shows", () => {
     const old = Object.assign({}, ...Object.values(all).map((r) => r.target)); const wrong = [];
     for (const [key, x] of Object.entries(SCREENS)) if (x.card && old[x.card] && (x.hash || x.role) !== old[x.card]) wrong.push(`${key}: opens ${x.hash || x.role}, the card opens ${old[x.card]}`);
     expect(wrong).toEqual(["shop.retag: opens #bf-sale-list, the card opens assistant"]);   // no card today: it is only ever opened by a link
+  });
+  // Who, for each address or saved screen where the two differ.
+  const differs = (part, gone) => { const o = {}; for (const [name, r] of Object.entries(all)) for (const [k, x] of Object.entries(r[part])) if (x.old !== !!x.next) add(o, `${k} ${x.next ? "opens only in the new app" : gone}`, name); return o; };
+  it("read every address and its rule out of today's code", () => {
+    expect(ADDRESSES.length).toBeGreaterThan(28); expect(WANT.map((w) => w.name).filter((n) => !WHO[n])).toEqual([]);
+  });
+  it("an address opens its own screen, for exactly the people it opens for today", () => {
+    const wrong = Object.values(all).flatMap((r) => Object.entries(r.links)).filter(([h, x]) => x.next && !(h === SCREENS[x.next].hash || h.startsWith(`${SCREENS[x.next].hash}/`))).map(([h, x]) => `${h} opens ${x.next}`);
+    expect([...new Set(wrong)]).toEqual([]);
+    expect(differs("links", "opens only in today's app")).toEqual({});
+  });
+  it("a phone left on a screen of today's app opens on that screen, for exactly the people who may", () => {
+    expect(differs("left", "is lost")).toEqual({});
+  });
+  it("every tab the registry names is one today's app remembers", () => {
+    expect([tabKey("admin"), tabKey("stock")]).toEqual(["marathon_admin_section", "tabState:stock"]);
+    const known = { stock: fs.readFileSync(new URL("../../../src/components/stock/StockView.jsx", import.meta.url), "utf8"), admin: OLD, source: fs.readFileSync(new URL("../../../src/utils/sectionRouting.js", import.meta.url), "utf8") }; known.warehouse = known.source;
+    expect(Object.entries(SCREENS).filter(([, x]) => x.tab && !known[x.role]?.includes(`"${x.tab}"`)).map(([k, x]) => `${k}: ${x.tab}`)).toEqual([]);
   });
   it("every card of the old home has a screen in the new app", () => {
     const has = new Set(Object.values(SCREENS).map((x) => x.card));

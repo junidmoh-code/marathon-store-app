@@ -85,18 +85,18 @@ It writes nothing unless everything is accepted. It says which line, and why:
 | needs the component itself | One piece draws the other one whole | Lift only one of them |
 | the default export and cannot move | The logic needs it | Import that export; lift less |
 | named by two packages | Every old file has one owner | Agree with the other package; the lead decides |
-| is a guarded file | See below | Ask the lead |
+| is a guarded file | See below | Import what it exports, or copy word for word with the two tests |
 | put back together is not the file | The old file was changed after the lift | "After main moved" |
 
 It does not refuse, but says: what **runs when the file loads** and stays behind (an event listener, a setup call). The new app does not get that by importing the engine file. Read those lines.
 
 ## Guarded files
 
-`.github/scripts/junid-approved-guard.sh` names files that may not change without the owner's word. A pure move changes the file, so the guard trips, and the lifter refuses to write them (`--dry` and `--look` work). The flag `--owner-said-yes` is for the lead, after the owner said yes to that file.
+`.github/scripts/junid-approved-guard.sh` names files that are never lifted, because a pure move changes the file. The lifter refuses to write them (`--dry` and `--look` work, and show you the lines). Do not use `--owner-said-yes`. How the new screens share their logic instead: "Guarded files" in BUILDING.md (Junid's answer of 23 Dec 2026).
 
 The guard also reads the changed lines of all other files. If the piece names requests, targets or policy, the pull request needs the owner's label, although nothing changed in what the code does. `--look` and the lifter say so.
 
-**A way without touching a guarded file, not built:** let the build make the lift. A small Vite plugin runs this same lifter on the unchanged file while building, so that both the old screen and `RefillQueue.engine.jsx` come from it in memory. Nothing changes on disk, and there is still one copy of the logic and of its state. It must be active for the tests and both builds. It does not touch the file, but it does open the Refill Queue's actions to a new screen, so it needs the owner's yes just the same.
+A lift made in memory while building is not one of the two allowed ways. Do not build it.
 
 ## After main moved
 
@@ -139,19 +139,19 @@ Made with `node scripts/diag/newapp/lift.mjs --table` on 23 December 2026. Liste
 | components/layby/LaybyTab.jsx | P05 | PullCard | 111-242 | 149 | doReject | 37 | - | yes |
 | components/layby/LaybyTab.jsx | P05 | LaybyTab | 285-397 | 333 | onManual | 47 | - | yes |
 | components/stock/Hub3PullTab.jsx | P05 | Hub3PullView | 59-202 | 99 | openCard | 38 | - | yes |
-| components/stock/RefillQueue.jsx | P07 | SupplyPanel | 221-330 | 278 | confirm | 55 | - | GUARDED, not without the owner |
-| components/stock/RefillQueue.jsx | P07 | RefillQueue | 393-1199 | 1041 | goneLabel (or completedBlock, 1182) | 644 | - | GUARDED, not without the owner |
-| components/stock/RefillHistory.jsx | P07 | RefillHistory | 114-344 | 225 | dayForward | 110 | - | GUARDED, not without the owner |
-| components/stock/Transfer.jsx | P08 | Transfer | 94-809 | 566 | doTransfer | 471 | - | GUARDED, not without the owner |
+| components/stock/RefillQueue.jsx | P07 | SupplyPanel | 221-330 | 278 | confirm | 55 | - | GUARDED: never lifted, see BUILDING.md |
+| components/stock/RefillQueue.jsx | P07 | RefillQueue | 393-1199 | 1041 | goneLabel (or completedBlock, 1182) | 644 | - | GUARDED: never lifted, see BUILDING.md |
+| components/stock/RefillHistory.jsx | P07 | RefillHistory | 114-344 | 225 | dayForward | 110 | - | GUARDED: never lifted, see BUILDING.md |
+| components/stock/Transfer.jsx | P08 | Transfer | 94-809 | 566 | doTransfer | 471 | - | GUARDED: never lifted, see BUILDING.md |
 | components/stock/SetQuantity.jsx | P08 | SetQuantity | 53-289 | 165 | commit | 111 | 165 drawing | yes |
 | components/stock/Adjust.jsx | P08 | Adjust | 24-143 | 54 | matches (or submit, 76) | 29 | 54 drawing | yes |
 | components/stock/InitialDistributionWizard.jsx | P08 P20 | InitialDistributionWizard | 78-405 | 228 | retryLines | 149 | - | yes |
 | components/stock/IntakeRefillSheet.jsx | P09 | IntakeRefillSheet | 134-424 | 182 | ackPutBack (or leaveButton, 291) | 48 | 183 drawing, 196 null, 201 null, 296 other, 306 other, 330 other | yes |
-| components/stock/IntroduceExisting.jsx | P09 | IntroduceExisting | 19-147 | 67 | apply | 47 | 69 drawing, 86 drawing, 94 drawing | GUARDED, not without the owner |
+| components/stock/IntroduceExisting.jsx | P09 | IntroduceExisting | 19-147 | 67 | apply | 47 | 69 drawing, 86 drawing, 94 drawing | GUARDED: never lifted, see BUILDING.md |
 | components/stock/InTransit.jsx | P10 | InTransit | 74-333 | 206 | flipTransit | 131 | - | yes |
-| components/stock/ExcessHubToCentral.jsx | P10 | ExcessHubToCentral | 78-389 | 319 | indices | 238 | - | GUARDED, not without the owner |
+| components/stock/ExcessHubToCentral.jsx | P10 | ExcessHubToCentral | 78-389 | 319 | indices | 238 | - | GUARDED: never lifted, see BUILDING.md |
 | components/stock/MoveExcess.jsx | P10 | MoveExcess | 53-408 | 259 | pill | 205 | - | yes |
-| components/stock/StockHoldRelease.jsx | P10 | StockHoldRelease | 36-290 | 139 | flipDelegate | 102 | - | GUARDED, not without the owner |
+| components/stock/StockHoldRelease.jsx | P10 | StockHoldRelease | 36-290 | 139 | flipDelegate | 102 | - | GUARDED: never lifted, see BUILDING.md |
 | components/stock/MovementHistory.jsx | P10 | MovementHistory | 66-149 | 80 | matches | 13 | - | yes |
 | components/online/ShelfChecksPanel.jsx | P10 | ShelfChecksPanel | 120-233 | 203 | webRows | 83 | 200 null, 204 drawing, 211 drawing, 213 null | yes |
 | components/stockLocator/StockLocator.jsx | P11 | ProductResult | 70-161 | 84 | list | 13 | - | yes |
@@ -176,28 +176,28 @@ Made with `node scripts/diag/newapp/lift.mjs --table` on 23 December 2026. Liste
 | components/stock/DisplayRegistrationView.jsx | P14 | DisplayRegistrationWall | 220-837 | 573 | confirmAndPrint (or recordCard, 659) | 351 | - | yes |
 | components/stock/DisplayRecordsTab.jsx | P14 | DisplayRecordsTab | 93-447 | 243 | toggle | 149 | 244 drawing, 250 drawing | yes |
 | components/LabelPrintView.jsx | P14 | LabelPrintView | 47-368 | 150 | printBatch (or queueEl, 289) | 101 | 293 drawing | yes |
-| components/stock/HealthView.jsx | P15 | AutoRefillSummary | 86-170 | 125 | pill (or summaryCard, 139) | 38 | - | GUARDED, not without the owner |
-| components/stock/HealthView.jsx | P15 | NegativeFixChip | 180-209 | 197 | fix | 17 | - | GUARDED, not without the owner |
-| components/stock/HealthView.jsx | P15 | RecountChip | 218-258 | 238 | routed | 20 | - | GUARDED, not without the owner |
-| components/stock/HealthView.jsx | P15 | HealthView | 271-986 | 410 | modeTone (or detail, 850) | 137 | - | GUARDED, not without the owner |
-| components/stock/NoTargetQueue.jsx | P15 | NoTargetQueue | 107-579 | 261 | migratableCount (or newCount, 416) | 153 | 262 drawing, 405 drawing | GUARDED, not without the owner |
+| components/stock/HealthView.jsx | P15 | AutoRefillSummary | 86-170 | 125 | pill (or summaryCard, 139) | 38 | - | GUARDED: never lifted, see BUILDING.md |
+| components/stock/HealthView.jsx | P15 | NegativeFixChip | 180-209 | 197 | fix | 17 | - | GUARDED: never lifted, see BUILDING.md |
+| components/stock/HealthView.jsx | P15 | RecountChip | 218-258 | 238 | routed | 20 | - | GUARDED: never lifted, see BUILDING.md |
+| components/stock/HealthView.jsx | P15 | HealthView | 271-986 | 410 | modeTone (or detail, 850) | 137 | - | GUARDED: never lifted, see BUILDING.md |
+| components/stock/NoTargetQueue.jsx | P15 | NoTargetQueue | 107-579 | 261 | migratableCount (or newCount, 416) | 153 | 262 drawing, 405 drawing | GUARDED: never lifted, see BUILDING.md |
 | components/stock/AttentionView.jsx | P15 | AttentionView | 140-345 | 201 | activeView | 60 | - | yes |
 | components/stock/AttentionView.jsx | P15 | AddToList | 500-602 | 541 | below | 40 | - | yes |
 | components/stock/AttentionView.jsx | P15 | LocChip | 617-704 | 651 | left | 33 | - | yes |
 | components/stock/MissingProductsScreen.jsx | P16 | MissingProductsScreen | 173-314 | 303 | report | 130 | - | yes |
-| components/stock/MissingProductsScreen.jsx | P16 | Body | 336-1222 | 1061 | box | 724 | - | yes, needs the owner's label |
+| components/stock/MissingProductsScreen.jsx | P16 | Body | 336-1222 | 1061 | box | 724 | - | NO: share it as a guarded file, see BUILDING.md |
 | components/stock/MissingRow.jsx | P16 | MissingRow | 140-254 | 161 | tapDivision | 21 | - | yes |
-| components/stock/MissingFootwear.jsx | P16 | useSneakerRequest | 126-689 | 569 | solveDivision (or api, 687) | 441 | - | GUARDED, not without the owner |
-| components/stock/NetworkTransfer.jsx | P16 | useProductSolve | 127-1871 | 1407 | canUndo (or api, 1869) | 1280 | - | GUARDED, not without the owner |
+| components/stock/MissingFootwear.jsx | P16 | useSneakerRequest | 126-689 | 569 | solveDivision (or api, 687) | 441 | - | GUARDED: never lifted, see BUILDING.md |
+| components/stock/NetworkTransfer.jsx | P16 | useProductSolve | 127-1871 | 1407 | canUndo (or api, 1869) | 1280 | - | GUARDED: never lifted, see BUILDING.md |
 | components/stock/HiddenProducts.jsx | P16 | HiddenProducts | 39-126 | 73 | unhide (or pill, 84) | 31 | 76 drawing | yes |
 | components/stock/AutoSolveHistory.jsx | P16 | AutoSolveHistory | 39-78 | 49 | onUndo | 10 | 49 drawing | yes |
-| components/stock/EnginePolicyCard.jsx | P17 | EnginePolicyAuthed | 228-1036 | 884 | oldRows | 655 | - | GUARDED, not without the owner |
-| components/stock/EnginePolicyCard.jsx | P17 | Chip | 1056-1072 | 1069 | style | 13 | 1069 drawing | GUARDED, not without the owner |
-| components/stock/EnginePolicyCard.jsx | P17 | MemberList | 1342-1409 | 1355 | sorted | 13 | - | GUARDED, not without the owner |
+| components/stock/EnginePolicyCard.jsx | P17 | EnginePolicyAuthed | 228-1036 | 884 | oldRows | 655 | - | GUARDED: never lifted, see BUILDING.md |
+| components/stock/EnginePolicyCard.jsx | P17 | Chip | 1056-1072 | 1069 | style | 13 | 1069 drawing | GUARDED: never lifted, see BUILDING.md |
+| components/stock/EnginePolicyCard.jsx | P17 | MemberList | 1342-1409 | 1355 | sorted | 13 | - | GUARDED: never lifted, see BUILDING.md |
 | components/stock/ArmingTab.jsx | P17 | ArmingTab | 64-371 | 266 | page | 188 | - | yes |
 | components/stock/ArmingTab.jsx | P17 | ProductSeating | 437-517 | 482 | rows | 42 | 480 null | yes |
 | components/stock/SeatingTab.jsx | P17 | SeatingTab | 66-318 | 207 | seatedCount | 140 | - | yes |
-| components/stock/SeatingActions.jsx | P17 | SeatingActions | 47-342 | 129 | offToo | 82 | 130 drawing | GUARDED, not without the owner |
+| components/stock/SeatingActions.jsx | P17 | SeatingActions | 47-342 | 129 | offToo | 82 | 130 drawing | GUARDED: never lifted, see BUILDING.md |
 | components/stock/ProductActions.jsx | P17 | ProductActionSheet | 97-302 | 199 | openMerge | 101 | 200 drawing | yes |
 | components/stock/ProductTargetEditor.jsx | P17 | ProductTargetEditor | 71-296 | 189 | rpInherited | 117 | - | yes |
 | components/stock/BarcodeCatalog.jsx | P18 | BarcodeCatalog | 59-547 | 221 | doPrint | 159 | 230 drawing | yes |
@@ -276,4 +276,4 @@ Made with `node scripts/diag/newapp/lift.mjs --table` on 23 December 2026. Liste
 
 No piece of 10 lines or more in: components/layby/QrScanner.jsx (P05), components/stock/PineDesignerTab.jsx (P05), components/stock/CameraScanner.jsx (P08,P13), components/online/ShelfProgressCard.jsx (P10,P30), components/stock/DuplicatesHome.jsx (P13), components/stock/healthWidgets.jsx (P15), components/stock/MissingCard.jsx (P16), components/stock/NotListed.jsx (P16), components/stock/FilterPicker.jsx (P18), components/shared/CandidateCards.jsx (P19), components/admin/CategoryFirstStep.jsx (P20), components/admin/SizeQtyBoxes.jsx (P20), components/admin/BulkPricePreview.jsx (P21), components/TvPromoSection.jsx (P30).
 
-One old file has one owner, but PACKAGES.md names `TongueLabelReader.jsx` in P01, P08 and P13, and `InitialDistributionWizard.jsx` in P08 and P20. Before lifting one of these, ask the lead who does it; the others import the result.
+One old file has one owner. `TongueLabelReader.jsx` is used as it is, as the camera part (P01, P08, P13 import it, nobody lifts it). `InitialDistributionWizard.jsx` belongs to P20; P08 imports the result.
