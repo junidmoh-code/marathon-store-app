@@ -147,6 +147,12 @@ export const jobs = [
     old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },
     new: openNew },
 
-  // leave ("Can't finish, leave it for the owner") needs a refusal from the server; the fake callables always say
-  // yes, so it is proved only in src/next/screens/P09-intake-sheet.test.jsx, and its key stays off.
+  // ── leave (C110): "Can't finish, leave it for the owner", offered when the server refuses outright. The refusal comes
+  // from scripts/diag/signal-studio/more.js ANSWERS["intake-refuse"] (S145T-TEST's file: intakeAutoSolveConfirm throws
+  // refuse("permission-denied")), asked for by store: { "qa.more": "intake-refuse" }. Until that entry exists these stop.
+  { ...owner, store: { "qa.more": "intake-refuse" }, name: "intake: leave it for the owner, after a refusal",
+    ...both(REC.take, async (p, side) => { await p.tap('[data-confirm="8"]'); if (side === "old") await p.say("Can't finish — leave it for"); else await p.say("Can't Finish, Leave It for the Owner"); }) },
+  { ...owner, store: { "qa.more": "intake-refuse" }, name: "intake: self-check, refused and not left", expect: "different",
+    old: async (p) => { await give(REC.take)(p); await p.tap('[data-confirm="8"]'); await p.say("Can't finish — leave it for"); },
+    new: async (p) => { await giveNew(REC.take)(p); await p.tap('[data-confirm="8"]'); await p.sees("Leave It for the Owner"); } },
 ];

@@ -10,6 +10,7 @@ const both = (f) => ({ old: (p) => f(p, O), new: (p) => f(p, N) });
 const once = async (p, A) => { await A.open(p); await attach(p, PHOTOS.a); await A.submit(p); await p.sees("Sent — thank you"); await p.wait(800); };
 
 export const jobs = [
+  // Today's status is hidden while the receipt shows (both apps); Send It Again brings the form back with it.
   { ...who, name: "card slip: sent, and today's slip is in", ...both(async (p, A) => { await once(p, A); await A.again(p); await p.sees("Today's slip is in"); }) },
   { ...who, name: "card slip: sent, then Send It Again with another photo", ...both(async (p, A) => { await once(p, A); await A.again(p); await attach(p, PHOTOS.b); await A.submit(p); await p.sees("Sent — thank you"); }) },
   // Planted: the new side sends only once.

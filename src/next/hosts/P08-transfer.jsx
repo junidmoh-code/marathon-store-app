@@ -12,10 +12,22 @@ import { useSetQuantityEngine } from "../../components/stock/SetQuantity.engine.
 import { useAdjustEngine } from "../../components/stock/Adjust.engine.jsx";
 import { stockWho } from "../packages/P08-transfer.js";
 
-// Which segment is open: "setqty" or "adjust". Kept for the next visit, as today's tab is.
-let mode = "setqty"; const subs = new Set();
-export function setStockMode(m) { if (m !== mode) { mode = m; subs.forEach((f) => f()); } }
-export const useStockMode = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => mode);
+// Which segment is open: "setqty" or "adjust". Kept for the next visit, as today's tab is: today's Stock screen
+// keeps its tab in localStorage "tabState:stock" (components/stock/hooks.js usePersistedTab), read once when it
+// opens and written on every tab tap. A device last left on Adjust opens on Adjust (an admin only: for anyone
+// else the screen shows Set Qty, as the mode is ignored below).
+const TAB_KEY = "tabState:stock";
+const saved = () => { try { return localStorage.getItem(TAB_KEY) === "adjust" ? "adjust" : "setqty"; } catch { return "setqty"; } };
+let mode = null; const subs = new Set();
+const current = () => (mode ??= saved());
+export function setStockMode(m) {
+  if (m === current()) return;
+  mode = m; try { localStorage.setItem(TAB_KEY, m); } catch { /* ignored, as today */ }
+  subs.forEach((f) => f());
+}
+export const useStockMode = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, current);
+/** For tests: forget the mode, so the next read takes it from the device again. */
+export const forgetStockMode = () => { mode = null; };
 
 // The same props StockView gives each tab: { products, registry, actorRole } and isAdmin / canStock.
 const setqty = createHost(({ app, registry, who, onHeld }) => {
