@@ -42,8 +42,8 @@ describe("the package", () => {
 });
 
 describe("the write switch (no mock: the off case)", () => {
-  it("every write job of P08 is off until it has passed: Set Qty save, Adjust, Transfer confirm and retry, the print sheet", () => {
+  it("only adjust-apply is on (S145T provisional); Set Qty save, Transfer confirm and retry and the print sheet are off", () => {
     expect(WRITE_JOBS).toEqual(["setqty-save", "adjust-apply", "transfer-confirm", "transfer-retry", "print-barcodes"]);
-    expect(WRITE_JOBS.map((j) => mayWrite(j))).toEqual([false, false, false, false, false]);
+    expect(WRITE_JOBS.map((j) => mayWrite(j))).toEqual([false, true, false, false, false]);
   });
 });

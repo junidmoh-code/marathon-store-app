@@ -16,7 +16,12 @@ export function stockWho(app) {
  *  A key goes into PASSED only with a named passed same-writes test and review. */
 // transfer-confirm and transfer-retry both run doTransfer, whose copied movement carries manual: true (P08-transfer-engine.jsx:437,
 // word for word Transfer.jsx). manualFlagAllowlist.test.js flags it and the allowlist is Junid's: neither key goes in here until he says yes.
-const PASSED = {};
+const PASSED = {
+  // adjust-apply: writes/P08-transfer.mjs "adjust: minus one at Hub 1 with a reason", "adjust: plus three at Central",
+  // "adjust: no reason is refused, nothing written" (and "self-check: another reason" caught).
+  // S145T provisional, confirm on batch 4 version B. Review PASS a05064390a48d5760.
+  "adjust-apply": true,
+};
 export const mayWrite = writeSwitch(PASSED);
 export const WRITE_JOBS = ["setqty-save", "adjust-apply", "transfer-confirm", "transfer-retry", "print-barcodes"];
 export const NOT_TESTED = "Not tested yet";
