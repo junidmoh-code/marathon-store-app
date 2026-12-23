@@ -29,11 +29,12 @@ const centralSetUp = (p) => p.evaluate(() => {
   window.__qa.set("config/refillEngine/footwearRunByLocation/hub2", run);
   return Object.keys(run).length;
 });
-// The old app opens it from Inventory Health (HealthView "Excess Inventory"); the new one from Excess Stock
-// (an admin's row to stock.excess.central). Both then pick Hub 2 and open the first card.
-const central = { as: "super", size: "iphone" };
+// Both apps open on Inventory Health's role. The old one then taps "Excess Inventory"; the new one opens Excess to
+// Central straight from the saved tab (package more entry, tab "excess"; HealthView keeps no saved tab). Both then
+// pick Hub 2 and open the first card.
+const central = { as: "super", size: "iphone", role: "health", store: { "tabState:health": "excess" } };
 const oldCentral = async (p) => { await centralSetUp(p); await p.settle(); await p.say("Excess Inventory"); await p.say("Hub 2"); await p.tap('[role=button][aria-expanded="false"]'); };
-const newCentral = async (p) => { await centralSetUp(p); await p.settle(); await p.tap("[data-to='stock.excess.central']"); if (await p.$('[aria-label="Hub"]')) await p.say("Hub 2", { in: '[aria-label="Hub"]' }); await p.tap("[data-act=card]"); };
+const newCentral = async (p) => { await centralSetUp(p); await p.settle(); if (await p.$('[aria-label="Hub"]')) await p.say("Hub 2", { in: '[aria-label="Hub"]' }); await p.tap("[data-act=card]"); };
 
 export const jobs = [
   // ── In Transit (C101) ──
@@ -59,15 +60,24 @@ export const jobs = [
     new: async (p) => { await excessSetUp(p); await p.settle(); await p.say("To Central"); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); } },
 
   // ── Excess to Central (C052, C053): a guarded screen, its logic copied word for word ──
-  { ...central, role: "health", name: "excess to central: send a card's whole excess",
-    // The new app opens on Excess Stock first: its Move Excess listeners are the old Stock tab's, not Health's.
+  { ...central, name: "excess to central: send a card's whole excess",
     old: async (p) => { await oldCentral(p); await p.say("Transfer ", { in: "body" }); },
     new: async (p) => { await newCentral(p); await p.tap("[data-act=transfer]"); } },
-  { ...central, role: "health", name: "excess to central: send one fewer, then undo",
+  { ...central, name: "excess to central: send one fewer, then undo",
     old: async (p) => { await oldCentral(p); await p.say("−"); await p.say("Transfer ", { in: "body" }); await p.say("Undo"); },
     new: async (p) => { await newCentral(p); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); await p.say("Undo"); } },
+  // Not the owner: an account with the PIN preset "admin" (seed.js PROFILES), which opens Inventory Health but is
+  // not the super admin. Its actorRole is HealthView's own (stockRole), so the movements carry that role.
+  { ...central, as: "admin", name: "excess to central: a health user who is not the owner sends a card's whole excess",
+    old: async (p) => { await oldCentral(p); await p.say("Transfer ", { in: "body" }); },
+    new: async (p) => { await newCentral(p); await p.tap("[data-act=transfer]"); } },
 
   // ── Shipment Release (C159): the owner, and the switch ──
+  // A named delegate, not the owner (seed.js stockHold delegates hold qa-admin-plus): releases, and has no
+  // owner controls in either app.
+  { as: "admin-plus", size: "iphone", role: "stock_hold", name: "shipment: a delegate (not the owner) releases",
+    old: async (p) => { if ((await p.text("body")).includes("Turn OFF")) throw new Error("the old app shows the owner switch to a delegate"); await p.say("📦 Box arrived — release"); },
+    new: async (p) => { if (await p.$('[role=switch][aria-label="Holding"]')) throw new Error("the owner switch shows to a delegate"); await p.tap("[data-act=release]"); } },
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the box arrived, release it",
     old: (p) => p.say("📦 Box arrived — release"),
     new: (p) => p.tap("[data-act=release]") },

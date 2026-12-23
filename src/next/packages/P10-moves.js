@@ -16,7 +16,9 @@ export default {
     "stock.shelfchecks": { title: "Shelf Checks", job: "Look on the shelf for website orders.", card: "source", role: "source" },
     // Not in PACKAGES.md: Excess to Central is opened from Inventory Health today, by everyone who opens Health
     // (HealthView.jsx 932), not only by stock admins, so it cannot live inside stock.excess (card stock_admin).
-    "stock.excess.central": { title: "Excess to Central", job: "Send hub stock above target back to Central.", card: "health", role: "health" },
+    // tab "excess": a saved tabState:health of "excess" opens it straight (links.js screenForRole); HealthView keeps
+    // no saved tab, so the old app is not changed by it. The writes jobs open both apps this way.
+    "stock.excess.central": { title: "Excess to Central", job: "Send hub stock above target back to Central.", card: "health", role: "health", tab: "excess" },
   },
   hosts: [
     { for: /^stock\.transit$/, Host: screen(() => import("../hosts/P10-moves.jsx"), "TransitHost") },

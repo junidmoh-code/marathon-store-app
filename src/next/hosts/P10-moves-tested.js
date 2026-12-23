@@ -4,13 +4,13 @@
 export const TESTED = {
   "transit.receive": false,       // writes: "transit: receive a transfer in full" / "… one short …" / warehouse
   "transit.switch": false,        // writes: "transit: admin switches the transit lanes off"
-  "transit.closeShort": false,    // no job yet: needs a made-up transfer in "discrepancy"
+  "transit.closeShort": false,    // stays off: a copy from a non-guarded drawing, waiting on S145-REDESIGN; no job yet
   "excess.transfer": false,       // writes: "excess: move a store's surplus to Central" / "… one fewer …"
   "central.transfer": false,      // writes: "excess to central: send a card's whole excess" / "… then undo"
   "shipment.release": false,      // writes: "shipment: the box arrived, release it" / "… one line did not arrive …"
   "shipment.holding": false,      // writes: "shipment: the owner turns holding off"
   "shipment.delegate": false,     // writes: "shipment: the owner names a delegate"
-  "shelf.answer": false,          // no job yet: the made-up webShelfList returns no rows
+  "shelf.answer": false,          // stays off: a copy from P02's non-guarded Row, waiting on S145-REDESIGN; no rows in the made-up data
 };
 import { createElement } from "react";
 
