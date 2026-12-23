@@ -1,0 +1,7 @@
+[
+ { "source": "components/stock/ProductActions.jsx", "component": "ProductActionSheet", "hook": "useProductActionSheetEngine", "last": "openMerge", "what": "deactivate, reactivate, merge and zero one product" },
+ { "source": "components/stock/ProductTargetEditor.jsx", "component": "ProductTargetEditor", "hook": "useProductTargetEditorEngine", "last": "rpInherited", "what": "one product's targets at one location" },
+ { "source": "components/stock/SeatingTab.jsx", "component": "SeatingTab", "hook": "useSeatingTabEngine", "last": "seatedCount", "what": "finding one product and where it is seated" },
+ { "source": "components/stock/ArmingTab.jsx", "component": "ArmingTab", "hook": "useArmingTabEngine", "last": "page", "what": "which hub holds which product" },
+ { "source": "components/stock/ArmingTab.jsx", "component": "ProductSeating", "hook": "useProductSeatingEngine", "last": "rows", "what": "one product's seating, inside the arming list" }
+]

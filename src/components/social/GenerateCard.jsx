@@ -24,87 +24,22 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, bBlue, bGray } from "../stock/ui";
 import { POST_KINDS, PLATFORMS, FORMATS } from "./socialCore";
-
-// The Generate tab's own labels for FORMATS ["feed","story","reel"] — kept
-// here rather than in socialCore.js because the wording ("Reel — video, made
-// from a still") is a UI decision, not shared vocabulary.
-const FORMAT_INFO = {
-  feed:  { label: "Feed post", hint: "The square-ish 4:5 card, in the main grid." },
-  story: { label: "Story", hint: "Vertical, one item, gone in 24 hours — no caption, everything is on the artwork." },
-  reel:  { label: "Reel", hint: "Vertical video. Made from a still here; the video is encoded when it's actually sent." },
-};
-
-const generateCall = httpsCallable(functions, "generateSocialPosts");
-
-// A run makes at most four posts — the function's own ceiling, restated so the
-// UI cannot offer a tap the function will refuse.
-const MAX_KINDS = 4;
-
-// ── IN-FLIGHT GENERATION, HELD OUTSIDE THE COMPONENT ─────────────────────────
-// The same lesson AiStudioCard learned the hard way: a ref guards a double TAP
-// but not a double MOUNT, and this card lives inside a tab that unmounts when
-// Junid switches to the Queue to watch for the result. A module-level flag
-// survives that, so a 90-second run cannot be started twice and billed twice.
-let runInFlight = false;
+/*@engine*/
+import {
+  FORMAT_INFO, MAX_KINDS, useGenerateEngine,
+} from "./GenerateCard.engine.jsx";
+/*@engine end*/
+/*@lifted core1: FORMAT_INFO, generateCall, MAX_KINDS, runInFlight (GenerateCard.engine.jsx)*/
 
 const SECTION = {
   fontSize: 10, letterSpacing: ".14em", textTransform: "uppercase",
   color: GRAY, fontWeight: 700, margin: "16px 0 7px",
 };
 
-export default function GenerateCard({ products = [], onNotice, notice, onGenerated }) {
-  const [picked, setPicked] = useState(["single"]);
-  const [style, setStyle] = useState("house");
-  const [format, setFormat] = useState("feed");
-  const [platforms, setPlatformSel] = useState({ instagram: true, facebook: true, tiktok: false });
-  const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState(null);
-
-  // "New arrivals" is a carousel of existing photographs — the one kind that
-  // is not one composed image, so it cannot be a story (one item, no
-  // carousel on the API) or a reel (one video). Offered only for feed.
-  const kindChoices = format === "feed" ? POST_KINDS : POST_KINDS.filter((k) => k.key !== "new_arrivals");
-
-  const setFormatChecked = (next) => {
-    setFormat(next);
-    if (next !== "feed") setPicked((cur) => cur.filter((k) => k !== "new_arrivals"));
-  };
-
-  const cost = useMemo(
-    () => picked.reduce((s, k) => s + (POST_KINDS.find((p) => p.key === k)?.costUSD || 0), 0),
-    [picked]
-  );
-
-  const toggleKind = (key) => {
-    setPicked((cur) => {
-      if (cur.includes(key)) return cur.filter((k) => k !== key);
-      if (cur.length >= MAX_KINDS) return cur;
-      return [...cur, key];
-    });
-  };
-
-  const run = async () => {
-    if (runInFlight || !picked.length) return;
-    runInFlight = true;
-    setBusy(true);
-    setReport(null);
-    try {
-      const res = await generateCall({ kinds: picked, style, platforms, format });
-      const d = res.data || {};
-      setReport(d);
-      const made = (d.created || []).length;
-      if (made) {
-        onNotice({ kind: "ok", text: `Made ${made} post${made === 1 ? "" : "s"} — they're waiting for you in the queue.` });
-      } else {
-        onNotice({ kind: "err", text: "Nothing could be made — see the reasons below." });
-      }
-    } catch (err) {
-      onNotice({ kind: "err", text: `Generation failed: ${err?.message || err}` });
-    } finally {
-      runInFlight = false;
-      setBusy(false);
-    }
-  };
+export default function GenerateCard({ products = [], onNotice, notice, onGenerated }) {/*@lifted useGenerateEngine (GenerateCard.engine.jsx)*/
+  const {
+    picked, style, setStyle, format, platforms, setPlatformSel, busy, report, kindChoices, setFormatChecked, cost, toggleKind, run,
+  } = useGenerateEngine({ products, onNotice, notice, onGenerated });/*@back*/
 
   return (
     <div style={{ padding: "12px 14px 0" }}>

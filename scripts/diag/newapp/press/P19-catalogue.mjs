@@ -12,7 +12,8 @@
 //      it (press) nor taps it (answer); and a capture-phase listener on the window swallows any touch, pointer,
 //      mouse or click that lands on it, before React can see it.
 //   2. Every step checks afterwards that cleanProductNames was never called (window.__calls) and stops if it was.
-//   Nothing in press.mjs is changed.
+//   Nothing in press.mjs is changed. The same guard covers the box panel's paid draws: Generate Box
+//   (data-act=findbox-generate, boxFind action "generate") and Generate with the <brand> box (data-act=autobox).
 //
 // window.confirm (today's Delete and Approve All ask with the browser's own box): every page here answers it
 // "Cancel" and keeps the words, so nothing is deleted and nothing hangs. The step "delete asks first" proves the
@@ -22,7 +23,7 @@ const guard = (p) => {
   if (!p.__dialogs) { p.__dialogs = []; p.on("dialog", (d) => { p.__dialogs.push(d.message()); d.dismiss().catch(() => {}); }); }
   return p.evaluate(() => {
     if (window.__noPaidRun) return; window.__noPaidRun = true;
-    const PAID = "[data-act=generate-names]";
+    const PAID = "[data-act=generate-names],[data-act=findbox-generate],[data-act=autobox]";
     const off = () => document.querySelectorAll(PAID).forEach((b) => { if (!b.disabled) b.disabled = true; });
     new MutationObserver(off).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled"] }); off();
     for (const t of ["touchstart", "touchend", "pointerdown", "pointerup", "mousedown", "mouseup", "click"]) {
@@ -31,16 +32,18 @@ const guard = (p) => {
   });
 };
 const noPaidRun = async (p) => {
-  const n = await p.evaluate(() => (window.__calls || []).filter((c) => c.name === "cleanProductNames").length);
-  if (n) throw new Error(`the paid name run (cleanProductNames) was called ${n}×`);
+  const n = await p.evaluate(() => (window.__calls || []).filter((c) => c.name === "cleanProductNames" || (c.name === "boxFind" && c.data && c.data.action === "generate")).length);
+  if (n) throw new Error(`a paid run (cleanProductNames, or boxFind generate) was called ${n}×`);
 };
 /** A step that also proves the paid run was not started. */
 const st = (name, act, may) => ({ name, may, do: async (p) => { await act(p); await noPaidRun(p); } });
 
 const products = (p) => p.tap(".nx-tab[data-tab=products],.nx-side__i[data-tab=products]");
 const list = async (p) => { await guard(p); await products(p); await p.tap("[data-to='products.list']"); await p.waitForSelector("[data-testid=product-count]", { visible: true, timeout: 8000 }); };
-const detail = async (p) => { await list(p); await p.tap("[data-act=open-product]"); await p.waitForSelector("[data-type=sneaker]", { timeout: 8000 }); };
-const into = (sel) => (p) => p.evaluate((sel) => { const e = document.querySelector(sel); if (!e) throw new Error(`not on the screen: ${sel}`); e.scrollIntoView({ block: "center" }); }, sel);
+const detail = (p) => shoe(p);   // every product-page screen opens the same sneaker (box photo, shoebox and box tools are sneaker-only)
+const SHOE = "Velo Airstride 90 Sail Orange";   // a sneaker in the made-up data with box tools (as press/P19-catalogue-box.mjs)
+const shoe = async (p) => { await list(p); await p.type("input[type=search]", "Airstride"); await p.tap(`[data-act=open-product][aria-label="${SHOE}"]`); await p.waitForSelector("[data-type=sneaker]", { timeout: 8000 }); };
+const into =(sel) => (p) => p.evaluate((sel) => { const e = document.querySelector(sel); if (!e) throw new Error(`not on the screen: ${sel}`); e.scrollIntoView({ block: "center" }); }, sel);
 const has = (p, sel) => p.$(sel).then(Boolean);
 const openReceive = async (p) => { await into(".nx-day")(p); await p.say(".nx-day", "Receive Stock"); };
 const pickPlace = async (p) => { await p.say(".nx-row", "Receive Into"); await p.tap(".nx-sheet [role=radio]"); };
@@ -56,8 +59,11 @@ const GROW = ".nx-group";   // a section that opens in place pushes what is unde
 export const screens = [
   // ── All Products ──
   { name: "catalogue-list", as: "super", go: list, may: "[data-product]", steps: [
-    st("category sheet opens", (p) => p.tap("[data-act=category]")),
-    st("another category", async (p) => { await p.tap("[data-act=category]"); await p.tap(".nx-as__i", 1); }, "[data-product]"),
+    st("another category, one tap", (p) => p.tap('[aria-label="Which products"] [role=radio][aria-checked=false]'), "[data-product]"),
+    st("Clothing, then back to the first", async (p) => {
+      if (!(await has(p, '[aria-label="Which products"] [data-cat="Clothing"]'))) throw new Error('proves nothing: no [data-cat="Clothing"] chip');
+      await p.tap('[aria-label="Which products"] [data-cat="Clothing"]'); await p.tap('[aria-label="Which products"] [role=radio]');
+    }, "[data-product]"),
     st("a product opens", (p) => p.tap("[data-act=open-product]")),
     st("the other lists menu", (p) => p.tap("[aria-haspopup=menu]")),
     st("no-code explained", async (p) => {
@@ -121,6 +127,21 @@ export const screens = [
       if (!(await has(p, "[data-act=remove-box-photo]"))) throw new Error("proves nothing: no box photo in the made-up data to remove");
       await into("[data-act=remove-box-photo]")(p); await p.tap("[data-act=remove-box-photo]");
     }),
+  ] },
+
+  // Find the Box / Upload Box (P19-catalogue-box.jsx), drawn on a sneaker's page. Generate Box is never pressed (guard).
+  { name: "catalogue-detail-box", as: "super", go: async (p) => { await shoe(p); if (!(await has(p, "[data-act=findbox]"))) throw new Error("no Find Box on this product (hasBoxTools false)"); await into("[data-act=findbox]")(p); }, steps: [
+    st("Find Box opens the panel", (p) => p.tap("[data-act=findbox]"), GROW),
+    st("Find Box, then Close Box", async (p) => { await p.tap("[data-act=findbox]"); await p.wait(1500); await p.tap("[data-act=findbox]"); }, GROW),
+    st("Upload Box: a photo picked, Save and Cancel come", async (p) => {
+      const input = await p.$("[data-testid^=uploadbox-file-]"); if (!input) throw new Error("no Upload Box file input");
+      await input.uploadFile(new URL("../writes/P19-catalogue-box.svg", import.meta.url).pathname); await p.wait(800);
+      if (!(await has(p, "[data-act=box-upload-save]"))) throw new Error("a picked photo showed no Save Box");
+    }, GROW),
+    st("Upload Box: picked, then Cancel", async (p) => {
+      const input = await p.$("[data-testid^=uploadbox-file-]"); if (!input) throw new Error("no Upload Box file input");
+      await input.uploadFile(new URL("../writes/P19-catalogue-box.svg", import.meta.url).pathname); await p.wait(800); await p.say(".nx-row", "Cancel");
+    }, GROW),
   ] },
 
   // ── Name Clean-up (the owner) ──
