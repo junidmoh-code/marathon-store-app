@@ -29,7 +29,7 @@ export function StockTransfer() {
   const actorRole = stockWho(app).actorRole;
 
   const footer = lines.length > 0 ? (
-    <div data-testid="cart-bar">
+    <div className="nx-foot" data-testid="cart-bar">
       <div className="nx-t-fn nx-l2" style={{ paddingBottom: 6 }}>
         <span className="nx-l1">{plural(lines.length, "line")}, {plural(totalUnits, "unit")}</span> from {where(from)}{overCount ? <span className="nx-yellow">, {overCount} over source</span> : null}
       </div>
