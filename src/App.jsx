@@ -9739,100 +9739,101 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
         .ad-root *{box-sizing:border-box}
         .ad-root.ad-root--wall{display:block}
         @media(max-width:1180px){.ad-root{grid-template-columns:184px minmax(0,1fr)} .ad-drawer{position:fixed;right:0;top:0;bottom:0;width:288px}}
-        .ad-side{background:rgba(255,255,255,.015);border-right:1px solid rgba(255,255,255,.08);padding:22px 12px 16px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+        .ad-side{background:${T.elev1};border-right:1px solid ${T.separator};padding:22px 12px 16px;display:flex;flex-direction:column;gap:4px;overflow:auto}
         .ad-wm .m{font-size:21px;font-weight:800;font-style:italic;letter-spacing:-.6px;color:#fff}
-        .ad-wm .c{font-size:10px;font-weight:700;letter-spacing:5px;color:#FF9A3D;margin-top:1px}
-        .ad-lab{font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:rgba(240,242,247,.616);padding:14px 10px 6px}
-        .ad-nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:rgba(240,242,247,.646);border-radius:10px;padding:9px 11px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;font-family:inherit}
-        .ad-nav:hover{background:rgba(255,255,255,.04);color:#fff}
-        .ad-nav[aria-current="true"]{background:rgba(232,115,10,.14);border-color:rgba(232,115,10,.45);color:#FFD6AD}
+        .ad-wm .c{font-size:11px;font-weight:700;letter-spacing:5px;color:${T.accentText};margin-top:1px}
+        .ad-lab{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:${T.label3};padding:14px 10px 6px}
+        .ad-nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:${T.label2};border-radius:12px;padding:10px 11px;font-size:13px;font-weight:600;cursor:pointer;transition:background-color .12s,color .12s;font-family:inherit}
+        .ad-nav:hover{background:${T.fill2};color:#fff}
+        .ad-nav[aria-current="true"]{background:${T.accentSoft};border-color:${T.accentLine};color:#fff}
         .ad-nav .ic{width:16px;height:16px;flex:0 0 auto;opacity:.9}
-        .ad-who{display:flex;align-items:center;gap:9px;margin-top:8px;padding:9px 11px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:11px}
-        .ad-av{width:28px;height:28px;border-radius:50%;flex:0 0 auto;background:rgba(232,115,10,.2);border:1px solid rgba(232,115,10,.5);color:#FFD6AD;font-size:12px;font-weight:800;display:grid;place-items:center}
+        .ad-who{display:flex;align-items:center;gap:9px;margin-top:8px;padding:9px 11px;background:${T.fill2};border:1px solid ${T.separator};border-radius:14px}
+        .ad-av{width:28px;height:28px;border-radius:50%;flex:0 0 auto;background:${T.accentSoft};border:1px solid ${T.accentLine};color:${T.accentPale};font-size:12px;font-weight:800;display:grid;place-items:center}
         .ad-main{min-width:0;display:flex;flex-direction:column;overflow:hidden}
-        .ad-top{padding:16px 22px 13px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;gap:10px;align-items:center;background:radial-gradient(900px 260px at 18% -60%,rgba(232,115,10,.08),transparent)}
-        .ad-search{flex:1;position:relative;min-width:0}
-        .ad-search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.4}
-        .ad-search input{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px;color:#fff;font-size:13.5px;padding:11px 14px 11px 38px;outline:none;font-family:inherit}
-        .ad-search input:focus{border-color:rgba(232,115,10,.6);box-shadow:0 0 0 3px rgba(232,115,10,.12)}
-        .ad-sel{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px;color:rgba(240,242,247,.75);font-size:12.5px;font-weight:600;padding:10px 12px;cursor:pointer;font-family:inherit}
+        .ad-top{padding:16px 22px 13px;border-bottom:1px solid ${T.separator};display:flex;gap:10px;align-items:center}
+        .ad-search{flex:1;position:relative;min-width:0;display:flex;align-items:center}
+        .ad-search>svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:${T.label3};pointer-events:none}
+        .ad-search input{flex:1;min-width:0;width:100%;background:${T.fill2};border:1px solid ${T.cardRim};border-radius:12px;color:#fff;font-size:13.5px;padding:11px 14px 11px 38px;outline:none;font-family:inherit}
+        .ad-search input:focus{border-color:${T.accentLine};box-shadow:0 0 0 3px ${T.accentSoft}}
+        .ad-sel{background:${T.elev3};border:1px solid ${T.separator};border-radius:12px;color:${T.label2};font-size:12.5px;font-weight:600;padding:10px 12px;cursor:pointer;font-family:inherit}
         .ad-scroll{flex:1;overflow:auto;padding:16px 22px 40px}
-        .ad-count{font-size:11px;color:rgba(240,242,247,.616);margin:0 2px 12px}
+        .ad-count{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:${T.label3};margin:0 2px 12px}
         .ad-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
         /* Skip layout/paint for cards scrolled out of view. contain-intrinsic-size
            reserves each card's box so the scrollbar stays honest. Worth ~10x on the
            till's integrated graphics; harmless everywhere else. */
         .ad-card{content-visibility:auto;contain-intrinsic-size:auto 360px}
         .ad-more{width:100%;margin-top:16px;padding:13px;border-radius:13px;cursor:pointer;font-family:inherit;
-                 background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#cfd6e4;
+                 background:${T.fill2};border:1px solid ${T.separator};color:${T.label2};
                  font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px}
-        .ad-more:hover{background:rgba(232,115,10,.12);border-color:rgba(232,115,10,.45);color:#FFD6AD}
-        .ad-more-n{font-size:11px;font-weight:600;color:rgba(240,242,247,.622)}
-        .ad-card{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 45%),rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.08);border-radius:16px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .2s cubic-bezier(.2,.7,.2,1),border-color .2s,box-shadow .2s}
-        .ad-card:hover,.ad-card:focus-visible{transform:translateY(-5px);border-color:rgba(232,115,10,.55);box-shadow:0 18px 42px -20px rgba(232,115,10,.6);outline:none}
+        .ad-more:hover{background:${T.fill};color:#fff}
+        .ad-more-n{font-size:11px;font-weight:600;color:${T.label3}}
+        .ad-card{position:relative;background:${T.elev2};border:1px solid ${T.cardRim};border-radius:18px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .2s cubic-bezier(.2,.7,.2,1),border-color .2s,box-shadow .2s}
+        .ad-card:hover,.ad-card:focus-visible{transform:translateY(-5px);border-color:${T.accentLine};box-shadow:0 18px 42px -20px ${T.accentGlow};outline:none}
         /* 1/1 box (was 16/11): most photos are 3:4 portrait — in the old
            landscape box even object-fit:contain would shrink them to ~half
            the card width. A square box keeps a portrait photo at 75% width
            while the contained image (see Photo) always shows the whole shoe. */
-        .ad-thumb{aspect-ratio:1/1;position:relative;overflow:hidden;background:#0D1016;display:grid;place-items:center}
-        .ad-cat{position:absolute;top:9px;left:9px;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#FFD6AD;background:rgba(4,6,10,.72);border:1px solid rgba(255,255,255,.08);padding:3px 8px;border-radius:999px}
+        .ad-thumb{aspect-ratio:1/1;position:relative;overflow:hidden;background:${T.elev3};border-bottom:1px solid ${T.separator};display:grid;place-items:center}
+        .ad-cat{position:absolute;top:9px;left:9px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:rgba(4,6,10,.78);border:1px solid ${T.cardRim};padding:3px 8px;border-radius:999px}
+        .ad-thumb:has(button[aria-label^="Actions for"]) .ad-cat{left:46px;top:12px}
         .ad-zoom{position:absolute;top:8px;right:8px;width:29px;height:29px;border:0;border-radius:9px;background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center;cursor:pointer;opacity:0;transform:translateY(-4px);transition:.18s}
         .ad-card:hover .ad-zoom,.ad-card:focus-within .ad-zoom{opacity:1;transform:none}
         .ad-body{padding:11px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
-        .ad-name{font-size:13.5px;font-weight:650;line-height:1.25;min-height:2.5em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+        .ad-name{font-size:14px;font-weight:700;letter-spacing:-.01em;line-height:1.25;min-height:2.5em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
         .ad-crow{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:auto}
         /* The shimmering price gradient runs ONLY on the hovered card. As an
            always-on animation it was one compositor layer per card animating
            forever — on the till's UHD 600 that alone pinned the GPU and made
            typing in the search box stutter. Same look on the card you're
            pointing at, no cost on the other 59. */
-        .ad-price{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+        .ad-price{font-size:18px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,${T.accentText},${T.accentText},${T.accentPale},${T.accentText},${T.accentText});background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
         .ad-card:hover .ad-price,.ad-card:focus-within .ad-price{animation:adSiri 4s linear infinite}
         @media (prefers-reduced-motion: reduce){.ad-card:hover .ad-price,.ad-card:focus-within .ad-price{animation:none}}
         @keyframes adSiri{from{background-position:0 0}to{background-position:300% 0}}
-        .ad-price.no{-webkit-text-fill-color:initial;color:rgba(240,242,247,.616);font-size:12px}
-        .ad-szn{font-size:10px;color:rgba(240,242,247,.616);font-weight:700}
-        .ad-hint{font-size:12px;font-weight:600;color:#FF9A3D}
+        .ad-price.no{-webkit-text-fill-color:initial;color:${T.label3};font-size:12px}
+        .ad-szn{font-size:11px;color:${T.label3};font-weight:700}
+        .ad-hint{font-size:12px;font-weight:600;color:${T.accentText}}
         .ad-quick{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .22s ease,opacity .18s}
         .ad-card:hover .ad-quick,.ad-card:focus-within .ad-quick{grid-template-rows:1fr;opacity:1}
         .ad-card:hover .ad-hint,.ad-card:focus-within .ad-hint{display:none}
         .ad-quick>div{overflow:hidden;min-height:0}
-        .ad-qlab{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:rgba(240,242,247,.616);margin:2px 0 6px}
+        .ad-qlab{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:${T.label3};margin:2px 0 6px}
         .ad-szrow{display:flex;flex-wrap:wrap;gap:5px}
-        .ad-sz{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;padding:6px 9px;min-width:34px;text-align:center;border-radius:8px;cursor:pointer;color:#F0F2F7;background:rgba(232,115,10,.08);border:1px solid rgba(255,255,255,.12);transition:.13s;font-family:inherit}
-        .ad-sz:hover{background:rgba(232,115,10,.24);border-color:rgba(232,115,10,.6);color:#fff;transform:translateY(-1px)}
-        .ad-sz.flash{background:#4ADE80;border-color:#4ADE80;color:#04120a}
-        .ad-drawer{background:rgba(255,255,255,.015);border-left:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;overflow:hidden;z-index:40}
-        .ad-dhead{padding:18px 16px 13px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:9px}
-        .ad-dhead h2{margin:0;font-size:15px;font-weight:800}
-        .ad-dn{font-size:11px;font-weight:800;background:rgba(232,115,10,.2);color:#FFD6AD;border-radius:999px;padding:2px 9px;font-variant-numeric:tabular-nums}
+        .ad-sz{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;padding:7px 9px;min-width:36px;text-align:center;border-radius:10px;cursor:pointer;color:#fff;background:${T.fill};border:1px solid rgba(255,255,255,.28);transition:background-color .12s,border-color .12s,transform .12s;font-family:inherit}
+        .ad-sz:hover{background:${T.accentSoft};border-color:${T.accent};color:#fff;transform:translateY(-1px)}
+        .ad-sz.flash{background:${T.green};border-color:${T.green};color:${T.greenInk}}
+        .ad-drawer{background:${T.elev1};border-left:1px solid ${T.separator};display:flex;flex-direction:column;overflow:hidden;z-index:40}
+        .ad-dhead{padding:18px 16px 13px;border-bottom:1px solid ${T.separator};display:flex;align-items:center;gap:9px}
+        .ad-dhead h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em}
+        .ad-dn{font-size:11px;font-weight:800;background:${T.accentSoft};color:${T.accentPale};border-radius:999px;padding:2px 9px;font-variant-numeric:tabular-nums}
         .ad-dlist{flex:1;overflow:auto;padding:12px 13px;display:flex;flex-direction:column;gap:9px}
-        .ad-empty{margin:auto;text-align:center;color:rgba(240,242,247,.616);padding:36px 16px;font-size:12.5px}
-        .ad-line{display:flex;gap:10px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px}
-        .ad-li{width:44px;height:44px;border-radius:9px;background:#0D1016;display:grid;place-items:center;font-size:20px;flex:0 0 auto;overflow:hidden}
-        .ad-ln{font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .ad-lm{font-size:10px;color:rgba(240,242,247,.64);margin-top:1px}
-        .ad-step{display:inline-flex;align-items:center;border:1px solid rgba(255,255,255,.12);border-radius:8px;overflow:hidden;margin-top:5px}
-        .ad-step button{width:22px;height:22px;border:0;background:rgba(255,255,255,.04);color:#fff;cursor:pointer;font-size:13px}
+        .ad-empty{margin:auto;text-align:center;color:${T.label3};padding:36px 16px;font-size:12.5px}
+        .ad-line{display:flex;gap:10px;background:${T.fill2};border:1px solid ${T.separator};border-radius:14px;padding:8px}
+        .ad-li{width:44px;height:44px;border-radius:12px;background:${T.elev3};outline:1px solid ${T.cardRim};outline-offset:-1px;display:grid;place-items:center;font-size:20px;flex:0 0 auto;overflow:hidden}
+        .ad-ln{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .ad-lm{font-size:11px;color:${T.label3};margin-top:1px}
+        .ad-step{display:inline-flex;align-items:center;border:1px solid ${T.separator};border-radius:10px;overflow:hidden;margin-top:5px}
+        .ad-step button{width:22px;height:22px;border:0;background:${T.fill};color:#fff;cursor:pointer;font-size:13px}
         .ad-step span{min-width:24px;text-align:center;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums}
-        .ad-lp{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:#FFD6AD;text-align:right}
-        .ad-dfoot{border-top:1px solid rgba(255,255,255,.08);padding:15px 16px 16px;display:flex;flex-direction:column;gap:11px}
-        .ad-trow{display:flex;justify-content:space-between;font-size:12.5px;color:rgba(240,242,247,.646)}
+        .ad-lp{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;text-align:right}
+        .ad-dfoot{border-top:1px solid ${T.separator};padding:15px 16px 16px;display:flex;flex-direction:column;gap:11px}
+        .ad-trow{display:flex;justify-content:space-between;font-size:12.5px;font-variant-numeric:tabular-nums;color:${T.label3}}
         .ad-trow.tot{color:#fff;font-size:15px;font-weight:800}
-        .ad-place{width:100%;padding:13px;border:0;border-radius:12px;font-size:13.5px;font-weight:800;color:#04120a;background:linear-gradient(90deg,#E8730A,#E8730A);cursor:pointer;box-shadow:0 8px 22px -8px rgba(232,115,10,.7)}
-        .ad-place:disabled{opacity:.4;box-shadow:none;cursor:not-allowed;filter:grayscale(.5)}
-        .ad-stage{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:26px}
-        .ad-sv{width:min(820px,100%);max-height:86vh;overflow:auto;background:#04060A;border:1px solid rgba(255,255,255,.12);border-radius:22px;display:grid;grid-template-columns:1.1fr 1fr;box-shadow:0 40px 120px rgba(0,0,0,.7);position:relative}
+        .ad-place{width:100%;padding:14px;border:0;border-radius:14px;font-size:14px;font-weight:800;color:${T.accentInk};background:${T.accent};cursor:pointer;box-shadow:${SHADOW.primary}}
+        .ad-place:disabled{background:${T.fill};color:${T.label3};box-shadow:none;cursor:not-allowed}
+        .ad-stage{position:fixed;inset:0;z-index:60;background:${T.scrim};display:grid;place-items:center;padding:26px}
+        .ad-sv{width:min(820px,100%);max-height:86vh;overflow:auto;background:${T.elev1};border:1px solid ${T.cardRim};border-radius:24px;display:grid;grid-template-columns:1.1fr 1fr;box-shadow:${SHADOW.float};position:relative}
         @media(max-width:680px){.ad-sv{grid-template-columns:1fr}}
-        .ad-svimg{position:relative;background:#0D1016;min-height:320px;display:grid;place-items:center;overflow:hidden}
+        .ad-svimg{position:relative;background:${T.elev3};min-height:320px;display:grid;place-items:center;overflow:hidden}
         .ad-svbody{padding:24px 24px 22px;display:flex;flex-direction:column;gap:15px}
-        .ad-svname{font-size:21px;font-weight:800;letter-spacing:-.4px;line-height:1.15}
-        .ad-svprice{font-size:25px;font-weight:800;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:adSiri 5s linear infinite}
-        .ad-svsz button{min-width:46px;padding:11px 12px;border-radius:10px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;color:#F0F2F7;background:rgba(232,115,10,.06);border:1px solid rgba(255,255,255,.12);transition:.13s;font-family:inherit}
-        .ad-svsz button[aria-pressed="true"]{background:rgba(232,115,10,.22);border-color:#E8730A;color:#fff}
-        .ad-svadd{flex:1;padding:14px;border:0;border-radius:12px;font-size:14px;font-weight:800;color:#04120a;background:linear-gradient(90deg,#E8730A,#E8730A);cursor:pointer;box-shadow:0 8px 22px -8px rgba(232,115,10,.7)}
-        .ad-svadd:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.5);box-shadow:none}
-        .ad-svclose{position:absolute;top:12px;right:12px;width:34px;height:34px;border:0;border-radius:10px;background:rgba(0,0,0,.5);color:#fff;font-size:16px;cursor:pointer;z-index:2}
+        .ad-svname{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+        .ad-svprice{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,${T.accentText},${T.accentText},${T.accentPale},${T.accentText},${T.accentText});background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:adSiri 5s linear infinite}
+        .ad-svsz button{min-width:50px;min-height:44px;padding:11px 12px;border-radius:12px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;color:#fff;background:${T.fill};border:1px solid rgba(255,255,255,.28);transition:background-color .12s,border-color .12s;font-family:inherit}
+        .ad-svsz button[aria-pressed="true"]{background:rgba(232,115,10,.34);border-color:${T.accent};box-shadow:inset 0 0 0 1px ${T.accent};color:#fff}
+        .ad-svadd{flex:1;padding:15px;border:0;border-radius:14px;font-size:14px;font-weight:800;color:${T.accentInk};background:${T.accent};cursor:pointer;box-shadow:${SHADOW.primary}}
+        .ad-svadd:disabled{background:${T.fill};color:${T.label3};cursor:not-allowed;box-shadow:none}
+        .ad-svclose{position:absolute;top:12px;right:12px;width:40px;height:40px;border:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:16px;cursor:pointer;z-index:2}
         .ad-danger{border:1px solid rgba(255,70,70,.55)!important;box-shadow:0 40px 120px rgba(0,0,0,.7),0 0 60px rgba(255,40,40,.28)!important;animation:adShake .5s cubic-bezier(.36,.07,.19,.97)}
         @keyframes adShake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-5px)}40%,60%{transform:translateX(5px)}}
         .ad-warnpulse{animation:adPulse 1.3s ease-in-out infinite}
@@ -9840,12 +9841,12 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
         @keyframes adFade{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
         .ad-scroll{animation:adFade .26s ease}
         .ad-dbody{display:flex;flex-direction:column;flex:1;overflow:hidden;animation:adFade .26s ease}
-        .ad-trackbar{width:100%;display:flex;align-items:center;gap:10px;padding:11px 13px;margin-bottom:14px;border-radius:12px;cursor:pointer;background:rgba(232,115,10,.08);border:1px solid rgba(232,115,10,.35);color:#fff;font-family:inherit;font-size:13px;font-weight:700}
-        .ad-trackbar:hover{background:rgba(232,115,10,.14)}
-        .ad-trackn{background:rgba(245,196,81,.15);color:#F5C451;border:1px solid rgba(245,196,81,.4);border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700}
-        .ad-hint2{font-size:12px;font-weight:600;color:#FF9A3D}
-        .ad-rqty{display:inline-flex;align-items:center;border:1px solid rgba(255,255,255,.12);border-radius:8px;overflow:hidden}
-        .ad-rqty button{width:28px;height:32px;border:0;background:rgba(255,255,255,.04);color:#fff;cursor:pointer;font-size:15px}
+        .ad-trackbar{width:100%;display:flex;align-items:center;gap:10px;padding:11px 13px;margin-bottom:14px;border-radius:14px;cursor:pointer;background:${T.fill2};border:1px solid ${T.cardRim};color:#fff;font-family:inherit;font-size:13px;font-weight:700}
+        .ad-trackbar:hover{background:${T.fill}}
+        .ad-trackn{background:${T.amberSoft};color:${T.amberText};border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700}
+        .ad-hint2{font-size:12px;font-weight:600;color:${T.accentText}}
+        .ad-rqty{display:inline-flex;align-items:center;border:1px solid ${T.separator};border-radius:10px;overflow:hidden}
+        .ad-rqty button{width:28px;height:32px;border:0;background:${T.fill};color:#fff;cursor:pointer;font-size:15px}
         .ad-rqty input{width:40px;height:32px;text-align:center;border:0;background:rgba(0,0,0,.3);color:#fff;font-size:13px;font-weight:700;outline:none;font-family:inherit}
         @media(prefers-reduced-motion:reduce){.ad-price,.ad-svprice{animation:none} .ad-card,.ad-quick,.ad-scroll,.ad-dbody,.ad-danger,.ad-warnpulse{animation:none;transition:none}}
       `}</style>
@@ -9917,7 +9918,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
           <span className="ad-av">{(userEmail || "?")[0].toUpperCase()}</span>
           <span style={{ minWidth: 0, flex: 1 }}>
             <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{(userEmail || "").split("@")[0] || "assistant"}</span>
-            <span style={{ display: "block", fontSize: 10, color: "rgba(240,242,247,.628)" }}>Store assistant</span>
+            <span style={{ display: "block", fontSize: 10, color: T.label3, whiteSpace: "nowrap" }}>Store assistant</span>
           </span>
         </div>
       </aside>
@@ -9933,15 +9934,15 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
               // S104: the S100 pop-up is gone; this button shows/hides the second bar
               // under this one (hiding it clears it).
               <span style={{ marginLeft: 8, display: "inline-flex" }}>
-                <SplitButton split={splitUi.split} onToggle={() => splitUi.setSplit(toggledSplit(splitUi.split))} style={{ borderRadius: 10, minHeight: 32 }} />
+                <SplitButton split={splitUi.split} onToggle={() => splitUi.setSplit(toggledSplit(splitUi.split))} style={{ borderRadius: 12, minHeight: 40 }} />
               </span>
             )}
             {onLabelFind && !(splitUi && flow !== "refill") && (
               // S105: with the second bar available the camera lives at its right end;
               // Clothing Refill keeps it here as before.
               <button type="button" onClick={onLabelFind} title="Find by the tongue label" aria-label="Find by the tongue label"
-                style={{ background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.3)", color:"#FFD6AD",
-                         borderRadius:10, minWidth:38, minHeight:32, fontSize:14, cursor:"pointer", marginLeft:8, flexShrink:0 }}>
+                style={{ background:T.fill2, border:`1px solid ${T.cardRim}`, color:T.accentPale,
+                         borderRadius:12, minWidth:40, minHeight:40, fontSize:14, cursor:"pointer", marginLeft:8, flexShrink:0 }}>
                 📷
               </button>
             )}
@@ -9973,7 +9974,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
             {visible.length < shown.length && ` · showing ${visible.length}`}
           </div>
           {shown.length === 0 ? (
-            <div style={{ textAlign: "center", color: "#A7AFBD", padding: "3rem", fontSize: 14 }}>{flow === "refill" ? "No clothing products yet." : splitUi?.loading ? "Checking stock…" : "No products match."}</div>
+            <div style={{ textAlign: "center", color: T.label3, padding: "3rem", fontSize: 14 }}>{flow === "refill" ? "No clothing products yet." : splitUi?.loading ? "Checking stock…" : "No products match."}</div>
           ) : (
             <div className="ad-grid">
               {visible.map(p => {
@@ -10129,7 +10130,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <span style={{ fontSize: 13, fontWeight: 800, color: "#FFD6AD", fontVariantNumeric: "tabular-nums" }}>×{g.qty}</span>
-                      <button onClick={() => onRemoveOne(g.product.id, g.size)} aria-label="Remove" style={{ background: "transparent", border: 0, color: "rgba(240,242,247,.628)", cursor: "pointer", fontSize: 14 }}>✕</button>
+                      <button onClick={() => onRemoveOne(g.product.id, g.size)} aria-label="Remove" style={{ background: "transparent", border: 0, color: T.label3, cursor: "pointer", fontSize: 14, padding: 8, margin: -8 }}>✕</button>
                     </div>
                   </div>
                 ))}
@@ -10185,7 +10186,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                 </div>
                 {qvPrice !== null
                   ? <div className="ad-svprice" style={{ marginTop: 6 }}>{fmtR(qvPrice)}</div>
-                  : <div className="ad-noprice" style={{ marginTop: 6, color: "rgba(240,242,247,.622)", fontWeight: 700 }}>No price set</div>}
+                  : <div className="ad-noprice" style={{ marginTop: 6, color: T.label3, fontWeight: 700 }}>No price set</div>}
               </div>
               {flow === "order" ? (
                 <>
@@ -10209,7 +10210,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         if (qvDP || !sneakerOut?.(qv, qvNa.size)) return null;
                         return (
                           <>
-                            <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, marginBottom:8 }}>
+                            <div style={{ ...sg.warn, fontWeight:600, borderRadius:12, padding:"9px 12px", fontSize:12.5, marginBottom:8 }}>
                               {sneakerBlockNoteText(qvNa.size, sneakerOutWhy?.(qv, qvNa.size))}
                             </div>
                             {/* The desktop twin of the phone sheet's strip. The
@@ -10241,13 +10242,13 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                           ? `Your cart already has all ${have} of size ${formatSize(qvNa.size, qv)} that ${hubLabelFor(qv.id)} holds.`
                           : `Only ${rem} more of size ${formatSize(qvNa.size, qv)} can be added — ${hubLabelFor(qv.id)} holds ${have}.`;
                       return (
-                        <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, marginBottom:8 }}>
+                        <div style={{ ...sg.warn, fontWeight:600, borderRadius:12, padding:"9px 12px", fontSize:12.5, marginBottom:8 }}>
                           {text}
                         </div>
                       );
                     })()}
                     {!qvNa && !qvDP && unavailableIds?.has(qv.id) && (
-                      <div data-testid="qv-unavailable" style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, marginBottom:8 }}>
+                      <div data-testid="qv-unavailable" style={{ ...sg.warn, fontWeight:600, borderRadius:12, padding:"9px 12px", fontSize:12.5, marginBottom:8 }}>
                         {unavailableHintFor?.(qv)}
                       </div>
                     )}
@@ -10343,11 +10344,11 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         above a now-selectable size contradicts the screen
                         (adversarial review). */}
                     <button onClick={() => { setQvDP(v => !v); setQvNa(null); }}
-                            style={{ padding: "9px 15px", borderRadius: 10, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-                                     border: `1px solid ${qvDP ? "#E8730A" : "rgba(255,255,255,.14)"}`,
-                                     background: qvDP ? "rgba(232,115,10,.18)" : "rgba(255,255,255,.03)",
-                                     color: qvDP ? "#FFD6AD" : "rgba(240,242,247,.646)", display: "inline-flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ width: 15, height: 15, borderRadius: 4, border: `1px solid ${qvDP ? "#E8730A" : "rgba(255,255,255,.25)"}`, background: qvDP ? "#E8730A" : "transparent", color: "#04120a", fontSize: 11, fontWeight: 900, display: "grid", placeItems: "center" }}>{qvDP ? "✓" : ""}</span>
+                            style={{ padding: "9px 15px", minHeight: 44, borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
+                                     border: `1px solid ${qvDP ? T.accent : T.separator}`,
+                                     background: qvDP ? T.accentSoft : T.fill2,
+                                     color: qvDP ? "#fff" : T.label2, display: "inline-flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ width: 15, height: 15, borderRadius: 4, border: `1px solid ${qvDP ? T.accent : T.cardRim}`, background: qvDP ? T.accent : "transparent", color: T.accentInk, fontSize: 11, fontWeight: 900, display: "grid", placeItems: "center" }}>{qvDP ? "✓" : ""}</span>
                       Request Display Partner
                     </button>
                   </div>
@@ -10395,7 +10396,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         const n = qvRefill[sz] || 0;
                         const setN = v => setQvRefill(q => ({ ...q, [sz]: Math.max(0, Math.min(99, Math.floor(Number(v) || 0))) }));
                         return (
-                          <div key={sz} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, background: "rgba(255,255,255,.03)", border: `1px solid ${n ? "rgba(74,222,128,.4)" : "rgba(255,255,255,.1)"}`, borderRadius: 10, padding: "6px 8px" }}>
+                          <div key={sz} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, background: T.fill2, border: `1px solid ${n ? "rgba(48,209,88,.45)" : T.separator}`, borderRadius: 12, padding: "6px 8px" }}>
                             <span style={{ fontSize: 12.5, fontWeight: 700, color: "#F0F2F7" }}>{sz === "Free Size" ? "OS" : formatSize(sz, qv)}</span>
                             <div className="ad-rqty">
                               <button onClick={() => setN(n - 1)}>−</button>
@@ -10442,12 +10443,12 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
             <button className="ad-svclose" onClick={() => !submitting && setCoOpen(false)} aria-label="Close">✕</button>
             <div className="ad-svbody" style={{ gap: 13 }}>
               <div className="ad-svname" style={{ fontSize: 19 }}>Confirm order</div>
-              <div data-testid="confirm-summary" style={{ background: "rgba(232,115,10,.05)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 12, padding: "9px 12px", height: 172, boxSizing: "border-box", overflow: "auto" }}>
+              <div data-testid="confirm-summary" style={{ background: T.fill2, border: `1px solid ${T.separator}`, borderRadius: 14, padding: "9px 12px", height: 172, boxSizing: "border-box", overflow: "auto" }}>
                 <div className="ad-qlab" style={{ margin: "0 0 6px" }}>Order · {units} item{units !== 1 ? "s" : ""}</div>
                 {grouped.map(g => (
                   <div key={g.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5, color: "#F0F2F7", padding: "4px 0" }}>
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.product?.name}</span>
-                    <span style={{ color: "#FFD6AD", fontWeight: 700, flexShrink: 0 }}>{g.dp ? "Display" : `Sz ${formatSize(g.size, g.product)}`}{g.qty > 1 ? ` ×${g.qty}` : ""}</span>
+                    <span style={{ color: T.accentPale, fontWeight: 700, flexShrink: 0 }}>{g.dp ? "Display" : `Sz ${formatSize(g.size, g.product)}`}{g.qty > 1 ? ` ×${g.qty}` : ""}</span>
                   </div>
                 ))}
               </div>
@@ -10464,12 +10465,12 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                        onChange={e => { setCustomerPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setPhoneDD(true); }}
                        onFocus={() => setPhoneDD(true)} onBlur={() => setTimeout(() => setPhoneDD(false), 150)} />
                 {phoneDD && <CustomerSuggestionDropdown query={customerPhone} mode="phone" customers={customerIndex} onPick={p => { onPickCustomer(p); setPhoneDD(false); }} onAddNew={() => setPhoneDD(false)} />}
-                <div data-testid="phone-hint" style={{ color: "#FF6B6B", fontSize: 11, marginTop: 5, minHeight: 15, lineHeight: "15px" }}>
+                <div data-testid="phone-hint" style={{ color: T.redText, fontSize: 11, marginTop: 5, minHeight: 15, lineHeight: "15px" }}>
                   {customerPhone && !isValidLocalSAPhone(customerPhone) ? "Enter a 10-digit number starting with 0." : null}
                 </div>
               </div>
               <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12.5, color: "#F0F2F7" }}>
-                <input type="checkbox" checked={marketingOptIn} onChange={e => setMarketingOptIn(e.target.checked)} style={{ width: 17, height: 17, accentColor: "#E8730A" }} />
+                <input type="checkbox" checked={marketingOptIn} onChange={e => setMarketingOptIn(e.target.checked)} style={{ width: 17, height: 17, accentColor: T.accent }} />
                 Customer wants Marathon Club deals
               </label>
               {(() => {
@@ -10497,14 +10498,14 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
               <span className="ad-warnpulse" style={{ width: 64, height: 64, borderRadius: "50%", flexShrink: 0, background: "rgba(255,60,60,.14)", border: "2px solid rgba(255,70,70,.6)", display: "grid", placeItems: "center" }}>
                 <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FF5A5A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
               </span>
-              <div style={{ fontSize: 11, letterSpacing: ".18em", textTransform: "uppercase", color: "#FF6B6B", fontWeight: 800 }}>Warning · this re-routes orders</div>
+              <div style={{ fontSize: 11, letterSpacing: ".18em", textTransform: "uppercase", color: T.redText, fontWeight: 800 }}>Warning · this re-routes orders</div>
               <div className="ad-svname" style={{ fontSize: 21, color: "#fff" }}>Change shop to {labelFor(pendingShop, shopRegistry)}?</div>
               <div style={{ fontSize: 13.5, color: "rgba(240,242,247,.72)", lineHeight: 1.55 }}>
                 You're ordering for <b style={{ color: "#fff" }}>{labelFor(effectiveShop, shopRegistry)}</b> right now. Every order you place next goes to <b style={{ color: "#FF8B8B" }}>{labelFor(pendingShop, shopRegistry)}</b> — <b style={{ color: "#fff" }}>if this is a mistake, the wrong store gets the stock.</b>{units ? ` Your ${units} unplaced item${units !== 1 ? "s" : ""} will be removed from the cart.` : ""}
               </div>
               <div style={{ display: "flex", gap: 10, width: "100%", marginTop: 4 }}>
-                <button onClick={() => setPendingShop(null)} style={{ flex: 1, padding: 13, borderRadius: 11, border: "1px solid rgba(255,255,255,.2)", background: "rgba(255,255,255,.05)", color: "#fff", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
-                <button onClick={() => { onSelectShop(pendingShop); setPendingShop(null); }} style={{ flex: "0 0 auto", padding: "13px 20px", borderRadius: 11, border: "1px solid rgba(255,80,80,.7)", background: "rgba(230,40,40,.92)", color: "#fff", fontWeight: 800, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 8px 26px -8px rgba(255,50,50,.75)" }}>Yes, switch</button>
+                <button onClick={() => setPendingShop(null)} style={{ flex: 1, padding: 13, minHeight: 48, borderRadius: 14, border: `1px solid ${T.separator}`, background: T.fill, color: "#fff", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
+                <button onClick={() => { onSelectShop(pendingShop); setPendingShop(null); }} style={{ flex: "0 0 auto", padding: "13px 20px", minHeight: 48, borderRadius: 14, border: "1px solid rgba(255,80,80,.7)", background: "rgba(230,40,40,.92)", color: "#fff", fontWeight: 800, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 8px 26px -8px rgba(255,50,50,.75)" }}>Yes, switch</button>
               </div>
             </div>
           </div>
