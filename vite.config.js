@@ -98,5 +98,6 @@ export default defineConfig({
     // The Cloud Functions suite (functions/) uses node:test and runs via
     // `node --test` from functions/ — exclude it from vitest, which can't run it.
     exclude: [...configDefaults.exclude, "functions/**"],
+    setupFiles: ["./src/engine/testSetup.js"],
   },
 });

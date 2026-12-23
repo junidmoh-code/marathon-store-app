@@ -1,0 +1,5 @@
+{ "HOOKS": [
+  { "component": "AssistantView", "hook": "useAssistantEngine", "file": "assistant.jsx", "last": "placeRefillRequests", "what": "taking an order (Store Assistant)" },
+  { "component": "WarehouseView", "hook": "useWarehouseEngine", "file": "warehouse.jsx", "last": "tabDefs", "what": "the hub's work (order queue, refills, clothing requests)" },
+  { "component": "AppInner", "hook": "useAppEngine", "file": "root.jsx", "last": "returnsLog", "what": "who is signed in, what they may open, and the data every screen shares" }
+], "CORE_ROOTS": ["ROLES", "ROLE_TO_PERMISSION"] }
