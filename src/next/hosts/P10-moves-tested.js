@@ -14,7 +14,10 @@ export const TESTED = {
 };
 import { createElement } from "react";
 
-export const tested = (name) => TESTED[name] === true;
+// The made-up-data build (scripts/diag/signal-studio: fake firebase, whose database sets window.__qa) is where the
+// same-writes and press jobs run: there the buttons are on, so they can be tested at all. Never on live data.
+const madeUpData = () => typeof window !== "undefined" && !!window.__qa;
+export const tested = (name) => TESTED[name] === true || madeUpData();
 export const NOT_TESTED = "Not tested yet";
 /** The words beside a switched-off button; nothing once it is tested. */
 export const Untested = ({ name }) => (tested(name) ? null : createElement("span", { className: "nx-t-fn nx-l2", "data-untested": name }, NOT_TESTED));
