@@ -133,7 +133,8 @@ export function Missing() {
           options={divisions.map((sec) => { const n = B.countOf(sec); return [sec, sectionName(network, sec), n == null ? undefined : n]; })} />
       )}
       <Segmented label="Kind" value={B.kind} onChange={(k) => { B.setKind(k); B.setView("list"); }} options={KINDS.map(([k, name]) => [k, name])} />
-      <Search value={B.query} onChange={B.setQuery} placeholder="Search" inputRef={B.searchRef} />
+      <Search value={B.query} onChange={B.setQuery} placeholder="Search" inputRef={B.searchRef}
+        onKeyDown={(e) => { if (e.key === "Escape") B.setQuery(""); else if (e.key === "Enter") e.currentTarget.blur(); }} />{/* MissingProductsScreen.jsx 1117 (original): Escape clears, Enter closes the keyboard */}
       {B.barShown && (
         <button type="button" className="nx-cap" data-act="show-new" data-new-count={B.queuedN} onClick={() => B.act.current.barTap()}
           style={{ position: "absolute", top: "calc(100% + 14px)", left: "50%", transform: "translateX(-50%)" }}>
