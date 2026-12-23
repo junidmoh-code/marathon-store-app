@@ -208,9 +208,12 @@ export async function openPage(browser, base, at, job) {
   const again = async (x, y, was, back, what, t) => {
     await sleep(Math.max(0, 150 - (Date.now() - t))); const is = await under(x, y); if (!was || !is || is === was || back) return;
     if (Date.now() - t > 330) { p.slow++; return; }   // too late to be a double tap: a slow computer, no fault of the app
-    await p.mouse.click(x, y); p.doubles.push(what);
+    await p.mouse.click(x, y); lastTap = Date.now(); p.doubles.push(what);   // straight to the mouse: the 500 ms below are for the job's next step only
   };
+  let lastTap = 0;
   const press = async (find, args, what) => {
+    // The new app ignores taps for 450 ms after an action that opens or closes something. A person reads before the next tap: both apps get 500 ms.
+    const rest = 500 - (Date.now() - lastTap); if (rest > 0) await sleep(rest);
     let why = "not found";
     for (let go = 0; go < 12; go++) {
       const h = await p.evaluateHandle(find, ...args), el = h.asElement();
@@ -223,7 +226,7 @@ export async function openPage(browser, base, at, job) {
         });
         if (!spot.why) {
           const twice = at === "/new.html" && !job.single, was = twice ? await under(spot.x, spot.y) : 0, t = Date.now();
-          await p.mouse.click(spot.x, spot.y); if (twice) await again(spot.x, spot.y, was, spot.back, what, t); await p.settle(); return;
+          await p.mouse.click(spot.x, spot.y); lastTap = Date.now(); if (twice) await again(spot.x, spot.y, was, spot.back, what, t); await p.settle(); return;
         }
         why = spot.why;
       }
@@ -242,7 +245,7 @@ export async function openPage(browser, base, at, job) {
   p.quick = async (sel) => {
     const at = await p.evaluate((sel) => new Promise((ok) => { const t = performance.now(); const look = () => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length && !x.disabled && !x.closest("[inert]")); if (e) { const r = e.getBoundingClientRect(); return ok([r.left + r.width / 2, r.top + r.height / 2]); } return performance.now() - t > 4000 ? ok(null) : requestAnimationFrame(look); }; look(); }), sel);
     if (!at) throw new Error(`quick ${sel}: not found`);
-    await p.mouse.click(...at);
+    await p.mouse.click(...at); lastTap = Date.now();
   };
   // A tap puts the cursor where the finger lands, and the two apps draw a field at different widths: typing always goes on at the end.
   const toEnd = () => p.evaluate(() => { const e = document.activeElement; if (!e || !/^(INPUT|TEXTAREA)$/.test(e.tagName) || !e.value || /^(date|time|datetime-local|month|week|file|checkbox|radio|range|color)$/.test(e.type)) return false; e.select(); return true; });

@@ -198,7 +198,7 @@ button.nx-size::after { content: ""; position: absolute; inset: -8px -2px; }
 .nx-skel { background: var(--m-f3); border-radius: 6px; animation: nx-pulse 1.1s ease-in-out infinite alternate; } @keyframes nx-pulse { from { opacity: 1; } to { opacity: .5; } }
 .nx-spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--m-l4); border-top-color: currentColor; animation: nx-spin .8s linear infinite; } @keyframes nx-spin { to { transform: rotate(360deg); } }
 
-/* ── While the phone's keyboard is up the bars step aside ── */
+/* ── While the phone's keyboard is up the tab bar and what floats step aside; a screen's own bottom bar stays, right above it ── */
 .nx-app[data-kb] .nx-tabbar, .nx-app[data-kb] #nx-float { opacity: 0; visibility: hidden; }
 /* The tab bar is away while typing: a screen's bottom bar stands on the keyboard, and the field typed in is scrolled clear of it. */
 .nx-app[data-kb] { --m-tab: 0px; } .nx-app[data-kb] .nx-screen:has(.nx-foot, .nx-footslot:not(:empty)) .nx-scroll { scroll-padding-bottom: calc(var(--nx-foot, 0px) + 12px); }
