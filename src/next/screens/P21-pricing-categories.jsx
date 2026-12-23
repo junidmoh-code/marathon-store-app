@@ -115,8 +115,11 @@ function AssignBody({ A, registry, catOptions }) {
           <>
             <div className="nx-hero"><ProductPic product={A.photoView} /></div>
             <Group><Row title={A.photoView.name || A.photoView.id} sub={`${A.photoView.brand || "no brand"} · now: ${A.photoView.category || "—"}${A.photoView.subcategory ? ` / ${A.photoView.subcategory}` : ""} · ${A.photoView.productType || "no type"}${A.photoView.sizes?.length ? ` · ${A.photoView.sizes.join(", ")}` : ""}`} /></Group>
-            <div className="nx-form"><PickerRow label={A.savingId === A.photoView.id ? "Saving…" : "Pick Category"} title="Assign Category" value={null} placeholder="Choose" disabled={A.busy || A.savingId === A.photoView.id || !mayWrite("categories.assign")} hint={mayWrite("categories.assign") ? undefined : NOT_TESTED} options={catOptions}
-              onChange={(v) => { if (!mayWrite("categories.assign") || !v) return; const target = A.photoView; A.setPhotoView(null); A.assignOne(target, v); }} /></div>
+            {/* The list is drawn here, not in a sheet: a sheet opened from a cover sits under it. */}
+            <Group header={A.savingId === A.photoView.id ? "Saving…" : "Pick Category"} footer={mayWrite("categories.assign") ? undefined : NOT_TESTED}>
+              <ChoiceList value={null} options={A.busy || A.savingId === A.photoView.id || !mayWrite("categories.assign") ? catOptions.map((o) => ({ ...o, disabled: true })) : catOptions}
+                onChange={(v) => { if (!mayWrite("categories.assign") || !v) return; const target = A.photoView; A.setPhotoView(null); A.assignOne(target, v); }} />
+            </Group>
           </>
         )}
       </Cover>
