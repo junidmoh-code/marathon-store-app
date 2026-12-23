@@ -19,7 +19,7 @@ import { TRANSPORTS } from "../../components/stock/printers";
 import { SizeTag } from "../../components/SizeTag";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
-import { openOldApp } from "../registry";
+import { CART_FIRST, useLeave } from "./lead-exits";
 import { useBarcodes } from "../hosts/P18-labels.jsx";
 import { Button, Group, Icon, IconButton, Page, Row, Search, Sheet, SkeletonRows, State, showToast } from "../kit";
 import { CheckRow, NumberField, PickerRow } from "../parts";
@@ -156,13 +156,22 @@ export function Barcodes() {
   const list = E?.filtered || [];
   const [n, end] = useGrow(list.length, `${E?.search}|${E?.loc}|${E?.cat}`);
   useEffect(() => { if (E?.toast) showToast({ text: E.toast.text, bad: E.toast.kind === "err", icon: "printer" }, 3400); }, [E?.toast]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const canMint = !!app?.canMint;
+  const canMint = !!app?.canMint, { held, leave } = useLeave();
   const search = <Search value={E?.search || ""} onChange={(t) => E?.setSearch(t)} placeholder="Search products" />;
   if (!E || !app?.products) return <Page title="Barcodes" under={search}><SkeletonRows n={8} photo={56} /></Page>;
   // Today's Barcode Studio (>= 1024) shows "N labels queued" and turns Print off at 0 copies. That total is summed in the old
   // drawing, inside its `if (wide)` branch, which the lifter cannot reach and which may not be copied (review r3): so on a screen
   // this wide Barcodes opens today's app, as notbuilt.jsx does. The phone layout below is the whole of today's phone screen.
-  if (E.wide) return <Page title="Barcodes"><State icon="barcode" title="Barcode Studio" text="On a screen this wide, Barcodes opens as the Barcode Studio in the current app." action={{ kind: "fill", text: "Open in the Current App", onClick: () => openOldApp("stock.barcodes") }} /></Page>;
+  if (E.wide) return (
+    <Page title="Barcodes">
+      <div className="nx-state" data-testid="studio-current-app">
+        <Icon name="barcode" size={46} /><div className="nx-t-t3">Barcode Studio</div>
+        <div className="nx-t-sub nx-l2" style={{ maxWidth: 300 }}>On a screen this wide, Barcodes opens as the Barcode Studio in the current app.</div>
+        <Button disabled={held} data-act="current-app" onClick={() => leave("stock.barcodes")}>Open in the Current App</Button>
+        <div className="nx-t-fn nx-l2" role="status" style={{ minHeight: 18 }}>{held ? CART_FIRST : ""}</div>
+      </div>
+    </Page>
+  );
 
   const p = openId ? (app.products || []).find((x) => x.id === openId) : null;
   const filtered = E.loc !== "all" || E.cat !== "all" || !!E.search.trim();
