@@ -3,31 +3,32 @@
 // every permission are today's own: AuthGate and useAppEngine() are the same code
 // the old app runs. `role` is kept in step with the open screen, because the
 // engine decides from it which orders to download, exactly as today.
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./next.css";
 import AppErrorBoundary from "../AppErrorBoundary";
 import AuthGate from "../components/AuthGate";
+import { usePermissions } from "../components/PermissionsContext";
 import UpdateBanner from "../update/UpdateBanner";
 import { ResumeUpdatingMarker } from "../offline/ResumeUpdatingMarker.jsx";
-import { MirrorDot } from "../offline/MirrorDot.jsx";
+import { REACTIVATED_EVENT } from "../utils/deactivation";
 import PhotoQueuePill from "../createProduct/PhotoQueuePill.jsx";
 import IntakeRefillSheet from "../components/stock/IntakeRefillSheet.jsx";
 import PushBanner from "../push/PushBanner";
 import ClockWarningBanner from "../components/ClockWarningBanner";
 import { useAppEngine } from "../engine/root";
-import { ROLES, STATUS } from "../engine/core";
-import { orderIsAtHub } from "../utils/sectionRouting";
+import { ROLES, STATUS, resolveProductById } from "../engine/core";
 import { accessFor } from "./access";
 import { HubHost, HomeHost, ShopHost, useHub, useRootHost, useShop } from "./engine";
-import { Icon, Toasts } from "./kit";
+import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
-import { useOverlayCount } from "./overlays";
-import { areaOf, oldAppPath } from "./registry";
+import { SCREENS, oldAppPath } from "./registry";
 import { NotBuilt } from "./screens/notbuilt";
-import { SCREEN_COMPONENTS } from "./screens";
+import { OwnerSignIn, SignIn } from "./screens/signin";
+import { SCREEN_COMPONENTS, SCREEN_HOSTS } from "./screens";
 
 const PLACE = "nx.place";
-const HUB_KEYS = /^orders\.(hub|queue|detail)$/;
+const HUB_KEYS = /^orders\.(hub|queue|detail|refills|display|layby|pulls|concrete)$/;
+const OldApp = lazy(() => import("../App.jsx"));
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // Shop TVs stay as they are: the customer screens belong to today's app.
@@ -40,7 +41,9 @@ function ToTv() {
 function startPlace(access) {
   const has = (a) => access.areas.some((x) => x.key === a);
   const role = read("marathon_role");
-  const queue = { tab: "orders", keys: read("warehouseHub") ? ["orders.hub", "orders.queue"] : [] };
+  // An alert for one of the hub's other lists opens that list, once it is built.
+  const list = Object.keys(SCREENS).find((k) => SCREENS[k].tab && SCREENS[k].tab === read("tabState:warehouse"));
+  const queue = { tab: "orders", keys: read("warehouseHub") ? ["orders.hub", list && SCREEN_COMPONENTS[list] ? list : "orders.queue"] : [] };
   if (role === ROLES.WAREHOUSE && access.canOpen("orders.queue")) return queue;
   if (role === ROLES.ASSISTANT && access.canOpen("shop.browse")) return { tab: "shop", keys: [] };
   const last = read(PLACE);
@@ -61,6 +64,8 @@ function Shell() {
   // The same saved value the old hub picker writes.
   const pickHub = useCallback((h) => { try { localStorage.setItem("warehouseHub", h); } catch { /* not remembered */ } setHub(h); }, []);
 
+  const loseHub = useCallback(() => { setHub(null); nav.popToRoot("orders"); }, [nav]);
+
   const stack = nav.stacks[nav.tab] || [];
   const top = stack[stack.length - 1]?.key || "";
   const inHub = nav.tab === "orders" && !!hub && stack.some((s) => HUB_KEYS.test(s.key));
@@ -80,15 +85,16 @@ function Shell() {
     return app.orders.filter((o) => o.status === STATUS.INCOMING && o.customerName !== "Shop Refill").length;
   }, [app.orders, app.orderNetwork]);
 
-  useRootHost(useMemo(() => ({ ...app, access, areas, hub, pickHub, goHome, orderIsAtHub }), [app, access, areas, hub, pickHub, goHome]));
   const manage = areas.length > 0 && ["you.insights", "you.customers", "you.broadcast", "you.social", "you.cards", "you.team", "you.network"].some(access.canOpen);
+  useRootHost(useMemo(() => ({ ...app, access, areas, hub, pickHub, manage }), [app, access, areas, hub, pickHub, manage]));
   const label = (a) => (a.key === "you" && manage ? "Manage" : a.label);
 
   return (
     <NavProvider nav={nav}>
       {(inShop || cartHeld) && access.canOpen("shop.browse") && <ShopHost products={app.products} orders={app.sharedOrders} onExit={goHome} />}
-      {inHub && <HubHost key={hub} products={app.products} onExit={goHome} />}
+      {inHub && <HubHost key={hub} products={app.products} onExit={goHome} onLost={loseHub} />}
       {/^(orders|stock|products|you)\.home$/.test(top) && <HomeHost app={app} />}
+      {SCREEN_HOSTS.filter((h) => stack.some((s) => h.for.test(s.key))).map((h) => <Suspense key={h.id} fallback={null}><h.Host app={app} onExit={goHome} /></Suspense>)}
       <CartWatch onHeld={setCartHeld} />
       <main className="nx-stage">
         {areas.map((a) => (
@@ -97,13 +103,23 @@ function Shell() {
           </div>
         ))}
       </main>
-      <Tabs areas={areas} label={label} nav={nav} incoming={incomingHere} />
+      <Tabs areas={areas} label={label} nav={nav} incoming={access.canOpen("orders.queue") ? incomingHere : 0} />
       <PushBanner banner={app.foregroundPush.banner} onOpen={app.foregroundPush.open} onDismiss={app.foregroundPush.dismiss} />
       <ClockWarningBanner />
     </NavProvider>
   );
 }
 
+/** The two notices that can appear over any screen today: a new version, and a product that came back to life. */
+function Notices() {
+  useEffect(() => {
+    const update = () => showToast({ icon: "restock", text: "Update available", action: { text: "Refresh", onClick: () => { const w = window.__pwaWaiting; if (w) w.postMessage("skipWaiting"); else window.location.reload(); } } }, 0);
+    const alive = (e) => { const p = e?.detail?.productId ? resolveProductById(e.detail.productId) : null; showToast({ text: `${p?.name || "A deactivated product"} was deactivated. Receiving stock made it active again. Refills and ordering resume.` }, 8000); };
+    window.addEventListener("pwa-update-available", update); window.addEventListener(REACTIVATED_EVENT, alive);
+    return () => { window.removeEventListener("pwa-update-available", update); window.removeEventListener(REACTIVATED_EVENT, alive); };
+  }, []);
+  return null;
+}
 function CartWatch({ onHeld }) {
   const n = useShop()?.cart?.length || 0;
   useEffect(() => { onHeld(n > 0); }, [n, onHeld]);
@@ -155,19 +171,23 @@ function Frame({ children }) {
   );
 }
 
-function OfflineDot() {
-  const open = useOverlayCount();
-  return <div style={{ position: "fixed", right: 6, top: "calc(env(safe-area-inset-top, 0px) + 2px)", zIndex: 900, display: open ? "none" : "flex", alignItems: "center", gap: 6 }}><ResumeUpdatingMarker /><MirrorDot /></div>;
+/** #admin asks for the owner's Google account, unless the owner is already signed in: the same rule as today. */
+function Gate({ children }) {
+  const { isSuperAdmin } = usePermissions();
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => { const on = () => setHash(window.location.hash); window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, []);
+  return hash === "#admin" && !isSuperAdmin ? <OwnerSignIn onCancel={() => { window.location.hash = ""; }} /> : children;
 }
 
 export default function App() {
+  if (window.location.pathname === "/privacy") return <Suspense fallback={null}><OldApp /></Suspense>;
   return (
     <>
       <UpdateBanner />
-      <OfflineDot />
-      <AuthGate renderTv={() => <ToTv />}>
+      <ResumeUpdatingMarker />
+      <AuthGate renderTv={() => <ToTv />} LoginScreen={SignIn}>
         <AppErrorBoundary>
-          <Frame><Shell /></Frame>
+          <Gate><Frame><Shell /><Notices /></Frame></Gate>
           <PhotoQueuePill />
           <IntakeRefillSheet />
         </AppErrorBoundary>
@@ -175,5 +195,3 @@ export default function App() {
     </>
   );
 }
-
-export { areaOf };

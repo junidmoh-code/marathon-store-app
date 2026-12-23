@@ -82,7 +82,8 @@ function LoadingScreen({ label = "Loading…" }) {
   );
 }
 
-export default function AuthGate({ children, renderTv }) {
+// LoginScreen: the new app (src/next) draws its own form; today's app passes nothing and keeps Login.
+export default function AuthGate({ children, renderTv, LoginScreen = Login }) {
   const [hash,         setHash]         = useState(window.location.hash);
   const [authReady,    setAuthReady]    = useState(false);
   const [user,         setUser]         = useState(null);
@@ -289,7 +290,7 @@ export default function AuthGate({ children, renderTv }) {
     );
   }
 
-  if (!user || user.isAnonymous) return <Login />;
+  if (!user || user.isAnonymous) return <LoginScreen />;
   // ── NEVER A RENDER WITH ANOTHER ACCOUNT'S (OR NO) RECORD (TV board, 28 Nov 2026) ──
   // permLoaded is left TRUE by the signed-out branch above, so the first render
   // after a sign-in or a restored session used to reach the app with the user

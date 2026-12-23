@@ -74,17 +74,17 @@ function Over({ id, open, onScrim, scrim = true, ms = 480, role = "dialog", labe
   const [mounted, live] = useHeld(open, ms); const kids = useLast(open, children); if (!mounted || !layer(id)) return null;
   return createPortal(<div className="nx-hold" data-open={live ? "" : undefined} role={role} aria-modal="true" aria-label={label}>{scrim && <div className="nx-scrim" onClick={onScrim} />}{kids}</div>, layer(id));
 }
-/** detent: "medium" | "large" | "fit". scrimCloses=false where today a tap outside does nothing. */
+/** detent: "medium" | "tall" | "large" | "fit". scrimCloses=false where today a tap outside does nothing. */
 export function Sheet({ open, onClose, title, lead, detent = "large", footer, scrimCloses = true, label, children }) {
   useOverlay(open, onClose); const [big, setBig] = useState(false); useEffect(() => { if (open) setBig(false); }, [open]);
-  const el = useRef(null), body = useRef(null), drag = useRef(null); const size = big || detent === "large" ? "calc(100% - var(--m-top) - 10px)" : detent === "medium" ? "min(62%, 560px)" : "auto";
+  const el = useRef(null), body = useRef(null), drag = useRef(null); const size = big || detent === "large" ? "calc(100% - var(--m-top) - 10px)" : detent === "tall" ? "min(80%, 680px)" : detent === "medium" ? "min(62%, 560px)" : "auto";
   const start = (e) => { if (e.pointerType === "mouse" || window.innerWidth >= 768 || e.target.closest("button,input")) return; drag.current = { y: e.clientY, t: e.timeStamp, dy: 0 }; e.currentTarget.setPointerCapture?.(e.pointerId); };
   const move = (e) => { const d = drag.current; if (!d) return; d.dy = e.clientY - d.y; el.current.style.transition = "none"; el.current.style.transform = `translateY(${Math.max(d.dy, -14)}px)`; };
   const end = (e) => { const d = drag.current; if (!d) return; drag.current = null; const v = d.dy / Math.max(1, e.timeStamp - d.t); el.current.getBoundingClientRect(); el.current.style.transition = ""; el.current.style.transform = ""; if (e.type === "pointerup") { if (d.dy > 110 || (v > .5 && d.dy > 30)) onClose(); else if (d.dy < -36 && detent !== "fit") setBig(true); } };
   return (
     <Over id="nx-sheets" open={open} onScrim={scrimCloses ? onClose : undefined} label={label || (typeof title === "string" ? title : undefined)}>
       <div className="nx-sheet" ref={el} style={{ height: size, maxHeight: "calc(100% - var(--m-top) - 10px)" }}>
-        <div className="nx-sheet__h" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>{lead}{title && <span className="nx-t-t2 nx-clip">{title}</span>}<button type="button" className="nx-x" aria-label="Close" onClick={onClose}><span><Icon name="close" size={15} /></span></button></div>
+        <div className="nx-sheet__h" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>{lead}{title && title !== " " && <span className="nx-t-t2 nx-clip">{title}</span>}<button type="button" className="nx-x" aria-label="Close" onClick={onClose}><span><Icon name="close" size={15} /></span></button></div>
         <div className="nx-sheet__b" ref={body}>{children}</div>
         {footer && <div className="nx-sheet__f">{footer}</div>}
       </div>

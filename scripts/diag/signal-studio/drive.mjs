@@ -10,7 +10,7 @@ export async function serve(dir) {
 }
 export const launch = () => puppeteer.launch({ headless: "shell", args: ["--no-sandbox", "--disable-gpu", "--mute-audio"] });
 /** Opens the app. role = the persisted workspace (localStorage marathon_role), hash = "#admin/cost", store = extra localStorage. */
-export async function open(browser, base, { size = "iphone", as = "super", role = null, hash = "", store = {}, wait = 900, reducedMotion = false } = {}) {
+export async function open(browser, base, { size = "iphone", as = "super", role = null, hash = "", store = {}, wait = 900, reducedMotion = false, path: at = "/" } = {}) {
   const [width, height] = SIZES[size]; const phone = size !== "desktop";
   const ctx = await browser.createBrowserContext(); const page = await ctx.newPage();
   await page.setViewport({ width, height, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone });
@@ -20,6 +20,6 @@ export async function open(browser, base, { size = "iphone", as = "super", role 
   page.on("dialog", (d) => d.accept());
   await page.setRequestInterception(true); page.on("request", (r) => (r.url().startsWith(base) || /^(data|blob):/.test(r.url()) ? r.continue() : r.abort()));
   await page.evaluateOnNewDocument((role, store) => { if (sessionStorage.getItem("qa.boot")) return; sessionStorage.setItem("qa.boot", "1"); if (role) localStorage.setItem("marathon_role", role); for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v); }, role, store);
-  await page.goto(`${base}/?as=${as}${hash}`, { waitUntil: "load" }); await new Promise((r) => setTimeout(r, wait));
+  await page.goto(`${base}${at}?as=${as}${hash}`, { waitUntil: "load" }); await new Promise((r) => setTimeout(r, wait));
   page.done = () => ctx.close(); return page;
 }

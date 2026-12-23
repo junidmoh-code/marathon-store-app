@@ -4,7 +4,7 @@
 // check decides both (engine/home.jsx). `role` / `hash` open it in the old app.
 // A key with no screen yet shows the "not built yet" page with that link.
 const s = (title, job, card, where) => ({ title, job, card, ...where });
-const A = { role: "assistant" }, W = { role: "warehouse" }, SRC = { role: "source" }, ST = { role: "stock" }, AD = { role: "admin" };
+const A = { role: "assistant" }, W = { role: "warehouse" }, WT = (tab) => ({ role: "warehouse", tab }), SRC = { role: "source" }, ST = { role: "stock" }, AD = { role: "admin" };
 export const SCREENS = {
   "shop.browse": s("Order", "Take a customer's order.", "assistant", A),
   "shop.refill.tracking": s("Refill Requests", "See what happened to the refill requests this shop sent.", "assistant", A),
@@ -13,16 +13,17 @@ export const SCREENS = {
   "shop.checks": s("Display Checks", "Check that each display is out and complete.", "display_checks", { role: "display_checks" }),
   "shop.cardslip": s("Card Slip", "Send today's card slip for your till.", "card_slip", { role: "card_slip" }),
   "shop.retag": s("Sale Re-tag List", "The pairs this shop must re-tag for the sale.", "assistant", { hash: "#bf-sale-list" }),
+  "shop.pick": s("Shop", "Which shop this device orders for.", "assistant", A),
   "shop.settings": s("Shop Settings", "How ordering works on this device.", "assistant", A),
   "orders.home": s("Orders", "Everything that happens to an order after it is placed.", null, {}),
   "orders.hub": s("Hub", "One hub's work.", "warehouse", W),
-  "orders.queue": s("Order Queue", "Send the orders the shops are waiting for.", "warehouse", W),
+  "orders.queue": s("Order Queue", "Send the orders the shops are waiting for.", "warehouse", WT("queue")),
   "orders.detail": s("Order", "One order.", "warehouse", W),
-  "orders.refills": s("Clothing Refills", "Send clothing the shops need.", "warehouse", W),
-  "orders.display": s("Display Refills", "Replace the pairs taken off a display.", "warehouse", W),
-  "orders.layby": s("Layby", "Receive layby parcels and find missing ones.", "warehouse", W),
-  "orders.pulls": s("Marathon Pulls", "Pairs Hub 3 must send to Marathon.", "warehouse", W),
-  "orders.concrete": s("Concrete Requests", "Pairs Concrete asked this hub for.", "warehouse", W),
+  "orders.refills": s("Clothing Refills", "Send clothing the shops need.", "warehouse", WT("clothing")),
+  "orders.display": s("Display Refills", "Replace the pairs taken off a display.", "warehouse", WT("refills")),
+  "orders.layby": s("Layby", "Receive layby parcels and find missing ones.", "warehouse", WT("layby")),
+  "orders.pulls": s("Marathon Pulls", "Pairs Hub 3 must send to Marathon.", "warehouse", WT("marathon")),
+  "orders.concrete": s("Concrete Requests", "Pairs Concrete asked this hub for.", "warehouse", WT("concrete")),
   "orders.track": s("Track an Order", "Where a customer's order is now.", "customer", { role: "customer" }),
   "orders.returns": s("Returns", "Items that came back.", "returns", { role: "returns" }),
   "orders.online": s("Website Orders", "Orders from the website that need someone.", "online_orders", { hash: "#admin/online-orders" }),
@@ -96,6 +97,6 @@ export const areaOf = (key) => key.split(".")[0];
 export const oldAppPath = () => (/\/new\.html$/.test(window.location.pathname) ? "/" : "/old.html");
 export function openOldApp(key) {
   const x = SCREENS[key] || {};
-  try { if (x.role) localStorage.setItem("marathon_role", x.role); else localStorage.removeItem("marathon_role"); } catch { /* no storage: it opens on its home */ }
+  try { if (x.role) localStorage.setItem("marathon_role", x.role); else localStorage.removeItem("marathon_role"); if (x.tab) localStorage.setItem("tabState:warehouse", x.tab); } catch { /* no storage: it opens on its home */ }
   window.location.assign(oldAppPath() + (x.hash || ""));
 }

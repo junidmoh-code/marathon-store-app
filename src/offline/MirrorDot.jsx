@@ -41,9 +41,9 @@ export function mirrorStatus({ connected, legs, pending, download }) {
   return "ok";
 }
 
-export function MirrorDot({ style }) {
+/** This device's offline copy, as the dot reads it. null until known, or where there is none. */
+export function useMirrorState() {
   const [state, setState] = useState(null);
-  const [open, setOpen] = useState(false);
   // ── IT HAS TO BE ABLE TO APPEAR LATER ────────────────────────────────────
   //
   // This used to read the switch once, on mount, with an empty dependency
@@ -110,6 +110,12 @@ export function MirrorDot({ style }) {
       if (unsub) unsub();
     };
   }, [on]);
+  return state;
+}
+
+export function MirrorDot({ style }) {
+  const state = useMirrorState();
+  const [open, setOpen] = useState(false);
 
   if (!state) return null;
   const status = mirrorStatus(state);

@@ -69,7 +69,8 @@ const TROUBLE = {
  * @param {object} props.push  usePushRegistration() — uid, state, busy, enablePush
  * @param {object} props.mute  usePushMute()         — muted, known, busy, error, setMuted
  */
-export default function NotificationSettingsRow({ push, mute }) {
+/** What the switch shows, what it says, and what a tap does. No hooks: the old row and the new app's settings both draw this. */
+export function notificationSetting(push, mute) {
   if (!push || !push.uid || !mute) return null;
   const { state, enablePush } = push;
   const { muted, known, error, setMuted } = mute;
@@ -170,6 +171,13 @@ export default function NotificationSettingsRow({ push, mute }) {
   // state — a "silence everything" link under a working switch would be a
   // second control for the thing the switch already does.
   const showSilenceLink = known && !muted && !!trouble && !error;
+  return { on, busy, sub, trouble, muted, known, error, setMuted, onToggle, showSilenceLink };
+}
+
+export default function NotificationSettingsRow({ push, mute }) {
+  const setting = notificationSetting(push, mute);
+  if (!setting) return null;
+  const { on, busy, sub, trouble, muted, known, error, setMuted, onToggle, showSilenceLink } = setting;
 
   return (
     <div style={{ marginTop: 34, paddingTop: 18, borderTop: "1px solid rgba(255,255,255,.07)" }}>

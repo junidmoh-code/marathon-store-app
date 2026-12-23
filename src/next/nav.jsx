@@ -5,7 +5,7 @@
 // stay mounted, so back is instant and the list is where you left it.
 // Only transform and opacity move. At rest no screen has a transform, so sheets
 // and fixed things inside it are safe.
-import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { overlaysOpen, topOverlay, useOverlayCount } from "./overlays";
 
 const NavCtx = createContext(null);
@@ -28,6 +28,8 @@ export function useNavState(tabs, start) {
   useEffect(() => { if (full !== stacks) setStacks((s) => ({ ...full, ...s })); }, [full]);   // eslint-disable-line react-hooks/exhaustive-deps
   const moved = useRef(false);                            // nothing slides while the app is opening
   const push = useCallback((key, params) => { moved.current = true; const t = st.current.tab; setStacks((s) => ({ ...s, [t]: [...(s[t] || []), entry(key, params)] })); }, []);
+  /** Swap the top screen for another: back still goes where it went. */
+  const replace = useCallback((key, params) => { moved.current = false; const t = st.current.tab; setStacks((s) => ({ ...s, [t]: [...(s[t] || []).slice(0, -1), entry(key, params)] })); }, []);
   const popNow = useCallback((slide = true) => {
     const { tab: t, stacks: s } = st.current; const list = s[t] || []; if (list.length < 2) return false;
     if (slide) setLeaving({ tab: t, item: list[list.length - 1] });
@@ -61,7 +63,7 @@ export function useNavState(tabs, start) {
     };
     window.addEventListener("popstate", on); return () => window.removeEventListener("popstate", on);
   }, [popNow, arm]);
-  return useMemo(() => ({ tab, stacks: full, leaving, clearLeaving: () => setLeaving(null), push, pop: popNow, popToRoot, setTab, moved, scrollers: scrollers.current }), [tab, full, leaving, push, popNow, popToRoot, setTab]);
+  return useMemo(() => ({ tab, stacks: full, leaving, clearLeaving: () => setLeaving(null), push, replace, pop: popNow, popToRoot, setTab, moved, scrollers: scrollers.current }), [tab, full, leaving, push, replace, popNow, popToRoot, setTab]);
 }
 export const NavProvider = ({ nav, children }) => <NavCtx.Provider value={nav}>{children}</NavCtx.Provider>;
 
@@ -99,7 +101,7 @@ function Screen({ id, depth, state, active, first, children }) {
   const ctx = useMemo(() => ({ id, top: state === "top", active: active && state === "top", canBack: !first }), [id, state, active, first]);
   return (
     <div ref={el} className="nx-screen" data-pos={pos} data-rest={rest ? "1" : undefined} style={{ zIndex: depth + 1 }} aria-hidden={state !== "top" || undefined} inert={state !== "top" ? "" : undefined}>
-      <ScreenCtx.Provider value={ctx}>{children}</ScreenCtx.Provider>
+      <ScreenCtx.Provider value={ctx}><Suspense fallback={<div className="nx-state"><span className="nx-spin" role="status" aria-label="Opening" /></div>}>{children}</Suspense></ScreenCtx.Provider>
     </div>
   );
 }

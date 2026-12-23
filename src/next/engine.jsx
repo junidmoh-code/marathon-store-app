@@ -4,7 +4,7 @@
 // detail, a sheet), so one unseen host calls the hook and hands what it returns
 // to whoever asks. A host is mounted only while that job is open, so the same
 // data is read as today and no more.
-import { isValidElement, useLayoutEffect, useSyncExternalStore } from "react";
+import { isValidElement, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useAssistantEngine } from "../engine/assistant";
 import { useHomeEngine } from "../engine/home";
 import { useWarehouseEngine } from "../engine/warehouse";
@@ -21,8 +21,10 @@ function useHost(st, value) {
   useLayoutEffect(() => () => st.set(null), [st]);
 }
 export function ShopHost({ products, orders, onExit }) { useHost(shop, useAssistantEngine({ products, orders, onExit })); return null; }
-export function HubHost({ products, onExit }) {
+export function HubHost({ products, onExit, onLost }) {
   const v = useWarehouseEngine({ products, onExit });
+  // The engine drops a remembered hub this person may not work in: then there is no hub to show.
+  useEffect(() => { let kept = true; try { kept = !!localStorage.getItem("warehouseHub"); } catch { /* cannot tell */ } if (!kept) onLost?.(); });
   // With no hub this person may work in, the engine answers with its own picker: here that means "no hub".
   useHost(hub, isValidElement(v) ? null : v);
   return null;
