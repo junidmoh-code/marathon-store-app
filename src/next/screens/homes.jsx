@@ -3,6 +3,8 @@
 // person has that card today; its count is the one beside that card today.
 import React, { useMemo } from "react";
 import { STATUS, getSADateString } from "../../engine/core";
+import { hasSlipScope } from "../../components/cardrecon/slipScope";
+import { usePrefetchSlipTerminals } from "../../components/cardrecon/slipTerminals";
 import { useMySections } from "../../utils/useMySections";
 import { orderIsAtHub, warehouseHubGroups } from "../../utils/sectionRouting";
 import { useHome, useRoot } from "../engine";
@@ -23,7 +25,12 @@ function Rows({ header, footer, rows }) {
 }
 
 /** For someone who takes no orders but has a job in the shop. */
-export const ShopHome = () => <Page title="Shop" trail={<Avatar />}><Rows rows={[["shop.checks", "check"], ["shop.cardslip", "card"]]} /></Page>;
+export function ShopHome() {
+  const app = useRoot();
+  // Card Slip: start its small registry read now, so the screen is ready at the tap (as today's home does).
+  usePrefetchSlipTerminals(!!app?.access.canOpen("shop.cardslip") && hasSlipScope(app.permRecord), app?.authUser?.uid);
+  return <Page title="Shop" trail={<Avatar />}><Rows rows={[["shop.checks", "check"], ["shop.cardslip", "card"]]} /></Page>;
+}
 
 export function OrdersHome() {
   const app = useRoot(), nav = useNav(); const { canSee, registry } = useMySections();
