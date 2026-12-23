@@ -53,7 +53,7 @@ export const jobs = [
     old: (p) => p.say("Receive into Hub 1"),
     new: (p) => p.tap(`${T1} [data-act=receive]`) },
   { ...transit, name: "transit: receive a transfer one short on its first line",
-    old: async (p) => { await p.click("input[type=number]", { clickCount: 3 }); await p.keyboard.type("1"); await p.settle(); await p.say("Receive into Hub 1"); },
+    old: async (p) => { await p.refill("input[type=number]", "1"); await p.say("Receive into Hub 1"); },
     new: async (p) => { await p.tap(`${T1} button[aria-label^="Less"]`); await p.tap(`${T1} [data-act=receive]`); } },
   { ...transit, name: "transit: admin switches the transit lanes off",
     old: (p) => p.tap('[aria-label="Toggle transit lanes"]'),
