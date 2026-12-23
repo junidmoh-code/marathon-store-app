@@ -35,7 +35,7 @@ export function HubCount() {
       <Page title="Hub Count" under={<HubPicker H={H} />}
         trail={ready ? <IconButton icon="restock" label="Refresh" data-act="refresh" onClick={H.refreshRecorded} /> : null}>
         {HUB_JOBS.some((j) => !mayWrite(j)) && <Group footer={<Warn text={`${NOT_TESTED}. Confirm, Adjust, Record, Apply and the two switches stay off until their same-writes test and review have passed. Opening a hub starts a count session in today's data, so the hub list stays closed too. Count in the current app meanwhile.`} />}><Row icon="warning" title={NOT_TESTED} data-testid="not-tested" /></Group>}
-        <div className="nx-note nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px" }}>Temporary stock-take · counts are recorded, corrections are ledgered</div>
+        <div className="nx-note nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px" }}>A count for now: every count is saved, and every correction is kept on record.</div>
         <Head H={H} />
         {cleanup}
         {!H.hub ? <State icon="building" title="Pick a Hub" text="The count list loads once and stays put. Nothing changes by itself while you count." />
@@ -64,7 +64,7 @@ function Head({ H }) {
       <Group>
         {/* Drawn from the first frame, the same two lines with or without a hub, so nothing below it moves when one is picked.
             The Pine switch comes before the Hub 3 one: changing hubs adds or drops that row only below it. */}
-        {H.hub ? <Row icon="count" title={<span className="nx-num"><span className={p.done === p.total && p.total > 0 ? "nx-green" : "nx-amber"}>{p.done} of {p.total}</span> size cells counted</span>}
+        {H.hub ? <Row icon="count" title={<span className="nx-num"><span className={p.done === p.total && p.total > 0 ? "nx-green" : "nx-amber"}>{p.done} of {p.total}</span> sizes counted</span>}
           sub={`${labelFor(H.hub, H.registry)}${all ? ", every category" : ", sneakers"}${H.session?.sessionId ? ` · Session ${H.session.sessionId.slice(-6)}` : ""}`} />
           : <Row icon="count" title="No hub chosen" sub="Pick a hub above" />}
         {H.canAdjust && <EnginePause loc="marathon-pine" label="Pine shop" />}
