@@ -3,7 +3,13 @@
 const cr = { as: "warehouse", role: "warehouse", size: "iphone", store: { warehouseHub: "hub2", "tabState:warehouse": "clothing" } };
 const late = async (p) => {
   await p.settle();
-  await p.evaluate(() => { const o = window.__qa.get("orders/R1-1"), at = new Date(Date.parse(o.createdAt) - 30000).toISOString(); window.__qa.set("orders/R9-1", { ...o, id: "R9-1", createdAt: at, size: "M" }); });
+  // A product nobody has asked for yet: open refills of one product and shop share a card (warehouse.jsx mergeActiveCRBatches), and then nothing waits.
+  await p.evaluate(() => {
+    const all = Object.values(window.__qa.get("orders")), o = window.__qa.get("orders/R1-1"), asked = new Set(all.filter((x) => x.customerName === "Shop Refill").map((x) => x.productId));
+    const g = Object.values(window.__qa.get("products")).find((x) => x.productType === "clothing" && (x.sizes || []).includes("M") && !asked.has(x.id));
+    if (!g) throw new Error("made-up data: every garment has a refill already");
+    window.__qa.set("orders/R9-1", { ...o, id: "R9-1", createdAt: new Date(Date.parse(o.createdAt) - 30000).toISOString(), size: "M", productId: g.id, productName: g.name, productPhotoUrl: g.photoUrl });
+  });
   await p.sees("1 new, tap to show"); await p.wait(1000);   // the bar takes no tap in its first 700 ms
 };
 const show = async (p) => { await p.tap("[data-testid=new-rows-bar]"); await p.wait(800); };
