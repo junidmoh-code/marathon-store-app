@@ -36,7 +36,7 @@ import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue 
 /*@engine*/
 import {
   NO_CALLOUT, isApprovedRow, STRIP_H, rowsOf, useBlackFridayEngine, useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine,
-  useBfPostNowEngine, useBfSchedulingEngine, makeApproveBig,
+  useBfPostNowEngine, useBfSchedulingEngine, makeApproveBig, makeMoveSlot, makeSaveAlbumMax,
 } from "./BlackFridayScreen.engine.jsx";
 export {
   STEP_ARM_MS, LIVE_CHECK_MS, IDLE_MS, ERROR_RETRY_MS, isApprovedTab, isApprovedRow, rowActions, shownId, photoToBase64, viewerApproveKind, viewPhotos,
@@ -427,7 +427,7 @@ export function SchedulingPanel({ brain, api, busy, run, onClose }) {/*@lifted u
                 return (
                   <div key={k} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, padding: "3px 0", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
                     {editing === k
-                      ? <input data-testid={`sched-time-${k}`} type="time" min="08:00" max="19:45" step="900" defaultValue={sl.at} onBlur={(e) => { setEditing(null); if (e.target.value && e.target.value !== sl.at) run(() => api.brainSlot(today[0], sl.i, e.target.value), { reload: true }); }} style={{ width: 92 }} autoFocus />
+                      ? <input data-testid={`sched-time-${k}`} type="time" min="08:00" max="19:45" step="900" defaultValue={sl.at} onBlur={/*@lifted makeMoveSlot (BlackFridayScreen.engine.jsx)*/makeMoveSlot({ setEditing, sl, run, api, today })/*@back*/} style={{ width: 92 }} autoFocus />
                       : brain.sameDay
                         ? <span data-testid={`sched-slot-${k}`} style={{ ...bGray, padding: "2px 8px", fontSize: 12, minWidth: 64, display: "inline-block", textAlign: "center", opacity: 0.8 }}>{sl.at}</span>
                         : <button data-testid={`sched-slot-${k}`} disabled={busy || sl.status === "done"} onClick={() => setEditing(k)} title="Move this posting time" style={{ ...bGray, padding: "2px 8px", fontSize: 12, minWidth: 64 }}>{sl.at}</button>}
@@ -441,7 +441,7 @@ export function SchedulingPanel({ brain, api, busy, run, onClose }) {/*@lifted u
           <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12 }}>
             <span data-testid="scheduling-max">{albumMax} photos per album</span>
             <input data-testid="scheduling-max-input" type="number" min={5} max={30} step={1} inputMode="numeric" placeholder={String(albumMax)} value={maxDraft} onChange={(e) => setMaxDraft(e.target.value)} style={{ width: 64, fontSize: 12 }} />
-            <button data-testid="scheduling-max-save" disabled={busy || !maxDraft || Number(maxDraft) === albumMax || !(Number(maxDraft) >= 5 && Number(maxDraft) <= 30)} onClick={() => { const n = Math.round(Number(maxDraft)); setMaxDraft(""); run(() => api.brainAlbumMax(n), { reload: true }); }} style={{ ...bGray, padding: "4px 10px", fontSize: 12 }}>Save</button>
+            <button data-testid="scheduling-max-save" disabled={busy || !maxDraft || Number(maxDraft) === albumMax || !(Number(maxDraft) >= 5 && Number(maxDraft) <= 30)} onClick={/*@lifted makeSaveAlbumMax (BlackFridayScreen.engine.jsx)*/makeSaveAlbumMax({ maxDraft, setMaxDraft, run, api })/*@back*/} style={{ ...bGray, padding: "4px 10px", fontSize: 12 }}>Save</button>
           </div>
           <div style={{ fontSize: 10.5, color: GRAY, marginTop: 4 }}>5–30. The poster also lowers it by itself if a big album has trouble sending.</div>
         </>
