@@ -56,7 +56,7 @@
 //   - On the device: the new app's own memory (nx.*) and marathon_role (which screen is open) are left out.
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath, pathToFileURL } from "node:url";
 import { SIZES, launch, serve } from "../signal-studio/drive.mjs";
-import { boot } from "../signal-studio/press-page.js";
+import { boot } from "../signal-studio/press-page.js"; import { HOWS, keysOfPage } from "./keys.plugin.mjs";
 
 const T0 = Date.parse("2026-12-23T08:00:00Z"), STEP = 5 * 60000, YEAR = 366 * 864e5;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -159,7 +159,6 @@ function checkMyself() {
 export async function openPage(browser, base, at, job) {
   const [width, height] = SIZES[job.size || "iphone"], phone = job.size !== "desktop";
   const ctx = await browser.createBrowserContext(), p = await ctx.newPage(); p.done = () => ctx.close().catch(() => {}); p.errors = [];
-  p.keys = { key: new Set(), shown: new Set() }; p.on("console", (m) => { const k = /^\[(key|shown)\] (\S+)$/.exec(m.text()); if (k) p.keys[k[1]].add(k[2]); });   // keys.plugin.mjs
   await p.setViewport({ width, height, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone });
   if (phone) await p.setUserAgent("Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36");
   p.on("pageerror", (e) => p.errors.push(String(e.message || e).slice(0, 300))); p.on("dialog", (d) => d.accept().catch(() => {}));
@@ -258,12 +257,12 @@ async function once(browser, base, side, job, minAge) {
   const before = { ...(job.store || {}) };
   try { await job[side](p); await sleep(Math.max(job.wait ?? 1500, minAge - (Date.now() - t0))); await p.settle(); } catch (e) { stopped = e.message; if (process.env.WRITES_PICTURES) await p.screenshot({ path: path.join(process.env.WRITES_PICTURES, `${job.id.replace(/\W+/g, "-")}-${side}.png`) }).catch(() => {}); }
   const age = Date.now() - t0;
-  const got = await p.evaluate(() => ({ log: window.__log || [], kids: window.__childListens || [], lost: window.__lost || [] })); const now = await device(); await p.done();
+  const got = await p.evaluate(() => ({ log: window.__log || [], kids: window.__childListens || [], lost: window.__lost || [], keyLog: [...(window.__keyLog || [])], effects: window.__keyLog?.effects || 0, ranges: window.__keyLog?.ranges || [] })); const now = await device(); await p.done();
   const norm = normaliser();
   const writes = norm([...got.log.filter((e) => !NOT_OUTSIDE.has(e.k)).map((e) => (e.path ? { ...e, path: bare(e.path) } : e)), ...got.lost.map((path) => ({ k: "refused by the real database", path }))]);
   const reads = new Map(); for (const e of [...got.log.filter((x) => READS.has(x.k)), ...got.kids.map((x) => ({ path: x.path }))]) { const k = norm(bare(String(e.path))); reads.set(k, (reads.get(k) || 0) + 1); }
   const kept = Object.fromEntries(Object.keys({ ...before, ...now }).filter((k) => !/^nx\.|^marathon_role$/.test(k) && before[k] !== now[k]).sort().map((k) => [k, norm(now[k] === undefined ? "(removed)" : now[k])]));
-  return { stopped, age, writes, reads, kept, errors: [...new Set(p.errors)], keys: p.keys };
+  return { stopped, age, writes, reads, kept, errors: [...new Set(p.errors)], keys: keysOfPage(got.log, got.keyLog, got.effects, got.ranges, (e) => !NOT_OUTSIDE.has(e.k)) };
 }
 
 /** --home: what today's app reads on its own home screen, for the same person on the same device. Measured, never written down.
@@ -292,7 +291,7 @@ async function main() {
     // Some reads start on a timer, so the page that was open longer has more of them. Any difference is looked at
     // once more with both pages kept open equally long; that second look decides, and the first is still told.
     const odd = () => [...compareWrites(a.writes, b.writes).map((x) => x.trim()), ...[...b.reads.keys()].filter((k) => !a.reads.has(k)).map((k) => `read ${k}`)];
-    const keysOf = () => { for (const k of ["key", "shown"]) if (b.keys?.[k].size) console.log(`    ${k === "key" ? "keys pressed" : "keys shown"}: ${[...b.keys[k]].sort().join(", ")}`); };   // for a result per key
+    const keysOf = () => { for (const k of HOWS) if (b.keys?.[k].size) console.log(`    keys ${k}: ${[...b.keys[k]].sort().join(", ")}`); };   // for a result per key
     if (job.expect !== "different" && !a.stopped && !b.stopped && odd().length) { const first = odd(), hold = Math.max(a.age, b.age) + 2000; a = await run(B, O.url, "old", job, hold); b = await run(B, S.url, "new", job, hold); if (J(first) !== J(odd())) say.push(`note: the first look differed (pages open for different times?): ${first.slice(0, 4).join(" | ").slice(0, 400)}`); }
     if (a.stopped) say.push(`STOPPED in the old app: ${a.stopped}`); if (b.stopped) say.push(`STOPPED in the new app: ${b.stopped}`);
     const diff = [...compareWrites(a.writes, b.writes), ...deep(a.kept, b.kept).map((d) => `DEVICE  ${d}`)];
