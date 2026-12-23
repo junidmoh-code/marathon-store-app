@@ -66,11 +66,11 @@ const decisions = [
 // ── Attention ──
 const A = {
   pick: async (p, label, choice) => { await p.say(label, { in: ".atn-bar" }); await p.say(choice, { in: ".atn-bar" }); },
-  add: (p) => p.tap(".atn-grid button[aria-expanded]", 0),
+  add: async (p) => { await p.wait(800); await p.tap('.atn-grid button[title^="Add to Marketing"], .atn-grid button[title^="Picked"]', 0); },
 };
 const B = {
   pick: async (p, id, choice) => { await p.tap(`[data-pick=${id}]`); await p.say(choice, { in: "#nx-menus" }); },
-  add: (p) => p.tap(".nx-prow .nx-live [aria-haspopup=menu]", 0),
+  add: async (p) => { await p.wait(800); await p.tap(".nx-prow .nx-live [aria-haspopup=menu]", 0); },
   marketing: (p) => p.tap(".nx-mi", 0), display: (p) => p.tap(".nx-mi", 1),
 };
 const attentions = [
