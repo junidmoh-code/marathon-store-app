@@ -20,7 +20,6 @@ vi.mock("../engine", async () => {
 });
 vi.mock("../nav", () => ({ useNav: () => m.nav, useScreen: () => m.screen }));
 vi.mock("./shared", () => ({ ProductPic: () => null }));
-vi.mock("./P20-add-parts.jsx", () => ({ WRITES_TESTED: false }));
 vi.mock("../kit", () => {
   const Page = ({ title, children, footer }) => <div data-page={title}>{children}{footer}</div>;
   const Group = ({ header, footer, children }) => <section>{header}{children}{footer}</section>;
@@ -76,6 +75,22 @@ const find = (pred, what) => { const l = root.root.findAll((n) => typeof n.type 
 const act$ = (name) => find((p) => p["data-act"] === name, name);
 const tap = async (node) => { await act(async () => { node.props.onClick(); }); };
 const stepper = (attr, val, dir) => find((p) => p[attr] === val, `${attr}=${val}`).findAll((n) => n.type === "button" && String(n.props["aria-label"]).startsWith(dir))[0];
+
+describe("the transfer buttons' switch (decided when the app is built)", () => {
+  const load = async (version) => {
+    vi.resetModules();
+    if (version === undefined) delete globalThis.__BUILD_VERSION__; else globalThis.__BUILD_VERSION__ = version;
+    try { return (await import("./P20-add-distribute.jsx")).TRANSFERS_TESTED; } finally { delete globalThis.__BUILD_VERSION__; }
+  };
+  it.each([undefined, "", "qa", "qa.1", "QA.0", " qa.0", "3f9a1c2.1766476800000", 0, null])("off when the build version is %j", async (v) => {
+    expect(await load(v)).toBe(false);
+  });
+  it("on only in the made-up-data build", async () => { expect(await load("qa.0")).toBe(true); });
+  it("never through window.__qa", async () => {
+    vi.stubGlobal("window", { __qa: {} });
+    expect(await load(undefined)).toBe(false);
+  });
+});
 
 describe("the host", () => {
   it("finds the product by id or address, and the add flow's product before the list has it", () => {

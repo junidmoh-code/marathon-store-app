@@ -27,11 +27,13 @@ import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useAdmin } from "../hosts/P19-catalogue.jsx";
 import { issueText } from "../../createProduct/SaveIssuesList.jsx";
-import { WRITES_TESTED } from "./P20-add-parts.jsx";
 
 /** "Try now" sends a product the outbox holds: off until its same-writes test and review have passed (Junid, 22:55).
- *  The package's one switch (P20-add-parts.jsx): on only in the made-up test database (window.__qa). */
-export const TRY_NOW_TESTED = WRITES_TESTED;
+ *  Decided at build time: on also in the made-up-data build (version "qa.0", only the fake firebase) so the
+ *  same-writes test can press it; the preview and the real app keep it off. */
+const TESTED = false;
+const QA = typeof __BUILD_VERSION__ === "string" && __BUILD_VERSION__ === "qa.0";
+export const TRY_NOW_TESTED = TESTED || QA;
 const NOT_TESTED = "Not tested yet";
 
 /* ---- EXACT COPY of SaveIssuesList.jsx (REFRESH_MS, and the first lines of SaveIssuesList) ---- */
