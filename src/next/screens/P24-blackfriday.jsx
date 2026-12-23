@@ -143,7 +143,7 @@ export function BfRow({ r, gen: working, picked }) {
   const badge = r.use === "generated" ? [SOURCE_BADGE[r.shownFrom] || "AI", r.houseStyle ? LOOK_LABEL[r.houseStyle] || r.houseStyle : null, r.blurred ? "Blurred bottom" : null].filter(Boolean).join(" · ") : null;
   const n = (r.gallery || []).length;
   return (
-    <div role="listitem" className="nx-item nx-order" data-testid={`row-${r.pid}`} data-settled={done ? "1" : undefined} data-focus={sm && picked ? "" : undefined} style={{ "--nx-ph": "72px" }} {...(still ? {} : press)}>
+    <div role="listitem" className="nx-item nx-order" data-testid={`row-${r.pid}`} data-row-pid={r.pid} data-settled={done ? "1" : undefined} data-focus={sm && picked ? "" : undefined} style={{ "--nx-ph": "72px" }} {...(still ? {} : press)}>
       {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={tested("bf.select") ? r.name : `${r.name}, ${NOT_TESTED}`} data-testid={`sel-${r.pid}`} disabled={!tested("bf.select")} onClick={guard("bf.select", () => { if (!wasLong()) E.on.toggle(r); })} />}
       <button type="button" className="nx-ph" style={{ width: 72, height: 96, padding: 0 }} data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} disabled={!!still || sm} onClick={() => E.on.gallery(r)}>
         {r.shown && <img src={E.on.thumb ? E.on.thumb(r.shown) : r.shown} alt="" loading="lazy" decoding="async" draggable={false} onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }} />}

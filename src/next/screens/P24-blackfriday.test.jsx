@@ -98,6 +98,12 @@ describe("products.bf", () => {
     expect(E.on.toggle).not.toHaveBeenCalled(); expect(calls()).toBe(0);
   });
 
+  it("each row carries data-row-pid, which today's cardState.js reads to remember the product you were at", () => {
+    host.value = fake();
+    const r = draw(<BlackFriday />);
+    expect(byId(r, "row-a").props["data-row-pid"]).toBe("a"); expect(byId(r, "row-b").props["data-row-pid"]).toBe("b");
+  });
+
   it("S145L's lifts are wired but off: Approve all 30+, a posting time and the album size reach no api", async () => {
     const run = vi.fn((fn) => fn());
     const E = fake({ run, d: { ...fake().d, brain: { albumMax: 30, days: { "2026-12-24": [{ i: 0, at: "09:00", size: 10 }] } } } });
