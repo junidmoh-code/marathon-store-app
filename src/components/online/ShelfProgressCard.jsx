@@ -8,9 +8,12 @@
 import { useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
-
-// Made when the card is opened, not when the module loads: Settings must render even where Functions is not set up.
-const webShelfProgress = (data) => httpsCallable(functions, "webShelfProgress")(data);
+/*@engine*/
+import {
+  useShelfProgressEngine,
+} from "./ShelfProgressCard.engine.jsx";
+/*@engine end*/
+/*@lifted core1: webShelfProgress (ShelfProgressCard.engine.jsx)*/
 const NAME = { "marathon-pe": "Marathon PE", trophy: "Trophy", concrete: "Concrete", "marathon-pine": "Pine", hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", central: "Central" };
 export const SOURCE_LABEL = { web_reject: "website", store_reject: "store / refill", wrong_by_more: "wrong by 2+", not_selling: "not selling", old_single: "old single" };
 const SOURCE_ORDER = ["web_reject", "store_reject", "wrong_by_more", "not_selling", "old_single"];
@@ -43,13 +46,10 @@ export function progressRow(p, saDate = null) {
   };
 }
 
-export default function ShelfProgressCard() {
-  const [state, setState] = useState({ status: "idle", data: null });
-  const load = async () => {
-    setState({ status: "loading", data: null });
-    try { setState({ status: "ready", data: (await webShelfProgress({})).data }); }
-    catch { setState({ status: "error", data: null }); }
-  };
+export default function ShelfProgressCard() {/*@lifted useShelfProgressEngine (ShelfProgressCard.engine.jsx)*/
+  const {
+    state, load,
+  } = useShelfProgressEngine();/*@back*/
   return (
     <div data-testid="shelf-progress" style={{ marginTop: 16, padding: "12px 14px", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
