@@ -1,0 +1,14 @@
+[
+ { "component": "AdminReviewPhotosTab", "hook": "useReviewPhotosEngine", "file": "aiPhotos.jsx", "last": "imgBox", "what": "AI Photo Studio: the photos to review, the product picker, generate, approve, reject, keep, download, regenerate" },
+ { "component": "RegenerateModal", "hook": "useRegenerateEngine", "file": "aiRegenerate.jsx", "last": "ENGINES", "what": "the Regenerate options of one photo: AI, fixes, comment, box photo, keep first" },
+ { "component": "StyleKitPanel", "hook": "useStyleKitEngine", "file": "styleKit.jsx", "last": "chip", "what": "the Style Kit: kits, reference photos, prompts, categories and products assigned to a kit" },
+ { "source": "components/shared/StageAsk.jsx", "component": "StageSheet", "hook": "useStageSheetEngine", "last": "go", "what": "the photo stages sheet: tiles, house style, Photoroom key, Generate" },
+ { "source": "components/AiSpendTab.jsx", "component": "AiSpendTab", "hook": "useAiSpendEngine", "last": "totals", "what": "what AI runs cost: the last 60 days of the usage log" },
+ { "source": "components/photoReplacement/PhotoReplacementScreen.jsx", "component": "PhotoReplacementScreen", "hook": "usePhotoReplacementEngine", "last": "totalDone", "what": "the photo replacement queue: take or keep a photo, skip, pick from up next" },
+ { "source": "components/concrete/ConcreteProductsCard.jsx", "component": "ConcreteProductsCard", "hook": "useConcreteProductsEngine", "last": "confirm", "what": "Concrete Products: filters, the Concrete switch, Undo, brand confirm" },
+ { "source": "components/concrete/AllProductsList.jsx", "component": "AllProductsList", "hook": "useAllProductsEngine", "last": "run", "what": "All products: filters, selection, add to or remove from Concrete" },
+ { "source": "components/houseStyles/HouseStylesPage.jsx", "component": "Slot", "hook": "useHouseSlotEngine", "last": "plateSlot", "what": "one house style group: upload, delete, scene note" },
+ { "source": "components/houseStyles/HouseStylesPage.jsx", "component": "HouseStylesPage", "hook": "useHouseStylesEngine", "last": "groups", "what": "House Styles: which house, the groups, make a plate from a photo" },
+ { "source": "components/concrete/ConcretePlates.jsx", "component": "ConcretePlates", "hook": "useConcretePlatesEngine", "last": "keys", "what": "the Concrete plates: upload, make, test, approve, discard" },
+ { "source": "components/newArrivals/NewArrivalsScreen.jsx", "component": "NewArrivalsScreen", "hook": "useNewArrivalsEngine", "last": "floating", "what": "New Arrivals: the list per tab and group, prices, approve, skip, undo, love, generate, pause" }
+]

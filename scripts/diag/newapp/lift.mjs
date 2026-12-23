@@ -14,12 +14,14 @@
 //   node scripts/diag/newapp/lift.mjs --from <App.jsx>        from a newer live App.jsx (after taking in main; then update lift.test.js)
 // WHAT to lift: lift.json (the first ones) and every lift/<package>.json: a list of entries, or { "HOOKS": [...], "CORE_ROOTS": [...] }.
 //   App.jsx     { component, hook, file, last, what }
+//   both        "effects": 1 with "last": also the unnamed effect right after it
+//               { component, inner, hook: "makeX" }: one handler inside the drawing; inner: "itsName" or { prop: "onClick", has: "words in it" }
 //   other files { source, component, hook, last, what }  and/or  { source, helpers: ["name", ...] }
 // App.jsx and src/engine/* are never merged by hand: whoever merges runs this again. Every other source belongs to
 // one package, which commits the lifted file, its engine file and lift/<package>.sha.json.
 import fs from "node:fs"; import path from "node:path"; import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { Refusal, analyse, block, callBack, checkNames, cutOut, engineNameOf, exportsOf, hookText, importsFor, look, pieceNote, plan, renderSource, wrap } from "./liftCore.mjs";
+import { Refusal, analyse, block, callBack, checkNames, cutOut, engineNameOf, exportsOf, hookText, importsFor, look, oneDown, pieceNote, plan, renderSource, wrap } from "./liftCore.mjs";
 const args = process.argv.slice(2); const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] || stop(`${flag} needs a value`) : null);
 const root = fileURLToPath(new URL("../../../", import.meta.url)), srcDir = path.join(root, "src"), LIFT = path.join(root, "scripts/diag/newapp/lift");
 const { appSource, isLifted, putBack } = await import(new URL("../../../src/engine/appSource.js", import.meta.url).href);
@@ -76,9 +78,10 @@ if (only && !entryFiles.some((f) => path.basename(f) === `${only}.json`)) stop(`
 for (const f of entryFiles) {
   const by = path.basename(f, ".json"); let j; try { j = JSON.parse(read(f)); } catch (e) { stop(`${by}.json is not valid JSON: ${e.message}`); } if (Array.isArray(j)) j = { HOOKS: j };
   for (const h of j.HOOKS || []) {
-    if (h.component && !/^use[A-Z]\w*$/.test(h.hook || "")) stop(`${by}.json: the hook of ${h.component} must have a name like useThingEngine`);
+    if (h.component && !(h.inner ? /^make[A-Z]\w*$/ : /^use[A-Z]\w*$/).test(h.hook || "")) stop(`${by}.json: the hook of ${h.component} must have a name like ${h.inner ? "makeThing (it is a handler: \"inner\")" : "useThingEngine"}`);
+    const same = (x) => x.hook === h.hook || (x.component === h.component && !x.inner && !h.inner);
     if (!h.component && !(h.source && h.helpers)) stop(`${by}.json: an entry needs a component, or a source with helpers`);
-    if (!h.source || inSrc(h.source) === "App.jsx") { const twin = HOOKS.find((x) => x.component === h.component || x.hook === h.hook || x.file === h.file); if (twin) stop(`${by}.json: ${h.hook} shares its component, name or file with ${twin.hook}`); if (!/^\w+\.jsx$/.test(h.file || "") || h.file === "core.jsx") stop(`${by}.json: ${h.hook} needs a "file" for src/engine/, such as returns.jsx`); HOOKS.push(h); CORE_ROOTS.push(...(h.helpers || []).filter((n) => !CORE_ROOTS.includes(n))); continue; }
+    if (!h.source || inSrc(h.source) === "App.jsx") { const twin = HOOKS.find((x) => same(x) || x.file === h.file); if (twin) stop(`${by}.json: ${h.hook} shares its component, name or file with ${twin.hook}`); if (!/^\w+\.jsx$/.test(h.file || "") || h.file === "core.jsx") stop(`${by}.json: ${h.hook} needs a "file" for src/engine/, such as returns.jsx`); HOOKS.push(h); CORE_ROOTS.push(...(h.helpers || []).filter((n) => !CORE_ROOTS.includes(n))); continue; }
     const s = path.posix.normalize(inSrc(h.source));
     if (s.startsWith("..") || /^(next|engine)\//.test(s) || !/\.jsx?$/.test(s) || /\.(engine|test)\.jsx?$/.test(s)) stop(`${by}.json: "${h.source}" is not an old screen file in src/`);
     if (by === "lift") stop(`${s} belongs to one package: put its entry in lift/<package>.json`);
@@ -86,7 +89,7 @@ for (const f of entryFiles) {
     if (h.file && h.file !== engineNameOf(path.basename(s))) stop(`${by}.json: ${h.hook || s} moves to ${engineNameOf(path.basename(s))}; leave "file" out`);
     const has = SOURCES.get(s) || { by, hooks: [], helpers: [] }; SOURCES.set(s, has);
     if (has.by !== by) stop(`src/${s} is named by two packages, ${has.by} and ${by}. Every old file belongs to exactly one (docs/newapp/PACKAGES.md).`);
-    if (h.component) { if (has.hooks.some((x) => x.component === h.component || x.hook === h.hook)) stop(`${by}.json: ${h.component} or ${h.hook} is there twice for ${s}`); has.hooks.push(h); }
+    if (h.component) { if (has.hooks.some(same)) stop(`${by}.json: ${h.component} or ${h.hook} is there twice for ${s}`); has.hooks.push(h); }
     has.helpers.push(...(h.helpers || []));
   }
   for (const n of j.CORE_ROOTS || []) if (!CORE_ROOTS.includes(n)) CORE_ROOTS.push(n);
@@ -101,9 +104,12 @@ if (!only) {
     const A = analyse(src); const P = plan(A, HOOKS, { app: true, roots: CORE_ROOTS }); const { hooks, pieces, inHook, inCore, coreNames, coreExported } = P; const { body, uses } = A;
     console.log("App.jsx: core pieces", pieces.length, "names", coreNames.length, "lines", pieces.reduce((a, p) => a + lines(src.slice(p.start, p.end)), 0)); if (dry) console.log(coreNames.join(" "));
     for (const h of hooks) console.log(" ", h.hook, "lines", lines(h.text), "declared", h.declared.length, "used by old drawing", h.usedAfter.length);
+    // What the owner's guard would see, by name and line of the whole App.jsx.
+    const told = (name, start, end) => { const at0 = lines(src.slice(0, start)); src.slice(start, end).split("\n").forEach((l, i) => { if (namesGuarded(l)) console.log(`  GUARD ${name}, line ${at0 + i}: ${l.trim().slice(0, 140)}`); }); };
+    if (dry) { for (const h of hooks) told(h.hook, h.start, h.end); for (const i of P.moved) told(P.A.names(body[i]).join(" ") || "runs at load", body[i].node.start, body[i].node.end); }
     const HEAD = (what) => `// ─── ENGINE: ${what} ───\n// Moved out of App.jsx word for word by scripts/diag/newapp/lift.mjs (S145-REDESIGN,\n// 23 Dec 2026). The old screens and the new app both run THIS code. The text\n// between "@lift" and "@end" is the original; lift.test.js proves nothing changed.\n`;
-    const up = (v) => v.replace(/^\.\//, "../"); const imports = (ok, extra = []) => [...importsFor(P, ok, up), ...extra].join("\n"); const made = [];
-    made.push(["core.jsx", HEAD("shared helpers and data hooks") + imports(inCore) + "\n\n" + pieces.map((p) => block(p.id, src.slice(p.start, p.end))).join("\n") + `\n\nexport {\n${wrap(coreNames.filter((n) => !coreExported.includes(n)))}\n};\n`]);
+    const imports = (ok, extra = []) => [...importsFor(P, ok, oneDown), ...extra].join("\n"); const made = [];
+    made.push(["core.jsx", HEAD("shared helpers and data hooks") + imports(inCore) + "\n\n" + pieces.map((p) => block(p.id, p.text)).join("\n") + `\n\nexport {\n${wrap(coreNames.filter((n) => !coreExported.includes(n)))}\n};\n`]);
     for (const h of hooks) { const ok = (at) => (at >= h.start && at < h.end) || (at >= h.range[0] && at < h.range[1]); const need = coreNames.filter((n) => uses[n].some((u) => ok(u.at)));
       made.push([h.file, HEAD(h.what) + imports(ok, need.length ? [`import {\n${wrap(need)}\n} from "./core";`] : []) + "\n\n" + hookText(h, !h.onlyJsx)]); }
     const cuts = [...pieces.map((p) => ({ start: p.start, end: p.end, by: pieceNote(p, "engine/core.jsx") })), ...hooks.map((h) => ({ start: h.start, end: h.end, by: callBack(h, `engine/${h.file}`, !h.onlyJsx) }))].sort((a, b) => a.start - b.start);
@@ -141,7 +147,7 @@ for (const by of packages) {
     if (String(exportsOf(after_)) !== String(exportsOf(A))) throw new Refusal("its exports would change.");
     if (putBack(r.old, [r.engine]) !== whole) throw new Refusal("put back together it would not be the same text.");
     console.log(`src/${s} (${by}): ${lines(whole)} -> ${lines(r.old)} lines, ${engineNameOf(name)} ${lines(r.engine)}${!old[s] ? ", new" : hash !== old[s] ? ", from a newer old file" : ""}`);
-    for (const h of P.hooks) console.log(`  ${h.hook}: ${lines(h.text)} lines, ${h.declared.length} names, the old drawing uses ${h.usedAfter.length}${h.early ? `, ${h.early} early return${h.early > 1 ? "s" : ""} (look at engineReady)` : ""}`);
+    for (const h of P.hooks) if (h.inner) console.log(`  ${h.hook}: ${lines(h.text)} lines, a handler inside the drawing, takes ${h.usedAfter.join(", ") || "nothing"}`); else console.log(`  ${h.hook}: ${lines(h.text)} lines, ${h.declared.length} names, the old drawing uses ${h.usedAfter.length}${h.early ? `, ${h.early} early return${h.early > 1 ? "s" : ""} (look at engineReady)` : ""}`);
     if (P.coreNames.length) console.log(`  moves along: ${P.coreNames.join(", ")}`);
     if (P.stay.length) console.log(`  stays: what runs when the file loads, line ${P.stay.join(", ")}. The new app does not get it.`);
     if (isGuarded(s)) console.log("  GUARD: this path is guarded. The pull request needs the owner's label.");
