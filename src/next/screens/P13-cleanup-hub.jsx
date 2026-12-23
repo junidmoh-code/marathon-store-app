@@ -36,7 +36,7 @@ import { Field } from "../parts";
 import { SCREENS } from "../registry";
 import { CART_FIRST, useLeave } from "./lead-exits";
 import { ProductPic } from "./shared";
-import { writeSwitch } from "../writes";
+import { PASSED, mayWrite } from "./P13-cleanup-shared";
 import { CandidateRows, IdentityText, MoreButton, ReaderOff, StockChips, Untested, useOfferMerge } from "./P13-cleanup-shared";
 
 // One key per write job (scripts/diag/newapp/writes/P13-cleanup.mjs). A key becomes true only with its named passed
@@ -49,8 +49,9 @@ import { CandidateRows, IdentityText, MoreButton, ReaderOff, StockChips, Unteste
 //   scanner       the hardware barcode listener the engine installs on start (each scan runs handleCode, which can
 //                 write): the engine is not started at all until this passes (hosts/P13-cleanup.jsx)
 //   labelRead     the PAID tongue-label reader (readStyleCodeLabel, learnLabelLayout) behind every TongueLabelReader
-export const PASSED = {};
-export const mayWrite = writeSwitch(PASSED);
+// ONE PASSED for all of P13 (P13-cleanup-shared.jsx), so one switch covers a key wherever it is used (labelRead on
+// Hub Clean-up and Merge alike). Re-exported for the host.
+export { PASSED, mayWrite };
 /** The Count tab writes by opening: it is entered only when its session may be written. */
 const tabAllowed = (t) => t !== "count" || mayWrite("countSession");
 
@@ -71,7 +72,7 @@ export function HubCleanupScreen() {
     initialLoser: E.merge.loser, initialSurvivor: E.merge.other, products, allStock: E.allStock, registry: E.registry,
     onEnsureStock: E.ensureAllStock, onScanLookup: lookupBarcode, onClose: () => E.setMerge(null), onMerged: E.refreshAfterMerge,
   } : null, "Hub Clean-up");
-  if (!mayWrite("scanner")) return <Page title="Hub Clean-up"><State icon="warning" title="Not Tested Yet" text={`Hub Clean-up listens for the barcode scanner as soon as it opens, and a scan can save. Until that is tested, use it in the current app.${held ? ` ${CART_FIRST}` : ""}`} action={held ? undefined : { text: "Open in the Current App", onClick: toCurrent }} /></Page>;
+  if (!mayWrite("scanner") || !mayWrite("link")) return <Page title="Hub Clean-up"><State icon="warning" title="Not Tested Yet" text={`Hub Clean-up listens for the barcode scanner as soon as it opens, and a scan can save. Until that is tested, use it in the current app.${held ? ` ${CART_FIRST}` : ""}`} action={held ? undefined : { text: "Open in the Current App", onClick: toCurrent }} /></Page>;
   if (!E) return <Page title="Hub Clean-up"><SkeletonRows n={4} photo={52} /></Page>;
   const toast = scr.active && E.toast ? { bad: E.toast.kind === "err", icon: E.toast.kind === "warn" ? "warning" : "check", text: E.toast.text } : null;
 
