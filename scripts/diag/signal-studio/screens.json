@@ -203,5 +203,330 @@
 "name": "tv",
 "hash": "#tv",
 "as": "tv"
+},
+{
+"name": "warehouse-hub1-queue",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "queue"
+}
+},
+{
+"name": "warehouse-hub1-refills",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "refills"
+}
+},
+{
+"name": "warehouse-hub1-layby",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "layby"
+}
+},
+{
+"name": "warehouse-hub1-concrete",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "concrete"
+}
+},
+{
+"name": "warehouse-hub2-queue",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "queue"
+}
+},
+{
+"name": "warehouse-hub2-refills",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "refills"
+}
+},
+{
+"name": "warehouse-hub2-layby",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "layby"
+}
+},
+{
+"name": "warehouse-hub2-clothing",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "clothing"
+}
+},
+{
+"name": "warehouse-hub2-concrete",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "concrete"
+}
+},
+{
+"name": "warehouse-hub3-queue",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub3",
+"tabState:warehouse": "queue"
+}
+},
+{
+"name": "warehouse-hub3-refills",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub3",
+"tabState:warehouse": "refills"
+}
+},
+{
+"name": "warehouse-hub3-layby",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub3",
+"tabState:warehouse": "layby"
+}
+},
+{
+"name": "warehouse-hub3-clothing",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub3",
+"tabState:warehouse": "clothing"
+}
+},
+{
+"name": "warehouse-hub3-marathon",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub3",
+"tabState:warehouse": "marathon"
+}
+},
+{
+"name": "warehouse-hub1-queue-ready",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "queue"
+},
+"click": [
+"Ready"
+]
+},
+{
+"name": "warehouse-hub1-queue-out-of-stock",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "queue"
+},
+"click": [
+"Out of Stock"
+]
+},
+{
+"name": "warehouse-hub1-queue-coming-tomorrow",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "queue"
+},
+"click": [
+"Coming Tomorrow"
+]
+},
+{
+"name": "warehouse-hub1-queue-collected",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub1",
+"tabState:warehouse": "queue"
+},
+"click": [
+"Collected"
+]
+},
+{
+"name": "warehouse-hub2-clothing-history",
+"role": "warehouse",
+"store": {
+"warehouseHub": "hub2",
+"tabState:warehouse": "clothing"
+},
+"click": [
+"History"
+]
+},
+{
+"name": "source-hub1",
+"role": "source",
+"store": {
+"tabState:source": "hub1refill"
+}
+},
+{
+"name": "source-hub2",
+"role": "source",
+"store": {
+"tabState:source": "clothing"
+}
+},
+{
+"name": "source-hub3",
+"role": "source",
+"store": {
+"tabState:source": "loc:hub3"
+}
+},
+{
+"name": "source-pine",
+"role": "source",
+"store": {
+"tabState:source": "loc:marathon-pine"
+}
+},
+{
+"name": "source-concrete",
+"role": "source",
+"store": {
+"tabState:source": "loc:concrete"
+}
+},
+{
+"name": "source-history",
+"role": "source",
+"store": {
+"tabState:source": "refillhistory"
+}
+},
+{
+"name": "source-hub2-clothing",
+"role": "source",
+"store": {
+"tabState:source": "clothing"
+},
+"click": [
+"Clothing"
+]
+},
+{
+"name": "source-desktop-hub1",
+"role": "source",
+"store": {
+"tabState:source": "hub1refill"
+}
+},
+{
+"name": "stock-transfer",
+"role": "stock",
+"store": {
+"tabState:stock": "transfer"
+}
+},
+{
+"name": "stock-intransit",
+"role": "stock",
+"store": {
+"tabState:stock": "intransit"
+}
+},
+{
+"name": "stock-setqty",
+"role": "stock",
+"store": {
+"tabState:stock": "setqty"
+}
+},
+{
+"name": "stock-history",
+"role": "stock",
+"store": {
+"tabState:stock": "history"
+}
+},
+{
+"name": "stock-adjust",
+"role": "stock",
+"store": {
+"tabState:stock": "adjust"
+}
+},
+{
+"name": "stock-count",
+"role": "stock",
+"store": {
+"tabState:stock": "count"
+}
+},
+{
+"name": "stock-recount",
+"role": "stock",
+"store": {
+"tabState:stock": "recount"
+}
+},
+{
+"name": "stock-excess",
+"role": "stock",
+"store": {
+"tabState:stock": "excess"
+}
+},
+{
+"name": "stock-duplicates",
+"role": "stock",
+"store": {
+"tabState:stock": "duplicates"
+}
+},
+{
+"name": "stock-displayrecs",
+"role": "stock",
+"store": {
+"tabState:stock": "displayrecs"
+}
+},
+{
+"name": "stock-transfer-from-central",
+"role": "stock",
+"store": {
+"tabState:stock": "transfer"
+},
+"click": [
+"Central"
+]
+},
+{
+"name": "assistant-as-assistant",
+"role": "assistant",
+"as": "assistant"
+},
+{
+"name": "assistant-clothing",
+"role": "assistant",
+"click": [
+"Clothing"
+]
+},
+{
+"name": "assistant-size-sheet",
+"role": "assistant",
+"click": [
+"Tap to add"
+]
 }
 ]
