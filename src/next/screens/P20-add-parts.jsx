@@ -1,0 +1,90 @@
+// Small pieces the three P20-add screens share (S145-REDESIGN). Drawing only:
+// every rule is in the lifted engines next to the old files.
+import React, { useEffect, useRef } from "react";
+import { formatStyleCodeForDisplay } from "../../utils/styleCode";
+import { Group, Icon, Row, Warn, cx } from "../kit";
+import { useNav, useScreen } from "../nav";
+import { SCREENS, openOldApp } from "../registry";
+import { ProductPic } from "./shared";
+
+/** A boxed message in the page. tone: "warn" (yellow first sentence), "bad" (red), "good" (green), else plain. */
+export function Note({ tone, children, role }) {
+  if (tone === "warn" && typeof children === "string") return <div className="nx-note nx-t-sub" role={role}><Warn text={children} /></div>;
+  return (
+    <div className={cx("nx-note nx-t-sub", tone === "bad" && "nx-red", tone === "good" && "nx-green")} role={role || (tone === "bad" ? "alert" : undefined)}>
+      {tone === "warn" && <Icon name="warning" size={16} className="nx-yellow" />}
+      <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{children}</span>
+    </div>
+  );
+}
+
+/** Words under a group's title, in the page's side margin. */
+export const Lead = ({ children, className }) => <p className={cx("nx-t-sub nx-l2", className)} style={{ margin: "0 var(--m-side) 14px", overflowWrap: "anywhere" }}>{children}</p>;
+
+/** The product to add stock to: its own page in the new app when that is built, else today's product page.
+ *  prefill: what was typed in the form, carried as today (AdminView's receivePrefill). */
+export function useOpenProduct() {
+  const nav = useNav();
+  return (app, productId, prefill) => {
+    if (!productId) return;
+    if (SCREENS["products.detail"] && app?.access?.canOpen("products.detail")) nav.replace("products.detail", { productId, prefill: prefill || null });
+    else openOldApp("products.list", `#product/${productId}`);
+  };
+}
+
+/** "Is it one of these?" — today's CandidateCards rows: photo, name, the code that matched, why it is here, and the action. */
+export function CandidateRows({ suggestions, onPick, cta = "Add Stock", limit = 6, photo = 64, disabled }) {
+  return (
+    <div className="nx-group"><div className="nx-group__b">
+      {suggestions.slice(0, limit).map((s) => (
+        <div key={s.product.id} className="nx-item" style={{ "--nx-ph": `${photo}px` }} data-candidate={s.product.id}>
+          <button type="button" className="nx-item__tap" disabled={disabled} aria-label={`${cta}: ${s.product.name || "Unnamed product"}`} onClick={() => onPick(s.product)} />
+          <ProductPic product={s.product} size={photo} />
+          <span className="nx-row__t">
+            <span className="nx-clip2">{s.product.name || "Unnamed product"}</span>
+            {s.code && <span className="nx-t-fn nx-l2 nx-num">{formatStyleCodeForDisplay(s.code)}{s.field === "pending" ? " (pending)" : ""}</span>}
+            {!!s.reasons?.length && <span className="nx-t-fn nx-l2 nx-clip2">{s.reasons.join(" · ")}</span>}
+          </span>
+          <span className="nx-cap nx-cap--tint" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", flex: "none", pointerEvents: "none" }}>{cta}</span>
+        </div>
+      ))}
+    </div></div>
+  );
+}
+
+/** After a save with stock: the engine asks for Initial Distribution (distribProduct), when the old
+ *  AdminView opened its card. Open it once. how: "push" over this screen, or "replace" this screen. */
+export function useDistributeWhenAsked(H, how = "push") {
+  const nav = useNav(), scr = useScreen(); const asked = useRef(null);
+  const p = H?.distribProduct || null;
+  useEffect(() => {
+    if (!p) { asked.current = null; return; }
+    if (!scr.top || asked.current === p) return;
+    asked.current = p; nav[how]("products.distribute");
+  }, [p, scr.top, nav, how]);
+}
+
+/** Writing buttons stay off on the preview until their same-writes test and review have passed (Junid, 22:55).
+ *  TESTED: flip to true when both have passed. The made-up database of the test builds (signal-studio, window.__qa)
+ *  switches them on, so the same-writes test itself can press them; the live database never has it. */
+const TESTED = false;
+export const WRITES_TESTED = TESTED || (typeof window !== "undefined" && !!window.__qa);
+export const NotTested = () => (WRITES_TESTED ? null : <p className="nx-t-fn nx-amber" role="note" style={{ margin: 0, textAlign: "center" }}>Not tested yet</p>);
+
+/** The print step the old screen opened after stock was received (BarcodePrint, P18's): a way on to it, or not now. */
+export function PrintStep({ H, app }) {
+  const nav = useNav(); const lr = H?.printOpen ? H.lastReceived : null;
+  if (!lr) return null;
+  const print = () => {
+    const { items, productId } = lr; H.setPrintOpen(false);
+    if (SCREENS["stock.barcodes"] && app?.access?.canOpen("stock.barcodes")) nav.push("stock.barcodes", { productId, items });
+    else openOldApp("stock.barcodes");
+  };
+  return (
+    <Group header="Print Labels" footer="The stock arrived. Print a label for each unit before it goes on the shelf.">
+      <Row title={<span className="nx-clip">{lr.productName || "New product"}</span>} sub={lr.items.map((r) => `${r.size}×${r.added}`).join(", ")} />
+      <Row button icon="printer" title="Print Labels" data-act="print" onClick={print} />
+      <Row button title="Not Now" data-act="print-later" onClick={() => H.setPrintOpen(false)} />
+    </Group>
+  );
+}
