@@ -72,13 +72,15 @@ async function main() {
   for (const k of wanted) {
     const p = (await db.ref(`products/${k}`).once("value")).val(); if (!p) continue;
     const f = firstLook(k, p, state.seen[k], now); if (f.do === "skip") { done(k, p.name ?? null); continue; } if (f.do !== "ask") continue;
+    // Renamed or undone before (both are logged): a person's choice stands, and an undo is never redone.
+    if (f.plan && (await db.ref(`product_name_log/${k}`).limitToFirst(1).once("value")).exists()) { done(k, p.name); continue; }
     // Not possible yet (website title, paid photo read): it waits without using a turn at the model.
     const stop = f.plan ? await guard(db, k, p) : null; if (stop) { state.waiting[k] = { name: p.name, to: f.plan.to, why: stop }; waiting++; continue; }
     ask.push({ k, p, plan: f.plan });
   }
   const good = []; let asked = 0, failed = 0, answered = 0; const unread = [];
   for (const x of ask) {
-    if (asked >= MAX_MODEL || failed >= 3) break;
+    if (asked >= MAX_MODEL || failed >= 3 || Date.now() - now > 6 * 60e3) break; // well inside the 10-minute limit of a run
     const r = await room(); if (!r.ok) { log(`model not asked: ${r.why}`); break; }
     let a; asked++;
     try { a = await readBrand(x.p.name); } catch (e) {

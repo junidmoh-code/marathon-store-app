@@ -8,7 +8,8 @@ import { holdsFor } from "./holds.mjs";
 import { join } from "node:path";
 const args = process.argv.slice(2); const commit = args.includes("--commit");
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const only = opt("--only")?.split(","); const limit = Number(opt("--limit")) || Infinity;
+const only = opt("--only")?.split(","); const limit = args.includes("--limit") ? Number(opt("--limit") ?? NaN) : Infinity;
+if (!(limit > 0)) { console.error("--limit needs a number above 0"); process.exit(2); }
 const WHO = { by: "S143-BRANDNAMES (Junid's instruction 23 Dec 2026: brand names)", uid: "s143-brandnames-admin" };
 const db = openDb();
 
@@ -32,10 +33,10 @@ if (opt("--undo")) {
   for (const r of rows) {
     if (only ? !only.includes(r.k) : applied.has(r.k)) continue; if (n >= limit) break; n++;
     const x = held.has(r.k) ? { ok: false, why: held.get(r.k) } : commit ? await renameOne(db, r, { ...WHO, store }) : { ok: true, dry: true };
-    if (commit) { res[r.k] = x; saveJson(join(dir, "results.json"), res); }
+    if (commit && (x.ok || !res[r.k]?.ok)) { res[r.k] = x; saveJson(join(dir, "results.json"), res); }
     if (!x.ok || x.readBack === false) console.log(r.k, JSON.stringify(r.from), JSON.stringify(x));
-    if (x.readBack === false && ++bad >= 1) { console.error("STOPPED: a read-back differs"); break; }
+    if (x.readBack === false && ++bad >= 1) { console.error("STOPPED: a read-back differs"); process.exitCode = 1; break; }
   }
   const v = Object.values(res); console.log({ thisRun: n, commit, appliedInAll: v.filter((x) => x.ok).length, readBackOk: v.filter((x) => x.readBack).length, refused: v.filter((x) => !x.ok).length });
 }
-process.exit(0);
+process.exit(process.exitCode ?? 0);

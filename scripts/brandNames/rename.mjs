@@ -74,7 +74,7 @@ export async function renameOne(db, row, { by, uid, store, now = Date.now, newId
     await db.ref().update(upd);
   } catch (e) {
     await db.ref(`products/${row.k}/name`).transaction((c) => (c === null ? null : c === row.to ? row.from : undefined));
-    return { ok: false, why: `write failed, old name put back: ${e.message}` };
+    return { ok: false, wait: true, why: `write failed, old name put back: ${e.message}` };
   }
   const after = (await ref.once("value")).val();
   const moved = changedFrozen(p, after);
@@ -88,9 +88,12 @@ export async function undoOne(db, row, before, { by, uid, now = Date.now, newId 
   const txn = await db.ref(`products/${row.k}/name`).transaction((c) => { if (c === null) return null; if (c !== row.to) { clash = true; return undefined; } clash = false; return before.name; });
   if (!txn.committed || clash || txn.snapshot.val() !== before.name) return { ok: false, why: "renamed again since; left alone" };
   const at = now();
-  await db.ref().update({
+  try { await db.ref().update({
     [`products/${row.k}/name`]: before.name, [`products/${row.k}/nameChangedAt`]: before.nameChangedAt, [`products/${row.k}/previousNames`]: before.previousNames,
     [`product_name_log/${row.k}/${at}_${newId().slice(0, 8)}`]: { from: row.to, to: before.name, atMs: at, personName: by, deviceId: null, deviceVerified: false, uid, manager: true },
-  });
+  }); } catch (e) { // the name goes back to what it was, so the undo can simply be run again
+    await db.ref(`products/${row.k}/name`).transaction((c) => (c === null ? null : c === before.name ? row.to : undefined));
+    return { ok: false, why: `undo not written, run it again: ${e.message}` };
+  }
   return { ok: true };
 }

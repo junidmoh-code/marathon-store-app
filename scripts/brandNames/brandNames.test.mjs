@@ -21,6 +21,11 @@ describe("proposeName", () => {
     ["Purple- bland jean", "Purple Brand jean"],
     ["Kids lacoster slide", "Kids Lacoste slide"],
     ["Loro pain at shirt  LP 7435#", "Loro Piana t shirt LP 7435#"],
+    ["Sneaker Nike Air Max 97 white", "Nike Sneaker Air Max 97 white"],
+    ["White Nike Air Force 1", "Nike White Air Force 1"],
+    ["Cream Nike SB Dunk low", "Nike Cream SB Dunk low"],
+    ["SB Nike Dunk Low cream", "Nike SB Dunk Low cream"],
+    ["Sport Nike Air tracksuit black", "Nike Air sport tracksuit black"],
   ])("%s → %s", (a, b) => { expect(to(a)).toBe(b); expect(to(b)).toBe(null); });
   it.each(["Nike Air Max 97 white", "Kids Nike Air Force white", "Air Force Nike Louis Vuitton black", "On Cloudventure 2 Loewe Green", "Rendttk pants off white 9707#",
     "Michael Jordan Chicago Bulls vest", "Supreme x Nike Air Force", "Yomo stylish golf shirt", "Jean pants 5230", "", null, "Bad Bunny x Adidas Campus", "Lacoste Audysol white"])("leaves %s alone", (n) => expect(to(n)).toBe(null));
@@ -29,6 +34,7 @@ describe("holdsFor", () => {
   const P = { a: { name: "Guccl bag" }, b: { name: "Guccie bag" }, c: { name: "Lacoster white" }, d: { name: " lacoste  WHITE " }, e: { name: "Jean amiri N03" } };
   const rows = [["a", "Guccl bag", "Gucci bag"], ["b", "Guccie bag", "Gucci bag"], ["c", "Lacoster white", "Lacoste white"], ["e", "Jean amiri N03", "Amiri jean N03"]].map(([k, from, t]) => ({ k, from, to: t }));
   it("two proposals that end up equal, and a name another product has, are both held", () => { const h = holdsFor(rows, P); expect([...h.keys()].sort()).toEqual(["a", "b", "c"]); });
+  it("a misspelt brand with a digit is not a lost code", () => expect(holdsFor([{ k: "z", from: "Dsqured2 jean 8811", to: "Dsquared2 jean 8811" }], { z: { name: "Dsqured2 jean 8811" } }).size).toBe(0));
   it("a lost code is held", () => expect(holdsFor([{ k: "e", from: "Jean amiri N03", to: "Amiri jean" }], P).get("e")).toMatch(/code/));
 });
 describe("new products", () => {
@@ -96,6 +102,11 @@ describe("renameOne / undoOne", () => {
     renameOne(db, row, { ...W, store }); await new Promise((f) => setTimeout(f, 20)); expect(r.products.p1.name).toBe("Lacoste golf");
     const before = JSON.parse(readFileSync(join(dir, "before-state.json"))).p1; expect(JSON.parse(readFileSync(join(dir, "applied.json")))[0].to).toBe("Lacoste golf");
     expect((await undoOne(db, row, before, W)).ok).toBe(true); expect(r.products.p1.name).toBe("Golf lacoster");
+  });
+  it("an undo that could not be written can be run again", async () => {
+    const r = root(), before = { name: "Golf lacoster", nameChangedAt: null, previousNames: null }; r.products.p1.name = "Lacoste golf"; r.products.p1.previousNames = ["Golf lacoster"];
+    expect((await undoOne(fakeDb(r, { failUpdate: true }), row, before, W)).ok).toBe(false); expect(r.products.p1.name).toBe("Lacoste golf");
+    expect((await undoOne(fakeDb(r), row, before, W)).ok).toBe(true); expect(r.products.p1.previousNames).toBeUndefined();
   });
   it("undo leaves a product a person renamed since", async () => { const r = root(); r.products.p1.name = "By hand"; expect((await undoOne(fakeDb(r), row, { name: "Golf lacoster", nameChangedAt: null, previousNames: null }, W)).ok).toBe(false); expect(r.products.p1.name).toBe("By hand"); });
 });
