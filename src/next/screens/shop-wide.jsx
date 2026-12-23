@@ -7,9 +7,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { productPhotos } from "../../engine/core";
-import { HiResPhoto } from "../../components/assistant/HiResPhoto.jsx";
-import { StudioPhoto, withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
-import { groupOrderLines, quickAddSizeState, sizesOf } from "../../components/assistant/assistantOrderModel";
+import { TilePhoto } from "../../components/assistant/SneakerWall.jsx";
+import { withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
+import { groupOrderLines, orderLinesTotal, quickAddSizeState, sizesOf } from "../../components/assistant/assistantOrderModel";
 import { ProductActionSheet, useCanRetireProducts } from "../../components/stock/ProductActions.jsx";
 import { labelFor } from "../../components/stock/locations";
 import { isDeactivated } from "../../utils/deactivation";
@@ -54,6 +54,17 @@ export function tapToAdd(S, p, size, st) {
   const added = S.quickAdd(p, size, 1);
   if (!added && S.mode === "clothing") showToast({ icon: "info", text: `The order already has every size ${formatSize(size, p)} that ${S.clothingHubLabelOf(p.id)} holds.` });
   return added;
+}
+/** Add in the product's own window, as today's window does it (App.jsx doAdd): clothing adds what the hub still has and stays open to say
+ *  so when that is less than asked; a size that ran out meanwhile does not close the window as if it was added. The line takes the
+ *  product as the catalogue has it now, with today's price. */
+export function addFromWindow(S, products) {
+  const p = S.selected, size = S.pendingSize, clothing = S.mode === "clothing"; if (!p || S.submitting) return;
+  if (!clothing && S.pendingDisplayPartner) { S.addDisplayPartner(p, size || null); S.resetSheet(); return; }
+  if (!size) return;
+  const added = S.quickAdd(products.find((x) => x && x.id === p.id) || p, size, S.pendingQty);
+  if (clothing && added < S.pendingQty) { S.setNaNote({ size, left: 0 }); return; }
+  if (added) S.resetSheet();
 }
 /** product|size → pairs in the order. */
 export function inOrder(cart) { const m = new Map(); for (const g of groupOrderLines(cart)) if (!g.dp && !g.pull) { const k = `${g.product?.id}|${g.size}`; m.set(k, (m.get(k) || 0) + g.qty); } return m; }
@@ -111,7 +122,7 @@ function WideRow({ p, S, gate, cart, onAdmin }) {
 export const PhotoWall = ({ S, list }) => (
   <div className="nx-wall" onClickCapture={useAfterWindow()}>{list.map((p) => (
     <button type="button" key={p.id} className="nx-wall__b" data-product={p.id} aria-label={p.name} onClick={() => { S.resetSheet(); S.setSelected(p); }}>
-      <StudioPhoto product={p} alt="" fallback={<HiResPhoto key={p.photoUrl || ""} p={p} fallback={<span className="nx-t-fn nx-l2">{p.name}</span>} />} />
+      <TilePhoto key={p.photoUrl || ""} p={p} />
     </button>))}</div>
 );
 
@@ -131,7 +142,7 @@ export function OrderSide({ S }) {
   const more = (g) => { if (g.dp) S.addDisplayPartner(g.product, g.size); else if (!S.quickAdd(g.product, g.size, 1) && g.product?.productType === "clothing") showToast({ icon: "info", text: `${S.clothingHubLabelOf(g.product.id)} has no more of this size.` }); };
   return (
     <aside className="nx-oside" aria-label="Order" data-testid="order-side">
-      <div className="nx-oside__h"><span className="nx-t-t3">Order</span><span className="nx-l2 nx-num" data-testid="order-count">{units}</span></div>
+      <div className="nx-oside__h"><span className="nx-t-t3">Order</span><span className="nx-l2 nx-num" data-testid="order-count">{units}</span>{onWall(S) && <span className="nx-num nx-l2" data-testid="order-total" style={{ marginLeft: "auto" }}>{money(orderLinesTotal(lines))}</span>}</div>
       <div className="nx-oside__b">
         {!lines.length && <div className="nx-oside__e"><Icon name="bag" size={40} /><span className="nx-t-h">Order Is Empty</span><span className="nx-t-fn nx-l2">{onWall(S) ? "Tap a photo to pick a size." : "Tap a size to add it."}</span></div>}
         {lines.map((g) => {
@@ -151,7 +162,7 @@ export function OrderSide({ S }) {
         })}
       </div>
       <div className="nx-oside__f">
-        {/* An ordering system, not a till: no total in money, as today. */}
+        {/* An ordering system, not a till: no total in money, as today. Only today's photo wall shows one (on its order button), so it stands at the top there. */}
         <div className="nx-t-fn nx-l2 nx-num" style={{ display: "flex", justifyContent: "space-between" }}><span>{plural(units, "item")}</span><span>{plural(kinds, "line")}</span></div>
         <Button data-testid="wide-checkout" disabled={!units || S.submitting} onClick={S.openCheckout}>{S.submitting ? "Placing orders…" : "Place Order"}</Button>
       </div>

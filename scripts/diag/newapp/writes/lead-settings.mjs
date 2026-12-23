@@ -57,6 +57,7 @@ const plusToTheEnd = async (p, A, card, count) => {
 };
 const both = (f) => ({ old: (p) => f(p, O), new: (p) => f(p, N) });
 const finish = async (p, A) => { await A.checkout(p); await A.customer(p); await A.place(p); await p.sees(`placed for ${name}`); };
+export { SHOE, SHOE2, TEE, wide, name, phone, O, N, both, finish };   // lead-wide.mjs uses them too
 
 export const jobs = [
   { ...wide, name: "wide: one tap on a size, then order", ...both(async (p, A) => { await A.add(p, SHOE, "8"); await finish(p, A); }) },

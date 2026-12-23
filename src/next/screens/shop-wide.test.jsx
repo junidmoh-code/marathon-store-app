@@ -10,14 +10,15 @@ vi.mock("../overlays", async (real) => ({ ...(await real()), useOverlayCount: ()
 vi.mock("../../engine/core", () => ({ productPhotos: (p) => p.photos || [], isStudioTile: () => false, STUDIO_GROUND: {} }));
 vi.mock("../../components/stock/ProductActions.jsx", () => ({ useCanRetireProducts: () => h.retire, ProductActionSheet: () => null }));
 vi.mock("../../components/stock/locations", () => ({ labelFor: (x) => x }));
-vi.mock("../../components/assistant/HiResPhoto.jsx", () => ({ HiResPhoto: () => null }));
+vi.mock("../../components/assistant/SneakerWall.jsx", () => ({ TilePhoto: () => null }));
 vi.mock("../../components/assistant/StudioPhoto.jsx", () => ({ StudioPhoto: () => null, withStudioFirst: (_, l) => l }));
 vi.mock("./shared", () => ({ ProductPic: () => null }));
 vi.mock("../kit", async (real) => ({ ...(await real()), showToast: (t) => h.toast(t), Cover: ({ open, title, children }) => (open ? <section title={title}>{children}</section> : null) }));
 
 import { groupOrderLines, quickAddSizeState } from "../../components/assistant/assistantOrderModel";
 import { Photos, turnTo } from "./lead-settings-photos";
-import { OrderSide, REST, SETTLE, ShopChoice, WideList, altPlace, inOrder, isWide, keepLines, onWall, sizeGate, tapToAdd } from "./shop-wide";
+import { OrderSide, REST, SETTLE, ShopChoice, WideList, addFromWindow, altPlace, inOrder, isWide, keepLines, onWall, sizeGate, tapToAdd } from "./shop-wide";
+import { arrange, brandsOf, useWideList } from "./shop-wide-list";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const shoe = { id: "p1", name: "Test Shoe", sizes: ["6", "7", "8"], retailPrice: 100 };
@@ -69,7 +70,7 @@ describe("the list", () => {
     vi.advanceTimersByTime(SETTLE); e = ev(); box().props.onClickCapture(e); expect(e.stopPropagation).not.toHaveBeenCalled();
   });
   it("on a computer Checkout stays while an order is being placed, and it asks the engine, not the switch", () => {
-    expect(fs.readFileSync("src/next/screens/shop.jsx", "utf8")).toContain("onClose={() => { if (!(S.isDesktop && S.submitting)) S.closeCheckout(); }}");
+    expect(fs.readFileSync("src/next/screens/shop.jsx", "utf8")).toContain("onClose={() => { if (S.isDesktop && S.submitting) return; if (isWide(S)) S.setCheckoutOpen(false); else S.closeCheckout(); }}");
   });
   it("nothing can be added or taken away while an order is being placed", () => {
     const S = shop({ submitting: true, cart: [line(shoe, "8")] }); expect(tapToAdd(S, shoe, "8", quickAddSizeState(shoe, "8", sizeGate(S)))).toBe(0); expect(S.quickAdd).not.toHaveBeenCalled();
@@ -81,6 +82,43 @@ describe("the list", () => {
   });
   it("each place keeps its own name in the log of alternatives", () => {
     expect(altPlace(shop())[0]).toBe("quickview"); expect(altPlace(shop({ wallPreview: true }))).toEqual(["wall", 18]); expect(altPlace(shop({ isDesktop: false, wallPreview: true }))[0]).toBe("sheet"); expect(onWall(shop({ wallPreview: true, mode: "clothing" }))).toBe(false);
+  });
+});
+
+describe("Add in the product's own window", () => {
+  const win = (over) => shop({ selected: tee, pendingSize: "L", pendingQty: 3, mode: "clothing", ...over });
+  it("takes the product as the catalogue has it now, and closes", () => { const now = { ...tee, retailPrice: 80 }, S = win({ quickAdd: vi.fn(() => 3) }); addFromWindow(S, [now]); expect(S.quickAdd).toHaveBeenCalledWith(now, "L", 3); expect(S.resetSheet).toHaveBeenCalledTimes(1); });
+  it("clothing with fewer left than asked stays open and says so", () => { const S = win({ quickAdd: vi.fn(() => 2) }); addFromWindow(S, []); expect(S.resetSheet).not.toHaveBeenCalled(); expect(S.setNaNote).toHaveBeenCalledWith({ size: "L", left: 0 }); });
+  it("a shoe that ran out meanwhile does not close it; a display partner needs no size; nothing while placing", () => {
+    const gone = win({ mode: "sneaker", selected: shoe, pendingSize: "8", quickAdd: vi.fn(() => 0) }); addFromWindow(gone, []); expect(gone.resetSheet).not.toHaveBeenCalled(); expect(gone.setNaNote).not.toHaveBeenCalled();
+    const dp = win({ mode: "sneaker", selected: shoe, pendingSize: "", pendingDisplayPartner: true }); addFromWindow(dp, []); expect(dp.addDisplayPartner).toHaveBeenCalledWith(shoe, null); expect(dp.quickAdd).not.toHaveBeenCalled(); expect(dp.resetSheet).toHaveBeenCalled();
+    const busy = win({ submitting: true }); addFromWindow(busy, []); expect(busy.quickAdd).not.toHaveBeenCalled();
+  });
+});
+
+describe("brand and sort", () => {
+  const P = (id, name, brand, retailPrice, over) => ({ id, name, brand, retailPrice, ...over });
+  const list = [P("a", "Cee", "Velo", 300), P("b", "Bee", "Kairo", 100), P("c", "Dee", "Velo", null), P("d", "Aye", null, 200), P("e", "Eee", null, 50, { brandFlag: "unrecognised" }), P("f", "Eff", "Atelier", 60)];
+  const ids = (l) => l.map((p) => p.id).join(""), go = (over) => ids(arrange(list, { brand: "All", sort: "feat", out: new Set(), priceOrder: false, ...over }));
+  it("brands: most first, then by name, and the ones without a brand at the end", () => { expect(brandsOf(list)).toEqual([["All", 6], ["Velo", 2], ["Atelier", 1], ["Kairo", 1], ["Needs brand", 1], ["Other", 1]]); });
+  it("filters, sorts, and puts what has no stock last", () => {
+    expect([go({ brand: "Velo" }), go({ brand: "Other" }), go({ brand: "Needs brand" })]).toEqual(["ac", "d", "e"]);
+    expect([go({ sort: "ph" }), go({ sort: "pl" }), go({ sort: "az" })]).toEqual(["adbfec", "cefbda", "dbacef"]);
+    const out = new Set(["a"]); expect([go({ sort: "ph", out }), go({ out }), go({ out, priceOrder: true })]).toEqual(["dbfeca", "bcdefa", "abcdef"]);
+  });
+  it("back to all brands when the kind changes; not on the wall, not on a phone", () => {
+    let w; const T = ({ S }) => { w = useWideList(S, list, true); return null; }, S = (over) => shop({ browse: list, ...over });
+    draw(<T S={S()} />); act(() => { w.setBrand("Velo"); w.setSort("ph"); }); expect(ids(w.list)).toBe("ac"); act(() => r.update(<T S={S({ mode: "clothing" })} />)); expect([w.brand, w.sort]).toEqual(["All", "ph"]);
+    act(() => r.update(<T S={S({ wallPreview: true })} />)); expect([w.on, w.sort, ids(w.list)]).toEqual([false, "feat", "abcdef"]); act(() => r.update(<T S={S({ isDesktop: false })} />)); expect(w.on).toBe(false);
+  });
+  it("what runs out while the list is open does not move it", () => {
+    let w; const T = ({ S }) => { w = useWideList(S, list, true); return null; }, one = { browse: list, splitShown: { lastPairIds: new Set() } };
+    draw(<T S={shop(one)} />); act(() => w.setSort("ph")); act(() => r.update(<T S={shop({ ...one, unavailableIds: new Set(["a"]) })} />)); expect(ids(w.list)).toBe("adbfec");
+  });
+  it("today's screen still has the rules this was written from", () => {
+    const app = fs.readFileSync("src/App.jsx", "utf8");
+    for (const l of ['if (!p.brand && p.brandFlag === "unrecognised") { needs++; return; }', "const ranked = [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));", '(brand === "Needs brand" ? !p.brand && p.brandFlag === "unrecognised"', "(retailPriceOf(b) || 0) - (retailPriceOf(a) || 0)", "(retailPriceOf(a) || 0) - (retailPriceOf(b) || 0)", 'else if (sort === "az") list = [...list].sort((a, b) => a.name.localeCompare(b.name));',
+      'return splitUi?.priceOrder && sort === "feat" ? list : unavailableLast(list, unavailableIds);', 'useEffect(() => { setBrand("All"); if (wallPreview && mode === "sneaker") setSort("feat"); }, [mode, wallPreview]);', "onClick={() => !submitting && setCoOpen(false)}"]) expect(app).toContain(l);
   });
 });
 

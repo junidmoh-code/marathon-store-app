@@ -27,10 +27,12 @@ import { formatSize } from "../../utils/sizeLabel";
 import { useRoot, useShop } from "../engine";
 import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Stepper, Switch, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { canTogglePreview, setWallPreview } from "../../components/assistant/orderViewPreview";
-import { openOldApp } from "../registry";
+import { canTogglePreview, isWallPreviewFromUrl, setWallPreview } from "../../components/assistant/orderViewPreview";
+import { useWallManifest, wallPhotoList } from "../../components/assistant/wallTiles.js";
+import { alternativeSelection } from "../../components/stock/alternativesCore";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
-import { OrderSide, PhotoWall, ShopChoice, WideList, altPlace, isWide, onWall, useWideKeys } from "./shop-wide";
+import { OrderSide, PhotoWall, ShopChoice, WideList, addFromWindow, altPlace, isWide, onWall, useWideKeys } from "./shop-wide";
+import { BrandAndSort, useWideList } from "./shop-wide-list";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
 import { mayPair } from "../till";
 import { writeSwitch } from "../writes";
@@ -58,12 +60,15 @@ function Browse({ S }) {
   usePrefetchSlipTerminals(scr.active && !!app?.access.canOpen("shop.cardslip") && hasSlipScope(app.permRecord), app?.authUser?.uid);
   const [shops, setShops] = useState(false);
   const shopName = labelFor(S.effectiveShop, S.shopRegistry);
-  const answered = useOrderAnswered(S), list = useHeldOrder(S, answered, scr.active);
-  const [n, end] = useGrow(list.length, `${S.mode}|${S.deferredSearch}`);
+  const answered = useOrderAnswered(S), w = useWideList(S, useHeldOrder(S, answered, scr.active), answered), list = w.list;
+  const [n, end] = useGrow(list.length, `${S.mode}|${S.deferredSearch}|${w.brand}|${w.sort}`);
   const top = useRef(null);
-  useEffect(() => { top.current?.closest(".nx-scroll")?.scrollTo(0, 0); }, [S.deferredSearch, S.mode, S.lastOrders]);
+  useEffect(() => { top.current?.closest(".nx-scroll")?.scrollTo(0, 0); }, [S.deferredSearch, S.mode, S.lastOrders, w.brand, w.sort]);
   const open = S.split?.open, splitOn = open || isSplitActive(S.split);
-  const wide = isWide(S), searchBox = useRef(null); useWideKeys(wide && scr.active, searchBox);
+  const wide = isWide(S), wall = onWall(S), searchBox = useRef(null); useWideKeys(wide && scr.active, searchBox);
+  // The photo wall has no brand, size and price search: one left open on the list is not carried onto it unseen, as today.
+  useEffect(() => { if (wall && splitOn) S.setSplit(emptySplit()); }, [wall, splitOn]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const kinds = <Segmented label="What to show" value={S.mode} onChange={(v) => { S.setMode(v); S.resetSheet(); }} options={[["sneaker", "Sneakers"], ["clothing", "Clothing"]]} />;
   return (
     <>
       <Page title="Order" stick={1} side={wide && <OrderSide S={S} />}
@@ -75,20 +80,20 @@ function Browse({ S }) {
             { text: "Sale Re-tag List", icon: "tag", onClick: () => nav.push("shop.retag") },
             app?.access.canOpen("shop.checks") && { text: "Display Checks", icon: "check", onClick: () => nav.push("shop.checks") },
             app?.access.canOpen("shop.cardslip") && { text: "Card Slip", icon: "card", onClick: () => nav.push("shop.cardslip") },
-            // The brand list and the sort order still live inside today's wide screen. Leaving empties the cart, so not with one.
-            wide && { text: "Brand and Sort in the Current App", icon: "open", disabled: S.cart.length > 0, onClick: () => openOldApp("shop.browse") },
-            wide && canTogglePreview(S.assistantUser?.email) && { text: S.wallPreview ? "Back to the List" : "Photo Wall", icon: "grid", disabled: S.cart.length > 0, onClick: () => setWallPreview(!S.wallPreview) },
+            // It loads the page again, and the cart is only in this one: so not while there is something in it.
+            wide && (canTogglePreview(S.assistantUser?.email) || (S.wallPreview && isWallPreviewFromUrl())) && { text: S.wallPreview ? "Back to the List" : "Photo Wall", icon: "grid", disabled: S.cart.length > 0, onClick: () => setWallPreview(!S.wallPreview) },
             { text: "Shop Settings", icon: "gear", gap: true, onClick: () => nav.push("shop.settings") },
           ]} />
           <Avatar />
         </>}
         under={<>
-          {wide && <ShopChoice S={S} />}
-          <Search inputRef={searchBox} value={S.search} onChange={S.setSearch} placeholder={S.wantsClothing ? "Search clothing" : "Search sneakers"}>
-            <IconButton icon="sliders" size={20} label={open ? "Hide the brand, size and price search" : "Show the brand, size and price search"} aria-pressed={open} data-on={splitOn ? "" : undefined} data-testid="filter-button" onClick={() => S.setSplit(open ? emptySplit() : { ...emptySplit(), open: true })} />
-          </Search>
-          <Segmented label="What to show" value={S.mode} onChange={(v) => { S.setMode(v); S.resetSheet(); }} options={[["sneaker", "Sneakers"], ["clothing", "Clothing"]]} />
-          {open && <div className="nx-search" data-testid="split-bar" style={{ gap: 8 }}>
+          {/* On a computer the search stands last, so the Tab key goes from it to brand, sort and the first product. */}
+          {wide && <><ShopChoice S={S} />{kinds}</>}
+          <div className={wide ? "nx-wtools" : undefined}><Search inputRef={searchBox} value={S.search} onChange={S.setSearch} placeholder={S.wantsClothing ? "Search clothing" : "Search sneakers"}>
+            {!wall && <IconButton icon="sliders" size={20} label={open ? "Hide the brand, size and price search" : "Show the brand, size and price search"} aria-pressed={open} data-on={splitOn ? "" : undefined} data-testid="filter-button" onClick={() => S.setSplit(open ? emptySplit() : { ...emptySplit(), open: true })} />}
+          </Search>{w.on && <BrandAndSort w={w} />}</div>
+          {!wide && kinds}
+          {open && !wall && <div className="nx-search" data-testid="split-bar" style={{ gap: 8 }}>
             <label className="nx-search__f" style={{ flex: 1.5 }}><input data-testid="split-left" aria-label="Brand and size" placeholder="Brand, size" autoComplete="off" autoCorrect="off" value={S.split.left} onChange={(e) => S.setSplit({ ...S.split, left: e.target.value })} /></label>
             <label className="nx-search__f"><span className="nx-l3">R</span><input data-testid="split-right" aria-label="Price" placeholder="Price" inputMode="decimal" pattern="[0-9]*" autoComplete="off" value={S.split.right} onChange={(e) => S.setSplit({ ...S.split, right: e.target.value })} /></label>
           </div>}
@@ -98,12 +103,13 @@ function Browse({ S }) {
         {S.cartClearedNote && <Note icon="info" onClose={() => S.setCartClearedNote(null)}>Shop changed to {labelFor(S.cartClearedNote.to, S.shopRegistry)}. The {plural(S.cartClearedNote.n, "item")} in the cart for {labelFor(S.cartClearedNote.from, S.shopRegistry)} were removed. Add them again if they are for {labelFor(S.cartClearedNote.to, S.shopRegistry)}.</Note>}
         <Placed S={S} />
         {/* its height is there before the number is, so the list never steps down */}
-        {!!list.length && <div className={cx("nx-t-fn", S.displaySoldToday >= DISPLAY_SELL_TARGET ? "nx-green" : "nx-l2")} style={{ minHeight: 24, padding: "0 var(--m-side) 6px" }}>{Number.isFinite(S.displaySoldToday) && <span data-testid="display-sell-counter">Display pairs today {S.displaySoldToday} of {DISPLAY_SELL_TARGET}</span>}</div>}
+        {!!list.length && <div className={cx("nx-t-fn", S.displaySoldToday >= DISPLAY_SELL_TARGET ? "nx-green" : "nx-l2")} style={{ minHeight: 24, padding: "0 var(--m-side) 6px" }}>{Number.isFinite(S.displaySoldToday) && <span data-testid="display-sell-counter">Display pairs today {S.displaySoldToday} of {DISPLAY_SELL_TARGET}</span>}{wide && <span className="nx-l2 nx-num" data-testid="product-count" style={{ float: "right" }}>{plural(list.length, "product")}{n < list.length ? `, showing ${n}` : ""}</span>}</div>}
         {S.filtered.length === 0
           ? (S.products?.length === 0 || app?.products?.length === 0 || S.splitShown.loading ? <><SkeletonRows n={8} photo={76} /><p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}><EmptyNote S={S} app={app} /></p></>
             : <State icon="search" title={<EmptyNote S={S} app={app} />} action={S.search || splitOn ? { text: "Clear Search", onClick: () => { S.setSearch(""); S.setSplit(emptySplit()); } } : null} />)
           : !answered ? <SkeletonRows n={8} photo={76} />
-          : onWall(S) ? <><PhotoWall S={S} list={list.slice(0, n)} />{end}</>
+          : !list.length ? <State icon="search" title="No products match." action={{ text: "Show All Brands", onClick: () => w.setBrand("All") }} />
+          : wall ? <><PhotoWall S={S} list={list.slice(0, n)} />{end}</>
           : wide ? <><WideList S={S} list={list.slice(0, n)} products={app?.products || []} />{end}</>
           : <div role="list">{list.slice(0, n).map((p) => <ProductRow key={p.id} p={p} S={S} />)}{end}</div>}
       </Page>
@@ -187,11 +193,16 @@ export function sizeState(S, p, s) {
 
 function SizeSheet({ S, products }) {
   const p = S.selected; const canRetire = useCanRetireProducts(); const [admin, setAdmin] = useState(null);
+  // The photo wall: its own photos, and the way back to the shoe an alternative was picked from.
+  const wall = onWall(S), tiles = useWallManifest(wall), [from, setFrom] = useState(null); useEffect(() => { if (!p) setFrom(null); }, [p]);
+  const photos = p ? (wall ? wallPhotoList(p, productPhotos(p), tiles) : withStudioFirst(p, productPhotos(p))) : [];
+  const goBack = () => { S.resetSheet(); S.setSelected(from.p); S.setNaNote({ size: from.size, left: 0, snk: true }); setFrom(null); };
   return (
     <>
-      <Sheet open={!!p} onClose={S.resetSheet} scrimCloses={false} detent="content" label={p?.name} title=" " footer={p && <SizeFooter S={S} p={p} />}
-        lead={p && <><button type="button" className="nx-ph" style={{ width: 64, height: 64, padding: 0, border: 0 }} aria-label="View full photo" disabled={!p.photoUrl} onClick={() => S.setFullPhoto(withStudioFirst(p, productPhotos(p)))}><ProductPic product={p} size={64} /></button>
+      <Sheet open={!!p} onClose={S.resetSheet} scrimCloses={false} detent="content" label={p?.name} title=" " footer={p && <SizeFooter S={S} p={p} products={products} onSwap={(size) => { if (wall) setFrom({ p, size }); }} />}
+        lead={p && <><button type="button" className="nx-ph" style={{ width: 64, height: 64, padding: 0, border: 0 }} aria-label="View full photo" disabled={!photos.length} onClick={() => S.setFullPhoto(photos)}><ProductPic product={p} size={64} /></button>
           <span style={{ flex: "1 1 60%", minWidth: 0, display: "grid", gap: 1 }}><span className="nx-t-h nx-clip2">{p.name}</span><span className="nx-t-sub nx-l2 nx-num">{[retailPriceOf(p) !== null ? money(retailPriceOf(p)) : "No price set", isDeactivated(p) ? "Deactivated" : p.category].filter(Boolean).join(" · ")}</span></span></>}>
+        {p && wall && from && <button type="button" className="nx-wback" data-testid="wall-back" onClick={goBack}><Icon name="back" size={18} /><span className="nx-clip">Back to {from.p.name}</span></button>}
         {p && <SizeBody S={S} p={p} admin={canRetire ? () => setAdmin(p) : null} />}
       </Sheet>
       {admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
@@ -228,7 +239,7 @@ function SizeBody({ S, p, admin }) {
 }
 
 /** Stands on the sheet's foot: it covers what is above it and moves nothing under the thumb. */
-function SizeNote({ S, p }) {
+function SizeNote({ S, p, onSwap }) {
   const note = S.naNote, clothing = isClothing(p), dead = S.deadForOrder(p);
   let text = null, extra = null;
   if (note && (clothing || dead || note.snk)) {
@@ -236,7 +247,7 @@ function SizeNote({ S, p }) {
       if (!S.pendingDisplayPartner && S.sneakerOut(p, note.size)) {
         text = sneakerBlockNoteText(note.size, S.sneakerOutWhy(p, note.size));
         const full = S.alternativesFor(p, note.size); const alt = full && (onWall(S) ? full : { ...full, rows: full.rows.slice(0, MAX_ALTERNATIVES_SHOWN) });
-        extra = <Alternatives key={`${p.id}|${note.size}`} S={S} p={p} size={note.size} alt={alt} />;
+        extra = <Alternatives key={`${p.id}|${note.size}`} S={S} p={p} size={note.size} alt={alt} onSwap={onSwap} />;
       }
     } else {
       const have = S.hubQty(p.id, note.size), rem = have - S.clothingInCart(p.id, note.size), at = S.clothingHubLabelOf(p.id), sz = formatSize(note.size, p);
@@ -250,7 +261,7 @@ function SizeNote({ S, p }) {
   return <div className="nx-outnote" style={{ minWidth: 0 }}><div className="nx-t-fn nx-yellow" role="status" style={{ display: "flex", gap: 6 }}><Icon name="warning" size={14} style={{ flex: "none", marginTop: 2 }} /><span data-testid="size-note">{text}</span></div>{extra}</div>;
 }
 
-function Alternatives({ S, p, size, alt }) {
+function Alternatives({ S, p, size, alt, onSwap }) {
   const [place, most] = altPlace(S), told = useRef(false), rows = alt?.rows && (most ? alt.rows.slice(0, most) : alt.rows);
   useEffect(() => { if (rows && !told.current) { told.current = true; S.logAlternativesShown(place, p, size, alt); } });
   if (!rows) return null;
@@ -259,19 +270,19 @@ function Alternatives({ S, p, size, alt }) {
     <>
       <div className="nx-t-fn nx-l2" style={{ padding: "8px 0 6px" }}>AVAILABLE NOW INSTEAD</div>
       <div style={{ display: "flex", gap: 8, overflowX: "auto", margin: "0 -20px", padding: "0 20px 2px", scrollbarWidth: "none" }}>
-        {rows.map((r) => <button type="button" key={r.product.id} className="nx-alt" onClick={() => { S.logAlternativePicked(place, p, size, r); S.pickAlternative(r); }}>
+        {rows.map((r) => <button type="button" key={r.product.id} className="nx-alt" onClick={() => { if (onWall(S) && !alternativeSelection(r, size)) return; S.logAlternativePicked(place, p, size, r); S.pickAlternative(r); onSwap(size); }}>
           <ProductPic product={r.product} size={72} /><span className="nx-clip">{r.product.name}</span><span className="nx-num">{retailPriceOf(r.product) !== null ? money(retailPriceOf(r.product)) : ""}</span></button>)}
       </div>
     </>
   );
 }
 
-function SizeFooter({ S, p }) {
+function SizeFooter({ S, p, products, onSwap }) {
   const sz = S.pendingSize, partner = S.pendingDisplayPartner, q = S.pendingQty;
   const text = partner ? (sz ? `Add Size ${formatSize(sz, p)} + Display Partner` : "Add Display Partner Request") : sz ? (q > 1 ? `Add ${q} × Size ${formatSize(sz, p)}` : `Add Size ${formatSize(sz, p)}`) : isClothing(p) ? "Select a Size" : "Select a Size or Display Option";
   return <>
-    <SizeNote S={S} p={p} />
-    <Button data-testid="add-to-cart" disabled={!(sz || partner)} onClick={S.addToCart}>{text}</Button>
+    <SizeNote S={S} p={p} onSwap={onSwap} />
+    <Button data-testid="add-to-cart" disabled={!(sz || partner)} onClick={() => (isWide(S) ? addFromWindow(S, products) : S.addToCart())}>{text}</Button>
     {S.cart.length > 0 && <Button kind="grey" data-testid="sheet-checkout" disabled={!S.hasCustomerInCart && !mayWrite("refillRequest")} onClick={() => { S.resetSheet(); if (S.hasCustomerInCart) S.openCheckout(); else if (mayWrite("refillRequest")) S.placeRefillRequests(); }}>{S.hasCustomerInCart ? `Checkout (${plural(S.customerCount, "item")})` : `Place Refill Request (${plural(S.refillCount, "item")})`}</Button>}
   </>;
 }
@@ -288,7 +299,8 @@ function Checkout({ S }) {
     : one && first.size ? `Place order${at}, size ${formatSize(first.size, first.product)}${n > 1 ? ` × ${n}` : ""}` : `Place ${plural(n, "Order")}${at}`;
   return (
     // On a computer it stays while the order is being placed, as today: the end of placing empties the cart, also of a line added meanwhile.
-    <Sheet open={S.checkoutOpen} onClose={() => { if (!(S.isDesktop && S.submitting)) S.closeCheckout(); }} scrimCloses={false} sticky title="Checkout" footer={<>
+    // The wide screen keeps the name and phone that were typed when it is closed, also as today; the phone's layout empties them.
+    <Sheet open={S.checkoutOpen} onClose={() => { if (S.isDesktop && S.submitting) return; if (isWide(S)) S.setCheckoutOpen(false); else S.closeCheckout(); }} scrimCloses={false} sticky title="Checkout" footer={<>
       {S.submitRefusal && <div role="alert" className="nx-t-sub nx-red">{S.submitRefusal}</div>}
       <Button data-testid="place-order" disabled={!can} onClick={() => S.placeOrders()}>{text}</Button></>}>
       <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
