@@ -403,7 +403,7 @@ export function SocialSettings() {
   const P = usePolicyEngine({ onNotice: notify, notice: null });
   if (P.error) return <Page title="Social Settings"><State icon="warning" title="The Policy Did Not Load" text={String(P.error)} /></Page>;
   if (!P.loaded) return <Page title="Social Settings"><SkeletonRows n={6} photo={29} /></Page>;
-  const footer = <><Untested jobs={["policy-save"]} /><Button busy={P.busy} disabled={P.overTotal || !mayWrite("policy-save")} data-act="policy-save" data-write="policy-save" onClick={gate("policy-save", P.save)}>Save</Button></>;
+  const footer = <div className="nx-foot"><Untested jobs={["policy-save"]} /><Button busy={P.busy} disabled={P.overTotal || !mayWrite("policy-save")} data-act="policy-save" data-write="policy-save" onClick={gate("policy-save", P.save)}>Save</Button></div>;   // Page draws footer as given: nx-foot gives it its place at the bottom
   return (
     <Page title="Social Settings" footer={footer}>
       <Group header="Today's Timeline" footer="This runs on its own every morning at 06:00 SAST, with no approval needed: the same automated run the queue already fills up from.">
