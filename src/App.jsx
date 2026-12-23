@@ -15937,16 +15937,16 @@ function WarehouseView({ products = [], onExit }) {
         </div>
       )}
       {/* TOP BAR */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:4, padding:"50px 12px 10px" }}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:2, padding:"50px 12px 10px" }}>
         <div onClick={onExit} className="sg-press"
-             style={{ ...sg.quiet, minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", borderRadius:R.pill, padding:"0 10px", fontSize:12, whiteSpace:"nowrap", color:T.label2, cursor:"pointer" }}>
+             style={{ ...sg.quiet, minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", borderRadius:R.pill, padding:"0 8px", fontSize:12, whiteSpace:"nowrap", color:T.label2, cursor:"pointer" }}>
           ← Switch View
         </div>
         <div style={{ textAlign:"center" }}>
           <div style={{ fontSize:11, color:T.label3, letterSpacing:"0.04em" }}>Viewing as:</div>
           <div style={{ fontSize:14, fontWeight:800, color:T.label, letterSpacing:"0.02em" }}>WAREHOUSE</div>
         </div>
-        <div style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:R.md, padding:"7px 9px", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", gap:5, cursor:"pointer" }}>
+        <div style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:R.md, padding:"7px 8px", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", gap:5, cursor:"pointer" }}>
           <div style={{ width:7, height:7, background:T.accent, borderRadius:"50%", boxShadow:`0 0 6px ${T.accentGlow}` }}/>
           <div>
             <div style={{ fontSize:16, fontWeight:800, color:T.label, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{incomingCount}</div>
