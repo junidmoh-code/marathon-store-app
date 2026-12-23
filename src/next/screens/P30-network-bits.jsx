@@ -1,5 +1,5 @@
 // ─── P30-network: small pieces the five screens share. They only draw. ──────
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Icon, Page, SkeletonRows, State, showToast } from "../kit";
 import { useNav } from "../nav";
 import { useRoot } from "../engine";
@@ -13,12 +13,25 @@ export const isOwner = (app) => !!app?.authUser && isSuperAdminEmail(app.authUse
  *  else it is today's card refusing them, and nothing was read. */
 export function Stopped({ title, v, rows = 6 }) {
   const nav = useNav(), app = useRoot();
-  if (v == null || isOwner(app)) return <Page title={title}><SkeletonRows n={rows} photo={29} /></Page>;
+  if (v == null || isOwner(app)) return <Waiting title={title} rows={rows} />;
   return (
     <Page title={title}>
       <State icon="person" title="For the Owner Only" text="This screen is for Junid only." action={{ text: "Back", onClick: () => nav.pop() }} />
     </Page>
   );
+}
+
+/** The skeleton a screen shows while its reads answer (the very one Stopped shows the owner). */
+export const Waiting = ({ title, rows = 6 }) => <Page title={title}><SkeletonRows n={rows} photo={29} /></Page>;
+
+/** Nothing jumps on opening: a screen stays one skeleton until every read it shows has answered, then it is drawn
+ *  whole, once. A read that never answers (offline, no rule) does not hold it for ever: after `ms` the screen is drawn
+ *  with its own "Reading…" lines, as before. Once drawn it stays drawn (a Refresh does not blank it). Reads only. */
+export function useAllAnswered(ready, ms = 1500) {
+  const [late, setLate] = useState(false), drawn = useRef(false);
+  useEffect(() => { if (ready || late) return undefined; const t = setTimeout(() => setLate(true), ms); return () => clearTimeout(t); }, [ready, late, ms]);
+  if (ready || late) drawn.current = true;
+  return drawn.current;
 }
 
 /** Today's card writes one status line at the top ({ text, bad }); here it is the message at the top. */

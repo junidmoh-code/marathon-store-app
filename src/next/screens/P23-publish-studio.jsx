@@ -21,7 +21,8 @@ export const mayStudio = (k) => !NEVER_ON.includes(k) && mayWrite(k);
 const guard = (k, fn) => (...a) => { if (!mayStudio(k)) return undefined; return fn(...a); };
 const untested = (k) => (mayStudio(k) ? undefined : NOT_TESTED);
 
-/** props as today's AiStudioCard: product, node, sourceUrl, photoCount, isPrimary, busy, onReplace, onAdd. */
+/** props as today's AiStudioCard: product, node, sourceUrl, photoCount, isPrimary, busy, onReplace, onAdd;
+ *  and replaceWarn: the words shown before Replace (P23-publish-studio-use.js, replaceWarning). */
 export function StudioCard(props) {
   const { sourceUrl, busy = false, onReplace, onAdd } = props;
   const S = useAiStudioCardEngine(props);
@@ -76,6 +77,7 @@ export function StudioCard(props) {
           {c.blurred && <Row icon={null} title={<Warn text="Blurred bottom. Look at the bottom of this photo before you use it." />} />}
           <Row title="Throw Away" button disabled={S.saving} data-act="ai-throw" onClick={() => S.setCandidate(null)} />
           <Row title={S.saving ? "Saving…" : "Add as Another Photo"} button sub={untested("studio.use")} data-act="ai-add" disabled={S.saving || !canUse || !onAdd} onClick={guard("studio.use", () => S.useIt("add"))} />
+          {props.replaceWarn && <Row icon={null} data-act="ai-replace-warn" title={<Warn text={props.replaceWarn} />} />}
           <Row title={S.saving ? "Saving…" : "Use Instead of This One"} button sub={untested("studio.use")} data-act="ai-replace" disabled={S.saving || !canUse || !onReplace} onClick={guard("studio.use", () => S.useIt("replace"))} />
         </Group>
       )}

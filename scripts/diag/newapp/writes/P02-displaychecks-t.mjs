@@ -1,7 +1,9 @@
 // P02-displaychecks, more jobs (S145T-TEST): the shop change, two more settings, a label photo, availability by code
 // and by camera, the two closed lists of Today.
 import { camera, photo } from "./P01-shop-t.mjs";
-const dc = { as: "super", role: "display_checks", size: "iphone" };
+// "grants" (display_checks and display_manager, home shop Marathon PE), as in P02-displaychecks.mjs: for the owner the new
+// app also starts the Order screen's engine, and its display-slot repair would hide what this package writes.
+const dc = { as: "grants", role: "display_checks", size: "iphone" };
 const LABEL = photo("style-code", [226, 230, 214]);
 const N = {
   check: (p) => p.tap("[data-check] [data-act=check]"),
@@ -11,10 +13,11 @@ const N = {
 };
 const SEARCH = 'input[placeholder^="Search a name"]';
 
-/** Replaces what is in the n-th box: three clicks select it all, then the keys. */
+/** Replaces what is in the n-th box: a tap, all of it selected (three clicks do not do that on a phone's page), then the keys. The box must hold the new text. */
 const fill = async (p, css, n, text) => {
   const h = (await p.$$(css))[n]; if (!h) throw new Error(`no ${css} number ${n + 1}`);
-  await h.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.wait(300); await h.click({ clickCount: 3 }); await p.keyboard.type(text); await p.settle();
+  await h.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.wait(300); await h.click(); await p.wait(150); await h.evaluate((e) => e.select()); await p.keyboard.type(text); await p.settle();
+  const v = await h.evaluate((e) => e.value).catch(() => text); if (v !== text) throw new Error(`the box holds ${v}, not ${text}`);
 };
 /** The close time, typed with the keys (focused, not clicked: a click opens the phone's own clock). */
 const closeTime = async (p) => {
@@ -29,8 +32,11 @@ const label = async (p) => {
 };
 
 export const jobs = [
+  // Display Checks opened by itself must not start the Order screen's engine, whose display-slot repair would write (S145-REDESIGN, 2f2e9fd3).
+  { ...dc, as: "super", name: "the owner opens Display Checks by itself: nothing is written", quiet: true, wait: 6000,
+    old: (p) => p.sees("Display"), new: (p) => p.sees("Display") },
   // The owner has no shop of their own, so the change is made at once; it is written down (who, from, to).
-  { ...dc, name: "another shop is chosen by the owner",
+  { ...dc, as: "super", name: "another shop is chosen by the owner",
     old: (p) => p.tap("[data-testid=dc-store-trophy]"), new: (p) => N.shop(p, "Trophy") },
   // Somebody whose own shop is Marathon PE is asked first, and goes back home without a question.
   { ...dc, as: "grants", name: "another shop, asked first, then back to the own shop",

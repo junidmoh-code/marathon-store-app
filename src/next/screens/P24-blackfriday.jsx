@@ -188,7 +188,7 @@ export function BfRow({ r, gen: working, picked }) {
             {WRITES.some((w) => !tested(w)) && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
           </div>
         )}
-        {!sm && <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />}
+        {!still && !sm && <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />}
       </div>
     </div>
   );

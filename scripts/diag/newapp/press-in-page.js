@@ -38,13 +38,18 @@ export function inPage() {
       selects: el.matches("[aria-pressed],[role=switch],[role=tab],[role=radio],[role=checkbox],[aria-selected]") }));
   };
   const owns = (el, h) => { if (!h) return false; if (h === el) return true; const lab = h.closest("label"); if (lab && lab.contains(el) && !h.closest("button")) return true; if (!el.contains(h)) return false; const c = h.closest(SEL); return !c || c === el || !el.contains(c); };
+  /** This test scrolls to reach a control, as a person would. That is no jump: what the boxes did during just those frames is taken off, everything before and after still counts. */
+  const ownScrolls = []; const ownScroll = () => {
+    const from = performance.now(), at = new Map(); if (base) for (const el of base.keys()) if (el.isConnected) { const r = el.getBoundingClientRect(); at.set(el, [r.x, r.y, r.width, r.height]); }
+    return () => { ownScrolls.push([from, performance.now()]); for (const [el, a] of at) { if (!el.isConnected) continue; const r = el.getBoundingClientRect(), b = base.get(el); [r.x, r.y, r.width, r.height].forEach((v, i) => { b[i] += v - a[i]; }); } if (base) for (const [el, b] of boxes()) if (!base.has(el)) base.set(el, b); };   // and what came into sight is watched from here on
+  };
   /** Where a finger lands on control i. null = something covers it (a sheet is over it), so nobody can press it now. */
   K.aim = async (i) => {
     const el = K.els[i]; if (!el?.isConnected) return null;
     let r = el.getBoundingClientRect();
     const spot = () => { r = el.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.3, .5], [.7, .5], [.5, .25], [.5, .75], [.12, .5], [.88, .5], [.1, .12], [.9, .88]]) { const x = r.x + r.width * fx, y = r.y + r.height * fy; if (x > 0 && y > 0 && x < innerWidth && y < innerHeight && owns(el, document.elementFromPoint(x, y))) return { x, y }; } return null; };
     const out = r.width < innerWidth && (r.left < 0 || r.right > innerWidth); const away = out || r.top < 100 || r.bottom > innerHeight - 110;
-    if (away || !spot()) { el.scrollIntoView({ block: "center", inline: out ? "center" : "nearest", behavior: "instant" }); await K.frame(); await K.frame(); }
+    if (away || !spot()) { const done = ownScroll(); el.scrollIntoView({ block: "center", inline: out ? "center" : "nearest", behavior: "instant" }); await K.frame(); await K.frame(); done(); }
     return spot();
   };
 
@@ -83,7 +88,7 @@ export function inPage() {
   // when a key changed a search field: only then may found rows change place
   const keys = []; document.addEventListener("input", (e) => { if (e.target.type === "search") keys.push(performance.now()); }, true);
   /** after: ms after a key press in search in which `may` counts; without it `may` always counts. */
-  K.shifts = (since, may, after) => { if (po) take(po.takeRecords()); const out = []; for (const s of shifts) { if (s.at < since) continue; for (const { n, a, b } of s.sources) { const el = n?.nodeType === 1 ? n : n?.parentElement; if (!el || !el.isConnected || el.closest(HIDDEN) || (may && el.closest(may) && (!after || keys.some((t) => s.at >= t && s.at - t <= after)))) continue; const d = [b.x - a.x, b.y - a.y, b.width - a.width, b.height - a.height]; if (Math.max(Math.abs(d[0]), Math.abs(d[1])) < 1) continue; out.push({ el: K.name(el), what: `browser saw it jump ${round(d[0])} across, ${round(d[1])} down, ${Math.round(s.at)} ms after the page opened`, px: round(Math.max(...d.map(Math.abs))) }); } } return out.slice(0, 5); };
+  K.shifts = (since, may, after) => { if (po) take(po.takeRecords()); const out = []; for (const s of shifts) { if (s.at < since || ownScrolls.some(([a, b]) => s.at >= a && s.at <= b)) continue; for (const { n, a, b } of s.sources) { const el = n?.nodeType === 1 ? n : n?.parentElement; if (!el || !el.isConnected || el.closest(HIDDEN) || (may && el.closest(may) && (!after || keys.some((t) => s.at >= t && s.at - t <= after)))) continue; const d = [b.x - a.x, b.y - a.y, b.width - a.width, b.height - a.height]; if (Math.max(Math.abs(d[0]), Math.abs(d[1])) < 1) continue; out.push({ el: K.name(el), what: `browser saw it jump ${round(d[0])} across, ${round(d[1])} down, ${Math.round(s.at)} ms after the page opened`, px: round(Math.max(...d.map(Math.abs))) }); } } return out.slice(0, 5); };
 
   // ── things that are wrong while nothing is pressed ──
   const scrollsX = (el) => { for (let n = el.parentElement; n; n = n.parentElement) if (/auto|scroll/.test(getComputedStyle(n).overflowX) && !/nx-scroll|nx-sheet__b/.test(n.className)) return true; return false; };
@@ -113,6 +118,10 @@ export function inPage() {
     const el = K.els[i]; const p = await K.aim(i); if (!p) return null;
     const walk = (x, y, dx, dy) => { let n = 0; while (n < 48 && owns(el, document.elementFromPoint(x + dx * (n + 1), y + dy * (n + 1)))) n++; return n; };
     const w = walk(p.x, p.y, -1, 0) + walk(p.x, p.y, 1, 0) + 1, h = walk(p.x, p.y, 0, -1) + walk(p.x, p.y, 0, 1) + 1; const r = el.getBoundingClientRect();
+    if ((w < 44 || h < 44) && r.width >= 44 && r.height >= 44) {              // every 4 px of the square has to answer for this control
+      const all = (x, y) => { for (let a = 0; a <= 44; a += 4) for (let b = 0; b <= 44; b += 4) if (!owns(el, document.elementFromPoint(Math.min(x + a, x + 43.5), Math.min(y + b, y + 43.5)))) return false; return true; };
+      for (let y = r.top + 0.5; y + 44 <= r.bottom; y += 4) for (let x = r.left + 0.5; x + 44 <= r.right; x += 4) if (all(x, y)) return { w: 44, h: 44, box: `${round(r.width)}x${round(r.height)}` };
+    }
     return { w, h, box: `${round(r.width)}x${round(r.height)}` };
   };
   const FLOATS = ".nx-sheet,.nx-cover,.nx-as,.nx-al,.nx-menu,.nx-toast,.nx-cart,.nx-foot,.nx-tabbar,.nx-suggest,[data-floats]";

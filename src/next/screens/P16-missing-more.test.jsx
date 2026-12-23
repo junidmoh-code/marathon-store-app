@@ -22,6 +22,7 @@ vi.mock("../kit", () => {
 vi.mock("./shared", () => ({ ProductPic: () => null }));
 vi.mock("../writes", () => ({ MADE_UP: false, writeSwitch: () => () => madeUp }));
 vi.mock("../hosts/P16-missing.jsx", () => ({ useMissing: () => B }));
+vi.mock("./lead-exits", () => ({ useLeave: () => ({ held: false, leave: vi.fn() }) }));
 vi.mock("../../utils/networkRegistry", () => ({ sectionName: (_n, s) => `S${s}` }));
 vi.mock("../../components/stock/hiddenProductsCore", () => ({ HIDE_REASONS: [{ key: "seasonal", label: "Seasonal" }], reasonLabel: (r) => r || "No reason" }));
 vi.mock("../../components/stock/HiddenProducts.engine.jsx", () => ({
