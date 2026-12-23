@@ -38,10 +38,34 @@ export function inPage() {
       selects: el.matches("[aria-pressed],[role=switch],[role=tab],[role=radio],[role=checkbox],[aria-selected]") }));
   };
   const owns = (el, h) => { if (!h) return false; if (h === el) return true; const lab = h.closest("label"); if (lab && lab.contains(el) && !h.closest("button")) return true; if (!el.contains(h)) return false; const c = h.closest(SEL); return !c || c === el || !el.contains(c); };
-  /** This test scrolls to reach a control, as a person would. That is no jump: what the boxes did during just those frames is taken off, everything before and after still counts. */
-  const ownScrolls = []; const ownScroll = () => {
-    const from = performance.now(), at = new Map(); if (base) for (const el of base.keys()) if (el.isConnected) { const r = el.getBoundingClientRect(); at.set(el, [r.x, r.y, r.width, r.height]); }
-    return () => { ownScrolls.push([from, performance.now()]); for (const [el, a] of at) { if (!el.isConnected) continue; const r = el.getBoundingClientRect(), b = base.get(el); [r.x, r.y, r.width, r.height].forEach((v, i) => { b[i] += v - a[i]; }); } if (base) for (const [el, b] of boxes()) if (!base.has(el)) base.set(el, b); };   // and what came into sight is watched from here on
+  /** This test scrolls to reach a control, as a person would. Only the distance scrolled is taken off: it is read in the same breath, before any code of
+      the app can run. What moves in the two frames after it is the app's and counts. One thing is known and taken off by its exact size: list rows the
+      browser had not drawn yet (content-visibility) get their real height now. What came into sight is watched from here on. */
+  const rect = (n) => { const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };
+  const scroller = (n) => { for (let p = n.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p; return null; };
+  const ownScroll = (el, how) => {
+    if (!base) { el.scrollIntoView(how); return () => {}; }
+    const was = new Map([...base.keys()].filter((n) => n.isConnected).map((n) => [n, rect(n)]));
+    el.scrollIntoView(how);
+    for (const [n, a] of was) { const b = base.get(n); rect(n).forEach((v, i) => { b[i] += v - a[i]; }); }
+    const undrawn = new Map(); for (const n of document.body.querySelectorAll("*")) if (n.firstElementChild && getComputedStyle(n).contentVisibility === "auto" && n.firstElementChild.checkVisibility && !n.firstElementChild.checkVisibility({ contentVisibilityAuto: true })) undrawn.set(n, rect(n)[3]);
+    const waits = (n) => { for (let p = n; p; p = p.parentElement) if (undrawn.has(p)) return true; return false; };
+    for (const [n, b] of boxes()) if (!base.has(n) && !waits(n)) base.set(n, b);
+    const count = new Map([...base.keys()].map((n) => [n, n.getElementsByTagName("*").length])), tops = new Map(); for (const n of undrawn.keys()) { const s = scroller(n); if (s) tops.set(s, s.scrollTop); }
+    return () => {
+      const drawn = [...undrawn].filter(([n]) => n.isConnected).map(([n, h]) => ({ n, dh: rect(n)[3] - h, s: scroller(n) })).filter((x) => Math.abs(x.dh) > 0.05);
+      const near = (v, o) => (Math.abs(v - o) < Math.abs(v) ? o : 0);         // for what need not follow: a box of fixed height, a bar that sticks
+      const sticks = (n) => { for (let p = n; p; p = p.parentElement) if (/sticky|fixed/.test(getComputedStyle(p).position)) return true; return false; };
+      // the browser scrolls along by the height of rows it drew above what you look at: only such a sum is its own doing
+      const along = new Map(); for (const [s, top] of tops) { let sum = 0; const by = s.scrollTop - top; along.set(s, 0); for (const x of drawn) if (x.s === s) { sum += x.dh; if (Math.abs(sum - by) < 1) along.set(s, by); } }
+      for (const [n, b] of base) {
+        if (!n.isConnected) continue; const now = rect(n), s = drawn.length ? scroller(n) : null; let above = 0, within = 0;
+        for (const x of drawn) { if (n.contains(x.n)) within += x.dh; else if (x.s === s && x.n.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING && !x.n.contains(n)) above += x.dh; }
+        if (drawn.length) { const by = above - (along.get(s) || 0); b[1] += sticks(n) ? near(now[1] - b[1], by) : by; b[3] += near(now[3] - b[3], within); }
+        if (count.has(n) && n.getElementsByTagName("*").length !== count.get(n)) b[3] = now[3];   // a long list added its next rows: it is longer, and whatever that pushed is still seen
+      }
+      for (const [n, b] of boxes()) if (!base.has(n)) base.set(n, b);
+    };
   };
   /** Where a finger lands on control i. null = something covers it (a sheet is over it), so nobody can press it now. */
   K.aim = async (i) => {
@@ -49,7 +73,7 @@ export function inPage() {
     let r = el.getBoundingClientRect();
     const spot = () => { r = el.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.3, .5], [.7, .5], [.5, .25], [.5, .75], [.12, .5], [.88, .5], [.1, .12], [.9, .88]]) { const x = r.x + r.width * fx, y = r.y + r.height * fy; if (x > 0 && y > 0 && x < innerWidth && y < innerHeight && owns(el, document.elementFromPoint(x, y))) return { x, y }; } return null; };
     const out = r.width < innerWidth && (r.left < 0 || r.right > innerWidth); const away = out || r.top < 100 || r.bottom > innerHeight - 110;
-    if (away || !spot()) { const done = ownScroll(); el.scrollIntoView({ block: "center", inline: out ? "center" : "nearest", behavior: "instant" }); await K.frame(); await K.frame(); done(); }
+    if (away || !spot()) { const done = ownScroll(el, { block: "center", inline: out ? "center" : "nearest", behavior: "instant" }); await K.frame(); await K.frame(); done(); }
     return spot();
   };
 
@@ -88,7 +112,7 @@ export function inPage() {
   // when a key changed a search field: only then may found rows change place
   const keys = []; document.addEventListener("input", (e) => { if (e.target.type === "search") keys.push(performance.now()); }, true);
   /** after: ms after a key press in search in which `may` counts; without it `may` always counts. */
-  K.shifts = (since, may, after) => { if (po) take(po.takeRecords()); const out = []; for (const s of shifts) { if (s.at < since || ownScrolls.some(([a, b]) => s.at >= a && s.at <= b)) continue; for (const { n, a, b } of s.sources) { const el = n?.nodeType === 1 ? n : n?.parentElement; if (!el || !el.isConnected || el.closest(HIDDEN) || (may && el.closest(may) && (!after || keys.some((t) => s.at >= t && s.at - t <= after)))) continue; const d = [b.x - a.x, b.y - a.y, b.width - a.width, b.height - a.height]; if (Math.max(Math.abs(d[0]), Math.abs(d[1])) < 1) continue; out.push({ el: K.name(el), what: `browser saw it jump ${round(d[0])} across, ${round(d[1])} down, ${Math.round(s.at)} ms after the page opened`, px: round(Math.max(...d.map(Math.abs))) }); } } return out.slice(0, 5); };
+  K.shifts = (since, may, after) => { if (po) take(po.takeRecords()); const out = []; for (const s of shifts) { if (s.at < since) continue; for (const { n, a, b } of s.sources) { const el = n?.nodeType === 1 ? n : n?.parentElement; if (!el || !el.isConnected || el.closest(HIDDEN) || (may && el.closest(may) && (!after || keys.some((t) => s.at >= t && s.at - t <= after)))) continue; const d = [b.x - a.x, b.y - a.y, b.width - a.width, b.height - a.height]; if (Math.max(Math.abs(d[0]), Math.abs(d[1])) < 1) continue; out.push({ el: K.name(el), what: `browser saw it jump ${round(d[0])} across, ${round(d[1])} down, ${Math.round(s.at)} ms after the page opened`, px: round(Math.max(...d.map(Math.abs))) }); } } return out.slice(0, 5); };
 
   // ── things that are wrong while nothing is pressed ──
   const scrollsX = (el) => { for (let n = el.parentElement; n; n = n.parentElement) if (/auto|scroll/.test(getComputedStyle(n).overflowX) && !/nx-scroll|nx-sheet__b/.test(n.className)) return true; return false; };
@@ -164,7 +188,17 @@ export function inPage() {
     const out = [], a = document.activeElement, glass = innerHeight - up; if (!a || !a.matches("input,textarea")) return [{ el: "the field", what: "lost the cursor when the keyboard came up" }];
     const r = a.getBoundingClientRect(); if (r.top < -1 || r.bottom > glass + 1) out.push({ el: K.name(a), what: `is at ${round(r.top)} to ${round(r.bottom)}, the glass above the keyboard ends at ${glass}` });
     else { const h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (h && h !== a && !a.contains(h) && !h.closest("label")?.contains(a)) out.push({ el: K.name(a), what: `is covered by ${K.name(h)}` }); }
-    for (const b of document.querySelectorAll(".nx-tabbar,#nx-float > *,.nx-foot")) if (shown(b) && clear(b)) { const q = b.getBoundingClientRect(); if (q.top < glass - 1 && q.bottom > 0) out.push({ el: K.name(b).replace(/ ".*/, ""), what: `stays up over the keyboard (${round(q.top)} to ${round(q.bottom)}, glass ends at ${glass})` }); }
+    // The bar with the screen's own button (Save, Send) stays, right above the keyboard: hiding it would cost a tap. It may not lie under the keyboard,
+    // may not cover the field, and has to leave 100 px of the page in sight between the screen's top bar and itself. Only .nx-foot: everything else steps aside.
+    for (const b of document.querySelectorAll(".nx-foot")) if (shown(b) && clear(b)) {
+      const q = b.getBoundingClientRect(), bar = K.name(b).replace(/ ".*/, ""); if (q.bottom <= 0) continue;
+      if (q.bottom > glass + 1) out.push({ el: bar, what: `lies ${round(q.bottom - glass)} px below the top of the keyboard (${round(q.top)} to ${round(q.bottom)}, glass ends at ${glass})` });
+      const x = Math.min(q.right, r.right) - Math.max(q.left, r.left), y = Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top); if (x > 1 && y > 1) out.push({ el: bar, what: `covers ${round(y)} px of the field you type in, ${K.name(a)}` });
+      if (b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) out.push({ el: bar, what: `lies over the middle of the field you type in, ${K.name(a)}` });
+      const nav = [...(b.closest(".nx-screen") || document).querySelectorAll(".nx-nav")].find(shown)?.getBoundingClientRect(), top = nav && nav.top <= 1 ? Math.max(0, nav.bottom) : 0;
+      if (q.top - top < 100) out.push({ el: bar, what: `leaves ${round(Math.max(0, q.top - top))} px of the page in sight above it, 100 is the least` });
+    }
+    for (const b of document.querySelectorAll(".nx-tabbar,#nx-float > *")) if (!b.matches(".nx-foot") && shown(b) && clear(b)) { const q = b.getBoundingClientRect(); if (q.top < glass - 1 && q.bottom > 0) out.push({ el: K.name(b).replace(/ ".*/, ""), what: `stays up over the keyboard (${round(q.top)} to ${round(q.bottom)}, glass ends at ${glass})` }); }
     return out;
   };
 }
