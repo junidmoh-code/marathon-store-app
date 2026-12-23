@@ -5,7 +5,7 @@
 // its size sheet, exactly as the old finder does (close, resetSheet, setSelected).
 // Sale Re-tag List (shop.retag, you.retag): today's BfSaleStoreList (#bf-sale-list[/<shop>]). Its one read,
 // the bfSaleStoreList callable, is the old list's own code (BfSaleStoreList.engine.jsx). Read only.
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { useLabelFinderEngine } from "../../components/assistant/AssistantLabelFinder.engine.jsx";
 import { TongueLabelReader } from "../../components/stock/TongueLabelReader";
 import { price, useBfSaleStoreListEngine } from "../../components/bfCandidates/BfSaleStoreList.engine.jsx";
@@ -13,7 +13,7 @@ import { bfCandidatesApi } from "../../components/bfCandidates/bfCandidatesApi";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useShop } from "../engine";
 import { Button, Group, Icon, Page, Photo, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
-import { useNav } from "../nav";
+import { useNav, useScreen } from "../nav";
 import { ProductPic } from "./shared";
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -29,11 +29,13 @@ export function ShopLabel() {
 }
 
 function LabelFinder({ S }) {
-  const nav = useNav();
+  const nav = useNav(), { active } = useScreen(); const front = useRef(active);
   // The old finder's onFound: it closes, and the product opens on the order with its sizes.
   const done = useRef(false);   // once: a second tap (or a tap while the label opens the shoe by itself) must not go back twice
-  const found = (p) => { if (done.current) return; done.current = true; nav.pop(); S.resetSheet(); S.setSelected(p); };
-  const E = useLabelFinderEngine({ products: S.base, onFound: found, onClose: () => nav.pop() });
+  const found = (p) => { if (done.current) return; done.current = true; if (front.current) nav.pop(); S.resetSheet(); S.setSelected(p); };
+  // A label can be answered late. Only this screen may be closed, never whatever is in front by then: if another tab is, this one closes on coming back.
+  useEffect(() => { front.current = active; if (active && done.current) nav.pop(); return () => { front.current = false; }; }, [active]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const E = useLabelFinderEngine({ products: S.base, onFound: found, onClose: () => { if (front.current) nav.pop(); } });
   const { busy, note, query, setQuery, showAll, setShowAll, allLimit, setAllLimit, finish, offerable, handleCode, handleTokens, searchRows } = E;
   // "Show me everything": every other product the finder may offer, under the rows already shown (the old drawing's own list).
   const shownIds = note ? new Set(note.rows.map((r) => r.product.id)) : null;

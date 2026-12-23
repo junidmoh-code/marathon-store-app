@@ -5,8 +5,8 @@ import TestRenderer, { act } from "react-test-renderer";
 import { expect, it, vi } from "vitest";
 
 const nav = { tab: "shop", stacks: { shop: [{ key: "shop.browse" }, { key: "shop.label" }] }, scrollers: new Map(), pop: vi.fn() };
-let shop = null, finderArgs = null, finder = null, listArgs = null, list = null;
-vi.mock("../nav", () => ({ useNav: () => nav, useScreen: () => ({ id: 1, top: true, active: true, canBack: true }) }));
+let front = true, shop = null, finderArgs = null, finder = null, listArgs = null, list = null;
+vi.mock("../nav", () => ({ useNav: () => nav, useScreen: () => ({ id: 1, top: true, active: front, canBack: true }) }));
 vi.mock("../engine", () => ({ useShop: () => shop, useRoot: () => null, useCopy: () => null }));
 vi.mock("./shared", () => ({ ProductPic: () => null }));
 vi.mock("../../components/stock/TongueLabelReader", () => ({ TongueLabelReader: () => null }));
@@ -39,6 +39,18 @@ it("Find by Label: the old finder's engine gets the shop's catalogue, and a pick
   act(() => { tap.props.onClick(); tap.props.onClick(); });
   expect(nav.pop).toHaveBeenCalledTimes(1); expect(shop.setSelected).toHaveBeenCalledTimes(1);
   expect(shop.resetSheet).toHaveBeenCalled(); expect(shop.setSelected).toHaveBeenCalledWith(base[1]);
+});
+
+it("Find by Label: a late answer never closes another screen; this one closes when it is in front again", () => {
+  nav.pop.mockClear(); shop = { base: [P("a", "Shoe A")], noStoreAccess: false, resetSheet: vi.fn(), setSelected: vi.fn() };
+  finder = { ...finder, note: null, showAll: false };
+  let r = draw(<ShopLabel />);
+  front = false; act(() => { r.update(<ShopLabel />); });
+  act(() => finderArgs.onFound(shop.base[0])); expect(nav.pop).not.toHaveBeenCalled(); expect(shop.setSelected).toHaveBeenCalledTimes(1);
+  front = true; act(() => { r.update(<ShopLabel />); }); expect(nav.pop).toHaveBeenCalledTimes(1);
+  // Gone back before the answer came.
+  nav.pop.mockClear(); r = draw(<ShopLabel />); const late = finderArgs; act(() => r.unmount());
+  late.onFound(shop.base[0]); expect(nav.pop).not.toHaveBeenCalled();
 });
 
 it("Find by Label: loading while the order engine starts, and the engine is not run without the catalogue", () => {

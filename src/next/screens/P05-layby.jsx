@@ -13,6 +13,7 @@ import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { useHub } from "../engine";
 import { Button, Cover, Warn, Group, Icon, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, ToastView } from "../kit";
 import { useNav, useScreen } from "../nav";
+import { CurrentAppRow } from "../parts";
 import { writeSwitch } from "../writes";
 import { useConcrete, useLayby, usePulls } from "../hosts/P05-layby.jsx";
 import { HubLists } from "./hub";
@@ -46,6 +47,7 @@ function LaybyList({ H, E }) {
     <>
       <Page title="Layby" stick={62} under={seg}>
         <HubLists here="layby" />
+        <CurrentAppRow screen="orders.layby" may={["receiveRow", "receiveTyped", "receiveScan"].map(mayWrite)} />
         {E.sub === "receiving" ? <>
           <Group footer={off ? <Warn text={NOT_YET} /> : "Scan the code on the parcel label, or type its invoice number."}>
             <Row icon="scan" title="Scan Layby" button chevron disabled={!mayWrite("receiveScan")} onClick={only("receiveScan", scan)} data-act="scan" />
@@ -110,7 +112,7 @@ export function LaybyScan() {
   if (gate) return gate;
   return (
     <>
-      <Page title="Scan a Parcel" large={false}>{!mayWrite("receiveScan") ? <State icon="warning" title="Not Tested Yet" text={NOT_YET} /> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
+      <Page title="Scan a Parcel" large={false}>{!mayWrite("receiveScan") ? <><State icon="warning" title="Not Tested Yet" text={NOT_YET} /><CurrentAppRow screen="orders.layby" may={[mayWrite("receiveScan")]} /></> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
       <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
     </>
   );
@@ -135,6 +137,7 @@ function PullList({ H, E, tab, title, intro, only: where, testId, job }) {
     <>
       <Page title={title} stick={segs ? 62 : 0} under={segs} data-testid={testId}>
         <HubLists here={tab} />
+        {tab === "marathon" ? <CurrentAppRow screen="orders.pulls" may={[mayWrite(job)]} /> : <CurrentAppRow screen="orders.concrete" may={[mayWrite(job)]} />}
         <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 10px" }}>{intro}</p>
         <Group>{E.notes.map((x, i) => <Row key={`${i}${x.text}`} title={<span className={x.tone === "err" ? "nx-red" : "nx-green"} style={{ whiteSpace: "normal" }}>{x.text}</span>} right={<Icon name="close" size={14} className="nx-l3" />} aria-label={`Dismiss: ${x.text}`} onClick={() => E.setNotes((all) => all.filter((_, j) => j !== i))} />)}</Group>
         {!E.settled ? <SkeletonRows n={5} photo={56} /> : E.error ? <State icon="warning" title="This List Did Not Load" text="Check the connection. It comes back by itself." />

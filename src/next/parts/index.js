@@ -7,5 +7,6 @@ export { JobPill, Progress, Steps, startJob, useJobs } from "./progress";
 export { BarRows, PERIODS, PeriodControl } from "./chart";
 export { SplitView, useSplit } from "./splitview";
 export { CameraCover } from "./camera";
+export { CurrentAppRow } from "./currentapp";
 export { ScanField, SwipeRow } from "./rows";
 export { SwitchRow } from "../kit";

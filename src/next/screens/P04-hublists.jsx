@@ -25,6 +25,7 @@ import { Button, DayHeader, Group, Icon, IconButton, Page, Row, Segmented, Sheet
 import { useNav, useScreen } from "../nav";
 import { HubLists, orderRules } from "./hub";
 import { useHubGate } from "./hubgate";
+import { CurrentAppRow } from "../parts";
 import { writeSwitch } from "../writes";
 import { OrderPic, Photos, ProductPic, clock, useGlide, useGrow } from "./shared";
 
@@ -119,6 +120,7 @@ function Refills({ H }) {
       <Page title="Clothing Refills" back={hubName(H.selectedHub)} stick={shops.length ? 98 : 56} under={segs}
         trail={open ? <IconButton icon="restock" label="Refresh" data-act="refresh" onClick={C.crList.refresh} /> : null}>
         <HubLists here="clothing" />
+        <CurrentAppRow screen="orders.refills" may={[mayWrite("refillSend"), mayWrite("refillUndo")]} />
         {open ? (H.clothingActiveBatches.length > 0 || C.crList.rows.length > 0
           ? <div data-testid="cr-open">{C.crList.rows.map(({ item: batch, ...row }) => <OpenRow key={batch.batchKey} H={H} batch={batch} row={row} left={row.gone ? C.leftAs(batch) : null} products={products} hubLabel={hubLabel} fmtTime={C.fmtTime}
             onOpen={() => nav.push("orders.refills.detail", { batchKey: batch.batchKey, title: batch.productName })} />)}
@@ -206,6 +208,7 @@ function Fulfil({ H, batch, gone }) {
             <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><Tags batch={batch} /></span>
           </span>
         </div>
+        {!batch.shadow && <CurrentAppRow screen="orders.refills" may={[mayWrite("refillSend")]} />}
         {gone && <div className="nx-t-fn nx-yellow" role="status" data-testid="cr-gone" style={{ padding: "0 var(--m-side) 12px", fontWeight: 600 }}>No longer open. Nothing more can be sent from here.</div>}
         {batch.shadow ? <Group header="Sizes" footer="Shadow preview. The engine would create this request for real in Live Mode. Nothing to do yet.">
           {E.pending.map((it) => <Row key={it.orderId} title={<SizeTag size={it.size} item={it} />} value={`× ${it.qty}`} />)}
@@ -257,6 +260,7 @@ function Display({ H }) {
     <>
       <Page title="Display Refills" back={hubName(H.selectedHub)}>
         <HubLists here="refills" />
+        <CurrentAppRow screen="orders.display" may={["displayRefilled", "displayDepleted", "displayUndo"].map(mayWrite)} />
         {nothing ? (loading ? <SkeletonRows n={6} photo={60} /> : failed ? <State icon="warning" title="The Refills Could Not Be Loaded" text="Check the connection. They appear here by themselves when it is back." />
           : <State icon="swap" title="No Display Refills Pending" text={`Partner orders sent from ${hubName(H.selectedHub)} appear here 15 minutes after they are marked sent.`} />) : <>
           {due.length > 0 && <div className="nx-t-fn nx-l2" style={{ padding: "4px var(--m-side) 8px" }} data-testid="due-head"><b className="nx-amber nx-t-h nx-num">{due.length}</b> {due.length === 1 ? "Display Refill" : "Display Refills"} due. Put each item back on the display shelf, then tap Refilled.</div>}
