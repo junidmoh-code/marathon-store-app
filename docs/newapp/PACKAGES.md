@@ -21,13 +21,13 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 ## How to read a package
 
-- **Lines** are ids. `homes.tsv` says which new screen each one goes to. `capability-map.tsv` says what it is today: name, old code, how it is reached, who may, every button, every state, what it reads and writes. Together they are your list of work. `A...` lines come from `src/App.jsx`, `C...` lines from other files.
+- **Lines** are ids. `homes.tsv` says which new screen each one goes to. `capability-map.tsv` says what it is today: name, old code, how it is reached, who may, every button, every state, what it reads and writes. Together they are your list of work. `A...` lines come from `src/App.jsx`, `C...` lines from other files, `T...` lines are tabs of the live app that had no line of their own.
 - A line whose screen is `cmp.something` is a shared part (see components.md): use the part inside your screens. `retired` means nobody can reach it today: build nothing.
 - **Old code** was read once to make this list. Read it again yourself before you build: the code decides, not this page.
 - `role`, `tab` and `hash` in a `more` line are where the old app has that job. The "Open in the Current App" button uses them.
 - "Guarded" files are listed in `.github/scripts/junid-approved-guard.sh`. They may not change.
 
-`node docs/newapp/check.mjs` proves that all 553 lines are in exactly one package or in the slice, and that the names on this page exist in the code.
+`node docs/newapp/check.mjs` proves that all 561 lines are in exactly one package or in the slice, and that the names on this page exist in the code.
 
 | Package | Area lead | Start | Screens | Lines |
 |---|---|---|---|---|
@@ -104,7 +104,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 ## P04-hublists
 
 - **Start:** AFTER A LIFT
-- **Lines:** A075 A082-A087
+- **Lines:** A075 A082-A087 T002 T003
 - **Screens, already in the registry:** `orders.refills` `orders.display`
 - **Screens to add in your package file, under `more`:**
   ```js
@@ -122,7 +122,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 ## P05-layby
 
 - **Start:** NOW
-- **Lines:** A079-A081 C081 C082 C143 C232 C234 C235 C237
+- **Lines:** A079-A081 C081 C082 C143 C232 C234 C235 C237 T004 T006 T007
 - **Screens, already in the registry:** `orders.layby` `orders.pulls` `orders.concrete`
 - **Screens to add in your package file, under `more`:**
   ```js
@@ -150,7 +150,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 ## P07-restock
 
 - **Start:** AFTER A LIFT
-- **Lines:** A095-A103 A105 C150 C363-C367
+- **Lines:** A095-A103 A105 C150 C363-C367 T008
 - **Screens, already in the registry:** `stock.restock` `stock.restock.history`
 - **Screens to add in your package file, under `more`:**
   ```js
@@ -532,7 +532,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 The lead's part: the frame, sign-in, banners, the first screens of every area, order taking, the hub queue, settings lists, and the shared parts. Nobody claims it.
 
-- **Lines:** A001-A004 A011-A013 A044 A048-A050 A052 A054-A057 A059-A065 A067-A074 A076-A078 A092-A094 A125-A129 A133-A139 A155-A162 C002 C028 C095 C157 C158 C160 C161 C169 C171-C173 C175-C185 C233 C236 C241 C255-C258 C260-C262 C264-C267 C271-C273 C316 C318 C319 C344 C345 C350-C358 C360-C362 C368-C388 C390 C391
+- **Lines:** A001-A004 A011-A013 A044 A048-A050 A052 A054-A057 A059-A065 A067-A074 A076-A078 A092-A094 A125-A129 A133-A139 A155-A162 C002 C028 C095 C157 C158 C160 C161 C169 C171-C173 C175-C185 C233 C236 C241 C255-C258 C260-C262 C264-C267 C271-C273 C316 C318 C319 C344 C345 C350-C358 C360-C362 C368-C388 C390 C391 T001 T005
 - **Screens drawn already:** `shop.home` `shop.browse` `shop.settings` `shop.pick` `orders.home` `orders.hub` `orders.queue` `orders.detail` `stock.home` `products.home` `you.home` `you.account` `you.device`
 - **Screens the lead still owns:** `orders.tv` `orders.settings` `stock.settings` `products.settings` (orders.tv only opens today's screen; it is never redrawn)
 - **In the registry but not to be built:**

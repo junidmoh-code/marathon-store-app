@@ -3,7 +3,7 @@
 import fs from "node:fs"; import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url)), here = "docs/newapp/";
 const read = (f) => fs.readFileSync(root + f, "utf8"); const rows = (f) => read(here + f).trimEnd().split("\n").slice(1).map((l) => l.split("\t"));
-const TOTAL = 553, bad = [], notes = [];
+const TOTAL = 561, bad = [], notes = [];
 const expand = (t) => t.trim().split(/\s+/).flatMap((x) => { const m = /^([AC])(\d+)-\1(\d+)$/.exec(x); if (!m) return [x]; const o = []; for (let i = +m[2]; i <= +m[3]; i++) o.push(m[1] + String(i).padStart(3, "0")); return o; });
 const ticks = (s) => [...(s || "").matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 
@@ -56,4 +56,4 @@ for (const f of fs.readdirSync(root + here)) { const t = read(here + f); if (f !
 for (const n of names) console.log(`${n.padEnd(18)} ${String(packs[n].ids.length).padStart(3)} lines  ${packs[n].has.length + packs[n].adds.length + packs[n].drawn.length + packs[n].lead.length} screens`);
 console.log(`\n${all.length} ids in ${names.length - 1} packages and the slice, ${new Set(all).size} different, ${homes.length} in homes.tsv, ${homes.filter((h) => h.screen === "retired").length} of them retired`);
 for (const x of notes) console.log(`note: ${x}`); for (const x of bad) console.log(`PROBLEM: ${x}`);
-console.log(bad.length ? `${bad.length} problems` : "all 553 lines are in exactly one package or in the slice"); process.exit(bad.length ? 1 : 0);
+console.log(bad.length ? `${bad.length} problems` : "all 561 lines are in exactly one package or in the slice"); process.exit(bad.length ? 1 : 0);

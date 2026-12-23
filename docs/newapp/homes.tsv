@@ -552,3 +552,11 @@ C388	slice	you	you.about	dev only row
 C389	P20-add	products	products.add	guided photo camera
 C390	slice	shell	shell.tv	stays as it is
 C391	slice	shell	shell.tv	stays as it is
+T001	slice	orders	retired	Concrete Stockroom is not a location any more
+T002	P04-hublists	orders	retired	Concrete Stockroom is not a location any more
+T003	P04-hublists	orders	retired	Concrete Stockroom is not a location any more
+T004	P05-layby	orders	retired	Concrete Stockroom is not a location any more
+T005	slice	orders	orders.queue	Hub C: only on a device that already has it saved
+T006	P05-layby	orders	orders.pulls	segment: what Hub 1 asked for
+T007	P05-layby	orders	orders.pulls	segment: what Hub 2 asked for
+T008	P07-restock	stock	retired	no other shop has a tab today; a shop added to the registry later gets one by itself
