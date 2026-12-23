@@ -10,5 +10,7 @@ export const jobs = [
   J("love the first item's own photo", (p) => p.tap("[data-testid=main-meta] [data-testid=love][aria-label=Love]"), (p) => p.tap("[data-act=love][aria-label=Love]")),
   J("unlove the earlier photo that is loved", (p) => p.tap("[data-testid=love][aria-label=Unlove]"), (p) => p.tap("[data-act=love][aria-label=Unlove]")),
   J("use this one: the first item's earlier photo", (p) => p.say("Use this one"), (p) => p.tap("[data-act=use-this-one]")),
+  J("look at the first item's original photo, then its earlier one, and close both", async (p) => { await p.tap("[data-testid=original-photo] a"); await p.tap("[data-testid=photo-viewer-close]"); await p.wait(500); await p.tap("[data-testid=gen-thumb]"); await p.tap("[data-testid=photo-viewer-close]"); },
+    async (p) => { await p.tap('.nx-shelfb[aria-label="Original"]'); await p.sees("Original"); await p.tap(".nx-cover .nx-back"); await p.wait(500); await p.tap("[data-act=gen-open]"); await p.tap(".nx-cover .nx-back"); }, { quiet: true }),
   J("self-check: love against unlove", (p) => p.tap("[data-testid=love][aria-label=Love]"), (p) => p.tap("[data-act=love][aria-label=Unlove]"), { expect: "different" }),
 ];
