@@ -24,6 +24,17 @@ export const DATA = {
     product(r, d, "qa-loose-3", 3, { name: "Made Up Loose Bag Plain", category: "Accessories", subcategory: "Bags", productType: "clothing", sizes: ["_"] });
     product(r, d, "qa-loose-4", 4, { name: "Made Up Loose Runner Plain", category: "Footwear", subcategory: "Sneakers", productType: "sneaker", sizes: ["7", "8"], hubs: ["hub1"] });
   },
+  // Concrete (P22), newest in the lists: a tee whose brand nobody has confirmed since it was marked, with a photo at a web address (the
+  // house style takes no other), and a hoodie with a made photo waiting for approval (src/utils/concreteHouseStyle.js) and a Concrete listing.
+  "concrete-more": (r, d) => {
+    const at = d.NOW - d.DAY, tee = "qa-concrete-1", hoodie = "qa-concrete-2", file = (n) => `https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/qa-made-up%2F${n}.jpg?alt=media`;
+    const mark = { concreteProduct: true, concreteProductSetBy: "qa-super", concreteProductSetAt: at, listOnConcrete: true, listOnConcreteSetBy: "qa-super", listOnConcreteSetAt: at };
+    product(r, d, tee, 5, { name: "Made Up Concrete Tee Plain", category: "Clothing", subcategory: "T-Shirts", productType: "clothing", photoUrl: file("tee"), ...mark });
+    product(r, d, hoodie, 6, { name: "Made Up Concrete Hoodie Plain", category: "Clothing", subcategory: "Hoodies", productType: "clothing", photoUrl: file("hoodie"), ...mark, brandVerifiedAt: at + 60000, brandVerifiedBy: "qa-super" });
+    Object.assign(((r.settings ||= {}).concreteOnlyIndex ||= {}), { [tee]: true, [hoodie]: true });
+    (r.concrete_house_style ||= {})[hoodie] = { status: "awaiting_approval", requestedAt: at + d.HOUR, requestedBy: "qa-super", attempts: 1, estimateUsd: 0.16, url: file("hoodie-studio"), path: "qa-made-up/hoodie-studio.jpg", model: "made-up-model", costUsd: 0.157, generatedAt: at + 2 * d.HOUR, subjectUrl: file("hoodie") };
+    (r.shopify_publish_concrete ||= {})[hoodie] = { state: "awaiting", cleanName: "Concrete Hoodie Plain", cleanNameSource: "manual", condition: "Excellent — no visible wear", updatedAt: at };
+  },
   // Concrete (P05): two asks to Hub 2, for shoes it holds.
   "hub2-concrete": (r, d) => Object.assign(r.refill_engine.pineDesigner.open, Object.fromEntries([[0, "4", 2], [6, "5", 1]].map(([i, size, qty], n) => [`qa-pd2-${n}`,
     { productId: d.SHOES[i].id, size, qty, source: "hub2", hub: "hub2", requestingLocation: "hub3", status: "open", createdAt: new Date(d.NOW - (3 - n) * d.HOUR).toISOString() }]))),
