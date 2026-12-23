@@ -110,6 +110,7 @@ export function DisplayWall() {
 
 // ── a shoe with no record on this wall: the walk ──
 function MissingRow({ E, c }) {
+  const { held, leave } = useLeave();
   const busy = !!E.busy, none = E.noneAnywhere(c);
   // DisplayRegistrationView.jsx lines 363-367: drawing only, no write (for a later lift, gaps/P14.md).
   const meta = c.zeroStock ? "none in the warehouse · no display record here" : none ? "none in any warehouse — nothing to send" : `${c.hubUnits} in the warehouse · no display record here`;
@@ -122,7 +123,7 @@ function MissingRow({ E, c }) {
         <span className="nx-t-fn nx-l2">{meta}</span>
         <span className="nx-order__f nx-live" style={caps}>
           {/* Its rule (DisplayRegistrationView.jsx line 384, in the old JSX) cannot be lifted, so the request is raised in today's app. */}
-          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" onClick={() => openOldApp("stock.displays")}>Not on the wall: Open in the Current App</button>
+          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" disabled={held} onClick={() => leave("stock.displays")}>Not on the wall: Open in the Current App</button>
           <button type="button" className="nx-cap" data-act="on-wall" disabled={busy} onClick={() => E.setActing(c.productId)}>On the wall</button>
         </span>
       </span>
@@ -132,6 +133,7 @@ function MissingRow({ E, c }) {
 
 // ── a shoe that has a record here ──
 function RecordRow({ E, g, off }) {
+  const { held, leave } = useLeave();
   const [hist, setHist] = useState(false);
   const shops = new Set(g.rows.map((r) => r.store));
   const first = g.rows[0];
@@ -154,7 +156,7 @@ function RecordRow({ E, g, off }) {
           <button type="button" className="nx-cap nx-cap--grey" data-act="history" aria-expanded={hist} onClick={() => setHist((v) => !v)}>{hist ? "Hide History" : "History"}</button>
           <Untested job="close" />
           {/* Its picker's argument (DisplayRegistrationView.jsx lines 245-246, in the old JSX) cannot be lifted: today's app does it. */}
-          <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" onClick={() => openOldApp("stock.displays")}>Different size: Open in the Current App</button>
+          <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" disabled={held} onClick={() => leave("stock.displays")}>Different size: Open in the Current App</button>
           {g.rows.map((r) => <button key={r.rowId} type="button" className="nx-cap nx-cap--grey" data-act="close-row" disabled={off || !mayWrite("close")} onClick={() => { if (!mayWrite("close")) return; E.closeRow(r, "returned"); }}>
             {g.rows.length > 1 ? `Not there — size ${sz(r)}${shops.size > 1 ? ` (${labelFor(r.store)})` : ""}` : "Not on the wall any more"}
           </button>)}
