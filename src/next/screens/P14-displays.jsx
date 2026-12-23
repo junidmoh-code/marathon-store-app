@@ -48,6 +48,13 @@ export function DisplayWall() {
     {labelsOk && <IconButton icon="tag" label="Labels" data-act="labels" onClick={() => nav.push("stock.displays.labels")} />}
     {recordsOk && <Menu label="More" items={[{ text: "Display Records", icon: "screen", onClick: () => nav.push("stock.displays.records") }]} />}
   </>;
+  // Opening the wall sends this device's unsent register/close taps (the lifted engine's outbox). Until "outboxSend" has
+  // passed, the wall is not opened here (its host does not mount): today's app does it.
+  if (!mayWrite("outboxSend")) return <Page title="Display Registration" trail={trail}>
+    <State icon="open" title="Open in the Current App" text="Opening the wall here would send this phone's unsent display taps, and that is not tested yet."
+      action={{ text: "Open in the Current App", onClick: () => openOldApp("stock.displays") }} />
+    <p className="nx-t-fn nx-l3" data-testid="not-tested" style={{ textAlign: "center" }}>{NOT_TESTED}</p>
+  </Page>;
   if (!E) return <Page title="Display Registration" trail={trail} under={<Search value="" onChange={() => {}} placeholder="Search a shoe or barcode" disabled />}><SkeletonRows n={6} photo={60} /></Page>;
 
   const q = E.q.trim(), busy = !!E.busy, pending = (pid) => E.pendingKeys.has(`${E.store}::${pid}`);

@@ -42,6 +42,14 @@ export const jobs = [
     old: async (p) => { await p.say("Display Records"); await p.settle(); },
     new: async (p) => { await openWall(p); await p.tap("[aria-haspopup=menu]"); await p.say("Display Records"); await p.settle(); } },
 
+  // Retire jobs: need S145M-MERGE's Hub 1 display register (one record to retire). Until that seed is on redesign/newapp they STOP.
+  { as: "super", size: "iphone", role: "stock", name: "display records: retire one contradicted record",
+    old: async (p) => { await p.say("Display Records"); await p.settle(); await p.say("Retire"); await p.say("Confirm"); await p.wait(1500); },
+    new: async (p) => { await openWall(p); await p.tap("[aria-haspopup=menu]"); await p.say("Display Records"); await p.settle(); await p.tap("[data-act=retire]"); await p.say("Confirm"); await p.wait(1500); } },
+  { as: "super", size: "iphone", role: "stock", name: "display records: retire all contradicted records",
+    old: async (p) => { await p.say("Display Records"); await p.settle(); await p.tap("xpath/.//button[starts-with(normalize-space(.), 'Retire all')]"); await p.say("Yes, retire them"); await p.wait(1500); },
+    new: async (p) => { await openWall(p); await p.tap("[aria-haspopup=menu]"); await p.say("Display Records"); await p.settle(); await p.tap("[data-act=retire-all]"); await p.say("Yes, retire them"); await p.wait(1500); } },
+
   { ...wall, name: "self-check: another size is registered", expect: "different",
     old: async (p) => { await findOld(p, MISSING); await p.say("On the wall"); await p.say("9"); await p.say("Register — size 9"); await p.sees("No stock moved"); },
     new: async (p) => { await findNew(p, MISSING); await p.tap("[data-wall-row] [data-act=on-wall]"); await pickNew(p, "8"); await p.sees("No stock moved"); } },

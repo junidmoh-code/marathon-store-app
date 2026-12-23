@@ -12,13 +12,16 @@ import { useDisplayRecordsEngine } from "../../components/stock/DisplayRecordsTa
 import { useLabelPrintEngine } from "../../components/LabelPrintView.engine.jsx";
 import { createHost } from "../engine";
 import { useNav } from "../nav";
+import { mayWrite } from "../packages/P14-displays.js";
 
 const topKey = (nav) => { const s = nav.stacks[nav.tab] || []; return s[s.length - 1]?.key || ""; };
 
 // The same four props App.jsx gives the old screen: products, orders, ordersScope={myShop}, myShop (line 17364).
 // The order list is what stops a second request for the same display.
 const wall = createHost(({ app, onExit }) => useDisplayWallEngine({ products: app.products, orders: app.orders, ordersScope: app.myShop, onExit, onOpenLabels: undefined }));
-export function WallHost(props) { const nav = useNav(); return topKey(nav) === "stock.displays" ? <wall.Host {...props} /> : null; }
+// Opening the wall SENDS the device outbox (engine lines 321-327: setOutboxSender kicks any unsent register/close).
+// That send sits inside the lifted hook, so while "outboxSend" has not passed, the wall engine is not mounted at all.
+export function WallHost(props) { const nav = useNav(); return topKey(nav) === "stock.displays" && mayWrite("outboxSend") ? <wall.Host {...props} /> : null; }
 export const useWall = wall.use;
 
 // StockView.jsx: actorRole = isSuperAdmin ? "admin" : permRecord.stockRole, which is app.stockRole (engine/root.jsx line 63).
