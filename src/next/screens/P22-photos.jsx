@@ -50,6 +50,7 @@ export function PhotoStudio() {
       {owner && <Group>
         {can("products.settings.stylekit") && <NavRow to="products.settings.stylekit" icon="grid" />}
         {can("products.names") && <NavRow to="products.names" icon="sparkle" />}
+        {can("you.insights.report") && <NavRow to="you.insights.report" params={{ report: "reorder" }} title="Reorder" icon="chart" />}
         {can("products.settings.spend") && <NavRow to="products.settings.spend" icon="coins" />}
       </Group>}
       <Group footer={E.runMsg || null}>
