@@ -50,7 +50,7 @@ export function PhotoStudio() {
   return (
     <Page title="AI Studio" footer={footer} context={<StudioLine n={E.pending.length} owner={owner} />}>
       {anyOff("photos.generate", "photos.approve", "photos.reject", "photos.keep-angle") && offNote}
-      <CurrentAppRow screen="products.photos" may={["photos.generate", "photos.approve", "photos.reject", "photos.keep-angle"].map(mayWrite)} />
+      <CurrentAppRow screen="products.photos" may={["photos.generate", "photos.approve", "photos.reject", "photos.keep-angle", "photos.approve-all", "photos.regenerate", "photos.remove-extra", "photos.box-photo"].map(mayWrite)} />
       {owner && <Group>
         {can("products.settings.stylekit") && <NavRow to="products.settings.stylekit" icon="grid" />}
         {can("products.names") && <NavRow to="products.names" icon="sparkle" />}

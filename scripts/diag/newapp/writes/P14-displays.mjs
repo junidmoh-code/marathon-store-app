@@ -1,9 +1,10 @@
 // P14-displays: Display Registration (the wall walk), its Labels page, Display Records (src/next/packages/P14-displays.js).
 // Seed (scripts/diag/signal-studio/seed.js): Marathon PE has a display row for the first 14 shoes, Trophy for shoes 4-17,
 // so "Kairo Ridge Boot Tan" (shoe 18) has no record on the Marathon wall, and "Velo Airstride 90 Sail Orange" has one.
-// NOT YET RUN: written while the slice was not up (see the hand-in).
+// Run in the cloud by S145T (run 51452150106: the wall walk and labels SAME).
 const MISSING = "Ridge Boot Tan", ONREC = "Airstride 90 Sail Orange";
 const wall = { as: "super", size: "iphone", role: "display_registration" };
+const recs = { as: "super", size: "iphone", role: "stock", store: { "tabState:stock": "displayrecs" } };
 const openWall = async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.displays']"); };
 const findNew = async (p, words) => { await openWall(p); await p.type("[data-testid=wall-search]", words); await p.wait(400); };
 const findOld = async (p, words) => { await p.type('input[placeholder="Search a shoe or barcode…"]', words); await p.wait(400); };
@@ -24,22 +25,21 @@ export const jobs = [
     new: async (p) => { await findNew(p, MISSING); await p.tap("[data-wall-row] [data-act=print]"); await pickNew(p, "9"); await p.wait(1500); } },
   { ...wall, name: "displays: open the wall and look, nothing written", quiet: true,
     old: (p) => p.settle(), new: async (p) => { await openWall(p); await p.settle(); } },
-  { ...wall, name: "display labels: queue two labels and print them",
-    old: async (p) => { await p.say("Labels"); await p.type('input[placeholder="Search a product by name…"]', ONREC); await p.say(`Velo ${ONREC}`); await p.say(`Velo ${ONREC}`); await p.say("Print 2 labels"); await p.wait(1500); },
-    new: async (p) => { await openWall(p); await p.tap("[data-act=labels]"); await p.type("[data-testid=labels-search]", ONREC); await p.tap("[data-label-product] [data-act=add]"); await p.tap("[data-label-product] [data-act=add]"); await p.tap("[data-act=print-batch]"); await p.wait(1500); } },
-  // Display Records is a Stock console tab for admins. The seed has no hub display register (settings/hubSneakerCount),
-  // so there is nothing to retire on it: this job compares the reads only. The lead: a register in the seed makes a retire job possible.
-  { as: "super", size: "iphone", role: "stock", name: "display records: open, reads only", quiet: true,
-    old: async (p) => { await p.say("Display Records"); await p.settle(); },
-    new: async (p) => { await openWall(p); await p.tap("[aria-haspopup=menu]"); await p.say("Display Records"); await p.settle(); } },
+  // As S145T's P14-displays-t.mjs (SAME in the cloud): add through the product's own words, choose the USB printer, then print.
+  { ...wall, name: "display labels: queue two labels and print them", wait: 3000,
+    old: async (p) => { await p.say("Labels"); await p.type('input[placeholder="Search a product by name…"]', "Airstride 90"); await p.say(`Velo ${ONREC}`); await p.say(`Velo ${ONREC}`); await p.say("USB label printer (Xprinter)"); await p.say("Print 2 labels"); },
+    new: async (p) => { await openWall(p); await p.tap("[data-act=labels]"); await p.type("[data-testid=labels-search]", "Airstride 90"); await p.say(`Add Velo ${ONREC} to the print queue`); await p.say(`Add Velo ${ONREC} to the print queue`); await p.tap("[data-act=printer-xprinter]"); await p.tap("[data-act=print-batch]"); } },
+  // Display Records: both apps open straight on the Stock tab "displayrecs" (as P10-moves.mjs does with "intransit").
+  { ...recs, name: "display records: open, reads only", quiet: true,
+    old: (p) => p.settle(), new: (p) => p.settle() },
 
-  // Retire jobs: need S145M-MERGE's Hub 1 display register (one record to retire). Until that seed is on redesign/newapp they STOP.
-  { as: "super", size: "iphone", role: "stock", name: "display records: retire one contradicted record",
-    old: async (p) => { await p.say("Display Records"); await p.settle(); await p.say("Retire"); await p.say("Confirm"); await p.wait(1500); },
-    new: async (p) => { await openWall(p); await p.tap("[aria-haspopup=menu]"); await p.say("Display Records"); await p.settle(); await p.tap("[data-act=retire]"); await p.say("Confirm"); await p.wait(1500); } },
-  { as: "super", size: "iphone", role: "stock", name: "display records: retire all contradicted records",
-    old: async (p) => { await p.say("Display Records"); await p.settle(); await p.tap("xpath/.//button[starts-with(normalize-space(.), 'Retire all')]"); await p.say("Yes, retire them"); await p.wait(1500); },
-    new: async (p) => { await openWall(p); await p.tap("[aria-haspopup=menu]"); await p.say("Display Records"); await p.settle(); await p.tap("[data-act=retire-all]"); await p.say("Yes, retire them"); await p.wait(1500); } },
+  // Retire jobs: need S145M-MERGE's Hub 1 display register (one record to retire).
+  { ...recs, name: "display records: retire one contradicted record",
+    old: async (p) => { await p.settle(); await p.say("Retire"); await p.say("Confirm"); await p.wait(1500); },
+    new: async (p) => { await p.settle(); await p.tap("[data-act=retire]"); await p.say("Confirm"); await p.wait(1500); } },
+  { ...recs, name: "display records: retire all contradicted records",
+    old: async (p) => { await p.settle(); await p.say("Retire all"); await p.say("Yes, retire them"); await p.wait(1500); },
+    new: async (p) => { await p.settle(); await p.tap("[data-act=retire-all]"); await p.say("Yes, retire them"); await p.wait(1500); } },
 
   { ...wall, name: "self-check: another size is registered", expect: "different",
     old: async (p) => { await findOld(p, MISSING); await p.say("On the wall"); await p.say("9"); await p.say("Register — size 9"); await p.sees("No stock moved"); },
