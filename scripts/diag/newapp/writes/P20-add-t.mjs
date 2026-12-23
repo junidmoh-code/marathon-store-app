@@ -98,6 +98,10 @@ export const jobs = [
     old: async (p) => { await p.sees("Add Product"); },
     new: async (p) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.list']"); await p.tap("[data-to='products.add.saving']"); } },
 
+  // C198: the name is in the catalogue already, and a new product is made all the same.
+  { ...admin, name: "type a name we have, none of these, save it as a new product",
+    old: async (p) => { await O.start(p, "caps-beanies"); await O.into(p, "hub2"); await O.qty(p, "Quantity", "3"); await p.type(NAME, "Marathon Club Six Panel Cap Navy"); await p.say("None of these — create new"); await O.save(p, "Marathon Club Six Panel Cap Navy"); },
+    new: async (p) => { await N.start(p, "Caps & Beanies"); await N.into(p, "Hub 2"); await N.qty(p, "_", "3"); await p.type(NAME, "Marathon Club Six Panel Cap Navy"); await p.tap("[data-act=create-new]"); await N.save(p); } },
   // Self-check: four caps in the old app, five in the new one. This must be caught.
   { ...admin, name: "self-check: another quantity is caught", expect: "different",
     old: oldCap,

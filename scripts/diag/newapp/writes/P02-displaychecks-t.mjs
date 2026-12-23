@@ -32,6 +32,9 @@ const label = async (p) => {
 };
 
 export const jobs = [
+  // Display Checks opened by itself must not start the Order screen's engine, whose display-slot repair would write (S145-REDESIGN, 2f2e9fd3).
+  { ...dc, as: "super", name: "the owner opens Display Checks by itself: nothing is written", quiet: true, wait: 6000,
+    old: (p) => p.sees("Display"), new: (p) => p.sees("Display") },
   // The owner has no shop of their own, so the change is made at once; it is written down (who, from, to).
   { ...dc, as: "super", name: "another shop is chosen by the owner",
     old: (p) => p.tap("[data-testid=dc-store-trophy]"), new: (p) => N.shop(p, "Trophy") },

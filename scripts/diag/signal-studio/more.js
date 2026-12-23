@@ -152,6 +152,12 @@ export const ANSWERS = {
     return { ...a, review: [{ ...gen(r0, 11), sig: "current" }, { ...gen(r1, 12), use: "generated", genId: "qa-bf-12", sig: "qa-bf-12", shown: url(12), shownFrom: "ai", houseStyle: "marathon" }, ...rest.slice(0, -2)], posted, rejected, totals: { ...a.totals, review: a.review.length - 2, rejected: 2 } };
   } },
   "bfc-photos": { bfSaleList: (x, d) => { const a = d.usual(x); return { ...a, rows: a.rows.map((r, i) => (i ? r : { ...r, photo: d.SHOES[13].photoUrl, photoChoice: { use: "generated", at: d.NOW - d.HOUR } })) }; } },
+  // The intake pop-up (P09): the server refuses every tap, in its own words (functions/lib/intake-autosolve.cjs), so the way out is offered.
+  "intake-refuse": {
+    intakeAutoSolveConfirm: () => { throw refuse("failed-precondition", "This product was deactivated — nothing is raised for it."); },
+    intakeAutoSolveChoose: () => { throw refuse("failed-precondition", "This product was deactivated."); },
+    intakeAutoSolveCancel: () => { throw refuse("failed-precondition", "This product is not waiting for a refill."); },
+  },
   // Broadcast (P27) and Team (P25): the server is out of reach or refuses, once, then answers (functions/index.js getBroadcastGroups,
   // sendBroadcast, updateStaffPassword).
   "groups-down": { getBroadcastGroups: () => { once("groups", "unavailable", "Broadcast service unreachable."); return undefined; } },
