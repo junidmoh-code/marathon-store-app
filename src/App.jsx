@@ -4991,68 +4991,66 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
   // the 240 cap hardcoded. Two copies of one rule is how the two surfaces
   // start disagreeing, which is the whole reason aiStudioCore exists.
   const toggle = (instr) => setNote(n => toggleFix(n, instr));
-  const lbl = { fontSize:11, fontWeight:700, color:"rgba(255,255,255,.64)", marginBottom:7, letterSpacing:.4 };
+  const lbl = { ...sg.groupLabel, marginBottom:8 };
   const ENGINES = PHOTO_ENGINES;  // shared — the local copy had already drifted
   return (
-    <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(4,6,10,.72)", backdropFilter:"blur(6px)", WebkitBackdropFilter:"blur(6px)", zIndex:10000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ width:"100%", maxWidth:440, maxHeight:"90vh", overflowY:"auto", background:"linear-gradient(180deg, rgba(13,16,22,.98), rgba(10,12,16,.98))", border:"1px solid rgba(232,115,10,.28)", borderRadius:18, boxShadow:"0 24px 80px rgba(0,0,0,.6)", padding:18 }}>
-        <div style={{ display:"flex", alignItems:"center", gap:11, marginBottom:16 }}>
-          <img src={row.proposedUrl} alt="" style={{ width:54, height:54, borderRadius:11, objectFit:"cover", border:"1px solid rgba(255,255,255,.12)", background:"#fff", flexShrink:0 }}/>
+    <div onClick={onClose} className="sg-scrim" style={{ position:"fixed", inset:0, background:T.scrim, backdropFilter:"blur(6px)", WebkitBackdropFilter:"blur(6px)", zIndex:10000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+      <div onClick={e => e.stopPropagation()} className="sg-dialog" style={{ ...AD.dialog, maxWidth:440, maxHeight:"90vh", overflowY:"auto" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
+          <img src={row.proposedUrl} alt="" style={{ width:56, height:56, borderRadius:12, objectFit:"cover", border:`1px solid ${T.cardRim}`, background:"#fff", flexShrink:0 }}/>
           <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ fontSize:10.5, fontWeight:800, letterSpacing:1, color:"#FFC58F" }}>✦ REGENERATE</div>
-            <div style={{ fontSize:14.5, fontWeight:700, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{row.name || "(no name)"}</div>
+            <div style={{ ...AD.group, color:T.accentPale }}>✦ REGENERATE</div>
+            <div style={{ ...TYPE.headline, color:T.label, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{row.name || "(no name)"}</div>
           </div>
-          <button onClick={onClose} aria-label="Close" style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.12)", color:"rgba(255,255,255,.6)", borderRadius:8, width:30, height:30, fontSize:17, cursor:"pointer", lineHeight:1, flexShrink:0 }}>×</button>
+          <button onClick={onClose} aria-label="Close" style={{ ...sg.quiet, color:T.label2, borderRadius:999, width:44, height:44, fontSize:22, cursor:"pointer", lineHeight:1, flexShrink:0, padding:0 }}>×</button>
         </div>
 
         {!house && (<>
         <div style={lbl}>CHOOSE AI</div>
-        <div style={{ display:"flex", flexWrap:"wrap", gap:7, marginBottom:16 }}>
+        <div style={{ display:"flex", flexWrap:"wrap", gap:8, marginBottom:20 }}>
           {ENGINES.map(([val, lab, hint]) => {
             const sel = engine === val;
             return (
               <button key={val} type="button" onClick={() => setEngine(val)}
-                      style={{ flex:1, background: sel ? "linear-gradient(180deg,rgba(232,115,10,.32),rgba(232,115,10,.15))" : "rgba(255,255,255,.04)",
-                               border:"1px solid "+(sel ? "rgba(232,115,10,.6)" : "rgba(255,255,255,.1)"), borderRadius:12, padding:"10px 6px", cursor:"pointer" }}>
-                <div style={{ fontSize:12.5, fontWeight:800, color: sel ? "#fff" : "rgba(255,255,255,.75)" }}>{lab}</div>
-                <div style={{ fontSize:9.5, color: sel ? "#FFD6AD" : "rgba(255,255,255,.628)", marginTop:2 }}>{hint}</div>
+                      style={{ flex:"1 1 90px", minHeight:52, fontFamily:"inherit", background: sel ? T.accentSoft : T.fill2, border:"1px solid "+(sel ? T.accentLine : T.separator), borderRadius:14, padding:"8px 6px", cursor:"pointer" }}>
+                <div style={{ fontSize:13, fontWeight:800, color: sel ? T.label : T.label2 }}>{lab}</div>
+                <div style={{ fontSize:11, color: sel ? T.accentPale : T.label3, marginTop:2 }}>{hint}</div>
               </button>
             );
           })}
         </div>
         </>)}
         {house && (
-          <div style={{ background:"rgba(255,197,143,.1)", border:"1px solid rgba(255,197,143,.35)", borderRadius:12, padding:"10px 12px", marginBottom:16 }}>
-            <div style={{ fontSize:11.5, fontWeight:800, color:"#FFD6AD" }}>⌗ HOUSE STYLE · Nano Banana Pro</div>
-            <div style={{ fontSize:10.5, color:"rgba(255,255,255,.646)", marginTop:3 }}>
+          <div style={{ ...sg.tinted, borderRadius:14, padding:12, marginBottom:20 }}>
+            <div style={{ fontSize:13, fontWeight:800, color:T.accentPale }}>⌗ HOUSE STYLE · Nano Banana Pro</div>
+            <div style={{ ...TYPE.caption, fontWeight:500, color:T.label2, marginTop:4 }}>
               Re-shot in the Marathon scene using the Style Kit references (~$0.14/image).
             </div>
           </div>
         )}
         {house && isSneaker && (
           <>
-            <div style={lbl}>BOX PHOTO <span style={{ fontWeight:500, color:"rgba(255,255,255,.616)" }}>attached automatically</span></div>
-            <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:16, padding:"10px 12px", borderRadius:12,
-                          background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.12)" }}>
+            <div style={lbl}>BOX PHOTO <span style={{ fontWeight:500, textTransform:"none", letterSpacing:0 }}>attached automatically</span></div>
+            <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap", marginBottom:20, padding:12, borderRadius:14, background:T.fill2, border:`1px solid ${T.separator}` }}>
               {boxUrl
-                ? <img src={boxUrl} alt="Box" style={{ width:46, height:46, borderRadius:9, objectFit:"cover", background:"#fff", border:"1px solid rgba(255,255,255,.12)", flexShrink:0 }}/>
-                : <span style={{ width:46, height:46, borderRadius:9, border:"1px dashed rgba(255,255,255,.25)", color:"rgba(255,255,255,.616)", fontSize:17, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>▣</span>}
-              <span style={{ flex:1, minWidth:0, fontSize:11, color:"rgba(255,255,255,.646)", lineHeight:1.4 }}>
-                {boxErr ? <span style={{ color:"#FF8A8A" }}>{boxErr}</span>
+                ? <img src={boxUrl} alt="Box" style={{ width:52, height:52, borderRadius:12, objectFit:"cover", background:"#fff", border:`1px solid ${T.cardRim}`, flexShrink:0 }}/>
+                : <span style={{ width:52, height:52, borderRadius:12, border:`1px dashed ${T.cardRim}`, color:T.label3, fontSize:18, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>▣</span>}
+              <span style={{ flex:"1 1 130px", minWidth:0, ...TYPE.caption, fontWeight:500, color:T.label2 }}>
+                {boxErr ? <span style={{ color:T.redText }}>{boxErr}</span>
                         : boxUrl ? "This box shot is sent with the re-shoot so the AI reproduces the real box."
                                  : "No box photo yet — the AI will render this model's retail box from its knowledge. Add a real shot for an exact match."}
               </span>
               <input ref={boxFileRef} type="file" accept="image/*" onChange={handleBoxFile} style={{ display:"none" }}/>
               <button type="button" onClick={() => boxFileRef.current?.click()} disabled={boxBusy || !product?.id}
-                      style={{ background:"rgba(255,197,143,.16)", color:"#FFD6AD", border:"1px solid rgba(255,197,143,.45)", borderRadius:9, padding:"7px 12px", fontSize:11.5, fontWeight:700, cursor: boxBusy ? "wait" : "pointer", flexShrink:0, opacity: boxBusy ? .6 : 1 }}>
+                      style={{ ...AD.tinted, cursor: boxBusy ? "wait" : "pointer", flexShrink:0, opacity: boxBusy ? .6 : 1 }}>
                 {boxBusy ? "Uploading…" : boxUrl ? "Replace" : "＋ Add box photo"}
               </button>
             </div>
           </>
         )}
 
-        <div style={lbl}>WHAT NEEDS FIXING? <span style={{ fontWeight:500, color:"rgba(255,255,255,.616)" }}>tap any</span></div>
-        <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginBottom:16 }}>
+        <div style={lbl}>WHAT NEEDS FIXING? <span style={{ fontWeight:500, textTransform:"none", letterSpacing:0 }}>tap any</span></div>
+        <div style={{ display:"flex", flexWrap:"wrap", gap:8, marginBottom:20 }}>
           {FIX_PRESETS.map(([label, instr]) => {
             const on = note.includes(instr);
             // Without this the chip renders enabled once the note is full, and
@@ -5061,37 +5059,34 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
             return (
               <button key={label} type="button" onClick={() => toggle(instr)} disabled={!fits}
                       title={fits ? undefined : `No room left — the instruction is capped at ${NOTE_MAX} characters.`}
-                      style={{ background: on ? "rgba(232,115,10,.25)" : "rgba(255,255,255,.05)", color: on ? "#F0F2F7" : "rgba(255,255,255,.7)",
-                               border:"1px solid "+(on ? "rgba(232,115,10,.6)" : "rgba(255,255,255,.13)"), borderRadius:999, padding:"6px 12px", fontSize:11.5, fontWeight:700,
-                               cursor: fits ? "pointer" : "not-allowed", opacity: fits ? 1 : .4 }}>
+                      style={{ fontFamily:"inherit", minHeight:44, background: on ? T.accentSoft : T.fill2, color: on ? T.accentText : T.label2, border:"1px solid "+(on ? T.accentLine : T.separator), borderRadius:999, padding:"6px 14px", fontSize:12, fontWeight:700, cursor: fits ? "pointer" : "not-allowed", opacity: fits ? 1 : .4 }}>
                 {on ? "✓ " : ""}{label}
               </button>
             );
           })}
         </div>
 
-        <div style={lbl}>COMMENT <span style={{ fontWeight:500, color:"rgba(255,255,255,.616)" }}>optional</span></div>
+        <div style={lbl}>COMMENT <span style={{ fontWeight:500, textTransform:"none", letterSpacing:0 }}>optional</span></div>
         <textarea value={note} onChange={e => setNote(e.target.value.slice(0, NOTE_MAX))} maxLength={NOTE_MAX} rows={2}
                   placeholder="Tell the AI exactly what to change…"
-                  style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.06)", border:"1px solid "+(note.trim() ? "rgba(232,115,10,.5)" : "rgba(255,255,255,.14)"), borderRadius:10, color:"#fff", padding:"10px 12px", fontSize:12.5, resize:"vertical", fontFamily:"inherit" }}/>
+                  style={{ ...AD.field, width:"100%", border:"1px solid "+(note.trim() ? T.accentLine : T.separator), padding:12, resize:"vertical" }}/>
 
         {/* Keep the current photo as an extra angle before re-shooting — so a good
             angle you already paid for isn't lost. No extra generation cost. */}
-        <label style={{ display:"flex", alignItems:"flex-start", gap:9, marginTop:16, padding:"11px 12px", borderRadius:11, cursor:"pointer",
-                        background: keepFirst ? "rgba(74,202,122,.1)" : "rgba(255,255,255,.04)", border:"1px solid "+(keepFirst ? "rgba(74,202,122,.4)" : "rgba(255,255,255,.12)") }}>
-          <input type="checkbox" checked={keepFirst} onChange={e => setKeepFirst(e.target.checked)} style={{ width:16, height:16, accentColor:"#4ACA7A", cursor:"pointer", marginTop:1 }}/>
-          <span style={{ fontSize:12.5, color:"#fff", lineHeight:1.35 }}>
+        <label style={{ display:"flex", alignItems:"flex-start", gap:12, marginTop:20, padding:12, borderRadius:14, cursor:"pointer", background: keepFirst ? T.greenSoft : T.fill2, border:"1px solid "+(keepFirst ? "rgba(48,209,88,.45)" : T.separator) }}>
+          <input type="checkbox" checked={keepFirst} onChange={e => setKeepFirst(e.target.checked)} style={{ width:20, height:20, accentColor:T.green, cursor:"pointer", flexShrink:0 }}/>
+          <span style={{ ...TYPE.footnote, color:T.label }}>
             Keep the current photo as an extra angle first
-            <span style={{ display:"block", fontSize:10.5, color:"rgba(255,255,255,.64)", marginTop:2 }}>
+            <span style={{ display:"block", ...TYPE.caption, fontWeight:500, color:T.label3, marginTop:2 }}>
               Saves it onto the product (no extra cost) so this re-shoot can't lose it{extraCount ? ` · ${extraCount} already kept` : ""}.
             </span>
           </span>
         </label>
-        <div style={{ display:"flex", gap:9, marginTop:14 }}>
+        <div style={{ display:"flex", gap:8, marginTop:16 }}>
           <button type="button" onClick={onClose}
-                  style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.14)", color:"rgba(255,255,255,.7)", borderRadius:11, padding:"11px 16px", fontSize:13, fontWeight:700, cursor:"pointer" }}>Cancel</button>
+                  style={{ ...AD.quiet, padding:"8px 16px" }}>Cancel</button>
           <button type="button" onClick={() => onSubmit({ engine: house ? "auto" : engine, note, keepFirst })}
-                  style={{ flex:1, background: house ? "linear-gradient(180deg,#FFC58F,#E8730A)" : "linear-gradient(180deg,#F58A2A,#E8730A)", border:"none", color:"#160A00", borderRadius:11, padding:"11px 0", fontSize:13.5, fontWeight:800, cursor:"pointer", boxShadow: house ? "0 6px 18px rgba(232,115,10,.4)" : "0 6px 18px rgba(232,115,10,.4)" }}>
+                  style={{ ...AD.primary, flex:1, fontSize:14, fontWeight:800 }}>
             {house ? "⌗ Regenerate in house style" : `✦ Regenerate at ${quality}`}
           </button>
         </div>
@@ -5294,11 +5289,7 @@ function StyleKitPanel({ products = [] }) {
     ? STYLE_KIT_KINDS.map(k => ({ kind: k, items: refsArr.filter(r => (r.kind || "other") === k) })).filter(g => g.items.length)
     : [{ kind: null, items: refsArr }];
 
-  const chip = (on, tint = "#FF9A3D") => ({
-    background: on ? `${tint}38` : "rgba(255,255,255,.05)", color: on ? "#F0F2F7" : "rgba(255,255,255,.646)",
-    border: "1px solid " + (on ? `${tint}90` : "rgba(255,255,255,.13)"),
-    borderRadius: 999, padding: "7px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer",
-  });
+  const chip = (on) => ({ ...AD.chip(on), fontSize:12 });
   const kitChip = (d, depth = 0) => {
     const on = sel === d.key;
     const live = liveOf(d.key);
@@ -5314,14 +5305,14 @@ function StyleKitPanel({ products = [] }) {
   };
 
   return (
-    <div style={{ padding:"0 14px 30px" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:10, padding:"6px 0 4px", flexWrap:"wrap" }}>
-        <span style={{ fontSize:18, fontWeight:700, color:"#fff", letterSpacing:-.2 }}>Style Kit</span>
-        <span style={{ background:"rgba(255,197,143,.14)", border:"1px solid rgba(255,197,143,.4)", color:"#FFD6AD", fontSize:11.5, fontWeight:600, padding:"3px 10px", borderRadius:999 }}>
+    <div style={AD.page}>
+      <div style={AD.head}>
+        <span style={AD.title}>Style Kit</span>
+        <span style={AD.badge("accent")}>
           drives ⌗ House style
         </span>
       </div>
-      <div style={{ fontSize:12, color:"rgba(255,255,255,.64)", marginBottom:12, lineHeight:1.5 }}>
+      <div style={AD.intro}>
         One kit per catalogue category. Every Generate — Photo Studio, Shopify, New Arrivals, Black Friday, Regenerate — uses the
         kit for the product's category: its own kit first, then the parent kit, then the house-style default. A kit with no
         enabled photos is skipped. Each generation sends the product photo (+ box photo for sneakers) plus the first {STYLE_KIT_MAX_SENT} enabled
@@ -5329,26 +5320,26 @@ function StyleKitPanel({ products = [] }) {
       </div>
 
       {/* The Catalogue: every kit, its sub-categories, what it covers */}
-      <div style={{ fontSize:11, fontWeight:800, letterSpacing:.6, textTransform:"uppercase", color:"rgba(255,214,173,.85)", margin:"4px 2px 8px" }}>Catalogue</div>
-      <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:10 }}>
+      <div style={{ ...AD.group, margin:"4px 2px 8px" }}>Catalogue</div>
+      <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:12 }}>
         {topKits.map(d => kitChip(d))}
       </div>
-      <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:14 }}>
-        <button onClick={addSubKit} style={{ ...chip(false), padding:"6px 12px", fontSize:11.5 }}>＋ Sub-category under {selDef.label}</button>
-        <button onClick={() => setShowCats(v => !v)} style={{ ...chip(showCats), padding:"6px 12px", fontSize:11.5 }}>{showCats ? "Hide" : "Show"} categories → kits</button>
-        {selDef.custom && <button onClick={deleteSubKit} style={{ ...chip(false), padding:"6px 12px", fontSize:11.5, color:"rgba(255,140,140,.9)" }}>Delete {selDef.label}</button>}
+      <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:16 }}>
+        <button onClick={addSubKit} style={chip(false)}>＋ Sub-category under {selDef.label}</button>
+        <button onClick={() => setShowCats(v => !v)} style={chip(showCats)}>{showCats ? "Hide" : "Show"} categories → kits</button>
+        {selDef.custom && <button onClick={deleteSubKit} style={{ ...chip(false), color:T.redText }}>Delete {selDef.label}</button>}
       </div>
 
       {showCats && (
-        <div style={{ background:"rgba(10,12,16,.95)", border:"1px solid rgba(255,255,255,.1)", borderRadius:12, padding:"8px 10px", marginBottom:14 }}>
-          <div style={{ fontSize:10.5, color:"rgba(255,255,255,.628)", margin:"2px 2px 8px" }}>
+        <div style={AD.panel}>
+          <div style={{ ...AD.sub, margin:"2px 2px 8px" }}>
             Every category in the product catalogue and the kit it uses. Pick a kit to move a whole category.
           </div>
           {catRows.map(c => (
-            <div key={c.key} style={{ display:"flex", alignItems:"center", gap:8, padding:"5px 2px", borderTop:"1px solid rgba(255,255,255,.05)" }}>
-              <span style={{ flex:1, fontSize:12, color:"rgba(255,255,255,.8)" }}>{c.label} <span style={{ color:"rgba(255,255,255,.622)" }}>· {c.n}</span></span>
+            <div key={c.key} style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", padding:"6px 2px", borderTop:`1px solid ${T.separator}` }}>
+              <span style={{ flex:"1 1 110px", ...TYPE.footnote, color:T.label }}>{c.label} <span style={{ color:T.label3 }}>· {c.n}</span></span>
               <select value={kit._routes?.categories?.[c.key] && defs[kit._routes.categories[c.key]] ? kit._routes.categories[c.key] : ""} onChange={e => assignCategory(c.key, e.target.value)}
-                      style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.14)", borderRadius:8, color:"rgba(255,255,255,.8)", padding:"4px 6px", fontSize:11.5, maxWidth:190 }}>
+                      style={{ ...AD.field, fontSize:12, padding:"4px 8px", maxWidth:"100%" }}>
                 <option value="">{SK_CATEGORY_KIT[c.key] ? `automatic (${defs[SK_CATEGORY_KIT[c.key]]?.label || SK_CATEGORY_KIT[c.key]})` : "house-style default"}</option>
                 {kitOptions.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
               </select>
@@ -5358,91 +5349,90 @@ function StyleKitPanel({ products = [] }) {
       )}
 
       {/* The selected kit */}
-      <div style={{ display:"flex", alignItems:"baseline", gap:8, margin:"6px 2px 8px", flexWrap:"wrap" }}>
-        <span style={{ fontSize:15, fontWeight:800, color:"#fff" }}>{selDef.parent ? `${defs[selDef.parent]?.label} › ` : ""}{selDef.label}</span>
-        <span style={{ fontSize:11.5, color:"rgba(255,255,255,.634)" }}>covers {coverTotal(sel)} product{coverTotal(sel) === 1 ? "" : "s"}</span>
+      <div style={{ display:"flex", alignItems:"baseline", gap:8, margin:"8px 2px 12px", flexWrap:"wrap" }}>
+        <span style={{ ...TYPE.headline, color:T.label }}>{selDef.parent ? `${defs[selDef.parent]?.label} › ` : ""}{selDef.label}</span>
+        <span style={AD.sub}>covers {coverTotal(sel)} product{coverTotal(sel) === 1 ? "" : "s"}</span>
       </div>
 
       {/* Upload row */}
-      <div style={{ background:"rgba(10,12,16,.95)", border:"1px solid rgba(255,197,143,.3)", borderRadius:12, padding:12, marginBottom:14 }}>
+      <div style={AD.panel}>
         {sel === "clothing" && (
-          <div style={{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap", marginBottom:10 }}>
-            <span style={{ fontSize:11, fontWeight:700, color:"rgba(255,255,255,.634)", marginRight:2 }}>LABEL UPLOADS AS</span>
+          <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:12 }}>
+            <span style={{ ...AD.group, marginRight:2 }}>LABEL UPLOADS AS</span>
             {STYLE_KIT_KINDS.map(k => (
-              <button key={k} onClick={() => setUploadKind(k)} style={{ ...chip(uploadKind === k, "#FFC58F"), padding:"5px 11px", fontSize:11 }}>
+              <button key={k} onClick={() => setUploadKind(k)} style={chip(uploadKind === k)}>
                 {k}
               </button>
             ))}
-            <span style={{ fontSize:10, color:"rgba(255,255,255,.622)", width:"100%", marginTop:2 }}>
+            <span style={{ ...AD.sub, width:"100%", marginTop:2 }}>
               Labels only organise this grid — the generator uses all enabled clothing refs regardless.
             </span>
           </div>
         )}
-        <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
           <input ref={fileRef} type="file" accept="image/*" multiple onChange={handleFiles} style={{ display:"none" }}/>
           <button onClick={() => fileRef.current?.click()} disabled={uploading}
-                  style={{ background:"linear-gradient(180deg,#FFC58F,#E8730A)", color:"#160A00", border:"none", borderRadius:9, padding:"9px 16px", fontSize:12.5, fontWeight:800, cursor: uploading ? "wait" : "pointer", opacity: uploading ? .6 : 1 }}>
+                  style={{ ...AD.primary, fontWeight:800, cursor: uploading ? "wait" : "pointer", opacity: uploading ? .6 : 1 }}>
             {uploading ? "Uploading…" : "＋ Add reference photos"}
           </button>
-          <span style={{ fontSize:11, color:"rgba(255,255,255,.628)" }}>
+          <span style={AD.sub}>
             {enabled.length} enabled · first {Math.min(enabled.length, STYLE_KIT_MAX_SENT)} sent per generation
           </span>
         </div>
         {enabled.length === 0 && (
-          <div style={{ marginTop:8, fontSize:11.5, color:"#FFC46B" }}>
+          <div style={{ marginTop:12, ...TYPE.footnote, color:T.amberText }}>
             {skBaseKits.includes(sel)
               ? "⚠ No enabled references — house-style runs for this kit will fail until you add some."
               : `No photos yet — its products use ${fallbackFor(sel)} until you add some.`}
           </div>
         )}
       </div>
-      {msg && <div style={{ fontSize:11.5, color:"rgba(255,255,255,.6)", marginBottom:10 }}>{msg}</div>}
+      {msg && <div style={AD.msg}>{msg}</div>}
 
       {/* Reference grid (clothing: grouped by garment-type label) */}
       {groups.map(g => (
-        <div key={g.kind || "all"} style={{ marginBottom:6 }}>
+        <div key={g.kind || "all"} style={{ marginBottom:8 }}>
           {g.kind && (
-            <div style={{ display:"flex", alignItems:"center", gap:8, margin:"10px 2px 7px" }}>
-              <span style={{ fontSize:11, fontWeight:800, letterSpacing:.6, textTransform:"uppercase", color:"rgba(255,214,173,.85)" }}>{g.kind}</span>
-              <span style={{ flex:1, height:1, background:"linear-gradient(90deg, rgba(255,197,143,.28), transparent)" }}/>
-              <span style={{ fontSize:10.5, color:"rgba(255,255,255,.622)" }}>{g.items.length}</span>
+            <div style={{ display:"flex", alignItems:"center", gap:8, margin:"12px 2px 8px" }}>
+              <span style={AD.group}>{g.kind}</span>
+              <span style={AD.rule}/>
+              <span style={{ ...AD.sub, fontVariantNumeric:"tabular-nums" }}>{g.items.length}</span>
             </div>
           )}
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(130px, 1fr))", gap:10 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(min(140px, 100%), 1fr))", gap:12 }}>
             {g.items.map(r => {
               const on = r.enabled !== false;
               const sent = sentIds.has(r.id);
               return (
-                <div key={r.id} style={{ borderRadius:12, overflow:"hidden", background:"rgba(255,255,255,.04)",
-                                          border:"1px solid " + (sent ? "rgba(255,197,143,.55)" : "rgba(255,255,255,.09)") }}>
+                <div key={r.id} style={{ borderRadius:14, overflow:"hidden", background:T.fill2,
+                                          border:"1px solid " + (sent ? T.accentLine : T.separator) }}>
                   <div style={{ position:"relative" }}>
                     <img src={r.url} alt="" loading="lazy" decoding="async"
                          style={{ width:"100%", aspectRatio:"1", objectFit:"cover", display:"block", opacity: on ? 1 : .35, transition:"opacity .15s ease" }}/>
                     {sent && (
-                      <span style={{ position:"absolute", top:6, left:6, background:"rgba(232,115,10,.85)", color:"#fff", fontSize:9, fontWeight:800, letterSpacing:.6, padding:"2px 7px", borderRadius:999 }}>SENT</span>
+                      <span style={{ position:"absolute", top:8, left:8, background:T.accent, color:T.accentInk, fontSize:11, fontWeight:800, letterSpacing:.6, padding:"2px 8px", borderRadius:999 }}>SENT</span>
                     )}
                     {!on && (
-                      <span style={{ position:"absolute", top:6, left:6, background:"rgba(10,12,16,.8)", color:"rgba(255,255,255,.6)", fontSize:9, fontWeight:800, letterSpacing:.6, padding:"2px 7px", borderRadius:999 }}>OFF</span>
+                      <span style={{ position:"absolute", top:8, left:8, background:T.elev1, color:T.label2, fontSize:11, fontWeight:800, letterSpacing:.6, padding:"2px 8px", borderRadius:999 }}>OFF</span>
                     )}
                     <button onClick={() => deleteRef(r)} aria-label="Delete reference" title="Delete reference"
-                            style={{ position:"absolute", top:5, right:5, width:20, height:20, borderRadius:"50%", background:"rgba(10,12,16,.85)", color:"rgba(255,140,140,.9)", border:"1px solid rgba(255,255,255,.2)", fontSize:12, lineHeight:1, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", padding:0 }}>×</button>
+                            style={{ position:"absolute", top:6, right:6, width:32, height:32, borderRadius:"50%", background:T.elev1, color:T.redText, border:`1px solid ${T.cardRim}`, fontSize:18, lineHeight:1, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", padding:0 }}>×</button>
                   </div>
-                  <div style={{ display:"flex", alignItems:"center", gap:6, padding:"7px 8px 4px" }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:4, flexWrap:"wrap", padding:"8px 8px 4px" }}>
                     <button onClick={() => toggleRef(r)}
-                            style={{ flex:1, background: on ? "rgba(74,202,122,.14)" : "rgba(255,255,255,.05)", color: on ? "#5FD894" : "rgba(255,255,255,.64)",
-                                     border:"1px solid " + (on ? "rgba(74,202,122,.4)" : "rgba(255,255,255,.13)"), borderRadius:8, padding:"5px 0", fontSize:10.5, fontWeight:800, cursor:"pointer" }}>
+                            style={{ flex:1, minHeight:44, fontFamily:"inherit", background: on ? T.greenSoft : T.fill2, color: on ? T.greenText : T.label3, border:"1px solid " + (on ? "rgba(48,209,88,.45)" : T.separator), borderRadius:12, padding:0, fontSize:11, fontWeight:800, cursor:"pointer" }}>
                       {on ? "✓ Enabled" : "Off"}
                     </button>
                     {sel === "clothing" && (
                       <select value={r.kind || "other"} onChange={e => setRefKind(r, e.target.value)} title="Garment-type label (organisation only)"
-                              style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.14)", borderRadius:8, color:"rgba(255,255,255,.75)", padding:"4px 5px", fontSize:10.5, maxWidth:86 }}>
+                              style={{ ...AD.field, borderRadius:12, color:T.label2, padding:"4px 6px", fontSize:11, maxWidth:"100%" }}>
                         {STYLE_KIT_KINDS.map(k => <option key={k} value={k}>{k}</option>)}
                       </select>
                     )}
                   </div>
-                  <div style={{ padding:"0 8px 7px" }}>
+                  <div style={{ padding:"0 8px 8px" }}>
                     <select value="" onChange={e => moveRef(r, e.target.value)} title="Move this photo to another kit"
-                            style={{ width:"100%", background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"rgba(255,255,255,.646)", padding:"3px 5px", fontSize:10.5 }}>
+                            style={{ ...AD.field, width:"100%", color:T.label2, borderRadius:12, padding:"4px 6px", fontSize:11 }}>
                       <option value="">Move to kit…</option>
                       {kitOptions.filter(o => o.key !== sel).map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
                     </select>
@@ -5454,36 +5444,36 @@ function StyleKitPanel({ products = [] }) {
         </div>
       ))}
       {refsArr.length === 0 && (
-        <div style={{ textAlign:"center", color:"#A7AFBD", padding:"2rem 1rem", fontSize:"0.9rem" }}>
+        <div style={AD.empty}>
           No {selDef.label} references yet — add the photos that define the Marathon look for this kit.
         </div>
       )}
 
       {/* Products assigned to this kit (one tap) */}
-      <div style={{ display:"flex", alignItems:"center", gap:8, margin:"18px 0 8px" }}>
-        <span style={{ fontSize:13.5, fontWeight:800, color:"#fff" }}>Products assigned to {selDef.label}</span>
-        <span style={{ fontSize:11, color:"rgba(255,255,255,.628)" }}>{assignedHere.length} by hand · the rest come from their category</span>
+      <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:8, margin:"24px 0 12px" }}>
+        <span style={{ ...TYPE.headline, color:T.label }}>Products assigned to {selDef.label}</span>
+        <span style={AD.sub}>{assignedHere.length} by hand · the rest come from their category</span>
       </div>
       {assignedHere.length > 0 && (
-        <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:8 }}>
+        <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:8 }}>
           {assignedHere.map(p => (
-            <span key={p.id} style={{ ...chip(true, "#FFC58F"), cursor:"default", padding:"4px 6px 4px 11px", fontSize:11, display:"inline-flex", alignItems:"center", gap:6 }}>
+            <span key={p.id} style={{ ...chip(true), cursor:"default", padding:"0 0 0 12px", display:"inline-flex", alignItems:"center", gap:4 }}>
               {p.name || p.id}
-              <button onClick={() => assignProduct(p.id, null)} aria-label="Unassign" style={{ background:"transparent", border:"none", color:"rgba(255,160,160,.9)", cursor:"pointer", fontSize:13, padding:"0 4px" }}>×</button>
+              <button onClick={() => assignProduct(p.id, null)} aria-label="Unassign" style={{ background:"transparent", border:"none", color:T.redText, cursor:"pointer", fontSize:18, minWidth:44, minHeight:42, padding:0 }}>×</button>
             </span>
           ))}
         </div>
       )}
       <input value={prodQ} onChange={e => setProdQ(e.target.value)} placeholder={`Find a product to put in ${selDef.label}…`}
-             style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.13)", borderRadius:10, color:"#fff", padding:"9px 12px", fontSize:16 }}/>
+             style={{ ...AD.field, width:"100%", fontSize:16 }}/>
       {prodHits.map(p => {
         const here = productRoutes[p.id] === sel;
         const now = skCoveringKit(p, p.id, kit);
         return (
-          <div key={p.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"6px 2px", borderBottom:"1px solid rgba(255,255,255,.05)" }}>
-            {p.photoUrl ? <img src={p.photoUrl} alt="" style={{ width:34, height:34, borderRadius:7, objectFit:"cover" }}/> : <span style={{ width:34 }}/>}
-            <span style={{ flex:1, fontSize:12, color:"rgba(255,255,255,.8)" }}>{p.name || p.id} <span style={{ color:"rgba(255,255,255,.622)" }}>· now {defs[now]?.label || now}</span></span>
-            <button onClick={() => assignProduct(p.id, here ? null : sel)} style={{ ...chip(here, "#FFC58F"), padding:"5px 12px", fontSize:11 }}>
+          <div key={p.id} style={{ display:"flex", alignItems:"center", gap:12, padding:"8px 2px", borderBottom:`1px solid ${T.separator}` }}>
+            {p.photoUrl ? <img src={p.photoUrl} alt="" style={AD.thumb(40)}/> : <span style={{ width:40, flexShrink:0 }}/>}
+            <span style={{ flex:1, minWidth:0, overflowWrap:"anywhere", ...TYPE.footnote, color:T.label }}>{p.name || p.id} <span style={{ color:T.label3 }}>· now {defs[now]?.label || now}</span></span>
+            <button onClick={() => assignProduct(p.id, here ? null : sel)} style={{ ...chip(here), flexShrink:0 }}>
               {here ? "✓ In this kit" : `Put in ${selDef.label}`}
             </button>
           </div>
@@ -5491,30 +5481,27 @@ function StyleKitPanel({ products = [] }) {
       })}
 
       {/* Locked prompt editor */}
-      <div style={{ display:"flex", alignItems:"center", gap:8, margin:"18px 0 8px" }}>
-        <span style={{ fontSize:13.5, fontWeight:800, color:"#fff" }}>Locked prompt · {selDef.label}</span>
-        <span style={{ background: isCustomPrompt ? "rgba(255,197,143,.16)" : "rgba(255,255,255,.06)", border:"1px solid " + (isCustomPrompt ? "rgba(255,197,143,.45)" : "rgba(255,255,255,.13)"),
-                       color: isCustomPrompt ? "#FFD6AD" : "rgba(255,255,255,.64)", fontSize:10.5, fontWeight:700, padding:"2px 9px", borderRadius:999 }}>
+      <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:8, margin:"24px 0 12px" }}>
+        <span style={{ ...TYPE.headline, color:T.label }}>Locked prompt · {selDef.label}</span>
+        <span style={{ ...AD.badge(isCustomPrompt ? "accent" : "quiet") }}>
           {isCustomPrompt ? "custom" : "built-in default"}
         </span>
       </div>
       <textarea value={shownPrompt} onChange={e => setDraft(e.target.value)} rows={9} spellCheck={false}
-                style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.05)", border:"1px solid " + (promptDirty ? "rgba(255,197,143,.55)" : "rgba(255,255,255,.13)"),
-                         borderRadius:12, color:"rgba(255,255,255,.85)", padding:"12px 13px", fontSize:12, lineHeight:1.55, resize:"vertical", fontFamily:"inherit" }}/>
-      <div style={{ display:"flex", gap:8, marginTop:8 }}>
+                style={{ ...AD.field, width:"100%", border:"1px solid " + (promptDirty ? T.accentLine : T.separator), padding:12, fontSize:13, lineHeight:1.55, resize:"vertical" }}/>
+      <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginTop:12 }}>
         <button onClick={savePrompt} disabled={savingPrompt || !promptDirty}
-                style={{ background: promptDirty ? "linear-gradient(180deg,#FFC58F,#E8730A)" : "rgba(255,255,255,.06)", color: promptDirty ? "#160A00" : "rgba(255,255,255,.628)",
-                         border: promptDirty ? "none" : "1px solid rgba(255,255,255,.12)", borderRadius:9, padding:"9px 18px", fontSize:12.5, fontWeight:800, cursor: (savingPrompt || !promptDirty) ? "default" : "pointer" }}>
+                style={{ ...(promptDirty ? AD.tinted : AD.quiet), fontWeight:800, cursor: (savingPrompt || !promptDirty) ? "default" : "pointer", opacity: promptDirty ? 1 : .6 }}>
           {savingPrompt ? "Saving…" : "Save prompt"}
         </button>
         {(isCustomPrompt || draft !== null) && (
           <button onClick={resetPrompt} disabled={savingPrompt}
-                  style={{ background:"transparent", border:"1px solid rgba(255,255,255,.14)", color:"rgba(255,255,255,.6)", borderRadius:9, padding:"9px 14px", fontSize:12, fontWeight:700, cursor:"pointer" }}>
+                  style={{ ...AD.quiet, color:T.label2 }}>
             Reset to default
           </button>
         )}
       </div>
-      <div style={{ fontSize:10.5, color:"rgba(255,255,255,.622)", marginTop:8, lineHeight:1.5 }}>
+      <div style={{ ...AD.sub, marginTop:12 }}>
         The prompt locks scene rules (product identity, layout, no reference-product leakage); the reference photos are
         the authority on the exact backdrop, angle, lighting and framing — never on the product. Product name + any
         regenerate fix-note are added automatically per product.
