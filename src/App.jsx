@@ -4347,7 +4347,7 @@ function RecentPickCard({ p, selected, onToggle }) {
       )}
       <div style={{ position:"absolute", left:0, right:0, bottom:0, padding:"14px 7px 5px",
                     background:"linear-gradient(transparent, rgba(0,0,0,.72))",
-                    fontSize:10, fontWeight:600, color:"rgba(255,255,255,.88)",
+                    fontSize:11, fontWeight:600, color:"rgba(255,255,255,.92)",
                     overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.name}</div>
       {selected && (
         <span style={{ position:"absolute", top:5, right:5, width:20, height:20, borderRadius:"50%",
@@ -8659,9 +8659,9 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
     }
   };
 
-  const sectionTitle = { fontSize:12, fontWeight:600, color:"rgba(255,255,255,.64)", textTransform:"uppercase", letterSpacing:"0.06em", padding: isWide ? "14px 2px 8px" : "24px 18px 8px" };
-  const card         = { background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.07)", borderRadius:14, margin: isWide ? 0 : "0 14px", overflow:"hidden" };
-  const cardInner    = { padding:"14px 16px" };
+  const sectionTitle = { ...sg.groupLabel, padding: isWide ? "16px 4px 8px" : "24px 20px 8px" };
+  const card         = { ...sg.card, margin: isWide ? 0 : "0 16px", overflow:"hidden" };
+  const cardInner    = { padding:16 };
 
   // Section cards — shared by the mobile column and the desktop two-column flow.
   const detailSections = (
@@ -8670,27 +8670,27 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       {/* PHOTO */}
       <div style={sectionTitle}>Photo{photos.length > 1 ? ` · ${photos.length}` : ""}</div>
       <div style={card}>
-        <div style={{ ...cardInner, display:"flex", alignItems:"center", gap:14 }}>
+        <div style={{ ...cardInner, display:"flex", flexWrap:"wrap", alignItems:"center", gap:16 }}>
           <div onClick={photos.length ? () => setGalleryView(photos) : undefined}
                title={photos.length > 1 ? `View ${photos.length} photos` : (photos.length ? "View photo" : undefined)}
                style={{ cursor: photos.length ? "zoom-in" : "default" }}>
             <ProductPhoto productId={product.id} product={product} url={product.photoUrl} photo={product.photo} size={140} radius={12} full/>
           </div>
-          <div style={{ flex:1, display:"flex", flexDirection:"column", gap:8 }}>
+          <div style={{ flex:"1 1 110px", display:"flex", flexDirection:"column", gap:8 }}>
             <input ref={fileRef} type="file" accept="image/*" onChange={handlePhotoFile} style={{ display:"none" }} />
             <button onClick={() => fileRef.current?.click()} disabled={photoUploading}
-                    style={{ background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.3)", color:"#FF9A3D", fontSize:14, fontWeight:600, padding:"10px 14px", borderRadius:10, cursor: photoUploading ? "not-allowed" : "pointer", textAlign:"center", opacity: photoUploading ? 0.5 : 1 }}>
+                    style={{ ...AD.tinted, cursor: photoUploading ? "not-allowed" : "pointer", textAlign:"center", opacity: photoUploading ? 0.6 : 1 }}>
               {photoUploading ? "Uploading…" : "Replace photo"}
             </button>
             {product.photoUrl && (
               <button onClick={removePhoto} disabled={photoUploading}
-                      style={{ background:"rgba(180,40,40,.08)", border:"1px solid rgba(180,40,40,.25)", color:"#FF8888", fontSize:14, fontWeight:600, padding:"10px 14px", borderRadius:10, cursor: photoUploading ? "not-allowed" : "pointer", textAlign:"center", opacity: photoUploading ? 0.5 : 1 }}>
+                      style={{ ...AD.danger, cursor: photoUploading ? "not-allowed" : "pointer", textAlign:"center", opacity: photoUploading ? 0.6 : 1 }}>
                 Remove photo
               </button>
             )}
             {canUndoPhoto && (
               <button onClick={undoPhoto} disabled={photoUploading} title="Put the previous photo back"
-                      style={{ background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.18)", color:"rgba(255,255,255,.8)", fontSize:14, fontWeight:600, padding:"10px 14px", borderRadius:10, cursor: photoUploading ? "not-allowed" : "pointer", textAlign:"center", opacity: photoUploading ? 0.5 : 1 }}>
+                      style={{ ...AD.quiet, cursor: photoUploading ? "not-allowed" : "pointer", textAlign:"center", opacity: photoUploading ? 0.6 : 1 }}>
                 ↶ Undo photo
               </button>
             )}
@@ -8698,33 +8698,33 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
         </div>
         {extras.length > 0 && (
           <div style={{ ...cardInner, paddingTop:0, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-            <span style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,.622)", letterSpacing:1 }}>EXTRA ANGLES</span>
+            <span style={{ ...AD.group, fontSize:11 }}>EXTRA ANGLES</span>
             {extras.map((u, k) => (
               <img key={u} src={u} alt="" onClick={() => setGalleryView(photos.length ? photos : [u])}
-                   style={{ width:46, height:46, objectFit:"cover", borderRadius:9, background:"#fff", border:"1px solid rgba(255,255,255,.12)", cursor:"zoom-in" }} />
+                   style={{ width:48, height:48, objectFit:"cover", borderRadius:12, background:"#fff", border:`1px solid ${T.cardRim}`, cursor:"zoom-in" }} />
             ))}
           </div>
         )}
         {/* BOX PHOTO — sneakers only. Attached automatically to house-style AI
             re-shoots so the generated scene shows the REAL retail box. */}
         {isSneakerForBox && (
-          <div style={{ ...cardInner, display:"flex", alignItems:"center", gap:10, borderTop:"1px solid rgba(255,255,255,.05)", paddingTop:12 }}>
+          <div style={{ ...cardInner, display:"flex", flexWrap:"wrap", alignItems:"center", gap:12, borderTop:`1px solid ${T.separator}` }}>
             {product.photoBoxUrl
               ? <img src={product.photoBoxUrl} alt="Box" onClick={() => setGalleryView([product.photoBoxUrl])}
-                     style={{ width:46, height:46, objectFit:"cover", borderRadius:9, background:"#fff", border:"1px solid rgba(255,255,255,.12)", cursor:"zoom-in", flexShrink:0 }}/>
-              : <span style={{ width:46, height:46, borderRadius:9, border:"1px dashed rgba(255,255,255,.22)", color:"rgba(255,255,255,.614)", fontSize:16, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>▣</span>}
-            <span style={{ flex:1, minWidth:0 }}>
-              <span style={{ display:"block", fontSize:12.5, fontWeight:600, color:"rgba(255,255,255,.8)" }}>Box photo</span>
-              <span style={{ display:"block", fontSize:10.5, color:"rgba(255,255,255,.628)", marginTop:1 }}>Used by AI house-style shots to show the real retail box.</span>
+                     style={{ width:48, height:48, objectFit:"cover", borderRadius:12, background:"#fff", border:`1px solid ${T.cardRim}`, cursor:"zoom-in", flexShrink:0 }}/>
+              : <span style={{ width:48, height:48, borderRadius:12, border:`1px dashed ${T.cardRim}`, color:T.label3, fontSize:18, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>▣</span>}
+            <span style={{ flex:"1 1 130px", minWidth:0 }}>
+              <span style={{ display:"block", fontSize:14, fontWeight:600, color:T.label }}>Box photo</span>
+              <span style={{ display:"block", ...TYPE.caption, fontWeight:500, color:T.label3, marginTop:2 }}>Used by AI house-style shots to show the real retail box.</span>
             </span>
             <input ref={boxFileRef} type="file" accept="image/*" onChange={handleBoxFile} style={{ display:"none" }}/>
             <button onClick={() => boxFileRef.current?.click()} disabled={boxUploading}
-                    style={{ background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.3)", color:"#FF9A3D", fontSize:12, fontWeight:600, padding:"8px 12px", borderRadius:9, cursor: boxUploading ? "not-allowed" : "pointer", opacity: boxUploading ? 0.5 : 1, flexShrink:0 }}>
+                    style={{ ...AD.tinted, cursor: boxUploading ? "not-allowed" : "pointer", opacity: boxUploading ? 0.6 : 1, flexShrink:0 }}>
               {boxUploading ? "Uploading…" : product.photoBoxUrl ? "Replace" : "＋ Add"}
             </button>
             {product.photoBoxUrl && (
               <button onClick={removeBoxPhoto} disabled={boxUploading}
-                      style={{ background:"transparent", border:"1px solid rgba(180,40,40,.25)", color:"#FF8888", fontSize:12, fontWeight:600, padding:"8px 12px", borderRadius:9, cursor: boxUploading ? "not-allowed" : "pointer", flexShrink:0 }}>
+                      style={{ ...AD.danger, background:"transparent", cursor: boxUploading ? "not-allowed" : "pointer", flexShrink:0 }}>
                 Remove
               </button>
             )}
@@ -8733,7 +8733,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
         {/* FIND BOX / UPLOAD BOX (S38-BOXFIX, 6 Dec 2026): the brand box library's box for this shoe, or a photo of
             its box (saved here and, if ticked, for every shoe of the brand). Never the product's own photo. */}
         {hasBoxTools(product) && product.id && (
-          <div data-testid="product-boxtools" style={{ ...cardInner, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", paddingTop:4 }}>
+          <div data-testid="product-boxtools" style={{ ...cardInner, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", paddingTop:0 }}>
             <FindBox r={{ pid: product.id, name: product.name }} kind={boxKindOf(product)} api={productBoxApi} style={{ background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.3)", color:"#FF9A3D", fontSize:12, fontWeight:600, padding:"8px 12px", borderRadius:9, cursor:"pointer" }} />
             <UploadBox pid={product.id} kind={boxKindOf(product)} api={productBoxApi} style={{ background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.3)", color:"#FF9A3D", fontSize:12, fontWeight:600, padding:"8px 12px", borderRadius:9, cursor:"pointer" }} />
           </div>
@@ -8779,20 +8779,20 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       <div style={{ breakInside:"avoid" }}>
       <div style={sectionTitle}>Type</div>
       <div style={card}>
-        <div style={{ display:"flex", padding:"6px" }}>
+        <div style={{ display:"flex", gap:4, padding:8 }}>
           {[["sneaker","Sneaker"],["clothing","Clothing"]].map(([val, label]) => {
             const on = (product.productType || "sneaker") === val;
             return (
               <button key={val} onClick={() => setType(val)} disabled={typeBusy}
-                      style={{ flex:1, padding:"10px 0", borderRadius:10, border:"none", cursor: typeBusy ? "default" : "pointer", fontSize:14, fontWeight:600, opacity: typeBusy ? 0.6 : 1,
-                               background: on ? "rgba(232,115,10,.18)" : "transparent",
-                               color: on ? "#FF9A3D" : "rgba(255,255,255,.646)" }}>
+                      style={{ flex:1, minHeight:44, fontFamily:"inherit", borderRadius:14, border:"1px solid " + (on ? T.accentLine : "transparent"), cursor: typeBusy ? "default" : "pointer", fontSize:14, fontWeight:700, opacity: typeBusy ? 0.6 : 1,
+                               background: on ? T.accentSoft : "transparent",
+                               color: on ? T.accentText : T.label2 }}>
                 {label}
               </button>
             );
           })}
         </div>
-        <div style={{ padding:"0 12px 10px", fontSize:11.5, color:"rgba(255,255,255,.628)", lineHeight:1.4 }}>
+        <div style={{ padding:"0 16px 12px", ...TYPE.caption, fontWeight:500, color:T.label3 }}>
           {typeBusy ? "Changing…" : "A product with stock or sales can only change Type by Junid, Jafer or MC. Every change is logged."}
         </div>
       </div>
@@ -8803,12 +8803,12 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       <div style={{ breakInside:"avoid" }}>
       <div style={sectionTitle}>Available sizes</div>
       <div style={card}>
-        <div style={{ ...cardInner, display:"flex", gap:6, flexWrap:"wrap" }}>
+        <div style={{ ...cardInner, display:"flex", gap:8, flexWrap:"wrap" }}>
           {sizeChoices.map(s => {
             const on = productSizes.includes(s);
             return (
               <button key={s} onClick={() => toggleSize(s)}
-                      style={{ padding:"7px 14px", borderRadius:8, border:`1px solid ${on ? "#E8730A" : "rgba(255,255,255,.1)"}`, background: on ? "rgba(232,115,10,.18)" : "rgba(255,255,255,.03)", color: on ? "#FF9A3D" : "rgba(255,255,255,.7)", cursor:"pointer", fontSize:13, fontWeight:600 }}><SizeTag size={s} item={product} /></button>
+                      style={{ minWidth:48, minHeight:44, fontFamily:"inherit", padding:"8px 14px", borderRadius:12, border:`1px solid ${on ? T.accentLine : T.separator}`, background: on ? T.accentSoft : T.fill2, color: on ? T.accentText : T.label2, cursor:"pointer", fontSize:15, fontWeight:700, fontVariantNumeric:"tabular-nums" }}><SizeTag size={s} item={product} /></button>
             );
           })}
         </div>
@@ -8824,35 +8824,35 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       <div style={card}>
         <div style={cardInner}>
           <button onClick={() => setRecvOpen(o => !o)}
-            style={{ display:"flex", alignItems:"center", gap:8, width:"100%", textAlign:"left", background:"transparent", border:"none", color:"#bbb", cursor:"pointer", fontSize:13, fontWeight:600, padding:0 }}>
-            <span style={{ color:"#FF9A3D", transform: recvOpen ? "rotate(90deg)" : "none", transition:"transform .15s", display:"inline-block" }}>▸</span>
-            Add re-order quantities <span style={{ color:"#A7AFBD", fontWeight:500, fontStyle:"italic" }}>· optional</span>
+            style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:8, width:"100%", minHeight:44, textAlign:"left", background:"transparent", border:"none", color:T.label, fontFamily:"inherit", cursor:"pointer", fontSize:14, fontWeight:600, padding:0 }}>
+            <span style={{ color:T.accentText, transform: recvOpen ? "rotate(90deg)" : "none", transition:"transform .15s", display:"inline-block" }}>▸</span>
+            Add re-order quantities <span style={{ color:T.label3, fontWeight:500, fontStyle:"italic" }}>· optional</span>
           </button>
           {recvOpen && (
-            <div style={{ marginTop:14 }}>
+            <div style={{ marginTop:12 }}>
               {/* Destination — required, no default. Must be picked before receiving. */}
-              <div style={{ marginBottom:12 }}>
-                <div style={{ fontSize:11, color:"#A7AFBD", textTransform:"uppercase", letterSpacing:".04em", marginBottom:4 }}>Receive into <span style={{ color:"#F87171" }}>*required</span></div>
+              <div style={{ marginBottom:16 }}>
+                <div style={{ ...AD.group, fontSize:11, marginBottom:8 }}>Receive into <span style={{ color:T.redText }}>*required</span></div>
                 <LocationPicker registry={recvRegistry} value={recvLoc} onChange={setRecvLoc} filter={transferTargets} />
               </div>
               {productSizes.length === 0 ? (
-                <div style={{ color:"#A7AFBD", fontSize:13 }}>Add sizes above first.</div>
+                <div style={{ color:T.label3, fontSize:13 }}>Add sizes above first.</div>
               ) : (
                 <SizeQtyGrid sizes={sizeChoices.filter(s => productSizes.includes(s))} values={recvQtys} onChange={(s, v) => setRecvQtys(q => ({ ...q, [s]: v }))} />
               )}
               <button onClick={doReceive} disabled={recvBusy || !recvLoc}
-                style={{ ...bBlue, padding:"0.55rem 1.25rem", marginTop:14, opacity: (recvBusy || !recvLoc) ? 0.5 : 1 }}>
+                style={{ ...bPrimary, width:"100%", minHeight:48, padding:"0.55rem 1.25rem", marginTop:16, opacity: (recvBusy || !recvLoc) ? 0.5 : 1 }}>
                 {recvBusy ? "Receiving…" : recvLoc ? `Receive into ${labelFor(recvLoc, recvRegistry)}` : "Pick a destination first"}
               </button>
               {prefillDropped.length > 0 && (
-                <div style={{ marginTop:10, fontSize:12.5, fontWeight:600, color:"#FBBF24", lineHeight:1.5 }}>
+                <div style={{ marginTop:12, fontSize:13, fontWeight:600, color:T.amberText, lineHeight:1.5 }}>
                   {prefillDropped.join(", ")} could not be carried over — this product does not have {prefillDropped.length === 1 ? "that size" : "those sizes"}.
                   Add {prefillDropped.length === 1 ? "it" : "them"} to its size list above first if it should.
                 </div>
               )}
-              {recvMsg && <div style={{ marginTop:10, fontSize:12.5, fontWeight:600, color: recvMsg.ok ? "#4ADE80" : "#FF9B9B" }}>{recvMsg.text}</div>}
-              <div style={{ fontSize:11, color:"#A7AFBD", marginTop:8 }}>
-                Posts <span style={{ color:"#4ADE80" }}>received</span> movements; changes nothing else on this product.
+              {recvMsg && <div style={{ marginTop:12, fontSize:13, fontWeight:600, color: recvMsg.ok ? T.greenText : T.redText }}>{recvMsg.text}</div>}
+              <div style={{ ...AD.sub, marginTop:8 }}>
+                Posts <span style={{ color:T.greenText }}>received</span> movements; changes nothing else on this product.
               </div>
             </div>
           )}
@@ -8866,36 +8866,36 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       <div style={{ breakInside:"avoid" }}>
       <div style={sectionTitle}>Pricing (ZAR)</div>
       <div style={card}>
-        <div style={{ display:"flex", padding:"0", borderBottom:"1px solid rgba(255,255,255,.06)" }}>
-          <div style={{ flex:1, padding:"14px 16px", borderRight:"1px solid rgba(255,255,255,.06)" }}>
-            <div style={{ fontSize:11, color:"rgba(255,255,255,.634)", textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:4 }}>Stock Price</div>
+        <div style={{ display:"flex", padding:"0", borderBottom:`1px solid ${T.separator}` }}>
+          <div style={{ flex:1, minWidth:0, padding:"14px 16px", borderRight:`1px solid ${T.separator}` }}>
+            <div style={{ ...AD.group, fontSize:11, marginBottom:4 }}>Stock Price</div>
             <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="—"
                    value={stockPriceDraft} disabled={priceSaving}
                    onChange={e => setStockPriceDraft(e.target.value)}
                    onBlur={() => savePrice("stockPrice", stockPriceDraft)}
                    onKeyDown={e => { if (e.key === "Enter") e.target.blur(); }}
-                   style={{ width:"100%", background:"transparent", border:"none", outline:"none", color:"#fff", fontSize:17, fontWeight:500, padding:0, fontFamily:"inherit" }}/>
+                   style={{ width:"100%", minHeight:32, background:"transparent", border:"none", outline:"none", color:T.label, fontSize:20, fontWeight:700, fontVariantNumeric:"tabular-nums", padding:0, fontFamily:"inherit" }}/>
           </div>
-          <div style={{ flex:1, padding:"14px 16px" }}>
-            <div style={{ fontSize:11, color:"rgba(255,255,255,.634)", textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:4 }}>Retail Price</div>
+          <div style={{ flex:1, minWidth:0, padding:"14px 16px" }}>
+            <div style={{ ...AD.group, fontSize:11, marginBottom:4 }}>Retail Price</div>
             <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="—"
                    value={retailPriceDraft} disabled={priceSaving}
                    onChange={e => setRetailPriceDraft(e.target.value)}
                    onBlur={() => savePrice("retailPrice", retailPriceDraft)}
                    onKeyDown={e => { if (e.key === "Enter") e.target.blur(); }}
-                   style={{ width:"100%", background:"transparent", border:"none", outline:"none", color:"#fff", fontSize:17, fontWeight:500, padding:0, fontFamily:"inherit" }}/>
+                   style={{ width:"100%", minHeight:32, background:"transparent", border:"none", outline:"none", color:T.label, fontSize:20, fontWeight:700, fontVariantNumeric:"tabular-nums", padding:0, fontFamily:"inherit" }}/>
           </div>
         </div>
         <div style={{ padding:"0 16px" }}><PriceFlag pid={product.id} categoryKey={product.categoryKey} stockPrice={stockPriceDraft} retailPrice={retailPriceDraft} /></div>
         {/* Shoebox option — sneakers only; clothing never ships with one. */}
         {!isClothing && (
         <div onClick={toggleShoebox}
-             style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"14px 16px", cursor:"pointer" }}>
-          <div style={{ fontSize:15, color:"#fff", fontWeight:500 }}>Shoebox option</div>
+             className="sg-press" style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, minHeight:52, padding:"8px 16px", cursor:"pointer" }}>
+          <div style={{ ...TYPE.body, color:T.label }}>Shoebox option</div>
           <div style={{
-            width:24, height:24, borderRadius:6,
-            background: product.hasShoeBoxOption === true ? "#E8730A" : "rgba(255,255,255,.06)",
-            border:     product.hasShoeBoxOption === true ? "none" : "1px solid rgba(255,255,255,.18)",
+            width:24, height:24, borderRadius:8, flexShrink:0,
+            background: product.hasShoeBoxOption === true ? T.accent : T.fill2,
+            border:     product.hasShoeBoxOption === true ? "none" : `1px solid ${T.cardRim}`,
             display:"flex", alignItems:"center", justifyContent:"center",
           }}>
             {product.hasShoeBoxOption === true && (
@@ -8919,15 +8919,15 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       <div style={sectionTitle}>Identifiers</div>
       <div style={card}>
         <div style={{ display:"flex", padding:"0" }}>
-          <div style={{ flex:1, padding:"14px 16px", borderRight:"1px solid rgba(255,255,255,.06)" }}>
-            <div style={{ fontSize:11, color:"rgba(255,255,255,.634)", textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:4 }}>Barcode</div>
-            <div style={{ color:"#fff", fontSize:17, fontWeight:500, fontFamily:"'SF Mono', Menlo, monospace" }}>
+          <div style={{ flex:1, minWidth:0, padding:"14px 16px", borderRight:`1px solid ${T.separator}` }}>
+            <div style={{ ...AD.group, fontSize:11, marginBottom:4 }}>Barcode</div>
+            <div style={{ color:T.label, fontSize:17, fontWeight:500, fontFamily:"'SF Mono', Menlo, monospace", overflowWrap:"anywhere" }}>
               {(typeof product.barcode === "string" && product.barcode.trim().length > 0) ? product.barcode : "—"}
             </div>
           </div>
-          <div style={{ flex:1, padding:"14px 16px" }}>
-            <div style={{ fontSize:11, color:"rgba(255,255,255,.634)", textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:4 }}>SKU</div>
-            <div style={{ color:"#fff", fontSize:17, fontWeight:500, fontFamily:"'SF Mono', Menlo, monospace" }}>
+          <div style={{ flex:1, minWidth:0, padding:"14px 16px" }}>
+            <div style={{ ...AD.group, fontSize:11, marginBottom:4 }}>SKU</div>
+            <div style={{ color:T.label, fontSize:17, fontWeight:500, fontFamily:"'SF Mono', Menlo, monospace", overflowWrap:"anywhere" }}>
               {(typeof product.sku === "string" && product.sku.trim().length > 0) ? product.sku : "—"}
             </div>
           </div>
@@ -8939,10 +8939,9 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
             is never removed or replaced, so labels already stuck on stock keep
             scanning, and either number resolves to this product. */}
         {isPerfume(product) && (
-          <div style={{ borderTop:"1px solid rgba(255,255,255,.06)", padding:"14px 16px" }}>
+          <div style={{ borderTop:`1px solid ${T.separator}`, padding:16 }}>
             {indexWarning && (
-              <div style={{ marginBottom:10, background:"rgba(248,113,113,.09)", border:"1px solid rgba(248,113,113,.4)",
-                            borderRadius:11, padding:"10px 12px", fontSize:12.5, color:"#FFC9C9", lineHeight:1.5 }}>
+              <div style={{ ...sg.danger, fontWeight:500, marginBottom:12, borderRadius:14, padding:12, fontSize:13, lineHeight:1.5 }}>
                 ⚠️ {indexWarning}
               </div>
             )}
@@ -8974,15 +8973,15 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
               <div onClick={() => !disabled && toggleHub(val)}
                    style={{
                      display:"flex", alignItems:"center", justifyContent:"space-between",
-                     padding:"14px 16px",
+                     gap:12, minHeight:52, padding:"8px 16px",
                      cursor: disabled ? "not-allowed" : "pointer",
                      opacity: disabled ? 0.4 : 1,
                    }}>
-                <div style={{ fontSize:15, color:"#fff", fontWeight:500 }}>{label}</div>
+                <div style={{ ...TYPE.body, color:T.label }}>{label}</div>
                 <div style={{
-                  width:24, height:24, borderRadius:6,
-                  background: on ? "#E8730A" : "rgba(255,255,255,.06)",
-                  border: on ? "none" : "1px solid rgba(255,255,255,.18)",
+                  width:24, height:24, borderRadius:8, flexShrink:0,
+                  background: on ? T.accent : T.fill2,
+                  border: on ? "none" : `1px solid ${T.cardRim}`,
                   display:"flex", alignItems:"center", justifyContent:"center",
                 }}>
                   {on && (
@@ -8992,22 +8991,22 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
                   )}
                 </div>
               </div>
-              {!isLast && <div style={{ height:1, background:"rgba(255,255,255,.06)", margin:"0 16px" }}/>}
+              {!isLast && <div style={{ height:1, background:T.separator, margin:"0 16px" }}/>}
             </div>
           );
         })}
       </div>
       {isClothing && (
-        <div style={{ padding:"8px 18px 0", fontSize:12, color:"rgba(255,255,255,.628)", fontStyle:"italic" }}>
+        <div style={{ padding:"8px 20px 0", ...TYPE.caption, fontWeight:500, color:T.label3, fontStyle:"italic" }}>
           Clothing cannot be stocked at Hub 1.
         </div>
       )}
 
       {/* DELETE */}
-      <div style={{ height:1, background:"rgba(255,255,255,.08)", margin:"32px 14px 16px" }}/>
-      <div style={{ padding:"0 14px 28px" }}>
+      <div style={{ height:1, background:T.separator, margin:"32px 16px 16px" }}/>
+      <div style={{ padding:"0 16px 28px" }}>
         <button onClick={handleDelete}
-                style={{ width:"100%", background:"rgba(220,38,38,.1)", border:"1px solid rgba(220,38,38,.35)", color:"#F87171", fontSize:15, fontWeight:600, padding:"14px", borderRadius:12, cursor:"pointer" }}>
+                style={{ ...AD.danger, width:"100%", minHeight:48, fontSize:15 }}>
           Delete product
         </button>
       </div>
@@ -9046,15 +9045,14 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       {/* A save that did not land says so, in red, until the next one does. */}
       {saveError && (
         <div role="alert" data-product-save-error=""
-             style={{ margin:"0 16px 12px", padding:"10px 12px", borderRadius:10, background:"rgba(248,113,113,.1)",
-                      border:"1px solid rgba(248,113,113,.45)", color:"#F87171", fontSize:13.5, lineHeight:1.4,
-                      display:"flex", gap:10, alignItems:"flex-start" }}>
-          <span style={{ flex:1 }}>{saveError}</span>
+             style={{ ...sg.danger, fontWeight:600, margin:"0 16px 12px", padding:"8px 8px 8px 12px", borderRadius:14, fontSize:14, lineHeight:1.4,
+                      display:"flex", gap:8, alignItems:"center" }}>
+          <span style={{ flex:1, minWidth:0, overflowWrap:"anywhere" }}>{saveError}</span>
           <button onClick={() => setSaveError(null)} aria-label="Dismiss"
-                  style={{ background:"transparent", border:"none", color:"#F87171", fontSize:16, cursor:"pointer", padding:0 }}>✕</button>
+                  style={{ background:"transparent", border:"none", color:T.redText, fontSize:18, cursor:"pointer", padding:0, minWidth:44, minHeight:44, flexShrink:0 }}>✕</button>
         </div>
       )}
-      <div style={{ columnCount: isWide ? 2 : 1, columnGap: 28 }}>
+      <div style={{ columnCount: isWide ? 2 : 1, columnGap: 24 }}>
         {detailSections}
       </div>
     </>
@@ -9063,14 +9061,14 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
   // ── DESKTOP WORKSPACE (>=1024px) — rail with product summary + main pane. ──
   if (isWide) {
     return (
-      <div style={{ height:"100vh", maxHeight:"100dvh", background:"#000", color:"#F0F2F7", fontFamily:FONT, display:"grid", gridTemplateColumns:"250px minmax(0,1fr)", overflow:"hidden" }}>
+      <div style={{ height:"100vh", maxHeight:"100dvh", background:"transparent", color:T.label, fontFamily:FONT, display:"grid", gridTemplateColumns:"250px minmax(0,1fr)", overflow:"hidden" }}>
         {/* RAIL */}
-        <aside style={{ background:"rgba(255,255,255,.015)", borderRight:"1px solid rgba(255,255,255,.08)", padding:"22px 15px 18px", display:"flex", flexDirection:"column", gap:12, overflow:"auto" }}>
-          <div style={{ display:"flex", alignItems:"baseline", gap:8, padding:"0 3px" }}>
-            <span style={{ fontSize:19, fontWeight:800, fontStyle:"italic", letterSpacing:-.6 }}>marathon</span>
-            <span style={{ fontSize:9.5, fontWeight:700, letterSpacing:5, color:"#FF9A3D" }}>CLUB</span>
+        <aside style={{ background:"transparent", borderRight:`1px solid ${T.separator}`, padding:"24px 16px 16px", display:"flex", flexDirection:"column", gap:12, overflow:"auto" }}>
+          <div style={{ display:"flex", alignItems:"baseline", gap:8, padding:"0 4px" }}>
+            <span style={{ ...TYPE.title2, fontStyle:"italic" }}>marathon</span>
+            <span style={{ fontSize:11, fontWeight:700, letterSpacing:5, color:T.accentText }}>CLUB</span>
           </div>
-          <button onClick={onBack} style={{ display:"flex", alignItems:"center", gap:7, background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.08)", color:"rgba(240,242,247,.65)", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, cursor:"pointer", fontFamily:FONT }}>
+          <button onClick={onBack} style={{ ...AD.quiet, display:"flex", alignItems:"center", gap:8, color:T.label2, fontFamily:FONT }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             All products
           </button>
@@ -9080,24 +9078,24 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
             </div>
           </div>
           <div>
-            <div style={{ fontSize:15, fontWeight:800, color:"#fff", lineHeight:1.25 }}>{product.name}</div>
-            <div style={{ fontSize:11.5, color:"rgba(240,242,247,.634)", marginTop:5, lineHeight:1.4 }}>{activity}</div>
+            <div style={{ ...TYPE.headline, color:T.label }}>{product.name}</div>
+            <div style={{ ...AD.sub, marginTop:4 }}>{activity}</div>
           </div>
-          <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-            <span style={{ fontSize:10.5, fontWeight:700, color:"#FFD6AD", background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.25)", borderRadius:7, padding:"3px 9px", textTransform:"capitalize" }}>{product.productType || "sneaker"}</span>
-            <span style={{ fontSize:10.5, fontWeight:700, color:"rgba(240,242,247,.6)", background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.1)", borderRadius:7, padding:"3px 9px" }}>{productSizes.length} size{productSizes.length !== 1 ? "s" : ""}</span>
-            <span style={{ fontSize:10.5, fontWeight:700, color:"rgba(240,242,247,.6)", background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.1)", borderRadius:7, padding:"3px 9px" }}>{productHubs.length} hub{productHubs.length !== 1 ? "s" : ""}</span>
+          <div style={{ display:"flex", flexWrap:"wrap", gap:8 }}>
+            <span style={{ ...AD.badge("accent"), textTransform:"capitalize" }}>{product.productType || "sneaker"}</span>
+            <span style={AD.badge()}>{productSizes.length} size{productSizes.length !== 1 ? "s" : ""}</span>
+            <span style={AD.badge()}>{productHubs.length} hub{productHubs.length !== 1 ? "s" : ""}</span>
           </div>
           <div style={{ flex:1 }} />
-          <button onClick={handleDelete} style={{ background:"rgba(220,38,38,.1)", border:"1px solid rgba(220,38,38,.35)", color:"#F87171", fontSize:12.5, fontWeight:700, padding:"10px", borderRadius:11, cursor:"pointer", fontFamily:FONT }}>Delete product</button>
+          <button onClick={handleDelete} style={{ ...AD.danger, fontWeight:700, fontFamily:FONT }}>Delete product</button>
         </aside>
         {/* MAIN */}
         <div style={{ minWidth:0, display:"flex", flexDirection:"column", overflow:"hidden" }}>
-          <div style={{ padding:"20px 32px 16px", borderBottom:"1px solid rgba(255,255,255,.08)", background:"radial-gradient(800px 280px at 15% -60%, rgba(232,115,10,.08), transparent)" }}>
-            <div style={{ fontSize:23, fontWeight:800, letterSpacing:-.4, lineHeight:1.2 }}>{product.name}</div>
-            <div style={{ fontSize:12.5, color:"rgba(240,242,247,.646)", marginTop:3 }}>{activity}</div>
+          <div style={{ padding:"20px 32px 16px", borderBottom:`1px solid ${T.separator}` }}>
+            <div style={{ ...TYPE.title1 }}>{product.name}</div>
+            <div style={{ ...TYPE.footnote, color:T.label3, marginTop:4 }}>{activity}</div>
           </div>
-          <div style={{ flex:1, overflow:"auto", padding:"14px 32px 48px" }}>
+          <div style={{ flex:1, overflow:"auto", padding:"16px 32px 48px" }}>
             <div style={{ maxWidth:980, margin:"0 auto" }}>
               {detailColumns}
             </div>
@@ -9112,7 +9110,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       {/* TOP BAR with back chevron */}
       <div style={{ padding:"44px 8px 8px", display:"flex", alignItems:"center" }}>
         <button onClick={onBack}
-                style={{ display:"flex", alignItems:"center", gap:4, background:"transparent", border:"none", color:"#FF9A3D", fontSize:15, fontWeight:500, cursor:"pointer", padding:"6px 10px" }}>
+                style={{ display:"flex", alignItems:"center", gap:4, minHeight:44, background:"transparent", border:"none", color:T.accentText, fontFamily:"inherit", fontSize:15, fontWeight:600, cursor:"pointer", padding:"6px 10px" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="15 18 9 12 15 6"/>
           </svg>
@@ -9121,9 +9119,9 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       </div>
 
       {/* HEADER */}
-      <div style={{ padding:"4px 18px 8px" }}>
-        <div style={{ fontSize:22, fontWeight:700, color:"#fff", lineHeight:1.2 }}>{product.name}</div>
-        <div style={{ fontSize:13, color:"rgba(255,255,255,.634)", marginTop:6 }}>{activity}</div>
+      <div style={{ padding:"4px 20px 8px" }}>
+        <div style={{ ...TYPE.title1, color:T.label, overflowWrap:"anywhere" }}>{product.name}</div>
+        <div style={{ ...TYPE.footnote, color:T.label3, marginTop:4 }}>{activity}</div>
       </div>
 
       {detailColumns}
