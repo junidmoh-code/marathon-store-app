@@ -80,7 +80,7 @@ export const jobs = [
 
   { ...dc, name: "availability: find a product and the other stores", quiet: true,
     old: async (p) => { await p.say("Availability"); await p.type('input[placeholder^="Search a name"]', "Northpeak Box Logo Tee Forest"); await p.wait(800); await p.say("Northpeak Box Logo Tee Forest", { in: "button" }); await p.say("▸ OTHER STORES"); await p.wait(800); },
-    new: async (p) => { await N.availability(p); await p.type("[data-testid=dc-search]", "Northpeak Box Logo Tee Forest"); await p.wait(800); await p.tap("button.nx-row[data-product]"); await p.tap("[data-act=other-stores]"); await p.wait(800); } },
+    new: async (p) => { await N.availability(p); await p.type("[data-testid=dc-search]", "Northpeak Box Logo Tee Forest"); await p.wait(800); await p.say("Northpeak Box Logo Tee Forest", { in: "button.nx-row[data-product]" }); await p.tap("[data-act=other-stores]"); await p.wait(800); } },
   { ...dc, name: "analytics: today's figures", quiet: true,
     old: async (p) => { await p.say("Analytics"); await p.sees("BY STAFF"); },
     new: async (p) => { await N.analytics(p); await p.sees("By Staff"); } },
