@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.marathonclub.store",
+      "sha256_cert_fingerprints": [
+        "43:AF:B4:F6:E2:83:22:98:CA:C0:01:16:DF:47:EB:F7:7A:59:50:51:DA:4B:F2:D4:04:1D:20:1D:EA:77:04:A8"
+      ]
+    }
+  }
+]

@@ -4,6 +4,7 @@
 // /config/refillEngine. Writes go through hubCountStore.setHubCountMode.
 import React, { useEffect, useState } from "react";
 import { BORDER, GRAY, RED, AMBER, bGreen, bGray } from "./ui";
+import { T, sg } from "../../theme/tokens";
 import { loadHubCountMode, setHubCountMode } from "./hubCountStore";
 
 // ON  → refill engine paused for Hub 3 AND uncounted Hub 3 sales not deducted.
@@ -31,8 +32,8 @@ export function CountModeToggle({ hub }) {
     setBusy(false);
   };
   return (
-    <div data-testid="count-mode-toggle" style={{ marginTop: 10, padding: "10px 11px", borderRadius: 11,
-      border: on ? "1px solid rgba(251,191,36,.5)" : BORDER, background: on ? "rgba(251,191,36,.08)" : "transparent" }}>
+    <div data-testid="count-mode-toggle" style={{ marginTop: 10, padding: "12px 12px", borderRadius: 14,
+      border: on ? "1px solid rgba(251,191,36,.5)" : BORDER, background: on ? T.amberSoft : T.card }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "#fff", lineHeight: 1.4 }}>
           <strong>Hub 3 counting — engine paused, uncounted sales not deducted</strong>
@@ -41,7 +42,7 @@ export function CountModeToggle({ hub }) {
           </div>
         </div>
         <button onClick={flip} disabled={busy || !state} aria-pressed={on}
-          style={{ ...(on ? bGreen : bGray), padding: "8px 14px", opacity: busy || !state ? 0.6 : 1 }}>
+          style={{ ...(on ? bGreen : bGray), padding: "8px 14px", minWidth: 60, minHeight: 44, opacity: busy || !state ? 0.6 : 1 }}>
           {busy ? "…" : on ? "ON" : "OFF"}
         </button>
       </div>

@@ -181,8 +181,8 @@ export default function IntakeRefillSheet() {
   };
   if (putBack) {
     return (
-      <div data-intake-sheet data-put-back-notice style={{ position: "fixed", inset: 0, zIndex: 5001, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
-        <div style={{ width: "100%", maxWidth: 480, background: "#0A0C10", border: "3px solid #ff6b6b", borderRadius: 20, padding: "20px 18px", color: "#fff", fontWeight: 900 }}>
+      <div data-intake-sheet data-put-back-notice className="sg-scrim" style={{ position: "fixed", inset: 0, zIndex: 5001, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
+        <div className="sg-dialog" style={{ width: "100%", maxWidth: 480, background: "#0A0C10", border: "3px solid #ff6b6b", borderRadius: 20, padding: "20px 18px", color: "#fff", fontWeight: 900 }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{putBack.name}</div>
           <div style={{ fontSize: 28, lineHeight: 1.15, marginTop: 6, color: "#ff6b6b" }}>Size {putBack.size}: only {putBack.moved} moved</div>
           <div style={{ fontSize: 22, marginTop: 10 }}>Put {putBack.back} back at Central</div>
@@ -275,8 +275,8 @@ export default function IntakeRefillSheet() {
   };
 
   const shell = (children) => (
-    <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0A0C10", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+    <div data-intake-sheet className="sg-scrim" style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div className="sg-sheet" style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0A0C10", borderTopLeftRadius: 26, borderTopRightRadius: 26, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
         <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
         </div>
@@ -353,16 +353,16 @@ export default function IntakeRefillSheet() {
   const units = current.lines.reduce((t, l) => t + l.qty, 0);
   const unitWord = rec.kind === "clothing" ? (units === 1 ? "piece" : "pieces") : (units === 1 ? "pair" : "pairs");
   return (
-    <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0A0C10", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+    <div data-intake-sheet className="sg-scrim" style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div className="sg-sheet" style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0A0C10", borderTopLeftRadius: 26, borderTopRightRadius: 26, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
         <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
-          <div style={{ position: "absolute", left: 12, top: 12, background: "#111", color: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13 }}>
+          <div style={{ position: "absolute", left: 12, top: 12, background: "#111", color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#FFFFFF" : stepNo === 4 ? "#f472b6" : "#3ddc84", border: "2px solid currentColor", borderRadius: 999, padding: "5px 12px", fontSize: 14, fontWeight: 900 }}>
             Step {stepNo} of {steps.length}
           </div>
           {canCancelStep(current) ? (
             <button data-cancel-x={current.loc} aria-label={`Cancel ${HUB_NAME[current.loc] || current.loc}`} onClick={() => setAskCancel(`${pid}/${current.id}`)}
-              style={{ position: "absolute", right: 10, top: 10, width: 40, height: 40, borderRadius: 999, border: "none", background: "rgba(17,17,17,.85)", color: "#fff", fontSize: 22, fontWeight: 900, lineHeight: "40px", padding: 0 }}>×</button>
+              style={{ position: "absolute", right: 10, top: 10, width: 44, height: 44, borderRadius: 999, border: "none", background: "rgba(17,17,17,.85)", color: "#fff", fontSize: 22, fontWeight: 900, lineHeight: "44px", padding: 0 }}>×</button>
           ) : null}
           {askCancel === `${pid}/${current.id}` && canCancelStep(current) ? (
             <div data-cancel-confirm style={{ position: "absolute", inset: 0, background: "rgba(10,12,16,.96)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, padding: 12, zIndex: 2 }}>
@@ -386,11 +386,11 @@ export default function IntakeRefillSheet() {
             const sent = ok ? Number(l.done.qty) || 0 : l.qty;
             return (
               <div key={l.key} data-size-row={l.size} style={{ display: "flex", alignItems: "center", gap: 12, background: ok ? "rgba(61,220,132,.14)" : "rgba(255,255,255,.07)", border: `2px solid ${ok ? "#3ddc84" : "rgba(255,255,255,.12)"}`, borderRadius: 16, padding: "12px 14px", marginBottom: 10 }}>
-                <div style={{ minWidth: 70 }}>
+                <div style={{ minWidth: 70, fontVariantNumeric: "tabular-nums" }}>
                   <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>SIZE</div>
                   <div style={{ fontSize: 30 }}>{l.size}</div>
                 </div>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 1, fontVariantNumeric: "tabular-nums" }}>
                   <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>{ok ? (l.done.cancelled ? "CANCELLED" : "MOVED") : "TAKE NOW"}</div>
                   <div style={{ fontSize: 30 }}>× {sent}</div>
                   {ok && l.done.none ? <div style={{ fontSize: 12, color: "#ffb020" }}>{l.done.none}</div> : null}

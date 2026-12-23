@@ -1,7 +1,7 @@
 // ─── DISPLAY CHECKS — CHECK CARD (PR 5, read-only) ───────────────────────────
 // One card in the Today feed. Three visual states driven by the check's data,
 // matching the design (§10):
-//   • OUTSTANDING (open)   — full colour, a blue "Check Display" action.
+//   • OUTSTANDING (open)   — full colour, an orange "Check Display" action.
 //   • WAITING (held)       — greyscale, "Waiting on stock" chip, NO action.
 //   • COMPLETED (day node) — dimmed to ~45%, the action swapped for a result tag
 //                            (blue "Confirmed", grey "No Stock", amber override).
@@ -13,7 +13,8 @@
 // action just OPENS that flow. In PR 5 no `onOpen` is passed, so the button is
 // inert/disabled — PR 7 wires the handler and the confirm sheet.
 
-import { FONT, MONO, BLUE, BLUE_SOFT, AMBER, INK, PANEL, META } from "./tokens";
+import { FONT, MONO, BLUE_SOFT, AMBER, INK, PANEL, META } from "./tokens";
+import { T, R } from "../../theme/tokens";
 import { formatSaTime, isNoStock, isOnlinePick } from "./feedModel";
 import { PACKER_INSTRUCTION } from "../../utils/onlineOrders";
 import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
@@ -22,11 +23,11 @@ import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 // but it says so — a green WEB-#### badge and the packer instruction — and its
 // action reads as a pick, not a display check. Green is this module's one
 // non-palette colour on purpose: it must never be mistaken for a check.
-const WEB_GREEN = "#4ACA7A";
+const WEB_GREEN = T.greenText;
 export function OnlineBadge({ record }) {
   return (
-    <span style={{ ...META, fontSize: 10.5, letterSpacing: "0.12em", color: WEB_GREEN, fontWeight: 700,
-                   background: "rgba(74,202,122,.12)", border: "1px solid rgba(74,202,122,.45)", borderRadius: 999,
+    <span style={{ ...META, color: WEB_GREEN,
+                   background: T.greenSoft, border: "1px solid rgba(48,209,88,.45)", borderRadius: 999,
                    padding: "3px 9px", display: "inline-block", whiteSpace: "nowrap" }}>
       WEBSITE · {record.orderNumber != null ? `#${record.orderNumber}` : (record.ref || "—")}{Number(record.qty) > 1 ? ` · ×${Number(record.qty)}` : ""}
     </span>
@@ -38,8 +39,8 @@ export function OnlineBadge({ record }) {
 // item is asked of the shop again. Red, loud, impossible to skim past.
 export function CheckProperlyBanner() {
   return (
-    <div role="alert" style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 800, letterSpacing: "0.04em", color: "#FF6B6B",
-                               background: "rgba(255,107,107,.14)", border: "2px solid #FF6B6B", borderRadius: 10, padding: "8px 10px" }}>
+    <div role="alert" style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 800, letterSpacing: "0.04em", color: T.redText,
+                               background: T.redSoft, border: `2px solid ${T.red}`, borderRadius: 10, padding: "8px 10px" }}>
       CHECK PROPERLY — website order
     </div>
   );
@@ -49,7 +50,7 @@ const IMG = 96; // 1:1 product image, feed spec
 
 function Chip({ label, color, bg, border }) {
   return (
-    <span style={{ ...META, fontSize: 10, letterSpacing: "0.14em", color,
+    <span style={{ ...META, color,
                    background: bg, border: `1px solid ${border}`, borderRadius: 999,
                    padding: "3px 9px", display: "inline-block", whiteSpace: "nowrap" }}>
       {label}
@@ -63,9 +64,9 @@ function ResultTag({ record }) {
     const who = (record.completedBy && (record.completedBy.name || record.completedBy.uid)) || "—";
     const handed = record.result === "handed";
     return (
-      <div style={{ ...META, fontSize: 11, color: handed ? WEB_GREEN : AMBER, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ ...META, color: handed ? WEB_GREEN : AMBER, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <span>{handed ? "✓ HANDED TO PACKER" : "✗ NOT FOUND"}</span>
-        <span style={{ color: "rgba(240,242,247,.628)" }}>· {String(who).toUpperCase()} · {formatSaTime(record.completedAt)}</span>
+        <span style={{ color: T.label3 }}>· {String(who).toUpperCase()} · {formatSaTime(record.completedAt)}</span>
       </div>
     );
   }
@@ -73,12 +74,12 @@ function ResultTag({ record }) {
   const overridden = noStock && record.resultOverridden === true;
   const who = (record.completedBy && (record.completedBy.name || record.completedBy.uid)) || "—";
   const when = formatSaTime(record.completedAt);
-  const color = overridden ? AMBER : noStock ? "rgba(240,242,247,.55)" : BLUE_SOFT;
+  const color = overridden ? AMBER : noStock ? T.info : BLUE_SOFT;
   const label = overridden ? "NO STOCK · OVERRIDDEN" : noStock ? "NO STOCK" : "CONFIRMED";
   return (
     <div style={{ ...META, fontSize: 11, color, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
       <span>{noStock ? "✗" : "✓"} {label}</span>
-      <span style={{ color: "rgba(240,242,247,.628)" }}>· {String(who).toUpperCase()} · {when}</span>
+      <span style={{ color: T.label3 }}>· {String(who).toUpperCase()} · {when}</span>
     </div>
   );
 }
@@ -99,6 +100,7 @@ export default function CheckCard({ check, variant, onOpen }) {
     <div style={{
       ...PANEL,
       padding: 12,
+      borderRadius: R.lg,
       display: "flex",
       flexDirection: "column",
       gap: 10,
@@ -109,30 +111,30 @@ export default function CheckCard({ check, variant, onOpen }) {
       {/* Image + chips row */}
       <div style={{ display: "flex", gap: 12 }}>
         <div style={{ width: IMG, height: IMG, flexShrink: 0, borderRadius: 12, overflow: "hidden",
-                      background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.06)",
+                      background: T.elev3, border: `1px solid ${T.separator}`,
                       display: "flex", alignItems: "center", justifyContent: "center" }}>
           {check.photoUrl
             ? <PrimaryPhoto product={{ id: check.productId, photoUrl: check.photoUrl }} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            : <span style={{ ...META, fontSize: 9, color: "rgba(240,242,247,.616)" }}>NO IMAGE</span>}
+            : <span style={{ ...META }}>NO IMAGE</span>}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: 1 }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {online && <OnlineBadge record={check} />}
-            {isRepeat && <Chip label="REPEAT" color={AMBER} bg="rgba(232,165,74,.12)" border="rgba(232,165,74,.4)" />}
-            {held && <Chip label="WAITING ON STOCK" color="rgba(240,242,247,.64)" bg="rgba(255,255,255,.04)" border="rgba(255,255,255,.1)" />}
+            {isRepeat && <Chip label="REPEAT" color={T.amberText} bg={T.amberSoft} border="rgba(251,191,36,.45)" />}
+            {held && <Chip label="WAITING ON STOCK" color={T.label2} bg={T.fill2} border={T.separator} />}
           </div>
-          <div style={{ fontFamily: FONT, fontSize: 15.5, fontWeight: 680, color: INK, lineHeight: 1.25,
+          <div style={{ fontFamily: FONT, fontSize: 15, fontWeight: 700, color: INK, lineHeight: 1.25,
                         overflow: "hidden", textOverflow: "ellipsis" }}>
             {name}
           </div>
-          <div style={{ ...META, fontSize: 11, color: "rgba(240,242,247,.64)", display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ ...META, fontSize: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
             {size && <span style={{ fontFamily: MONO }}>{size}</span>}
             {!online && soldAt && <span>SOLD {soldAt}</span>}
             {!online && saleCount > 1 && <span style={{ color: BLUE_SOFT }}>×{saleCount}</span>}
           </div>
           {online && !completed && check.checkProperly === true && <CheckProperlyBanner />}
           {online && !completed && (
-            <div style={{ fontFamily: FONT, fontSize: 13, fontWeight: 650, color: WEB_GREEN }}>{PACKER_INSTRUCTION}</div>
+            <div style={{ fontFamily: FONT, fontSize: 13, fontWeight: 600, color: WEB_GREEN }}>{PACKER_INSTRUCTION}</div>
           )}
         </div>
       </div>
@@ -148,12 +150,12 @@ export default function CheckCard({ check, variant, onOpen }) {
               disabled={!onOpen}
               onClick={onOpen ? () => onOpen(check) : undefined}
               style={{
-                fontFamily: FONT, fontSize: 14.5, fontWeight: 700, width: "100%",
-                padding: "12px 14px", borderRadius: 12, minHeight: 48,
+                fontFamily: FONT, fontSize: 15, fontWeight: 700, width: "100%",
+                padding: "12px 14px", borderRadius: R.sm, minHeight: 48,
                 cursor: onOpen ? "pointer" : "default",
-                color: onOpen ? (online ? "#04140a" : "#0D1016") : "rgba(240,242,247,.628)",
-                background: onOpen ? (online ? WEB_GREEN : BLUE) : "rgba(232,115,10,.1)",
-                border: onOpen ? "none" : "1px solid rgba(232,115,10,.2)",
+                color: onOpen ? (online ? T.greenText : T.accentText) : T.label3,
+                background: onOpen ? (online ? T.greenSoft : T.accentSoft) : T.fill2,
+                border: `1px solid ${onOpen ? (online ? "rgba(48,209,88,.45)" : T.accentLine) : T.separator}`,
               }}
             >
               {online ? "Pick for website order" : "Check Display"}

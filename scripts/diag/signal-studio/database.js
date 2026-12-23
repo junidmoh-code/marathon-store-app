@@ -25,7 +25,9 @@ const notify = (written) => {
 };
 export const LATENCY = { ms: 250 };
 export function seed(root) { store.root = root; }
-export const getDatabase = () => ({ fake: true });
+export const getDatabase = () => ({ fake: true, app: { options: { databaseURL: "https://qa.invalid" } } });
+// The one REST read the app makes (?shallow=true key lists) is answered from the fake tree too.
+if (typeof window !== "undefined") { const real = window.fetch.bind(window); window.fetch = async (u, o) => { const s = String(u?.url || u); if (!s.startsWith("https://qa.invalid/")) return real(u, o); const v = at(decodeURIComponent(new URL(s).pathname.replace(/\.json$/, ""))); return new Response(JSON.stringify(v && typeof v === "object" ? Object.fromEntries(Object.keys(v).map((k) => [k, true])) : v)); }; }
 export const ref = (_db, path) => ({ path: path ?? "", key: split(path).pop() || null, toString: () => path });
 export const connectDatabaseEmulator = () => {};
 export const child = (r, p) => ref(null, `${r.path}/${p}`);

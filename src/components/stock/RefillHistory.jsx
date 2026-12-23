@@ -32,6 +32,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ref, query, orderByChild, startAt, endBefore, equalTo, get } from "firebase/database";
 import { database } from "../../firebase";
 import { GRAY, GREEN, RED, AMBER, BLUE, FONT } from "./ui";
+import { T, R, SHADOW, sg } from "../../theme/tokens";
 import { serverNowMs } from "../../utils/serverTime";
 import { useEngineConfig } from "./useStock";
 import { useNetwork } from "../../utils/useNetwork";
@@ -68,21 +69,22 @@ const DAY_FMT = new Intl.DateTimeFormat("en-GB", {
 });
 const fmtDay = (saDay) => DAY_FMT.format(new Date(`${saDay}T12:00:00.000Z`));
 
-// The app's card idiom — navy surface, blue accent (home page / hub cards).
+// The one card surface: calm near-black, neutral rim.
 const CARD = {
-  background: "rgba(4,6,10,1)",
-  border: "1px solid rgba(232,115,10,.35)",
-  borderRadius: 14,
-  boxShadow: "0 0 10px rgba(232,115,10,.1)",
+  background: T.card,
+  border: `1px solid ${T.cardRim}`,
+  borderRadius: R.lg,
+  boxShadow: SHADOW.card,
 };
 const ARROW = (enabled) => ({
-  width: 48, height: 48, borderRadius: 12, cursor: enabled ? "pointer" : "default",
-  border: enabled ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.08)",
-  background: enabled ? "rgba(232,115,10,.12)" : "rgba(255,255,255,.02)",
-  color: enabled ? "#FFD6AD" : "rgba(255,255,255,.61)",
-  fontSize: 20, fontWeight: 800, fontFamily: FONT,
+  width: 48, height: 48, borderRadius: R.sm, cursor: enabled ? "pointer" : "default",
+  border: `1px solid ${T.separator}`,
+  background: enabled ? T.fill : "transparent",
+  color: enabled ? T.label : "rgba(255,255,255,.35)",
+  fontSize: 22, fontWeight: 800, fontFamily: FONT,
   display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
 });
+const FACT = { ...sg.well, display: "inline-block", minWidth: 20, textAlign: "center", padding: "2px 8px", fontSize: 16, fontWeight: 800, color: T.label };
 
 // One stepper line — shared by the day (top) and hub (bottom) controls.
 function StepperBar({ onBack, onForward, backEnabled, forwardEnabled, title, sub, backLabel, forwardLabel }) {
@@ -90,8 +92,8 @@ function StepperBar({ onBack, onForward, backEnabled, forwardEnabled, title, sub
     <div style={{ ...CARD, display: "flex", alignItems: "center", gap: 12, padding: "10px 12px" }}>
       <button type="button" aria-label={backLabel} onClick={onBack} disabled={!backEnabled} style={ARROW(backEnabled)}>‹</button>
       <div style={{ flex: 1, textAlign: "center", minWidth: 0 }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: "#fff", fontFamily: FONT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
-        {sub && <div style={{ fontSize: 11.5, color: GRAY, marginTop: 2 }}>{sub}</div>}
+        <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-0.02em", color: T.label, fontFamily: FONT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
+        {sub && <div style={{ fontSize: 11, color: T.label3, marginTop: 2 }}>{sub}</div>}
       </div>
       <button type="button" aria-label={forwardLabel} onClick={onForward} disabled={!forwardEnabled} style={ARROW(forwardEnabled)}>›</button>
     </div>
@@ -244,11 +246,11 @@ export default function RefillHistory({ products = [] }) {
             <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setTab(k)}
                     style={{ flex: "0 0 auto", minHeight: 44, padding: "10px 15px", borderRadius: 999, cursor: "pointer",
                              fontSize: 13.5, fontWeight: 800, fontFamily: FONT, whiteSpace: "nowrap",
-                             border: on ? `1px solid ${tone}` : "1px solid rgba(255,255,255,.1)",
-                             background: on ? `${tone}22` : "rgba(4,6,10,1)",
-                             color: on ? "#fff" : "rgba(255,255,255,.646)" }}>
+                             border: on ? `1px solid ${tone}` : `1px solid ${T.separator}`,
+                             background: on ? `${tone}22` : T.card,
+                             color: on ? T.label : T.label2 }}>
               {KIND_LABEL[k] || STATUS_LABEL[k]}
-              <span style={{ marginLeft: 7, color: on ? tone : "rgba(255,255,255,.622)", fontVariantNumeric: "tabular-nums" }}>
+              <span style={{ marginLeft: 7, color: on ? tone : T.label3, fontVariantNumeric: "tabular-nums" }}>
                 {loading ? "…" : (counts[k] || 0)}
               </span>
             </button>
@@ -256,7 +258,7 @@ export default function RefillHistory({ products = [] }) {
         })}
       </div>
 
-      <div style={{ fontSize: 11.5, color: GRAY, margin: "0 2px", lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12, color: T.label2, margin: "0 2px", lineHeight: 1.5 }}>
         {STATUS_EXPLAIN[tab] || ""}
         {(tab === "requested" || tab === "queued") && " · shown whatever the raise date"}
         {!REQUESTS_INDEXED && (
@@ -271,9 +273,9 @@ export default function RefillHistory({ products = [] }) {
       {rrError && <div style={{ ...CARD, padding: 14, color: AMBER, fontSize: 13 }}>Request outcomes didn&rsquo;t load ({rrError}). If the date index was just added, reload.</div>}
 
       {loading ? (
-        <div style={{ ...CARD, padding: 18, color: GRAY, fontSize: 14 }}>Loading&hellip;</div>
+        <div style={{ ...CARD, padding: "28px 18px", textAlign: "center", color: T.label3, fontSize: 14 }}>Loading&hellip;</div>
       ) : shown.length === 0 ? (
-        <div style={{ ...CARD, padding: 18, color: GRAY, fontSize: 14 }}>
+        <div style={{ ...CARD, padding: "28px 18px", textAlign: "center", color: T.label2, fontSize: 14, lineHeight: 1.5 }}>
           Nothing under &ldquo;{KIND_LABEL[tab] || STATUS_LABEL[tab]}&rdquo; at {hubStep.label === "All" ? "any location" : hubStep.label} on this day.
         </div>
       ) : (
@@ -286,20 +288,20 @@ export default function RefillHistory({ products = [] }) {
               <div key={r.key} style={{ ...CARD, padding: "14px 15px", borderColor: `${tone}44` }}>
                 <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                   {p?.photoUrl
-                    ? <MirroredImg productId={p.id} src={p.photoUrl} alt="" style={{ width: 48, height: 48, borderRadius: 9, objectFit: "cover", flexShrink: 0 }} />
-                    : <span style={{ width: 48, height: 48, borderRadius: 9, background: "rgba(232,115,10,.08)", flexShrink: 0 }} />}
+                    ? <MirroredImg productId={p.id} src={p.photoUrl} alt="" style={{ width: 56, height: 56, borderRadius: R.sm, objectFit: "cover", background: T.elev3, flexShrink: 0 }} />
+                    : <span style={{ width: 56, height: 56, borderRadius: R.sm, background: T.elev3, flexShrink: 0 }} />}
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15.5, fontWeight: 700, color: "#fff", lineHeight: 1.3, overflowWrap: "anywhere" }}>
+                    <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: "-0.015em", color: T.label, lineHeight: 1.3, overflowWrap: "anywhere" }}>
                       {p?.name || r.productId}
                     </div>
-                    <div style={{ fontSize: 14.5, color: "rgba(255,255,255,.85)", marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-                      size <b>{r.size || "—"}</b> · <b>×{qty}</b>
+                    <div style={{ fontSize: 13, color: T.label3, marginTop: 6, lineHeight: "30px", fontVariantNumeric: "tabular-nums" }}>
+                      size <b style={FACT}>{r.size || "—"}</b> · <b style={FACT}>×{qty}</b>
                     </div>
                     {/* SOURCE → DESTINATION, always stated. */}
-                    <div style={{ fontSize: 13.5, color: GRAY, marginTop: 4 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 600, color: T.label2, marginTop: 4 }}>
                       {loc(r.source)} <span aria-hidden>→</span> {loc(r.dest)}
                     </div>
-                    <div style={{ fontSize: 12.5, color: GRAY, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
+                    <div style={{ fontSize: 12, color: T.label3, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
                       {fmtTime(r.ts)}
                       {r.raisedMs && r.resolvedMs && r.raisedMs !== r.ts ? ` · raised ${fmtTime(r.raisedMs)}` : ""}
                     </div>
@@ -308,7 +310,7 @@ export default function RefillHistory({ products = [] }) {
                 {/* WHY and WHO — a rejection with no reason and no name is the
                     thing this view exists to prevent. */}
                 {(r.reason || r.actorUid || r.actorRole || r.byEngine || r.auto || r.uncounted || r.status === "rejected") && (
-                  <div style={{ fontSize: 12.5, color: GRAY, marginTop: 10, lineHeight: 1.55, borderTop: "1px solid rgba(232,115,10,.15)", paddingTop: 9 }}>
+                  <div style={{ fontSize: 12.5, color: GRAY, marginTop: 10, lineHeight: 1.55, borderTop: `1px solid ${T.separator}`, paddingTop: 9 }}>
                     {r.status === "rejected" && <span style={{ color: RED, fontWeight: 700 }}>Rejected — marked not available on the shelf. </span>}
                     {r.reason && <span>{REASON_TEXT[r.reason] || r.reason}. </span>}
                     {(r.actorUid || r.actorRole) ? (
@@ -336,7 +338,7 @@ export default function RefillHistory({ products = [] }) {
         title={hubStep.label}
         sub={hubStep.key === "all" ? "hubs and shops together" : hubStep.key === "shops" ? "Marathon PE · Trophy · Pine · Hub 3" : null}
       />
-      <div style={{ fontSize: 11, color: "rgba(255,255,255,.616)", textAlign: "center" }}>
+      <div style={{ fontSize: 12, color: T.label3, textAlign: "center" }}>
         <span style={{ color: BLUE, fontWeight: 700 }}>{hubStep.label}</span> · step through All / Hub 1 / Hub 2 / Shops
       </div>
     </div>

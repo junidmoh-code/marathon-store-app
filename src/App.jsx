@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, useContext, useDeferredValue, useLayoutEffect, Fragment } from "react";
 import { ref, onValue, set, update, remove, push, runTransaction, get, query, orderByChild, orderByKey, equalTo, startAt, endAt } from "firebase/database";
 import AiSpendTab from "./components/AiSpendTab";
+import { T, R, TYPE, SHADOW, FONT_SG, sg } from "./theme/tokens";
 import { isAiPhotoUrl } from "./utils/aiPhoto";
 import { useActiveStore, requestSwitch as requestActiveStoreSwitch, activeStoreStamp } from "./utils/activeStore";
 import { ref as storageRef, uploadBytes, getDownloadURL, getBlob, deleteObject } from "firebase/storage";
@@ -405,7 +406,7 @@ async function uploadBoxPhoto(productId, file) {
 }
 
 // Clean product placeholder icon — replaces 👟 emoji
-function ProductIcon({ size = 28, color = "#FF9A3D", opacity = 0.6 }) {
+function ProductIcon({ size = 28, color = T.label3, opacity = 0.7 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeOpacity={opacity} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
       <path d="M2 17h13a4 4 0 003-1.4l3-3.4a2 2 0 00-1.5-3.3l-5.4-.1a2 2 0 01-1.5-.7l-1.7-2A3 3 0 008.4 5H4a2 2 0 00-2 2v10z"/>
@@ -437,7 +438,7 @@ function ProductThumb({ name, photoMap, size = 40, product = null, productId = n
   if (url && (url.startsWith("http") || url.startsWith("data:"))) {
     return (
       <PrimaryPhoto product={p} productId={productId ?? p.id} alt={name}
-        style={{ width:size, height:size, objectFit:"cover", borderRadius:RADIUS, flexShrink:0, border:"1px solid rgba(232,115,10,.12)" }}
+        style={{ width:size, height:size, objectFit:"cover", borderRadius:RADIUS_IN, flexShrink:0, background:T.elev3, border:`1px solid ${T.separator}` }}
         onError={e => { console.warn("[ProductThumb] photoUrl load failed:", name, url); e.currentTarget.style.display = "none"; }} />
     );
   }
@@ -445,13 +446,13 @@ function ProductThumb({ name, photoMap, size = 40, product = null, productId = n
   if (emoji && (emoji.startsWith("data:") || emoji.startsWith("http"))) {
     return (
       <img src={emoji} alt={name}
-        style={{ width:size, height:size, objectFit:"cover", borderRadius:RADIUS, flexShrink:0, border:"1px solid rgba(232,115,10,.12)" }}
+        style={{ width:size, height:size, objectFit:"cover", borderRadius:RADIUS_IN, flexShrink:0, background:T.elev3, border:`1px solid ${T.separator}` }}
         onError={e => { console.warn("[ProductThumb] photo load failed:", name, emoji.slice(0, 80)); e.currentTarget.style.display = "none"; }} />
     );
   }
   if (p) console.warn("[ProductThumb] unusable photo fields for:", name, { photoUrl: url, photo: (p.photo || "").slice(0, 40) });
   return (
-    <div style={{ width:size, height:size, borderRadius:8, background:"rgba(232,115,10,.08)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, border:"1px solid rgba(232,115,10,.12)" }}>
+    <div style={{ width:size, height:size, borderRadius:RADIUS_IN, background:T.elev3, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, border:`1px solid ${T.separator}` }}>
       <ProductIcon size={Math.round(size * 0.55)} />
     </div>
   );
@@ -466,7 +467,7 @@ function ProductThumb({ name, photoMap, size = 40, product = null, productId = n
 //
 // `product` (the live one, when the caller has it) wins over `url`, which is
 // then only the snapshot saved on an order/line; `full` is for a detail view.
-function ProductPhoto({ productId = null, product = null, url, photo, size = 60, radius = 10, bg = "rgba(255,255,255,.08)", full = false }) {
+function ProductPhoto({ productId = null, product = null, url, photo, size = 60, radius = 12, bg = T.elev3, full = false }) {
   const src = url || (photo && (photo.startsWith("data:") || photo.startsWith("http")) ? photo : null);
   return (
     <div style={{ width:size, height:size, borderRadius:radius, background:bg, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, overflow:"hidden" }}>
@@ -510,14 +511,14 @@ function GalleryLightbox({ photos, onClose }) {
   const idx = Math.min(i, list.length - 1);
   const go = (d) => setI((cur) => (((cur + d) % list.length) + list.length) % list.length);
   const multi = list.length > 1;
-  const nav = (side) => ({ position:"absolute", top:"50%", [side]:10, transform:"translateY(-50%)", width:44, height:44, borderRadius:"50%", border:"none", cursor:"pointer", background:"rgba(255,255,255,.12)", color:"#fff", fontSize:26, lineHeight:1, display:"flex", alignItems:"center", justifyContent:"center" });
+  const nav = (side) => ({ position:"absolute", top:"50%", [side]:10, transform:"translateY(-50%)", width:44, height:44, borderRadius:"50%", border:`1px solid ${T.cardRim}`, cursor:"pointer", background:"rgba(13,16,22,.82)", color:T.label, fontSize:26, lineHeight:1, display:"flex", alignItems:"center", justifyContent:"center" });
   return (
-    <div onClick={onClose}
+    <div onClick={onClose} className="sg-scrim"
          onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
          onTouchEnd={(e) => { const s = touch.current, en = e.changedTouches[0]?.clientX; if (multi && s != null && en != null && Math.abs(en - s) > 45) go(en < s ? 1 : -1); touch.current = null; }}
          style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.93)", zIndex:2000, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24 }}>
       {/* A generated wall tile is a transparent PNG: give it the wall's light studio ground so its soft shadow reads on the dark backdrop. */}
-      <img src={list[idx]} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:10, ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
+      <img src={list[idx]} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:16, ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
       {multi && (
         <>
           <button onClick={e => { e.stopPropagation(); go(-1); }} aria-label="Previous" style={nav("left")}>‹</button>
@@ -525,14 +526,14 @@ function GalleryLightbox({ photos, onClose }) {
           <div onClick={e => e.stopPropagation()} style={{ display:"flex", gap:8, marginTop:14, flexWrap:"wrap", justifyContent:"center", maxWidth:"100%" }}>
             {list.map((u, k) => (
               <img key={k} src={u} alt="" onClick={() => setI(k)}
-                   style={{ width:52, height:52, objectFit:"cover", borderRadius:9, cursor:"pointer", background:"#fff", border: k === idx ? "2px solid #fff" : "2px solid transparent", opacity: k === idx ? 1 : .55 }} />
+                   style={{ width:52, height:52, objectFit:"cover", borderRadius:12, cursor:"pointer", background:"#fff", border: k === idx ? `2px solid ${T.accentText}` : "2px solid transparent", opacity: k === idx ? 1 : .6 }} />
             ))}
           </div>
-          <div onClick={e => e.stopPropagation()} style={{ color:"rgba(255,255,255,.6)", fontSize:12, marginTop:10 }}>{idx + 1} / {list.length}</div>
+          <div onClick={e => e.stopPropagation()} style={{ color:T.label2, fontSize:13, fontWeight:600, fontVariantNumeric:"tabular-nums", marginTop:10 }}>{idx + 1} / {list.length}</div>
         </>
       )}
       <button onClick={e => { e.stopPropagation(); onClose(); }} aria-label="Close"
-              style={{ position:"absolute", top:"max(16px, env(safe-area-inset-top))", right:16, width:40, height:40, borderRadius:"50%", border:"none", cursor:"pointer", background:"rgba(255,255,255,.12)", color:"#fff", fontSize:20, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
+              style={{ position:"absolute", top:"max(16px, env(safe-area-inset-top))", right:16, width:44, height:44, borderRadius:"50%", border:`1px solid ${T.cardRim}`, cursor:"pointer", background:"rgba(13,16,22,.82)", color:T.label, fontSize:20, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
     </div>
   );
 }
@@ -602,41 +603,47 @@ function sourceDisplaySize(order) {
 }
 
 // ─── DESIGN TOKENS ────────────────────────────────────────────────────────────
-const FONT   = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
-const BG     = "#000000";
-const CARD   = "rgba(4,6,10,1)";
+const FONT   = FONT_SG;
+const BG     = T.bg;
+const CARD   = T.card;      // see-through glass: a sheet or dialog wants T.elev1 instead
 const BLUE   = "#E8730A";
 const BLUE_L = "#FF9A3D";
-const BORDER = "1px solid rgba(232,115,10,.12)";
+const BORDER = `1px solid ${T.cardRim}`;
 const BORDER_BRIGHT = "1px solid rgba(232,115,10,.6)";
-const RADIUS = "14px";
-const GLOW   = "0 0 12px rgba(232,115,10,.15)";
+const RADIUS = "22px";       // cards
+const RADIUS_IN = "14px";    // buttons, tiles and photos inside a card
+const GLOW   = SHADOW.card;
 
 const STATUS_CONFIG = {
-  incoming:         { label: "Incoming",             color: "#FF9A3D", bg: "rgba(232,115,10,.15)",   border: "rgba(232,115,10,.35)",  icon: "" },
-  ready:            { label: "Ready for Collection", color: "#4ADE80", bg: "rgba(74,222,128,.15)",   border: "rgba(74,222,128,.35)",  icon: "" },
-  out_of_stock:     { label: "Out of Stock",          color: "#F87171", bg: "rgba(248,113,113,.15)",  border: "rgba(248,113,113,.35)", icon: "" },
-  collected:        { label: "Collected",             color: "#9CA3AF", bg: "rgba(156,163,175,.15)",  border: "rgba(156,163,175,.35)", icon: "" },
-  coming_tomorrow:  { label: "Coming Tomorrow",       color: "#D3D8E2",    bg: "rgba(211,216,226,.12)",   border: "rgba(211,216,226,.35)",  icon: "" },
+  incoming:         { label: "Incoming",             color: T.accentText, bg: "rgba(232,115,10,.15)",   border: "rgba(232,115,10,.35)",  icon: "" },
+  ready:            { label: "Ready for Collection", color: T.greenText, bg: "rgba(74,222,128,.15)",   border: "rgba(74,222,128,.35)",  icon: "" },
+  out_of_stock:     { label: "Out of Stock",          color: T.redText, bg: "rgba(248,113,113,.15)",  border: "rgba(248,113,113,.35)", icon: "" },
+  collected:        { label: "Collected",             color: T.label3, bg: "rgba(156,163,175,.15)",  border: "rgba(156,163,175,.35)", icon: "" },
+  coming_tomorrow:  { label: "Coming Tomorrow",       color: T.info,    bg: "rgba(211,216,226,.12)",   border: "rgba(211,216,226,.35)",  icon: "" },
 };
 
-// Button style presets
-const bGreen    = { background:"rgba(0,150,70,.2)",    border:"1px solid rgba(0,150,70,.5)",    color:"#4ADE80",  borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
-const bRed      = { background:"rgba(150,20,20,.15)",  border:"1px solid rgba(150,20,20,.4)",   color:"#F87171",  borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
-const bBlue     = { background:"rgba(232,115,10,.08)", border:"1px solid rgba(232,115,10,.25)", color:BLUE,       borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
-const bTomorrow = { background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.35)", color:BLUE_L,     borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
-const bGray     = { background:"rgba(100,100,100,.12)",border:"1px solid rgba(100,100,100,.25)",color:"#9CA3AF",  borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
-const bGhost    = { background:"transparent",          border:`1px solid rgba(232,115,10,.25)`, color:BLUE,       borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
+// Button style presets: one shape and one weight, so swapping one for another
+// (enabled / disabled) changes only the colour. bPrimary is the solid orange one:
+// THE main action of a screen, one at a time.
+const btnShape  = { borderRadius:RADIUS_IN, fontWeight:700, cursor:"pointer", fontSize:"0.875rem", fontFamily:"inherit" };
+const bGreen    = { ...sg.ok,      ...btnShape };
+const bRed      = { ...sg.danger,  ...btnShape };
+const bBlue     = { ...sg.tinted,  ...btnShape };
+const bTomorrow = { ...sg.quiet,   ...btnShape, color:T.info };
+const bGray     = { ...sg.quiet,   ...btnShape, color:T.label2 };
+const bGhost    = { ...sg.quiet,   ...btnShape, background:"transparent" };
 const bDanger   = { ...bRed };
-const bPrimary  = { ...bGreen };
+const bPrimary  = { ...sg.primary, ...btnShape };
 
-// Tab presets
-const tabOn  = { background:"rgba(232,115,10,.12)", border:"2px solid rgba(232,115,10,.4)",  color:BLUE_L, borderRadius:"999px", fontWeight:"600", cursor:"pointer", padding:"0.45rem 1.1rem", fontSize:"0.85rem" };
-const tabOff = { background:CARD,                   border:"2px solid rgba(232,115,10,.08)", color:"#A7AFBD", borderRadius:"999px", fontWeight:"600", cursor:"pointer", padding:"0.45rem 1.1rem", fontSize:"0.85rem" };
+// Tab presets: on and off differ in colour only, never in size.
+const tabShape = { borderRadius:"999px", fontWeight:"600", cursor:"pointer", padding:"0.5rem 1.15rem", fontSize:"0.85rem", fontFamily:"inherit" };
+const tabOn  = { background:T.accentSoft, border:`1px solid ${T.accentLine}`, color:T.accentText, ...tabShape };
+const tabOff = { background:T.fill2,      border:`1px solid ${T.separator}`,  color:T.label2,     ...tabShape };
 
 // Underline tab presets (used in Insights, Customers, Source)
-const ulTabOn  = { background:"transparent", border:"none", borderBottom:`2px solid ${BLUE}`, color:BLUE,  padding:"0.9rem 1.1rem", cursor:"pointer", fontWeight:"600", fontSize:"0.83rem" };
-const ulTabOff = { background:"transparent", border:"none", borderBottom:"2px solid transparent", color:"#A7AFBD", padding:"0.9rem 1.1rem", cursor:"pointer", fontWeight:"600", fontSize:"0.83rem" };
+const ulTabShape = { background:"transparent", border:"none", padding:"0.9rem 1.1rem", cursor:"pointer", fontWeight:"600", fontSize:"0.875rem", fontFamily:"inherit" };
+const ulTabOn  = { ...ulTabShape, borderBottom:`2px solid ${T.accent}`,  color:T.accentText };
+const ulTabOff = { ...ulTabShape, borderBottom:"2px solid transparent", color:T.label2 };
 
 // ─── CIRCUIT LINE DECORATION ─────────────────────────────────────────────────
 function CircuitLine() {
@@ -656,8 +663,8 @@ function CircuitLine() {
 }
 
 const inputStyle = {
-  background: CARD, border: "1px solid rgba(232,115,10,.2)", borderRadius: "10px",
-  padding: "0.65rem 1rem", color: "#fff", fontSize: "0.95rem", outline: "none",
+  ...sg.field, borderRadius: "12px",
+  padding: "0.65rem 1rem", fontSize: "1rem", fontFamily: "inherit",
   width: "100%", boxSizing: "border-box",
 };
 
@@ -1734,7 +1741,7 @@ function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, i
   const totalShown = sections.reduce((n, s) => n + s.items.length, 0);
   if (totalShown === 0) {
     return (
-      <div style={{ textAlign:"center", color:"#A7AFBD", padding:"3rem 1rem", fontSize:"0.95rem" }}>
+      <div style={{ textAlign:"center", color:T.label2, padding:"3rem 1rem", ...TYPE.body }}>
         <EmptyListText loading={loading} failed={failed}>{emptyMessage || "Nothing to show."}</EmptyListText>
       </div>
     );
@@ -1746,16 +1753,16 @@ function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, i
         if (s.items.length === 0) return null;
         const open = !!openMap[s.key];
         return (
-          <div key={s.key} style={{ background:"rgba(232,115,10,.21)", border:"1px solid rgba(232,115,10,.3)", borderRadius:14, overflow:"hidden" }}>
-            <div onClick={() => toggle(s.key)}
-                 style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 14px", cursor:"pointer" }}>
+          <div key={s.key} style={{ ...sg.card, overflow:"hidden" }}>
+            <div onClick={() => toggle(s.key)} className="sg-press"
+                 style={{ display:"flex", alignItems:"center", justifyContent:"space-between", minHeight:50, boxSizing:"border-box", padding:"10px 16px", cursor:"pointer" }}>
               <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <div style={{ fontSize:13, fontWeight:700, color:"#FF9A3D", letterSpacing:"0.3px" }}>{s.label}</div>
-                <div style={{ background:"rgba(232,115,10,.15)", color:"#FF9A3D", border:"1px solid rgba(232,115,10,.3)", borderRadius:999, padding:"2px 10px", fontSize:11, fontWeight:700 }}>
+                <div style={{ ...TYPE.headline, fontSize:16, color:T.label }}>{s.label}</div>
+                <div style={{ background:T.fill2, color:T.label2, border:`1px solid ${T.separator}`, borderRadius:999, padding:"2px 10px", fontSize:12, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>
                   {s.items.length}
                 </div>
               </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.label3} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
                    style={{ transition:"transform 150ms ease", transform: open ? "rotate(180deg)" : "rotate(0deg)", flexShrink:0 }}>
                 <polyline points="6 9 12 15 18 9"/>
               </svg>
@@ -1768,7 +1775,7 @@ function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, i
                 layout and paint while off screen (content-visibility), so a long
                 list scrolls like a short one and still scrolls to its very end. */}
             {open && (
-              <div style={{ borderTop:"1px solid rgba(232,115,10,.1)", padding:"10px 8px 12px", ...(columns > 1
+              <div style={{ borderTop:`1px solid ${T.separator}`, padding:"10px 8px 12px", ...(columns > 1
                      ? { display:"grid", gridTemplateColumns:`repeat(${columns}, minmax(0,1fr))`, gap:12, alignItems:"start" }
                      : { display:"flex", flexDirection:"column", gap:10 }) }}>
                 {/* keyOf gives STATEFUL cards a stable identity — the date-index
@@ -2510,29 +2517,29 @@ export function CustomerSuggestionDropdown({ query, mode, customers, onPick, onA
   return (
     <div style={{
       position:"absolute", left:0, right:0, top:"calc(100% + 4px)",
-      background:"#0D1016", border:"1px solid rgba(232,115,10,.25)",
-      borderRadius:12, boxShadow:"0 6px 24px rgba(0,0,0,.45)",
+      background:T.elev1, border:`1px solid ${T.cardRim}`,
+      borderRadius:14, boxShadow:SHADOW.float,
       zIndex:1100, overflow:"hidden",
     }}>
       {matches.map((c, i) => (
-        <div key={c.phone}
+        <div key={c.phone} className="sg-press"
              onMouseDown={(e) => { e.preventDefault(); onPick(c); }}
              style={{
                padding:"10px 14px", cursor:"pointer",
-               borderBottom:"1px solid rgba(255,255,255,.05)",
+               borderBottom:`1px solid ${T.separator}`,
                background: "transparent",
              }}>
-          <div style={{ fontSize:14, fontWeight:500, color:"#fff" }}>{c.name}</div>
-          <div style={{ fontSize:12, color:"rgba(255,255,255,.64)", marginTop:2 }}>
+          <div style={{ fontSize:15, fontWeight:600, color:T.label }}>{c.name}</div>
+          <div style={{ fontSize:13, color:T.label3, fontVariantNumeric:"tabular-nums", marginTop:2 }}>
             {c.phone} · {c.orderCount} past order{c.orderCount === 1 ? "" : "s"}
           </div>
         </div>
       ))}
-      <div onMouseDown={(e) => { e.preventDefault(); onAddNew(); }}
+      <div className="sg-press" onMouseDown={(e) => { e.preventDefault(); onAddNew(); }}
            style={{
-             padding:"10px 14px", cursor:"pointer",
-             fontSize:13, color:"#FF9A3D", fontWeight:500,
-             background: matches.length > 0 ? "rgba(232,115,10,.04)" : "transparent",
+             padding:"13px 14px", cursor:"pointer",
+             fontSize:14, color:T.accentText, fontWeight:700,
+             background: matches.length > 0 ? T.fill2 : "transparent",
            }}>
         + Add new customer "{query.trim()}"
       </div>
@@ -3597,17 +3604,17 @@ const RoleIcons = {
 // Section header svg icons
 const GroupIcons = {
   Operations: (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round" style={{filter:"drop-shadow(0 0 4px rgba(232,115,10,.6))"}}>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round">
       <rect x="2" y="3" width="9" height="9" rx="1"/><rect x="13" y="3" width="9" height="9" rx="1"/><rect x="2" y="13" width="9" height="9" rx="1"/><rect x="13" y="13" width="9" height="9" rx="1"/>
     </svg>
   ),
   "Insights & Display": (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round" style={{filter:"drop-shadow(0 0 4px rgba(232,115,10,.6))"}}>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round">
       <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
     </svg>
   ),
   Administration: (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round" style={{filter:"drop-shadow(0 0 4px rgba(232,115,10,.6))"}}>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round">
       <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
     </svg>
   ),
@@ -3617,37 +3624,40 @@ function RoleCard({ icon, name, desc, badge, onClick, last }) {
   const [hover, setHover] = useState(false);
   return (
     <div
+      className="sg-press"
       onClick={onClick}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
-        background: hover ? "rgba(255,255,255,.055)" : "rgba(4,6,10,1)",
-        padding:"12px 13px",
+        background: hover ? T.fill2 : "transparent",
+        minHeight:76,      // room for a second line of description
+        boxSizing:"border-box",
+        padding:"10px 14px",
         display:"flex",
         alignItems:"center",
-        gap:"11px",
+        gap:"14px",
         cursor:"pointer",
-        transition:"all .15s",
-        borderBottom: last ? "none" : "1px solid rgba(255,255,255,.04)",
+        transition:"background-color .15s",
+        borderBottom: last ? "none" : `1px solid ${T.separator}`,
       }}>
-      <div style={{ width:52, height:52, borderRadius:14, background:"rgba(10,12,16,.98)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+      <div style={{ width:48, height:48, borderRadius:R.sm+2, boxSizing:"border-box", background:T.elev3, border:`1px solid ${T.separator}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
         {icon}
       </div>
-      <div style={{ flex:1 }}>
-        <div style={{ fontSize:15, fontWeight:500, color:"rgba(255,255,255,.9)" }}>{name}</div>
-        <div style={{ fontSize:11, color:"rgba(255,255,255,.616)", marginTop:1 }}>{desc}</div>
+      <div style={{ flex:1, minWidth:0 }}>
+        <div style={{ fontSize:16, lineHeight:"20px", fontWeight:700, letterSpacing:"-.015em", color:T.label }}>{name}</div>
+        <div style={{ fontSize:13, lineHeight:"16px", fontWeight:500, color:T.label3, marginTop:2 }}>{desc}</div>
       </div>
-      <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+      {/* The count keeps its place while it is loading or zero, so the words never re-wrap. */}
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"flex-end", gap:8, flexShrink:0, minWidth: badge === undefined ? 10 : 58 }}>
         {badge != null && badge !== 0 && (
           <div style={{
-            minWidth:28, height:28, padding:"0 8px", boxSizing:"border-box", borderRadius:999,
+            minWidth:28, height:26, padding:"0 9px", boxSizing:"border-box", borderRadius:999,
             display:"flex", alignItems:"center", justifyContent:"center",
-            fontSize:11, fontWeight:600, fontVariantNumeric:"tabular-nums",
-            background:"rgba(232,115,10,.18)", color:"#FF9A3D",
-            boxShadow:"0 0 8px rgba(232,115,10,.3),inset 0 0 6px rgba(232,115,10,.15)",
+            fontSize:13, fontWeight:700, fontVariantNumeric:"tabular-nums",
+            background:T.accentSoft, color:T.accentText,
           }}>{badge}</div>
         )}
-        <span style={{ color:"rgba(255,255,255,.602)", fontSize:14 }}>›</span>
+        <span style={{ color:T.label2, fontSize:24, fontWeight:400, lineHeight:"24px", width:10, textAlign:"right", marginTop:-3 }}>›</span>
       </div>
     </div>
   );
@@ -3655,13 +3665,14 @@ function RoleCard({ icon, name, desc, badge, onClick, last }) {
 
 function GroupSection({ label, children }) {
   return (
-    <div style={{ marginBottom:22 }}>
-      <div style={{ display:"flex", alignItems:"center", gap:8, padding:"0 2px 8px" }}>
+    <div style={{ marginTop:28, marginBottom:28 }}>
+      <div style={{ display:"flex", alignItems:"center", gap:8, padding:"0 6px 10px" }}>
         {GroupIcons[label]}
-        <span style={{ fontSize:12, fontWeight:800, color:"#FF9A3D", letterSpacing:"2px", textTransform:"uppercase" }}>{label}</span>
-        <div style={{ flex:1, height:1, background:"linear-gradient(90deg,rgba(232,115,10,.3),transparent)", marginLeft:4 }}/>
+        <span style={{ ...sg.groupLabel, color:T.label2 }}>{label}</span>
+        <div style={{ flex:1, height:1, background:`linear-gradient(90deg,${T.separator},transparent)`, marginLeft:4 }}/>
       </div>
-      <div style={{ background:"rgba(10,12,16,1)", border:"1px solid rgba(232,115,10,.18)", borderRadius:16, overflow:"hidden", boxShadow:"0 0 24px rgba(232,115,10,.07),0 2px 12px rgba(0,0,0,.4)" }}>
+      {/* The line of light belongs to the first group only. */}
+      <div className={label === "Operations" ? "sg-edge" : undefined} style={{ ...sg.card, position:"relative", overflow:"hidden" }}>
         {children}
       </div>
     </div>
@@ -3673,7 +3684,7 @@ function GroupSection({ label, children }) {
 // row. Mobile keeps the hero image + RoleCard list.
 function HeroTile({ icon, name, desc, badge, onClick }) {
   return (
-    <button className="hm-tile hm-hero" onClick={onClick}>
+    <button className="hm-tile hm-hero sg-edge" onClick={onClick}>
       <span className="hm-ic">{icon}</span>
       {badge > 0 && <span className="hm-bd">{badge} today</span>}
       <span>
@@ -3704,7 +3715,7 @@ function MiniTile({ icon, name, desc, badge, onClick }) {
         <span className="hm-mds">{desc}</span>
       </span>
       {badge > 0 && (
-        <span style={{ flexShrink:0, fontSize:12, fontWeight:800, color:"#FFD6AD", background:"rgba(232,115,10,.2)", borderRadius:999, padding:"2px 10px", fontVariantNumeric:"tabular-nums" }}>{badge}</span>
+        <span style={{ flexShrink:0, fontSize:12, fontWeight:700, color:T.accentText, background:T.accentSoft, borderRadius:999, padding:"2px 10px", fontVariantNumeric:"tabular-nums" }}>{badge}</span>
       )}
     </button>
   );
@@ -4033,77 +4044,73 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
     ].filter((s) => !(s.role === ROLES.SOURCE && homePerm?.destShop && !hasPermission(ROLE_TO_PERMISSION[ROLES.SOURCE])));
     return (
       <div style={{ minHeight:"100vh", background:"transparent", color:"#F0F2F7", fontFamily:FONT, position:"relative" }}>
-        <div style={{ position:"absolute", inset:0, pointerEvents:"none", background:"radial-gradient(1200px 560px at 84% -12%, rgba(232,115,10,.12), transparent 58%), radial-gradient(900px 520px at 4% 0%, rgba(232,115,10,.09), transparent 52%)" }} />
+        <div style={{ position:"absolute", inset:0, pointerEvents:"none", background:"none" }} />
         <style>{`
-          @keyframes hmRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-          .hm-r{opacity:0;animation:hmRise .55s cubic-bezier(.2,.7,.2,1) forwards}
-          .hm-stat{position:relative;width:100%;text-align:left;font-family:inherit;color:#F0F2F7;background:rgba(255,255,255,.022);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 15px}
-          .hm-stat.clk{cursor:pointer;transition:transform .18s cubic-bezier(.2,.7,.2,1),border-color .18s,box-shadow .18s}
-          .hm-stat.clk:hover,.hm-stat.clk:focus-visible{transform:translateY(-3px);border-color:rgba(232,115,10,.5);box-shadow:0 14px 30px -20px rgba(232,115,10,.55);outline:none}
-          .hm-sgo{position:absolute;top:13px;right:14px;color:#FF9A3D;font-size:13px;opacity:0;transform:translateX(-3px);transition:.18s}
-          .hm-stat.clk:hover .hm-sgo,.hm-stat.clk:focus-visible .hm-sgo{opacity:1;transform:none}
-          .hm-tile{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;width:100%;text-align:left;cursor:pointer;font-family:inherit;color:#F0F2F7;
-            background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 60%),rgba(255,255,255,.022);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:16px;overflow:hidden;
-            transition:transform .22s cubic-bezier(.2,.7,.2,1),border-color .22s,box-shadow .22s}
-          .hm-tile:hover,.hm-tile:focus-visible{transform:translateY(-5px);border-color:rgba(232,115,10,.5);box-shadow:0 20px 46px -22px rgba(232,115,10,.6);outline:none}
-          .hm-ic{position:absolute;top:15px;left:15px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#FFD6AD;background:rgba(232,115,10,.12);border:1px solid rgba(232,115,10,.28)}
-          .hm-ic svg{width:20px;height:20px}
-          .hm-nm{font-size:15px;font-weight:750;letter-spacing:-.01em;color:#fff}
-          .hm-ds{display:block;font-size:11.5px;color:rgba(240,242,247,.64)}
-          .hm-bd{position:absolute;top:16px;right:15px;font-size:12px;font-weight:800;color:#FFD6AD;background:rgba(232,115,10,.2);border-radius:999px;padding:2px 10px;font-variant-numeric:tabular-nums}
-          .hm-ar{position:absolute;bottom:15px;right:16px;color:#FF9A3D;font-size:15px;opacity:0;transform:translateX(-4px);transition:.2s}
-          .hm-tile:hover .hm-ar,.hm-tile:focus-visible .hm-ar{opacity:1;transform:none}
-          .hm-hero{grid-column:span 2;grid-row:span 2;justify-content:space-between;padding:22px;
-            background:radial-gradient(120% 120% at 100% 0,rgba(232,115,10,.22),transparent 55%),linear-gradient(160deg,rgba(232,115,10,.14),rgba(10,12,16,.4));border-color:rgba(232,115,10,.4)}
-          .hm-hero .hm-ic{position:static;width:52px;height:52px;border-radius:15px;background:linear-gradient(135deg,#E8730A,#E8730A);color:#fff;border:0;box-shadow:0 10px 26px -8px rgba(232,115,10,.7)}
-          .hm-hero .hm-ic svg{width:26px;height:26px}
-          .hm-hero .hm-nm{font-size:23px;font-weight:800;letter-spacing:-.02em}
-          .hm-hero .hm-ds{font-size:13px;margin-top:2px}
-          .hm-hero .hm-bd{top:22px;right:20px;background:rgba(255,255,255,.14);color:#fff}
-          .hm-cta{display:inline-flex;align-items:center;margin-top:13px;font-size:12.5px;font-weight:800;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 13px}
-          .hm-mini{position:relative;display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer;font-family:inherit;color:#F0F2F7;
-            background:rgba(255,255,255,.022);border:1px solid rgba(255,255,255,.08);border-radius:15px;padding:13px 14px;transition:transform .2s,border-color .2s,box-shadow .2s}
-          .hm-mini:hover,.hm-mini:focus-visible{transform:translateY(-3px);border-color:rgba(232,115,10,.45);box-shadow:0 14px 32px -20px rgba(232,115,10,.55);outline:none}
-          .hm-mic{width:38px;height:38px;flex:0 0 auto;border-radius:11px;display:grid;place-items:center;color:#FFD6AD;background:rgba(232,115,10,.1);border:1px solid rgba(232,115,10,.24)}
-          .hm-mic svg{width:18px;height:18px}
-          .hm-mnm{display:block;font-size:13.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-          .hm-mds{display:block;font-size:11px;color:rgba(240,242,247,.64);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-          @media(prefers-reduced-motion:reduce){.hm-r{animation:none;opacity:1}.hm-tile,.hm-mini,.hm-ar,.hm-stat{transition:none}}
+          @keyframes hmRise{from{opacity:0;transform:translateY(8px)}}
+          .hm-r{animation:hmRise .42s cubic-bezier(.2,.8,.2,1) backwards}
+          .hm-stat,.hm-tile,.hm-mini{position:relative;box-sizing:border-box;width:100%;text-align:left;font-family:inherit;color:${T.label};background:${T.card};border:1px solid ${T.cardRim};box-shadow:${SHADOW.card};transition:border-color .18s,background-color .18s}
+          .hm-stat.clk,.hm-tile,.hm-mini{cursor:pointer}
+          .hm-stat.clk:hover,.hm-tile:hover,.hm-mini:hover{border-color:${T.accentLine};background-color:rgba(20,24,33,.82)}
+          .hm-stat{border-radius:${R.lg}px;padding:16px 18px}
+          .hm-sgo,.hm-ar{position:absolute;color:${T.label3};font-size:15px;line-height:18px;transition:color .18s}
+          .hm-sgo{top:15px;right:17px}
+          .hm-ar{bottom:15px;right:17px}
+          .hm-stat.clk:hover .hm-sgo,.hm-tile:hover .hm-ar{color:${T.accentText}}
+          .hm-tile{display:flex;flex-direction:column;justify-content:flex-end;gap:2px;border-radius:${R.lg}px;padding:16px 18px;overflow:hidden}
+          .hm-ic,.hm-mic{display:grid;place-items:center;color:${T.accentText};background:${T.elev3};border:1px solid ${T.separator};box-sizing:border-box}
+          .hm-ic{position:absolute;top:16px;left:17px;width:42px;height:42px;border-radius:13px}
+          .hm-ic svg{width:23px;height:23px}
+          .hm-nm{display:block;font-size:16px;line-height:20px;font-weight:700;letter-spacing:-.015em;color:${T.label}}
+          .hm-ds{display:block;font-size:12.5px;line-height:17px;color:${T.label3};padding-right:18px}
+          .hm-bd{position:absolute;top:16px;right:16px;font-size:13px;line-height:18px;font-weight:700;color:${T.accentText};background:${T.accentSoft};border-radius:999px;padding:4px 11px;font-variant-numeric:tabular-nums}
+          .hm-hero{grid-column:span 2;grid-row:span 2;justify-content:space-between;padding:24px}
+          .hm-hero .hm-ic{position:static;width:60px;height:60px;border-radius:18px}
+          .hm-hero .hm-ic svg{width:32px;height:32px}
+          .hm-hero .hm-nm{font-size:26px;line-height:32px;font-weight:800;letter-spacing:-.02em}
+          .hm-hero .hm-ds{font-size:14px;line-height:20px}
+          .hm-hero .hm-bd{top:24px;right:24px}
+          .hm-cta{display:inline-flex;align-items:center;margin-top:16px;font-size:14px;line-height:20px;font-weight:700;color:${T.accentInk};background:${T.accent};box-shadow:${SHADOW.primary};border-radius:999px;padding:10px 18px}
+          .hm-mini{display:flex;align-items:center;gap:13px;min-height:74px;border-radius:18px;padding:12px 14px}
+          .hm-mic{width:44px;height:44px;flex:0 0 auto;border-radius:13px}
+          .hm-mic svg{width:23px;height:23px}
+          .hm-mnm{display:block;font-size:15px;line-height:19px;font-weight:700;letter-spacing:-.01em;color:${T.label}}
+          .hm-mds{display:block;font-size:12.5px;line-height:16px;margin-top:2px;color:${T.label3}}
+          @media(prefers-reduced-motion:reduce){.hm-r{animation:none}.hm-tile,.hm-mini,.hm-ar,.hm-sgo,.hm-stat{transition:none}}
         `}</style>
         <div style={{ position:"relative", maxWidth:1100, margin:"0 auto", padding:"28px 30px 72px" }}>
           {/* Top bar */}
           <div className="hm-r" style={{ display:"flex", alignItems:"center", gap:14, marginBottom:38, animationDelay:".02s" }}>
             <span style={{ fontSize:20, fontWeight:800, fontStyle:"italic", letterSpacing:-.6 }}>marathon</span>
-            <span style={{ fontSize:10, fontWeight:700, letterSpacing:5, color:"#FF9A3D" }}>CLUB</span>
+            <span style={{ fontSize:11, fontWeight:700, letterSpacing:5, color:T.accentText }}>CLUB</span>
             <div style={{ flex:1 }} />
-            <span style={{ fontSize:12.5, color:"rgba(240,242,247,.64)" }}>{dateStr}</span>
+            <span style={{ fontSize:13, fontWeight:500, color:T.label2 }}>{dateStr}</span>
             {/* Identity pill only — Sign Out moved to the BOTTOM of this page
                 (owner directive 2026-08-08): the top-right control was too easy
                 to hit in passing, and one logout in one place is the rule now. */}
-            <div style={{ display:"flex", alignItems:"center", gap:9, padding:"6px 12px 6px 6px", border:"1px solid rgba(255,255,255,.08)", borderRadius:999, background:"rgba(255,255,255,.022)" }}>
-              <span style={{ width:26, height:26, borderRadius:"50%", background:"rgba(232,115,10,.2)", border:"1px solid rgba(232,115,10,.5)", color:"#FFD6AD", fontSize:11, fontWeight:800, display:"grid", placeItems:"center" }}>{(name[0] || "?").toUpperCase()}</span>
-              <span style={{ fontSize:12, fontWeight:700 }}>{name}</span>
+            <div style={{ display:"flex", alignItems:"center", gap:9, padding:"6px 12px 6px 6px", border:`1px solid ${T.cardRim}`, borderRadius:999, background:T.card }}>
+              <span style={{ width:26, height:26, borderRadius:"50%", background:T.elev3, border:`1px solid ${T.separator}`, color:T.accentText, fontSize:11, fontWeight:800, display:"grid", placeItems:"center" }}>{(name[0] || "?").toUpperCase()}</span>
+              <span style={{ fontSize:13, fontWeight:700 }}>{name}</span>
             </div>
           </div>
 
           {/* Greeting */}
           <div className="hm-r" style={{ animationDelay:".08s" }}>
-            <div style={{ fontSize:"clamp(26px,3.4vw,38px)", fontWeight:800, letterSpacing:"-.02em", lineHeight:1.05, textWrap:"balance" }}>
-              {greet}, <span style={{ background:"linear-gradient(90deg,#E8730A,#E8730A,#E8730A)", WebkitBackgroundClip:"text", backgroundClip:"text", WebkitTextFillColor:"transparent" }}>{name}</span>.
+            <div style={{ fontSize:"clamp(26px,3.4vw,38px)", fontWeight:800, letterSpacing:"-.02em", lineHeight:1.1, color:T.label2, textWrap:"balance" }}>
+              {greet}, <span style={{ color:T.label }}>{name}</span>.
             </div>
-            <div style={{ fontSize:13.5, color:"rgba(240,242,247,.64)", marginTop:9 }}>Here's what's moving at Marathon today.</div>
+            <div style={{ fontSize:15, fontWeight:500, color:T.label2, marginTop:9 }}>Here's what's moving at Marathon today.</div>
           </div>
 
           {/* Today's numbers — each jumps to its queue when you have access. */}
-          <div className="hm-r" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:12, margin:"22px 0 34px", animationDelay:".14s" }}>
+          <div className="hm-r" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:14, margin:"24px 0 32px", animationDelay:".14s" }}>
             {stats.map(s => {
               const can = hasPermission(ROLE_TO_PERMISSION[s.role]);
               const El = can ? "button" : "div";
               return (
                 <El key={s.k} className={"hm-stat" + (can ? " clk" : "")} onClick={can ? () => onSelect(s.role) : undefined}>
                   {can && <span className="hm-sgo">→</span>}
-                  <div style={{ fontSize:10.5, letterSpacing:".14em", textTransform:"uppercase", color:"rgba(240,242,247,.616)", fontWeight:700 }}>{s.k}</div>
-                  <div style={{ fontSize:28, fontWeight:800, letterSpacing:"-.02em", fontVariantNumeric:"tabular-nums", marginTop:6, color: s.warn ? "#F5A623" : "#fff" }}>{s.v}</div>
+                  <div style={{ ...sg.groupLabel }}>{s.k}</div>
+                  <div style={{ fontSize:32, lineHeight:"38px", fontWeight:800, letterSpacing:"-.02em", fontVariantNumeric:"tabular-nums", marginTop:6, color: s.warn ? T.amberText : T.label }}>{s.v}</div>
                 </El>
               );
             })}
@@ -4114,21 +4121,21 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
           {displayRegCard && <div className="hm-r" style={{ maxWidth:430, marginBottom:26, animationDelay:".18s" }}>{displayRegCard}</div>}
 
           {!anyCards ? (
-            <div style={{ textAlign:"center", color:"#A7AFBD", padding:"4rem 1rem", fontSize:14 }}>
+            <div style={{ textAlign:"center", color:T.label2, padding:"4rem 1rem", fontSize:14 }}>
               No tools assigned to your account yet. Ask an admin to update your permissions.
             </div>
           ) : (
             <>
-              <div className="hm-r" style={{ fontSize:11, letterSpacing:".22em", textTransform:"uppercase", color:"rgba(240,242,247,.616)", fontWeight:700, margin:"0 2px 14px", animationDelay:".2s" }}>Workspaces</div>
-              <div className="hm-r" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gridAutoRows:118, gridAutoFlow:"dense", gap:13, marginBottom:34, animationDelay:".24s" }}>
+              <div className="hm-r" style={{ ...sg.groupLabel, color:T.label2, margin:"0 6px 12px", animationDelay:".2s" }}>Workspaces</div>
+              <div className="hm-r" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gridAutoRows:126, gridAutoFlow:"dense", gap:14, marginBottom:34, animationDelay:".24s" }}>
                 {featured && <HeroTile icon={featured.icon} name={featured.name} desc={featured.desc} badge={featured.badge} onClick={featured.onClick} />}
                 {opsRest.map(c => <HomeTile key={c.key} icon={c.icon} name={c.name} desc={c.desc} badge={c.badge} onClick={c.onClick} />)}
               </div>
 
               {others.map((g, gi) => (
                 <div key={g.label} className="hm-r" style={{ animationDelay: `${.3 + gi * .06}s` }}>
-                  <div style={{ fontSize:11, letterSpacing:".22em", textTransform:"uppercase", color:"rgba(240,242,247,.616)", fontWeight:700, margin:"0 2px 14px" }}>{g.label}</div>
-                  <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(224px, 1fr))", gap:12, marginBottom:30 }}>
+                  <div style={{ ...sg.groupLabel, color:T.label2, margin:"0 6px 12px" }}>{g.label}</div>
+                  <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(300px, 1fr))", gap:12, marginBottom:30 }}>
                     {g.cards.map(c => <MiniTile key={c.key} icon={c.icon} name={c.name} desc={c.desc} badge={c.badge} onClick={c.onClick} />)}
                   </div>
                 </div>
@@ -4151,23 +4158,23 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
     <div style={{ minHeight:"100vh", background:"transparent", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden" }}>
       {/* MARATHON HERO */}
       <div style={{ position:"relative", height:260, overflow:"hidden" }}>
-        <img src="/hero/marathon.jpg" alt="Marathon" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"contain", objectPosition:"center", zIndex:0 }}/>
-        <div style={{ position:"absolute", bottom:0, left:0, right:0, height:100, background:"linear-gradient(transparent,#000)", zIndex:1 }}/>
+        <img src="/hero/marathon.jpg" alt="Marathon" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"contain", objectPosition:"center", mixBlendMode:"lighten", WebkitMaskImage:"radial-gradient(ellipse 72% 42% at center, #000 58%, transparent)", maskImage:"radial-gradient(ellipse 72% 42% at center, #000 58%, transparent)", zIndex:0 }}/>
+        <div style={{ position:"absolute", bottom:0, left:0, right:0, height:100, background:"radial-gradient(ellipse 50% 50% at 50% 70%,rgba(0,0,0,.5),transparent)", zIndex:1 }}/>
         {/* The bare signed-in name, under the Marathon logo — the one who-am-I
             signal now that the floating "Signed in:" pill is gone. Name only:
             no wrapper text, no pill chrome, no sign-out (that's the red row at
             the bottom of this page). */}
-        <div style={{ position:"absolute", bottom:12, left:0, right:0, textAlign:"center", zIndex:2, color:"#F0F2F7", fontSize:15, fontWeight:700, letterSpacing:".01em", textShadow:"0 1px 8px rgba(0,0,0,.8)" }}>{name}</div>
+        <div style={{ position:"absolute", bottom:4, left:0, right:0, padding:"0 16px", textAlign:"center", zIndex:2, color:T.label, ...TYPE.title1, textShadow:"0 1px 10px rgba(0,0,0,.9)" }}>{name}</div>
         <div style={{ position:"absolute", top:0, left:0, right:0, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 16px 0", zIndex:5 }}>
-          <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(0,0,0,.5)", backdropFilter:"blur(10px)", border:"none", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" stroke="rgba(255,255,255,.65)" fill="none" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(8,10,15,.6)", backdropFilter:"blur(10px)", border:`1px solid ${T.cardRim}`, padding:0, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" stroke={T.label2} fill="none" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div style={{ display:"flex", gap:7 }}>
-            <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(0,0,0,.5)", backdropFilter:"blur(10px)", border:"none", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" stroke="rgba(255,255,255,.65)" fill="none" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(8,10,15,.6)", backdropFilter:"blur(10px)", border:`1px solid ${T.cardRim}`, padding:0, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" stroke={T.label2} fill="none" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
             </button>
-            <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(0,0,0,.5)", backdropFilter:"blur(10px)", border:"none", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" stroke="rgba(255,255,255,.65)" fill="none" strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
+            <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(8,10,15,.6)", backdropFilter:"blur(10px)", border:`1px solid ${T.cardRim}`, padding:0, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" stroke={T.label2} fill="none" strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
             </button>
           </div>
         </div>
@@ -4176,7 +4183,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       {/* ROLE GROUPS — each tile gated by hasPermission (shared `groups` data).
           Empty groups are hidden so staff with limited permissions don't see
           empty headings. Inventory Health lives in the Administration group above. */}
-      <div style={{ padding:"10px 14px 36px", background:"#000" }}>
+      <div style={{ padding:"14px 16px 36px", background:"transparent" }}>
         {/* [S127-DUPLICATES] Display Registration first (Junid, 19 Dec 2026);
             hub count and Shipment Release follow the groups below. */}
         {displayRegCard}
@@ -4187,7 +4194,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
             ))}
           </GroupSection>
         )) : (
-          <div style={{ textAlign:"center", color:"#A7AFBD", padding:"3rem 1rem", fontSize:14 }}>
+          <div style={{ textAlign:"center", color:T.label2, padding:"3rem 1rem", fontSize:14 }}>
             No tools assigned to your account yet. Ask an admin to update your permissions.
           </div>
         )}
@@ -4214,13 +4221,13 @@ function HomeSignOutRow({ name, onSignOut }) {
     if (window.location.hash === "#admin") window.location.hash = "";
   };
   return (
-    <div style={{ marginTop: 34, paddingTop: 18, borderTop: "1px solid rgba(255,255,255,.07)" }}>
+    <div style={{ marginTop: 34, paddingTop: 18, borderTop: `1px solid ${T.separator}` }}>
       <button
         onClick={signOut}
         style={{
-          width: "100%", minHeight: 48, borderRadius: 13, cursor: "pointer",
-          border: "1px solid rgba(248,113,113,.35)", background: "rgba(248,113,113,.07)",
-          color: "#F87171", fontSize: 14, fontWeight: 700,
+          width: "100%", minHeight: 50, borderRadius: R.md, cursor: "pointer",
+          ...sg.danger, background: "rgba(255,69,58,.08)", border: "1px solid rgba(255,69,58,.28)",
+          fontFamily: "inherit", fontSize: 15,
           display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
         }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
@@ -9153,16 +9160,16 @@ function ClothingCard({ product, onAdd, onViewPhoto, allProducts = [] }) {
   };
 
   return (
-    <div style={{ background:"rgba(255,255,255,.03)", border:"1px solid rgba(255,255,255,.06)", borderRadius:12, overflow:"hidden" }}>
+    <div style={{ ...sg.card, overflow:"hidden" }}>
       <div style={{ display:"flex", gap:12, padding:"12px 13px 0" }}>
         <div onClick={product.photoUrl && onViewPhoto ? () => onViewPhoto(productPhotos(product)) : undefined}
              title={product.photoUrl ? (product.gallery?.length ? `View ${productPhotos(product).length} photos` : "View full photo") : undefined}
-             style={{ position:"relative", width:96, height:96, flexShrink:0, background:"rgba(255,255,255,.05)", borderRadius:10, overflow:"hidden", display:"flex", alignItems:"center", justifyContent:"center", cursor: product.photoUrl && onViewPhoto ? "zoom-in" : "default" }}>
+             style={{ position:"relative", width:96, height:96, flexShrink:0, background:T.elev3, borderRadius:RADIUS_IN, outline:`1px solid ${T.cardRim}`, outlineOffset:-1, overflow:"hidden", display:"flex", alignItems:"center", justifyContent:"center", cursor: product.photoUrl && onViewPhoto ? "zoom-in" : "default" }}>
           {product.photoUrl
             ? <PrimaryPhoto product={product} alt={product.name} style={{ width:"100%", height:"100%", objectFit:"cover" }}/>
             : <span style={{ fontSize:36 }}>{product.photo}</span>}
           {product.gallery?.length > 0 && (
-            <span style={{ position:"absolute", bottom:5, left:5, display:"inline-flex", alignItems:"center", gap:3, background:"rgba(0,0,0,.6)", color:"#fff", fontSize:10, fontWeight:600, padding:"2px 6px", borderRadius:999 }}>
+            <span style={{ position:"absolute", bottom:5, left:5, display:"inline-flex", alignItems:"center", gap:3, background:"rgba(0,0,0,.6)", color:"#fff", fontSize:11, fontWeight:600, padding:"2px 6px", borderRadius:999 }}>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
               {productPhotos(product).length}
             </span>
@@ -9170,7 +9177,7 @@ function ClothingCard({ product, onAdd, onViewPhoto, allProducts = [] }) {
         </div>
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ display:"flex", alignItems:"flex-start", gap:8, marginBottom:8 }}>
-            <div style={{ flex:1, minWidth:0, fontSize:15, fontWeight:700, color:"#fff" }}>
+            <div style={{ flex:1, minWidth:0, fontSize:15, fontWeight:800, lineHeight:1.25, letterSpacing:"-0.01em", color:T.label }}>
               {product.name}{isDeactivated(product) && <DeactivatedChip small />}
             </div>
             <ProductActionsButton product={product} products={allProducts} style={{ flexShrink:0 }} />
@@ -9180,31 +9187,30 @@ function ClothingCard({ product, onAdd, onViewPhoto, allProducts = [] }) {
               const n = qty[sz] || 0;
               return (
                 <div key={sz} style={{ display:"flex", alignItems:"center", gap:8 }}>
-                  <div style={{ minWidth:42, padding:"3px 8px", borderRadius:7, background:"rgba(232,115,10,.1)", border:"1px solid rgba(232,115,10,.25)", color:BLUE_L, fontSize:12, fontWeight:700, textAlign:"center" }}><SizeTag size={sz} item={product} /></div>
+                  <div style={{ minWidth:42, padding:"6px 8px", borderRadius:999, ...sg.well, color:T.label, fontSize:13, fontWeight:700, textAlign:"center" }}><SizeTag size={sz} item={product} /></div>
                   <button onClick={() => bump(sz, -1)} disabled={n === 0}
-                    style={{ width:28, height:28, borderRadius:7, border:"1px solid rgba(255,255,255,.12)", background: n === 0 ? "rgba(255,255,255,.02)" : "rgba(232,115,10,.08)", color: n === 0 ? "rgba(255,255,255,.61)" : BLUE_L, fontSize:16, fontWeight:700, cursor: n === 0 ? "not-allowed" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>
+                    style={{ width:34, height:34, borderRadius:12, border:`1px solid ${n === 0 ? T.separator : T.accentLine}`, background: n === 0 ? "transparent" : T.accentSoft, color: n === 0 ? T.label3 : T.accentText, fontSize:16, fontWeight:700, cursor: n === 0 ? "not-allowed" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>
                     −
                   </button>
-                  <div style={{ minWidth:24, textAlign:"center", fontSize:14, fontWeight:700, color: n > 0 ? "#fff" : "rgba(255,255,255,.628)" }}>{n}</div>
+                  <div style={{ minWidth:24, textAlign:"center", fontSize:15, fontWeight:700, fontVariantNumeric:"tabular-nums", color: n > 0 ? T.label : T.label3 }}>{n}</div>
                   <button onClick={() => bump(sz, 1)}
-                    style={{ width:28, height:28, borderRadius:7, border:"1px solid rgba(232,115,10,.35)", background:"rgba(232,115,10,.12)", color:BLUE_L, fontSize:16, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>
+                    style={{ width:34, height:34, borderRadius:12, border:`1px solid ${T.accentLine}`, background:T.accentSoft, color:T.accentText, fontSize:16, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>
                     +
                   </button>
                 </div>
               );
             })}
             {sizes.length === 0 && (
-              <div style={{ color:"rgba(255,255,255,.628)", fontSize:12, fontStyle:"italic" }}>No sizes set up for this product yet.</div>
+              <div style={{ color:T.label3, fontSize:12, fontStyle:"italic" }}>No sizes set up for this product yet.</div>
             )}
           </div>
         </div>
       </div>
       <div style={{ padding:"10px 13px 12px" }}>
         <button onClick={handleAdd} disabled={total === 0}
-          style={{ width:"100%", padding:"9px 12px", borderRadius:10, fontSize:13, fontWeight:700, cursor: total === 0 ? "not-allowed" : "pointer",
-                   background: total === 0 ? "rgba(255,255,255,.03)" : "rgba(0,150,70,.2)",
-                   border: total === 0 ? "1px solid rgba(255,255,255,.06)" : "1px solid rgba(0,180,80,.4)",
-                   color: total === 0 ? "rgba(255,255,255,.616)" : "#4ADE80",
+          style={{ width:"100%", minHeight:44, padding:"9px 12px", fontSize:14, cursor: total === 0 ? "not-allowed" : "pointer",
+                   ...(total === 0 ? sg.quiet : sg.tinted), borderRadius:RADIUS_IN, fontWeight:700,
+                   ...(total === 0 ? { color:T.label3 } : null),
                    display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           {total === 0 ? "Add quantities to add" : `Add ${total} item${total !== 1 ? "s" : ""} to cart`}
@@ -9240,7 +9246,7 @@ function ShopStockList({ shopId, products, registry }) {
 
   if (!rows.length) {
     return (
-      <div style={{ color:"rgba(255,255,255,.628)", fontSize:12.5, textAlign:"center", padding:"16px 8px" }}>
+      <div style={{ color:T.label3, fontSize:13, textAlign:"center", padding:"16px 8px" }}>
         No stock recorded at {labelFor(shopId, registry)} yet.
       </div>
     );
@@ -9248,16 +9254,16 @@ function ShopStockList({ shopId, products, registry }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
       {rows.map(r => (
-        <div key={r.id} style={{ background:"rgba(255,255,255,.03)", border:"1px solid rgba(232,115,10,.15)", borderRadius:10, padding:"9px 11px" }}>
+        <div key={r.id} style={{ ...sg.well, borderRadius:RADIUS_IN, padding:"9px 11px" }}>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:5 }}>
-            <span style={{ color:"#fff", fontSize:13, fontWeight:600 }}>{r.name}</span>
-            <span style={{ color:"rgba(255,255,255,.634)", fontSize:11 }}>{r.total} on hand</span>
+            <span style={{ color:T.label, fontSize:13, fontWeight:700 }}>{r.name}</span>
+            <span style={{ color:T.label3, fontSize:11, fontVariantNumeric:"tabular-nums" }}>{r.total} on hand</span>
           </div>
           <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
             {r.sizes.map(({ sz, qty }) => (
-              <span key={sz} style={{ fontSize:11, color: qty > 0 ? "#fff" : "rgba(255,255,255,.622)",
-                background: qty > 0 ? "rgba(232,115,10,.12)" : "rgba(255,255,255,.03)",
-                border:"1px solid rgba(232,115,10,.18)", borderRadius:7, padding:"2px 7px" }}>
+              <span key={sz} style={{ fontSize:11, color: qty > 0 ? T.label : T.label3,
+                background: qty > 0 ? T.fill : "transparent",
+                border:`1px solid ${T.separator}`, borderRadius:999, padding:"2px 7px" }}>
                 <SizeTag size={sz} item={r} />: {qty}
               </span>
             ))}
@@ -9281,24 +9287,24 @@ function ShopStockPanel({ products }) {
     <div style={{ padding:"0 14px 8px" }}>
       <button onClick={() => setOpen(o => !o)}
         style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
-                 background:"rgba(255,255,255,.04)", border:"1px solid rgba(232,115,10,.25)", borderRadius:12,
-                 padding:"10px 14px", color:"#fff", cursor:"pointer", fontSize:12.5, fontWeight:700 }}>
-        <span>Shop stock <span style={{ color:"rgba(255,255,255,.628)", fontWeight:500 }}>· view only</span></span>
-        <span style={{ color:"#FF9A3D", transform: open ? "rotate(90deg)" : "none", transition:"transform .15s" }}>▸</span>
+                 background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:RADIUS_IN, minHeight:44,
+                 padding:"10px 14px", color:T.label, cursor:"pointer", fontSize:12.5, fontWeight:700 }}>
+        <span>Shop stock <span style={{ color:T.label3, fontWeight:500 }}>· view only</span></span>
+        <span style={{ color:T.accentText, transform: open ? "rotate(90deg)" : "none", transition:"transform .15s" }}>▸</span>
       </button>
       {open && (
         <div style={{ marginTop:8 }}>
           {/* Three shops — the split of the old single combined view. Each reads
               its own /stock location below. */}
           <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}>
-            <div style={{ display:"flex", background:"rgba(255,255,255,.04)", border:"1px solid rgba(232,115,10,.25)", borderRadius:12, padding:3, gap:2 }}>
+            <div style={{ display:"flex", background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:RADIUS_IN, padding:3, gap:2 }}>
               {shops.map(s => {
                 const on = shopId === s.id;
                 return (
                   <button key={s.id} onClick={() => setShopId(s.id)}
                     style={{ padding:"6px 16px", borderRadius:9, border:"none", cursor:"pointer", fontSize:11.5, fontWeight:700,
-                             background: on ? "rgba(232,115,10,.25)" : "transparent",
-                             color: on ? "#fff" : "rgba(255,255,255,.64)" }}>
+                             background: on ? T.accentSoft : "transparent", boxShadow: on ? `inset 0 0 0 1px ${T.accentLine}` : "none",
+                             color: on ? "#fff" : T.label3 }}>
                     {labelFor(s.id, registry)}
                   </button>
                 );
@@ -9321,9 +9327,9 @@ function ShopStockPanel({ products }) {
 // see what's ready, what's still pending, and what the warehouse couldn't fill.
 //   clothingRefillStatus:  null → Pending  ·  "available" → Ready  ·  "outOfStock" → Out of stock
 const REFILL_STATUS = {
-  pending: { label: "Pending",      fg: "#F5C451", bg: "rgba(245,196,81,.12)",  bd: "rgba(245,196,81,.35)" },
-  ready:   { label: "Ready",        fg: "#4ADE80", bg: "rgba(74,222,128,.12)",  bd: "rgba(74,222,128,.4)"  },
-  oos:     { label: "Rejected",     fg: "#FF8B8B", bg: "rgba(255,90,90,.12)",   bd: "rgba(255,90,90,.4)"   },
+  pending: { label: "Pending",      fg: T.amberText, bg: T.amberSoft, bd: "rgba(251,191,36,.45)" },
+  ready:   { label: "Ready",        fg: T.greenText, bg: T.greenSoft, bd: "rgba(48,209,88,.45)" },
+  oos:     { label: "Rejected",     fg: T.redText, bg: T.redSoft, bd: "rgba(255,69,58,.45)" },
 };
 const refillStatusOf = (o) => {
   const st = o.clothingRefillStatus;
@@ -9364,32 +9370,32 @@ function RefillTrackingProductCard({ group, onViewPhoto }) {
       (rank[a.status] - rank[b.status]) || (hubSizeRankOf(a.size) - hubSizeRankOf(b.size)));
   }, [group.lines]);
   return (
-    <div style={{ background:CARD, border:"1px solid rgba(232,115,10,.45)", borderRadius:RADIUS, boxShadow:"0 0 10px rgba(232,115,10,.12)", overflow:"hidden" }}>
+    <div style={{ ...sg.card, overflow:"hidden" }}>
       <div style={{ display:"flex", alignItems:"center", gap:11, padding:11 }}>
         <div onClick={hasPhotos ? (e) => { e.stopPropagation(); onViewPhoto(group.photos); } : undefined}
              title={hasPhotos ? "Tap to enlarge" : undefined}
-             style={{ position:"relative", flexShrink:0, cursor: hasPhotos ? "zoom-in" : "default", borderRadius:10 }}>
-          <ProductPhoto productId={group.productId} url={group.photoUrl} photo={group.photo} size={48} radius={10}/>
+             style={{ position:"relative", flexShrink:0, cursor: hasPhotos ? "zoom-in" : "default", borderRadius:RADIUS_IN }}>
+          <ProductPhoto productId={group.productId} url={group.photoUrl} photo={group.photo} size={56} radius={14}/>
           {hasPhotos && (
-            <div style={{ position:"absolute", right:-4, bottom:-4, width:18, height:18, borderRadius:9, background:"rgba(4,6,10,.9)", border:"1px solid rgba(232,115,10,.5)", display:"flex", alignItems:"center", justifyContent:"center" }}>
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <div style={{ position:"absolute", right:-4, bottom:-4, width:18, height:18, borderRadius:9, background:T.elev1, border:`1px solid ${T.cardRim}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </div>
           )}
         </div>
-        <div onClick={() => setOpen(o => !o)} style={{ flex:1, minWidth:0, cursor:"pointer" }}>
-          <div style={{ fontSize:14, fontWeight:700, color:"#fff", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{group.name}</div>
+        <div onClick={() => setOpen(o => !o)} className="sg-press" style={{ flex:1, minWidth:0, cursor:"pointer" }}>
+          <div style={{ fontSize:15, fontWeight:800, color:T.label, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{group.name}</div>
           <div style={{ display:"flex", gap:5, marginTop:5, flexWrap:"wrap" }}>
             {(["pending","ready","oos"]).filter(k => group.counts[k] > 0).map(k => (
-              <span key={k} style={{ fontSize:10.5, fontWeight:700, color:REFILL_STATUS[k].fg, background:REFILL_STATUS[k].bg, border:`1px solid ${REFILL_STATUS[k].bd}`, borderRadius:999, padding:"2px 8px" }}>
+              <span key={k} style={{ fontSize:11, fontWeight:700, fontVariantNumeric:"tabular-nums", color:REFILL_STATUS[k].fg, background:REFILL_STATUS[k].bg, border:`1px solid ${REFILL_STATUS[k].bd}`, borderRadius:999, padding:"2px 8px" }}>
                 {group.counts[k]} {REFILL_STATUS[k].label}
               </span>
             ))}
           </div>
         </div>
-        <span onClick={() => setOpen(o => !o)} style={{ color:"#FF9A3D", transform: open ? "rotate(90deg)" : "none", transition:"transform .15s", fontSize:14, cursor:"pointer", padding:"0 4px" }}>▸</span>
+        <span onClick={() => setOpen(o => !o)} className="sg-press" style={{ color:T.accentText, transform: open ? "rotate(90deg)" : "none", transition:"transform .15s", fontSize:14, cursor:"pointer", padding:"0 4px" }}>▸</span>
       </div>
       {open && (
-        <div style={{ padding:"2px 11px 10px", display:"flex", flexWrap:"wrap", gap:6, borderTop:"1px solid rgba(255,255,255,.06)" }}>
+        <div style={{ padding:"2px 11px 10px", display:"flex", flexWrap:"wrap", gap:6, borderTop:`1px solid ${T.separator}` }}>
           {combined.map(c => {
             const s = REFILL_STATUS[c.status];
             const qtyText = c.status === "ready"
@@ -9397,8 +9403,8 @@ function RefillTrackingProductCard({ group, onViewPhoto }) {
               : c.status === "oos" ? `✕${c.qty}` : `×${c.qty}`;
             return (
               <span key={c.key} title={s.label}
-                    style={{ display:"inline-flex", alignItems:"center", gap:5, fontSize:12, fontWeight:700, color:s.fg, background:s.bg, border:`1px solid ${s.bd}`, borderRadius:8, padding:"4px 9px" }}>
-                <SizeTag size={c.size} item={group} /><span style={{ fontSize:10.5 }}>{qtyText}</span>
+                    style={{ display:"inline-flex", alignItems:"center", gap:5, fontSize:12, fontWeight:700, color:s.fg, background:s.bg, border:`1px solid ${s.bd}`, borderRadius:999, padding:"4px 10px" }}>
+                <SizeTag size={c.size} item={group} /><span style={{ fontSize:11 }}>{qtyText}</span>
               </span>
             );
           })}
@@ -9446,9 +9452,9 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
     if (!showEmpty) return null;
     return (
       <div style={{ textAlign:"center", padding:"3rem 1rem" }}>
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeOpacity="0.4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4l-4 4-4-4M3 7l5-3h8l5 3M3 7v13a1 1 0 001 1h16a1 1 0 001-1V7M3 7l4 4M21 7l-4 4"/></svg>
-        <div style={{ fontSize:"0.95rem", marginTop:"0.75rem", color:"rgba(255,255,255,.646)" }}>No refill requests yet.</div>
-        <div style={{ fontSize:"0.8rem", color:"#333", marginTop:"0.4rem" }}>Placed refills will show their live status here.</div>
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={T.label3} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4l-4 4-4-4M3 7l5-3h8l5 3M3 7v13a1 1 0 001 1h16a1 1 0 001-1V7M3 7l4 4M21 7l-4 4"/></svg>
+        <div style={{ fontSize:"0.95rem", fontWeight:700, marginTop:"0.75rem", color:T.label2 }}>No refill requests yet.</div>
+        <div style={{ fontSize:"0.8rem", color:T.label3, marginTop:"0.4rem" }}>Placed refills will show their live status here.</div>
       </div>
     );
   }
@@ -9457,7 +9463,7 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
     <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
       {/* Refresh: the cards as they are now (greyed ones go, waiting ones join). The bar floats at the bottom. */}
       <div style={{ display:"flex", justifyContent:"flex-end" }}>
-        <button onClick={tracked.refresh} style={{ minHeight:36, padding:"0 14px", borderRadius:999, border:"1px solid rgba(232,115,10,.35)", background:"rgba(232,115,10,.1)", color:"#FFD6AD", fontWeight:700, fontSize:12, cursor:"pointer" }}>Refresh</button>
+        <button onClick={tracked.refresh} style={{ ...sg.quiet, minHeight:40, padding:"0 16px", borderRadius:999, fontWeight:700, fontSize:12, cursor:"pointer" }}>Refresh</button>
       </div>
       <NewRowsBar count={tracked.newCount} onShow={tracked.showNew} />
       {tracked.rows.map(({ item: g, ...row }) => (
@@ -9475,14 +9481,14 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
 function RefillTrackingPage({ orders, shop, registry, products, onViewPhoto, onClose }) {
   return (
     <div style={{ position:"fixed", inset:0, zIndex:1500, background:BG, overflowY:"auto", fontFamily:FONT, paddingTop:"env(safe-area-inset-top, 0px)", paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
-      <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:1, background:"rgba(0,0,0,.85)", backdropFilter:"blur(14px)", WebkitBackdropFilter:"blur(14px)", borderBottom:"1px solid rgba(232,115,10,.2)", display:"flex", alignItems:"center", gap:10, padding:"14px 14px" }}>
+      <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:1, background:sg.bar.background, backdropFilter:"blur(14px)", WebkitBackdropFilter:"blur(14px)", borderBottom:sg.bar.borderBottom, display:"flex", alignItems:"center", gap:10, padding:"14px 14px" }}>
         <button onClick={onClose} aria-label="Back"
-                style={{ width:34, height:34, borderRadius:10, border:"1px solid rgba(232,115,10,.35)", background:"rgba(232,115,10,.1)", color:"#FFD6AD", fontSize:16, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                style={{ ...sg.quiet, width:40, height:40, borderRadius:12, fontSize:16, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
           ←
         </button>
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontSize:14, fontWeight:800, color:"#fff", letterSpacing:".02em" }}>Refill tracking</div>
-          <div style={{ fontSize:10.5, color:"rgba(255,255,255,.634)" }}>{labelFor(shop, registry)} · live status &amp; availability</div>
+          <div style={{ fontSize:17, fontWeight:800, color:T.label, letterSpacing:"-0.02em" }}>Refill tracking</div>
+          <div style={{ fontSize:11, color:T.label3 }}>{labelFor(shop, registry)} · live status &amp; availability</div>
         </div>
       </div>
       <div style={{ padding:"12px 13px 40px" }}>
@@ -9504,7 +9510,13 @@ function RefillTrackingPage({ orders, shop, registry, products, onViewPhoto, onC
 
 // S70: a size whose stock has not loaded yet — dimmed and pulsing, never ✕.
 const SIZE_LOADING_STYLE = { opacity: 0.45, cursor: "progress", animation: "mcSizeLoading 1.1s ease-in-out infinite" };
-const SIZE_LOADING_NOTE_STYLE = { color: "rgba(255,255,255,.6)", fontSize: "0.8rem", fontWeight: 600, marginBottom: "0.5rem" };
+const SIZE_LOADING_NOTE_STYLE = { color: T.label3, fontSize: "0.8rem", fontWeight: 600, marginBottom: "0.5rem" };
+// The phone sheet's chips, over sizeChipTheme: one box for every state (so no chip changes size), a solid
+// tile for a size on offer and an orange one for the chosen size. Unavailable keeps the theme's dashed look.
+const SHEET_CHIP_BOX = { minWidth: 58, minHeight: 48, borderRadius: 14, fontVariantNumeric: "tabular-nums" };
+const sheetChipOn = (sel) => (sel
+  ? { background: "rgba(232,115,10,.34)", borderColor: T.accent, boxShadow: `inset 0 0 0 1px ${T.accent}`, color: "#fff" }
+  : { background: T.fill, borderColor: "rgba(255,255,255,.28)", color: "#fff" });
 if (typeof document !== "undefined" && !document.getElementById("mc-size-loading-kf")) {
   const st = document.createElement("style");
   st.id = "mc-size-loading-kf";
@@ -9733,100 +9745,102 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
         .ad-root *{box-sizing:border-box}
         .ad-root.ad-root--wall{display:block}
         @media(max-width:1180px){.ad-root{grid-template-columns:184px minmax(0,1fr)} .ad-drawer{position:fixed;right:0;top:0;bottom:0;width:288px}}
-        .ad-side{background:rgba(255,255,255,.015);border-right:1px solid rgba(255,255,255,.08);padding:22px 12px 16px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+        .ad-side{background:${T.elev1};border-right:1px solid ${T.separator};padding:22px 12px 16px;display:flex;flex-direction:column;gap:4px;overflow:auto}
         .ad-wm .m{font-size:21px;font-weight:800;font-style:italic;letter-spacing:-.6px;color:#fff}
-        .ad-wm .c{font-size:10px;font-weight:700;letter-spacing:5px;color:#FF9A3D;margin-top:1px}
-        .ad-lab{font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:rgba(240,242,247,.616);padding:14px 10px 6px}
-        .ad-nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:rgba(240,242,247,.646);border-radius:10px;padding:9px 11px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;font-family:inherit}
-        .ad-nav:hover{background:rgba(255,255,255,.04);color:#fff}
-        .ad-nav[aria-current="true"]{background:rgba(232,115,10,.14);border-color:rgba(232,115,10,.45);color:#FFD6AD}
+        .ad-wm .c{font-size:11px;font-weight:700;letter-spacing:5px;color:${T.accentText};margin-top:1px}
+        .ad-lab{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:${T.label3};padding:14px 10px 6px}
+        .ad-nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:${T.label2};border-radius:12px;padding:10px 11px;font-size:13px;font-weight:600;cursor:pointer;transition:background-color .12s,color .12s;font-family:inherit}
+        .ad-nav:hover{background:${T.fill2};color:#fff}
+        .ad-nav[aria-current="true"]{background:${T.accentSoft};border-color:${T.accentLine};color:#fff}
         .ad-nav .ic{width:16px;height:16px;flex:0 0 auto;opacity:.9}
-        .ad-who{display:flex;align-items:center;gap:9px;margin-top:8px;padding:9px 11px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:11px}
-        .ad-av{width:28px;height:28px;border-radius:50%;flex:0 0 auto;background:rgba(232,115,10,.2);border:1px solid rgba(232,115,10,.5);color:#FFD6AD;font-size:12px;font-weight:800;display:grid;place-items:center}
+        .ad-who{display:flex;align-items:center;gap:9px;margin-top:8px;padding:9px 11px;background:${T.fill2};border:1px solid ${T.separator};border-radius:14px}
+        .ad-av{width:28px;height:28px;border-radius:50%;flex:0 0 auto;background:${T.accentSoft};border:1px solid ${T.accentLine};color:${T.accentPale};font-size:12px;font-weight:800;display:grid;place-items:center}
         .ad-main{min-width:0;display:flex;flex-direction:column;overflow:hidden}
-        .ad-top{padding:16px 22px 13px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;gap:10px;align-items:center;background:radial-gradient(900px 260px at 18% -60%,rgba(232,115,10,.08),transparent)}
-        .ad-search{flex:1;position:relative;min-width:0}
-        .ad-search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.4}
-        .ad-search input{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px;color:#fff;font-size:13.5px;padding:11px 14px 11px 38px;outline:none;font-family:inherit}
-        .ad-search input:focus{border-color:rgba(232,115,10,.6);box-shadow:0 0 0 3px rgba(232,115,10,.12)}
-        .ad-sel{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px;color:rgba(240,242,247,.75);font-size:12.5px;font-weight:600;padding:10px 12px;cursor:pointer;font-family:inherit}
+        .ad-top{padding:16px 22px 13px;border-bottom:1px solid ${T.separator};display:flex;gap:10px;align-items:center}
+        .ad-search{flex:1;position:relative;min-width:0;display:flex;align-items:center}
+        .ad-search>svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:${T.label3};pointer-events:none}
+        .ad-search input{flex:1;min-width:0;width:100%;background:${T.fill2};border:1px solid ${T.cardRim};border-radius:12px;color:#fff;font-size:13.5px;padding:11px 14px 11px 38px;outline:none;font-family:inherit}
+        .ad-search input:focus{border-color:${T.accentLine};box-shadow:0 0 0 3px ${T.accentSoft}}
+        .ad-sel{background:${T.elev3};border:1px solid ${T.separator};border-radius:12px;color:${T.label2};font-size:12.5px;font-weight:600;padding:10px 12px;cursor:pointer;font-family:inherit}
         .ad-scroll{flex:1;overflow:auto;padding:16px 22px 40px}
-        .ad-count{font-size:11px;color:rgba(240,242,247,.616);margin:0 2px 12px}
+        .ad-count{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:${T.label3};margin:0 2px 12px}
         .ad-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
         /* Skip layout/paint for cards scrolled out of view. contain-intrinsic-size
            reserves each card's box so the scrollbar stays honest. Worth ~10x on the
            till's integrated graphics; harmless everywhere else. */
         .ad-card{content-visibility:auto;contain-intrinsic-size:auto 360px}
         .ad-more{width:100%;margin-top:16px;padding:13px;border-radius:13px;cursor:pointer;font-family:inherit;
-                 background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#cfd6e4;
+                 background:${T.fill2};border:1px solid ${T.separator};color:${T.label2};
                  font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px}
-        .ad-more:hover{background:rgba(232,115,10,.12);border-color:rgba(232,115,10,.45);color:#FFD6AD}
-        .ad-more-n{font-size:11px;font-weight:600;color:rgba(240,242,247,.622)}
-        .ad-card{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 45%),rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.08);border-radius:16px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .2s cubic-bezier(.2,.7,.2,1),border-color .2s,box-shadow .2s}
-        .ad-card:hover,.ad-card:focus-visible{transform:translateY(-5px);border-color:rgba(232,115,10,.55);box-shadow:0 18px 42px -20px rgba(232,115,10,.6);outline:none}
+        .ad-more:hover{background:${T.fill};color:#fff}
+        .ad-more-n{font-size:11px;font-weight:600;color:${T.label3}}
+        .ad-card{position:relative;background:${T.elev2};border:1px solid ${T.cardRim};border-radius:18px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .2s cubic-bezier(.2,.7,.2,1),border-color .2s,box-shadow .2s}
+        .ad-card:hover,.ad-card:focus-visible{transform:translateY(-5px);border-color:${T.accentLine};box-shadow:0 18px 42px -20px ${T.accentGlow};outline:none}
         /* 1/1 box (was 16/11): most photos are 3:4 portrait — in the old
            landscape box even object-fit:contain would shrink them to ~half
            the card width. A square box keeps a portrait photo at 75% width
            while the contained image (see Photo) always shows the whole shoe. */
-        .ad-thumb{aspect-ratio:1/1;position:relative;overflow:hidden;background:#0D1016;display:grid;place-items:center}
-        .ad-cat{position:absolute;top:9px;left:9px;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#FFD6AD;background:rgba(4,6,10,.72);border:1px solid rgba(255,255,255,.08);padding:3px 8px;border-radius:999px}
+        .ad-thumb{aspect-ratio:1/1;position:relative;overflow:hidden;background:${T.elev3};border-bottom:1px solid ${T.separator};display:grid;place-items:center}
+        .ad-cat{position:absolute;top:9px;left:9px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:rgba(4,6,10,.78);border:1px solid ${T.cardRim};padding:3px 8px;border-radius:999px}
+        .ad-thumb:has(button[aria-label^="Actions for"]) .ad-cat{left:46px;top:12px}
         .ad-zoom{position:absolute;top:8px;right:8px;width:29px;height:29px;border:0;border-radius:9px;background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center;cursor:pointer;opacity:0;transform:translateY(-4px);transition:.18s}
         .ad-card:hover .ad-zoom,.ad-card:focus-within .ad-zoom{opacity:1;transform:none}
         .ad-body{padding:11px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
-        .ad-name{font-size:13.5px;font-weight:650;line-height:1.25;min-height:2.5em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+        .ad-name{font-size:14px;font-weight:700;letter-spacing:-.01em;line-height:1.25;min-height:2.5em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
         .ad-crow{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:auto}
         /* The shimmering price gradient runs ONLY on the hovered card. As an
            always-on animation it was one compositor layer per card animating
            forever — on the till's UHD 600 that alone pinned the GPU and made
            typing in the search box stutter. Same look on the card you're
            pointing at, no cost on the other 59. */
-        .ad-price{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+        .ad-price{font-size:18px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,${T.accentText},${T.accentText},${T.accentPale},${T.accentText},${T.accentText});background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
         .ad-card:hover .ad-price,.ad-card:focus-within .ad-price{animation:adSiri 4s linear infinite}
         @media (prefers-reduced-motion: reduce){.ad-card:hover .ad-price,.ad-card:focus-within .ad-price{animation:none}}
         @keyframes adSiri{from{background-position:0 0}to{background-position:300% 0}}
-        .ad-price.no{-webkit-text-fill-color:initial;color:rgba(240,242,247,.616);font-size:12px}
-        .ad-szn{font-size:10px;color:rgba(240,242,247,.616);font-weight:700}
-        .ad-hint{font-size:12px;font-weight:600;color:#FF9A3D}
+        .ad-price.no{-webkit-text-fill-color:initial;color:${T.label3};font-size:12px}
+        .ad-szn{font-size:11px;color:${T.label3};font-weight:700}
+        .ad-hint{font-size:12px;font-weight:600;color:${T.accentText}}
         .ad-quick{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .22s ease,opacity .18s}
         .ad-card:hover .ad-quick,.ad-card:focus-within .ad-quick{grid-template-rows:1fr;opacity:1}
         .ad-card:hover .ad-hint,.ad-card:focus-within .ad-hint{display:none}
         .ad-quick>div{overflow:hidden;min-height:0}
-        .ad-qlab{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:rgba(240,242,247,.616);margin:2px 0 6px}
+        .ad-qlab{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:${T.label3};margin:2px 0 6px}
         .ad-szrow{display:flex;flex-wrap:wrap;gap:5px}
-        .ad-sz{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;padding:6px 9px;min-width:34px;text-align:center;border-radius:8px;cursor:pointer;color:#F0F2F7;background:rgba(232,115,10,.08);border:1px solid rgba(255,255,255,.12);transition:.13s;font-family:inherit}
-        .ad-sz:hover{background:rgba(232,115,10,.24);border-color:rgba(232,115,10,.6);color:#fff;transform:translateY(-1px)}
-        .ad-sz.flash{background:#4ADE80;border-color:#4ADE80;color:#04120a}
-        .ad-drawer{background:rgba(255,255,255,.015);border-left:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;overflow:hidden;z-index:40}
-        .ad-dhead{padding:18px 16px 13px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:9px}
-        .ad-dhead h2{margin:0;font-size:15px;font-weight:800}
-        .ad-dn{font-size:11px;font-weight:800;background:rgba(232,115,10,.2);color:#FFD6AD;border-radius:999px;padding:2px 9px;font-variant-numeric:tabular-nums}
+        .ad-sz{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;padding:7px 9px;min-width:36px;text-align:center;border-radius:10px;cursor:pointer;color:#fff;background:${T.fill};border:1px solid rgba(255,255,255,.28);transition:background-color .12s,border-color .12s,transform .12s;font-family:inherit}
+        .ad-sz:hover{background:${T.accentSoft};border-color:${T.accent};color:#fff;transform:translateY(-1px)}
+        .ad-sz.flash{background:${T.green};border-color:${T.green};color:${T.greenInk}}
+        .ad-drawer{background:${T.elev1};border-left:1px solid ${T.separator};display:flex;flex-direction:column;overflow:hidden;z-index:40}
+        .ad-dhead{padding:18px 16px 13px;border-bottom:1px solid ${T.separator};display:flex;align-items:center;gap:9px}
+        .ad-dhead h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em}
+        .ad-dn{font-size:11px;font-weight:800;background:${T.accentSoft};color:${T.accentPale};border-radius:999px;padding:2px 9px;font-variant-numeric:tabular-nums}
         .ad-dlist{flex:1;overflow:auto;padding:12px 13px;display:flex;flex-direction:column;gap:9px}
-        .ad-empty{margin:auto;text-align:center;color:rgba(240,242,247,.616);padding:36px 16px;font-size:12.5px}
-        .ad-line{display:flex;gap:10px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px}
-        .ad-li{width:44px;height:44px;border-radius:9px;background:#0D1016;display:grid;place-items:center;font-size:20px;flex:0 0 auto;overflow:hidden}
-        .ad-ln{font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .ad-lm{font-size:10px;color:rgba(240,242,247,.64);margin-top:1px}
-        .ad-step{display:inline-flex;align-items:center;border:1px solid rgba(255,255,255,.12);border-radius:8px;overflow:hidden;margin-top:5px}
-        .ad-step button{width:22px;height:22px;border:0;background:rgba(255,255,255,.04);color:#fff;cursor:pointer;font-size:13px}
+        .ad-empty{margin:auto;text-align:center;color:${T.label3};padding:36px 16px;font-size:12.5px}
+        .ad-line{display:flex;gap:10px;background:${T.fill2};border:1px solid ${T.separator};border-radius:14px;padding:8px}
+        .ad-li{width:44px;height:44px;border-radius:12px;background:${T.elev3};outline:1px solid ${T.cardRim};outline-offset:-1px;display:grid;place-items:center;font-size:20px;flex:0 0 auto;overflow:hidden}
+        .ad-ln{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .ad-lm{font-size:11px;color:${T.label3};margin-top:1px}
+        .ad-step{display:inline-flex;align-items:center;border:1px solid ${T.separator};border-radius:10px;overflow:hidden;margin-top:5px}
+        .ad-step button{width:22px;height:22px;border:0;background:${T.fill};color:#fff;cursor:pointer;font-size:13px}
         .ad-step span{min-width:24px;text-align:center;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums}
-        .ad-lp{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:#FFD6AD;text-align:right}
-        .ad-dfoot{border-top:1px solid rgba(255,255,255,.08);padding:15px 16px 16px;display:flex;flex-direction:column;gap:11px}
-        .ad-trow{display:flex;justify-content:space-between;font-size:12.5px;color:rgba(240,242,247,.646)}
+        .ad-lp{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;text-align:right}
+        .ad-dfoot{border-top:1px solid ${T.separator};padding:15px 16px 16px;display:flex;flex-direction:column;gap:11px}
+        .ad-trow{display:flex;justify-content:space-between;font-size:12.5px;font-variant-numeric:tabular-nums;color:${T.label3}}
         .ad-trow.tot{color:#fff;font-size:15px;font-weight:800}
-        .ad-place{width:100%;padding:13px;border:0;border-radius:12px;font-size:13.5px;font-weight:800;color:#04120a;background:linear-gradient(90deg,#E8730A,#E8730A);cursor:pointer;box-shadow:0 8px 22px -8px rgba(232,115,10,.7)}
-        .ad-place:disabled{opacity:.4;box-shadow:none;cursor:not-allowed;filter:grayscale(.5)}
-        .ad-stage{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:26px}
-        .ad-sv{width:min(820px,100%);max-height:86vh;overflow:auto;background:#04060A;border:1px solid rgba(255,255,255,.12);border-radius:22px;display:grid;grid-template-columns:1.1fr 1fr;box-shadow:0 40px 120px rgba(0,0,0,.7);position:relative}
+        .ad-place{width:100%;padding:14px;border:0;border-radius:14px;font-size:14px;font-weight:800;color:${T.accentInk};background:${T.accent};cursor:pointer;box-shadow:${SHADOW.primary}}
+        .ad-place:disabled{background:${T.fill};color:${T.label3};box-shadow:none;cursor:not-allowed}
+        .ad-stage{position:fixed;inset:0;z-index:60;background:${T.scrim};display:grid;place-items:center;padding:26px}
+        .ad-sv{width:min(820px,100%);max-height:86vh;overflow:auto;background:${T.elev1};border:1px solid ${T.cardRim};border-radius:24px;display:grid;grid-template-columns:1.1fr 1fr;box-shadow:${SHADOW.float};position:relative}
         @media(max-width:680px){.ad-sv{grid-template-columns:1fr}}
-        .ad-svimg{position:relative;background:#0D1016;min-height:320px;display:grid;place-items:center;overflow:hidden}
+        .ad-svimg{position:relative;background:${T.elev3};min-height:320px;display:grid;place-items:center;overflow:hidden}
         .ad-svbody{padding:24px 24px 22px;display:flex;flex-direction:column;gap:15px}
-        .ad-svname{font-size:21px;font-weight:800;letter-spacing:-.4px;line-height:1.15}
-        .ad-svprice{font-size:25px;font-weight:800;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A,#E8730A);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:adSiri 5s linear infinite}
-        .ad-svsz button{min-width:46px;padding:11px 12px;border-radius:10px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;color:#F0F2F7;background:rgba(232,115,10,.06);border:1px solid rgba(255,255,255,.12);transition:.13s;font-family:inherit}
-        .ad-svsz button[aria-pressed="true"]{background:rgba(232,115,10,.22);border-color:#E8730A;color:#fff}
-        .ad-svadd{flex:1;padding:14px;border:0;border-radius:12px;font-size:14px;font-weight:800;color:#04120a;background:linear-gradient(90deg,#E8730A,#E8730A);cursor:pointer;box-shadow:0 8px 22px -8px rgba(232,115,10,.7)}
-        .ad-svadd:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.5);box-shadow:none}
-        .ad-svclose{position:absolute;top:12px;right:12px;width:34px;height:34px;border:0;border-radius:10px;background:rgba(0,0,0,.5);color:#fff;font-size:16px;cursor:pointer;z-index:2}
+        .ad-svname{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+        .ad-svbody>div>.ad-svname{padding-right:34px}
+        .ad-svprice{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,${T.accentText},${T.accentText},${T.accentPale},${T.accentText},${T.accentText});background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:adSiri 5s linear infinite}
+        .ad-svsz button{min-width:50px;min-height:44px;padding:11px 12px;border-radius:12px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;color:#fff;background:${T.fill};border:1px solid rgba(255,255,255,.28);transition:background-color .12s,border-color .12s;font-family:inherit}
+        .ad-svsz button[aria-pressed="true"]{background:rgba(232,115,10,.34);border-color:${T.accent};box-shadow:inset 0 0 0 1px ${T.accent};color:#fff}
+        .ad-svadd{flex:1;padding:15px;border:0;border-radius:14px;font-size:14px;font-weight:800;color:${T.accentInk};background:${T.accent};cursor:pointer;box-shadow:${SHADOW.primary}}
+        .ad-svadd:disabled{background:${T.fill};color:${T.label3};cursor:not-allowed;box-shadow:none}
+        .ad-svclose{position:absolute;top:12px;right:12px;width:40px;height:40px;border:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:16px;cursor:pointer;z-index:2}
         .ad-danger{border:1px solid rgba(255,70,70,.55)!important;box-shadow:0 40px 120px rgba(0,0,0,.7),0 0 60px rgba(255,40,40,.28)!important;animation:adShake .5s cubic-bezier(.36,.07,.19,.97)}
         @keyframes adShake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-5px)}40%,60%{transform:translateX(5px)}}
         .ad-warnpulse{animation:adPulse 1.3s ease-in-out infinite}
@@ -9834,12 +9848,12 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
         @keyframes adFade{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
         .ad-scroll{animation:adFade .26s ease}
         .ad-dbody{display:flex;flex-direction:column;flex:1;overflow:hidden;animation:adFade .26s ease}
-        .ad-trackbar{width:100%;display:flex;align-items:center;gap:10px;padding:11px 13px;margin-bottom:14px;border-radius:12px;cursor:pointer;background:rgba(232,115,10,.08);border:1px solid rgba(232,115,10,.35);color:#fff;font-family:inherit;font-size:13px;font-weight:700}
-        .ad-trackbar:hover{background:rgba(232,115,10,.14)}
-        .ad-trackn{background:rgba(245,196,81,.15);color:#F5C451;border:1px solid rgba(245,196,81,.4);border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700}
-        .ad-hint2{font-size:12px;font-weight:600;color:#FF9A3D}
-        .ad-rqty{display:inline-flex;align-items:center;border:1px solid rgba(255,255,255,.12);border-radius:8px;overflow:hidden}
-        .ad-rqty button{width:28px;height:32px;border:0;background:rgba(255,255,255,.04);color:#fff;cursor:pointer;font-size:15px}
+        .ad-trackbar{width:100%;display:flex;align-items:center;gap:10px;padding:11px 13px;margin-bottom:14px;border-radius:14px;cursor:pointer;background:${T.fill2};border:1px solid ${T.cardRim};color:#fff;font-family:inherit;font-size:13px;font-weight:700}
+        .ad-trackbar:hover{background:${T.fill}}
+        .ad-trackn{background:${T.amberSoft};color:${T.amberText};border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700}
+        .ad-hint2{font-size:12px;font-weight:600;color:${T.accentText}}
+        .ad-rqty{display:inline-flex;align-items:center;border:1px solid ${T.separator};border-radius:10px;overflow:hidden}
+        .ad-rqty button{width:28px;height:32px;border:0;background:${T.fill};color:#fff;cursor:pointer;font-size:15px}
         .ad-rqty input{width:40px;height:32px;text-align:center;border:0;background:rgba(0,0,0,.3);color:#fff;font-size:13px;font-weight:700;outline:none;font-family:inherit}
         @media(prefers-reduced-motion:reduce){.ad-price,.ad-svprice{animation:none} .ad-card,.ad-quick,.ad-scroll,.ad-dbody,.ad-danger,.ad-warnpulse{animation:none;transition:none}}
       `}</style>
@@ -9911,7 +9925,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
           <span className="ad-av">{(userEmail || "?")[0].toUpperCase()}</span>
           <span style={{ minWidth: 0, flex: 1 }}>
             <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{(userEmail || "").split("@")[0] || "assistant"}</span>
-            <span style={{ display: "block", fontSize: 10, color: "rgba(240,242,247,.628)" }}>Store assistant</span>
+            <span style={{ display: "block", fontSize: 10, color: T.label3, whiteSpace: "nowrap" }}>Store assistant</span>
           </span>
         </div>
       </aside>
@@ -9927,15 +9941,15 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
               // S104: the S100 pop-up is gone; this button shows/hides the second bar
               // under this one (hiding it clears it).
               <span style={{ marginLeft: 8, display: "inline-flex" }}>
-                <SplitButton split={splitUi.split} onToggle={() => splitUi.setSplit(toggledSplit(splitUi.split))} style={{ borderRadius: 10, minHeight: 32 }} />
+                <SplitButton split={splitUi.split} onToggle={() => splitUi.setSplit(toggledSplit(splitUi.split))} style={{ borderRadius: 12, minHeight: 40 }} />
               </span>
             )}
             {onLabelFind && !(splitUi && flow !== "refill") && (
               // S105: with the second bar available the camera lives at its right end;
               // Clothing Refill keeps it here as before.
               <button type="button" onClick={onLabelFind} title="Find by the tongue label" aria-label="Find by the tongue label"
-                style={{ background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.3)", color:"#FFD6AD",
-                         borderRadius:10, minWidth:38, minHeight:32, fontSize:14, cursor:"pointer", marginLeft:8, flexShrink:0 }}>
+                style={{ background:T.fill2, border:`1px solid ${T.cardRim}`, color:T.accentPale,
+                         borderRadius:12, minWidth:40, minHeight:40, fontSize:14, cursor:"pointer", marginLeft:8, flexShrink:0 }}>
                 📷
               </button>
             )}
@@ -9967,7 +9981,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
             {visible.length < shown.length && ` · showing ${visible.length}`}
           </div>
           {shown.length === 0 ? (
-            <div style={{ textAlign: "center", color: "#A7AFBD", padding: "3rem", fontSize: 14 }}>{flow === "refill" ? "No clothing products yet." : splitUi?.loading ? "Checking stock…" : "No products match."}</div>
+            <div style={{ textAlign: "center", color: T.label3, padding: "3rem", fontSize: 14 }}>{flow === "refill" ? "No clothing products yet." : splitUi?.loading ? "Checking stock…" : "No products match."}</div>
           ) : (
             <div className="ad-grid">
               {visible.map(p => {
@@ -10123,7 +10137,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <span style={{ fontSize: 13, fontWeight: 800, color: "#FFD6AD", fontVariantNumeric: "tabular-nums" }}>×{g.qty}</span>
-                      <button onClick={() => onRemoveOne(g.product.id, g.size)} aria-label="Remove" style={{ background: "transparent", border: 0, color: "rgba(240,242,247,.628)", cursor: "pointer", fontSize: 14 }}>✕</button>
+                      <button onClick={() => onRemoveOne(g.product.id, g.size)} aria-label="Remove" style={{ background: "transparent", border: 0, color: T.label3, cursor: "pointer", fontSize: 14, padding: 8, margin: -8 }}>✕</button>
                     </div>
                   </div>
                 ))}
@@ -10179,7 +10193,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                 </div>
                 {qvPrice !== null
                   ? <div className="ad-svprice" style={{ marginTop: 6 }}>{fmtR(qvPrice)}</div>
-                  : <div className="ad-noprice" style={{ marginTop: 6, color: "rgba(240,242,247,.622)", fontWeight: 700 }}>No price set</div>}
+                  : <div className="ad-noprice" style={{ marginTop: 6, color: T.label3, fontWeight: 700 }}>No price set</div>}
               </div>
               {flow === "order" ? (
                 <>
@@ -10203,7 +10217,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         if (qvDP || !sneakerOut?.(qv, qvNa.size)) return null;
                         return (
                           <>
-                            <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, marginBottom:8 }}>
+                            <div style={{ ...sg.warn, fontWeight:600, borderRadius:12, padding:"9px 12px", fontSize:12.5, marginBottom:8 }}>
                               {sneakerBlockNoteText(qvNa.size, sneakerOutWhy?.(qv, qvNa.size))}
                             </div>
                             {/* The desktop twin of the phone sheet's strip. The
@@ -10235,13 +10249,13 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                           ? `Your cart already has all ${have} of size ${formatSize(qvNa.size, qv)} that ${hubLabelFor(qv.id)} holds.`
                           : `Only ${rem} more of size ${formatSize(qvNa.size, qv)} can be added — ${hubLabelFor(qv.id)} holds ${have}.`;
                       return (
-                        <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, marginBottom:8 }}>
+                        <div style={{ ...sg.warn, fontWeight:600, borderRadius:12, padding:"9px 12px", fontSize:12.5, marginBottom:8 }}>
                           {text}
                         </div>
                       );
                     })()}
                     {!qvNa && !qvDP && unavailableIds?.has(qv.id) && (
-                      <div data-testid="qv-unavailable" style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, marginBottom:8 }}>
+                      <div data-testid="qv-unavailable" style={{ ...sg.warn, fontWeight:600, borderRadius:12, padding:"9px 12px", fontSize:12.5, marginBottom:8 }}>
                         {unavailableHintFor?.(qv)}
                       </div>
                     )}
@@ -10337,11 +10351,11 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         above a now-selectable size contradicts the screen
                         (adversarial review). */}
                     <button onClick={() => { setQvDP(v => !v); setQvNa(null); }}
-                            style={{ padding: "9px 15px", borderRadius: 10, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-                                     border: `1px solid ${qvDP ? "#E8730A" : "rgba(255,255,255,.14)"}`,
-                                     background: qvDP ? "rgba(232,115,10,.18)" : "rgba(255,255,255,.03)",
-                                     color: qvDP ? "#FFD6AD" : "rgba(240,242,247,.646)", display: "inline-flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ width: 15, height: 15, borderRadius: 4, border: `1px solid ${qvDP ? "#E8730A" : "rgba(255,255,255,.25)"}`, background: qvDP ? "#E8730A" : "transparent", color: "#04120a", fontSize: 11, fontWeight: 900, display: "grid", placeItems: "center" }}>{qvDP ? "✓" : ""}</span>
+                            style={{ padding: "9px 15px", minHeight: 44, borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
+                                     border: `1px solid ${qvDP ? T.accent : T.separator}`,
+                                     background: qvDP ? T.accentSoft : T.fill2,
+                                     color: qvDP ? "#fff" : T.label2, display: "inline-flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ width: 15, height: 15, borderRadius: 4, border: `1px solid ${qvDP ? T.accent : T.cardRim}`, background: qvDP ? T.accent : "transparent", color: T.accentInk, fontSize: 11, fontWeight: 900, display: "grid", placeItems: "center" }}>{qvDP ? "✓" : ""}</span>
                       Request Display Partner
                     </button>
                   </div>
@@ -10389,7 +10403,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         const n = qvRefill[sz] || 0;
                         const setN = v => setQvRefill(q => ({ ...q, [sz]: Math.max(0, Math.min(99, Math.floor(Number(v) || 0))) }));
                         return (
-                          <div key={sz} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, background: "rgba(255,255,255,.03)", border: `1px solid ${n ? "rgba(74,222,128,.4)" : "rgba(255,255,255,.1)"}`, borderRadius: 10, padding: "6px 8px" }}>
+                          <div key={sz} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, background: T.fill2, border: `1px solid ${n ? "rgba(48,209,88,.45)" : T.separator}`, borderRadius: 12, padding: "6px 8px" }}>
                             <span style={{ fontSize: 12.5, fontWeight: 700, color: "#F0F2F7" }}>{sz === "Free Size" ? "OS" : formatSize(sz, qv)}</span>
                             <div className="ad-rqty">
                               <button onClick={() => setN(n - 1)}>−</button>
@@ -10436,12 +10450,12 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
             <button className="ad-svclose" onClick={() => !submitting && setCoOpen(false)} aria-label="Close">✕</button>
             <div className="ad-svbody" style={{ gap: 13 }}>
               <div className="ad-svname" style={{ fontSize: 19 }}>Confirm order</div>
-              <div data-testid="confirm-summary" style={{ background: "rgba(232,115,10,.05)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 12, padding: "9px 12px", height: 172, boxSizing: "border-box", overflow: "auto" }}>
+              <div data-testid="confirm-summary" style={{ background: T.fill2, border: `1px solid ${T.separator}`, borderRadius: 14, padding: "9px 12px", height: 172, boxSizing: "border-box", overflow: "auto" }}>
                 <div className="ad-qlab" style={{ margin: "0 0 6px" }}>Order · {units} item{units !== 1 ? "s" : ""}</div>
                 {grouped.map(g => (
                   <div key={g.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5, color: "#F0F2F7", padding: "4px 0" }}>
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.product?.name}</span>
-                    <span style={{ color: "#FFD6AD", fontWeight: 700, flexShrink: 0 }}>{g.dp ? "Display" : `Sz ${formatSize(g.size, g.product)}`}{g.qty > 1 ? ` ×${g.qty}` : ""}</span>
+                    <span style={{ color: T.accentPale, fontWeight: 700, flexShrink: 0 }}>{g.dp ? "Display" : `Sz ${formatSize(g.size, g.product)}`}{g.qty > 1 ? ` ×${g.qty}` : ""}</span>
                   </div>
                 ))}
               </div>
@@ -10458,12 +10472,12 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                        onChange={e => { setCustomerPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setPhoneDD(true); }}
                        onFocus={() => setPhoneDD(true)} onBlur={() => setTimeout(() => setPhoneDD(false), 150)} />
                 {phoneDD && <CustomerSuggestionDropdown query={customerPhone} mode="phone" customers={customerIndex} onPick={p => { onPickCustomer(p); setPhoneDD(false); }} onAddNew={() => setPhoneDD(false)} />}
-                <div data-testid="phone-hint" style={{ color: "#FF6B6B", fontSize: 11, marginTop: 5, minHeight: 15, lineHeight: "15px" }}>
+                <div data-testid="phone-hint" style={{ color: T.redText, fontSize: 11, marginTop: 5, minHeight: 15, lineHeight: "15px" }}>
                   {customerPhone && !isValidLocalSAPhone(customerPhone) ? "Enter a 10-digit number starting with 0." : null}
                 </div>
               </div>
               <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12.5, color: "#F0F2F7" }}>
-                <input type="checkbox" checked={marketingOptIn} onChange={e => setMarketingOptIn(e.target.checked)} style={{ width: 17, height: 17, accentColor: "#E8730A" }} />
+                <input type="checkbox" checked={marketingOptIn} onChange={e => setMarketingOptIn(e.target.checked)} style={{ width: 17, height: 17, accentColor: T.accent }} />
                 Customer wants Marathon Club deals
               </label>
               {(() => {
@@ -10491,14 +10505,14 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
               <span className="ad-warnpulse" style={{ width: 64, height: 64, borderRadius: "50%", flexShrink: 0, background: "rgba(255,60,60,.14)", border: "2px solid rgba(255,70,70,.6)", display: "grid", placeItems: "center" }}>
                 <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FF5A5A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
               </span>
-              <div style={{ fontSize: 11, letterSpacing: ".18em", textTransform: "uppercase", color: "#FF6B6B", fontWeight: 800 }}>Warning · this re-routes orders</div>
+              <div style={{ fontSize: 11, letterSpacing: ".18em", textTransform: "uppercase", color: T.redText, fontWeight: 800 }}>Warning · this re-routes orders</div>
               <div className="ad-svname" style={{ fontSize: 21, color: "#fff" }}>Change shop to {labelFor(pendingShop, shopRegistry)}?</div>
               <div style={{ fontSize: 13.5, color: "rgba(240,242,247,.72)", lineHeight: 1.55 }}>
                 You're ordering for <b style={{ color: "#fff" }}>{labelFor(effectiveShop, shopRegistry)}</b> right now. Every order you place next goes to <b style={{ color: "#FF8B8B" }}>{labelFor(pendingShop, shopRegistry)}</b> — <b style={{ color: "#fff" }}>if this is a mistake, the wrong store gets the stock.</b>{units ? ` Your ${units} unplaced item${units !== 1 ? "s" : ""} will be removed from the cart.` : ""}
               </div>
               <div style={{ display: "flex", gap: 10, width: "100%", marginTop: 4 }}>
-                <button onClick={() => setPendingShop(null)} style={{ flex: 1, padding: 13, borderRadius: 11, border: "1px solid rgba(255,255,255,.2)", background: "rgba(255,255,255,.05)", color: "#fff", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
-                <button onClick={() => { onSelectShop(pendingShop); setPendingShop(null); }} style={{ flex: "0 0 auto", padding: "13px 20px", borderRadius: 11, border: "1px solid rgba(255,80,80,.7)", background: "rgba(230,40,40,.92)", color: "#fff", fontWeight: 800, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 8px 26px -8px rgba(255,50,50,.75)" }}>Yes, switch</button>
+                <button onClick={() => setPendingShop(null)} style={{ flex: 1, padding: 13, minHeight: 48, borderRadius: 14, border: `1px solid ${T.separator}`, background: T.fill, color: "#fff", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
+                <button onClick={() => { onSelectShop(pendingShop); setPendingShop(null); }} style={{ flex: "0 0 auto", padding: "13px 20px", minHeight: 48, borderRadius: 14, border: "1px solid rgba(255,80,80,.7)", background: "rgba(230,40,40,.92)", color: "#fff", fontWeight: 800, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 8px 26px -8px rgba(255,50,50,.75)" }}>Yes, switch</button>
               </div>
             </div>
           </div>
@@ -12772,10 +12786,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
   };
 
   const sheetStyle = {
-    background:CARD, border:BORDER,
-    borderTopLeftRadius:RADIUS, borderTopRightRadius:RADIUS,
-    padding:"2rem", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
-    boxShadow: "0 -4px 30px rgba(232,115,10,.12)",
+    background:T.elev1, border:`1px solid ${T.cardRim}`,
+    borderTopLeftRadius:R.xl, borderTopRightRadius:R.xl,
+    padding:"20px 18px 24px", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
+    boxShadow: SHADOW.float,
   };
 
   // Phase 15: a user assigned to zero stores can't place orders anywhere. Block
@@ -12786,13 +12800,13 @@ export function AssistantView({ products, onExit, orders = [] }) {
       <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, maxWidth:430, margin:"0 auto",
                     display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:18, padding:"0 28px", textAlign:"center" }}>
         <div style={{ fontSize:40 }}>🔒</div>
-        <div style={{ fontSize:18, fontWeight:700 }}>No store assigned</div>
-        <div style={{ fontSize:14, color:"rgba(255,255,255,.64)", lineHeight:1.5, maxWidth:300 }}>
+        <div style={{ ...TYPE.title2 }}>No store assigned</div>
+        <div style={{ fontSize:14, color:T.label2, lineHeight:1.5, maxWidth:300 }}>
           Your account isn't assigned to any store yet, so you can't place orders. Contact an admin to get access.
         </div>
         <button onClick={onExit}
-                style={{ marginTop:6, background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)",
-                         borderRadius:10, padding:"10px 18px", color:"#fff", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:FONT }}>
+                style={{ marginTop:6, ...sg.quiet, minHeight:44,
+                         borderRadius:RADIUS_IN, padding:"10px 18px", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:FONT }}>
           ← Switch View
         </button>
       </div>
@@ -12851,24 +12865,26 @@ export function AssistantView({ products, onExit, orders = [] }) {
         /* Siri-style price: all 4 candidate hues mixed into one animated,
            iridescent gradient that drifts across the text. */
         .mc-price-siri {
-          background: linear-gradient(90deg, #FF9A3D, #FFC58F, #FF9A3D, #F07C12, #FF9A3D, #FFC58F, #FF9A3D);
+          background: linear-gradient(90deg, #FF9A3D, #FFC58F, #FF9A3D, #FF9A3D, #FF9A3D, #FFC58F, #FF9A3D);
           background-size: 300% 100%;
           -webkit-background-clip: text; background-clip: text;
           -webkit-text-fill-color: transparent; color: transparent;
           animation: mcPriceSiri 4s linear infinite;
         }
+        .mc-card > .mc-press:active { filter: brightness(1.18); }
         @keyframes mcPriceSiri { from { background-position: 0% 0; } to { background-position: 300% 0; } }
         @media (prefers-reduced-motion: reduce) { .mc-price-siri { animation: none; } }
       `}</style>
       {/* TOP BAR */}
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 12px" }}>
         <div onClick={onExit}
-             style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.1)", borderRadius:10, padding:"8px 14px", display:"flex", alignItems:"center", gap:6, cursor:"pointer" }}>
-          <span style={{ fontSize:12, color:"rgba(255,255,255,.7)" }}>← Switch View</span>
+             className="sg-press"
+             style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:999, padding:"8px 14px", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", gap:6, cursor:"pointer" }}>
+          <span style={{ fontSize:13, fontWeight:600, color:T.label, whiteSpace:"nowrap" }}>← Switch View</span>
         </div>
-        <div style={{ textAlign:"center" }}>
-          <div style={{ fontSize:10, color:"rgba(255,255,255,.628)", letterSpacing:"0.5px" }}>Viewing as:</div>
-          <div style={{ fontSize:15, fontWeight:700, color:"#FF9A3D", letterSpacing:"0.5px" }}>ASSISTANT</div>
+        <div style={{ textAlign:"center", background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:RADIUS_IN, padding:"4px 14px" }}>
+          <div style={{ fontSize:11, color:T.label2, letterSpacing:"0.5px" }}>Viewing as:</div>
+          <div style={{ fontSize:15, fontWeight:800, color:T.accentText, letterSpacing:"0.04em" }}>ASSISTANT</div>
         </div>
         {/* Spacer balances the ← Switch View button so "ASSISTANT" stays
             centred; the product mode selector now lives in its own row below. */}
@@ -12884,15 +12900,15 @@ export function AssistantView({ products, onExit, orders = [] }) {
           placeRefillRequests) is kept intact behind mode==="cr" as the manual
           fallback if automation ever needs bypassing. */}
       <div style={{ display:"flex", justifyContent:"center", padding:"0 14px 8px" }}>
-        <div style={{ display:"flex", width:"100%", maxWidth:360, background:"rgba(255,255,255,.04)", border:"1px solid rgba(232,115,10,.25)", borderRadius:12, padding:3, gap:2 }}>
+        <div style={{ display:"flex", width:"100%", maxWidth:360, background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:16, padding:3, gap:2 }}>
           {[["sneaker","Sneakers"],["clothing","Clothing"]].map(([val, label]) => {
             const on = mode === val;
             return (
               <button key={val} onClick={() => { setMode(val); resetSheet(); }}
-                style={{ flex:1, padding:"7px 6px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, fontWeight:700,
-                         background: on ? "rgba(232,115,10,.25)" : "transparent",
-                         color: on ? "#fff" : "rgba(255,255,255,.64)",
-                         boxShadow: on ? "0 0 6px rgba(232,115,10,.35)" : "none" }}>
+                style={{ flex:1, minHeight:40, padding:"7px 6px", borderRadius:12, border:"none", cursor:"pointer", fontSize:13, fontWeight:700,
+                         background: on ? T.accentSoft : "transparent",
+                         color: on ? "#fff" : T.label3,
+                         boxShadow: on ? `inset 0 0 0 1px ${T.accentLine}` : "none" }}>
                 {label}
               </button>
             );
@@ -12908,15 +12924,15 @@ export function AssistantView({ products, onExit, orders = [] }) {
           (auto-selected by the clamp effect) so there's zero chance of mis-picking. */}
       {!singleShop && (
       <div style={{ display:"flex", justifyContent:"center", padding:"0 14px 8px" }}>
-        <div style={{ display:"flex", flexWrap:"wrap", justifyContent:"center", maxWidth:"100%", background:"rgba(255,255,255,.04)", border:"1px solid rgba(232,115,10,.25)", borderRadius:12, padding:3, gap:2 }}>
+        <div style={{ display:"flex", flexWrap:"wrap", justifyContent:"center", maxWidth:"100%", background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:16, padding:3, gap:2 }}>
           {availableShops.map((s) => {
             const on = effectiveShop === s.id;
             return (
               <button key={s.id} onClick={() => requestShopSwitch(s.id)}
-                style={{ padding:"6px 14px", borderRadius:9, border:"none", cursor:"pointer", fontSize:11.5, fontWeight:700,
-                         background: on ? "rgba(232,115,10,.25)" : "transparent",
-                         color: on ? "#fff" : "rgba(255,255,255,.64)",
-                         boxShadow: on ? "0 0 6px rgba(232,115,10,.35)" : "none" }}>
+                style={{ minHeight:40, padding:"6px clamp(9px, 3.2vw, 14px)", borderRadius:12, border:"none", cursor:"pointer", fontSize:12, fontWeight:700,
+                         background: on ? T.accentSoft : "transparent",
+                         color: on ? "#fff" : T.label3,
+                         boxShadow: on ? `inset 0 0 0 1px ${T.accentLine}` : "none" }}>
                 {labelFor(s.id, shopRegistry)}
               </button>
             );
@@ -12928,13 +12944,13 @@ export function AssistantView({ products, onExit, orders = [] }) {
       {cartClearedNote && (
         <div role="status" data-testid="cart-cleared-note"
              style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:96, zIndex:99980, width:"min(560px, calc(100vw - 28px))", boxSizing:"border-box",
-                      padding:"12px 14px", borderRadius:12, display:"flex", gap:10, alignItems:"center",
-                      background:"rgba(40,26,4,.96)", border:"1px solid rgba(255,159,10,.7)", color:"#fff", fontSize:13.5, boxShadow:"0 10px 30px rgba(0,0,0,.6)" }}>
+                      padding:"12px 14px", borderRadius:16, display:"flex", gap:10, alignItems:"center",
+                      background:"rgba(40,26,4,.96)", border:"1px solid rgba(251,191,36,.7)", color:"#fff", fontSize:13.5, boxShadow:SHADOW.float }}>
           <span style={{ flex:1 }}>
             Shop changed to {labelFor(cartClearedNote.to, shopRegistry)} — the {cartClearedNote.n} item{cartClearedNote.n > 1 ? "s" : ""} in the cart for {labelFor(cartClearedNote.from, shopRegistry)} were removed. Add them again if they are for {labelFor(cartClearedNote.to, shopRegistry)}.
           </span>
           <button onClick={() => setCartClearedNote(null)} aria-label="Dismiss"
-                  style={{ background:"transparent", border:"none", color:"#fff", cursor:"pointer", fontSize:16 }}>✕</button>
+                  style={{ background:"transparent", border:"none", color:"#fff", cursor:"pointer", fontSize:16, padding:12, margin:-12 }}>✕</button>
         </div>
       )}
       {/* ── SHOP-SWITCH WARNING MODAL ──────────────────────────────────────────
@@ -12947,12 +12963,12 @@ export function AssistantView({ products, onExit, orders = [] }) {
         const toLabel   = labelFor(pendingShopSwitch, shopRegistry);
         const cartCount = cart.length;
         return (
-          <div onClick={() => setPendingShopSwitch(null)}
+          <div onClick={() => setPendingShopSwitch(null)} className="sg-scrim"
                style={{ position:"fixed", inset:0, zIndex:9999, background:"rgba(0,0,0,.8)", backdropFilter:"blur(3px)",
                         display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}>
-            <div onClick={e => e.stopPropagation()}
-                 style={{ width:"100%", maxWidth:380, background:"#1c0e0e", border:"2px solid rgba(255,70,70,.6)",
-                          borderRadius:18, padding:"26px 22px", textAlign:"center", fontFamily:FONT,
+            <div onClick={e => e.stopPropagation()} className="sg-dialog"
+                 style={{ width:"100%", maxWidth:380, background:"#1c0e0e", border:"2px solid rgba(255,69,58,.6)",
+                          borderRadius:R.xl, padding:"26px 22px", textAlign:"center", fontFamily:FONT,
                           boxShadow:"0 0 44px rgba(255,45,45,.4)" }}>
               <div style={{ fontSize:46, lineHeight:1, marginBottom:12 }}>⚠️</div>
               <div style={{ color:"#FF5C5C", fontWeight:800, fontSize:19, letterSpacing:".4px", marginBottom:12 }}>
@@ -12975,12 +12991,12 @@ export function AssistantView({ products, onExit, orders = [] }) {
               )}
               <div style={{ display:"flex", gap:10 }}>
                 <button onClick={() => setPendingShopSwitch(null)}
-                        style={{ flex:1, padding:"13px 0", borderRadius:11, border:"1px solid rgba(255,255,255,.28)",
-                                 background:"transparent", color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer", fontFamily:FONT }}>
+                        style={{ flex:1, padding:"13px 0", minHeight:48, borderRadius:RADIUS_IN, border:`1px solid ${T.separator}`,
+                                 background:T.fill, color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer", fontFamily:FONT }}>
                   Cancel
                 </button>
                 <button onClick={confirmShopSwitch}
-                        style={{ flex:1.4, padding:"13px 8px", borderRadius:11, border:"none",
+                        style={{ flex:1.4, padding:"13px 8px", minHeight:48, borderRadius:RADIUS_IN, border:"none",
                                  background:"#E03131", color:"#fff", fontWeight:800, fontSize:14, cursor:"pointer", fontFamily:FONT }}>
                   Switch to {toLabel}
                 </button>
@@ -12997,13 +13013,13 @@ export function AssistantView({ products, onExit, orders = [] }) {
       {destConfirm && (() => {
         const toLabel = labelFor(effectiveShop, shopRegistry);
         return (
-          <div onClick={() => { setDestConfirm(null); setCheckoutOpen(false); }}
+          <div onClick={() => { setDestConfirm(null); setCheckoutOpen(false); }} className="sg-scrim"
                style={{ position:"fixed", inset:0, zIndex:9999, background:"rgba(0,0,0,.8)", backdropFilter:"blur(3px)",
                         display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}>
-            <div onClick={e => e.stopPropagation()}
-                 style={{ width:"100%", maxWidth:380, background:"#0D1016", border:"2px solid rgba(232,115,10,.6)",
-                          borderRadius:18, padding:"26px 22px", textAlign:"center", fontFamily:FONT,
-                          boxShadow:"0 0 44px rgba(232,115,10,.35)" }}>
+            <div onClick={e => e.stopPropagation()} className="sg-dialog"
+                 style={{ width:"100%", maxWidth:380, background:T.elev1, border:`2px solid ${T.accentLine}`,
+                          borderRadius:R.xl, padding:"26px 22px", textAlign:"center", fontFamily:FONT,
+                          boxShadow:SHADOW.float }}>
               <div style={{ fontSize:42, lineHeight:1, marginBottom:12 }}>🏬</div>
               <div style={{ color:"#FF9A3D", fontWeight:800, fontSize:18, letterSpacing:".4px", marginBottom:12 }}>
                 CONFIRM STORE
@@ -13017,13 +13033,13 @@ export function AssistantView({ products, onExit, orders = [] }) {
               </div>
               <div style={{ display:"flex", gap:10 }}>
                 <button onClick={() => { setDestConfirm(null); setCheckoutOpen(false); }}
-                        style={{ flex:1, padding:"13px 0", borderRadius:11, border:"1px solid rgba(255,255,255,.28)",
-                                 background:"transparent", color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer", fontFamily:FONT }}>
+                        style={{ flex:1, padding:"13px 0", minHeight:48, borderRadius:RADIUS_IN, border:`1px solid ${T.separator}`,
+                                 background:T.fill, color:"#fff", fontWeight:700, fontSize:14, cursor:"pointer", fontFamily:FONT }}>
                   Wrong store
                 </button>
                 <button onClick={runDestConfirm}
-                        style={{ flex:1.4, padding:"13px 8px", borderRadius:11, border:"none",
-                                 background:"#E8730A", color:"#160A00", fontWeight:800, fontSize:14, cursor:"pointer", fontFamily:FONT }}>
+                        style={{ flex:1.4, padding:"13px 8px", minHeight:48, borderRadius:RADIUS_IN, border:"none",
+                                 background:T.accent, color:T.accentInk, fontWeight:800, fontSize:14, cursor:"pointer", fontFamily:FONT, boxShadow:SHADOW.primary }}>
                   Send to {toLabel}
                 </button>
               </div>
@@ -13035,7 +13051,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       {/* Mode hint line — clarifies where CR refill orders go. (The customer
           "Clothing → Hub C" mode was removed; only Sneakers + CR remain.) */}
       {mode === "cr" && (
-        <div style={{ textAlign:"center", fontSize:10, color:"rgba(255,255,255,.628)", letterSpacing:"0.3px", padding:"0 14px 8px" }}>
+        <div style={{ textAlign:"center", fontSize:11, color:T.label2, letterSpacing:"0.3px", padding:"0 14px 8px" }}>
           Store refill — set quantities per size
         </div>
       )}
@@ -13046,12 +13062,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* PLACE ORDER HERO */}
       <div style={{ position:"relative", width:"100%", height:160, overflow:"hidden", marginBottom:4 }}>
-        <img src="/hero/place-order.jpg" alt="Place Order" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"cover", objectPosition:"center" }}/>
-        <div style={{ position:"absolute", inset:0, background:"linear-gradient(to right,rgba(0,0,0,.3),transparent 30%,transparent 60%,rgba(0,0,0,.3))" }}/>
-        <div style={{ position:"absolute", bottom:0, left:0, right:0, height:50, background:"linear-gradient(transparent,#000)" }}/>
-        <div style={{ position:"absolute", top:0, left:0, right:0, height:30, background:"linear-gradient(#000,transparent)" }}/>
+        <img src="/hero/place-order.jpg" alt="Place Order" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"cover", objectPosition:"center", mixBlendMode:"lighten", WebkitMaskImage:"radial-gradient(ellipse 72% 48% at center, #000 58%, transparent)", maskImage:"radial-gradient(ellipse 72% 48% at center, #000 58%, transparent)" }}/>
       </div>
-      <div style={{ fontSize:14, color:"rgba(255,255,255,.622)", padding:"2px 14px 14px" }}>Tap a product to add it to the cart</div>
+      <div style={{ fontSize:14, color:T.label2, padding:"2px 14px 14px" }}>Tap a product to add it to the cart</div>
 
       <div style={{ padding:"0 13px" }}>
       {/* ── Confirmation banner ── */}
@@ -13064,26 +13077,26 @@ export function AssistantView({ products, onExit, orders = [] }) {
           ? `Refill request placed — ${lastOrders.length} line${lastOrders.length > 1 ? "s" : ""}`
           : `${lastOrders.length} order${lastOrders.length > 1 ? "s" : ""} placed for ${lastOrders[0].customerName}`;
         return (
-          <div style={{ background:"rgba(0,150,70,.1)", border:"1px solid rgba(0,150,70,.3)", borderRadius:RADIUS, padding:"1.25rem", marginBottom:"1.5rem", display:"flex", alignItems:"flex-start", gap:"1rem" }}>
+          <div className="sg-enter" style={{ ...sg.card, border:"1px solid rgba(48,209,88,.45)", padding:"1.25rem", marginBottom:"1.5rem", display:"flex", alignItems:"flex-start", gap:"1rem" }}>
             <div style={{ flex:1 }}>
-              <div style={{ color:"#4ADE80", fontWeight:"600", marginBottom:"0.3rem", fontSize:"0.9rem" }}>
+              <div style={{ color:T.greenText, fontWeight:"700", marginBottom:"0.3rem", fontSize:"0.95rem" }}>
                 {headline}
               </div>
               {lastOrders.map(o => (
-                <div key={o.id} style={{ color:"#A7AFBD", fontSize:"0.82rem" }}>
-                  <strong style={{ color:"#ccc" }}>#{o.id}</strong> — {o.productName}{o.size ? ` Sz ${formatSize(o.size, o)}` : ""}{o.qty && o.qty > 1 ? ` × ${o.qty}` : ""}
+                <div key={o.id} style={{ color:T.label2, fontSize:"0.82rem" }}>
+                  <strong style={{ color:T.label }}>#{o.id}</strong> — {o.productName}{o.size ? ` Sz ${formatSize(o.size, o)}` : ""}{o.qty && o.qty > 1 ? ` × ${o.qty}` : ""}
                 </div>
               ))}
             </div>
             <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:8 }}>
-              <button onClick={() => setLastOrders([])} style={{ background:"transparent", border:"none", color:"#A7AFBD", cursor:"pointer", fontSize:"1rem" }}>✕</button>
+              <button onClick={() => setLastOrders([])} style={{ background:"transparent", border:"none", color:T.label3, cursor:"pointer", fontSize:"1rem", padding:12, margin:-12 }}>✕</button>
               {/* Reprint the slip if the auto-print was dismissed or failed — the
                   only recovery path for a physical hand-to-customer receipt.
                   Desktop-only, matching the auto-print: no thermal printer on phones. */}
               {isDesktop && !isRefill && (
                 <button onClick={() => printOrderSlips(lastOrders).catch(err => console.warn("reprint slip failed:", err))}
                         title="Reprint the order slip"
-                        style={{ display:"flex", alignItems:"center", gap:6, background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.14)", borderRadius:8, color:"#cfd6e4", cursor:"pointer", fontSize:"0.72rem", fontFamily:FONT, padding:"5px 10px", whiteSpace:"nowrap" }}>
+                        style={{ display:"flex", alignItems:"center", gap:6, background:T.fill, border:`1px solid ${T.separator}`, borderRadius:999, color:T.label, cursor:"pointer", fontSize:"0.72rem", fontFamily:FONT, padding:"5px 10px", whiteSpace:"nowrap" }}>
                   🖨 Reprint slip
                 </button>
               )}
@@ -13105,9 +13118,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* SEARCH BAR — desktop has its own in the workspace top bar. */}
       <div style={{ paddingBottom:14, display: isDesktop ? "none" : undefined }}>
-        <div style={{ background:"rgba(255,255,255,.04)", border:"1px solid rgba(232,115,10,.3)", borderRadius:22, padding:"12px 16px", display:"flex", alignItems:"center", gap:10 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" stroke="rgba(255,255,255,.622)" fill="none" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..." style={{ background:"transparent", border:"none", outline:"none", color:"#fff", fontSize:14, flex:1 }}/>
+        <div style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:22, padding:"12px 16px", display:"flex", alignItems:"center", gap:10 }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" stroke={T.label3} fill="none" strokeWidth="2" strokeLinecap="round" style={{ flexShrink:0 }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..." style={{ background:"transparent", border:"none", outline:"none", color:"#fff", fontSize:14, flex:1, minWidth:0 }}/>
           {isRefillMode ? (
             // Clothing Refill keeps its camera button exactly as it was.
             <button type="button" onClick={() => setLabelFinderOpen(true)} title="Find by the tongue label"
@@ -13133,7 +13146,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           The sheets below (size picker, checkout, lightbox) are shared and still
           render for both. */}
       {isDesktop ? null : filtered.length === 0 ? (
-        <div style={{ textAlign:"center", color:"#A7AFBD", padding:"3rem 1rem", fontSize:14 }}>
+        <div style={{ textAlign:"center", color:T.label3, padding:"3rem 1rem", fontSize:14 }}>
           <AssistantEmptyNote poolEmpty={products.length === 0} stockLoading={!!splitShown.loading} splitOn={splitOn}
             searchTyped={!!deferredSearch.trim()} wantsClothing={wantsClothing} />
         </div>
@@ -13159,11 +13172,12 @@ export function AssistantView({ products, onExit, orders = [] }) {
             const cardPrice = retailPriceOf(p);   // docs/ASSISTANT-NO-PRICE-SET.md
             return (
               <div key={p.id} onClick={() => { resetSheet(); setSelected(p); }}
-                   style={{ background: isSel ? "rgba(232,115,10,.175)" : "rgba(255,255,255,.03)",
-                            border: isSel ? "2px solid #E8730A" : "1px solid rgba(255,255,255,.06)",
-                            borderRadius:12, overflow:"hidden", cursor:"pointer", position:"relative",
-                            boxShadow: isSel ? "0 0 16px rgba(232,115,10,.2)" : "none" }}>
-                <div style={{ width:"100%", height:140, position:"relative", background: isSel ? "rgba(232,115,10,.05)" : "rgba(255,255,255,.05)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:52 }}>
+                   className="mc-card"
+                   style={{ background:T.elev2,
+                            border: `1px solid ${isSel ? T.accent : T.cardRim}`,
+                            borderRadius:18, overflow:"hidden", cursor:"pointer", position:"relative",
+                            boxShadow: isSel ? `0 0 0 1px ${T.accent}` : "none" }}>
+                <div className="mc-press" style={{ width:"100%", height:140, position:"relative", borderBottom:`1px solid ${T.separator}`, background:T.elev3, display:"flex", alignItems:"center", justifyContent:"center", fontSize:52 }}>
                   {/* contain (was cover): photos are mostly 3:4 portrait — cover
                       cropped ~45% of the shoe in this 140px-tall box on phone
                       and tablet too, not just the desktop grid. */}
@@ -13199,25 +13213,25 @@ export function AssistantView({ products, onExit, orders = [] }) {
                     seen. Renders nothing for a non-admin. */}
                 <ProductActionsButton product={p} products={products}
                                       style={{ position:"absolute", top:8, left:8, zIndex:2 }} />
-                <div style={{ padding:"12px 13px 14px" }}>
-                  <div style={{ fontSize:15, fontWeight:700, color:"#fff", marginBottom:4 }}>
+                <div className="mc-press" style={{ padding:"12px 13px 14px" }}>
+                  <div style={{ fontSize:15, fontWeight:800, letterSpacing:"-0.01em", lineHeight:1.25, color:T.label, marginBottom:4 }}>
                     {p.name}{isDeactivated(p) && <DeactivatedChip small />}
                   </div>
                   {cardPrice !== null ? (
-                    <div className="mc-price-siri" style={{ fontSize:16, fontWeight:800, marginBottom:4, width:"fit-content" }}>
+                    <div className="mc-price-siri" style={{ fontSize:18, fontWeight:800, letterSpacing:"-0.02em", fontVariantNumeric:"tabular-nums", marginBottom:4, width:"fit-content" }}>
                       R{cardPrice.toLocaleString("en-ZA", { minimumFractionDigits:0, maximumFractionDigits:2 })}
                     </div>
                   ) : (
-                    <div style={{ fontSize:12, fontWeight:600, color:"rgba(255,255,255,.622)", marginBottom:4 }}>No price set</div>
+                    <div style={{ fontSize:12, fontWeight:600, color:T.label3, marginBottom:4 }}>No price set</div>
                   )}
-                  <div style={{ fontSize:13, fontWeight:500, color: deadForOrder(p) ? "#B9C0D4" : unavail ? "#FFD60A" : "#FFFFFF" }}>
+                  <div style={{ fontSize:13, fontWeight:600, color: deadForOrder(p) ? T.label2 : unavail ? T.amberText : T.label2 }}>
                     {deadForOrder(p) ? "Deactivated — no sizes on offer" : unavail ? ((p.productType || "sneaker") === "clothing" ? "No sizes right now" : "Tap for similar →") : "Tap to add →"}
                   </div>
                 </div>
                 <div style={{ position:"absolute", bottom:12, right:12, width:28, height:28,
-                              background: isSel ? "rgba(232,115,10,.2)" : "rgba(232,115,10,.1)",
-                              border: isSel ? "1px solid #E8730A" : "1px solid rgba(232,115,10,.3)",
-                              borderRadius:8, display:"flex", alignItems:"center", justifyContent:"center", color:"#FF9A3D", fontSize:16, fontWeight:600 }}>+</div>
+                              background: T.accentSoft,
+                              border: `1px solid ${isSel ? T.accent : T.accentLine}`,
+                              borderRadius:999, display:"flex", alignItems:"center", justifyContent:"center", color:T.accentText, fontSize:16, fontWeight:600 }}>+</div>
               </div>
             );
           })}
@@ -13229,35 +13243,35 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* ── Size picker bottom sheet ── */}
       {selected && (
-        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.85)", display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000, paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
-          <div style={sheetStyle}>
+        <div className="sg-scrim" style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.72)", display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000, paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
+          <div className="sg-sheet" style={sheetStyle}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"1.5rem" }}>
               <div style={{ display:"flex", alignItems:"center", gap:"1rem" }}>
                 {selected.photoUrl
                   ? <div style={{ position:"relative" }}>
                       <StudioPhoto product={selected} alt={selected.name} onClick={() => setFullPhoto(withStudioFirst(selected, productPhotos(selected)))}
                            title="View full photo"
-                           style={{ width:"56px", height:"56px", objectFit:"cover", borderRadius:RADIUS, cursor:"zoom-in" }}
+                           style={{ width:"56px", height:"56px", objectFit:"cover", borderRadius:RADIUS_IN, outline:`1px solid ${T.cardRim}`, outlineOffset:-1, cursor:"zoom-in" }}
                            fallback={<PrimaryPhoto product={selected} alt={selected.name} onClick={() => setFullPhoto(productPhotos(selected))}
                                        title={selected.gallery?.length ? `View ${productPhotos(selected).length} photos` : "View full photo"}
-                                       style={{ width:"56px", height:"56px", objectFit:"cover", borderRadius:RADIUS, cursor:"zoom-in" }} />} />
+                                       style={{ width:"56px", height:"56px", objectFit:"cover", borderRadius:RADIUS_IN, outline:`1px solid ${T.cardRim}`, outlineOffset:-1, cursor:"zoom-in" }} />} />
                       {selected.gallery?.length > 0 && (
-                        <span style={{ position:"absolute", bottom:-4, right:-4, background:"#E8730A", color:"#160A00", fontSize:10, fontWeight:700, padding:"1px 6px", borderRadius:999, border:"2px solid #0A0C10" }}>{productPhotos(selected).length}</span>
+                        <span style={{ position:"absolute", bottom:-4, right:-4, background:T.accent, color:T.accentInk, fontSize:11, fontWeight:700, padding:"1px 6px", borderRadius:999, border:`2px solid ${T.elev1}` }}>{productPhotos(selected).length}</span>
                       )}
                     </div>
                   : <div style={{ fontSize:"2.8rem" }}>{selected.photo}</div>}
                 <div>
-                  <div style={{ fontWeight:"700", fontSize:"1.05rem" }}>{selected.name}
-                    {isDeactivated(selected) && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: ".06em", padding: "2px 6px", borderRadius: 6, background: "rgba(232,115,10,.2)", border: "1px solid rgba(232,115,10,.45)", color: "#7A8194", verticalAlign: "middle" }}>DEACTIVATED</span>}
+                  <div style={{ fontWeight:800, fontSize:"1.15rem", letterSpacing:"-0.02em", lineHeight:1.25 }}>{selected.name}
+                    {isDeactivated(selected) && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: ".06em", padding: "2px 6px", borderRadius: 6, background: T.fill, border: `1px solid ${T.cardRim}`, color: T.info, verticalAlign: "middle" }}>DEACTIVATED</span>}
                   </div>
-                  <div style={{ color:"#A7AFBD", fontSize:"0.8rem" }}>{selected.category}</div>
+                  <div style={{ color:T.label3, fontSize:"0.8rem" }}>{selected.category}</div>
                 </div>
               </div>
               <button onClick={resetSheet}
-                style={{ ...bGray, borderRadius:"50%", width:"32px", height:"32px", padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
+                style={{ ...bGray, borderRadius:"50%", width:"44px", height:"44px", flexShrink:0, padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
             </div>
 
-            <div style={{ color:"#A7AFBD", fontSize:"0.75rem", marginBottom:"0.5rem", textTransform:"uppercase", letterSpacing:"0.08em" }}>Select Size</div>
+            <div style={{ ...sg.groupLabel, marginBottom:"0.6rem" }}>Select Size</div>
             {/* Inline availability note — shows ABOVE the size row when a
                 greyed (zero-at-hub) size is tapped or an Add asks for more
                 than the hub can still cover. Live: it recomputes remaining
@@ -13273,7 +13287,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 if (pendingDisplayPartner || !sneakerOut(selected, naNote.size)) return null;
                 return (
                   <>
-                    <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:"0.82rem", fontWeight:600, marginBottom:"0.65rem" }}>
+                    <div style={{ ...sg.warn, fontWeight:600, borderRadius:12, padding:"9px 12px", fontSize:"0.82rem", marginBottom:"0.65rem" }}>
                       {sneakerBlockNoteText(naNote.size, sneakerOutWhy(selected, naNote.size))}
                     </div>
                     {/* THE REASON IS UNCHANGED. This sits BELOW it and adds
@@ -13308,7 +13322,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                   ? `Your cart already has all ${have} of size ${formatSize(naNote.size, selected)} that ${label} holds.`
                   : `Only ${rem} more of size ${formatSize(naNote.size, selected)} can be added — ${label} holds ${have}.`;
               return (
-                <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:"0.82rem", fontWeight:600, marginBottom:"0.65rem" }}>
+                <div style={{ ...sg.warn, fontWeight:600, borderRadius:12, padding:"9px 12px", fontSize:"0.82rem", marginBottom:"0.65rem" }}>
                   {text}
                 </div>
               );
@@ -13320,7 +13334,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
               <div data-testid="sheet-stock-loading" style={SIZE_LOADING_NOTE_STYLE}>Checking stock…</div>
             )}
             {!naNote && !pendingDisplayPartner && unavailableIds.has(selected.id) && (
-              <div data-testid="sheet-unavailable" style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:"0.82rem", fontWeight:600, marginBottom:"0.65rem" }}>
+              <div data-testid="sheet-unavailable" style={{ ...sg.warn, fontWeight:600, borderRadius:12, padding:"9px 12px", fontSize:"0.82rem", marginBottom:"0.65rem" }}>
                 {unavailableHintFor(selected)}
               </div>
             )}
@@ -13391,11 +13405,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
                       // by sizeChipTheme.test.js so a later edit cannot quietly
                       // converge them. The size number reads clearly, which is
                       // the whole reason the glyph could go.
-                      ? phoneSizeChipStyle({ out: true, selected: pendingSize === s })
+                      ? { ...phoneSizeChipStyle({ out: true, selected: pendingSize === s }), ...SHEET_CHIP_BOX }
                       // ONE STYLE FOR EVERY AVAILABLE CHIP — marked or not.
                       // The glyph is the whole difference.
-                      : sizeLoading ? { ...phoneSizeChipStyle({ out: false, selected: false }), ...SIZE_LOADING_STYLE }
-                      : phoneSizeChipStyle({ out: false, selected: pendingSize === s })}
+                      : sizeLoading ? { ...phoneSizeChipStyle({ out: false, selected: false }), ...SHEET_CHIP_BOX, ...sheetChipOn(false), ...SIZE_LOADING_STYLE }
+                      : { ...phoneSizeChipStyle({ out: false, selected: pendingSize === s }), ...SHEET_CHIP_BOX, ...sheetChipOn(pendingSize === s) }}
                     aria-busy={sizeLoading || undefined} title={sizeLoading ? "Checking stock…" : undefined}>
                     {kidsBothLabel(s, selected) ?? <SizeTag size={s} item={selected} />}{snkOut && sneakerOutWhy(selected, s).reservedHolders?.length ? <span style={{ display:"block", fontSize:"0.58rem", fontWeight:700, letterSpacing:".04em", lineHeight:1.1, marginTop:2, opacity:.85 }}>Reserved</span> : null}{snkOut ? <span className="sr-only" style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
                     {dispInfo ? (
@@ -13411,13 +13425,13 @@ export function AssistantView({ products, onExit, orders = [] }) {
             {/* Quantity stepper — same-size, multiple-pair shortcut. Pushes
                 N identical cart lines on Add to Cart (one box per pair). */}
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"1.25rem", padding:"4px 0" }}>
-              <div style={{ color:"#ccc", fontSize:"0.95rem", fontWeight:600 }}>Quantity</div>
+              <div style={{ color:T.label2, fontSize:"0.95rem", fontWeight:700 }}>Quantity</div>
               <div style={{ display:"flex", alignItems:"center", gap:"0.5rem" }}>
                 <button onClick={() => setPendingQty(q => Math.max(1, q - 1))} disabled={pendingQty <= 1}
-                        style={{ width:36, height:36, borderRadius:10, border:"1px solid rgba(232,115,10,.25)", background:"rgba(232,115,10,.08)", color: pendingQty <= 1 ? "rgba(255,255,255,.61)" : "#FF9A3D", fontSize:18, fontWeight:700, cursor: pendingQty <= 1 ? "not-allowed" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>−</button>
+                        style={{ width:44, height:44, borderRadius:14, border:`1px solid ${T.separator}`, background:T.fill, color: pendingQty <= 1 ? T.label3 : "#fff", opacity: pendingQty <= 1 ? .5 : 1, fontSize:18, fontWeight:700, cursor: pendingQty <= 1 ? "not-allowed" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>−</button>
                 <div style={{ minWidth:34, textAlign:"center", color:"#fff", fontSize:"1.05rem", fontWeight:700, fontVariantNumeric:"tabular-nums" }}>{pendingQty}</div>
                 <button onClick={() => setPendingQty(q => Math.min(10, q + 1))} disabled={pendingQty >= 10}
-                        style={{ width:36, height:36, borderRadius:10, border:"1px solid rgba(232,115,10,.35)", background:"rgba(232,115,10,.12)", color: pendingQty >= 10 ? "rgba(255,255,255,.61)" : "#FF9A3D", fontSize:18, fontWeight:700, cursor: pendingQty >= 10 ? "not-allowed" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>+</button>
+                        style={{ width:44, height:44, borderRadius:14, border:`1px solid ${T.separator}`, background:T.fill, color: pendingQty >= 10 ? T.label3 : "#fff", opacity: pendingQty >= 10 ? .5 : 1, fontSize:18, fontWeight:700, cursor: pendingQty >= 10 ? "not-allowed" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>+</button>
               </div>
             </div>
 
@@ -13425,7 +13439,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 clothing can't use). Hidden for clothing customer orders. */}
             {(selected.productType || "sneaker") !== "clothing" && (
             <div style={{ marginBottom:"1.25rem" }}>
-              <div style={{ color:"#A7AFBD", fontSize:"0.72rem", marginBottom:"0.5rem", textTransform:"uppercase", letterSpacing:"0.08em" }}>Display Partner (optional)</div>
+              <div style={{ ...sg.groupLabel, marginBottom:"0.6rem" }}>Display Partner (optional)</div>
               <div style={{ display:"flex", gap:"0.5rem", flexWrap:"wrap" }}>
                 <button onClick={() => {
                   setPendingDisplayPartner(v => !v);
@@ -13433,7 +13447,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                   // ordered" note would contradict the now-selectable tiles.
                   setNaNote(null);
                 }}
-                  style={{ padding:"8px 16px", borderRadius:"10px", border:`2px solid ${pendingDisplayPartner?BLUE_L:"rgba(232,115,10,.15)"}`, background:pendingDisplayPartner?"rgba(232,115,10,.12)":"transparent", color:pendingDisplayPartner?BLUE_L:"#A7AFBD", cursor:"pointer", fontWeight:"600", fontSize:"0.85rem" }}>
+                  style={{ padding:"8px 16px", minHeight:44, borderRadius:RADIUS_IN, border:`2px solid ${pendingDisplayPartner?T.accent:T.separator}`, background:pendingDisplayPartner?T.accentSoft:T.fill2, color:pendingDisplayPartner?"#fff":T.label2, cursor:"pointer", fontWeight:"600", fontSize:"0.85rem" }}>
                   Request Display Partner
                 </button>
               </div>
@@ -13457,7 +13471,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                   : ((selected.productType || "sneaker") === "clothing" ? "Select a size" : "Select a size or display option");
               return (
                 <button onClick={addToCart} disabled={!canAdd}
-                  style={{ width:"100%", ...bBlue, borderRadius:"10px", padding:"0.9rem", fontSize:"1rem", marginBottom:"0.65rem", opacity:canAdd?1:0.4, cursor:canAdd?"pointer":"not-allowed" }}>
+                  style={{ width:"100%", ...(canAdd ? bPrimary : bGray), minHeight:52, borderRadius:RADIUS_IN, padding:"0.9rem", fontSize:"1rem", marginBottom:"0.65rem", opacity:canAdd?1:0.6, cursor:canAdd?"pointer":"not-allowed" }}>
                   {btnLabel}
                 </button>
               );
@@ -13465,7 +13479,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
             {cart.length > 0 && (
               <button onClick={() => { resetSheet(); (hasCustomerInCart ? openCheckout() : placeRefillRequests()); }}
-                style={{ width:"100%", ...bGhost, borderRadius:"10px", padding:"0.75rem", fontSize:"0.95rem" }}>
+                style={{ width:"100%", ...bGhost, minHeight:48, borderRadius:RADIUS_IN, padding:"0.75rem", fontSize:"0.95rem" }}>
                 {hasCustomerInCart
                   ? `Checkout (${customerCount} item${customerCount > 1 ? "s" : ""}) →`
                   : `Place Refill Request (${refillCount} item${refillCount > 1 ? "s" : ""}) →`}
@@ -13477,35 +13491,35 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* ── Checkout bottom sheet ── */}
       {checkoutOpen && (
-        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.85)", display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000, paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
-          <div style={sheetStyle}>
+        <div className="sg-scrim" style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.72)", display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000, paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
+          <div className="sg-sheet" style={sheetStyle}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"1.25rem" }}>
-              <span style={{ fontWeight:"800", fontSize:"1.2rem" }}>Checkout</span>
-              <button onClick={closeCheckout} style={{ ...bGray, borderRadius:"50%", width:"32px", height:"32px", padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
+              <span style={{ ...TYPE.title2 }}>Checkout</span>
+              <button onClick={closeCheckout} style={{ ...bGray, borderRadius:"50%", width:"44px", height:"44px", flexShrink:0, padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
             </div>
 
             {/* Cart review */}
-            <div style={{ background:"rgba(232,115,10,.04)", borderRadius:"12px", padding:"0.85rem 1rem", marginBottom:"1.25rem", border:BORDER }}>
-              <div style={{ color:"#A7AFBD", fontSize:"0.72rem", marginBottom:"0.5rem", textTransform:"uppercase", letterSpacing:"0.08em" }}>Order Summary</div>
+            <div style={{ ...sg.well, borderRadius:RADIUS_IN, padding:"0.85rem 1rem", marginBottom:"1.25rem" }}>
+              <div style={{ ...sg.groupLabel, marginBottom:"0.5rem" }}>Order Summary</div>
               {/* Only the lines this Checkout will place (sneakers + clothing
                   customer). Clothing refill lines stay in the cart for the
                   Place Refill Request bar, so they're not listed here. Remove
                   by index against the full cart to delete the right line. */}
               {cart.map((item, idx) => ({ item, idx })).filter(({ item }) => isCustomerLine(item)).map(({ item, idx }, i, arr) => (
-                <div key={idx} style={{ display:"flex", alignItems:"center", gap:"0.75rem", padding:"0.45rem 0", borderBottom: i < arr.length-1 ? "1px solid rgba(232,115,10,.06)" : "none" }}>
+                <div key={idx} style={{ display:"flex", alignItems:"center", gap:"0.75rem", padding:"0.45rem 0", borderBottom: i < arr.length-1 ? `1px solid ${T.separator}` : "none" }}>
                   {item.product.photoUrl
-                    ? <StudioPhoto product={item.product} style={{ width:34, height:34, objectFit:"cover", borderRadius:6, flexShrink:0 }}
-                        fallback={<PrimaryPhoto product={item.product} alt="" style={{ width:34, height:34, objectFit:"cover", borderRadius:6, flexShrink:0 }} />} />
+                    ? <StudioPhoto product={item.product} style={{ width:34, height:34, objectFit:"cover", borderRadius:8, background:T.elev3, flexShrink:0 }}
+                        fallback={<PrimaryPhoto product={item.product} alt="" style={{ width:34, height:34, objectFit:"cover", borderRadius:8, background:T.elev3, flexShrink:0 }} />} />
                     : <span style={{ fontSize:"1.3rem", flexShrink:0 }}>{item.product.photo}</span>}
-                  <span style={{ flex:1, color:"#ccc", fontSize:"0.87rem" }}>{item.product.name}</span>
-                  <span style={{ color:BLUE_L, fontWeight:"700", fontSize:"0.87rem", flexShrink:0 }}>{item.size ? `Sz ${kidsBothLabel(item.size, item.product) ?? item.size}` : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
-                  <button onClick={() => removeFromCart(idx)} style={{ background:"transparent", border:"none", color:"#A7AFBD", cursor:"pointer", fontSize:"0.9rem", flexShrink:0 }}>✕</button>
+                  <span style={{ flex:1, color:T.label, fontWeight:600, fontSize:"0.87rem" }}>{item.product.name}</span>
+                  <span style={{ color:T.accentPale, fontWeight:"700", fontSize:"0.87rem", flexShrink:0 }}>{item.size ? `Sz ${kidsBothLabel(item.size, item.product) ?? item.size}` : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
+                  <button onClick={() => removeFromCart(idx)} style={{ background:"transparent", border:"none", color:T.label3, cursor:"pointer", fontSize:"0.9rem", padding:"10px", margin:"-10px -10px -10px -10px", flexShrink:0 }}>✕</button>
                 </div>
               ))}
             </div>
 
             <div style={{ marginBottom:"1rem", position:"relative" }}>
-              <div style={{ color:"#A7AFBD", fontSize:"0.78rem", marginBottom:"0.4rem" }}>Customer Name *</div>
+              <div style={{ color:T.label2, fontWeight:600, fontSize:"0.78rem", marginBottom:"0.4rem" }}>Customer Name *</div>
               <input placeholder="e.g. Ahmed" value={customerName}
                      onChange={e => { setCustomerName(e.target.value); setNameDropdownOpen(true); }}
                      onFocus={() => setNameDropdownOpen(true)}
@@ -13520,7 +13534,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
               )}
             </div>
             <div style={{ marginBottom:"1rem", position:"relative" }}>
-              <div style={{ color:"#A7AFBD", fontSize:"0.78rem", marginBottom:"0.4rem" }}>Phone *</div>
+              <div style={{ color:T.label2, fontWeight:600, fontSize:"0.78rem", marginBottom:"0.4rem" }}>Phone *</div>
               {/* Required for customer orders. Input is restricted to digits and
                   capped at 10 so a short/overlong number can't be entered; it
                   must be the standard 10-digit SA mobile starting with 0. */}
@@ -13537,15 +13551,15 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 />
               )}
               {customerPhone && !isValidLocalSAPhone(customerPhone) && (
-                <div style={{ color:"#FF6B6B", fontSize:"0.72rem", marginTop:"0.35rem" }}>
+                <div style={{ color:T.redText, fontSize:"0.72rem", marginTop:"0.35rem" }}>
                   Enter a 10-digit number starting with 0 (e.g. 0712345678).
                 </div>
               )}
             </div>
-            <label style={{ display:"flex", alignItems:"center", gap:"0.6rem", marginBottom:"1.5rem", cursor:"pointer", padding:"0.75rem", background:"rgba(232,115,10,.04)", borderRadius:"10px", border:BORDER }}>
+            <label style={{ display:"flex", alignItems:"center", gap:"0.6rem", marginBottom:"1.5rem", cursor:"pointer", padding:"0.75rem", ...sg.well, borderRadius:RADIUS_IN }}>
               <input type="checkbox" checked={marketingOptIn} onChange={e => setMarketingOptIn(e.target.checked)}
-                style={{ width:18, height:18, accentColor:BLUE, cursor:"pointer" }} />
-              <span style={{ color:"#ccc", fontSize:"0.88rem" }}>Customer wants to receive Marathon Club deals?</span>
+                style={{ width:18, height:18, accentColor:T.accent, cursor:"pointer" }} />
+              <span style={{ color:T.label, fontSize:"0.88rem" }}>Customer wants to receive Marathon Club deals?</span>
             </label>
 
             {(() => {
@@ -13578,7 +13592,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
               return (<>
                 {submitRefusal && <div role="alert" style={SUBMIT_REFUSAL_STYLE}>{submitRefusal}</div>}
                 <button onClick={() => placeOrders()} disabled={!canPlace}
-                  style={{ ...bBlue, borderRadius:"10px", padding:"0.9rem 2rem", fontSize:"1rem", width:"100%", opacity:canPlace?1:0.4, cursor:canPlace?"pointer":"not-allowed" }}>
+                  style={{ ...(canPlace ? bPrimary : bGray), minHeight:52, borderRadius:RADIUS_IN, padding:"0.9rem 1rem", fontSize:"1rem", width:"100%", opacity:canPlace?1:0.6, cursor:canPlace?"pointer":"not-allowed" }}>
                   {submitting ? "Placing orders…" : placeLabel}
                 </button>
               </>);
@@ -13605,11 +13619,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
             <button
               onClick={hasCustomerInCart ? openCheckout : () => placeRefillRequests()}
               disabled={submitting}
-              style={{ width:"100%", padding:"13px 16px", borderRadius:12, border:"1px solid rgba(232,115,10,.55)",
-                       background:"#E8730A", color:"#160A00",
-                       fontSize:14, fontWeight:700, cursor:"pointer",
+              style={{ width:"100%", minHeight:52, padding:"13px 16px", borderRadius:999, border:"1px solid transparent",
+                       background:T.accent, color:T.accentInk,
+                       fontSize:15, fontWeight:700, fontVariantNumeric:"tabular-nums", cursor:"pointer",
                        display:"flex", alignItems:"center", justifyContent:"center", gap:8,
-                       boxShadow:"0 4px 20px rgba(232,115,10,.45)",
+                       boxShadow:SHADOW.primary,
                        opacity: submitting ? 0.7 : 1 }}>
               <span>
                 {submitting
@@ -13631,8 +13645,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
         <button onClick={scrollToTop} aria-label="Scroll to top"
           style={{ position:"fixed", right:16, bottom: cart.length > 0 && !checkoutOpen && !selected ? 92 : 24, zIndex:60,
                    width:46, height:46, borderRadius:"50%", cursor:"pointer",
-                   background:"#E8730A", border:"1px solid rgba(232,115,10,.55)", color:"#160A00",
-                   boxShadow:"0 4px 16px rgba(0,0,0,.45)", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                   background:T.elev3, border:`1px solid ${T.cardRim}`, color:T.label,
+                   boxShadow:SHADOW.float, display:"flex", alignItems:"center", justifyContent:"center" }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
         </button>
       )}
@@ -13734,8 +13748,8 @@ function TomorrowActionButton({ order, product, onOutcome, hideWhenOOS = false }
     <button onClick={tap} disabled={busy}
             title={offersOOS ? "Central has none of this size — this will mark the order out of stock" : undefined}
             style={offersOOS
-              ? { padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor: busy ? "wait" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, background:"rgba(150,20,20,.15)", border:"1px solid rgba(180,40,40,.25)", color:"#FF6B6B", opacity: busy ? .6 : 1 }
-              : { padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor: busy ? "wait" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, background:"rgba(232,115,10,.08)", border:"1px solid rgba(232,115,10,.2)", color:"#FF9A3D", opacity: busy ? .6 : 1 }}>
+              ? { ...bRed, minHeight:44, padding:"11px 8px", fontSize:12, cursor: busy ? "wait" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, opacity: busy ? .6 : 1 }
+              : { ...bTomorrow, minHeight:44, padding:"11px 8px", fontSize:12, cursor: busy ? "wait" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, opacity: busy ? .6 : 1 }}>
       {offersOOS ? (
         <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       ) : (
@@ -21667,7 +21681,7 @@ function PrivacyPage() {
       <h2 style={{ fontSize: "1.1rem", fontWeight: "700", color: "#111", marginBottom: "0.5rem" }}>
         {num}. {title}
       </h2>
-      <p style={{ color: "#444", lineHeight: "1.75", margin: 0 }}>{children}</p>
+      <p style={{ color: "#3A3F48", lineHeight: "1.75", margin: 0 }}>{children}</p>
     </div>
   );
 
@@ -21685,7 +21699,7 @@ function PrivacyPage() {
         <h1 style={{ fontFamily: "'Bebas Neue'", fontSize: "2.2rem", letterSpacing: "0.04em", color: "#111", marginBottom: "0.4rem" }}>
           Privacy Policy
         </h1>
-        <p style={{ color: "#9ca3af", fontSize: "0.88rem", marginBottom: "2.5rem" }}>Last updated: May 2026</p>
+        <p style={{ color: "#5B6472", fontSize: "0.88rem", marginBottom: "2.5rem" }}>Last updated: May 2026</p>
 
         {section(1, "Introduction",
           `Marathon Club ("we", "our", "us") is committed to protecting your privacy. This policy explains how we collect and use your information.`)}
@@ -21699,18 +21713,18 @@ function PrivacyPage() {
           "By placing an order at Marathon Club, you consent to receiving WhatsApp notifications about your order. Messages are sent via the Meta WhatsApp Business API.")}
         {section(6, "Your Rights",
           <>You may contact us at any time to request removal of your data by contacting us at{" "}
-            <a href="mailto:distreda@gmail.com" style={{ color: "#FF3D00", textDecoration: "none" }}>distreda@gmail.com</a>.
+            <a href="mailto:distreda@gmail.com" style={{ color: "#B24A00", textDecoration: "none" }}>distreda@gmail.com</a>.
           </>)}
         {section(7, "Contact",
           <>For any privacy-related questions, contact us at{" "}
-            <a href="mailto:distreda@gmail.com" style={{ color: "#FF3D00", textDecoration: "none" }}>distreda@gmail.com</a>
+            <a href="mailto:distreda@gmail.com" style={{ color: "#B24A00", textDecoration: "none" }}>distreda@gmail.com</a>
             {" "}or visit us at Marathon Club, Durban, South Africa.
           </>)}
       </div>
 
       {/* Footer */}
       <div style={{ borderTop: "1px solid #F0F2F7", padding: "1.25rem 1.5rem", textAlign: "center" }}>
-        <span style={{ color: "#9ca3af", fontSize: "0.8rem" }}>© {new Date().getFullYear()} Marathon Club. All rights reserved.</span>
+        <span style={{ color: "#5B6472", fontSize: "0.8rem" }}>© {new Date().getFullYear()} Marathon Club. All rights reserved.</span>
       </div>
     </div>
   );
@@ -21743,9 +21757,9 @@ function ReactivationNotice() {
   return (
     <div onClick={() => setNotice(null)} role="status"
          style={{ position:"fixed", bottom:"calc(18px + env(safe-area-inset-bottom, 0px))", left:"50%", transform:"translateX(-50%)", zIndex:10000,
-                  maxWidth:"min(92vw, 480px)", background:"#173B2A", border:"1px solid rgba(74,222,128,.55)",
-                  color:"#C9F3D8", borderRadius:14, padding:"12px 16px", fontSize:13.5, fontWeight:600,
-                  boxShadow:"0 4px 18px rgba(0,0,0,.45)", cursor:"pointer" }}>
+                  width:"max-content", maxWidth:"min(92vw, 480px)", boxSizing:"border-box", background:"#0B1D13", border:"1px solid rgba(48,209,88,.45)",
+                  color:T.greenText, borderRadius:16, padding:"13px 16px", fontSize:14, lineHeight:"20px", fontWeight:600,
+                  boxShadow:SHADOW.float, cursor:"pointer" }}>
       ▶ {notice.name} was deactivated — receiving stock reactivated it automatically. Refills and ordering resume.
     </div>
   );
@@ -21766,8 +21780,8 @@ function PWAUpdateBanner() {
   };
   return (
     <div onClick={reload} role="button"
-         style={{ position:"fixed", top:"env(safe-area-inset-top, 0px)", left:0, right:0, zIndex:10000, background:"#E8730A", color:"#160A00",
-                  fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif", fontSize:13, fontWeight:600,
+         style={{ position:"fixed", top:"env(safe-area-inset-top, 0px)", left:0, right:0, zIndex:10000, background:T.accent, color:T.accentInk,
+                  fontFamily:FONT, fontSize:14, lineHeight:"18px", fontWeight:700,
                   padding:"10px 14px", display:"flex", alignItems:"center", justifyContent:"center", gap:8,
                   cursor:"pointer", boxShadow:"0 2px 12px rgba(0,0,0,.4)" }}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -21775,7 +21789,7 @@ function PWAUpdateBanner() {
       </svg>
       <span style={{ flex:1, textAlign:"center" }}>Update available — tap to refresh.</span>
       <span onClick={(e) => { e.stopPropagation(); setShow(false); }}
-            style={{ padding:"0 6px", fontSize:18, lineHeight:1, opacity:0.85 }}>×</span>
+            style={{ padding:"13px 16px", margin:"-13px -14px", fontSize:20, lineHeight:"18px" }}>×</span>
     </div>
   );
 }
@@ -21801,16 +21815,16 @@ function AndroidInstallChip() {
   const dismiss = () => { localStorage.setItem(DISMISS_KEY, "1"); setDismissed(true); };
   return (
     <div style={{ position:"fixed", top:10, right:10, zIndex:9999, display:"flex", alignItems:"center", gap:6,
-                  background:"rgba(232,115,10,.15)", border:"1px solid rgba(232,115,10,.5)", borderRadius:999,
+                  background:"rgba(10,12,16,.92)", border:`1px solid ${T.cardRim}`, boxShadow:SHADOW.card, borderRadius:999,
                   padding:"6px 10px", backdropFilter:"blur(8px)" }}>
       <button onClick={install}
-              style={{ background:"none", border:"none", color:"#FF9A3D", fontSize:12, fontWeight:700, cursor:"pointer", padding:0, display:"flex", alignItems:"center", gap:5 }}>
+              style={{ background:"none", border:"none", color:T.accentText, fontFamily:FONT, fontSize:13, fontWeight:700, cursor:"pointer", padding:"12px 6px", margin:"-12px -6px", display:"flex", alignItems:"center", gap:5 }}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
         Install Marathon
       </button>
-      <span onClick={dismiss} style={{ color:"rgba(255,255,255,.64)", fontSize:14, cursor:"pointer", lineHeight:1, padding:"0 2px" }}>×</span>
+      <span onClick={dismiss} style={{ color:T.label2, fontSize:16, cursor:"pointer", lineHeight:1, padding:"12px 10px", margin:"-12px -8px" }}>×</span>
     </div>
   );
 }
@@ -21831,17 +21845,17 @@ function IOSInstallTooltip() {
   const dismiss = () => { localStorage.setItem(DISMISS_KEY, "1"); setShow(false); };
   return (
     <div style={{ position:"fixed", left:10, right:10, bottom:"calc(14px + env(safe-area-inset-bottom, 0px))", zIndex:9999,
-                  background:"rgba(4,6,10,.95)", border:"1px solid rgba(232,115,10,.5)", borderRadius:14,
+                  background:"rgba(10,12,16,.96)", border:`1px solid ${T.cardRim}`, borderRadius:18,
                   padding:"12px 14px", display:"flex", alignItems:"center", gap:10,
-                  boxShadow:"0 4px 24px rgba(0,0,0,.6)", backdropFilter:"blur(8px)",
-                  fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif" }}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
+                  boxShadow:SHADOW.float, backdropFilter:"blur(8px)",
+                  fontFamily:FONT }}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
         <path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
       </svg>
-      <div style={{ flex:1, color:"#fff", fontSize:12, lineHeight:1.4 }}>
-        Tap the share icon, then <strong style={{ color:"#FF9A3D" }}>Add to Home Screen</strong> to install Marathon.
+      <div style={{ flex:1, color:T.label, fontSize:14, lineHeight:"19px" }}>
+        Tap the share icon, then <strong style={{ color:T.accentText }}>Add to Home Screen</strong> to install Marathon.
       </div>
-      <span onClick={dismiss} style={{ color:"rgba(255,255,255,.64)", fontSize:18, cursor:"pointer", lineHeight:1, padding:"0 4px" }}>×</span>
+      <span onClick={dismiss} style={{ color:T.label2, fontSize:20, cursor:"pointer", lineHeight:1, padding:"12px 14px", margin:"-12px -10px" }}>×</span>
     </div>
   );
 }
@@ -22356,22 +22370,22 @@ function AdminSignInScreen({ onCancel }) {
 
   return (
     <div style={{ minHeight:"100vh", background:"transparent", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:FONT, padding:"1rem" }}>
-      <div style={{ width:"100%", maxWidth:380, background:CARD, border:BORDER, borderRadius:RADIUS, padding:"2rem 1.5rem", boxShadow:GLOW }}>
-        <h1 style={{ margin:0, fontSize:"1.5rem", color:"#fff", fontWeight:600 }}>Admin Sign In</h1>
-        <p style={{ marginTop:"0.5rem", marginBottom:"1.5rem", color:"#A7AFBD", fontSize:"0.875rem", lineHeight:1.5 }}>
+      <div className="sg-edge" style={{ width:"100%", maxWidth:380, boxSizing:"border-box", position:"relative", overflow:"hidden", ...sg.card, padding:"28px 24px 20px" }}>
+        <h1 style={{ margin:0, ...TYPE.title1, fontSize:26, color:T.label }}>Admin Sign In</h1>
+        <p style={{ marginTop:"0.5rem", marginBottom:"1.5rem", color:T.label2, ...TYPE.body }}>
           Use an admin Google account (Junid or Jafer).
         </p>
         <button
           onClick={handleSignIn}
           disabled={busy}
-          style={{ width:"100%", padding:"0.875rem", background:BLUE, color:"#160A00", border:"none", borderRadius:"10px", fontSize:"1rem", fontWeight:600, cursor:busy ? "default" : "pointer", opacity:busy ? 0.6 : 1 }}>
+          style={{ width:"100%", minHeight:52, padding:"0.8rem", ...sg.primary, borderRadius:RADIUS_IN, fontFamily:"inherit", fontSize:16, cursor:busy ? "default" : "pointer", opacity:busy ? 0.6 : 1 }}>
           {busy ? "Signing in…" : "Sign in with Google"}
         </button>
         {error && (
-          <div style={{ marginTop:"1rem", color:"#F87171", fontSize:"0.875rem", lineHeight:1.4 }}>{error}</div>
+          <div style={{ marginTop:"1rem", color:T.redText, fontSize:14, lineHeight:"20px", overflowWrap:"anywhere" }}>{error}</div>
         )}
-        <div style={{ marginTop:"1.5rem", textAlign:"center" }}>
-          <span onClick={onCancel} style={{ color:"#A7AFBD", fontSize:"0.85rem", cursor:"pointer" }}>Cancel</span>
+        <div style={{ marginTop:12, textAlign:"center" }}>
+          <span onClick={onCancel} style={{ display:"inline-block", padding:"12px 24px", color:T.label2, fontSize:15, fontWeight:600, cursor:"pointer" }}>Cancel</span>
         </div>
       </div>
     </div>

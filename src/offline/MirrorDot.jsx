@@ -25,6 +25,7 @@ import { getLegHealth, vouchingRecord } from "./health";
 import { heldPhotoCount } from "./photoCache";
 import { pendingCount } from "./pendingWrites";
 import { downloadLine } from "./MirrorDownloadGate";
+import { T, sg } from "../theme/tokens";
 
 const COLOURS = { ok: "#22c55e", behind: "#f59e0b", offline: "#9ca3af" };
 
@@ -122,13 +123,15 @@ export function MirrorDot({ style }) {
         aria-label={`Offline copy: ${status}`}
         onClick={() => setOpen((o) => !o)}
         style={{
-          width: 10, height: 10, borderRadius: 999, border: 0, padding: 0, cursor: "pointer",
-          background: COLOURS[status],
+          // A 10px dot with a 24px tap area: the padding is taken back by the margin.
+          width: 24, height: 24, margin: -7, padding: 7, boxSizing: "border-box",
+          borderRadius: 999, border: 0, cursor: "pointer",
+          background: COLOURS[status], backgroundClip: "content-box",
         }}
       />
       {open && (
-        <div style={panel}>
-          <div style={{ fontWeight: 600, marginBottom: 6 }}>
+        <div style={panel} className="sg-pop">
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>
             {state.download?.downloading
               ? "Setting this device up"
               : (<>
@@ -155,8 +158,8 @@ export function MirrorDot({ style }) {
 }
 
 const panel = {
-  position: "absolute", top: 18, right: 0, zIndex: 50, minWidth: 220,
-  background: "#18181b", color: "#F0F2F7", borderRadius: 10, padding: "10px 12px",
-  font: "12.5px/1.5 -apple-system,system-ui,sans-serif", boxShadow: "0 8px 24px rgba(0,0,0,.35)",
+  ...sg.sheet, position: "absolute", top: 18, right: 0, zIndex: 50, minWidth: 220,
+  color: T.label, borderRadius: 14, padding: "11px 13px",
+  font: "12.5px/1.5 -apple-system,system-ui,sans-serif",
 };
-const line = { color: "#A7AFBD" };
+const line = { color: T.label3 };

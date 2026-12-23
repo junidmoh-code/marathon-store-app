@@ -86,6 +86,7 @@ import { useMySections } from "../../utils/useMySections";
 import TerminalSettings from "./TerminalSettings";
 import { takeAssignRequest } from "./portalAssign";
 import { FONT } from "./cardReconStyles";
+import { T as C, R, sg } from "../../theme/tokens";
 
 const cardBatchCaptureFn = httpsCallable(functions, "cardBatchCapture", { timeout: 300000 });
 
@@ -106,44 +107,40 @@ const DAY_ROLL_MS = 60 * 1000;
 // Its own, not the old screen's: that palette was built for a stack of dense
 // panels. This is four rows and a lot of air.
 const T = {
-  page: { minHeight: "100vh", background: "transparent", color: "#F0F2F7", fontFamily: FONT,
+  page: { minHeight: "100vh", background: "transparent", color: C.label, fontFamily: FONT,
           padding: "14px 16px 56px", maxWidth: 520, margin: "0 auto" },
-  back: { appearance: "none", border: 0, background: "transparent", color: "rgba(240,242,247,.64)",
-          fontFamily: FONT, fontSize: 15, fontWeight: 600, padding: "8px 4px", margin: "0 0 18px -4px",
+  back: { appearance: "none", ...sg.quiet, borderRadius: R.pill,
+          fontFamily: FONT, fontSize: 14, padding: "0 16px", margin: "0 0 20px",
           cursor: "pointer", minHeight: 44, display: "block" },
-  h1: { fontSize: 27, fontWeight: 700, letterSpacing: "-0.5px", margin: 0 },
+  h1: { fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: "36px", margin: 0 },
   titleRow: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
-  gear: { appearance: "none", border: 0, background: "transparent", cursor: "pointer", width: 44, height: 44,
-          margin: "-6px -10px 0 0", display: "flex", alignItems: "center", justifyContent: "center",
-          color: "rgba(240,242,247,.646)" },
+  gear: { appearance: "none", ...sg.quiet, borderRadius: R.pill, cursor: "pointer", width: 44, height: 44,
+          margin: "-4px 0 0 0", padding: 0, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
+          color: C.label2 },
   cardStatic: { cursor: "default" },
   // A section's name above its tills — drawn only when two sections are on screen.
-  section: { fontSize: 12.5, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase",
-             color: "rgba(240,242,247,.63)", margin: "10px 2px -2px" },
-  day: { fontSize: 14, color: "rgba(240,242,247,.63)", marginTop: 5, letterSpacing: "-0.1px" },
-  list: { marginTop: 30, display: "grid", gap: 12 },
-  card: { position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between",
-          gap: 14, minHeight: 78, padding: "0 20px", borderRadius: 18, cursor: "pointer",
-          background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.075)",
+  section: { ...sg.groupLabel, color: C.label2, margin: "14px 4px -2px" },
+  day: { fontSize: 14, color: C.label2, marginTop: 4, letterSpacing: "-0.005em" },
+  list: { marginTop: 24, display: "grid", gap: 12 },
+  card: { ...sg.card, position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between",
+          gap: 14, minHeight: 78, padding: "0 18px", cursor: "pointer",
           WebkitTapHighlightColor: "transparent" },
-  cardDone: { background: "rgba(52,199,89,.07)", border: "1px solid rgba(52,199,89,.22)" },
-  cardBusy: { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.06)", cursor: "default" },
-  name: { fontSize: 17.5, fontWeight: 600, letterSpacing: "-0.2px", color: "#F0F2F7" },
+  cardDone: { background: "linear-gradient(90deg, rgba(48,209,88,.16), rgba(8,10,15,.82) 75%)", border: "1px solid rgba(48,209,88,.45)" },
+  cardBusy: { background: C.elev2, border: `1px solid ${C.separator}`, cursor: "default" },
+  name: { fontSize: 17, fontWeight: 700, letterSpacing: "-0.02em", color: C.label, minWidth: 0 },
   // The line under the date: "Waiting for 4 · 2 clean" / "All 6 clean".
-  summary: { fontSize: 15, fontWeight: 600, color: "rgba(240,242,247,.72)", marginTop: 10, letterSpacing: "-0.1px" },
-  summaryDone: { color: "#54D97F" },
+  summary: { ...sg.warn, display: "inline-block", borderRadius: R.pill, padding: "6px 14px", fontSize: 14, marginTop: 12, fontVariantNumeric: "tabular-nums" },
+  summaryDone: { ...sg.ok },
   // Under a card whose till took no card today.
-  noCard: { fontSize: 13, color: "rgba(240,242,247,.634)", margin: "-4px 4px 0" },
-  tick: { width: 27, height: 27, borderRadius: 999, background: "rgba(52,199,89,.16)", color: "#54D97F",
-          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800 },
-  camera: { opacity: 0.3, display: "block" },
-  working: { fontSize: 14, fontWeight: 500, color: "rgba(240,242,247,.634)" },
-  fail: { fontSize: 13.5, lineHeight: 1.5, color: "#FFB3B3", background: "rgba(255,107,107,.07)",
-          border: "1px solid rgba(255,107,107,.28)", borderRadius: 14, padding: "12px 14px", marginTop: -4 },
-  again: { appearance: "none", width: "100%", minHeight: 46, marginTop: -2, borderRadius: 14, cursor: "pointer",
-           fontFamily: FONT, fontSize: 14.5, fontWeight: 600, color: "rgba(240,242,247,.8)",
-           background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)" },
-  quiet: { fontSize: 13, color: "rgba(240,242,247,.622)", lineHeight: 1.55, marginTop: 26 },
+  noCard: { fontSize: 13, color: C.label2, margin: "-4px 8px 0" },
+  tick: { ...sg.ok, width: 36, height: 36, boxSizing: "border-box", flexShrink: 0, borderRadius: R.pill,
+          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 800 },
+  camera: { display: "block", flexShrink: 0, boxSizing: "content-box", padding: 9, borderRadius: R.sm, background: C.fill2, opacity: 0.75 },
+  working: { ...sg.warn, borderRadius: R.pill, padding: "5px 12px", fontSize: 13, whiteSpace: "nowrap" },
+  fail: { ...sg.danger, fontWeight: 500, fontSize: 13.5, lineHeight: 1.5, borderRadius: R.md, padding: "11px 13px", marginTop: -4 },
+  again: { appearance: "none", ...sg.tinted, width: "100%", minHeight: 46, marginTop: -2, borderRadius: R.sm, cursor: "pointer",
+           fontFamily: FONT, fontSize: 14.5 },
+  quiet: { ...sg.card, fontSize: 13, color: C.label2, lineHeight: 1.55, padding: "15px 17px", marginTop: 14 },
   // Rendered, not display:none. A file input the browser has laid out is one
   // its label can always open; display:none inputs are the thing phone browsers
   // and webviews quietly refuse to activate.
@@ -152,36 +149,34 @@ const T = {
   cardButton: { appearance: "none", width: "100%", textAlign: "left", fontFamily: FONT, color: "inherit",
                 font: "inherit" },
   // The chooser and the typed-total panel: under the tapped card only.
-  sheet: { display: "grid", gap: 8, marginTop: -4, padding: 12, borderRadius: 16,
-           background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.1)" },
-  option: { position: "relative", display: "flex", alignItems: "center", justifyContent: "center", minHeight: 48,
-            padding: "0 14px", borderRadius: 12, cursor: "pointer", appearance: "none", fontFamily: FONT,
-            fontSize: 15, fontWeight: 600, color: "#F0F2F7", background: "rgba(255,255,255,.06)",
-            border: "1px solid rgba(255,255,255,.14)", width: "100%", boxSizing: "border-box", minWidth: 0,
+  sheet: { ...sg.card, display: "grid", gap: 10, marginTop: -4, padding: 13, borderRadius: R.lg },
+  option: { ...sg.quiet, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", minHeight: 50,
+            padding: "0 13px", borderRadius: R.sm, cursor: "pointer", appearance: "none", fontFamily: FONT,
+            fontSize: 15, width: "100%", boxSizing: "border-box", minWidth: 0,
             textAlign: "center" },
   sheetCancel: { appearance: "none", border: 0, background: "transparent", cursor: "pointer", fontFamily: FONT,
-                 fontSize: 14, color: "rgba(240,242,247,.646)", minHeight: 40 },
-  step: { fontSize: 12.5, fontWeight: 700, letterSpacing: "0.02em", color: "rgba(240,242,247,.64)", marginTop: 2 },
+                 fontSize: 14, fontWeight: 600, color: C.label3, minHeight: 44 },
+  step: { ...sg.groupLabel, marginTop: 2 },
   pair: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 },
-  attached: { display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 44,
-              fontSize: 14.5, fontWeight: 600, color: "#54D97F" },
-  replace: { position: "relative", cursor: "pointer", fontSize: 13.5, fontWeight: 600, color: "rgba(240,242,247,.7)",
-             padding: "8px 4px" },
-  typeInput: { boxSizing: "border-box", width: "100%", minWidth: 0, minHeight: 48, borderRadius: 12, padding: "0 12px", fontFamily: FONT, fontSize: 17,
-               color: "#F0F2F7", background: "rgba(0,0,0,.25)", border: "1px solid rgba(255,255,255,.14)" },
-  submit: { appearance: "none", boxSizing: "border-box", width: "100%", minHeight: 50, borderRadius: 12, cursor: "pointer", fontFamily: FONT, fontSize: 16,
-            fontWeight: 700, color: "#04060A", background: "#54D97F", border: 0, marginTop: 4 },
-  submitOff: { opacity: 0.35, cursor: "default" },
+  attached: { ...sg.ok, display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 46,
+              padding: "0 13px", borderRadius: R.sm, fontSize: 14.5 },
+  replace: { position: "relative", cursor: "pointer", fontSize: 13.5, fontWeight: 700, color: C.accentText,
+             padding: "13px 4px" },
+  typeInput: { ...sg.field, boxSizing: "border-box", width: "100%", minWidth: 0, minHeight: 56, padding: "0 14px", fontFamily: FONT, fontSize: 24,
+               fontWeight: 800, fontVariantNumeric: "tabular-nums", textAlign: "right" },
+  submit: { appearance: "none", ...sg.primary, boxSizing: "border-box", width: "100%", minHeight: 52, borderRadius: R.sm, cursor: "pointer", fontFamily: FONT, fontSize: 16,
+            marginTop: 4 },
+  submitOff: { opacity: 0.35, boxShadow: "none", cursor: "default" },
   // What Submit is waiting for, said in words — a grey button alone did not.
-  waiting: { fontSize: 13, fontWeight: 600, color: "#FFD479", textAlign: "center" },
+  waiting: { fontSize: 13, fontWeight: 600, color: C.amberText, textAlign: "center" },
   // "Received" — the whole of what a manager is told about a photographed slip.
-  received: { fontSize: 13, fontWeight: 600, color: "#9BE7A7", padding: "2px 4px 6px" },
-  typeNote: { fontSize: 12.5, lineHeight: 1.5, color: "rgba(240,242,247,.64)" },
+  received: { fontSize: 13, fontWeight: 700, color: C.greenText, padding: "0 8px 4px" },
+  typeNote: { fontSize: 12.5, lineHeight: 1.5, color: C.label3 },
   // The typed-total card's hint, where the camera glyph sits on the others.
   // Words rather than a glyph: there is no icon for "type a number" that a
   // manager reads correctly at arm's length, and the quiet grey keeps it at the
   // same weight as the camera it stands in for — a prompt, never an alarm.
-  typedHint: { fontSize: 13, fontWeight: 600, color: "rgba(240,242,247,.628)", whiteSpace: "nowrap" },
+  typedHint: { ...sg.quiet, borderRadius: R.pill, padding: "5px 11px", fontSize: 13, color: C.label2, whiteSpace: "nowrap" },
 };
 
 /**
@@ -199,7 +194,7 @@ const reasonOf = (r) => (typeof r?.reason === "string" && r.reason.trim())
 /** The only ornament on the screen: a quiet camera on a till with nothing in. */
 function CameraGlyph() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F0F2F7"
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF"
          strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
          style={T.camera} aria-hidden="true">
       <path d="M4 8.5h3l1.5-2h7L17 8.5h3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z" />
@@ -521,7 +516,7 @@ export default function CardReconScreen({ onExit }) {
   };
 
   return (
-    <div style={T.page}>
+    <div className="sg-screen" style={T.page}>
       <button onClick={onExit} style={T.back}>← Home</button>
       <div style={T.titleRow}>
         <h1 style={T.h1}>Card machines</h1>
@@ -646,12 +641,12 @@ export default function CardReconScreen({ onExit }) {
                   why the picker is never opened by ref.click(). */}
               {camera && !busy && chooserFor === t.tid && (
                 <div style={T.sheet} data-testid="capture-chooser">
-                  <label style={T.option}>
+                  <label className="sg-press" style={T.option}>
                     <input type="file" accept="image/*" capture="environment" style={T.input}
                            onChange={onPick(t.tid)} />
                     Photograph the slip
                   </label>
-                  <label style={T.option}>
+                  <label className="sg-press" style={T.option}>
                     <input type="file" accept="image/*" style={T.input} onChange={onPick(t.tid)} />
                     Choose from gallery / file
                   </label>
@@ -711,12 +706,12 @@ export default function CardReconScreen({ onExit }) {
                     <div style={T.attached}>Attaching…</div>
                   ) : (
                     <div style={T.pair}>
-                      <label style={T.option}>
+                      <label className="sg-press" style={T.option}>
                         <input type="file" accept="image/*" capture="environment" style={T.input}
                                onChange={onTypedPhoto(t.tid)} />
                         Take photo
                       </label>
-                      <label style={T.option}>
+                      <label className="sg-press" style={T.option}>
                         <input type="file" accept="image/*" style={T.input} onChange={onTypedPhoto(t.tid)} />
                         Choose file
                       </label>

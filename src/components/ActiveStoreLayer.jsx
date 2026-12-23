@@ -13,10 +13,11 @@ import {
   useActiveStore, confirmSwitch, cancelSwitch, backToHome, checkDayRollover, isAwayFromHome,
 } from "../utils/activeStore";
 import { shopLabelOf } from "../utils/stores";
+import { T, sg } from "../theme/tokens";
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
-const WARN = "#ff9f0a";
-const WARN_DEEP = "#ff6b00";
+// Amber, the warning state: apart from the orange of an ordinary main action.
+const WARN = T.amber;
 
 export const storeName = (id) => (id ? String(shopLabelOf(id) || id).toUpperCase() : "—");
 
@@ -44,30 +45,29 @@ export function SwitchStoreModal({ from, to, onConfirm, onCancel }) {
   };
   return (
     <div role="dialog" aria-modal="true" aria-label="Switching store" data-testid="store-switch-modal"
-         onClick={onCancel} onKeyDown={onKeyDown}
+         onClick={onCancel} onKeyDown={onKeyDown} className="sg-scrim"
          style={{ position: "fixed", inset: 0, zIndex: 100000, background: "rgba(0,0,0,.92)",
                   display: "flex", alignItems: "center", justifyContent: "center", padding: 20, fontFamily: FONT }}>
-      <div ref={cardRef} onClick={(e) => e.stopPropagation()}
-           style={{ width: "100%", maxWidth: 560, boxSizing: "border-box", borderRadius: 22, padding: "30px 26px 24px",
-                    background: "linear-gradient(180deg, rgba(255,159,10,.16), rgba(255,107,0,.06))",
-                    border: `2px solid ${WARN}`, boxShadow: `0 0 40px rgba(255,159,10,.25)`, color: "#fff", textAlign: "center" }}>
+      <div ref={cardRef} onClick={(e) => e.stopPropagation()} className="sg-dialog"
+           style={{ width: "100%", maxWidth: 560, boxSizing: "border-box", borderRadius: 26, padding: "30px 24px 24px",
+                    background: `linear-gradient(180deg, ${T.amberSoft}, rgba(251,191,36,.03)), ${T.elev1}`,
+                    border: `2px solid ${WARN}`, boxShadow: "0 18px 60px rgba(0,0,0,.65), 0 0 40px rgba(251,191,36,.2)", color: T.label, textAlign: "center" }}>
         <div style={{ fontSize: 46, lineHeight: 1 }}>⚠️</div>
-        <div style={{ marginTop: 14, fontSize: 32, fontWeight: 850, letterSpacing: "-0.01em", color: WARN }}>Switching store</div>
+        <div style={{ marginTop: 14, fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", color: WARN }}>Switching store</div>
         <div style={{ marginTop: 16, fontSize: 21, fontWeight: 650, lineHeight: 1.4 }}>
           You are leaving <b style={{ color: "#fff" }}>{fromName}</b> and working in <b style={{ color: WARN }}>{toName}</b>.
         </div>
-        <div style={{ marginTop: 12, fontSize: 19, lineHeight: 1.45, color: "rgba(255,255,255,.85)" }}>
+        <div style={{ marginTop: 12, fontSize: 19, lineHeight: 1.45, color: T.label2 }}>
           Everything you pick, check, hand over or order will count for <b style={{ color: WARN }}>{toName}</b>.
         </div>
         <button type="button" onClick={onConfirm} data-testid="store-switch-confirm"
                 style={{ marginTop: 26, width: "100%", minHeight: 64, borderRadius: 16, border: "none", cursor: "pointer",
-                         background: `linear-gradient(180deg, ${WARN}, ${WARN_DEEP})`, color: "#000",
+                         background: WARN, color: "#000",
                          fontFamily: FONT, fontSize: 21, fontWeight: 850 }}>
           Yes, switch to {toName}
         </button>
         <button type="button" ref={cancelRef} onClick={onCancel} data-testid="store-switch-cancel"
-                style={{ marginTop: 12, width: "100%", minHeight: 52, borderRadius: 14, cursor: "pointer",
-                         background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.2)", color: "#fff",
+                style={{ ...sg.quiet, marginTop: 12, width: "100%", minHeight: 52, borderRadius: 14, cursor: "pointer",
                          fontFamily: FONT, fontSize: 17, fontWeight: 700 }}>
           Cancel
         </button>
@@ -82,13 +82,13 @@ export function AwayBanner({ active, home, onBack }) {
     <div role="status" data-testid="store-away-banner"
          style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 99990, display: "flex", alignItems: "center", justifyContent: "center",
                   gap: 12, flexWrap: "wrap", padding: "9px 14px", fontFamily: FONT,
-                  background: `linear-gradient(90deg, ${WARN_DEEP}, ${WARN})`, color: "#000",
-                  boxShadow: "0 2px 14px rgba(255,107,0,.45)" }}>
+                  background: WARN, color: "#000",
+                  boxShadow: "0 2px 14px rgba(0,0,0,.5)" }}>
       <span style={{ fontSize: 15, fontWeight: 850, letterSpacing: "0.01em" }}>
         Working in {storeName(active)} <span style={{ fontWeight: 650 }}>(your store: {homeName})</span>
       </span>
       <button type="button" onClick={onBack} data-testid="store-back-home"
-              style={{ minHeight: 34, padding: "6px 14px", borderRadius: 999, cursor: "pointer", border: "2px solid #000",
+              style={{ minHeight: 44, margin: "-5px 0", padding: "6px 16px", borderRadius: 999, cursor: "pointer", border: "2px solid #000",
                        background: "#000", color: WARN, fontFamily: FONT, fontSize: 13.5, fontWeight: 850 }}>
         Back to {homeName}
       </button>

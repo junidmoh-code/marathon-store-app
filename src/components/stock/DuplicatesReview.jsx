@@ -17,25 +17,26 @@ import { locationsHolding } from "./hubCleanupCore";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { formatSize } from "../../utils/sizeLabel";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
-import { FONT, CARD, BORDER, GRAY, GREEN, RED, AMBER, BLUE_L } from "./ui";
+import { FONT, GREEN, RED, AMBER, BLUE_L } from "./ui";
 import {
   PAGE_SIZE, visibleGroups, matchLine, defaultKeeper, whatWillHappen,
   allStockFrom, formatPrice, relativeTime,
 } from "./duplicatesReviewCore";
 import { loadReady, loadStats, loadStockForPid, clearStockCache, resolveGroup, loadMergedFlags } from "./duplicatesReviewStore";
+import { T, R, sg } from "../../theme/tokens";
 
 const bigBtn = { width: "100%", minHeight: 52, borderRadius: 14, fontSize: "0.95rem", fontWeight: 800, fontFamily: FONT, cursor: "pointer" };
 
 function Photo({ product, meta, onZoom }) {
   const [failed, setFailed] = useState(false);
   const size = "min(44vw, 260px)";
-  const empty = <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 12, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40 }}>👟</div>;
+  const empty = <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 12, background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40 }}>👟</div>;
   const url = meta?.photo;
   return (
     <div style={{ width: "100%", maxWidth: size }} onClick={(e) => { e.stopPropagation(); if (url && !failed) onZoom(url); }}>
       {url && !failed
         ? <img src={url} alt="" loading="lazy" onError={() => setFailed(true)}
-               style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 12, background: "#fff" }} />
+               style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 12, background: T.elev3 }} />
         : <PrimaryPhoto product={product} fallback={empty} style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 12 }} />}
     </div>
   );
@@ -44,15 +45,15 @@ function Photo({ product, meta, onZoom }) {
 function StockLines({ pid, allStock, registry, loaded, failed, onRetry }) {
   if (failed) return (
     <div style={{ fontSize: 11.5, color: AMBER }}>Could not read stock — <button type="button" onClick={(e) => { e.stopPropagation(); onRetry(pid); }}
-      style={{ background: "none", border: "none", color: AMBER, textDecoration: "underline", cursor: "pointer", fontFamily: FONT, fontSize: 11.5, padding: 0 }}>Retry</button></div>
+      style={{ background: "none", border: "none", color: AMBER, textDecoration: "underline", cursor: "pointer", fontFamily: FONT, fontSize: 11.5, padding: "12px 8px", margin: "-12px -8px" }}>Retry</button></div>
   );
-  if (!loaded) return <div style={{ fontSize: 11, color: GRAY }}>Reading stock…</div>;
+  if (!loaded) return <div style={{ fontSize: 11.5, color: T.label3 }}>Reading stock…</div>;
   const locs = locationsHolding(pid, allStock);
-  if (!locs.length) return <div style={{ fontSize: 11.5, color: GRAY }}>No stock anywhere.</div>;
+  if (!locs.length) return <div style={{ fontSize: 11.5, color: T.label3 }}>No stock anywhere.</div>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       {locs.map(({ loc, qty, sizes }) => (
-        <div key={loc} style={{ fontSize: 11, lineHeight: 1.4, color: GRAY }}>
+        <div key={loc} style={{ fontSize: 11, lineHeight: 1.4, color: T.label3 }}>
           <strong style={{ color: qty < 0 ? RED : BLUE_L }}>{labelFor(loc, registry)} {qty}</strong>{" "}
           {Object.entries(sizes).map(([k, q]) => `${formatSize(decodeSizeKey(k))}×${q}`).join(" ")}
         </div>
@@ -67,7 +68,7 @@ function GroupCard({ group, products, productById, registry, allStock, isLoaded,
   const many = group.pids.length > 2;
   const lines = whatWillHappen(group, keeper, nameOf);
   return (
-    <div data-testid="dup-group" style={{ border: BORDER, borderRadius: 18, padding: 12, background: CARD }}>
+    <div data-testid="dup-group" style={{ ...sg.card, padding: 12 }}>
       <div style={{ fontSize: 11.5, color: GREEN, fontWeight: 700, marginBottom: 10, lineHeight: 1.4 }}>{matchLine(group)}</div>
       <div style={many ? { display: "flex", gap: 10, overflowX: "auto", paddingBottom: 6 } : { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         {group.pids.map((pid) => {
@@ -78,18 +79,18 @@ function GroupCard({ group, products, productById, registry, allStock, isLoaded,
           const price = formatPrice(meta.price ?? p?.price);
           return (
             <div key={pid} data-testid="dup-col" data-keeper={isKeep ? "1" : "0"} onClick={() => onKeeper(pid)}
-                 style={{ cursor: "pointer", padding: 8, borderRadius: 14, minWidth: many ? "min(44vw, 260px)" : 0, flexShrink: many ? 0 : 1,
-                          background: isKeep ? "rgba(74,222,128,.09)" : "rgba(255,255,255,.02)",
-                          border: isKeep ? "2px solid rgba(74,222,128,.6)" : BORDER }}>
-              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".05em", color: isKeep ? GREEN : GRAY, marginBottom: 5 }}>{isKeep ? "KEEP" : "tap to keep this one"}</div>
+                 style={{ cursor: "pointer", padding: 7, borderRadius: R.md, minWidth: many ? "min(44vw, 260px)" : 0, flexShrink: many ? 0 : 1,
+                          background: isKeep ? T.greenSoft : T.fill2,
+                          border: isKeep ? `2px solid ${T.green}` : `2px solid ${T.separator}` }}>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".05em", color: isKeep ? GREEN : T.label3, marginBottom: 5 }}>{isKeep ? "KEEP" : "tap to keep this one"}</div>
               <Photo product={p} meta={meta} onZoom={onZoom} />
               <div style={{ fontSize: 13, fontWeight: 800, color: "#fff", lineHeight: 1.3, marginTop: 7 }}>{nameOf(pid)}</div>
-              <div style={{ fontSize: 11.5, color: GRAY, marginTop: 3 }}>{code ? `Code ${code}` : "No style code"}</div>
+              <div style={{ fontSize: 11.5, color: T.label3, marginTop: 3 }}>{code ? `Code ${code}` : "No style code"}</div>
               {price && <div style={{ fontSize: 12.5, fontWeight: 700, color: "#fff", marginTop: 2 }}>{price}</div>}
               <div style={{ marginTop: 6 }}><StockLines pid={pid} allStock={allStock} registry={registry} loaded={isLoaded(pid)} failed={isFailed(pid)} onRetry={onRetry} /></div>
               {many && (
                 <button type="button" disabled={busy} onClick={(e) => { e.stopPropagation(); onNotThisOne(pid); }}
-                        style={{ marginTop: 8, background: "none", border: "none", color: GRAY, textDecoration: "underline", fontSize: 11.5, cursor: "pointer", fontFamily: FONT, padding: 0 }}>
+                        style={{ marginTop: 0, marginBottom: -6, background: "none", border: "none", color: T.label3, textDecoration: "underline", fontSize: 12, cursor: "pointer", fontFamily: FONT, padding: "14px 0", minHeight: 44 }}>
                   Not this one
                 </button>
               )}
@@ -98,8 +99,8 @@ function GroupCard({ group, products, productById, registry, allStock, isLoaded,
         })}
       </div>
 
-      <div data-testid="dup-plan" style={{ marginTop: 10, padding: "9px 11px", borderRadius: 12, background: "rgba(232,115,10,.07)", border: "1px solid rgba(232,115,10,.25)", fontSize: 12, lineHeight: 1.5, color: "#F0F2F7" }}>
-        <div style={{ fontWeight: 800, marginBottom: 3 }}>What will happen</div>
+      <div data-testid="dup-plan" style={{ marginTop: 10, padding: "9px 11px", borderRadius: 12, background: T.fill2, border: `1px solid ${T.separator}`, fontSize: 12.5, lineHeight: 1.5, color: T.label2 }}>
+        <div style={{ fontWeight: 800, marginBottom: 3, color: T.label }}>What will happen</div>
         {lines.map((l, i) => <div key={i} style={{ marginTop: i ? 4 : 0 }}>{l}</div>)}
       </div>
 
@@ -112,7 +113,7 @@ function GroupCard({ group, products, productById, registry, allStock, isLoaded,
             <button type="button" onClick={() => { setConfirming(false); onNotSame(); }}
                     style={{ ...bigBtn, background: "rgba(248,113,113,.16)", border: "1px solid rgba(248,113,113,.5)", color: RED }}>Yes</button>
             <button type="button" onClick={() => setConfirming(false)}
-                    style={{ ...bigBtn, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#F0F2F7" }}>Cancel</button>
+                    style={{ ...bigBtn, background: T.fill2, border: `1px solid ${T.separator}`, color: T.label }}>Cancel</button>
           </div>
         </div>
       ) : (
@@ -276,14 +277,14 @@ export default function DuplicatesReview({ products = [] }) {
 
   return (
     <div style={{ fontFamily: FONT, maxWidth: 860 }}>
-      <div style={{ fontSize: 12, color: GRAY, marginBottom: 12 }}>
+      <div style={{ fontSize: 13, color: T.label2, marginBottom: 12, fontVariantNumeric: "tabular-nums" }}>
         {ready === undefined ? "Loading the list…"
           : <>{groups.length} possible duplicate{groups.length === 1 ? "" : "s"}{ready?.updatedAt ? ` · Updated ${relativeTime(ready.updatedAt)}` : ""}</>}
       </div>
       {loadError && <div style={{ color: AMBER, fontSize: 12, marginBottom: 10 }}>Could not read the list: {loadError}</div>}
 
       {ready !== undefined && groups.length === 0 && (
-        <div style={{ padding: "22px 6px", color: GRAY, fontSize: 13.5, lineHeight: 1.6 }}>
+        <div style={{ ...sg.card, padding: "21px 15px", color: T.label3, fontSize: 13.5, lineHeight: 1.6 }}>
           <div style={{ color: "#fff", fontWeight: 700, marginBottom: 4 }}>No possible duplicates right now.</div>
           The Mac mini checks new products every night.
           {stats && (
@@ -306,7 +307,7 @@ export default function DuplicatesReview({ products = [] }) {
 
       {groups.length > shown.length && (
         <button type="button" onClick={() => setLimit((n) => n + PAGE_SIZE)}
-                style={{ ...bigBtn, marginTop: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#F0F2F7" }}>
+                style={{ ...bigBtn, marginTop: 16, background: T.card, border: `1px solid ${T.cardRim}`, color: T.label }}>
           Show more · {groups.length - shown.length} left
         </button>
       )}
