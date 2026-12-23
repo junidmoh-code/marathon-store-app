@@ -28,6 +28,7 @@ import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, 
 import { useNav, useScreen } from "../nav";
 import { useOverlay } from "../overlays";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
+import { useHeldOrder, useOrderAnswered } from "./shoplist";
 
 const isClothing = (p) => (p?.productType || "sneaker") === "clothing";
 const money = (n) => `R${n.toLocaleString("en-ZA", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -45,7 +46,7 @@ function Browse({ S }) {
   const app = useRoot(), nav = useNav(), scr = useScreen();
   const [shops, setShops] = useState(false);
   const shopName = labelFor(S.effectiveShop, S.shopRegistry);
-  const list = S.photoGrid;
+  const answered = useOrderAnswered(S), list = useHeldOrder(S, answered, scr.active);
   const [n, end] = useGrow(list.length, `${S.mode}|${S.deferredSearch}`);
   const top = useRef(null);
   useEffect(() => { top.current?.closest(".nx-scroll")?.scrollTo(0, 0); }, [S.deferredSearch, S.mode, S.lastOrders]);
@@ -79,10 +80,12 @@ function Browse({ S }) {
         <BtHandoffStatus />
         {S.cartClearedNote && <Note icon="info" onClose={() => S.setCartClearedNote(null)}>Shop changed to {labelFor(S.cartClearedNote.to, S.shopRegistry)}. The {plural(S.cartClearedNote.n, "item")} in the cart for {labelFor(S.cartClearedNote.from, S.shopRegistry)} were removed. Add them again if they are for {labelFor(S.cartClearedNote.to, S.shopRegistry)}.</Note>}
         <Placed S={S} />
-        {!!list.length && Number.isFinite(S.displaySoldToday) && <div className={cx("nx-t-fn", S.displaySoldToday >= DISPLAY_SELL_TARGET ? "nx-green" : "nx-l2")} data-testid="display-sell-counter" style={{ padding: "0 var(--m-side) 6px" }}>Display pairs today {S.displaySoldToday} of {DISPLAY_SELL_TARGET}</div>}
+        {/* its height is there before the number is, so the list never steps down */}
+        {!!list.length && <div className={cx("nx-t-fn", S.displaySoldToday >= DISPLAY_SELL_TARGET ? "nx-green" : "nx-l2")} style={{ minHeight: 24, padding: "0 var(--m-side) 6px" }}>{Number.isFinite(S.displaySoldToday) && <span data-testid="display-sell-counter">Display pairs today {S.displaySoldToday} of {DISPLAY_SELL_TARGET}</span>}</div>}
         {S.filtered.length === 0
           ? (S.products?.length === 0 || app?.products?.length === 0 || S.splitShown.loading ? <><SkeletonRows n={8} photo={76} /><p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}><EmptyNote S={S} app={app} /></p></>
             : <State icon="search" title={<EmptyNote S={S} app={app} />} action={S.search || splitOn ? { text: "Clear Search", onClick: () => { S.setSearch(""); S.setSplit(emptySplit()); } } : null} />)
+          : !answered ? <SkeletonRows n={8} photo={76} />
           : <div role="list">{list.slice(0, n).map((p) => <ProductRow key={p.id} p={p} S={S} />)}{end}</div>}
       </Page>
       <ActionSheet open={shops} onClose={() => setShops(false)} title="Which shop is this order for?" items={S.availableShops.map((s) => ({ key: s.id, text: labelFor(s.id, S.shopRegistry), check: s.id === S.effectiveShop, onClick: () => S.requestShopSwitch(s.id) }))} />
@@ -274,6 +277,10 @@ function Checkout({ S }) {
     <Sheet open={S.checkoutOpen} onClose={S.closeCheckout} scrimCloses={false} sticky title="Checkout" footer={<>
       {S.submitRefusal && <div role="alert" className="nx-t-sub nx-red">{S.submitRefusal}</div>}
       <Button data-testid="place-order" disabled={!can} onClick={() => S.placeOrders()}>{text}</Button></>}>
+      <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
+        <Field S={S} mode="name" label="Name" value={S.customerName} open={S.nameDropdownOpen} setOpen={S.setNameDropdownOpen} onText={S.setCustomerName} placeholder="Required" autoCapitalize="words" />
+        <Field S={S} mode="phone" label="Phone" value={S.customerPhone} open={S.phoneDropdownOpen} setOpen={S.setPhoneDropdownOpen} onText={(v) => S.setCustomerPhone(v.replace(/\D/g, "").slice(0, 10))} placeholder="0712345678" inputMode="numeric" maxLength={10} />
+      </div><div className="nx-group__f nx-t-fn" style={{ minHeight: 42 }}>{S.customerPhone && !phoneOk ? <span className="nx-red">Enter a 10-digit number starting with 0 (e.g. 0712345678).</span> : null}</div></div>
       <div className="nx-group"><div className="nx-group__h nx-t-fn">Order</div><div className="nx-group__b" style={{ "--nx-inset": "72px" }}>
         {lines.map(({ item, idx }) => <div key={idx} className="nx-row" style={{ minHeight: 60, padding: "8px 4px 8px 16px" }}>
           <ProductPic product={item.product} size={44} radius={8} />
@@ -281,10 +288,6 @@ function Checkout({ S }) {
           <span className="nx-size">{item.size ? <>{kidsBothLabel(item.size, item.product) ?? item.size}</> : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
           <IconButton icon="clear" size={20} label={`Remove ${item.product.name}`} style={{ color: "var(--m-l3)" }} onClick={() => S.removeFromCart(idx)} /></div>)}
       </div></div>
-      <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
-        <Field S={S} mode="name" label="Name" value={S.customerName} open={S.nameDropdownOpen} setOpen={S.setNameDropdownOpen} onText={S.setCustomerName} placeholder="Required" autoCapitalize="words" />
-        <Field S={S} mode="phone" label="Phone" value={S.customerPhone} open={S.phoneDropdownOpen} setOpen={S.setPhoneDropdownOpen} onText={(v) => S.setCustomerPhone(v.replace(/\D/g, "").slice(0, 10))} placeholder="0712345678" inputMode="numeric" maxLength={10} />
-      </div><div className="nx-group__f nx-t-fn" style={{ minHeight: 42 }}>{S.customerPhone && !phoneOk ? <span className="nx-red">Enter a 10-digit number starting with 0 (e.g. 0712345678).</span> : null}</div></div>
       <div className="nx-group"><div className="nx-group__b"><Row title="Send Marathon Club Deals" sub="The customer wants to receive them" right={<Switch label="Customer wants to receive Marathon Club deals" on={S.marketingOptIn} onChange={S.setMarketingOptIn} />} /></div></div>
     </Sheet>
   );
