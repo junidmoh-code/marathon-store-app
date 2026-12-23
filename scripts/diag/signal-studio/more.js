@@ -27,6 +27,11 @@ export const DATA = {
     product(r, d, "qa-loose-3", 3, { name: "Made Up Loose Bag Plain", category: "Accessories", subcategory: "Bags", productType: "clothing", sizes: ["_"] });
     product(r, d, "qa-loose-4", 4, { name: "Made Up Loose Runner Plain", category: "Footwear", subcategory: "Sneakers", productType: "sneaker", sizes: ["7", "8"], hubs: ["hub1"] });
   },
+  // Photo Replacement (P22): three products added this month by the owner, whose own photo with its master is on them, so "Use this one"
+  // is offered (src/utils/photoReplacement.js: createdBy.at after 29 Nov 2026 09:20, photoMaster.forUrl the current photo, photoMaster.by the person).
+  "photo-queue": (r, d) => { ["Tee", "Cap", "Hoodie"].forEach((w, i) => { const id = `qa-photo-${i + 1}`, at = d.NOW - (6 - i) * d.DAY;
+    product(r, d, id, 20 + i, { name: `Made Up New ${w} Plain`, createdBy: { uid: "qa-super", at } }, { hub2: 2 });
+    r.products[id].photoMaster = { path: `qa/masters/${id}.jpg`, forUrl: r.products[id].photoUrl, by: "qa-super", at }; }); },
   // Social (P28), newest in their lists: a send the platform never confirmed (scripts/social/publish.mjs holds it as failed, needsCheck),
   // a reel with its story twin (functions/lib/social-twin.cjs), a damaged record whose caption is no text, and 30 more style references.
   "social-unsure": (r, d) => { r.social_posts["qa-post-unsure"] = post(d, 1, { status: "failed", needsCheck: true, caption: "Made-up unsure post, easy colours.", results: { instagram: { state: "sending", attempts: 1, at: d.NOW - d.HOUR }, facebook: { state: "ok", attempts: 1, at: d.NOW - d.HOUR } } }); },
