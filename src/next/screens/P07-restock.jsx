@@ -18,6 +18,7 @@ import { Button, Group, Icon, Menu, NavRow, Page, Row, Segmented, Sheet, Skeleto
 import { ShelfChecksRow } from "./P10-moves.jsx";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
+import { writeSwitch } from "../writes";
 import { useQueue, useSource } from "../hosts/P07-restock";
 import { chooseLine } from "../hosts/P07-restock-glue";
 import { SENDING_MSG, fmtSaDateTime, isProblemMsg, useSupplyPanel } from "../hosts/P07-restock-queue";
@@ -25,11 +26,13 @@ import { ProductPic, useGrow } from "./shared";
 
 const HISTORY = "refillhistory";
 
-// NOT TESTED YET (ALL-OUT rule, 23 Dec): a button that writes goes live only after its same-writes test and the
-// review pass. Until then every writing button here is switched off with "Not tested yet" beside it. They are on
-// only in the QA build on made-up data: its vite config (scripts/diag/signal-studio/vite.config.mjs) sets the build
-// version to "qa.0" at build time, which no page or devtools can change. When both have passed, the lead turns this into `true`.
-export const writesOn = () => typeof __BUILD_VERSION__ !== "undefined" && __BUILD_VERSION__ === "qa.0"; // eslint-disable-line no-undef
+// THE ONE WRITE SWITCH (src/next/writes.js). A button that writes stays off, with "Not tested yet" beside it, until
+// its same-writes job AND its review have passed; then its key goes into PASSED with the test named. One key per job.
+// Release now stays out of PASSED: no same-writes job can answer its window.prompt.
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
+/** The handler itself refuses too, whatever the button shows. */
+const guard = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn?.(...a); };
 const NotYet = () => <span className="nx-t-fn nx-l3" data-testid="not-tested">Not tested yet</span>;
 
 /** The count beside a tab, as today's Source tab bar works it out. */
@@ -66,8 +69,9 @@ function SupplySheet({ supply, onClose }) {
   return (
     <Sheet open onClose={onClose} sticky={P.busy} title="Supply From" detent="content"
       footer={<>
-        <Button busy={P.busy} disabled={!P.pick || !writesOn()} onClick={P.confirm} data-act="transfer">Transfer &amp; Fulfil</Button>{!writesOn() && <NotYet />}
-        {P.onWithoutTransfer && <Button kind="plain" disabled={P.busy || !writesOn()} onClick={P.onWithoutTransfer} data-act="without-transfer">Complete Without Stock Transfer</Button>}
+        <Button busy={P.busy} disabled={!P.pick || !mayWrite("fulfil")} onClick={guard("fulfil", P.confirm)} data-act="transfer">Transfer &amp; Fulfil</Button>{!mayWrite("fulfil") && <NotYet />}
+        {P.onWithoutTransfer && <Button kind="plain" disabled={P.busy || !mayWrite("complete-no-transfer")} onClick={guard("complete-no-transfer", P.onWithoutTransfer)} data-act="without-transfer">Complete Without Stock Transfer</Button>}
+        {P.onWithoutTransfer && !mayWrite("complete-no-transfer") && <NotYet />}
       </>}>
       <Group footer={<span style={{ display: "block", minHeight: 18, visibility: P.willNotDeduct ? "visible" : "hidden" }} aria-hidden={!P.willNotDeduct}>{P.willNotDeduct ? `Not counted at ${label({ id: P.pick })}. Units will be added to ${P.destLabel} only.` : " "}</span>}>
         {P.sources.map((l) => {
@@ -95,7 +99,7 @@ function Line({ Q, row, gone }) {
     return (
       <div className="nx-item" data-row={row.rowKey} data-gone="" style={{ opacity: 0.55 }}>
         <span className="nx-row__t"><span>Size {formatSize(row.size)}</span><span className="nx-t-fn nx-l2">{Q.goneLabel(row) || "No longer open"}</span></span>
-        {undo && <button type="button" className="nx-cap nx-cap--grey nx-live" data-act="undo" disabled={!writesOn()} onClick={undo.onClick}>Undo</button>}
+        {undo && <button type="button" className="nx-cap nx-cap--grey nx-live" data-act="undo" disabled={!mayWrite("undo")} onClick={guard("undo", undo.onClick)}>Undo</button>}{undo && !mayWrite("undo") && <NotYet />}
       </div>
     );
   }
@@ -107,9 +111,9 @@ function Line({ Q, row, gone }) {
           {[L.sent > 0 && `${L.sent} sent`, row.policyCap && `keeps ${row.policyCap.keep}`, row.webRef && `Website ${row.webRef}`].filter(Boolean).join(" · ") || " "}
         </span>
       </span>
-      <button type="button" className="nx-cap nx-cap--tint nx-live" disabled={L.busy || (!L.canAct && !writesOn())} onClick={L.onToggleFulfil} data-act="fulfil">{L.canAct ? "Fulfil" : "Available"}</button>
-      <button type="button" className="nx-cap nx-cap--grey nx-live" disabled={L.busy || !writesOn()} onClick={L.onOutOfStock} data-act="out">Out of Stock</button>
-      <span className={`nx-t-fn ${isProblemMsg(msg) ? "nx-red" : msg === SENDING_MSG ? "nx-l2" : "nx-green"}`} data-line-msg style={{ flexBasis: "100%", minHeight: 18 }}>{msg || (writesOn() ? null : "Out of Stock and Transfer: not tested yet")}</span>
+      <button type="button" className="nx-cap nx-cap--tint nx-live" disabled={L.busy || (!L.canAct && !mayWrite("available"))} onClick={L.canAct ? L.onToggleFulfil : guard("available", L.onToggleFulfil)} data-act="fulfil">{L.canAct ? "Fulfil" : "Available"}</button>
+      <button type="button" className="nx-cap nx-cap--grey nx-live" disabled={L.busy || !mayWrite("out-of-stock")} onClick={guard("out-of-stock", L.onOutOfStock)} data-act="out">Out of Stock</button>
+      <span className={`nx-t-fn ${isProblemMsg(msg) ? "nx-red" : msg === SENDING_MSG ? "nx-l2" : "nx-green"}`} data-line-msg style={{ flexBasis: "100%", minHeight: 18 }}>{msg || (["out-of-stock", "fulfil", ...(L.canAct ? [] : ["available"])].every(mayWrite) ? null : "Not tested yet")}</span>
     </div>
   );
 }
@@ -136,7 +140,7 @@ function QueueBody({ S, Q }) {
             <Row title={g.productName} icon={undefined} right={<Age fromMs={g.oldestMs} now={Q.now} />} />
             {g.rows.map((row) => (
               <Row key={row.rowKey} title={`Size ${formatSize(row.size)} ×${row.qty || 1}`} sub={`Raised ${fmtSaDateTime(row.createdAt)}${row.webRef ? ` · Website ${row.webRef}` : ""}`}
-                right={Q.canRelease(row) ? <><NotYet /><button type="button" className="nx-cap nx-cap--tint nx-live" disabled onClick={() => Q.releaseNow(row)} data-act="release">{Q.releasingId === row.id ? "Releasing…" : "Release Now"}</button></> : null} />
+                right={Q.canRelease(row) ? <>{!mayWrite("release-now") && <NotYet />}<button type="button" className="nx-cap nx-cap--tint nx-live" disabled={Q.releasingId !== null || !mayWrite("release-now")} onClick={guard("release-now", () => Q.releaseNow(row))} data-act="release">{Q.releasingId === row.id ? "Releasing…" : "Release Now"}</button></> : null} />
             ))}
           </Group>
         ))}
@@ -177,7 +181,7 @@ function QueueBody({ S, Q }) {
           {Q.completedOpen && Q.completedSale.map((c) => (
             <Row key={`done:${c.date}:${c.key}:${c.size}`} title={c.productName}
               sub={`Size ${formatSize(c.size)}${c.qty > 1 ? ` ×${c.qty}` : ""} · ${c.response === "available" ? "Fulfilled" : "Out of Stock"}`}
-              right={<button type="button" className="nx-cap nx-cap--grey nx-live" disabled={!writesOn()} onClick={() => Q.undoCompleted(c)} data-act="undo-completed">Undo</button>} />
+              right={<>{!mayWrite("undo-completed") && <NotYet />}<button type="button" className="nx-cap nx-cap--grey nx-live" disabled={!mayWrite("undo-completed")} onClick={guard("undo-completed", () => Q.undoCompleted(c))} data-act="undo-completed">Undo</button></>} />
           ))}
         </Group>
       )}

@@ -3,7 +3,7 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ S: null, Q: null, chosen: [] }));
+const h = vi.hoisted(() => ({ S: null, Q: null, chosen: [], on: true }));
 vi.mock("../hosts/P07-restock", () => ({ useSource: () => h.S, useQueue: () => h.Q }));
 vi.mock("../hosts/P07-restock-glue", () => ({ chooseLine: (S, hub, val) => h.chosen.push([hub, val]) }));
 vi.mock("../hosts/P07-restock-queue", () => ({
@@ -13,6 +13,8 @@ vi.mock("../hosts/P07-restock-queue", () => ({
 vi.mock("../../components/stock/locations", () => ({ labelFor: (id) => id }));
 vi.mock("../nav", () => ({ useNav: () => ({ push: vi.fn() }) }));
 vi.mock("../registry", () => ({ SCREENS: {} }));
+// The one write switch, mocked: h.on stands for a passed job (or the made-up build). The real one is checked below.
+vi.mock("../writes", () => ({ MADE_UP: true, writeSwitch: () => () => h.on }));
 vi.mock("../engine", () => ({ useRoot: () => ({ products: [] }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null, useGrow: (n) => [n, null] }));
 vi.mock("./P10-moves.jsx", () => ({ ShelfChecksRow: () => null }));
@@ -29,7 +31,7 @@ vi.mock("../kit", () => {
   };
 });
 
-import { Restock, writesOn } from "./P07-restock";
+import { Restock } from "./P07-restock";
 
 const row = { rowKey: "r1", productId: "p1", size: "9", origin: "request" };
 let line;
@@ -49,7 +51,7 @@ const act_ = (r, sel) => r.root.find((n) => n.type === "button" && n.props["data
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", {});
-  h.chosen = [];
+  h.chosen = []; h.on = true;
   line = { remaining: 2, sent: 0, busy: false, canAct: true, msg: null, onToggleFulfil: vi.fn(), onOutOfStock: vi.fn(), fulfilOpen: false };
   h.S = {
     tab: "clothing", setTab: vi.fn(), sectionTabLoc: {}, hubBadges: { hub1: 3, hub2: 1 },
@@ -85,19 +87,27 @@ describe("Restock screen", () => {
     expect(text(draw())).not.toContain("Made-up Shoe");
   });
 
-  it("writing buttons are off, with Not tested yet, on live data", () => {
-    expect(writesOn()).toBe(false);
+  it("the real switch is off for every Restock job on live data", async () => {
+    const { writeSwitch } = await vi.importActual("../writes");
+    const mayWrite = writeSwitch({});
+    for (const job of ["fulfil", "complete-no-transfer", "out-of-stock", "available", "undo", "undo-completed", "release-now"]) expect(mayWrite(job), job).toBe(false);
+  });
+
+  it("writing buttons are off, with Not tested yet, while their job has not passed", () => {
+    h.on = false;
+    let called = 0; line.onOutOfStock = () => { called += 1; };
     const r = draw();
     expect(act_(r, "out").props.disabled).toBe(true);
     expect(act_(r, "fulfil").props.disabled).toBe(false); // only opens the sheet
     line.canAct = false; // "Available" on a sale row answers at once: a write
     const r2 = draw();
     expect(act_(r2, "fulfil").props.disabled).toBe(true);
-    expect(text(r)).toContain("not tested yet");
+    expect(text(r)).toContain("Not tested yet");
+    act(() => { act_(r, "out").props.onClick(); });   // the handler refuses too
+    expect(called).toBe(0);
   });
 
-  it("writing buttons work in the QA build (made-up data)", () => {
-    vi.stubGlobal("__BUILD_VERSION__", "qa.0");
+  it("writing buttons work once their job has passed (or in the made-up build)", () => {
     const r = draw();
     expect(act_(r, "out").props.disabled).toBe(false);
     act(() => { act_(r, "out").props.onClick(); });
