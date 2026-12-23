@@ -50,7 +50,7 @@ import { unassignedRows, isAssigned } from "./portalAssign";
 /*@engine*/
 import {
   CAPTURE_LABEL, BANK_LABEL, sastWhen, placementsOf, placementEntries, storeName, tillName, useTerminalSettingsEngine, useTerminalFormEngine,
-  useMoveFormEngine,
+  useMoveFormEngine, makeMoveSubmit, makeSaveMove, makeSaveTerminal,
 } from "./TerminalSettings.engine.jsx";
 export {
   storeGroups, TID_PATTERN, sastInputValue, sastInputMs,
@@ -67,7 +67,7 @@ function MoveForm({ base, stores, busy, onSubmit, onCancel }) {/*@lifted useMove
     storeId, setStoreId, tillId, setTillId, label, setLabel, labelTyped, setLabelTyped, when, setWhen, store, tills, atMs, ready, pickTill,
   } = useMoveFormEngine({ base, stores, busy, onSubmit, onCancel });/*@back*/
   return (
-    <form style={U.form} onSubmit={(e) => { e.preventDefault(); if (ready && !busy) onSubmit({ tid: base.tid, storeId, tillId, label: label.trim(), effectiveFrom: atMs }); }}>
+    <form style={U.form} onSubmit={/*@lifted makeMoveSubmit (TerminalSettings.engine.jsx)*/makeMoveSubmit({ ready, busy, onSubmit, base, storeId, tillId, label, atMs })/*@back*/}>
       <div style={{ ...U.name, fontSize: 15 }}>{`Moved ${base.label || base.tid} (${base.tid})`}</div>
       <div style={U.note}>The machine itself went to another till. Its batches stay filed where they are; card recon puts each transaction on the till it was on at that moment.</div>
       <label style={U.label} htmlFor="tm-store">Now in store</label>
@@ -251,15 +251,8 @@ function TerminalForm({ mode, base, prefill = null, stores, groups, today, busy,
 
 export default function TerminalSettings({ terminals, onClose, assignTid = null }) {/*@lifted useTerminalSettingsEngine (TerminalSettings.engine.jsx)*/
   const {
-    stores, loadErr, form, setForm, confirmRetire, setConfirmRetire, busy, msg, setMsg, groups, nowMs, today, rows, call, base, open, assign, assignDone,
-    setAssignDone,
+    stores, loadErr, form, setForm, confirmRetire, setConfirmRetire, busy, msg, setMsg, groups, nowMs, today, rows, call, base, open, assign,
   } = useTerminalSettingsEngine({ terminals, onClose, assignTid });/*@back*/
-  useEffect(() => {
-    if (!assignTid || assignDone || !stores) return;
-    setAssignDone(true);
-    const u = open.find((x) => x.tid === assignTid);
-    setForm({ mode: "add", prefill: { tid: assignTid, bank: "standard-bank", mid: u?.merchantNo || "" } });
-  }, [assignTid, assignDone, stores, open]);
 
   return (
     <div style={U.wrap}>
@@ -277,22 +270,14 @@ export default function TerminalSettings({ terminals, onClose, assignTid = null 
       )}
       {stores && form && form.mode === "move" && base && (
         <MoveForm key={`move:${form.tid}`} base={base} stores={stores} busy={busy} onCancel={() => setForm(null)}
-          onSubmit={(t) => call({ action: "move", terminal: t },
-            `${t.tid} is on ${storeName(stores, t.storeId)} ${tillName(stores, t.storeId, t.tillId)} from ${sastWhen(t.effectiveFrom)} SAST.`)} />
+          onSubmit={/*@lifted makeSaveMove (TerminalSettings.engine.jsx)*/makeSaveMove({ call, stores })/*@back*/} />
       )}
       {stores && form && form.mode !== "move" && (
         <TerminalForm
           key={`${form.mode}:${form.tid || ""}`}
           mode={form.mode} base={base} prefill={form.prefill || null} stores={stores} groups={groups} today={today} busy={busy}
           onCancel={() => setForm(null)}
-          onSubmit={(t) => {
-            if (form.mode === "replace") {
-              call({ action: "replace", oldTid: form.tid, terminal: { tid: t.tid, label: t.label, mid: t.mid, capture: t.capture, ...(t.bank ? { bank: t.bank } : {}) } },
-                `${form.tid} is retired and ${t.tid} now takes its till.`);
-            } else {
-              call({ action: form.mode, terminal: t }, form.mode === "add" ? `${t.tid} added.` : `${t.tid} saved.`);
-            }
-          }} />
+          onSubmit={/*@lifted makeSaveTerminal (TerminalSettings.engine.jsx)*/makeSaveTerminal({ form, call })/*@back*/} />
       )}
 
       {stores && !form && open.length > 0 && (
