@@ -44,10 +44,11 @@ export function cardsFor(app) {
   return new Set(Object.keys(all).filter((k) => all[k] && (k === "hub_count" || !isCardHidden(k, perm, owner)) && !isRoleHidden(ROLE_OF[k], perm, owner)));
 }
 
-/** The one small read today's Shipment Release card makes on the home, once per sign-in. Closed until it answers. */
-export function useHoldAccess({ stockHoldRouteOpen, authUser }) {
+/** The one small read today's Shipment Release card makes on the home. Here it is made when the Stock area is first
+ *  opened (`wanted`), not at every sign-in. Closed until it answers. */
+export function useHoldAccess({ stockHoldRouteOpen, authUser }, wanted) {
   const [ok, setOk] = useState(false); const email = authUser?.email, uid = authUser?.uid;
-  useEffect(() => { let on = true; setOk(false); if (!stockHoldRouteOpen || !uid) return undefined; loadHoldConfig().then((c) => { if (on) setOk(canReleaseStockHold({ email, uid }, c)); }).catch(() => {}); return () => { on = false; }; }, [stockHoldRouteOpen, email, uid]);
+  useEffect(() => { let on = true; setOk(false); if (!stockHoldRouteOpen || !uid || !wanted) return undefined; loadHoldConfig().then((c) => { if (on) setOk(canReleaseStockHold({ email, uid }, c)); }).catch(() => {}); return () => { on = false; }; }, [stockHoldRouteOpen, email, uid, wanted]);
   return ok;
 }
 /** canOpen(key): may this person open this screen? Screens with no card are open to whoever has something in that area. */

@@ -33,16 +33,14 @@ export const SCREENS = {
   "stock.home": s("Stock", "Where stock is, and moving it.", null, {}),
   "stock.locator": s("Stock Locator", "Find any product in every location.", "stock_locator", { role: "stock_locator" }),
   "stock.restock": s("Restock", "Send stock from Central to the hubs and shops that need it.", "source", SRC),
-  "stock.restock.history": s("Refill History", "What was asked for and what was sent, by day.", "source", SRC),
-  "stock.transfer": s("Transfer", "Move stock from one place to another by scanning.", "stock", ST),
-  "stock.intake": s("Shipment Intake", "Take a shipment in, size by size.", "stock", ST),
-  "stock.sendhub": s("Send to Hub", "Answer the hubs' requests from Central.", "stock", ST),
-  "stock.transit": s("In Transit", "Transfers on the road, and any that got stuck.", "stock", ST),
-  "stock.excess": s("Excess Stock", "Move what a place has too much of.", "stock_admin", ST),
+  "stock.restock.history": s("Refill History", "What was asked for and what was sent, by day.", "source", { ...SRC, tab: "refillhistory" }),
+  "stock.transfer": s("Transfer", "Move stock from one place to another by scanning.", "stock", { ...ST, tab: "transfer" }),
+  "stock.transit": s("In Transit", "Transfers on the road, and any that got stuck.", "stock", { ...ST, tab: "intransit" }),
+  "stock.excess": s("Excess Stock", "Move what a place has too much of.", "stock_admin", { ...ST, tab: "excess" }),
   "stock.shipment": s("Shipment Release", "Send out shipments that are being held.", "stock_hold", { role: "stock_hold" }),
   "stock.count": s("Hub Count", "Count a hub's sneakers.", "hub_count", { role: "hub_sneaker_count" }),
   "stock.audit": s("Stock Audit", "Out of stock checks and the audit list.", "stock_audit", { role: "stock_audit" }),
-  "stock.setqty": s("Set Quantity", "Correct how many are really there.", "stock", ST),
+  "stock.setqty": s("Set Quantity", "Correct how many are really there.", "stock", { ...ST, tab: "setqty" }),
   "stock.displays": s("Display Registration", "Record which pair stands on each display.", "display_registration", { role: "display_registration" }),
   "stock.barcodes": s("Barcodes", "Print product barcodes.", "barcodes", { role: "barcodes" }),
   "stock.labels": s("Price Labels", "Print name and price labels.", "price_labels", { role: "price_labels" }),
@@ -50,15 +48,15 @@ export const SCREENS = {
   "stock.missing": s("Missing Products", "At Central but not in the shops.", "missing_products", { role: "missing_products" }),
   "stock.attention": s("Attention", "Low stock, too much stock, and lines that do not move.", "attention", { role: "attention" }),
   "stock.totals": s("Total Stock", "One total for each product.", "total_stock", { role: "total_stock" }),
-  "stock.movements": s("Movement History", "Every time stock moved.", "stock", ST),
+  "stock.movements": s("Movement History", "Every time stock moved.", "stock", { ...ST, tab: "history" }),
   "stock.settings": s("Stock Settings", "Engine policy and printers.", "engine_policy", { role: "engine_policy" }),
   "products.home": s("Products", "The catalogue: names, sizes, prices, photos.", null, {}),
-  "products.list": s("All Products", "Find and change a product.", "admin", AD),
-  "products.add": s("Add Product", "Put a new product in, with its photos and stock.", "admin", AD),
-  "products.prices": s("Missing Prices", "Products that still need a price.", "admin", AD),
-  "products.categories": s("Categories", "Sort products that have no category.", "admin", AD),
-  "products.pricing": s("Bulk Pricing", "Change many prices at once.", "admin", AD),
-  "products.specials": s("Specials", "Prices that start and end on a date.", "admin", AD),
+  "products.list": s("All Products", "Find and change a product.", "admin", { ...AD, tab: "products" }),
+  "products.add": s("Add Product", "Put a new product in, with its photos and stock.", "admin", { ...AD, tab: "products" }),
+  "products.prices": s("Missing Prices", "Products that still need a price.", "admin", { ...AD, tab: "missing-prices" }),
+  "products.categories": s("Categories", "Sort products that have no category.", "admin", { ...AD, tab: "review-categories" }),
+  "products.pricing": s("Bulk Pricing", "Change many prices at once.", "admin", { ...AD, tab: "bulk-pricing" }),
+  "products.specials": s("Specials", "Prices that start and end on a date.", "admin", { ...AD, tab: "specials" }),
   "products.marketing": s("Marketing Lists", "Products picked for advertising and display.", "marketing", { role: "marketing" }),
   "products.photos": s("AI Studio", "Make and approve product photos and names.", "ai_studio", { role: "ai_studio" }),
   "products.photos.replace": s("Photo Replacement", "Re-photograph new products.", "photo_replacement", { hash: "#photo-replacement" }),
@@ -67,8 +65,11 @@ export const SCREENS = {
   "products.concrete": s("Concrete Products", "Mark clothing that belongs to Concrete only.", "concrete_products", { hash: "#concrete-products" }),
   "products.bf": s("Black Friday", "Price groups, approval and WhatsApp.", "black_friday", { hash: "#black-friday" }),
   "products.bf.candidates": s("Sale Candidates", "Slow stock that could go on sale.", "bf_candidates", { hash: "#bf-candidates" }),
-  "products.settings": s("Product Settings", "Categories, sizes and house styles.", "admin", AD),
+  "products.settings": s("Product Settings", "Categories, sizes and house styles.", "admin", { ...AD, tab: "taxonomy" }),
+  "products.settings.styles": s("House Styles", "The look of studio photos.", "black_friday", { hash: "#house-styles" }),
   "you.home": s("You", "Your account and this device.", null, {}),
+  // The same list as shop.retag, for someone with no Shop area: today any signed-in person may open its link.
+  "you.retag": s("Sale Re-tag List", "The pairs a shop must re-tag for the sale.", null, { hash: "#bf-sale-list" }),
   "you.account": s("Account", "Who is signed in, and what you can open.", null, {}),
   "you.device": s("This Device", "Alerts, printer and offline copy.", null, {}),
   "you.insights": s("Insights", "How the business is doing.", "insights", { role: "insights" }),
@@ -96,9 +97,11 @@ export const areaOf = (key) => key.split(".")[0];
 
 /** The app staff use today. On the preview it is /old.html; on a test build it is the plain address. */
 export const oldAppPath = () => (/\/new\.html$/.test(window.location.pathname) ? "/" : "/old.html");
+/** Where today's app remembers which part of a screen was open. */
+export const tabKey = (role) => (role === "admin" ? "marathon_admin_section" : `tabState:${role}`);
 /** hash: a longer address that brought the person here, passed on as it was. */
 export function openOldApp(key, hash) {
   const x = SCREENS[key] || {};
-  try { if (x.role) localStorage.setItem("marathon_role", x.role); else localStorage.removeItem("marathon_role"); if (x.tab) localStorage.setItem(`tabState:${x.role}`, x.tab); } catch { /* no storage: it opens on its home */ }
+  try { if (x.role) localStorage.setItem("marathon_role", x.role); else localStorage.removeItem("marathon_role"); if (x.tab) localStorage.setItem(tabKey(x.role), x.tab); } catch { /* no storage: it opens on its home */ }
   window.location.assign(oldAppPath() + (hash || x.hash || ""));
 }

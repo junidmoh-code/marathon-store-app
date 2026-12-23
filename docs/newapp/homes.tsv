@@ -266,12 +266,12 @@ C102	P20-add	products	products.distribute	step of the cover
 C103	P20-add	products	products.distribute	step of the cover
 C104	P20-add	products	products.distribute	step of the cover
 C105	P20-add	products	products.distribute	step of the cover
-C106	P09-intake	stock	stock.intake	banner in the system banner slot
-C107	P09-intake	stock	stock.intake	step of the cover; cancel as alert
-C108	P09-intake	stock	stock.intake	step of the cover; cancel as alert
-C109	P09-intake	stock	stock.intake	step of the cover; cancel as alert
-C110	P09-intake	stock	stock.intake	step of the cover; cancel as alert
-C111	P09-intake	stock	stock.intake	step of the cover; cancel as alert
+C106	P09-intake	stock	cmp.intake	the intake pop-up: banner in the system banner slot
+C107	P09-intake	stock	cmp.intake	the intake pop-up: step of the cover; cancel as alert
+C108	P09-intake	stock	cmp.intake	the intake pop-up: step of the cover; cancel as alert
+C109	P09-intake	stock	cmp.intake	the intake pop-up: step of the cover; cancel as alert
+C110	P09-intake	stock	cmp.intake	the intake pop-up: step of the cover; cancel as alert
+C111	P09-intake	stock	cmp.intake	the intake pop-up: step of the cover; cancel as alert
 C112	P09-intake	stock	stock.introduce	Introduce existing products
 C113	P21-pricing	products	products.marketing	Marketing (specials and repricing from lists)
 C114	P21-pricing	products	products.pricing	preview sheet

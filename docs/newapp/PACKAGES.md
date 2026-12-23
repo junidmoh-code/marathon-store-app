@@ -13,7 +13,7 @@ One package = one builder = one branch, `newapp/<package>` (for example `newapp/
 | Package file: names your screens | `src/next/packages/<package>.js` |
 | Screens | `src/next/screens/<package>.jsx`, or several: `src/next/screens/<package>-<name>.jsx` |
 | Hosts, if you need one | `src/next/hosts/<package>.jsx` |
-| Lift entries, if you need one | `scripts/diag/newapp/lift/<package>.json` |
+| Lift entries, if you need one (LIFTING.md) | `scripts/diag/newapp/lift/<package>.json`, and for an old file other than App.jsx what the lifter writes: that file, its `.engine.jsx`, `lift/<package>.sha.json`. One old file is lifted by one package only |
 | Same-writes jobs | `scripts/diag/newapp/writes/<package>.mjs` |
 | Press jobs | `scripts/diag/newapp/press/<package>.mjs` |
 
@@ -31,7 +31,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 | Package | Area lead | Start | Screens | Lines |
 |---|---|---|---|---|
-| [P01-shop](#p01-shop) | Shop | NOW | shop.label, shop.retag | 10 |
+| [P01-shop](#p01-shop) | Shop | NOW | shop.label, shop.retag, you.retag | 10 |
 | [P02-displaychecks](#p02-displaychecks) | Shop | NOW | shop.checks, shop.checks.settings | 13 |
 | [P03-cardslip](#p03-cardslip) | Shop | NOW | shop.cardslip | 2 |
 | [P04-hublists](#p04-hublists) | Orders | AFTER A LIFT | orders.refills, orders.display, orders.refills.detail | 7 |
@@ -39,7 +39,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 | [P06-track](#p06-track) | Orders | AFTER A LIFT | orders.track, orders.returns | 8 |
 | [P07-restock](#p07-restock) | Stock moves | AFTER A LIFT | stock.restock, stock.restock.history, stock.restock.sold | 16 |
 | [P08-transfer](#p08-transfer) | Stock moves | NOW | stock.transfer, stock.setqty | 8 |
-| [P09-intake](#p09-intake) | Stock moves | NOW | stock.intake, stock.introduce | 8 |
+| [P09-intake](#p09-intake) | Stock moves | NOW | stock.introduce, and the intake pop-up | 8 |
 | [P10-moves](#p10-moves) | Stock moves | NOW | stock.transit, stock.excess, stock.shipment, stock.movements, stock.shelfchecks | 9 |
 | [P11-locator](#p11-locator) | Stock checks | NOW | stock.locator, stock.totals, stock.audit, stock.locator.product | 5 |
 | [P12-count](#p12-count) | Stock checks | NOW | stock.count, stock.count.session, stock.count.review | 13 |
@@ -67,13 +67,13 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 - **Start:** NOW
 - **Lines:** A045-A047 A051 A053 A058 A066 A144 C174 C285
-- **Screens, already in the registry:** `shop.label` `shop.retag`
+- **Screens, already in the registry:** `shop.label` `shop.retag` `you.retag`
 - **Old code to call:** `src/components/assistant/AssistantLabelFinder.jsx` `src/components/assistant/assistantCodeLookup.js` `src/components/stock/TongueLabelReader.jsx` `src/components/bfCandidates/BfSaleStoreList.jsx` `src/components/bfCandidates/bfCandidatesApi.js`
 - **Calls:** readStyleCodeLabel (through the reader), bfSaleStoreList.
 - **Take care:**
   - The first screens already open the old label finder over the page (`LabelFinder` in src/next/screens/shop.jsx). Draw shop.label as a screen and tell the lead, who swaps that one line.
   - Nobody can reach refill mode (`mode === "cr"`), the refill tracking pages or the shop stock panel in today's app: they were switched off by the owner. Do not bring them back. That covers A045, A046, A047, A051, A053 and A058. The registry still has rows for shop.stock and shop.refill.tracking; leave them undrawn.
-  - shop.retag opens in the old app at #bf-sale-list, or #bf-sale-list/<shop>. Pass the shop the same way.
+  - shop.retag opens in the old app at #bf-sale-list, or #bf-sale-list/<shop>. Pass the shop the same way: the screen is given `hash`. you.retag is the same screen for a signed-in person with no Shop area (hub staff get this alert too): give both keys the same component.
 
 ## P02-displaychecks
 
@@ -182,7 +182,6 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 - **Start:** NOW
 - **Lines:** C064 C106-C112
-- **Screens, already in the registry:** `stock.intake`
 - **Screens to add in your package file, under `more`:**
   ```js
   "stock.introduce": { title: "Introduce Products", job: "Start stock for products that exist but were never placed.", card: "health", role: "health" },
@@ -190,7 +189,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 - **Old code to call:** `src/components/stock/IntakeRefillSheet.jsx` `src/components/stock/intakeRestock.js` `src/components/stock/intakeKinds.js` `src/components/stock/IntroduceExisting.jsx` `src/components/stock/introduceExistingCore.js`
 - **Calls:** intakeAutoSolveChoose, intakeAutoSolveConfirm, intakeAutoSolveCancel, intakeAutoSolveRestock.
 - **Take care:**
-  - Intake is not a page today. It is a pop-up that opens by itself after stock is received (`requestIntakePopup`). The new app already shows the old pop-up everywhere (src/next/App.jsx). Draw a new one with the same props and tell the lead, who swaps it. The registry row stock.intake leads nowhere today: ask the lead before drawing a page for it.
+  - Intake is not a page today. It is a pop-up that opens by itself after stock is received (`requestIntakePopup`). The new app already shows the old pop-up everywhere (src/next/App.jsx). Draw a new one with the same props and tell the lead, who swaps it. It has no registry row and needs none.
   - IntroduceExisting.jsx is a guarded file: read and call, never change.
 
 ## P10-moves
@@ -206,7 +205,7 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 - **Calls:** applyMovement, the stock hold store, webShelfList, webShelfAnswer, webShelfProgress.
 - **Take care:**
   - Move Excess is for `actorRole === "admin"` only: check it in your screen. Excess to Central is opened from Inventory Health today (HealthView.jsx passes it `products` and `actorRole`).
-  - stock.sendhub is in the registry but is not a Stock job today: the only such list is Hub 3's, under Orders (P05). Do not build it: that would open it to more people than today.
+  - There is no "send to hub" screen under Stock: the only such list is Hub 3's, under Orders (P05).
   - The shelf checks progress table (C240) is part of the website orders settings: P30.
 
 ## P11-locator
@@ -400,11 +399,10 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 
 - **Start:** AFTER A LIFT
 - **Lines:** A014-A018 A027 A028 A141 A143 A145 A147 C259 C296-C311 C317 C320-C322
-- **Screens, already in the registry:** `products.photos` `products.photos.replace` `products.arrivals` `products.concrete`
+- **Screens, already in the registry:** `products.photos` `products.photos.replace` `products.arrivals` `products.concrete` `products.settings.styles`
 - **Screens to add in your package file, under `more`:**
   ```js
   "products.concrete.all": { title: "All Products", job: "See which products are Concrete's.", card: "admin", role: "admin" },
-  "products.settings.styles": { title: "House Styles", job: "The look of studio photos.", card: "black_friday", hash: "#house-styles" },
   "products.settings.stylekit": { title: "Style Kit", job: "Backgrounds and examples for photos.", card: "ai_studio", role: "ai_studio" },
   "products.settings.spend": { title: "AI Spend", job: "What AI photos cost.", card: "ai_studio", role: "ai_studio" },
   ```
@@ -535,9 +533,9 @@ Shared files belong to the lead: everything directly in `src/next/`, `src/next/p
 The lead's part: the frame, sign-in, banners, the first screens of every area, order taking, the hub queue, settings lists, and the shared parts. Nobody claims it.
 
 - **Lines:** A001-A004 A011-A013 A044 A048-A050 A052 A054-A057 A059-A065 A067-A074 A076-A078 A092-A094 A125-A129 A133-A139 A155-A162 C002 C028 C095 C157 C158 C160 C161 C169 C171-C173 C175-C185 C233 C236 C241 C255-C258 C260-C262 C264-C267 C271-C273 C316 C318 C319 C344 C345 C350-C358 C360-C362 C368-C388 C390 C391
-- **Screens drawn already:** `shop.browse` `shop.settings` `shop.pick` `orders.home` `orders.hub` `orders.queue` `orders.detail` `stock.home` `products.home` `you.home` `you.account` `you.device`
+- **Screens drawn already:** `shop.home` `shop.browse` `shop.settings` `shop.pick` `orders.home` `orders.hub` `orders.queue` `orders.detail` `stock.home` `products.home` `you.home` `you.account` `you.device`
 - **Screens the lead still owns:** `orders.tv` `orders.settings` `stock.settings` `products.settings` (orders.tv only opens today's screen; it is never redrawn)
 - **In the registry but not to be built:**
   - `shop.stock` (switched off today)
   - `shop.refill.tracking` (switched off today)
-  - `stock.sendhub` (not a Stock job today; see P05)
+
