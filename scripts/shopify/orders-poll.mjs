@@ -137,7 +137,7 @@ if (COMMIT) {
     // Noted where blocked-orders.mjs looks, with no import that could be the broken one.
     try {
       const { appendFileSync } = await import("node:fs");
-      appendFileSync(join(homedir(), ".config", "marathon", "blocklist", "errors.log"), `${new Date().toISOString()} the check could not be loaded; every order goes through\n`);
+      appendFileSync(join(process.env.BLOCKLIST_DIR || join(homedir(), ".config", "marathon", "blocklist"), "errors.log"), `${new Date().toISOString()} the check could not be loaded; every order goes through\n`);
     } catch { /* orders still come in */ }
   }
 }

@@ -38,10 +38,15 @@ export function refundPlan(order, { canRequest = true } = {}) {
   const paid = sales.reduce((n, t) => n + cents(t), 0);
   const back = (order.transactions ?? []).filter((t) => t.kind === "REFUND" && (ok(t) || t.status === "PENDING")).reduce((n, t) => n + cents(t), 0);
   const owed = paid - back;
-  if (paid <= 0) return { status: "manual", amountCents: 0, why: "Shopify shows no successful payment on the order" };
-  if (owed <= 0) return { status: "none", amountCents: 0, why: "Shopify already shows it all refunded" };
+  if (paid <= 0) return { status: "manual", amountCents: 0, paidCents: 0, why: "Shopify shows no successful payment on the order" };
+  if (owed <= 0) {
+    const pending = (order.transactions ?? []).some((t) => t.kind === "REFUND" && t.status === "PENDING");
+    return pending
+      ? { status: "manual", amountCents: 0, paidCents: paid, why: "Shopify shows a refund still PENDING; check that it completes" }
+      : { status: "none", amountCents: 0, paidCents: paid, why: "Shopify already shows it all refunded" };
+  }
   const payfast = sales.length === 1 && /payfast/i.test(sales[0].gateway) ? String(receipt(sales[0]).payment_id ?? "") : "";
-  if (!canRequest || !payfast) return { status: "manual", amountCents: owed, why: "it was not paid as one PayFast payment on the Marathon account" };
+  if (!canRequest || !payfast) return { status: "manual", amountCents: owed, paidCents: paid, why: "it was not paid as one PayFast payment on the Marathon account" };
   return { status: "request", amountCents: owed, paidCents: paid, paymentId: payfast };
 }
 
@@ -83,7 +88,7 @@ const toJunid = (rec, what, body) => ({ to: JUNID_TO, subject: `[S134-BLOCKLIST]
 /** Is this reply PayFast saying the money HAS gone back? Unsure reads as no: the case stays open and Junid sees the words. */
 export function saysRefunded(text) {
   const own = String(text ?? "").split(/\n\s*(?:>|On .{5,80}wrote:|From: |-----)/)[0].slice(0, 800);
-  if (/\b(not|unable|cannot|can't|couldn't|fail(?:ed|ure)?|declin\w*|reject\w*|unsuccessful\w*)\b/i.test(own)) return false;
+  if (/\b(no|not|unable|cannot|can't|couldn't|fail(?:ed|ure)?|declin\w*|reject\w*|unsuccessful\w*)\b/i.test(own)) return false;
   return own.split(/(?<=[.!?])\s+/).some((s) =>
     (/\brefund\b[^.!?]{0,40}\b(?:has been|was) (?:successfully )?(?:processed|completed)\b/i.test(s) || /\b(?:has been|was) (?:successfully )?refunded\b/i.test(s))
     && !/\b(once|when|after|if|until|will|review|request)\b/i.test(s));
@@ -139,7 +144,7 @@ export async function processHit(rec, deps) {
 
 Order: ${rec.name}
 Matched on: ${rec.by.join(", ")}
-Amount paid: ${rand(plan.paidCents ?? plan.amountCents)}
+Amount paid: ${rand(plan.paidCents)}
 
 It was not put on the packing list. The system now cancels it, asks PayFast to refund it and emails the customer. You get another email only when PayFast answers or something needs you. Do not approve any other refund for this order (Shopify will not show the PayFast one).`));
 
@@ -159,8 +164,8 @@ It was not put on the packing list. The system now cancels it, asks PayFast to r
   }
 
   // Decided once and kept: a later run never re-decides what was already asked for.
-  // Except when, before the request ever went, Shopify has come to show it all refunded.
-  if (!rec.refund || (plan.status === "none" && !rec.mails.refund?.sentAt)) { rec.refund = plan; await save(rec); }
+  // Until a request has been tried, the balance is read afresh.
+  if (!rec.refund || !rec.mails.refund) { rec.refund = plan; await save(rec); }
   const r = rec.refund;
   if (r.status === "request") {
     if (!(await sendOnce("refund", refundMail(rec)))) return stuck("refund", "the refund request to PayFast has not gone yet");
@@ -169,20 +174,21 @@ It was not put on the packing list. The system now cancels it, asks PayFast to r
   }
 
   if (order.email) await sendOnce("customer", customerMail(rec, order.email));
-  if ((!order.email || !rec.mails.customer?.sentAt) && now() - rec.foundAt >= STUCK_MS) {
+  if (!order.email || (!rec.mails.customer?.sentAt && now() - rec.foundAt >= STUCK_MS)) {
     await sendOnce("no-customer-email", toJunid(rec, "customer not emailed", `Order ${rec.name} is cancelled, but the customer's email has not gone${order.email ? " yet (the system keeps trying)" : ": the order has no email address"}.`));
   }
 
   if (r.status !== "request") {
     const told = r.status === "none" || rec.mails.manual?.sentAt;
-    if (told && (!order.email || rec.mails.customer?.sentAt) && rec.mails.fired?.sentAt) { rec.done = true; await save(rec); }
+    if (told && (order.email ? rec.mails.customer?.sentAt : rec.mails["no-customer-email"]?.sentAt) && rec.mails.fired?.sentAt) { rec.done = true; await save(rec); }
     return rec;
   }
 
   const sentAt = rec.mails.refund.sentAt;
   let answers = [];
+  let readFailed = false;
   // The mailbox is shared: looked at once a quarter hour, not every pass.
-  if (now() - (rec.repliesAt || 0) >= 15 * MIN) try { answers = await replies(rec); rec.repliesAt = now(); await save(rec); } catch (e) { log(`  ✗ ${rec.name}: PayFast replies unreadable (${String(e?.message || e)})`); }
+  if (now() - (rec.repliesAt || 0) >= 15 * MIN) try { answers = await replies(rec); rec.repliesAt = now(); await save(rec); } catch (e) { readFailed = true; log(`  ✗ ${rec.name}: PayFast replies unreadable (${String(e?.message || e)})`); }
   rec.answered ||= [];
   for (const a of answers) {
     if (rec.answered.includes(a.id)) continue;
@@ -194,13 +200,15 @@ It was not put on the packing list. The system now cancels it, asks PayFast to r
     await save(rec);
   }
   if (r.confirmedAt) {
-    if (!order.email || rec.mails.customer?.sentAt) { rec.done = true; await save(rec); }
+    if (order.email ? rec.mails.customer?.sentAt : rec.mails["no-customer-email"]?.sentAt) { rec.done = true; await save(rec); }
     return rec;
   }
-  if (!rec.answered.length && now() - sentAt >= CHASE_MS) {
+  // "No answer" is only said when the mailbox has been read since the three days were up.
+  if (!readFailed && !rec.answered.length && now() - sentAt >= CHASE_MS && rec.repliesAt >= sentAt + CHASE_MS) {
     const first = refundMail(rec);
-    await sendOnce("chase", { ...first, subject: `Re: ${first.subject}`, body: `Hi PayFast team,\n\nFollowing up on our refund request below, which we have no answer to yet. If it is already refunded, please only confirm; do not refund twice.\n\n${first.body}` });
-    await sendOnce("chase-junid", toJunid(rec, "no answer from PayFast yet", `No answer from PayFast in 3 days on the ${rand(r.amountCents)} refund for ${rec.name}. It was chased once.`));
+    if (await sendOnce("chase", { ...first, subject: `Re: ${first.subject}`, body: `Hi PayFast team,\n\nFollowing up on our refund request below, which we have no answer to yet. If it is already refunded, please only confirm; do not refund twice.\n\n${first.body}` })) {
+      await sendOnce("chase-junid", toJunid(rec, "no answer from PayFast yet", `No answer from PayFast in 3 days on the ${rand(r.amountCents)} refund for ${rec.name}. It was chased once.`));
+    }
   }
   if (now() - Date.parse(order.createdAt) >= LATE_MS) {
     await sendOnce("late", toJunid(rec, "refund not confirmed", `The ${rand(r.amountCents)} refund for ${rec.name} is still not confirmed by PayFast. The customer was promised it within 30 days of ${rec.orderDate}.`));

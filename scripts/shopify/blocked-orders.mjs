@@ -66,8 +66,9 @@ async function replies(rec) {
       const mail = await simpleParser(msg.source);
       const from = String(mail.from?.value?.[0]?.address || "").toLowerCase();
       // "request received" auto-acknowledgements say nothing about the money.
-      if (!/@payfast\.(help|co\.za)$/.test(from) || !wanted.test(String(mail.subject || ""))) continue;
-      if (/\b(we have received your|request (?:has been )?received)\b/i.test(String(mail.text || ""))) continue;
+      if (!/@payfast\.(help|co\.za|io)$/.test(from) || !wanted.test(String(mail.subject || ""))) continue;
+      const body = String(mail.text || "");
+      if (/\b(we have received your|request (?:has been )?received)\b/i.test(body) && !/\b(processed|refunded)\b/i.test(body)) continue;
       out.push({ id: mail.messageId || String(uid), text: String(mail.text || "").trim() });
     }
     return out;
@@ -88,7 +89,7 @@ async function tellErrors() {
   const log = join(DIR, ERRORS_FILE);
   const fresh = existsSync(log) && statSync(log).mtimeMs > told;
   if ((!listError && !fresh) || Date.now() - told < 6 * 3600e3) return;
-  const lines = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").slice(-10).join("\n") : "";
+  const lines = existsSync(log) ? [...new Map(readFileSync(log, "utf8").trim().split("\n").map((l) => [l.slice(l.indexOf(" ") + 1), l])).values()].slice(-10).join("\n") : "";
   await send({
     to: JUNID_TO,
     subject: "[S134-BLOCKLIST] the blocked-customer block has a fault",
@@ -133,11 +134,15 @@ async function main() {
     if (rec.store !== STORE.key) { others.add(rec.store); continue; }
     try {
       await processHit(rec, { graphql, send, wasSent, replies, save: save(path), now: Date.now, log: (l) => console.log(l), canRequest: IS_MARATHON });
-    } catch (e) { console.error(`✗ ${rec.name ?? rec.orderId}: ${String(e?.message || e)}`); }
+    } catch (e) {
+      console.error(`✗ ${rec.name ?? rec.orderId}: ${String(e?.message || e)}`);
+      noteError(DIR, `${rec.name ?? rec.orderId}: the pass over it failed: ${String(e?.message || e)}`);
+    }
   }
   // One Shopify store per process (storeConfig.mjs): another store's hit is handled by a child run for that store.
   if (IS_MARATHON) for (const store of others) {
-    spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--commit"], { env: { ...process.env, SHOPIFY_STORE: store }, stdio: "inherit", timeout: 180000 });
+    const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--commit"], { env: { ...process.env, SHOPIFY_STORE: store }, stdio: "inherit", timeout: 180000 });
+    if (child.status !== 0) noteError(DIR, `the pass for the ${store} store failed`);
   }
 }
 
