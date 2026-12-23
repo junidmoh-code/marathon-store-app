@@ -13,7 +13,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const draw = (may) => { let r; act(() => { r = create(<CurrentAppRow screen="orders.layby" may={may} />); }); return r; };
 
 it("is shown while any job is off, and opens that screen in today's app", () => {
-  act(() => draw([true, false]).root.findByType("button").props.onClick());
+  const r = draw([true, false]); act(() => r.root.findByType("button").props.onClick());
   expect(old).toHaveBeenCalledWith("orders.layby");
 });
 it("is gone when every job has passed", () => { expect(draw([true, true]).toJSON()).toBe(null); });

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({ Hub: null, hub: null, asked: [], pop: null }));
 vi.mock("../../firebase", () => ({ app: {}, database: {}, functions: {}, functionsUS: {}, storage: {}, auth: {}, googleProvider: {} }));
 vi.mock("../engine", () => ({ useHub: () => useContext(h.Hub), useRoot: () => ({ hub: h.hub, products: [] }) }));
-vi.mock("../nav", () => ({ useNav: () => ({ push: () => {}, pop: () => {}, popToRoot: (t) => h.pop(t) }), useScreen: () => ({ top: false, active: false }) }));
+vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => ({ push: () => {}, pop: () => {}, popToRoot: (t) => h.pop(t) }), useScreen: () => ({ top: false, active: false }) }));
 vi.mock("./hub", () => ({ HubLists: () => null, orderRules: () => ({ sizes: [] }) }));
 vi.mock("./shared", () => ({ OrderPic: () => null, Photos: () => null, ProductPic: () => null, clock: () => "", useGlide: () => ({ current: null }), useGrow: (n) => [n, null] }));
 vi.mock("../kit", async (real) => ({ ...(await real()), Page: ({ title, children, footer }) => <main title={title}>{children}{footer}</main> }));
@@ -51,6 +51,6 @@ describe.each(SCREENS)("%s", (_, C, props, without, tab) => {
   });
   it("with no hub picked: says Pick a Hub and leads to the hubs, instead of loading for ever", () => {
     expect(draw(null, C, props)).toMatch(/Pick a Hub/);
-    act(() => r.root.findByType("button").props.onClick()); expect(h.pop).toHaveBeenCalledWith("orders");
+    act(() => r.root.findAllByType("button")[0].props.onClick()); expect(h.pop).toHaveBeenCalledWith("orders");
   });
 });
