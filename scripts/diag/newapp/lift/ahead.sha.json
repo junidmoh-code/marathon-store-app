@@ -1,0 +1,9 @@
+{
+ "components/shopify/AiStudioCard.jsx": "658ff3bdb510d197e1aed565a73b8596ddafbfcf058fb324ba391aab9d5ffa7a",
+ "components/stock/TongueLabelReader.jsx": "6c3b402d58f095e80e9385e8cc6e181239be45a660ba73d76eecc701fddbed21",
+ "components/admin/GuidedPhotoCamera.jsx": "a8fe7de81353923f569f5003a49f194c68382ee6c8e9495a1e18044dacda6cef",
+ "components/stock/CameraScanner.jsx": "5950dad81e9f3ea04d902ecce0ed217e3a28c1cfc0845de379cff45ff72b48c1",
+ "createProduct/PhotoQueuePill.jsx": "15efef7452c9d7e7b790226a8dc00efe695251d7dba0243cb038cac4ecaf47e4",
+ "components/stock/StockHoldCard.jsx": "fa565f3932b0a16e20fd704cc1b8a2c4e32e1e14a5108f5697c7ede1f49cff37",
+ "components/stock/HubCleanupCard.jsx": "22b4206610e30470359fd40b49a02c32e24bc4645d49646da535555862d95faa"
+}
