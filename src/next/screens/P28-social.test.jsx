@@ -48,7 +48,8 @@ vi.mock("../kit", () => {
 });
 
 const store = await import("../../components/social/socialStore");
-const { SocialScreen, SocialSettings, landsAs } = await import("./P28-social.jsx");
+const { SocialScreen, SocialSettings, landsAs, TESTED } = await import("./P28-social.jsx");
+const ALL = ["queue", "revive", "generate", "styles", "policy"];
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 const byAct = (root, a) => root.root.findAll((n) => n.type === "button" && n.props["data-act"] === a);
@@ -59,6 +60,7 @@ let root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks(); M.nav.tab = "you"; M.screen.active = true;
+  TESTED.clear(); for (const k of ALL) TESTED.add(k);       // the "switched off" test below empties it
   store.loadPostsByStatuses.mockResolvedValue({ posts: [draft], truncated: false });
   store.loadAlbum.mockResolvedValue({ ok: true, raw: {} });
   store.loadRefPage.mockResolvedValue({ refs: [], done: true });
@@ -103,6 +105,23 @@ describe("you.social, Queue", () => {
     await act(async () => { root = create(<SocialScreen />); }); await flush();
     expect(root.root.findAll((n) => n.props["data-state"] === "The Queue Did Not Load")).toHaveLength(1);
     expect(root.root.findAll((n) => n.props["data-state"] === "Nothing Here")).toHaveLength(0);
+  });
+});
+
+describe("buttons that write ship switched off until tested (Junid, 22:55)", () => {
+  it("Approve, Throw Away, Revive, Generate and Save are shown, off, with Not tested yet", async () => {
+    TESTED.clear();
+    await act(async () => { root = create(<SocialScreen />); }); await flush();
+    expect(byAct(root, "revive")[0].props.disabled).toBe(true);
+    await press(byAct(root, "open-post")[0]);
+    for (const a of ["approve", "discard"]) { expect(byAct(root, a)).toHaveLength(1); expect(byAct(root, a)[0].props.disabled).toBe(true); }
+    expect(root.root.findAll((n) => n.props["data-testid"] === "not-tested").length).toBeGreaterThan(0);
+    await press(root.root.find((n) => n.props["data-seg"] === "generate"));
+    expect(byAct(root, "generate")[0].props.disabled).toBe(true);
+    await act(async () => { root.unmount(); });
+    await act(async () => { root = create(<SocialSettings />); }); await flush();
+    expect(byAct(root, "policy-save")[0].props.disabled).toBe(true);
+    expect(M.generate).not.toHaveBeenCalled();
   });
 });
 
