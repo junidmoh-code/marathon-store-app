@@ -6569,23 +6569,22 @@ function AiStudioView({ products, onExit }) {
     const badge = badgeOf(t.id);
     return (
       <button key={t.id} onClick={() => setTool(t.id)}
-              style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", boxSizing:"border-box",
-                       background: on ? "rgba(232,115,10,.12)" : "transparent",
-                       border:"1px solid " + (on ? "rgba(232,115,10,.45)" : "transparent"),
-                       color: on ? "#FFD6AD" : "rgba(255,255,255,.6)",
-                       borderRadius:11, padding:"11px 13px", fontSize:13.5, fontWeight:600, cursor:"pointer",
+              style={{ display:"flex", alignItems:"center", gap:12, width:"100%", minHeight:44, textAlign:"left", boxSizing:"border-box",
+                       fontFamily:"inherit", background: on ? T.accentSoft : "transparent",
+                       border:"1px solid " + (on ? T.accentLine : "transparent"),
+                       color: on ? T.accentText : T.label2,
+                       borderRadius:14, padding:"10px 12px", fontSize:14, fontWeight:600, cursor:"pointer",
                        transition:"background .15s ease, color .15s ease, border-color .15s ease" }}>
         {AI_TOOL_ICON[t.id]}
         <span style={{ flex:1 }}>{t.label}</span>
-        {badge > 0 && <span style={{ background:"rgba(232,115,10,.25)", color:"#FFD6AD", fontSize:11, fontWeight:800, borderRadius:999, padding:"1px 8px" }}>{badge}</span>}
+        {badge > 0 && <span style={{ background:T.accentSoft, color:T.accentPale, fontSize:11, fontWeight:800, fontVariantNumeric:"tabular-nums", borderRadius:999, padding:"2px 8px" }}>{badge}</span>}
       </button>
     );
   };
 
   const switchViewBtn = (
     <button onClick={onExit}
-            style={{ display:"flex", alignItems:"center", gap:8, background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.12)",
-                     color:"rgba(255,255,255,.7)", borderRadius:10, padding:"9px 14px", fontSize:12.5, fontWeight:600, cursor:"pointer", whiteSpace:"nowrap" }}>
+            style={{ ...AD.quiet, display:"flex", alignItems:"center", gap:8, whiteSpace:"nowrap" }}>
       ⇄ Switch View
     </button>
   );
@@ -6593,21 +6592,21 @@ function AiStudioView({ products, onExit }) {
   const sidebar = (
     <aside style={{ width:224, flexShrink:0, position:"sticky", top:"env(safe-area-inset-top, 0px)", height:"100vh", boxSizing:"border-box",
                     display:"flex", flexDirection:"column", gap:4, padding:"24px 14px 18px",
-                    background:"rgba(255,255,255,.015)", borderRight:"1px solid rgba(255,255,255,.07)" }}>
-      <div style={{ padding:"0 10px 20px" }}>
-        <div style={{ fontSize:22, fontWeight:800, fontStyle:"italic", letterSpacing:-.6, color:"#fff" }}>marathon</div>
-        <div style={{ fontSize:10.5, fontWeight:700, letterSpacing:5, color:"#FF9A3D", marginTop:1 }}>CLUB</div>
+                    background:"transparent", borderRight:"1px solid rgba(160,175,200,.16)" }}>
+      <div style={{ padding:"0 12px 20px" }}>
+        <div style={{ ...TYPE.title1, fontStyle:"italic", color:T.label }}>marathon</div>
+        <div style={{ fontSize:11, fontWeight:700, letterSpacing:5, color:T.accentText, marginTop:1 }}>CLUB</div>
       </div>
       {tools.map(navItem)}
       <div style={{ flex:1 }}/>
       {switchViewBtn}
-      <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:10, padding:"10px 12px", background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12 }}>
-        <span style={{ width:30, height:30, borderRadius:"50%", flexShrink:0, background:"rgba(232,115,10,.2)", border:"1px solid rgba(232,115,10,.5)", color:"#FFD6AD", fontSize:13, fontWeight:800, display:"flex", alignItems:"center", justifyContent:"center" }}>
+      <div style={{ ...sg.well, borderRadius:14, display:"flex", alignItems:"center", gap:12, marginTop:12, padding:12 }}>
+        <span style={{ width:32, height:32, borderRadius:"50%", flexShrink:0, background:T.accentSoft, border:`1px solid ${T.accentLine}`, color:T.accentPale, fontSize:13, fontWeight:800, display:"flex", alignItems:"center", justifyContent:"center" }}>
           {(user?.email || "?")[0].toUpperCase()}
         </span>
         <span style={{ minWidth:0 }}>
-          <span style={{ display:"block", fontSize:12, fontWeight:700, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{(user?.email || "").split("@")[0]}</span>
-          <span style={{ display:"block", fontSize:10.5, color:"rgba(255,255,255,.628)" }}>{isSuperAdmin ? "Super admin" : "Photo generation"}</span>
+          <span style={{ display:"block", fontSize:13, fontWeight:700, color:T.label, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{(user?.email || "").split("@")[0]}</span>
+          <span style={{ display:"block", fontSize:11, color:T.label3 }}>{isSuperAdmin ? "Super admin" : "Photo generation"}</span>
         </span>
       </div>
     </aside>
@@ -6620,13 +6619,9 @@ function AiStudioView({ products, onExit }) {
         const badge = badgeOf(t.id);
         return (
           <button key={t.id} onClick={() => setTool(t.id)}
-                  style={{ display:"flex", alignItems:"center", gap:7,
-                           background: on ? "rgba(232,115,10,.22)" : "rgba(255,255,255,.05)",
-                           color: on ? "#FFD6AD" : "rgba(255,255,255,.646)",
-                           border:"1px solid " + (on ? "rgba(232,115,10,.55)" : "rgba(255,255,255,.12)"),
-                           borderRadius:999, padding:"8px 15px", fontSize:12.5, fontWeight:700, cursor:"pointer" }}>
+                  style={{ ...AD.chip(on), display:"flex", alignItems:"center", gap:8 }}>
             {AI_TOOL_ICON[t.id]}{t.label}
-            {badge > 0 && <span style={{ background:"rgba(232,115,10,.3)", color:"#FFD6AD", fontSize:10.5, fontWeight:800, borderRadius:999, padding:"0 7px" }}>{badge}</span>}
+            {badge > 0 && <span style={{ background:T.accentSoft, color:T.accentPale, fontSize:11, fontWeight:800, fontVariantNumeric:"tabular-nums", borderRadius:999, padding:"1px 7px" }}>{badge}</span>}
           </button>
         );
       })}
@@ -6648,19 +6643,19 @@ function AiStudioView({ products, onExit }) {
     <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, display:"flex" }}>
       {!narrow && sidebar}
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ maxWidth:1160, margin:"0 auto", padding: narrow ? "26px 16px 50px" : "30px 30px 60px", boxSizing:"border-box" }}>
-          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
+        <div style={{ maxWidth:1160, margin:"0 auto", padding: narrow ? "24px 16px 48px" : "32px 32px 64px", boxSizing:"border-box" }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:12 }}>
             <div>
               <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <span style={{ color:"#FF9A3D" }}>{RoleIcons.ai_studio}</span>
-                <span style={{ fontSize:25, fontWeight:800, letterSpacing:-.5 }}>AI Studio</span>
+                <span style={{ color:T.accentText, display:"flex" }}>{RoleIcons.ai_studio}</span>
+                <span style={{ ...TYPE.title1, color:T.label }}>AI Studio</span>
               </div>
-              <div style={{ fontSize:13, color:"rgba(255,255,255,.64)", marginTop:4 }}>{isSuperAdmin ? "Every AI tool in one place — super admin only." : "Regenerate product photos. Every image is logged with its cost."}</div>
+              <div style={{ ...TYPE.footnote, color:T.label3, marginTop:4 }}>{isSuperAdmin ? "Every AI tool in one place — super admin only." : "Regenerate product photos. Every image is logged with its cost."}</div>
             </div>
             {narrow && switchViewBtn}
           </div>
 
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(175px, 1fr))", gap:12, marginTop:20 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap:12, marginTop:20 }}>
             <AiStatCard label="Photos to review" value={pendingPhotos} sub="awaiting approve / reject" tint="#E8730A" icon={AI_TOOL_ICON.photos}/>
             <AiStatCard label="Names to review"  value={pendingNames}  sub="awaiting approve / reject" tint="#FFC58F" icon={AI_TOOL_ICON.names}/>
             <AiStatCard label="Reorder plan"     value={reorderValue}  sub={reorderStatus?.state === "running" ? "analysis in progress" : "last analysis run"} tint="#4ACA7A" icon={AI_TOOL_ICON.reorder}/>
@@ -6668,13 +6663,13 @@ function AiStudioView({ products, onExit }) {
 
           {narrow && chips}
 
-          <section style={{ background:"rgba(255,255,255,.03)", border:"1px solid rgba(255,255,255,.08)", borderRadius:18, marginTop:18, overflow:"hidden" }}>
-            <div style={{ display:"flex", alignItems:"center", gap:9, padding:"14px 16px 0" }}>
-              <span style={{ color:"#FF9A3D" }}>{AI_TOOL_ICON[activeTool.id]}</span>
-              <span style={{ fontSize:14.5, fontWeight:800 }}>{activeTool.label}</span>
-              <span style={{ fontSize:11.5, color:"rgba(255,255,255,.622)" }}>· {activeTool.desc}</span>
+          <section style={{ ...sg.card, marginTop:20, overflow:"hidden" }}>
+            <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:8, padding:"16px 16px 0" }}>
+              <span style={{ color:T.accentText, display:"flex" }}>{AI_TOOL_ICON[activeTool.id]}</span>
+              <span style={{ ...TYPE.headline }}>{activeTool.label}</span>
+              <span style={{ ...AD.sub }}>· {activeTool.desc}</span>
             </div>
-            <div style={{ padding:"6px 2px 14px" }}>
+            <div style={{ padding:"8px 0 16px" }}>
               {toolBody}
             </div>
           </section>
@@ -7732,13 +7727,13 @@ function AdminView({ products, orders, onExit }) {
   // NO count badges here (owner call 2026-08-28): on a phone the numbers
   // spilled outside the chips. The counts still live on the desktop rail.
   const sectionToggle = (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:8, padding:"0 14px 4px" }}>
+    <div style={{ display:"flex", flexWrap:"wrap", gap:8, padding:"0 16px 4px" }}>
       {[["products","Products"],["all-products","All products"],...(showBrandCheck ? [["brand-check","Brand Check"]] : []),["assign-categories","Assign"],["review-categories","Categories"],["missing-prices","Missing Prices"],["bulk-pricing","Pricing"],["specials","Specials"],["taxonomy","Taxonomy"]]
         .map(([val, label]) => {
         const on = adminSection === val;
         return (
           <button key={val} onClick={() => setAdminSection(val)}
-            style={{ flex:"1 1 88px", minWidth:88, background: on ? "#E8730A" : "rgba(255,255,255,.05)", color: on ? "#160A00" : "rgba(255,255,255,.6)", border:"1px solid "+(on ? "#E8730A" : "rgba(255,255,255,.1)"), borderRadius:10, padding:"9px 6px", fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center" }}>
+            style={{ ...AD.chip(on), flex:"1 1 88px", minWidth:88, padding:"8px 6px", display:"flex", alignItems:"center", justifyContent:"center" }}>
             {label}
           </button>
         );
@@ -7749,11 +7744,11 @@ function AdminView({ products, orders, onExit }) {
   // Shared admin chrome (was copy-pasted across the four tab branches).
   const ADMIN_WRAP = { minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, maxWidth:640, margin:"0 auto", overflowX:"hidden", paddingBottom:40 };
   const adminTopBar = (
-    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 12px" }}>
-      <div onClick={onExit} style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.1)", borderRadius:10, padding:"8px 14px", fontSize:12, color:"rgba(255,255,255,.7)", cursor:"pointer" }}>← Switch View</div>
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, padding:"50px 16px 12px" }}>
+      <div onClick={onExit} className="sg-press" style={{ ...AD.quiet, display:"flex", alignItems:"center", padding:"8px 12px", fontSize:12, color:T.label2, whiteSpace:"nowrap" }}>← Switch View</div>
       <div style={{ textAlign:"center" }}>
-        <div style={{ fontSize:10, color:"rgba(255,255,255,.628)", letterSpacing:"0.5px" }}>Viewing as:</div>
-        <div style={{ fontSize:15, fontWeight:700, color:"#FF9A3D", letterSpacing:"0.5px" }}>ADMIN</div>
+        <div style={{ ...AD.group, fontSize:11 }}>Viewing as:</div>
+        <div style={{ ...TYPE.headline, color:T.accentText }}>ADMIN</div>
       </div>
       <div style={{ width:90 }}/>
     </div>
@@ -7776,10 +7771,10 @@ function AdminView({ products, orders, onExit }) {
     <>
       <div>
         {/* PRODUCTS HEADER ROW */}
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 14px 12px" }}>
-          <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-            <span style={{ fontSize:20, fontWeight:700, color:"#fff" }}>Products</span>
-            <span style={{ background:"rgba(232,115,10,.15)", border:"1px solid rgba(232,115,10,.3)", color:"#FF9A3D", fontSize:12, fontWeight:700, padding:"3px 10px", borderRadius:12 }}>{products.length}</span>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, padding:"16px 16px 12px" }}>
+          <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:8, minWidth:0 }}>
+            <span style={{ ...TYPE.title2, color:T.label }}>Products</span>
+            <span style={{ ...AD.badge("accent") }}>{products.length}</span>
             {/* ── THE BYPASS RATE, WHERE IT CAN BE ACTED ON ──────────────────
                 Shown next to the product count, in the screen where products are
                 added — so a climbing exemption rate is visible to the people
@@ -7788,16 +7783,15 @@ function AdminView({ products, orders, onExit }) {
             {styleCodeStats.exempt > 0 && (
               <span title={Object.entries(styleCodeStats.exemptByReason)
                             .map(([r, n]) => `${r}: ${n}`).join("  ·  ")}
-                    style={{ background: styleCodeStats.exemptPct >= 10 ? "rgba(251,191,36,.15)" : "rgba(255,255,255,.06)",
-                             border: `1px solid ${styleCodeStats.exemptPct >= 10 ? "rgba(251,191,36,.45)" : "rgba(255,255,255,.12)"}`,
-                             color: styleCodeStats.exemptPct >= 10 ? "#FBBF24" : "rgba(240,242,247,.646)",
-                             fontSize:11, fontWeight:700, padding:"3px 9px", borderRadius:12, cursor:"help" }}>
+                    style={{ ...(styleCodeStats.exemptPct >= 10 ? sg.warn : sg.quiet),
+                             color: styleCodeStats.exemptPct >= 10 ? T.amberText : T.label2,
+                             ...TYPE.caption, fontWeight:700, padding:"3px 10px", borderRadius:999, cursor:"help" }}>
                 {styleCodeStats.exempt} no-code ({styleCodeStats.exemptPct}%)
               </span>
             )}
           </div>
           <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-            <button onClick={() => setShowAdd(!showAdd)} style={{ background:"#E8730A", color:"#160A00", border:"none", borderRadius:10, padding:"10px 18px", fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", gap:6, boxShadow:"0 0 14px rgba(232,115,10,.3)" }}>
+            <button onClick={() => setShowAdd(!showAdd)} style={{ ...AD.primary, display:"flex", alignItems:"center", gap:8, whiteSpace:"nowrap" }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               Add Product
             </button>
@@ -7805,7 +7799,7 @@ function AdminView({ products, orders, onExit }) {
         </div>
 
 
-        <div style={{ padding:"0 14px" }}>
+        <div style={{ padding:"0 16px" }}>
 
       {/* ── STEP 0: WHAT ARE YOU ADDING? ──────────────────────────────────
           Category first. It is the one answer that decides everything after it
@@ -7895,15 +7889,14 @@ function AdminView({ products, orders, onExit }) {
       {/* CATEGORY TABS — one per real top-level category (+ Uncategorized when
           needed). Wraps to a second row on narrow screens so longer labels
           ("Accessories") stay readable. */}
-      <div style={{ display:"flex", flexWrap:"wrap", background:"rgba(255,255,255,.04)", border:"1px solid rgba(232,115,10,.25)", borderRadius:12, padding:3, gap:2, marginBottom:14 }}>
+      <div style={{ display:"flex", flexWrap:"wrap", background:T.fill2, border:`1px solid ${T.separator}`, borderRadius:18, padding:4, gap:4, marginBottom:12 }}>
         {categoryTabs.map(([val, label, count]) => {
           const on = typeFilter === val;
           return (
             <button key={val} onClick={() => setTypeFilter(val)}
-              style={{ flex:"1 1 78px", minWidth:78, padding:"8px 6px", borderRadius:9, border:"none", cursor:"pointer", fontSize:13, fontWeight:700,
-                       background: on ? "rgba(232,115,10,.25)" : "transparent",
-                       color: on ? "#fff" : "rgba(255,255,255,.64)",
-                       boxShadow: on ? "0 0 6px rgba(232,115,10,.35)" : "none" }}>
+              style={{ flex:"1 1 78px", minWidth:78, minHeight:44, fontFamily:"inherit", padding:"6px", borderRadius:14, border:"1px solid " + (on ? T.accentLine : "transparent"), cursor:"pointer", fontSize:13, fontWeight:700,
+                       background: on ? T.accentSoft : "transparent",
+                       color: on ? T.accentText : T.label2 }}>
               {label} <span style={{ opacity:.7, fontWeight:600 }}>({count})</span>
             </button>
           );
@@ -7916,12 +7909,12 @@ function AdminView({ products, orders, onExit }) {
       <SaveIssuesList />
 
       {/* PRODUCT SEARCH BAR (Phase 12A) */}
-      <div style={{ marginBottom:14 }}>
+      <div style={{ marginBottom:16 }}>
         <input
           placeholder="Search name, code or photo number…"
           value={productSearch}
           onChange={e => setProductSearch(e.target.value)}
-          style={{ ...inputStyle, fontSize:16, padding:"10px 14px" }}
+          style={{ ...inputStyle, minHeight:44, fontSize:16, padding:"10px 14px" }}
         />
       </div>
 
@@ -7930,11 +7923,11 @@ function AdminView({ products, orders, onExit }) {
           AdminProductDetail. */}
       <div>
         {filteredProducts.length === 0 && (
-          <div style={{ textAlign:"center", color:"#A7AFBD", padding:"2.5rem 1rem", fontSize:"0.9rem" }}>
+          <div style={AD.empty}>
             {productSearch.trim() ? "No products match your search." : `No ${typeFilter} products yet. Add one above.`}
           </div>
         )}
-        <div style={isWide ? { display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:10, alignItems:"start" } : undefined}>
+        <div style={isWide ? { display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:12, alignItems:"start" } : undefined}>
           {productRows}
         </div>
       </div>
@@ -7978,9 +7971,9 @@ function AdminView({ products, orders, onExit }) {
       const on = adminSection === key;
       return (
         <button key={key} onClick={() => setAdminSection(key)}
-          style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13, fontWeight:600, borderRadius:10, padding:"9px 11px",
-                   background: on ? "rgba(232,115,10,.13)" : "transparent", border: on ? "1px solid rgba(232,115,10,.42)" : "1px solid transparent",
-                   color: on ? "#FFD6AD" : "rgba(240,242,247,.646)", transition:"background .14s, color .14s" }}>
+          style={{ display:"flex", alignItems:"center", gap:12, width:"100%", minHeight:44, textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13, fontWeight:600, borderRadius:14, padding:"8px 12px",
+                   background: on ? T.accentSoft : "transparent", border: on ? `1px solid ${T.accentLine}` : "1px solid transparent",
+                   color: on ? T.accentText : T.label2, transition:"background .14s, color .14s" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0, opacity:.9 }}>
             {key === "products"
               ? <><path d="M20 7h-9M20 12h-9M20 17h-9" /><circle cx="4" cy="7" r="1.6" /><circle cx="4" cy="12" r="1.6" /><circle cx="4" cy="17" r="1.6" /></>
@@ -7996,7 +7989,7 @@ function AdminView({ products, orders, onExit }) {
           </svg>
           <span style={{ flex:1 }}>{label}</span>
           {count > 0 && (
-            <span style={{ background: on ? "rgba(232,115,10,.3)" : key === "missing-prices" ? "rgba(251,191,36,.15)" : "rgba(255,255,255,.06)", color: on ? "#fff" : key === "missing-prices" ? "#FBBF24" : "rgba(240,242,247,.64)", fontSize:11, fontWeight:800, minWidth:20, textAlign:"center", borderRadius:999, padding:"1px 6px", fontVariantNumeric:"tabular-nums" }}>{count}</span>
+            <span style={{ background: on ? T.accentSoft : key === "missing-prices" ? T.amberSoft : T.fill2, color: on ? T.label : key === "missing-prices" ? T.amberText : T.label3, fontSize:11, fontWeight:800, minWidth:20, textAlign:"center", borderRadius:999, padding:"1px 6px", fontVariantNumeric:"tabular-nums" }}>{count}</span>
           )}
         </button>
       );
@@ -8027,40 +8020,40 @@ function AdminView({ products, orders, onExit }) {
       ? "Add sizes to a size run, and add categories — no code change, live everywhere at once."
       : "Add products, set sizes & pricing, and manage the catalogue.";
     return (
-      <div style={{ height:"100vh", maxHeight:"100dvh", background:"#000", color:"#F0F2F7", fontFamily:FONT, display:"grid", gridTemplateColumns:"236px minmax(0,1fr)", overflow:"hidden" }}>
+      <div style={{ height:"100vh", maxHeight:"100dvh", background:"transparent", color:T.label, fontFamily:FONT, display:"grid", gridTemplateColumns:"236px minmax(0,1fr)", overflow:"hidden" }}>
         {/* RAIL */}
-        <aside style={{ background:"rgba(255,255,255,.015)", borderRight:"1px solid rgba(255,255,255,.08)", padding:"22px 13px 16px", display:"flex", flexDirection:"column", gap:3, overflow:"auto" }}>
-          <div style={{ display:"flex", alignItems:"baseline", gap:8, padding:"0 9px 10px" }}>
-            <span style={{ fontSize:19, fontWeight:800, fontStyle:"italic", letterSpacing:-.6 }}>marathon</span>
-            <span style={{ fontSize:9.5, fontWeight:700, letterSpacing:5, color:"#FF9A3D" }}>CLUB</span>
+        <aside style={{ background:"transparent", borderRight:`1px solid ${T.separator}`, padding:"24px 12px 16px", display:"flex", flexDirection:"column", gap:4, overflow:"auto" }}>
+          <div style={{ display:"flex", alignItems:"baseline", gap:8, padding:"0 8px 12px" }}>
+            <span style={{ ...TYPE.title2, fontStyle:"italic" }}>marathon</span>
+            <span style={{ fontSize:11, fontWeight:700, letterSpacing:5, color:T.accentText }}>CLUB</span>
           </div>
-          <button onClick={onExit} style={{ display:"flex", alignItems:"center", gap:8, background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.08)", color:"rgba(240,242,247,.6)", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, cursor:"pointer", fontFamily:FONT, marginBottom:6 }}>&larr; Exit</button>
+          <button onClick={onExit} style={{ ...AD.quiet, display:"flex", alignItems:"center", gap:8, color:T.label2, fontFamily:FONT, marginBottom:4 }}>&larr; Exit</button>
           <button onClick={() => { setAdminSection("products"); setShowAdd(true); }}
-            style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:7, background:"rgba(232,115,10,.14)", border:"1px solid rgba(232,115,10,.4)", color:"#FFD6AD", borderRadius:10, padding:"10px 12px", fontSize:12.5, fontWeight:700, cursor:"pointer", fontFamily:FONT, marginBottom:8 }}>
+            style={{ ...AD.primary, display:"flex", alignItems:"center", justifyContent:"center", gap:8, fontFamily:FONT, marginBottom:8 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             New product
           </button>
-          <div style={{ fontSize:9, letterSpacing:".2em", textTransform:"uppercase", color:"rgba(240,242,247,.616)", padding:"6px 9px", fontWeight:700 }}>Manage</div>
+          <div style={{ ...AD.group, fontSize:11, padding:"8px" }}>Manage</div>
           {NAV.map(navItem)}
           <div style={{ flex:1 }} />
           <div style={{ display:"flex", gap:8 }}>
-            <div style={{ flex:1, background:"rgba(255,255,255,.022)", border:"1px solid rgba(255,255,255,.08)", borderRadius:11, padding:"9px 10px" }}>
-              <div style={{ fontSize:18, fontWeight:800, color:"#FFD6AD", lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{products.length}</div>
-              <div style={{ fontSize:9.5, color:"rgba(240,242,247,.634)", marginTop:3, letterSpacing:".04em", textTransform:"uppercase", fontWeight:600 }}>Products</div>
+            <div style={{ ...sg.well, borderRadius:14, flex:1, padding:12 }}>
+              <div style={{ fontSize:20, fontWeight:800, color:T.label, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{products.length}</div>
+              <div style={{ ...AD.group, fontSize:11, letterSpacing:".04em", marginTop:4 }}>Products</div>
             </div>
-            <div style={{ flex:1, background:"rgba(255,255,255,.022)", border:"1px solid rgba(255,255,255,.08)", borderRadius:11, padding:"9px 10px" }}>
-              <div style={{ fontSize:18, fontWeight:800, color: pendingCategoryCount ? "#FBBF24" : "rgba(240,242,247,.64)", lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{pendingCategoryCount}</div>
-              <div style={{ fontSize:9.5, color:"rgba(240,242,247,.634)", marginTop:3, letterSpacing:".04em", textTransform:"uppercase", fontWeight:600 }}>To sort</div>
+            <div style={{ ...sg.well, borderRadius:14, flex:1, padding:12 }}>
+              <div style={{ fontSize:20, fontWeight:800, color: pendingCategoryCount ? T.amberText : T.label3, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{pendingCategoryCount}</div>
+              <div style={{ ...AD.group, fontSize:11, letterSpacing:".04em", marginTop:4 }}>To sort</div>
             </div>
           </div>
         </aside>
         {/* MAIN */}
         <div style={{ minWidth:0, display:"flex", flexDirection:"column", overflow:"hidden" }}>
-          <div style={{ padding:"20px 30px 16px", borderBottom:"1px solid rgba(255,255,255,.08)", background:"radial-gradient(800px 280px at 15% -60%, rgba(232,115,10,.08), transparent)" }}>
-            <div style={{ fontSize:23, fontWeight:800, letterSpacing:-.4 }}>{title}</div>
-            <div style={{ fontSize:12.5, color:"rgba(240,242,247,.646)", marginTop:3 }}>{subtitle}</div>
+          <div style={{ padding:"20px 32px 16px", borderBottom:`1px solid ${T.separator}` }}>
+            <div style={{ ...TYPE.title1 }}>{title}</div>
+            <div style={{ ...TYPE.footnote, color:T.label3, marginTop:4 }}>{subtitle}</div>
           </div>
-          <div style={{ flex:1, overflow:"auto", padding:"18px 30px 48px" }}>
+          <div style={{ flex:1, overflow:"auto", padding:"20px 32px 48px" }}>
             <div style={{ maxWidth:1160, margin:"0 auto" }}>
               {adminSection === "all-products" ? <AllProductsList products={products} ProductPhoto={ProductPhoto} canVerify={canBrandCheck} liveOnConcrete={concreteLive} />
                 : adminSection === "brand-check" && showBrandCheck ? <BrandCheckTab products={products} ProductPhoto={ProductPhoto} canVerify={canBrandCheck} liveOnConcrete={concreteLive} />
@@ -8119,17 +8112,14 @@ function AdminProductRow({ product }) {
   const meta       = `${isClothing ? "Clothing" : "Sneaker"} · ${hubLabel} · ${sizeCount} size${sizeCount === 1 ? "" : "s"}`;
 
   return (
-    <div onClick={() => { window.location.hash = "product/" + product.id; }}
-         style={{
-           display:"flex", alignItems:"center", gap:12,
-           background:"rgba(255,255,255,.03)",
-           border:"1px solid rgba(255,255,255,.07)",
-           borderRadius:14, padding:"10px 14px", marginBottom:8, cursor:"pointer",
+    <div onClick={() => { window.location.hash = "product/" + product.id; }} className="sg-press"
+         style={{ ...sg.card, borderRadius:14, boxShadow:"none",
+           display:"flex", alignItems:"center", gap:12, padding:12, marginBottom:8, cursor:"pointer",
          }}>
       <ProductPhoto productId={product.id} product={product} url={product.photoUrl} photo={product.photo} size={56} radius={10}/>
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontSize:16, fontWeight:600, color:"#fff", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{product.name}</div>
-        <div style={{ fontSize:12, color:"rgba(255,255,255,.64)", marginTop:4, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{meta}</div>
+        <div style={{ ...TYPE.body, fontWeight:600, color:T.label, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{product.name}</div>
+        <div style={{ ...AD.sub, marginTop:4, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{meta}</div>
       </div>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.616)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
         <polyline points="9 18 15 12 9 6"/>
