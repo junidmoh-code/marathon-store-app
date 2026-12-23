@@ -5,6 +5,7 @@ import React from "react";
 
 /** options: [[value, text]]; one tap picks. */
 export function Chips({ options, value, onChange, label }) {
+  // Own layout style until the kit has nx-caps (asked of S145-REDESIGN).
   return (
     <div role="radiogroup" aria-label={label} style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "10px var(--m-side)" }}>
       {options.map(([v, text]) => (

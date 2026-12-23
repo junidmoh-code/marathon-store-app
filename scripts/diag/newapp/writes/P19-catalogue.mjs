@@ -130,7 +130,7 @@ export const jobs = [
   { ...admin, name: "receive stock: 2 of the first size into Central",
     old: async (p) => { await O.open(p); await p.say("Add re-order quantities"); await mark(p, select, "select", "— location —"); await p.select("[data-qa-pick]", "central"); await p.settle();
       await p.type('input[type=number][placeholder="0"]', "2"); await p.say("Receive into "); },
-    new: async (p) => { await N.open(p); await p.say("Receive Stock"); await p.say("Receive Into"); await p.say("Central", { in: "[role=dialog]" });
+    new: async (p) => { await N.open(p); await p.tap(".nx-day[aria-expanded=false]"); await p.say("Receive Into"); await p.say("Central", { in: "[role=dialog]" });
       await p.type(".nx-fld--n input", "2"); await p.tap("[data-act=receive]"); } },
 
   /* ── prices, shoebox ── */
