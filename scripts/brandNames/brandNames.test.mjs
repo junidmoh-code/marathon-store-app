@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { proposeName } from "./plan.mjs";
 import { holdsFor } from "./holds.mjs";
-import { agrees, room } from "./localModel.mjs";
+import { agrees, room, roomSoon, readBrand, MODEL } from "./localModel.mjs";
+import { isClear } from "./clear.mjs";
 import { firstLook, verdict, catchUp } from "./new-products.mjs";
 import { renameOne, undoOne, makeUndoStore, changedFrozen } from "./rename.mjs";
 
@@ -34,6 +35,11 @@ describe("proposeName", () => {
   it.each(["Nike Air Max 97 white", "Kids Nike Air Force white", "Air Force Nike Louis Vuitton black", "On Cloudventure 2 Loewe Green", "Rendttk pants off white 9707#",
     "Michael Jordan Chicago Bulls vest", "Supreme x Nike Air Force", "Yomo stylish golf shirt", "Jean pants 5230", "", null, "Bad Bunny x Adidas Campus", "Lacoste Audysol white"])("leaves %s alone", (n) => expect(to(n)).toBe(null));
 });
+describe("isClear: the list alone may decide", () => {
+  it.each(["Golf t-shirt lacoster brown", "Cap Lacoste hh604l green", "Kelvin Klein bag black #C0610", "White Nike Air Force 1", "Paper bag LOUIS VUITTON orange large", "Pants  G STAR RAW 5238", "Empori arman tracksuits blue H-1029", "Cap hugo boss blue"])("yes: %s", (n) => { expect(proposeName(n)).not.toBe(null); expect(isClear(n)).toBe(true); });
+  it.each(["T shirt hu 4013t boss black red", "YN new era fitted cap", "Purple-bland jean", "Cap karl black", "Essentially bag brown", "Loro pain at shirt  LP 7435#", "Nile blue shirt", "Cap Hugo 6075074 boss baseball blue",
+    "Bag lv style Gucci", "Socks for Nike", "Tracksuit nike + adidas", "Shirt Supreme Louis Vuitton", "Hugo lacoste shirt", "Cap casa blanca", "Lacoste golf", "Plain shirt", "", null])("no: %s", (n) => expect(isClear(n)).toBe(false));
+});
 describe("holdsFor", () => {
   const P = { a: { name: "Guccl bag" }, b: { name: "Guccie bag" }, c: { name: "Lacoster white" }, d: { name: " lacoste  WHITE " }, e: { name: "Jean amiri N03" } };
   const rows = [["a", "Guccl bag", "Gucci bag"], ["b", "Guccie bag", "Gucci bag"], ["c", "Lacoster white", "Lacoste white"], ["e", "Jean amiri N03", "Amiri jean N03"]].map(([k, from, t]) => ({ k, from, to: t }));
@@ -55,10 +61,21 @@ describe("new products", () => {
     expect(verdict(plan, { brand: "", written: "" }).apply).toBe(false); expect(verdict(null, { brand: "Kiton", written: "kitton" })).toMatchObject({ apply: false });
     expect(agrees("Boss", "Hugo Boss")).toBe(true); expect(agrees("Dior", "Diesel")).toBe(false); expect(agrees("Hermes", "Hermès")).toBe(true);
   });
-  it("does not touch the model when memory is low or Ollama is off", async () => {
-    const ps = (names) => async () => ({ json: async () => ({ models: names.map((name) => ({ name })) }) });
-    expect((await room({ fetchFn: ps([]), free: async () => 60 })).ok).toBe(false); expect((await room({ fetchFn: ps(["qwen2.5:14b-instruct-q4_K_M"]), free: async () => 14 })).ok).toBe(false);
-    expect((await room({ fetchFn: ps([]), free: async () => 70 })).ok).toBe(true); expect((await room({ fetchFn: async () => { throw new Error("off"); }, free: async () => 90 })).ok).toBe(false);
+  const NOW = 1798050000000; const ps = (left, name = MODEL) => async () => ({ json: async () => ({ models: name ? [{ name, expires_at: new Date(NOW + left * 1e3).toISOString() }] : [] }) });
+  const ask = (left, free, name) => room({ fetchFn: ps(left, name), free: async () => free, now: () => NOW });
+  it("never loads the model under 65% free, uses a loaded one from 20%, and stops when Ollama is off", async () => {
+    expect((await ask(0, 60, null)).ok).toBe(false); expect(await ask(0, 70, null)).toMatchObject({ ok: true }); expect((await ask(0, 40, "qwen3:4b")).ok).toBe(false);
+    expect((await ask(200, 19)).ok).toBe(false); expect((await ask(200, 21)).ok).toBe(true); expect((await ask(200, null)).ok).toBe(false);
+    expect((await room({ fetchFn: async () => { throw new Error("off"); }, free: async () => 90 })).ok).toBe(false);
+  });
+  it("keeps the unload time as it was, and does not start when the model is about to unload or the time is unknown", async () => {
+    expect((await ask(200, 40)).keepS).toBe(200); expect((await ask(30, 40)).ok).toBe(false); expect((await ask(NaN, 40).catch(() => ({ ok: false }))).ok).toBe(false);
+    let body; await readBrand("x", { keepS: 200, fetchFn: async (u, o) => { body = JSON.parse(o.body); return { ok: true, json: async () => ({ message: { content: '{"brand":"","written":""}' } }) }; } }); expect(body.keep_alive).toBe("200s");
+  });
+  it("backs off while Jamie is using it", async () => {
+    expect(await ask(298, 40)).toMatchObject({ ok: false, busy: true }); let left = 299, naps = 0; const o = { fetchFn: (...a) => ps(left)(...a), free: async () => 40, now: () => NOW };
+    expect((await roomSoon({ ...o, sleep: async () => { naps++; left -= 16; } })).ok).toBe(true); expect(naps).toBe(1); left = 299; naps = 0;
+    expect((await roomSoon({ ...o, sleep: async () => { naps++; } })).busy).toBe(true); expect(naps).toBe(3);
   });
 });
 

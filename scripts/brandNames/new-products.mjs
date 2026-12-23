@@ -3,23 +3,25 @@
 // launchd com.marathon.brandnames, every 30 minutes. No staff step, no paid API, no listener, no whole-node read.
 //   1. products created in the last LOOKBACK (a product id is "p" + its creation time), found in the till-search job's
 //      local copy of the catalogue; only the few that need a look are read from the database, one by one;
-//   2. the known-brands rules (plan.mjs) propose; the local model must read the SAME brand in the name;
+//   2. the known-brands rules (plan.mjs) propose; a wording proven on 23 Dec goes ahead (clear.mjs),
+//      for any other the local model must read the SAME brand in the name;
 //   3. holds.mjs: a name another product has, a lost code, a changed kind → not applied, written to review.jsonl;
 //   4. applied through rename.mjs: old name kept in previousNames, logged, before-state on disk (undo: apply.mjs --undo).
-// Ollama off, memory low, or the local catalogue copy missing/old → nothing is applied, the product waits for a later run.
+// Ollama off, memory low or Jamie busy → the doubtful names wait for a later run. The local catalogue copy missing/old → nothing is applied.
 //   node scripts/brandNames/new-products.mjs [--dry]
 import { appendFileSync, mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { proposeName, brandsIn } from "./plan.mjs";
 import { holdsFor } from "./holds.mjs";
-import { room, readBrand, agrees } from "./localModel.mjs";
+import { isClear } from "./clear.mjs";
+import { roomSoon, readBrand, agrees } from "./localModel.mjs";
 import { openDb, makeUndoStore, renameOne, guard, loadJson, saveJson } from "./rename.mjs";
 
 const HOUR = 36e5;
 export const LOOKBACK_MS = 7 * 24 * HOUR;       // a product waits at most this long for the model
 export const SETTLE_MS = 0.5 * HOUR;        // staff may still be typing the name
-export const MAX_READ = 60, MAX_MODEL = 15, MAX_APPLY = 40, MAX_FAILS = 3;
+export const MAX_READ = 60, MAX_MODEL = 6, MAX_APPLY = 40, MAX_FAILS = 3;
 export const CATALOGUE_MAX_AGE_MS = 3 * HOUR;
 
 /** What to do with one new product, before the model is asked. Pure. → { do: "skip"|"wait"|"ask", why, plan? } */
@@ -79,11 +81,14 @@ async function main() {
     ask.push({ k, p, plan: f.plan });
   }
   const good = []; let asked = 0, failed = 0, answered = 0; const unread = [];
+  for (const x of ask) if (x.plan && isClear(x.p.name, x.plan)) { x.answered = x.clear = true; good.push({ k: x.k, from: x.p.name, to: x.plan.to }); }
+  const byList = good.length;
   for (const x of ask) {
+    if (x.clear) continue;
     if (asked >= MAX_MODEL || failed >= 3 || Date.now() - now > 6 * 60e3) break; // well inside the 10-minute limit of a run
-    const r = await room(); if (!r.ok) { log(`model not asked: ${r.why}`); break; }
+    const r = await roomSoon(); if (!r.ok) { log(`model not asked: ${r.why}`); break; }
     let a; asked++;
-    try { a = await readBrand(x.p.name); } catch (e) {
+    try { a = await readBrand(x.p.name, { keepS: r.keepS }); } catch (e) {
       failed++; unread.push(x); log(`model failed on ${x.k}: ${e.message}`); continue;
     }
     x.answered = true; answered++; const v = verdict(x.plan, a);
@@ -108,7 +113,7 @@ async function main() {
     save(); if (r.readBack === false) { review(g.k, g.from, g.to, "READ-BACK DIFFERS"); break; }
   }
   for (const [k, s] of Object.entries(state.seen)) if (now - s.at > 2 * LOOKBACK_MS) delete state.seen[k];
-  save(); log(`new in 7 days ${fresh.length}, looked at ${wanted.length}, waiting ${waiting}, asked ${asked}, renamed ${applied}`);
+  save(); log(`new in 7 days ${fresh.length}, looked at ${wanted.length}, waiting ${waiting}, decided by the list ${byList}, asked the model ${asked}, renamed ${applied}`);
 }
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop())) {
   setTimeout(() => { console.log("brandnames ran 10 minutes; stopped"); process.exit(3); }, 10 * 60e3).unref();
