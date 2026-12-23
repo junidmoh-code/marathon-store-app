@@ -22,6 +22,7 @@ For each component it says where the drawing starts, which name to use as `last`
 - Only an unexported function or constant? `{ "source": "...", "helpers": ["thatName"] }`, no component needed.
 
 - **A handler inside the drawing** (S145L-LIFT, 23 Dec): `{ "source": "...", "component": "InTransit", "hook": "makeCloseShort", "inner": { "prop": "onClick", "has": "close-short" } }`. `inner` is the handler's own name (`"ackNotice"`), or the prop it is written in plus words that stand only in that one. It becomes `makeCloseShort({ t, flash })`, which gives back the old handler itself; hand it the values the engine file lists. `component` may be there more than once. In `App.jsx` it needs its own `"file"`.
+- **Something the engine does by itself on opening** (it starts sending unsent products, for one): add `"given": ["startProductOutbox"]`. The new app may then pass its own as a second argument: `useAdminEngine({ products, orders, onExit }, { startProductOutbox: () => {} })`. Today's screen passes nothing and keeps the real one. It replaces the name only where this piece itself uses it, not inside another function the piece calls.
 - **The effect right after `last`** has no name: add `"effects": 1` (or 2) to the entry and it moves too. Then take your own copy of it out.
 
 Do not copy such a handler or effect by hand. A sum inside the drawing cannot be lifted this way.
