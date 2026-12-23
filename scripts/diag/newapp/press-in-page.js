@@ -131,6 +131,21 @@ export function inPage() {
   };
   K.answer = () => (K.tap.up && K.tap.seen > 0 ? Math.max(0, Math.round(K.tap.seen - K.tap.up)) : null);
 
+  // ── something that appears must be in its final place, and take a tap there, on its very first frame ──
+  K.lands = (sel) => {
+    const L = (K.land = { sel, first: null, hit: null });
+    const look = () => { if (L.first) return; const el = [...document.querySelectorAll(sel)].find(shown); if (!el) return; const r = el.getBoundingClientRect(); L.first = [r.x, r.y, r.width, r.height]; const x = r.x + r.width / 2, y = r.y + r.height / 2, h = document.elementFromPoint(x, y); L.hit = owns(el, h) ? null : h ? K.name(h) : `nothing: its middle is at ${round(y)}, off the glass`; mo.disconnect(); };
+    const mo = new MutationObserver(look); mo.observe(document, { subtree: true, childList: true, attributes: true });
+    if ([...document.querySelectorAll(sel)].some(shown)) L.early = true;
+  };
+  K.landed = () => {
+    const L = K.land, el = [...document.querySelectorAll(L.sel)].find(shown); if (L.early) return [{ el: L.sel, what: "was there before the step, so this proves nothing" }]; if (!el || !L.first) return [{ el: L.sel, what: "never appeared" }];
+    const r = el.getBoundingClientRect(), d = [r.x, r.y, r.width, r.height].map((v, i) => round(L.first[i] - v)), out = [];
+    if (d.some((v) => Math.abs(v) > 0.5)) out.push({ el: K.name(el), what: `on its first frame it is ${d[0]} across, ${d[1]} down from its final place, size ${round(L.first[2])}x${round(L.first[3])} (final ${round(r.width)}x${round(r.height)})` });
+    if (L.hit) out.push({ el: K.name(el), what: `on its first frame a tap on it reaches ${L.hit}` });
+    return out;
+  };
+
   // ── the phone's keyboard: the glass gets shorter, the page does not ──
   K.keyboard = (up) => { const v = window.visualViewport; if (up) Object.defineProperty(v, "height", { configurable: true, get: () => innerHeight - up }); else delete v.height; v.dispatchEvent(new Event("resize")); };
   K.typing = (up) => {

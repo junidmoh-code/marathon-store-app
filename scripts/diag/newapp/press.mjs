@@ -19,6 +19,7 @@
 //   answer    a tap shows something within 100 ms. The best of three tries, from the page getting the tap to the new
 //             picture being ready to draw, plus one 60 Hz frame (this machine's own slow drawing without a screen is left out). One of each kind of control per run.
 //   trapped   nothing that floats sits inside something with transform, filter, backdrop-filter or will-change.
+//   lands     what a step makes appear (its `lands`) is in its final place, and takes a tap there, on its first frame.
 //   keyboard  with the phone's keyboard up the field you type in stays in sight and the bars step aside.
 //
 // ADD YOUR SCREENS: make scripts/diag/newapp/press/<your package>.mjs. It is picked up by itself; touch nothing else.
@@ -36,6 +37,7 @@
 //   p.tap(selector, n)   real tap on the n-th one in sight     p.say(selector, words)   the same, by the words on it
 //   p.type(selector, text)   tap a field and type              p.wait(ms), p.fake(path, value)   change the made-up data
 //   A step starts on the screen as `go` left it (freshly opened), and `may` names what is meant to move in it.
+//   lands: "[data-testid=cart-bar]" in a step also checks that this thing does not slide in under a waiting finger.
 import fs from "node:fs"; import path from "node:path"; import { pathToFileURL } from "node:url";
 import { launch, open, serve, SIZES } from "../signal-studio/drive.mjs";
 import { inPage } from "./press-in-page.js";
@@ -151,7 +153,7 @@ async function check(s, fresh, seenShapes, tell) {
       if (search) await during("typing in search", async () => { await p.type("input[type=search]", "ni"); }, rows);
       const scrolls = await K(() => [...document.querySelectorAll(".nx-scroll")].some((e) => window.__k.shown(e) && e.scrollHeight > e.clientHeight + 200));
       if (scrolls) { await again(); const t = await K(() => window.__k.now()); await K(async () => { const b = [...document.querySelectorAll(".nx-scroll")].find((e) => window.__k.shown(e)); for (const way of [1, -1]) for (let i = 0; i < 14; i++) { b.scrollTop += way * 170; await new Promise(requestAnimationFrame); } }); await wait(200); n++; all("shift", await K((t) => window.__k.shifts(t), t), "scrolling down and up: "); }
-      for (const st of s.steps || []) { await again(); if (st.from) await st.from(p); await during(st.name, () => st.do(p), st.may); }
+      for (const st of s.steps || []) { await again(); if (st.from) await st.from(p); if (st.lands) await K((sel) => window.__k.lands(sel), st.lands); await during(st.name, () => st.do(p), st.may); if (st.lands) all("lands", await K(() => window.__k.landed()), `${st.name}: `); }
       did.shift = n;
     }
 
@@ -176,20 +178,20 @@ async function check(s, fresh, seenShapes, tell) {
 }
 
 // ── the self-check: a small page where every rule is broken once, and the same page where none is ──
-const BAD = `<style>#b1:active{transform:scale(.94)} #b2:active{padding:0 40px} #b3[aria-pressed=true]{width:140px}</style>`;
+const BAD = `<style>#b1:active{transform:scale(.94)} #b2:active{padding:0 40px} #b3[aria-pressed=true]{width:140px} #bar{animation:up .3s} @keyframes up{from{transform:translateY(90px)}}</style>`;
 const demo = (bad) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;font:16px sans-serif}button{height:48px;min-width:90px;border:0;overflow:hidden;white-space:nowrap}button:active{opacity:.6}.r{display:flex;gap:8px;padding:8px}.nx-foot{position:absolute;left:0;right:0;top:400px;height:60px}</style>${bad ? BAD : ""}
 <div class="r"><button id="b1" class="d-scale" onclick="note()">Scales</button><button class="d-next" onclick="note()">Next to it</button></div><div class="r"><button id="b2" class="d-pads" onclick="note()">Pads</button><button class="d-pushed" onclick="note()">Pushed</button></div>
 <div class="r"><button id="b3" class="d-sel" aria-pressed="false" onclick="this.setAttribute('aria-pressed',this.getAttribute('aria-pressed')!=='true')">Select</button><button class="d-sel" aria-pressed="false" onclick="this.setAttribute('aria-pressed',this.getAttribute('aria-pressed')!=='true')">Other</button></div>
 <div class="r"><button class="d-small" onclick="note()" style="${bad ? "height:30px;min-width:30px;width:30px" : ""}">x</button><button class="d-cut" onclick="note()" style="${bad ? "width:90px" : ""}">Words that are long</button><button class="d-slow" onclick="${bad ? "setTimeout(note,220)" : "note()"}">Slow</button></div>
 <div style="${bad ? "transform:translateY(0)" : ""}"><div style="position:fixed;right:4px;top:300px" class="d-fixed">floats</div></div><div class="nx-scroll" style="overflow-x:hidden"><div class="d-wide" style="height:10px;width:${bad ? 700 : 100}px"></div></div>
-<div id="late"></div><div class="d-late" style="height:60px">Under the late notice</div><input type="text" class="d-field" style="position:absolute;top:${bad ? "80%" : "40%"};left:8px;height:44px;width:200px"><div class="nx-foot" id="foot" style="visibility:hidden">bar</div><p id="n" style="position:absolute;top:340px">0</p>
+<div class="r"><button class="d-add" onclick="bar.style.display='block'">Add</button></div><button id="bar" class="d-bar" onclick="note()" style="display:none;position:fixed;left:150px;bottom:20px;width:200px">Cart</button><div id="late"></div><div class="d-late" style="height:60px">Under the late notice</div><input type="text" class="d-field" style="position:absolute;top:${bad ? "80%" : "40%"};left:8px;height:44px;width:200px"><div class="nx-foot" id="foot" style="visibility:hidden">bar</div><p id="n" style="position:absolute;top:340px">0</p>
 <script>const note=()=>{n.textContent=+n.textContent+1};${bad ? "foot.style.visibility='';setTimeout(()=>{late.style.height='40px'},500);" : "visualViewport.addEventListener('resize',()=>{});"}</script>`;
-const MUST = [["press", "d-scale", "scale"], ["press", "d-pads", "size"], ["press", "d-pads", "d-pushed"], ["select", "d-sel", "size"], ["shift", "d-late", "jump"], ["wide", "nx-scroll", "700"], ["cut", "d-cut", ""], ["target", "d-small", ""], ["answer", "d-slow", ""], ["trapped", "d-fixed", "transform"], ["keyboard", "d-field", "glass"], ["keyboard", "nx-foot", "stays"]];
+const MUST = [["press", "d-scale", "scale"], ["press", "d-pads", "size"], ["press", "d-pads", "d-pushed"], ["select", "d-sel", "size"], ["shift", "d-late", "jump"], ["wide", "nx-scroll", "700"], ["cut", "d-cut", ""], ["target", "d-small", ""], ["answer", "d-slow", ""], ["trapped", "d-fixed", "transform"], ["lands", "d-bar", "90"], ["keyboard", "d-field", "glass"], ["keyboard", "nx-foot", "stays"]];
 async function selfCheck(B) {
   const problems = []; const saved = only;
   for (const bad of [true, false]) {
     const got = []; const fresh = async () => { const ctx = await B.createBrowserContext(), p = await ctx.newPage(); await p.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone }); await p.setContent(demo(bad)); await equip(p); p.errors = []; p.landed = 0; p.done = () => ctx.close(); await wait(700); return p; };
-    await check({ name: "self", as: null }, fresh, new Set(), (f) => got.push(f));
+    await check({ name: "self", as: null, steps: [{ name: "add", do: (p) => p.tap(".d-add"), lands: ".d-bar", may: ".d-late" }] }, fresh, new Set(), (f) => got.push(f));
     if (!bad) for (const f of got) problems.push(`the good page was called wrong: ${f.check} ${f.el} ${f.what}`);
     else for (const [c, el, w] of MUST) { if (saved && !saved.includes(c)) continue; if (!phone && /target|keyboard/.test(c)) continue; if (!got.some((f) => f.check === c && (f.el.includes(el) || f.what.includes(el)) && (w === "scale" ? /size|moves/.test(f.what) : (f.el + f.what).includes(w)))) problems.push(`did not catch: ${c} on ${el}`); }
   }

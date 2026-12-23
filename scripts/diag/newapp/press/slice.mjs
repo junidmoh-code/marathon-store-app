@@ -12,10 +12,10 @@ export const screens = [
   { name: "shop-order", as: "assistant", may: LIST, steps: [
     { name: "size sheet opens", do: product },
     { name: "menu opens", do: (p) => p.tap("[aria-haspopup=menu]") },
-    { name: "cart bar appears", do: cart },
+    { name: "cart bar appears", do: cart, lands: "[data-testid=cart-bar]" },
     { name: "brand and price search opens", do: (p) => p.tap("[data-testid=filter-button]"), may: LIST },
   ] },
-  { name: "size-sheet", as: "assistant", go: product, steps: [
+  { name: "size-sheet", as: "assistant", go: product, allow: [{ check: "cut", el: "nx-alt", why: "one-line names under Available now instead are the design lead's choice" }], steps: [
     { name: "a size that is out is tapped", do: (p) => p.tap(".nx-sz[data-out]") },
     { name: "one more pair", do: (p) => p.tap(".nx-stepb", 1) },
   ] },
