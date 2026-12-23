@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Carries out blocked customers' orders (blocked-orders.mjs). KeepAlive + ThrottleInterval, not StartInterval,
+  as com.marathon.shopifyreconcile: one pass, then launchd respawns it no sooner than 60 seconds later.
+
+  INSTALL:
+    cp scripts/shopify/com.marathon.blockedorders.plist ~/Library/LaunchAgents/
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.marathon.blockedorders.plist
+  OFF: launchctl bootout gui/$(id -u)/com.marathon.blockedorders
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.marathon.blockedorders</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/Users/marathonclub/marathon-store-app/scripts/shopify/blocked-orders.mjs</string>
+    <string>--commit</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/marathonclub/marathon-store-app</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/Users/marathonclub/marathon-store-app/logs/launchd-blockedorders.out.log</string>
+  <key>StandardErrorPath</key><string>/Users/marathonclub/marathon-store-app/logs/launchd-blockedorders.err.log</string>
+</dict>
+</plist>

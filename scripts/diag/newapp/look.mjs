@@ -17,6 +17,10 @@ const steps = {
   settings: { as: "assistant", run: async (p, pic) => { await tap(p, "[aria-haspopup=menu]"); await pic("shop-menu"); await say(p, ".nx-mi", "Shop Settings"); await pic("shop-settings"); await tap(p, "[data-to='shop.pick']"); await pic("shop-pick"); } },
   hub: { as: "warehouse", store: { warehouseHub: "hub1" }, role: "warehouse", run: async (p, pic) => {
     await pic("queue"); await tap(p, ".nx-order .nx-item__tap", 2); await pic("order"); await tap(p, ".nx-back"); await tap(p, "[data-act=sub]"); await pic("substitute"); await tap(p, ".nx-x"); await tap(p, ".nx-seg__b", 1); await pic("queue-ready"); await tap(p, ".nx-back"); await pic("hub"); } },
+  signin: { as: "none", run: async (p, pic) => { await pic("signin"); await p.evaluate(() => { window.location.hash = "#admin"; }); await wait(600); await pic("signin-owner"); } },
+  find: { as: "super", run: async (p, pic) => {
+    for (const [tab, text] of [["orders", "00"], ["stock", "tra"], ["products", "velo"]]) { await tap(p, `.nx-tab[data-tab=${tab}]`); await p.evaluate(() => { const i = [...document.querySelectorAll(".nx-tabpane[data-on] .nx-search input")].at(-1); i?.focus(); }); await p.keyboard.type(text); await wait(500); await pic(`find-${tab}`); }
+    await tap(p, ".nx-tabpane[data-on] .nx-item .nx-item__tap"); await pic("find-product"); } },
   owner: { as: "super", run: async (p, pic) => { for (const a of ["orders", "stock", "products", "you", "shop"]) { await tap(p, `.nx-tab[data-tab=${a}]`); await wait(400); await pic(`home-${a}`); } await tap(p, ".nx-tab[data-tab=stock]"); await tap(p, "[data-to='stock.locator']"); await pic("not-built"); } },
 };
 for (const [name, s] of Object.entries(steps)) {

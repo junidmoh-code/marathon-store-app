@@ -2,8 +2,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 import { StudioPhoto } from "../../components/assistant/StudioPhoto.jsx";
-import { mirrorStatus, useMirrorState } from "../../offline/MirrorDot.jsx";
-import { useRoot } from "../engine";
+import { mirrorStatus } from "../../offline/MirrorDot.jsx";
+import { useCopy, useRoot } from "../engine";
 import { Cover, Icon } from "../kit";
 import { useNav } from "../nav";
 
@@ -35,7 +35,7 @@ export const personName = (app) => app?.permRecord?.displayName || app?.permReco
 
 /** Top right of every first screen: who is signed in, with a dot when this device's copy is behind. */
 export function Avatar() {
-  const nav = useNav(), app = useRoot(), copy = useMirrorState();
+  const nav = useNav(), app = useRoot(), copy = useCopy();
   const st = copy ? mirrorStatus(copy) : "ok";
   return (
     <button type="button" className="nx-ib" aria-label="Your account and this device" onClick={() => nav.setTab("you", {})}>
@@ -59,15 +59,16 @@ export function Photos({ photos, onClose }) {
 }
 
 /** Draw a long list a screenful at a time: the first rows at once, more just before they are needed. */
-export function useGrow(length, reset, step = 40) {
+/** atLeast: a row that must be drawn (the order an alert is about). */
+export function useGrow(length, reset, step = 40, atLeast = 0) {
   const [n, setN] = useState(step); const end = useRef(null);
   useLayoutEffect(() => { setN(step); }, [reset, step]);
   useEffect(() => {
     const el = end.current; if (!el || n >= length) return undefined;
-    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setN((x) => x + step); }, { rootMargin: "1400px 0px" });
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setN((x) => x + step); }, { root: el.closest(".nx-scroll"), rootMargin: "1400px 0px" });
     io.observe(el); return () => io.disconnect();
   }, [n, length, step]);
-  return [Math.min(n, length), <div key="end" ref={end} style={{ height: 1 }} aria-hidden="true" />];
+  return [Math.min(Math.max(n, atLeast), length), <div key="end" ref={end} style={{ height: 1 }} aria-hidden="true" />];
 }
 
 /** Rows that stay glide to their new place when one above them leaves. */

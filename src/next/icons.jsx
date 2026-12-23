@@ -66,6 +66,8 @@ const L = {
   grid: <><rect x="4" y="4" width="6.700" height="6.700" rx="1.600" /><rect x="13.300" y="4" width="6.700" height="6.700" rx="1.600" /><rect x="4" y="13.300" width="6.700" height="6.700" rx="1.600" /><rect x="13.300" y="13.300" width="6.700" height="6.700" rx="1.600" /></>,
   tools: <path d="M14.800 6.200a4.300 4.300 0 0 1 5.400-1.200l-3 3 1.200 2.200 2.300.700a4.300 4.300 0 0 1-6 3.300L8.500 20.500a2.300 2.300 0 0 1-3.300-3.300L11.400 11a4.300 4.300 0 0 1 3.400-4.800z" />,
 };
+/** For packages: new names only. Returns the ones already taken. */
+export const addIcons = (more) => Object.keys(more).filter((n) => { if (L[n]) return true; L[n] = more[n]; return false; });
 const FILLED = new Set(["bag", "tray", "stack", "tag", "person"]);
 const F = {
   bag: <><path d="M6.100 8.200h11.800a1.400 1.400 0 0 1 1.400 1.300l.7 9.200a2.100 2.100 0 0 1-2.100 2.300H6.100A2.100 2.100 0 0 1 4 18.700l.7-9.200a1.400 1.400 0 0 1 1.400-1.300z" fill="currentColor" /><path d="M8.600 8V6.700a3.400 3.400 0 0 1 6.800 0V8" /></>,
