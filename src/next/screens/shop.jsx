@@ -117,7 +117,7 @@ function Placed({ S }) {
       <Note icon="check" tone="nx-green" onClose={() => S.setLastOrders([])}>
         <div className="nx-t-h">{refill ? `Refill request placed, ${plural(o.length, "line")}` : `${plural(o.length, "order")} placed for ${o[0].customerName}`}</div>
         {o.map((x) => <div key={x.id} className="nx-l2 nx-t-fn" style={{ paddingTop: 2 }}><b style={{ color: "var(--m-l1)" }}>{x.id}</b>  {x.productName}{x.size ? `, size ${formatSize(x.size, x)}` : ""}{x.qty > 1 ? ` × ${x.qty}` : ""}</div>)}
-        {S.isDesktop && !refill && mayWrite("slipAgain") && <button type="button" className="nx-amber" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => printOrderSlips(o).catch((e) => console.warn("reprint slip failed:", e))}>Print the Slip Again</button>}
+        {S.isDesktop && !refill && mayWrite("slipAgain") && <button type="button" className="nx-amber" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => { if (mayWrite("slipAgain")) printOrderSlips(o).catch((e) => console.warn("reprint slip failed:", e)); }}>Print the Slip Again</button>}
       </Note>
     </div>
   );
@@ -321,11 +321,11 @@ function ShopAlerts({ S }) {
       <Alert open={!!S.destConfirm} title={`This order ships to ${name(from)}`} message="If the customer is at a different branch, tap Wrong Store and switch stores first."
         buttons={[{ text: "Wrong Store", onClick: () => { S.setDestConfirm(null); S.setCheckoutOpen(false); } }, { text: `Send to ${name(from)}`, bold: true, onClick: S.runDestConfirm }]} />
       <Alert open={!!d} title={d && (d.lastPair ? "Display is the last pair. Tell the customer." : `Display is the last size ${formatSize(d.size)} available`)}
-        message={d && (d.lastPair ? `${what}size ${formatSize(d.size)}.${d.outSize && d.stores?.length ? ` On display at ${d.stores.join(" and ")}.` : ""} ${d.outSize && d.openRequest ? "A display partner request for this shoe is already open." : "It goes to the warehouse as a display partner request."}` : `${what}on display ${d.days} days.`) + (sellOff ? " Not tested yet here: order this one in the current app." : "")}
+        message={d && (d.lastPair ? `${what}size ${formatSize(d.size)}.${d.outSize && d.stores?.length ? ` On display at ${d.stores.join(" and ")}.` : ""} ${d.outSize && d.openRequest ? "A display partner request for this shoe is already open." : sellOff ? "" : "It goes to the warehouse as a display partner request."}` : `${what}on display ${d.days} days.`) + (sellOff ? " Not tested yet here: order this one in the current app." : "")}
         buttons={d ? [
           { text: d.outSize && d.openRequest ? "OK" : "Close", onClick: close },
           d.outSize && d.showAlternatives && { text: "Show Alternatives", onClick: () => { close(); d.showAlternatives(); } },
-          !sellOff && !(d.outSize && d.openRequest) && { text: d.outSize ? "Request Display" : d.lastPair ? "Request Display Partner" : "Order Display Pair", bold: true, onClick: S.orderDisplayPair },
+          !sellOff && !(d.outSize && d.openRequest) && { text: d.outSize ? "Request Display" : d.lastPair ? "Request Display Partner" : "Order Display Pair", bold: true, onClick: () => { if (!sellOff) S.orderDisplayPair(); } },
         ].filter(Boolean) : []} />
     </>
   );
