@@ -48,8 +48,25 @@ const T = {
   send: async (p, to) => { await p.tap("[data-act=destination]"); await p.tap(`[data-dest="${to}"]`); await p.tap("[data-act=confirm]"); },
 };
 // The new app: Stock tab, Set Quantity.
+// Today's print sheet (BarcodePrint, the same in both apps): optionally another count for its one size, then "Print selected".
+const printSelected = async (p, count) => {
+  await p.sees("Print selected");
+  if (count != null) {
+    await p.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Print selected"); let s = b; while (s && !s.querySelector("input[type=number]")) s = s.parentElement; s?.querySelector("input[type=number]")?.setAttribute("data-qa-count", ""); });
+    await p.tap("input[data-qa-count]"); await p.evaluate(() => document.querySelector("input[data-qa-count]").select()); await p.keyboard.type(String(count), { delay: 15 }); await p.settle();
+  }
+  await p.say("Print selected"); await p.settle(1500);
+};
+// tabState:stock "setqty" (and, once stock.setqty answers to "adjust", "adjust") boots the new app straight onto Set Quantity,
+// as it boots today's Stock onto that tab. Tapping the Stock tab there pops to Stock home and opens Set Quantity a second
+// time (its reads twice), so only go there when it is not already on screen (P07's onRestock, a0ad22b1).
+const onSetQty = (p) => p.evaluate(() => {
+  const seen = (sel) => [...document.querySelectorAll(sel)].some((e) => e.getClientRects().length && !e.closest("[inert]"));
+  const titled = [...document.querySelectorAll("h1, .nx-nav__title")].some((e) => e.getClientRects().length && !e.closest("[inert]") && e.textContent.trim() === "Set Quantity");
+  return titled && (seen("input[type=search][placeholder=\"Search product or barcode\"]") || seen("[data-act=adjust]") || seen("[data-act=commit]")) && !seen("[data-to='stock.setqty']");
+});
 const go = async (p, mode) => {
-  await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.setqty']");
+  if (!(await onSetQty(p))) { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.setqty']"); }
   if (mode === "adjust") await p.say("Adjust", { in: ".nx-seg" });
 };
 const N = {
@@ -95,10 +112,16 @@ export const jobs = [
   { ...setqty, as: "super", name: "set qty: received at Hub 1, then the barcode print sheet (reserves the codes) (print sheet: today's BarcodePrint, bridge until P18)",
     old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.commit(p, "Received — 1 size"); await p.say("🏷️ Print barcodes"); await p.sees("Print selected"); },
     new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 9); await N.commit(p); await p.tap("[data-act=print]"); await p.sees("Print selected"); } },
-  // The sheet is today's; what the NEW screen hands it (product, sizes, counts) is P08's. These two must be CAUGHT before print-barcodes goes into PASSED.
-  { ...setqty, as: "super", name: "self-check: the print sheet gets another count (8 against 9 on the size before print)", expect: "different",
-    old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.commit(p, "Received — 1 size"); await p.say("🏷️ Print barcodes"); await p.sees("Print selected"); },
-    new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 8); await N.commit(p); await p.tap("[data-act=print]"); await p.sees("Print selected"); } },
+  // The sheet is today's; what the NEW screen hands it (product, sizes, counts) is P08's, and reaches the printing log on
+  // "Print selected" (printing is a write). Same receipt on both sides; the print job below compares the log, and the
+  // hand-off self-check plants another count in the sheet on the new side only. Both self-checks must be CAUGHT before
+  // print-barcodes goes into PASSED.
+  { ...setqty, as: "super", name: "set qty: received at Hub 1, then Print selected (print sheet: today's BarcodePrint, bridge until P18)",
+    old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.commit(p, "Received — 1 size"); await p.say("🏷️ Print barcodes"); await printSelected(p); },
+    new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 9); await N.commit(p); await p.tap("[data-act=print]"); await printSelected(p); } },
+  { ...setqty, as: "super", name: "self-check: the same receipt, another count reaches the printing log on the new side only", expect: "different",
+    old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.commit(p, "Received — 1 size"); await p.say("🏷️ Print barcodes"); await printSelected(p); },
+    new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 9); await N.commit(p); await p.tap("[data-act=print]"); await printSelected(p, 8); } },
   { ...setqty, as: "super", name: "self-check: the same receipt, but the print sheet is opened only in the new app (its own writes alone)", expect: "different",
     old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.commit(p, "Received — 1 size"); await p.sees("1 size updated"); },
     new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 9); await N.commit(p); await p.tap("[data-act=print]"); await p.sees("Print selected"); } },
