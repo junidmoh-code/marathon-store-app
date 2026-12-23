@@ -296,7 +296,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
             <div style={{ marginTop: 15, position: "relative" }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", opacity: .4 }}><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
               <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products…"
-                style={{ width: "100%", background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: 14, color: T.label, fontSize: 14, padding: "12px 14px 12px 38px", outline: "none", fontFamily: FONT }} />
+                style={{ width: "100%", background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: 14, boxSizing: "border-box", color: T.label, fontSize: 14, padding: "12px 14px 12px 38px", outline: "none", fontFamily: FONT }} />
             </div>
           </div>
           <div className="bcs-scroll" style={{ flex: 1, overflow: "auto", padding: "16px 26px 40px" }}>
