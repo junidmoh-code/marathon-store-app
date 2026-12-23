@@ -27,7 +27,7 @@ import { writeSwitch } from "../writes";
 const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
 import { ProductPic } from "./shared";
-import { SeatLine, SeatSheet, plural } from "./P17-policy-parts.jsx";
+import { SeatLine, SeatSheet, Tags, plural } from "./P17-policy-parts.jsx";
 import { MergeRow } from "./P17-gap-merge.jsx";
 
 // The old card's note (EnginePolicyCard flash) stays 9 seconds; so does this one.
@@ -49,7 +49,7 @@ export function ProductStock({ productId }) {
           <ProductPic product={product} size={76} />
           <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
             <h1 className="nx-t-t3 nx-clip2" style={{ margin: 0 }}>{product.name}</h1>
-            {off && <span className="nx-t-fn nx-l2">{deactivationLine(product) || "Deactivated"}</span>}
+            {off && <><Tags items={[{ text: "DEACTIVATED" }]} /><span className="nx-t-fn nx-l2">{deactivationLine(product)}</span></>}
             {(product.sizes || []).length > 0 && <span className="nx-t-fn nx-l2">{plural((product.sizes || []).length, "size")}</span>}
           </div>
         </div>
