@@ -43,6 +43,7 @@ describe("products.bf", () => {
     host.value = fake();
     const r = draw(<BlackFriday />);
     expect(byId(r, "totals").children.join("")).toContain("To review 2");
+    expect(r.root.findAll((n) => n.type === "input" && n.props.type === "file")).toHaveLength(0);   // Replace photo is off: no picker drawn
     const t = text(r);
     for (const w of ["New", "To review", "Approved", "Posted", "Not tested yet", "Approve all 30+ (2)", "Rejected (1)", "Show under 13"]) expect(t).toContain(w);
   });
@@ -56,7 +57,7 @@ describe("products.bf", () => {
   it("the tabs work; Select is off until bf.select is tested (it saves the selection)", () => {
     const E = host.value = fake();
     const r = draw(<BlackFriday />);
-    const sel = byId(r, "select-toggle"); expect(sel.props.disabled).toBe(true); act(() => { sel.props.onClick(); });
+    const sel = byId(r, "select-toggle"); expect(sel.props.disabled).toBe(true); expect(byId(r, "select-not-tested").children).toEqual(["Not tested yet"]); act(() => { sel.props.onClick(); });
     expect(E.setSelectMode).not.toHaveBeenCalled(); expect(E.clearSel).not.toHaveBeenCalled();
     const seg = r.root.find((n) => n.props.label === "Black Friday lists" && typeof n.props.onChange === "function");
     act(() => { seg.props.onChange("posted"); });

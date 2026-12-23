@@ -15,7 +15,11 @@ export const mayWrite = writeSwitch(PASSED);
 // posting schedule (WhatsApp posts), a sale price (it queues the WhatsApp post), Replace photo (the phone's picker).
 export const KEEP_OFF = new Set(["generate", "findOnline", "repost", "postNow", "schedule", "sale", "replace"]);
 /** May this write job's button be pressed? */
-export const tested = (job) => !KEEP_OFF.has(job) && mayWrite(job);
+// THE SELECTION (bf.select) follows the opening (bf.open): the old card saves the owner's ticks whenever they change,
+// also on a tab change and on "Show under 13" (they clear them), so selection writes are allowed exactly when the
+// screen may open at all — one key, as today. (S145B review, 24 Dec.)
+const keyOf = (job) => (job === "bf.select" ? "bf.open" : job);
+export const tested = (job) => !KEEP_OFF.has(job) && mayWrite(keyOf(job));
 /** The handler, only when its job may write: `if (!tested(job)) return;` first, always. */
 export const guard = (job, fn) => (...a) => { if (!tested(job)) return undefined; return fn(...a); };
 export const NOT_TESTED = "Not tested yet";

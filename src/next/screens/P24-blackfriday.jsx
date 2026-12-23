@@ -52,6 +52,7 @@ export function BlackFriday() {
           {styles && <IconButton icon="sparkle" label="House Styles" onClick={styles} data-testid="house-styles-link" />}
           <IconButton icon="returns" label="Refresh" disabled={E.busy} onClick={E.refreshAll} data-testid="refresh" />
           <button type="button" className="nx-ib" style={{ width: "auto", padding: "0 8px" }} aria-pressed={E.selectMode} data-testid="select-toggle" disabled={!tested("bf.select")} onClick={guard("bf.select", () => { E.setSelectMode(!E.selectMode); E.clearSel(); })}>{E.selectMode ? "Done" : "Select"}</button>
+          {!tested("bf.select") && <span className="nx-t-fn nx-l3" data-testid="select-not-tested">{NOT_TESTED}</span>}
         </>}
         under={<>
           {E.pull > 0 && <div className="nx-t-fn nx-l2" data-testid="pull" role="status" style={{ textAlign: "center" }}>{E.pull >= 1 ? "Release to refresh" : "Pull to refresh"}</div>}
@@ -66,7 +67,7 @@ export function BlackFriday() {
         {!E.tabDone && <div ref={E.moreRef} data-testid="more" className="nx-t-fn nx-l2" style={{ textAlign: "center", padding: "14px 0" }}>Loading more… ({rowsOf(d, tab).length} of {E.cn ? E.cn[tab] : "…"})</div>}
         {d.rejected.length > 0 && <Rejected E={E} />}
       </Page>
-      <input ref={E.fileRef} data-testid="replace-input" type="file" accept="image/*" hidden onChange={guard("replace", (e) => E.uploadPicked(e.target.files && e.target.files[0]))} />
+      {tested("replace") && <input ref={E.fileRef} data-testid="replace-input" type="file" accept="image/*" hidden onChange={guard("replace", (e) => E.uploadPicked(e.target.files && e.target.files[0]))} />}
       <Quick E={E} />
       {E.viewer && E.viewerRow && <Viewer key={E.viewer.pid} E={E} />}
       <FindOnline E={E} />
@@ -142,7 +143,7 @@ export function BfRow({ r, gen: working, picked }) {
   const n = (r.gallery || []).length;
   return (
     <div role="listitem" className="nx-item nx-order" data-testid={`row-${r.pid}`} data-settled={done ? "1" : undefined} data-focus={sm && picked ? "" : undefined} style={{ "--nx-ph": "72px" }} {...(still ? {} : press)}>
-      {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={r.name} data-testid={`sel-${r.pid}`} disabled={!tested("bf.select")} onClick={guard("bf.select", () => { if (!wasLong()) E.on.toggle(r); })} />}
+      {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={tested("bf.select") ? r.name : `${r.name}, ${NOT_TESTED}`} data-testid={`sel-${r.pid}`} disabled={!tested("bf.select")} onClick={guard("bf.select", () => { if (!wasLong()) E.on.toggle(r); })} />}
       <button type="button" className="nx-ph" style={{ width: 72, height: 96, padding: 0 }} data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} disabled={!!still || sm} onClick={() => E.on.gallery(r)}>
         {r.shown && <img src={E.on.thumb ? E.on.thumb(r.shown) : r.shown} alt="" loading="lazy" decoding="async" draggable={false} onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }} />}
       </button>
