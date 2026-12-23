@@ -49,7 +49,8 @@ export function ShipmentScreen() {
   const viewer = useMemo(() => ({ email: app?.authUser?.email, uid: app?.authUser?.uid }), [app?.authUser?.email, app?.authUser?.uid]);
   // App.jsx gives the old screen the widened stockRole: the release writes are transfer_in movements.
   const E = useShipmentReleaseEngine({ viewer, actorRole: app?.stockRole });
-  useEffect(() => { if (E.toast) showToast({ text: E.toast.text, bad: E.toast.kind === "err", icon: E.toast.kind === "err" ? "warning" : "check" }, E.toast.kind === "err" ? 8000 : 6000); }, [E.toast]);
+  // The old Toast, shown for exactly as long as the copied flash() keeps it (5, 7, 8 or 9 seconds).
+  useEffect(() => { showToast(E.toast ? { text: E.toast.text, bad: E.toast.kind === "err", icon: E.toast.kind === "err" ? "warning" : "check" } : null, 0); }, [E.toast]);
 
   const page = (body) => <Page title="Shipment Release" trail={<IconButton icon="restock" label="Refresh" onClick={E.reload} disabled={E.loading} />}>{body}</Page>;
   if (E.loading && !E.held && !E.loadError) return page(<SkeletonRows n={3} photo={0} />);
