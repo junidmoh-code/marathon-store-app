@@ -37,8 +37,10 @@
 //   - Times (ISO, milliseconds, base 36): the two runs tap at slightly different moments. A time from the start of the
 //     run on becomes <now>, <now+5m>, <now+10m>... in steps of 5 minutes, so "in two hours" and "now" still differ.
 //     An earlier time (in the made-up data) loses only its seconds, which move with the page's loading time.
-//   - Random keys (UUIDs and the like): become <id1>, <id2>... in the order they first appear, so the same key used
+//   - Random keys (UUIDs, and the 8 letters of this device's random code after a time): become <id1>, <id2>... in the order they first appear, so the same key used
 //     twice must still be used twice. Keys from push() are a plain counter in the fakes and are compared as they are.
+//     Any other random text is compared as it is: both runs draw the same random numbers. If a job ever shows a
+//     difference only in such a text, the two apps drew a different amount of numbers: look before forgiving it.
 //   - The order of fields inside one value, which has no meaning in the database. The order of writes is kept.
 //   - "How long it took" numbers (fields ending in Ms, duration, elapsed, latency): <dur>.
 //   - The web address of the page, and the names of built files.
@@ -61,6 +63,7 @@ export function normaliser() {
     .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (isTime(+m) ? when(+m) : m))
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, id)
     .replace(/(?<![0-9a-z])m[0-9a-z]{7}(?![0-9a-z])/g, (m) => { const t = parseInt(m, 36); return t >= T0 && t < T0 + STEP * 12 ? when(t) : m; })
+    .replace(/(<now(?:\+\d+m)?>_)([0-9a-f]{8})(?![0-9a-z])/g, (_, t, d) => t + id(d))
     .replace(/http:\/\/127\.0\.0\.1:\d+/g, "<host>").replace(/\/assets\/[\w.-]+/g, "/assets/<file>").replace(/blob:[^\s"')]+/g, "blob:<x>");
   const norm = (v, key = "") => {
     if (Array.isArray(v)) return v.map((x) => norm(x));

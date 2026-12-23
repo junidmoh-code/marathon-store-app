@@ -6,7 +6,7 @@ const card = (no) => `[data-order-card^="${no}"]`;
 
 // the same steps, in each app's own words
 const O = {
-  add: async (p, name, size) => { await p.say(name); await p.say(size); await p.say(`Add Size ${size} to Cart`); },
+  add: async (p, name, size) => { await p.say(name); await p.say(size); await p.say("Add Size "); },
   clothing: (p) => p.say("Clothing"),
   checkout: (p) => p.say("Checkout"),
   place: (p) => p.say("Place "),
@@ -20,7 +20,10 @@ const N = {
   name: "[data-testid=customer-name]", phone: "[data-testid=customer-phone]",
 };
 const both = (f) => ({ old: (p) => f(p, O), new: (p) => f(p, N) });
-const customer = async (p, A, name, phone) => { await p.type(A.name, name); await p.type(A.phone, phone); };
+// In the new app the name's suggestion covers the phone box, so it is answered first (one tap more than the old app).
+const customer = async (p, A, name, phone) => { await p.type(A.name, name); if (A === N) await p.say("Add new customer"); await p.type(A.phone, phone); };
+
+const silence = async (p) => { await p.tap("[aria-haspopup=menu]"); await p.say("Shop Settings"); await p.say("Silence Alerts on All My Devices"); };
 
 export const jobs = [
   { ...shop, name: "order one sneaker, new customer", ...both(async (p, A) => {
@@ -28,13 +31,18 @@ export const jobs = [
   { ...shop, name: "order one sneaker, existing customer", ...both(async (p, A) => {
     await A.add(p, SHOE, "8"); await A.checkout(p); await p.type(A.phone, "0000000003"); await p.say("Lerato N."); await A.place(p); await p.sees("placed for Lerato N."); }) },
   { ...shop, name: "order two items, one clothing", ...both(async (p, A) => {
-    await A.add(p, SHOE, "8"); await A.clothing(p); await A.add(p, TEE, "M"); await A.checkout(p); await customer(p, A, "Testing Person", "0712345678"); await A.place(p); await p.sees("placed for Testing Person"); }) },
+    await A.add(p, SHOE, "8"); await A.clothing(p); await A.add(p, TEE, A === O ? "L34" : "L"); await A.checkout(p); await customer(p, A, "Testing Person", "0712345678"); await A.place(p); await p.sees("placed for Testing Person"); }) },
   { ...shop, name: "add two, remove one, order the other",
     old: async (p) => { await O.add(p, SHOE, "8"); await O.add(p, SHOE2, "9"); await O.checkout(p); await p.say("✕", { n: 1 }); await customer(p, O, "Testing Person", "0712345678"); await O.place(p); await p.sees("placed for Testing Person"); },
     new: async (p) => { await N.add(p, SHOE, "8"); await N.add(p, SHOE2, "9"); await N.checkout(p); await p.say(`Remove ${SHOE}`); await customer(p, N, "Testing Person", "0712345678"); await N.place(p); await p.sees("placed for Testing Person"); } },
-  { ...shop, name: "change shop, then order",
+  { ...shop, name: "change shop from the home shop, then order",
+    old: async (p) => { await p.say("Trophy"); await p.say("Yes, switch to TROPHY"); await O.add(p, SHOE, "8"); await O.checkout(p); await customer(p, O, "Testing Person", "0712345678"); await O.place(p); await p.sees("placed for Testing Person"); },
+    new: async (p) => { await p.tap("button.nx-context"); await p.say("Trophy"); await p.say("Yes, switch to TROPHY"); await N.add(p, SHOE, "8"); await N.checkout(p); await customer(p, N, "Testing Person", "0712345678"); await N.place(p); await p.sees("placed for Testing Person"); } },
+  { ...shop, as: "super", name: "change shop, account without a home shop, then order",
     old: async (p) => { await p.say("Trophy"); await p.say("Switch to Trophy"); await O.add(p, SHOE, "8"); await O.checkout(p); await customer(p, O, "Testing Person", "0712345678"); await O.place(p); await p.sees("placed for Testing Person"); },
     new: async (p) => { await p.tap("button.nx-context"); await p.say("Trophy"); await p.say("Switch to Trophy"); await N.add(p, SHOE, "8"); await N.checkout(p); await customer(p, N, "Testing Person", "0712345678"); await N.place(p); await p.sees("placed for Testing Person"); } },
+  { ...shop, as: "super", name: "owner orders for the shop shown, asked where it ships",
+    ...both(async (p, A) => { await A.add(p, SHOE, "8"); await A.checkout(p); await customer(p, A, "Testing Person", "0712345678"); await A.place(p); await p.say("Send to Marathon PE"); await p.sees("placed for Testing Person"); }) },
 
   { ...hub, name: "hub: mark sent", old: (p) => p.say("Mark as Sent", { in: card("001") }), new: (p) => p.tap(`${card("001")} [data-act=sent]`) },
   { ...hub, name: "hub: mark out of stock", old: (p) => p.say("Out of stock", { in: card("001") }), new: (p) => p.tap(`${card("001")} [data-act=out]`) },
@@ -50,11 +58,14 @@ export const jobs = [
   { ...hub, name: "hub: return a cancelled layby", old: (p) => p.say("Return to stock"), new: (p) => p.say("Return to Stock") },
 
   // The made-up phone cannot receive alerts, so the switch asks to; the mute is what is stored.
-  { as: "assistant", size: "iphone", name: "alerts: silence on all my devices", old: (p) => p.say("Silence alerts on all my devices"),
-    new: async (p) => { await p.tap("[data-tab=you]"); await p.say("Alerts and Offline Copy"); await p.say("Silence Alerts on All My Devices"); } },
-  { as: "assistant", size: "iphone", name: "alerts: silence, then switch on again",
-    old: async (p) => { await p.say("Silence alerts on all my devices"); await p.tap('[role=switch][aria-label="New order alerts"]'); },
-    new: async (p) => { await p.tap("[data-tab=you]"); await p.say("Alerts and Offline Copy"); await p.say("Silence Alerts on All My Devices"); await p.tap("[role=switch]"); } },
+  { ...shop, name: "alerts: silence on all my devices",
+    old: async (p) => { await p.say("Switch View"); await p.say("Silence alerts on all my devices"); }, new: silence },
+  { ...shop, name: "alerts: silence, then switch on again",
+    old: async (p) => { await p.say("Switch View"); await p.say("Silence alerts on all my devices"); await p.tap('[role=switch][aria-label="New order alerts"]'); await p.settle(); },
+    new: async (p) => { await silence(p); await p.tap("[role=switch]"); } },
+  // No area remembered on this device: the old app shows its home, the new one opens at the person's own first screen.
+  { as: "assistant", size: "iphone", name: "open the app for the first time, shop assistant", quiet: true, old: (p) => p.settle(), new: (p) => p.settle() },
+  { as: "warehouse", size: "iphone", name: "open the app for the first time, warehouse", quiet: true, old: (p) => p.settle(), new: (p) => p.settle() },
 
   // Self-checks: a real difference is planted, and the comparison has to catch it.
   { ...shop, name: "self-check: another size is ordered", expect: "different",
