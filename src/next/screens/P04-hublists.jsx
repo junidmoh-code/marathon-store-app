@@ -24,6 +24,7 @@ import { useHub, useRoot } from "../engine";
 import { Button, DayHeader, Group, Icon, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, Warn } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { HubLists, orderRules } from "./hub";
+import { useHubGate } from "./hubgate";
 import { writeSwitch } from "../writes";
 import { OrderPic, Photos, ProductPic, clock, useGlide, useGrow } from "./shared";
 
@@ -68,8 +69,10 @@ function Day({ d, open, onToggle, render }) {
   const [n, end] = useGrow(d.items.length, d.key);
   return <section><DayHeader label={d.label} count={d.items.length} open={open} onToggle={onToggle} />{open && <>{d.items.slice(0, n).map(render)}{end}</>}</section>;
 }
-/** The hub's list is what the engine reads for: the same tab as today's warehouse page (the display records are read only on "refills"). */
-function useMainTab(H, tab) { useEffect(() => { if (H && H.mainTab !== tab) H.setMainTab(tab); }, [H?.mainTab]); }   // eslint-disable-line react-hooks/exhaustive-deps
+const CLOTHING_AT = "Clothing refills are answered at the hubs that send clothing.", DISPLAY_AT = "This hub has no display refills.";
+/** The hub's list is what the engine reads for: the same tab as today's warehouse page (the display records are read only on "refills").
+ *  Only behind useHubGate: at a hub without the tab the engine puts it back, and this would ask again for ever. */
+function useMainTab(H, tab) { const asks = useRef(0); useEffect(() => { if (H && H.mainTab !== tab && asks.current++ < 3) H.setMainTab(tab); }, [H?.mainTab]); }   // eslint-disable-line react-hooks/exhaustive-deps
 const loadState = (H) => ({ failed: H.liveOrders?.error === true, loading: H.liveOrders?.settled === false && H.liveOrders?.error !== true });
 
 /** A087: the size chips of one refill. Sent (with how many), refused, or still asked for. */
@@ -97,9 +100,8 @@ function NewBar({ count, onShow }) {
 
 // ─── orders.refills ───────────────────────────────────────────────────────────
 export function ClothingRefills() {
-  const H = useHub(), hub = useRoot()?.hub;
-  if (!H) return <Page title="Clothing Refills" back={hubName(hub)}><SkeletonRows n={6} photo={60} /></Page>;
-  return <Refills H={H} />;
+  const H = useHub(), gate = useHubGate("clothing", "Clothing Refills", CLOTHING_AT);
+  return gate || <Refills H={H} />;
 }
 function Refills({ H }) {
   useMainTab(H, "clothing");
@@ -172,9 +174,10 @@ function DoneRow({ H, batch, products, fmtTime }) {
 
 // ─── orders.refills.detail ───────────────────────────────────────────────────
 export function ClothingRefill({ batchKey }) {
-  const H = useHub(); const last = useRef(null);
+  const H = useHub(), gate = useHubGate("clothing", "Clothing Refill", CLOTHING_AT, { large: false }); const last = useRef(null);
   const live = H?.clothingActiveBatches.find((b) => b.batchKey === batchKey); if (live) last.current = live; const batch = live || last.current;
-  if (!H || !batch) return <Page title="Clothing Refill" large={false}><State icon="shirt" title="This Refill Is No Longer Open" /></Page>;
+  if (gate) return gate;
+  if (!batch) return <Page title="Clothing Refill" large={false}><State icon="shirt" title="This Refill Is No Longer Open" /></Page>;
   // A refill that has left the open list (sent here, or resolved elsewhere) is shown read-only, as today's card is
   // once it has left (StableRow: every control off). Sending it again would act on lines already resolved.
   return <Fulfil H={H} batch={batch} gone={!live} />;
@@ -238,9 +241,8 @@ function SizeLine({ H, E, it, off }) {
 
 // ─── orders.display ──────────────────────────────────────────────────────────
 export function DisplayRefills() {
-  const H = useHub(), hub = useRoot()?.hub;
-  if (!H) return <Page title="Display Refills" back={hubName(hub)}><SkeletonRows n={6} photo={60} /></Page>;
-  return <Display H={H} />;
+  const H = useHub(), gate = useHubGate("refills", "Display Refills", DISPLAY_AT);
+  return gate || <Display H={H} />;
 }
 function Display({ H }) {
   useMainTab(H, "refills");

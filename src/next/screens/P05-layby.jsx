@@ -16,6 +16,7 @@ import { useNav, useScreen } from "../nav";
 import { writeSwitch } from "../writes";
 import { useConcrete, useLayby, usePulls } from "../hosts/P05-layby.jsx";
 import { HubLists } from "./hub";
+import { useHubGate } from "./hubgate";
 import { ProductPic, useGrow } from "./shared";
 
 // ── Buttons that write: src/next/writes.js, the one switch for the whole new app ──
@@ -26,14 +27,14 @@ const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
 const only = (job, fn) => (...a) => (mayWrite(job) ? fn(...a) : undefined);
 const NOT_YET = "Not tested yet. This button is switched off here until it is tested; use the current app for now.";
-const hasTab = (H, k) => !!H?.tabDefs?.some(([key]) => key === k);
+const LAYBY_AT = "Layby parcels are kept at the hubs that store them.";
 const items = (n) => (typeof n === "number" ? `${n} item${n === 1 ? "" : "s"}` : "—");
 
 // ── Layby ──────────────────────────────────────────────────────────────────────
 export function Layby() {
-  const H = useHub(), E = useLayby();
-  if (!H || (hasTab(H, "layby") && !E)) return <Page title="Layby"><SkeletonRows n={5} photo={0} /></Page>;
-  if (!hasTab(H, "layby")) return <Page title="Layby"><State icon="parcel" title="No Layby at This Hub" text="Layby parcels are kept at the hubs that store them." /></Page>;
+  const H = useHub(), E = useLayby(), gate = useHubGate("layby", "Layby", LAYBY_AT, { photo: 0 });
+  if (gate) return gate;
+  if (!E) return <Page title="Layby"><SkeletonRows n={5} photo={0} /></Page>;
   return <LaybyList H={H} E={E} />;
 }
 function LaybyList({ H, E }) {
@@ -98,18 +99,18 @@ function Exception({ l, H }) {
 
 // ── Scan a Parcel: the old camera reader, over the whole screen ───────────────
 export function LaybyScan() {
-  const H = useHub(), E = useLayby(), nav = useNav(), scr = useScreen();
+  const E = useLayby(), nav = useNav(), scr = useScreen(), gate = useHubGate("layby", "Scan a Parcel", LAYBY_AT, { photo: 0, large: false });
   // Opened from the search too: the camera is only there where the Receive buttons would be on.
-  const may = hasTab(H, "layby") && mayWrite("receiveScan");
+  const may = !gate && mayWrite("receiveScan");
   const done = useRef(null);
   done.current = (raw) => { only("receiveScan", () => E?.onScan(raw))(); if (scr.top) nav.pop(); };
   // The reader restarts when onScan changes, so it is given one that never does.
   const onScan = useCallback((raw) => done.current(raw), []);
   const close = () => { E?.setScanning(false); if (scr.top) nav.pop(); };
+  if (gate) return gate;
   return (
     <>
-      <Page title="Scan a Parcel" large={false}>{!H ? <SkeletonRows n={2} photo={0} /> : !hasTab(H, "layby") ? <State icon="parcel" title="No Layby at This Hub" text="Layby parcels are kept at the hubs that store them." />
-        : !mayWrite("receiveScan") ? <State icon="warning" title="Not Tested Yet" text={NOT_YET} /> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
+      <Page title="Scan a Parcel" large={false}>{!mayWrite("receiveScan") ? <State icon="warning" title="Not Tested Yet" text={NOT_YET} /> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
       <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
     </>
   );
@@ -125,10 +126,10 @@ export function Concrete() {
   return <PullList H={H} E={E} tab="concrete" title="Concrete Requests" intro="Older designer shoes that have not sold here. Send them to Hub 3 for Pine, keep what is not listed." only="Concrete requests are answered at Hub 1 and Hub 2." testId="pine-designer" job="concreteSend" />;
 }
 function PullList({ H, E, tab, title, intro, only: where, testId, job }) {
-  const ok = hasTab(H, tab);
+  const gate = useHubGate(tab, title, where, { photo: 56 });
   const [n, end] = useGrow(E?.cards?.length || 0, E?.sub);
-  if (!H || (ok && !E)) return <Page title={title}><SkeletonRows n={5} photo={56} /></Page>;
-  if (!ok) return <Page title={title}><State icon="send" title="Not at This Hub" text={where} /></Page>;
+  if (gate) return gate;
+  if (!E) return <Page title={title}><SkeletonRows n={5} photo={56} /></Page>;
   const segs = E.subTabs ? <Segmented label="Asked by" value={E.sub} onChange={E.setTapped} options={E.subTabs.map((d) => [d, DEST_LABEL[d], E.counts[d]])} /> : null;
   return (
     <>
