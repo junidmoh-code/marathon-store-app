@@ -30,6 +30,7 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 | `CameraCover` | `{ open, onClose, title, reader: "code" or "label", onRead, onTokens, onType, typeText, hint, many, children }` | `<CameraCover open={scan} onClose={stop} onRead={found} onType={stop} />` |
 | `SwipeRow` | `{ actions: [{ text, icon, onClick, red }], disabled, children }` | `<SwipeRow actions={[{ text: "Remove", red: true, onClick: drop }]}><MyRow /></SwipeRow>` |
 | `ScanField` | `{ value, onChange, onScan(code), onEnter(text), onCamera, placeholder }` | `<ScanField value={q} onChange={setQ} onScan={openCode} onCamera={() => setScan(true)} />` |
+| `CurrentAppRow` | `{ screen, may: [true or false for each job] }` | `<CurrentAppRow screen="orders.layby" may={JOBS.map(mayWrite)} />` |
 
 `LeaveAlert` and `JobPill` belong to the frame. Packages do not draw them.
 
@@ -76,6 +77,8 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 4. A detail beside the list is not in the app's own stack. If it needs a host, the host's `for` must also match the key of the list.
 
 **CameraCover** wraps today's `CameraScanner` and `TongueLabelReader`; the reading is theirs. Its look depends on how those two files are built up, so look at it again if one of them changes. The light button appears only when the camera has a light.
+
+**CurrentAppRow** is the way to today's app while a job on the screen is off. Put it once, near the top, on every screen with a writing button. `screen` is a key today's app has a place for: a sub-screen gives its parent's (`orders.refills`, not `orders.refills.detail`). It goes away by itself when every job in `may` has passed.
 
 **SwipeRow** is a second way only. The same action must also be a button people can see.
 

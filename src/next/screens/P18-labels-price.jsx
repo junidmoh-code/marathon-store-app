@@ -42,7 +42,7 @@ export function PriceLabelsScreen() {
       <Group><Row button icon="plus" title="Add Line" onClick={() => addLine(L)} data-act="add-line" /></Group>
       <Group header="Printer">
         <PrinterRow value={L.transport} onPick={(t) => pickPrinter(L, t)} />
-        {L.transport === "xprinter" && <PrinterStatusRows />}
+        {L.transport === "xprinter" && (mayWrite("priceLabelsPrint") ? <PrinterStatusRows /> : <Row title="Printer" value={NOT_TESTED} />)}
       </Group>
     </Page>
   );

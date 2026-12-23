@@ -9,7 +9,8 @@ const H = { selectedHub: "hub1", tabDefs: [["queue"], ["layby"]], nowTick: Date.
 const E = { sub: "receiving", setSub() {}, receiving: [parcel(5, true), parcel(6)], exceptions: [parcel(5, true)], manual: "L-00045", setManual() {}, onManual() {}, tryReceive() {}, flash: null, setFlash() {}, busy: false, setScanning() {} };
 
 function mockAll() {
-  vi.doMock("../engine", () => ({ useHub: () => H }));
+  vi.doMock("../engine", () => ({ useHub: () => H, useRoot: () => ({ hub: "hub1" }) }));
+  vi.doMock("../parts", () => ({ CurrentAppRow: () => null }));
   vi.doMock("../hosts/P05-layby.jsx", () => ({ useLayby: () => E, usePulls: () => null, useConcrete: () => null }));
   vi.doMock("../nav", () => ({ useNav: () => ({ stacks: {}, tab: "orders", scrollers: new Map(), push() {}, pop() {} }), useScreen: () => ({ id: 1, top: true, active: false, canBack: false }) }));
   vi.doMock("./hub", () => ({ HubLists: () => null }));
