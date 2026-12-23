@@ -35,7 +35,7 @@
 //   p.type(css, text)              tap a box and type
 //   p.sees(text)                   stop unless this text is on the screen
 //   p.wait(ms), p.text(css), and everything a puppeteer page has
-// EVERY TAP IN THE NEW APP IS A DOUBLE TAP where that is dangerous: when another window or screen lies under the finger 150 ms after
+// EVERY TAP IN THE NEW APP IS A DOUBLE TAP where that is dangerous: when another window, screen or marked row ([data-glide]) lies under the finger 150 ms after
 // p.tap or p.say, the same point is tapped once more, as a hurried person does. Today's app is tapped once. So a second tap that goes
 // through a closing window, or presses one that just opened, and writes there is a difference (src/next/doubletap.js must stop it).
 // The job's line tells how many were sent. A job that is red then is run once more with single taps, and says "DOUBLE TAP" or "not the
@@ -202,8 +202,8 @@ export async function openPage(browser, base, at, job) {
       await sleep(60);
     }
   };
-  // What lies under the finger: the window or screen, by a number of its own.
-  const under = (x, y) => p.evaluate((x, y) => { const e = document.elementFromPoint(x, y), at = e?.closest(".nx-hold, .nx-screen"); if (!at) return 0; const ids = (window.__places = window.__places || new WeakMap()); if (!ids.has(at)) ids.set(at, (window.__placeN = (window.__placeN || 0) + 1)); return ids.get(at); }, x, y).catch(() => 0);
+  // What lies under the finger: the window, the screen or the marked row, by a number of its own.
+  const under = (x, y) => p.evaluate((x, y) => { const e = document.elementFromPoint(x, y), at = e?.closest("[data-glide], .nx-hold, .nx-screen"); if (!at) return 0; const ids = (window.__places = window.__places || new WeakMap()); if (!ids.has(at)) ids.set(at, (window.__placeN = (window.__placeN || 0) + 1)); return ids.get(at); }, x, y).catch(() => 0);
   p.doubles = []; p.slow = 0;
   const again = async (x, y, was, back, what, t) => {
     await sleep(Math.max(0, 150 - (Date.now() - t))); const is = await under(x, y); if (!was || !is || is === was || back) return;
