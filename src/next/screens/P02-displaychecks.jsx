@@ -22,6 +22,7 @@ import { writeSwitch } from "../writes";
 import { useDisplayChecks } from "../hosts/P02-displaychecks.jsx";
 import { ActionSheet, Button, Cover, DayHeader, Group, Icon, IconButton, Page, Row, Search, Segmented, Sheet, SkeletonRows, SplitBar, State, Warn, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
+import { CurrentAppRow } from "../parts";
 import { ProductPic, useGlide, useGrow } from "./shared";
 
 // ── Buttons that write (Junid, 23 Dec 22:55) ──
@@ -34,6 +35,7 @@ import { ProductPic, useGlide, useGrow } from "./shared";
 const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 export const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;
+const JOBS = ["check", "nostock", "override", "web-handed", "web-notfound", "web-putback", "stylecode"];
 
 const sizeOf = (c) => (c?.size && c.size !== "_" ? String(c.size) : null);
 const shopName = (id) => SHOP_LABELS[id] || id || "—";
@@ -73,6 +75,7 @@ export function DisplayChecks() {
       trail={E.canManage && <IconButton icon="gear" label="Display Check Settings" data-to="shop.checks.settings" onClick={() => nav.push("shop.checks.settings")} />}
       under={<Segmented label="Display checks" options={segs.map((t) => [t.key, t.label])} value={tab} onChange={E.switchTab} />}>
       <OnDuty name={E.displayName} />
+      {tab === "today" && <CurrentAppRow screen="shop.checks" may={JOBS.map(mayWrite)} />}
       {/* All segments stay mounted, only the open one shown: as today, a switch never drops a listener or a search. */}
       <div hidden={tab !== "today"}><Today E={E} products={products} active={scr.active && tab === "today"} /></div>
       <div hidden={tab !== "availability"}><Availability store={E.store} products={products} active={scr.active && tab === "availability"} /></div>

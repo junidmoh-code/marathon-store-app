@@ -10,7 +10,7 @@ import { DAYS, useDisplayCheckSettingsEngine } from "../../pages/DisplayChecks/S
 import { useDisplayChecks } from "../hosts/P02-displaychecks.jsx";
 import { Button, Group, Page, Row, SkeletonRows, State, SwitchRow, Warn } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { DateField, NumberField, PickerRow } from "../parts";
+import { CurrentAppRow, DateField, NumberField, PickerRow } from "../parts";
 import { writeSwitch } from "../writes";
 import { NotTested, ShopContext } from "./P02-displaychecks.jsx";
 
@@ -53,6 +53,7 @@ function SettingsBody({ E, active }) {
   };
 
   return page(<>
+    <CurrentAppRow screen="shop.checks" may={[...(E.isSuper ? [canSwitch, canScope] : []), canConfig, canRoster]} />
     {/* The shop's switch and what goes on the check: the owner only, as today. */}
     {E.isSuper && <>
       <Group header="Display Check at This Store" footer={<span data-testid="dc-switch">{S.swMsg ? msg(S.swMsg) : said}{!canSwitch && <><br /><NotTested /></>}</span>}>
