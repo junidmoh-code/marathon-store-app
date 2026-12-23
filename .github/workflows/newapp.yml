@@ -6,6 +6,8 @@
 #   newapp/Pnn-...                      build, unit tests, that package's same-writes and press jobs
 #   redesign/newapp, newapp/T-joined    all of it: every package, the access test, the whole npm test
 #   any other newapp/ branch            build and unit tests
+# The browser jobs of the full set take at most 9 places, and only one full set runs at a time: the newest push waits,
+# an older one still waiting is dropped (shown as cancelled). Build, unit and npm test always run for every push.
 name: newapp
 on:
   push:
@@ -21,6 +23,7 @@ env:
   FIREBASE_DATABASE_EMULATOR_HOST: 127.0.0.1:9
   TZ: Africa/Johannesburg
   PUPPETEER_SKIP_DOWNLOAD: "true"
+  NODE_OPTIONS: --max-old-space-size=6144
 defaults:
   run:
     shell: bash   # with pipefail, so a failing test behind "| tee" still fails the step
@@ -31,6 +34,7 @@ jobs:
     outputs:
       browser: ${{ steps.plan.outputs.browser }}
       suite: ${{ steps.plan.outputs.suite }}
+      full: ${{ steps.plan.outputs.full }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,6 +44,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The jobs after this one unpack these instead of installing again: a minute less in each.
+      - run: tar --zstd -cf "$RUNNER_TEMP/node_modules.tar.zst" node_modules
+      - uses: actions/upload-artifact@v4
+        with:
+          name: newapp-node-modules
+          path: ${{ runner.temp }}/node_modules.tar.zst
+          retention-days: 1
+          compression-level: 0
       - name: Build on made-up data
         run: npx vite build --config scripts/diag/newapp/vite.qa.mjs
         env:
@@ -56,18 +68,25 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/plan.mjs" <<'JS'
           import fs from "node:fs"; import { execFileSync } from "node:child_process";
-          const ref = process.env.GITHUB_REF.replace("refs/heads/", ""), pkg = /^newapp\/(P\d\d)-/.exec(ref)?.[1], full = ["redesign/newapp", "newapp/T-joined"].includes(ref);
+          const ref = process.env.GITHUB_REF.replace("refs/heads/", ""), pkg = /^newapp\/(?:ci-)?(P\d\d)-/.exec(ref)?.[1], full = ["redesign/newapp", "newapp/T-joined"].includes(ref);
+          // The full set takes only the packages that are joined here: jobs of a package without its screens could only fail.
+          const here = full ? `^(${fs.readdirSync("src/next/packages").filter((f) => /^(slice|P\d\d-.*)\.js$/.test(f)).map((f) => f.slice(0, f[0] === "P" ? 3 : -3)).join("|")})` : pkg;
           const count = (kind) => {   // how many jobs there are; 1 when this branch has no testpart.mjs yet (the test step then says so)
             if (!fs.existsSync("scripts/diag/newapp/testpart.mjs")) return 1;
-            return +/^(\d+)/.exec(execFileSync("node", ["scripts/diag/newapp/testpart.mjs", "list", kind, pkg || "."], { encoding: "utf8" }))[1];
+            return +/^(\d+)/.exec(execFileSync("node", ["scripts/diag/newapp/testpart.mjs", "list", kind, here], { encoding: "utf8" }))[1];
           };
+          const SIZES = ["small", "iphone", "iphoneMax"];
           const out = [], add = (kind, size, perRunner, side) => {
             const n = count(kind), runners = Math.max(1, Math.ceil(n / perRunner)), of = runners * side;
-            for (let r = 0; r < runners; r++) out.push({ name: [kind, size, pkg || "all", `${r + 1}of${runners}`].filter(Boolean).join("-"), kind, size, pkg: pkg || ".", of, parts: Array.from({ length: side }, (_, i) => r * side + i + 1).join(" ") });
+            for (let r = 0; r < runners; r++) out.push({ name: [kind, size, pkg || "all", `${r + 1}of${runners}`].filter(Boolean).join("-"), kind, size, pkg: here, of, parts: Array.from({ length: side }, (_, i) => r * side + i + 1).join(" ") });
           };
-          if (pkg || full) { add("writes", "", 65, 3); for (const s of ["small", "iphone", "iphoneMax"]) add("press", s, full ? 110 : 60, 3); }
+          if (pkg || full) { add("writes", "", 65, 3); if (full) for (const s of SIZES) add("press", s, 110, 3); }
+          if (pkg) {   // one press job for a package, the three sizes side by side, so 20 places go round 30 branches
+            const n = count("press"), of = Math.max(1, Math.ceil(n / 25));
+            for (let r = 1; r <= of; r++) out.push({ name: `press-${pkg}-${r}of${of}`, kind: "press", size: SIZES.join(" "), pkg, of, parts: String(r) });
+          }
           console.log(out);
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, `browser=${JSON.stringify(out)}\nsuite=${JSON.stringify(full ? [1, 2, 3, 4] : [])}\n`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `browser=${JSON.stringify(out)}\nsuite=${JSON.stringify(full ? [1, 2, 3, 4] : [])}\nfull=${full}\n`);
           JS
           node "$RUNNER_TEMP/plan.mjs"
 
@@ -103,8 +122,12 @@ jobs:
     name: ${{ matrix.t.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    concurrency:
+      group: newapp-browser-${{ needs.build.outputs.full == 'true' && 'full' || github.ref }}-${{ matrix.t.name }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
+      max-parallel: 9
       matrix:
         t: ${{ fromJSON(needs.build.outputs.browser) }}
     steps:
@@ -114,8 +137,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: newapp-node-modules
+          path: ${{ runner.temp }}
+      - run: tar --zstd -xf "$RUNNER_TEMP/node_modules.tar.zst"
       - name: Browser and fonts
         run: |
           npx puppeteer browsers install chrome-headless-shell
@@ -135,9 +161,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           if [ ! -f scripts/diag/newapp/testpart.mjs ]; then echo "NOT RUN: scripts/diag/newapp/testpart.mjs is not on this branch yet. Merge redesign/newapp and push again."; exit 1; fi
-          pids=(); for p in $PARTS; do
-            node scripts/diag/newapp/testpart.mjs "$KIND" "$RUNNER_TEMP/newapp-build" "$p/$OF" "$PKG" $SIZE > "$RUNNER_TEMP/out/$NAME.part$p.log" 2>&1 & pids+=($!)
-          done
+          pids=(); for p in $PARTS; do for s in ${SIZE:-none}; do
+            size=$s; [ "$s" = none ] && size=
+            node scripts/diag/newapp/testpart.mjs "$KIND" "$RUNNER_TEMP/newapp-build" "$p/$OF" "$PKG" $size > "$RUNNER_TEMP/out/$NAME.$s.part$p.log" 2>&1 & pids+=($!)
+          done; done
           bad=0; for i in "${pids[@]}"; do wait "$i" || bad=1; done
           cat "$RUNNER_TEMP"/out/*.log; exit $bad
       - uses: actions/upload-artifact@v4
@@ -164,8 +191,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: newapp-node-modules
+          path: ${{ runner.temp }}
+      - run: tar --zstd -xf "$RUNNER_TEMP/node_modules.tar.zst"
       # Some tests of the old app load the server functions' own code.
       - run: npm ci
         working-directory: functions

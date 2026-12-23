@@ -68,7 +68,7 @@ const PUSH = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
 export function normaliser() {
   const ids = new Map(); const id = (s) => { if (!ids.has(s)) ids.set(s, `<id${ids.size + 1}>`); return ids.get(s); };
   const str = (s) => String(s)
-    .replace(/\d{4}-\d\d-\d\dT\d\d[:_]\d\d[:_]\d\d(?:[._]\d+)?Z/g, (m) => { const t = Date.parse(m.replace(/T(\d\d)[:_](\d\d)[:_](\d\d)(?:[._](\d+))?Z/, (_, h, i, x, f) => `T${h}:${i}:${x}.${(f || "0").slice(0, 3)}Z`)); return isTime(t) ? when(t) : m; })
+    .replace(/\d{4}-\d\d-\d\dT\d\d[:_-]\d\d[:_-]\d\d(?:[._-]\d+)?Z/g, (m) => { const t = Date.parse(m.replace(/T(\d\d)[:_-](\d\d)[:_-](\d\d)(?:[._-](\d+))?Z/, (_, h, i, x, f) => `T${h}:${i}:${x}.${(f || "0").slice(0, 3)}Z`)); return isTime(t) ? when(t) : m; })
     .replace(/(?<![0-9A-Za-z])r(20\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{3})(?!\d)/g, (m, y, mo, d, h, i, x, f) => { const t = Date.parse(`${y}-${mo}-${d}T${h}:${i}:${x}.${f}Z`); return isTime(t) ? `r${when(t)}#${id(m)}` : m; })
     .replace(/(?<![0-9A-Za-z_-])([-0-9A-Z_a-z]{8})qa(\d{10})(?!\d)/g, (m, k, n) => { const t = [...k].reduce((a, c) => a * 64 + PUSH.indexOf(c), 0); return isTime(t) ? `<seed ${when(t)} ${n}>` : m; })
     .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (isTime(+m) ? when(+m) : m))
@@ -78,7 +78,9 @@ export function normaliser() {
     .replace(/http:\/\/127\.0\.0\.1:\d+/g, "<host>").replace(/\/assets\/[\w.-]+/g, "/assets/<file>").replace(/blob:[^\s"')]+/g, "blob:<x>");
   const norm = (v, key = "") => {
     if (Array.isArray(v)) return v.map((x) => norm(x));
-    if (v && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map((k) => [str(k), norm(v[k], k)]));
+    if (v && typeof v === "object") {   // two keys that differ only in their time must both stay: the second becomes "key (2)"
+      const seen = new Map(); return Object.fromEntries(Object.keys(v).sort().map((k) => { const n = str(k), c = (seen.get(n) || 0) + 1; seen.set(n, c); return [c > 1 ? `${n} (${c})` : n, norm(v[k], k)]; }));
+    }
     if (typeof v === "number") return /(Ms|duration|elapsed|latency)$/i.test(key) && v >= 0 && v < 120000 ? "<dur>" : isTime(v) ? when(v) : v;
     return typeof v === "string" ? str(v) : v;
   };
@@ -128,6 +130,9 @@ function checkMyself() {
   if (!same(row(100, 7), row(900, 7))) bad.push("times inside keys were not made equal");
   if (same(row(100, 7), row(100, 8))) bad.push("missed another record of the made-up data");
   if (same(row(100, 7), row(100, 7, "22"))) bad.push("missed a record key of another day");
+  const ev = (ms, n = 1) => [w("rows/1", Object.fromEntries(Array.from({ length: n }, (_, i) => [`sent_2026-12-23T08-00-0${i + 2}-${ms}Z`, { size: "8" }])))];
+  if (!same(ev(624), ev(692))) bad.push("a time written with dashes was not made equal");
+  if (same(ev(624, 2), ev(624, 1))) bad.push("missed one of two events of the same minute");
   const two = (last) => [w("rows/r20261223080003100", 1), w("rows/r20261223080003200", 2), { k: "write", op: "remove", path: `rows/${last}` }], A1 = "r20261223080003100", A2 = "r20261223080003200";
   if (!same(two(A1), two(A1)) || same(two(A1), two(A2))) bad.push("missed the wrong one of two record keys made in the same minute");
   if (bad.length) { console.error(`writes: the comparison itself is broken: ${bad.join("; ")}`); process.exit(2); }
@@ -169,8 +174,8 @@ export async function openPage(browser, base, at, job) {
       if (el) {
         const spot = await el.evaluate((e) => {
           if (e.disabled || e.closest("[inert]")) return { why: "switched off" };
-          e.scrollIntoView({ block: "center", inline: "center" }); const r = e.getBoundingClientRect();
-          for (const [fx, fy] of [[.5, .5], [.5, .15], [.5, .85], [.1, .5], [.9, .5]]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; const top = document.elementFromPoint(x, y); if (top && (e.contains(top) || (top.contains(e) && top.closest("button,a,label,[role=button]") === e.closest("button,a,label,[role=button]") && e.closest("button,a,label,[role=button]")))) return { x, y }; }
+          // As a finger does: what is in view and free is tapped where it is; only what is not gets scrolled to the middle first.
+          let r; for (const scroll of [false, true]) { if (scroll) e.scrollIntoView({ block: "center", inline: "center" }); r = e.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.5, .15], [.5, .85], [.1, .5], [.9, .5]]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; const top = document.elementFromPoint(x, y); if (top && (e.contains(top) || (top.contains(e) && top.closest("button,a,label,[role=button]") === e.closest("button,a,label,[role=button]") && e.closest("button,a,label,[role=button]")))) return { x, y }; } }
           const c = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { why: `covered by ${c ? `<${c.tagName.toLowerCase()} class="${c.className}"> ${c.textContent.slice(0, 40)}` : "nothing (off the screen)"}` };
         });
         if (!spot.why) { await p.mouse.click(spot.x, spot.y); await p.settle(); return; }
