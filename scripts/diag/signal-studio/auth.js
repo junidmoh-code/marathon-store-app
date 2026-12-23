@@ -13,6 +13,6 @@ const log = (op, value) => (window.__log = window.__log || []).push({ k: "auth",
 const as = (n) => { try { sessionStorage.setItem("qa.as", n); } catch { /* none */ } auth.currentUser = make(n); fire(); return { user: auth.currentUser }; };
 export const signInAnonymously = async () => (log("anonymous"), as("tv"));
 export const signInWithCustomToken = async () => (log("customToken"), as("assistant"));
-export const signInWithEmailAndPassword = async (_a, email, pin) => { log("password", { email, pin }); if (/^0+$/.test(String(pin))) { const e = new Error("auth/wrong-password"); e.code = "auth/wrong-password"; throw e; } return as("assistant"); };
+export const signInWithEmailAndPassword = async (_a, email, pin) => { log("password", { email, pin }); if (/^(pin-)?0+$/.test(String(pin))) { const e = new Error("auth/wrong-password"); e.code = "auth/wrong-password"; throw e; } return as("assistant"); };
 export const signInWithPopup = async () => (log("popup"), as("super"));
 export const signOut = async () => { log("signOut"); try { sessionStorage.setItem("qa.as", "none"); } catch { /* none */ } auth.currentUser = null; fire(); };
