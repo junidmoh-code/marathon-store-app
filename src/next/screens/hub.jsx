@@ -222,7 +222,7 @@ function LaybyRow({ H, o, onReject }) {
   return (
     <div className="nx-item nx-order" data-glide={`layby:${p.pullId || p.key || o.id}`} data-layby={p.pullId || p.key}>
       <button type="button" className="nx-item__tap" aria-label={`Layby ${p.invoiceNo}`} aria-expanded={open} onClick={() => setOpen((x) => !x)} />
-      <button type="button" className="nx-live" style={{ padding: 0, borderRadius: 10 }} aria-label={`What is in ${p.invoiceNo || "the parcel"}`} data-act="layby-items" onClick={() => { const url = primaryPhotoUrl(product); if (items.length <= 1 && url) H.setLaybyPhoto([url]); else setInside(true); }}><OrderPic order={{ productId: first?.productId }} product={product} size={60} /></button>
+      {!items.length ? <OrderPic order={{ productId: first?.productId }} product={product} size={60} /> : <button type="button" className="nx-live" style={{ padding: 0, borderRadius: 10 }} aria-label={`What is in ${p.invoiceNo || "the parcel"}`} data-act="layby-items" onClick={() => { const url = primaryPhotoUrl(product); if (items.length <= 1 && url) H.setLaybyPhoto([url]); else setInside(true); }}><OrderPic order={{ productId: first?.productId }} product={product} size={60} /></button>}
       <Sheet open={inside} onClose={() => setInside(false)} title={p.invoiceNo || "Layby"} detent="content"><LaybyItems pull={p} productsById={H.whProductsById} onOpenPhoto={H.setLaybyPhoto} /></Sheet>
       <span className="nx-order__t">
         <span className="nx-order__h"><b className="nx-num" style={{ fontSize: "1.25rem" }}>{p.invoiceNo || "—"}</b><span className="nx-t-fn nx-l2 nx-clip">Layby · {ageLabel(p.requestedAt, H.nowTick)} ago</span></span>
