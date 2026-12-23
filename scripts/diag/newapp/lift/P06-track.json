@@ -1,0 +1,10 @@
+[
+ {
+  "component": "CustomerView",
+  "hook": "useTrackEngine",
+  "file": "track.jsx",
+  "last": "STATUS_MSG",
+  "what": "tracking a customer's order: the lookup, the live read of a typed number, the picker and the timeline",
+  "helpers": ["relTime", "absTime"]
+ }
+]

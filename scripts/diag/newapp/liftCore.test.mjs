@@ -1,6 +1,6 @@
 // The lifter on small made-up files: what it accepts comes back the same, what it cannot prove it refuses.
 import { describe, it, expect } from "vitest";
-import { analyse, checkNames, exportsOf, look, plan, renderSource } from "./liftCore.mjs";
+import { analyse, block, checkNames, exportsOf, look, oneDown, plan, renderSource } from "./liftCore.mjs";
 import { putBack } from "../../../src/engine/appSource.js";
 
 const HEAD = `import React, { useState } from "react";\nimport { save as put } from "./store";\n`;
@@ -52,6 +52,61 @@ export { Row as Line };
   it("works on a memo component and a file without imports", () => {
     lift(`const Old = memo(function Old({ id }) { const b = id; return <i>{b}</i>; });\nexport default Old;\n`, [{ component: "Old", hook: "useOldEngine", last: "b" }]);
   });
+});
+
+describe("the lifter: handlers inside the drawing, effects, a default that calls", () => {
+  const inner = (inside, inn, top = "", params = "{ id, go }") => lift(`${HEAD}${top}\nexport default function Old(${params}) {\n${inside}\n}\n`, [{ component: "Old", hook: "makeTap", inner: inn }]);
+  it("moves an inline handler of a list, with what it uses around it and in the file", () => {
+    const { engine, old } = inner(`const [a, setA] = useState(0); return <i>{a}{[1].map((t) => <b key={t} onClick={async () => { const x = keep(t); setA(x); await go({ id }); }} />)}</i>;`, { prop: "onClick", has: "keep(t)" }, "const keep = (n) => put(n);");
+    expect(engine).toContain("export function makeTap({ t, setA, go, id }) {\n  return /*@lift makeTap*/async () => {"); expect(engine).toContain("const keep");
+    expect(old).toContain("onClick={/*@lifted makeTap (Old.engine.jsx)*/makeTap({ t, setA, go, id })/*@back*/}");
+  });
+  it("moves a named handler in a branch, beside the hook of the same component", () => {
+    const { old, engine } = lift(`${HEAD}export default function Old({ id }) { const [a, setA] = useState(id); const b = a; if (b) { const ack = () => { setA(id); }; return <i onClick={ack} />; } return <u>{b}</u>; }\n`, [{ component: "Old", hook: "useOldEngine", last: "b" }, { component: "Old", hook: "makeAck", inner: "ack" }]);
+    expect(old).toContain("const ack = /*@lifted makeAck (Old.engine.jsx)*/makeAck({ setA, id })/*@back*/;"); expect(engine).toContain("useOldEngine");
+  });
+  it("does not take a name of its own, or a key, for something around it", () => {
+    expect(inner("const x = 1; return <i onClick={(e) => { const x = e.id; go({ y: x, id: 2 }); }}>{x}</i>;", { prop: "onClick", has: "go(" }).engine).toContain("makeTap({ go })");
+  });
+  it("refuses a handler that would see another value, or none yet", () => {
+    const no = (inside, inn, words) => expect(() => inner(inside, inn)).toThrow(words);
+    no("let n = 0; n = id; return <i onClick={() => go(n)} />;", { prop: "onClick", has: "go(" }, /"n", which is given a new value at line/);
+    no("let n = 0; return <i onClick={() => { n += 1; }}>{n}</i>;", { prop: "onClick", has: "n +=" }, /given a new value/);
+    no("const tap = () => go(tap); return <i onClick={tap} />;", "tap", /"tap", which has no value yet/);
+    no("const tap = () => go(late); const late = 1; return <i onClick={tap}>{late}</i>;", "tap", /"late", which has no value yet/);
+    no("return <i onClick={() => go(1)}><b onClick={() => go(2)} /></i>;", { prop: "onClick", has: "go(" }, /2 places have/);
+    no("return <i />;", "tap", /there is no const tap/);
+    no("const tap = () => this.x; return <i onClick={tap} />;", "tap", /uses this/);
+  });
+  it("refuses a handler inside what already moves", () => {
+    expect(() => lift(`${HEAD}export default function Old({ id }) { const tap = () => put(id); const b = 1; return <i onClick={tap}>{b}</i>; }\n`, [{ component: "Old", hook: "useOldEngine", last: "b" }, { component: "Old", hook: "makeTap", inner: "tap" }])).toThrow(/lies inside/);
+  });
+  it("takes the unnamed effect after last, and only an effect", () => {
+    const text = `${HEAD}export default function Old({ id }) { const b = id; useEffect(() => { put(b); }, [b]); put(1); return <i>{b}</i>; }\n`; const go = (effects) => lift(text, [{ component: "Old", hook: "useOldEngine", last: "b", effects }]);
+    expect(go(1).old).not.toContain("useEffect("); expect(go(1).engine).toContain("useEffect(() => { put(b); }, [b]);"); expect(go(0).old).toContain("useEffect("); expect(() => go(2)).toThrow(/is not an effect/);
+  });
+  it("accepts a default that calls only when that can never give undefined", () => {
+    const body = "const b = s; return <i>{b}</i>;", go = (top) => one(body, "{ s = store() }", "b", top);
+    expect(go("const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };").old).toContain("useOldEngine({ s })");
+    for (const top of ["const store = () => { try { return globalThis.localStorage; } catch { return null; } };", "const store = () => { if (put) return null; };", "const store = () => put() && null;", "const store = async () => null;", "let store = () => null; store = put;", "const store = () => { try { return null; } finally { put(); } };"]) expect(() => go(top)).toThrow(/default of "s" runs something/);
+  });
+});
+
+describe("the lifter: files loaded later, from App.jsx's pieces one folder down", () => {
+  const app = (inside) => { const text = `const late = async () => {\n${inside}\n};\nfunction Old() { const b = async () => { await late(); return (await import('../out/z')).z; }; return <i onClick={b} />; }\n`; return { text, P: plan(analyse(text), [{ component: "Old", hook: "useOldEngine", last: "b" }], { app: true }) }; };
+  it("writes the path from src/engine and can put the old one back", () => {
+    const { text, P } = app(`  const { a } = await import("./offline/a"); return [a, import("idb")];`); const [h] = P.hooks, [p] = P.pieces;
+    expect(p.text).toContain('await /*@was "./offline/a"*/import("../offline/a")'); expect(p.text).toContain('import("idb")]');
+    expect(h.text).toContain("/*@was '../out/z'*/import('../../out/z')");
+    const left = `\n/*@lifted core1: late (x)*/\n/*@lifted useOldEngine (x)*//*@back*/`;
+    expect(putBack(left, [block("core1", p.text), block("useOldEngine", h.text)])).toBe(`${text.slice(p.start, p.end)}\n${text.slice(h.start, h.end)}`);
+  });
+  it("refuses a path it cannot follow, and import.meta", () => {
+    expect(() => app("  return import(`./x/${1}`);")).toThrow(/line 2 loads a file in a way whose path the lifter cannot follow/);
+    expect(() => app("  return import(/* later */ './x');")).toThrow(/cannot follow/);
+    expect(() => app("  return new URL('./x', import.meta.url);")).toThrow(/line 2 uses import\.meta/);
+  });
+  it("knows a path from one folder down", () => { expect(["./a", "../a", "../../a", "react"].map(oneDown)).toEqual(["../a", "../../a", "../../../a", "react"]); });
 });
 
 describe("the lifter: what it refuses", () => {
