@@ -30,7 +30,7 @@ export function SignIn() {
   return (
     <Frame title="Marathon" text="Sign in with your username and 4-digit PIN." below={osk && <div className="nx-signin__kb"><OnScreenKeyboard layout={inPin ? "numeric" : "text"} accent="#E8730A" submitLabel={inPin ? (busy ? "…" : "Sign in") : "Next"} canSubmit={inPin ? can : username.trim().length > 0}
       onKey={(ch) => (inPin ? setPin((p) => digits(p + ch)) : setUsername((u) => u + ch))} onBackspace={() => (inPin ? setPin((p) => p.slice(0, -1)) : setUsername((u) => u.slice(0, -1)))} onSubmit={() => { if (inPin) submit(); else { setField("pin"); pinRef.current?.focus(); } }} /></div>}>
-      <form onSubmit={submit} style={{ display: "grid", gap: 14 }}>
+      <form onSubmit={submit} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
         <div className="nx-form">
           <label className="nx-field"><span>Username</span><input value={username} autoFocus autoComplete="username" autoCapitalize="none" autoCorrect="off" inputMode={osk ? "none" : undefined} onChange={(e) => setUsername(e.target.value)} onFocus={() => setField("username")} /></label>
           <label className="nx-field"><span>PIN</span><input ref={pinRef} value={pin} type="password" pattern="[0-9]*" maxLength={4} autoComplete="current-password" inputMode={osk ? "none" : "numeric"} style={{ letterSpacing: ".3em" }} onChange={(e) => setPin(digits(e.target.value))} onFocus={() => setField("pin")} /></label>

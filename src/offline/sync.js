@@ -130,6 +130,12 @@ export const FEED_PAGES_PER_PASS = 4;
 // After a page timed out, pages this size until the end of the log is reached:
 // on a slow line a small page gets through and is kept, a big one is lost whole.
 export const FEED_SMALL_PAGE = 100;
+// …and this size when that timed out as well: every further timeout asks for
+// less, down to a page the weakest line can carry.
+export const FEED_TINY_PAGE = 25;
+// After the second way in failed for any reason but time, it is not tried
+// again for this long (feedRest.js).
+export const FEED_REST_OFF_MS = 60 * 1000;
 // Append-only pages per leg per pass, in the steady state. Setup ignores this
 // and walks to the end.
 export const RANGE_PAGES_PER_PASS = 2;
@@ -255,6 +261,9 @@ export const SCOPED_DROP_ROWS = 2;
 export const SCOPED_DROP_SHARE = 0.10;
 // How much of the change log a re-walk reads again after its swap.
 export const REWALK_REPLAY_PAGES = 4;
+// How much of the change log a download reads again before its swap: a day of
+// it (the longest a part-finished download is kept) at twice today's rate.
+export const DOWNLOAD_REPLAY_PAGES = 120;
 export const REWALK_FAILED = "rewalk-failed";
 // "The same count twice" for a shrink, give or take what a busy shop adds or
 // ships between two walks: within 3 rows or 2%, whichever is larger.
@@ -471,6 +480,11 @@ export function createSyncEngine({
   // "Is the database connection up?" An EMPTY answer to a scoped read is only
   // believed while it is: the SDK answers a get() from nothing when offline.
   isOnline = () => true,
+  // "Was this device behind when it was last open?" Then its screens are about
+  // to read live, on the socket the feed would wait behind: start off it.
+  startOffSocket = () => false,
+  // Told (true/false) when the feed leaves the socket and when it is level with it again.
+  onBesideSocket = () => {},
 } = {}) {
   let setupRunning = null;
 
@@ -869,7 +883,49 @@ export function createSyncEngine({
   }
 
   // ── one leg's snapshot download ───────────────────────────────────────────
+  // ROWS THE FEED CHANGED WHILE THE DOWNLOAD WAS UNDER WAY. A download is kept
+  // part-finished for up to a day, and the feed runs on meanwhile: swapping the
+  // early pages in as they were read would put an old row back over the newer
+  // one, with the cursor already past the change. So every row of this leg the
+  // log names between the cursor the walk began at and the cursor now is read
+  // again and laid over the pages. A cursor that has not moved reads nothing.
+  // null: the gap cannot be covered, and the pages are not to be used.
+  async function withChangesSince(leg, records, from, scopeValue) {
+    const rows = new Map(records.map((r) => [String(r.key), r]));
+    let after = from;
+    let pages = 0;
+    for (;;) {
+      const to = await db.getMeta(FEED_CURSOR_META);
+      if (to === after || to === undefined || to === null) return [...rows.values()];
+      if (after === undefined) return null;
+      const named = new Set();
+      while (after === null || compareKeys(after, to) < 0) {
+        if (pages >= DOWNLOAD_REPLAY_PAGES) return null;
+        pages += 1;
+        const page = await adapter.readKeyPage(CHANGES_ROOT, { after, limit: CHANGE_PAGE_SIZE, big: true });
+        const keys = pageEntries(page).map(([k]) => k);
+        if (keys.length === 0) break;
+        for (const row of rowsFromChangePage(page).rows) if (row.leg.name === leg.name) named.add(row.key);
+        const last = maxKey(keys);
+        if (after !== null && compareKeys(last, after) <= 0) return null;
+        after = last;
+      }
+      const list = [...named];
+      const read = (key) => adapter.readPath(rowPath(leg, key),
+        { big: true, ...(SCOPABLE_LEGS[leg.name] ? { scope: scopeValue } : {}) });
+      // One slow row is asked for again before it costs the whole download.
+      const values = await mapWithLimit(list, ROW_CONCURRENCY, (key) => read(key).catch(() => read(key)));
+      list.forEach((key, i) => {
+        const k = storeKey(leg, key);
+        if (values[i] === null || values[i] === undefined) rows.delete(String(k));
+        else rows.set(String(k), { key: k, value: values[i] });
+      });
+      after = to;          // …and once more, if the feed moved while these were read
+    }
+  }
+
   async function downloadSnapshotLeg(leg, { onPage = () => {} } = {}) {
+    await socketLevel(leg.name);
     const at = now();
     // Pages staged under one account's scope are not a part-finished
     // download for another's: the staging scope names both.
@@ -894,6 +950,8 @@ export function createSyncEngine({
     // download. A walk with pages staged is the same download carrying on.
     let fromPageOne = (manifest.chunks ?? 0) === 0
       && (manifest.afterKey === null || manifest.afterKey === undefined);
+    // Where the feed stood before the first page was read (withChangesSince).
+    if (fromPageOne) manifest = { ...manifest, feedCursor: await db.getMeta(FEED_CURSOR_META) };
     // A SCOPED WALK NEEDS THE LINE UP FOR EVERY PAGE (the re-walk's rule, and
     // for its reason): offline, the SDK answers a get() with nothing, and an
     // empty page ENDS a walk — so a line that dropped after page one would
@@ -954,7 +1012,12 @@ export function createSyncEngine({
       if (keys.length < leg.pageSize) break;
     }
 
-    const records = await loadStagingRecords(db, leg.name, manifest);
+    const staged = await loadStagingRecords(db, leg.name, manifest);
+    const records = leg.depth === 0 ? staged : await withChangesSince(leg, staged, manifest.feedCursor, scopeValue);
+    if (records === null) {
+      await clearStaging(db, leg.name, manifest);
+      throw new Error(`offline mirror: the part-finished "${leg.name}" download is too old to finish. It starts again.`);
+    }
 
     // EMPTY IS NOT SUCCESS. Checked before anything is written, so a leg that
     // reads nothing from a node that cannot be empty never touches the copy
@@ -1400,8 +1463,100 @@ export function createSyncEngine({
   // came back with the one row the cursor already named. The floor-cadence
   // pass (no signal) walks them every time, as before.
   let feedPageSize = CHANGE_PAGE_SIZE;
+  // ── WHICH WAY THE FEED IS READ (feedRest.js has the measurements) ─────────
+  // On the socket, always, until the socket fails to answer in time. Then over
+  // its own request, from that same moment, until the feed is level AND the
+  // socket has answered one small question again (socketAnswers).
+  let offSocket = false;
+  // ── AHEAD OF THE SOCKET ───────────────────────────────────────────────────
+  // The SDK answers a get() from MEMORY when a live listener covers the path.
+  // On the socket that is safe: a change always arrives before its log record.
+  // Off it, the feed can apply a change the socket has not delivered yet, and
+  // a download answered from that memory would put the older row back, with
+  // the cursor already past the change: wrong for good. So from the first page
+  // read beside the socket until the socket itself has answered a real read
+  // (a log page, which no listener covers), nothing is downloaded or repaired.
+  let ahead = false;
+  let restUsed = false;       // this pass has applied a page read beside the socket
+  let restPage = null;        // a page being read beside the socket right now
+  const tellBeside = () => { try { onBesideSocket(offSocket || ahead); } catch { /* the listener's bug */ } };
+  const downloading = () => MIRROR_LEGS.some((l) => !isAppendOnly(l) && inFlight.has(l.name));
+  async function socketLevel(legName) {
+    if (restPage) await restPage.catch(() => {});
+    if (!offSocket && !ahead) return;
+    if (!(await socketAnswers())) throw new MirrorOfflineError(legName);
+    backOnSocket();
+  }
+  const backOnSocket = () => { offSocket = false; ahead = false; tellBeside(); };
+  let restOffUntil = 0;
+  let startAsked = false;
+  // Never beside a download under way (the setup loop's): its pages come from
+  // the socket, and would be swapped in over what the feed had just written.
+  const restReady = () => !!adapter.feedRest && now() >= restOffUntil && !downloading();
+  const leaveSocket = () => { offSocket = true; tellBeside(); };
+  async function socketAnswers() {
+    // Something asked earlier is still in the queue: so would this be.
+    if ((adapter.socketWaitingSince?.() ?? null) !== null) return false;
+    try {
+      await adapter.readKeyPage(CHANGES_ROOT, { after: (await db.getMeta(FEED_CURSOR_META)) ?? null, limit: 1 });
+      return true;
+    } catch { return false; }
+  }
+  const shrinkFeedPage = () => { feedPageSize = feedPageSize > FEED_SMALL_PAGE ? FEED_SMALL_PAGE : FEED_TINY_PAGE; };
+
+  // One page of the feed, whichever way it is being read. A page is applied by
+  // the same code either way, so the cursor, the order and the "all of it or
+  // none of it" rule are the same.
+  async function feedPage(opts, scopeOf) {
+    const socketRow = (leg, key, more = {}) => adapter.readPath(rowPath(leg, key), { ...scopeOf(leg), ...more });
+    if (!offSocket || !restReady()) {
+      try {
+        const res = await runChangeFeedPage({ ...opts, pageSize: feedPageSize, readRow: (leg, key) => {
+          const o = scopeOf(leg);
+          return o ? adapter.readPath(rowPath(leg, key), o) : adapter.readPath(rowPath(leg, key));
+        } });
+        if (ahead) { ahead = false; tellBeside(); }     // the socket answered for this page
+        return res;
+      } catch (err) {
+        if (err?.name !== "OfflineTimeoutError") throw err;
+        shrinkFeedPage();
+        if (!restReady()) throw err;
+        leaveSocket();        // …and the same page is asked for again, now
+      }
+    }
+    ahead = true;
+    tellBeside();
+    try {
+      restPage = runChangeFeedPage({
+        ...opts, pageSize: feedPageSize,
+        readPage: (path, o) => adapter.feedRest.readKeyPage(path, o),
+        readRow: async (leg, key) => {
+          // A shop's own part of a node can only be asked for on the socket:
+          // waited for as long as it takes to reach the front of the queue.
+          if (scopeOf(leg)?.scope) return socketRow(leg, key, { big: true });
+          // Refused here is not refused (every account may read every other
+          // leg; an expired token is told the same): the page is given up, not
+          // the row, and all of it is read again on the socket.
+          return adapter.feedRest.readPath(rowPath(leg, key));
+        },
+      });
+      const res = await restPage;
+      restUsed = true;
+      return res;
+    } catch (err) {
+      if (err?.name === "OfflineTimeoutError") shrinkFeedPage();
+      else if (err?.name === "FeedRestError") restOffUntil = now() + FEED_REST_OFF_MS;
+      // WHATEVER FAILED, a page or one row, the next pass asks the socket first.
+      // It costs one short wait if the socket is still slow; staying here would
+      // ask the same failing way again on every pass, whatever the socket did.
+      offSocket = false;
+      tellBeside();
+      throw err;
+    } finally { restPage = null; }
+  }
   async function runPass({ signal = false, onFeed = null } = {}) {
     const report = { feed: null, range: [], census: null, errors: [] };
+    restUsed = false;
     // Counted outside the try: pages already applied when a later one fails
     // are on disk, and their screens must hear of them.
     let applied = 0;
@@ -1418,6 +1573,10 @@ export function createSyncEngine({
     if (!feedGate.ok) {
       report.feed = { applied: 0, deleted: 0, paths: [], skipped: feedGate.benched ? "benched" : "backing-off" };
     } else try {
+      if (!startAsked) {
+        startAsked = true;
+        try { if (startOffSocket()) leaveSocket(); } catch { /* on the socket, as ever */ }
+      }
       // NO CURSOR AT ALL is not "start from the beginning". It means the
       // cursor was lost (an older build dropped it on expiry; a browser emptied
       // the database under a running tab), and reading the log from its first
@@ -1441,11 +1600,8 @@ export function createSyncEngine({
         const pageFences = new Map();
         for (const name of pageScopes.keys()) pageFences.set(name, await captureFence(LEG_BY_NAME[name]));
         for (const [name, f] of pageFences) lastFences.set(name, f);
-        const res = await runChangeFeedPage({
-          db, adapter, now, pageSize: feedPageSize,
-          readRow: (leg, key) => (pageScopes.has(leg.name)
-            ? adapter.readPath(rowPath(leg, key), { scope: pageScopes.get(leg.name) })
-            : adapter.readPath(rowPath(leg, key))),
+        const res = await feedPage({
+          db, adapter, now,
           screenRow: (leg, value) => {
             const sc = pageScopes.get(leg.name);
             if (!sc || value === null || value === undefined) return value;
@@ -1459,7 +1615,7 @@ export function createSyncEngine({
             if (!f) return null;
             return f.value === pageScopes.get(leg.name) ? f.guard : { key: f.guard.key, test: () => false };
           },
-        });
+        }, (leg) => (pageScopes.has(leg.name) ? { scope: pageScopes.get(leg.name) } : null));
         applied += res.applied;
         deleted += res.deleted;
         paths.push(...res.paths);
@@ -1481,6 +1637,9 @@ export function createSyncEngine({
       }
       // `caughtUp`: read to the END of the log, not merely "this pass worked".
       report.feed = { applied, deleted, paths, caughtUp };
+      if (offSocket || ahead || restUsed) {
+        report.feed.offSocket = true;
+      }
       feedPageSize = CHANGE_PAGE_SIZE; // a whole pass got through: full pages again
       failures.delete(FEED_LEDGER);
       // A row this account was refused means the leg's copy can no longer be
@@ -1521,7 +1680,7 @@ export function createSyncEngine({
         // are on disk: say so, so their readers are woken (the cursor, and the
         // feed's freshness, are not touched).
         const c = err.committed ?? {};
-        report.feed = { applied: applied + (c.applied ?? 0), deleted: deleted + (c.deleted ?? 0), paths: [...paths, ...(c.paths ?? [])], skipped: "scope-changed" };
+        report.feed = { applied: applied + (c.applied ?? 0), deleted: deleted + (c.deleted ?? 0), paths: [...paths, ...(c.paths ?? [])], skipped: "scope-changed", ...(restUsed || ahead ? { offSocket: true } : {}) };
       } else if (err instanceof FeedCursorStuckError) {
         // Counted like a leg; a timeout is not (it costs no page, and the
         // pass backoff already spaces it).
@@ -1529,8 +1688,9 @@ export function createSyncEngine({
         if (!legGate(FEED_LEDGER).ok && legGate(FEED_LEDGER).benched) await unserveChangeFedLegs(err);
         report.errors.push({ where: "feed", reason: err.name, message: err.message });
       } else {
-        if (err?.name === "OfflineTimeoutError") { feedPageSize = FEED_SMALL_PAGE; lineDown = true; }
-        if (applied + deleted > 0) report.feed = { applied, deleted, paths, skipped: "failed" };
+        // (feedPage has already made the next page smaller.)
+        if (err?.name === "OfflineTimeoutError" || err?.name === "FeedRestError") lineDown = true;
+        if (applied + deleted > 0) report.feed = { applied, deleted, paths, skipped: "failed", ...(restUsed || ahead ? { offSocket: true } : {}) };
         report.errors.push({ where: "feed", reason: err.name, message: err.message });
       }
     }
@@ -1549,6 +1709,17 @@ export function createSyncEngine({
       report.census = { skipped: "feed-behind" };
       report.repaired = null;
       return report;
+    }
+
+    // Level, but beside the socket. The histories, the census and the repairs
+    // are all read ON it: behind a queue each would wait out its 90 s, count as
+    // a failure and be benched. They wait until the socket answers again, and
+    // the feed goes on being read every minute meanwhile.
+    // Whatever ended the feed step (an account change, an expired cursor), and
+    // for a second reason: see AHEAD OF THE SOCKET.
+    if (!lineDown && (offSocket || ahead)) {
+      if (!(await socketAnswers())) return report;
+      backOnSocket();
     }
 
     // The log timed out: the histories would each wait on the same line (up to
