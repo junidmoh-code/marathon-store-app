@@ -17,7 +17,10 @@ export const useFront = () => useNav().tab === "products";
 // yet", until its same-writes job (scripts/diag/newapp/writes/P21-pricing.mjs) has passed. Add its name here then. ──
 export const TESTED = new Set([]);
 export const NOT_TESTED = "Not tested yet";
-export const live = (job) => TESTED.has(job);
+// The same-writes test must press the buttons it proves. It may switch them on only where the database is the made-up
+// one: window.__qa exists only in the QA build (scripts/diag/signal-studio/database.js), never on the preview or live.
+const qaWrites = () => { try { return typeof window !== "undefined" && !!window.__qa && window.localStorage.getItem("qa.p21.writes") === "1"; } catch { return false; } };
+export const live = (job) => TESTED.has(job) || qaWrites();
 /** A full-width button that writes a price: off, and saying so, until its job is tested. */
 export function WriteButton({ job, disabled, children, ...p }) {
   const on = live(job);
