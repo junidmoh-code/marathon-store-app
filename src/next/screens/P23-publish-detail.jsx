@@ -16,9 +16,9 @@ import { openOldApp } from "../registry";
 import { Field } from "../parts";
 import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
 import { holdTarget } from "../../components/shopify/publishTarget.js";
-import { NOT_TESTED, tested } from "./P23-publish.jsx";
+import { NOT_TESTED, gate as guard, mayWrite } from "./P23-publish.jsx";
 
-const untested = (k) => (tested(k) ? undefined : NOT_TESTED);
+const untested = (k) => (mayWrite(k) ? undefined : NOT_TESTED);
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const money = (price) => (price > 0 ? `R ${price.toFixed(2)}` : "No price set");
@@ -51,7 +51,8 @@ function Product({ V, p, node, onBack }) {
   // aimAt). Refused while other work holds it: the old words, nothing written.
   const T = usePublishTabs();
   const go = (fn) => (...a) => { const no = T?.aim(); if (no) { P.setError(no); return undefined; } return fn(...a); };
-  const run = go(P.run), write = go(M.write), approve = go(P.approve), onPicked = go(M.onPicked);
+  const run = go(P.run), write = go(M.write), approve = go(P.approve), onPicked = guard("media", go(M.onPicked));
+  const goLiveJob = P.isLive ? "switch-on" : "publish";
   // Any write or upload of this page on its way holds the engine on a tab switch, and holds the target
   // on this store, so an upload that commits later cannot land in the other store's node.
   const writing = !!(P.busy || M.busy || M.uploading), holdPage = V.holdPage;
@@ -71,8 +72,8 @@ function Product({ V, p, node, onBack }) {
       {error}
       {P.pending
         ? <><div className="nx-t-fn nx-amber">Saved. Waiting for the reconciler run to send it to Shopify.</div>
-          <Button kind="grey" data-act="cancel-publish" disabled={P.busy || !tested("cancel-publish")} onClick={() => run(() => setDesiredState(p.id, node, "off", { reasonCode: "publish_cancelled", detail: "the pending publish was cancelled from the product page" }), done)}>{tested("cancel-publish") ? "Cancel Publish" : NOT_TESTED}</Button></>
-        : <Button data-act="publish" busy={P.busy} disabled={!P.verdict.ok || !tested("publish")} onClick={P.requestPublish}>{tested("publish") ? "Publish" : NOT_TESTED}</Button>}
+          <Button kind="grey" data-act="cancel-publish" disabled={P.busy || !mayWrite("cancel-publish")} onClick={guard("cancel-publish", () => run(() => setDesiredState(p.id, node, "off", { reasonCode: "publish_cancelled", detail: "the pending publish was cancelled from the product page" }), done))}>{mayWrite("cancel-publish") ? "Cancel Publish" : NOT_TESTED}</Button></>
+        : <Button data-act="publish" busy={P.busy} disabled={!P.verdict.ok || !mayWrite("publish")} onClick={guard("publish", P.requestPublish)}>{mayWrite("publish") ? "Publish" : NOT_TESTED}</Button>}
     </div>
   );
 
@@ -93,9 +94,9 @@ function Product({ V, p, node, onBack }) {
               onClick: () => M.setSel(M.sel === k ? null : k),
               node: <span style={{ display: "block", opacity: M.sel !== null && M.sel !== k ? 0.45 : 1 }}><Photo src={src} size={84} icon={video ? "camera" : "photos"} /></span> };
           })} /></div>}
-          <Row icon="photos" title="Add From Gallery" button disabled={M.busy || !tested("media")} sub={untested("media")} data-act="gallery" onClick={() => M.galleryRef.current?.click()} />
-          <Row icon="camera" title="Take Photo" button disabled={M.busy || !tested("media")} sub={untested("media")} onClick={() => M.photoCamRef.current?.click()} />
-          <Row icon="camera" title="Record Video" button disabled={M.busy || !tested("media")} sub={untested("media")} onClick={() => M.videoCamRef.current?.click()} />
+          <Row icon="photos" title="Add From Gallery" button disabled={M.busy || !mayWrite("media")} sub={untested("media")} data-act="gallery" onClick={guard("media", () => M.galleryRef.current?.click())} />
+          <Row icon="camera" title="Take Photo" button disabled={M.busy || !mayWrite("media")} sub={untested("media")} onClick={guard("media", () => M.photoCamRef.current?.click())} />
+          <Row icon="camera" title="Record Video" button disabled={M.busy || !mayWrite("media")} sub={untested("media")} onClick={guard("media", () => M.videoCamRef.current?.click())} />
           {M.queue.map((r) => {
             const pct = r.total ? Math.floor((100 * (r.done || 0)) / r.total) : null;
             return <Row key={r.key} title={r.label} sub={<span className={r.phase === "failed" ? "nx-red" : r.phase === "done" ? "nx-green" : undefined}>{r.phase === "failed" ? r.error : PHASE_TEXT[r.phase] || r.phase}{["uploading", "hashing", "paused"].includes(r.phase) && pct != null ? ` ${pct}%` : ""}</span>}
@@ -113,10 +114,10 @@ function Product({ V, p, node, onBack }) {
             footer={[i === 0 ? "The grid tile and the app photo." : "", M.line ? `Shopify: ${M.line.text}.` : "", !M.rem && M.photoCount <= 1 && !isVideo ? "This is the only photo: add another before removing it. A product always has a photo first." : ""].filter(Boolean).join(" ")}>
             {isVideo && <video key={sel.id} className="nx-hero" src={sel.url} poster={sel.posterUrl || node?.mediaShopify?.[sel.id]?.previewUrl || undefined} preload="none" controls playsInline />}
             {isVideo && (sel.bytes || sel.width || sel.durationMs) ? <Row title="Video" value={[sel.bytes ? fmtBytes(sel.bytes) : "", sel.width ? `${sel.width}×${sel.height}` : "", sel.durationMs ? fmtDuration(sel.durationMs) : ""].filter(Boolean).join(" · ")} /> : null}
-            <Row title="Move Left" button data-act="move-left" sub={untested("media")} disabled={M.busy || !M.back || !tested("media")} onClick={() => write(M.back, () => M.setSel(i - 1))} />
-            <Row title="Move Right" button data-act="move-right" sub={untested("media")} disabled={M.busy || !M.fwd || !tested("media")} onClick={() => write(M.fwd, () => M.setSel(i + 1))} />
-            {!isVideo && <Row title="Make Primary" button data-act="primary" sub={untested("media")} disabled={M.busy || !M.prim || !tested("media")} onClick={() => write(M.prim, () => M.setSel(0))} />}
-            <Row title="Remove…" red data-act="remove" sub={untested("media")} disabled={M.busy || !M.rem || !tested("media")} onClick={() => M.setConfirmRemove(true)} />
+            <Row title="Move Left" button data-act="move-left" sub={untested("media")} disabled={M.busy || !M.back || !mayWrite("media")} onClick={guard("media", () => write(M.back, () => M.setSel(i - 1)))} />
+            <Row title="Move Right" button data-act="move-right" sub={untested("media")} disabled={M.busy || !M.fwd || !mayWrite("media")} onClick={guard("media", () => write(M.fwd, () => M.setSel(i + 1)))} />
+            {!isVideo && <Row title="Make Primary" button data-act="primary" sub={untested("media")} disabled={M.busy || !M.prim || !mayWrite("media")} onClick={guard("media", () => write(M.prim, () => M.setSel(0)))} />}
+            <Row title="Remove…" red data-act="remove" sub={untested("media")} disabled={M.busy || !M.rem || !mayWrite("media")} onClick={guard("media", () => M.setConfirmRemove(true))} />
             {/* C321/C322 belong to P22. Until its card is drawn here, it opens on this product in today's app. */}
             {!isVideo && M.canGenerate && <Row icon="sparkle" title="AI Studio" sub="Opens this product in the current app" chevron data-act="ai-studio" disabled={M.busy || M.uploading} onClick={() => openOldApp("products.publish", `#shopify/${p.id}`)} />}
           </Group>
@@ -126,28 +127,28 @@ function Product({ V, p, node, onBack }) {
         <Group header="Listing Name" footer={P.nameLocked ? "The listing is on. It has to come off the shop to be renamed. The reconciler sends the name again at the next turn-on." : P.nameSaved ? "Name saved. This is what the online shop shows." : "What the online shop shows."}>
           <Field value={P.draft} disabled={P.busy || P.nameLocked} data-testid="listing-name"
             placeholder={P.effective.needsAI ? `Needs a name: ${P.effective.reason}` : "Cleaned listing name"}
-            onChange={(t) => { P.setDraft(t); if (P.error) P.setError(null); }} onEnter={() => { if (tested("save-name")) approve(); }}
+            onChange={(t) => { P.setDraft(t); if (P.error) P.setError(null); }} onEnter={guard("save-name", () => approve())}
             error={!P.verdict.ok && P.draft !== "" ? P.verdict.problems.join(" · ") : null} />
           {P.nameLocked
-            ? <Row title="Take It Off the Shop to Rename" button data-act="off-to-rename" sub={untested("off-to-rename")} disabled={P.busy || !tested("off-to-rename")} onClick={() => run(() => setDesiredState(p.id, node, "off", { reasonCode: "off_to_rename", detail: "switched off from the product page so its listing name could be changed" }), done)} />
-            : P.needsSave && P.verdict.ok ? <Row title="Save Name" button data-act="save-name" sub={untested("save-name")} disabled={P.busy || !tested("save-name")} onClick={approve} /> : null}
+            ? <Row title="Take It Off the Shop to Rename" button data-act="off-to-rename" sub={untested("off-to-rename")} disabled={P.busy || !mayWrite("off-to-rename")} onClick={guard("off-to-rename", () => run(() => setDesiredState(p.id, node, "off", { reasonCode: "off_to_rename", detail: "switched off from the product page so its listing name could be changed" }), done))} />
+            : P.needsSave && P.verdict.ok ? <Row title="Save Name" button data-act="save-name" sub={untested("save-name")} disabled={P.busy || !mayWrite("save-name")} onClick={guard("save-name", approve)} /> : null}
         </Group>
         {proposal && (
           <Group header="Suggested From the Photo" footer={proposal.identity?.text ? `The model thinks this is ${proposal.identity.text}${Number.isFinite(conf) ? `, ${Math.round(conf * 100)}% sure` : ""}. That is a guess for searching in the shop only; it never goes on the online shop.` : undefined}>
             <Row title={<span style={{ overflowWrap: "anywhere" }}>{proposal.name}</span>} sub={`Now: ${proposal.previousName ? `“${proposal.previousName}”` : "no listing name yet"}`} />
             {!gate.ok && <Row title={<span className="nx-red nx-t-sub">{gate.reason}</span>} />}
-            <Row title="Use This Name" button data-act="use-name" sub={untested("use-name")} disabled={P.busy || !gate.ok || !tested("use-name")} onClick={() => run(() => applyNameProposal(p.id, node, proposal.proposedAt), (res) => { P.setDraft(res.node?.cleanName || P.draft); done(res); })} />
-            <Row title="Keep the Old One" button data-act="keep-name" sub={untested("keep-name")} disabled={P.busy || !tested("keep-name")} onClick={() => run(() => dismissNameProposal(p.id, node, proposal.proposedAt), done)} />
+            <Row title="Use This Name" button data-act="use-name" sub={untested("use-name")} disabled={P.busy || !gate.ok || !mayWrite("use-name")} onClick={guard("use-name", () => run(() => applyNameProposal(p.id, node, proposal.proposedAt), (res) => { P.setDraft(res.node?.cleanName || P.draft); done(res); }))} />
+            <Row title="Keep the Old One" button data-act="keep-name" sub={untested("keep-name")} disabled={P.busy || !mayWrite("keep-name")} onClick={guard("keep-name", () => run(() => dismissNameProposal(p.id, node, proposal.proposedAt), done))} />
           </Group>
         )}
 
         <Group header="Condition" footer={P.nameLocked ? "The listing is on. Switch it off to change the condition." : "Sets the grade in the description."}>
-          {OFFERED_CONDITIONS.map((c) => <Row key={c} title={c} check={node?.condition === c} data-act="condition" sub={untested("condition")} disabled={P.busy || P.nameLocked || !tested("condition")} onClick={() => run(() => setCondition(p.id, node, c), done)} />)}
+          {OFFERED_CONDITIONS.map((c) => <Row key={c} title={c} check={node?.condition === c} data-act="condition" sub={untested("condition")} disabled={P.busy || P.nameLocked || !mayWrite("condition")} onClick={guard("condition", () => run(() => setCondition(p.id, node, c), done))} />)}
         </Group>
 
         <Group header="RRP on the Website" footer={P.price > 0 ? (node?.state ? "Struck through above the price. Shown on Shopify only: the till price never changes. The website updates within a few minutes." : "Available once the product is in publishing.") : undefined}>
           {P.price > 0
-            ? <>{RRP_DISCOUNT_CHOICES.map((pct) => <Row key={pct} title={`${pct}% Off`} check={rrpDiscountPctOf(node) === pct} data-act={`rrp-${pct}`} sub={untested("rrp")} disabled={P.busy || !node?.state || !tested("rrp")} onClick={() => run(() => setRrpDiscount(p.id, node, pct), done)} />)}
+            ? <>{RRP_DISCOUNT_CHOICES.map((pct) => <Row key={pct} title={`${pct}% Off`} check={rrpDiscountPctOf(node) === pct} data-act={`rrp-${pct}`} sub={untested("rrp")} disabled={P.busy || !node?.state || !mayWrite("rrp")} onClick={guard("rrp", () => run(() => setRrpDiscount(p.id, node, pct), done))} />)}
               <Row title="Shown as" value={rrpPreview(P.price, rrpDiscountPctOf(node))?.label} /></>
             : <Row title="No price set" sub="No RRP is shown on the website." />}
         </Group>
@@ -164,8 +165,8 @@ function Product({ V, p, node, onBack }) {
           {P.staleNote && <Row title={<span className="nx-t-sub nx-l2">{P.staleNote}</span>} />}
           {P.isLive && <Row title={P.on ? (node?.liveAt ? `Went live ${new Date(node.liveAt).toLocaleDateString()}` : "Live") : (P.offStory?.text || "On Shopify, not published")} />}
           {P.isLive && !P.on && P.offStory?.renamedSince && <Row title={<span className="nx-green" style={{ fontWeight: 600 }}>The new name is saved. This is ready to go back on the shop.</span>} />}
-          {P.isLive && <SwitchRow title="On the Online Shop" sub={P.pending ? "Saved. Waiting for the reconciler run to update Shopify." : untested(P.on ? "switch-off" : "switch-on")} on={P.on} disabled={P.busy || P.pending || !tested(P.on ? "switch-off" : "switch-on")}
-            onChange={(v) => (v ? go(P.requestSwitchOn)() : run(() => setDesiredState(p.id, node, "off", { reasonCode: "switched_off", detail: "switched off with the On/Off control on the product page" }), done))} />}
+          {P.isLive && <SwitchRow title="On the Online Shop" sub={P.pending ? "Saved. Waiting for the reconciler run to update Shopify." : untested(P.on ? "switch-off" : "switch-on")} on={P.on} disabled={P.busy || P.pending || !mayWrite(P.on ? "switch-off" : "switch-on")}
+            onChange={(v) => (!mayWrite(v ? "switch-on" : "switch-off") ? undefined : v ? go(P.requestSwitchOn)() : run(() => setDesiredState(p.id, node, "off", { reasonCode: "switched_off", detail: "switched off with the On/Off control on the product page" }), done))} />}
           {!P.isLive && <Row title="State" value={P.pending ? "Publishing…" : P.state === "blocked" ? "Blocked" : P.state === "approved" ? "Approved" : "Awaiting Review"} />}
           {node?.adminUrl && <Row title="Shopify Admin" icon="open" chevron onClick={() => window.open(node.adminUrl, "_blank", "noreferrer")} />}
         </Group>
@@ -179,9 +180,9 @@ function Product({ V, p, node, onBack }) {
           <span className="nx-num">{facts.price} · {plural(facts.photoCount, "photo")}</span>
           <span>This makes the product publicly visible on the online store, under exactly the name above. Check the name once more: it is what the compliance rules protect.</span>
         </span>}
-        buttons={[{ text: "Cancel", onClick: () => P.setConfirming(null), disabled: P.busy }, { text: P.busy ? "Saving…" : "Put It Live", bold: true, disabled: P.busy, onClick: go(P.confirmGoLive) }]} />
+        buttons={[{ text: "Cancel", onClick: () => P.setConfirming(null), disabled: P.busy }, { text: !mayWrite(goLiveJob) ? NOT_TESTED : P.busy ? "Saving…" : "Put It Live", bold: true, disabled: P.busy || !mayWrite(goLiveJob), onClick: guard(goLiveJob, go(P.confirmGoLive)) }]} />
       <Alert open={!!(M.confirmRemove && sel)} title={`Remove This ${isVideo ? "Video" : "Photo"} From the Shop?`} message={i === 0 ? "The next photo becomes the primary photo." : undefined}
-        buttons={[{ text: "Keep", onClick: () => M.setConfirmRemove(false) }, { text: "Remove", red: true, disabled: M.busy, onClick: () => write(M.rem, () => M.setSel(null)) }]} />
+        buttons={[{ text: "Keep", onClick: () => M.setConfirmRemove(false) }, { text: mayWrite("media") ? "Remove" : NOT_TESTED, red: true, disabled: M.busy || !mayWrite("media"), onClick: guard("media", () => write(M.rem, () => M.setSel(null))) }]} />
     </>
   );
 }

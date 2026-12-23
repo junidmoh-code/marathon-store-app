@@ -8,6 +8,10 @@ import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 
 const S = vi.hoisted(() => ({ calls: [], keys: [], pipeline: {}, bodies: {}, hidden: new Set(), perms: new Set(), nav: [], old: [], paid: [] }));
+// The one write switch: on here, so the buttons can be pressed (as in the made-up-data build). The same-writes gate
+// test sets W.real and goes through the real src/next/writes.js, where nothing has passed yet.
+const W = vi.hoisted(() => ({ real: false }));
+vi.mock("../writes", async () => { const real = await vi.importActual("../writes"); return { MADE_UP: true, writeSwitch: (passed) => (job) => (W.real ? real.writeSwitch(passed)(job) : true) }; });
 
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, storage: {}, auth: { currentUser: { uid: "u-test" } } }));
 vi.mock("firebase/database", () => ({ ref: () => ({}), child: () => ({}), get: async () => ({ exists: () => false, val: () => null }), set: async () => {}, update: async () => {}, runTransaction: async () => ({}), query: () => ({}), orderByChild: () => ({}), equalTo: () => ({}), startAt: () => ({}), endAt: () => ({}), limitToFirst: () => ({}), onValue: () => () => {} }));
@@ -74,7 +78,7 @@ vi.mock("../kit", async () => {
 });
 
 const { PublishHost } = await import("../hosts/P23-publish.jsx");
-const { PublishList, TESTED } = await import("./P23-publish.jsx");
+const { PublishList, mayWrite } = await import("./P23-publish.jsx");
 const ALL = ["grade", "batch", "publish", "cancel-publish", "media", "off-to-rename", "save-name", "use-name", "keep-name", "condition", "rrp", "switch-on", "switch-off"];
 const { PublishDetail } = await import("./P23-publish-detail.jsx");
 const { setPublishTarget, holdTarget, publishTarget } = await import("../../components/shopify/publishTarget.js");
@@ -101,7 +105,7 @@ const App = ({ children }) => <><PublishHost app={{ products: PRODUCTS }} onExit
 
 const loc = { hash: "" };
 beforeEach(() => {
-  TESTED.clear(); for (const k of ALL) TESTED.add(k);
+  W.real = false;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {}, location: loc, history: { back() {} }, scrollY: 0, scrollTo() {}, open: vi.fn() });
   vi.stubGlobal("sessionStorage", { getItem: () => null, setItem() {} });
@@ -228,17 +232,24 @@ describe("Online Product (C323-C326, C331)", () => {
 });
 
 describe("the same-writes gate", () => {
-  it("with nothing tested, every button that writes is shown, off, and says Not tested yet; Enter saves nothing", async () => {
-    TESTED.clear();
+  it("with nothing passed (the real switch), every button that writes is shown, off, and says Not tested yet; Enter or a press saves nothing", async () => {
+    W.real = true;
+    expect(ALL.filter((k) => mayWrite(k))).toEqual([]);
+    expect((await vi.importActual("../writes")).MADE_UP).toBe(false);
     const list = await render(<App><PublishList /></App>);
     expect(byAct(list, "grade").every((b) => b.props.disabled === true)).toBe(true);
+    await press(byAct(list, "grade")[0]);
     await press(byAct(list, "select-all")[0]);
     expect(byAct(list, "batch")[0].props.disabled).toBe(true); expect(all(list)).toMatch(/Not tested yet/);
+    await press(byAct(list, "batch")[0]);
+    expect(byAct(list, "batch-live")).toHaveLength(0);
     const t = await render(<App><PublishDetail pid="p1" /></App>);
     for (const a of ["publish", "condition", "rrp-65", "rrp-70", "gallery"]) expect(byAct(t, a)[0].props.disabled, a).toBe(true);
+    for (const a of ["publish", "condition", "rrp-70"]) await press(byAct(t, a)[0]);
     const input = find(t, (p) => p["data-testid"] === "listing-name")[0];
     await act(async () => { input.props.onChange({ target: { value: "Runner Grey Trainer" } }); });
     expect(byAct(t, "save-name")[0].props.disabled).toBe(true);
+    await press(byAct(t, "save-name")[0]);
     await act(async () => { find(t, (p) => p["data-testid"] === "listing-name")[0].props.onKeyDown({ key: "Enter", target: { value: "Runner Grey Trainer" } }); });
     await settle();
     expect(S.calls.filter((c) => !c[0].startsWith("load"))).toEqual([]);

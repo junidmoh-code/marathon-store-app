@@ -12,14 +12,17 @@ import { PAGE_SIZE, chipFor, useProductListRowEngine } from "../../components/sh
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { Button, Group, Icon, IconButton, Page, Photo, Row, Search, Segmented, Sheet, SkeletonRows, State } from "../kit";
 import { useNav } from "../nav";
+import { writeSwitch } from "../writes";
 import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
 import { ProductPic } from "./shared";
 
-// SAME-WRITES GATE (lead, 23 Dec 22:55): a button that writes stays off and says "Not tested yet" until its
-// same-writes job (scripts/diag/newapp/writes/P23-publish.mjs) has passed on a build. A key is added here only then.
-export const TESTED = new Set([]);
-// On a test build (made-up data, scripts/diag/signal-studio sets window.__qa) every button works, so the same-writes jobs can run.
-export const tested = (k) => TESTED.has(k) || (typeof window !== "undefined" && !!window.__qa);
+// THE ONE WRITE SWITCH (src/next/writes.js): a button that writes stays off and says "Not tested yet" until its
+// same-writes job (scripts/diag/newapp/writes/P23-publish.mjs) AND its review have passed. Only then does its key go
+// in PASSED, as `grade: true`. One key per write job. The made-up-data build turns all on by itself.
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
+/** A handler that writes: does nothing while its job may not write, so Enter or a double tap cannot get round it. */
+export const gate = (k, fn) => (...a) => { if (!mayWrite(k)) return undefined; return fn(...a); };
 export const NOT_TESTED = "Not tested yet";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // The row's state, in words (today's chip: STATE_BADGE in ShopifyPublishView.jsx).
@@ -84,8 +87,8 @@ function PublishRow({ V, p, onOpen, go }) {
       {!(R.state === "live" && R.on) && (
         <span style={{ ...live, display: "grid", gap: 8, marginTop: 18, flex: "none" }}>
           {OFFERED_CONDITIONS.map((c) => (
-            <button key={c} type="button" className={`nx-cap ${node?.condition === c ? "" : "nx-cap--grey"}`} data-act="grade" disabled={R.busy || !tested("grade")} title={tested("grade") ? undefined : NOT_TESTED}
-              aria-pressed={node?.condition === c} aria-label={`Condition ${c}`} onClick={() => go(R.setGrade)(c)}>{c.split(" — ")[0]}</button>
+            <button key={c} type="button" className={`nx-cap ${node?.condition === c ? "" : "nx-cap--grey"}`} data-act="grade" disabled={R.busy || !mayWrite("grade")} title={mayWrite("grade") ? undefined : NOT_TESTED}
+              aria-pressed={node?.condition === c} aria-label={`Condition ${c}`} onClick={gate("grade", () => go(R.setGrade)(c))}>{c.split(" — ")[0]}</button>
           ))}
         </span>
       )}
@@ -100,7 +103,7 @@ function BatchConfirm({ V, go }) {
     <Sheet open={!!V.batchConfirm} onClose={close} title={`Put ${plural(n, "Product")} Live?`} detent="large" label="Put products on the public storefront?"
       footer={<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <Button kind="grey" disabled={V.batchBusy} onClick={close}>Cancel</Button>
-        <Button data-act="batch-live" busy={V.batchBusy} onClick={go(V.runBatch)}>{`Put ${n} Live`}</Button>
+        <Button data-act="batch-live" busy={V.batchBusy} disabled={!mayWrite("batch")} onClick={gate("batch", go(V.runBatch))}>{mayWrite("batch") ? `Put ${n} Live` : NOT_TESTED}</Button>
       </div>}>
       <Group footer="Every product above goes on the public online shop, under exactly the name shown. Check each name once more: the names are what the compliance rules protect.">
         {V.batchItems.map((it) => <Row key={it.pid} title={it.name || it.pid} sub={`${it.condition} · ${it.price}`} />)}
@@ -156,7 +159,7 @@ export function PublishList() {
       <div className="nx-t-fn nx-l2" style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b className="nx-num" style={{ color: "var(--m-l1)" }}>{V.selected.size} of {RECONCILE_MAX_APPLY} selected</b><span>At most {RECONCILE_MAX_APPLY}, as one reconciler run</span></div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 }}>
         <Button kind="grey" disabled={V.batchBusy} onClick={() => V.setSelected(new Set())}>Clear</Button>
-        <Button data-act="batch" disabled={V.batchBusy || V.batchItems.length === 0 || !tested("batch")} onClick={() => V.setBatchConfirm(true)}>{tested("batch") ? "Publish Selected…" : NOT_TESTED}</Button>
+        <Button data-act="batch" disabled={V.batchBusy || V.batchItems.length === 0 || !mayWrite("batch")} onClick={gate("batch", () => V.setBatchConfirm(true))}>{mayWrite("batch") ? "Publish Selected…" : NOT_TESTED}</Button>
       </div>
     </div>
   );
@@ -165,7 +168,7 @@ export function PublishList() {
     <>
       <Page title={T.tab === "concrete" ? "Concrete Online Shop" : "Online Shop"} under={under} footer={footer}>
         {chips}
-        {!tested("grade") && <Note icon="info" testid="not-tested">{NOT_TESTED}: the condition grade and publishing are off on this screen until they are proven to save exactly what today's screen saves.</Note>}
+        {!mayWrite("grade") && <Note icon="info" testid="not-tested">{NOT_TESTED}: the condition grade and publishing are off on this screen until they are proven to save exactly what today's screen saves.</Note>}
         {awaiting && V.hiddenInReview > 0 && <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 8px" }}>{V.hiddenInReview === 1 ? "1 product with no stock online is hidden. It comes back when stock arrives." : `${V.hiddenInReview} products with no stock online are hidden. They come back when stock arrives.`}</p>}
         {V.batchNotice && <Note icon="info" testid="batch-notice" onClose={() => V.setBatchNotice(null)}>{V.batchNotice}</Note>}
         {V.sectionError && <Note icon="warning" tone="nx-red" testid="section-error">{V.sectionError}{V.failedBodies.size > 0 && <div><Button kind="plain" onClick={V.retryBodies} style={{ marginTop: 0, paddingInline: 0 }}>Try Again</Button></div>}</Note>}
