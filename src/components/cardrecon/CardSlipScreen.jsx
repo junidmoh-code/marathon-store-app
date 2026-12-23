@@ -56,6 +56,7 @@ import { payloadRefusal } from "./photoIntake";
 import { slipTills } from "./slipScope";
 import { peekSlipTerminals, subscribeSlipTerminals, isSlipTerminalsLive, peekServerTills, subscribeServerTills, fetchServerTills } from "./slipTerminals";
 import { FONT } from "./cardReconStyles";
+import { T as C, R, sg } from "../../theme/tokens";
 
 // Two minutes, not five: the server keeps a slip in about a second, so a send
 // still going after two is a connection that has died — and the person should
@@ -63,49 +64,45 @@ import { FONT } from "./cardReconStyles";
 const cardBatchCaptureFn = httpsCallable(functions, "cardBatchCapture", { timeout: 120000 });
 
 const S = {
-  page: { minHeight: "100vh", background: "transparent", color: "#F0F2F7", fontFamily: FONT,
+  page: { minHeight: "100vh", background: "transparent", color: C.label, fontFamily: FONT,
           padding: "14px 16px 56px", maxWidth: 520, margin: "0 auto", boxSizing: "border-box" },
-  back: { appearance: "none", border: 0, background: "transparent", color: "rgba(240,242,247,.64)",
-          fontFamily: FONT, fontSize: 15, fontWeight: 600, padding: "8px 4px", margin: "0 0 18px -4px",
+  back: { appearance: "none", ...sg.quiet, borderRadius: R.pill,
+          fontFamily: FONT, fontSize: 14, padding: "0 16px", margin: "0 0 20px",
           cursor: "pointer", minHeight: 44, display: "block" },
-  h1: { fontSize: 27, fontWeight: 700, letterSpacing: "-0.5px", margin: 0 },
-  day: { fontSize: 14, color: "rgba(240,242,247,.63)", marginTop: 5 },
-  till: { fontSize: 19, fontWeight: 650, margin: "28px 2px 12px", letterSpacing: "-0.2px" },
-  sheet: { display: "grid", gap: 10, padding: 14, borderRadius: 18,
-           background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.09)" },
-  step: { fontSize: 13, fontWeight: 700, letterSpacing: "0.02em", color: "rgba(240,242,247,.646)", marginTop: 4 },
+  h1: { fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: "36px", margin: 0 },
+  day: { fontSize: 14, color: C.label2, marginTop: 4 },
+  till: { fontSize: 20, fontWeight: 800, margin: "28px 4px 12px", letterSpacing: "-0.018em" },
+  sheet: { ...sg.card, display: "grid", gap: 10, padding: 15 },
+  step: { fontSize: 13, fontWeight: 700, letterSpacing: "0.02em", color: C.label2, marginTop: 4 },
   pair: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 },
-  option: { position: "relative", display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52,
-            padding: "0 12px", borderRadius: 12, cursor: "pointer", fontFamily: FONT, fontSize: 15.5, fontWeight: 600,
-            color: "#F0F2F7", background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.16)",
+  option: { ...sg.quiet, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", minHeight: 56,
+            padding: "0 11px", borderRadius: R.sm, cursor: "pointer", fontFamily: FONT, fontSize: 15.5,
             boxSizing: "border-box", minWidth: 0, textAlign: "center" },
   // Rendered, not display:none — see CardReconScreen.jsx on why a phone
   // browser will only open a file input its label can see.
   input: { position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" },
-  attached: { display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 48,
-              fontSize: 15, fontWeight: 600, color: "#54D97F" },
-  replace: { position: "relative", cursor: "pointer", fontSize: 14, fontWeight: 600, color: "rgba(240,242,247,.7)", padding: "8px 4px" },
-  amount: { boxSizing: "border-box", width: "100%", minWidth: 0, minHeight: 54, borderRadius: 12, padding: "0 14px",
-            fontFamily: FONT, fontSize: 22, fontWeight: 600, color: "#F0F2F7", background: "rgba(0,0,0,.25)",
-            border: "1px solid rgba(255,255,255,.16)" },
-  hint: { fontSize: 13, color: "rgba(240,242,247,.64)", margin: "-2px 2px 0" },
-  submit: { appearance: "none", boxSizing: "border-box", width: "100%", minHeight: 54, borderRadius: 12, cursor: "pointer",
-            fontFamily: FONT, fontSize: 17, fontWeight: 700, color: "#04060A", background: "#54D97F", border: 0, marginTop: 6 },
-  submitOff: { opacity: 0.35, cursor: "default" },
-  waiting: { fontSize: 13.5, fontWeight: 600, color: "rgba(240,242,247,.7)", textAlign: "center" }, // neutral grey, never amber (Junid, 25 Nov 2026)
-  sent: { display: "grid", gap: 6, justifyItems: "center", padding: "26px 14px", borderRadius: 18, textAlign: "center",
-          background: "rgba(52,199,89,.08)", border: "1px solid rgba(52,199,89,.25)" },
-  sentTitle: { fontSize: 21, fontWeight: 700, color: "#54D97F" },
-  again: { appearance: "none", border: 0, background: "transparent", cursor: "pointer", fontFamily: FONT,
-           fontSize: 14, fontWeight: 600, color: "rgba(240,242,247,.6)", minHeight: 44, marginTop: 4 },
-  fail: { fontSize: 14, lineHeight: 1.5, color: "#FFB3B3", background: "rgba(255,107,107,.07)",
-          border: "1px solid rgba(255,107,107,.28)", borderRadius: 14, padding: "12px 14px" },
-  failTitle: { display: "block", fontSize: 16, fontWeight: 700, color: "#FF8A8A", marginBottom: 2 },
-  sentAt: { fontSize: 14, color: "rgba(240,242,247,.6)" },
-  status: { fontSize: 14, fontWeight: 600, margin: "-4px 2px 10px" },
-  statusIn: { color: "#54D97F" },
-  statusOut: { color: "rgba(240,242,247,.64)" },
-  quiet: { fontSize: 14, color: "rgba(240,242,247,.634)", lineHeight: 1.55, marginTop: 28 },
+  attached: { ...sg.ok, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 50,
+              padding: "0 13px", borderRadius: R.sm, fontSize: 15 },
+  replace: { position: "relative", cursor: "pointer", fontSize: 14, fontWeight: 700, color: C.accentText, padding: "14px 6px" },
+  amount: { ...sg.field, boxSizing: "border-box", width: "100%", minWidth: 0, minHeight: 64, padding: "0 16px",
+            fontFamily: FONT, fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", textAlign: "right" },
+  hint: { fontSize: 13, color: C.label3, margin: "-2px 2px 0" },
+  submit: { appearance: "none", ...sg.primary, boxSizing: "border-box", width: "100%", minHeight: 54, borderRadius: R.sm, cursor: "pointer",
+            fontFamily: FONT, fontSize: 17, marginTop: 6 },
+  submitOff: { opacity: 0.35, boxShadow: "none", cursor: "default" },
+  waiting: { fontSize: 13.5, fontWeight: 600, color: C.label2, textAlign: "center" }, // neutral grey, never amber (Junid, 25 Nov 2026)
+  sent: { ...sg.card, display: "grid", gap: 6, justifyItems: "center", padding: "25px 13px", textAlign: "center",
+          background: "linear-gradient(180deg, rgba(48,209,88,.18), rgba(8,10,15,.82))", border: "1px solid rgba(48,209,88,.45)" },
+  sentTitle: { fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", color: C.greenText },
+  again: { appearance: "none", ...sg.quiet, borderRadius: R.pill, cursor: "pointer", fontFamily: FONT,
+           fontSize: 14, padding: "0 16px", minHeight: 44, marginTop: 8 },
+  fail: { ...sg.danger, fontWeight: 500, fontSize: 14, lineHeight: 1.5, borderRadius: R.sm, padding: "11px 13px" },
+  failTitle: { display: "block", fontSize: 16, fontWeight: 800, color: C.redText, marginBottom: 2 },
+  sentAt: { fontSize: 14, color: C.label2, fontVariantNumeric: "tabular-nums" },
+  status: { fontSize: 14, fontWeight: 700, margin: "-4px 4px 10px", fontVariantNumeric: "tabular-nums" },
+  statusIn: { color: C.greenText },
+  statusOut: { color: C.label2 },
+  quiet: { ...sg.card, fontSize: 14, color: C.label2, lineHeight: 1.55, padding: "15px 17px", marginTop: 24 },
 };
 
 const dayLabel = (ms) => new Date(ms).toLocaleDateString("en-ZA", {
@@ -163,7 +160,7 @@ export default function CardSlipScreen({ onExit }) {
   useEffect(() => { if (stale && uid) fetchServerTills(uid, { force: true }); }, [stale, uid]);
 
   return (
-    <div style={S.page}>
+    <div className="sg-screen" style={S.page}>
       <button onClick={onExit} style={S.back}>← Home</button>
       <h1 style={S.h1}>Card slip</h1>
       <div style={S.day}>{dayLabel(day)}</div>
@@ -337,11 +334,11 @@ function TillSlip({ till, live = true, sent, onSent = () => {} }) {
             <div style={S.attached}>Attaching…</div>
           ) : (
             <div style={S.pair}>
-              <label style={S.option}>
+              <label className="sg-press" style={S.option}>
                 <input type="file" accept="image/*" capture="environment" style={S.input} onChange={onPhoto} />
                 Take photo
               </label>
-              <label style={S.option}>
+              <label className="sg-press" style={S.option}>
                 <input type="file" accept="image/*" multiple={photoFirst} style={S.input} onChange={onPhoto} />
                 {photoFirst ? "Choose photos" : "Choose photo"}
               </label>

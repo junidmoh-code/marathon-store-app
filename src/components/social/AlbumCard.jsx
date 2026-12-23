@@ -23,6 +23,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, bGray } from "../stock/ui";
 import RowBoundary from "./RowBoundary";
+import { T, R, sg } from "../../theme/tokens";
 import { loadAlbum } from "./socialStore";
 import { albumList, isFit, resolveFit, formatRand, albumEmptyState } from "./socialAlbum";
 
@@ -89,15 +90,15 @@ export default function AlbumCard({ products = [], onNotice }) {
 
   return (
     <RowBoundary>
-      <div style={{ font: FONT, color: "#fff" }}>
+      <div style={{ font: FONT, color: "#fff", padding: "4px 14px 0" }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
           {FILTERS.map((f) => (
             <button key={f.key} onClick={() => setFilter(f.key)}
-                    style={{ ...(filter === f.key ? tabOn : tabOff), padding: "6px 12px", fontSize: ".76rem" }}>
+                    style={{ ...(filter === f.key ? tabOn : tabOff), minHeight: 44, padding: "6px 14px", fontSize: 13 }}>
               {f.label}
             </button>
           ))}
-          <span style={{ color: GRAY, fontSize: ".74rem", marginLeft: "auto" }}>
+          <span style={{ color: T.label2, fontSize: 12, marginLeft: "auto", fontVariantNumeric: "tabular-nums" }}>
             {busy ? "reading the album…" : `${shown.length} of ${all.length} picture${all.length === 1 ? "" : "s"}`}
           </span>
         </div>
@@ -106,7 +107,7 @@ export default function AlbumCard({ products = [], onNotice }) {
           const st = albumEmptyState({ busy, error, count: all.length });
           if (!st.show) return null;
           return (
-            <p style={{ color: st.tone === "error" ? RED : GRAY, fontSize: ".8rem", lineHeight: 1.55 }}>
+            <p style={{ ...sg.card, color: st.tone === "error" ? RED : T.label2, fontSize: 13, lineHeight: 1.55, padding: "15px 17px", margin: "0 0 10px", overflowWrap: "anywhere" }}>
               {st.text}
               {st.tone === "empty" && (
                 <>
@@ -125,21 +126,21 @@ export default function AlbumCard({ products = [], onNotice }) {
               <button key={e.id} onClick={() => setOpenId(e.id === openId ? null : e.id)}
                       title={`${e.kind} · ${n} product${n === 1 ? "" : "s"}`}
                       style={{
-                        padding: 0, border: e.id === openId ? `1px solid ${BLUE_L}` : "1px solid rgba(255,255,255,.12)",
-                        borderRadius: 10, overflow: "hidden", background: GLASS, cursor: "pointer", position: "relative",
+                        padding: 0, border: e.id === openId ? `1px solid ${T.accent}` : `1px solid ${T.separator}`,
+                        borderRadius: R.md, overflow: "hidden", background: T.elev3, cursor: "pointer", position: "relative",
                       }}>
                 <img src={e.url} alt="" loading="lazy"
                      style={{ width: "100%", aspectRatio: "1/1", objectFit: "cover", display: "block" }} />
                 {n > 1 && (
                   <span style={{
-                    position: "absolute", left: 6, top: 6, background: "rgba(0,0,0,.66)", color: "#fff",
-                    borderRadius: 6, padding: "2px 6px", fontSize: ".64rem", letterSpacing: ".04em",
+                    position: "absolute", left: 7, top: 7, background: "rgba(0,0,0,.74)", color: "#fff",
+                    borderRadius: R.pill, padding: "3px 8px", fontSize: 11, fontWeight: 800, letterSpacing: ".04em",
                   }}>FIT · {n}</span>
                 )}
                 {(e.format === "reel" || e.videoPath) && (
                   <span style={{
-                    position: "absolute", right: 6, top: 6, background: "rgba(0,0,0,.66)", color: AMBER,
-                    borderRadius: 6, padding: "2px 6px", fontSize: ".64rem",
+                    position: "absolute", right: 7, top: 7, background: "rgba(0,0,0,.74)", color: "#fff",
+                    borderRadius: R.pill, padding: "3px 8px", fontSize: 11, fontWeight: 800,
                   }}>reel</span>
                 )}
               </button>
@@ -148,25 +149,25 @@ export default function AlbumCard({ products = [], onNotice }) {
         </div>
 
         {open && fit && (
-          <div style={{ marginTop: 14, background: GLASS, border: "1px solid rgba(255,255,255,.12)", borderRadius: 12, padding: 12 }}>
+          <div style={{ ...sg.card, marginTop: 14, padding: 13 }}>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <img src={open.url} alt="" style={{ width: 200, maxWidth: "42vw", borderRadius: 8, display: "block" }} />
+              <img src={open.url} alt="" style={{ width: 200, maxWidth: "100%", alignSelf: "flex-start", borderRadius: R.sm, background: T.elev3, display: "block" }} />
               <div style={{ flex: "1 1 240px", minWidth: 220 }}>
-                <div style={{ color: GRAY, fontSize: ".72rem", letterSpacing: ".06em", textTransform: "uppercase" }}>
+                <div style={{ ...sg.groupLabel }}>
                   {open.kind}{open.format ? ` · ${open.format}` : ""}
                   {open.createdAt ? ` · ${new Date(open.createdAt).toLocaleDateString("en-ZA")}` : ""}
                 </div>
 
                 <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0" }}>
                   {fit.items.map((i) => (
-                    <li key={i.pid} style={{ display: "flex", gap: 8, alignItems: "baseline", padding: "4px 0", fontSize: ".8rem" }}>
-                      <span style={{ color: GRAY, minWidth: 62, fontSize: ".7rem", textTransform: "uppercase" }}>
+                    <li key={i.pid} style={{ display: "flex", gap: 8, alignItems: "baseline", padding: "8px 0", borderBottom: `1px solid ${T.separator}`, fontSize: 13 }}>
+                      <span style={{ color: T.label3, minWidth: 62, fontSize: 11, fontWeight: 700, textTransform: "uppercase" }}>
                         {i.slot || "item"}
                       </span>
-                      <span style={{ flex: 1, color: i.missing ? AMBER : "#fff" }}>
+                      <span style={{ flex: 1, minWidth: 0, color: i.missing ? AMBER : "#fff" }}>
                         {i.missing ? "no longer in the catalogue" : (i.name || i.pid)}
                       </span>
-                      <span style={{ color: i.price === null ? AMBER : GREEN }}>
+                      <span style={{ color: i.price === null ? AMBER : T.label, fontWeight: 700, textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                         {i.price === null ? "no price" : formatRand(i.price)}
                       </span>
                     </li>
@@ -174,13 +175,13 @@ export default function AlbumCard({ products = [], onNotice }) {
                 </ul>
 
                 {fit.items.length > 1 && (
-                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.12)" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: ".92rem" }}>
+                  <div style={{ marginTop: 10 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 15 }}>
                       <strong>{fit.complete ? "Full fit" : "Part of the fit"}</strong>
-                      <strong style={{ color: fit.complete ? GREEN : AMBER }}>{formatRand(fit.total)}</strong>
+                      <strong style={{ color: fit.complete ? T.label : AMBER, fontSize: 20, fontWeight: 800, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatRand(fit.total)}</strong>
                     </div>
                     {!fit.complete && (
-                      <p style={{ color: AMBER, fontSize: ".72rem", margin: "6px 0 0", lineHeight: 1.5 }}>
+                      <p style={{ color: AMBER, fontSize: 12, margin: "6px 0 0", lineHeight: 1.5 }}>
                         {fit.missingCount ? `${fit.missingCount} item${fit.missingCount === 1 ? "" : "s"} no longer in the catalogue. ` : ""}
                         This total covers {fit.pricedCount} of {fit.items.length} items, so it is not the price of the whole look.
                       </p>
@@ -189,14 +190,14 @@ export default function AlbumCard({ products = [], onNotice }) {
                 )}
 
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-                  <button style={{ ...bGray, fontSize: ".76rem" }} onClick={() => copy(open.url, "Image link")}>
+                  <button style={{ ...bGray, minHeight: 44, fontSize: 13 }} onClick={() => copy(open.url, "Image link")}>
                     Copy image link
                   </button>
                   <a href={open.url} target="_blank" rel="noreferrer"
-                     style={{ ...bGray, fontSize: ".76rem", textDecoration: "none", display: "inline-block" }}>
+                     style={{ ...bGray, minHeight: 44, boxSizing: "border-box", fontSize: 13, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
                     Open full size
                   </a>
-                  <button style={{ ...bGray, fontSize: ".76rem" }} onClick={() => setOpenId(null)}>Close</button>
+                  <button style={{ ...bGray, minHeight: 44, fontSize: 13 }} onClick={() => setOpenId(null)}>Close</button>
                 </div>
               </div>
             </div>
