@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 
 const READER_ID = "stock-camera-reader";
 
@@ -56,22 +57,21 @@ export default function CameraScanner({ title = "Scan", hint = "Point the camera
   }, []);
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.94)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <div className="sg-scrim" style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.94)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 18px", color: "#fff" }}>
-        <div style={{ fontWeight: 800, fontSize: 16, letterSpacing: ".04em" }}>{title}</div>
+        <div style={{ ...TYPE.headline, fontWeight: 800 }}>{title}</div>
         <button onClick={onClose}
-                style={{ background: "rgba(255,255,255,.08)", border: "1px solid rgba(255,255,255,.18)", color: "#fff",
-                         borderRadius: 10, padding: "10px 16px", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
+                style={{ ...sg.quiet, borderRadius: R.pill, minHeight: 44, padding: "0 20px", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
           Close
         </button>
       </div>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "0 16px" }}>
         {error ? (
-          <div style={{ color: "#FF9B9B", textAlign: "center", maxWidth: 340, fontSize: 14, lineHeight: 1.5 }}>{error}</div>
+          <div style={{ color: T.redText, textAlign: "center", maxWidth: 340, fontSize: 14, lineHeight: 1.5 }}>{error}</div>
         ) : (
           <>
             <div id={READER_ID} style={{ width: "100%", maxWidth: 380, borderRadius: 16, overflow: "hidden" }} />
-            <div style={{ color: "rgba(255,255,255,.6)", fontSize: 13, marginTop: 16, textAlign: "center" }}>{hint}</div>
+            <div style={{ color: T.label2, fontSize: 13, marginTop: 16, textAlign: "center" }}>{hint}</div>
           </>
         )}
       </div>

@@ -22,6 +22,8 @@ import { TRANSPORTS, printLabels, printTest, connectTransport, getXprinterDiag, 
 import PrinterStatus from "./PrinterStatus";
 import { Toast, Empty } from "./widgets";
 import { GLASS, CARD, GRAY, GREEN, BLUE_L, AMBER, BORDER, FONT, BG, bGreen, bGhost, input } from "./ui";
+import { T, R, TYPE, SHADOW, sg } from "../../theme/tokens";
+import { StateBlock } from "../../theme/ui";
 import { searchProducts } from "../../utils/productSearch";
 import { isDeactivated } from "../../utils/deactivation";
 import { formatSize } from "../../utils/sizeLabel";
@@ -49,9 +51,9 @@ function useWide(px = 1024) {
 function Thumb({ product, size = 40, onOpen }) {
   const url = primaryPhotoUrl(product);
   if (url) return <PrimaryPhoto product={product} alt="" onClick={onOpen ? (e) => { e.stopPropagation(); onOpen(); } : undefined}
-    style={{ width: size, height: size, objectFit: "cover", borderRadius: 9, flexShrink: 0, cursor: onOpen ? "zoom-in" : "default" }}
+    style={{ width: size, height: size, objectFit: "cover", borderRadius: 12, background: T.elev3, flexShrink: 0, cursor: onOpen ? "zoom-in" : "default" }}
     onError={(e) => { e.currentTarget.style.display = "none"; }} />;
-  return <div style={{ width: size, height: size, borderRadius: 9, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, flexShrink: 0 }}>👟</div>;
+  return <div style={{ width: size, height: size, borderRadius: 12, background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, flexShrink: 0 }}>👟</div>;
 }
 
 // myShop: the viewer's destShop. A one-shop account sees its own shop and its
@@ -223,103 +225,103 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
     const lastItem = lastKey ? sel[lastKey] : null;
     const lastP = lastItem ? products.find(p => p.id === lastItem.productId) : null;
     const catCol = (c) => /cloth|apparel|tee|hood|shirt|pant|jacket/i.test(c || "")
-      ? { fg: "#C59BFF", bg: "rgba(232,115,10,.16)", tint: "rgba(232,115,10,.1)", bd: "rgba(232,115,10,.3)" }
-      : { fg: "#FFC58F", bg: "rgba(232,115,10,.16)", tint: "rgba(232,115,10,.1)", bd: "rgba(232,115,10,.3)" };
-    const ohColor = (n) => n === 0 ? "#FF7A7A" : n <= 2 ? "#F5A623" : "#5FD08A";
-    const selStyle = { width: "100%", background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, color: "rgba(240,242,247,.75)", fontSize: 12.5, fontWeight: 600, padding: "10px 11px", cursor: "pointer", fontFamily: FONT, marginBottom: 6 };
+      ? { fg: "#D3D8E2", bg: "rgba(140,155,180,.22)", tint: "rgba(140,155,180,.12)", bd: "rgba(211,216,226,.4)" }
+      : { fg: "#FFC58F", bg: "rgba(232,115,10,.18)", tint: "rgba(232,115,10,.1)", bd: "rgba(232,115,10,.5)" };
+    const ohColor = (n) => n === 0 ? "#FF8078" : n <= 2 ? "#FFD15C" : "#6FE08C";
+    const selStyle = { width: "100%", background: T.elev3, border: `1px solid ${T.separator}`, borderRadius: 12, color: T.label, fontSize: 13, fontWeight: 600, padding: "11px 11px", cursor: "pointer", fontFamily: FONT, marginBottom: 6 };
     return (
-      <div style={{ height: "100vh", background: "#000", color: "#F0F2F7", fontFamily: FONT, display: "grid", gridTemplateColumns: "224px minmax(0,1fr) 340px", overflow: "hidden" }}>
+      <div style={{ height: "100vh", background: "transparent", color: T.label, fontFamily: FONT, display: "grid", gridTemplateColumns: "224px minmax(0,1fr) 340px", overflow: "hidden" }}>
         <style>{`
           .bcs-card{transition:border-color .18s,box-shadow .18s}
-          .bcs-card:hover{border-color:rgba(232,115,10,.4)}
+          .bcs-card:hover{border-color:rgba(232,115,10,.5)}
           .bcs-scroll::-webkit-scrollbar,.bcs-side::-webkit-scrollbar,.bcs-tray::-webkit-scrollbar{width:9px}
           .bcs-scroll::-webkit-scrollbar-thumb,.bcs-side::-webkit-scrollbar-thumb,.bcs-tray::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:8px;border:2px solid transparent;background-clip:content-box}
           .bcs-stp button:hover{background:rgba(232,115,10,.2)}
         `}</style>
 
         {/* SIDEBAR */}
-        <aside className="bcs-side" style={{ background: "rgba(255,255,255,.015)", borderRight: "1px solid rgba(255,255,255,.08)", padding: "22px 14px 16px", display: "flex", flexDirection: "column", gap: 5, overflow: "auto" }}>
+        <aside className="bcs-side" style={{ background: T.card, borderRight: `1px solid ${T.separator}`, padding: "22px 14px 16px", display: "flex", flexDirection: "column", gap: 5, overflow: "auto" }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "0 8px 8px" }}>
             <span style={{ fontSize: 19, fontWeight: 800, fontStyle: "italic", letterSpacing: -.6 }}>marathon</span>
             <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 5, color: "#FF9A3D" }}>CLUB</span>
           </div>
-          <button onClick={onExit} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.08)", color: "rgba(240,242,247,.6)", borderRadius: 10, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: FONT, marginBottom: 8 }}>← Home</button>
+          <button onClick={onExit} style={{ display: "flex", alignItems: "center", gap: 8, background: T.fill2, border: `1px solid ${T.separator}`, color: T.label2, borderRadius: 12, padding: "11px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: FONT, marginBottom: 8 }}>← Home</button>
 
-          <div style={{ fontSize: 9.5, letterSpacing: ".2em", textTransform: "uppercase", color: "rgba(240,242,247,.616)", padding: "10px 8px 7px", fontWeight: 700 }}>Location</div>
+          <div style={{ ...sg.groupLabel, fontSize: 11, padding: "10px 8px 7px" }}>Location</div>
           <select value={loc} onChange={e => setLoc(e.target.value)} style={selStyle}>
             <option value="all">All locations</option>
             {locations.map(l => <option key={l.id} value={l.id}>{labelFor(l.id, registry)}</option>)}
           </select>
           {categories.length > 1 && <>
-            <div style={{ fontSize: 9.5, letterSpacing: ".2em", textTransform: "uppercase", color: "rgba(240,242,247,.616)", padding: "10px 8px 7px", fontWeight: 700 }}>Category</div>
+            <div style={{ ...sg.groupLabel, fontSize: 11, padding: "10px 8px 7px" }}>Category</div>
             <select value={cat} onChange={e => setCat(e.target.value)} style={selStyle}>
               <option value="all">All</option>
               {categories.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </>}
 
-          <div style={{ fontSize: 9.5, letterSpacing: ".2em", textTransform: "uppercase", color: "rgba(240,242,247,.616)", padding: "12px 8px 7px", fontWeight: 700 }}>Printer</div>
+          <div style={{ ...sg.groupLabel, fontSize: 11, padding: "12px 8px 7px" }}>Printer</div>
           {TRANSPORTS.map(t => {
             const supported = t.supported(); const on = transport === t.id;
             const cleanLabel = t.label.replace(/\s*\((?:bluetooth|usb|ble)\)\s*$/i, "");
             return (
               <button key={t.id} onClick={() => supported && setTransport(t.id)} disabled={!supported}
-                style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", cursor: supported ? "pointer" : "not-allowed", fontFamily: FONT, fontSize: 12.5, fontWeight: 600, borderRadius: 10, padding: "9px 11px",
-                         background: on ? "rgba(232,115,10,.12)" : "transparent", border: on ? "1px solid rgba(232,115,10,.4)" : "1px solid transparent",
-                         color: supported ? (on ? "#FFD6AD" : "rgba(240,242,247,.646)") : "rgba(255,255,255,.61)", opacity: supported ? 1 : .6 }}>
+                style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", cursor: supported ? "pointer" : "not-allowed", fontFamily: FONT, fontSize: 12.5, fontWeight: 600, borderRadius: 12, padding: "11px 11px",
+                         background: on ? T.accentSoft : "transparent", border: on ? `1px solid ${T.accentLine}` : "1px solid transparent",
+                         color: supported ? (on ? T.accentText : T.label2) : T.label3, opacity: supported ? 1 : .6 }}>
                 <span style={{ flex: 1 }}>{cleanLabel}</span>
-                {on && <span title="Selected printer" style={{ flexShrink: 0, width: 7, height: 7, borderRadius: "50%", background: "#4ADE80", boxShadow: "0 0 8px #4ADE80" }} />}
+                {on && <span title="Selected printer" style={{ flexShrink: 0, width: 7, height: 7, borderRadius: "50%", background: T.accent, boxShadow: `0 0 8px ${T.accentGlow}` }} />}
               </button>
             );
           })}
           {transport === "xprinter" && <PrinterStatus style={{ padding: "6px 8px 0" }} />}
           {diagText && (
-            <div style={{ marginTop: 8, padding: "9px 10px", borderRadius: 9, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", fontSize: 10.5, color: "#fff", wordBreak: "break-word", fontFamily: "monospace", display: "flex", gap: 6 }}>
+            <div style={{ marginTop: 8, padding: "9px 10px", borderRadius: 12, background: T.fill2, border: `1px solid ${T.separator}`, fontSize: 11, color: T.label, wordBreak: "break-word", fontFamily: "monospace", display: "flex", gap: 6 }}>
               <span style={{ flex: 1 }}>{diagText}</span>
               <button onClick={() => setDiagText(null)} style={{ background: "none", border: "none", color: GRAY, cursor: "pointer", padding: 0 }}>✕</button>
             </div>
           )}
           <div style={{ flex: 1 }} />
-          <div style={{ marginTop: 8, padding: 13, borderRadius: 13, background: "linear-gradient(160deg,rgba(232,115,10,.12),rgba(10,12,16,.3))", border: "1px solid rgba(232,115,10,.3)" }}>
+          <div style={{ marginTop: 8, padding: 13, borderRadius: 14, background: T.fill2, border: `1px solid ${T.separator}` }}>
             <div style={{ fontSize: 26, fontWeight: 800, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{totalCopies}</div>
-            <div style={{ fontSize: 11, color: "rgba(240,242,247,.646)", marginTop: 3 }}>label{totalCopies !== 1 ? "s" : ""} queued · {selList.length} size{selList.length !== 1 ? "s" : ""}</div>
+            <div style={{ fontSize: 11, color: T.label3, marginTop: 3 }}>label{totalCopies !== 1 ? "s" : ""} queued · {selList.length} size{selList.length !== 1 ? "s" : ""}</div>
           </div>
         </aside>
 
         {/* MAIN */}
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <div style={{ padding: "20px 26px 14px", borderBottom: "1px solid rgba(255,255,255,.08)", background: "radial-gradient(800px 280px at 15% -60%, rgba(232,115,10,.08), transparent)" }}>
-            <div style={{ fontSize: 23, fontWeight: 800, letterSpacing: -.4 }}>Barcode Studio</div>
-            <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.646)", marginTop: 3 }}>{canMint ? "Pick sizes, set copies, and print — the label preview updates live." : "Re-print existing labels — new codes are created by warehouse/admin."}</div>
+          <div style={{ padding: "20px 26px 16px", borderBottom: `1px solid ${T.separator}`, background: "transparent" }}>
+            <div style={{ ...TYPE.title1 }}>Barcode Studio</div>
+            <div style={{ fontSize: 12.5, color: T.label2, marginTop: 3 }}>{canMint ? "Pick sizes, set copies, and print — the label preview updates live." : "Re-print existing labels — new codes are created by warehouse/admin."}</div>
             <div style={{ marginTop: 15, position: "relative" }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", opacity: .4 }}><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
               <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products…"
-                style={{ width: "100%", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, color: "#fff", fontSize: 13.5, padding: "11px 14px 11px 38px", outline: "none", fontFamily: FONT }} />
+                style={{ width: "100%", background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: 14, color: T.label, fontSize: 14, padding: "12px 14px 12px 38px", outline: "none", fontFamily: FONT }} />
             </div>
           </div>
           <div className="bcs-scroll" style={{ flex: 1, overflow: "auto", padding: "16px 26px 40px" }}>
-            <div style={{ fontSize: 11, color: "rgba(240,242,247,.616)", margin: "0 2px 12px" }}>{filtered.length} product{filtered.length !== 1 ? "s" : ""}</div>
-            {filtered.length === 0 ? <Empty>No products match.</Empty> : (
+            <div style={{ fontSize: 12, fontWeight: 600, color: T.label2, margin: "0 2px 12px", fontVariantNumeric: "tabular-nums" }}>{filtered.length} product{filtered.length !== 1 ? "s" : ""}</div>
+            {filtered.length === 0 ? <StateBlock>No products match.</StateBlock> : (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(288px, 1fr))", gap: 12, alignItems: "start" }}>
                 {filtered.map(p => {
                   const expanded = openId === p.id;
                   const selCount = p.sizes.filter(s => sel[keyOf(p.id, s)]).length;
                   const cc = catCol(p.category);
                   return (
-                    <div key={p.id} className="bcs-card" style={{ background: "rgba(255,255,255,.022)", border: `1px solid ${selCount ? "rgba(74,222,128,.4)" : "rgba(255,255,255,.08)"}`, borderRadius: 15, overflow: "hidden", boxShadow: expanded ? `inset 3px 0 0 ${cc.bd}` : "none" }}>
-                      <div onClick={() => setOpenId(expanded ? null : p.id)} style={{ display: "flex", alignItems: "center", gap: 11, padding: 11, cursor: "pointer" }}>
+                    <div key={p.id} className="bcs-card" style={{ background: T.card, border: `1px solid ${selCount ? T.accentLine : T.cardRim}`, borderRadius: 16, overflow: "hidden", boxShadow: expanded ? `inset 3px 0 0 ${cc.bd}` : "none" }}>
+                      <div onClick={() => setOpenId(expanded ? null : p.id)} className="sg-press" style={{ display: "flex", alignItems: "center", gap: 11, padding: 11, cursor: "pointer" }}>
                         <div style={{ position: "relative", flexShrink: 0 }}>
                           <Thumb product={p} onOpen={p.photoUrl ? () => setLightbox(p.photoUrl) : undefined} />
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 650, color: "#fff", display: "flex", alignItems: "center", gap: 7 }}>
+                          <div style={{ fontSize: 14, fontWeight: 700, color: T.label, display: "flex", alignItems: "center", gap: 7 }}>
                             <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
-                            {p.category && <span style={{ flexShrink: 0, fontSize: 8.5, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", padding: "2px 7px", borderRadius: 999, color: cc.fg, background: cc.bg }}>{p.category}</span>}
+                            {p.category && <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", padding: "2px 7px", borderRadius: 999, color: cc.fg, background: cc.bg }}>{p.category}</span>}
                           </div>
-                          <div style={{ fontSize: 11, color: "rgba(240,242,247,.616)", marginTop: 2 }}>{p.sizes.length} size{p.sizes.length === 1 ? "" : "s"}{typeof p.retailPrice === "number" && p.retailPrice > 0 ? ` · R${p.retailPrice.toLocaleString("en-ZA")}` : ""}</div>
+                          <div style={{ fontSize: 12, color: T.label3, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>{p.sizes.length} size{p.sizes.length === 1 ? "" : "s"}{typeof p.retailPrice === "number" && p.retailPrice > 0 ? ` · R${p.retailPrice.toLocaleString("en-ZA")}` : ""}</div>
                         </div>
-                        {selCount > 0 && <span style={{ background: "rgba(74,222,128,.16)", color: "#5FD08A", border: "1px solid rgba(74,222,128,.4)", borderRadius: 999, padding: "2px 9px", fontSize: 11.5, fontWeight: 800 }}>{selCount}</span>}
-                        <span style={{ color: BLUE_L, transform: expanded ? "rotate(90deg)" : "none", transition: "transform .15s" }}>▸</span>
+                        {selCount > 0 && <span style={{ background: T.accentSoft, color: T.accentText, border: `1px solid ${T.accentLine}`, borderRadius: 999, padding: "2px 9px", fontSize: 12, fontWeight: 800 }}>{selCount}</span>}
+                        <span style={{ color: T.label3, transform: expanded ? "rotate(90deg)" : "none", transition: "transform .15s" }}>▸</span>
                       </div>
                       {expanded && (
                         <div style={{ padding: "0 11px 12px", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(108px, 1fr))", gap: 8 }}>
@@ -327,18 +329,18 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
                             const k = keyOf(p.id, s); const picked = !!sel[k]; const oh = onHand(p.id, s);
                             const cur = picked ? (parseInt(sel[k].count, 10) || 0) : 0;
                             return (
-                              <div key={s} style={{ background: picked ? "rgba(74,222,128,.06)" : "rgba(255,255,255,.02)", border: picked ? "1px solid rgba(74,222,128,.5)" : "1px solid rgba(255,255,255,.08)", borderRadius: 10, padding: 8 }}>
+                              <div key={s} style={{ background: picked ? T.accentSoft : T.fill2, border: picked ? `1px solid ${T.accentLine}` : `1px solid ${T.separator}`, borderRadius: 12, padding: 8 }}>
                                 <label style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer" }}>
-                                  <input type="checkbox" checked={picked} onChange={() => { toggle(p, s); setLastKey(k); }} style={{ accentColor: "#E8730A", width: 15, height: 15 }} />
-                                  <span style={{ fontSize: 12.5, color: BLUE_L, fontWeight: 700 }}><SizeTag size={s} item={p} /></span>
+                                  <input type="checkbox" checked={picked} onChange={() => { toggle(p, s); setLastKey(k); }} style={{ accentColor: T.accent, width: 16, height: 16 }} />
+                                  <span style={{ fontSize: 13, color: T.label, fontWeight: 800 }}><SizeTag size={s} item={p} /></span>
                                 </label>
-                                <div style={{ fontSize: 9, textAlign: "center", margin: "5px 0" }}>on hand <span style={{ color: ohColor(oh), fontWeight: 700 }}>{oh}</span></div>
+                                <div style={{ fontSize: 11, color: T.label3, textAlign: "center", margin: "5px 0", fontVariantNumeric: "tabular-nums" }}>on hand <span style={{ color: ohColor(oh), fontWeight: 700 }}>{oh}</span></div>
                                 {picked && (
-                                  <div className="bcs-stp" style={{ display: "flex", alignItems: "center", border: "1px solid rgba(255,255,255,.14)", borderRadius: 8, overflow: "hidden" }}>
-                                    <button onClick={() => { setCount(k, String(Math.max(0, cur - 1))); setLastKey(k); }} style={{ flex: "0 0 24px", height: 28, border: 0, background: "rgba(255,255,255,.04)", color: "#fff", cursor: "pointer", fontSize: 14 }}>−</button>
+                                  <div className="bcs-stp" style={{ display: "flex", alignItems: "center", border: `1px solid ${T.cardRim}`, borderRadius: 10, overflow: "hidden" }}>
+                                    <button onClick={() => { setCount(k, String(Math.max(0, cur - 1))); setLastKey(k); }} style={{ flex: "0 0 24px", height: 32, border: 0, background: T.fill2, color: T.label, cursor: "pointer", fontSize: 14 }}>−</button>
                                     <input type="number" inputMode="numeric" min="0" value={sel[k].count} onChange={e => { setCount(k, e.target.value); setLastKey(k); }}
-                                      style={{ flex: 1, minWidth: 0, width: "100%", height: 28, textAlign: "center", border: 0, background: "rgba(0,0,0,.3)", color: "#fff", fontSize: 12.5, fontWeight: 700, outline: "none", fontFamily: FONT }} />
-                                    <button onClick={() => { setCount(k, String(cur + 1)); setLastKey(k); }} style={{ flex: "0 0 24px", height: 28, border: 0, background: "rgba(255,255,255,.04)", color: "#fff", cursor: "pointer", fontSize: 14 }}>+</button>
+                                      style={{ flex: 1, minWidth: 0, width: "100%", height: 32, textAlign: "center", border: 0, background: "rgba(0,0,0,.45)", color: T.label, fontSize: 12.5, fontWeight: 700, outline: "none", fontFamily: FONT }} />
+                                    <button onClick={() => { setCount(k, String(cur + 1)); setLastKey(k); }} style={{ flex: "0 0 24px", height: 32, border: 0, background: T.fill2, color: T.label, cursor: "pointer", fontSize: 14 }}>+</button>
                                   </div>
                                 )}
                               </div>
@@ -355,15 +357,15 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
         </div>
 
         {/* PRINT TRAY */}
-        <aside className="bcs-tray" style={{ background: "rgba(255,255,255,.015)", borderLeft: "1px solid rgba(255,255,255,.08)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <div style={{ padding: "18px 16px 13px", borderBottom: "1px solid rgba(255,255,255,.08)", display: "flex", alignItems: "center", gap: 9 }}>
+        <aside className="bcs-tray" style={{ background: T.card, borderLeft: `1px solid ${T.separator}`, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          <div style={{ padding: "18px 16px 13px", borderBottom: `1px solid ${T.separator}`, display: "flex", alignItems: "center", gap: 9 }}>
             <h2 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Print tray</h2>
-            <span style={{ fontSize: 11, fontWeight: 800, background: "rgba(232,115,10,.2)", color: "#FFD6AD", borderRadius: 999, padding: "2px 9px", fontVariantNumeric: "tabular-nums" }}>{selList.length}</span>
-            {selList.length > 0 && <button onClick={() => { setSel({}); setLastKey(null); }} style={{ marginLeft: "auto", background: "transparent", border: 0, color: "rgba(240,242,247,.616)", fontSize: 11.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>Clear</button>}
+            <span style={{ fontSize: 11, fontWeight: 800, background: T.accentSoft, color: T.accentText, borderRadius: 999, padding: "2px 9px", fontVariantNumeric: "tabular-nums" }}>{selList.length}</span>
+            {selList.length > 0 && <button onClick={() => { setSel({}); setLastKey(null); }} style={{ marginLeft: "auto", background: "transparent", border: 0, padding: "8px 8px", margin: "-8px 0", color: T.label2, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>Clear</button>}
           </div>
           {/* Live label preview */}
           <div style={{ padding: "16px 16px 6px" }}>
-            <div style={{ fontSize: 9.5, letterSpacing: ".16em", textTransform: "uppercase", color: "rgba(240,242,247,.616)", marginBottom: 9, fontWeight: 700 }}>Label preview</div>
+            <div style={{ ...sg.groupLabel, fontSize: 11, marginBottom: 9 }}>Label preview</div>
             {lastP && lastItem ? (
               <div style={{ background: "#f7f7f2", color: "#0a0a0a", borderRadius: 8, padding: "12px 14px 10px", boxShadow: "0 12px 30px -12px rgba(0,0,0,.6)", fontFamily: "'SF Mono', ui-monospace, monospace" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", letterSpacing: -.2 }}>{lastP.name}</div>
@@ -381,37 +383,37 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
                 )}
               </div>
             ) : (
-              <div style={{ color: "rgba(240,242,247,.616)", fontSize: 12, textAlign: "center", padding: "28px 10px" }}>Select a size to preview its label.</div>
+              <div style={{ color: T.label3, fontSize: 13, textAlign: "center", padding: "28px 10px" }}>Select a size to preview its label.</div>
             )}
           </div>
           <div className="bcs-tray" style={{ flex: 1, overflow: "auto", padding: "8px 14px" }}>
             {selList.length === 0 ? (
-              <div style={{ color: "rgba(240,242,247,.616)", fontSize: 12, textAlign: "center", padding: 20 }}>Tray is empty.</div>
+              <div style={{ color: T.label3, fontSize: 13, textAlign: "center", padding: 20 }}>Tray is empty.</div>
             ) : selList.map(([k, it]) => {
               const p = products.find(x => x.id === it.productId); const cc = catCol(p?.category);
               return (
-                <div key={k} onClick={() => setLastKey(k)} style={{ display: "flex", alignItems: "center", gap: 9, padding: "8px 0", borderTop: "1px solid rgba(255,255,255,.06)", cursor: "pointer" }}>
+                <div key={k} onClick={() => setLastKey(k)} style={{ display: "flex", alignItems: "center", gap: 9, padding: "8px 0", borderTop: `1px solid ${T.separator}`, cursor: "pointer" }}>
                   <span style={{ width: 7, height: 7, borderRadius: "50%", flexShrink: 0, background: cc.fg }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.productName}</div>
-                    <div style={{ fontSize: 10.5, color: "rgba(240,242,247,.628)" }}>Size {formatSize(it.size)} · ×{it.count}</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.productName}</div>
+                    <div style={{ fontSize: 11, color: T.label3, fontVariantNumeric: "tabular-nums" }}>Size {formatSize(it.size)} · ×{it.count}</div>
                   </div>
-                  <button onClick={e => { e.stopPropagation(); toggle({ id: it.productId }, it.size); if (lastKey === k) setLastKey(null); }} style={{ background: "transparent", border: 0, color: "rgba(240,242,247,.616)", cursor: "pointer", fontSize: 13 }}>✕</button>
+                  <button onClick={e => { e.stopPropagation(); toggle({ id: it.productId }, it.size); if (lastKey === k) setLastKey(null); }} style={{ background: "transparent", border: 0, color: T.label3, cursor: "pointer", fontSize: 14, width: 36, height: 36, flexShrink: 0 }}>✕</button>
                 </div>
               );
             })}
           </div>
-          <div style={{ borderTop: "1px solid rgba(255,255,255,.08)", padding: "15px 16px" }}>
+          <div style={{ borderTop: `1px solid ${T.separator}`, padding: "15px 16px" }}>
             {(() => {
               const off = busy || !totalCopies;
               return (
                 <button onClick={doPrint} disabled={off}
-                  style={{ width: "100%", padding: 14, borderRadius: 12, fontSize: 14, fontWeight: 800, cursor: off ? "not-allowed" : "pointer",
+                  style={{ width: "100%", padding: 14, borderRadius: 14, fontSize: 15, fontWeight: 800, cursor: off ? "not-allowed" : "pointer",
                            display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-                           border: off ? "1px solid rgba(232,115,10,.3)" : "0",
-                           background: off ? "rgba(232,115,10,.1)" : "linear-gradient(90deg,#E8730A,#E8730A)",
-                           color: off ? "rgba(255,214,173,.85)" : "#04120a",
-                           boxShadow: off ? "none" : "0 10px 26px -8px rgba(232,115,10,.7)" }}>
+                           border: off ? `1px solid ${T.accentLine}` : "1px solid transparent",
+                           background: off ? T.accentSoft : T.accent,
+                           color: off ? T.accentPale : T.accentInk,
+                           boxShadow: off ? "none" : SHADOW.primary }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                   {busy ? "Printing…" : `Print ${totalCopies} label${totalCopies !== 1 ? "s" : ""}`}
                 </button>
@@ -421,7 +423,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
         </aside>
 
         {lightbox && (
-          <div onClick={() => setLightbox(null)} style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
+          <div onClick={() => setLightbox(null)} className="sg-scrim" style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
             <img src={lightbox} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
           </div>
         )}
@@ -433,14 +435,14 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
   return (
     <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT }}>
       <div style={{ padding: "14px 16px 8px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <button onClick={onExit} style={{ background: "none", border: "none", padding: 0, color: BLUE_L, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: FONT }}>← Home</button>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>Barcodes</div>
+        <button onClick={onExit} style={{ background: "none", border: "none", padding: "13px 0", margin: "-13px 0", color: T.accentText, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: FONT }}>← Home</button>
+        <div style={{ ...TYPE.headline, fontWeight: 800 }}>Barcodes</div>
         <div style={{ minWidth: 48 }} />
       </div>
-      <div style={{ padding: "4px 14px 40px" }}>
-      {!canMint && <div style={{ fontSize: 11, color: GRAY, marginBottom: 8 }}>Re-print existing labels — new barcodes are created by warehouse/admin.</div>}
+      <div style={{ padding: "4px 16px 40px" }}>
+      {!canMint && <div style={{ fontSize: 12, color: T.label2, marginBottom: 8 }}>Re-print existing labels — new barcodes are created by warehouse/admin.</div>}
       <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products…"
-        style={{ ...input, width: "100%", boxSizing: "border-box", marginBottom: 10 }} />
+        style={{ ...input, ...sg.field, borderRadius: 14, minHeight: 46, width: "100%", boxSizing: "border-box", marginBottom: 12 }} />
 
       <FilterPicker label="Location" value={loc} onChange={setLoc}
         options={[{ id: "all", label: "All locations" }, ...locations.map(l => ({ id: l.id, label: labelFor(l.id, registry) }))]} />
@@ -454,17 +456,17 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
           const supported = t.supported(); const on = transport === t.id;
           return (
             <button key={t.id} onClick={() => supported && setTransport(t.id)} disabled={!supported}
-              style={{ padding: "7px 11px", borderRadius: 9, cursor: supported ? "pointer" : "not-allowed", fontSize: 11.5, fontWeight: 600,
-                       background: on ? "rgba(232,115,10,.2)" : "rgba(255,255,255,.04)", border: on ? "1px solid rgba(232,115,10,.6)" : BORDER,
-                       color: supported ? (on ? "#fff" : GRAY) : "rgba(255,255,255,.61)" }}>
-              {t.label}{!supported && <span style={{ color: GRAY, marginLeft: 5 }}>· n/a</span>}
+              style={{ minHeight: 44, padding: "0 14px", borderRadius: R.pill, cursor: supported ? "pointer" : "not-allowed", fontSize: 12, fontWeight: 600,
+                       background: on ? T.accentSoft : T.fill2, border: on ? `1px solid ${T.accentLine}` : `1px solid ${T.separator}`,
+                       color: supported ? (on ? T.accentText : T.label2) : T.label3 }}>
+              {t.label}{!supported && <span style={{ color: T.label3, marginLeft: 5 }}>· n/a</span>}
             </button>
           );
         })}
         {transport === "phomemo" && (
           <button onClick={doTest} disabled={busy}
-            style={{ padding: "7px 11px", borderRadius: 9, cursor: busy ? "default" : "pointer", fontSize: 11.5, fontWeight: 600,
-                     background: "rgba(245,158,11,.14)", border: "1px solid rgba(245,158,11,.4)", color: AMBER }}>
+            style={{ minHeight: 44, padding: "0 14px", borderRadius: R.pill, cursor: busy ? "default" : "pointer", fontSize: 12, fontWeight: 600,
+                     background: T.fill2, border: `1px solid ${T.separator}`, color: T.label2 }}>
             🔧 Test print
           </button>
         )}
@@ -472,44 +474,44 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
       {transport === "xprinter" && <PrinterStatus style={{ marginBottom: 12 }} />}
 
       {diagText && (
-        <div style={{ marginBottom: 12, padding: "9px 11px", borderRadius: 9, background: "rgba(255,255,255,.06)", border: BORDER,
-                      fontSize: 11, color: "#fff", wordBreak: "break-word", display: "flex", gap: 8, alignItems: "flex-start" }}>
+        <div style={{ marginBottom: 12, padding: "9px 11px", borderRadius: R.sm, background: T.card, border: `1px solid ${T.cardRim}`,
+                      fontSize: 11, color: T.label, wordBreak: "break-word", display: "flex", gap: 8, alignItems: "flex-start" }}>
           <span style={{ flex: 1, fontFamily: "monospace" }}>{diagText}</span>
-          <button onClick={() => setDiagText(null)} style={{ background: "none", border: "none", color: GRAY, cursor: "pointer", fontSize: 14, lineHeight: 1, padding: 0 }}>✕</button>
+          <button onClick={() => setDiagText(null)} style={{ background: "none", border: "none", color: T.label3, cursor: "pointer", fontSize: 14, lineHeight: 1, padding: 14, margin: -12 }}>✕</button>
         </div>
       )}
 
-      {filtered.length === 0 ? <Empty>No products match.</Empty> : (
+      {filtered.length === 0 ? <StateBlock>No products match.</StateBlock> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingBottom: selList.length ? 84 : 8 }}>
           {filtered.map(p => {
             const expanded = openId === p.id;
             const selCount = p.sizes.filter(s => sel[keyOf(p.id, s)]).length;
             return (
-              <div key={p.id} style={{ ...GLASS, padding: 0, overflow: "hidden" }}>
-                <div onClick={() => setOpenId(expanded ? null : p.id)} style={{ display: "flex", alignItems: "center", gap: 11, padding: 11, cursor: "pointer" }}>
+              <div key={p.id} style={{ ...GLASS, ...sg.card, borderRadius: R.md, backdropFilter: "none", WebkitBackdropFilter: "none", padding: 0, overflow: "hidden" }}>
+                <div onClick={() => setOpenId(expanded ? null : p.id)} className="sg-press" style={{ display: "flex", alignItems: "center", gap: 12, padding: 12, cursor: "pointer" }}>
                   <Thumb product={p} onOpen={p.photoUrl ? () => setLightbox(p.photoUrl) : undefined} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
-                    <div style={{ fontSize: 11, color: GRAY }}>{p.sizes.length} size{p.sizes.length === 1 ? "" : "s"}</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: T.label, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
+                    <div style={{ fontSize: 12, color: T.label3, marginTop: 2 }}>{p.sizes.length} size{p.sizes.length === 1 ? "" : "s"}</div>
                   </div>
-                  {selCount > 0 && <span style={{ background: "rgba(74,222,128,.16)", color: GREEN, border: "1px solid rgba(74,222,128,.4)", borderRadius: 20, padding: "2px 9px", fontSize: 12, fontWeight: 700 }}>{selCount}</span>}
-                  <span style={{ color: BLUE_L, transform: expanded ? "rotate(90deg)" : "none", transition: "transform .15s" }}>▸</span>
+                  {selCount > 0 && <span style={{ background: T.accentSoft, color: T.accentText, border: `1px solid ${T.accentLine}`, borderRadius: 999, padding: "2px 9px", fontSize: 12, fontWeight: 700 }}>{selCount}</span>}
+                  <span style={{ color: T.label3, transform: expanded ? "rotate(90deg)" : "none", transition: "transform .15s" }}>▸</span>
                 </div>
                 {expanded && (
                   <div style={{ padding: "0 11px 12px", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8 }}>
                     {p.sizes.map(s => {
                       const k = keyOf(p.id, s); const picked = !!sel[k]; const oh = onHand(p.id, s);
                       return (
-                        <div key={s} style={{ background: CARD, border: picked ? "1px solid rgba(74,222,128,.5)" : BORDER, borderRadius: 10, padding: "7px 8px" }}>
+                        <div key={s} style={{ background: picked ? T.accentSoft : T.fill2, border: picked ? `1px solid ${T.accentLine}` : `1px solid ${T.separator}`, borderRadius: 12, padding: "7px 8px" }}>
                           <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
                             <input type="checkbox" checked={picked} onChange={() => toggle(p, s)} />
-                            <span style={{ fontSize: 12, color: BLUE_L, fontWeight: 700 }}><SizeTag size={s} item={p} /></span>
+                            <span style={{ fontSize: 13, color: T.label, fontWeight: 800 }}><SizeTag size={s} item={p} /></span>
                           </label>
-                          <div style={{ fontSize: 9, color: GRAY, margin: "3px 0", textAlign: "center" }}>on hand {oh}</div>
+                          <div style={{ fontSize: 11, color: T.label3, margin: "4px 0", textAlign: "center", fontVariantNumeric: "tabular-nums" }}>on hand {oh}</div>
                           {picked && (
                             <input type="number" inputMode="numeric" min="0" value={sel[k].count}
                               onChange={e => setCount(k, e.target.value)} placeholder="copies"
-                              style={{ ...input, width: "100%", boxSizing: "border-box", textAlign: "center", padding: "5px 3px", fontSize: "0.8rem" }} />
+                              style={{ ...input, ...sg.field, borderRadius: 10, width: "100%", boxSizing: "border-box", textAlign: "center", padding: "7px 3px", fontSize: "0.85rem", fontWeight: 700 }} />
                           )}
                         </div>
                       );
@@ -523,20 +525,20 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
       )}
 
       {selList.length > 0 && (
-        <div style={{ position: "fixed", left: 12, right: 12, bottom: "calc(14px + env(safe-area-inset-bottom, 0px))", zIndex: 40, ...GLASS, padding: 10, display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ position: "fixed", left: 12, right: 12, bottom: "calc(14px + env(safe-area-inset-bottom, 0px))", zIndex: 40, ...GLASS, ...sg.sheet, borderRadius: R.lg, padding: 12, display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>{selList.length} size{selList.length > 1 ? "s" : ""} selected</div>
-            <div style={{ fontSize: 11, color: GRAY }}>copies default to on-hand</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: T.label, fontVariantNumeric: "tabular-nums" }}>{selList.length} size{selList.length > 1 ? "s" : ""} selected</div>
+            <div style={{ fontSize: 11, color: T.label3 }}>copies default to on-hand</div>
           </div>
-          <button onClick={() => setSel({})} style={{ ...bGhost, padding: "8px 12px", fontSize: 12 }}>Clear</button>
-          <button onClick={doPrint} disabled={busy} style={{ ...bGreen, padding: "10px 18px", opacity: busy ? 0.6 : 1 }}>
+          <button onClick={() => setSel({})} style={{ ...bGhost, ...sg.quiet, borderRadius: R.pill, minHeight: 44, padding: "0 14px", fontSize: 13 }}>Clear</button>
+          <button onClick={doPrint} disabled={busy} style={{ ...bGreen, ...sg.primary, borderRadius: R.pill, minHeight: 48, padding: "10px 18px", opacity: busy ? 0.6 : 1 }}>
             {busy ? "Printing…" : "Print barcodes"}
           </button>
         </div>
       )}
       </div>
       {lightbox && (
-        <div onClick={() => setLightbox(null)}
+        <div onClick={() => setLightbox(null)} className="sg-scrim"
           style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
           <img src={lightbox} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
         </div>

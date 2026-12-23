@@ -14,6 +14,7 @@ import { computeUnintroduced, migrateToEngine, destsFrom, effectiveRun, isBuffer
 import { nameOf, isStore } from "./sectionRouting";
 import { useNetwork } from "../../utils/useNetwork";
 import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, FONT } from "./ui";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 import { ProductCard, Badge } from "./healthWidgets";
 
 export default function IntroduceExisting({ products = [] }) {
@@ -67,34 +68,34 @@ export default function IntroduceExisting({ products = [] }) {
   if (result) {
     const ok = !result.failed.length;
     return (
-      <div style={{ ...GLASS, padding: 24, textAlign: "center" }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: ok ? GREEN : AMBER }}>
+      <div style={{ ...GLASS, ...sg.card, padding: "32px 20px", textAlign: "center" }}>
+        <div style={{ ...TYPE.headline, fontWeight: 800, color: ok ? T.greenText : T.amberText }}>
           {ok ? "Migration complete 🎉" : "Migration finished with errors"}
         </div>
-        <div style={{ color: GRAY, fontSize: 12.5, marginTop: 8, lineHeight: 1.6 }}>
+        <div style={{ color: T.label2, fontSize: 13, marginTop: 8, lineHeight: 1.6 }}>
           {result.done} of {result.total} products introduced · {result.cells} target cells written (batch {result.batchId}).
           {result.skippedTaken > 0 && <> {result.skippedTaken} skipped — targets appeared since (another admin or the wizard); nothing was overwritten.</>}<br />
           The engine manages them from the next scan — refills and distribution requests appear automatically.
           {numeric.length > 0 && <><br />{numeric.length} numeric-size product{numeric.length === 1 ? "" : "s"} still need sizes decided in the Decision Queue.</>}
         </div>
-        {!ok && <div style={{ color: RED, fontSize: 12, marginTop: 8 }}>{result.failed.join(" · ")} — safe to run again; already-written targets are untouched.</div>}
+        {!ok && <div style={{ color: T.redText, fontSize: 12.5, marginTop: 12 }}>{result.failed.join(" · ")} — safe to run again; already-written targets are untouched.</div>}
       </div>
     );
   }
 
   if (loading) {
     return (
-      <div style={{ ...GLASS, padding: 24, textAlign: "center" }}>
-        <div style={{ fontSize: 13.5, color: GRAY }}>Loading live stock and targets…</div>
+      <div style={{ ...GLASS, ...sg.card, padding: "32px 20px", textAlign: "center" }}>
+        <div style={{ fontSize: 13.5, color: T.label2 }}>Loading live stock and targets…</div>
       </div>
     );
   }
 
   if (!items.length) {
     return (
-      <div style={{ ...GLASS, padding: 24, textAlign: "center" }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: GREEN }}>Nothing awaiting migration 🎉</div>
-        <div style={{ color: GRAY, fontSize: 12.5, marginTop: 6 }}>
+      <div style={{ ...GLASS, ...sg.card, padding: "32px 20px", textAlign: "center" }}>
+        <div style={{ ...TYPE.headline, fontWeight: 800, color: T.greenText }}>Nothing awaiting migration 🎉</div>
+        <div style={{ color: T.label2, fontSize: 13, marginTop: 8, lineHeight: 1.5 }}>
           Every circulating product is already under engine management. New supplier products go through the Decision Queue.
         </div>
       </div>
@@ -103,11 +104,11 @@ export default function IntroduceExisting({ products = [] }) {
 
   return (
     <div>
-      <div style={{ ...GLASS, padding: "14px 16px", marginBottom: 12 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 800 }}>
+      <div style={{ ...GLASS, ...sg.card, padding: 16, marginBottom: 16 }}>
+        <div style={{ ...TYPE.headline, fontWeight: 800 }}>
           {migratable.length} existing product{migratable.length === 1 ? "" : "s"} ready to enter engine management
         </div>
-        <div style={{ color: GRAY, fontSize: 12, marginTop: 6, lineHeight: 1.65 }}>
+        <div style={{ color: T.label2, fontSize: 13, marginTop: 8, lineHeight: 1.65 }}>
           These already circulate at {dests.map((l) => nameOf(l, network)).join(" / ")} but were never
           given targets — they are <b>not new products</b> and this is <b>not a decision</b>: your approved
           policy — shops {Object.entries(run).map(([s, q]) => `${s}${q}`).join(" ")} · {nameOf(bufferLoc, network)}
@@ -119,18 +120,18 @@ export default function IntroduceExisting({ products = [] }) {
           moves without a human. <b>Expect busy warehouse queues while the backlog drains</b>; before
           tapping, set maxIntentsPerRun to the pace the warehouse can absorb per scan — the scan runs
           13 times a day (07:00–19:00), so the daily ceiling is 13 times that number.
-          {numeric.length > 0 && <> <span style={{ color: AMBER }}>{numeric.length} product{numeric.length === 1 ? "" : "s"} with numeric sizes</span> (no
+          {numeric.length > 0 && <> <span style={{ color: T.amberText }}>{numeric.length} product{numeric.length === 1 ? "" : "s"} with numeric sizes</span> (no
           approved standard quantities) stay in the Decision Queue.</>}
         </div>
         {isAdmin ? (migratable.length > 0 && (
           <button onClick={apply} disabled={busy}
-                  style={{ ...bGreen, width: "100%", marginTop: 12, padding: "13px", fontFamily: FONT, opacity: busy ? 0.6 : 1 }}>
+                  style={{ ...bGreen, ...sg.primary, borderRadius: R.md, minHeight: 52, fontSize: 15, width: "100%", marginTop: 16, padding: "13px", fontFamily: FONT, opacity: busy ? 0.6 : 1 }}>
             {busy
               ? `Introducing… ${progress ? `${progress.done}/${progress.total}` : ""}`
               : `Introduce ${migratable.length} products to the engine`}
           </button>
         )) : (
-          <div style={{ color: GRAY, fontSize: 12, marginTop: 10 }}>Admin only — ask an admin to run the migration. 🔒</div>
+          <div style={{ color: T.label3, fontSize: 12.5, marginTop: 12 }}>Admin only — ask an admin to run the migration. 🔒</div>
         )}
       </div>
 
@@ -140,7 +141,7 @@ export default function IntroduceExisting({ products = [] }) {
           sub={`${Object.entries(i.byLoc).filter(([, u]) => u > 0).map(([l, u]) => `${nameOf(l, network)} ${u}`).join(" · ")} — sizes ${i.standardSizes.join(", ")}`} />
       ))}
       {migratable.length > 60 && (
-        <div style={{ color: GRAY, fontSize: 12, textAlign: "center", padding: 8 }}>…and {migratable.length - 60} more — all included in the one tap above.</div>
+        <div style={{ color: T.label2, fontSize: 12.5, textAlign: "center", padding: 8 }}>…and {migratable.length - 60} more — all included in the one tap above.</div>
       )}
     </div>
   );
