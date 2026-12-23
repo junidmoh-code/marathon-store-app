@@ -97,7 +97,7 @@ export async function openFulfillmentOrders(graphql, orderGid) {
  * admin out of habit is simply done.
  * → { ok: true, fulfillmentIds, alreadyDone? } | { ok: false, error }
  */
-export async function fulfilOnShopify(graphql, { orderGid, trackingNumber = null, trackingCompany = null }) {
+export async function fulfilOnShopify(graphql, { orderGid, trackingNumber = null, trackingCompany = null, notifyCustomer = true }) {
   const { missing, open } = await openFulfillmentOrders(graphql, orderGid);
   if (missing) return { ok: false, error: "Shopify no longer has this order" };
   if (!open.length) return { ok: true, fulfillmentIds: [], alreadyDone: true };
@@ -105,7 +105,7 @@ export async function fulfilOnShopify(graphql, { orderGid, trackingNumber = null
   for (const fo of open) {
     const fulfillment = {
       lineItemsByFulfillmentOrder: [{ fulfillmentOrderId: fo.id }],
-      notifyCustomer: true,
+      notifyCustomer,
       ...(trackingNumber
         ? { trackingInfo: { number: String(trackingNumber), ...(trackingCompany ? { company: String(trackingCompany) } : {}) } }
         : {}),

@@ -28,6 +28,7 @@ import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, 
 import { useNav, useScreen } from "../nav";
 import { useOverlay } from "../overlays";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
+import { useHeldOrder, useOrderAnswered } from "./shoplist";
 
 const isClothing = (p) => (p?.productType || "sneaker") === "clothing";
 const money = (n) => `R${n.toLocaleString("en-ZA", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -41,21 +42,11 @@ export function ShopBrowse() {
   return <Browse S={S} />;
 }
 
-/** Shoes with no stock stand last (Junid, 27 Nov 2026), so the list would re-sort under a finger when the stock lands just after opening. It waits
- *  for the first answer of every hub of this shop, the engine's own test (hubLoading in computeAlternatives), and never longer than a second. */
-function useStockAnswered(S) {
-  const place = `${S.effectiveShop}|${S.mode}`;
-  const waiting = S.sneakerHubsOfShop.some((h) => { const st = S.sneakerCellsOf(h); return !st.settled && !st.error; });
-  const [shown, setShown] = useState(null);
-  useEffect(() => { if (shown === place) return undefined; if (!waiting) { setShown(place); return undefined; } const t = setTimeout(() => setShown(place), 1000); return () => clearTimeout(t); }, [shown, place, waiting]);
-  return !waiting || shown === place;
-}
-
 function Browse({ S }) {
   const app = useRoot(), nav = useNav(), scr = useScreen();
   const [shops, setShops] = useState(false);
   const shopName = labelFor(S.effectiveShop, S.shopRegistry);
-  const list = S.photoGrid, answered = useStockAnswered(S);
+  const answered = useOrderAnswered(S), list = useHeldOrder(S, answered, scr.active);
   const [n, end] = useGrow(list.length, `${S.mode}|${S.deferredSearch}`);
   const top = useRef(null);
   useEffect(() => { top.current?.closest(".nx-scroll")?.scrollTo(0, 0); }, [S.deferredSearch, S.mode, S.lastOrders]);
@@ -89,7 +80,8 @@ function Browse({ S }) {
         <BtHandoffStatus />
         {S.cartClearedNote && <Note icon="info" onClose={() => S.setCartClearedNote(null)}>Shop changed to {labelFor(S.cartClearedNote.to, S.shopRegistry)}. The {plural(S.cartClearedNote.n, "item")} in the cart for {labelFor(S.cartClearedNote.from, S.shopRegistry)} were removed. Add them again if they are for {labelFor(S.cartClearedNote.to, S.shopRegistry)}.</Note>}
         <Placed S={S} />
-        {!!list.length && Number.isFinite(S.displaySoldToday) && <div className={cx("nx-t-fn", S.displaySoldToday >= DISPLAY_SELL_TARGET ? "nx-green" : "nx-l2")} data-testid="display-sell-counter" style={{ padding: "0 var(--m-side) 6px" }}>Display pairs today {S.displaySoldToday} of {DISPLAY_SELL_TARGET}</div>}
+        {/* its height is there before the number is, so the list never steps down */}
+        {!!list.length && <div className={cx("nx-t-fn", S.displaySoldToday >= DISPLAY_SELL_TARGET ? "nx-green" : "nx-l2")} style={{ minHeight: 24, padding: "0 var(--m-side) 6px" }}>{Number.isFinite(S.displaySoldToday) && <span data-testid="display-sell-counter">Display pairs today {S.displaySoldToday} of {DISPLAY_SELL_TARGET}</span>}</div>}
         {S.filtered.length === 0
           ? (S.products?.length === 0 || app?.products?.length === 0 || S.splitShown.loading ? <><SkeletonRows n={8} photo={76} /><p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}><EmptyNote S={S} app={app} /></p></>
             : <State icon="search" title={<EmptyNote S={S} app={app} />} action={S.search || splitOn ? { text: "Clear Search", onClick: () => { S.setSearch(""); S.setSplit(emptySplit()); } } : null} />)
