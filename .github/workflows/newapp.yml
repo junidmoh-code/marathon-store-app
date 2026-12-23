@@ -89,20 +89,9 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `browser=${JSON.stringify(out)}\nsuite=${JSON.stringify(full ? [1, 2, 3, 4] : [])}\nfull=${full}\n`);
           JS
           node "$RUNNER_TEMP/plan.mjs"
-
-  unit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      # In the same job as the build: one place and one install per push, not two. The browser jobs start even when these fail.
       - name: Unit tests of src/next (with boot.test) and lift.test
+        if: ${{ !cancelled() }}
         run: npx vitest run src/next src/engine/lift.test.js --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/out/unit.json" 2>&1 | tee "$RUNNER_TEMP/unit.log"
       - name: Who may open what (access test)
         if: ${{ !cancelled() }}
@@ -118,7 +107,7 @@ jobs:
 
   browser:
     needs: build
-    if: ${{ needs.build.outputs.browser != '[]' }}
+    if: ${{ !cancelled() && needs.build.outputs.browser != '' && needs.build.outputs.browser != '[]' }}
     name: ${{ matrix.t.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -166,7 +155,7 @@ jobs:
             node scripts/diag/newapp/testpart.mjs "$KIND" "$RUNNER_TEMP/newapp-build" "$p/$OF" "$PKG" $size > "$RUNNER_TEMP/out/$NAME.$s.part$p.log" 2>&1 & pids+=($!)
           done; done
           bad=0; for i in "${pids[@]}"; do wait "$i" || bad=1; done
-          cat "$RUNNER_TEMP"/out/*.log; exit $bad
+          cat "$RUNNER_TEMP"/out/*.log; echo "load of this machine (4 processors): $(cat /proc/loadavg)"; exit $bad
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -176,7 +165,7 @@ jobs:
 
   suite:
     needs: build
-    if: ${{ needs.build.outputs.suite != '[]' }}
+    if: ${{ !cancelled() && needs.build.outputs.suite != '' && needs.build.outputs.suite != '[]' }}
     name: npm-test-${{ matrix.part }}of4
     runs-on: ubuntu-latest
     timeout-minutes: 30
