@@ -7,7 +7,10 @@
 const you = (p) => p.tap(".nx-tab[data-tab=you],.nx-side__i[data-tab=you]");
 const customers = async (p) => { await you(p); await p.tap("[data-to='you.customers']"); };
 const seg = (words) => async (p) => { await customers(p); await p.say(words, { in: ".nx-seg" }); };
-const broadcast = async (p) => { await you(p); await p.tap("[data-to='you.broadcast']"); };
+// The saved role "broadcast_groups" already opens Group Broadcast, so going there again opened it twice (an extra
+// getBroadcastGroups read in every job). p.at arrives in writes.mjs with S145T's next push: until then `p.at &&`
+// keeps the old way working.
+const broadcast = async (p) => { if (p.at && await p.at("Group Broadcast")) return; await you(p); await p.tap("[data-to='you.broadcast']"); };
 const cust = (tab) => ({ as: "super", size: "iphone", role: "customers_db", store: { "tabState:customers": tab } });
 const groups = { as: "super", size: "iphone", role: "broadcast_groups" };
 const job = (name, base, oldDo, newDo, extra = {}) => ({ ...base, name, old: oldDo, new: newDo, ...extra });
