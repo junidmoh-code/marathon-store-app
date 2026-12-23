@@ -20,6 +20,7 @@ import {
 import { database } from "../firebase";
 import { withTimeout, READ_TIMEOUT_MS, BIG_READ_TIMEOUT_MS } from "./bounded";
 import { orderedChildren } from "./rtdbOrder";
+import { createRestReader } from "./feedRest";
 
 // ─── THE QUERY SHAPES, NAMED ────────────────────────────────────────────────
 //
@@ -204,7 +205,24 @@ export function createRtdbAdapter({
     if (onBytes) { try { onBytes(measureBytes(value)); } catch { /* never breaks a read */ } }
     return value;
   };
+  const rest = createRestReader({ db, getIdToken, fetchFn, onBytes });
+  // Socket reads the feed makes (its page, a shop's own rows) that were given up on and have still not been
+  // answered. A slow socket answers them in the end; a dead one never does,
+  // which is the only way to tell the two apart from here (feedRest.js).
+  const waiting = new Map();   // read -> when it was asked
+  const tracked = (promise) => {
+    waiting.set(promise, Date.now());
+    const settled = () => { waiting.delete(promise); };
+    promise.then(settled, settled);
+    return promise;
+  };
   return {
+    // The change feed's second way in, off the shared socket (feedRest.js).
+    // null on a device that cannot use it.
+    feedRest: rest,
+    // When the oldest of those still unanswered was asked for, or null.
+    socketWaitingSince: () => (waiting.size ? Math.min(...waiting.values()) : null),
+
     // One path, whole. `big` raises the budget for the setup download's large
     // nodes — /insights_log is 35.8 MB and a shop line is a shop line.
     async readPath(path, { big = false } = {}) {
@@ -225,7 +243,7 @@ export function createRtdbAdapter({
     // "this was the last page".
     async readKeyPage(path, { after = null, limit = 500, big = false } = {}) {
       const parts = keyPageConstraints({ after, limit });
-      const snap = await withTimeout(get(query(ref(db, path), ...parts)), {
+      const snap = await withTimeout(tracked(get(query(ref(db, path), ...parts))), {
         ms: big ? BIG_READ_TIMEOUT_MS : READ_TIMEOUT_MS,
         label: `/${path} (key page)`, sleepAware: true,
       });
@@ -278,10 +296,12 @@ export function createRtdbAdapter({
     // One child of `path`, by key, IF its `field` is `value`; null otherwise —
     // a row that is somebody else's and a row that is gone are the same answer
     // to an account that may only see its own (scopedRowConstraints).
-    async readScopedRow(path, field, value, key) {
+    // `big`: wait as long as for a setup page (the feed, on a socket known to be
+    // busy: the answer is queued behind other downloads, not lost).
+    async readScopedRow(path, field, value, key, { big = false } = {}) {
       const parts = scopedRowConstraints(field, value, key);
-      const snap = await withTimeout(get(query(ref(db, path), ...parts)), {
-        ms: READ_TIMEOUT_MS, label: `/${path}/${key} (${field}=${value})`, sleepAware: true,
+      const snap = await withTimeout(tracked(get(query(ref(db, path), ...parts))), {
+        ms: big ? BIG_READ_TIMEOUT_MS : READ_TIMEOUT_MS, label: `/${path}/${key} (${field}=${value})`, sleepAware: true,
       });
       const all = orderedChildren(snap);
       const row = all.has(String(key)) ? all.get(String(key)) : null;
@@ -302,9 +322,12 @@ export function createRtdbAdapter({
     // The NEWEST key a node holds. The change feed asks it once, at the start
     // of a setup download, to know where its cursor begins.
     async lastKey(path) {
+      // ON THE SOCKET ONLY, and waited for like the download it begins: the
+      // download's pages come down the same socket, so this answer proves they
+      // are not older than the cursor it gives (sync.js AHEAD OF THE SOCKET).
       const snap = await withTimeout(
-        get(query(ref(db, path), orderByKey(), limitToLast(1))),
-        { ms: READ_TIMEOUT_MS, label: `/${path} (last key)`, sleepAware: true },
+        tracked(get(query(ref(db, path), orderByKey(), limitToLast(1)))),
+        { ms: BIG_READ_TIMEOUT_MS, label: `/${path} (last key)`, sleepAware: true },
       );
       const keys = [...weigh(orderedChildren(snap)).keys()];
       return keys.length ? keys[keys.length - 1] : null;

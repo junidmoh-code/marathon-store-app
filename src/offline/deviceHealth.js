@@ -112,7 +112,7 @@ export function deviceRecord({
   bytes = { date: null, bytes: 0, reads: 0 }, photos = null, pending = 0,
   failing = [],
   storage = null,
-  cursorAt = null, caughtUpAt = null, behind = false,
+  cursorAt = null, caughtUpAt = null, behind = false, feedOffSocket = false,
   now = Date.now,
 }) {
   const rows = legs.reduce((n, l) => n + (l.rows ?? 0), 0);
@@ -142,6 +142,9 @@ export function deviceRecord({
     cursorAt: cursorAt ?? null,
     caughtUpAt: caughtUpAt ?? null,
     behind: !!behind,
+    // Is the feed being read beside the socket, because the socket did not
+    // answer in time (feedRest.js)? Absent (null) on a healthy phone.
+    feedOffSocket: feedOffSocket ? true : null,
     bytesToday: bytes?.bytes ?? 0,
     bytesDate: bytes?.date ?? null,
     reads: bytes?.reads ?? 0,
