@@ -112,9 +112,8 @@ const S = {
 
 export default function CardSlipScreen({ onExit }) {/*@lifted useCardSlipEngine (CardSlipScreen.engine.jsx)*/
   const {
-    uid, tills, confirmed, sentByTid, day, recheck, stale,
+    tills, confirmed, sentByTid, day, recheck,
   } = useCardSlipEngine({ onExit });/*@back*/
-  useEffect(() => { if (stale && uid) fetchServerTills(uid, { force: true }); }, [stale, uid]);
 
   return (
     <div style={S.page}>
