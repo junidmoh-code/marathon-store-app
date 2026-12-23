@@ -1,7 +1,7 @@
 // MADE-UP DATA for the redesign QA build and its screenshots. No real customer, phone, PIN or staff member.
 import { JUNID_EMAIL } from "../../../src/config/superAdmins.js";
 import { photo } from "./photos.js";
-import { addMore, moreAnswer } from "./more.js";
+import { addMore, moreAnswer, typedCode, saveIssues, boxAnswer } from "./more.js";
 import { policyAnswer } from "./policy.js";
 import { TAXONOMY_SEED } from "../../../src/utils/productTaxonomy.js";
 import { ROLE_DEFAULT_PERMS, permFlagsFor } from "../../../src/components/permissionCatalog.js";
@@ -344,7 +344,7 @@ function buildExtras(orders, log, stock) {
   // broadcast history, AI proposals, reorder plan, social, shopify
   const broadcastHistory = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [pushId(NOW - i * DAY), { timestamp: iso(NOW - i * DAY - HOUR), userEmail: "owner@example.invalid", groupCount: 2 + (i % 4), totalRecipients: 180 * (2 + (i % 4)), captionPreview: ["New arrivals just landed", "Weekend special on caps", "Back in stock: Court Classic", "Holiday trading hours"][i % 4], mediaCount: 1 + (i % 3), status: i === 3 ? "error" : "ok", broadcastId: `qa-b${i}`, durationMs: 42000 }]));
   const broadcasts = Object.fromEntries(Array.from({ length: 4 }, (_, i) => [pushId(NOW - i * 3 * DAY), { message: "New arrivals in store this week.", sentAt: iso(NOW - i * 3 * DAY), timestamp: iso(NOW - i * 3 * DAY), recipientCount: 12 + i, count: 12 + i, sentBy: "Owner" }]));
-  const nameProposals = byPid(14, (i, p) => ({ id: p.id, current: p.name, name: p.name, suggested: `${p.name} — ${["Low Top", "Relaxed Fit", "Classic"][i % 3]}`, confidence: ["high", "medium", "low"][i % 3], category: p.category, status: i < 11 ? "pending" : "approved", photoUrl: p.photoUrl, createdAt: NOW - i * HOUR }));
+  const nameProposals = byPid(14, (i, p) => ({ id: p.id, current: p.name, name: p.name, suggested: `${p.name} — ${["Low Top", "Relaxed Fit", "Classic"][i % 3]}`, confidence: i < 8 ? 0.4 + i * 0.05 : 0.86 + (i - 8) * 0.01, category: p.category, status: i < 11 ? "pending" : "approved", photoUrl: p.photoUrl, createdAt: NOW - i * HOUR }));
   const photoProposals = byPid(8, (i, p) => ({ id: p.id, name: p.name, originalUrl: p.photoUrl, proposedUrl: PRODUCTS[(i + 2) % 40].photoUrl, style: "studio-dark", engine: "gemini", template: "sneaker", costUSD: 0.04, status: i < 6 ? "pending" : "approved", createdAt: NOW - i * HOUR, ...(i === 2 ? { qualityFlag: "soft focus" } : {}) }));
   const reorderPlan = { status: { state: "done", startedAt: NOW - 3 * DAY, finishedAt: NOW - 3 * DAY + 90000 }, latest: { generatedAt: NOW - 3 * DAY, plan: {
     summary: "Sneakers are selling ahead of cover; two clothing lines are slow.",
@@ -436,6 +436,8 @@ export const CALLABLES = {
     if (d?.action === "slip") { const at = (slipAt[d.pickedTid] = Date.now()); return { ok: true, received: true, receipt: { at, dayYmd: slipDay(at) } }; }
     return { ok: true };
   },
+  // Add Product (P20), Find Box (P19): more.js.
+  resolveStyleCode: (d) => typedCode(d, MADE), productSaveIssues: () => saveIssues(MADE), boxFind: (d) => boxAnswer(d, MADE),
   // Display Checks (P02): one check (qa-dc-3) says stock is still counted, until the person insists.
   completeDisplayCheck: (d) => (d?.result === "no_stock" && d.checkId === NEEDS_OVERRIDE && d.override !== true ? { ok: false, needsOverride: true, stockQty: 2 } : { ok: true }),
   // Card Terminals (P29): the shops and tills to choose from.
