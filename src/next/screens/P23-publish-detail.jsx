@@ -12,7 +12,7 @@ import { PHASE_TEXT, fmtBytes, fmtDuration, shopifyLine, useMediaStripEngine } f
 import { RRP_DISCOUNT_CHOICES, rrpDiscountPctOf, rrpPreview } from "../../utils/shopifyRrp";
 import { Alert, Button, Group, Page, Photo, Row, Shelf, SkeletonRows, State, SwitchRow } from "../kit";
 import { useNav } from "../nav";
-import { StudioCard } from "./P23-publish-studio";
+import { StudioCard, mayStudio } from "./P23-publish-studio";
 import { CurrentAppRow, Field } from "../parts";
 import { replaceWarning, studioSaves } from "./P23-publish-studio-use";
 import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
@@ -88,7 +88,7 @@ function Product({ V, p, node, onBack }) {
   return (
     <>
       <Page title="Online Product" large={false} footer={footer}>
-        <CurrentAppRow screen="products.publish" may={DETAIL_JOBS.map((j) => mayWrite(j))} />
+        <CurrentAppRow screen="products.publish" may={[...DETAIL_JOBS.map((j) => mayWrite(j)), ...(M.canGenerate ? ["studio.generate", "studio.use"].map((j) => mayStudio(j)) : [])]} />
         <div style={{ padding: "8px var(--m-side) 16px", display: "grid", gap: 4 }}>
           <h1 className="nx-t-t2" style={{ margin: 0, overflowWrap: "anywhere" }}>{node?.cleanName || P.effective.name || p.name}</h1>
           <span className="nx-t-fn nx-l2">In the shop system: {p.name}</span>
