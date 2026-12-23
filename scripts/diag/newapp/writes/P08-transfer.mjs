@@ -109,20 +109,20 @@ export const jobs = [
   ...["super", "warehouse"].map((as) => ({ ...loose, as, name: `set qty: receive an uncategorised product into Central, share-out question follows (wizard: today's InitialDistributionWizard, bridge until P20; proves setqty-save) (${as === "super" ? "owner" : as})`,
     old: async (p) => { await O.find(p, LOOSE); await O.set(p, 0, 45); await O.commit(p, "Received — 1 size"); await p.sees("1 size updated"); await p.sees("Start Distribution"); await p.say("Skip for Now"); },
     new: async (p) => { await go(p); await N.find(p, LOOSE); await N.set(p, "S", 45); await N.commit(p); await p.sees("1 size updated"); await p.sees("Start Distribution"); await p.say("Skip for Now"); } })),
-  { ...setqty, as: "super", name: "set qty: received at Hub 1, then the barcode print sheet (reserves the codes) (print sheet: today's BarcodePrint, bridge until P18)",
+  { ...setqty, as: "super", printer: true, name: "set qty: received at Hub 1, then the barcode print sheet (reserves the codes) (print sheet: today's BarcodePrint, bridge until P18)",
     old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.commit(p, "Received — 1 size"); await p.say("🏷️ Print barcodes"); await p.sees("Print selected"); },
     new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 9); await N.commit(p); await p.tap("[data-act=print]"); await p.sees("Print selected"); } },
   // The sheet is today's; what the NEW screen hands it (product, sizes, counts) is P08's, and reaches the printing log on
   // "Print selected" (printing is a write). Same receipt on both sides; the print job below compares the log, and the
   // hand-off self-check plants another count in the sheet on the new side only. Both self-checks must be CAUGHT before
   // print-barcodes goes into PASSED.
-  { ...setqty, as: "super", name: "set qty: received at Hub 1, then Print selected (print sheet: today's BarcodePrint, bridge until P18)",
+  { ...setqty, as: "super", printer: true, name: "set qty: received at Hub 1, then Print selected (print sheet: today's BarcodePrint, bridge until P18)",
     old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.commit(p, "Received — 1 size"); await p.say("🏷️ Print barcodes"); await printSelected(p); },
     new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 9); await N.commit(p); await p.tap("[data-act=print]"); await printSelected(p); } },
-  { ...setqty, as: "super", name: "self-check: the same receipt, another count reaches the printing log on the new side only", expect: "different",
+  { ...setqty, as: "super", printer: true, name: "self-check: the same receipt, another count reaches the printing log on the new side only", expect: "different",
     old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.commit(p, "Received — 1 size"); await p.say("🏷️ Print barcodes"); await printSelected(p); },
     new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 9); await N.commit(p); await p.tap("[data-act=print]"); await printSelected(p, 8); } },
-  { ...setqty, as: "super", name: "self-check: the same receipt, but the print sheet is opened only in the new app (its own writes alone)", expect: "different",
+  { ...setqty, as: "super", printer: true, name: "self-check: the same receipt, but the print sheet is opened only in the new app (its own writes alone)", expect: "different",
     old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.commit(p, "Received — 1 size"); await p.sees("1 size updated"); },
     new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 9); await N.commit(p); await p.tap("[data-act=print]"); await p.sees("Print selected"); } },
   { ...setqty, as: "super", name: "set qty: received clothing into Central",
