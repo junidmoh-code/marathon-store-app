@@ -17,12 +17,12 @@ const DRAFT = JSON.stringify({ schema: 1, savedAt: "2026-12-23T07:50:00.000Z", f
 // The shop assistant, given stock_management (to open Stock) and stock_add, with no stock role: made before the
 // app reads anything, the same in both runs. (The fake database is made when its module loads; the change is
 // put in right after, before the app's first read.)
-const stockAddOnly = async (p) => {
-  await p.evaluateOnNewDocument(() => {
+const stockAddOnly = async (p, stockRole = null) => {
+  await p.evaluateOnNewDocument((stockRole) => {
     // The first load (without stock) may have sent today's app home: open it on Set Qty again.
     try { localStorage.setItem("marathon_role", "stock"); localStorage.setItem("tabState:stock", "setqty"); } catch { /* none */ }
-    let q; Object.defineProperty(window, "__qa", { configurable: true, get: () => q, set: (v) => { q = v; queueMicrotask(() => v.set("users/qa-assistant/permissions", ["store_assistant", "place_orders", "stock_management", "stock_add"])); } });
-  });
+    let q; Object.defineProperty(window, "__qa", { configurable: true, get: () => q, set: (v) => { q = v; queueMicrotask(() => { v.set("users/qa-assistant/permissions", ["store_assistant", "place_orders", "stock_management", "stock_add"]); if (stockRole) v.set("users/qa-assistant/stockRole", stockRole); }); } });
+  }, stockRole);
   await p.reload({ waitUntil: "load" }); await p.settle(700, 15000);
 };
 
@@ -111,6 +111,9 @@ export const jobs = [
   { ...setqty, as: "assistant", name: "set qty: stock_add without a stock role",
     old: async (p) => { await stockAddOnly(p); await O.find(p, SHOE); await O.set(p, 0, 15); await O.commit(p, "Received — 1 size"); await p.wait(800); },
     new: async (p) => { await stockAddOnly(p); await go(p); await N.find(p, SHOE); await N.set(p, "3", 15); await N.commit(p); await p.wait(800); } },
+  { ...setqty, as: "assistant", name: "set qty: stock_add with the store stock role",
+    old: async (p) => { await stockAddOnly(p, "store"); await O.find(p, SHOE); await O.set(p, 0, 15); await O.commit(p, "Received — 1 size"); await p.wait(800); },
+    new: async (p) => { await stockAddOnly(p, "store"); await go(p); await N.find(p, SHOE); await N.set(p, "3", 15); await N.commit(p); await p.wait(800); } },
 
   // ── Transfer ──
   { ...transfer, name: "transfer: open the screen", quiet: true, old: (p) => p.settle(), new: (p) => T.open(p) },
