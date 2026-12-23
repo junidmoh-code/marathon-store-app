@@ -1,0 +1,7 @@
+[
+ { "source": "components/stock/InTransit.jsx", "component": "InTransit", "hook": "useInTransitEngine", "last": "flipTransit", "what": "receiving cross-building transfers and the transit switch" },
+ { "source": "components/stock/MoveExcess.jsx", "component": "MoveExcess", "hook": "useMoveExcessEngine", "last": "pill", "what": "moving excess stock to a hub or to Central" },
+ { "source": "components/stock/MovementHistory.jsx", "component": "MovementHistory", "hook": "useMovementHistoryEngine", "last": "matches", "what": "one product's movement ledger, with who did each" },
+ { "source": "components/online/ShelfChecksPanel.jsx", "component": "ShelfChecksPanel", "hook": "useShelfChecksEngine", "last": "webRows", "what": "the shelf checks list and the website orders that reached Central" },
+ { "source": "components/stock/InTransit.jsx", "component": "InTransit", "hook": "makeCloseShort", "inner": { "prop": "onClick", "has": "close-short" }, "what": "Adjustment booked, close record (admin)" }
+]

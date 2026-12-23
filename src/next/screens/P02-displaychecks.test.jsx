@@ -10,17 +10,26 @@ vi.mock("html5-qrcode", () => ({ Html5Qrcode: function () {}, Html5QrcodeSupport
 vi.mock("../../components/stock/barcodeListener", () => ({ installBarcodeListener: () => () => {}, subscribeBarcode: () => () => {} }));
 
 import { useAvailabilityEngine } from "../../pages/DisplayChecks/AvailabilityView.engine.jsx";
-import { PASSED, keyHandlerOf, mayWrite } from "./P02-displaychecks.jsx";
-import { PASSED as PASSED_SETTINGS, mayWrite as mayWriteSettings } from "./P02-displaychecks-settings.jsx";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { keyHandlerOf, mayWrite } from "./P02-displaychecks.jsx";
+import { mayWrite as mayWriteSettings } from "./P02-displaychecks-settings.jsx";
+
+const source = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
 // No mock of ../writes here: in a normal build every write job of the package is off.
 describe("Display Checks write switch", () => {
   it("keeps every write job off until it has passed", () => {
     // An unknown key is off too, so the lists below alone prove little: nothing may be switched on yet at all.
-    expect(PASSED).toEqual({});
-    expect(PASSED_SETTINGS).toEqual({});
-    for (const job of ["confirmed", "noStock", "noStockAnyway", "webHanded", "webNotFound", "webPutBack", "styleCode"]) expect(mayWrite(job)).toBe(false);
-    for (const job of ["shopSwitch", "scope", "config", "roster"]) expect(mayWriteSettings(job)).toBe(false);
+    // Each screen's PASSED is written once, empty, and given no job anywhere else.
+    for (const f of ["./P02-displaychecks.jsx", "./P02-displaychecks-settings.jsx"]) {
+      const s = source(f).replace(/\/\/.*$/gm, "");   // code only, not the comments that name it
+      expect(s.match(/\bPASSED\b/g)).toHaveLength(2);   // "const PASSED = {};" and "writeSwitch(PASSED)"
+      expect(s).toMatch(/\bconst PASSED = \{\};/);
+      expect(s).toMatch(/\bwriteSwitch\(PASSED\)/);
+    }
+    for (const job of ["check", "nostock", "override", "web-handed", "web-notfound", "web-putback", "stylecode"]) expect(mayWrite(job)).toBe(false);
+    for (const job of ["switch", "scope", "config", "roster"]) expect(mayWriteSettings(job)).toBe(false);
   });
 });
 
