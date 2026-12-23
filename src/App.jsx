@@ -5657,53 +5657,53 @@ function AdminReviewCategoriesTab({ products = [] }) {
   ));
 
   return (
-    <div style={{ padding:"0 14px 30px" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:10, padding:"6px 0 8px" }}>
-        <span style={{ fontSize:18, fontWeight:700, color:"#fff" }}>Sort Uncategorized</span>
-        <span style={{ background:"rgba(245,158,11,.15)", border:"1px solid rgba(245,158,11,.35)", color:"#F59E0B", fontSize:12, fontWeight:700, padding:"3px 10px", borderRadius:12 }}>{remaining} to sort</span>
+    <div style={AD.page}>
+      <div style={AD.head}>
+        <span style={AD.title}>Sort Uncategorized</span>
+        <span style={AD.badge("warn")}>{remaining} to sort</span>
       </div>
 
       {/* Progress — organised N of the starting backlog */}
       {baseline > 0 && (
-        <div style={{ marginBottom:12 }}>
-          <div style={{ fontSize:12, color:"rgba(255,255,255,.6)", marginBottom:4 }}>Organised <b style={{ color:"#4ACA7A" }}>{organised}</b> of {baseline}</div>
-          <div style={{ height:6, borderRadius:4, background:"rgba(255,255,255,.08)", overflow:"hidden" }}>
-            <div style={{ width:`${pct}%`, height:"100%", background:"#4ACA7A", transition:"width .3s" }}/>
+        <div style={{ marginBottom:16 }}>
+          <div style={{ ...AD.sub, marginBottom:8, fontVariantNumeric:"tabular-nums" }}>Organised <b style={{ color:T.greenText }}>{organised}</b> of {baseline}</div>
+          <div style={{ height:8, borderRadius:999, background:T.fill2, overflow:"hidden" }}>
+            <div style={{ width:`${pct}%`, height:"100%", background:T.green, transition:"width .3s" }}/>
           </div>
         </div>
       )}
 
-      <div style={{ fontSize:12, color:"rgba(255,255,255,.634)", marginBottom:10 }}>
+      <div style={AD.intro}>
         Items the auto-classifier couldn’t type. Tick several (or “Select all matching”), pick one category, and assign in a single confirmed step. Only the category label changes — product type is untouched, so refill and display checks are unaffected.
       </div>
 
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search these items… (e.g. “bag”)"
-             style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", borderRadius:9, color:"#fff", padding:"9px 12px", fontSize:16, marginBottom:10 }}/>
+             style={{ ...AD.field, width:"100%", fontSize:16, marginBottom:12 }}/>
 
       {/* Select-all-matching row */}
       {list.length > 0 && (
-        <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10, flexWrap:"wrap" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12, flexWrap:"wrap" }}>
           <button onClick={selectAllMatching}
-                  style={{ background:"rgba(232,115,10,.15)", border:"1px solid rgba(232,115,10,.45)", color:"#FFD6AD", borderRadius:8, padding:"6px 10px", fontSize:12, fontWeight:700, cursor:"pointer" }}>
+                  style={AD.tinted}>
             Select all matching ({Math.min(list.length, SELECT_CAP)})
           </button>
           {sel.size > 0 && (
-            <button onClick={clearSel} style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", color:"rgba(255,255,255,.65)", borderRadius:8, padding:"6px 10px", fontSize:12, cursor:"pointer" }}>Clear ({sel.size})</button>
+            <button onClick={clearSel} style={AD.quiet}>Clear ({sel.size})</button>
           )}
         </div>
       )}
 
       {/* Bulk assign toolbar — visible once something is selected */}
       {sel.size > 0 && (
-        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12, padding:"10px 12px", borderRadius:10, background:"rgba(232,115,10,.08)", border:"1px solid rgba(232,115,10,.3)", flexWrap:"wrap" }}>
-          <span style={{ fontSize:13, fontWeight:700, color:"#fff" }}>{selectedList.length} selected →</span>
+        <div style={{ ...sg.card, border:`1px solid ${T.accentLine}`, borderRadius:14, display:"flex", alignItems:"center", gap:8, marginBottom:12, padding:12, flexWrap:"wrap" }}>
+          <span style={{ fontSize:13, fontWeight:700, color:T.label, fontVariantNumeric:"tabular-nums" }}>{selectedList.length} selected →</span>
           <select value={bulkSub} onChange={e => setBulkSub(e.target.value)}
-                  style={{ background:"rgba(255,255,255,.08)", border:"1px solid rgba(255,255,255,.2)", color:"#fff", borderRadius:8, padding:"7px 8px", fontSize:12, flex:"1 1 160px", minWidth:140 }}>
+                  style={{ ...AD.field, flex:"1 1 160px", minWidth:140 }}>
             <option value="" disabled>Assign to category…</option>
             {catOptions}
           </select>
           <button disabled={!bulkSub || busy || selectedList.length === 0} onClick={() => setConfirmOpen(true)}
-                  style={{ background: bulkSub ? "#E8730A" : "rgba(255,255,255,.08)", color: bulkSub ? "#160A00" : "#fff", border:"none", borderRadius:8, padding:"8px 14px", fontSize:12, fontWeight:700, cursor: bulkSub && !busy ? "pointer" : "default", opacity: bulkSub && !busy ? 1 : .5 }}>
+                  style={{ ...(bulkSub ? AD.primary : AD.quiet), cursor: bulkSub && !busy ? "pointer" : "default", opacity: bulkSub && !busy ? 1 : .5 }}>
             Review &amp; assign
           </button>
         </div>
@@ -5711,36 +5711,34 @@ function AdminReviewCategoriesTab({ products = [] }) {
 
       {/* Undo banner — last action reversible */}
       {undo && (
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, marginBottom:12, padding:"9px 12px", borderRadius:10, background:"rgba(74,202,122,.1)", border:"1px solid rgba(74,202,122,.3)" }}>
-          <span style={{ fontSize:12.5, color:"#B7F0CD" }}>Moved {undo.items.length} to <b>{undo.sub}</b>.</span>
-          <div style={{ display:"flex", gap:8 }}>
-            <button disabled={busy} onClick={doUndo} style={{ background:"rgba(255,255,255,.1)", border:"1px solid rgba(255,255,255,.2)", color:"#fff", borderRadius:7, padding:"5px 12px", fontSize:12, fontWeight:700, cursor: busy ? "default":"pointer" }}>Undo</button>
-            <button onClick={() => setUndo(null)} style={{ background:"transparent", border:"none", color:"rgba(255,255,255,.64)", fontSize:16, cursor:"pointer", lineHeight:1 }}>×</button>
+        <div style={{ ...sg.ok, borderRadius:14, display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:8, marginBottom:12, padding:"8px 8px 8px 12px" }}>
+          <span style={{ fontSize:13, fontWeight:600, color:T.greenText }}>Moved {undo.items.length} to <b>{undo.sub}</b>.</span>
+          <div style={{ display:"flex", gap:4, marginLeft:"auto" }}>
+            <button disabled={busy} onClick={doUndo} style={{ ...AD.quiet, cursor: busy ? "default":"pointer" }}>Undo</button>
+            <button onClick={() => setUndo(null)} style={{ background:"transparent", border:"none", color:T.label2, fontSize:20, cursor:"pointer", lineHeight:1, minWidth:44, minHeight:44 }}>×</button>
           </div>
         </div>
       )}
 
-      {list.length === 0 && <div style={{ color:"#4ACA7A", fontSize:13, padding:"18px 4px", textAlign:"center" }}>{q ? "No matches." : "All sorted 🎉"}</div>}
+      {list.length === 0 && <div style={{ ...AD.empty, color:T.greenText }}>{q ? "No matches." : "All sorted 🎉"}</div>}
 
       <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
         {list.map(p => {
           const checked = sel.has(p.id);
           return (
           <div key={p.id} onClick={() => toggle(p.id)}
-               style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderRadius:10, cursor:"pointer",
-                        background: checked ? "rgba(232,115,10,.12)" : "rgba(255,255,255,.03)",
-                        border: checked ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.07)" }}>
+               style={{ ...AD.row, flexWrap:"wrap", cursor:"pointer", background: checked ? T.accentSoft : T.card, border: checked ? `1px solid ${T.accentLine}` : `1px solid ${T.cardRim}` }}>
             <input type="checkbox" checked={checked} readOnly
-                   style={{ width:17, height:17, accentColor:"#E8730A", flexShrink:0, cursor:"pointer" }}/>
-            <PrimaryPhoto product={p} alt="" fallback={<span style={{ width:40, height:40, borderRadius:7, background:"rgba(255,255,255,.08)", flexShrink:0 }}/>}
-                 style={{ width:40, height:40, borderRadius:7, objectFit:"cover", background:"rgba(255,255,255,.08)", flexShrink:0 }}/>
-            <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ fontSize:13, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{p.name}</div>
-              <div style={{ fontSize:11, color:"rgba(255,255,255,.628)" }}>{p.brand ? p.brand + " · " : ""}{Array.isArray(p.sizes) ? p.sizes.slice(0,6).join("/") : ""}</div>
+                   style={AD.check}/>
+            <PrimaryPhoto product={p} alt="" fallback={<span style={AD.thumb(44)}/>}
+                 style={AD.thumb(44)}/>
+            <div style={{ flex:"1 1 120px", minWidth:0 }}>
+              <div style={AD.name}>{p.name}</div>
+              <div style={AD.sub}>{p.brand ? p.brand + " · " : ""}{Array.isArray(p.sizes) ? p.sizes.slice(0,6).join("/") : ""}</div>
             </div>
             {/* Per-row quick single assign (instant, still undoable) */}
             <select disabled={savingId === p.id} value="" onClick={e => e.stopPropagation()} onChange={e => assignOne(p, e.target.value)}
-                    style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", color:"#fff", padding:"7px 8px", fontSize:12, borderRadius:8, maxWidth:132, opacity: savingId === p.id ? .5 : 1 }}>
+                    style={{ ...AD.field, padding:"4px 8px", fontSize:13, maxWidth:160, marginLeft:"auto", opacity: savingId === p.id ? .5 : 1 }}>
               <option value="" disabled>Move to…</option>
               {catOptions}
             </select>
@@ -5751,49 +5749,49 @@ function AdminReviewCategoriesTab({ products = [] }) {
 
       {/* Before/after confirm — mandatory before any bulk write */}
       {confirmOpen && bulkSub && (
-        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.75)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000, padding:16 }}
+        <div className="sg-scrim" style={AD.overlay}
              onClick={() => !busy && setConfirmOpen(false)}>
-          <div onClick={e => e.stopPropagation()}
-               style={{ background:"#111", border:"1px solid rgba(255,255,255,.15)", borderRadius:14, padding:20, maxWidth:440, width:"100%", maxHeight:"85vh", overflow:"auto" }}>
-            <div style={{ fontSize:16, fontWeight:700, color:"#fff", marginBottom:4 }}>Confirm bulk assign</div>
-            <div style={{ fontSize:13, color:"rgba(255,255,255,.6)", marginBottom:14 }}>
-              Move <b style={{ color:"#fff" }}>{selectedList.length}</b> product{selectedList.length===1?"":"s"} to <b style={{ color:"#FFD6AD" }}>{bulkSub}</b> <span style={{ color:"rgba(255,255,255,.628)" }}>(under {subToTop[bulkSub]})</span>.
+          <div onClick={e => e.stopPropagation()} className="sg-dialog"
+               style={{ ...AD.dialog, maxWidth:440 }}>
+            <div style={{ ...TYPE.title2, color:T.label, marginBottom:8 }}>Confirm bulk assign</div>
+            <div style={{ ...TYPE.footnote, color:T.label2, marginBottom:16 }}>
+              Move <b style={{ color:T.label }}>{selectedList.length}</b> product{selectedList.length===1?"":"s"} to <b style={{ color:T.accentPale }}>{bulkSub}</b> <span style={{ color:T.label3 }}>(under {subToTop[bulkSub]})</span>.
             </div>
 
             {/* Before / after counts */}
-            <div style={{ border:"1px solid rgba(255,255,255,.1)", borderRadius:10, overflow:"hidden", marginBottom:14 }}>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr auto auto", fontSize:12, fontWeight:700, color:"rgba(255,255,255,.64)", padding:"8px 12px", borderBottom:"1px solid rgba(255,255,255,.08)" }}>
-                <span>Category</span><span style={{ textAlign:"right", width:64 }}>Before</span><span style={{ textAlign:"right", width:64 }}>After</span>
+            <div style={{ ...sg.well, borderRadius:14, overflow:"hidden", marginBottom:16 }}>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr auto auto", gap:8, ...AD.group, fontSize:11, padding:"10px 12px", borderBottom:`1px solid ${T.separator}` }}>
+                <span>Category</span><span style={{ textAlign:"right", width:56 }}>Before</span><span style={{ textAlign:"right", width:56 }}>After</span>
               </div>
               {[
                 ["Uncategorized", remaining, remaining - selectedList.length],
                 [bulkSub, subCount(bulkSub), subCount(bulkSub) + selectedList.length],
               ].map(([label, before, after]) => (
-                <div key={label} style={{ display:"grid", gridTemplateColumns:"1fr auto auto", fontSize:13, color:"#fff", padding:"8px 12px" }}>
+                <div key={label} style={{ display:"grid", gridTemplateColumns:"1fr auto auto", gap:8, fontSize:13, color:T.label, padding:"10px 12px", fontVariantNumeric:"tabular-nums" }}>
                   <span>{label}</span>
-                  <span style={{ textAlign:"right", width:64, color:"rgba(255,255,255,.6)" }}>{before}</span>
-                  <span style={{ textAlign:"right", width:64, fontWeight:700, color:"#4ACA7A" }}>{after}</span>
+                  <span style={{ textAlign:"right", width:56, color:T.label3 }}>{before}</span>
+                  <span style={{ textAlign:"right", width:56, fontWeight:700, color:T.greenText }}>{after}</span>
                 </div>
               ))}
             </div>
 
             {/* Side-effect statement (per governance) */}
-            <div style={{ fontSize:11.5, color:"rgba(255,255,255,.634)", background:"rgba(255,255,255,.03)", borderRadius:8, padding:"8px 10px", marginBottom:14 }}>
+            <div style={{ ...AD.msg, marginBottom:16 }}>
               Product <b>type</b> is unchanged — auto-refill and display checks follow product type, so they are <b>unaffected</b>. Only the category label changes. Reversible with Undo.
             </div>
 
             {/* Sample of what moves */}
-            <div style={{ fontSize:11, color:"rgba(255,255,255,.64)", marginBottom:14 }}>
+            <div style={{ ...AD.fine, marginBottom:16 }}>
               {selectedList.slice(0,6).map(p => p.name).join(" · ")}{selectedList.length > 6 ? ` · +${selectedList.length - 6} more` : ""}
             </div>
 
             <div style={{ display:"flex", gap:8 }}>
               <button disabled={busy || selectedList.length === 0} onClick={() => applyAssign(selectedList, bulkSub)}
-                      style={{ flex:1, background:"#E8730A", color:"#160A00", border:"none", borderRadius:8, padding:"10px", fontSize:13, fontWeight:700, cursor: (busy||!selectedList.length)?"default":"pointer", opacity: (busy||!selectedList.length)?.6:1 }}>
+                      style={{ ...AD.primary, flex:1, cursor: (busy||!selectedList.length)?"default":"pointer", opacity: (busy||!selectedList.length)?.6:1 }}>
                 {busy ? "Assigning…" : `Assign ${selectedList.length}`}
               </button>
               <button disabled={busy} onClick={() => setConfirmOpen(false)}
-                      style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", color:"rgba(255,255,255,.6)", borderRadius:8, padding:"10px 14px", fontSize:13, fontWeight:600, cursor:"pointer" }}>
+                      style={AD.quiet}>
                 Cancel
               </button>
             </div>
@@ -6027,53 +6025,53 @@ function MissingPricesTab({ products = [] }) {
   };
 
   return (
-    <div style={{ padding: "0 14px 30px" }}>
+    <div style={AD.page}>
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0 12px" }}>
-        <span style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>Missing Prices</span>
-        <span style={{ background: "rgba(251,191,36,.15)", border: "1px solid rgba(251,191,36,.35)", color: "#FBBF24", fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 12 }}>{list.length}</span>
+      <div style={AD.head}>
+        <span style={AD.title}>Missing Prices</span>
+        <span style={AD.badge("warn")}>{list.length}</span>
       </div>
-      <div style={{ fontSize: 12, color: "rgba(255,255,255,.634)", marginBottom: 12 }}>
+      <div style={AD.intro}>
         Products without a selling price. Assign prices immediately — saving opens the next one automatically. Tick several to fill one price across all of them.
       </div>
 
       {/* Undo banner — the last bulk batch stays reversible in one action */}
       {lastBatch && (
-        <div style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(74,202,122,.08)", border: "1px solid rgba(74,202,122,.35)", borderRadius: 10, padding: "9px 12px", marginBottom: 12 }}>
-          <span style={{ flex: 1, fontSize: 12, color: "#4ACA7A", fontWeight: 600 }}>
+        <div style={{ ...sg.ok, borderRadius:14, display:"flex", alignItems:"center", flexWrap:"wrap", gap:8, padding:"8px 8px 8px 12px", marginBottom:12 }}>
+          <span style={{ flex:"1 1 160px", ...TYPE.footnote, color:T.greenText, fontWeight:600 }}>
             Prices applied to {lastBatch.count} product{lastBatch.count === 1 ? "" : "s"} (batch {lastBatch.batchId.slice(0, 20)}…)
           </span>
           <button onClick={undoLastBatch} disabled={bulkBusy}
-            style={{ background: "rgba(255,255,255,.08)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 8, color: "#fff", padding: "6px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+            style={AD.quiet}>
             {bulkBusy ? "Undoing…" : "Undo"}
           </button>
           <button onClick={() => setLastBatch(null)} disabled={bulkBusy}
-            style={{ background: "none", border: "none", color: "rgba(255,255,255,.628)", fontSize: 14, cursor: "pointer" }}>✕</button>
+            style={{ background:"none", border:"none", color:T.label2, fontSize:16, cursor:"pointer", minWidth:44, minHeight:44 }}>✕</button>
         </div>
       )}
 
       {/* Category summary */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+      <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:12 }}>
         {CATEGORY_FILTERS.map(([k, l]) => (
           <button key={k} onClick={() => { setFilter(k); setPage(1); }}
-            style={{ background: filter === k ? "rgba(232,115,10,.2)" : "rgba(255,255,255,.04)", border: filter === k ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.1)", borderRadius: 8, color: filter === k ? "#FFD6AD" : "rgba(255,255,255,.6)", padding: "6px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
-            {l} <span style={{ color: filter === k ? "#fff" : "#FBBF24", fontWeight: 800 }}>{summary[k] ?? 0}</span>
+            style={{ ...AD.chip(filter === k), padding:"8px 14px", fontSize:12 }}>
+            {l} <span style={{ color: filter === k ? T.label : T.amberText, fontWeight:800, fontVariantNumeric:"tabular-nums", marginLeft:4 }}>{summary[k] ?? 0}</span>
           </button>
         ))}
       </div>
 
       {/* Controls */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+      <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:12 }}>
         <select value={sort} onChange={e => { setSort(e.target.value); setPage(1); }}
-          style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12, cursor: "pointer" }}>
+          style={{ ...AD.field, cursor:"pointer", flex:"1 1 130px", minWidth:0 }}>
           <option value="newest">Newest First</option>
           <option value="oldest">Oldest First</option>
         </select>
         <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search name, SKU, barcode…"
-          style={{ flex: 1, minWidth: 140, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 16 }} />
+          style={{ ...AD.field, flex:"1 1 160px", minWidth:140, fontSize:16 }} />
         {list.length > 0 && (
           <button onClick={togglePage}
-            style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "rgba(255,255,255,.75)", padding: "8px 10px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+            style={{ ...AD.quiet, flex:"0 0 auto" }}>
             {pageAllSelected ? "Unselect page" : "Select page"}
           </button>
         )}
@@ -6081,24 +6079,24 @@ function MissingPricesTab({ products = [] }) {
 
       {/* Bulk fill bar — one stock and/or one retail price for the whole selection */}
       {liveSelected.size > 0 && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", background: "rgba(232,115,10,.07)", border: "1px solid rgba(232,115,10,.35)", borderRadius: 10, padding: "9px 10px", marginBottom: 12 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: "#FFD6AD" }}>{liveSelected.size} selected</span>
+        <div style={{ ...sg.card, border:`1px solid ${T.accentLine}`, borderRadius:14, display:"flex", gap:8, flexWrap:"wrap", alignItems:"center", padding:12, marginBottom:12 }}>
+          <span style={{ fontSize:13, fontWeight:700, color:T.accentPale, width:"100%", fontVariantNumeric:"tabular-nums" }}>{liveSelected.size} selected</span>
           <input value={bulkStock} onChange={e => setBulkStock(e.target.value)} placeholder="Stock price (R)" inputMode="decimal"
-            style={{ width: 110, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12 }} />
+            style={{ ...AD.field, width:110, flex:"1 1 100px" }} />
           <input value={bulkRetail} onChange={e => setBulkRetail(e.target.value)} placeholder="Retail price (R)" inputMode="decimal"
-            style={{ width: 110, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12 }} />
+            style={{ ...AD.field, width:110, flex:"1 1 100px" }} />
           <button onClick={openBulkPreview}
-            style={{ background: "#E8730A", color: "#160A00", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+            style={AD.primary}>
             Preview…
           </button>
           <button onClick={() => setSelected(new Set())}
-            style={{ background: "none", border: "none", color: "rgba(255,255,255,.634)", fontSize: 12, cursor: "pointer" }}>Clear</button>
+            style={{ ...AD.quiet, background:"transparent" }}>Clear</button>
         </div>
       )}
 
       {/* Empty state */}
       {empty && (
-        <div style={{ textAlign: "center", padding: "60px 20px", color: empty === "allPriced" ? "#4ACA7A" : "rgba(255,255,255,.6)", fontSize: 15, fontWeight: 600 }}>
+        <div style={{ ...AD.empty, color: empty === "allPriced" ? T.greenText : T.label2, fontWeight:600 }}>
           {empty === "loading" ? "Loading products…" : empty === "noMatch" ? "Nothing here matches. Other products still need a price: tap All or clear the search." : "✅ All products have prices."}
         </div>
       )}
@@ -6106,28 +6104,28 @@ function MissingPricesTab({ products = [] }) {
       {/* Table */}
       {list.length > 0 && (
         <>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
             {pageItems.map(p => (
-              <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, background: liveSelected.has(p.id) ? "rgba(232,115,10,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (liveSelected.has(p.id) ? "rgba(232,115,10,.4)" : "rgba(255,255,255,.07)") }}>
+              <div key={p.id} style={{ ...AD.row, gap:10, flexWrap:"wrap", background: liveSelected.has(p.id) ? T.accentSoft : T.card, border: "1px solid " + (liveSelected.has(p.id) ? T.accentLine : T.cardRim) }}>
                 <input type="checkbox" checked={liveSelected.has(p.id)} onChange={() => toggleSelect(p.id)}
-                  style={{ width: 16, height: 16, accentColor: "#E8730A", cursor: "pointer", flexShrink: 0 }} />
-                <PrimaryPhoto product={p} alt="" fallback={<span style={{ width: 44, height: 44, borderRadius: 8, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />}
-                  style={{ width: 44, height: 44, borderRadius: 8, objectFit: "cover", background: "rgba(255,255,255,.08)", flexShrink: 0 }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
-                  <div style={{ fontSize: 11, color: "rgba(255,255,255,.628)", marginTop: 2 }}>
+                  style={AD.check} />
+                <PrimaryPhoto product={p} alt="" fallback={<span style={AD.thumb(48)} />}
+                  style={AD.thumb(48)} />
+                <div style={{ flex:"1 1 120px", minWidth:0 }}>
+                  <div style={AD.name}>{p.name}</div>
+                  <div style={{ ...AD.sub, marginTop:2 }}>
                     {p.brand ? `${p.brand} · ` : ""}{p.category || "—"} · SKU {p.sku || "—"}
                   </div>
-                  <div style={{ fontSize: 10, color: "rgba(255,255,255,.616)", marginTop: 2 }}>
+                  <div style={{ ...AD.sub, fontSize:11, marginTop:2 }}>
                     Created {fmtDate(createdAt(p))} · Updated {fmtDate(updatedAt(p))}
                   </div>
                 </div>
-                <div style={{ textAlign: "right", flexShrink: 0 }}>
-                  <div style={{ fontSize: 12, color: "#FBBF24", fontWeight: 700, marginBottom: 4 }}>
+                <div style={{ textAlign:"right", flexShrink:0, marginLeft:"auto" }}>
+                  <div style={{ fontSize:12, color:T.amberText, fontWeight:700, marginBottom:4 }}>
                     {needsCost(p) && needsRetail(p) ? "No Cost/Retail" : needsCost(p) ? "No Cost" : "No Retail"}
                   </div>
                   <button onClick={() => openEdit(p)}
-                    style={{ background: "#E8730A", color: "#160A00", border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
+                    style={{ ...AD.tinted, fontSize:12 }}>
                     Edit Price
                   </button>
                 </div>
@@ -6137,14 +6135,14 @@ function MissingPricesTab({ products = [] }) {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 16 }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"center", flexWrap:"wrap", gap:8, marginTop:20 }}>
               <button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}
-                style={{ background: page === 1 ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: page === 1 ? "rgba(255,255,255,.616)" : "#fff", padding: "7px 12px", fontSize: 12, cursor: page === 1 ? "default" : "pointer" }}>
+                style={{ ...AD.quiet, color: page === 1 ? T.label3 : T.label, opacity: page === 1 ? .55 : 1, cursor: page === 1 ? "default" : "pointer" }}>
                 ← Prev
               </button>
-              <span style={{ fontSize: 12, color: "rgba(255,255,255,.64)" }}>Page {page} of {totalPages} · {list.length} products</span>
+              <span style={{ ...AD.sub, fontVariantNumeric:"tabular-nums" }}>Page {page} of {totalPages} · {list.length} products</span>
               <button onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages}
-                style={{ background: page === totalPages ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: page === totalPages ? "rgba(255,255,255,.616)" : "#fff", padding: "7px 12px", fontSize: 12, cursor: page === totalPages ? "default" : "pointer" }}>
+                style={{ ...AD.quiet, color: page === totalPages ? T.label3 : T.label, opacity: page === totalPages ? .55 : 1, cursor: page === totalPages ? "default" : "pointer" }}>
                 Next →
               </button>
             </div>
@@ -6154,57 +6152,57 @@ function MissingPricesTab({ products = [] }) {
 
       {/* Quick price-edit modal */}
       {editProduct && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 16 }}
+        <div className="sg-scrim" style={AD.overlay}
           onClick={() => setEditProduct(null)}>
-          <div style={{ background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 14, padding: 20, maxWidth: 380, width: "100%" }}
+          <div className="sg-dialog" style={{ ...AD.dialog, maxWidth:380 }}
             onClick={e => e.stopPropagation()}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
               {/* Tap the photo to expand it; tap the expanded photo again to close. */}
               <PrimaryPhoto product={editProduct} alt=""
-                fallback={<span style={{ width: 48, height: 48, borderRadius: 8, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />}
+                fallback={<span style={AD.thumb(56)} />}
                 onClick={() => editProduct.photoUrl && setPhotoView({ url: editProduct.photoUrl, name: editProduct.name })}
                 title={editProduct.photoUrl ? "Tap to expand" : ""}
-                style={{ width: 48, height: 48, borderRadius: 8, objectFit: "cover", background: "rgba(255,255,255,.08)", cursor: editProduct.photoUrl ? "zoom-in" : "default", flexShrink: 0 }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{editProduct.name}</div>
-                <div style={{ fontSize: 11, color: "rgba(255,255,255,.628)" }}>{editProduct.brand ? `${editProduct.brand} · ` : ""}{editProduct.category || "—"}</div>
+                style={{ ...AD.thumb(56), cursor: editProduct.photoUrl ? "zoom-in" : "default" }} />
+              <div style={{ flex:1, minWidth:0 }}>
+                <div style={{ ...TYPE.headline, color:T.label, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{editProduct.name}</div>
+                <div style={AD.sub}>{editProduct.brand ? `${editProduct.brand} · ` : ""}{editProduct.category || "—"}</div>
               </div>
             </div>
             {/* Pricing section — mirrors the product editor's "Pricing (ZAR)"
                 block ("Stock Price" / "Retail Price" labels) but shows only the
                 field(s) this product is actually missing, so Save & Next stays
                 a fast single-field entry when only one price is absent. */}
-            <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.64)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>Pricing (ZAR)</div>
-            <div style={{ display: "flex", background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 10, overflow: "hidden", marginBottom: 14 }}>
+            <div style={{ ...AD.group, marginBottom:8 }}>Pricing (ZAR)</div>
+            <div style={{ display:"flex", ...sg.well, borderRadius:14, overflow:"hidden", marginBottom:20 }}>
               {needsCost(editProduct) && (
-                <div style={{ flex: 1, padding: "12px 14px", borderRight: needsRetail(editProduct) ? "1px solid rgba(255,255,255,.06)" : "none" }}>
-                  <div style={{ fontSize: 11, color: "rgba(255,255,255,.634)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>Stock Price</div>
+                <div style={{ flex:1, minWidth:0, padding:"12px 14px", borderRight: needsRetail(editProduct) ? `1px solid ${T.separator}` : "none" }}>
+                  <div style={{ ...AD.group, fontSize:11, marginBottom:4 }}>Stock Price</div>
                   <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={costDraft}
                     onChange={e => setCostDraft(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter") savePrice(); }}
                     autoFocus={needsCost(editProduct)}
-                    style={{ width: "100%", background: "transparent", border: "none", outline: "none", color: "#fff", padding: 0, fontSize: 17, fontWeight: 500, fontFamily: "inherit", boxSizing: "border-box" }} />
+                    style={{ width:"100%", minHeight:32, background:"transparent", border:"none", outline:"none", color:T.label, padding:0, fontSize:20, fontWeight:700, fontVariantNumeric:"tabular-nums", fontFamily:"inherit", boxSizing:"border-box" }} />
                 </div>
               )}
               {needsRetail(editProduct) && (
-                <div style={{ flex: 1, padding: "12px 14px" }}>
-                  <div style={{ fontSize: 11, color: "rgba(255,255,255,.634)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>Retail Price</div>
+                <div style={{ flex:1, minWidth:0, padding:"12px 14px" }}>
+                  <div style={{ ...AD.group, fontSize:11, marginBottom:4 }}>Retail Price</div>
                   <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={retailDraft}
                     onChange={e => setRetailDraft(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter") savePrice(); }}
                     autoFocus={!needsCost(editProduct)}
-                    style={{ width: "100%", background: "transparent", border: "none", outline: "none", color: "#fff", padding: 0, fontSize: 17, fontWeight: 500, fontFamily: "inherit", boxSizing: "border-box" }} />
+                    style={{ width:"100%", minHeight:32, background:"transparent", border:"none", outline:"none", color:T.label, padding:0, fontSize:20, fontWeight:700, fontVariantNumeric:"tabular-nums", fontFamily:"inherit", boxSizing:"border-box" }} />
                 </div>
               )}
             </div>
             <PriceFlag pid={editProduct.id} categoryKey={editProduct.categoryKey} stockPrice={costDraft} retailPrice={retailDraft} />
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={{ display:"flex", gap:8 }}>
               <button onClick={savePrice} disabled={saving}
-                style={{ flex: 1, background: "#E8730A", color: "#160A00", border: "none", borderRadius: 8, padding: "10px", fontSize: 13, fontWeight: 700, cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}>
+                style={{ ...AD.primary, flex:1, cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}>
                 {saving ? "Saving…" : "Save & Next"}
               </button>
               <button onClick={() => setEditProduct(null)}
-                style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "rgba(255,255,255,.6)", padding: "10px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                style={AD.quiet}>
                 Cancel
               </button>
             </div>
@@ -6219,12 +6217,12 @@ function MissingPricesTab({ products = [] }) {
         <div onClick={() => setPhotoView(null)}
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.9)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 20 }}>
           <button onClick={() => setPhotoView(null)} aria-label="Close"
-            style={{ position: "absolute", top: 16, right: 16, width: 40, height: 40, borderRadius: 20, background: "rgba(255,255,255,.12)", border: "1px solid rgba(255,255,255,.2)", color: "#fff", fontSize: 20, lineHeight: 1, cursor: "pointer" }}>×</button>
+            style={{ position: "absolute", top: 16, right: 16, width: 44, height: 44, borderRadius: 22, background: "rgba(255,255,255,.12)", border: `1px solid ${T.cardRim}`, color: T.label, fontSize: 22, lineHeight: 1, cursor: "pointer" }}>×</button>
           <img src={photoView.url} alt={photoView.name || ""}
             title="Tap to close"
-            style={{ maxWidth: "100%", maxHeight: "82vh", objectFit: "contain", borderRadius: 10, boxShadow: "0 20px 60px -20px rgba(0,0,0,.9)", cursor: "zoom-out" }} />
+            style={{ maxWidth: "100%", maxHeight: "82vh", objectFit: "contain", borderRadius: 14, boxShadow: "0 20px 60px -20px rgba(0,0,0,.9)", cursor: "zoom-out" }} />
           {photoView.name && (
-            <div style={{ marginTop: 14, color: "#fff", fontSize: 14, fontWeight: 600, textAlign: "center", maxWidth: 520 }}>{photoView.name}</div>
+            <div style={{ marginTop: 16, color: T.label, ...TYPE.headline, textAlign: "center", maxWidth: 520 }}>{photoView.name}</div>
           )}
         </div>
       )}
@@ -6311,70 +6309,70 @@ function AdminReviewNamesTab({ products }) {
   };
 
   return (
-    <div style={{ padding:"0 14px 30px" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:10, padding:"6px 0 12px" }}>
-        <span style={{ fontSize:18, fontWeight:700, color:"#fff" }}>AI Name Cleanup</span>
-        <span style={{ background:"rgba(74,202,122,.15)", border:"1px solid rgba(74,202,122,.35)", color:"#4ACA7A", fontSize:12, fontWeight:700, padding:"3px 10px", borderRadius:12 }}>{pending.length} to review</span>
+    <div style={AD.page}>
+      <div style={AD.head}>
+        <span style={AD.title}>AI Name Cleanup</span>
+        <span style={AD.badge("ok")}>{pending.length} to review</span>
       </div>
 
       {/* Generate suggestions (calls the cleanProductNames function once deployed). */}
-      <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:10 }}>
-        <span style={{ fontSize:12, color:"rgba(255,255,255,.6)" }}>Run AI on next</span>
+      <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:12 }}>
+        <span style={AD.group}>Run AI on next</span>
         <input type="number" min={1} max={500} value={runN} onChange={e => setRunN(e.target.value)}
-               style={{ width:64, background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", borderRadius:8, color:"#fff", padding:"7px 9px", fontSize:13 }}/>
+               style={{ ...AD.field, width:72, fontVariantNumeric:"tabular-nums" }}/>
         <button onClick={runAI} disabled={runBusy}
-                style={{ background:"#E8730A", color:"#160A00", border:"none", borderRadius:9, padding:"8px 14px", fontSize:12.5, fontWeight:700, cursor: runBusy ? "wait" : "pointer", opacity: runBusy ? .6 : 1 }}>
+                style={{ ...AD.primary, cursor: runBusy ? "wait" : "pointer", opacity: runBusy ? .6 : 1 }}>
           {runBusy ? "Running…" : "Generate suggestions"}
         </button>
         {highCount > 0 && (
           <button onClick={approveAllHigh} disabled={bulkBusy}
-                  style={{ background:"rgba(74,202,122,.16)", color:"#4ACA7A", border:"1px solid rgba(74,202,122,.4)", borderRadius:9, padding:"8px 14px", fontSize:12.5, fontWeight:700, cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
+                  style={{ ...AD.ok, cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
             {bulkBusy ? "Approving…" : `Approve ${highCount} high-confidence (≥85%)`}
           </button>
         )}
         {pending.length > 0 && (
           <button onClick={approveAll} disabled={bulkBusy}
-                  style={{ background:"rgba(0,150,70,.22)", color:"#4ACA7A", border:"1px solid rgba(0,180,80,.45)", borderRadius:9, padding:"8px 14px", fontSize:12.5, fontWeight:800, cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
+                  style={{ ...AD.ok, cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
             {bulkBusy ? "Approving…" : `Approve all (${pending.length})`}
           </button>
         )}
       </div>
-      {runMsg && <div style={{ fontSize:11.5, color:"rgba(255,255,255,.6)", marginBottom:10 }}>{runMsg}</div>}
-      {decidedCount > 0 && <div style={{ fontSize:11, color:"rgba(255,255,255,.622)", marginBottom:10 }}>{decidedCount} already decided (hidden).</div>}
+      {runMsg && <div style={AD.msg}>{runMsg}</div>}
+      {decidedCount > 0 && <div style={AD.fine}>{decidedCount} already decided (hidden).</div>}
 
       {pending.length === 0 && (
-        <div style={{ textAlign:"center", color:"#A7AFBD", padding:"2.5rem 1rem", fontSize:"0.9rem" }}>
+        <div style={AD.empty}>
           No name suggestions to review. Use “Generate suggestions” to run the AI over products that don’t have a proposal yet.
         </div>
       )}
 
-      <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+      <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
         {pending.map(row => {
           const busy = busyId === row.id;
           const pct = Math.round((row.confidence || 0) * 100);
           const changed = (row.suggested || "") !== (row.current || "");
           return (
-            <div key={row.id} style={{ display:"flex", gap:11, background:"rgba(10,12,16,.9)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:11 }}>
+            <div key={row.id} style={{ ...sg.card, display:"flex", gap:12, padding:12 }}>
               <ProductPhoto productId={row.id} url={row.photoUrl} size={64} radius={10}/>
               <div style={{ flex:1, minWidth:0 }}>
-                <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>
-                  <span style={{ fontSize:10, fontWeight:800, color: confColor(row.confidence || 0), background:"rgba(255,255,255,.05)", border:`1px solid ${confColor(row.confidence || 0)}55`, borderRadius:10, padding:"2px 8px" }}>{pct}% sure</span>
-                  {!changed && <span style={{ fontSize:10, color:"rgba(255,255,255,.622)" }}>no change suggested</span>}
+                <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:8, marginBottom:8 }}>
+                  <span style={{ ...adBadge, color: confColor(row.confidence || 0), background:T.fill2, border:`1px solid ${confColor(row.confidence || 0)}55` }}>{pct}% sure</span>
+                  {!changed && <span style={AD.sub}>no change suggested</span>}
                 </div>
-                <div style={{ fontSize:11, color:"rgba(255,255,255,.628)", textDecoration: changed ? "line-through" : "none", marginBottom:4 }}>{row.current || "(no name)"}</div>
+                <div style={{ ...AD.sub, textDecoration: changed ? "line-through" : "none", marginBottom:8, overflowWrap:"anywhere" }}>{row.current || "(no name)"}</div>
                 <input
                   value={edits[row.id] ?? row.suggested ?? ""}
                   onChange={e => setEdits(s => ({ ...s, [row.id]: e.target.value }))}
-                  style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.06)", border:"1px solid rgba(232,115,10,.35)", borderRadius:8, color:"#fff", padding:"8px 10px", fontSize:13.5, fontWeight:600, marginBottom:8 }}
+                  style={{ ...AD.field, width:"100%", border:`1px solid ${T.accentLine}`, fontSize:14, fontWeight:600, marginBottom:8 }}
                   aria-label="Suggested name (editable)"
                 />
                 <div style={{ display:"flex", gap:8 }}>
                   <button onClick={() => approve(row)} disabled={busy || !finalName(row)}
-                          style={{ flex:1, background:"rgba(0,150,70,.22)", border:"1px solid rgba(0,180,80,.4)", color:"#4ACA7A", borderRadius:9, padding:"9px 0", fontSize:12.5, fontWeight:700, cursor: busy ? "wait" : "pointer", opacity: busy ? .6 : 1 }}>
+                          style={{ ...AD.ok, flex:1, padding:"8px 0", cursor: busy ? "wait" : "pointer", opacity: busy ? .6 : 1 }}>
                     {busy ? "…" : "Approve"}
                   </button>
                   <button onClick={() => reject(row)} disabled={busy}
-                          style={{ flex:1, background:"rgba(150,30,30,.18)", border:"1px solid rgba(200,60,60,.35)", color:"#FF6B6B", borderRadius:9, padding:"9px 0", fontSize:12.5, fontWeight:700, cursor: busy ? "wait" : "pointer", opacity: busy ? .6 : 1 }}>
+                          style={{ ...AD.danger, flex:1, padding:"8px 0", cursor: busy ? "wait" : "pointer", opacity: busy ? .6 : 1 }}>
                     Reject
                   </button>
                 </div>
@@ -6393,15 +6391,15 @@ function AdminReviewNamesTab({ products }) {
 // caller's qty state.
 function SizeQtyGrid({ sizes, values, onChange }) {
   return (
-    <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(64px, 1fr))", gap:10 }}>
+    <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(64px, 1fr))", gap:12 }}>
       {sizes.map(s => (
-        <div key={s} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:2 }}>
-          <div style={{ fontSize:13, fontWeight:700, color:"#FF9A3D" }}><SizeTag size={s} /></div>
-          <div style={{ color:"rgba(255,197,143,.5)", fontSize:14, lineHeight:1 }}>↓</div>
+        <div key={s} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:4 }}>
+          <div style={{ fontSize:14, fontWeight:800, color:T.accentText, fontVariantNumeric:"tabular-nums" }}><SizeTag size={s} /></div>
+          <div style={{ color:T.label3, fontSize:14, lineHeight:1 }}>↓</div>
           <input type="number" inputMode="numeric" min="0" placeholder="0"
             value={values[s] ?? ""}
             onChange={e => onChange(s, e.target.value)}
-            style={{ ...inputStyle, width:"100%", boxSizing:"border-box", textAlign:"center", padding:"8px 4px" }} />
+            style={{ ...inputStyle, width:"100%", minHeight:44, boxSizing:"border-box", textAlign:"center", padding:"8px 4px", fontVariantNumeric:"tabular-nums" }} />
         </div>
       ))}
     </div>
@@ -6507,13 +6505,13 @@ const aiTsMs = (v) => (typeof v === "number" ? v : Date.parse(v) || 0);
 
 function AiStatCard({ label, value, sub, tint, icon }) {
   return (
-    <div style={{ background:"rgba(255,255,255,.03)", border:"1px solid rgba(255,255,255,.08)", borderRadius:16, padding:"14px 16px", minWidth:0 }}>
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
-        <span style={{ fontSize:12, fontWeight:600, color:"rgba(255,255,255,.646)" }}>{label}</span>
-        <span style={{ width:30, height:30, borderRadius:9, background:`${tint}22`, border:`1px solid ${tint}55`, color:tint, display:"flex", alignItems:"center", justifyContent:"center" }}>{icon}</span>
+    <div style={{ ...sg.card, padding:16, minWidth:0 }}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:12 }}>
+        <span style={{ ...TYPE.caption, color:T.label2, minWidth:0 }}>{label}</span>
+        <span style={{ width:32, height:32, flexShrink:0, borderRadius:12, background:`${tint}22`, border:`1px solid ${tint}55`, color:tint, display:"flex", alignItems:"center", justifyContent:"center" }}>{icon}</span>
       </div>
-      <div style={{ fontSize:24, fontWeight:800, letterSpacing:-.4, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{value}</div>
-      {sub && <div style={{ fontSize:11.5, color:"rgba(255,255,255,.628)", marginTop:3 }}>{sub}</div>}
+      <div style={{ ...TYPE.title1, fontVariantNumeric:"tabular-nums", color:T.label, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{value}</div>
+      {sub && <div style={{ ...AD.sub, marginTop:4 }}>{sub}</div>}
     </div>
   );
 }
