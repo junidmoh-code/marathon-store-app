@@ -41,11 +41,21 @@ export function ShopBrowse() {
   return <Browse S={S} />;
 }
 
+/** Shoes with no stock stand last (Junid, 27 Nov 2026), so the list would re-sort under a finger when the stock lands just after opening. It waits
+ *  for the first answer of every hub of this shop, the engine's own test (hubLoading in computeAlternatives), and never longer than a second. */
+function useStockAnswered(S) {
+  const place = `${S.effectiveShop}|${S.mode}`;
+  const waiting = S.sneakerHubsOfShop.some((h) => { const st = S.sneakerCellsOf(h); return !st.settled && !st.error; });
+  const [shown, setShown] = useState(null);
+  useEffect(() => { if (shown === place) return undefined; if (!waiting) { setShown(place); return undefined; } const t = setTimeout(() => setShown(place), 1000); return () => clearTimeout(t); }, [shown, place, waiting]);
+  return !waiting || shown === place;
+}
+
 function Browse({ S }) {
   const app = useRoot(), nav = useNav(), scr = useScreen();
   const [shops, setShops] = useState(false);
   const shopName = labelFor(S.effectiveShop, S.shopRegistry);
-  const list = S.photoGrid;
+  const list = S.photoGrid, answered = useStockAnswered(S);
   const [n, end] = useGrow(list.length, `${S.mode}|${S.deferredSearch}`);
   const top = useRef(null);
   useEffect(() => { top.current?.closest(".nx-scroll")?.scrollTo(0, 0); }, [S.deferredSearch, S.mode, S.lastOrders]);
@@ -83,6 +93,7 @@ function Browse({ S }) {
         {S.filtered.length === 0
           ? (S.products?.length === 0 || app?.products?.length === 0 || S.splitShown.loading ? <><SkeletonRows n={8} photo={76} /><p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}><EmptyNote S={S} app={app} /></p></>
             : <State icon="search" title={<EmptyNote S={S} app={app} />} action={S.search || splitOn ? { text: "Clear Search", onClick: () => { S.setSearch(""); S.setSplit(emptySplit()); } } : null} />)
+          : !answered ? <SkeletonRows n={8} photo={76} />
           : <div role="list">{list.slice(0, n).map((p) => <ProductRow key={p.id} p={p} S={S} />)}{end}</div>}
       </Page>
       <ActionSheet open={shops} onClose={() => setShops(false)} title="Which shop is this order for?" items={S.availableShops.map((s) => ({ key: s.id, text: labelFor(s.id, S.shopRegistry), check: s.id === S.effectiveShop, onClick: () => S.requestShopSwitch(s.id) }))} />
