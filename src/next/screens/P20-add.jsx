@@ -9,9 +9,9 @@
 // Lifted handlers, used as they are: AdminView's Continue after the category and the
 // gate's onProceed (makeCategoryContinue, makeGateProceed), StyleCodeGate's no-code
 // bypass and "a new colourway of this code" (makeBypassConfirm, makeNewColourway).
-// FOR THE LEAD, still written out here until S145L lifts them: AdminView's one-line
-// onAddStock / onPick / Cancel and the printed barcode's onCapture / onClear (marked
-// "as AdminView"), and StyleCodeGate's "already have it" target, worked out inline
+// AdminView's onAddStock and the printed barcode's onCapture / onClear are lifted too (makeAddStockInstead,
+// makeCaptureBoxBarcode, makeClearBoxBarcode). Still written out here (marked "as AdminView"): Cancel, and onPick
+// (makePickExisting sets a hash the new nav reads as Back); StyleCodeGate's "already have it" target, worked out inline
 // in its drawing (a sum, which the lifter cannot move; marked "as StyleCodeGate").
 import React, { useEffect, useRef, useState } from "react";
 import { EXEMPT_REASONS, STYLE_CODE_LOOKUP_ENABLED } from "../../config/styleCode";
@@ -31,6 +31,9 @@ import {
 } from "../../components/admin/styleCodeGateLogic";
 import { makeCategoryContinue } from "../../engine/adminCategoryContinue";
 import { makeGateProceed } from "../../engine/adminGateProceed";
+import { makeAddStockInstead } from "../../engine/adminAddStockInstead";
+import { makeCaptureBoxBarcode } from "../../engine/adminCaptureBoxBarcode";
+import { makeClearBoxBarcode } from "../../engine/adminClearBoxBarcode";
 import { makeBypassConfirm, makeNewColourway, useStyleCodeGateEngine } from "../../components/admin/StyleCodeGate.engine.jsx";
 import { useStyleCodeBypassEngine } from "../../components/admin/StyleCodeBypass.engine.jsx";
 import { useNewProductFormEngine } from "../../components/admin/NewProductForm.engine.jsx";
@@ -69,12 +72,18 @@ export function AddProduct() {
   const leave = (fn) => (...a) => { going.current = true; fn(...a); };
   // as AdminView: Cancel on the first two steps closes the form, keeping what was typed.
   const cancel = leave(() => { H.setShowAdd(false); H.setCategoryChosen(false); nav.pop(); });
-  // as AdminView: the gate found the product — no new record; stock is added on its own page.
-  const onAddStock = leave((productId) => { H.setShowAdd(false); H.setIntake(null); H.setCategoryChosen(false); if (productId) open(app, productId); });
+  // The gate found the product — no new record; stock is added on its own page. AdminView's own handler (lifted)
+  // closes the form; it is given no id, so it does not set today's "#product/<id>": a hash change fires popstate,
+  // which the new app's nav takes as Back. The product's page is opened by nav instead.
+  const onAddStock = leave((productId) => {
+    makeAddStockInstead({ setShowAdd: H.setShowAdd, setIntake: H.setIntake, setCategoryChosen: H.setCategoryChosen })(null);
+    if (productId) open(app, productId);
+  });
   if (!H.categoryChosen) return <CategoryStep H={H} onCancel={cancel} />;
   if (!H.intake) return <GateStep H={H} products={app?.products || []} onCancel={cancel} onAddStock={onAddStock} />;
   return <FormStep H={H} app={app} onPicked={leave((p) => {
-    // as AdminView: everything already typed travels with them (receivePrefill).
+    // as AdminView (makePickExisting, by hand): everything already typed travels with them (receivePrefill). The
+    // lifted makePickExisting is not called: it always sets "#product/<id>", which the new app's nav takes as Back.
     const prefill = { productId: p.id, loc: H.recvLoc, qtys: H.recvQtys, at: serverNowMs() };
     H.setReceivePrefill(prefill); H.setShowAdd(false); H.setIntake(null); H.setCategoryChosen(false);
     open(app, p.id, prefill);
@@ -398,11 +407,11 @@ function Photos({ H, F }) {
 /** C206: a perfume keeps the barcode printed on its box. Keyed on the category, as today. */
 function Printed({ H, products, error }) {
   const { form, setForm } = H;
-  // as AdminView: a checked code goes on the form and the shop-barcode answer is taken back.
-  const onClear = () => setForm((f) => ({ ...f, printedBarcode: null }));
+  // AdminView's own handlers (lifted): a checked code goes on the form and the shop-barcode answer is taken back.
+  const onClear = makeClearBoxBarcode({ setForm });
   const P = usePrintedBarcodeEngine({
     productId: null, products, value: form.printedBarcode || null, usingAuto: !!form.printedBarcodeAuto, busy: H.saving,
-    onCapture: (code) => setForm((f) => ({ ...f, printedBarcode: code, printedBarcodeAuto: false })), onClear, onUseAuto: H.useAutoBarcode,
+    onCapture: makeCaptureBoxBarcode({ setForm }), onClear, onUseAuto: H.useAutoBarcode,
   });
   const tone = (t) => (t === "red" ? "bad" : t === "green" ? "good" : "warn");
   const busyText = P.working === "decoding" ? "Reading the barcode…" : P.working === "digits" ? "Reading the printed number…" : P.working === "checking" ? "Checking the barcode index…" : null;

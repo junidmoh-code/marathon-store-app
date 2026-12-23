@@ -22,7 +22,7 @@ import { Group, Page, Row, State } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useAdmin, useSaveIssues } from "../hosts/P19-catalogue.jsx";
-import { NeedsPerson } from "./P20-add-issues.jsx";
+import { NeedsPerson } from "./P19-catalogue.jsx";
 import { writeSwitch } from "../writes";
 
 /** Jobs that write, each off until its same-writes test (writes/P20-add-distribute.mjs) AND review have passed:
