@@ -85,8 +85,8 @@ const open = async (p, key) => { await p.tap(".nx-tab[data-tab=products]"); awai
 const SEG = { newArrivals: 0, review: 1, approved: 2, posted: 3 };
 const oldBf = async (p, tab = "review") => { await ui(p, "before opening"); await p.say("Black Friday"); await p.tap(`[data-testid=tab-${tab}]`); await p.wait(600); await ui(p, `opened on ${tab}`); };
 const newBf = async (p, tab = "review") => { await ui(p, "before opening"); await open(p, "products.bf"); await p.tap(".nx-seg__b", SEG[tab]); await p.wait(600); await ui(p, `opened on ${tab}`); };
-const oldCand = async (p) => { await ui(p, "before opening"); await p.say("BF Candidates"); await p.wait(600); await ui(p, "opened"); };
-const newCand = async (p) => { await ui(p, "before opening"); await open(p, "products.bf.candidates"); await p.wait(600); await ui(p, "opened"); };
+const oldCand = async (p) => { await ui(p, "before opening"); await p.say("BF Candidates"); await p.wait(2000); await ui(p, "opened"); };
+const newCand = async (p) => { await ui(p, "before opening"); await open(p, "products.bf.candidates"); await p.wait(2000); await ui(p, "opened"); };
 // Leaving: the old cards' own Back button (onExit); the new screen's back in the bar.
 const oldBfLeave = async (p) => { await p.tap("[aria-label=Back]"); await p.wait(1500); await ui(p, "left"); };
 const oldCandLeave = async (p) => { await p.say("Back"); await p.wait(1500); await ui(p, "left"); };
