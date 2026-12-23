@@ -16,7 +16,10 @@ import { writeSwitch } from "../writes";
 import { useTransit } from "../hosts/P10-moves.jsx";
 
 // The one write switch (src/next/writes.js): a key goes true here only with its passed same-writes job and review.
-const PASSED = {};
+const PASSED = {
+  "close-short": true,   // P10-moves-c/transit c: the owner closes a short-received record (and an admin who is not the owner) — S145T LOOK, confirm on batch 4 version B; review PASS a05064390a48d5760
+  "finalize": true,   // P10-moves-s/transit: everything landed, Finalize Record — S145T LOOK, confirm on batch 4 version B; review PASS a05064390a48d5760
+};
 const mayWrite = writeSwitch(PASSED);
 const NotTested = ({ k }) => (mayWrite(k) ? null : <span className="nx-t-fn nx-l2" data-untested={k}>Not tested yet</span>);
 

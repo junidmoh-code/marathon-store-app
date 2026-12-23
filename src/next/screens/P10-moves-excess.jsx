@@ -15,7 +15,10 @@ import { stockActorRole, useExcess } from "../hosts/P10-moves.jsx";
 import { ProductPic, useGrow } from "./shared";
 
 // The one write switch (src/next/writes.js): a key goes true here only with its passed same-writes job and review.
-const PASSED = {};
+const PASSED = {
+  "move-excess": true,   // P10-moves/excess: move a store's surplus to Central; P10-moves-s/excess: a shop's surplus to the hub that needs it — S145T LOOK, confirm on batch 4 version B; review PASS a05064390a48d5760
+  "print-picklist": true,   // P10-moves-s/excess: print the pick list to Hub 2 (moves nothing) — S145T LOOK, confirm on batch 4 version B; review PASS a05064390a48d5760
+};
 const mayWrite = writeSwitch(PASSED);
 const NotTested = ({ k }) => (mayWrite(k) ? null : <span className="nx-t-fn nx-l2" data-untested={k}>Not tested yet</span>);
 

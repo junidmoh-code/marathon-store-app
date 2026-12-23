@@ -13,7 +13,9 @@ import { hubLabelOf, useShipmentReleaseEngine } from "../hosts/P10-moves-shipmen
 import { writeSwitch } from "../writes";
 
 // The one write switch (src/next/writes.js): a key goes true here only with its passed same-writes job and review.
-const PASSED = {};
+const PASSED = {
+  "delegate": true,   // P10-moves/shipment: the owner names a delegate; P10-moves-b/shipment b: the owner removes a delegate — S145T LOOK, confirm on batch 4 version B; review PASS a05064390a48d5760
+};
 const mayWrite = writeSwitch(PASSED);
 const NotTested = ({ k }) => (mayWrite(k) ? null : <span className="nx-t-fn nx-l2" data-untested={k}>Not tested yet</span>);
 
