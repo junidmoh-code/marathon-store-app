@@ -75,6 +75,28 @@ async function refused(p, no, send) {
 }
 const retry = (no, send, words = []) => async (p) => { const from = await refused(p, no, send); await p.say("Retry"); await wrote(p, from, "the second send", [...READY(no), ...words]); };
 
+/** The next write that marks this order as sent is refused AT ONCE with an error, as the server does with
+    PERMISSION_DENIED: the attempt is in the log, its promise rejects, nothing is saved, every other write goes on.
+    (The fake database counts its pending work inside the promise it returns; an error there rejects that promise.) */
+const refuseNext = (p, no) => p.evaluate((no) => {
+  const log = window.__log, push = log.push; let armed = false, done = false, n = window.__pending || 0;
+  log.push = function (e) { const r = push.call(this, e); if (!done && e.k === "write" && e.path === `orders/${no}` && e.value?.status === "ready") { done = armed = true; } return r; };
+  Object.defineProperty(window, "__pending", { configurable: true, get: () => n, set: (v) => { if (armed) { armed = false; push.call(log, { k: "write refused", path: `orders/${no}` }); throw new Error("PERMISSION_DENIED: Permission denied"); } n = v; } });
+}, no);
+const TOLD = (no) => ["sendWhatsApp", '"order_ready"', `"${no}"`];
+/** A send that fails at once, then `again`. Both apps only say so 15 seconds later; the job stops if that changes. */
+const failsAtOnce = (no, send, again) => async (p) => {
+  await refuseNext(p, no); const start = await mark(p); await send(p);
+  await wrote(p, start, "the refusal", ['"write refused"', `orders/${no}`]);
+  if (await p.evaluate((no) => window.__qa.get(`orders/${no}/status`), no) !== "incoming") throw new Error("the refused write was saved");
+  if ((await p.text("body")).includes("did not save")) throw new Error("the failure is told at once now: look at this job again");
+  await p.wait(15500); await p.sees(`#${no} did not save`);
+  const from = await mark(p); await again(p);
+  await wrote(p, from, "the second send", READY(no)); await wrote(p, start, "the customer's message", TOLD(no), 2);
+  if (await p.evaluate((no) => window.__qa.get(`orders/${no}/status`), no) !== "ready") throw new Error("the second send was not saved");
+};
+const sentOld = (no) => (p) => p.say("Mark as Sent", { in: card(no) }), sentNew = (no) => (p) => p.tap(`${card(no)} [data-act=sent]`);
+
 /* ── a label printer that answers ── */
 /** The driver's own printer list is always closed by the person, so a label is never made. Here a printer is chosen,
     and what reaches it is kept: the words drawn on the label, and the length and checksum of all its bytes. */
@@ -144,6 +166,13 @@ export const jobs = [
   { ...hub, name: "retry self-check: the message is closed instead of Retry", expect: "different",
     old: retry("001", (p) => p.say("Mark as Sent", { in: card("001") })),
     new: async (p) => { await refused(p, "001", (q) => q.tap(`${card("001")} [data-act=sent]`)); await p.say("Dismiss"); } },
+  { ...hub, name: "retry: a send refused at once with an error, then Sent again by hand",
+    old: failsAtOnce("001", sentOld("001"), sentOld("001")), new: failsAtOnce("001", sentNew("001"), sentNew("001")) },
+  { ...hub, name: "retry: a send refused at once with an error, then Retry",
+    old: failsAtOnce("001", sentOld("001"), (p) => p.say("Retry")), new: failsAtOnce("001", sentNew("001"), (p) => p.say("Retry")) },
+  { ...hub, name: "retry self-check: refused at once, then another order is sent by hand", expect: "different",
+    old: failsAtOnce("001", sentOld("001"), sentOld("001")),
+    new: async (p) => { await refuseNext(p, "001"); const from = await mark(p); await sentNew("001")(p); await wrote(p, from, "the refusal", ['"write refused"']); await p.wait(15500); await p.sees("#001 did not save"); await sentNew("011")(p); } },
 
   // 5. reprintFromOrder. Today's app has it on the card only.
   { ...hub, name: "reprintFromOrder: the label again from the order's own screen (today: from its card)",
