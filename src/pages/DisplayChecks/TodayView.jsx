@@ -18,6 +18,11 @@ import WebsiteOrdersStrip from "./WebsiteOrdersStrip";
 import CheckCard from "./CheckCard";
 import CheckSheet from "./CheckSheet";
 import { styleCodeProgressForFootwear } from "../../utils/styleCodeCapture";
+/*@engine*/
+import {
+  useTodayViewEngine,
+} from "./TodayView.engine.jsx";
+/*@engine end*/
 
 function StatTile({ label, value, sub }) {
   return (
@@ -81,17 +86,10 @@ function CardGrid({ children }) {
 
 // Feed arrives as props from the module shell's ONE lifted listener — this view
 // no longer opens its own subscription, so switching tabs never churns it.
-export default function TodayView({ store, active, activeItems, completedItems, ready, error, products }) {
-  const feed = useMemo(() => deriveFeed(activeItems, completedItems), [activeItems, completedItems]);
-  // Website rows live in their own strip at the top; the grid is display checks only.
-  const websiteRows = useMemo(() => feed.outstanding.filter(isOnlinePick), [feed]);
-  const gridRows = useMemo(() => feed.outstanding.filter((c) => !isOnlinePick(c)), [feed]);
-  // The check whose confirm sheet is open (PR 7). Null = no sheet.
-  const [sheetCheck, setSheetCheck] = useState(null);
-  // Backfill progress, shown where the work happens so it has a finish line
-  // rather than being an open-ended chore. Memoised off the products array the
-  // module is already given — this adds no read.
-  const codeProgress = useMemo(() => styleCodeProgressForFootwear(products), [products]);
+export default function TodayView({ store, active, activeItems, completedItems, ready, error, products }) {/*@lifted useTodayViewEngine (TodayView.engine.jsx)*/
+  const {
+    feed, websiteRows, gridRows, sheetCheck, setSheetCheck, codeProgress,
+  } = useTodayViewEngine({ store, active, activeItems, completedItems, ready, error, products });/*@back*/
   // This view stays mounted-but-hidden when another tab is active. Close any open
   // confirm sheet on leaving Today, so its document-level focus trap can't hijack
   // Tab/Escape on the visible tab (Kimi P2).

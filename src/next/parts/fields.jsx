@@ -56,7 +56,7 @@ export function NumberField({ label, value, onChange, money, min = 0, max, step 
   return (
     <div className="nx-field nx-fld nx-fld--n" data-line={line ? "" : undefined} data-off={disabled ? "" : undefined} onMouseDown={(e) => { if (e.target.closest("button")) e.preventDefault(); }}>
       <label className="nx-fld__w"><span className="nx-fld__l">{label}</span>{prefix && <span className="nx-fld__p">{prefix}</span>}
-        <input ref={d.el} type="text" className="nx-num" autoComplete="off" style={{ width: `calc(${Math.max(money ? 4 : 2, d.text.length)}ch + 4px)` }} value={d.text} placeholder={placeholder ?? (money ? "0.00" : "–")} disabled={disabled} aria-invalid={wrong ? true : undefined} enterKeyHint="done" {...p} {...osk.props} onChange={change}
+        <input ref={d.el} type="text" className="nx-num" autoComplete="off" style={{ width: `calc(${Math.max(money ? 4 : 2, d.text.length) - (money ? 0.5 : 0)}ch + 4px)` }} value={d.text} placeholder={placeholder ?? (money ? "0.00" : "–")} disabled={disabled} aria-invalid={wrong ? true : undefined} enterKeyHint="done" {...p} {...osk.props} onChange={change}
           onFocus={(e) => { osk.focus(); if (selectOnFocus) { const n = e.target; requestAnimationFrame(() => document.activeElement === n && n.setSelectionRange(0, n.value.length)); } }} onBlur={() => { osk.blur(); d.rest(); }} onKeyDown={(e) => { if (e.key === "Enter" && onEnter) { e.preventDefault(); onEnter(cur); } }} />
         {suffix && <span className="nx-fld__p">{suffix}</span>}</label>
       {stepper && <Stepper label={label} onMinus={press(-1)} onPlus={press(1)} minusOff={disabled || (cur != null && cur <= min)} plusOff={disabled || (max != null && cur != null && cur >= max)} />}

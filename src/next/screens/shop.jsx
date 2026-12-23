@@ -10,8 +10,9 @@ import { MAX_ALTERNATIVES_SHOWN } from "../../components/stock/alternativesCore"
 import { ProductActionSheet, useCanRetireProducts } from "../../components/stock/ProductActions.jsx";
 import { labelFor } from "../../components/stock/locations";
 import { AssistantEmptyNote } from "../../components/assistant/AssistantEmptyNote";
-import AssistantLabelFinder from "../../components/assistant/AssistantLabelFinder";
 import { emptySplit, isSplitActive } from "../../components/assistant/splitSearchCore";
+import { hasSlipScope } from "../../components/cardrecon/slipScope";
+import { usePrefetchSlipTerminals } from "../../components/cardrecon/slipTerminals";
 import { nameSuggestionsAllowed } from "../../components/assistant/nameSuggestionRule";
 import { sneakerBlockNoteText } from "../../components/assistant/assistantOrderModel";
 import { withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
@@ -24,9 +25,8 @@ import { isValidLocalSAPhone } from "../../utils/phone";
 import { retailPriceOf } from "../../utils/retailPrice";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot, useShop } from "../engine";
-import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Stepper, Switch, cx, showToast } from "../kit";
+import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Stepper, Switch, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { useOverlay } from "../overlays";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
 import { mayPair } from "../till";
@@ -51,6 +51,8 @@ export function ShopBrowse() {
 
 function Browse({ S }) {
   const app = useRoot(), nav = useNav(), scr = useScreen();
+  // Card Slip: today's home starts its small read before the tap; so does this one, for the same people.
+  usePrefetchSlipTerminals(scr.active && !!app?.access.canOpen("shop.cardslip") && hasSlipScope(app.permRecord), app?.authUser?.uid);
   const [shops, setShops] = useState(false);
   const shopName = labelFor(S.effectiveShop, S.shopRegistry);
   const answered = useOrderAnswered(S), list = useHeldOrder(S, answered, scr.active);
@@ -64,7 +66,7 @@ function Browse({ S }) {
         context={S.singleShop ? <span className="nx-context nx-l2" style={{ color: "var(--m-l2)" }}>{shopName}</span>
           : <button type="button" className="nx-context" onClick={() => setShops(true)} aria-label={`Ordering for ${shopName}. Change shop`}>{shopName}<Icon name="down" size={15} /></button>}
         trail={<>
-          <IconButton icon="camera" label="Find by the tongue label" onClick={() => (mayWrite("labelRead") ? S.setLabelFinderOpen(true) : showToast({ icon: "camera", text: "Find by label: Not tested yet. Search by name instead." }))} />
+          <IconButton icon="camera" label="Find by the tongue label" onClick={() => nav.push("shop.label")} />
           <Menu items={[
             { text: "Sale Re-tag List", icon: "tag", onClick: () => nav.push("shop.retag") },
             app?.access.canOpen("shop.checks") && { text: "Display Checks", icon: "check", onClick: () => nav.push("shop.checks") },
@@ -100,7 +102,6 @@ function Browse({ S }) {
       <Checkout S={S} />
       <ShopAlerts S={S} />
       <Photos photos={S.fullPhoto} onClose={() => S.setFullPhoto(null)} />
-      {S.labelFinderOpen && mayWrite("labelRead") && <LabelFinder S={S} />}
       {scr.active && <CartBar S={S} shopName={shopName} />}
     </>
   );
@@ -117,7 +118,7 @@ function Placed({ S }) {
       <Note icon="check" tone="nx-green" onClose={() => S.setLastOrders([])}>
         <div className="nx-t-h">{refill ? `Refill request placed, ${plural(o.length, "line")}` : `${plural(o.length, "order")} placed for ${o[0].customerName}`}</div>
         {o.map((x) => <div key={x.id} className="nx-l2 nx-t-fn" style={{ paddingTop: 2 }}><b style={{ color: "var(--m-l1)" }}>{x.id}</b>  {x.productName}{x.size ? `, size ${formatSize(x.size, x)}` : ""}{x.qty > 1 ? ` × ${x.qty}` : ""}</div>)}
-        {S.isDesktop && !refill && mayWrite("slipAgain") && <button type="button" className="nx-amber" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => printOrderSlips(o).catch((e) => console.warn("reprint slip failed:", e))}>Print the Slip Again</button>}
+        {S.isDesktop && !refill && mayWrite("slipAgain") && <button type="button" className="nx-amber" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => { if (mayWrite("slipAgain")) printOrderSlips(o).catch((e) => console.warn("reprint slip failed:", e)); }}>Print the Slip Again</button>}
       </Note>
     </div>
   );
@@ -152,11 +153,6 @@ function CartBar({ S, shopName }) {
       <span className="nx-num" style={{ minWidth: 28, height: 28, borderRadius: 14, background: "rgba(23,11,0,.16)", textAlign: "center", lineHeight: "28px", padding: "0 6px" }}>{count}</span>
       <Icon name="chevron" size={15} />
     </button></div>, el);
-}
-
-function LabelFinder({ S }) {
-  useOverlay(true, () => S.setLabelFinderOpen(false));
-  return createPortal(<AssistantLabelFinder products={S.base} onFound={(p) => { S.setLabelFinderOpen(false); S.resetSheet(); S.setSelected(p); }} onClose={() => S.setLabelFinderOpen(false)} />, document.body);
 }
 
 // ── Choosing a size ──
@@ -330,7 +326,7 @@ function ShopAlerts({ S }) {
         buttons={d ? [
           { text: d.outSize && d.openRequest ? "OK" : "Close", onClick: close },
           d.outSize && d.showAlternatives && { text: "Show Alternatives", onClick: () => { close(); d.showAlternatives(); } },
-          !sellOff && !(d.outSize && d.openRequest) && { text: d.outSize ? "Request Display" : d.lastPair ? "Request Display Partner" : "Order Display Pair", bold: true, onClick: S.orderDisplayPair },
+          !sellOff && !(d.outSize && d.openRequest) && { text: d.outSize ? "Request Display" : d.lastPair ? "Request Display Partner" : "Order Display Pair", bold: true, onClick: () => { if (!sellOff) S.orderDisplayPair(); } },
         ].filter(Boolean) : []} />
     </>
   );
