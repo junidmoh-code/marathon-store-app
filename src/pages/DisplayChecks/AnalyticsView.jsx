@@ -12,18 +12,12 @@ import { useMemo } from "react";
 import { FONT, MONO, BLUE, BLUE_SOFT, AMBER, INK, GLASS_BG, GLASS_BORDER, PANEL, META } from "./tokens";
 import { deriveFeed, complianceOnly } from "./feedModel";
 import { SHOP_LABELS } from "../../utils/stores";
-
-const toMs = (v) => (v == null || v === "" ? NaN : (typeof v === "number" ? v : Date.parse(v)));
-
-function humanDuration(ms) {
-  if (!Number.isFinite(ms) || ms < 0) return "—";
-  const s = Math.round(ms / 1000);
-  if (s < 90) return `${s}s`;
-  const m = Math.round(s / 60);
-  if (m < 90) return `${m}m`;
-  const h = (m / 60).toFixed(1);
-  return `${h}h`;
-}
+/*@engine*/
+import {
+  humanDuration, useAnalyticsEngine,
+} from "./AnalyticsView.engine.jsx";
+/*@engine end*/
+/*@lifted core1: toMs, humanDuration (AnalyticsView.engine.jsx)*/
 
 function Kpi({ label, value, tint, sub }) {
   return (
@@ -46,43 +40,10 @@ function Section({ title, children }) {
 
 // Feed arrives as props from the module shell's ONE lifted listener (shared with
 // Today) — no own subscription, so Today↔Analytics never doubles or churns it.
-export default function AnalyticsView({ store, wide, activeItems, completedItems, ready }) {
-  // Website order picks (kind online_pick) share the feed but are not display
-  // checks: they are dropped HERE, before anything is derived, so no KPI, the
-  // average time or the by-staff tally can ever count a hand-over.
-  const feed = useMemo(() => deriveFeed(complianceOnly(activeItems), complianceOnly(completedItems)), [activeItems, completedItems]);
-  const { stats, waiting, completed } = feed;
-
-  // Average completion time (open → completed) over today's completed checks.
-  const avgMs = useMemo(() => {
-    const durs = (completed || []).map((r) => {
-      const c = toMs(r.completedAt), s = toMs(r.createdAt);
-      return Number.isFinite(c) && Number.isFinite(s) && c > s ? c - s : null;
-    }).filter((v) => v != null);
-    return durs.length ? durs.reduce((a, b) => a + b, 0) / durs.length : NaN;
-  }, [completed]);
-
-  // Per-staff completion counts (who cleared what today).
-  const staff = useMemo(() => {
-    const by = {};
-    for (const r of completed || []) {
-      const who = (r.completedBy && (r.completedBy.name || r.completedBy.uid)) || "—";
-      by[who] = by[who] || { done: 0, noStock: 0 };
-      by[who].done += 1;
-      if (r.result === "no_stock") by[who].noStock += 1;
-    }
-    return Object.entries(by).sort((a, b) => b[1].done - a[1].done);
-  }, [completed]);
-
-  // "Waiting on stock" as a buying signal — held products, most-held first.
-  const heldProducts = useMemo(() => {
-    const by = {};
-    for (const r of waiting || []) {
-      const n = r.productName || "Unknown";
-      by[n] = (by[n] || 0) + 1;
-    }
-    return Object.entries(by).sort((a, b) => b[1] - a[1]);
-  }, [waiting]);
+export default function AnalyticsView({ store, wide, activeItems, completedItems, ready }) {/*@lifted useAnalyticsEngine (AnalyticsView.engine.jsx)*/
+  const {
+    stats, avgMs, staff, heldProducts,
+  } = useAnalyticsEngine({ store, wide, activeItems, completedItems, ready });/*@back*/
 
   if (!ready) return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "20px 0" }}>READING TODAY…</div>;
 
