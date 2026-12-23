@@ -205,6 +205,8 @@ export async function openPage(browser, base, at, job) {
   // A tap puts the cursor where the finger lands, and the two apps draw a field at different widths: typing always goes on at the end.
   const toEnd = () => p.evaluate(() => { const e = document.activeElement; if (!e || !/^(INPUT|TEXTAREA)$/.test(e.tagName) || !e.value || /^(date|time|datetime-local|month|week|file|checkbox|radio|range|color)$/.test(e.type)) return false; e.select(); return true; });
   p.type = async (sel, text) => { await p.tap(sel); if (await toEnd()) await p.keyboard.press("ArrowRight"); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
+  // Is the new app already on this screen (a saved role opens one by itself)? Going there again would open it twice, and every call it makes would count twice.
+  p.at = async (title) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => [...document.querySelectorAll(".nx-tabpane[data-on] .nx-screen[data-pos=top] h1")].some((h) => h.textContent.trim() === t), title)) return true; await sleep(250); } return false; };
   p.text = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent).join("\n"), sel);
   p.sees = async (text) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => document.body.innerText.replace(/\s+/g, " ").toLowerCase().includes(t.toLowerCase()), text)) return; await sleep(250); } throw new Error(`"${text}" is not on the screen`); };
   await p.settle(700, 15000);
