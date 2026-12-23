@@ -20,18 +20,27 @@ import { photoQueueLabel } from "../../createProduct/PhotoQueuePill.jsx";
 import { FindBoxPanel, UploadBoxPanel, hasBoxTools, boxKindOf } from "./P19-catalogue-box.jsx";
 import { Group, Page, Row, State } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { SCREENS } from "../registry";
+import { SCREENS, openOldApp } from "../registry";
 import { useAdmin, useSaveIssues } from "../hosts/P19-catalogue.jsx";
 import { NeedsPerson } from "./P19-catalogue.jsx";
 import { writeSwitch } from "../writes";
 
 /** Jobs that write, each off until its same-writes test (writes/P20-add-distribute.mjs) AND review have passed:
- *  "saving.trynow" (sends the product), "print.open" (the follow-up: Share Out or the print step, which reserves
- *  barcodes as it opens). Find Box and Upload Box carry their own gates (P19-catalogue-box.jsx: box.find, box.upload…).
+ *  "saving.trynow" (sends the product: outbox.retryNow).
+ *  "print.open" covers, when on: the row "Distribute / print labels" / "Print labels" / "Received" calling AdminView's
+ *    onDraftReceived (engine/admin.jsx openReceivedFollowUp): lastReceived and distribUsesPrintedBarcode set; for stock
+ *    at Central of an unknown kind, two keyed reads (products/<id>/category, /productType); then a sneaker or clothing
+ *    item asks the server for the intake pop-up (requestIntakePopup: callable intakeAutoSolveRestock), any other kind
+ *    at Central opens Share Out (setDistribProduct), and stock elsewhere without a printed barcode opens the print step
+ *    (setPrintOpen), whose sheet reserves barcodes as it opens. The same key gates P20-add-parts.jsx's "Print Labels".
+ *  "productOutbox": only read here, to say what is true. It is the key of P19's host (hosts/P19-catalogue.jsx), where
+ *    it decides whether today's outbox is started; it goes in BOTH files' PASSED together, never one alone.
+ *  Find Box and Upload Box carry their own gates (P19-catalogue-box.jsx: box.find, box.upload…).
  *  The one switch, src/next/writes.js. A job goes in PASSED only with both named in the commit. */
 const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 const NOT_TESTED = "Not tested yet";
+export const OUTBOX_OFF = "Unsent products on this phone aren't shown here yet. Open the current app to see and send them.";
 const tryNow = (key) => { if (!mayWrite("saving.trynow")) return; outbox.retryNow(key); };
 
 /** Saved products whose background steps are overdue: today's NEEDS A PERSON block, drawn by S145F's NeedsPerson.
@@ -98,6 +107,8 @@ export function SavingItem({ d, onFix, onReceived }) {
 export function SavingScreen() {
   const drafts = useSavingProducts();
   const A = useAdmin(), nav = useNav(), scr = useScreen();
+  // While today's outbox is not started (productOutbox off), an empty list here says nothing true about this phone.
+  const outboxOn = mayWrite("productOutbox");
   const n = photosPending(drafts), photos = photoQueueLabel(n);
   const photoWaiting = drafts.some((d) => d.error && d.error.retrying);
 
@@ -125,7 +136,9 @@ export function SavingScreen() {
       {photos && <Group footer="Photos follow from this phone, one at a time. They keep trying by themselves.">
         <Row icon="photos" title={photos} sub={photoWaiting ? "Waiting for signal" : undefined} data-testid="photo-queue" />
       </Group>}
-      {!drafts.length ? <State icon="check" title="Nothing Saving" text="New products appear here until the server has them." />
+      {!outboxOn && <State icon="open" title="Not Shown Here Yet" text={OUTBOX_OFF}
+        action={{ text: "Open the Current App", onClick: () => openOldApp("products.list") }} />}
+      {!drafts.length ? (outboxOn && <State icon="check" title="Nothing Saving" text="New products appear here until the server has them." />)
         : <>
           <div className="nx-group__h nx-t-fn" style={{ paddingInline: "calc(var(--m-side) + 16px)" }}>New Products</div>
           {drafts.map((d) => <SavingItem key={d.key} d={d} onFix={onFix} onReceived={onReceived} />)}
