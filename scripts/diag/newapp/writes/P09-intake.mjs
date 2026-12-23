@@ -54,7 +54,7 @@ const HUB_HOME_READS = {   // the hub staff account's home under the pop-up
   "refill_engine/pineDesigner/open": "hub home: Pine designer pulls",
   laybys: "hub home: lay-bys", laybyPulls: "hub home: lay-by pulls",
   "stock/__off__": "hub home",
-  "stock/hub1/p1700000030063/10": "hub home: a lay-by line's stock cell",
+  "stock/hub1/p1700000030063/10": "hub home: depleted-display revival check (warehouse.jsx:352, a get of the hub cell for a completed display task)",
   // hub.jsx useLaybyItem; today: PullCard / LaybyItemPhotos
   "pos/sales/qa-layby-5/lineItems": "hub queue: lay-by lines", "pos/sales/qa-layby-4/lineItems": "hub queue: lay-by lines",
 };
@@ -91,7 +91,7 @@ export const jobs = [
   { ...owner, name: "intake: size taken", ...both(REC.take, async (p) => { await p.tap('[data-confirm="8"]'); }) },
   { ...owner, name: "intake: two sizes taken", ...both(REC.take, async (p) => { await p.tap('[data-confirm="8"]'); await p.tap('[data-confirm="9"]'); }) },
   { ...owner, name: "intake: finish a shop step", ...both(REC.finish, async (p) => { await p.tap("[data-finish]"); }) },
-  { ...warehouse, name: "intake, hub staff: size taken", ...both(mine(REC.take, "qa-warehouse"), async (p) => { await p.tap('[data-confirm="8"]'); }) },
+  { ...warehouse, name: "intake, warehouse: size taken", ...both(mine(REC.take, "qa-warehouse"), async (p) => { await p.tap('[data-confirm="8"]'); }) },
   { ...warehouse, name: "intake, warehouse: finish a shop step", ...both(mine(REC.finish, "qa-warehouse"), async (p) => { await p.tap("[data-finish]"); }) },
   { ...hubstaff, name: "intake, hub staff: finish a shop step", ...both(mine(REC.finish, "qa-hubstaff"), async (p) => { await p.tap("[data-finish]"); }) },
   { ...owner, name: "intake: self-check, another size taken", expect: "different",
@@ -122,7 +122,7 @@ export const jobs = [
     old: async (p) => { await give(REC.nothing)(p); await p.say("OK"); }, new: async (p) => { await give(REC.nothing)(p); await p.sees("No number for this category"); } },
 
   // ── who sees whose pop-up ──
-  { ...warehouse, name: "intake, hub staff: someone else's record is not shown", quiet: true,
+  { ...warehouse, name: "intake, warehouse: someone else's record is not shown", quiet: true,
     ...both(REC.take, async (p) => { if (await p.$("[data-confirm]")) throw new Error("another person's pop-up is shown"); }) },
 
   // ── introduce (C064, C112) ──
@@ -133,7 +133,7 @@ export const jobs = [
   { ...admin, role: "health", name: "introduce, stock admin: apply the standard targets", ...STOCK_HOME,
     old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },
     new: async (p) => { await openNew(p); await p.tap("[data-act=introduce]"); await p.sees("products introduced"); } },
-  { ...warehouse, name: "introduce, warehouse: admin only, nothing sent", quiet: true,
+  { ...warehouse, role: "health", ...STOCK_HOME, name: "introduce, warehouse: admin only, nothing sent", quiet: true,
     old: async (p) => { await openOld(p); await p.sees("Admin only"); }, new: async (p) => { await openNew(p); await p.sees("Admin only"); } },
   { ...owner, role: "health", name: "introduce: self-check, not applied", expect: "different",
     old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },
