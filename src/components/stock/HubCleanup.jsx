@@ -89,23 +89,10 @@ import { CountModeToggle } from "./CountModeToggle.jsx";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 /*@engine*/
 import {
-  useHubCleanupEngine, useLinkPanelEngine, useChoosePanelEngine, useRegisterPanelEngine, useCountPanelEngine,
+  shopCodesOf, countCardHubs, useHubCleanupEngine, useLinkPanelEngine, useChoosePanelEngine, useRegisterPanelEngine, useCountPanelEngine,
 } from "./HubCleanup.engine.jsx";
 /*@engine end*/
-/*@lifted core1: qtyOf (HubCleanup.engine.jsx)*/
-
-// The SHOP codes a product carries — the printed sticker and the SKU, not the
-// manufacturer's label number. A leftover has no label identity by definition,
-// but it may well have one of these, and it is the only string on the card an
-// operator can carry to the merge search.
-function shopCodesOf(product) {
-  const out = [];
-  for (const v of [product && product.barcode, product && product.sku, product && product.printedBarcode]) {
-    const s = v == null ? "" : String(v).trim();
-    if (s && !out.includes(s)) out.push(s);
-  }
-  return out;
-}
+/*@lifted core1: qtyOf, shopCodesOf (HubCleanup.engine.jsx)*/
 
 
 // ─── Shared bits ─────────────────────────────────────────────────────────────
@@ -240,15 +227,7 @@ function Panel({ title, onClose, children }) {
     </div>
   );
 }
-
-// ─── The module ──────────────────────────────────────────────────────────────
-
-// The card's hubs: every registry hub (cleanupHubs — Hub 3 included since
-// 7 Nov 2026), plus every all-category count hub, which today adds nothing
-// new (#858 added Hub 3 here before cleanupHubs offered it). Hub 3 opens on
-// the Count tab.
-const countCardHubs = () => [...new Set([...cleanupHubs(), ...ALL_CATEGORY_COUNT_HUBS])];
-/*@lifted core2: isCountCardHub (HubCleanup.engine.jsx)*/
+/*@lifted core2: countCardHubs, isCountCardHub (HubCleanup.engine.jsx)*/
 
 export default function HubCleanup({ products = [], actorRole, viewer, onExit }) {/*@lifted useHubCleanupEngine (HubCleanup.engine.jsx)*/
   const {

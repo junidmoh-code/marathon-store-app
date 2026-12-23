@@ -19,13 +19,13 @@ import { buildLinkSuggestions, codeSuggestions, TIER_SCORES } from "../../utils/
 import { isMergedAway } from "../../utils/mergedProducts";
 import { listLocations, TRANSIT_ID } from "../../utils/networkRegistry";
 import { currentNetwork } from "../../utils/networkStore";
-import { isCleanupHub, cleanupHubLabel, resolveCleanupScan, openDuplicateFor, buildLeftovers, buildFinishedLines, buildUnregisteredElsewhere, buildDeactivatedRows, locationsHolding, registrationProgress, realSizes, registerPanelFor, styleStepSatisfied, styleCodeOwners, collisionQuestion, countPanelFor, resolveStyleNumber, registerSearchPool, labelTokenSet, mergeTokenCandidates } from "./hubCleanupCore";
+import { cleanupHubs, isCleanupHub, cleanupHubLabel, resolveCleanupScan, openDuplicateFor, buildLeftovers, buildFinishedLines, buildUnregisteredElsewhere, buildDeactivatedRows, locationsHolding, registrationProgress, realSizes, registerPanelFor, styleStepSatisfied, styleCodeOwners, collisionQuestion, countPanelFor, resolveStyleNumber, registerSearchPool, labelTokenSet, mergeTokenCandidates } from "./hubCleanupCore";
 import { loadRegister, loadUnresolved, registerDisplayUnit, addExtraDisplayUnit, recordUnresolvedScan, lookupBarcode, loadAllStock, loadDuplicateCandidates, fetchProductFollowingMerge, lookupStyleClaim, matchLabelAlias, addLabelAlias, lookupCodeAlias, resolveAnyCodes, recordLabelCodes, unresolvedScanKey, fetchColourwayAnswers, recordColourwayAnswer, deactivateProduct, reactivateProduct } from "./hubCleanupStore";
 import { buildTwinIndex, suggestTwin } from "./duplicateGroups.js";
 import { allRegisteredSiblings, claimOwnerIds } from "../../utils/styleCodeSiblings";
 import { extractDominantColours, orderByColourAffinity, selectByColourAffinity, matchColourwayAnswers } from "../../utils/dominantColours";
 import { loadHubStock, openOrResumeSession, loadCounted, publishSessionTotal, confirmCell, adjustCell, flagCell, useLocationRegistryOnce, rememberHub, rememberedHub } from "./hubCountStore";
-import { isCountableCellKey, isOneSizeCountable, countsAllCategories, cellKey, sizeLabelOf, recordIsCurrent } from "./hubCountCore";
+import { isCountableCellKey, isOneSizeCountable, countsAllCategories, ALL_CATEGORY_COUNT_HUBS, cellKey, sizeLabelOf, recordIsCurrent } from "./hubCountCore";
 import { loadOffShelfSources, offShelfForCell, expectedOnShelf } from "./offShelf";
 import { loadDisplaySlots } from "./displaySlots";
 import { stockSizeKey } from "../../utils/sizeKey";
@@ -34,12 +34,33 @@ import { useLabelIdentity, invalidateIdentity, noteRegistered } from "../../util
 
 /*@lift core1*/
 
-const qtyOf = (cell) => (cell && typeof cell.qty === "number" ? cell.qty : 0);/*@end core1*/
+const qtyOf = (cell) => (cell && typeof cell.qty === "number" ? cell.qty : 0);
+
+// The SHOP codes a product carries — the printed sticker and the SKU, not the
+// manufacturer's label number. A leftover has no label identity by definition,
+// but it may well have one of these, and it is the only string on the card an
+// operator can carry to the merge search.
+function shopCodesOf(product) {
+  const out = [];
+  for (const v of [product && product.barcode, product && product.sku, product && product.printedBarcode]) {
+    const s = v == null ? "" : String(v).trim();
+    if (s && !out.includes(s)) out.push(s);
+  }
+  return out;
+}/*@end core1*/
 /*@lift core2*/
+
+// ─── The module ──────────────────────────────────────────────────────────────
+
+// The card's hubs: every registry hub (cleanupHubs — Hub 3 included since
+// 7 Nov 2026), plus every all-category count hub, which today adds nothing
+// new (#858 added Hub 3 here before cleanupHubs offered it). Hub 3 opens on
+// the Count tab.
+const countCardHubs = () => [...new Set([...cleanupHubs(), ...ALL_CATEGORY_COUNT_HUBS])];
 const isCountCardHub = (h) => isCleanupHub(h) || countsAllCategories(h);/*@end core2*/
 
 export {
-  qtyOf, isCountCardHub,
+  qtyOf, shopCodesOf, countCardHubs, isCountCardHub,
 };
 
 export function useHubCleanupEngine({ products = [], actorRole, viewer, onExit }) {/*@lift useHubCleanupEngine*/
