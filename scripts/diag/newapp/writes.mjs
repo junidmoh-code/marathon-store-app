@@ -35,6 +35,7 @@
 //   p.type(css, text)              tap a box and type
 //   p.sees(text)                   stop unless this text is on the screen
 //   p.wait(ms), p.text(css), and everything a puppeteer page has
+// A job with printer: true (phone sizes) gets a made-up Bluetooth label printer: every label it is sent is compared.
 //
 // WHAT IS MADE EQUAL BEFORE COMPARING, and why. Nothing else is.
 //   - Times (ISO, milliseconds, base 36): the two runs tap at slightly different moments. A time from the start of the
@@ -147,6 +148,8 @@ function checkMyself() {
   const cursor = (ms) => [w(`insights_log orderByKey() startAt(${key(ms, 0).slice(0, 8)})`, 1)];
   if (!same(cursor(100), cursor(900))) bad.push("a push key used as a time was not made equal");
   if (same(cursor(100), cursor(100 - 864e5))) bad.push("missed a read that starts a day earlier");
+  const print = (h, n = 1) => Array.from({ length: n }, () => ({ k: "print", op: "label", bytes: 9727, picture: `fingerprint ${[...String(h)].join(".")}` }));
+  if (!same(print(3735928559), print(3735928559)) || same(print(3735928559), print(3735928558)) || same(print(1), print(1, 2))) bad.push("missed another label or another number of copies");
   const two = (last) => [w("rows/r20261223080003100", 1), w("rows/r20261223080003200", 2), { k: "write", op: "remove", path: `rows/${last}` }], A1 = "r20261223080003100", A2 = "r20261223080003200";
   if (!same(two(A1), two(A1)) || same(two(A1), two(A2))) bad.push("missed the wrong one of two record keys made in the same minute");
   if (bad.length) { console.error(`writes: the comparison itself is broken: ${bad.join("; ")}`); process.exit(2); }
@@ -161,13 +164,26 @@ export async function openPage(browser, base, at, job) {
   p.on("pageerror", (e) => p.errors.push(String(e.message || e).slice(0, 300))); p.on("dialog", (d) => d.accept().catch(() => {}));
   await p.setRequestInterception(true); p.on("request", (r) => (r.url().startsWith(base) || /^(data|blob):/.test(r.url()) ? r.continue() : r.abort()).catch(() => {}));
   await p.evaluateOnNewDocument(boot, T0, job.role || null, job.store || {});
-  // No printer can be chosen here: both apps are told the person closed the list, and that they asked is compared.
-  await p.evaluateOnNewDocument(() => {
-    for (const [k, ask] of [["bluetooth", "requestDevice"], ["usb", "requestDevice"], ["serial", "requestPort"]]) {
+  // No real printer can be reached here: both apps are told the person closed the list, and that they asked is compared. A job with printer: true
+  // gets a made-up Phomemo label printer instead (components/stock/printers/phomemo.js: service ff00, characteristic ff02). It prints nothing; each
+  // label is one line in the comparison, its size and a fingerprint of its bytes, so another product, size, code or number of copies is a difference.
+  await p.evaluateOnNewDocument((printer) => {
+    const uuid = (x) => `0000${x}-0000-1000-8000-00805f9b34fb`; let label = null;
+    const take = async (v) => {
+      const b = new Uint8Array(v.buffer || v, v.byteOffset || 0, v.byteLength); if (!label) { label = { k: "print", op: "label", bytes: 0, picture: "" }; label.h = 2166136261; Object.defineProperty(label, "h", { enumerable: false }); label.end = []; Object.defineProperty(label, "end", { enumerable: false }); (window.__log = window.__log || []).push(label); }
+      for (const x of b) { label.h = Math.imul(label.h ^ x, 16777619) >>> 0; label.end = [...label.end.slice(-3), x]; }
+      label.bytes += b.length; label.picture = `fingerprint ${[...String(label.h)].join(".")}`; if (label.end.join() === "31,240,5,0") label = null;   // 1F F0 05 00 ends a label
+    };
+    const phomemo = () => { const char = { uuid: uuid("ff02"), properties: { write: true, writeWithoutResponse: true, notify: false }, writeValue: take, writeValueWithResponse: take, writeValueWithoutResponse: take };
+      const server = { connected: true, getPrimaryServices: async () => [{ uuid: uuid("ff00"), getCharacteristics: async () => [char] }], disconnect() { server.connected = false; } }; server.connect = async () => { server.connected = true; return server; };
+      return { id: "qa-phomemo", name: "Made-up M110", gatt: server, addEventListener() {}, removeEventListener() {} }; };
+    if (printer) { const api = { requestDevice: async (o) => { (window.__log = window.__log || []).push({ k: "printer", op: "bluetooth" }); if (o?.acceptAllDevices) return phomemo(); throw new DOMException("User cancelled", "NotFoundError"); }, getDevices: async () => [], getAvailability: async () => true, addEventListener() {}, removeEventListener() {} };
+      try { Object.defineProperty(navigator, "bluetooth", { value: api, configurable: true }); } catch { /* not in this browser */ } }
+    for (const [k, ask] of [["bluetooth", "requestDevice"], ["usb", "requestDevice"], ["serial", "requestPort"]].slice(printer ? 1 : 0)) {
       const api = { [ask]: async () => { (window.__log = window.__log || []).push({ k: "printer", op: k }); throw new DOMException("User cancelled", "NotFoundError"); }, getDevices: async () => [], getPorts: async () => [], getAvailability: async () => true, addEventListener() {}, removeEventListener() {} };
       try { Object.defineProperty(navigator, k, { value: api, configurable: true }); } catch { /* not in this browser */ }
     }
-  });
+  }, job.printer === true);
   await p.goto(`${base}${at}?as=${job.as || "super"}${job.hash || ""}`, { waitUntil: "load", timeout: 30000 });
 
   p.wait = sleep;
@@ -215,6 +231,13 @@ export async function openPage(browser, base, at, job) {
   // A tap puts the cursor where the finger lands, and the two apps draw a field at different widths: typing always goes on at the end.
   const toEnd = () => p.evaluate(() => { const e = document.activeElement; if (!e || !/^(INPUT|TEXTAREA)$/.test(e.tagName) || !e.value || /^(date|time|datetime-local|month|week|file|checkbox|radio|range|color)$/.test(e.type)) return false; e.select(); return true; });
   p.type = async (sel, text) => { await p.tap(sel); if (await toEnd()) await p.keyboard.press("ArrowRight"); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
+  /** Empties the nth box that fits with the keys, types the new value and makes sure the box holds it. Three clicks do not select a number box's text. */
+  p.refill = async (sel, text, n = 0) => {
+    const h = (await p.$$(sel))[n]; if (!h) throw new Error(`refill ${sel}: not found`);
+    const long = await h.evaluate((e) => { e.scrollIntoView({ block: "center" }); e.focus(); return e.value.length; }); await sleep(200);
+    for (let i = 0; i < long + 2; i++) { await p.keyboard.press("Backspace"); await p.keyboard.press("Delete"); }
+    await p.keyboard.type(text, { delay: 15 }); await p.settle(); const has = await h.evaluate((e) => e.value); if (has !== text) throw new Error(`refill ${sel}: the box holds "${has}", not "${text}"`);
+  };
   // Is the new app already on this screen (a saved role opens one by itself)? Going there again would open it twice, and every call it makes would count twice.
   p.at = async (title) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => [...document.querySelectorAll(".nx-tabpane[data-on] .nx-screen[data-pos=top] h1")].some((h) => h.textContent.trim() === t), title)) return true; await sleep(250); } return false; };
   p.text = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent).join("\n"), sel);

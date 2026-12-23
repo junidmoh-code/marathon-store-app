@@ -3,7 +3,7 @@
 // Receiving 1 of it leaves the record short, and only then does today's app offer to close it.
 const transit = { as: "super", size: "iphone", role: "stock", store: { "tabState:stock": "intransit" } };
 const T1 = "[data-transfer='qa-transfer-1']";
-const shortOld = async (p) => { await p.click("input[type=number]", { clickCount: 3 }); await p.keyboard.type("1"); await p.settle(); await p.say("Receive into Hub 1"); await p.sees("Short-received"); await p.wait(4000); };
+const shortOld = async (p) => { await p.refill("input[type=number]", "1"); await p.say("Receive into Hub 1"); await p.sees("Short-received"); await p.wait(4000); };
 const shortNew = async (p) => { await p.tap(`${T1} button[aria-label^="Less"]`); await p.tap(`${T1} [data-act=receive]`); await p.sees("Short received."); await p.wait(4000); };
 
 export const jobs = [
