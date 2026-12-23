@@ -12,49 +12,29 @@ import { QUEUED, CREATED, DONE, REJECTED } from "./outboxCore";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../firebase";
 import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "../components/shared/FindBox";
+/*@engine*/
+import {
+  useSavingRowEngine,
+} from "./SavingProductsList.engine.jsx";
+export {
+  warningText,
+} from "./SavingProductsList.engine.jsx";
+/*@engine end*/
 
 // FIND BOX / UPLOAD BOX on a just-added shoe (S38-BOXFIX, 6 Dec 2026): the box its AI photos are made with.
 const boxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
 const boxBtn = { background: "rgba(255,255,255,.08)", color: "#fff", border: "1px solid rgba(255,255,255,.14)", borderRadius: 9, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer" };
 
 const FONT = "'Inter', -apple-system, sans-serif";
-
-/** What a server warning means, in the words the old save's alerts used. */
-export function warningText(w) {
-  if (!w) return null;
-  if (w.kind === "stock_not_received") {
-    const what = [(w.sizes || []).join(", "), (w.zeros || []).length ? `zero cells for ${(w.zeros || []).join(", ")}` : ""].filter(Boolean).join("; ");
-    return w.reason === "unknown_location"
-      ? `Stock NOT received — that location is not known. Add it from Stock → Set Quantity: ${what}.`
-      : `Stock NOT received — you may not have stock permission (stockRole). Add exactly these from Stock → Set Quantity: ${what}.`;
-  }
-  if (w.kind === "barcodes_not_minted") return "No shop barcode was made (stock permission needed). Ask an admin to open it from Stock → Barcodes and print a label.";
-  if (w.kind === "printed_barcode_not_attached") {
-    return `Barcode ${w.code} was NOT attached${w.reason === "conflict" ? ` — it is already on another product${w.otherProductId ? ` (${w.otherProductId})` : ""}` : ""}. `
-      + (w.reason === "no_stock_role" ? "Stock permission is needed." : "A shop barcode was generated instead — print and stick a label on the box.");
-  }
-  if (w.kind === "style_code_taken") {
-    return `Style code ${w.code} is already on another product${w.productId ? ` (${w.productId})` : ""}. Both now carry it — an admin should check whether it is the same shoe (merge) or a different colourway (keep both).`;
-  }
-  return null;
-}
+/*@lifted core1: warningText (SavingProductsList.engine.jsx)*/
 
 const pill = (bg, fg) => ({ background: bg, color: fg, borderRadius: 999, padding: "2px 9px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" });
 const btn = (bg, fg = "#fff") => ({ background: bg, color: fg, border: "none", borderRadius: 9, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT });
 
-function Row({ d, onFix, onReceived }) {
-  const res = d.result || null;
-  const warnings = res ? (res.warnings || []).map(warningText).filter(Boolean) : [];
-  const rejected = d.status === REJECTED;
-  const waiting = d.status === QUEUED && d.error && d.error.retrying && !d.sending;
-  const status = rejected ? ["Not saved", "rgba(239,68,68,.2)", "#FCA5A5"]
-    // On the phone's disk already = it cannot be lost, so it says Saved at once
-    // (S25-FASTSAVE, Junid: "Saved within about 1 second"); the server part is
-    // named plainly beside it, and the SKU appears when the server answers.
-    : d.status === QUEUED ? (!d.onDisk ? [waiting ? "Waiting for signal…" : "Saving…", "rgba(251,191,36,.16)", "#FBBF24"]
-      : [waiting ? "Saved on this phone · waiting for signal" : "Saved on this phone · sending…", "rgba(74,127,255,.18)", "#9DBCFF"])
-    : d.status === CREATED ? [d.extras && d.extras.form && d.extras.form.photoBlob ? "Saved · sending photo…" : "Saved · finishing…", "rgba(74,127,255,.18)", "#9DBCFF"]
-    : ["Saved", "rgba(34,197,94,.16)", "#86EFAC"];
+function Row({ d, onFix, onReceived }) {/*@lifted useSavingRowEngine (SavingProductsList.engine.jsx)*/
+  const {
+    res, warnings, rejected, waiting, status,
+  } = useSavingRowEngine({ d, onFix, onReceived });/*@back*/
   return (
     <div data-saving-product={d.status} style={{ background: rejected ? "rgba(239,68,68,.08)" : "rgba(255,255,255,.04)", border: `1px solid ${rejected ? "rgba(239,68,68,.5)" : "rgba(255,255,255,.09)"}`, borderRadius: 12, padding: "10px 12px", marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
