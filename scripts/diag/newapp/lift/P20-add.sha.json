@@ -1,0 +1,9 @@
+{
+ "components/admin/StyleCodeGate.jsx": "45ce13af98863e4a82bf12be0e0bfe4ef6e4d34bfbe4da2ac6f0635f46c2a080",
+ "components/admin/StyleCodeBypass.jsx": "163484c7a9c35815f941d395df703a5846cf43558fe21cbaf3066cc8e400b27c",
+ "components/admin/NewProductForm.jsx": "93a3908d75da79d950fd835eb7b13afe288b07659e80c1bf0fa6c2513f8f46ae",
+ "components/admin/DuplicateSuggestPanel.jsx": "177e897ccda7e639b1d834dc299d61514234d3af00b067cbf918a001359d99fb",
+ "components/admin/PrintedBarcodeCapture.jsx": "91f624ff9bde220904105b319480f37e74a7f45e0dcbe4da7658d0e38a5bdc13",
+ "components/stock/InitialDistributionWizard.jsx": "a1b471b94e514ec5b68a828948ed27f34f4c29879d6f733377178b304cbe5b89",
+ "createProduct/SavingProductsList.jsx": "563cf09c0ad0e9e257dfd25f41def3f7ffe9dca54671dca4817b5c349e0a26ff"
+}
