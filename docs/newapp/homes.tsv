@@ -410,7 +410,7 @@ C246	P02-displaychecks	shop	shop.checks	Display check card
 C247	P02-displaychecks	shop	shop.checks	Check sheet: display
 C248	P02-displaychecks	shop	shop.checks	Check sheet: website order
 C249	P02-displaychecks	shop	shop.checks	Check sheet: stock override
-C250	P02-displaychecks	shop	shop.checks	Display checks group
+C250	P02-displaychecks	shop	shop.checks.settings	Display checks group
 C251	P02-displaychecks	shop	shop.checks	Capture style code in check sheet
 C252	P02-displaychecks	shop	shop.checks	Display Checks: Today
 C253	P02-displaychecks	shop	shop.checks	Website orders strip
