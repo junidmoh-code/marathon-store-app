@@ -7,6 +7,14 @@ const hub3 = at("hub3", "marathon"), MIRROR = "refill_engine/hub3Pull/open";
 const asks = (p) => p.evaluate((path) => { const m = window.__qa.get(path) || {}; for (const k of Object.keys(m)) m[k] = { ...m[k], dest: m[k].from }; window.__qa.set(path, m); }, MIRROR).then(() => p.wait(600));
 const oldHub3Card = '[data-testid=hub3-pull] [role=tabpanel] > div[style*="cursor: pointer"]';
 const oldCard = '[data-testid=pine-designer] [style*="cursor: pointer"]';
+// The old sheet's one main button is the last child of its panel: "Send N to …", or "Reject all" once every size is at 0
+// (Hub3PullTab.jsx: the IIFE after the lines). p.say("Send") would land on the plain "Send to …" text when it says "Reject all".
+const oldMain = (tid) => `[data-testid=${tid}] div[style*="position: fixed"] > div > button:last-child`;
+// A size's Reject button turns into Undo when it took (Hub3PullTab.jsx: rejected ? "Undo" : "Reject").
+const oldReject = async (p, tid) => { const before = await p.evaluate((t) => [...document.querySelectorAll(`[data-testid=${t}] button`)].filter((b) => b.textContent.trim() === "Undo").length, tid);
+  await p.say("Reject", { in: `[data-testid=${tid}]` });
+  const after = await p.evaluate((t) => [...document.querySelectorAll(`[data-testid=${t}] button`)].filter((b) => b.textContent.trim() === "Undo").length, tid);
+  if (after !== before + 1) throw new Error(`the reject did not take (${before} -> ${after} Undo)`); await p.sees("Undo"); };
 
 export const jobs = [
   // Receiving: the first row is the overdue parcel in both (the engine's own order). The old typed-entry Receive comes first in its page.
@@ -29,7 +37,7 @@ export const jobs = [
   { ...concrete, name: "concrete: send a product as offered",
     old: async (p) => { await p.tap(oldCard); await p.say("Send"); }, new: async (p) => { await p.tap("[data-act=open-card]"); await p.tap("[data-act=send]"); } },
   { ...concrete, name: "concrete: reject one size, then send",
-    old: async (p) => { await p.tap(oldCard); await p.say("Reject"); await p.say("Send"); },
+    old: async (p) => { await p.tap(oldCard); await oldReject(p, "pine-designer"); await p.tap(oldMain("pine-designer")); },
     new: async (p) => { await p.tap("[data-act=open-card]"); await p.tap("[data-act=reject-size]"); await p.tap("[data-act=send]"); } },
   { ...concrete, name: "concrete: open a product and close it sends nothing", quiet: true,
     old: async (p) => { await p.tap(oldCard); await p.say("×"); }, new: async (p) => { await p.tap("[data-act=open-card]"); await p.tap(".nx-sheet .nx-x"); } },
@@ -38,7 +46,7 @@ export const jobs = [
   // each its `dest` (= from) in the page first, the same in both apps.
   { ...hub3, name: "marathon: send a product to the hub that asked", old: async (p) => { await asks(p); await p.tap(oldHub3Card); await p.say("Send"); },
     new: async (p) => { await asks(p); await p.tap("[data-act=open-card]"); await p.tap("[data-act=send]"); } },
-  { ...hub3, name: "marathon: Hub 2's asks, reject a size, then send", old: async (p) => { await asks(p); await p.tap("[data-testid=hub3-sub-hub2]"); await p.tap(oldHub3Card); await p.say("Reject"); await p.say("Send"); },
+  { ...hub3, name: "marathon: Hub 2's asks, reject a size, then send", old: async (p) => { await asks(p); await p.tap("[data-testid=hub3-sub-hub2]"); await p.tap(oldHub3Card); await oldReject(p, "hub3-pull"); await p.tap(oldMain("hub3-pull")); },
     new: async (p) => { await asks(p); await p.say("Hub 2"); await p.tap("[data-act=open-card]"); await p.tap("[data-act=reject-size]"); await p.tap("[data-act=send]"); } },
   { ...hub3, name: "marathon: the list, Hub 1 and Hub 2", quiet: true,
     old: async (p) => { await p.tap("[data-testid=hub3-sub-hub2]"); await p.sees("Nothing asked of Hub 3 for Hub 2"); },

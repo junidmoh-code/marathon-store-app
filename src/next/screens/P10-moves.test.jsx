@@ -51,7 +51,7 @@ vi.mock("../hosts/P10-moves.jsx", () => ({
   useTransit: () => S.transit, useExcess: () => S.excess, useShelf: () => S.shelf, useMovementsEngine: () => S.movements, useExcessCentral: () => S.central,
   stockActorRole: (app) => (app?.isSuperAdmin ? "admin" : (app?.permRecord?.stockRole || null)), SHELF_PROPS: { loc: "central", stripOnly: true }, SHELF_TRIO: /^stock\.(restock|restock\.history|shelfchecks)$/, ShelfEngine: () => null, mayOpenShelf: () => !S.untested?.includes("shelfChecksOpen"),
 }));
-vi.mock("../engine", () => ({ useRoot: () => S.app }));
+vi.mock("../engine", () => ({ useShop: () => null, shopNow: () => null, useRoot: () => S.app }));
 // The one write switch (src/next/writes.js) is on here, as in the made-up-data build, so each call can be checked;
 // S.untested lists keys that stay off. The last tests show it off: once drawn, once with the real switch.
 vi.mock("../writes", () => ({ MADE_UP: true, writeSwitch: () => (job) => !S.untested?.includes(job) }));

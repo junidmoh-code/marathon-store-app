@@ -42,7 +42,8 @@ function LaybyList({ H, E }) {
       <Page title="Layby" stick={62} under={seg}>
         <HubLists here="layby" />
         <CurrentAppRow screen="orders.layby" may={["receive", "scan"].map(mayWrite)} />
-        {E.sub === "receiving" ? <>
+        {/* Each segment is drawn anew (key), so nothing of one is moved into the other. */}
+        <div key={E.sub}>{E.sub === "receiving" ? <>
           <Group footer={off ? <Warn text={NOT_YET} /> : "Scan the code on the parcel label, or type its invoice number."}>
             <Row icon="scan" title="Scan Layby" sub={noScan ? "Not tested yet" : null} button chevron disabled={noScan} onClick={scan} data-act="scan" />
           </Group>
@@ -59,7 +60,7 @@ function LaybyList({ H, E }) {
           : <>
             <p className="nx-t-fn nx-red" style={{ margin: "4px var(--m-side) 6px" }}>Dispatched but never scanned in past the deadline. Find {E.exceptions.length > 1 ? "these" : "this"} today.</p>
             <div data-testid="layby-exceptions">{E.exceptions.map((l) => <Exception key={l.key} l={l} H={H} />)}</div>
-          </>}
+          </>}</div>
       </Page>
       {scr.active && <ToastView t={E.flash ? { bad: !E.flash.ok, text: E.flash.text } : null} onClose={() => E.setFlash(null)} />}
     </>
@@ -107,7 +108,7 @@ export function LaybyScan() {
   return (
     <>
       <Page title="Scan a Parcel" large={false}>{!mayWrite("scan") ? <><State icon="warning" title="Not Tested Yet" text={NOT_YET} /><CurrentAppRow screen="orders.layby" may={[mayWrite("scan")]} /></> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
-      <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
+      <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}>{/* the old reader's Close, given a 44px reach */}<style>{"[data-testid=layby-scanner] button{min-width:44px;min-height:44px}"}</style><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
     </>
   );
 }
@@ -135,7 +136,7 @@ function PullList({ H, E, tab, title, intro, only: where, testId, sendKey }) {
         <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 10px" }}>{intro}</p>
         <Group>{E.notes.map((x, i) => <Row key={`${i}${x.text}`} title={<span className={x.tone === "err" ? "nx-red" : "nx-green"} style={{ whiteSpace: "normal" }}>{x.text}</span>} right={<Icon name="close" size={14} className="nx-l3" />} aria-label={`Dismiss: ${x.text}`} onClick={() => E.setNotes((all) => all.filter((_, j) => j !== i))} />)}</Group>
         {!E.settled ? <SkeletonRows n={5} photo={56} /> : E.error ? <State icon="warning" title="This List Did Not Load" text="Check the connection. It comes back by itself." />
-          : !E.cards.length ? <State icon="check" title="Nothing Asked" text={E.sub ? `Nothing asked of ${E.fromLabel} for ${DEST_LABEL[E.sub]} right now.` : `Nothing asked of ${E.fromLabel} right now.`} />
+          : !E.cards.length ? <State icon="check" title="Nothing Asked" text={<span className="nx-num">{E.sub ? `Nothing asked of ${E.fromLabel} for ${DEST_LABEL[E.sub]} right now.` : `Nothing asked of ${E.fromLabel} right now.`}</span>} />
           : <div data-testid={`${testId}-list`}>{E.cards.slice(0, n).map((c) => (
             <div key={c.key} className="nx-item" style={{ "--nx-ph": "56px", minHeight: 72 }} data-card={c.key}>
               <button type="button" className="nx-item__tap" aria-label={`${E.nameOf(c.productId)} to ${DEST_LABEL[c.dest]}`} data-act="open-card" onClick={() => E.open(c)} />
@@ -172,7 +173,7 @@ function SendSheet({ H, E, sendKey }) {
               <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <Stepper label={`size ${l.size || "one size"}`} minusOff={v <= 0} plusOff={v >= top}
                   onMinus={() => E.setChoice((x) => stepChoice(x, l, -1))} onPlus={() => E.setChoice((x) => stepChoice(x, l, +1, has))} />
-                <b className={`nx-num ${rejected ? "nx-red nx-t-sub" : "nx-green nx-t-h"}`} style={{ width: 64, textAlign: "center" }} aria-live="polite">{rejected ? "Reject" : v}</b>
+                <b className={`nx-num nx-t-h ${rejected ? "nx-red" : "nx-green"}`} style={{ width: 64, height: 22, lineHeight: "22px", textAlign: "center", flex: "none" }} aria-live="polite">{rejected ? "Reject" : v}</b>
                 <span style={{ flex: 1 }} />
                 <button type="button" className={`nx-cap ${rejected ? "nx-cap--grey" : "nx-cap--tint"}`} style={{ minWidth: 80 }} data-act={rejected ? "undo" : "reject-size"}
                   onClick={() => E.setChoice((x) => ({ ...x, [l.requestId]: rejected ? Math.max(0, Math.min(l.qty, has)) : 0 }))}>{rejected ? "Undo" : "Reject"}</button>

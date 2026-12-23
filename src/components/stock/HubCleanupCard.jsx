@@ -17,39 +17,16 @@ import { loadCardSummary, rememberHub } from "./hubCountStore";
 import { loadRegisterForCard } from "./hubCleanupStore";
 import { requestScreen } from "./duplicatesScreenStore";
 import { loadStats } from "./duplicatesReviewStore";
+/*@engine*/
+import {
+  useHubCleanupCardEngine,
+} from "./HubCleanupCard.engine.jsx";
+/*@engine end*/
 
-export default function HubCleanupCard({ onOpen }) {
-  const [hub, setHub] = useState(() => cleanupHubs()[0]);
-  const [summary, setSummary] = useState(null);
-  const [regUnits, setRegUnits] = useState(null);
-  const [loading, setLoading] = useState(false);
-  // [S127-DUPLICATES] one tiny get() of /config/duplicates/stats; undefined = reading, null = unreadable.
-  const [dupCount, setDupCount] = useState(undefined);
-
-  useEffect(() => {
-    let off = false;
-    loadStats().then((v) => { if (!off) setDupCount(Number(v?.readyGroups) || 0); })
-      .catch(() => { if (!off) setDupCount(null); });
-    return () => { off = true; };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    Promise.all([loadCardSummary(hub), loadRegisterForCard(hub)])
-      .then(([s, reg]) => {
-        if (cancelled) return;
-        setSummary(s);
-        setRegUnits(Object.values(reg || {}).reduce((n, r) => n + (Number(r?.qty) || 0), 0));
-      })
-      .catch(() => { if (!cancelled) { setSummary(null); setRegUnits(null); } })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [hub]);
-
-  const done = summary?.done || 0;
-  const total = Math.max(summary?.total || 0, done);
-  const complete = total > 0 && done >= total;
+export default function HubCleanupCard({ onOpen }) {/*@lifted useHubCleanupCardEngine (HubCleanupCard.engine.jsx)*/
+  const {
+    hub, setHub, regUnits, loading, dupCount, done, total, complete,
+  } = useHubCleanupCardEngine({ onOpen });/*@back*/
 
   return (
     <div style={{ background: CARD, border: BORDER, borderRadius: 14, padding: "12px 13px", marginBottom: 12 }}>

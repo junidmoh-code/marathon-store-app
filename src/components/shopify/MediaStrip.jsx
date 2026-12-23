@@ -39,7 +39,7 @@ import { usePermissions } from "../PermissionsContext";
 import { auth } from "../../firebase";
 /*@engine*/
 import {
-  fmtDuration, fmtBytes, PHASE_TEXT, shopifyLine, useMediaStripEngine,
+  fmtDuration, fmtBytes, PHASE_TEXT, shopifyLine, useMediaStripEngine, makeAiReplace, makeAiAdd,
 } from "./MediaStrip.engine.jsx";
 export {
   shopifyLine,
@@ -204,23 +204,8 @@ export default function MediaStrip({ product, node, onChanged }) {/*@lifted useM
               <AiStudioCard
                 product={product} node={node} sourceUrl={selected.url} photoCount={items.length}
                 isPrimary={i === 0} busy={busy || uploading}
-                onReplace={(url, sourceUrl, meta = {}) => write(replaceItem(items, sourceUrl, {
-                  id: newMediaId(), type: "photo", url, path: storagePathOf(url) || undefined, sha256: meta.sha256,
-                  source: "ai", derivedFrom: sourceUrl, addedBy: auth.currentUser?.uid || undefined,
-                }))}
-                onAdd={async (url, meta = {}) => {
-                  setBusy(true); setErr(null);
-                  try {
-                    const res = await commit("append", nodeRef.current, [{
-                      id: newMediaId(), type: "photo", url, path: storagePathOf(url) || undefined,
-                      sha256: meta.sha256, source: "ai", derivedFrom: selected.url,
-                      ...(auth.currentUser?.uid ? { addedBy: auth.currentUser.uid } : {}),
-                    }]);
-                    if (!res?.ok) { setErr(res?.message || "Not saved."); return false; }
-                    setSel(resolveMediaList(res.node, product).items.length - 1);
-                    return true;
-                  } finally { setBusy(false); }
-                }} />
+                onReplace={/*@lifted makeAiReplace (MediaStrip.engine.jsx)*/makeAiReplace({ write, items })/*@back*/}
+                onAdd={/*@lifted makeAiAdd (MediaStrip.engine.jsx)*/makeAiAdd({ setBusy, setErr, commit, nodeRef, selected, setSel, product })/*@back*/} />
             </div>
           )}
         </div>

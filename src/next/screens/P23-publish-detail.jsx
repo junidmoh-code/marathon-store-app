@@ -4,7 +4,7 @@
 // uploads and edits (useMediaStripEngine) are the old code, lifted word for word. The node and the
 // fold-back of every committed write (applyWrite) come from the list's engine in the host, as today.
 // The writes named here are the same calls with the same arguments the old page's buttons make.
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { OFFERED_CONDITIONS, pendingProposal, proposalApplyBlocker } from "../../components/shopify/shopifyPublishCore";
 import { applyNameProposal, dismissNameProposal, setCondition, setDesiredState, setRrpDiscount } from "../../components/shopify/shopifyPublishStore";
 import { publicFacts, useShopifyProductPageEngine } from "../../components/shopify/ShopifyProductPage.engine.jsx";
@@ -12,13 +12,16 @@ import { PHASE_TEXT, fmtBytes, fmtDuration, shopifyLine, useMediaStripEngine } f
 import { RRP_DISCOUNT_CHOICES, rrpDiscountPctOf, rrpPreview } from "../../utils/shopifyRrp";
 import { Alert, Button, Group, Page, Photo, Row, Shelf, SkeletonRows, State, SwitchRow } from "../kit";
 import { useNav } from "../nav";
-import { openOldApp } from "../registry";
-import { Field } from "../parts";
+import { StudioCard } from "./P23-publish-studio";
+import { CurrentAppRow, Field } from "../parts";
+import { replaceWarning, studioSaves } from "./P23-publish-studio-use";
 import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
 import { holdTarget } from "../../components/shopify/publishTarget.js";
 import { NOT_TESTED, gate as guard, mayWrite } from "./P23-publish.jsx";
+import { AdminLinkRow, MediaBadges, ShopifyLineRow } from "./P23-publish-more.jsx";
 
 const untested = (k) => (mayWrite(k) ? undefined : NOT_TESTED);
+const DETAIL_JOBS = ["cancel-publish", "publish", "media", "off-to-rename", "save-name", "use-name", "keep-name", "condition", "rrp", "switch-on", "switch-off"];
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const money = (price) => (price > 0 ? `R ${price.toFixed(2)}` : "No price set");
@@ -65,6 +68,11 @@ function Product({ V, p, node, onBack }) {
   const proposal = pendingProposal(node), gate = proposal ? proposalApplyBlocker(node) : null, conf = Number(proposal?.identity?.confidence);
   const facts = P.confirming ? publicFacts(p, node, P.dialogName) : null;
   const sel = M.selected, i = M.i, isVideo = sel?.type === "video";
+  // AI Studio's save (studio.use, off until tested): today's handlers, made from THIS drawing's M, with the
+  // guards from S145L's review (P23-publish-studio-use.js). The store is the one this product was opened from.
+  const storeLoaded = useRef(T?.tab).current, storeNow = useRef(); storeNow.current = T?.tab;
+  const studioHold = useRef(false);
+  const studio = studioSaves({ M, product: p, storeNow: () => storeNow.current, storeLoaded, aim: T?.aim, holdRef: studioHold });
 
   const error = P.error && <div className="nx-t-fn nx-red" role="alert" data-testid="page-error" style={{ fontWeight: 600 }}>{P.error}</div>;
   const footer = !P.isLive && (
@@ -80,6 +88,7 @@ function Product({ V, p, node, onBack }) {
   return (
     <>
       <Page title="Online Product" large={false} footer={footer}>
+        <CurrentAppRow screen="products.publish" may={DETAIL_JOBS.map((j) => mayWrite(j))} />
         <div style={{ padding: "8px var(--m-side) 16px", display: "grid", gap: 4 }}>
           <h1 className="nx-t-t2" style={{ margin: 0, overflowWrap: "anywhere" }}>{node?.cleanName || P.effective.name || p.name}</h1>
           <span className="nx-t-fn nx-l2">In the shop system: {p.name}</span>
@@ -92,7 +101,7 @@ function Product({ V, p, node, onBack }) {
             const video = m.type === "video", src = video ? (m.posterUrl || node?.mediaShopify?.[m.id]?.previewUrl || null) : m.url, tooBig = video && shopifyLine(m, node).tooBig;
             return { key: m.id, label: `${video ? "Video" : "Photo"} ${k + 1}${k === 0 ? ", primary" : ""}${tooBig ? ", not on Shopify" : ""}${M.sel === k ? ", selected" : ""}`,
               onClick: () => M.setSel(M.sel === k ? null : k),
-              node: <span style={{ display: "block", opacity: M.sel !== null && M.sel !== k ? 0.45 : 1 }}><Photo src={src} size={84} icon={video ? "camera" : "photos"} /></span> };
+              node: <span style={{ display: "block", opacity: M.sel !== null && M.sel !== k ? 0.45 : 1 }}><Photo src={src} size={84} icon={video ? "camera" : "photos"}><MediaBadges item={m} index={k} line={video ? shopifyLine(m, node) : null} /></Photo></span> };
           })} /></div>}
           <Row icon="photos" title="Add From Gallery" button disabled={M.busy || !mayWrite("media")} sub={untested("media")} data-act="gallery" onClick={guard("media", () => M.galleryRef.current?.click())} />
           <Row icon="camera" title="Take Photo" button disabled={M.busy || !mayWrite("media")} sub={untested("media")} onClick={guard("media", () => M.photoCamRef.current?.click())} />
@@ -111,17 +120,18 @@ function Product({ V, p, node, onBack }) {
 
         {sel && (
           <Group header={`${isVideo ? "Video" : "Photo"} ${i + 1} of ${M.items.length}${i === 0 ? ", the Primary Photo" : ""}`}
-            footer={[i === 0 ? "The grid tile and the app photo." : "", M.line ? `Shopify: ${M.line.text}.` : "", !M.rem && M.photoCount <= 1 && !isVideo ? "This is the only photo: add another before removing it. A product always has a photo first." : ""].filter(Boolean).join(" ")}>
+            footer={[i === 0 ? "The grid tile and the app photo." : "", !M.rem && M.photoCount <= 1 && !isVideo ? "This is the only photo: add another before removing it. A product always has a photo first." : ""].filter(Boolean).join(" ")}>
             {isVideo && <video key={sel.id} className="nx-hero" src={sel.url} poster={sel.posterUrl || node?.mediaShopify?.[sel.id]?.previewUrl || undefined} preload="none" controls playsInline />}
             {isVideo && (sel.bytes || sel.width || sel.durationMs) ? <Row title="Video" value={[sel.bytes ? fmtBytes(sel.bytes) : "", sel.width ? `${sel.width}×${sel.height}` : "", sel.durationMs ? fmtDuration(sel.durationMs) : ""].filter(Boolean).join(" · ")} /> : null}
+            <ShopifyLineRow line={M.line} />
             <Row title="Move Left" button data-act="move-left" sub={untested("media")} disabled={M.busy || !M.back || !mayWrite("media")} onClick={guard("media", () => write(M.back, () => M.setSel(i - 1)))} />
             <Row title="Move Right" button data-act="move-right" sub={untested("media")} disabled={M.busy || !M.fwd || !mayWrite("media")} onClick={guard("media", () => write(M.fwd, () => M.setSel(i + 1)))} />
             {!isVideo && <Row title="Make Primary" button data-act="primary" sub={untested("media")} disabled={M.busy || !M.prim || !mayWrite("media")} onClick={guard("media", () => write(M.prim, () => M.setSel(0)))} />}
             <Row title="Remove…" red data-act="remove" sub={untested("media")} disabled={M.busy || !M.rem || !mayWrite("media")} onClick={guard("media", () => M.setConfirmRemove(true))} />
-            {/* C321/C322 belong to P22. Until its card is drawn here, it opens on this product in today's app. */}
-            {!isVideo && M.canGenerate && <Row icon="sparkle" title="AI Studio" sub="Opens this product in the current app" chevron data-act="ai-studio" disabled={M.busy || M.uploading} onClick={() => openOldApp("products.publish", `#shopify/${p.id}`)} />}
           </Group>
         )}
+        {sel && !isVideo && M.canGenerate && <StudioCard key={`${p.id}-${sel.id}`} product={p} node={node} sourceUrl={sel.url} photoCount={M.items.length} isPrimary={i === 0} busy={M.busy || M.uploading}
+          onReplace={studio.onReplace} onAdd={studio.onAdd} replaceWarn={replaceWarning({ isPrimary: i === 0, store: storeLoaded, live: P.isLive })} />}
 
         {/* C324, C325: the listing name */}
         <Group header="Listing Name" footer={P.nameLocked ? "The listing is on. It has to come off the shop to be renamed. The reconciler sends the name again at the next turn-on." : P.nameSaved ? "Name saved. This is what the online shop shows." : "What the online shop shows."}>
@@ -168,7 +178,7 @@ function Product({ V, p, node, onBack }) {
           {P.isLive && <SwitchRow title="On the Online Shop" sub={P.pending ? "Saved. Waiting for the reconciler run to update Shopify." : untested(P.on ? "switch-off" : "switch-on")} on={P.on} disabled={P.busy || P.pending || !mayWrite(P.on ? "switch-off" : "switch-on")}
             onChange={(v) => (!mayWrite(v ? "switch-on" : "switch-off") ? undefined : v ? go(P.requestSwitchOn)() : run(() => setDesiredState(p.id, node, "off", { reasonCode: "switched_off", detail: "switched off with the On/Off control on the product page" }), done))} />}
           {!P.isLive && <Row title="State" value={P.pending ? "Publishing…" : P.state === "blocked" ? "Blocked" : P.state === "approved" ? "Approved" : "Awaiting Review"} />}
-          {node?.adminUrl && <Row title="Shopify Admin" icon="open" chevron onClick={() => window.open(node.adminUrl, "_blank", "noreferrer")} />}
+          <AdminLinkRow live={P.isLive} url={node?.adminUrl} />
         </Group>
       </Page>
 

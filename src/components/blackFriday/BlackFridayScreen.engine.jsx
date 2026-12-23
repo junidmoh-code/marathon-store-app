@@ -9,6 +9,9 @@
 // useBfZoomEngine: pinch and double tap on an opened photo
 // useBfPostNowEngine: Done approving: post, pause, resume
 // useBfSchedulingEngine: the Scheduling panel's values
+// makeApproveBig: Approve all 30+
+// makeMoveSlot: move one posting time
+// makeSaveAlbumMax: save the album size
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
@@ -1593,4 +1596,16 @@ export function useBfSchedulingEngine({ brain, api, busy, run, onClose }) {/*@li
   return {
     editing, setEditing, maxDraft, setMaxDraft, days, today, albumMax, on,
   };
+}
+
+export function makeApproveBig({ ensureAll, setNote, mainRef, d, run, api, sigOfRow, settle, findRow, undoOne, undoWith }) {
+  return /*@lift makeApproveBig*/async () => { if (!(await ensureAll("review"))) { setNote("Not every 30+ product could be loaded — nothing approved. Tap again."); return; } const dd = mainRef.current || d; run(() => api.approveBig(Object.fromEntries(dd.review.filter((x) => x.big).map((x) => [x.pid, sigOfRow(x)]))), { reload: true, undo: (x) => { if (!x || !x.pids || !x.pids.length) return null; settle(x.pids.map((pid) => ({ pid, row: findRow(pid) || { pid, name: pid, tab: "review", big: true }, label: "Approved ✓", undo: undoOne(x.undo, pid) }))); return { text: `Approved ${x.pids.length} with 30+`, reverse: undoWith(x.undo || {}) }; } }); }/*@end makeApproveBig*/;
+}
+
+export function makeMoveSlot({ setEditing, sl, run, api, today }) {
+  return /*@lift makeMoveSlot*/(e) => { setEditing(null); if (e.target.value && e.target.value !== sl.at) run(() => api.brainSlot(today[0], sl.i, e.target.value), { reload: true }); }/*@end makeMoveSlot*/;
+}
+
+export function makeSaveAlbumMax({ maxDraft, setMaxDraft, run, api }) {
+  return /*@lift makeSaveAlbumMax*/() => { const n = Math.round(Number(maxDraft)); setMaxDraft(""); run(() => api.brainAlbumMax(n), { reload: true }); }/*@end makeSaveAlbumMax*/;
 }

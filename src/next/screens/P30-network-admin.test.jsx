@@ -10,9 +10,9 @@ import TestRenderer, { act } from "react-test-renderer";
 const h = vi.hoisted(() => ({ net: null, ship: null, mirror: null }));
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, storage: {}, auth: {} }));
 vi.mock("../hosts/P30-network.jsx", () => ({ useNetworkSettings: () => h.net, useShipping: () => h.ship, useMirrorFleet: () => h.mirror }));
-vi.mock("../engine", () => ({ useRoot: () => ({}) }));
+vi.mock("../engine", () => ({ useShop: () => null, shopNow: () => null, useRoot: () => ({}) }));
 vi.mock("../nav", () => ({ useNav: () => ({ pop: () => {} }) }));
-vi.mock("../parts", async () => { const R = await import("react"); return { Field: ({ label }) => R.createElement("input", { "aria-label": label }) }; });
+vi.mock("../parts", async () => { const R = await import("react"); return { CurrentAppRow: (await vi.importActual("../parts/currentapp")).CurrentAppRow, Field: ({ label }) => R.createElement("input", { "aria-label": label }) }; });
 vi.mock("../kit", async () => {
   const R = await import("react");
   const box = (name) => ({ children, title, sub, value, header, footer, text, right, button, icon, check, red, busy, kind, ...p }) =>
@@ -40,12 +40,12 @@ const mounted = [];
 const render = (C, v) => { Object.assign(h, v); let t; act(() => { t = TestRenderer.create(<C />); }); mounted.push(t); return t; };
 const byAct = (t, a) => t.root.findAll((n) => n.props?.["data-act"] === a && typeof n.type === "string");
 const writers = (t) => t.root.findAll((n) => typeof n.type === "string" && n.type === "button" && n.props.onClick && !n.props.disabled
-  && !["refresh", "read-order", "shelf-progress"].includes(n.props["data-act"]) && n.props["data-v"] === undefined).map((n) => n.props["data-act"] || n.props["aria-label"] || "a button");   // names only: printing test nodes never ends
+  && !["refresh", "read-order", "shelf-progress", "current-app"].includes(n.props["data-act"]) && n.props["data-v"] === undefined).map((n) => n.props["data-act"] || n.props["aria-label"] || "a button");   // names only: printing test nodes never ends
 afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); }); });
 
 describe("Network", () => {
   const registry = SEED_REGISTRY;
-  const E = { engineReady: true, msg: null, busy: false, error: false, registry, raw: {}, stockLocs: { value: {} }, uid: "u1", needsSeed: true,
+  const E = { engineReady: true, msg: null, busy: false, error: false, registry, settled: true, raw: {}, stockLocs: { value: {}, settled: true }, uid: "u1", needsSeed: true,
     pos: { flags: { cashRecon: false, cashierPriceEdit: false }, recyclerTill: null, tills: [] }, confirmSwitch: null, naming: null,
     send: vi.fn(), setConfirmSwitch: vi.fn(), setNaming: vi.fn() };
   it("refuses someone who is not the owner", () => { has(render(NetworkSettings, { net: React.createElement("div") }), "This screen is for Junid only."); });

@@ -15,6 +15,8 @@ const PHOTO = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "p23-photo-")), "m
 const attach = async (p, css) => { const h = await p.$(css); if (!h) throw new Error(`no ${css} on the screen`); await h.uploadFile(PHOTO); await p.wait(2500); };
 
 const pub = { as: "super", role: "shopify_publish", size: "iphone" };
+// The first live product has no price, so no RRP is offered on it: the RRP job opens one that has a price.
+const priced = (p) => p.tap('[aria-label="Open Court Classic Black Gum"]');
 const O = {
   open: (p) => p.tap('[role=button][tabindex="0"][aria-label^="Open "]'),
   search: (p, t) => p.type('input[placeholder^="Search the original name"]', t),
@@ -42,8 +44,8 @@ export const jobs = [
     old: async (p) => { await O.search(p, "Hoodie"); await p.say("Excellent"); },
     new: async (p) => { await N.search(p, "Hoodie"); await p.tap("[data-act=grade]"); } },
   { ...pub, name: "a live product: choose the 65% RRP",
-    old: async (p) => { await p.say("Live"); await O.open(p); await p.say("70%"); await p.say("65%"); },
-    new: async (p) => { await p.say("Live", { in: '[aria-label="Which products"]' }); await N.open(p); await p.tap("[data-act=rrp-70]"); await p.tap("[data-act=rrp-65]"); } },
+    old: async (p) => { await p.say("Live"); await priced(p); await p.say("70%"); await p.say("65%"); },
+    new: async (p) => { await p.say("Live", { in: '[aria-label="Which products"]' }); await priced(p); await p.tap("[data-act=rrp-70]"); await p.tap("[data-act=rrp-65]"); } },
   { ...pub, name: "add a photo from the gallery: uploaded, then refused because the made-up address is not the shop's",
     old: async (p) => { await O.open(p); await attach(p, "input[type=file][multiple]"); await p.sees(REFUSED); },
     new: async (p) => { await N.open(p); await attach(p, "input[type=file][multiple]"); await p.sees(REFUSED); } },
