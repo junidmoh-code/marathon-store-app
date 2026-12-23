@@ -24,8 +24,7 @@ export function BfFailedLine({ r, gen, still, onRetry }) {
   const ok = tested("generate");
   return (
     <button type="button" className="nx-t-fn nx-red nx-clip" data-testid={`failed-${r.pid}`} data-act="generate" title={r.failed.reason}
-      disabled={!ok || !!still} onClick={guard("generate", () => onRetry && onRetry(r))}
-      style={{ background: "none", border: "none", padding: 0, textAlign: "left", textDecoration: "underline", maxWidth: "100%" }}>
+      disabled={!ok || !!still} onClick={guard("generate", () => onRetry && onRetry(r))}>
       {failedText(r.failed)}{ok ? "" : ` (${NOT_TESTED})`}
     </button>
   );
@@ -48,11 +47,10 @@ export function BfMaxPerWindow({ S, busy, onSave = null }) {
   return (
     <>
       <Row title={`${S.albumMax} photos per album`} sub={ok ? null : NOT_TESTED} data-testid="scheduling-max" />
-      <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px var(--m-side, 16px) 10px" }}>
-        <span className="nx-search__f" style={{ flex: "0 1 96px", margin: 0 }}>
-          <input data-testid="scheduling-max-input" aria-label="Most photos per album" type="number" min={5} max={30} step={1} inputMode="numeric"
-            placeholder={String(S.albumMax)} value={S.maxDraft} disabled={!ok} onChange={(e) => S.setMaxDraft(e.target.value)} />
-        </span>
+      <div className="nx-field">
+        <span className="nx-t-sub">Most per album</span>
+        <input data-testid="scheduling-max-input" aria-label="Most photos per album" type="number" min={5} max={30} step={1} inputMode="numeric"
+          placeholder={String(S.albumMax)} value={S.maxDraft} disabled={!ok} onChange={(e) => S.setMaxDraft(e.target.value)} />
         <button type="button" className="nx-cap nx-cap--grey" data-testid="scheduling-max-save" data-act="schedule"
           disabled={!ok || busy || !maxDraftOk(S.maxDraft, S.albumMax)} onClick={guard("schedule", () => onSave && onSave(S.maxDraft))}>Save</button>
       </div>
@@ -73,7 +71,7 @@ export function CandBoxTools({ r, C }) {
   const onGenerate = shoe && tested("generate") ? (row, boxKey) => { if (!tested("generate")) return; C.generate(row, null, boxKey); } : null;
   const offer = shoe ? (C.boxOffers && C.boxOffers[r.pid]) || null : null;
   return (
-    <div data-testid={`cand-box-${r.pid}`} style={{ flexBasis: "100%", minWidth: 0 }}>
+    <div data-testid={`cand-box-${r.pid}`}>
       <FindBoxPanel r={r} kind={kind} api={C.api} offer={offer} onGenerate={onGenerate} />
       <Group><UploadBoxPanel pid={r.pid} kind={kind} api={C.api} /></Group>
     </div>

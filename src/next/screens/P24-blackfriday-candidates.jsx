@@ -124,13 +124,13 @@ export function CandRow({ r, lr, C }) {
                 <>
                   {R.chosen && r.ownPhoto && <Act act="use" onClick={() => C.useCurrent(r)}>Use current photo</Act>}
                   <Act act="generate" kind="tint" onClick={() => C.generate(r)}>{R.chosen ? "Regenerate" : "Generate"}</Act>
-                  <CandBoxTools r={r} C={C} />
                   <Act act="replace" onClick={() => C.replace(r)}>Replace photo</Act>
                   {R.chosen && <span className="nx-t-fn nx-l2">{r.posted ? "Already posted; this photo goes with the next post" : "Posting with the photo shown"}</span>}
                 </>
               )}
               {WRITES.some((w) => !tested(w)) && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
             </div>
+            {!making && !failed && <CandBoxTools r={r} C={C} />}
           </>
         )}
       </div>

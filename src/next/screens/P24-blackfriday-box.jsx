@@ -22,11 +22,12 @@ export function BfBoxTools({ r, a, tools, busy, gen, on }) {
   const kind = boxKindOf(r);
   const off = tools ? !!gen || !!r.generating : !!busy;
   const shoe = isShoeRow(r);
-  const onGenerate = tools && shoe && a && (a.generate || a.regenerate)
+  // "Generate with this box" only while generate may write (it is on the never-on list): not drawn as live otherwise.
+  const onGenerate = tools && shoe && a && (a.generate || a.regenerate) && tested("generate")
     ? (row, boxKey) => { if (!tested("generate")) return; on.generate(row, null, boxKey); } : null;
   const offer = tools && shoe ? (on.boxOffers && on.boxOffers[r.pid]) || null : null;
   return (
-    <div data-testid={`box-${r.pid}`} style={{ flexBasis: "100%", order: 1, minWidth: 0 }}>
+    <div data-testid={`box-${r.pid}`}>
       <FindBoxPanel r={r} kind={kind} api={on.boxApi} offer={offer} onGenerate={onGenerate} disabled={off} onOpenChange={on.boxOpen} />
       <Group><UploadBoxPanel pid={r.pid} kind={kind} api={on.boxApi} disabled={off} onOpenChange={on.boxOpen} /></Group>
     </div>

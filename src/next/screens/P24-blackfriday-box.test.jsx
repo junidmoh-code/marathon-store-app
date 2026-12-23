@@ -62,27 +62,23 @@ describe("products.bf: Find box and Upload box on a row", () => {
     expect(act$("findbox")[0].props.disabled).toBeFalsy();
   });
 
-  it("the auto offer is shown only for a shoe on the tools strip, and is off", async () => {
+  it("the auto offer (a Generate) is not drawn while Generate is off", async () => {
     const on = onOf({ boxOffers: { p1: { key: "k1", brand: "Testbrand", thumb: "https://example.test/t.jpg" } } });
     await draw(<BfBoxTools r={shoe()} a={{ generate: true }} tools on={on} />);
-    const offer = act$("autobox")[0];
-    expect(flat(offer.children)).toContain("Generate with the Testbrand box");
-    expect(offer.props.disabled).toBe(true);
-    await press(offer);
+    expect(act$("autobox").length).toBe(0);
     expect(on.generate).not.toHaveBeenCalled();
     await draw(<BfBoxTools r={shoe({ tab: "approved" })} a={{}} tools={false} on={on} />);
     expect(act$("autobox").length).toBe(0);
   });
 
-  it("Find box, once tested: the old call; Generate with this box needs Generate too, so no photo starts", async () => {
+  it("Find box, once tested: the old call; while Generate is off there is no Generate with this box, so no photo starts", async () => {
     PASSED["box.find"] = true; PASSED["box.use"] = true;
     const on = onOf();
     await draw(<BfBoxTools r={shoe()} a={{ generate: true }} tools on={on} />);
     await press(act$("findbox")[0]); await settle();
     expect(on.boxApi.boxFind).toHaveBeenCalledWith({ action: "find", pid: "p1" });
     const use = act$("findbox-use")[0];
-    expect(flat(use.children)).toContain("Generate with This Box");
-    await press(use); await settle();
+    expect(flat(use.children)).not.toContain("Generate with This Box");
     expect(on.generate).not.toHaveBeenCalled();
   });
 

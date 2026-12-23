@@ -182,12 +182,12 @@ export function BfRow({ r, gen: working, picked }) {
             {a.useCurrent && <Act act="use" kind={a.useCurrentPrimary ? "tint" : "grey"} disabled={busy} onClick={() => E.on.use(r, "current")} data-testid={`use-current-${r.pid}`}>Use current photo</Act>}
             {a.useAi && <Act act="use" disabled={busy} onClick={() => E.on.use(r, "generated")} data-testid={`use-ai-${r.pid}`}>Use AI photo</Act>}
             {(a.generate || a.regenerate) && <Act act="generate" kind={a.generate ? "tint" : "grey"} disabled={!!gen || r.generating} onClick={() => E.on.generate(r)} data-testid={`generate-${r.pid}`}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</Act>}
-            <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />
             {a.replace && <Act act="replace" disabled={!!gen} onClick={() => E.on.replace(r)} data-testid={`replace-${r.pid}`}>Replace photo</Act>}
             {a.findOnline && <Act act="findOnline" disabled={!!gen} onClick={() => E.on.findOnline(r)} data-testid={`find-${r.pid}`}>Find online</Act>}
             {WRITES.some((w) => !tested(w)) && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
           </div>
         )}
+        {!sm && <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />}
       </div>
     </div>
   );
