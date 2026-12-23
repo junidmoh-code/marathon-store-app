@@ -1878,3 +1878,31 @@ describe("a tick's small reads overlap", () => {
     expect(s.errors.join()).toMatch(/read failed/);
   });
 });
+
+// The blocked-customer hook (blockList.mjs): absent it changes nothing; present it keeps only its own order out.
+describe("the blocked-customer check in the tick", () => {
+  const orderPaths = (f) => Object.keys(f.read("online_orders") || {});
+  const tick = async (screenOrder) => {
+    const f = fakeDb(world());
+    const sh = shopify({ orders: [shopifyOrder()] });
+    await runOrdersPoll({ ...deps(f, sh).deps, screenOrder });
+    return f;
+  };
+  it("writes nothing at all for a stopped order: no order, no hold, no feed entry", async () => {
+    const f = await tick(() => true);
+    expect(orderPaths(f)).toEqual([]);
+    expect(f.read("online_reservations")).toBeFalsy();
+    expect(f.read("orders")).toBeFalsy();
+    expect(f.read("online_orders_meta/retry")).toBeFalsy();
+  });
+  it("takes a normal order in exactly as with no check at all", async () => {
+    const [a, b] = [await tick(undefined), await tick(() => false)];
+    expect(orderPaths(b)).toEqual(["9001"]);
+    expect(b.read("")).toEqual(a.read(""));
+  });
+  it("parks, and still keeps out, a stopped order whose record cannot be written", async () => {
+    const f = await tick(() => { throw new Error("disk full"); });
+    expect(orderPaths(f)).toEqual([]);
+    expect(f.read("online_orders_meta/retry/9001/error")).toContain("disk full");
+  });
+});
