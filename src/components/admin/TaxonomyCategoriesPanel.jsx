@@ -18,27 +18,27 @@ import { database } from "../../firebase.js";
 import { TAXONOMY_TOPS } from "../../utils/productTaxonomy.js";
 import { sizeRunsOf, runSizes, sizeFamily, sizesForCat } from "../../utils/sizeRuns.js";
 import { deriveNewCategory, checksChoiceForLane, REFILL_LANES } from "../../utils/taxonomyCategoryCreate.js";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 
 const REGISTRY = "settings/productTaxonomy";
 
 const card = {
-  background: "rgba(4,6,10,1)", border: "1px solid rgba(232,115,10,.14)",
-  borderRadius: 16, padding: "18px 18px 16px", marginBottom: 14,
+  ...sg.card, padding: "18px 16px 16px", marginBottom: 14,
 };
 const fieldLabel = {
-  fontSize: 11, fontWeight: 800, letterSpacing: ".07em", textTransform: "uppercase",
-  color: "rgba(240,242,247,.64)", marginBottom: 7,
+  fontSize: 11, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase",
+  color: "#A7AFBD", marginBottom: 8,
 };
 const textField = {
-  background: "#04060A", border: "2px solid rgba(232,115,10,.28)", borderRadius: 10,
-  padding: "10px 12px", color: "#fff", fontSize: 14, fontWeight: 700, outline: "none",
-  width: "100%", boxSizing: "border-box",
+  ...sg.field,
+  padding: "11px 13px", fontSize: 16, fontWeight: 600, outline: "none",
+  width: "100%", boxSizing: "border-box", minHeight: 46,
 };
 const choiceBtn = (on) => ({
-  background: on ? "rgba(232,115,10,.16)" : "rgba(255,255,255,.04)",
-  border: on ? "2px solid rgba(232,115,10,.7)" : "1px solid rgba(255,255,255,.14)",
-  color: on ? "#FFD6AD" : "rgba(240,242,247,.6)",
-  borderRadius: 10, padding: "9px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer",
+  background: on ? "rgba(232,115,10,.18)" : "rgba(140,155,180,.12)",
+  border: on ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(160,175,200,.16)",
+  color: on ? "#FF9A3D" : "#D3D8E2",
+  borderRadius: 999, padding: "9px 16px", minHeight: 44, fontSize: 13, fontWeight: 700, cursor: "pointer",
 });
 
 const LANE_LABEL = { clothing: "Clothing lane", sneaker: "Sneaker lane", none: "No refill" };
@@ -55,7 +55,7 @@ export default function CategoriesPanel({ registry, live }) {
   return (
     <div>
       <CreateCard registry={registry} runs={runs} live={live} />
-      <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.64)", margin: "18px 2px 10px", fontWeight: 700 }}>
+      <div style={{ ...sg.groupLabel, color: T.label2, margin: "22px 2px 10px" }}>
         Existing categories ({cats.length})
       </div>
       {cats.map((c) => <CatRow key={c.key} cat={c} runs={runs} live={live} />)}
@@ -106,15 +106,15 @@ function CreateCard({ registry, runs, live }) {
   };
 
   return (
-    <div style={{ ...card, borderColor: "rgba(74,222,128,.25)" }}>
-      <div style={{ fontSize: 15, fontWeight: 800, color: "#fff", marginBottom: 14 }}>New category</div>
+    <div style={{ ...card, borderColor: "rgba(255,255,255,.14)" }}>
+      <div style={{ ...TYPE.title2, color: T.label, marginBottom: 16 }}>New category</div>
 
       <div style={fieldLabel}>Name</div>
       <input value={label} onChange={(e) => { setLabel(e.target.value); setMsg(null); }} placeholder="e.g. Scarves"
              disabled={!live || busy} style={{ ...textField, maxWidth: 340 }} />
 
       <div style={{ ...fieldLabel, marginTop: 16 }}>Group (picker heading only)</div>
-      <div style={{ display: "flex", gap: 8 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {Object.values(TAXONOMY_TOPS).map((t) => (
           <button key={t.key} onClick={() => setTop(t.key)} style={choiceBtn(top === t.key)}>{t.label}</button>
         ))}
@@ -131,13 +131,13 @@ function CreateCard({ registry, runs, live }) {
         ))}
       </div>
       {!oneSize && runs[sizeRunKey] && (
-        <div style={{ marginTop: 7, fontSize: 11.5, color: "rgba(240,242,247,.63)" }}>
+        <div style={{ marginTop: 8, fontSize: 12, color: T.label3 }}>
           {runSizes(runs[sizeRunKey]).join(" · ")}
         </div>
       )}
 
       <div style={{ ...fieldLabel, marginTop: 16 }}>Refill lane — how the engine treats these products</div>
-      <div style={{ display: "flex", gap: 8 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {REFILL_LANES.map((l) => (
           <button key={l} onClick={() => setLane(l)} style={choiceBtn(lane === l)}>{LANE_LABEL[l]}</button>
         ))}
@@ -150,34 +150,34 @@ function CreateCard({ registry, runs, live }) {
           <button onClick={() => setChecks(false)} style={choiceBtn(!checks)}>No</button>
         </div>
       ) : (
-        <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.646)", lineHeight: 1.5 }}>
-          <b style={{ color: forced.forced ? "#4ADE80" : "rgba(240,242,247,.75)" }}>{forced.forced ? "Yes" : "No"}</b> — {forced.why}
+        <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.5 }}>
+          <b style={{ color: forced.forced ? T.greenText : T.label }}>{forced.forced ? "Yes" : "No"}</b> — {forced.why}
         </div>
       )}
 
       {derived && !derived.ok && (
-        <div style={{ marginTop: 14, fontSize: 12.5, color: "#F87171", fontWeight: 600 }}>{derived.message}</div>
+        <div style={{ marginTop: 14, fontSize: 12.5, color: T.redText, fontWeight: 600 }}>{derived.message}</div>
       )}
       {derived && derived.ok && (
-        <div style={{ marginTop: 16, background: "rgba(74,222,128,.05)", border: "1px solid rgba(74,222,128,.25)", borderRadius: 12, padding: "13px 15px" }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".07em", textTransform: "uppercase", color: "#4ADE80", marginBottom: 8 }}>
+        <div style={{ marginTop: 16, background: T.fill2, border: `1px solid ${T.separator}`, borderRadius: 14, padding: "13px 15px" }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".07em", textTransform: "uppercase", color: T.label2, marginBottom: 8 }}>
             What saving will do
           </div>
           {derived.preview.map((line, i) => (
-            <div key={i} style={{ fontSize: 12.5, color: "rgba(240,242,247,.72)", lineHeight: 1.55, marginTop: i ? 5 : 0 }}>{line}</div>
+            <div key={i} style={{ fontSize: 12.5, color: T.label2, lineHeight: 1.55, marginTop: i ? 5 : 0 }}>{line}</div>
           ))}
         </div>
       )}
 
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 16 }}>
         <button onClick={create} disabled={!live || busy || !derived || !derived.ok}
-          style={{ background: derived && derived.ok && live ? "#4ADE80" : "rgba(255,255,255,.06)",
-                   color: derived && derived.ok && live ? "#04220f" : "rgba(240,242,247,.622)",
-                   border: "none", borderRadius: 10, padding: "12px 22px", fontSize: 13.5, fontWeight: 800,
+          style={{ background: derived && derived.ok && live ? T.accent : T.fill2,
+                   color: derived && derived.ok && live ? T.accentInk : T.label3,
+                   border: "none", borderRadius: R.pill, padding: "12px 24px", minHeight: 46, fontSize: 14, fontWeight: 800,
                    cursor: derived && derived.ok && live ? "pointer" : "default" }}>
           {busy ? "Creating…" : "Create category"}
         </button>
-        {msg && <span style={{ fontSize: 12.5, fontWeight: 700, color: msg.kind === "ok" ? "#4ADE80" : "#F87171" }}>{msg.text}</span>}
+        {msg && <span style={{ fontSize: 12.5, fontWeight: 700, color: msg.kind === "ok" ? T.greenText : T.redText }}>{msg.text}</span>}
       </div>
     </div>
   );
@@ -227,42 +227,42 @@ function CatRow({ cat, runs, live }) {
   };
 
   return (
-    <div style={{ ...card, padding: "13px 16px", marginBottom: 8, opacity: cat.active === false ? 0.55 : 1 }}>
+    <div style={{ ...card, padding: "12px 14px", borderRadius: R.md, marginBottom: 8, opacity: cat.active === false ? 0.55 : 1 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         {editing ? (
           <input value={label} onChange={(e) => setLabel(e.target.value)} disabled={busy}
-                 style={{ ...textField, maxWidth: 240, padding: "7px 10px" }} />
+                 style={{ ...textField, maxWidth: 240, padding: "7px 10px", minHeight: 44 }} />
         ) : (
-          <span style={{ fontSize: 14, fontWeight: 800, color: "#fff" }}>{cat.label || cat.key}</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: T.label }}>{cat.label || cat.key}</span>
         )}
-        <span style={{ fontSize: 11, color: "rgba(240,242,247,.622)", fontWeight: 600 }}>{cat.key}</span>
+        <span style={{ fontSize: 11, color: T.label3, fontWeight: 600 }}>{cat.key}</span>
         {cat.active === false && (
-          <span style={{ fontSize: 10.5, fontWeight: 800, color: "#FBBF24", border: "1px solid rgba(251,191,36,.4)", borderRadius: 8, padding: "1px 7px" }}>retired</span>
+          <span style={{ fontSize: 11, fontWeight: 800, color: T.amberText, border: "1px solid rgba(251,191,36,.45)", borderRadius: R.pill, padding: "1px 7px" }}>retired</span>
         )}
         <span style={{ flex: 1 }} />
         {editing && !oneSize && (
           <select value={runKey} onChange={(e) => setRunKey(e.target.value)} disabled={busy}
-                  style={{ background: "#04060A", color: "#fff", border: "1px solid rgba(232,115,10,.4)", borderRadius: 8, padding: "6px 8px", fontSize: 12.5, fontWeight: 700 }}>
+                  style={{ ...sg.field, background: T.elev3, padding: "8px 10px", minHeight: 44, fontSize: 16, fontWeight: 600 }}>
             {!cat.sizeRunKey && <option value="">custom sizes (no run)</option>}
             {offerableRuns.map((r) => <option key={r.key} value={r.key}>{r.label || r.key}</option>)}
           </select>
         )}
         {!editing && (
-          <span style={{ fontSize: 11.5, color: "rgba(240,242,247,.634)" }}>
+          <span style={{ fontSize: 12, color: T.label3 }}>
             {oneSize ? "one size" : cat.sizeRunKey ? `run: ${cat.sizeRunKey}` : "custom sizes"}
           </span>
         )}
         {live && (editing ? (
           <>
-            <button onClick={save} disabled={busy} style={{ ...choiceBtn(true), padding: "6px 12px" }}>{busy ? "Saving…" : "Save"}</button>
+            <button onClick={save} disabled={busy} style={{ ...choiceBtn(true), padding: "6px 16px" }}>{busy ? "Saving…" : "Save"}</button>
             <button onClick={() => { setEditing(false); setLabel(cat.label || cat.key); setRunKey(cat.sizeRunKey || ""); setErr(null); }}
-                    disabled={busy} style={{ ...choiceBtn(false), padding: "6px 12px" }}>Cancel</button>
+                    disabled={busy} style={{ ...choiceBtn(false), padding: "6px 16px" }}>Cancel</button>
           </>
         ) : (
-          <button onClick={() => setEditing(true)} style={{ ...choiceBtn(false), padding: "6px 12px" }}>Edit</button>
+          <button onClick={() => setEditing(true)} style={{ ...choiceBtn(false), padding: "6px 16px" }}>Edit</button>
         ))}
       </div>
-      {err && <div style={{ marginTop: 8, fontSize: 12, color: "#F87171", fontWeight: 600 }}>{err}</div>}
+      {err && <div style={{ marginTop: 8, fontSize: 12, color: T.redText, fontWeight: 600 }}>{err}</div>}
     </div>
   );
 }

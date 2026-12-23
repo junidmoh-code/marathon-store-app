@@ -41,7 +41,7 @@ function QtyBox({ label, ariaLabel, value, onChange, autoFocus, wide }) {
     <label style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 7, minWidth: 0 }}>
       <span style={{
         fontSize: 11.5, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase",
-        textAlign: "center", color: positive ? "#FFD6AD" : "rgba(240,242,247,.634)", transition: "color .14s",
+        textAlign: "center", color: positive ? "#FFC58F" : "#D3D8E2", transition: "color .14s",
       }}>
         {label}
       </span>
@@ -60,17 +60,15 @@ function QtyBox({ label, ariaLabel, value, onChange, autoFocus, wide }) {
         aria-label={ariaLabel || `Quantity received, size ${label}`}
         style={{
           width: "100%", height: 56, minWidth: wide ? 120 : 0, boxSizing: "border-box",
-          background: "#04060A",
-          border: `2px solid ${focus ? BLUE : positive ? "rgba(232,115,10,.55)" : "rgba(232,115,10,.28)"}`,
+          background: positive ? "rgba(232,115,10,.14)" : "rgba(140,155,180,.12)",
+          border: `1px solid ${focus ? BLUE : positive ? "rgba(232,115,10,.5)" : "rgba(160,175,200,.16)"}`,
           borderRadius: 12,
           padding: "0 10px",
           textAlign: "center",
-          color: positive ? "#fff" : "rgba(255,255,255,.72)",
+          color: positive ? "#FFFFFF" : "#D3D8E2",
           fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums",
           outline: "none",
-          boxShadow: focus
-            ? "0 0 0 4px rgba(232,115,10,.16), 0 0 18px rgba(232,115,10,.22)"
-            : positive ? "inset 0 1px 0 rgba(255,255,255,.05), 0 0 10px rgba(232,115,10,.1)" : "inset 0 1px 0 rgba(255,255,255,.04)",
+          boxShadow: focus ? "0 0 0 3px rgba(232,115,10,.18)" : "none",
           transition: "border-color .14s, box-shadow .14s, color .14s",
           // Spinner removal lives in SPINNER_CSS above — it needs pseudo-elements.
         }}
@@ -95,7 +93,7 @@ export default function SizeQtyBoxes({ sizes, oneSize, values, onChange }) {
             value={values[ONE_SIZE_SENTINEL] ?? ""}
             onChange={(v) => onChange(ONE_SIZE_SENTINEL, v)}
           />
-          <div style={{ marginTop: 9, fontSize: 12, color: "rgba(240,242,247,.63)", lineHeight: 1.45 }}>
+          <div style={{ marginTop: 8, fontSize: 12, color: "#A7AFBD", lineHeight: 1.45 }}>
             One-size product — a single stock line, no size breakdown.
           </div>
         </div>

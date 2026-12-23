@@ -13,6 +13,7 @@
 // feature existed.
 
 import CategorySelect from "./CategorySelect";
+import { T, R, TYPE, SHADOW, sg } from "../../theme/tokens";
 
 const BLUE = "#E8730A";
 
@@ -30,20 +31,20 @@ export default function CategoryFirstStep({
 
   return (
     <div style={{
-      background: "rgba(4,6,10,1)", border: "1px solid rgba(232,115,10,.12)", borderRadius: 18,
-      padding: "22px 20px 24px", marginBottom: "1.5rem", boxShadow: "0 0 12px rgba(232,115,10,.15)",
-      display: "flex", flexDirection: "column", gap: 18,
+      ...sg.card,
+      padding: "19px 15px 15px", marginBottom: "1.5rem",
+      display: "flex", flexDirection: "column", gap: 20,
     }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 19, fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>Add Product</span>
-        <span style={{ fontSize: 11.5, color: "rgba(240,242,247,.63)" }}>Step 1 · What is it?</span>
+        <span style={{ ...TYPE.title1, color: T.label }}>Add Product</span>
+        <span style={{ ...TYPE.caption, color: T.accentText, background: T.accentSoft, borderRadius: R.pill, padding: "3px 10px" }}>Step 1 · What is it?</span>
       </div>
 
       {taxonomySource === "fallback" && (
         <div style={{ display: "flex", gap: 10, alignItems: "flex-start", background: "rgba(251,191,36,.09)",
                       border: "1px solid rgba(251,191,36,.38)", borderRadius: 12, padding: "12px 14px" }}>
           <span style={{ fontSize: 15, lineHeight: 1.2 }}>⚠️</span>
-          <div style={{ fontSize: 12.5, color: "#FBBF24", lineHeight: 1.5 }}>
+          <div style={{ fontSize: 12.5, color: T.amberText, lineHeight: 1.5 }}>
             <b>Using the built-in category list</b> — the live registry could not be read.
             Reload before adding products if you are not sure.
           </div>
@@ -51,12 +52,11 @@ export default function CategoryFirstStep({
       )}
 
       <div>
-        <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".09em", textTransform: "uppercase",
-                      color: "rgba(240,242,247,.62)", marginBottom: 9 }}>
-          Category <span style={{ color: "#F87171" }}>REQUIRED</span>
+        <div style={{ ...sg.groupLabel, color: T.label2, marginBottom: 8 }}>
+          Category <span style={{ color: T.redText }}>REQUIRED</span>
         </div>
         <CategorySelect registry={taxonomy} value={value} onChange={onChange} />
-        <div style={{ marginTop: 9, fontSize: 12, color: "rgba(240,242,247,.628)", lineHeight: 1.5 }}>
+        <div style={{ marginTop: 8, fontSize: 13, color: T.label3, lineHeight: 1.5 }}>
           This sets the sizes and how the product is handled everywhere else.
         </div>
       </div>
@@ -65,7 +65,7 @@ export default function CategoryFirstStep({
           Only shown once the live config has loaded — announcing a step off a
           default we are about to replace would flash it and take it away. */}
       {chosen && configReady && (
-        <div style={{ fontSize: 12.5, lineHeight: 1.55, color: willGate ? "#FF9A3D" : "rgba(240,242,247,.634)" }}>
+        <div style={{ fontSize: 12.5, lineHeight: 1.55, color: willGate ? T.accentText : T.label2 }}>
           {willGate
             ? "Next: the style code from the inside-tongue label."
             : "No style code needed for this category — you'll go straight to the details."}
@@ -73,15 +73,15 @@ export default function CategoryFirstStep({
       )}
 
       <button type="button" disabled={!chosen} onClick={onContinue}
-        style={{ background: chosen ? BLUE : "rgba(232,115,10,.14)", border: "none",
-                 color: chosen ? "#fff" : "rgba(240,242,247,.622)", borderRadius: 13,
+        style={{ background: chosen ? BLUE : T.fill2, border: "none",
+                 color: chosen ? T.accentInk : T.label3, borderRadius: R.pill, boxShadow: chosen ? SHADOW.primary : "none",
                  padding: "16px 28px", fontSize: 15, fontWeight: 800,
                  cursor: chosen ? "pointer" : "not-allowed", minHeight: 54 }}>
         {configReady ? "Continue" : "Loading…"}
       </button>
       <button type="button" onClick={onCancel}
-        style={{ background: "none", border: "none", color: "rgba(240,242,247,.628)",
-                 fontSize: 12, cursor: "pointer", padding: 8 }}>
+        style={{ background: "none", border: "none", color: T.label2,
+                 fontSize: 14, fontWeight: 600, cursor: "pointer", padding: 8, minHeight: 44, marginTop: -12 }}>
         Cancel
       </button>
     </div>

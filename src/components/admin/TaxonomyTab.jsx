@@ -32,18 +32,18 @@ import {
 } from "../../utils/sizeRuns.js";
 import { labelForKey } from "../../utils/productTaxonomy.js";
 import CategoriesPanel from "./TaxonomyCategoriesPanel.jsx";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 
 const REGISTRY = "settings/productTaxonomy";
 
 const card = {
-  background: "rgba(4,6,10,1)", border: "1px solid rgba(232,115,10,.14)",
-  borderRadius: 16, padding: "18px 18px 16px", marginBottom: 14,
+  ...sg.card, padding: "18px 16px 16px", marginBottom: 14,
 };
 const chip = {
   display: "inline-flex", alignItems: "center", justifyContent: "center",
   minWidth: 44, minHeight: 36, padding: "0 10px", borderRadius: 9,
-  background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)",
-  color: "rgba(240,242,247,.82)", fontSize: 13.5, fontWeight: 800,
+  background: "rgba(140,155,180,.12)", border: "1px solid rgba(160,175,200,.16)",
+  color: "#FFFFFF", fontSize: 14, fontWeight: 700, fontVariantNumeric: "tabular-nums",
 };
 
 export default function TaxonomyTab({ registry, source }) {
@@ -55,8 +55,8 @@ export default function TaxonomyTab({ registry, source }) {
   if (!allowed) {
     return (
       <div style={{ ...card, textAlign: "center", padding: "34px 18px" }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: "#F87171" }}>No access</div>
-        <div style={{ marginTop: 8, fontSize: 13, color: "rgba(240,242,247,.646)", lineHeight: 1.5 }}>
+        <div style={{ ...TYPE.headline, color: T.redText }}>No access</div>
+        <div style={{ marginTop: 8, fontSize: 13, color: T.label2, lineHeight: 1.5 }}>
           The Taxonomy screen needs the product-admin permission. Ask an admin to update your account.
         </div>
       </div>
@@ -67,9 +67,9 @@ export default function TaxonomyTab({ registry, source }) {
   return (
     <div>
       {!live && (
-        <div style={{ ...card, borderColor: "rgba(251,191,36,.4)" }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: "#FBBF24" }}>Read-only — live registry not loaded</div>
-          <div style={{ marginTop: 6, fontSize: 12.5, color: "rgba(240,242,247,.646)", lineHeight: 1.5 }}>
+        <div style={{ ...card, borderColor: "rgba(251,191,36,.45)" }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: T.amberText }}>Read-only — live registry not loaded</div>
+          <div style={{ marginTop: 6, fontSize: 13, color: T.label2, lineHeight: 1.5 }}>
             You are looking at the built-in fallback list ({source === "loading" ? "still loading" : "read failed or not seeded"}).
             Adding sizes or categories is disabled until the live registry loads — a change written over the fallback could fork the real data.
           </div>
@@ -81,8 +81,8 @@ export default function TaxonomyTab({ registry, source }) {
           const on = panel === key;
           return (
             <button key={key} onClick={() => setPanel(key)}
-              style={{ flex: "0 0 auto", background: on ? "#E8730A" : "rgba(255,255,255,.05)", color: on ? "#160A00" : "rgba(255,255,255,.6)",
-                       border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.1)"), borderRadius: 10, padding: "9px 16px",
+              style={{ flex: "0 0 auto", background: on ? T.accentSoft : T.fill2, color: on ? T.accentText : T.label2,
+                       border: "1px solid " + (on ? T.accentLine : T.separator), borderRadius: R.pill, padding: "9px 18px", minHeight: 44,
                        fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
               {label}
             </button>
@@ -117,7 +117,7 @@ function SizesPanel({ registry, live }) {
 
   return (
     <div>
-      <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.64)", lineHeight: 1.55, marginBottom: 14 }}>
+      <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.55, marginBottom: 14 }}>
         A size run is the size breakdown a category offers on the Add Product form. Adding a size here makes it
         available to every category on that run, immediately, on every device. Existing sizes can never be renamed,
         reordered or removed — they are live stock keys.
@@ -184,16 +184,16 @@ function RunCard({ runKey, run, runs, usedBy, live }) {
     <div style={card}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <div>
-          <span style={{ fontSize: 15, fontWeight: 800, color: "#fff" }}>{run.label || runKey}</span>
-          <span style={{ marginLeft: 8, fontSize: 11, color: "rgba(240,242,247,.622)", fontWeight: 600 }}>{runKey}</span>
+          <span style={{ ...TYPE.headline, color: T.label }}>{run.label || runKey}</span>
+          <span style={{ marginLeft: 8, fontSize: 11, color: T.label3, fontWeight: 600 }}>{runKey}</span>
         </div>
-        <span style={{ fontSize: 11.5, color: "rgba(240,242,247,.628)" }}>{run.sizes.length} sizes</span>
+        <span style={{ fontSize: 12, color: T.label3, fontVariantNumeric: "tabular-nums" }}>{run.sizes.length} sizes</span>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 12 }}>
         {run.sizes.map((sz) => <span key={sz} style={chip}>{sz}</span>)}
       </div>
       {usedBy.length > 0 && (
-        <div style={{ marginTop: 10, fontSize: 11.5, color: "rgba(240,242,247,.63)", lineHeight: 1.5 }}>
+        <div style={{ marginTop: 10, fontSize: 12, color: T.label3, lineHeight: 1.5 }}>
           Used by: {usedBy.join(" · ")}
         </div>
       )}
@@ -204,26 +204,26 @@ function RunCard({ runKey, run, runs, usedBy, live }) {
           onKeyDown={(e) => { if (e.key === "Enter") add(); }}
           placeholder="Add size (e.g. 5XL)"
           disabled={!live || busy}
-          style={{ flex: "0 1 190px", background: "#04060A", border: "2px solid rgba(232,115,10,.28)", borderRadius: 10,
-                   padding: "10px 12px", color: "#fff", fontSize: 14, fontWeight: 700, outline: "none", minWidth: 0 }} />
+          style={{ ...sg.field, flex: "0 1 190px",
+                   padding: "11px 13px", minHeight: 46, boxSizing: "border-box", fontSize: 16, fontWeight: 600, outline: "none", minWidth: 0 }} />
         <button onClick={add} disabled={!live || busy || !verdict || !verdict.ok}
-          style={{ background: verdict && verdict.ok && live ? "#E8730A" : "rgba(255,255,255,.06)",
-                   color: verdict && verdict.ok && live ? "#fff" : "rgba(240,242,247,.622)",
-                   border: "none", borderRadius: 10, padding: "11px 18px", fontSize: 13, fontWeight: 800,
+          style={{ background: verdict && verdict.ok && live ? T.accentSoft : T.fill2,
+                   color: verdict && verdict.ok && live ? T.accentText : T.label3,
+                   border: "none", borderRadius: R.pill, padding: "11px 20px", minHeight: 46, fontSize: 14, fontWeight: 800,
                    cursor: verdict && verdict.ok && live ? "pointer" : "default" }}>
           {busy ? "Adding…" : "Add size"}
         </button>
       </div>
       {verdict && !verdict.ok && (
-        <div style={{ marginTop: 9, fontSize: 12.5, color: "#F87171", fontWeight: 600, lineHeight: 1.5 }}>{verdict.message}</div>
+        <div style={{ marginTop: 9, fontSize: 12.5, color: T.redText, fontWeight: 600, lineHeight: 1.5 }}>{verdict.message}</div>
       )}
       {verdict && verdict.ok && (
-        <div style={{ marginTop: 9, fontSize: 12, color: "rgba(240,242,247,.64)", lineHeight: 1.5 }}>
-          Will be added as <b style={{ color: "#B7F0CC" }}>{verdict.size}</b>, in sort position — every category on this run gets it.
+        <div style={{ marginTop: 9, fontSize: 12, color: T.label3, lineHeight: 1.5 }}>
+          Will be added as <b style={{ color: T.label }}>{verdict.size}</b>, in sort position — every category on this run gets it.
         </div>
       )}
-      {error && <div style={{ marginTop: 9, fontSize: 12.5, color: "#F87171", fontWeight: 600 }}>{error}</div>}
-      {done && <div style={{ marginTop: 9, fontSize: 12.5, color: "#4ADE80", fontWeight: 700 }}>Added {done} ✓</div>}
+      {error && <div style={{ marginTop: 9, fontSize: 12.5, color: T.redText, fontWeight: 600 }}>{error}</div>}
+      {done && <div style={{ marginTop: 9, fontSize: 12.5, color: T.greenText, fontWeight: 700 }}>Added {done} ✓</div>}
     </div>
   );
 }

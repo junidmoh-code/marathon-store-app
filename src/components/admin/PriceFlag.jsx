@@ -33,7 +33,7 @@ export default function PriceFlag({ pid = null, categoryKey, stockPrice, retailP
   const why = priceLooksWrong({ categoryKey, stockPrice, retailPrice }, ceilings, pid && specials?.[pid]?.wasPrice);
   if (!why) return null;
   return (
-    <div role="alert" style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: "#F87171", overflowWrap: "anywhere" }}>
+    <div role="alert" style={{ marginTop: 6, fontSize: 12, fontWeight: 700, lineHeight: 1.45, color: "#FF8078", overflowWrap: "anywhere" }}>
       {why[0].toUpperCase() + why.slice(1)}. It can’t be approved, posted or put on the website until this is fixed.
     </div>
   );

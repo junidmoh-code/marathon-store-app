@@ -48,9 +48,10 @@ import {
   needsAssignment, isLegacySneaker, isAssigned,
 } from "../../utils/productTaxonomy.js";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 
 const BLUE = "#E8730A";
-const CARD = "rgba(13,16,22,.55)";
+const CARD = "rgba(8,10,15,.78)";
 
 // Safety cap on "select all matching" — the largest legacy bucket is ~390, so
 // this is a runaway guard, not a workflow limit.
@@ -86,9 +87,9 @@ const AssignRow = memo(function AssignRow({ p, on, saving, busy, onToggle, onPho
       display: "flex", alignItems: "center", gap: 12, padding: "11px 13px",
       // Flat translucent fill. Visually near-identical to the old blurred card,
       // minus the per-row compositing layer that froze phones.
-      background: on ? "rgba(232,115,10,.11)" : "rgba(13,16,22,.72)",
-      border: `1px solid ${on ? "rgba(232,115,10,.45)" : "rgba(255,197,143,.14)"}`,
-      borderRadius: 14,
+      background: on ? T.accentSoft : T.card,
+      border: `1px solid ${on ? T.accentLine : T.separator}`,
+      borderRadius: R.md,
     }}>
       <input type="checkbox" checked={on} onChange={() => onToggle(p.id)} aria-label={`Select ${p.name || p.id}`}
         style={{ width: 22, height: 22, accentColor: BLUE, cursor: "pointer", flexShrink: 0 }} />
@@ -96,9 +97,9 @@ const AssignRow = memo(function AssignRow({ p, on, saving, busy, onToggle, onPho
       {p.photoUrl ? (
         <button type="button" onClick={() => onPhoto(p)} title="Open photo"
           aria-label={`Open photo of ${p.name || p.id}`}
-          style={{ position: "relative", width: 52, height: 52, borderRadius: 10, overflow: "hidden",
-                   flexShrink: 0, padding: 0, cursor: "zoom-in", background: "rgba(255,255,255,.04)",
-                   border: "1px solid rgba(255,255,255,.07)" }}>
+          style={{ position: "relative", width: 56, height: 56, borderRadius: R.sm, overflow: "hidden",
+                   flexShrink: 0, padding: 0, cursor: "zoom-in", background: T.elev3,
+                   border: `1px solid ${T.separator}` }}>
           <PrimaryPhoto product={p} alt=""
                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
           <span style={{ position: "absolute", right: 2, bottom: 2, width: 15, height: 15, borderRadius: 4,
@@ -106,28 +107,27 @@ const AssignRow = memo(function AssignRow({ p, on, saving, busy, onToggle, onPho
                          textAlign: "center" }}>⤢</span>
         </button>
       ) : (
-        <div style={{ width: 52, height: 52, borderRadius: 10, flexShrink: 0,
-                      background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.07)",
+        <div style={{ width: 56, height: 56, borderRadius: R.sm, flexShrink: 0,
+                      background: T.elev3, border: `1px solid ${T.separator}`,
                       display: "flex", alignItems: "center", justifyContent: "center" }}>
           <span style={{ fontSize: 17, opacity: .3 }}>▦</span>
         </div>
       )}
 
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: T.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {p.name || p.id}
         </div>
-        <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.63)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {p.brand ? <b style={{ color: "rgba(240,242,247,.6)" }}>{p.brand}</b> : "no brand"}
+        <div style={{ fontSize: 12, color: T.label3, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {p.brand ? <b style={{ color: T.label2 }}>{p.brand}</b> : "no brand"}
           {" · now: "}
           {p.category || "—"}{p.subcategory ? ` / ${p.subcategory}` : ""}
           {" · "}{p.productType || "no type"}
         </div>
         <button type="button" disabled={busy || saving} onClick={() => onPick(p)}
           aria-label={`Assign a category to ${p.name || p.id}`}
-          style={{ marginTop: 8, background: "rgba(232,115,10,.12)", border: "1px solid rgba(232,115,10,.42)",
-                   color: "#FFD6AD", borderRadius: 10, padding: "10px 14px", fontSize: 13.5, fontWeight: 700,
-                   cursor: busy || saving ? "wait" : "pointer", opacity: saving ? .5 : 1, minHeight: 42 }}>
+          style={{ marginTop: 8, ...sg.tinted, borderRadius: R.pill, padding: "10px 16px", fontSize: 13,
+                   cursor: busy || saving ? "wait" : "pointer", opacity: saving ? .5 : 1, minHeight: 44 }}>
           {saving ? "Saving…" : "Pick category ▾"}
         </button>
       </div>
@@ -378,8 +378,8 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
   // ── styles ────────────────────────────────────────────────────────────────
   const field = {
-    background: "#04060A", border: "2px solid rgba(232,115,10,.28)", borderRadius: 11,
-    padding: "11px 13px", color: "#fff", fontSize: 14, fontWeight: 600, outline: "none",
+    ...sg.field,
+    padding: "12px 14px", fontSize: 14, fontWeight: 600, outline: "none",
     width: "100%", boxSizing: "border-box", minHeight: 46,
   };
   const pickerStyle = { ...field, appearance: "auto", WebkitAppearance: "menulist", cursor: "pointer", fontSize: 16 };
@@ -400,28 +400,28 @@ export default function AssignCategoriesTab({ products = [], registry }) {
   ));
 
   return (
-    <div style={{ padding: "0 14px 40px" }}>
+    <div style={{ padding: "0 16px 40px" }}>
       {/* ── HEADER + PROGRESS ─────────────────────────────────────────────── */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "6px 0 10px" }}>
-        <span style={{ fontSize: 19, fontWeight: 800, color: "#fff", letterSpacing: "-0.01em" }}>Assign Categories</span>
-        <span style={{ background: "rgba(232,115,10,.15)", border: "1px solid rgba(232,115,10,.35)", color: "#FFD6AD",
-                       fontSize: 12.5, fontWeight: 800, padding: "3px 11px", borderRadius: 12, fontVariantNumeric: "tabular-nums" }}>
+        <span style={{ ...TYPE.title1, color: T.label }}>Assign Categories</span>
+        <span style={{ ...sg.tinted,
+                       fontSize: 12, padding: "3px 11px", borderRadius: R.pill, fontVariantNumeric: "tabular-nums" }}>
           {remaining.toLocaleString()} remaining
         </span>
       </div>
 
       {baseline > 0 && (
         <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 12, color: "rgba(240,242,247,.646)", marginBottom: 5 }}>
-            Assigned <b style={{ color: "#4ACA7A" }}>{done.toLocaleString()}</b> of {baseline.toLocaleString()} · {pct}%
+          <div style={{ fontSize: 12, color: T.label2, marginBottom: 6 }}>
+            Assigned <b style={{ color: T.greenText }}>{done.toLocaleString()}</b> of {baseline.toLocaleString()} · {pct}%
           </div>
-          <div style={{ height: 6, borderRadius: 4, background: "rgba(255,255,255,.08)", overflow: "hidden" }}>
-            <div style={{ width: `${pct}%`, height: "100%", background: "#4ACA7A", transition: "width .3s" }} />
+          <div style={{ height: 6, borderRadius: R.pill, background: T.fill, overflow: "hidden" }}>
+            <div style={{ width: `${pct}%`, height: "100%", background: T.green, transition: "width .3s" }} />
           </div>
         </div>
       )}
 
-      <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.634)", marginBottom: 12, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 13, color: T.label2, marginBottom: 14, lineHeight: 1.5 }}>
         Records what each product actually is. This writes the new category field <b>only</b> — the existing
         category, product type, refill behaviour and display checks are untouched.
       </div>
@@ -429,19 +429,18 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {/* ── AUTO-ASSIGN SNEAKERS ──────────────────────────────────────────── */}
       {unstampedSneakers.length > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", background: CARD,
-                      backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
-                      border: "1px solid rgba(232,115,10,.2)", borderRadius: 14, padding: "13px 15px", marginBottom: 14 }}>
+                      border: `1px solid ${T.cardRim}`, borderRadius: R.md, padding: "13px 15px", marginBottom: 14 }}>
           <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: "#F0F2F7" }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: T.label }}>
               {unstampedSneakers.length.toLocaleString()} legacy sneakers ready to stamp
             </div>
-            <div style={{ fontSize: 12, color: "rgba(240,242,247,.634)", marginTop: 2 }}>
+            <div style={{ fontSize: 12, color: T.label3, marginTop: 2 }}>
               Already treated as Sneakers and hidden from this queue. Stamping makes it real data.
             </div>
           </div>
           <button type="button" disabled={busy} onClick={() => setConfirm({ kind: "sneakers", items: unstampedSneakers, key: "sneakers" })}
-            style={{ background: "rgba(232,115,10,.14)", border: `1px solid ${BLUE}`, color: "#FFD6AD", borderRadius: 11,
-                     padding: "11px 17px", fontSize: 13, fontWeight: 700, cursor: busy ? "wait" : "pointer", whiteSpace: "nowrap" }}>
+            style={{ ...sg.tinted, borderRadius: R.pill, minHeight: 44,
+                     padding: "11px 17px", fontSize: 13, cursor: busy ? "wait" : "pointer", whiteSpace: "nowrap" }}>
             Auto-assign to Sneakers
           </button>
         </div>
@@ -467,18 +466,17 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
       {/* ── BATCH BAR ─────────────────────────────────────────────────────── */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: CARD,
-                    backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
-                    border: "1px solid rgba(255,197,143,.16)", borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>
+                    border: `1px solid ${T.cardRim}`, borderRadius: R.md, padding: "12px 14px", marginBottom: 14 }}>
         <button type="button" onClick={selectAllMatching} disabled={!list.length || busy}
-          style={{ background: "transparent", border: "1px solid rgba(232,115,10,.35)", color: "#FFD6AD", borderRadius: 10,
-                   padding: "9px 14px", fontSize: 12.5, fontWeight: 700, cursor: list.length ? "pointer" : "not-allowed", opacity: list.length ? 1 : .45 }}>
+          style={{ ...sg.quiet, borderRadius: R.pill, minHeight: 44,
+                   padding: "9px 16px", fontSize: 13, cursor: list.length ? "pointer" : "not-allowed", opacity: list.length ? 1 : .45 }}>
           Select all {list.length.toLocaleString()} shown
         </button>
         {sel.size > 0 && (
           <>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>{sel.size.toLocaleString()} selected</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: T.accentPale, fontVariantNumeric: "tabular-nums" }}>{sel.size.toLocaleString()} selected</span>
             <button type="button" onClick={() => setSel(new Set())} disabled={busy}
-              style={{ background: "transparent", border: "none", color: "rgba(240,242,247,.64)", fontSize: 12.5, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}>
+              style={{ background: "transparent", border: "none", color: T.label2, fontSize: 13, fontWeight: 600, cursor: "pointer", textDecoration: "underline", minHeight: 44 }}>
               Clear
             </button>
             <select value={bulkKey} onChange={(e) => setBulkKey(e.target.value)} style={{ ...pickerStyle, flex: "1 1 190px", width: "auto" }} aria-label="Assign selected to">
@@ -487,14 +485,14 @@ export default function AssignCategoriesTab({ products = [], registry }) {
             </select>
             <button type="button" disabled={!bulkKey || busy}
               onClick={() => setConfirm({ kind: "bulk", items: selectedList, key: bulkKey })}
-              style={{ background: bulkKey ? BLUE : "rgba(255,255,255,.06)", border: "none", color: bulkKey ? "#160A00" : "rgba(255,255,255,.622)",
-                       borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 800, cursor: bulkKey && !busy ? "pointer" : "not-allowed" }}>
+              style={{ background: bulkKey ? BLUE : T.fill2, border: "none", color: bulkKey ? T.accentInk : T.label3,
+                       borderRadius: R.pill, minHeight: 44, padding: "10px 22px", fontSize: 13, fontWeight: 800, cursor: bulkKey && !busy ? "pointer" : "not-allowed" }}>
               Assign
             </button>
           </>
         )}
         {sel.size === 0 && (
-          <span style={{ fontSize: 12.5, color: "rgba(240,242,247,.628)" }}>
+          <span style={{ fontSize: 13, color: T.label3 }}>
             Filter to a group, select all, assign in one step.
           </span>
         )}
@@ -503,12 +501,12 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {/* ── STATUS + UNDO ─────────────────────────────────────────────────── */}
       {(msg || undo) && (
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12,
-                      background: "rgba(74,202,122,.08)", border: "1px solid rgba(74,202,122,.25)", borderRadius: 12, padding: "10px 14px" }}>
-          <span style={{ fontSize: 12.5, color: "#B7F0CC", flex: "1 1 200px" }}>{msg}</span>
+                      background: T.greenSoft, border: "1px solid rgba(48,209,88,.45)", borderRadius: 14, padding: "10px 14px" }}>
+          <span style={{ fontSize: 13, color: T.greenText, flex: "1 1 200px" }}>{msg}</span>
           {undo && (
             <button type="button" onClick={doUndo} disabled={busy}
-              style={{ background: "transparent", border: "1px solid rgba(74,202,122,.45)", color: "#7FE0A4", borderRadius: 9,
-                       padding: "7px 14px", fontSize: 12.5, fontWeight: 700, cursor: busy ? "wait" : "pointer" }}>
+              style={{ ...sg.quiet, borderRadius: R.pill, minHeight: 44,
+                       padding: "7px 16px", fontSize: 13, cursor: busy ? "wait" : "pointer" }}>
               Undo {undo.items.length.toLocaleString()}
             </button>
           )}
@@ -517,13 +515,13 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
       {/* ── THE LIST ──────────────────────────────────────────────────────── */}
       {remaining === 0 ? (
-        <div style={{ textAlign: "center", padding: "48px 16px", color: "rgba(240,242,247,.634)" }}>
-          <div style={{ fontSize: 34, marginBottom: 10 }}>✓</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#F0F2F7" }}>Every product has a category.</div>
+        <div style={{ textAlign: "center", padding: "48px 16px", color: T.label2 }}>
+          <div style={{ fontSize: 34, marginBottom: 10, color: T.greenText }}>✓</div>
+          <div style={{ fontSize: 17, fontWeight: 700, color: T.label }}>Every product has a category.</div>
           <div style={{ fontSize: 12.5, marginTop: 6 }}>New products get one at creation — this queue stays empty.</div>
         </div>
       ) : list.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "34px 16px", color: "rgba(240,242,247,.628)", fontSize: 13.5 }}>
+        <div style={{ textAlign: "center", padding: "34px 16px", color: T.label2, fontSize: 13.5 }}>
           No products match these filters. {remaining.toLocaleString()} still to assign overall.
         </div>
       ) : (
@@ -535,13 +533,13 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
           {list.length > visible.length && (
             <button type="button" onClick={() => setShown((n) => n + PAGE_SIZE * 2)}
-              style={{ background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.35)", color: "#FFD6AD",
-                       borderRadius: 12, padding: "13px 16px", fontSize: 13.5, fontWeight: 700, cursor: "pointer", marginTop: 3 }}>
+              style={{ ...sg.quiet,
+                       borderRadius: R.pill, minHeight: 46, padding: "13px 16px", fontSize: 13.5, fontWeight: 700, cursor: "pointer", marginTop: 3 }}>
               Show more — {(list.length - visible.length).toLocaleString()} more match
             </button>
           )}
           {list.length > 0 && (
-            <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.622)", padding: "4px 2px", textAlign: "center" }}>
+            <div style={{ fontSize: 12, color: T.label3, padding: "4px 2px", textAlign: "center" }}>
               Showing {visible.length.toLocaleString()} of {list.length.toLocaleString()}
               {list.length >= SELECT_CAP && ` · “Select all” stops at ${SELECT_CAP.toLocaleString()}`}
             </div>
@@ -553,32 +551,31 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {/* The 31 categories exist ONCE in the DOM, for whichever row was tapped —
           not once per row. This is what removed ~80,000 <option> nodes. */}
       {pickFor && (
-        <div onClick={() => setPickFor(null)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", zIndex: 65,
+        <div onClick={() => setPickFor(null)} className="sg-scrim"
+          style={{ position: "fixed", inset: 0, background: T.scrim, zIndex: 65,
                    display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-          <div onClick={(e) => e.stopPropagation()}
-            style={{ background: "#0A0C10", border: "1px solid rgba(232,115,10,.28)",
-                     borderRadius: "18px 18px 0 0", padding: "16px 16px 22px", width: "100%", maxWidth: 520,
+          <div onClick={(e) => e.stopPropagation()} className="sg-sheet"
+            style={{ background: T.elev1, border: `1px solid ${T.cardRim}`,
+                     borderRadius: "22px 22px 0 0", padding: "16px 16px 22px", width: "100%", maxWidth: 520,
                      maxHeight: "82vh", overflowY: "auto", boxShadow: "0 -18px 50px rgba(0,0,0,.6)" }}>
-            <div style={{ fontSize: 12, color: "rgba(240,242,247,.634)", marginBottom: 2 }}>Assign category to</div>
-            <div style={{ fontSize: 15.5, fontWeight: 800, color: "#fff", marginBottom: 14,
+            <div style={{ ...sg.groupLabel, marginBottom: 4 }}>Assign category to</div>
+            <div style={{ ...TYPE.headline, color: T.label, marginBottom: 16,
                           overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {pickFor.name || pickFor.id}
             </div>
 
             {groups.map((g) => (
               <div key={g.top} style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".08em", color: "rgba(240,242,247,.622)",
-                              textTransform: "uppercase", marginBottom: 7 }}>{g.label}</div>
+                <div style={{ ...sg.groupLabel, fontSize: 11, marginBottom: 8 }}>{g.label}</div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   {g.options.map((c) => {
                     const ok = isAssignable(registry, c.key);
                     return (
                       <button key={c.key} type="button" disabled={!ok || busy}
                         onClick={() => { const t = pickFor; setPickFor(null); assignOne(t, c.key); }}
-                        style={{ background: ok ? "rgba(232,115,10,.1)" : "rgba(255,255,255,.03)",
-                                 border: `1px solid ${ok ? "rgba(232,115,10,.35)" : "rgba(255,255,255,.10)"}`,
-                                 color: ok ? "#F0F2F7" : "rgba(240,242,247,.616)", borderRadius: 10,
+                        style={{ background: ok ? T.fill : T.fill2,
+                                 border: `1px solid ${T.separator}`,
+                                 color: ok ? T.label : T.label3, borderRadius: R.pill,
                                  padding: "11px 14px", fontSize: 13.5, fontWeight: 700, minHeight: 44,
                                  cursor: ok && !busy ? "pointer" : "not-allowed" }}>
                         {ok ? c.label : `${c.label} — misconfigured`}
@@ -590,9 +587,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
             ))}
 
             <button type="button" onClick={() => setPickFor(null)}
-              style={{ width: "100%", background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.16)",
-                       color: "rgba(240,242,247,.75)", borderRadius: 11, padding: "13px", fontSize: 13.5,
-                       fontWeight: 700, cursor: "pointer", marginTop: 4 }}>
+              style={{ ...sg.quiet, width: "100%", borderRadius: R.pill, padding: "13px", fontSize: 14, cursor: "pointer", marginTop: 4 }}>
               Cancel
             </button>
           </div>
@@ -602,7 +597,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {/* ── PHOTO VIEWER ──────────────────────────────────────────────────── */}
       {photoView && (
         <div
-          onClick={() => setPhotoView(null)}
+          onClick={() => setPhotoView(null)} className="sg-scrim"
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", backdropFilter: "blur(6px)",
                    display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 70 }}>
           <div onClick={(e) => e.stopPropagation()}
@@ -611,15 +606,15 @@ export default function AssignCategoriesTab({ products = [], registry }) {
             {/* Contain, not cover — a cropped product photo is the opposite of
                 useful when the crop is what you are trying to judge. */}
             <img src={photoView.photoUrl} alt={photoView.name || "product photo"}
-                 style={{ width: "100%", maxHeight: "62vh", objectFit: "contain", borderRadius: 14,
-                          background: "rgba(255,255,255,.03)" }} />
+                 style={{ width: "100%", maxHeight: "62vh", objectFit: "contain", borderRadius: R.md,
+                          background: T.elev3 }} />
 
             <div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: "#fff", lineHeight: 1.3 }}>
+              <div style={{ ...TYPE.headline, color: T.label, lineHeight: 1.3 }}>
                 {photoView.name || photoView.id}
               </div>
-              <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.634)", marginTop: 4 }}>
-                {photoView.brand ? <b style={{ color: "rgba(240,242,247,.65)" }}>{photoView.brand}</b> : "no brand"}
+              <div style={{ fontSize: 13, color: T.label3, marginTop: 4 }}>
+                {photoView.brand ? <b style={{ color: T.label2 }}>{photoView.brand}</b> : "no brand"}
                 {" · now: "}{photoView.category || "—"}{photoView.subcategory ? ` / ${photoView.subcategory}` : ""}
                 {" · "}{photoView.productType || "no type"}
                 {photoView.sizes?.length ? ` · ${photoView.sizes.join(", ")}` : ""}
@@ -644,9 +639,8 @@ export default function AssignCategoriesTab({ products = [], registry }) {
             </select>
 
             <button type="button" onClick={() => setPhotoView(null)}
-              style={{ background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.16)",
-                       color: "rgba(240,242,247,.75)", borderRadius: 11, padding: "12px 18px",
-                       fontSize: 13.5, fontWeight: 700, cursor: "pointer" }}>
+              style={{ ...sg.quiet, borderRadius: R.pill, padding: "12px 18px", minHeight: 46,
+                       fontSize: 14, cursor: "pointer" }}>
               Close
             </button>
           </div>
@@ -655,31 +649,30 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
       {/* ── CONFIRM ───────────────────────────────────────────────────────── */}
       {confirm && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", backdropFilter: "blur(4px)",
+        <div className="sg-scrim" style={{ position: "fixed", inset: 0, background: T.scrim,
                       display: "flex", alignItems: "center", justifyContent: "center", padding: 18, zIndex: 60 }}
              onClick={() => !busy && setConfirm(null)}>
-          <div onClick={(e) => e.stopPropagation()} style={{
-            background: "rgba(10,12,16,.96)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 18,
-            padding: "22px 22px 18px", maxWidth: 420, width: "100%", boxShadow: "0 24px 60px rgba(0,0,0,.6)" }}>
-            <div style={{ fontSize: 17, fontWeight: 800, color: "#fff", marginBottom: 8 }}>
+          <div onClick={(e) => e.stopPropagation()} className="sg-dialog" style={{
+            ...sg.sheet, borderRadius: R.lg,
+            padding: "22px 22px 18px", maxWidth: 420, width: "100%" }}>
+            <div style={{ ...TYPE.title2, color: T.label, marginBottom: 8 }}>
               {confirm.kind === "sneakers" ? "Stamp legacy sneakers?" : "Assign category?"}
             </div>
-            <div style={{ fontSize: 13.5, color: "rgba(240,242,247,.65)", lineHeight: 1.55, marginBottom: 16 }}>
+            <div style={{ fontSize: 13.5, color: T.label2, lineHeight: 1.55, marginBottom: 16 }}>
               {confirm.items.length.toLocaleString()} product{confirm.items.length === 1 ? "" : "s"} →{" "}
-              <b style={{ color: "#FFD6AD" }}>{labelForKey(registry, confirm.key)}</b>.
+              <b style={{ color: T.accentText }}>{labelForKey(registry, confirm.key)}</b>.
               <br /><br />
               Writes the new category field only. Current category, product type, refill and display checks stay exactly as they are. Reversible with Undo.
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button type="button" onClick={() => setConfirm(null)} disabled={busy}
-                style={{ background: "transparent", border: "1px solid rgba(255,255,255,.18)", color: "rgba(240,242,247,.7)",
-                         borderRadius: 10, padding: "10px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                style={{ ...sg.quiet, borderRadius: R.pill, padding: "10px 18px", minHeight: 44, fontSize: 14, cursor: "pointer" }}>
                 Cancel
               </button>
               <button type="button" disabled={busy}
                 onClick={() => applyAssign(confirm.items, confirm.key)}
-                style={{ background: BLUE, border: "none", color: "#160A00", borderRadius: 10, padding: "10px 20px",
-                         fontSize: 13, fontWeight: 800, cursor: busy ? "wait" : "pointer" }}>
+                style={{ background: BLUE, border: "none", color: T.accentInk, borderRadius: R.pill, padding: "10px 22px", minHeight: 44,
+                         fontSize: 14, fontWeight: 800, cursor: busy ? "wait" : "pointer" }}>
                 {busy ? "Assigning…" : `Assign ${confirm.items.length.toLocaleString()}`}
               </button>
             </div>
@@ -688,7 +681,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       )}
 
       {cats.length === 0 && (
-        <div style={{ marginTop: 14, fontSize: 12.5, color: "#FBBF24" }}>
+        <div style={{ marginTop: 14, fontSize: 13, color: T.amberText }}>
           No categories in the registry — run <code>scripts/seed-product-taxonomy.mjs</code>.
         </div>
       )}
