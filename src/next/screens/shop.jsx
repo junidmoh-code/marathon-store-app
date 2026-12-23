@@ -11,6 +11,8 @@ import { ProductActionSheet, useCanRetireProducts } from "../../components/stock
 import { labelFor } from "../../components/stock/locations";
 import { AssistantEmptyNote } from "../../components/assistant/AssistantEmptyNote";
 import { emptySplit, isSplitActive } from "../../components/assistant/splitSearchCore";
+import { hasSlipScope } from "../../components/cardrecon/slipScope";
+import { usePrefetchSlipTerminals } from "../../components/cardrecon/slipTerminals";
 import { nameSuggestionsAllowed } from "../../components/assistant/nameSuggestionRule";
 import { sneakerBlockNoteText } from "../../components/assistant/assistantOrderModel";
 import { withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
@@ -42,6 +44,8 @@ export function ShopBrowse() {
 
 function Browse({ S }) {
   const app = useRoot(), nav = useNav(), scr = useScreen();
+  // Card Slip: today's home starts its small read before the tap; so does this one, for the same people.
+  usePrefetchSlipTerminals(!!app?.access.canOpen("shop.cardslip") && hasSlipScope(app.permRecord), app?.user?.uid);
   const [shops, setShops] = useState(false);
   const shopName = labelFor(S.effectiveShop, S.shopRegistry);
   const answered = useOrderAnswered(S), list = useHeldOrder(S, answered, scr.active);
