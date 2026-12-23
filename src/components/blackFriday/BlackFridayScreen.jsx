@@ -36,7 +36,7 @@ import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue 
 /*@engine*/
 import {
   NO_CALLOUT, isApprovedRow, STRIP_H, rowsOf, useBlackFridayEngine, useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine,
-  useBfPostNowEngine, useBfSchedulingEngine,
+  useBfPostNowEngine, useBfSchedulingEngine, makeApproveBig,
 } from "./BlackFridayScreen.engine.jsx";
 export {
   STEP_ARM_MS, LIVE_CHECK_MS, IDLE_MS, ERROR_RETRY_MS, isApprovedTab, isApprovedRow, rowActions, shownId, photoToBase64, viewerApproveKind, viewPhotos,
@@ -514,7 +514,7 @@ export default function BlackFridayScreen({ api, onExit }) {/*@lifted useBlackFr
             {tab === "posted" && mainRows.length === 0 && tabDone && !d.cached && !error && <div data-testid="posted-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>Nothing posted yet.</div>}
             <Block testid="block-posted" title="Posted, newest first" rows={postRows} total={tot("posted")} {...shared} />
             <Block testid="block-big" title="30+ on hand" rows={big} total={tot("big")} {...shared}>
-              {tab === "review" && bigToReview > 0 && <button data-testid="approve-big" disabled={busy} onClick={async () => { if (!(await ensureAll("review"))) { setNote("Not every 30+ product could be loaded — nothing approved. Tap again."); return; } const dd = mainRef.current || d; run(() => api.approveBig(Object.fromEntries(dd.review.filter((x) => x.big).map((x) => [x.pid, sigOfRow(x)]))), { reload: true, undo: (x) => { if (!x || !x.pids || !x.pids.length) return null; settle(x.pids.map((pid) => ({ pid, row: findRow(pid) || { pid, name: pid, tab: "review", big: true }, label: "Approved ✓", undo: undoOne(x.undo, pid) }))); return { text: `Approved ${x.pids.length} with 30+`, reverse: undoWith(x.undo || {}) }; } }); }} style={{ ...bGreen, padding: "6px 10px", fontSize: 12 }}>Approve all 30+ ({bigToReview})</button>}
+              {tab === "review" && bigToReview > 0 && <button data-testid="approve-big" disabled={busy} onClick={/*@lifted makeApproveBig (BlackFridayScreen.engine.jsx)*/makeApproveBig({ ensureAll, setNote, mainRef, d, run, api, sigOfRow, settle, findRow, undoOne, undoWith })/*@back*/} style={{ ...bGreen, padding: "6px 10px", fontSize: 12 }}>Approve all 30+ ({bigToReview})</button>}
             </Block>
             <Block testid="block-mid" title="13–29 on hand" rows={mid} total={tot("mid")} {...shared} />
             {!tabDone && <div ref={moreRef} data-testid="more" style={{ color: GRAY, fontSize: 12, textAlign: "center", padding: "14px 0", overflowAnchor: "none" }}>Loading more… ({rowsOf(d, tab).length} of {cn ? cn[tab] : "…"})</div>}

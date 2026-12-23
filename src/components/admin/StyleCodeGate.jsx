@@ -51,7 +51,7 @@ import CandidateCards from "../shared/CandidateCards";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 /*@engine*/
 import {
-  useStyleCodeGateEngine,
+  useStyleCodeGateEngine, makeConfirmBypass, makeNewColourway,
 } from "./StyleCodeGate.engine.jsx";
 /*@engine end*/
 /*@lifted core1: resolveStyleCodeFn, labelAliasFn (StyleCodeGate.engine.jsx)*/
@@ -220,13 +220,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
             <StyleCodeBypass
               products={products}
               onCancel={() => setBypassOpen(false)}
-              onConfirm={({ name, reason }) => onProceed({
-                styleCode: "", styleCodeNormalised: "", styleCodeSource: "manual",
-                styleCodeFetchedAt: serverNowMs(), labelPhoto: null,
-                // The exemption, recorded so the bypass rate is countable.
-                exempt: { reason, by: auth.currentUser?.uid ?? null, at: serverNowMs() },
-                suggestedName: name, suggestedBrand: null, suggestedImageUrl: null, model: null,
-              })}
+              onConfirm={/*@lifted makeConfirmBypass (StyleCodeGate.engine.jsx)*/makeConfirmBypass({ onProceed })/*@back*/}
             />
           )}
 
@@ -398,15 +392,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
                 create-once claim race and alerting about a merge. */}
             {result.claim && result.claim.productId && (
               <button type="button"
-                onClick={() => onProceed({
-                  ...provenance("manual"),
-                  sibling: { primaryId: result.claim.productId },
-                  suggestedName: [
-                    (labelExtras && photoMatchesCode && labelExtras.modelName) || "",
-                    (labelExtras && photoMatchesCode && labelExtras.colorway) || "",
-                  ].filter(Boolean).join(" ").trim(),
-                  suggestedBrand: null, suggestedImageUrl: null, model: null,
-                })}
+                onClick={/*@lifted makeNewColourway (StyleCodeGate.engine.jsx)*/makeNewColourway({ onProceed, provenance, result, labelExtras, photoMatchesCode })/*@back*/}
                 style={{ ...meta, fontSize: 12, background: "none", border: "none",
                          color: "rgba(233,238,255,.42)", cursor: "pointer", padding: "10px 4px",
                          textDecoration: "underline", textUnderlineOffset: 3, alignSelf: "center" }}>
