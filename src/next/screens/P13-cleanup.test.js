@@ -1,0 +1,41 @@
+// P13-cleanup: the few pieces of old drawing glue the new screens repeat (marked "as today" in their files) are
+// still, letter for letter, in today's files. If one of these fails, the old screen changed: look at it again and
+// change the new screen to match, never the other way round.
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { wholeSource } from "../../engine/appSource.js";
+import pkg from "../packages/P13-cleanup.js";
+import { SCREENS } from "../registry";
+
+const COPIES = [
+  ["components/stock/DuplicatesReview.jsx", "if (merge && productById.get(merge.loser) && productById.get(merge.keeper)) {"],
+  ["components/stock/DuplicatesReview.jsx", "const nameOf = (pid) => productById.get(pid)?.name || group.products?.[pid]?.name || pid;"],
+  ["components/stock/DuplicatesReview.jsx", "const code = formatStyleCodeForDisplay(meta.code || p?.styleCodeNormalised || p?.styleCode || \"\");"],
+  ["components/stock/DuplicatesReview.jsx", "onClick={() => setLimit((n) => n + PAGE_SIZE)}"],
+  ["components/stock/DuplicatesTab.jsx", "const when = (ms) => (ms ? new Date(ms).toLocaleDateString(\"en-ZA\", { day: \"numeric\", month: \"short\", year: \"2-digit\" }) : \"never\");"],
+  ["components/stock/DuplicatesTab.jsx", "onEnsureStock={async () => { const s = await loadAllStock(locs); setAllStock(s); return s; }}"],
+  ["components/stock/DuplicatesTab.jsx", "onMerged={() => { setMerge(null); load(); }} />"],
+  ["components/stock/DuplicatesTab.jsx", "const chosen = picked[g.key] || g.survivorId;"],
+  ["components/stock/DuplicatesTab.jsx", "onClick={() => setLimit((n) => n + 25)}"],
+  ["components/stock/MergeProducts.jsx", "const pool = (products || []).filter(offerable);\n                  const shownIds = new Set(suggest.rows.map((r) => r.product.id));\n                  const rest = pool.filter((p) => !shownIds.has(p.id))\n                    .map((p) => ({ product: p, code: p.styleCodeNormalised || null, field: null, reasons: [\"everything else in the catalogue\"] }));"],
+  ["components/stock/MergeProducts.jsx", "onClick={() => setAllLimit((n) => n + 40)}"],
+  ["components/stock/MergeProducts.jsx", "onPick={(p) => { setSurvivor(p); setError(\"\"); }}"],
+  ["components/stock/MergeProducts.jsx", "const after = before + row.transferQty;"],
+  ["components/stock/MergeProducts.jsx", "disabled={busy || !allStock || plan === null || plan === PLAN_ERROR} onClick={commit}"],
+];
+
+describe("P13-cleanup", () => {
+  it.each(COPIES)("%s still has the piece the new screen repeats", (file, text) => {
+    expect(wholeSource(file)).toContain(text);
+  });
+  it("names only screens that are in the registry, with today's cards", () => {
+    for (const k of Object.keys(pkg.screens)) expect(SCREENS[k] || pkg.more[k], k).toBeTruthy();
+    expect(SCREENS["stock.duplicates"].card).toBe("stock_admin");
+    expect(pkg.more["stock.duplicates.review"].card).toBe("hub_count");
+    expect(pkg.more["stock.duplicates.merge"].card).toBe("hub_count");
+  });
+  it("no button that writes is switched on before its same-writes test", () => {
+    const shared = readFileSync(new URL("./P13-cleanup-shared.jsx", import.meta.url), "utf8");
+    expect(shared).not.toMatch(/^\s+\w+: true,/m);
+  });
+});

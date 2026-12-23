@@ -1,0 +1,218 @@
+// ─── MERGE PRODUCTS (P13-cleanup: stock.duplicates.merge, C116-C119) ─────────
+// Today: src/components/stock/MergeProducts.jsx, drawn over whichever screen opened it (Possible Duplicates,
+// the Stock console's Duplicates tab, Hub Clean-up's Leftovers and register panel). Its logic is lifted word for
+// word into MergeProducts.engine.jsx: the target search, the label read, the plan, and the ONE write, the
+// server's mergeProducts call. This file only draws.
+// The confirm step is today's, in the same order and the same meaning: both products side by side, GOES AWAY
+// and SURVIVES, what happens at each location, and one red MERGE button that stays off until the outcome is
+// known. Nothing else merges.
+// The opener keeps its own engine and hands its props over live (P13-cleanup-shared.jsx). Back is today's
+// "✕ Close": it calls the opener's onClose. Done calls the opener's onMerged, as today.
+import React, { useEffect, useRef } from "react";
+import { useMergeProductsEngine, useOutcomePlanEngine, PAGE, PLAN_ERROR } from "../../components/stock/MergeProducts.engine.jsx";
+import CameraScanner from "../../components/stock/CameraScanner.jsx";
+import { TongueLabelReader } from "../../components/stock/TongueLabelReader.jsx";
+import { locationsHolding } from "../../components/stock/hubCleanupCore";
+import { sizeLabelOf } from "../../components/stock/hubCountCore";
+import { rowLabel } from "../../components/stock/mergeSearch";
+import { labelFor } from "../../components/stock/locations";
+import { outcomeLines } from "../../components/stock/mergeDisposition";
+import { identityFor } from "../../utils/labelIdentity";
+import { Button, Cover, Group, Page, Row, Search, State, Warn } from "../kit";
+import { useNav } from "../nav";
+import { ProductPic } from "./shared";
+import { CandidateRows, IdentityText, MoreButton, StockChips, mayWrite, Untested, useMergeOffer } from "./P13-cleanup-shared";
+
+export function MergeScreen() {
+  const P = useMergeOffer();
+  if (!P) return <Page title="Merge Products" large={false}><State icon="swap" title="Nothing to Merge" text="Open a merge from Duplicates or Hub Clean-up." /></Page>;
+  return <MergeBody key={P.n} P={P} />;
+}
+
+function MergeBody({ P }) {
+  const nav = useNav();
+  const E = useMergeProductsEngine(P);
+  // Leaving this screen without Done is today's ✕ Close.
+  const live = useRef(P); live.current = P; const finished = useRef(false);
+  useEffect(() => () => { if (!finished.current) live.current.onClose?.(); }, []);
+  const done = () => { finished.current = true; nav.pop(); live.current.onMerged?.(); };
+  const { loser, survivor } = E;
+  return (
+    <>
+      <Page title="Merge Products" large={false}>
+        {E.done ? (
+          <State icon="check" title="Merged."
+            text={`${E.done.moved?.length || 0} stock cell${(E.done.moved?.length || 0) === 1 ? "" : "s"} joined · ${E.done.removed?.length || 0} already counted and removed · ${E.done.barcodesRepointed?.length || 0} barcode${(E.done.barcodesRepointed?.length || 0) === 1 ? "" : "s"} repointed${E.done.duplicateRowClosed ? " · duplicate flag closed" : ""}`}
+            action={{ text: "Done", kind: "fill", onClick: done }} />
+        ) : !survivor ? <PickTarget E={E} P={P} /> : <Confirm E={E} P={P} loser={loser} survivor={survivor} />}
+      </Page>
+      {/* C119: the shop barcode sticker scanner, today's own component; Close and the phone's back turn it off. */}
+      <Cover open={E.cameraOpen} onClose={() => E.setCameraOpen(false)} title="Scan the real shoe">
+        {E.cameraOpen && <CameraScanner title="Scan the real shoe" onScan={E.handleScan} onClose={() => E.setCameraOpen(false)} />}
+      </Cover>
+    </>
+  );
+}
+
+// ── Step 1 (C116): which product is it really? ───────────────────────────────
+function PickTarget({ E, P }) {
+  const { loser, suggest } = E;
+  const pick = (p) => { E.setSurvivor(p); E.setError(""); };   // as today, line 517
+  return (
+    <>
+      <Group header="Merging Away">
+        <div className="nx-item" style={{ "--nx-ph": "60px" }}>
+          <ProductPic product={loser} size={60} />
+          <span className="nx-row__t"><span className="nx-clip2">{loser ? rowLabel(loser) : ""}</span></span>
+        </div>
+      </Group>
+      <Group header="Which Product Is It Really?"><div style={{ padding: 12 }}>
+        <TongueLabelReader big busy={E.busy || E.reading} onCode={E.handleLabelCode} onTokens={E.handleLabelTokens} />
+      </div></Group>
+      {suggest && (
+        <Group header="From the Label" footer={<>
+          {suggest.sweepFailed && <Warn text="The label-code index could not be reached. This label's other numbers were not fully checked." />}
+          {suggest.unloadedIds?.length > 0 && <Warn text={`${suggest.unloadedIds.length} further product${suggest.unloadedIds.length === 1 ? "" : "s"} answer${suggest.unloadedIds.length === 1 ? "s" : ""} to this label but could not be loaded. Reload before trusting this list.`} />}
+        </>}>
+          <div className={`nx-t-fn ${suggest.exactCount ? "nx-l2" : "nx-yellow"}`} style={{ padding: "10px var(--m-side)" }}>
+            {suggest.exactCount === 1
+              ? "This label found one product. Tap it if it's the shoe in your hand. The rows beneath are the closest others."
+              : suggest.exactCount > 1
+                ? `This label's numbers found ${suggest.exactCount} products. Tap the right one. The rows beneath are the closest others.`
+                : suggest.rows.length
+                  ? "Nothing matched this label closely. These are the closest we have. Tap the photo that is the shoe in your hand, or search by name below."
+                  : "Nothing matched this label, and there is nothing else in this catalogue to offer. Search by name below."}
+          </div>
+          <CandidateRows suggestions={suggest.rows} photo={96} disabled={E.busy} onPick={pick} />
+        </Group>
+      )}
+      {suggest && !E.showAll && <MoreButton act="show-all" onClick={() => E.setShowAll(true)}>It's Not One of These — Show Me Everything</MoreButton>}
+      {suggest && E.showAll && <Everything E={E} P={P} pick={pick} />}
+      <div style={{ marginTop: 8 }}><Search value={E.query} onChange={E.setQuery} placeholder="Or search by name" /></div>
+      {E.error && <div className="nx-t-fn nx-red" role="alert" style={{ padding: "0 var(--m-side) 10px" }}>{E.error}</div>}
+      <Group header={E.candidates.length === 0
+        ? (E.pool.length === 0 ? "There is nothing else in this catalogue to merge into." : "Nothing matches that. Clear the box to see everything.")
+        : `${E.candidates.length} product${E.candidates.length === 1 ? "" : "s"}${E.query.trim() ? " match" : ""} · showing ${Math.min(E.limit, E.candidates.length)}`}>
+        {E.candidates.slice(0, E.limit).map((p) => <TargetRow key={p.id} product={p} E={E} P={P} onPick={() => pick(p)} />)}
+      </Group>
+      {E.candidates.length > E.limit && <MoreButton onClick={() => E.setLimit((n) => n + PAGE)}>Show {Math.min(PAGE, E.candidates.length - E.limit)} More — {E.candidates.length - E.limit} Still Below</MoreButton>}
+      <MoreButton act="scan" onClick={() => E.setCameraOpen(true)}>Scan a Shop Barcode Sticker Instead</MoreButton>
+    </>
+  );
+}
+
+/** "It's not one of these": everything else in the catalogue, 40 at a time. */
+function Everything({ E, P, pick }) {
+  // As today, MergeProducts.jsx lines 526-529, word for word.
+  const pool = (P.products || []).filter(E.offerable);
+  const shownIds = new Set(E.suggest.rows.map((r) => r.product.id));
+  const rest = pool.filter((p) => !shownIds.has(p.id))
+    .map((p) => ({ product: p, code: p.styleCodeNormalised || null, field: null, reasons: ["everything else in the catalogue"] }));
+  return (
+    <>
+      <Group header={`Everything else — ${rest.length} product${rest.length === 1 ? "" : "s"}. Narrow it with the name search below.`}>
+        <CandidateRows suggestions={rest} limit={E.allLimit} photo={72} disabled={E.busy} onPick={pick} />
+      </Group>
+      {rest.length > E.allLimit && <MoreButton onClick={() => E.setAllLimit((n) => n + 40)}>Show More</MoreButton>}
+    </>
+  );
+}
+
+/** Today's TargetRow: photo, name, every location with its quantity, the codes it answers to. */
+function TargetRow({ product, E, P, onPick }) {
+  const { codes, aliases } = identityFor(product, E.identity.map);
+  const locs = locationsHolding(product.id, P.allStock || {});
+  return (
+    <div className="nx-item" style={{ "--nx-ph": "72px", alignItems: "flex-start" }}>
+      <button type="button" className="nx-item__tap" data-act="target" aria-label={`Merge into ${rowLabel(product)}`} onClick={onPick} />
+      <ProductPic product={product} size={72} />
+      <span className="nx-row__t" style={{ gap: 5 }}>
+        <span className="nx-clip2">{rowLabel(product)}</span>
+        <StockChips locs={locs} registry={P.registry} empty={P.allStock ? "No stock anywhere" : "Loading stock…"} />
+        <IdentityText codes={codes} aliases={aliases} empty="No style code on record" />
+      </span>
+    </div>
+  );
+}
+
+// ── Step 2 (C117): the confirm. Nothing merges without it. ───────────────────
+function Confirm({ E, P, loser, survivor }) {
+  const off = E.busy || !P.allStock || E.plan === null || E.plan === PLAN_ERROR || !mayWrite("merge");
+  return (
+    <>
+      <p className="nx-t-fn nx-l2" style={{ margin: "4px var(--m-side) 12px" }}>
+        Stock never moves between locations. The first product <b className="nx-red">disappears</b> from search and every
+        list; its barcodes will scan to the survivor. What happens to its quantity at each location is worked out below,
+        from what has already been counted, and is not a choice.
+      </p>
+      <Party role="GOES AWAY" tone="nx-red" p={loser} P={P} />
+      <Party role="SURVIVES" tone="nx-green" p={survivor} P={P} />
+      <Outcome E={E} P={P} loser={loser} survivor={survivor} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, padding: "4px var(--m-side) 0" }}>
+        <Button kind="grey" data-act="swap" disabled={E.busy} onClick={E.swap}>Swap Direction</Button>
+        <Button kind="grey" data-act="choose-another" disabled={E.busy} onClick={() => { E.setSurvivor(null); E.setError(""); }}>Choose Another</Button>
+      </div>
+      {E.error && <div className="nx-t-fn nx-red" role="alert" style={{ padding: "12px var(--m-side) 0" }}>{E.error}</div>}
+      {!P.allStock && <div className="nx-t-fn nx-yellow" style={{ padding: "12px var(--m-side) 0" }}>Loading the full stock picture…{P.onEnsureStock ? "" : " (unavailable)"}</div>}
+      <div style={{ padding: "16px var(--m-side) 0" }}>
+        <Button kind="red" data-act="merge" busy={E.busy} disabled={off} onClick={E.commit} style={{ minHeight: 60, background: off ? undefined : "var(--m-red)", color: off ? undefined : "#fff" }}>
+          {E.plan === PLAN_ERROR ? "Can’t merge — the outcome is unknown" : E.plan === null ? "Working out what happens…" : "MERGE — one product remains"}
+        </Button>
+        {!mayWrite("merge") && <Untested />}
+      </div>
+      <p className="nx-t-fn nx-l2" style={{ margin: "10px var(--m-side) 24px" }}>
+        Admin-only, atomic, and recorded: the server refuses anything uncertain and keeps the full before-state under /product_merges.
+      </p>
+    </>
+  );
+}
+
+function Party({ role, tone, p, P }) {
+  const locs = locationsHolding(p.id, P.allStock || {});
+  return (
+    <Group header={<b className={tone}>{role}</b>}>
+      <div className="nx-item" style={{ "--nx-ph": "88px", alignItems: "flex-start" }}>
+        <ProductPic product={p} size={88} />
+        <span className="nx-row__t" style={{ gap: 4 }}>
+          <span>{rowLabel(p)}</span>
+          {p.styleCode && <span className="nx-t-fn nx-l2">{p.styleCode}</span>}
+          {!locs.length ? <span className="nx-t-fn nx-l2">No stock anywhere.</span> : locs.map(({ loc, qty, sizes }) => (
+            <span key={loc} className="nx-t-fn">
+              <b className={qty < 0 ? "nx-red" : undefined}>{labelFor(loc, P.registry)} · {qty}</b>
+              <span className="nx-l2" style={{ display: "block" }}>{Object.entries(sizes).map(([k, q]) => `${sizeLabelOf(k)}: ${q}`).join(" · ") || "—"}</span>
+            </span>
+          ))}
+        </span>
+      </div>
+    </Group>
+  );
+}
+
+/** Today's OutcomePlan: the plan the count records decide, per location, with before and after. */
+function Outcome({ E, P, loser, survivor }) {
+  const O = useOutcomePlanEngine({ plan: E.plan, planFailed: E.planFailed, loser, survivor, allStock: P.allStock, registry: P.registry });
+  if (!P.allStock) return null;
+  if (E.plan === null) return <div className="nx-t-fn nx-yellow" style={{ padding: "0 var(--m-side) 12px" }} data-testid="plan-wait">Checking what has already been counted at each location…</div>;
+  if (E.plan === PLAN_ERROR) {
+    return <Group footer={<Warn text={`The outcome could not be worked out. The count records${E.planFailed.length ? ` at ${E.planFailed.map((l) => labelFor(l, P.registry)).join(", ")}` : ""} could not be read. Nothing has been changed and this merge cannot go ahead until they can be. Go back and try again.`} />}><Row icon="warning" title="Outcome Unknown" /></Group>;
+  }
+  if (O?.engineReady !== true) return null;
+  return (
+    <Group header="What Will Happen" footer="Removals are adjustment movements in the ledger naming this merge, never a silent deletion, and the full before-state is kept under /product_merges so a merge can be reversed.">
+      {E.plan.length === 0 ? (
+        <div className="nx-t-fn nx-l2" style={{ padding: "12px var(--m-side)" }}>{rowLabel(loser)} holds no stock anywhere. Nothing moves and nothing is removed: the record simply becomes a redirect.</div>
+      ) : E.plan.map((row) => {
+        const label = labelFor(row.loc, P.registry);
+        const before = O.survivorAt(row.loc);
+        const after = before + row.transferQty;   // as today, line 177
+        return (
+          <div key={row.loc} style={{ padding: "10px var(--m-side)", borderTop: "1px solid var(--m-sep)" }} data-testid="plan-row">
+            <b>{label}</b>
+            {outcomeLines(row, label).map((line) => <span key={line.kind} className={`nx-t-fn ${line.kind === "remove" ? "nx-red" : "nx-green"}`} style={{ display: "block", marginTop: 4 }}>{line.kind === "remove" ? "✕ " : "→ "}{line.text}</span>)}
+            <span className="nx-t-c1 nx-l2 nx-num" style={{ display: "block", marginTop: 6 }}>{rowLabel(survivor)} at {label}: {before} → {after} · {rowLabel(loser)}: {row.transferQty + row.removeQty} → 0</span>
+          </div>
+        );
+      })}
+    </Group>
+  );
+}
