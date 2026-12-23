@@ -8,6 +8,7 @@ import { labelFor } from "../../components/stock/locations";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useNav, useScreen } from "../nav";
 import { writeSwitch } from "../writes";
+import { openOldApp } from "../registry";
 import { ProductPic } from "./shared";
 
 // ── The merge hand-over ──────────────────────────────────────────────────────
@@ -49,6 +50,14 @@ export const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 /** Beside a switched-off button. */
 export const Untested = () => <span className="nx-t-c1 nx-yellow" data-testid="untested" style={{ display: "block", textAlign: "center", marginTop: 4 }}>Not tested yet</span>;
+/** In place of the paid tongue-label reader while "labelRead" is off: the reader is not mounted at all (no camera, no
+ *  paid read). Its options stay one tap away in the current app. door: the screen key to open there. */
+export const ReaderOff = ({ door }) => (
+  <div style={{ display: "grid", gap: 8 }} data-testid="reader-off">
+    <Untested />
+    <button type="button" className="nx-btn nx-btn--tint" data-act="reader-current" onClick={() => openOldApp(door)}>Read the Label in the Current App</button>
+  </div>
+);
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
 /** Every location with its quantity, as today's chips. locs comes from locationsHolding. */

@@ -22,7 +22,7 @@ import { Button, Cover, Group, Page, Row, Search, State, Warn } from "../kit";
 import { useNav } from "../nav";
 import { openOldApp } from "../registry";
 import { ProductPic } from "./shared";
-import { CandidateRows, IdentityText, MoreButton, StockChips, mayWrite, Untested, useMergeOffer } from "./P13-cleanup-shared";
+import { CandidateRows, IdentityText, MoreButton, ReaderOff, StockChips, mayWrite, Untested, useMergeOffer } from "./P13-cleanup-shared";
 
 export function MergeScreen() {
   const P = useMergeOffer();
@@ -68,8 +68,7 @@ function PickTarget({ E, P }) {
         </div>
       </Group>
       <Group header="Which Product Is It Really?"><div style={{ padding: 12 }}>
-        <TongueLabelReader big busy={E.busy || E.reading || !mayWrite("labelRead")} onCode={(c, m) => { if (!mayWrite("labelRead")) return; E.handleLabelCode(c, m); }} onTokens={(t, m) => { if (!mayWrite("labelRead")) return; E.handleLabelTokens(t, m); }} />
-        {!mayWrite("labelRead") && <Untested />}
+        {mayWrite("labelRead") ? <TongueLabelReader big busy={E.busy || E.reading || !mayWrite("labelRead")} onCode={(c, m) => { if (!mayWrite("labelRead")) return; E.handleLabelCode(c, m); }} onTokens={(t, m) => { if (!mayWrite("labelRead")) return; E.handleLabelTokens(t, m); }} /> : <ReaderOff door={P.door || "stock.duplicates.merge"} />}
       </div></Group>
       {suggest && (
         <Group header="From the Label" footer={<>

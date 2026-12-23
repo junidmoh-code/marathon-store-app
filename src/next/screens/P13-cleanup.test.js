@@ -42,6 +42,14 @@ describe("P13-cleanup", () => {
     const shared = readFileSync(new URL("./P13-cleanup-shared.jsx", import.meta.url), "utf8");
     expect(shared).toContain("import { copyText } from \"../../components/shared/IdentityLine.engine.jsx\";");   // tap to copy, as today
   });
+  it("the paid label reader is not mounted at all while labelRead is off", () => {
+    for (const [f, n] of [["./P13-cleanup-merge.jsx", 1], ["./P13-cleanup-hub.jsx", 3]]) {
+      const src = readFileSync(new URL(f, import.meta.url), "utf8");
+      expect(src.split("<TongueLabelReader").length - 1, f).toBe(n);
+      expect(src.split("{mayWrite(\"labelRead\") ? <TongueLabelReader").length - 1, f).toBe(n);
+      expect(src.split("<ReaderOff door=").length - 1, f).toBe(n);
+    }
+  });
   it("no button that writes is switched on before its same-writes test", () => {
     const shared = readFileSync(new URL("./P13-cleanup-shared.jsx", import.meta.url), "utf8");
     expect(shared).toContain("export const PASSED = {};");

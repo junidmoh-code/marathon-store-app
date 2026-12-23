@@ -36,7 +36,7 @@ import { Field } from "../parts";
 import { openOldApp, SCREENS } from "../registry";
 import { ProductPic } from "./shared";
 import { writeSwitch } from "../writes";
-import { CandidateRows, IdentityText, MoreButton, StockChips, Untested, useOfferMerge } from "./P13-cleanup-shared";
+import { CandidateRows, IdentityText, MoreButton, ReaderOff, StockChips, Untested, useOfferMerge } from "./P13-cleanup-shared";
 
 // One key per write job (scripts/diag/newapp/writes/P13-cleanup.mjs). A key becomes true only with its named passed
 // same-writes test and review.
@@ -189,9 +189,9 @@ function CountTab({ E }) {
       ) : <Note>Pick up a shoe and photograph the label inside the tongue: the style number brings up its count. Not the shop barcode sticker, not the box.</Note>}
       {off && off.laybyItems > 0 && <Group footer={<Warn text={`${off.laybyItems} layby unit${off.laybyItems === 1 ? "" : "s"} pulled to shops are still booked at this hub. The layby records carry no product or size, so a shelf here can be short by units this screen cannot name. If a shortfall looks layby-shaped, flag it rather than adjusting.`} />}><div /></Group>}
       <div style={{ ...pad, marginBottom: 12 }} data-testid="count-reader">
-        <TongueLabelReader big busy={E.busy || !mayWrite("link") || !mayWrite("labelRead")} onCode={(code, meta) => { if (!mayWrite("labelRead")) return; if (!mayWrite("link")) return; E.handleStyleNumber(code, meta); }}
-          onTokens={(tokens, meta) => { if (!mayWrite("labelRead")) return; if (!mayWrite("link")) return; E.handleAliasTokens(tokens, meta); }} />
-        {(!mayWrite("link") || !mayWrite("labelRead")) && <Untested />}
+        {mayWrite("labelRead") ? <TongueLabelReader big busy={E.busy || !mayWrite("link") || !mayWrite("labelRead")} onCode={(code, meta) => { if (!mayWrite("labelRead")) return; if (!mayWrite("link")) return; E.handleStyleNumber(code, meta); }}
+          onTokens={(tokens, meta) => { if (!mayWrite("labelRead")) return; if (!mayWrite("link")) return; E.handleAliasTokens(tokens, meta); }} /> : <ReaderOff door="stock.cleanup" />}
+        {mayWrite("labelRead") && !mayWrite("link") && <Untested />}
       </div>
       <Search value={E.query} onChange={E.setQuery} placeholder="Or search by name" />
       <Hits E={E} onPick={(x) => { E.setPanel(countPanelFor(x)); E.setQuery(""); }} sub={(x) => `${realSizes(x).length} sizes`} />
@@ -461,7 +461,7 @@ function RegisterPanel({ E, products }) {
               right={<button type="button" className="nx-cap nx-cap--grey" aria-label="Remove the label wording" onClick={() => R.setAliasTokens(null)}>Remove</button>} /></Group>
           ) : !R.onFileReaderOpen ? (
             <div style={pad}><Button kind="plain" data-act="also-wording" onClick={() => R.setOnFileReaderOpen(true)}>Also Capture the Label Wording (Optional)</Button></div>
-          ) : <div style={{ ...pad, marginBottom: 12 }}><TongueLabelReader busy={busy || !mayWrite("labelRead")} onCode={(c, m) => { if (!mayWrite("labelRead")) return; R.takeCode(c, m); }} onTokens={(t, m) => { if (!mayWrite("labelRead")) return; R.takeTokens(t, m); }} />{!mayWrite("labelRead") && <Untested />}</div>}
+          ) : <div style={{ ...pad, marginBottom: 12 }}>{mayWrite("labelRead") ? <TongueLabelReader busy={busy || !mayWrite("labelRead")} onCode={(c, m) => { if (!mayWrite("labelRead")) return; R.takeCode(c, m); }} onTokens={(t, m) => { if (!mayWrite("labelRead")) return; R.takeTokens(t, m); }} /> : <ReaderOff door="stock.cleanup" />}</div>}
         </>
       ) : chosenCode && conflictOwners.length === 0 ? (
         <>
@@ -499,7 +499,7 @@ function RegisterPanel({ E, products }) {
         <Group><Row title={`No style number — ${R.SKIP_LABELS[R.skipReason]}`} right={<button type="button" className="nx-cap nx-cap--grey" data-act="change-skip" onClick={() => R.setSkipReason(null)}>Change</button>} /></Group>
       ) : (
         <div style={{ ...pad, marginBottom: 16 }}>
-          <TongueLabelReader busy={busy || !mayWrite("labelRead")} onCode={(c, m) => { if (!mayWrite("labelRead")) return; R.takeCode(c, m); }} onTokens={(t, m) => { if (!mayWrite("labelRead")) return; R.takeTokens(t, m); }} />{!mayWrite("labelRead") && <Untested />}
+          {mayWrite("labelRead") ? <TongueLabelReader busy={busy || !mayWrite("labelRead")} onCode={(c, m) => { if (!mayWrite("labelRead")) return; R.takeCode(c, m); }} onTokens={(t, m) => { if (!mayWrite("labelRead")) return; R.takeTokens(t, m); }} /> : <ReaderOff door="stock.cleanup" />}
           {!R.skipOpen ? <Button kind="plain" data-act="no-code" onClick={() => R.setSkipOpen(true)}>This Shoe Has No Readable Style Number</Button>
             : <div style={{ display: "grid", gap: 8, marginTop: 10 }}>{STYLE_SKIP_REASONS.map((r) => <Button key={r} kind="grey" onClick={() => { R.setSkipReason(r); R.setSkipOpen(false); }}>{R.SKIP_LABELS[r]}</Button>)}</div>}
         </div>
