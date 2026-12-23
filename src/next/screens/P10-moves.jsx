@@ -5,8 +5,8 @@
 // nothing anywhere today (switched off 26 Nov 2026, App.jsx SourceView comment): it is not drawn here either.
 //
 // The strip's own answers (Found, Not found, Put back) are completeDisplayCheck calls inside the Row component
-// of src/pages/DisplayChecks/WebsiteOrdersStrip.jsx: copied word for word in hosts/P10-moves-drawn.jsx
-// (useWebRowEngine), with the panel's own re-read (load) as onDone, exactly as the panel hands it today.
+// of src/pages/DisplayChecks/WebsiteOrdersStrip.jsx (not a guarded file, so not copied). Until that Row is lifted,
+// answering opens Source in the current app, where the same strip sits on top.
 //
 // ShelfChecksRow is the strip's place at the top of Restock (stock.restock, P07): one row with the count,
 // shown once there is something waiting, which then keeps its space while the screen is open (as Source's
@@ -17,17 +17,17 @@ import { WebOrderCode, WebWaitChip, useNowTick } from "../../components/online/W
 import { CENTRAL_HANDOVER_TEXT, rowCode } from "../../pages/DisplayChecks/WebsiteOrdersStrip.jsx";
 import { Group, NavRow, Page, Photo, Row, SkeletonRows, State } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { useWebRowEngine } from "../hosts/P10-moves-drawn.jsx";
-import { Untested, tested } from "../hosts/P10-moves-tested.js";
+import { openOldApp } from "../registry";
+import { isOnlineReturn } from "../../pages/DisplayChecks/feedModel";
 import { SHELF_PROPS, useShelf } from "../hosts/P10-moves.jsx";
 
 const WAIT_MS = 4000;
 const byWait = (rows) => [...rows].sort((a, b) => (Number(a.createdAt || a.activatedAt) || 0) - (Number(b.createdAt || b.activatedAt) || 0));
 const pull = `Pull it and ${CENTRAL_HANDOVER_TEXT.charAt(0).toLowerCase()}${CENTRAL_HANDOVER_TEXT.slice(1)}.`;
 
-function WebRow({ row, now, onDone }) {
-  const R = useWebRowEngine({ store: "central", row, central: true, onDone });
-  const ret = R.isReturn, size = R.size, { code, note } = rowCode(row);
+function WebRow({ row, now }) {
+  const ret = isOnlineReturn(row), { code, note } = rowCode(row);
+  const size = row.size && row.size !== "_" ? String(row.size) : null;
   return (
     <div className="nx-item nx-order" data-web="" data-web-row={row.key}>
       <Photo src={row.photoUrl || null} size={60} radius={10} />
@@ -38,13 +38,8 @@ function WebRow({ row, now, onDone }) {
         {row.movedNote && <span className="nx-t-fn nx-yellow">{row.movedNote}</span>}
         {row.checkProperly === true && <span role="alert" className="nx-t-fn nx-red" style={{ fontWeight: 700 }}>CHECK PROPERLY. Website order.</span>}
         <span className={`nx-t-fn ${ret ? "nx-green" : ""}`}>{ret ? "Return to shelf: the customer swapped it. Put it back on the floor." : pull}</span>
-        {R.error && <span className="nx-t-fn nx-red" role="status">{R.error}</span>}
-        <Untested name="shelf.answer" />
         <span className="nx-order__f nx-live"><span style={{ flex: 1 }} />
-          {ret ? <button type="button" className="nx-cap" data-act="put-back" disabled={R.busy || !tested("shelf.answer")} onClick={() => R.complete("put_back")}>Put Back</button>
-            : <><button type="button" className={`nx-cap nx-cap--grey${R.confirmNotFound ? " nx-red" : ""}`} data-act="not-found" disabled={R.busy || !tested("shelf.answer")}
-                onClick={() => (R.confirmNotFound ? R.complete("not_found") : R.setConfirmNotFound(true))}>{R.confirmNotFound ? "Tap Again: Not Found" : "Not Found"}</button>
-              <button type="button" className="nx-cap" data-act="found" disabled={R.busy || !tested("shelf.answer")} onClick={() => R.complete("handed")}>Found</button></>}
+          <button type="button" className="nx-cap" data-act="answer" aria-label={`Answer ${code} in the current app`} onClick={() => openOldApp("stock.restock")}>{ret ? "Put Back…" : "Found / Not Found…"}</button>
         </span>
       </span>
     </div>
@@ -65,8 +60,8 @@ export function ShelfChecksScreen() {
     <Page title="Shelf Checks">
       {!rows.length ? <State icon="check" title="Nothing Waiting" text="Website orders that reach Central show here. The list is read again every minute." />
         : <>
-          <Group footer="A found piece goes on the next morning stock run. Not Found needs a second tap."><Row icon="globe" title="Website Orders" count={rows.length} /></Group>
-          {rows.map((r) => <WebRow key={r.key} row={r} now={now} onDone={E.load} />)}
+          <Group footer="Found, Not Found and Put Back are answered in Source in the current app for now. A found piece goes on the next morning stock run."><Row icon="globe" title="Website Orders" count={rows.length} /></Group>
+          {rows.map((r) => <WebRow key={r.key} row={r} now={now} />)}
         </>}
     </Page>
   );

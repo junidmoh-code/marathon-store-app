@@ -43,23 +43,16 @@ vi.mock("../hosts/P10-moves.jsx", () => ({
   stockActorRole: (app) => (app?.isSuperAdmin ? "admin" : (app?.permRecord?.stockRole || null)), SHELF_PROPS: { loc: "central", stripOnly: true },
 }));
 vi.mock("../engine", () => ({ useRoot: () => S.app }));
-// Every writing button counts as tested here (S.untested lists the ones that do not), so its call can be checked;
-// the last test checks that an untested one is switched off and says so.
-vi.mock("../hosts/P10-moves-tested.js", async (orig) => {
-  const real = await orig(), { createElement } = await import("react");
-  const tested = (n) => !S.untested?.includes(n);
-  return { ...real, tested, Untested: ({ name }) => (tested(name) ? null : createElement("span", { "data-untested": name }, real.NOT_TESTED)) };
-});
-// The one-shot reads (release windows, accounts) and the two copied writes, recorded instead of sent.
+// The one write switch (src/next/writes.js) is on here, as in the made-up-data build, so each call can be checked;
+// S.untested lists keys that stay off. The last tests show it off: once drawn, once with the real switch.
+vi.mock("../writes", () => ({ MADE_UP: true, writeSwitch: () => (job) => !S.untested?.includes(job) }));
+vi.mock("../registry", async (orig) => ({ ...(await orig()), openOldApp: vi.fn() }));
+// The one-shot reads (release windows, accounts) and the copied writes, recorded instead of sent.
 vi.mock("firebase/database", async (orig) => ({ ...(await orig()),
   ref: () => ({ root: true }), child: (_r, path) => ({ path }),
   get: async ({ path }) => { S.reads.push(path); return { val: () => (S.db[path] ?? null) }; },
   update: async (_r, v) => { S.updates.push(v); },
 }));
-vi.mock("firebase/functions", async (orig) => {
-  S.call = vi.fn(async () => ({ data: { ok: true } }));
-  return { ...(await orig()), httpsCallable: (_f, name) => (name === "completeDisplayCheck" ? (...a) => S.call(...a) : vi.fn()) };
-});
 vi.mock("../../components/stock/stockHoldStore", () => ({
   loadHoldConfig: vi.fn(async () => ({ enabled: true, delegates: { "u-del": true } })),
   loadHeld: vi.fn(async () => ({ hub1: { h0: { productId: "p1", productName: "Shoe", size: "8", qty: 2, shipmentId: "2026-12-23_1400", windowLabel: "14:00" } } })),
@@ -75,6 +68,7 @@ const { ShipmentScreen } = await import("./P10-moves-shipment.jsx");
 const { ExcessCentralScreen } = await import("./P10-moves-excess-central.jsx");
 const { ShelfChecksScreen } = await import("./P10-moves.jsx");
 const store = await import("../../components/stock/stockHoldStore");
+const { openOldApp } = await import("../registry");
 const { JUNID_EMAIL } = await import("../../config/superAdmins.js");
 
 // A small stand-in for querySelector over the drawn tree: a tag and [attr], [attr=v], [attr^=v] parts only.
@@ -111,13 +105,10 @@ describe("In Transit", () => {
     await tap(q('[role=switch][aria-label="Transit Lanes"]')); expect(S.transit.flipTransit).toHaveBeenCalled();
     await tap(q('[aria-label^="Less"]')); expect(S.transit.setEdit).toHaveBeenCalledWith("t1", "p1/8", 1, 2);
   });
-  it("an admin closes a short record with the old handler's very write", async () => {
-    S.transit = { ...transitEngine("admin"), flash: vi.fn(), open: [{ ...transfer, status: "discrepancy", received: { p1: { 8: 1 } } }] };
+  it("an admin closes a short record in the current app (its write sits in the old drawing)", async () => {
+    S.transit = { ...transitEngine("admin"), open: [{ ...transfer, status: "discrepancy", received: { p1: { 8: 1 } } }] };
     await show(<InTransitScreen />);
-    await tap(q("[data-act=close-short]"));
-    const w = S.updates[0];
-    expect(w["transfers/t1/status"]).toBe("received"); expect(w["transfers/t1/resolvedShort"]).toBe(true);
-    expect(typeof w["transfers/t1/receivedAt"]).toBe("string"); expect("transfers/t1/receivedBy" in w).toBe(true);
+    await tap(q("[data-act=close-short]")); expect(openOldApp).toHaveBeenCalledWith("stock.transit"); expect(S.updates).toEqual([]);
   });
   it("shows no switch and no close-short button to a warehouse account", async () => {
     S.transit = { ...transitEngine("warehouse"), open: [{ ...transfer, status: "discrepancy", received: { p1: { 8: 1 } } }] };
@@ -210,15 +201,11 @@ describe("Shipment Release", () => {
 });
 
 describe("Shelf Checks", () => {
-  it("lists Central's website orders, longest waiting first, and answers with the old Row's call", async () => {
-    const load = vi.fn(async () => {});
-    S.shelf = { engineReady: true, load, webRows: [{ key: "b", checkId: "c2", orderNumber: 1769, productName: "Later", createdAt: 200 }, { key: "a", checkId: "c1", orderNumber: 1768, productName: "Earlier", createdAt: 100 }] };
+  it("lists Central's website orders, longest waiting first, and answers in the current app", async () => {
+    S.shelf = { engineReady: true, webRows: [{ key: "b", orderNumber: 1769, productName: "Later", createdAt: 200 }, { key: "a", orderNumber: 1768, productName: "Earlier", createdAt: 100 }] };
     await show(<ShelfChecksScreen />);
     expect(all("[data-web-row]").map((e) => e.dataset.webRow)).toEqual(["a", "b"]);
-    await tap(q("[data-act=found]"));
-    expect(S.call).toHaveBeenCalledWith({ store: "central", key: "a", checkId: "c1", result: "handed", override: false }); expect(load).toHaveBeenCalled();
-    await tap(q("[data-act=not-found]")); expect(S.call).toHaveBeenCalledTimes(1);   // the first tap only asks
-    await tap(q("[data-act=not-found]")); expect(S.call.mock.calls[1][0].result).toBe("not_found");
+    await tap(q("[data-act=answer]")); expect(openOldApp).toHaveBeenCalledWith("stock.restock");
   });
   it("is loading, not empty, until the first list arrives", async () => {
     S.shelf = { engineReady: false }; await show(<ShelfChecksScreen />);
@@ -228,12 +215,13 @@ describe("Shelf Checks", () => {
 
 describe("Not tested yet", () => {
   it("an untested writing button is switched off and says so", async () => {
-    S.untested = ["transit.receive", "transit.switch"]; S.transit = transitEngine("admin"); await show(<InTransitScreen />);
+    S.untested = ["receive", "switch"]; S.transit = transitEngine("admin"); await show(<InTransitScreen />);
     expect(q("[data-act=receive]").disabled).toBe(true); expect(q(`[role=switch][aria-label="Transit Lanes"]`).disabled).toBe(true);
     expect(box.textContent).toContain("Not tested yet"); S.untested = null;
   });
-  it("every writing button starts untested in the real list", async () => {
-    const real = await vi.importActual("../hosts/P10-moves-tested.js");
-    expect(Object.values(real.TESTED).every((v) => v === false)).toBe(true);
+  it("the real switch keeps every P10 key off outside the made-up-data build", async () => {
+    const real = await vi.importActual("../writes");
+    const may = real.writeSwitch({});
+    for (const k of ["receive", "finalize", "switch", "move-excess", "excess-central-send", "excess-central-undo", "shipment-release", "not-arrived", "delegate", "holding"]) expect(may(k)).toBe(false);
   });
 });

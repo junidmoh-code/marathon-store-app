@@ -7,11 +7,16 @@
 import React from "react";
 import { useRoot } from "../engine";
 import { accessFor } from "../access";
-import { Untested, tested } from "../hosts/P10-moves-tested.js";
+import { writeSwitch } from "../writes";
 import { Group, Menu, NavRow, Page, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
 import { NumberField } from "../parts/fields";
 import { stockActorRole, useExcess } from "../hosts/P10-moves.jsx";
 import { ProductPic, useGrow } from "./shared";
+
+// The one write switch (src/next/writes.js): a key goes true here only with its passed same-writes job and review.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
+const NotTested = ({ k }) => (mayWrite(k) ? null : <span className="nx-t-fn nx-l2" data-untested={k}>Not tested yet</span>);
 
 /** One size's number, typed or stepped: the same bounds the old chips were given; the engine clamps again on read. */
 function SizeLine({ E, c, s, which, busy }) {
@@ -42,8 +47,8 @@ function Card({ E, c, header }) {
           <span className="nx-row__t"><span className="nx-clip2">{c.name}</span><span className="nx-t-fn nx-l2">{E.label(c.loc)} · {c.totalExcess} above target</span></span>
         </div>
         {section && sizes.map((s) => <SizeLine key={s.size} E={E} c={c} s={s} which={hubView ? "hub" : "central"} busy={busy} />)}
-        {section && <Row button title={busy ? "Transferring…" : `Transfer ${total} to ${hubView ? E.label(dest) : "Central"}`} sub={<Untested name="excess.transfer" />} disabled={busy || total === 0 || !tested("excess.transfer")}
-          onClick={() => E.transferTo(c, hubView ? "hub" : "central")} data-act="transfer" />}
+        {section && <Row button title={busy ? "Transferring…" : `Transfer ${total} to ${hubView ? E.label(dest) : "Central"}`} sub={<NotTested k="move-excess" />} disabled={busy || total === 0 || !mayWrite("move-excess")}
+          onClick={() => { if (!mayWrite("move-excess")) return; E.transferTo(c, hubView ? "hub" : "central"); }} data-act="transfer" />}
       </Group>
     </div>
   );

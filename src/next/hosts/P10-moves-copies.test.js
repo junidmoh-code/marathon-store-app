@@ -11,10 +11,6 @@ const read = (rel) => fs.readFileSync(path.resolve(here, rel), "utf8");
 const OLD = {
   "ExcessHubToCentral.jsx": ["../../components/stock/ExcessHubToCentral.jsx"],
   "StockHoldRelease.jsx": ["../../components/stock/StockHoldRelease.jsx"],
-  // InTransit.jsx was lifted by this package (its engine moved out word for word); the copied handler stays in the drawing.
-  "InTransit.jsx": ["../../components/stock/InTransit.jsx"],
-  // P02-displaychecks may lift WebsiteOrdersStrip's Row: then the text is in the engine file beside it.
-  "WebsiteOrdersStrip.jsx": ["../../pages/DisplayChecks/WebsiteOrdersStrip.jsx", "../../pages/DisplayChecks/WebsiteOrdersStrip.engine.jsx"],
 };
 const oldText = (from) => OLD[from].filter((p) => fs.existsSync(path.resolve(here, p))).map(read).join("\n/*file*/\n");
 
@@ -29,7 +25,6 @@ function copies(src) {
 describe.each([
   ["P10-moves-excess-central.jsx", [2, 183]],
   ["P10-moves-shipment.jsx", [3, 101]],
-  ["P10-moves-drawn.jsx", [7, 1, 18]],
 ])("%s", (file, sizes) => {
   const blocks = copies(read(`./${file}`));
   it("holds every block, whole (a block cut short would still be found)", () => {
