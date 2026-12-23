@@ -39,10 +39,24 @@ describe("before the packages are in", () => {
     const root = draw(StockSettings); expect(rows(root)).toEqual(["old:stock.settings.engine", "old:stock.settings.printers"]);
     act(() => root.findAllByType("button").forEach((b) => b.props.onClick())); expect(h.old.mock.calls).toEqual([["stock.settings"], ["stock.barcodes"]]); expect(h.push).not.toHaveBeenCalled();
   });
-  it("products: AI rows only with the AI Studio card, House Styles only with its own", () => {
-    h.app = person(["admin"]); expect(rows(draw(ProductsSettings))).toEqual(["old:products.settings.taxonomy"]);
-    act(() => r.unmount()); h.app = person(["admin", "ai_studio", "black_friday"]);
-    expect(rows(draw(ProductsSettings))).toEqual(["old:products.settings.taxonomy", "open:products.settings.styles", "old:products.settings.stylekit", "old:products.settings.spend"]);
+  it("products: Style Kit and AI Spend are the owner's alone, House Styles only with its own card", () => {
+    const see = (app) => { h.app = app; const got = rows(draw(ProductsSettings)); act(() => r.unmount()); return got; };
+    expect(see(person(["admin", "ai_studio", "black_friday"], { isSuperAdmin: true }))).toEqual(["old:products.settings.taxonomy", "open:products.settings.styles", "old:products.settings.stylekit", "old:products.settings.spend"]);
+    expect(see(person(["admin", "ai_studio"], { isSuperAdmin: false }))).toEqual(["old:products.settings.taxonomy"]);   // an admin who may also make photos
+    expect(see(person(["ai_studio"], { isSuperAdmin: false }))).toEqual([]);   // photo_generation and nothing else
+    expect(see(person(["ai_studio"]))).toEqual([]);
+  });
+  it("Price Labels alone also chooses the printer, on its own screen in today's app", () => {
+    h.app = person(["price_labels"]); const root = draw(YouDevice); expect(rows(root)).toContain("old:stock.settings.printers");
+    act(() => root.findAllByType("button")[0].props.onClick()); expect(h.old).toHaveBeenCalledWith("stock.labels");
+  });
+  it("with something in the cart no row leaves for today's app, and each says why", () => {
+    h.app = person(["barcodes", "engine_policy"]);
+    for (const over of [{ cart: [{}] }, { cart: [], submitting: true }]) for (const C of [YouDevice, StockSettings]) {
+      h.shop = { ...h.shop, ...over }; const root = draw(C), b = root.findAllByType("button"); expect(b).toHaveLength(2); expect(b.every((x) => x.props.disabled)).toBe(true);
+      expect(JSON.stringify(r.toJSON()).match(/empty the cart first/g)).toHaveLength(2); act(() => b.forEach((x) => x.props.onClick())); act(() => r.unmount());
+    }
+    expect(h.old).not.toHaveBeenCalled(); h.shop = { ...h.shop, cart: [], submitting: false }; const free = draw(YouDevice); act(() => free.findAllByType("button")[1].props.onClick()); expect(h.old).toHaveBeenCalledWith("");
   });
   it("a person with none of the cards, or not known yet, sees no rows", () => {
     for (const app of [person([]), null]) for (const C of [StockSettings, ProductsSettings, OrdersSettings]) { h.app = app; expect(rows(draw(C))).toEqual([]); act(() => r.unmount()); }
@@ -57,6 +71,13 @@ describe("when the packages are in", () => {
     expect(rows(root)).toEqual(["open:stock.settings.engine", "open:stock.settings.seating", "open:stock.settings.printers"]);
     act(() => root.findAllByType("button")[1].props.onClick()); expect(h.push).toHaveBeenCalledWith("stock.settings.seating", undefined); expect(h.old).not.toHaveBeenCalled();
   });
+  it("Style Kit and AI Spend stay the owner's when their screens are in", () => {
+    later("products.settings.stylekit", "ai_studio"); later("products.settings.spend", "ai_studio");
+    const see = (app) => { h.app = app; const got = rows(draw(ProductsSettings)); act(() => r.unmount()); return got; };
+    expect(see(person(["ai_studio"], { isSuperAdmin: true }))).toEqual(["open:products.settings.stylekit", "open:products.settings.spend"]);
+    expect(see(person(["admin", "ai_studio"], { isSuperAdmin: false }))).toEqual(["old:products.settings.taxonomy"]); expect(see(person(["ai_studio"], { isSuperAdmin: false }))).toEqual([]);
+  });
+  it("Price Labels alone keeps its way to the printer when the new screen has the Barcodes card", () => { later("stock.settings.printers", "barcodes"); h.app = person(["price_labels"]); expect(rows(draw(YouDevice))).toContain("old:stock.settings.printers"); });
   it("a registered screen this person may not open is not offered in today's app either", () => { later("stock.settings.printers", "barcodes"); h.app = person(["engine_policy"]); expect(rows(draw(StockSettings))).toEqual(["old:stock.settings.engine"]); });
 });
 
@@ -70,7 +91,7 @@ describe("Orders Settings", () => {
 });
 
 describe("Printers in This Device", () => {
-  it("only with the barcodes card", () => {
+  it("only for people with a label card", () => {
     later("stock.settings.printers", "barcodes");
     h.app = person(["barcodes"]); expect(rows(draw(YouDevice))).toContain("open:stock.settings.printers");
     act(() => r.unmount()); h.app = person(["assistant"]); expect(rows(draw(YouDevice))).not.toContain("open:stock.settings.printers");
