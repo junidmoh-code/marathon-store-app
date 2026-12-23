@@ -5,6 +5,7 @@
 // actions or the cart totals.
 import { useEffect, useState } from "react";
 import { onUpdateAvailable, applyUpdate, isTvScreen, isUpdateBannerHosted, onUpdateBannerHosted } from "./updateChecker.js";
+import { T, SHADOW, sg } from "../theme/tokens";
 
 export default function UpdateBanner() {
   const [show, setShow] = useState(false);
@@ -22,26 +23,29 @@ export default function UpdateBanner() {
       aria-live="polite"
       style={{
         position: "fixed",
-        bottom: 14,
+        bottom: "calc(14px + env(safe-area-inset-bottom, 0px))",
         left: "50%",
         transform: "translateX(-50%)",
         zIndex: 9999,
         display: "flex",
         alignItems: "center",
         gap: 8,
+        // Without its own width a box at left:50% wraps at half the screen.
+        width: "max-content",
+        maxWidth: "calc(100vw - 32px)",
+        boxSizing: "border-box",
+        minHeight: 44,
         padding: "10px 18px",
-        borderRadius: 999,
-        border: "1px solid rgba(120, 200, 170, 0.45)",
-        background: "rgba(18, 51, 47, 0.92)",
-        color: "#7fd8c8",
-        font: "600 13px/1 -apple-system, 'Segoe UI', Roboto, sans-serif",
-        letterSpacing: "0.02em",
-        boxShadow: "0 4px 18px rgba(0,0,0,0.35)",
+        ...sg.sheet,
+        borderRadius: 22,
+        border: `1px solid ${T.accentLine}`,
+        color: T.label,
+        font: "600 13px/1.35 -apple-system, 'Segoe UI', Roboto, sans-serif",
+        boxShadow: SHADOW.float,
         cursor: "pointer",
-        backdropFilter: "blur(6px)",
       }}
     >
-      <span aria-hidden="true" style={{ fontSize: 14 }}>⟳</span>
+      <span aria-hidden="true" style={{ fontSize: 16, color: T.accentText }}>⟳</span>
       Update ready — refreshes by itself when idle, or tap
     </button>
   );
