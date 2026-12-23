@@ -414,6 +414,9 @@ async function handleShopifyOrder(ctx, node) {
     return;
   }
   if (existing || !isIngestible(node)) return;
+  // A blocked customer's NEW order is never written, so no packing screen or courier ever sees it (blockList.mjs).
+  // Synchronous and fail-open; absent (tests, a failed import) it changes nothing.
+  if (ctx.screenOrder?.(id, node)) return;
 
   const order = await buildIngestedOrder(ctx, id, node);
   // Create-if-absent. The null first pass writes (cold cache), and the SDK

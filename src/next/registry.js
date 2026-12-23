@@ -6,6 +6,7 @@
 const s = (title, job, card, where) => ({ title, job, card, ...where });
 const A = { role: "assistant" }, W = { role: "warehouse" }, WT = (tab) => ({ role: "warehouse", tab }), SRC = { role: "source" }, ST = { role: "stock" }, AD = { role: "admin" };
 export const SCREENS = {
+  "shop.home": s("Shop", "Checks and slips for this shop.", null, {}),
   "shop.browse": s("Order", "Take a customer's order.", "assistant", A),
   "shop.refill.tracking": s("Refill Requests", "See what happened to the refill requests this shop sent.", "assistant", A),
   "shop.label": s("Find by Label", "Photograph a tongue label to find the shoe.", "assistant", A),
@@ -37,7 +38,7 @@ export const SCREENS = {
   "stock.intake": s("Shipment Intake", "Take a shipment in, size by size.", "stock", ST),
   "stock.sendhub": s("Send to Hub", "Answer the hubs' requests from Central.", "stock", ST),
   "stock.transit": s("In Transit", "Transfers on the road, and any that got stuck.", "stock", ST),
-  "stock.excess": s("Excess Stock", "Move what a place has too much of.", "stock", ST),
+  "stock.excess": s("Excess Stock", "Move what a place has too much of.", "stock_admin", ST),
   "stock.shipment": s("Shipment Release", "Send out shipments that are being held.", "stock_hold", { role: "stock_hold" }),
   "stock.count": s("Hub Count", "Count a hub's sneakers.", "hub_count", { role: "hub_sneaker_count" }),
   "stock.audit": s("Stock Audit", "Out of stock checks and the audit list.", "stock_audit", { role: "stock_audit" }),
@@ -95,8 +96,9 @@ export const areaOf = (key) => key.split(".")[0];
 
 /** The app staff use today. On the preview it is /old.html; on a test build it is the plain address. */
 export const oldAppPath = () => (/\/new\.html$/.test(window.location.pathname) ? "/" : "/old.html");
-export function openOldApp(key) {
+/** hash: a longer address that brought the person here, passed on as it was. */
+export function openOldApp(key, hash) {
   const x = SCREENS[key] || {};
-  try { if (x.role) localStorage.setItem("marathon_role", x.role); else localStorage.removeItem("marathon_role"); if (x.tab) localStorage.setItem("tabState:warehouse", x.tab); } catch { /* no storage: it opens on its home */ }
-  window.location.assign(oldAppPath() + (x.hash || ""));
+  try { if (x.role) localStorage.setItem("marathon_role", x.role); else localStorage.removeItem("marathon_role"); if (x.tab) localStorage.setItem(`tabState:${x.role}`, x.tab); } catch { /* no storage: it opens on its home */ }
+  window.location.assign(oldAppPath() + (hash || x.hash || ""));
 }

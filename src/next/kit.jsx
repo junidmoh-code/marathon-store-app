@@ -40,13 +40,14 @@ export function Group({ header, footer, inset, children }) {
   if (!React.Children.toArray(children).length) return null;
   return <section className="nx-group">{header && <div className="nx-group__h nx-t-fn">{header}</div>}<div className="nx-group__b" style={inset ? { "--nx-inset": `${inset}px` } : undefined}>{children}</div>{footer && <div className="nx-group__f nx-t-fn">{footer}</div>}</section>;
 }
-export function Row({ icon, title, sub, value, badge, chevron, check, red, button, onClick, right, disabled, ...p }) {
-  const inner = <>{icon && <span className="nx-row__ic"><Icon name={icon} size={19} /></span>}<span className="nx-row__t"><span>{title}</span>{sub && <span className="nx-t-fn nx-l2">{sub}</span>}</span>{value != null && value !== "" && <span className="nx-row__v nx-clip">{value}</span>}{badge ? <span className="nx-badge">{badge}</span> : null}{right}{check && <Icon name="check" size={20} className="nx-amber" />}{chevron && <Icon name="chevron" size={15} className="nx-row__c" />}</>;
+/** count: a plain number. badge: a red capsule, only for something that went wrong. */
+export function Row({ icon, title, sub, value, count, badge, chevron, check, red, button, onClick, right, disabled, ...p }) {
+  const inner = <>{icon && <span className="nx-row__ic"><Icon name={icon} size={18} /></span>}<span className="nx-row__t"><span>{title}</span>{sub && <span className="nx-t-fn nx-l2">{sub}</span>}</span>{value != null && value !== "" && <span className="nx-row__v nx-clip">{value}</span>}{count ? <span className="nx-l2 nx-num">{count}</span> : null}{badge ? <span className="nx-badge">{badge}</span> : null}{right}{check && <Icon name="check" size={20} className="nx-amber" />}{chevron && <Icon name="chevron" size={15} className="nx-row__c" />}</>;
   const cls = cx("nx-row", sub && "nx-row--2", red && "nx-row--red", button && "nx-row--button");
   return onClick ? <button type="button" className={cls} onClick={onClick} disabled={disabled} {...p}>{inner}</button> : <div className={cls} {...p}>{inner}</div>;
 }
 /** A row that opens a screen of the app. */
-export function NavRow({ to, params, title, icon, value, badge, sub }) { const nav = useNav(); return <Row icon={icon} title={title || SCREENS[to].title} sub={sub} value={value} badge={badge} chevron onClick={() => nav.push(to, params)} data-to={to} />; }
+export function NavRow({ to, params, title, icon, value, count, badge, sub }) { const nav = useNav(); return <Row icon={icon} title={title || SCREENS[to].title} sub={sub} value={value} count={count} badge={badge} chevron onClick={() => nav.push(to, params)} data-to={to} />; }
 export const Switch = ({ on, onChange, label, disabled }) => <button type="button" role="switch" aria-checked={!!on} aria-label={label} disabled={disabled} className="nx-switch" onClick={() => onChange(!on)} />;
 export const SwitchRow = ({ icon, title, sub, on, onChange, disabled }) => <Row icon={icon} title={title} sub={sub} right={<Switch on={on} onChange={onChange} label={title} disabled={disabled} />} />;
 export const DayHeader = ({ label, count, open, onToggle, note }) => <button type="button" className="nx-day" aria-expanded={open} onClick={onToggle}><span>{label}</span><span className="nx-l2 nx-num" style={{ fontWeight: 400 }}>{count}</span>{note && <span className="nx-l2 nx-t-fn nx-clip">{note}</span>}<Icon name="chevron" size={15} className="nx-day__c" /></button>;
@@ -54,6 +55,13 @@ export function Photo({ src, size, icon = "shoe", children, radius, ...p }) {
   const [bad, setBad] = useState(null);
   return <span className="nx-ph" style={{ width: size, height: size, borderRadius: radius }} {...p}>{src && bad !== src ? <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" onError={() => setBad(src)} /> : <Icon name={icon} size={Math.round((typeof size === "number" ? size : 60) * 0.46)} />}{children}</span>;
 }
+
+/** A warning under a group: its first sentence in yellow, the rest as ordinary small print. */
+export function Warn({ text }) { const i = String(text).indexOf(". "); const first = i < 0 ? text : text.slice(0, i + 1); return <span className="nx-warn"><b><Icon name="warning" size={14} />{first}</b>{i >= 0 && <span>{text.slice(i + 2)}</span>}</span>; }
+/** parts: [[number, tone, word]] tone: "amber" | "red" | undefined. thin: the 4px one inside a row. */
+export function SplitBar({ parts, thin }) { const list = parts.filter(([n]) => n > 0); return <><div className="nx-split" data-thin={thin ? "" : undefined} aria-hidden="true">{list.length ? list.map(([n, tone, word]) => <span key={word} data-tone={tone} style={{ flex: n }} />) : <span style={{ flex: 1, opacity: .4 }} />}</div>{!thin && <div className="nx-t-fn nx-l2 nx-num">{parts.map(([n, , word]) => `${n} ${word}`).join(" · ")}</div>}</>; }
+/** A row of pictures that scrolls sideways. items: [{ key, label, node, onClick }] */
+export const Shelf = ({ items, size = 64, bleed }) => <div className="nx-shelf" data-bleed={bleed ? "" : undefined}>{items.map((i) => <button type="button" key={i.key} className="nx-shelfb" aria-label={i.label} style={{ width: size, height: size }} onClick={i.onClick}>{i.node}</button>)}</div>;
 
 // ── Controls ──
 export function Segmented({ options, value, onChange, label }) {
@@ -63,6 +71,8 @@ export function Segmented({ options, value, onChange, label }) {
 export function Search({ value, onChange, placeholder, children, inputRef, ...p }) {
   return <div className="nx-search"><label className="nx-search__f"><Icon name="search" size={18} /><input ref={inputRef} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={value} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} {...p} />{value ? <IconButton icon="clear" size={18} label="Clear search" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange("")} /> : null}{children}</label></div>;
 }
+/** The search field under the large title of an area's first screen (see screens/find.jsx). */
+export const RootSearch = (p) => <Search {...p} />;
 export const Button = ({ kind = "fill", busy, children, disabled, ...p }) => <button type="button" className={`nx-btn nx-btn--${kind}`} disabled={disabled || busy} {...p}>{busy ? <span className="nx-spin" role="status" aria-label="Working" /> : children}</button>;
 export const Stepper = ({ onMinus, onPlus, label, minusOff, plusOff }) => <span className="nx-step"><button type="button" className="nx-stepb" aria-label={`Less ${label || ""}`} disabled={minusOff} onClick={onMinus}><Icon name="minus" size={17} /></button><button type="button" className="nx-stepb" aria-label={`More ${label || ""}`} disabled={plusOff} onClick={onPlus}><Icon name="plus" size={17} /></button></span>;
 
@@ -70,17 +80,30 @@ export const Stepper = ({ onMinus, onPlus, label, minusOff, plusOff }) => <span 
 /** Stays mounted long enough to slide away; shows its last content while it does. */
 function useHeld(open, ms) { const [held, setHeld] = useState(open), [live, setLive] = useState(false); useEffect(() => { if (open) { setHeld(true); return undefined; } setLive(false); const t = setTimeout(() => setHeld(false), ms); return () => clearTimeout(t); }, [open, ms]); useLayoutEffect(() => { if (open && held) { const a = requestAnimationFrame(() => setLive(true)); return () => cancelAnimationFrame(a); } return undefined; }, [open, held]); return [open || held, open && live]; }
 function useLast(open, node) { const last = useRef(node); if (open) last.current = node; return last.current; }
-function Over({ id, open, onScrim, scrim = true, ms = 480, role = "dialog", label, children }) {
-  const [mounted, live] = useHeld(open, ms); const kids = useLast(open, children); if (!mounted || !layer(id)) return null;
-  return createPortal(<div className="nx-hold" data-open={live ? "" : undefined} role={role} aria-modal="true" aria-label={label}>{scrim && <div className="nx-scrim" onClick={onScrim} />}{kids}</div>, layer(id));
+// While something is open over the screens, they take no taps or keys; the focus comes back to where it was.
+let covers = 0; const BEHIND = ".nx-stage, .nx-tabbar, .nx-side";
+const cover = (n) => { covers += n; document.querySelectorAll(BEHIND).forEach((e) => e.toggleAttribute("inert", covers > 0)); };
+function useFocusIn(box, on) {
+  useEffect(() => {
+    if (!on) return undefined; const from = document.activeElement; cover(1);
+    if (box.current && !box.current.contains(from)) box.current.focus({ preventScroll: true });
+    return () => { cover(-1); if (from && from !== document.body && from.isConnected && !/^(INPUT|TEXTAREA)$/.test(from.tagName)) from.focus({ preventScroll: true }); };
+  }, [box, on]);
 }
-/** detent: "medium" | "tall" | "large" | "fit". scrimCloses=false where today a tap outside does nothing. */
-export function Sheet({ open, onClose, title, lead, detent = "large", footer, scrimCloses = true, label, children }) {
-  useOverlay(open, onClose); const [big, setBig] = useState(false); useEffect(() => { if (open) setBig(false); }, [open]);
-  const el = useRef(null), body = useRef(null), drag = useRef(null); const size = big || detent === "large" ? "calc(100% - var(--m-top) - 10px)" : detent === "tall" ? "min(80%, 680px)" : detent === "medium" ? "min(62%, 560px)" : "auto";
+function Over({ id, open, onScrim, scrim = true, ms = 480, role = "dialog", label, children }) {
+  const [mounted, live] = useHeld(open, ms); const kids = useLast(open, children); const box = useRef(null); useFocusIn(box, open && live && role !== "status"); if (!mounted || !layer(id)) return null;
+  return createPortal(<div ref={box} tabIndex={role === "status" ? undefined : -1} className="nx-hold" data-open={live ? "" : undefined} role={role} aria-modal={role === "status" ? undefined : "true"} aria-label={label}>{scrim && <div className="nx-scrim" onClick={onScrim} />}{kids}</div>, layer(id));
+}
+/** detent: "medium" | "tall" | "large" | "fit" (as tall as its content) | "content" (the same, at least half the screen, and it
+ *  keeps the height it opened with plus 48px of room, so a line that appears later never moves what is under a finger). scrimCloses=false where today a tap outside does nothing. */
+/** sticky: only its ✕ closes it (where closing loses what was typed): dragging and Back leave it open. */
+export function Sheet({ open, onClose, title, lead, detent = "large", footer, scrimCloses = true, sticky, label, children }) {
+  useOverlay(open, sticky ? () => {} : onClose); const [big, setBig] = useState(false); useEffect(() => { if (open) setBig(false); }, [open]);
+  const el = useRef(null), body = useRef(null), drag = useRef(null); const [fixed, setFixed] = useState(0); const size = big || detent === "large" ? "calc(100% - var(--m-top) - 10px)" : detent === "tall" ? "min(80%, 680px)" : detent === "medium" ? "min(62%, 560px)" : detent === "content" && fixed ? `max(50%, ${fixed}px)` : "auto";
+  useLayoutEffect(() => { if (open && detent === "content" && el.current) { el.current.style.height = "auto"; const h = el.current.offsetHeight + 48; el.current.style.height = `max(50%, ${h}px)`; setFixed(h); } }, [open, detent]);
   const start = (e) => { if (e.pointerType === "mouse" || window.innerWidth >= 768 || e.target.closest("button,input")) return; drag.current = { y: e.clientY, t: e.timeStamp, dy: 0 }; e.currentTarget.setPointerCapture?.(e.pointerId); };
   const move = (e) => { const d = drag.current; if (!d) return; d.dy = e.clientY - d.y; el.current.style.transition = "none"; el.current.style.transform = `translateY(${Math.max(d.dy, -14)}px)`; };
-  const end = (e) => { const d = drag.current; if (!d) return; drag.current = null; const v = d.dy / Math.max(1, e.timeStamp - d.t); el.current.getBoundingClientRect(); el.current.style.transition = ""; el.current.style.transform = ""; if (e.type === "pointerup") { if (d.dy > 110 || (v > .5 && d.dy > 30)) onClose(); else if (d.dy < -36 && detent !== "fit") setBig(true); } };
+  const end = (e) => { const d = drag.current; if (!d) return; drag.current = null; const v = d.dy / Math.max(1, e.timeStamp - d.t); el.current.getBoundingClientRect(); el.current.style.transition = ""; el.current.style.transform = ""; if (e.type === "pointerup") { if (d.dy > 110 || (v > .5 && d.dy > 30)) { if (!sticky) onClose(); } else if (d.dy < -36 && detent !== "fit") setBig(true); } };
   return (
     <Over id="nx-sheets" open={open} onScrim={scrimCloses ? onClose : undefined} label={label || (typeof title === "string" ? title : undefined)}>
       <div className="nx-sheet" ref={el} style={{ height: size, maxHeight: "calc(100% - var(--m-top) - 10px)" }}>
