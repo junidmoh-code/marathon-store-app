@@ -87,6 +87,7 @@ async function settle(page, { min = 150, max = 4000, quiet = 280 } = {}) {
 /* ── normalising: ids and times that depend on when a press landed ── */
 const P36 = T0.toString(36).slice(0, 4);
 const normStr = (s) => String(s)
+  .replace(/(\d{4}-\d\d-\d\dT\d\d_\d\d_\d\d)_\d{3}Z/g, "$1Z") // record ids made from a seeded time: the seed differs by milliseconds between two page loads
   .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (+m >= T0 && +m < T0 + 36e5 ? "<now>" : m))
   .replace(/2026-12-23T(\d\d):(\d\d):\d\d(\.\d+)?Z/g, (m) => (Date.parse(m) >= T0 ? "<now>" : m))
   .replace(new RegExp(`\\b${P36}[0-9a-z]{4}(?![0-9])`, "g"), "<t36>")
