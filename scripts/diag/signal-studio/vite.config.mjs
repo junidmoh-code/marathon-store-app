@@ -8,5 +8,5 @@ export default defineConfig({
   root: SRC, plugins: [react()], logLevel: "error",
   resolve: { alias: ["app", "auth", "database", "functions", "storage", "messaging"].map((m) => ({ find: `firebase/${m}`, replacement: `${H}${m}.js` })) },
   define: { __BUILD_VERSION__: JSON.stringify("qa.0") },
-  build: { outDir: process.env.QA_OUT || "/tmp/s145-qa", emptyOutDir: true, minify: false },
+  build: { outDir: process.env.QA_OUT || "/tmp/s145-qa", emptyOutDir: true, minify: !!process.env.QA_MIN },
 });
