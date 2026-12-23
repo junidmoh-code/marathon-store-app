@@ -4,7 +4,7 @@
 // one location are the shared SeatSheet (useSeatingActions, the guarded SeatingActions.jsx copied word for word).
 // GATE: the card is engine_policy; each segment asks enginePolicyVisibleForViewer again, as the old tabs did (Gate 2c,
 // Gate 2d). Each segment's reads start when it is drawn and stop when it is left, as the old tabs' did.
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { enginePolicyVisibleForViewer } from "../../config/enginePolicy";
 import { BUCKET, BUCKET_ORDER, BUCKET_TITLE, FLAG, FLAG_LABEL } from "../../components/stock/armingCore";
 import { labelFor } from "../../components/stock/locations";
@@ -22,7 +22,7 @@ import { viewerOf } from "../packages/P17-policy.js";
 import { SeatLine, SeatSheet, Tags, plural, useArmingListEffects } from "./P17-policy-parts.jsx";
 import { flashToast } from "./P17-policy-product.jsx";
 
-export function SeatingArming({ seg: first }) {
+export function SeatingArming({ seg: first, productId }) {
   // Draws while this screen is in front, on whichever tab it was opened (as stock.product, b9848e72).
   const app = useRoot(), front = useScreen().active;
   const [seg, setSeg] = useState(first === "arming" ? "arming" : "seating");
@@ -30,14 +30,17 @@ export function SeatingArming({ seg: first }) {
   const ok = !!app && enginePolicyVisibleForViewer(viewer);
   if (!ok) return <Page title="Seating and Arming" large={false}><State icon="warning" title="You Don't Have Access to Engine Policy" text="Ask an admin if you need it." /></Page>;
   const segs = <Segmented label="Tab" options={[["seating", "Seating"], ["arming", "Arming"]]} value={seg} onChange={setSeg} />;
-  return front ? (seg === "seating" ? <SeatingPane segs={segs} app={app} viewer={viewer} /> : <ArmingPane segs={segs} app={app} viewer={viewer} />)
+  return front ? (seg === "seating" ? <SeatingPane segs={segs} app={app} viewer={viewer} productId={productId} /> : <ArmingPane segs={segs} app={app} viewer={viewer} />)
     : <Page title="Seating and Arming" under={segs}><SkeletonRows n={5} /></Page>;
 }
 
 // ═══ SEATING: one product, every location ═══
-function SeatingPane({ segs, app, viewer }) {
+function SeatingPane({ segs, app, viewer, productId }) {
   const E = useSeatingTabEngine({ products: app.products, viewer, flash: flashToast });
   const { query, setQuery, matches, product, rows, loading, error, registry, choose } = E;
+  // Opened from Product Stock's "Where It Sits" with a product: it is picked, as a tap on it in the search would
+  // (choose, the old tab's own pick), and only then is it read. Once; the person can search for another after.
+  useEffect(() => { if (productId) choose(productId); }, [productId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState("");
   const [photo, setPhoto] = useState(null);
   // SeatingTab.jsx:304: a done action says so, closes the row and reads again.
