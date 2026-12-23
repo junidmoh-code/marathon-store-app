@@ -41,7 +41,7 @@ export function inPage() {
   /** This test scrolls to reach a control, as a person would. That is no jump: what the boxes did during just those frames is taken off, everything before and after still counts. */
   const ownScrolls = []; const ownScroll = () => {
     const from = performance.now(), at = new Map(); if (base) for (const el of base.keys()) if (el.isConnected) { const r = el.getBoundingClientRect(); at.set(el, [r.x, r.y, r.width, r.height]); }
-    return () => { ownScrolls.push([from, performance.now()]); for (const [el, a] of at) { if (!el.isConnected) continue; const r = el.getBoundingClientRect(), b = base.get(el); [r.x, r.y, r.width, r.height].forEach((v, i) => { b[i] += v - a[i]; }); } };
+    return () => { ownScrolls.push([from, performance.now()]); for (const [el, a] of at) { if (!el.isConnected) continue; const r = el.getBoundingClientRect(), b = base.get(el); [r.x, r.y, r.width, r.height].forEach((v, i) => { b[i] += v - a[i]; }); } if (base) for (const [el, b] of boxes()) if (!base.has(el)) base.set(el, b); };   // and what came into sight is watched from here on
   };
   /** Where a finger lands on control i. null = something covers it (a sheet is over it), so nobody can press it now. */
   K.aim = async (i) => {
