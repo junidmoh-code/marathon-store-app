@@ -46,8 +46,8 @@ export const CHECKS = {
   recountNeeded: { title: "Recount Needed", about: "Rejected again and again while the count claims stock, so the count is the suspect. Recount the place, fix it with Count or Adjust, then tap Recounted." },
   negative: { title: "Negative Inventory" },
   shortfalls: { title: "Sale Shortfalls", about: "A sale or layby rang more units than the place held. The sale stands, the count stopped at 0, the difference is on the movement. Per place, over the scan's window. Count the shelf." },
-  unarmedFootwear: { title: "Unarmed Footwear", about: "Sizes holding units at a hub where no policy, rule or row arms that size, so the engine never restocks them. The product's other sizes may be armed." },
-  footwearPolicyDrift: { title: "Footwear Policy Drift", about: "Every footwear category at Hub 1 and Hub 2 follows one footwear policy (Engine Policy, Footwear). Each line is a way that is no longer true. Fix it on the Engine Policy card; the next scan clears the line." },
+  unarmedFootwear: { title: "Shoes the Engine Never Restocks", about: "Shoe sizes with units at a hub but no keep number for that size, so the engine never sends more. The product's other sizes may have one." },
+  footwearPolicyDrift: { title: "Shoes Off the Shared Rules", about: "Every kind of shoe at Hub 1 and Hub 2 follows the same footwear rules (Engine Policy, Footwear). Each line is a kind that no longer does. Fix it on the Engine Policy card; the next scan clears the line." },
   divisionPolicy: { title: "Concrete Division Policy", about: "Every product seated at Pine, Concrete and Hub 3, every size, checked by the hourly scan against the division policy. Read only: fix a line on the Engine Policy card or the Seating tab; the next scan clears it." },
   unorderableFootwear: { title: "Unorderable Footwear", about: "Shoes with units in the network but no stock line at Hub 1 or Hub 2, so the order sheet cannot offer them. Seat it (Engine Policy, Seating, Move) or transfer it." },
   strandedTransit: { title: "Stranded in Transit" },
@@ -124,8 +124,8 @@ export function Health() {
       </Group>
 
       <Group header="Footwear and Policy">
-        <Check check="unarmedFootwear" n={count("unarmedFootwear")} sub="Stocked sizes at a hub that no policy, rule or row arms" />
-        <Check check="footwearPolicyDrift" n={count("footwearPolicyDrift")} red={!!count("footwearPolicyDrift")} sub="Categories not following the one footwear policy" />
+        <Check check="unarmedFootwear" n={count("unarmedFootwear")} sub="Shoe sizes at a hub with no keep number" />
+        <Check check="footwearPolicyDrift" n={count("footwearPolicyDrift")} red={!!count("footwearPolicyDrift")} sub="Kinds of shoe not following the footwear rules" />
         <Check check="divisionPolicy" n={ex.divisionPolicy ? count("divisionPolicy") : undefined} value={ex.divisionPolicy ? undefined : "—"} red={!!ex.divisionPolicy && !!count("divisionPolicy")}
           sub={ex.divisionPolicy ? "Seated Pine, Concrete and Hub 3 sizes whose keep does not match" : "Division policy switched off"} />
         <Check check="unorderableFootwear" n={count("unorderableFootwear")} sub="Units in the network, no line at either hub" />
@@ -256,11 +256,11 @@ export function HealthDetail({ check }) {
     }
     case "unarmedFootwear":
       about = `${about}${shownOf(items(check).length, count(check), "the largest ")}`;
-      body = count(check) === 0 ? <Clear title="Every Stocked Shoe at Every Hub Is Armed" />
-        : <Products reset={check} groups={grouped(items(check), (r) => [{ text: `${locLabel(r.loc)} · ${plural(r.units, "unit")} unarmed` }, ...(r.sizes || []).map((sz) => ({ text: `${sz.size || "one size"}: ${sz.units} · ${UNARMED_REASON[sz.reason] || sz.reason}`, faint: true }))], (rows) => ({ tag: rows[0]?.key || "No category" }))} />;
+      body = count(check) === 0 ? <Clear title="Every Shoe at Every Hub Has a Keep Number" />
+        : <Products reset={check} groups={grouped(items(check), (r) => [{ text: `${locLabel(r.loc)} · ${plural(r.units, "unit")} never restocked` }, ...(r.sizes || []).map((sz) => ({ text: `${sz.size || "one size"}: ${sz.units} · ${UNARMED_REASON[sz.reason] || sz.reason}`, faint: true }))], (rows) => ({ tag: rows[0]?.key || "No category" }))} />;
       break;
     case "footwearPolicyDrift":
-      body = count(check) === 0 ? <Clear title="Footwear Is One Policy" />
+      body = count(check) === 0 ? <Clear title="All Shoes Follow the Footwear Rules" />
         : <Group>{items(check).map((d, i) => <Row key={i} title={String(d.kind || "").replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase())} sub={d.detail} red />)}</Group>;
       break;
     case "divisionPolicy": {
