@@ -160,7 +160,16 @@ export function useBulkPricingEngine({ products = [] }) {/*@lift useBulkPricingE
     } finally {
       setBusy(false);
     }
-  };/*@end useBulkPricingEngine*/
+  };
+
+  // If live product changes invalidate the open plan, close the modal WITH a
+  // message instead of letting it vanish silently (CodeRabbit, PR #355).
+  useEffect(() => {
+    if (previewOpen && plan && !plan.ok) {
+      setPreviewOpen(false);
+      setNotice({ kind: "err", text: "The selection changed and the plan is no longer valid: " + plan.error });
+    }
+  }, [previewOpen, plan]);/*@end useBulkPricingEngine*/
   return {
     search, setSearch, filter, setFilter, page, setPage, selected, setSelected, mode, setMode, stockDraft, setStockDraft, retailDraft, setRetailDraft,
     percentDraft, setPercentDraft, applyToStock, setApplyToStock, applyToRetail, setApplyToRetail, asSpecial, setAsSpecial, previewOpen, setPreviewOpen,

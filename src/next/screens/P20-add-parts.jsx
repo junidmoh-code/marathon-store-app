@@ -5,6 +5,7 @@ import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { Group, Icon, Row, Warn, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { SCREENS, openOldApp } from "../registry";
+import { writeSwitch } from "../writes";
 import { ProductPic } from "./shared";
 
 /** A boxed message in the page. tone: "warn" (yellow first sentence), "bad" (red), "good" (green), else plain. */
@@ -60,22 +61,30 @@ export function useDistributeWhenAsked(H, how = "push") {
   useEffect(() => {
     if (!p) { asked.current = null; return; }
     if (!scr.top || asked.current === p) return;
-    asked.current = p; nav[how]("products.distribute");
+    asked.current = p; nav[how]("products.distribute", { productId: p.id, from: "add" });
   }, [p, scr.top, nav, how]);
 }
 
 /** Writing buttons stay off on the preview until their same-writes test and review have passed (Junid, 22:55).
- *  TESTED: flip to true when both have passed. The made-up database of the test builds (signal-studio, window.__qa)
- *  switches them on, so the same-writes test itself can press them; the live database never has it. */
-const TESTED = false;
-export const WRITES_TESTED = TESTED || (typeof window !== "undefined" && !!window.__qa);
-export const NotTested = () => (WRITES_TESTED ? null : <p className="nx-t-fn nx-amber" role="note" style={{ margin: 0, textAlign: "center" }}>Not tested yet</p>);
+ *  The one switch is src/next/writes.js. A job goes in PASSED ("add.save": true) only with the passed
+ *  same-writes run and the review named in the commit. P20's jobs, one per button that writes:
+ *    add.save           Save Product (createProduct, uploads)
+ *    add.lookup         the style code lookup (resolveStyleCode, labelAlias)
+ *    add.readlabel      the billed label reader (readStyleCodeLabel): tongue label and box barcode photos
+ *    add.exempt         "Add Without a Style Code" (the exemption is written with the product)
+ *    print.open         opening the print sheet (it reserves barcodes)
+ *    (Still Saving and Share Out keep their own keys, in their own files) */
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
+export const NOT_TESTED = "Not tested yet";
+export const NotTested = ({ job }) => (mayWrite(job) ? null : <p className="nx-t-fn nx-amber" role="note" style={{ margin: 0, textAlign: "center" }}>{NOT_TESTED}</p>);
 
 /** The print step the old screen opened after stock was received (BarcodePrint, P18's): a way on to it, or not now. */
 export function PrintStep({ H, app }) {
   const nav = useNav(); const lr = H?.printOpen ? H.lastReceived : null;
   if (!lr) return null;
   const print = () => {
+    if (!mayWrite("print.open")) return;   // the print sheet reserves barcodes: a write
     const { items, productId } = lr; H.setPrintOpen(false);
     if (SCREENS["stock.barcodes"] && app?.access?.canOpen("stock.barcodes")) nav.push("stock.barcodes", { productId, items });
     else openOldApp("stock.barcodes");
@@ -83,7 +92,7 @@ export function PrintStep({ H, app }) {
   return (
     <Group header="Print Labels" footer="The stock arrived. Print a label for each unit before it goes on the shelf.">
       <Row title={<span className="nx-clip">{lr.productName || "New product"}</span>} sub={lr.items.map((r) => `${r.size}×${r.added}`).join(", ")} />
-      <Row button icon="printer" title="Print Labels" data-act="print" onClick={print} />
+      <Row button icon="printer" title="Print Labels" sub={mayWrite("print.open") ? undefined : NOT_TESTED} disabled={!mayWrite("print.open")} data-act="print" onClick={print} />
       <Row button title="Not Now" data-act="print-later" onClick={() => H.setPrintOpen(false)} />
     </Group>
   );
