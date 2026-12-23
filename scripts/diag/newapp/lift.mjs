@@ -14,6 +14,8 @@
 //   node scripts/diag/newapp/lift.mjs --from <App.jsx>        from a newer live App.jsx (after taking in main; then update lift.test.js)
 // WHAT to lift: lift.json (the first ones) and every lift/<package>.json: a list of entries, or { "HOOKS": [...], "CORE_ROOTS": [...] }.
 //   App.jsx     { component, hook, file, last, what }
+//   both        "effects": 1 with "last": also the unnamed effect right after it
+//               { component, inner, hook: "makeX" }: one handler inside the drawing; inner: "itsName" or { prop: "onClick", has: "words in it" }
 //   other files { source, component, hook, last, what }  and/or  { source, helpers: ["name", ...] }
 // App.jsx and src/engine/* are never merged by hand: whoever merges runs this again. Every other source belongs to
 // one package, which commits the lifted file, its engine file and lift/<package>.sha.json.
@@ -76,9 +78,10 @@ if (only && !entryFiles.some((f) => path.basename(f) === `${only}.json`)) stop(`
 for (const f of entryFiles) {
   const by = path.basename(f, ".json"); let j; try { j = JSON.parse(read(f)); } catch (e) { stop(`${by}.json is not valid JSON: ${e.message}`); } if (Array.isArray(j)) j = { HOOKS: j };
   for (const h of j.HOOKS || []) {
-    if (h.component && !/^use[A-Z]\w*$/.test(h.hook || "")) stop(`${by}.json: the hook of ${h.component} must have a name like useThingEngine`);
+    if (h.component && !(h.inner ? /^make[A-Z]\w*$/ : /^use[A-Z]\w*$/).test(h.hook || "")) stop(`${by}.json: the hook of ${h.component} must have a name like ${h.inner ? "makeThing (it is a handler: \"inner\")" : "useThingEngine"}`);
+    const same = (x) => x.hook === h.hook || (x.component === h.component && !x.inner && !h.inner);
     if (!h.component && !(h.source && h.helpers)) stop(`${by}.json: an entry needs a component, or a source with helpers`);
-    if (!h.source || inSrc(h.source) === "App.jsx") { const twin = HOOKS.find((x) => x.component === h.component || x.hook === h.hook || x.file === h.file); if (twin) stop(`${by}.json: ${h.hook} shares its component, name or file with ${twin.hook}`); if (!/^\w+\.jsx$/.test(h.file || "") || h.file === "core.jsx") stop(`${by}.json: ${h.hook} needs a "file" for src/engine/, such as returns.jsx`); HOOKS.push(h); CORE_ROOTS.push(...(h.helpers || []).filter((n) => !CORE_ROOTS.includes(n))); continue; }
+    if (!h.source || inSrc(h.source) === "App.jsx") { const twin = HOOKS.find((x) => same(x) || x.file === h.file); if (twin) stop(`${by}.json: ${h.hook} shares its component, name or file with ${twin.hook}`); if (!/^\w+\.jsx$/.test(h.file || "") || h.file === "core.jsx") stop(`${by}.json: ${h.hook} needs a "file" for src/engine/, such as returns.jsx`); HOOKS.push(h); CORE_ROOTS.push(...(h.helpers || []).filter((n) => !CORE_ROOTS.includes(n))); continue; }
     const s = path.posix.normalize(inSrc(h.source));
     if (s.startsWith("..") || /^(next|engine)\//.test(s) || !/\.jsx?$/.test(s) || /\.(engine|test)\.jsx?$/.test(s)) stop(`${by}.json: "${h.source}" is not an old screen file in src/`);
     if (by === "lift") stop(`${s} belongs to one package: put its entry in lift/<package>.json`);
@@ -86,7 +89,7 @@ for (const f of entryFiles) {
     if (h.file && h.file !== engineNameOf(path.basename(s))) stop(`${by}.json: ${h.hook || s} moves to ${engineNameOf(path.basename(s))}; leave "file" out`);
     const has = SOURCES.get(s) || { by, hooks: [], helpers: [] }; SOURCES.set(s, has);
     if (has.by !== by) stop(`src/${s} is named by two packages, ${has.by} and ${by}. Every old file belongs to exactly one (docs/newapp/PACKAGES.md).`);
-    if (h.component) { if (has.hooks.some((x) => x.component === h.component || x.hook === h.hook)) stop(`${by}.json: ${h.component} or ${h.hook} is there twice for ${s}`); has.hooks.push(h); }
+    if (h.component) { if (has.hooks.some(same)) stop(`${by}.json: ${h.component} or ${h.hook} is there twice for ${s}`); has.hooks.push(h); }
     has.helpers.push(...(h.helpers || []));
   }
   for (const n of j.CORE_ROOTS || []) if (!CORE_ROOTS.includes(n)) CORE_ROOTS.push(n);
@@ -144,7 +147,7 @@ for (const by of packages) {
     if (String(exportsOf(after_)) !== String(exportsOf(A))) throw new Refusal("its exports would change.");
     if (putBack(r.old, [r.engine]) !== whole) throw new Refusal("put back together it would not be the same text.");
     console.log(`src/${s} (${by}): ${lines(whole)} -> ${lines(r.old)} lines, ${engineNameOf(name)} ${lines(r.engine)}${!old[s] ? ", new" : hash !== old[s] ? ", from a newer old file" : ""}`);
-    for (const h of P.hooks) console.log(`  ${h.hook}: ${lines(h.text)} lines, ${h.declared.length} names, the old drawing uses ${h.usedAfter.length}${h.early ? `, ${h.early} early return${h.early > 1 ? "s" : ""} (look at engineReady)` : ""}`);
+    for (const h of P.hooks) if (h.inner) console.log(`  ${h.hook}: ${lines(h.text)} lines, a handler inside the drawing, takes ${h.usedAfter.join(", ") || "nothing"}`); else console.log(`  ${h.hook}: ${lines(h.text)} lines, ${h.declared.length} names, the old drawing uses ${h.usedAfter.length}${h.early ? `, ${h.early} early return${h.early > 1 ? "s" : ""} (look at engineReady)` : ""}`);
     if (P.coreNames.length) console.log(`  moves along: ${P.coreNames.join(", ")}`);
     if (P.stay.length) console.log(`  stays: what runs when the file loads, line ${P.stay.join(", ")}. The new app does not get it.`);
     if (isGuarded(s)) console.log("  GUARD: this path is guarded. The pull request needs the owner's label.");
