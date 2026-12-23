@@ -73,11 +73,17 @@ function AlertRow(props) {
     <div className="nx-row nx-row--2" data-alert-row={row.uid} style={{ flexWrap: "wrap", opacity: busy ? 0.55 : 1 }}>
       <span className="nx-row__t" style={{ flexBasis: "100%" }}>
         <span className="nx-clip">{row.name}<span className="nx-green nx-t-fn" style={{ marginLeft: 8, opacity: saved ? 1 : 0 }}>Saved</span></span>
-        <span className="nx-t-fn nx-l2">
-          {bits.join(" · ")} · <span className={deviceTone}>{device}</span>
-          {row.muted === true && <> · <span className="nx-amber">muted</span></>}
-          {row.muted === null && <> · mute unknown</>}
-          {scopeText && <> · <span data-section-scope="">{scopeText}</span></>}
+        {/* The line as it reads before devices and mutes are known lies hidden under the real one, so it keeps its height when they arrive and nothing below jumps. */}
+        <span className="nx-t-fn nx-l2" style={{ display: "grid" }}>
+          <span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden" }}>
+            {bits.join(" · ")} · device unknown · mute unknown{scopeText && <> · {scopeText}</>}
+          </span>
+          <span style={{ gridArea: "1 / 1" }}>
+            {bits.join(" · ")} · <span className={deviceTone}>{device}</span>
+            {row.muted === true && <> · <span className="nx-amber">muted</span></>}
+            {row.muted === null && <> · mute unknown</>}
+            {scopeText && <> · <span data-section-scope="">{scopeText}</span></>}
+          </span>
         </span>
       </span>
       {groups.map((group) => (

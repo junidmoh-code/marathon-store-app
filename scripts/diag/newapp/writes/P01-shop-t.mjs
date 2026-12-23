@@ -61,8 +61,8 @@ export const jobs = [
     old: async (p) => { await openOld(p); await photograph(p, LABEL); }, new: async (p) => { await openNew(p); await photograph(p, LABEL); } },
   { ...shop, name: "find by label: a suggested shoe is tapped and opens with its sizes", quiet: true,
     // The first row under the message: the old cards are the only role=button inside the finder's fixed page that say TAP.
-    old: async (p) => { await openOld(p); await typed(p, "QA1000-100"); await p.say("TAP", { in: "[role=button]" }); await p.sees("Add Size"); },
-    new: async (p) => { await openNew(p); await typed(p, "QA1000-100"); await p.tap("[data-testid=label-result] [data-candidate] .nx-item__tap"); await p.sees("Add Size"); } },
+    old: async (p) => { await openOld(p); await typed(p, "QA1000-100"); await p.say("TAP", { in: "[role=button]" }); await p.sees("Select a Size"); },
+    new: async (p) => { await openNew(p); await typed(p, "QA1000-100"); await p.tap("[data-testid=label-result] [data-candidate] .nx-item__tap"); await p.sees("Select a Size"); } },
   { ...shop, name: "find by label: show more, with sixty more shoes", quiet: true,
     old: async (p) => { await more(p); await openOld(p); await typed(p, "QA1000-100"); await p.say("It's not one of these"); await showMore(p, () => p.say("Show more")); },
     new: async (p) => { await more(p); await openNew(p); await typed(p, "QA1000-100"); await p.tap("[data-act=show-all]"); await showMore(p, () => p.tap("[data-act=show-more]")); } },

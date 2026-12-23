@@ -1,7 +1,7 @@
-// P03-cardslip, more jobs (S145T-TEST). The fake cardBatchCapture answers { ok: true } without a receipt, so "Sent" is never
+// P03-cardslip, more jobs (S145T-TEST). qa.more "slip-not-kept": the fake server answers { ok: true } without a receipt, so "Sent" is never
 // reached: both apps end on "did not confirm it kept the slip". What is compared is what was sent.
 import { photo } from "./P01-shop-t.mjs";
-const who = { as: "grants", role: "card_slip", size: "iphone" };
+const who = { as: "grants", role: "card_slip", size: "iphone", store: { "qa.more": "slip-not-kept" } };
 const A = photo("slip-a", [230, 230, 220]), B = photo("slip-b", [200, 210, 240]);
 const NOT_KEPT = "The server did not confirm it kept the slip";
 const attach = async (p, file) => { const h = await p.$("input[type=file][capture]"); if (!h) throw new Error("no camera box on the screen"); await h.uploadFile(file); await p.wait(1200); await p.sees("Photo attached"); };

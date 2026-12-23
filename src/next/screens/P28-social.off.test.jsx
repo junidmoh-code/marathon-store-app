@@ -21,10 +21,11 @@ vi.mock("../../components/social/socialStore", () => ({
   parseTags: (t) => String(t || "").split(",").map((x) => x.trim()).filter(Boolean), REF_NOTE_MAX: 400, REF_PAGE_SIZE: 24,
   loadPublisherHeartbeat: vi.fn(async () => ({ ok: true, lastTickAt: 0 })), requestPublisherRevive: vi.fn(async () => ({ ok: true })),
 }));
-vi.mock("../engine", () => ({ useRoot: () => ({ products: [], access: { canOpen: () => true } }) }));
+vi.mock("../engine", () => ({ useShop: () => null, shopNow: () => null, useRoot: () => ({ products: [], access: { canOpen: () => true } }) }));
 vi.mock("../nav", () => ({ useNav: () => M.nav, useScreen: () => M.screen }));
 vi.mock("./shared", () => ({ useGrow: () => [Infinity, null] }));
-vi.mock("../parts", () => ({
+vi.mock("../parts", async () => ({
+  CurrentAppRow: (await vi.importActual("../parts/currentapp")).CurrentAppRow,
   CheckRow: ({ title, onChange, on, ...p }) => <button type="button" onClick={() => onChange(!on)} {...p}>{title}</button>,
   DateField: ({ label, value, onChange, disabled }) => <input aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />,
   Field: ({ label, value, onChange }) => <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />,

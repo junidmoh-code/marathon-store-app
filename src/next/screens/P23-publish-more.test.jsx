@@ -35,6 +35,11 @@ describe("MediaBadges (C323, today's Thumb words)", () => {
     const r = draw(<MediaBadges item={{ id: "v", type: "video" }} index={1} line={{ text: "too long", color: AMBER, tooBig: true }} />);
     expect(text(r)).toContain("NOT ON SHOPIFY");
     expect(text(r)).toContain("▶ VIDEO");
+    // At 320 wide the 84px tile cannot hold it on one line: it wraps, at the kit's smallest size, and names itself in full.
+    const badge = r.root.findAll((n) => n.props["data-testid"] === "badge-too-big")[0];
+    expect(badge.props.className).toMatch(/nx-mtag--wrap/);
+    expect(badge.props.className).toMatch(/nx-mtag--fit/);
+    expect(badge.props.title).toBe("Not on Shopify");
   });
 });
 

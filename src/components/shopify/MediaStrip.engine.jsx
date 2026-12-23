@@ -3,14 +3,16 @@
 // Made by the lifter: do not edit. The old screen and the new app both run THIS code. The text
 // between "@lift" and "@end" is the original; src/engine/lift.test.js proves nothing changed.
 // useMediaStripEngine: the publishing photos and videos: add, move, primary, remove
+// makeAiReplace: AI Studio: the new photo in place of the one it came from
+// makeAiAdd: AI Studio: the new photo added to the list
 import { useEffect, useRef, useState } from "react";
 import { GRAY, GREEN, RED, AMBER, BLUE_L, tabOff } from "../stock/ui";
-import { shopifyVideoProblem, MAX_PUBLISH_MEDIA, resolveMediaList } from "./publishShared";
+import { shopifyVideoProblem, MAX_PUBLISH_MEDIA, resolveMediaList, storagePathOf } from "./publishShared";
 import { isOn } from "./shopifyPublishCore";
-import { prepareMediaItem, pickedKind, pickedFileProblem } from "./mediaUpload";
+import { prepareMediaItem, pickedKind, pickedFileProblem, newMediaId } from "./mediaUpload";
 import { commitPublishMedia } from "./publishMediaCommit";
 import { browserPrimaryPhotoDeps } from "./appPhoto";
-import { moveItem, makePrimary, removeItem } from "./mediaEdits";
+import { moveItem, makePrimary, removeItem, replaceItem } from "./mediaEdits";
 import { usePermissions } from "../PermissionsContext";
 import { auth } from "../../firebase";
 
@@ -187,4 +189,27 @@ export function useMediaStripEngine({ product, node, onChanged }) {/*@lift useMe
     setQueue, nodeRef, runningRef, galleryRef, photoCamRef, videoCamRef, live, selected, commit, write, patchRow, pendingRef, pump, onPicked, uploading,
     chip, i, back, fwd, prim, rem, line, photoCount,
   };
+}
+
+export function makeAiReplace({ write, items }) {
+  return /*@lift makeAiReplace*/(url, sourceUrl, meta = {}) => write(replaceItem(items, sourceUrl, {
+                  id: newMediaId(), type: "photo", url, path: storagePathOf(url) || undefined, sha256: meta.sha256,
+                  source: "ai", derivedFrom: sourceUrl, addedBy: auth.currentUser?.uid || undefined,
+                }))/*@end makeAiReplace*/;
+}
+
+export function makeAiAdd({ setBusy, setErr, commit, nodeRef, selected, setSel, product }) {
+  return /*@lift makeAiAdd*/async (url, meta = {}) => {
+                  setBusy(true); setErr(null);
+                  try {
+                    const res = await commit("append", nodeRef.current, [{
+                      id: newMediaId(), type: "photo", url, path: storagePathOf(url) || undefined,
+                      sha256: meta.sha256, source: "ai", derivedFrom: selected.url,
+                      ...(auth.currentUser?.uid ? { addedBy: auth.currentUser.uid } : {}),
+                    }]);
+                    if (!res?.ok) { setErr(res?.message || "Not saved."); return false; }
+                    setSel(resolveMediaList(res.node, product).items.length - 1);
+                    return true;
+                  } finally { setBusy(false); }
+                }/*@end makeAiAdd*/;
 }

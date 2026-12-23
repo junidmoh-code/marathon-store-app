@@ -30,7 +30,7 @@ export const jobs = [
     old: async (p) => { await findOld(p, MISSING); await p.say("Not on the wall"); await p.sees("display requested"); },
     new: async (p) => { await findNew(p, MISSING); await p.tap("[data-wall-row] [data-act=not-on-wall]"); await p.sees("display requested"); } },
   { ...wall, name: "displays: a record at both shops, close the first",
-    old: async (p) => { await findOld(p, TWICE); await p.say("Not there — size"); await p.sees("No stock moved"); },
+    old: async (p) => { await findOld(p, TWICE); await p.say("(Marathon PE)"); await p.sees("No stock moved"); },
     new: async (p) => { await findNew(p, TWICE); await p.tap("[data-wall-record] [data-act=close-row]"); await p.sees("No stock moved"); } },
   { ...wall, name: "displays: cancel the size, open it again and register",
     old: async (p) => { await findOld(p, MISSING); await p.say("On the wall"); await p.say("8"); await p.say("Cancel"); await p.say("On the wall"); await p.say("10"); await p.say("Register — size 10"); await p.sees("No stock moved"); },
@@ -52,6 +52,6 @@ export const jobs = [
 
   // Planted: the new app closes the record of the other shop.
   { ...wall, name: "self-check: the other shop's record is closed", expect: "different",
-    old: async (p) => { await findOld(p, TWICE); await p.say("Not there — size"); await p.sees("No stock moved"); },
+    old: async (p) => { await findOld(p, TWICE); await p.say("(Marathon PE)"); await p.sees("No stock moved"); },
     new: async (p) => { await findNew(p, TWICE); await p.tap("[data-wall-record] [data-act=close-row]", 1); await p.sees("No stock moved"); } },
 ];

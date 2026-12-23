@@ -20,6 +20,7 @@ import { decodeSizeKey } from "../../utils/sizeKey";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { Alert, Group, NavRow, Page, Row, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { SCREENS } from "../registry";
 import { NOT_TESTED, viewerOf } from "../packages/P17-policy.js";
 import { writeSwitch } from "../writes";
@@ -46,6 +47,7 @@ export function ProductStock({ productId }) {
   return (
     <>
       <Page title={product.name} large={false}>
+        {canRetire && <CurrentAppRow screen="shop.browse" may={[mayWrite(off ? "product-reactivate" : "product-deactivate"), mayWrite("product-zero")]} />}
         <div style={{ display: "flex", gap: 14, alignItems: "center", padding: "12px var(--m-side) 16px" }}>
           <ProductPic product={product} size={76} />
           <div style={{ display: "grid", gap: 4, minWidth: 0 }}>

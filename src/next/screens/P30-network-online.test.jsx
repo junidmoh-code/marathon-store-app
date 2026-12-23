@@ -11,8 +11,8 @@ const calls = vi.hoisted(() => []);
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, storage: {}, auth: {} }));
 vi.mock("firebase/functions", () => ({ httpsCallable: (_f, name) => async (data) => { calls.push([name, data]); return { data: { perDay: 5, saDate: "2026-12-23", places: [{ loc: "hub1", on: true, open: 4, openBySource: { web_reject: 1 }, days: [{ day: "2026-12-23", checked: 2, listed: 5, found: 1, fixed: 1, units: 3 }], weeks: [{ week: "2026-12-21", checked: 9, fixed: 2, units: 4 }], checked14: 20, wrong14: 5 }] } }; } }));
 vi.mock("../hosts/P30-network.jsx", () => ({ useOnlineOrders: () => host.v }));
-vi.mock("../engine", () => ({ useRoot: () => ({ authUser: { email: "nobody@example.com" } }) }));
-vi.mock("../nav", () => ({ useNav: () => ({ pop: () => {} }) }));
+vi.mock("../engine", () => ({ useShop: () => null, shopNow: () => null, useRoot: () => ({ authUser: { email: "nobody@example.com" } }) }));
+vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => ({ pop: () => {} }) }));
 vi.mock("../writes", () => ({ MADE_UP: false, writeSwitch: () => () => !gate.off }));   // the one switch, turned by the test
 vi.mock("../kit", async () => {
   const R = await import("react");

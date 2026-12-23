@@ -14,6 +14,7 @@ import { useRoot } from "../engine";
 import { useRecords } from "../hosts/P14-displays.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P14-displays.js";
 import { ActionSheet, Alert, Button, DayHeader, Icon, IconButton, Page, Segmented, SkeletonRows, State } from "../kit";
+import { CurrentAppRow } from "../parts";
 
 // The words of today's tab for each kind of record (DisplayRecordsTab.jsx, CLASS_META).
 const META = {
@@ -58,6 +59,7 @@ export function DisplayRecords() {
   return (
     <>
       <Page title={TITLE} context={context} under={under} stick={under ? 44 : 0}>
+        <CurrentAppRow screen="stock.displays.records" may={[mayWrite("retire")]} />
         <p className="nx-t-fn nx-l2" data-testid="records-count" style={{ padding: "0 var(--m-side)", margin: "4px 0 8px" }}>
           {loaded ? `${labelFor(E.hub)}: ${total} live records` : "Loading…"}
         </p>
