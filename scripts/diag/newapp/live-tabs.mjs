@@ -2,7 +2,7 @@
 // Used by map.mjs (the capability map) and tabs.mjs (the check that opens each one).
 // The list of tabs itself is S152's, made from the live code; this file only says where each one went.
 //   at    the new app's screen (src/next/registry.js)       cap  its line in the capability map; none = the map adds a T line
-//   press what to press in today's app, once its screen is open, to come to this tab
+//   press what to press in today's app, once its screen is open, to come to this tab (" *": more words may follow)
 //   own   the new screen is for this one tab: its button must open today's app ON it, whatever tab that device had open last
 //   gone  not on the live app: why. Settled from commit 340fe2d7.
 import fs from "node:fs";
@@ -66,7 +66,7 @@ PLACE["Admin|Taxonomy > Categories"] = at("products.settings", "C220", { press: 
 PLACE["Admin|Brand Check"] = at("products.concrete", "C298", { gone: "Not on the live app: BRAND_CHECK_TAB is false (src/config/temporaryCards.js)." });
 tab("AI Studio", "products.photos", "A027", [["Photo Studio", "A014"], ["Style Kit", "A018"], ["Name Cleanup", "A025"], ["Reorder", "A029"], ["Spend", "A028"]]);
 tab("Photo Replacement", "products.photos.replace", "C311"); tab("New Arrivals", "products.arrivals", "C307", [["New", "C307"], ["Approved", "C307"], ["Done", "C307"]]);
-tab("Shopify Publishing", "products.publish", "C328", [["Marathon", "C327"], ["Concrete", "C327"]]); tab("Marketing", "products.marketing", "C113", [["Marketing", "C113"], ["Display", "C113"]]);
+tab("Shopify Publishing", "products.publish", "C328", [["Marathon", "C327"], ["Concrete", "C327"]]); tab("Marketing", "products.marketing", "C113", [["Marketing", "C113", "Marketing *"], ["Display", "C113", "Display *"]]);
 tab("Concrete Products", "products.concrete", "C301"); tab("Black Friday", "products.bf", "C286", [["New arrivals", "C286", "New Arrivals ("], ["Review", "C286", "To review ("], ["Approved", "C286", "Approved ("], ["Posted", "C286", "Posted ("]]);
 tab("BF Candidates", "products.bf.candidates", "C282", [["Clothing", "C282", "Clothing ("], ["Sneakers", "C282", "Sneakers ("], ["On sale", "C282", "On sale ("]]);
 
