@@ -29,8 +29,8 @@ export const DATA = {
   },
   // Social (P28), newest in their lists: a send the platform never confirmed (scripts/social/publish.mjs holds it as failed, needsCheck),
   // a reel with its story twin (functions/lib/social-twin.cjs), a damaged record whose caption is no text, and 30 more style references.
-  "social-unsure": (r, d) => { r.social_posts["qa-post-unsure"] = post(d, 1, { status: "failed", needsCheck: true, caption: "Made-up unsure post in store.", results: { instagram: { state: "sending", attempts: 1, at: d.NOW - d.HOUR }, facebook: { state: "ok", attempts: 1, at: d.NOW - d.HOUR } } }); },
-  "social-twins": (r, d) => { r.social_posts["qa-post-reel"] = post(d, 2, { format: "reel", caption: "Made-up reel in store." }); r.social_posts["qa-post-story"] = post(d, 2, { format: "story", caption: "Made-up reel in store.", twinOf: "qa-post-reel", videoFrom: "qa-post-reel" }); },
+  "social-unsure": (r, d) => { r.social_posts["qa-post-unsure"] = post(d, 1, { status: "failed", needsCheck: true, caption: "Made-up unsure post, easy colours.", results: { instagram: { state: "sending", attempts: 1, at: d.NOW - d.HOUR }, facebook: { state: "ok", attempts: 1, at: d.NOW - d.HOUR } } }); },
+  "social-twins": (r, d) => { r.social_posts["qa-post-reel"] = post(d, 2, { format: "reel", caption: "Made-up reel, easy colours." }); r.social_posts["qa-post-story"] = post(d, 2, { format: "story", caption: "Made-up reel, easy colours.", twinOf: "qa-post-reel", videoFrom: "qa-post-reel" }); },
   "social-broken": (r, d) => { r.social_posts["qa-post-broken"] = post(d, 3, { caption: { text: "not a text" } }); },
   "styles-many": (r, d) => { for (let i = 0; i < 30; i++) r.social_style_refs[`qa-ref-more-${i}`] = { type: "image", url: d.PRODUCTS[i].photoUrl, note: "", tags: ["studio"], enabled: true, addedAt: d.NOW - (10 + i) * d.DAY }; },
   // Network (P30): the two division names are not registered yet. Offline copies: two rejects from a phone that is not in the list
