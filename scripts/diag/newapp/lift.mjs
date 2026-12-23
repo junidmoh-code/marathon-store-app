@@ -63,7 +63,7 @@ if (args.includes("--table")) {   // every old source named in PACKAGES.md, as t
     if (!fs.existsSync(path.join(srcDir, file))) { missing.push(file); continue; }
     const rows = look(wholeNow(file).whole).filter((r) => !r.ownHook), big = rows.filter((r) => (r.last ? r.lines >= 10 : r.why !== "only draws, nothing to lift"));
     if (!big.length) { plain.push(`${file} (${by})`); continue; }
-    for (const r of big) console.log(`| ${file} | ${by.join(" ")} | ${r.name} | ${r.from}-${r.to} | ${r.drawing || "-"} | ${r.last || "-"}${r.upTo ? ` (or ${r.upTo.last}, ${r.upTo.line})` : ""} | ${r.last ? r.lines : "-"} | ${r.early.join(", ") || "-"} | ${!r.last ? `NO: ${r.why}` : isGuarded(file) ? "GUARDED, not without the owner" : namesGuarded(r.text) ? "yes, needs the owner's label" : "yes"}${r.last && r.first ? `. A later "last": ${r.first}` : ""} |`);
+    for (const r of big) console.log(`| ${file} | ${by.join(" ")} | ${r.name} | ${r.from}-${r.to} | ${r.drawing || "-"} | ${r.last || "-"}${r.upTo ? ` (or ${r.upTo.last}, ${r.upTo.line})` : ""} | ${r.last ? r.lines : "-"} | ${r.early.join(", ") || "-"} | ${!r.last ? `NO: ${r.why}` : isGuarded(file) ? "GUARDED: never lifted, see BUILDING.md" : namesGuarded(r.text) ? "yes, needs the owner's label" : "yes"}${r.last && r.first ? `. A later "last": ${r.first}` : ""} |`);
   }
   console.log(`\nNo piece of 10 lines or more in: ${plain.join(", ")}.`); if (missing.length) console.log(`Named in PACKAGES.md but not there: ${missing.join(", ")}.`);
   process.exit(0);
