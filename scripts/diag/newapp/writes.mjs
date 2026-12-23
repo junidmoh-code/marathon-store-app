@@ -77,13 +77,19 @@ export function normaliser() {
     .replace(/(?<![0-9a-z])m[0-9a-z]{7}(?![0-9a-z])/g, (m) => { const t = parseInt(m, 36); return t >= T0 && t < T0 + STEP * 12 ? when(t) : m; })
     .replace(/(<now(?:\+\d+m)?>_)([0-9a-f]{8})(?![0-9a-z])/g, (_, t, d) => t + id(d))
     .replace(/http:\/\/127\.0\.0\.1:\d+/g, "<host>").replace(/\/assets\/[\w.-]+/g, "/assets/<file>").replace(/blob:[^\s"')]+/g, "blob:<x>");
+  // A kept scroll place ({ scrollY, anchor: { pid, top }, heights }): pixels differ in two layouts and are not compared. Which row it holds on to, that it holds one
+  // at all, and whether any heights are kept are compared (agreed with S145E-PRODUCTS for bf.card.ui).
+  const place = (s) => {
+    if (!s.startsWith("{") || !s.includes('"scrollY":')) return s; let o; try { o = JSON.parse(s); } catch { return s; }
+    if ("scrollY" in o) o.scrollY = "<px>"; if (o.anchor && "top" in o.anchor) o.anchor.top = "<px>"; if (o.heights && typeof o.heights === "object") o.heights = Object.keys(o.heights).length ? "<some>" : "<none>"; return JSON.stringify(o);
+  };
   const norm = (v, key = "") => {
     if (Array.isArray(v)) return v.map((x) => norm(x));
     if (v && typeof v === "object") {   // two keys that differ only in their time must both stay: the second becomes "key (2)"
       const seen = new Map(); return Object.fromEntries(Object.keys(v).sort().map((k) => { const n = str(k), c = (seen.get(n) || 0) + 1; seen.set(n, c); return [c > 1 ? `${n} (${c})` : n, norm(v[k], k)]; }));
     }
     if (typeof v === "number") return /(Ms|duration|elapsed|latency)$/i.test(key) && v >= 0 && v < 120000 ? "<dur>" : isTime(v) ? when(v) : v;
-    return typeof v === "string" ? str(v) : v;
+    return typeof v === "string" ? str(place(v)) : v;
   };
   return norm;
 }
@@ -134,6 +140,10 @@ function checkMyself() {
   const ev = (ms, n = 1) => [w("rows/1", Object.fromEntries(Array.from({ length: n }, (_, i) => [`sent_2026-12-23T08-00-0${i + 2}-${ms}Z`, { size: "8" }])))];
   if (!same(ev(624), ev(692))) bad.push("a time written with dashes was not made equal");
   if (same(ev(624, 2), ev(624, 1))) bad.push("missed one of two events of the same minute");
+  const spot = (scrollY, anchor, heights = { a: 90 }) => [w("kept", JSON.stringify({ tab: "review", scrollY, anchor, heights }))];
+  if (!same(spot(0, { pid: "a", top: 203 }), spot(125, { pid: "a", top: 60 }, { a: 72, b: 72 }))) bad.push("pixels of a kept scroll place were not made equal");
+  if (same(spot(0, { pid: "a", top: 1 }), spot(0, { pid: "b", top: 1 }))) bad.push("missed another row in a kept scroll place");
+  if (same(spot(0, { pid: "a", top: 1 }), spot(0, null)) || same(spot(0, null), spot(0, null, {}))) bad.push("missed a kept scroll place without its row or heights");
   const cursor = (ms) => [w(`insights_log orderByKey() startAt(${key(ms, 0).slice(0, 8)})`, 1)];
   if (!same(cursor(100), cursor(900))) bad.push("a push key used as a time was not made equal");
   if (same(cursor(100), cursor(100 - 864e5))) bad.push("missed a read that starts a day earlier");
