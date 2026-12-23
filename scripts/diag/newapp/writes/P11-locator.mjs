@@ -19,6 +19,9 @@ export const jobs = [
   { ...audit, name: "audit: audit line fixed, Trophy",
     old: async (p) => { await p.say("Audit"); await p.say("Trophy"); await p.say("Fixed"); },
     new: async (p) => { await p.say("Audit"); await p.say("Trophy"); await p.tap("[data-act=fixed]"); } },
+  { ...audit, as: "assistant", name: "audit: one-shop viewer, audit line fixed",
+    old: async (p) => { await p.say("Audit"); await p.say("Fixed"); },
+    new: async (p) => { await p.say("Audit"); await p.tap("[data-act=fixed]"); } },
   { ...audit, name: "audit: self-check, another line fixed", expect: "different",
     old: (p) => p.say("Fixed"),
     new: (p) => p.tap("[data-act=fixed]", 1) },
@@ -32,6 +35,8 @@ export const jobs = [
     new: async (p) => { await p.type(FIELD, "Velo Airstride"); await p.say(SHOE); await p.tap(".nx-sz"); } },
 
   // ── Total Stock: one-shot reads for the rows on screen ──
+  // Open question 1 (the next-page observer's root): opening must read the same first page as today at each phone size.
+  ...["small", "iphone", "iphoneMax"].map((size) => ({ ...totals, size, name: `totals: open, first page only, ${size}`, old: (p) => p.wait(2500), new: (p) => p.wait(2500) })),
   { ...totals, name: "totals: open, least first",
     old: (p) => p.say("Least first"),
     new: (p) => p.say("Least First") },

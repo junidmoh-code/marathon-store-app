@@ -4,14 +4,15 @@
 // recent list on this device, which product is open (useStockLocatorEngine, run by the host
 // while a locator screen is in the Stock tab in front), and one product in every location
 // (useLocatorResultEngine, mounted only while that product is drawn). Here: drawing only.
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { labelNumberOf, locationKind } from "../../components/stockLocator/locatorCore";
 import { STOCK_LOCATOR_NAME } from "../../components/stockLocator/locatorName";
 import { priceText, useLocatorResultEngine } from "../../components/stockLocator/StockLocator.engine.jsx";
 import { SizeTag } from "../../components/SizeTag";
 import { useLocator } from "../hosts/P11-locator.jsx";
 import { Group, Icon, Page, Search, SkeletonRows, State, cx } from "../kit";
-import { useNav, useScreen } from "../nav";
+import { NavProvider, useNav, useScreen } from "../nav";
+import { useOverlay } from "../overlays";
 import { ProductPic } from "./shared";
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -32,6 +33,11 @@ function LocatorSearch() {
   useEffect(() => { if (openId && scr.top) nav.push("stock.locator.product", { productId: openId }); }, [openId]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Back from it is today's goBack for a product opened from the list: back to the list.
   useEffect(() => { if (scr.top && openId) L.setOpenId(null); }, [scr.top]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // A product shown by its exact code: Back is today's goBack, to an empty, focused search, by the arrow
+  // and by the phone's back button (the edge swipe still leaves the screen).
+  const exactInline = !!(L?.product && !openId);
+  useOverlay(exactInline, () => L?.goBack());
+  const navHere = useMemo(() => (exactInline ? { ...nav, pop: () => { L?.goBack(); return true; } } : nav), [nav, exactInline, L]);
 
   if (!L) return <Page title={STOCK_LOCATOR_NAME} under={<Search value="" onChange={() => {}} placeholder="Name, brand or code" />}><SkeletonRows n={6} photo={56} /></Page>;
   const field = <Search value={L.query} onChange={L.change} placeholder="Name, brand or code" inputRef={L.inputRef} autoFocus
@@ -52,7 +58,7 @@ function LocatorSearch() {
     <div role="list">{search.items.map((p) => <ProductRow key={p.id} product={p} onOpen={L.open} />)}</div>
     {search.total > search.items.length && <p className="nx-t-fn nx-l2 nx-num" style={{ textAlign: "center", margin: "12px var(--m-side) 24px" }}>Showing {search.items.length} of {search.total}. Keep typing to narrow.</p>}
   </>;
-  return <Page title={STOCK_LOCATOR_NAME} trail={<Live online={L.online} />} under={field}>{body}</Page>;
+  return <NavProvider nav={navHere}><Page title={STOCK_LOCATOR_NAME} trail={<Live online={L.online} />} under={field}>{body}</Page></NavProvider>;
 }
 
 function ProductRow({ product: p, onOpen }) {

@@ -31,7 +31,9 @@ export function StockAudit() {
   const count = snap.settled && data ? rows.length : null;   // today's number beside the chips
   const under = <>
     {tabs}
-    {chips.length > 1 && <Segmented label={onHubs ? "Hub" : "Shop"} value={scope} onChange={(v) => (onHubs ? A.setHub(v) : A.setStore(v))} options={chips.map((x) => [x.id, x.label, x.id === scope ? count : null])} />}
+    {chips.length > 1 ? <Segmented label={onHubs ? "Hub" : "Shop"} value={scope} onChange={(v) => (onHubs ? A.setHub(v) : A.setStore(v))} options={chips.map((x) => [x.id, x.label, x.id === scope ? count : null])} />
+      // One shop (or hub): today's chip row still shows its name and the lines left; the space is kept while it loads.
+      : chips.length === 1 && <div className="nx-t-sub nx-l2 nx-num" data-testid="audit-count" style={{ display: "flex", justifyContent: "space-between", minHeight: 22 }}><span>{chips[0].label}</span><span style={{ visibility: count == null ? "hidden" : "visible" }}>{count ?? 0} left</span></div>}
   </>;
 
   let body;
