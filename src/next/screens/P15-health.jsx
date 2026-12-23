@@ -16,7 +16,7 @@ import { fmtTs, groupByProduct, locLabel, useHealth } from "../hosts/P15-health.
 import { Group, Menu, Icon, NavRow, Page, Row, SkeletonRows, State, Warn } from "../kit";
 import { SCREENS, openOldApp } from "../registry";
 import { ProductPic, useGrow } from "./shared";
-import { autoRefillRoute, decodeSizeKey, retryCountOf, retryRowsOf, useAutoRefillRows, useNegativeFix, useRecount } from "./P15-health-copied.jsx";
+import { DIVISION_REASON, SNR_REASON, UNARMED_REASON, autoRefillRoute, decodeSizeKey, retryCountOf, retryRowsOf, useAutoRefillRows, useNegativeFix, useRecount } from "./P15-health-copied.jsx";
 
 // BUTTONS THAT WRITE (Junid, 22:55): off, with "Not tested yet" beside them, until their same-writes test AND their
 // review have passed. Then the lead switches the one that passed to true. On a test build (made-up data, the fakes
@@ -154,30 +154,6 @@ const About = ({ text }) => (text ? <p className="nx-t-sub nx-l2" style={{ margi
 const Clear = ({ title }) => <State icon="check" title={title} />;
 const shownOf = (shown, all, word = "") => (all > shown ? ` Showing ${word}${shown} of ${all}.` : "");
 
-// Words for the reasons the scan writes (today's own words, HealthView lines 619-625, 656-659, 705-709).
-const SNR_REASON = {
-  recount: "Hub said \u201cnot there\u201d repeatedly while its count shows stock, and Central could not be asked instead (it has none, has refused, or its units are promised). Recount the hub.",
-  confirmed_out: "Refused at both the hub and Central in the last 14 days. The shelves beat the count.",
-  upstream_blocked: "Central recently refused the hub's restock. The engine asks again after the cooldown.",
-  cooldown: "Refused recently. The engine asks again on its own after the retry window.",
-  awaiting_upstream: "Hub is empty and its own restock is not open yet.",
-  hub_no_target: "The hub keeps none of this size (a deliberate 0) or Central's units are already promised.",
-  throttled: "Raised on the next scan. This scan hit its request cap.",
-};
-const UNARMED_REASON = {
-  no_category_key: "no category on the record. Assign one",
-  no_policy: "category not armed at this hub. Arm it in Engine Policy, or move the units",
-  size_not_declared: "size is stocked but not on the record. Declare it",
-  size_outside_run: "size is not in the hub's per-size policy. Widen the run",
-};
-const DIVISION_REASON = {
-  missing: "policy keeps it, nothing arms it",
-  unexpected: "policy keeps nothing, something arms it",
-  explicit_row: "an explicit row overrides the policy",
-  wrong_number: "armed with the wrong numbers",
-  unrouted: "policy keeps it, no live source serves this size",
-};
-const keepText = (t) => (t ? `keep ${t.target}${t.reorderPoint != null ? `, ask at ${t.reorderPoint}` : ""}` : "no keep");
 
 /** One negative line, with the admin's Fix to 0 (copied hook). */
 function NegativeLine({ row, actorRole }) {
@@ -263,7 +239,7 @@ export function HealthDetail({ check }) {
       body = count(check) === 0 ? <Clear title="Every Short Shop Size Has a Request on Its Way" />
         : <Products reset={check} groups={grouped(items(check), (r) => [
           { id: `${r.loc}|${r.size}`, text: `${r.size || "one size"}: ${locLabel(r.loc)} ${r.have}/${r.keep} · ${locLabel(r.hub)} ${r.hubHas} · ${locLabel(r.upstream)} ${r.upHas}` },
-          { text: SNR_REASON[r.reason] || `Unexplained (${r.reason}). Report this.`, faint: true },
+          { text: SNR_REASON[r.reason] || `Unexplained (${r.reason}) — report this`, faint: true },
         ], () => ({ tag: "Nothing asked", red: true }))} />;
       break;
     }
@@ -280,7 +256,7 @@ export function HealthDetail({ check }) {
       const dp = ex.divisionPolicy, groups = [];
       about = `${about}${shownOf(items(check).length, count(check))}`;
       for (const r of items(check)) { const k = `${r.loc}|${r.pid}`; let g = groups.find((x) => x.key === k); if (!g) { g = { key: k, pid: r.pid, tag: locLabel(r.loc), red: true, lines: [] }; groups.push(g); }
-        g.lines.push({ text: `${r.size || "one size"}: ${DIVISION_REASON[r.reason] || r.reason}: policy ${keepText(r.expected)}, armed ${keepText(r.effective)}` }); }
+        g.lines.push({ text: `${r.size || "one size"}: ${DIVISION_REASON.REASON[r.reason] || r.reason}: policy ${DIVISION_REASON.keep(r.expected)}, armed ${DIVISION_REASON.keep(r.effective)}` }); }
       body = !dp ? <State icon="info" title="No Division Audit" text="Not in the latest scan: the Concrete division key is off, or the scan has not run since this check was added." />
         : <><Group>{Object.entries(dp.perLoc || {}).map(([loc, t]) => <Row key={loc} title={locLabel(loc)} red={!!t.mismatched} value={`${t.correct}/${t.products} correct${t.mismatched ? ` · ${t.mismatched} wrong` : ""}${t.switchedOff ? ` · ${t.switchedOff} off` : ""}`} />)}</Group>
           {count(check) === 0 ? <Clear title="Every Seated Product Keeps What the Policy Says" /> : <Products reset={check} groups={groups} />}</>;

@@ -130,3 +130,41 @@ Object.values(retryState || {}).reduce((t, byPid) => t + Object.values(byPid || 
 // ── end of the copy of line 921 ──
 );
 export { decodeSizeKey };
+
+// The words for the reasons the scan writes, as HealthView's drill-ins say them. Each is a local `const REASON`
+// there; here each sits in its own function so the three can live side by side.
+export const SNR_REASON = (() => {
+// ── COPIED from src/components/stock/HealthView.jsx lines 618-626, word for word ──
+        const REASON = {
+          recount: "Hub said “not there” repeatedly while its count shows stock, and Central could not be asked instead (it has none, has refused, or its units are promised) — recount the hub",
+          confirmed_out: "Refused at both the hub and Central in the last 14 days — the shelves beat the count",
+          upstream_blocked: "Central recently refused the hub's restock — the engine asks again after the cooldown",
+          cooldown: "Refused recently — the engine asks again on its own after the retry window",
+          awaiting_upstream: "Hub is empty and its own restock is not open yet",
+          hub_no_target: "The hub keeps none of this size (a deliberate 0) or Central's units are already promised",
+          throttled: "Raised on the next scan — this scan hit its request cap",
+        };
+// ── end of the copy of lines 618-626 ──
+  return REASON; })();
+export const UNARMED_REASON = (() => {
+// ── COPIED from src/components/stock/HealthView.jsx lines 655-660, word for word ──
+        const REASON = {
+          no_category_key: "no category on the record — assign one",
+          no_policy: "category not armed at this hub — arm it in Engine Policy, or move the units",
+          size_not_declared: "size is stocked but not on the record — declare it",
+          size_outside_run: "size is not in the hub's per-size policy — widen the run",
+        };
+// ── end of the copy of lines 655-660 ──
+  return REASON; })();
+export const DIVISION_REASON = (() => {
+// ── COPIED from src/components/stock/HealthView.jsx lines 704-711, word for word ──
+        const REASON = {
+          missing: "policy keeps it — nothing arms it",
+          unexpected: "policy keeps nothing — something arms it",
+          explicit_row: "an explicit row overrides the policy",
+          wrong_number: "armed with the wrong numbers",
+          unrouted: "policy keeps it — no live source serves this size",
+        };
+        const keep = (t) => (t ? `keep ${t.target}${t.reorderPoint != null ? `, ask at ${t.reorderPoint}` : ""}` : "no keep");
+// ── end of the copy of lines 704-711 ──
+  return { REASON, keep }; })();

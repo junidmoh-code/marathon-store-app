@@ -17,6 +17,7 @@ vi.mock("./P15-health-copied.jsx", () => ({
   useAutoRefillRows: () => ({ destFilter: "all", setDestFilter() {}, rows: [], dests: [], shown: [], storeRows: [], hubRows: [] }), autoRefillRoute: () => ({ route: "", queue: "" }),
   useNegativeFix: ({ row }) => ({ state: null, fix: () => S.fixed.push(["neg", row.loc]) }), useRecount: ({ actorRole }) => ({ state: null, canClear: actorRole === "admin" || actorRole === "warehouse", clear: () => S.fixed.push(["recount"]), routed: null }),
   retryRowsOf: () => [{ dest: "hub2", pid: "p1", sizeKey: "M", retryCount: 2, source: "central" }], retryCountOf: () => 1, decodeSizeKey: (k) => k,
+  SNR_REASON: { cooldown: "Refused recently" }, UNARMED_REASON: {}, DIVISION_REASON: { REASON: {}, keep: () => "keep" },
 }));
 vi.mock("../engine", () => ({ useRoot: () => S.root }));
 vi.mock("./P15-health-decisions-copied.jsx", () => ({ useDecisionQueue: () => S.queue, locLabel: (l) => ({ hub2: "Hub 2", central: "Central" }[l] || l), allLocsFor: () => ["hub2", "central"], defaultDestFor: () => "hub2" }));
