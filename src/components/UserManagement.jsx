@@ -448,8 +448,8 @@ function UserRow({ user, onClick, divider }) {
             </span>
           )}
         </div>
-        <div style={{ fontSize: 12, color: TEXT_2, marginTop: 1, display: "flex", alignItems: "center", gap: 6 }}>
-          <span>@{user.username || "?"}</span>
+        <div style={{ fontSize: 12, color: TEXT_2, marginTop: 1, display: "flex", alignItems: "center", gap: 6, minWidth: 0, whiteSpace: "nowrap" }}>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>@{user.username || "?"}</span>
           <span>·</span>
           <RoleBadge role={user.role} />
           <span>·</span>
