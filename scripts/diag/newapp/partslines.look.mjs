@@ -39,9 +39,13 @@ for (const size of ["small", "iphone"]) {
   const name = `restock ${size}`, p = await open(B, S.url, { size, as: "super", path: "/new.html", wait: 1800 });
   await click(p, ".nx-tab[data-tab=stock]"); await click(p, "[data-to='stock.restock']"); await wait(1200);
   const rows = () => p.evaluate((top) => [...eval(top).querySelectorAll("[data-row]")].map((e) => [e.dataset.row, Math.round(e.getBoundingClientRect().top)]), top); const was = await rows(); is(`${name}: rows on the list`, was.length > 0, String(was.length));
-  const made = await p.evaluate((k) => { const all = window.__qa.get("refill_requests") || {}, id = Object.keys(all).find((x) => k.some((r) => r.includes(x))); if (!id) return null; const pids = new Set(Object.values(all).map((x) => x.productId)); const p2 = Object.values(window.__qa.get("products")).find((x) => !pids.has(x.id) && x.productType === (window.__qa.get(`products/${all[id].productId}`)?.productType) && x.photoUrl); if (!p2) return null; window.__qa.set("refill_requests/qa-new-row", { ...all[id], id: "qa-new-row", productId: p2.id, productName: p2.name, createdAt: Date.now() }); return p2.name; }, was.map((x) => x[0]));
-  is(`${name}: a new request added`, !!made, made || "");
-  const seen = await p.waitForSelector("[data-act=show-new]", { timeout: 6000 }).then(() => true, () => false); is(`${name}: the bar comes`, seen);
+  // A copy of a request on the list, for another product. It keeps the time it was raised (a newer one waits for the release at
+  // 06:00 or 14:00), and a size the hub already holds is no work, so products are tried until one is.
+  const tries = await p.evaluate((k) => { const all = window.__qa.get("refill_requests") || {}, id = Object.keys(all).find((x) => k.includes(`req:${x}`)); if (!id) return []; const r = all[id], P = Object.values(window.__qa.get("products")), type = P.find((x) => x.id === r.productId)?.productType;
+    const has = new Set(Object.values(all).filter((x) => x.status === "open" && x.requestingLocation === r.requestingLocation).map((x) => x.productId)); return P.filter((x) => !has.has(x.id) && x.productType === type && x.photoUrl && (x.sizes || []).length).slice(0, 8).flatMap((x) => x.sizes.slice(0, 3).map((size) => ({ name: `${x.name}, size ${size}`, r: { ...r, productId: x.id, size } }))); }, was.map((x) => x[0]));
+  is(`${name}: something to add`, tries.length > 0, String(tries.length)); let seen = false, made = "";
+  for (const t of tries) { await p.evaluate((r) => window.__qa.set("refill_requests/qa-new-row", r), t.r); seen = await p.waitForSelector("[data-act=show-new]", { timeout: 1500 }).then(() => true, () => false); if (seen) { made = t.name; break; } }
+  is(`${name}: the bar comes`, seen, made);
   if (seen) { await p.evaluate(() => document.querySelector("[data-act=show-new]").click()); is(`${name}: a tap at once does nothing`, await p.evaluate(() => !!document.querySelector("[data-act=show-new]")));
     const now = await rows(); is(`${name}: no row moved`, JSON.stringify(now.slice(0, was.length)) === JSON.stringify(was)); await pic(p, `restock-${size}`); await wait(700); await click(p, "[data-act=show-new]"); is(`${name}: a later tap shows them`, await p.evaluate(() => !document.querySelector("[data-act=show-new]"))); await pic(p, `restock-${size}-after`); }
   await end(p, name);
