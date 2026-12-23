@@ -30,6 +30,16 @@ const refill = async (p, css, text) => {
   const v = await h.evaluate((e) => e.value); if (v !== text) throw new Error(`${css} holds "${v}", not "${text}"`);
 };
 
+// agreed by S145-REDESIGN: owner's ShopHost display-slot repair, see slice.mjs
+// The owner can always open the Order screen, so the new app's Shop tab starts its engine (App.jsx ShopHost), which
+// repairs display slots and reads what that needs. Only those added slot writes and these exact reads are excused,
+// on the three owner jobs only; anything else still fails.
+const OWNER_SHOP_REPAIR = {
+  why: "agreed by S145-REDESIGN: owner's ShopHost display-slot repair, see slice.mjs",
+  differences: /^ADDED +tx settings\/displaySlots\/marathon-pe\/p\d+ /,
+  reads: ["locations", "stock/hub1", "stock/hub2", "settings/displaySlots", "settings/displaySent", "customers"],
+};
+
 export const jobs = [
   { ...dc, name: "confirm a display",
     old: async (p) => { await p.say("Check Display"); await p.say("Display Confirmed"); },
@@ -61,14 +71,14 @@ export const jobs = [
   { ...dc, name: "settings: lock and save the roster",
     old: async (p) => { await p.say("Settings"); await p.say("DRAFT"); await p.say("Save roster"); await p.sees("Roster saved."); },
     new: async (p) => { await N.settings(p); await p.tap("[role=switch][aria-label=Locked]"); await p.tap("[data-act=save-roster]"); await p.sees("Roster saved."); } },
-  { ...dc, as: "super", name: "settings: owner switches the shop off",
+  { ...dc, as: "super", expected: OWNER_SHOP_REPAIR, name: "settings: owner switches the shop off",
     old: async (p) => { await p.say("Settings"); await p.say("Off", { in: "[data-testid=dc-switch]" }); await p.sees("Sales pick this up"); },
     new: async (p) => { await N.settings(p); await p.tap("[data-act=switch-off]"); await p.sees("Sales pick this up"); } },
-  { ...dc, as: "super", name: "settings: owner changes what goes on the check",
+  { ...dc, as: "super", expected: OWNER_SHOP_REPAIR, name: "settings: owner changes what goes on the check",
     old: async (p) => { await p.say("Settings"); await p.say("Everything except sneakers"); await p.sees("Sales pick this up"); },
     new: async (p) => { await N.settings(p); await p.tap("[data-act=scope-all_but_sneakers]"); await p.sees("Sales pick this up"); } },
 
-  { ...dc, as: "super", name: "settings: owner switches the shop on",
+  { ...dc, as: "super", expected: OWNER_SHOP_REPAIR, name: "settings: owner switches the shop on",
     old: async (p) => { await p.say("Settings"); await p.say("On", { in: "[data-testid=dc-switch]" }); await p.sees("Sales pick this up"); },
     new: async (p) => { await N.settings(p); await p.tap("[data-act=switch-on]"); await p.sees("Sales pick this up"); } },
   { ...dc, name: "settings: a person for Monday, roster saved",
