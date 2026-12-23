@@ -6,5 +6,6 @@
  { "source": "components/admin/DuplicateSuggestPanel.jsx", "helpers": ["rowReasons"] },
  { "source": "components/admin/PrintedBarcodeCapture.jsx", "component": "PrintedBarcodeCapture", "hook": "usePrintedBarcodeEngine", "last": "label", "what": "reading and checking the barcode printed on a perfume box" },
  { "source": "components/stock/InitialDistributionWizard.jsx", "component": "InitialDistributionWizard", "hook": "useInitialDistributionEngine", "last": "retryLines", "what": "sending the first stock from Central to the shops and hubs, resumable" },
+ { "source": "components/admin/PriceFlag.jsx", "component": "PriceFlag", "hook": "usePriceFlagEngine", "last": "why", "what": "whether a typed price looks wrong, against the live ceilings" },
  { "source": "createProduct/SavingProductsList.jsx", "component": "Row", "hook": "useSavingRowEngine", "last": "status", "what": "what one product on its way to the server says" }
 ]

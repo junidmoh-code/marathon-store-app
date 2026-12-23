@@ -1,0 +1,190 @@
+// @vitest-environment jsdom
+// P20-add (S145-REDESIGN): the new Add Product, Still Saving and Share Out screens
+// hand the same handlers to the same old code. Made-up data only; every server
+// callable and database read is a mock, nothing leaves this process.
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+// ── every way out of this process, shut ──
+const calls = [];
+const callables = {
+  resolveStyleCode: vi.fn(async () => ({ data: { status: "unknown", styleCode: "CT8527-016", normalised: "CT8527016" } })),
+  labelAlias: vi.fn(async () => ({ data: {} })),
+  readStyleCodeLabel: vi.fn(async () => ({ data: {} })),
+  productSaveIssues: vi.fn(async () => ({ data: { issues: [] } })),
+  createProduct: vi.fn(async () => ({ data: {} })),
+};
+vi.mock("firebase/functions", () => ({ httpsCallable: (_f, name) => { calls.push(name); return callables[name] || vi.fn(async () => ({ data: {} })); }, getFunctions: () => ({}) }));
+vi.mock("firebase/database", () => ({
+  ref: (_db, path) => ({ path: path || "" }), child: (r, p) => ({ path: `${r.path}/${p}` }),
+  onValue: (_r, cb) => { cb({ val: () => null, exists: () => false }); return () => {}; },
+  get: vi.fn(async () => ({ val: () => null, exists: () => false })), update: vi.fn(async () => {}), set: vi.fn(async () => {}), push: vi.fn(() => ({ key: "k" })),
+  runTransaction: vi.fn(async () => ({})), serverTimestamp: () => 0, query: (r) => r, orderByChild: () => null, equalTo: () => null, limitToLast: () => null,
+}));
+vi.mock("firebase/storage", () => ({ ref: () => ({}), uploadBytes: vi.fn(), uploadBytesResumable: vi.fn(), getDownloadURL: vi.fn(), deleteObject: vi.fn() }));
+vi.mock("firebase/auth", () => ({ onAuthStateChanged: () => () => {}, getAuth: () => ({}) }));
+vi.mock("../../firebase", () => ({ auth: { currentUser: { uid: "made-up-uid" } }, database: {}, functions: {}, storage: {}, app: {} }));
+vi.mock("../../utils/useNetwork", async () => {
+  const { SEED_REGISTRY } = await vi.importActual("../../utils/networkRegistry");
+  return { useNetwork: () => ({ registry: SEED_REGISTRY, settled: true, error: false }) };
+});
+
+// ── the app around the screens ──
+// The AdminView engine is P19's host (useAdmin): here a made-up one, every handler a mock.
+let H = null, APP = null, NAV = null;
+vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => H }));
+vi.mock("../engine", () => ({ useRoot: () => APP, useCopy: () => null }));
+vi.mock("../nav", async (orig) => ({ ...(await orig()), useNav: () => NAV, useScreen: () => ({ id: 1, top: true, active: true, canBack: true }) }));
+
+const { TAXONOMY_SEED } = await import("../../utils/productTaxonomy.js");
+const { AddProduct } = await import("./P20-add.jsx");
+const pkg = (await import("../packages/P20-add.js")).default;
+const { SCREENS } = await import("../registry");
+
+const form = (over) => ({ name: "", categoryKey: null, hubs: ["hub1"], photoUrl: null, stockPrice: "", retailPrice: "", hasShoeBoxOption: false, sizeRun: [], printedBarcode: null, printedBarcodeAuto: false, ...over });
+function makeH(over = {}) {
+  const fns = ["setShowAdd", "setCategoryChosen", "setIntake", "setForm", "setRecvQtys", "setRecvLoc", "setReceivePrefill", "setPrintOpen", "setDistribProduct",
+    "selectCategory", "toggleHub", "toggleShoebox", "handleImageUpload", "handleGuidedPhoto", "useAutoBarcode", "addProduct", "onFixDraft", "onDraftReceived"];
+  return {
+    ...Object.fromEntries(fns.map((f) => [f, vi.fn()])),
+    showAdd: true, categoryChosen: false, intake: null, form: form(), styleCodeConfig: { enforced: ["sneakers"], ready: true },
+    taxonomy: TAXONOMY_SEED, taxonomySource: "live", selectedCat: null, formSizes: [], formOneSize: false, formIsClothing: false, formIsPerfume: false,
+    recvQtys: {}, recvLoc: "central", recvRegistry: null, dupLocationIds: [], saving: false, saveAttempted: false, fileInputRef: { current: null },
+    distribProduct: null, distribUsesPrintedBarcode: false, printOpen: false, lastReceived: null, addFormBusy: false,
+    ...over,
+  };
+}
+const makeNav = () => ({ push: vi.fn(), replace: vi.fn(), pop: vi.fn(), popToRoot: vi.fn(), tab: "products", stacks: { products: [{ key: "products.home", id: 1, params: {} }, { key: "products.add", id: 2, params: {} }] }, scrollers: new Map() });
+
+let root, box;
+const draw = async (el) => { await act(async () => { root.render(el); }); };
+const buttons = () => [...document.querySelectorAll("button")];
+const btn = (text) => buttons().find((b) => b.textContent.trim().toLowerCase().includes(text.toLowerCase()));
+const press = async (text) => { const b = btn(text); if (!b) throw new Error(`no button “${text}” in: ${buttons().map((x) => x.textContent.trim()).filter(Boolean).join(" | ")}`); await act(async () => { b.click(); }); };
+const type = async (input, value) => {
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
+};
+const text = () => document.body.textContent;
+
+beforeEach(() => {
+  box = document.createElement("div"); document.body.appendChild(box); root = createRoot(box);
+  NAV = makeNav(); APP = { products: [], access: { canOpen: () => true } }; calls.length = 0;
+  for (const f of Object.values(callables)) f.mockClear();
+});
+afterEach(async () => { await act(async () => { root.unmount(); }); box.remove(); document.body.innerHTML = ""; });
+
+describe("package", () => {
+  it("draws its three keys, adds the two from PACKAGES.md word for word, and has no host of its own (P19's runs AdminView's engine)", () => {
+    expect(Object.keys(pkg.screens).sort()).toEqual(["products.add", "products.add.saving", "products.distribute"]);
+    expect(pkg.more["products.add.saving"]).toEqual({ title: "Still Saving", job: "New products on their way, and any that need you.", card: "admin", role: "admin" });
+    expect(pkg.more["products.distribute"]).toEqual({ title: "Share Out", job: "Send the first stock to the shops and hubs.", card: "admin", role: "admin" });
+    expect(pkg.hosts).toEqual([]);
+    expect(SCREENS["products.add"]).toBeTruthy();
+  });
+});
+
+describe("Add Product · step 1, what is it", () => {
+  it("opens the form as the old Add Product button did", async () => {
+    H = makeH({ showAdd: false }); await draw(<AddProduct />);
+    expect(H.setShowAdd).toHaveBeenCalledWith(true);
+  });
+  it("Continue waits for a category; Cancel closes it as AdminView does", async () => {
+    H = makeH(); await draw(<AddProduct />);
+    expect(text()).toContain("Step 1 · What is it?");
+    expect(btn("Continue").disabled).toBe(true);
+    await press("Cancel");
+    expect(H.setShowAdd).toHaveBeenCalledWith(false); expect(H.setCategoryChosen).toHaveBeenCalledWith(false); expect(NAV.pop).toHaveBeenCalled();
+  });
+  it("says Loading… and stays shut while the style-code settings are not read", async () => {
+    H = makeH({ form: form({ categoryKey: "sneakers" }), styleCodeConfig: { enforced: ["sneakers"], ready: false } }); await draw(<AddProduct />);
+    expect(btn("Loading…").disabled).toBe(true);
+  });
+  it("a category with a style code goes to the gate; one without gets the empty intake, as AdminView", async () => {
+    H = makeH({ form: form({ categoryKey: "sneakers" }) }); await draw(<AddProduct />);
+    expect(text()).toContain("Next: the style code from the inside-tongue label.");
+    await press("Continue");
+    expect(H.setCategoryChosen).toHaveBeenCalledWith(true); expect(H.setIntake).not.toHaveBeenCalled();
+    H = makeH({ form: form({ categoryKey: "perfumes" }) }); await draw(<AddProduct />);
+    expect(text()).toContain("No style code needed for this category");
+    await press("Continue");
+    expect(H.setIntake).toHaveBeenCalledWith({ styleCode: "", styleCodeNormalised: "", exempt: null, suggestedName: "", suggestedBrand: null, suggestedImageUrl: null, model: null });
+  });
+  it("warns when the category list is the built-in one", async () => {
+    H = makeH({ taxonomySource: "fallback" }); await draw(<AddProduct />);
+    expect(text()).toContain("Using the built-in category list.");
+  });
+});
+
+describe("Add Product · the style code gate", () => {
+  it("looks the typed code up through the same callable (mocked)", async () => {
+    H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
+    expect(btn("Continue").disabled).toBe(true);
+    await type(document.querySelector("input[placeholder='CT8527-016']"), "CT8527-016");
+    expect(text()).toContain("Will be saved as CT8527-016");
+    await press("Continue");
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(callables.resolveStyleCode).toHaveBeenCalled();
+    expect(calls.every((n) => n in callables)).toBe(true);
+  });
+  it("no style code: the name must be searched and a reason chosen; the exemption is recorded as StyleCodeGate records it", async () => {
+    H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
+    await press("This shoe has no style code");
+    expect(btn("Add Without a Style Code").disabled).toBe(true);
+    expect(text()).toContain("Enter the product name first.");
+    await type(document.querySelector("input[placeholder='e.g. Gucci Ace Leather Sneaker']"), "Made Up Leather Runner");
+    expect(text()).toContain("Run the duplicate search for this name before continuing.");
+    await press("Search Existing Products");
+    expect(text()).toContain("No existing product matches “Made Up Leather Runner”.");
+    expect(text()).toContain("Choose a reason.");
+    await press("This shoe has no style code at all");
+    await press("Add Without a Style Code");
+    const payload = H.setIntake.mock.calls.at(-1)[0];
+    expect(payload).toMatchObject({ styleCode: "", styleCodeNormalised: "", styleCodeSource: "manual", labelPhoto: null, suggestedName: "Made Up Leather Runner", suggestedBrand: null, suggestedImageUrl: null, model: null });
+    expect(payload.exempt).toMatchObject({ reason: "no_code_exists", by: "made-up-uid" });
+    expect(typeof payload.styleCodeFetchedAt).toBe("number");
+    expect(H.setForm).toHaveBeenCalled();
+  });
+});
+
+describe("Add Product · the form", () => {
+  const sneaker = (over) => makeH({ categoryChosen: true, intake: { styleCode: "CT8527-016", suggestedImageUrl: null }, selectedCat: TAXONOMY_SEED.cats.sneakers,
+    formSizes: TAXONOMY_SEED.cats.sneakers.sizes, ...over });
+  it("Save Product stays off until everything is there; and it writes, so it stays off with “Not tested yet” until tested", async () => {
+    H = sneaker({ form: form({ categoryKey: "sneakers" }) }); await draw(<AddProduct />);
+    expect(text()).toContain("Step 2 of 2"); expect(btn("Save Product").disabled).toBe(true);
+    await press("Change"); expect(H.setIntake).toHaveBeenCalledWith(null);
+    H = makeH({ categoryChosen: true, intake: { styleCode: "" }, selectedCat: TAXONOMY_SEED.cats.perfumes, formSizes: ["_"], formOneSize: true, formIsPerfume: true,
+      form: form({ name: "Made Up Scent", categoryKey: "perfumes", printedBarcode: "6291106065114" }), recvQtys: { _: "2" } });
+    await draw(<AddProduct />);
+    expect(text()).toContain("2 units →");
+    expect(text()).toContain("Not tested yet");
+    const save = btn("Save Product"); expect(save.disabled).toBe(true);
+    await act(async () => { save.click(); }); expect(H.addProduct).not.toHaveBeenCalled();
+  });
+  it("a size is tapped, as today, by its text", async () => {
+    H = sneaker({ form: form({ name: "Made Up Runner", categoryKey: "sneakers" }) }); await draw(<AddProduct />);
+    await act(async () => { document.querySelector("[data-size='9']").click(); });
+    expect(H.setForm).toHaveBeenCalled(); expect(H.setRecvQtys).toHaveBeenCalled();
+    expect(text()).toContain("Only the sizes you select exist on this product");
+  });
+  it("a perfume asks for the barcode on its box, and the fallback is the same useAutoBarcode", async () => {
+    H = makeH({ categoryChosen: true, intake: { styleCode: "" }, selectedCat: TAXONOMY_SEED.cats.perfumes, formSizes: ["_"], formOneSize: true, formIsPerfume: true,
+      form: form({ name: "Made Up Scent", categoryKey: "perfumes" }), saveAttempted: true });
+    await draw(<AddProduct />);
+    expect(text()).toContain("Photograph the barcode on the box — or tap “generate a shop barcode instead” if it will not read.");
+    await press("Barcode unreadable — generate a shop barcode instead"); expect(H.useAutoBarcode).toHaveBeenCalled();
+  });
+  it("after the save it waits where the old screen did, then opens Share Out or the print step when the engine asks", async () => {
+    H = sneaker({ form: form({ categoryKey: "sneakers" }) }); await draw(<AddProduct />);
+    H = { ...H, showAdd: false }; await draw(<AddProduct />);
+    expect(text()).toContain("Saved."); expect(NAV.replace).not.toHaveBeenCalled();
+    H = { ...H, printOpen: true, lastReceived: { productId: "p1", productName: "Made Up One", items: [{ size: "9", added: 2 }] } }; await draw(<AddProduct />);
+    expect(text()).toContain("9×2"); await press("Not Now"); expect(H.setPrintOpen).toHaveBeenCalledWith(false);
+    H = { ...H, printOpen: false, distribProduct: { id: "p1", name: "Made Up One" } }; await draw(<AddProduct />);
+    expect(NAV.replace).toHaveBeenCalledWith("products.distribute");
+    await press("Add Another Product"); expect(H.setShowAdd).toHaveBeenCalledWith(true);
+  });
+});
