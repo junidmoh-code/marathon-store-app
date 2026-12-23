@@ -1,0 +1,138 @@
+// P10-moves: In Transit, Excess Stock (Move Excess), Shipment Release, Movement History, Shelf Checks.
+// Each app opens on the same job: the old one through its saved role and tab, the new one through the same
+// saved values (src/next/App.jsx startPlace → screenForRole), so neither side taps its way there.
+const stock = (tab) => ({ role: "stock", store: { "tabState:stock": tab } });
+const transit = { as: "super", size: "iphone", ...stock("intransit") };
+const T1 = "[data-transfer='qa-transfer-1']";
+
+// Move Excess has nothing to move in the made-up data (no /stock_targets). The same set-up runs in both apps
+// before anything is tapped: one clothing size at Marathon PE gets a target of 1, so its surplus (>= 2 above
+// target, the store minimum) shows. Marathon PE routes to Hub 2, which has no target and so no need: the whole
+// surplus is recommended to Central. __qa.set is the fake database's own setter; it is not a write of the app.
+const excessSetUp = (p) => p.evaluate(() => {
+  const st = window.__qa.get("stock/marathon-pe") || {}, prods = window.__qa.get("products") || {};
+  for (const pid of Object.keys(st).sort()) {
+    const pr = prods[pid]; if (!pr || pr.productType !== "clothing") continue;
+    for (const k of Object.keys(st[pid]).sort()) if ((st[pid][k]?.qty || 0) >= 4) { window.__qa.set(`stock_targets/marathon-pe/${pid}/${k}`, { target: 1 }); return `${pid}|${k}`; }
+  }
+  return null;
+});
+const excess = { as: "super", size: "iphone", ...stock("excess") };
+
+// Excess to Central has nothing over target in the made-up data either. The same set-up in both apps: Hub 2's
+// footwear default switched on with a run of 1 for every size Hub 2 holds 3 or more of, so those cells show
+// excess. A made-up config value in the fake database only, before anything is tapped; the app writes nothing here.
+const centralSetUp = (p) => p.evaluate(() => {
+  const st = window.__qa.get("stock/hub2") || {}, run = {};
+  for (const pid of Object.keys(st)) for (const k of Object.keys(st[pid] || {})) if ((st[pid][k]?.qty || 0) >= 3) run[k] = 1;
+  window.__qa.set("config/refillEngine/footwearTargets", { hub2: true });
+  window.__qa.set("config/refillEngine/footwearRunByLocation/hub2", run);
+  return Object.keys(run).length;
+});
+// Both apps open on Inventory Health's role. The old one then taps "Excess Inventory"; the new one opens Excess to
+// Central straight from the saved tab (package more entry, tab "excess"; HealthView keeps no saved tab). Both then
+// pick Hub 2 and open the first card.
+const central = { as: "super", size: "iphone", role: "health", store: { "tabState:health": "excess" } };
+const oldCentral = async (p) => { await centralSetUp(p); await p.settle(); await p.say("Excess Inventory"); await p.say("Hub 2"); await p.tap('[role=button][aria-expanded="false"]'); };
+const newCentral = async (p) => { await centralSetUp(p); await p.settle(); if (await p.$('[aria-label="Hub"]')) await p.say("Hub 2", { in: '[aria-label="Hub"]' }); await p.tap("[data-act=card]"); };
+
+// The made-up webShelfList answers no rows (seed.js is shared and not edited): this page-side answer gives one,
+// for the page loaded again after it is in place. Made-up data only.
+const oneWebRow = async (p) => {
+  await p.evaluateOnNewDocument(() => {
+    Object.defineProperty(Object.prototype, "webShelfList", { configurable: true, enumerable: false, writable: true,
+      value: () => ({ ok: true, on: true, checks: [], today: {}, webRows: [{ key: "qa-web-9", checkId: "qa-check-9", kind: "online_pick", orderNumber: 1790, ref: "#1790", productId: "qa-web-p9", productName: "Made-up Socks", size: "M", qty: 1, createdAt: Date.parse("2026-12-23T07:00:00Z") }] }) });
+  });
+  await p.reload({ waitUntil: "load" });
+  await p.settle(700, 15000);
+};
+
+export const jobs = [
+  // ── In Transit (C101) ──
+  { ...transit, name: "transit: receive a transfer in full",
+    old: (p) => p.say("Receive into Hub 1"),
+    new: (p) => p.tap(`${T1} [data-act=receive]`) },
+  { ...transit, name: "transit: receive a transfer one short on its first line",
+    old: async (p) => { await p.refill("input[type=number]", "1"); await p.say("Receive into Hub 1"); },
+    new: async (p) => { await p.tap(`${T1} button[aria-label^="Less"]`); await p.tap(`${T1} [data-act=receive]`); } },
+  { ...transit, name: "transit: admin switches the transit lanes off",
+    old: (p) => p.tap('[aria-label="Toggle transit lanes"]'),
+    new: (p) => p.tap('[role=switch][aria-label="Transit Lanes"]') },
+  { ...transit, as: "warehouse", name: "transit: a warehouse account receives (no switch for it)",
+    old: (p) => p.say("Receive into Hub 1"),
+    new: async (p) => { if (await p.$('[role=switch][aria-label="Transit Lanes"]')) throw new Error("the transit switch shows to a non-admin"); await p.tap(`${T1} [data-act=receive]`); } },
+
+  // ── Excess Stock: Move Excess (C129). Admin only. ──
+  { ...excess, name: "excess: move a store's surplus to Central",
+    old: async (p) => { await excessSetUp(p); await p.settle(); await p.say("→ Central"); await p.say("Transfer ", { in: "body" }); },
+    new: async (p) => { await excessSetUp(p); await p.settle(); await p.say("To Central"); await p.tap("[data-act=transfer]"); } },
+  { ...excess, name: "excess: move one fewer than recommended to Central",
+    old: async (p) => { await excessSetUp(p); await p.settle(); await p.say("→ Central"); await p.say("−"); await p.say("Transfer ", { in: "body" }); },
+    new: async (p) => { await excessSetUp(p); await p.settle(); await p.say("To Central"); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); } },
+
+  // ── Excess to Central (C052, C053): a guarded screen, its logic copied word for word ──
+  { ...central, name: "excess to central: send a card's whole excess",
+    old: async (p) => { await oldCentral(p); await p.say("Transfer ", { in: "body" }); },
+    new: async (p) => { await newCentral(p); await p.tap("[data-act=transfer]"); } },
+  { ...central, name: "excess to central: send one fewer, then undo",
+    old: async (p) => { await oldCentral(p); await p.say("−"); await p.say("Transfer ", { in: "body" }); await p.say("Undo"); },
+    new: async (p) => { await newCentral(p); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); await p.say("Undo"); } },
+  // Not the owner: an account with the PIN preset "admin" (seed.js PROFILES), which opens Inventory Health but is
+  // not the super admin. Its actorRole is HealthView's own (stockRole), so the movements carry that role.
+  { ...central, as: "admin", name: "excess to central: a health user who is not the owner sends a card's whole excess",
+    old: async (p) => { await oldCentral(p); await p.say("Transfer ", { in: "body" }); },
+    new: async (p) => { await newCentral(p); await p.tap("[data-act=transfer]"); } },
+
+  // ── Shipment Release (C159): the owner, and the switch ──
+  // A named delegate, not the owner (seed.js stockHold delegates hold qa-admin-plus): releases, and has no
+  // owner controls in either app.
+  { as: "admin-plus", size: "iphone", role: "stock_hold", name: "shipment: a delegate (not the owner) releases",
+    old: async (p) => { if ((await p.text("body")).includes("Turn OFF")) throw new Error("the old app shows the owner switch to a delegate"); await p.say("📦 Box arrived — release"); },
+    new: async (p) => { if (await p.$('[role=switch][aria-label="Holding"]')) throw new Error("the owner switch shows to a delegate"); await p.tap("[data-act=release]"); } },
+  { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the box arrived, release it",
+    old: (p) => p.say("📦 Box arrived — release"),
+    new: (p) => p.tap("[data-act=release]") },
+  { as: "super", size: "iphone", role: "stock_hold", name: "shipment: one line did not arrive; it is carried, the rest released",
+    old: async (p) => { await p.say("Check the lines"); await p.say("Not arrived"); await p.say("📦 Box arrived — release"); },
+    new: async (p) => { await p.tap("[data-act=lines]"); await p.tap("[data-act=not-arrived]"); await p.tap("[data-act=release]"); } },
+  { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the owner names a delegate",
+    // The first account in the list, as both apps list them (Object.entries of the one users read).
+    old: async (p) => { const n = await p.evaluate(() => { const [uid, u] = Object.entries(window.__qa.get("users") || {})[0] || []; return u?.username || String(uid).slice(0, 6); }); await p.say(n, { in: "div[style*='flex-wrap']" }); },
+    new: (p) => p.tap("[data-act=delegate]") },
+  { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the owner turns holding off",
+    old: (p) => p.say("Turn OFF"),
+    new: (p) => p.tap('[role=switch][aria-label="Holding"]') },
+
+  // ── Movement History (C130): reads only ──
+  { as: "super", size: "iphone", ...stock("history"), name: "movements: find a product and open its history", quiet: true,
+    old: async (p) => { await p.type('input[placeholder="Search product or barcode…"]', "Velo"); await p.say("History ▸"); },
+    new: async (p) => { await p.type("input[type=search]", "Velo"); await p.tap("[data-act=history]"); } },
+
+  // ── Shelf Checks (A104, C238, C239): opening Source. Today SourceView mounts ShelfChecksPanel loc="central"
+  //    stripOnly, which calls webShelfList({ loc: "central" }) at once; the new Restock's ShelfChecksRow does the
+  //    same through the same engine. That call is a write (it drops out-of-date checks on the server): key
+  //    shelfChecksOpen, which this job lets pass. Nothing is tapped on either side. ──
+  { as: "super", size: "iphone", role: "source", name: "shelf checks: open",
+    old: (p) => p.settle(),
+    new: (p) => p.settle() },
+  // Every account that opens Source makes the call today, not only the owner.
+  { as: "warehouse", size: "iphone", role: "source", name: "shelf checks: open, as a warehouse account",
+    old: (p) => p.settle(),
+    new: (p) => p.settle() },
+  // Planted: the new side also opens Shelf Checks, whose own copy of the engine calls webShelfList a second time.
+  // One made-up website row on both sides (as writes/P10-moves-c.mjs does it), so the Restock row is there to tap.
+  { as: "super", size: "iphone", role: "source", name: "self-check: shelf checks opened on top of Restock", expect: "different",
+    old: (p) => oneWebRow(p),
+    new: async (p) => { await oneWebRow(p); await p.tap("[data-to='stock.shelfchecks']"); await p.settle(); } },
+
+  // ── Self-checks: a planted difference must be caught ──
+  { ...transit, name: "self-check: another transfer is received", expect: "different",
+    old: (p) => p.say("Receive into Hub 1"),
+    new: (p) => p.tap("[data-transfer='qa-transfer-2'] [data-act=receive]") },
+  { ...excess, name: "self-check: excess sends one fewer than the old app", expect: "different",
+    old: async (p) => { await excessSetUp(p); await p.settle(); await p.say("→ Central"); await p.say("Transfer ", { in: "body" }); },
+    new: async (p) => { await excessSetUp(p); await p.settle(); await p.say("To Central"); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); } },
+  { as: "super", size: "iphone", role: "stock_hold", name: "self-check: holding switched instead of released", expect: "different",
+    old: (p) => p.say("📦 Box arrived — release"),
+    new: (p) => p.tap('[role=switch][aria-label="Holding"]') },
+];

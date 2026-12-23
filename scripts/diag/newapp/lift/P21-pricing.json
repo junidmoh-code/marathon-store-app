@@ -1,7 +1,7 @@
 [
  { "component": "MissingPricesTab", "hook": "useMissingPricesEngine", "file": "missingPrices.jsx", "last": "undoLastBatch", "what": "products with no price, setting them in a batch, and undoing the last batch" },
  { "component": "AdminReviewCategoriesTab", "hook": "useCategoryReviewEngine", "file": "categoryReview.jsx", "last": "doUndo", "what": "suggested categories to approve or reject, and undo" },
- { "source": "components/admin/BulkPricingTab.jsx", "component": "BulkPricingTab", "hook": "useBulkPricingEngine", "last": "doRestore", "what": "repricing many products, with preview, history and restore" },
+ { "source": "components/admin/BulkPricingTab.jsx", "component": "BulkPricingTab", "hook": "useBulkPricingEngine", "last": "doRestore", "effects": 1, "what": "repricing many products, with preview, history and restore" },
  { "source": "components/admin/SpecialsTab.jsx", "component": "SpecialsTab", "hook": "useSpecialsEngine", "last": "doEnd", "what": "starting and ending specials, each with a preview" },
  { "source": "components/admin/AssignCategoriesTab.jsx", "component": "AssignCategoriesTab", "hook": "useAssignCategoriesEngine", "last": "pickerStyle", "what": "the new-category backlog: assign, stamp sneakers, undo" },
  { "source": "components/stock/MarketingView.jsx", "component": "MarketingView", "hook": "useMarketingEngine", "last": "undoLastBatch", "what": "the Marketing and Display lists, and repricing from them" },

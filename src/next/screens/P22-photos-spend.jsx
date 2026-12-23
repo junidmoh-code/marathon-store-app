@@ -1,6 +1,7 @@
 // AI Spend (S145-REDESIGN, P22): what paid AI runs cost. Today: AI Studio > Spend (AiSpendTab), the owner only.
 // The read and every sum are the old screen's (AiSpendTab.engine.jsx); this file only draws them.
 import React from "react";
+import { useAiTool } from "./P22-photos-tab.js";
 import { DAYS, KIND_LABEL, costOf, whoOf } from "../../components/AiSpendTab.engine.jsx";
 import { useRoot } from "../engine";
 import { Group, Page, Row, SkeletonRows, State } from "../kit";
@@ -11,6 +12,7 @@ const usd = (n) => "$" + (Math.round(n * 100) / 100).toFixed(2);   // the old sc
 
 export function AiSpend() {
   const app = useRoot(), E = useSpend();
+  useAiTool("spend", !!app?.isSuperAdmin);   // today: Spend is an owner tool (AI_TOOLS has no photoPerm on it)
   const rows = E?.rows || [], shown = rows.slice(0, 200);
   const [n, end] = useGrow(shown.length);
   if (app && !app.isSuperAdmin) return <Page title="AI Spend"><State icon="warning" title="Owner Only" text="Only the owner can see what AI costs." /></Page>;

@@ -7,7 +7,7 @@ import { deniedHint } from "../../components/stock/transitDoc";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { Button, Group, IconButton, Page, Row, Search, Sheet, SkeletonRows, State, showToast } from "../kit";
-import { Field, NumberField, PickerRow } from "../parts";
+import { CurrentAppRow, Field, NumberField, PickerRow } from "../parts";
 import { ProductPic, useGrow } from "./shared";
 import { useTransfer } from "../hosts/P08-transfer-transfer.jsx";
 import { destinations, draftCounts, goesInTransit, keyOf, labelFor, productSizes, realSizesOf, sizeLabel } from "../hosts/P08-transfer-engine.jsx";
@@ -29,7 +29,7 @@ export function StockTransfer() {
   const actorRole = stockWho(app).actorRole;
 
   const footer = lines.length > 0 ? (
-    <div data-testid="cart-bar">
+    <div className="nx-foot" data-testid="cart-bar">
       <div className="nx-t-fn nx-l2" style={{ paddingBottom: 6 }}>
         <span className="nx-l1">{plural(lines.length, "line")}, {plural(totalUnits, "unit")}</span> from {where(from)}{overCount ? <span className="nx-yellow">, {overCount} over source</span> : null}
       </div>
@@ -42,6 +42,7 @@ export function StockTransfer() {
 
   return (
     <Page title="Transfer" footer={footer}>
+      <CurrentAppRow screen="stock.transfer" may={["transfer-confirm", "transfer-retry"].map(mayWrite)} />
       {E.draftToRestore && <Restore E={E} where={where} />}
       {!from ? (
         <Group header="Transfer From" footer="Pick a source location to start a transfer.">

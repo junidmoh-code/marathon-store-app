@@ -3,7 +3,7 @@
 // more than today: Sent and Out are one tap on the row, a substitute is two.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { HUB_LABELS, STATUS, getSADateString, getSAPastDateString, resolveProductById, subSizeOptions } from "../../engine/core";
-import { DISPOSITION, PULL_STATUS, ageLabel, dispositionOf, formatLaybyMoney, isLaybyException, isPullExpired, isPullResolved, pullStatusOf, storageHubOf } from "../../components/layby/contract";
+import { DISPOSITION, PULL_STATUS, ageLabel, dispositionOf, formatLaybyMoney, isPullExpired, isPullResolved, pullStatusOf } from "../../components/layby/contract";
 import { fetchLaybyItems, fetchProductPhoto } from "../../components/layby/laybyItems";
 import { resolvedLookOf } from "../../components/layby/LaybyTab";
 import { markPullSent, rejectPull, returnPullToStock } from "../../components/layby/useLayby";
@@ -23,6 +23,8 @@ import { formatSize } from "../../utils/sizeLabel";
 import { useHub, useRoot } from "../engine";
 import { Alert, Button, DayHeader, Group, Icon, Menu, Page, Row, Segmented, Sheet, SkeletonRows, State, ToastView, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
+import { MissingParcels, answered, missingParcels, missingText } from "./lead-frame-layby";
+import { EmptyList } from "./lead-frame-notes";
 import { Avatar, OrderPic, Photos, clock, useGlide, useGrow } from "./shared";
 import { LaybyItems } from "./P05-layby-items";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
@@ -58,11 +60,11 @@ export const actions = (H, order) => {
 /** The hub's other lists, one tap away, at the top of each of them. */
 export function HubLists({ here }) {
   const H = useHub(), nav = useNav(); if (!H) return null;
-  const late = H.selectedHub === "hubC" ? 0 : (H.laybys || []).filter((l) => storageHubOf(l) === H.selectedHub && isLaybyException(l, H.nowTick)).length;
+  const late = missingParcels(H).length;
   const rows = H.tabDefs.filter(([k]) => k !== here && HUB_LISTS[k]);
   if (!rows.length) return null;
   return <Group inset={58}>{rows.map(([k, , badge]) => <Row key={k} icon={HUB_LISTS[k][1]} title={k === "queue" ? "Order Queue" : { clothing: "Clothing Refills", refills: "Display Refills", layby: "Layby", marathon: "Marathon Pulls", concrete: "Concrete Requests" }[k]} chevron
-    sub={k === "layby" && late ? <span className="nx-red">{late} parcel{late > 1 ? "s" : ""} missing in transit, find {late > 1 ? "them" : "it"} today</span> : null} value={badge || (k === "queue" && H.incomingCount) || null} onClick={() => nav.replace(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>;
+    sub={k === "layby" ? <span className={late ? "nx-red" : undefined}>{missingText(late, answered(H))}</span> : null} value={badge || (k === "queue" && H.incomingCount) || null} onClick={() => nav.replace(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>;
 }
 
 export function HubHome() {
@@ -70,6 +72,7 @@ export function HubHome() {
   if (!H) return <Page title={hubName(hub)}><SkeletonRows n={4} photo={29} /></Page>;
   return (
     <Page title={hubName(H.selectedHub)} trail={<Avatar />}>
+      <MissingParcels H={H} />
       <Group inset={58}>{H.tabDefs.filter(([k]) => HUB_LISTS[k]).map(([k, , badge]) => <Row key={k} icon={HUB_LISTS[k][1]} title={{ queue: "Order Queue", clothing: "Clothing Refills", refills: "Display Refills", layby: "Layby", marathon: "Marathon Pulls", concrete: "Concrete Requests" }[k]} value={k === "queue" ? (H.incomingCount ? `${H.incomingCount} incoming` : "Clear") : null} count={k === "queue" ? null : badge} chevron onClick={() => nav.push(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>
     </Page>
   );
@@ -115,7 +118,7 @@ function Queue({ H }) {
             : <OrderRow key={`${H.queueDateOf(o) || ""}:${o.id}`} H={H} o={o} onSub={() => setSub(o)} onOpen={() => nav.push("orders.detail", { orderKey: orderCardKey(o.id, o.createdAt), title: `${o.id}` })} />} />)}
         </div>
         {!days.length && (loading ? <SkeletonRows n={6} /> : failed ? <State icon="warning" title="The orders could not be loaded" text="Check the connection. They appear here by themselves when it is back." />
-          : H.filter === "incoming" ? <State icon="check" title="All caught up" text="New orders appear here on their own." /> : <State icon="tray" title="Nothing here" text="No orders in the last 3 days." />)}
+          : <EmptyList>{H.filter === "incoming" ? <State icon="check" title="All caught up" text="New orders appear here on their own." /> : <State icon="tray" title="Nothing here" text="No orders in the last 3 days." />}</EmptyList>)}
       </Page>
       <Substitute H={H} order={sub} onClose={() => setSub(null)} />
       <SendFlow H={H} />

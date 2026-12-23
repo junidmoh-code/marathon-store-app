@@ -1,0 +1,13 @@
+[
+  { "source": "components/admin/OnlineOrdersSettingsCard.jsx", "component": "OnlineOrdersSettingsCard", "hook": "useOnlineOrdersSettingsEngine", "last": "openRows", "what": "the website orders switch, needs attention, escalations and open orders: reads and writes" },
+  { "source": "components/admin/OnlineOrdersSettingsCard.jsx", "helpers": ["KIND_WORDS", "saWhen"] },
+  { "source": "components/admin/NetworkSettingsCard.jsx", "component": "NetworkSettingsCard", "hook": "useNetworkSettingsEngine", "last": "pos", "what": "the network registry: reads, the switch being confirmed, and every write" },
+  { "source": "components/admin/ShippingCard.jsx", "component": "ShippingCard", "hook": "useShippingEngine", "last": "unmeasuredCount", "what": "the shipping numbers, their save, and testing an order with live quotes" },
+  { "source": "components/admin/MirrorFleetCard.jsx", "component": "MirrorFleetCard", "hook": "useMirrorFleetEngine", "last": "rowProps", "what": "every device's offline copy, the fleet switch, per-device off and quarantine" },
+  { "source": "components/admin/MirrorFleetCard.jsx", "helpers": ["MB", "rejectWords"] },
+  { "source": "components/TvAdSettingsCard.jsx", "component": "TvAdSettingsCard", "hook": "useTvAdEngine", "last": "loaded", "what": "the TV ad: switch, upload, remove, interval and duration" },
+  { "source": "components/TvBackgroundsSection.jsx", "component": "TvBackgroundsSection", "hook": "useTvBackgroundsChoiceEngine", "last": "setBusy", "what": "which TV's backgrounds are shown, and whether an upload pins it" },
+  { "source": "components/TvBackgroundsSection.jsx", "component": "DivisionBackgrounds", "hook": "useDivisionBackgroundsEngine", "last": "dayTagged", "what": "one TV's background photos: upload, days, order, default, rotate" },
+  { "source": "components/TvPromoSection.jsx", "component": "TvPromoSection", "hook": "useTvPromoEngine", "last": "onFile", "what": "the TV promo banner: switch, style and photo" },
+  { "source": "components/online/ShelfProgressCard.jsx", "component": "ShelfProgressCard", "hook": "useShelfProgressEngine", "last": "load", "what": "the shelf checks progress, asked of the server when shown" }
+]

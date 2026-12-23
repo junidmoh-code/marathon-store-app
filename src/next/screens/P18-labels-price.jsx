@@ -9,7 +9,7 @@ import { usePriceLabelsEngine, blank } from "../../components/stock/PriceLabels.
 import { MAX_PRICE_LABELS, formatPrice, toJob } from "../../components/stock/printers/priceLabel";
 import { Button, Group, Page, Row, Warn } from "../kit";
 import { useNav } from "../nav";
-import { CheckRow, Field } from "../parts";
+import { CheckRow, CurrentAppRow, Field } from "../parts";
 import { NOT_TESTED, addLine, editLine, mayWrite, onlyDigits, pickPrinter, priceArgs, printPrices, tickAll } from "./P18-labels-act.jsx";
 import { PrinterRow, PrinterStatusRows, PrintersMenu } from "./P18-labels-printers.jsx";
 
@@ -37,12 +37,13 @@ export function PriceLabelsScreen() {
         {L.msg && <div role="status" className={`nx-t-fn ${L.msg.ok ? "nx-green" : "nx-red"}`}>{L.msg.text}</div>}
         <Button busy={L.busy} disabled={!mayWrite("priceLabelsPrint") || !L.ready} onClick={() => printPrices(L)} data-act="print-prices">{mayWrite("priceLabelsPrint") ? `Print ${L.total} Label${L.total === 1 ? "" : "s"}` : `Print, ${NOT_TESTED}`}</Button>
       </div>}>
+      <CurrentAppRow screen="stock.labels" may={[mayWrite("priceLabelsPrint")]} />
       <Group><CheckRow title="Select All" on={L.allOn} onChange={(v) => tickAll(L, v)} data-act="select-all" /></Group>
       {L.lines.map((l, i) => <Line key={l.id} L={L} l={l} i={i} />)}
       <Group><Row button icon="plus" title="Add Line" onClick={() => addLine(L)} data-act="add-line" /></Group>
       <Group header="Printer">
         <PrinterRow value={L.transport} onPick={(t) => pickPrinter(L, t)} />
-        {L.transport === "xprinter" && <PrinterStatusRows />}
+        {L.transport === "xprinter" && (mayWrite("priceLabelsPrint") ? <PrinterStatusRows /> : <Row title="Printer" value={NOT_TESTED} />)}
       </Group>
     </Page>
   );

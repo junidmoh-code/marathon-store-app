@@ -73,7 +73,15 @@ const concreteHouse = { old: (p) => p.tap("[data-testid=house-concrete]"), new: 
 // The Concrete House Style panel: today inside Publishing > Concrete, in the new app on House Styles.
 const publish = { ...owner, role: "shopify_publish" };
 const panel = {
-  old: async (p) => { await p.say("Concrete ·"); await p.say("House Style — Concrete"); await p.wait(500); },
+  // The same way in both apps: the new app's panel lives on House Styles, and opening House Styles' Concrete side reads
+  // houseStyles {get} and concretePlates {get} in BOTH apps. So the old side opens it too (as a person would look
+  // at the plates first), then goes back to Publishing > Concrete for the panel. Reads only; the writes compared are
+  // the panel's.
+  old: async (p) => {
+    await p.evaluate(() => { window.location.hash = "#house-styles"; }); await p.settle(700); await concreteHouse.old(p); await p.wait(800);
+    await p.evaluate(() => { window.location.hash = ""; }); await p.settle(700);
+    await p.say("Concrete ·"); await p.say("House Style — Concrete"); await p.wait(500);
+  },
   new: async (p) => { await p.evaluate(() => { window.location.hash = "#house-styles"; }); await p.settle(700); await concreteHouse.new(p); await p.tap("[data-act=open-house-style]"); await p.wait(500); },
 };
 
@@ -124,16 +132,16 @@ export const jobs = [
     new: async (p) => { await photos(p); await p.say("House Style", { in: ".nx-seg" }); await regen.new(p); await attach(p, PHOTOS.a, `${SHEET} input[type=file]`); await p.tap("[data-act=regenerate-go]"); await go(p, "new"); } },
 
   // ── Photo Replacement ──
-  { ...owner, hash: "#photo-replacement", name: "photo replacement: a new photo from the camera",
+  { ...owner, hash: "#photo-replacement", store: { "qa.more": "photo-queue" }, name: "photo replacement: a new photo from the camera",
     old: async (p) => { await p.tap("[data-testid=pr-camera]"); await attach(p, PHOTOS.a, "[data-testid=pr-camera-input]"); await p.wait(1500); },
     new: async (p) => { await open(p, "products.photos.replace"); await p.tap("[data-testid=pr-camera]"); await attach(p, PHOTOS.a, "[data-testid=pr-camera-input]"); await p.wait(1500); } },
-  { ...owner, hash: "#photo-replacement", name: "photo replacement: a new photo from the library",
+  { ...owner, hash: "#photo-replacement", store: { "qa.more": "photo-queue" }, name: "photo replacement: a new photo from the library",
     old: async (p) => { await p.tap("[data-testid=pr-library]"); await attach(p, PHOTOS.b, "[data-testid=pr-library-input]"); await p.wait(1500); },
     new: async (p) => { await open(p, "products.photos.replace"); await p.tap("[data-testid=pr-library]"); await attach(p, PHOTOS.b, "[data-testid=pr-library-input]"); await p.wait(1500); } },
-  { ...owner, hash: "#photo-replacement", name: "photo replacement: skip the first, use the next one's photo",
+  { ...owner, hash: "#photo-replacement", store: { "qa.more": "photo-queue" }, name: "photo replacement: skip the first, use the next one's photo",
     old: async (p) => { await p.tap("[data-testid=pr-skip]"); await p.tap("[data-testid=pr-keep]"); await p.wait(900); },
     new: async (p) => { await open(p, "products.photos.replace"); await p.tap("[data-testid=pr-skip]"); await p.tap("[data-testid=pr-keep]"); await p.wait(900); } },
-  { ...owner, hash: "#photo-replacement", name: "photo replacement: tap the second of Up Next, use its photo",
+  { ...owner, hash: "#photo-replacement", store: { "qa.more": "photo-queue" }, name: "photo replacement: tap the second of Up Next, use its photo",
     old: async (p) => { await p.tap("[data-testid=pr-upnext-row]", 1); await p.tap("[data-testid=pr-keep]"); await p.wait(900); },
     new: async (p) => { await open(p, "products.photos.replace"); await p.tap("[data-testid=pr-upnext-row]", 1); await p.wait(700); await p.tap("[data-testid=pr-keep]"); await p.wait(900); } },
 

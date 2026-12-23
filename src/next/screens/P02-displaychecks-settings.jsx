@@ -10,17 +10,17 @@ import { DAYS, useDisplayCheckSettingsEngine } from "../../pages/DisplayChecks/S
 import { useDisplayChecks } from "../hosts/P02-displaychecks.jsx";
 import { Button, Group, Page, Row, SkeletonRows, State, SwitchRow, Warn } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { DateField, NumberField, PickerRow } from "../parts";
+import { CurrentAppRow, DateField, NumberField, PickerRow } from "../parts";
 import { writeSwitch } from "../writes";
-import { ShopContext } from "./P02-displaychecks.jsx";
+import { NotTested, ShopContext } from "./P02-displaychecks.jsx";
 
-// ── Buttons that write: src/next/writes.js, the one switch for the whole new app ──
-// One key per write job. A job goes in PASSED only with its same-writes test AND its review passed, both named beside it.
-// The button is off while mayWrite(job) is false, and the handler asks again (only), so Enter, a scan or a double tap cannot get round it.
+// BUTTONS THAT WRITE (Junid, 23 Dec 2026, 22:55): the preview runs on live data, so each save ships
+// switched off, with "Not tested yet" beside it, until its same-writes job AND the review have passed.
+// The one app-wide switch (../writes) decides; a job goes in PASSED as true only with a named passed test
+// and review. Each handler checks again. Jobs: switch (On/Off), scope (What Goes on the Check),
+// config (Check Engine Save), roster (Save Roster).
 const PASSED = {};
-const mayWrite = writeSwitch(PASSED);
-const only = (job, fn) => (...a) => (mayWrite(job) ? fn(...a) : undefined);
-const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;   // as in P02-displaychecks.jsx
+export const mayWrite = writeSwitch(PASSED);
 
 const TITLE = "Display Check Settings";
 
@@ -43,7 +43,7 @@ function SettingsBody({ E, active }) {
   const networkOn = isDisplayChecksStoreEnabled(store, undefined, {});
   const said = S.sw.enabled === null ? `Not set. Following the store's network setting (${networkOn ? "on" : "off"}).` : `Set by you: ${S.sw.enabled ? "on" : "off"}.`;
   const msg = (m) => (m ? (m.ok ? <span className="nx-green" role="status">{m.text}</span> : <Warn text={m.text} />) : null);
-  const canSwitch = mayWrite("shopSwitch"), canScope = mayWrite("scope"), canConfig = mayWrite("config"), canRoster = mayWrite("roster");
+  const canSwitch = mayWrite("switch"), canScope = mayWrite("scope"), canConfig = mayWrite("config"), canRoster = mayWrite("roster");
 
   // The weekday choices are the shop's own people. A saved person who is no longer one of them is still shown by name, not chosen again.
   const staff = S.staff.map((x) => ({ value: x.uid, label: x.name }));
@@ -53,18 +53,19 @@ function SettingsBody({ E, active }) {
   };
 
   return page(<>
+    <CurrentAppRow screen="shop.checks" may={[...(E.isSuper ? [canSwitch, canScope] : []), canConfig, canRoster]} />
     {/* The shop's switch and what goes on the check: the owner only, as today. */}
     {E.isSuper && <>
       <Group header="Display Check at This Store" footer={<span data-testid="dc-switch">{S.swMsg ? msg(S.swMsg) : said}{!canSwitch && <><br /><NotTested /></>}</span>}>
         {[[true, "On"], [false, "Off"]].map(([v, label]) => (
           <Row key={label} title={label} check={S.sw.enabled === v} aria-pressed={S.sw.enabled === v} disabled={S.savingSw || !canSwitch} data-act={`switch-${label.toLowerCase()}`}
-            onClick={only("shopSwitch", () => S.saveSwitch({ enabled: v, scope: S.sw.scope }))} />
+            onClick={() => { if (!mayWrite("switch")) return; S.saveSwitch({ enabled: v, scope: S.sw.scope }); }} />
         ))}
       </Group>
       <Group header="What Goes on the Check" footer={<>Which sold items create a display check at this store.{!canScope && <><br /><NotTested /></>}</>}>
         {DISPLAY_SCOPES.map((sc) => (
           <Row key={sc} title={DISPLAY_SCOPE_LABELS[sc]} check={S.sw.scope === sc} aria-pressed={S.sw.scope === sc} disabled={S.savingSw || !canScope} data-act={`scope-${sc}`}
-            onClick={only("scope", () => { const sw = S.sw; S.saveSwitch({ enabled: sw.enabled === null ? isDisplayChecksStoreEnabled(store, undefined, {}) : sw.enabled, scope: sc }); })} />
+            onClick={() => { if (!mayWrite("scope")) return; const sw = S.sw; S.saveSwitch({ enabled: sw.enabled === null ? isDisplayChecksStoreEnabled(store, undefined, {}) : sw.enabled, scope: sc }); }} />
         ))}
       </Group>
     </>}
@@ -76,7 +77,7 @@ function SettingsBody({ E, active }) {
         hint="A re-sell of the same size inside this window won't raise a second check." data-testid="dc-repeat" />
       <DateField type="time" label="Close Time" value={S.cfg.closeTime} onChange={(v) => S.setCfg((c) => ({ ...c, closeTime: v }))} hint="Store close (SAST). Outstanding checks roll over after this." />
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 16px 12px" }}>
-        <Button kind="tint" data-act="save-config" busy={S.saving} disabled={!canConfig} onClick={only("config", () => S.saveConfig())}>Save</Button>
+        <Button kind="tint" data-act="save-config" busy={S.saving} disabled={!canConfig} onClick={() => { if (!mayWrite("config")) return; S.saveConfig(); }}>Save</Button>
         {!canConfig && <NotTested />}
       </div>
     </Group>
@@ -90,7 +91,7 @@ function SettingsBody({ E, active }) {
               disabled={S.roster.locked} onChange={(uid) => S.setDay(k, uid)} />
           ))}
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 16px 12px" }}>
-        <Button kind="tint" data-act="save-roster" busy={S.savingRoster} disabled={S.staff.length === 0 || !canRoster} onClick={only("roster", () => S.saveRoster())}>Save Roster</Button>
+        <Button kind="tint" data-act="save-roster" busy={S.savingRoster} disabled={S.staff.length === 0 || !canRoster} onClick={() => { if (!mayWrite("roster")) return; S.saveRoster(); }}>Save Roster</Button>
         {!canRoster && <NotTested />}
       </div>
     </Group>

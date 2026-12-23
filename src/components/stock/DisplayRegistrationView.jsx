@@ -86,7 +86,7 @@ import { enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, 
 import { auth } from "../../firebase";
 /*@engine*/
 import {
-  PAGE, useDisplayWallEngine,
+  PAGE, useDisplayWallEngine, makeRequestedOnWall,
 } from "./DisplayRegistrationView.engine.jsx";
 /*@engine end*/
 /*@lifted core1: PAGE (DisplayRegistrationView.engine.jsx)*/
@@ -337,8 +337,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
                             title="Which size is on the wall?"
                             note="Nothing is chosen for you — pick the size you are looking at. No stock moves. This also closes its open display request."
                             confirmLabel="Register"
-                            onPick={(sz) => onWall({ productId: r.productId, productName: p?.name || r.order?.productName || "", product: p, sizes: candidates.find((c) => c.productId === r.productId)?.sizes
-                              || (r.order?.displayRefillHub ? sizesOf(p).map((x) => ({ sizeKey: stockSizeKey(x), hub: r.order.displayRefillHub })) : []) }, sz)}
+                            onPick={/*@lifted makeRequestedOnWall (DisplayRegistrationView.engine.jsx)*/makeRequestedOnWall({ onWall, r, p, candidates, sizesOf })/*@back*/}
                             onCancel={() => setActing(null)} />
               ) : (
                 <div style={sheet.row}>
