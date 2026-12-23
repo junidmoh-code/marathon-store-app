@@ -2,16 +2,15 @@
 // Today: src/components/stock/InTransit.jsx. Every read and write is its engine's (InTransit.engine.jsx):
 // receive() lands each line through applyMovement and records it on the transfer; flipTransit() is the
 // admin's switch. The one write left in the old drawing, "Adjustment booked — close record (admin)"
-// (InTransit.jsx, the inline handler after the short-received note), opens in the current app until that file is lifted.
+// (InTransit.jsx, the inline handler after the short-received note), is lifted too: makeCloseShort({ t, flash }).
 import React, { useEffect } from "react";
-import { flatLines, receivedQtyOf } from "../../components/stock/InTransit.engine.jsx";
+import { flatLines, makeCloseShort, receivedQtyOf } from "../../components/stock/InTransit.engine.jsx";
 import { labelFor } from "../../components/stock/locations";
 import { STALE_TRANSIT_HOURS } from "../../components/stock/transitLanes";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { serverNowMs } from "../../utils/serverTime";
 import { Button, Group, Page, Row, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
 import { NumberField } from "../parts/fields";
-import { openOldApp } from "../registry";
 import { writeSwitch } from "../writes";
 import { useTransit } from "../hosts/P10-moves.jsx";
 
@@ -65,8 +64,7 @@ function TransferGroup({ E, t }) {
         {!allSettled ? <NotTested k="receive" /> : (t.status === "dispatched" || t.status === "partially_received") && <NotTested k="finalize" />}
         {allSettled && t.status === "discrepancy" && <>
           <Warn text="Short received. The missing units are still held In Transit. Book the correcting adjustment first (Stock, Adjust, location In Transit). Closing the record does not move stock." />
-          {/* The close-record write sits in the old drawing (InTransit.jsx, the inline onClick after the short note): it opens there until InTransit.jsx is lifted further. */}
-          {admin && <Button kind="grey" data-act="close-short" onClick={() => openOldApp("stock.transit")}>Adjustment Booked: Close in the Current App</Button>}
+          {admin && <><Button kind="grey" disabled={!mayWrite("close-short")} data-act="close-short" onClick={() => { if (!mayWrite("close-short")) return; makeCloseShort({ t, flash: E.flash })(); }}>Adjustment Booked: Close Record</Button><NotTested k="close-short" /></>}
         </>}
       </div>
     </div>

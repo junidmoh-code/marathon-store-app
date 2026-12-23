@@ -4,42 +4,55 @@
 // stripOnly means the shelf-check card itself (C238's Show/Hide, C239's Found / Not found / count rows) draws
 // nothing anywhere today (switched off 26 Nov 2026, App.jsx SourceView comment): it is not drawn here either.
 //
-// The strip's own answers (Found, Not found, Put back) are completeDisplayCheck calls inside the Row component
-// of src/pages/DisplayChecks/WebsiteOrdersStrip.jsx (not a guarded file, so not copied). Until that Row is lifted,
-// answering opens Source in the current app, where the same strip sits on top.
+// The strip's own list and answers (Found, Not found, Put back) are WebsiteOrdersStrip.jsx's, lifted word for word
+// (WebsiteOrdersStrip.engine.jsx): useWebsiteOrdersEngine orders the rows and gives the handover words;
+// useWebsiteOrderRowEngine holds each row's state and complete(), the completeDisplayCheck call. The panel hands
+// them store "central", central and its own re-read (load) as onDone (ShelfChecksPanel.jsx line 133), as here.
+// Each answer is a write: off with "Not tested yet" until its key passes (src/next/writes.js).
 //
 // ShelfChecksRow is the strip's place at the top of Restock (stock.restock, P07): one row with the count,
 // shown once there is something waiting, which then keeps its space while the screen is open (as Source's
 // KeepHeight does today). P07 places it: <ShelfChecksRow /> as the first thing in its Page.
 import React, { useEffect, useState } from "react";
 import { useShelfChecksEngine } from "../../components/online/ShelfChecksPanel.engine.jsx";
-import { WebOrderCode, WebWaitChip, useNowTick } from "../../components/online/WebOrderBadge";
-import { CENTRAL_HANDOVER_TEXT, rowCode } from "../../pages/DisplayChecks/WebsiteOrdersStrip.jsx";
+import { WebOrderCode, WebWaitChip } from "../../components/online/WebOrderBadge";
+import { useWebsiteOrderRowEngine, useWebsiteOrdersEngine } from "../../pages/DisplayChecks/WebsiteOrdersStrip.engine.jsx";
 import { Group, NavRow, Page, Photo, Row, SkeletonRows, State } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { openOldApp } from "../registry";
-import { isOnlineReturn } from "../../pages/DisplayChecks/feedModel";
+import { writeSwitch } from "../writes";
 import { SHELF_PROPS, shelfListOff, useShelf } from "../hosts/P10-moves.jsx";
 
+// The one write switch (src/next/writes.js): a key goes true here only with its passed same-writes job and review.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
+const NotTested = ({ k }) => (mayWrite(k) ? null : <span className="nx-t-fn nx-l2" data-untested={k}>Not tested yet</span>);
 const WAIT_MS = 4000;
-const byWait = (rows) => [...rows].sort((a, b) => (Number(a.createdAt || a.activatedAt) || 0) - (Number(b.createdAt || b.activatedAt) || 0));
-const pull = `Pull it and ${CENTRAL_HANDOVER_TEXT.charAt(0).toLowerCase()}${CENTRAL_HANDOVER_TEXT.slice(1)}.`;
+const EMPTY = [];
 
-function WebRow({ row, now }) {
-  const ret = isOnlineReturn(row), { code, note } = rowCode(row);
-  const size = row.size && row.size !== "_" ? String(row.size) : null;
+function WebRow({ row, handover, now, onDone }) {
+  const R = useWebsiteOrderRowEngine({ store: "central", row, handover, now, central: true, onDone });
+  const ret = R.isReturn, size = R.size;
+  const pull = `Pull it and ${handover.charAt(0).toLowerCase()}${handover.slice(1)}.`;
+  const notFoundKey = "shelf-notfound";
   return (
     <div className="nx-item nx-order" data-web="" data-web-row={row.key}>
       <Photo src={row.photoUrl || null} size={60} radius={10} />
       <span className="nx-order__t">
-        <span className="nx-order__h"><WebOrderCode code={code} size={22} />{note && <span className="nx-t-fn nx-l2 nx-clip">{note}</span>}{!ret && <WebWaitChip since={row.createdAt || row.activatedAt} now={now} />}</span>
+        <span className="nx-order__h"><WebOrderCode code={R.code} size={22} />{R.note && <span className="nx-t-fn nx-l2 nx-clip">{R.note}</span>}{!ret && <WebWaitChip since={row.createdAt || row.activatedAt} now={now} />}</span>
         <span className="nx-t-sub nx-clip2" style={{ fontWeight: 700 }}>{row.productName || "Item"}</span>
         <span className="nx-t-fn nx-l2 nx-num">{size ? `Size ${size} · ` : ""}Qty {row.qty || 1}</span>
         {row.movedNote && <span className="nx-t-fn nx-yellow">{row.movedNote}</span>}
         {row.checkProperly === true && <span role="alert" className="nx-t-fn nx-red" style={{ fontWeight: 700 }}>CHECK PROPERLY. Website order.</span>}
         <span className={`nx-t-fn ${ret ? "nx-green" : ""}`}>{ret ? "Return to shelf: the customer swapped it. Put it back on the floor." : pull}</span>
+        {R.error && <span className="nx-t-fn nx-red" role="status">{R.error}</span>}
+        {ret ? <NotTested k="shelf-putback" /> : <><NotTested k="shelf-found" /><NotTested k={notFoundKey} /></>}
         <span className="nx-order__f nx-live"><span style={{ flex: 1 }} />
-          <button type="button" className="nx-cap" data-act="answer" aria-label={`Answer ${code} in the current app`} onClick={() => openOldApp("stock.restock")}>{ret ? "Put Back…" : "Found / Not Found…"}</button>
+          {ret ? <button type="button" className="nx-cap" data-act="put-back" disabled={R.busy || !mayWrite("shelf-putback")}
+              onClick={() => { if (!mayWrite("shelf-putback")) return; R.complete("put_back"); }}>Put Back</button>
+            : <><button type="button" className={`nx-cap nx-cap--grey${R.confirmNotFound ? " nx-red" : ""}`} data-act="not-found" disabled={R.busy || !mayWrite(notFoundKey)}
+                onClick={() => { if (!mayWrite(notFoundKey)) return; if (R.confirmNotFound) R.complete("not_found"); else R.setConfirmNotFound(true); }}>{R.confirmNotFound ? "Tap Again: Not Found" : "Not Found"}</button>
+              <button type="button" className="nx-cap" data-act="found" disabled={R.busy || !mayWrite("shelf-found")}
+                onClick={() => { if (!mayWrite("shelf-found")) return; R.complete("handed"); }}>Found</button></>}
         </span>
       </span>
     </div>
@@ -47,7 +60,8 @@ function WebRow({ row, now }) {
 }
 
 export function ShelfChecksScreen() {
-  const E = useShelf(), now = useNowTick();
+  const E = useShelf();
+  const L = useWebsiteOrdersEngine({ store: "central", rows: E?.webRows || EMPTY, central: true, onDone: E?.load || null });
   // The engine gives nothing both while the first list is on its way and when this account may not read it (or
   // Central's list is off): today the strip then draws nothing. Here: loading for a moment, then a plain answer.
   const [waited, setWaited] = useState(false);
@@ -56,13 +70,13 @@ export function ShelfChecksScreen() {
   if (!E || !E.engineReady) return <Page title="Shelf Checks">{waited
     ? <State icon="globe" title="Nothing to Show" text="No website orders have reached Central, or this account does not see them. The list is read again every minute." />
     : <SkeletonRows n={4} photo={60} />}</Page>;
-  const rows = byWait(E.webRows);
+  const rows = L?.engineReady ? L.ordered : EMPTY;
   return (
     <Page title="Shelf Checks">
       {!rows.length ? <State icon="check" title="Nothing Waiting" text="Website orders that reach Central show here. The list is read again every minute." />
         : <>
-          <Group footer="Found, Not Found and Put Back are answered in Source in the current app for now. A found piece goes on the next morning stock run."><Row icon="globe" title="Website Orders" count={rows.length} /></Group>
-          {rows.map((r) => <WebRow key={r.key} row={r} now={now} />)}
+          <Group footer="A found piece goes on the next morning stock run. Not Found needs a second tap."><Row icon="globe" title="Website Orders" count={rows.length} /></Group>
+          {rows.map((r) => <WebRow key={r.key} row={r} handover={L.handover} now={L.now} onDone={E.load} />)}
         </>}
     </Page>
   );

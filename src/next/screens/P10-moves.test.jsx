@@ -32,6 +32,15 @@ vi.mock("../parts/fields", async () => {
     h("button", { type: "button", "aria-label": `Less ${label}`, disabled: disabled || value <= min, onClick: () => onChange(value - 1) }),
     h("button", { type: "button", "aria-label": `More ${label}`, disabled: disabled || (max != null && value >= max), onClick: () => onChange(value + 1) })) };
 });
+// The lifted strip engines (WebsiteOrdersStrip.engine.jsx), as stand-ins that record each answer.
+vi.mock("../../pages/DisplayChecks/WebsiteOrdersStrip.engine.jsx", async () => {
+  const { useState } = await import("react");
+  return {
+    useWebsiteOrdersEngine: ({ rows }) => (rows.length ? { engineReady: true, now: 0, handover: "Put it in the Central handover box", ordered: [...rows].sort((a, b) => a.createdAt - b.createdAt) } : null),
+    useWebsiteOrderRowEngine: ({ row, onDone }) => { const [confirmNotFound, setConfirmNotFound] = useState(false);
+      return { busy: false, error: null, confirmNotFound, setConfirmNotFound, isReturn: !!row.ret, size: null, code: String(row.orderNumber || ""), note: "", complete: (r) => S.done.push([row.key, r, onDone]) }; },
+  };
+});
 vi.mock("./shared",async () => ({ ProductPic: () => null, useGrow: (n) => [n, null] }));
 vi.mock("../access", () => ({ accessFor: () => ({ canOpen: () => true }) }));
 vi.mock("../../components/online/WebOrderBadge", async () => {
@@ -91,7 +100,7 @@ const all = (sel) => (root ? root.root.findAll((i) => matches(i, sel)).map(wrap)
 const q = (sel) => all(sel)[0] || null;
 async function show(el) { await act(async () => { root = create(el); }); await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); box = { get textContent() { return wrap(root.root).textContent; } }; }
 const tap = async (el) => { await act(async () => { el.click(); await new Promise((r) => setTimeout(r, 0)); }); };
-beforeEach(() => { vi.clearAllMocks(); S.reads = []; S.updates = []; S.db = {}; });
+beforeEach(() => { vi.clearAllMocks(); S.reads = []; S.updates = []; S.db = {}; S.done = []; });
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; });
 
 const transfer = { id: "t1", status: "dispatched", from: "central", to: "hub1", createdAt: new Date().toISOString(), lines: { p1: { 8: 2 } } };
@@ -105,10 +114,13 @@ describe("In Transit", () => {
     await tap(q('[role=switch][aria-label="Transit Lanes"]')); expect(S.transit.flipTransit).toHaveBeenCalled();
     await tap(q('[aria-label^="Less"]')); expect(S.transit.setEdit).toHaveBeenCalledWith("t1", "p1/8", 1, 2);
   });
-  it("an admin closes a short record in the current app (its write sits in the old drawing)", async () => {
-    S.transit = { ...transitEngine("admin"), open: [{ ...transfer, status: "discrepancy", received: { p1: { 8: 1 } } }] };
+  it("an admin closes a short record with the lifted handler's write", async () => {
+    S.transit = { ...transitEngine("admin"), flash: vi.fn(), open: [{ ...transfer, status: "discrepancy", received: { p1: { 8: 1 } } }] };
     await show(<InTransitScreen />);
-    await tap(q("[data-act=close-short]")); expect(openOldApp).toHaveBeenCalledWith("stock.transit"); expect(S.updates).toEqual([]);
+    await tap(q("[data-act=close-short]"));
+    const w = S.updates[0];
+    expect(w["transfers/t1/status"]).toBe("received"); expect(w["transfers/t1/resolvedShort"]).toBe(true);
+    expect(typeof w["transfers/t1/receivedAt"]).toBe("string"); expect("transfers/t1/receivedBy" in w).toBe(true);
   });
   it("shows no switch and no close-short button to a warehouse account", async () => {
     S.transit = { ...transitEngine("warehouse"), open: [{ ...transfer, status: "discrepancy", received: { p1: { 8: 1 } } }] };
@@ -210,11 +222,22 @@ describe("Shipment Release", () => {
 });
 
 describe("Shelf Checks", () => {
-  it("lists Central's website orders, longest waiting first, and answers in the current app", async () => {
-    S.shelf = { engineReady: true, webRows: [{ key: "b", orderNumber: 1769, productName: "Later", createdAt: 200 }, { key: "a", orderNumber: 1768, productName: "Earlier", createdAt: 100 }] };
+  it("lists Central's website orders in the lifted engine's order, and answers through the lifted row engine", async () => {
+    const load = vi.fn(async () => {});
+    S.shelf = { engineReady: true, load, webRows: [{ key: "b", orderNumber: 1769, productName: "Later", createdAt: 200 }, { key: "a", orderNumber: 1768, productName: "Earlier", createdAt: 100 }] };
     await show(<ShelfChecksScreen />);
     expect(all("[data-web-row]").map((e) => e.dataset.webRow)).toEqual(["a", "b"]);
-    await tap(q("[data-act=answer]")); expect(openOldApp).toHaveBeenCalledWith("stock.restock");
+    await tap(q("[data-act=found]")); expect(S.done).toEqual([["a", "handed", load]]);
+    await tap(q("[data-act=not-found]")); expect(S.done).toHaveLength(1);   // the first tap only asks
+    await tap(q("[data-act=not-found]")); expect(S.done[1].slice(0, 2)).toEqual(["a", "not_found"]);
+    expect(openOldApp).not.toHaveBeenCalled();
+  });
+  it("keeps the answers off while their keys have not passed", async () => {
+    S.untested = ["shelf-found", "shelf-notfound", "shelf-putback"];
+    S.shelf = { engineReady: true, load: vi.fn(), webRows: [{ key: "a", productName: "Earlier", createdAt: 100 }, { key: "r", ret: true, productName: "Back", createdAt: 300 }] };
+    await show(<ShelfChecksScreen />);
+    for (const a of ["found", "not-found", "put-back"]) { const b = q(`[data-act=${a}]`); expect(b.disabled).toBe(true); b.click(); }
+    expect(S.done).toEqual([]); expect(box.textContent).toContain("Not tested yet"); S.untested = null;
   });
   it("is loading, not empty, until the first list arrives", async () => {
     S.shelf = { engineReady: false }; await show(<ShelfChecksScreen />);
@@ -231,6 +254,6 @@ describe("Not tested yet", () => {
   it("the real switch keeps every P10 key off outside the made-up-data build", async () => {
     const real = await vi.importActual("../writes");
     const may = real.writeSwitch({});
-    for (const k of ["receive", "finalize", "switch", "move-excess", "excess-central-send", "excess-central-undo", "shipment-release", "not-arrived", "delegate", "holding", "print-picklist", "shelf-list"]) expect(may(k)).toBe(false);
+    for (const k of ["receive", "finalize", "switch", "move-excess", "excess-central-send", "excess-central-undo", "shipment-release", "not-arrived", "delegate", "holding", "print-picklist", "shelf-list", "close-short", "shelf-found", "shelf-notfound", "shelf-putback"]) expect(may(k)).toBe(false);
   });
 });
