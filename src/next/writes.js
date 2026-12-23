@@ -15,4 +15,4 @@
 export const MADE_UP = typeof __MADE_UP_DATA__ !== "undefined" && __MADE_UP_DATA__ === true;
 if (MADE_UP) globalThis.__madeUpBuild = "S145-MADE-UP-DATA-BUILD";
 
-export const writeSwitch = (passed, madeUp = MADE_UP) => (job) => madeUp === true || (Object.hasOwn(passed, job) && true);
+export const writeSwitch = (passed, madeUp = MADE_UP) => (job) => madeUp === true || (Object.hasOwn(passed, job) && passed[job] === true);
