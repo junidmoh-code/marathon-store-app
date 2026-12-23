@@ -39,7 +39,10 @@ export const notify = (n) => { if (n) showToast({ bad: n.kind === "err", icon: "
 // by adding its name here, after both have passed: "queue" (every decision on a post), "revive",
 // "generate" (paid), "styles" (add, edit, switch, delete a reference), "policy" (Save).
 export const TESTED = new Set([]);
-const live = (part) => TESTED.has(part);
+// The local test build (made-up database, scripts/diag/signal-studio) sets window.__qa: only there are
+// they on, so that the same-writes test can press them. The real app and the preview never have it.
+const QA_BUILD = typeof window !== "undefined" && !!window.__qa;
+const live = (part) => TESTED.has(part) || QA_BUILD;
 const NOT_TESTED = "Not tested yet";
 const Untested = ({ part }) => (live(part) ? null : <span className="nx-t-fn nx-l2" data-testid="not-tested">{NOT_TESTED}</span>);
 
