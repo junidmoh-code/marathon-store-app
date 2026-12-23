@@ -51,9 +51,9 @@ function startPlace(access) {
   const hash = window.location.hash, linked = screenForHash(hash, access.canOpen);
   if (linked) { dropHash(); return over(linked, { hash }); }
   const role = read("marathon_role");
-  // An alert for one of the hub's other lists opens that list, once it is built.
-  const list = Object.keys(SCREENS).find((k) => SCREENS[k].tab && SCREENS[k].tab === read("tabState:warehouse"));
-  const queue = { tab: "orders", keys: read("warehouseHub") ? ["orders.hub", list && SCREEN_COMPONENTS[list] ? list : "orders.queue"] : [] };
+  // An alert for one of the hub's other lists opens that list (not built yet: the page that leads to it).
+  const list = Object.keys(SCREENS).find((k) => SCREENS[k].role === "warehouse" && SCREENS[k].tab && SCREENS[k].tab === read("tabState:warehouse"));
+  const queue = { tab: "orders", keys: read("warehouseHub") ? ["orders.hub", list || "orders.queue"] : [] };
   if (role === ROLES.WAREHOUSE && access.canOpen("orders.queue")) return queue;
   if (role === ROLES.ASSISTANT && access.canOpen("shop.browse")) return { tab: "shop", keys: [] };
   // Any other job this device was last in, or that an alert saved.
@@ -68,7 +68,9 @@ function startPlace(access) {
 
 function Shell() {
   const engine = useAppEngine();
-  const [stockSeen, setStockSeen] = useState(false);
+  // Shipment Release needs an answer first (useHoldAccess): a device last left there opens it when the answer is yes.
+  const [atHold] = useState(() => read("marathon_role") === "stock_hold" && !window.location.hash);
+  const [stockSeen, setStockSeen] = useState(atHold);
   const stockHoldAllowed = useHoldAccess(engine, stockSeen);
   const app = { ...engine, stockHoldAllowed };
   const access = accessFor(app);
@@ -77,6 +79,8 @@ function Shell() {
   const [start] = useState(() => startPlace(access));
   const nav = useNavState(areas, start);
   useEffect(() => { if (nav.tab === "stock") setStockSeen(true); }, [nav.tab]);
+  const holdDue = useRef(atHold);
+  useEffect(() => { if (holdDue.current && stockHoldAllowed) { holdDue.current = false; nav.open("stock.shipment"); } }, [stockHoldAllowed, nav]);
   const [hub, setHub] = useState(() => read("warehouseHub"));
   // The same saved value the old hub picker writes.
   const pickHub = useCallback((h) => { try { localStorage.setItem("warehouseHub", h); } catch { /* not remembered */ } setHub(h); }, []);

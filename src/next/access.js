@@ -30,7 +30,8 @@ export function cardsFor(app) {
     stock, health: stock, missing_products: stock, attention: stock, total_stock: stock, marketing: stock,
     new_arrivals: owner || has("shopify_publish"), concrete_products: CONCRETE_PRODUCTS_CARD && canVerifyBrand(user, perm),
     black_friday: owner, bf_candidates: owner, shopify_publish: app.shopifyRouteOpen, social: app.socialRouteOpen,
-    broadcast: role(ROLES.BROADCAST_GROUPS), user_mgmt: role(ROLES.USER_MANAGEMENT),
+    broadcast: role(ROLES.BROADCAST_GROUPS), user_mgmt: owner,   // today others may see the card, but the page behind it is the owner's only
+   
     push_alerts: owner, cost_watch: owner, mirror_fleet: owner, online_orders: owner, shipping: owner, network: owner,
     device_codes: owner || device?.canManageCodes === true, card_recon: role(ROLES.CARD_RECON), card_slip: hasSlipScope(perm),
     tv_ad: app.tvAdRouteOpen, ai_studio: app.aiStudioRouteOpen,
