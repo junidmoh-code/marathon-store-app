@@ -29,6 +29,7 @@ function TerminalForm({ mode, base, prefill, stores, groups, today, busy, onSubm
   const F = useTerminalFormEngine({ mode, base, prefill, stores, groups, today, busy, onSubmit, onCancel: () => {} });
   const storeOptions = groups.flatMap((g) => g.stores.map((s) => ({ value: s.storeId, label: s.label, sub: g.name })));
   const tillOptions = F.tills.map((t) => ({ value: t.tillId, label: t.name }));
+  const { setStoreId, setTillId } = F;
   return (
     <form id="ts-form" onSubmit={(e) => { if (!writesOn()) { e.preventDefault(); return; } F.submit(e); }} data-testid={`ts-form-${mode}`}>
       <Group>
@@ -40,7 +41,8 @@ function TerminalForm({ mode, base, prefill, stores, groups, today, busy, onSubm
         ) : <Row title="TID" value={base.tid} />}
         {mode === "add" ? (
           <PickerRow label="Store" title="Store" placeholder="Pick the store…" options={storeOptions} value={F.storeId || null}
-            onChange={(v) => { F.setStoreId(v || ""); F.setTillId(""); }} />
+            onChange={(v) => { const e = { target: { value: v || "" } };   // the picker gives the value (null for none); today's select gave an event
+              /* today's onChange, word for word: */ { setStoreId(e.target.value); setTillId(""); } }} />
         ) : <Row title="Store" value={storeName(stores, F.storeId)} />}
         {mode === "replace" ? <Row title="Till" value={tillName(stores, F.storeId, F.tillId)} /> : (
           <PickerRow label="Till" title="Till" placeholder={F.store ? "Pick the till…" : "Pick the store first"} options={tillOptions}
@@ -79,13 +81,15 @@ function TerminalForm({ mode, base, prefill, stores, groups, today, busy, onSubm
 /** Moved: the machine itself went to another till. */
 function MoveForm({ base, stores, busy, onSubmit }) {
   const M = useMoveFormEngine({ base, stores, busy, onSubmit, onCancel: () => {} });
-  // Today's submit, word for word (it sits in the old drawing).
-  const submit = (e) => { e.preventDefault(); if (!writesOn()) return; if (M.ready && !busy) onSubmit({ tid: base.tid, storeId: M.storeId, tillId: M.tillId, label: M.label.trim(), effectiveFrom: M.atMs }); };
+  const { storeId, tillId, label, atMs, ready, labelTyped, setStoreId, setTillId, setLabel } = M;
+  // Today's submit, word for word (it sits in the old drawing), behind the write switch.
+  const submit = (e) => { e.preventDefault(); if (!writesOn()) return; if (ready && !busy) onSubmit({ tid: base.tid, storeId, tillId, label: label.trim(), effectiveFrom: atMs }); };
   return (
     <form id="ts-move" onSubmit={submit} data-testid="ts-form-move">
       <Group footer="The machine itself went to another till. Its batches stay filed where they are; card recon puts each transaction on the till it was on at that moment.">
         <PickerRow label="Now in store" title="Now in Store" placeholder="Pick the store…" options={stores.map((s) => ({ value: s.storeId, label: s.label }))}
-          value={M.storeId || null} onChange={(v) => { M.setStoreId(v || ""); M.setTillId(""); if (!M.labelTyped) M.setLabel(""); }} />
+          value={storeId || null} onChange={(v) => { const e = { target: { value: v || "" } };   // as above: the picker gives the value
+            /* today's onChange, word for word: */ { setStoreId(e.target.value); setTillId(""); if (!labelTyped) setLabel(""); } }} />
         <PickerRow label="Now on till" title="Now on Till" placeholder={M.store ? "Pick the till…" : "Pick the store first"} options={M.tills.map((t) => ({ value: t.tillId, label: t.name }))}
           value={M.tillId || null} disabled={!M.store} onChange={(v) => M.pickTill(v || "")} />
         <DateField label="Moved at (SAST)" type="datetime-local" value={M.when} onChange={M.setWhen} />
@@ -115,22 +119,24 @@ function metaOf(r, stores, nowMs) {
 export function CardTerminals() {
   const C = useCards(), S = useTerminals();
   const assignTid = C ? C.assignTid : null;
+  const { stores, loadErr, form, setForm, confirmRetire, setConfirmRetire, busy, msg, setMsg, rows, call, base, open, assign, groups, today, nowMs,
+    assignDone, setAssignDone } = S || {};
 
   // Opened from the POS's "Assign" (#card-assign=<TID>): once the tills are in. Today's
-  // effect, word for word; it sits after the lifted piece in the old file.
+  // effect, word for word (it sits after the lifted piece in the old file), once the engine is there.
   useEffect(() => {
-    if (!S || !assignTid || S.assignDone || !S.stores) return;
-    S.setAssignDone(true);
-    const u = S.open.find((x) => x.tid === assignTid);
-    S.setForm({ mode: "add", prefill: { tid: assignTid, bank: "standard-bank", mid: u?.merchantNo || "" } });
-  }, [assignTid, S?.assignDone, S?.stores, S?.open]);   // eslint-disable-line react-hooks/exhaustive-deps
+    if (!S) return;
+    if (!assignTid || assignDone || !stores) return;
+    setAssignDone(true);
+    const u = open.find((x) => x.tid === assignTid);
+    setForm({ mode: "add", prefill: { tid: assignTid, bank: "standard-bank", mid: u?.merchantNo || "" } });
+  }, [assignTid, assignDone, stores, open]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (C && !C.isOwner) {
     return <Page title="Card Terminals"><State icon="card" title="For the Owner Only" text="Junid changes the card terminals." /></Page>;
   }
   if (!C || !S) return <Page title="Card Terminals"><SkeletonRows n={5} photo={29} /></Page>;
 
-  const { stores, loadErr, form, setForm, confirmRetire, setConfirmRetire, busy, msg, setMsg, rows, call, base, open, assign, groups, today, nowMs } = S;
   const retiring = confirmRetire ? rows.find((r) => r.tid === confirmRetire) : null;
   const showForm = !!stores && !!form && (form.mode !== "move" || !!base);
   const closeForm = () => { if (!busy) setForm(null); };

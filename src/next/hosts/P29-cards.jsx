@@ -19,10 +19,13 @@ import { useCostWatchEngine } from "../../components/admin/CostWatchCard.engine.
 // BUTTONS THAT WRITE (Junid, 23 Dec 22:55): the preview runs on the shop's live data, so every button
 // here that sends (a slip capture, a typed total, a terminal change) is drawn switched off, with "Not
 // tested yet" beside it, until its same-writes test AND its review have passed; then the lead sets
-// WRITES_TESTED. The made-up QA build (the fake database sets window.__qa; the real one never does)
-// keeps them on, so that the same-writes test can run them.
+// WRITES_TESTED. The made-up QA build keeps them on, so that the same-writes test can run them: its
+// fake database (scripts/diag/signal-studio/database.js, never in the preview or the live build) puts
+// window.__qa = { set, get, online } and window.__writes = [] before any screen loads. That shape is
+// read ONCE, when this file loads: typing window.__qa = 1 in a console later changes nothing.
 export const WRITES_TESTED = false;
-export const writesOn = () => WRITES_TESTED || (typeof window !== "undefined" && !!window.__qa);
+const MADE_UP_BUILD = typeof window !== "undefined" && typeof window.__qa?.set === "function" && Array.isArray(window.__writes);
+export const writesOn = () => WRITES_TESTED || MADE_UP_BUILD;
 export const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;
 
 const cards = createHost(({ onExit, onHeld }) => {

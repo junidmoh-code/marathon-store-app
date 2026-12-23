@@ -292,14 +292,34 @@ describe("Card Terminals", () => {
       'call({ action: "move", terminal: t },',
       "`${t.tid} is on ${storeName(stores, t.storeId)} ${tillName(stores, t.storeId, t.tillId)} from ${sastWhen(t.effectiveFrom)} SAST.`)}",
       'call({ action: "reinstate", terminal: { tid: r.tid } }, `${r.tid} reinstated.`)',
-      'setForm({ mode: "add", prefill: { tid: assignTid, bank: "standard-bank", mid: u?.merchantNo || "" } });',
-      "open.find((x) => x.tid === assignTid);",
+      // the TID and MID clean-up while typing
       '.toUpperCase().replace(/[^A-Z0-9]/g, "")',
       '.replace(/[^\\d ]/g, "")',
+      // a new store clears the till (and, when moving, the suggested label)
+      '{ setStoreId(e.target.value); setTillId(""); }',
+      '{ setStoreId(e.target.value); setTillId(""); if (!labelTyped) setLabel(""); }',
+      // the move form's submit
+      "if (ready && !busy) onSubmit({ tid: base.tid, storeId, tillId, label: label.trim(), effectiveFrom: atMs });",
     ]) {
       expect(old.includes(line), `old file: ${line}`).toBe(true);
       expect(mine.includes(line), `new file: ${line}`).toBe(true);
     }
+  });
+
+  it("the Assign effect is today's, word for word, deps included", () => {
+    const old = wholeSource("components/cardrecon/TerminalSettings.jsx");
+    const mine = readFileSync(new URL("./P29-cards-terminals.jsx", import.meta.url), "utf8");
+    const from = old.indexOf("    if (!assignTid || assignDone || !stores) return;"), end = "}, [assignTid, assignDone, stores, open]);";
+    expect(from).toBeGreaterThan(0);
+    const body = old.slice(from, old.indexOf(end, from) + end.length);
+    expect(body.split("\n")).toHaveLength(5);
+    expect(mine.includes(body)).toBe(true);
+  });
+
+  it("the old file's own TerminalForm and MoveForm still submit through these lines", () => {
+    // If today's file changes one of them, the word-for-word test above fails: the copy must then be redone.
+    const old = wholeSource("components/cardrecon/TerminalSettings.jsx");
+    expect(old.match(/setStoreId\(e\.target\.value\); setTillId\(""\);/g)).toHaveLength(2);
   });
 });
 
