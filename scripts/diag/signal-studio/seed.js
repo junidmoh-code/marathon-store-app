@@ -362,7 +362,8 @@ function buildExtras(orders, log, stock) {
   // insights rollup popular list, specials, attention lists, TV settings
   const specials = byPid(6, (i, p) => ({ name: p.name, photoUrl: p.photoUrl, startedByEmail: "owner@example.invalid", wasPrice: p.retailPrice || 999, price: Math.round((p.retailPrice || 999) * 0.8), startedAt: iso(NOW - (i + 1) * DAY), plannedEndAt: iso(NOW + 5 * DAY) }));
   const attention_lists = { marketing: { items: Object.fromEntries(PRODUCTS.slice(0, 9).map((p, i) => [p.id, { addedAt: NOW - i * HOUR, addedBy: "qa-super" }])) }, display: { items: Object.fromEntries(PRODUCTS.slice(20, 27).map((p, i) => [p.id, { addedAt: NOW - i * HOUR, addedBy: "qa-super" }])) } };
-  const promoPhotos = Object.fromEntries([1, 2, 3].map((i) => [`ph${i}`, { url: PRODUCTS[i * 5].photoUrl, enabled: i !== 3, path: "qa", addedAt: NOW - i * DAY }]));
+  // A picture inside the address (data:) is never drawn by src/utils/tvBackgrounds.js, so these are files of the app.
+  const promoPhotos = Object.fromEntries([1, 2, 3].map((i) => [`ph${i}`, { url: "/icons/icon-512.png", path: `products/tv-backgrounds/ph${i}.jpg`, thumbUrl: "/icons/icon-192.png", thumbPath: `products/tv-backgrounds/ph${i}_thumb.jpg`, name: `Made-up wall ${i}`, order: i, enabled: i !== 3, uploadedAt: NOW - i * DAY, addedAt: NOW - i * DAY, addedBy: "qa-super" }]));
 
   // admin cards
   const push_assignments = { hub1: { "qa-warehouse": true }, hub2: { "qa-u8": true }, hub3: {}, central: { "qa-super": true } };
@@ -399,7 +400,7 @@ function buildExtras(orders, log, stock) {
       stockHold: { config: { enabled: true, delegates: { "qa-u8": true, "qa-admin-plus": true, "qa-hubstaff-plus": true, "qa-shopstaff-plus": true } }, held: { hub1: Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`h${i}`, { productId: SHOES[i].id, productName: SHOES[i].name, size: size(SHOES[i], i), qty: 2 + i, from: "central", to: "hub1", heldAt: NOW - (5 + i) * HOUR, releaseMs: NOW + (i - 1) * HOUR, shipmentId: "ship-am" }])) } },
       tvAd: { enabled: false, mediaUrl: PRODUCTS[2].photoUrl, mediaType: "image", intervalSeconds: 300, durationSeconds: 15, updatedAt: NOW - DAY },
       tvPromo: { enabled: true, title: "Holiday hours", text: "Open 08:00 to 18:00 all week", updatedAt: NOW - DAY },
-      tvBackgrounds: { photos: promoPhotos, intervalSeconds: 30 },
+      tvBackgrounds: { photos: promoPhotos, mode: "default", defaultId: "ph1", rotateSeconds: 30, updatedAt: NOW - DAY, updatedBy: "qa-super" },
     },
   };
 }
