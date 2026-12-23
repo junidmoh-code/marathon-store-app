@@ -1,54 +1,102 @@
-// @vitest-environment jsdom
-// Restock (P07-restock): one row per Source tab this person sees, and a row opens
-// that same tab in today's app. Made-up tabs; the kit is drawn plainly here.
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+// P07-restock screen: draws what the hosts give it; writing buttons are off ("Not tested yet") outside a made-up build.
+import React from "react";
+import { act, create } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const S = { value: null };
-const calls = [];
-vi.mock("../hosts/P07-restock", () => ({ useSource: () => S.value }));
-vi.mock("../registry", () => ({ openOldApp: (...a) => calls.push(["open", ...a]) }));
-vi.mock("../kit", () => ({
-  Page: ({ title, children }) => <main data-title={title}>{children}</main>,
-  Group: ({ header, footer, children }) => <section data-header={header || ""}>{children}{footer && <p>{footer}</p>}</section>,
-  Row: ({ title, onClick, icon, chevron, ...p }) => <button type="button" data-icon={icon} onClick={onClick} {...p}>{title}</button>,
-  SkeletonRows: () => <div data-testid="skeleton" />,
+const h = vi.hoisted(() => ({ S: null, Q: null, chosen: [] }));
+vi.mock("../hosts/P07-restock", () => ({ useSource: () => h.S, useQueue: () => h.Q }));
+vi.mock("../hosts/P07-restock-glue", () => ({ chooseLine: (S, hub, val) => h.chosen.push([hub, val]) }));
+vi.mock("../hosts/P07-restock-queue", () => ({
+  SENDING_MSG: "Sending…", isProblemMsg: (m) => /fail/i.test(m || ""), fmtSaDateTime: () => "23 Dec 10:00",
+  useSupplyPanel: () => ({ sources: [], avail: {}, busy: false, pick: null, setPick() {}, q: 1, cap: 1, wantQty: 1, destLabel: "Hub 2", confirm() {}, setQty() {}, err: null, willNotDeduct: false, locationsReg: [] }),
 }));
-const { Restock } = await import("./P07-restock.jsx");
-
-const TABS = [
-  { key: "hub1refill", label: "Hub 1 Refill", loc: "hub1", kind: "hub" },
-  { key: "clothing", label: "Hub 2 Refill", loc: "hub2", kind: "hub" },
-  { key: "loc:marathon-pine", label: "Pine", loc: "marathon-pine", kind: "shop" },
-  { key: "refillhistory", label: "Refill History", loc: null, kind: "history" },
-];
-let box, root;
-beforeEach(() => { calls.length = 0; box = document.createElement("div"); document.body.appendChild(box); root = createRoot(box); });
-afterEach(async () => { await act(async () => root.unmount()); box.remove(); });
-
-it("shows loading until the Source engine is there", async () => {
-  S.value = null;
-  await act(async () => root.render(<Restock />));
-  expect(box.querySelector("[data-testid=skeleton]")).toBeTruthy();
+vi.mock("../../components/stock/locations", () => ({ labelFor: (id) => id }));
+vi.mock("../nav", () => ({ useNav: () => ({ push: vi.fn() }) }));
+vi.mock("../registry", () => ({ SCREENS: {} }));
+vi.mock("../engine", () => ({ useRoot: () => ({ products: [] }) }));
+vi.mock("./shared", () => ({ ProductPic: () => null, useGrow: (n) => [n, null] }));
+vi.mock("../kit", () => {
+  const Pass = ({ children }) => <>{children}</>;
+  return {
+    Page: ({ title, context, under, children }) => <div data-page={title}>{context}{under}{children}</div>,
+    Group: ({ header, footer, children }) => <section>{header}{children}{footer}</section>,
+    Row: ({ title, sub, right, onClick }) => <div onClick={onClick}>{title}{sub}{right}</div>,
+    Menu: ({ items, label, children }) => <div data-menu={label}>{children}{items.map((i) => <button key={i.key} data-item={i.key} onClick={i.onClick}>{i.text}</button>)}</div>,
+    Segmented: ({ options, onChange, label }) => <div data-seg={label}>{options.map(([v, t, n]) => <button key={v} data-seg-item={v} onClick={() => onChange(v)}>{t}{n}</button>)}</div>,
+    SkeletonRows: () => <div data-loading="" />, State: ({ title }) => <div>{title}</div>, Warn: ({ text }) => <span>{text}</span>,
+    Icon: () => null, Button: Pass, Sheet: Pass, Stepper: () => null,
+  };
 });
 
-it("lists every tab in Source's own order, history apart", async () => {
-  S.value = { sourceTabs: TABS, tab: "clothing", setTab: (k) => calls.push(["tab", k]) };
-  await act(async () => root.render(<Restock />));
-  const groups = [...box.querySelectorAll("section")];
-  expect([...groups[0].querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Hub 1 Refill", "Hub 2 Refill", "Pine"]);
-  expect([...groups[1].querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Refill History"]);
-  expect([...box.querySelectorAll("button")].map((b) => b.dataset.icon)).toEqual(["restock", "restock", "shop", "clock"]);
-});
+import { Restock, writesOn } from "./P07-restock";
 
-it("a row remembers that tab first, then opens Source in today's app", async () => {
-  S.value = { sourceTabs: TABS, tab: "hub1refill", setTab: (k) => calls.push(["tab", k]) };
-  await act(async () => root.render(<Restock />));
-  await act(async () => box.querySelector("[data-act='open-loc:marathon-pine']").click());
-  expect(calls).toEqual([["tab", "loc:marathon-pine"], ["open", "stock.restock"]]);
-  calls.length = 0;
-  await act(async () => box.querySelector("[data-act=open-refillhistory]").click());
-  expect(calls).toEqual([["tab", "refillhistory"], ["open", "stock.restock"]]);
+const row = { rowKey: "r1", productId: "p1", size: "9", origin: "request" };
+let line;
+function makeQ(over = {}) {
+  return {
+    tab: "clothing", dest: "hub2", mode: "sneakers", byId: new Map(), now: Date.now(), statusText: "1 to pick",
+    hasDetail: false, detailOpen: false, stable: { newCount: 0 }, viewingOnly: false, releaseErr: null,
+    drawCards: [{ drawKey: "c1", productName: "Made-up Shoe", oldestMs: Date.now(), lines: [{ key: "l1", gone: false, item: { row } }] }],
+    shadows: [], completedSale: [], groupedWaiting: [], covered: [], cappedSale: { covered: [] },
+    lineFor: () => line, goneUndo: () => null, goneLabel: () => "", ...over,
+  };
+}
+const draw = () => { let r; act(() => { r = create(<Restock />); }); return r; };
+const text = (r) => JSON.stringify(r.toJSON());
+const act_ = (r, sel) => r.root.find((n) => n.type === "button" && n.props["data-act"] === sel);
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("window", {});
+  h.chosen = [];
+  line = { remaining: 2, sent: 0, busy: false, canAct: true, msg: null, onToggleFulfil: vi.fn(), onOutOfStock: vi.fn(), fulfilOpen: false };
+  h.S = {
+    tab: "clothing", setTab: vi.fn(), sectionTabLoc: {}, hubBadges: { hub1: 3, hub2: 1 },
+    hubLineCounts: { hub2: { sneakers: 1, clothing: 4 } },
+    sourceTabs: [{ key: "hub1refill", label: "Hub 1 Refill" }, { key: "clothing", label: "Hub 2 Refill" }, { key: "refillhistory", label: "Refill History", kind: "history" }],
+  };
+  h.Q = makeQ();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Restock screen", () => {
+  it("waits for the host", () => {
+    h.S = null;
+    expect(draw().root.findAll((n) => n.props["data-loading"] !== undefined).length).toBe(1);
+  });
+
+  it("lists the Source tabs with today's badges, and chooses one", () => {
+    const r = draw();
+    expect(text(r)).toContain("Hub 1 Refill · 3");
+    act(() => { r.root.find((n) => n.props["data-item"] === "hub1refill").props.onClick(); });
+    expect(h.S.setTab).toHaveBeenCalledWith("hub1refill");
+  });
+
+  it("shows the open list, its card, and the line choice with counts", () => {
+    const r = draw();
+    expect(text(r)).toContain("Made-up Shoe");
+    act(() => { r.root.find((n) => n.props["data-seg-item"] === "clothing").props.onClick(); });
+    expect(h.chosen).toEqual([["hub2", "clothing"]]);
+  });
+
+  it("never draws the list of the tab just left", () => {
+    h.Q = makeQ({ tab: "hub1refill" });
+    expect(text(draw())).not.toContain("Made-up Shoe");
+  });
+
+  it("writing buttons are off, with Not tested yet, on live data", () => {
+    expect(writesOn()).toBe(false);
+    const r = draw();
+    expect(act_(r, "out").props.disabled).toBe(true);
+    expect(act_(r, "fulfil").props.disabled).toBe(false); // only opens the sheet
+    expect(text(r)).toContain("not tested yet");
+  });
+
+  it("writing buttons work in a made-up build", () => {
+    window.__qa = {};
+    const r = draw();
+    expect(act_(r, "out").props.disabled).toBe(false);
+    act(() => { act_(r, "out").props.onClick(); });
+    expect(line.onOutOfStock).toHaveBeenCalled();
+  });
 });
