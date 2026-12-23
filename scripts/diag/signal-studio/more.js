@@ -38,6 +38,8 @@ const claimOf = (d, ...ps) => ({ claim: { productId: ps[0].id, claimedAt: d.NOW 
 // createProduct's answer (src/createProduct/createProductCore.js normaliseResult; functions/createProduct returns the same).
 const created = (x, more) => ({ ok: true, productId: x?.productId ?? null, name: x?.form?.name ?? "", sku: "1049", barcode: "00020048", sizes: ["_"], recvLoc: x?.recvLoc ?? null, received: [], seeded: [], printedBarcode: null, barcodes: null, styleCodeNormalised: null, styleCode: null, warnings: [], createdAt: "2026-12-23T08:00:00.000Z", ...more });
 let saves = 0;
+const said = new Set();
+const once = (key, code, words) => { if (!said.has(key)) { said.add(key); throw refuse(code, words); } };
 const madePhoto = (at, url, code, more) => ({ code, url, path: `new_arrivals/${code}.jpg`, at, model: "made-up-model", promptVersion: "qa", method: "full", provider: "gemini", houseStyle: "marathon", layers: {}, how: { code, draftCount: 0 }, plate: "junid-shoe", kind: "shoe", costUsd: 0.1, costZar: 1.9, costEstimated: false, usdZar: 19, ...more });
 const withPhotos = (it, i, d) => {
   const t1 = d.NOW - (i + 3) * d.HOUR, t2 = d.NOW - (i + 2) * d.HOUR, g1 = `qa-gen-${i + 1}a`, g2 = `qa-gen-${i + 1}b`, other = d.SHOES[i + 8].photoUrl;
@@ -53,6 +55,22 @@ export const ANSWERS = {
   "bf-ticks": { bfCampaignList: (x, d) => { const a = d.usual(x); return { ...a, selection: { at: d.NOW - d.HOUR, sigs: { [a.review[0].pid]: "current" }, label: null } }; } },
   "bf-made": { bfGenQueue: (x, d) => { if (x?.action !== "status") return undefined; const at = d.NOW - 60000, genId = `g${at - 30000}`, r = CALL(d, "bfCampaignList").review[1]; return { queued: [], review: [{ pid: r.pid, at, startId: genId, row: madeRow(r, genId), costZar: 1.2, costEstimated: false }] }; } },
   "bf-sneakers": { bfSaleList: (x, d) => { const a = d.usual(x); if (x?.tab !== "sneakers") return undefined; const rows = a.rows.slice(3, 11).map((r, i) => { const p = d.SHOES[i + 10]; return { ...r, pid: p.id, name: p.name, tab: "sneakers", cat: p.categoryKey, photo: p.photoUrl, ownPhoto: p.photoUrl, stockPrice: p.stockPrice || 200, retailPrice: p.retailPrice || 350 }; }); return { ...a, tab: "sneakers", rows, total: rows.length }; } },
+  // bf-photos: the first product to review has a made photo beside the one it shows, the second shows its made photo, two are
+  // posted, two rejected (functions/blackFriday/core.cjs viewItem, galleryOf, postingOf, viewSection). bfc-photos: the first
+  // candidate shows a chosen made photo (bfCandidates/core.cjs viewRow photoChoice).
+  "bf-photos": { bfCampaignList: (x, d) => {
+    const a = d.usual(x), [r0, r1, ...rest] = a.review, at = d.NOW - d.DAY, url = (i) => d.SHOES[i].photoUrl;
+    const gen = (r, i) => ({ ...r, aiGenId: `qa-bf-${i}`, generatedUrl: url(i), generations: 1, houseStyle: null, gallery: [{ id: "app", url: r.photo, label: "Original" }, { id: `qa-bf-${i}`, url: url(i), label: "AI" }] });
+    const posted = rest.slice(-2).map((r, i) => ({ ...r, tab: "posted", posted: at - i * d.HOUR, postedN: 1, postedLast: at - i * d.HOUR, repostQueued: false, postedBrain: true, sendingAt: null }));
+    const rejected = d.CLOTHES.slice(20, 22).map((p, i) => ({ pid: p.id, name: p.name, section: "main", at: at - i * d.HOUR }));
+    return { ...a, review: [{ ...gen(r0, 11), sig: "current" }, { ...gen(r1, 12), use: "generated", genId: "qa-bf-12", sig: "qa-bf-12", shown: url(12), shownFrom: "ai", houseStyle: "marathon" }, ...rest.slice(0, -2)], posted, rejected, totals: { ...a.totals, review: a.review.length - 2, rejected: 2 } };
+  } },
+  "bfc-photos": { bfSaleList: (x, d) => { const a = d.usual(x); return { ...a, rows: a.rows.map((r, i) => (i ? r : { ...r, photo: d.SHOES[13].photoUrl, photoChoice: { use: "generated", at: d.NOW - d.HOUR } })) }; } },
+  // Broadcast (P27) and Team (P25): the server is out of reach or refuses, once, then answers (functions/index.js getBroadcastGroups,
+  // sendBroadcast, updateStaffPassword).
+  "groups-down": { getBroadcastGroups: () => { once("groups", "unavailable", "Broadcast service unreachable."); return undefined; } },
+  "send-down": { sendBroadcast: () => { once("send", "unavailable", "Broadcast service unreachable."); return undefined; } },
+  "pin-refused": { updateStaffPassword: () => { once("pin", "internal", "Could not update PIN."); return { success: true }; } },
   // Add Product's gate (P20): the code belongs to a shoe we have; to two colourways; the catalogue knows it; the lookup is down.
   "code-owned": { resolveStyleCode: (x, d) => resolved(x, claimOf(d, d.SHOES[0])) },
   "code-two": { resolveStyleCode: (x, d) => resolved(x, claimOf(d, d.SHOES[0], d.SHOES[1])) },
