@@ -1,0 +1,17 @@
+[
+ { "source": "pages/DisplayChecks/index.jsx", "component": "DisplayChecks", "hook": "useDisplayChecksEngine", "last": "activeLabel", "what": "which shop, which tab, who may manage, and the one feed listener" },
+ { "source": "pages/DisplayChecks/index.jsx", "helpers": ["useTick"] },
+ { "source": "pages/DisplayChecks/TodayView.jsx", "component": "TodayView", "hook": "useTodayViewEngine", "last": "codeProgress", "what": "the Today feed split into its sections, and the open check" },
+ { "source": "pages/DisplayChecks/AvailabilityView.jsx", "component": "SizeTable", "hook": "useSizeTableEngine", "last": "keys", "what": "the sizes of one product in their order" },
+ { "source": "pages/DisplayChecks/AvailabilityView.jsx", "component": "ResultCard", "hook": "useResultCardEngine", "last": "img", "what": "live stock of one product here and in the other shops" },
+ { "source": "pages/DisplayChecks/AvailabilityView.jsx", "component": "AvailabilityView", "hook": "useAvailabilityEngine", "last": "inputPanel", "what": "search, barcode, scan and the chosen product" },
+ { "source": "pages/DisplayChecks/AvailabilityView.jsx", "helpers": ["ScanCamera"] },
+ { "source": "pages/DisplayChecks/AnalyticsView.jsx", "component": "AnalyticsView", "hook": "useAnalyticsEngine", "last": "heldProducts", "what": "today's figures from the feed" },
+ { "source": "pages/DisplayChecks/AnalyticsView.jsx", "helpers": ["humanDuration"] },
+ { "source": "pages/DisplayChecks/CheckSheet.jsx", "component": "CheckSheet", "hook": "useCheckSheetEngine", "last": "btn", "what": "completing one display check or website pick" },
+ { "source": "pages/DisplayChecks/StyleCodeCapture.jsx", "component": "StyleCodeCapture", "hook": "useStyleCodeCaptureEngine", "last": "save", "what": "the optional style code in the check sheet" },
+ { "source": "pages/DisplayChecks/SettingsView.jsx", "component": "SettingsView", "hook": "useDisplayCheckSettingsEngine", "last": "saveSwitch", "what": "a shop's switch, check engine settings and roster" },
+ { "source": "pages/DisplayChecks/SettingsView.jsx", "helpers": ["DAYS"] },
+ { "source": "pages/DisplayChecks/WebsiteOrdersStrip.jsx", "component": "Row", "hook": "useWebsiteOrderRowEngine", "last": "note", "what": "answering one website order line" },
+ { "source": "pages/DisplayChecks/WebsiteOrdersStrip.jsx", "component": "WebsiteOrdersStrip", "hook": "useWebsiteOrdersEngine", "last": "ordered", "what": "the website order lines, longest waiting first" }
+]
