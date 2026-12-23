@@ -15,9 +15,12 @@ import { database } from "../../firebase";
 import { SHOP_LABELS } from "../../utils/stores";
 import { DISPLAY_SCOPES, DISPLAY_SCOPE_LABELS, displayCheckSwitchOf, isDisplayChecksStoreEnabled, noteDisplayCheckSwitches } from "../../config/displayChecks";
 import { FONT, MONO, BLUE, BLUE_SOFT, AMBER, INK, GLASS_BG, GLASS_BORDER, PANEL, META } from "./tokens";
-
-const DEFAULTS = { wakeDelayMinutes: 20, repeatWindowMinutes: 30, closeTime: "18:00" };
-const DAYS = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]];
+/*@engine*/
+import {
+  DAYS, useDisplayCheckSettingsEngine,
+} from "./SettingsView.engine.jsx";
+/*@engine end*/
+/*@lifted core1: DEFAULTS, DAYS (SettingsView.engine.jsx)*/
 
 function Field({ label, hint, children }) {
   return (
@@ -38,103 +41,11 @@ const selectStyle = {
   borderRadius: 9, padding: "8px 8px", outline: "none", width: "100%", boxSizing: "border-box", cursor: "pointer",
 };
 
-export default function SettingsView({ store, wide, active, isSuper = false }) {
-  // THE STORE'S SWITCH (owner only): /displayChecks_settings/{store}/enabled
-  // and /scope. Read with the rest of the settings; written one field each.
-  const [sw, setSw] = useState({ enabled: null, scope: "clothing" });
-  const [swMsg, setSwMsg] = useState(null);
-  const [savingSw, setSavingSw] = useState(false);
-  const [cfg, setCfg] = useState(DEFAULTS);
-  const [roster, setRoster] = useState({ locked: false, days: {} });
-  const [staff, setStaff] = useState([]);
-  const [staffError, setStaffError] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [savingRoster, setSavingRoster] = useState(false);
-  const [msg, setMsg] = useState(null);
-  const [rosterMsg, setRosterMsg] = useState(null);
-
-  useEffect(() => {
-    // The view stays mounted-but-hidden in the module; only read when it's the
-    // active tab, so managers don't pay 3 reads (incl. the whole /users node) on
-    // every module open they never visit Settings.
-    if (!store || active === false) return;
-    let alive = true;
-    setLoaded(false);
-    Promise.all([
-      get(ref(database, `displayChecks_settings/${store}/config`)).then((s) => s.val()).catch(() => null),
-      get(ref(database, `displayChecks_settings/${store}/roster`)).then((s) => s.val()).catch(() => null),
-      get(ref(database, "users")).then((s) => ({ ok: true, val: s.val() })).catch(() => ({ ok: false, val: null })),
-      get(ref(database, `displayChecks_settings/${store}/enabled`)).then((s) => s.val()).catch(() => null),
-      get(ref(database, `displayChecks_settings/${store}/scope`)).then((s) => s.val()).catch(() => null),
-    ]).then(([c, r, usersRes, en, sc]) => {
-      if (!alive) return;
-      setSw(displayCheckSwitchOf(store, { [store]: { enabled: en, scope: sc } }));
-      setCfg({ ...DEFAULTS, ...(c || {}) });
-      setRoster({ locked: !!r?.locked, days: r?.days || {} });
-      // The store's own people — destShop === store — are the assignable staff.
-      if (usersRes.ok) {
-        const list = Object.entries(usersRes.val || {})
-          .filter(([, u]) => u && u.destShop === store)
-          .map(([uid, u]) => ({ uid, name: u.displayName || u.username || uid }))
-          .sort((a, b) => a.name.localeCompare(b.name));
-        setStaff(list); setStaffError(false);
-      } else { setStaff([]); setStaffError(true); }
-      setLoaded(true);
-    });
-    return () => { alive = false; };
-  }, [store, active]);
-
-  const saveConfig = async () => {
-    setSaving(true); setMsg(null);
-    const payload = {
-      wakeDelayMinutes: Math.max(0, Math.round(Number(cfg.wakeDelayMinutes) || 0)),
-      repeatWindowMinutes: Math.max(0, Math.round(Number(cfg.repeatWindowMinutes) || 0)),
-      closeTime: /^\d{2}:\d{2}$/.test(cfg.closeTime) ? cfg.closeTime : DEFAULTS.closeTime,
-    };
-    try {
-      await set(ref(database, `displayChecks_settings/${store}/config`), payload);
-      setMsg({ ok: true, text: "Saved. The engine picks this up on its next run." });
-      setCfg((c) => ({ ...c, ...payload }));
-    } catch (e) {
-      setMsg({ ok: false, text: /permission/i.test(e?.message || "") ? "Permission denied — sign in as super-admin." : `Could not save: ${e?.message || "error"}` });
-    } finally { setSaving(false); }
-  };
-
-  const setDay = (dayKey, uid) => {
-    setRoster((r) => {
-      const days = { ...r.days };
-      if (!uid) delete days[dayKey];
-      else { const s = staff.find((x) => x.uid === uid); days[dayKey] = { uid, name: s?.name || uid }; }
-      return { ...r, days };
-    });
-  };
-
-  const saveRoster = async () => {
-    setSavingRoster(true); setRosterMsg(null);
-    try {
-      await set(ref(database, `displayChecks_settings/${store}/roster`), { locked: !!roster.locked, days: roster.days || {} });
-      setRosterMsg({ ok: true, text: "Roster saved." });
-    } catch (e) {
-      setRosterMsg({ ok: false, text: /permission/i.test(e?.message || "") ? "Permission denied — sign in as super-admin." : `Could not save: ${e?.message || "error"}` });
-    } finally { setSavingRoster(false); }
-  };
-
-  const saveSwitch = async (next) => {
-    setSavingSw(true); setSwMsg(null);
-    try {
-      await Promise.all([
-        set(ref(database, `displayChecks_settings/${store}/enabled`), next.enabled === true),
-        set(ref(database, `displayChecks_settings/${store}/scope`), next.scope),
-      ]);
-      const saved = { enabled: next.enabled === true, scope: next.scope };
-      setSw(saved);
-      noteDisplayCheckSwitches({ [store]: saved });
-      setSwMsg({ ok: true, text: "Saved. Sales pick this up within a minute." });
-    } catch (e) {
-      setSwMsg({ ok: false, text: /permission/i.test(e?.message || "") ? "Permission denied — sign in as super-admin." : `Could not save: ${e?.message || "error"}` });
-    } finally { setSavingSw(false); }
-  };
+export default function SettingsView({ store, wide, active, isSuper = false }) {/*@lifted useDisplayCheckSettingsEngine (SettingsView.engine.jsx)*/
+  const {
+    sw, swMsg, savingSw, cfg, setCfg, roster, setRoster, staff, staffError, loaded, saving, savingRoster, msg, rosterMsg, saveConfig, setDay, saveRoster,
+    saveSwitch,
+  } = useDisplayCheckSettingsEngine({ store, wide, active, isSuper });/*@back*/
 
   if (!store) return <div style={{ ...META, color: "rgba(233,238,255,.4)" }}>NO STORE SELECTED</div>;
   if (!loaded) return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "20px 0" }}>READING SETTINGS…</div>;

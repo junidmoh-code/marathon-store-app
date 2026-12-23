@@ -1,0 +1,4 @@
+[
+  { "source": "components/stock/SetQuantity.jsx", "component": "SetQuantity", "hook": "useSetQuantityEngine", "last": "commit", "what": "setting the on-hand count of one product at one location" },
+  { "source": "components/stock/Adjust.jsx", "component": "Adjust", "hook": "useAdjustEngine", "last": "submit", "what": "a signed admin stock correction with a reason" }
+]

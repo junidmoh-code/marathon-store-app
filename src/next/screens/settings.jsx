@@ -48,7 +48,7 @@ export function ShopSettings() {
       </Group>
       <AlertsGroup />
       <OfflineGroup />
-      {app?.access.canOpen("shop.checks") && <Group header="Display Checks"><NavRow to="shop.checks" icon="check" title="Display Checks" /></Group>}
+      {app?.access.canOpen("shop.checks") && <Group header="Display Checks"><NavRow to="shop.checks" icon="check" title="Display Checks" />{app.access.canOpen("shop.checks.settings") && <NavRow to="shop.checks.settings" icon="gear" title="Display Check Settings" />}</Group>}
     </Page>
   );
 }
