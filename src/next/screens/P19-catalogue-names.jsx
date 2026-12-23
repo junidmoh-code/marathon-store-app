@@ -11,6 +11,7 @@ import { Field, NumberField } from "../parts";
 import { useNameReview } from "../hosts/P19-catalogue.jsx";
 import { NOT_TESTED, guard, tested } from "./P19-catalogue.jsx";
 import { ProductPic, useGrow } from "./shared";
+import { NAMES_EMPTY, SUGGESTED_FIELD } from "./P19-catalogue-more.jsx";
 
 const why = (k) => (tested(k) ? undefined : NOT_TESTED);
 
@@ -34,7 +35,7 @@ function Names({ N, app }) {
         {N.pending.length > 0 && <Row button title={N.bulkBusy ? "Approving…" : `Approve All (${N.pending.length})`} sub={why("names-bulk")} disabled={!tested("names-bulk") || N.bulkBusy} onClick={guard("names-bulk", N.approveAll)} data-act="approve-all" />}
       </Group>
       {N.pending.length === 0
-        ? <State icon="sparkle" title="No Name Suggestions" text="No name suggestions to review. Use Generate Suggestions to run the AI over products that do not have a proposal yet." />
+        ? <State icon="sparkle" title="No Name Suggestions" text={NAMES_EMPTY} />
         : <>{N.pending.slice(0, n).map((row) => <Suggestion key={row.id} N={N} row={row} product={byId.get(row.id)} />)}{end}</>}
     </Page>
   );
@@ -54,7 +55,7 @@ function Suggestion({ N, row, product }) {
           <span className={`nx-t-fn ${tone}`}>{pct}% sure</span>
         </span>
       </div>
-      <Field label="New Name" value={N.edits[row.id] ?? row.suggested ?? ""} onChange={(t) => N.setEdits((s) => ({ ...s, [row.id]: t }))} disabled={busy} data-testid="suggested-name" title="Suggested name (editable)" />
+      <Field label="New Name" {...SUGGESTED_FIELD} value={N.edits[row.id] ?? row.suggested ?? ""} onChange={(t) => N.setEdits((s) => ({ ...s, [row.id]: t }))} disabled={busy} data-testid="suggested-name" title="Suggested name (editable)" />
       <Row button title={busy ? "Saving…" : "Approve"} disabled={off || busy || !N.finalName(row)} data-act="approve-name" onClick={guard("names-decide", () => N.approve(row))} />
       <Row red title="Reject" disabled={off || busy} data-act="reject-name" onClick={guard("names-decide", () => N.reject(row))} />
     </Group>
