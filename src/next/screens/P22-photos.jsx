@@ -18,6 +18,7 @@ import { Photos, ProductPic, useGrow } from "./shared";
 import { useReview } from "../hosts/P22-photos.jsx";
 import { NOT_TESTED, Untested, anyOff, gate, mayWrite, untested } from "./P22-photos-live";
 import { StudioLine, QUALITY_HINT, ENGINE_HINT, StyleHint, houseTag } from "./P22-photos-more";
+import { StudioStats } from "./P22-photos-studio-stats";
 const OFF = (job) => !mayWrite(job);
 const offNote = <div style={{ padding: "0 var(--m-side) 10px" }}><Warn text={`${NOT_TESTED}. Generate, approve, reject and keep stay off here until this screen's same-writes test passes.`} /></div>;
 import { serverNowMs } from "../../utils/serverTime";
@@ -54,6 +55,7 @@ export function PhotoStudio() {
         {can("products.names") && <NavRow to="products.names" icon="sparkle" />}
         {can("products.settings.spend") && <NavRow to="products.settings.spend" icon="coins" />}
       </Group>}
+      <StudioStats photos={E.pending.length} />
       <Group footer={E.runMsg || null}>
         <Row title="Choose Products" icon="photos" chevron data-act="choose" onClick={() => E.setPicking(true)} value={E.selectedIds.size ? `${E.selectedIds.size} picked` : ""} />
         <PickerRow label="Quality" title="Quality" value={E.quality} onChange={E.setQuality} options={QUALITY} hint={QUALITY_HINT} />
