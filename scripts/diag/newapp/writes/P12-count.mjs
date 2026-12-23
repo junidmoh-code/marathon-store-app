@@ -1,15 +1,19 @@
 // P12-count: the hub count (stock.count), the stock take (stock.count.session) and counted stock (stock.count.review).
 // NOT RUN YET (written before the slice was up): the old app's words and the hub labels are read from the code, not seen.
-const SHOE = "Northpeak Court Classic White";          // seed.js: a sneaker with cells at hub1 and marathon-pe
+const SHOE = "Northpeak Court Classic White";          // seed.js: a sneaker with cells at hub1 and marathon-pe (stock take, counted)
+// seed.js buildStock: product 1, its first size holds 3 at hub1 and nothing counted (product 0's first size is 0 there).
+const HUB_SHOE = "Northpeak Court Classic Black Gum";
 const NEW_SHOE = "Kairo Dune Low Sand Olive";          // seed.js: held only at central, so it is not on hub 1's list
 
 // ── Hub count. Today: Hub Count card > "Hub count & displays" > the hub > Count > "Full list & variance". ──
 const hubOld = (hub) => async (p) => { await p.say("Hub count & displays"); await p.say(hub); await p.say("Count"); await p.say("Full list & variance"); };
-// role "hub_sneaker_count" is this job in both apps: the new one opens straight on stock.count (links.js screenForRole).
-const hubNew = (hub) => async (p) => { await p.say(hub); };
+// Today the Count tab of Hub Clean-up opens (or resumes) the session before the full list does it again
+// (HubCleanup.jsx 323-330, then HubSneakerCount). The new app takes the same road: Stock > Hub Clean-up (P13) > the hub >
+// Count > Full List & Variance (stock.count), then the same hub on Hub Count.
+const hubNew = (hub) => async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.cleanup']"); await p.say(hub); await p.say("Count"); await p.tap("[data-to='stock.count']"); await p.say(hub); };
 const count = { size: "iphone", role: "hub_sneaker_count" };
 const NUM = "input[inputmode=numeric]";   // the first size of the open product, in both apps
-const filter = (p) => p.type('input[placeholder^="Filter this hub"]', SHOE);
+const filter = (p) => p.type('input[placeholder^="Filter this hub"]', HUB_SHOE);
 // Type into a box that may hold a number already: the same keys in both apps.
 const retype = async (p, sel, text) => { await p.tap(sel); await p.keyboard.press("End"); for (let i = 0; i < 6; i++) await p.keyboard.press("Backspace"); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
 const both = (old, neu) => ({ old, new: neu });
@@ -25,25 +29,25 @@ const search = 'input[placeholder^="Search product or barcode"]';
 export const jobs = [
   // C098: Confirm (matches), Adjust (admin, differs), Record (counter, differs), Recount.
   { name: "hub count: confirm a size", ...hubJob("super", "Hub 1",
-    async (p) => { await filter(p); await p.say(SHOE); await p.say("Confirm"); },
-    async (p) => { await filter(p); await p.say(SHOE); await p.tap("[data-act=confirm]"); }) },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await p.say("Confirm"); },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await p.tap("[data-act=confirm]"); }) },
   { name: "hub count: admin adjusts a size", ...hubJob("super", "Hub 1",
-    async (p) => { await filter(p); await p.say(SHOE); await retype(p, NUM, "11"); await p.say("Adjust"); },
-    async (p) => { await filter(p); await p.say(SHOE); await retype(p, NUM, "11"); await p.tap("[data-act=adjust]"); }) },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await retype(p, NUM, "11"); await p.say("Adjust"); },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await retype(p, NUM, "11"); await p.tap("[data-act=adjust]"); }) },
   { name: "hub count: counter records a difference", ...hubJob("warehouse", "Hub 1",
-    async (p) => { await filter(p); await p.say(SHOE); await retype(p, NUM, "11"); await p.say("Record"); },
-    async (p) => { await filter(p); await p.say(SHOE); await retype(p, NUM, "11"); await p.tap("[data-act=record]"); }) },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await retype(p, NUM, "11"); await p.say("Record"); },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await retype(p, NUM, "11"); await p.tap("[data-act=record]"); }) },
   { name: "hub count: confirm, recount, confirm again", ...hubJob("super", "Hub 1",
-    async (p) => { await filter(p); await p.say(SHOE); await p.say("Confirm"); await p.say("Recount"); await p.say("Confirm"); },
-    async (p) => { await filter(p); await p.say(SHOE); await p.tap("[data-act=confirm]"); await p.tap("[data-act=recount]"); await p.tap("[data-act=confirm]"); }) },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await p.say("Confirm"); await p.say("Recount"); await p.say("Confirm"); },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await p.tap("[data-act=confirm]"); await p.tap("[data-act=recount]"); await p.tap("[data-act=confirm]"); }) },
   // C097: a product on the shelf but not on the list, added from zero and counted.
   { name: "hub count: add a product from zero and count it", ...hubJob("super", "Hub 1",
     async (p) => { await p.type('input[placeholder^="Search any sneaker"]', "Dune Low Sand"); await p.say(NEW_SHOE); await p.type('input[placeholder^="Filter this hub"]', "Dune Low Sand"); await retype(p, NUM, "2"); await p.say("Adjust"); },
     async (p) => { await p.type("[data-testid=add-search]", "Dune Low Sand"); await p.tap("[data-act=add]"); await p.type('input[placeholder^="Filter this hub"]', "Dune Low Sand"); await retype(p, NUM, "2"); await p.tap("[data-act=adjust]"); }) },
   // C099: Refresh re-reads what every counter recorded (one-shot, no listener) and writes nothing of its own.
   { name: "hub count: refresh after a confirm", ...hubJob("super", "Hub 1",
-    async (p) => { await filter(p); await p.say(SHOE); await p.say("Confirm"); await p.say("↻ Refresh"); },
-    async (p) => { await filter(p); await p.say(SHOE); await p.tap("[data-act=confirm]"); await p.tap("[data-act=refresh]"); }) },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await p.say("Confirm"); await p.say("↻ Refresh"); },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await p.tap("[data-act=confirm]"); await p.tap("[data-act=refresh]"); }) },
   // C099: Apply a flagged correction. Seed (S145M-MERGE seed.js buildHubCount): session qa-count-hub2 at Hub 2 with one
   // counted record, action "flag", actual = expected - 1. Admin only; the History list shows it with Apply.
   { name: "hub count: admin applies a flagged correction", ...hubJob("super", "Hub 2",
@@ -76,6 +80,6 @@ export const jobs = [
 
   // Self-check: another size is confirmed. The comparison must catch it.
   { name: "self-check: another size is confirmed", expect: "different", ...hubJob("super", "Hub 1",
-    async (p) => { await filter(p); await p.say(SHOE); await p.say("Confirm"); },
-    async (p) => { await filter(p); await p.say(SHOE); await p.tap("[data-act=confirm]", 1); }) },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await p.say("Confirm"); },
+    async (p) => { await filter(p); await p.say(HUB_SHOE); await p.tap("[data-act=confirm]", 1); }) },
 ];

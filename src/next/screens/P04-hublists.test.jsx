@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ Hub: null, hub: null, asked: [], pop: null }));
 vi.mock("../../firebase", () => ({ app: {}, database: {}, functions: {}, functionsUS: {}, storage: {}, auth: {}, googleProvider: {} }));
-vi.mock("../engine", () => ({ useHub: () => useContext(h.Hub), useRoot: () => ({ hub: h.hub, products: [] }) }));
+vi.mock("../engine", () => ({ useHub: () => useContext(h.Hub), useShop: () => null, shopNow: () => null, useRoot: () => ({ hub: h.hub, products: [] }) }));
 vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => ({ push: () => {}, pop: () => {}, popToRoot: (t) => h.pop(t) }), useScreen: () => ({ top: false, active: false }) }));
 vi.mock("./hub", () => ({ HubLists: () => null, orderRules: () => ({ sizes: [] }) }));
 vi.mock("./shared", () => ({ OrderPic: () => null, Photos: () => null, ProductPic: () => null, clock: () => "", useGlide: () => ({ current: null }), useGrow: (n) => [n, null] }));

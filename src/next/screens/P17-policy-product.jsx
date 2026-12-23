@@ -3,23 +3,24 @@
 // ProductTargetEditor.jsx), and the "⋯" on product rows (ProductActions.jsx ProductActionSheet). Drawn once here;
 // other packages link to it with { productId, title }.
 // WHO SEES WHAT, as today:
-//   - Where it sits, and changing it: only for Engine Policy (enginePolicyVisibleForViewer, the gate the old card,
-//     its route and its Seating tab all ask). Inside, every button asks its own rule (useSeatingActions).
-//   - Deactivate / Reactivate / Merge / Zero: only for useCanRetireProducts (owner or stockRole admin).
-// READS, as today: the seating read (readSeatingContext, per location and product) only for Engine Policy people,
-// through the lifted Seating tab hook; the holdings read only when the actions sheet opens, as the old sheet did.
-import React, { useCallback, useEffect, useState } from "react";
+//   - Where it sits: only for Engine Policy (enginePolicyVisibleForViewer). It is a row that opens Engine Policy's
+//     Seating (stock.settings.seating) with this product chosen, so the seating read happens there, at the moment
+//     it does today (a product picked in Seating), never on this screen (review2-P17, point 2).
+//   - Deactivate / Reactivate / Merge / Zero: today they sit only behind the Order screen's "⋯" (Store Assistant),
+//     and the sheet itself asks useCanRetireProducts. So here: useCanRetireProducts AND canOpen("shop.browse"),
+//     as MergeRow asks (review2-P17, point 1).
+// READS: none on open. The holdings read only when the actions sheet opens, as the old sheet did.
+import React, { useState } from "react";
 import { enginePolicyVisibleForViewer } from "../../config/enginePolicy";
 import { useCanRetireProducts } from "../../components/stock/ProductActions.jsx";
 import { useProductActionSheetEngine } from "../../components/stock/ProductActions.engine.jsx";
-import { useSeatingTabEngine } from "../../components/stock/SeatingTab.engine.jsx";
 import { labelFor } from "../../components/stock/locations";
 import { isDeactivated, deactivationLine } from "../../utils/deactivation";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
-import { Alert, Group, Page, Row, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
-import { useNav, useScreen } from "../nav";
+import { Alert, Group, NavRow, Page, Row, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
+import { SCREENS } from "../registry";
 import { NOT_TESTED, viewerOf } from "../packages/P17-policy.js";
 import { writeSwitch } from "../writes";
 
@@ -27,7 +28,7 @@ import { writeSwitch } from "../writes";
 const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
 import { ProductPic } from "./shared";
-import { SeatLine, SeatSheet, Tags, plural } from "./P17-policy-parts.jsx";
+import { Tags, plural } from "./P17-policy-parts.jsx";
 import { MergeRow } from "./P17-gap-merge.jsx";
 
 // The old card's note (EnginePolicyCard flash) stays 9 seconds; so does this one.
@@ -35,9 +36,8 @@ const NOTE_MS = 9000;
 export const flashToast = (kind, text) => showToast({ bad: kind !== "ok", text, icon: "check" }, NOTE_MS);
 
 export function ProductStock({ productId }) {
-  // The seating read (and its barcode listener) runs while this screen is in front, on whichever tab it was opened.
-  const app = useRoot(), front = useScreen().active;
-  const canRetire = useCanRetireProducts();
+  const app = useRoot();
+  const canRetire = useCanRetireProducts() && !!app?.access?.canOpen("shop.browse");
   const [actions, setActions] = useState(false);
   if (!app?.products) return <Page title="Product" large={false}><SkeletonRows n={4} /></Page>;
   const product = app.products.find((p) => p.id === productId) || null;
@@ -54,40 +54,13 @@ export function ProductStock({ productId }) {
             {(product.sizes || []).length > 0 && <span className="nx-t-fn nx-l2">{plural((product.sizes || []).length, "size")}</span>}
           </div>
         </div>
-        {policy ? (front && <Seating products={app.products} viewer={viewer} productId={productId} />)
+        {policy ? (SCREENS["stock.settings.seating"] && <Group><NavRow to="stock.settings.seating" params={{ productId }} icon="pin" title="Where It Sits" /></Group>)
           : !canRetire && <State icon="box" title="Nothing to Change Here" text="Where a product sits is set in Engine Policy." />}
         {canRetire && <Group><Row title="Deactivate, Merge or Zero" chevron onClick={() => setActions(true)} data-act="product-actions" /></Group>}
       </Page>
       {canRetire && <Sheet open={actions} onClose={() => setActions(false)} title="Product Actions" detent="content" label="Product actions">
         {actions && <ProductActions product={product} products={app.products} onClose={() => setActions(false)} />}
       </Sheet>}
-    </>
-  );
-}
-
-// ── Where it sits: the Seating tab, for this one product ──
-function Seating({ products, viewer, productId }) {
-  const nav = useNav();
-  const E = useSeatingTabEngine({ products, viewer, flash: flashToast });
-  const { pid, choose } = E;
-  useEffect(() => { if (pid !== productId && !pid) choose(productId); }, [pid, productId, choose]);
-  // A barcode scanned while this is open chooses that product, as on the Seating tab: here that opens it.
-  useEffect(() => { if (pid && pid !== productId) nav.replace("stock.product", { productId: pid, title: E.byId[pid]?.name }); }, [pid, productId, nav, E.byId]);
-  const [open, setOpen] = useState("");
-  const done = useCallback((msg) => { flashToast("ok", msg); setOpen(""); E.refresh(); }, [E]);
-  const seat = E.rows.find((r) => r.loc === open) || null;
-  return (
-    <>
-      <Group header={E.loading ? "Where It Sits · reading…" : `Where It Sits · ${E.seatedCount} seated`}
-        footer={E.error ? <Warn text={`${E.error}. Refresh to try again.`} /> : null}>
-        {!E.full && E.loading ? <SkeletonRows n={4} photo={0} /> : E.rows.map((s) => (
-          <SeatLine key={s.loc} seat={s} label={labelFor(s.loc, E.registry)} onOpen={() => setOpen(s.loc)} />
-        ))}
-        <Row title={E.loading ? "Reading…" : "Refresh"} button disabled={E.loading} onClick={E.refresh} data-act="refresh" />
-      </Group>
-      <SeatSheet open={!!seat} onClose={() => setOpen("")} seat={seat} product={E.product} label={seat ? labelFor(seat.loc, E.registry) : ""}
-        registry={E.registry} locations={E.contextLocations} destinations={E.rowLocations} ctx={E.full} viewer={viewer}
-        onDone={done} onFail={(msg) => flashToast("bad", msg)} />
     </>
   );
 }

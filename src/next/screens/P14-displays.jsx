@@ -13,7 +13,8 @@ import { useRoot } from "../engine";
 import { useWall } from "../hosts/P14-displays.jsx";
 import { ActionSheet, Button, DayHeader, Icon, IconButton, Menu, Page, Search, Sheet, SkeletonRows, State, showToast } from "../kit";
 import { useNav } from "../nav";
-import { SCREENS, openOldApp } from "../registry";
+import { SCREENS } from "../registry";
+import { CART_FIRST, useLeave } from "./lead-exits";
 import { ProductPic } from "./shared";
 import { NOT_TESTED, mayWrite } from "../packages/P14-displays.js";
 
@@ -36,7 +37,7 @@ const Note = ({ tone, onClose, children }) => (
 const caps = { flexWrap: "wrap", rowGap: 12, justifyContent: "flex-end" };
 
 export function DisplayWall() {
-  const app = useRoot(), nav = useNav(), E = useWall();
+  const app = useRoot(), nav = useNav(), E = useWall(), { held, leave } = useLeave();
   const [divisions, setDivisions] = useState(false);
   // The old screen's print / save result (its `toast`, bottom of the screen for 3.5 s).
   useEffect(() => { if (E?.toast) showToast({ bad: E.toast.tone === "err", text: E.toast.text }, 3500); }, [E?.toast]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -50,8 +51,8 @@ export function DisplayWall() {
   // Opening the wall sends this device's unsent register/close taps (the lifted engine's outbox). Until "outboxSend" has
   // passed, the wall is not opened here (its host does not mount): today's app does it.
   if (!mayWrite("outboxSend")) return <Page title="Display Registration" trail={trail}>
-    <State icon="open" title="Open in the Current App" text="Opening the wall here would send this phone's unsent display taps, and that is not tested yet."
-      action={{ text: "Open in the Current App", onClick: () => openOldApp("stock.displays") }} />
+    <State icon="open" title="Open in the Current App" text={held ? CART_FIRST : "Opening the wall here would send this phone's unsent display taps, and that is not tested yet."}
+      action={{ text: "Open in the Current App", onClick: () => leave("stock.displays") }} />
     <p className="nx-t-fn nx-l3" data-testid="not-tested" style={{ textAlign: "center" }}>{NOT_TESTED}</p>
   </Page>;
   if (!E) return <Page title="Display Registration" trail={trail} under={<Search value="" onChange={() => {}} placeholder="Search a shoe or barcode" disabled />}><SkeletonRows n={6} photo={60} /></Page>;
@@ -109,6 +110,7 @@ export function DisplayWall() {
 
 // ── a shoe with no record on this wall: the walk ──
 function MissingRow({ E, c }) {
+  const { held, leave } = useLeave();
   const busy = !!E.busy, none = E.noneAnywhere(c);
   // DisplayRegistrationView.jsx lines 363-367: drawing only, no write (for a later lift, gaps/P14.md).
   const meta = c.zeroStock ? "none in the warehouse · no display record here" : none ? "none in any warehouse — nothing to send" : `${c.hubUnits} in the warehouse · no display record here`;
@@ -121,7 +123,7 @@ function MissingRow({ E, c }) {
         <span className="nx-t-fn nx-l2">{meta}</span>
         <span className="nx-order__f nx-live" style={caps}>
           {/* Its rule (DisplayRegistrationView.jsx line 384, in the old JSX) cannot be lifted, so the request is raised in today's app. */}
-          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" onClick={() => openOldApp("stock.displays")}>Not on the wall: Open in the Current App</button>
+          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" disabled={held} onClick={() => leave("stock.displays")}>Not on the wall: Open in the Current App</button>
           <button type="button" className="nx-cap" data-act="on-wall" disabled={busy} onClick={() => E.setActing(c.productId)}>On the wall</button>
         </span>
       </span>
@@ -131,6 +133,7 @@ function MissingRow({ E, c }) {
 
 // ── a shoe that has a record here ──
 function RecordRow({ E, g, off }) {
+  const { held, leave } = useLeave();
   const [hist, setHist] = useState(false);
   const shops = new Set(g.rows.map((r) => r.store));
   const first = g.rows[0];
@@ -153,7 +156,7 @@ function RecordRow({ E, g, off }) {
           <button type="button" className="nx-cap nx-cap--grey" data-act="history" aria-expanded={hist} onClick={() => setHist((v) => !v)}>{hist ? "Hide History" : "History"}</button>
           <Untested job="close" />
           {/* Its picker's argument (DisplayRegistrationView.jsx lines 245-246, in the old JSX) cannot be lifted: today's app does it. */}
-          <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" onClick={() => openOldApp("stock.displays")}>Different size: Open in the Current App</button>
+          <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" disabled={held} onClick={() => leave("stock.displays")}>Different size: Open in the Current App</button>
           {g.rows.map((r) => <button key={r.rowId} type="button" className="nx-cap nx-cap--grey" data-act="close-row" disabled={off || !mayWrite("close")} onClick={() => { if (!mayWrite("close")) return; E.closeRow(r, "returned"); }}>
             {g.rows.length > 1 ? `Not there — size ${sz(r)}${shops.size > 1 ? ` (${labelFor(r.store)})` : ""}` : "Not on the wall any more"}
           </button>)}
@@ -170,6 +173,7 @@ function RecordRow({ E, g, off }) {
 
 // ── a display request in flight to this wall, or sent in the last day ──
 function RequestRow({ E, r, off }) {
+  const { held, leave } = useLeave();
   const p = E.productsById.get(r.productId);
   const tone = r.state === "sent" ? "nx-green" : r.state === "depleted" ? "nx-red" : "nx-l2";
   return (
@@ -181,7 +185,7 @@ function RequestRow({ E, r, off }) {
         {r.openIds?.length > 1 && <span className="nx-t-fn nx-red">{`${r.openIds.length} open requests for this wall (${r.openIds.map((id) => `#${id}`).join(", ")}) — send one; mark the others Stock Depleted.`}</span>}
         {E.isAdmin && r.state === "requested" && <span className="nx-order__f nx-live" style={caps}>
           {/* The picker for a requested shoe is inside the old JSX (DisplayRegistrationView.jsx 733-734, not guarded, not liftable): it opens today's app (S145-ANSWERS answer 2). */}
-          <button type="button" className="nx-cap" data-act="open-old" onClick={() => openOldApp("stock.displays")}>Open in the Current App</button>
+          <button type="button" className="nx-cap" data-act="open-old" disabled={held} onClick={() => leave("stock.displays")}>Open in the Current App</button>
         </span>}
       </span>
     </div>
