@@ -11,6 +11,7 @@ import { ProductPic } from "./shared";
 import { Chips } from "./P22-photos-chips";
 import { useStyleKit } from "../hosts/P22-photos.jsx";
 import { JOBS, NOT_TESTED, Untested, anyOff, gate, mayWrite, untested } from "./P22-photos-live";
+import { KindsHint, kitSub, putIn } from "./P22-photos-more";
 const no = (job) => !mayWrite(job);
 
 export function StyleKit() {
@@ -27,7 +28,7 @@ export function StyleKit() {
       {off && <div style={{ padding: "0 var(--m-side) 10px" }}><Warn text={`${NOT_TESTED}. Changes stay off here until this screen's same-writes test passes.`} /></div>}
       <Group header="Catalogue" footer={`One kit per catalogue category. Every Generate (Photo Studio, Shopify, New Arrivals, Black Friday, Regenerate) uses the kit for the product's category: its own kit first, then the parent kit, then the house-style default. A kit with no enabled photos is skipped. Each generation sends the product photo (and the box photo for sneakers) plus the first ${STYLE_KIT_MAX_SENT} enabled references, then checks the result against the original photo.`}>
         {tree.map(([d, depth]) => (
-          <Row key={d.key} title={`${depth ? "› ".repeat(depth) : ""}${d.label}`} value={`${K.liveOf(d.key)} live · ${K.coverTotal(d.key)}`} check={sel === d.key}
+          <Row key={d.key} title={`${depth ? "› ".repeat(depth) : ""}${d.label}`} value={`${K.liveOf(d.key)} live · ${K.coverTotal(d.key)}`} sub={kitSub(K.liveOf(d.key), K.fallbackFor(d.key))} check={sel === d.key}
             aria-pressed={sel === d.key} onClick={() => K.setTemplate(d.key)} />
         ))}
       </Group>
@@ -51,6 +52,7 @@ export function StyleKit() {
           ? <Warn text={skBaseKits.includes(sel) ? "No enabled references. House-style runs for this kit will fail until you add some." : `No photos yet. Its products use ${K.fallbackFor(sel)} until you add some.`} />
           : `${K.enabled.length} enabled · first ${Math.min(K.enabled.length, STYLE_KIT_MAX_SENT)} sent per generation.${K.msg ? ` ${K.msg}` : ""}`}>
         {sel === "clothing" && <Chips label="Label uploads as" value={K.uploadKind} onChange={K.setUploadKind} options={STYLE_KIT_KINDS.map((k) => [k, k])} />}
+        {sel === "clothing" && <KindsHint />}
         <Row title={K.uploading ? "Uploading…" : "Add Reference Photos"} button sub={untested("stylekit.refs-add")} disabled={K.uploading || no("stylekit.refs-add")} data-act="add-refs" onClick={gate("stylekit.refs-add", () => K.fileRef.current?.click())} />
         <input ref={K.fileRef} type="file" accept="image/*" multiple hidden onChange={gate("stylekit.refs-add", K.handleFiles)} />
       </Group>
@@ -83,7 +85,7 @@ export function StyleKit() {
               <div key={p.id} className="nx-item" style={{ "--nx-ph": "44px" }}>
                 <ProductPic product={p} size={44} radius={8} />
                 <span className="nx-row__t"><span className="nx-clip">{p.name || p.id}</span><span className="nx-t-fn nx-l2 nx-clip">now {defs[now]?.label || now}</span></span>
-                <button type="button" className={here ? "nx-cap nx-cap--tint nx-live" : "nx-cap nx-cap--grey nx-live"} disabled={no("stylekit.product")} onClick={gate("stylekit.product", () => K.assignProduct(p.id, here ? null : sel))}>{here ? "In This Kit" : "Put In"}</button><Untested job="stylekit.product" />
+                <button type="button" className={here ? "nx-cap nx-cap--tint nx-live" : "nx-cap nx-cap--grey nx-live"} disabled={no("stylekit.product")} onClick={gate("stylekit.product", () => K.assignProduct(p.id, here ? null : sel))}>{here ? "In This Kit" : putIn(selDef.label)}</button><Untested job="stylekit.product" />
               </div>
             );
           })}

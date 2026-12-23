@@ -8,6 +8,7 @@ import { Button, Group, Page, SkeletonRows, State, Warn, showToast } from "../ki
 import { ProductPic } from "./shared";
 import { useReplace } from "../hosts/P22-photos.jsx";
 import { NOT_TESTED, Untested, anyOff, gate, mayWrite } from "./P22-photos-live";
+import { upNextHeader } from "./P22-photos-more";
 
 // How a line of text is put together (the old screen's when() and sizesText(), text only).
 const when = (ms) => { if (!ms) return null; try { return new Date(ms).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return null; } };
@@ -57,7 +58,7 @@ export function PhotoReplacement() {
           <input ref={E.libraryRef} data-testid="pr-library-input" type="file" accept="image/*" hidden onChange={gate("replace.photo", E.onFile)} />
         </>}
       {E.upNext.length > 0 && (
-        <Group header={`Up Next · ${E.upNextTotal}`}>
+        <Group header={upNextHeader(E.upNextTotal)}>
           {E.upNext.map((x) => (
             <button key={x.id} type="button" className="nx-row" data-testid="pr-upnext-row" disabled={busy} style={{ "--nx-ph": "44px" }}
               onClick={(e) => { E.setPickedId(x.id); E.setError(null); e.currentTarget.closest(".nx-scroll")?.scrollTo?.({ top: 0, behavior: "smooth" }); }}>
