@@ -11,5 +11,10 @@ export default {
   more: {
     "stock.locator.product": { title: "Product", job: "One product in every location, size by size.", card: "stock_locator", role: "stock_locator" },
   },
-  hosts: [],
+  // Today's lifted engines, each mounted only while one of its screens is in the Stock tab in front.
+  hosts: [
+    { for: /^stock\.locator/, Host: screen(() => import("../hosts/P11-locator.jsx"), "LocatorHost") },
+    { for: /^stock\.totals$/, Host: screen(() => import("../hosts/P11-locator.jsx"), "TotalsHost") },
+    { for: /^stock\.audit$/, Host: screen(() => import("../hosts/P11-locator.jsx"), "AuditHost") },
+  ],
 };
