@@ -279,7 +279,7 @@ function Display({ H }) {
   );
 }
 const waiting = (iso, now) => { const m = Math.floor((now - new Date(iso).getTime()) / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`; };
-const SizeChip = ({ o }) => { const sz = o.sentSize || o.size; return sz ? <span className="nx-tag" data-testid="display-size">{realSize(sz) ? <>Size <SizeOf size={sz} item={o} /></> : "One Size"}</span> : null; };
+const SizeChip = ({ o }) => { const sz = o.sentSize || o.size; return sz ? <span className="nx-tag" data-testid="display-size">{realSize(sz) ? <>{"Size\u00a0"}<SizeOf size={sz} item={o} /></> : "One Size"}</span> : null; };
 function DueRow({ H, o, onRefilled, onDepleted }) {
   return (
     <div className="nx-item nx-order" data-glide={o.id} data-refill={o.id}>
