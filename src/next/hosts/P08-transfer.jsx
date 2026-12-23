@@ -5,29 +5,34 @@
 // segment is chosen, and only while this screen is in the tab in front (the app mounts this host then).
 // The engines are the old screens' own code (SetQuantity.engine.jsx, Adjust.engine.jsx, lifted word for
 // word). `locations` is read once, as StockView reads it for both tabs.
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { createHost } from "../engine";
 import { useLocations } from "../../components/stock/useStock";
 import { useSetQuantityEngine } from "../../components/stock/SetQuantity.engine.jsx";
 import { useAdjustEngine } from "../../components/stock/Adjust.engine.jsx";
 import { stockWho } from "../packages/P08-transfer.js";
 
-// Which segment is open: "setqty" or "adjust". Kept for the next visit, as today's tab is: today's Stock screen
-// keeps its tab in localStorage "tabState:stock" (components/stock/hooks.js usePersistedTab), read once when it
-// opens and written on every tab tap. A device last left on Adjust opens on Adjust (an admin only: for anyone
-// else the screen shows Set Qty, as the mode is ignored below).
+// Which segment is open: "setqty" or "adjust". Today's Stock screen keeps its tab in localStorage "tabState:stock"
+// (components/stock/hooks.js usePersistedTab): read each time the screen mounts, written on every tab tap. The new
+// frame saves that key when any other Stock screen opens and leaves Set Quantity to this package, so here:
+//   - each time Set Quantity opens, the key is read again (the frame may have changed it since) and the tool that
+//     opens is saved at once, so a device that went Transfer, then Set Quantity, comes back to Set Quantity;
+//   - "adjust" only for an admin (Adjust is an admin-only tab today); anyone else opens on, and saves, "setqty";
+//   - every tap on the other tool is saved, as today's tab tap is.
 const TAB_KEY = "tabState:stock";
-const saved = () => { try { return localStorage.getItem(TAB_KEY) === "adjust" ? "adjust" : "setqty"; } catch { return "setqty"; } };
-let mode = null; const subs = new Set();
-const current = () => (mode ??= saved());
-export function setStockMode(m) {
-  if (m === current()) return;
-  mode = m; try { localStorage.setItem(TAB_KEY, m); } catch { /* ignored, as today */ }
-  subs.forEach((f) => f());
+const save = (m) => { try { localStorage.setItem(TAB_KEY, m); } catch { /* ignored, as today */ } };
+let mode = "setqty"; const subs = new Set();
+const tell = () => subs.forEach((f) => f());
+/** Set Quantity opens: read the device, choose the tool, save it. Returns the tool. */
+export function openStockMode(isAdmin) {
+  let was = null; try { was = localStorage.getItem(TAB_KEY); } catch { was = null; }
+  mode = isAdmin && was === "adjust" ? "adjust" : "setqty";
+  save(mode);
+  return mode;
 }
-export const useStockMode = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, current);
-/** For tests: forget the mode, so the next read takes it from the device again. */
-export const forgetStockMode = () => { mode = null; };
+export function setStockMode(m) { if (m === mode) return; mode = m; save(m); tell(); }
+export const useStockMode = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => mode);
+
 
 // The same props StockView gives each tab: { products, registry, actorRole } and isAdmin / canStock.
 const setqty = createHost(({ app, registry, who, onHeld }) => {
@@ -45,7 +50,10 @@ export const useSetQty = setqty.use, useAdjust = adjust.use;
 
 export function SetQtyHost({ app, onHeld }) {
   const registry = useLocations();
-  const who = stockWho(app), raw = useStockMode(), m = who.isAdmin ? raw : "setqty";
+  const who = stockWho(app);
+  useState(() => openStockMode(who.isAdmin));   // once per opening, before the first draw (today: usePersistedTab's initial read)
+  useEffect(() => { tell(); }, []);             // the screen may have drawn before this host: let it see the tool chosen
+  const raw = useStockMode(), m = who.isAdmin ? raw : "setqty";
   // StockView draws Set Qty only for canStock, and Adjust is in the tab list only for an admin.
   return (
     <>
