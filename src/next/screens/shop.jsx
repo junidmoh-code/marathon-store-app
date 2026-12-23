@@ -41,11 +41,21 @@ export function ShopBrowse() {
   return <Browse S={S} />;
 }
 
+/** Shoes with no stock stand last (Junid, 27 Nov 2026), so the list would re-sort under a finger when the stock lands just after opening. It waits
+ *  for the first answer of every hub of this shop, the engine's own test (hubLoading in computeAlternatives), and never longer than a second. */
+function useStockAnswered(S) {
+  const place = `${S.effectiveShop}|${S.mode}`;
+  const waiting = S.sneakerHubsOfShop.some((h) => { const st = S.sneakerCellsOf(h); return !st.settled && !st.error; });
+  const [shown, setShown] = useState(null);
+  useEffect(() => { if (shown === place) return undefined; if (!waiting) { setShown(place); return undefined; } const t = setTimeout(() => setShown(place), 1000); return () => clearTimeout(t); }, [shown, place, waiting]);
+  return !waiting || shown === place;
+}
+
 function Browse({ S }) {
   const app = useRoot(), nav = useNav(), scr = useScreen();
   const [shops, setShops] = useState(false);
   const shopName = labelFor(S.effectiveShop, S.shopRegistry);
-  const list = S.photoGrid;
+  const list = S.photoGrid, answered = useStockAnswered(S);
   const [n, end] = useGrow(list.length, `${S.mode}|${S.deferredSearch}`);
   const top = useRef(null);
   useEffect(() => { top.current?.closest(".nx-scroll")?.scrollTo(0, 0); }, [S.deferredSearch, S.mode, S.lastOrders]);
@@ -83,6 +93,7 @@ function Browse({ S }) {
         {S.filtered.length === 0
           ? (S.products?.length === 0 || app?.products?.length === 0 || S.splitShown.loading ? <><SkeletonRows n={8} photo={76} /><p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}><EmptyNote S={S} app={app} /></p></>
             : <State icon="search" title={<EmptyNote S={S} app={app} />} action={S.search || splitOn ? { text: "Clear Search", onClick: () => { S.setSearch(""); S.setSplit(emptySplit()); } } : null} />)
+          : !answered ? <SkeletonRows n={8} photo={76} />
           : <div role="list">{list.slice(0, n).map((p) => <ProductRow key={p.id} p={p} S={S} />)}{end}</div>}
       </Page>
       <ActionSheet open={shops} onClose={() => setShops(false)} title="Which shop is this order for?" items={S.availableShops.map((s) => ({ key: s.id, text: labelFor(s.id, S.shopRegistry), check: s.id === S.effectiveShop, onClick: () => S.requestShopSwitch(s.id) }))} />
@@ -274,6 +285,10 @@ function Checkout({ S }) {
     <Sheet open={S.checkoutOpen} onClose={S.closeCheckout} scrimCloses={false} sticky title="Checkout" footer={<>
       {S.submitRefusal && <div role="alert" className="nx-t-sub nx-red">{S.submitRefusal}</div>}
       <Button data-testid="place-order" disabled={!can} onClick={() => S.placeOrders()}>{text}</Button></>}>
+      <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
+        <Field S={S} mode="name" label="Name" value={S.customerName} open={S.nameDropdownOpen} setOpen={S.setNameDropdownOpen} onText={S.setCustomerName} placeholder="Required" autoCapitalize="words" />
+        <Field S={S} mode="phone" label="Phone" value={S.customerPhone} open={S.phoneDropdownOpen} setOpen={S.setPhoneDropdownOpen} onText={(v) => S.setCustomerPhone(v.replace(/\D/g, "").slice(0, 10))} placeholder="0712345678" inputMode="numeric" maxLength={10} />
+      </div><div className="nx-group__f nx-t-fn" style={{ minHeight: 42 }}>{S.customerPhone && !phoneOk ? <span className="nx-red">Enter a 10-digit number starting with 0 (e.g. 0712345678).</span> : null}</div></div>
       <div className="nx-group"><div className="nx-group__h nx-t-fn">Order</div><div className="nx-group__b" style={{ "--nx-inset": "72px" }}>
         {lines.map(({ item, idx }) => <div key={idx} className="nx-row" style={{ minHeight: 60, padding: "8px 4px 8px 16px" }}>
           <ProductPic product={item.product} size={44} radius={8} />
@@ -281,10 +296,6 @@ function Checkout({ S }) {
           <span className="nx-size">{item.size ? <>{kidsBothLabel(item.size, item.product) ?? item.size}</> : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
           <IconButton icon="clear" size={20} label={`Remove ${item.product.name}`} style={{ color: "var(--m-l3)" }} onClick={() => S.removeFromCart(idx)} /></div>)}
       </div></div>
-      <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
-        <Field S={S} mode="name" label="Name" value={S.customerName} open={S.nameDropdownOpen} setOpen={S.setNameDropdownOpen} onText={S.setCustomerName} placeholder="Required" autoCapitalize="words" />
-        <Field S={S} mode="phone" label="Phone" value={S.customerPhone} open={S.phoneDropdownOpen} setOpen={S.setPhoneDropdownOpen} onText={(v) => S.setCustomerPhone(v.replace(/\D/g, "").slice(0, 10))} placeholder="0712345678" inputMode="numeric" maxLength={10} />
-      </div><div className="nx-group__f nx-t-fn" style={{ minHeight: 42 }}>{S.customerPhone && !phoneOk ? <span className="nx-red">Enter a 10-digit number starting with 0 (e.g. 0712345678).</span> : null}</div></div>
       <div className="nx-group"><div className="nx-group__b"><Row title="Send Marathon Club Deals" sub="The customer wants to receive them" right={<Switch label="Customer wants to receive Marathon Club deals" on={S.marketingOptIn} onChange={S.setMarketingOptIn} />} /></div></div>
     </Sheet>
   );
