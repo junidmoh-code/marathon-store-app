@@ -8,8 +8,8 @@
 // The host (hosts/P16-missing.jsx) runs them; this file only draws what they return and calls their handlers.
 // The few lines of old DRAWING that carry a guard (which tap goes through) are written as they are in the old file,
 // with the file and line beside them.
-import React from "react";
-import { Button, Cover, Group, IconButton, Page, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
+import React, { useEffect, useRef, useState } from "react";
+import { Button, Cover, Group, Icon, IconButton, Page, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
 import { useNav } from "../nav";
 import { useLeave } from "./lead-exits";
 import { Photos, ProductPic } from "./shared";
@@ -140,6 +140,17 @@ function Card({ B, d, nav }) {
 // ── Missing Products ──
 export function Missing() {
   const B = useMissing(), nav = useNav();
+  // Refresh answers the tap at once (drawing only): the button turns into a spinner, switched off, until the same
+  // reload as before (act.current.refresh, no new read) has been drawn, and for at least 600 ms so the eye sees it.
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshTimer = useRef(null);
+  useEffect(() => () => clearTimeout(refreshTimer.current), []);
+  const refresh = () => {
+    if (refreshing || !B) return;
+    setRefreshing(true);
+    B.act.current.refresh();
+    refreshTimer.current = setTimeout(() => setRefreshing(false), 600);
+  };
   if (!B) return <Loading />;
   const { divisions, network, section, view } = B;
   const toList = () => B.setView("list");
@@ -147,7 +158,10 @@ export function Missing() {
   const hold = <div data-hold style={{ display: "flex", minHeight: 30 }}><HoldSpot onTrigger={() => B.setView("hidden")} /></div>;
   const trail = (
     <>
-      <IconButton icon="reload" label="Refresh the list" data-act="refresh" onClick={() => B.act.current.refresh()} />
+      <button type="button" className="nx-ib" data-act="refresh" aria-label={refreshing ? "Refreshing the list" : "Refresh the list"}
+        title="Refresh the list" aria-busy={refreshing || undefined} disabled={refreshing} onClick={refresh}>
+        {refreshing ? <span className="nx-spin" role="status" aria-label="Refreshing" /> : <Icon name="reload" size={24} />}
+      </button>
       <IconButton icon="clock" label="History" data-act="history" onClick={() => B.setView(view === "history" ? "list" : "history")} />
     </>
   );

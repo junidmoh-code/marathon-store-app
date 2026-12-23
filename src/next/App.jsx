@@ -16,7 +16,8 @@ import { useAppEngine } from "../engine/root";
 import { ROLES, STATUS, resolveProductById } from "../engine/core";
 import { accessFor, useHoldAccess } from "./access";
 import { Boundary, FrameBoundary } from "./boundary";
-import { screenForHash, screenForRole } from "./links";
+import { watchDoubleTap } from "./doubletap";
+import { screenForHash, screenForRole, stockTabOf, tabFor } from "./links";
 import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./engine";
 import { saveShopJob, savedShopJob, useOrderStart } from "./orderstart";
 import { Icon, Toasts, showToast } from "./kit";
@@ -67,7 +68,7 @@ function startPlace(access) {
   if (role === ROLES.WAREHOUSE && access.canOpen("orders.queue")) return queue;
   if (role === ROLES.ASSISTANT && access.canOpen("shop.browse")) { const job = savedShopJob(); return { tab: "shop", keys: job && access.canOpen(job) ? [job] : [] }; }
   // Any other job this device was last in, or that an alert saved.
-  const saved = screenForRole(role, read(tabKey(role)));
+  const saved = screenForRole(role, tabFor(role, read(tabKey(role)), access.canOpen("stock.count.session")));
   if (saved && access.canOpen(saved)) return over(saved);
   const last = read(PLACE);
   if (last && has(last)) return { tab: last, keys: [] };
@@ -113,6 +114,7 @@ function Shell() {
   const hold = useCallback((id, on) => setHeld((h) => (!!h[id] === !!on ? h : { ...h, [id]: !!on })), []);
   const orderOn = useOrderStart(inShop, top, !!held.shop);
   useEffect(() => { if (inShop) saveShopJob(top); }, [inShop, top]);
+  useEffect(() => { const t = stockTabOf(top); if (t) try { localStorage.setItem(tabKey("stock"), t); } catch { /* not remembered */ } }, [top]);
   const holdShop = useCallback((on) => hold("shop", on), [hold]), holdHub = useCallback((on) => hold("hub", on), [hold]);
   const hubOn = !!hub && (inHub || held.hub);
   const role = inHub ? ROLES.WAREHOUSE : inShop ? ROLES.ASSISTANT : hubOn ? ROLES.WAREHOUSE : null;
@@ -199,6 +201,7 @@ function Tabs({ areas, label, nav, incoming }) {
 function Frame({ children }) {
   const el = useRef(null), was = useRef(null), rest = useRef(0);
   useLayoutEffect(() => { document.documentElement.classList.add("nx"); }, []);
+  useEffect(watchDoubleTap, []);
   const fit = useCallback(() => {
     const vv = window.visualViewport;
     const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|file|button)$/.test(a.type); };

@@ -30,9 +30,12 @@ import { LaybyItems } from "./P05-layby-items";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { writeSwitch } from "../writes";
 
-// What the queue can do that no same-writes test covers yet. Off on live data; Sent, Out, another size, display pairs
-// from the row, the label from the row and the layby buttons are tested (scripts/diag/newapp/writes/slice.mjs).
-const PASSED = {};
+// What the queue can do that is switched on for live data one by one: a key is true only with a passed same-writes
+// test AND a review. Not in the list = off. Sent, Out, another size, display pairs from the row, the label from the
+// row and the layby buttons have no key: they are tested in scripts/diag/newapp/writes/slice.mjs.
+// These three: slice-off.mjs, 24 Dec; review a0b2, 24 Dec. A second quick tap is stopped by ../doubletap.js.
+// retry is off: it has not had its own review since once() and doubletap.js were added.
+const PASSED = { sendFromOrder: true, sendNoSize: true, reprintFromOrder: true };
 const mayWrite = writeSwitch(PASSED);
 export const HUB_LISTS = { queue: ["orders.queue", "tray"], clothing: ["orders.refills", "shirt"], refills: ["orders.display", "swap"], layby: ["orders.layby", "parcel"], marathon: ["orders.pulls", "send"], concrete: ["orders.concrete", "building"] };
 const hubName = (h) => HUB_LABELS[h] || labelFor(h) || h || "Hub";
@@ -136,7 +139,7 @@ function Day({ d, open, want = -1, onToggle, render }) {
 function HubToast({ H }) {
   const p = H.printToast, s = H.sentBanner;
   const words = p && (p.retry && !mayWrite("retry") ? p.text.replace("tap Retry", "tap the button again") : p.text);   // no Retry here yet: do not name it
-  return <ToastView t={p ? { bad: p.kind !== "ok", text: words, action: p.retry && mayWrite("retry") ? { text: "Retry", onClick: p.retry } : null } : s ? { text: s.text } : null} onClose={() => { H.setPrintToast(null); H.setSentBanner(null); }} />;
+  return <ToastView t={p ? { bad: p.kind !== "ok", text: words, action: p.retry && mayWrite("retry") ? { text: "Retry", onClick: once(p.retry) } : null } : s ? { text: s.text } : null} onClose={() => { H.setPrintToast(null); H.setSentBanner(null); }} />;
 }
 
 const Flags = ({ o }) => <>
@@ -243,8 +246,8 @@ function LaybyRow({ H, o, onReject }) {
         {open && <span className="nx-t-fn" style={{ display: "grid", gap: 3, padding: "4px 0" }}>{items.map((i) => <span key={i.lineId}>{i.name || "—"}, size {i.size || "—"}{i.qty > 1 ? ` × ${i.qty}` : ""}</span>)}{facts.map(([k, v]) => <span key={k}><span className="nx-l2">{k}</span>  {v || "—"}</span>)}{done && pullStatusOf(p) === PULL_STATUS.REJECTED && p.rejectionReason && <span>“{p.rejectionReason}”</span>}</span>}
         <span className="nx-order__f nx-live"><span className="nx-tag">{first?.size ? <SizeTag size={first.size} /> : "Parcel"}</span><span style={{ flex: 1 }} />
           {done ? <span className="nx-dot nx-t-fn" style={{ color: look.color }}>{tidy(look.label)}{look.by && p[look.by] ? ` by ${labelFor(p[look.by])}` : ""}</span> : act.refused ? null
-            : back ? <button type="button" className="nx-cap" disabled={act.busy} onClick={act.back}>Return to Stock</button>
-              : <><button type="button" className="nx-cap nx-cap--grey" data-act="reject" disabled={act.busy} onClick={onReject}>Reject…</button><button type="button" className="nx-cap" data-act="layby-sent" disabled={act.busy} onClick={act.send}>Sent</button></>}
+            : back ? <button type="button" className="nx-cap" disabled={act.busy} onClick={once(act.back)}>Return to Stock</button>
+              : <><button type="button" className="nx-cap nx-cap--grey" data-act="reject" disabled={act.busy} onClick={onReject}>Reject…</button><button type="button" className="nx-cap" data-act="layby-sent" disabled={act.busy} onClick={once(act.send)}>Sent</button></>}
         </span>
       </span>
     </div>
@@ -267,7 +270,7 @@ export function OrderDetail({ orderKey }) {
   if (live) last.current = live; const o = live || last.current;
   if (!H || !o) return <Page title="Order" large={false}><State icon="tray" title="This order is no longer here" /></Page>;
   const a = actions(H, o), product = H.whProductsById[o.productId], incoming = o.status === STATUS.INCOMING; const url = product?.photoUrl || o.productPhotoUrl;
-  const off = a.needsSize && (a.off || !mayWrite("sendFromOrder"));   // the row in the queue is tested for display pairs, this screen is not
+  const off = a.needsSize && (a.off || !mayWrite("sendFromOrder"));   // Off only while a key is off: sendFromOrder for this screen, sendNoSize for a shoe without a size.
   // Sending goes back to the queue at once; a display pair first asks for its size, over this screen.
   const leave = (fn) => () => { if (!off && fn() && !a.needsSize && scr.top) nav.pop(); };
   return (

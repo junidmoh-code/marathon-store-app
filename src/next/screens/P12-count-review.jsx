@@ -27,7 +27,7 @@ export function CountedReviewScreen() {
     <div style={{ display: "flex", gap: 8 }}>
       <Menu label="Location" className="nx-btn nx-btn--grey" items={[["all", `All (${E.totalCells})`], ...E.locsWithCounts.map((l) => [l, `${labelFor(l, E.registry)} (${E.countByLoc(l)})`])]
         .map(([v, text]) => ({ key: v, text, icon: E.locFilter === v ? "check" : undefined, onClick: () => { E.setLocFilter(v); E.cancelEdit(); } }))}>
-        <span className="nx-clip" data-testid="loc-filter">{locText}</span></Menu>
+        <span className="nx-clip nx-num" data-testid="loc-filter" style={{ display: "inline-block", width: "10em", textAlign: "left" }}>{locText}</span></Menu>
       <Menu label="Category" className="nx-btn nx-btn--grey" items={E.TYPE_CHIPS.map((v) => ({ key: v, text: v === "all" ? "All" : v, icon: E.typeFilter === v ? "check" : undefined, onClick: () => { E.setTypeFilter(v); E.cancelEdit(); } }))}>
         <span className="nx-clip">{E.typeFilter === "all" ? "All Categories" : E.typeFilter}</span></Menu>
     </div>

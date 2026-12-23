@@ -51,9 +51,10 @@ export function Group({ header, footer, inset, children }) {
   if (!React.Children.toArray(children).length) return null;
   return <section className="nx-group">{header && <div className="nx-group__h nx-t-fn">{header}</div>}<div className="nx-group__b" style={inset ? { "--nx-inset": `${inset}px` } : undefined}>{children}</div>{footer && <div className="nx-group__f nx-t-fn">{footer}</div>}</section>;
 }
-/** count: a plain number. badge: a red capsule, only for something that went wrong. */
+/** count: a plain number. badge: a red capsule, only for something that went wrong. check: true or false for a row that can be
+ *  chosen (its place is kept, so nothing moves); leave it out for any other row. */
 export function Row({ icon, title, sub, value, count, badge, chevron, check, red, button, onClick, right, disabled, ...p }) {
-  const inner = <>{icon && <span className="nx-row__ic"><Icon name={icon} size={18} /></span>}<span className="nx-row__t"><span>{title}</span>{sub && <span className="nx-t-fn nx-l2">{sub}</span>}</span>{value != null && value !== "" && <span className="nx-row__v nx-clip">{value}</span>}{count ? <span className="nx-l2 nx-num">{count}</span> : null}{badge ? <span className="nx-badge">{badge}</span> : null}{right}{check && <Icon name="check" size={20} className="nx-amber" />}{chevron && <Icon name="chevron" size={15} className="nx-row__c" />}</>;
+  const inner = <>{icon && <span className="nx-row__ic"><Icon name={icon} size={18} /></span>}<span className="nx-row__t"><span>{title}</span>{sub && <span className="nx-t-fn nx-l2">{sub}</span>}</span>{value != null && value !== "" && <span className="nx-row__v nx-clip">{value}</span>}{count ? <span className="nx-l2 nx-num">{count}</span> : null}{badge ? <span className="nx-badge">{badge}</span> : null}{right}{check != null && <Icon name="check" size={20} className="nx-amber" style={{ visibility: check ? undefined : "hidden" }} />}{chevron && <Icon name="chevron" size={15} className="nx-row__c" />}</>;
   const cls = cx("nx-row", sub && "nx-row--2", red && "nx-row--red", button && "nx-row--button");
   return onClick ? <button type="button" className={cls} onClick={onClick} disabled={disabled} {...p}>{inner}</button> : <div className={cls} {...p}>{inner}</div>;
 }
@@ -102,9 +103,14 @@ function useFocusIn(box, on) {
     return () => { cover(-1); if (from && from !== document.body && from.isConnected && !/^(INPUT|TEXTAREA)$/.test(from.tagName)) from.focus({ preventScroll: true }); };
   }, [box, on]);
 }
+// While it slides away it still shows its last buttons, and those know nothing of what the first tap began: inert keeps a second
+// Enter from pressing them (next.css already keeps the finger and the mouse away). That Enter placed an order twice.
+// deaf: the same, whatever the browser does with the focus meanwhile. Only for its own buttons: a window opened from inside this
+// one hangs under it in React, not on the page, and must stay alive.
+const deaf = (e) => { if (e.currentTarget.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } };
 function Over({ id, open, onScrim, scrim = true, ms = 480, role = "dialog", label, children }) {
   const [mounted, live] = useHeld(open, ms); const kids = useLast(open, children); const box = useRef(null); useFocusIn(box, open && live && role !== "status"); if (!mounted || !layer(id)) return null;
-  return createPortal(<div ref={box} tabIndex={role === "status" ? undefined : -1} className="nx-hold" data-open={live ? "" : undefined} role={role} aria-modal={role === "status" ? undefined : "true"} aria-label={label}>{scrim && <div className="nx-scrim" onClick={onScrim} />}{kids}</div>, layer(id));
+  return createPortal(<div ref={box} tabIndex={role === "status" ? undefined : -1} className="nx-hold" data-open={live ? "" : undefined} inert={open ? undefined : ""} onClickCapture={open ? undefined : deaf} role={role} aria-modal={role === "status" ? undefined : "true"} aria-label={label}>{scrim && <div className="nx-scrim" onClick={onScrim} />}{kids}</div>, layer(id));
 }
 /** detent: "medium" | "tall" | "large" | "fit" (as tall as its content) | "content" (the same, at least half the screen, and it
  *  keeps the height it opened with plus 48px of room, so a line that appears later never moves what is under a finger). scrimCloses=false where today a tap outside does nothing. */

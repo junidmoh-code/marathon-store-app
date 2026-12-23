@@ -56,7 +56,7 @@
 //   - On the device: the new app's own memory (nx.*) and marathon_role (which screen is open) are left out.
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath, pathToFileURL } from "node:url";
 import { SIZES, launch, serve } from "../signal-studio/drive.mjs";
-import { boot } from "../signal-studio/press-page.js";
+import { boot } from "../signal-studio/press-page.js"; import { HOWS, keysOfPage } from "./keys.plugin.mjs";
 
 const T0 = Date.parse("2026-12-23T08:00:00Z"), STEP = 5 * 60000, YEAR = 366 * 864e5;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -197,7 +197,10 @@ export async function openPage(browser, base, at, job) {
       await sleep(60);
     }
   };
+  let lastTap = 0;
   const press = async (find, args, what) => {
+    // The new app ignores taps for 450 ms after an action that opens or closes something. A person reads before the next tap: both apps get 500 ms.
+    const rest = 500 - (Date.now() - lastTap); if (rest > 0) await sleep(rest);
     let why = "not found";
     for (let go = 0; go < 12; go++) {
       const h = await p.evaluateHandle(find, ...args), el = h.asElement();
@@ -208,7 +211,7 @@ export async function openPage(browser, base, at, job) {
           let r; for (const scroll of [false, true]) { if (scroll) e.scrollIntoView({ block: "center", inline: "center" }); r = e.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.5, .15], [.5, .85], [.1, .5], [.9, .5]]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; const top = document.elementFromPoint(x, y); if (top && (e.contains(top) || (top.contains(e) && top.closest("button,a,label,[role=button]") === e.closest("button,a,label,[role=button]") && e.closest("button,a,label,[role=button]")))) return { x, y }; } }
           const c = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { why: `covered by ${c ? `<${c.tagName.toLowerCase()} class="${c.className}"> ${c.textContent.slice(0, 40)}` : "nothing (off the screen)"}` };
         });
-        if (!spot.why) { await p.mouse.click(spot.x, spot.y); await p.settle(); return; }
+        if (!spot.why) { await p.mouse.click(spot.x, spot.y); lastTap = Date.now(); await p.settle(); return; }
         why = spot.why;
       }
       await sleep(250);
@@ -226,7 +229,7 @@ export async function openPage(browser, base, at, job) {
   p.quick = async (sel) => {
     const at = await p.evaluate((sel) => new Promise((ok) => { const t = performance.now(); const look = () => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length && !x.disabled && !x.closest("[inert]")); if (e) { const r = e.getBoundingClientRect(); return ok([r.left + r.width / 2, r.top + r.height / 2]); } return performance.now() - t > 4000 ? ok(null) : requestAnimationFrame(look); }; look(); }), sel);
     if (!at) throw new Error(`quick ${sel}: not found`);
-    await p.mouse.click(...at);
+    await p.mouse.click(...at); lastTap = Date.now();
   };
   // A tap puts the cursor where the finger lands, and the two apps draw a field at different widths: typing always goes on at the end.
   const toEnd = () => p.evaluate(() => { const e = document.activeElement; if (!e || !/^(INPUT|TEXTAREA)$/.test(e.tagName) || !e.value || /^(date|time|datetime-local|month|week|file|checkbox|radio|range|color)$/.test(e.type)) return false; e.select(); return true; });
@@ -257,12 +260,12 @@ async function once(browser, base, side, job, minAge) {
   const before = { ...(job.store || {}) };
   try { await job[side](p); await sleep(Math.max(job.wait ?? 1500, minAge - (Date.now() - t0))); await p.settle(); } catch (e) { stopped = e.message; if (process.env.WRITES_PICTURES) await p.screenshot({ path: path.join(process.env.WRITES_PICTURES, `${job.id.replace(/\W+/g, "-")}-${side}.png`) }).catch(() => {}); }
   const age = Date.now() - t0;
-  const got = await p.evaluate(() => ({ log: window.__log || [], kids: window.__childListens || [], lost: window.__lost || [] })); const now = await device(); await p.done();
+  const got = await p.evaluate(() => ({ log: window.__log || [], kids: window.__childListens || [], lost: window.__lost || [], keyLog: [...(window.__keyLog || [])], effects: window.__keyLog?.effects || 0, ranges: window.__keyLog?.ranges || [] })); const now = await device(); await p.done();
   const norm = normaliser();
   const writes = norm([...got.log.filter((e) => !NOT_OUTSIDE.has(e.k)).map((e) => (e.path ? { ...e, path: bare(e.path) } : e)), ...got.lost.map((path) => ({ k: "refused by the real database", path }))]);
   const reads = new Map(); for (const e of [...got.log.filter((x) => READS.has(x.k)), ...got.kids.map((x) => ({ path: x.path }))]) { const k = norm(bare(String(e.path))); reads.set(k, (reads.get(k) || 0) + 1); }
   const kept = Object.fromEntries(Object.keys({ ...before, ...now }).filter((k) => !/^nx\.|^marathon_role$/.test(k) && before[k] !== now[k]).sort().map((k) => [k, norm(now[k] === undefined ? "(removed)" : now[k])]));
-  return { stopped, age, writes, reads, kept, errors: [...new Set(p.errors)] };
+  return { stopped, age, writes, reads, kept, errors: [...new Set(p.errors)], keys: keysOfPage(got.log, got.keyLog, got.effects, got.ranges, (e) => !NOT_OUTSIDE.has(e.k)) };
 }
 
 /** --home: what today's app reads on its own home screen, for the same person on the same device. Measured, never written down.
@@ -291,6 +294,7 @@ async function main() {
     // Some reads start on a timer, so the page that was open longer has more of them. Any difference is looked at
     // once more with both pages kept open equally long; that second look decides, and the first is still told.
     const odd = () => [...compareWrites(a.writes, b.writes).map((x) => x.trim()), ...[...b.reads.keys()].filter((k) => !a.reads.has(k)).map((k) => `read ${k}`)];
+    const keysOf = () => { for (const k of HOWS) if (b.keys?.[k].size) console.log(`    keys ${k}: ${[...b.keys[k]].sort().join(", ")}`); };   // for a result per key
     if (job.expect !== "different" && !a.stopped && !b.stopped && odd().length) { const first = odd(), hold = Math.max(a.age, b.age) + 2000; a = await run(B, O.url, "old", job, hold); b = await run(B, S.url, "new", job, hold); if (J(first) !== J(odd())) say.push(`note: the first look differed (pages open for different times?): ${first.slice(0, 4).join(" | ").slice(0, 400)}`); }
     if (a.stopped) say.push(`STOPPED in the old app: ${a.stopped}`); if (b.stopped) say.push(`STOPPED in the new app: ${b.stopped}`);
     const diff = [...compareWrites(a.writes, b.writes), ...deep(a.kept, b.kept).map((d) => `DEVICE  ${d}`)];
@@ -301,7 +305,7 @@ async function main() {
       const gone = !diff.length && !more.length, good = !gone && !beyond.length && !nothing; if (!good) bad++;
       console.log(`${good ? "EXPECTED " : "DIFFERENT"} ${job.id}  (${a.writes.length} writes old, ${b.writes.length} new, ${more.length} extra reads)`);
       console.log(`    agreed difference: ${agreed.why}`); if (gone) console.log("    the agreed difference is no longer there: take `expected` away"); if (nothing) console.log("    NOTHING WRITTEN by either app: this proves nothing"); for (const x of beyond) console.log(`    BEYOND WHAT WAS AGREED ${x}`);
-      continue;
+      keysOf(); continue;
     }
     for (const [k] of more) extra.set(k, [...(extra.get(k) || []), job.id]);
     if (byHome.length) say.push(`note: ${byHome.length} reads that today's home screen makes for this same person (a job started past the home there): ${byHome.map(([k]) => k).join(", ").slice(0, 400)}`);
@@ -315,7 +319,7 @@ async function main() {
     for (const [who, r] of [["old", a], ["new", b]]) if (r.errors.length) say.push(`note: page errors in the ${who} app: ${r.errors.slice(0, 3).join(" / ")}`);
     if (!ok) bad++;
     console.log(`${ok ? "SAME     " : a.stopped || b.stopped ? "STOPPED  " : diff.length ? "DIFFERENT" : empty ? "EMPTY    " : job.expect ? "FAILED   " : "READS    "} ${job.id}  (${a.writes.length} writes old, ${b.writes.length} new)`.replace(/^SAME     /, job.expect === "different" ? "CAUGHT   " : "SAME     "));
-    for (const s of say) console.log(`    ${s}`);
+    for (const s of say) console.log(`    ${s}`); keysOf();
     if (show) for (const [who, r] of [["old", a], ["new", b]]) { console.log(`    ── ${who} app`); for (const e of r.writes) console.log(`    ${nameOf(e)}  ${cut(e.value, 1500)}`); console.log(`    device ${cut(r.kept, 1500)}`); }
   }
   await B.close(); S.close(); if (O !== S) O.close();
