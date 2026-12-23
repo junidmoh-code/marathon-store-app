@@ -5,6 +5,5 @@
  "components/admin/DuplicateSuggestPanel.jsx": "177e897ccda7e639b1d834dc299d61514234d3af00b067cbf918a001359d99fb",
  "components/admin/PrintedBarcodeCapture.jsx": "91f624ff9bde220904105b319480f37e74a7f45e0dcbe4da7658d0e38a5bdc13",
  "components/stock/InitialDistributionWizard.jsx": "a1b471b94e514ec5b68a828948ed27f34f4c29879d6f733377178b304cbe5b89",
- "components/admin/PriceFlag.jsx": "fef6eeb7c77780832fefa243bd196e5c6bf15894a3f087d289d14156731a2a36",
  "createProduct/SavingProductsList.jsx": "563cf09c0ad0e9e257dfd25f41def3f7ffe9dca54671dca4817b5c349e0a26ff"
 }

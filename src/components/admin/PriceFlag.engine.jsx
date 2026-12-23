@@ -2,7 +2,7 @@
 // Moved out of PriceFlag.jsx word for word by scripts/diag/newapp/lift.mjs (S145-REDESIGN).
 // Made by the lifter: do not edit. The old screen and the new app both run THIS code. The text
 // between "@lift" and "@end" is the original; src/engine/lift.test.js proves nothing changed.
-// usePriceFlagEngine: whether a typed price looks wrong, against the live ceilings
+// usePriceFlagEngine: whether a price looks wrong against the ceilings
 import { useEffect, useState } from "react";
 import { ref, onValue } from "firebase/database";
 import { database } from "../../firebase";
