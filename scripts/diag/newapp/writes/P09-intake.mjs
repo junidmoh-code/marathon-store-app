@@ -22,6 +22,8 @@ const REC = {
   finish: { kind: "clothing", status: "pending", name: TEE, by, at: T0 - 5 * MIN, reason: "New stock",
     steps: { s1: { loc: "marathon-pe", lines: { M: { size: "M", qty: 1 } } } }, done: { "marathon-pe": { M: { qty: 1, at: T0 - 4 * MIN } } } },
   // C106: only 1 of 2 moved ten minutes ago
+  nothing: { kind: "clothing", status: "nothing", notice: "No number for this category at Trophy.", name: TEE, by, at: T0 - 5 * MIN,
+    steps: { s1: { loc: "hub1", lines: { 8: { size: "8", qty: 2 } } } } },
   // (built from the page's own clock in give(): the notice shows only for 6 h after the tap, PUT_BACK_WINDOW)
   putBack: (now) => ({ kind: "sneaker", status: "done", name: SHOE, by, at: now - 30 * MIN,
     steps: { s1: { loc: "hub1", lines: { 8: { size: "8", qty: 2 } } } }, done: { hub1: { 8: { qty: 1, at: now - 10 * MIN } } } }),
@@ -68,11 +70,15 @@ export const jobs = [
     ...both({ ...REC.take, by: { uid: "qa-warehouse" } }, async (p) => { await p.tap('[data-confirm="8"]'); }) },
   { as: "warehouse", size: "iphone", role: "warehouse", store: { warehouseHub: "hub1" }, name: "intake, hub staff: someone else's record is not shown", quiet: true,
     ...both(REC.take, async (p) => { if (await p.$("[data-confirm]")) throw new Error("another person's pop-up is shown"); }) },
-  // C107: KNOWN DIFFERENCE until the lead answers: today's OK writes noticeAck; the new OK opens today's app
-  // (ackNotice, IntakeRefillSheet.jsx 293-295, is beyond what the lifter can move). Expected to fail.
-  { ...owner, name: "intake: nothing-to-move notice OK (known difference)",
-    old: async (p) => { await give({ ...REC.take, kind: "clothing", status: "nothing", notice: "No number for this category at Trophy." })(p); await p.say("OK"); },
-    new: async (p) => { await give({ ...REC.take, kind: "clothing", status: "nothing", notice: "No number for this category at Trophy." })(p); await p.sees("No number for this category"); } },
+  // C107: "Nothing to Move" (a step still open, so today's sheet shows it: line 201 returns null otherwise). OK writes noticeAck.
+  { ...owner, name: "intake: nothing-to-move notice OK", ...both(REC.nothing, async (p, side) => { if (side === "old") await p.say("OK"); else await p.tap("[data-notice-ok]"); }) },
+  { ...owner, name: "intake: self-check, nothing-to-move notice not acknowledged", expect: "different",
+    old: async (p) => { await give(REC.nothing)(p); await p.say("OK"); }, new: async (p) => { await give(REC.nothing)(p); await p.sees("No number for this category"); } },
+  // The notice shows to whoever made the record (by.uid), so each account below is the maker of its own.
+  { as: "warehouse", size: "iphone", role: "warehouse", store: { warehouseHub: "hub1" }, name: "intake, warehouse: nothing-to-move notice OK",
+    ...both({ ...REC.nothing, by: { uid: "qa-warehouse" } }, async (p, side) => { if (side === "old") await p.say("OK"); else await p.tap("[data-notice-ok]"); }) },
+  { as: "hubstaff", size: "iphone", store: { warehouseHub: "hub1" }, name: "intake, hub staff: nothing-to-move notice OK",
+    ...both({ ...REC.nothing, by: { uid: "qa-hubstaff" } }, async (p, side) => { if (side === "old") await p.say("OK"); else await p.tap("[data-notice-ok]"); }) },
   // "Can't finish, leave it for the owner" needs a refusal from the server; the fake callables always say yes,
   // so it is proved in src/next/screens/P09-intake-sheet.test.jsx ("leaving a product the server refuses").
 ];

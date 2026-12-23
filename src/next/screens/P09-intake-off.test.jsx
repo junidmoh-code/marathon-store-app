@@ -35,7 +35,7 @@ const NOW = Date.now(), by = { uid: "u1" };
 describe("before their tests and review, every P09 write job is off", () => {
   it("the switch itself", () => {
     expect(MADE_UP).toBe(false);
-    for (const k of ["introduce", "choose", "confirm", "cancel", "leave", "putback-ok"]) expect(mayWrite(k), k).toBe(false);
+    for (const k of ["introduce", "choose", "confirm", "cancel", "leave", "putback-ok", "notice-ok"]) expect(mayWrite(k), k).toBe(false);
   });
   it("Introduce: off, says so, and writes nothing", async () => {
     const S = await draw(<IntroduceProducts />);
@@ -51,8 +51,9 @@ describe("before their tests and review, every P09 write job is off", () => {
       ask: { kind: "sneaker", flow: "division", status: "ask", name: "Shoe", by, at: NOW },
       take: { kind: "sneaker", status: "pending", name: "Shoe", by, at: NOW, steps: { s1: { loc: "hub1", lines: { 8: { size: "8", qty: 2 } } } } },
       putBack: { kind: "sneaker", status: "done", name: "Shoe", by, at: NOW, steps: { s1: { loc: "hub1", lines: { 8: { size: "8", qty: 2 } } } }, done: { hub1: { 8: { qty: 1, at: NOW - 600000 } } } },
+      notice: { kind: "clothing", status: "nothing", notice: "Nothing here.", name: "Tee", by, at: NOW, steps: { s1: { loc: "hub1", lines: { 8: { size: "8", qty: 2 } } } } },
     };
-    const taps = { ask: ["data-shop", "data-shop"], take: ["data-confirm"], putBack: ["data-put-back-ok"] };
+    const taps = { ask: ["data-shop", "data-shop"], take: ["data-confirm"], putBack: ["data-put-back-ok"], notice: ["data-notice-ok"] };
     for (const [k, rec] of Object.entries(recs)) {
       D.data = { settings: { autosolve: { intake: { p1: rec } } } }; D.log = [];
       const S = await draw(<IntakeSheet />);
