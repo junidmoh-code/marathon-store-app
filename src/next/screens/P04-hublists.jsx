@@ -116,7 +116,7 @@ function Refills({ H }) {
   return (
     <>
       <Page title="Clothing Refills" back={hubName(H.selectedHub)} stick={shops.length ? 98 : 56} under={segs}
-        trail={<IconButton icon="restock" label="Refresh" data-act="refresh" disabled={!open} onClick={() => { C.crList.refresh(); showToast({ icon: "restock", text: "Refreshed" }, 1500); }} />}>
+        trail={<IconButton icon="restock" label="Refresh" data-act="refresh" onClick={() => { C.crList.refresh(); showToast({ icon: "restock", text: "Refreshed" }, 1500); }} />}>
         <HubLists here="clothing" />
         <CurrentAppRow screen="orders.refills" may={[mayWrite("crSend"), mayWrite("crUndo")]} />
         <div data-testid="cr-list" style={{ minHeight: "60vh" }}>{open ? (H.clothingActiveBatches.length > 0 || C.crList.rows.length > 0
@@ -266,9 +266,9 @@ function Display({ H }) {
           {due.length > 0 && <div className="nx-t-fn nx-l2" style={{ padding: "4px var(--m-side) 8px" }} data-testid="due-head"><b className="nx-amber nx-t-h nx-num">{due.length}</b> {due.length === 1 ? "Display Refill" : "Display Refills"} due. Put each item back on the display shelf, then tap Refilled.</div>}
           {!due.length && !show && <State icon="check" title="All Caught Up" text={`${plural(done.length, "task")} resolved.`} />}
           <div ref={box} data-testid="due">{dueNow.length > 0 && <Days section="refills-due" items={dueNow} older dateOf={(o) => o.displayRefillScheduledAt} render={dueRow} />}</div>
-          {done.length > 0 && <Group><Row button title={`${show ? "Hide" : "Show"} Completed (${done.length})`} data-act="show-completed" onClick={() => H.setShowRefilledCompleted((v) => !v)} /></Group>}
+          {revived.length > 0 && <div data-testid="due-revived"><div className="nx-t-fn nx-l2" style={{ padding: "12px var(--m-side) 4px", fontWeight: 600 }}>Stock Has Arrived</div>{revived.map(dueRow)}</div>}
+          {done.length > 0 && <div data-testid="done-toggle"><Group><Row button title={`${show ? "Hide" : "Show"} Completed (${done.length})`} data-act="show-completed" onClick={() => H.setShowRefilledCompleted((v) => !v)} /></Group></div>}
           {show && done.length > 0 && <div data-testid="done"><Days section="refills-done" items={done} older dateOf={(o) => o.displayRefilledAt || o.displayRefillStockDepletedAt} render={(o) => <DoneDisplayRow key={o.id} H={H} o={o} />} /></div>}
-          {revived.length > 0 && <div data-testid="due-revived"><Group header="Stock Has Arrived">{revived.map(dueRow)}</Group></div>}
         </>}
       </Page>
       <SizeSheet sheet={sheet} setSheet={setSheet} onSend={(order, size) => { setSheet(null); setStatus(order, "refilled", size); }} />
