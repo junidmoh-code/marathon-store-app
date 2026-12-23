@@ -186,8 +186,8 @@ const CSS = `
 .ep-loc { display:grid; grid-template-columns:minmax(0,1fr); gap:6px 10px; align-items:center;
           padding:12px 0; border-top:1px solid rgba(160,175,200,.16); }
 @media (min-width:560px){ .ep-loc { grid-template-columns:minmax(0,1fr) 300px; } .ep-loc .ep-nums { justify-content:end; } }
-.ep-num-head { display:grid; grid-template-columns:minmax(0,1fr); gap:6px 10px; }
-@media (min-width:560px){ .ep-num-head { grid-template-columns:minmax(0,1fr) 300px; } }
+.ep-num-head { display:none; }
+@media (min-width:560px){ .ep-num-head { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:10px; } }
 
 .ep-cat { display:flex; align-items:center; gap:12px; width:100%; text-align:left;
           background:transparent; border:none; color:inherit; font:inherit; padding:0; cursor:pointer; min-width:0; }
