@@ -28,6 +28,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ref, onValue, query, orderByKey, limitToLast } from "firebase/database";
 import { database } from "../firebase";
+import { T, sg } from "../theme/tokens";
 
 // How many day-buckets to pull. 60 covers "this month and last" — the two
 // windows anyone actually asks about — while staying a small, bounded read.
@@ -117,16 +118,15 @@ export default function AiSpendTab() {
   }, [rows]);
 
   const card = {
-    background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)",
-    borderRadius: 14, padding: "16px 18px",
+    ...sg.card, padding: "16px 18px",
   };
-  const label = { fontSize: 11, fontWeight: 700, letterSpacing: .6, color: "rgba(255,255,255,.634)", textTransform: "uppercase" };
+  const label = { ...sg.groupLabel };
 
   if (error) {
     return (
       <div style={{ ...card, marginTop: 20 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: "#FCA5A5" }}>Can’t read the spend log</div>
-        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.646)", marginTop: 6, lineHeight: 1.55 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: T.redText }}>Can’t read the spend log</div>
+        <div style={{ fontSize: 12.5, color: T.label2, marginTop: 6, lineHeight: 1.55 }}>
           {error}. /aiAssistant/usage needs a read rule in the Firebase console before this
           screen can load — it is in the rules block from
           <code style={{ margin: "0 4px" }}>scripts/social/print-social-rules.mjs</code>.
@@ -135,13 +135,13 @@ export default function AiSpendTab() {
     );
   }
   if (days === null) {
-    return <div style={{ ...card, marginTop: 20, color: "rgba(255,255,255,.64)", fontSize: 13 }}>Loading…</div>;
+    return <div style={{ ...card, marginTop: 20, color: T.label2, fontSize: 13 }}>Loading…</div>;
   }
   if (!rows.length) {
     return (
       <div style={{ ...card, marginTop: 20 }}>
         <div style={{ fontSize: 14, fontWeight: 700 }}>Nothing spent in the last {DAYS} days</div>
-        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.646)", marginTop: 6 }}>
+        <div style={{ fontSize: 12.5, color: T.label2, marginTop: 6 }}>
           Every paid AI run writes a line here as it happens.
         </div>
       </div>
@@ -154,7 +154,7 @@ export default function AiSpendTab() {
         {[["This month", usd(totals.month)], [`Last ${DAYS} days`, usd(totals.all)], ["Images made", String(totals.images)]].map(([l, v]) => (
           <div key={l} style={{ ...card, flex: "1 1 150px", minWidth: 0 }}>
             <div style={label}>{l}</div>
-            <div style={{ fontSize: 26, fontWeight: 800, marginTop: 6, letterSpacing: -.6 }}>{v}</div>
+            <div style={{ fontSize: 28, fontWeight: 800, marginTop: 8, letterSpacing: -.6, fontVariantNumeric: "tabular-nums" }}>{v}</div>
           </div>
         ))}
       </div>
@@ -165,7 +165,7 @@ export default function AiSpendTab() {
             <div style={{ ...label, marginBottom: 10 }}>{l}</div>
             {list.map(([name, c]) => (
               <div key={name} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "5px 0", fontSize: 13 }}>
-                <span style={{ color: "rgba(255,255,255,.75)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+                <span style={{ color: T.label2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
                 <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{usd(c)}</span>
               </div>
             ))}
@@ -178,7 +178,7 @@ export default function AiSpendTab() {
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5, minWidth: 520 }}>
             <thead>
-              <tr style={{ color: "rgba(255,255,255,.628)", textAlign: "left" }}>
+              <tr style={{ color: T.label3, textAlign: "left" }}>
                 {["Date", "Who", "What", "Images", "Cost"].map((h, i) => (
                   <th key={h} style={{ padding: "8px 18px", fontWeight: 700, textAlign: i >= 3 ? "right" : "left", whiteSpace: "nowrap" }}>{h}</th>
                 ))}
@@ -186,10 +186,10 @@ export default function AiSpendTab() {
             </thead>
             <tbody>
               {rows.slice(0, 200).map((r) => (
-                <tr key={r.date + r.id} style={{ borderTop: "1px solid rgba(255,255,255,.06)" }}>
-                  <td style={{ padding: "8px 18px", color: "rgba(255,255,255,.6)", whiteSpace: "nowrap" }}>{r.date}</td>
-                  <td style={{ padding: "8px 18px", color: "rgba(255,255,255,.85)" }}>{whoOf(r)}</td>
-                  <td style={{ padding: "8px 18px", color: "rgba(255,255,255,.6)" }}>{KIND_LABEL[r.kind] || r.kind || "—"}</td>
+                <tr key={r.date + r.id} style={{ borderTop: `1px solid ${T.separator}` }}>
+                  <td style={{ padding: "8px 18px", color: T.label3, whiteSpace: "nowrap" }}>{r.date}</td>
+                  <td style={{ padding: "8px 18px", color: T.label }}>{whoOf(r)}</td>
+                  <td style={{ padding: "8px 18px", color: T.label3 }}>{KIND_LABEL[r.kind] || r.kind || "—"}</td>
                   <td style={{ padding: "8px 18px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{Number(r.imagesGenerated) || 0}</td>
                   <td style={{ padding: "8px 18px", textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{usd(costOf(r))}</td>
                 </tr>
@@ -198,7 +198,7 @@ export default function AiSpendTab() {
           </table>
         </div>
         {rows.length > 200 && (
-          <div style={{ padding: "10px 18px", fontSize: 11.5, color: "rgba(255,255,255,.628)" }}>
+          <div style={{ padding: "10px 18px", fontSize: 11.5, color: T.label3 }}>
             Showing the most recent 200 of {rows.length} runs. The totals above count all {rows.length}.
           </div>
         )}

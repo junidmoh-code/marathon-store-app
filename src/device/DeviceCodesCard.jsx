@@ -31,6 +31,7 @@ import { useNetwork } from "../utils/useNetwork";
 import { sectionOf } from "../utils/networkRegistry";
 import { sectionName } from "../components/sectionAccess";
 import { deviceGatesOn } from "./deviceGatesSwitch";
+import { T, R, TYPE, sg, FONT_SG } from "../theme/tokens";
 
 // The section a new code starts on. The code-maker's own device section if it
 // has one (MC on a Section 1 tablet makes Section 1 codes), else the section of
@@ -64,12 +65,12 @@ function errText(e) {
 }
 
 const btn = {
-  background: "#2c2c2e", color: "#F0F2F7", border: "none", borderRadius: 8,
-  padding: "8px 14px", fontSize: 14, cursor: "pointer",
+  background: T.fill2, color: T.label, border: "1px solid transparent", borderRadius: R.pill,
+  padding: "8px 15px", minHeight: 40, fontSize: 14, fontWeight: 600, cursor: "pointer",
 };
-const danger = { ...btn, background: "#3a1414", color: "#ff6961" };
-const box = { border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e", marginTop: 16 };
-const label = { fontSize: 12, color: "#A7AFBD", textTransform: "uppercase", letterSpacing: 0.6 };
+const danger = { ...btn, ...sg.danger };
+const box = { ...sg.card, padding: 16, marginTop: 20 };
+const label = { ...sg.groupLabel };
 
 export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall }) {
   const [list, setList] = useState({ loading: true, people: [], devices: [], email: null, error: null });
@@ -133,26 +134,26 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
   const oldDevices = list.devices.filter((d) => d.status !== "active");
 
   return (
-    <div data-device-codes="" style={{ background: "transparent", minHeight: "100vh", color: "#F0F2F7", padding: "16px 16px 60px", boxSizing: "border-box" }}>
+    <div data-device-codes="" style={{ background: "transparent", minHeight: "100vh", color: "#F0F2F7", padding: "16px 16px 60px", boxSizing: "border-box", maxWidth: 760, margin: "0 auto", fontFamily: FONT_SG }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Device codes</h1>
+        <h1 style={{ ...TYPE.title1, margin: 0 }}>Device codes</h1>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={load} style={btn}>Refresh</button>
           <button onClick={onExit} style={btn}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 4, lineHeight: 1.45 }}>
+      <div style={{ fontSize: 13, color: T.label2, marginTop: 8, lineHeight: 1.45 }}>
         Every phone on MC's login needs its own code. A person's code works on up to 2 devices;
         a shop device's code on 1.
       </div>
       {!deviceGatesOn() && (
-        <div data-testid="device-codes-paused" style={{ fontSize: 13, color: "#ffd60a", marginTop: 8, lineHeight: 1.45 }}>
+        <div data-testid="device-codes-paused" style={{ fontSize: 13, color: T.amberText, marginTop: 8, lineHeight: 1.45 }}>
           Device codes are paused. No phone is asked for a code, so codes made or revoked here change nothing
           until the feature is revived (src/device/deviceGatesSwitch.js).
         </div>
       )}
       {list.email && (
-        <div data-email-status="" style={{ fontSize: 12.5, color: "#A7AFBD", marginTop: 6 }}>
+        <div data-email-status="" style={{ fontSize: 12.5, color: T.label2, marginTop: 8 }}>
           Emails to Junid: last sent {when(list.email.lastSentAtMs, now)}
           {list.email.queued ? ` · ${list.email.queued} waiting (they go out together, at most every 31 minutes)` : ""}
         </div>
@@ -164,39 +165,39 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
           {[["person", "A person"], ["shared", "A shop device"]].map(([k, t]) => (
             <button key={k} type="button" onClick={() => setKind(k)}
-              style={{ ...btn, background: kind === k ? "#E8730A" : "#2c2c2e" }}>{t}</button>
+              style={{ ...btn, background: kind === k ? T.accentSoft : T.fill2, color: kind === k ? T.accentPale : T.label, borderColor: kind === k ? T.accent : "transparent" }}>{t}</button>
           ))}
         </div>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40}
           placeholder={kind === "shared" ? "Device name, e.g. Hub 2 tablet" : "Person's name"}
           aria-label={kind === "shared" ? "Device name" : "Person's name"}
-          style={{ width: "100%", boxSizing: "border-box", marginTop: 10, padding: "10px 12px", fontSize: 16,
-            background: "#000", color: "#fff", border: "1px solid #3a3a3c", borderRadius: 8 }} />
+          style={{ width: "100%", boxSizing: "border-box", marginTop: 10, padding: "12px 14px", minHeight: 48, fontSize: 16,
+            ...sg.field }} />
         <div style={{ ...label, marginTop: 12 }}>Division this device works in</div>
         <div role="radiogroup" aria-label="Section" style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
           {[1, 2].map((n) => (
             <button key={n} type="button" role="radio" aria-checked={section === n} data-section-pick={n}
               onClick={() => setPickedSection(n)}
-              style={{ ...btn, background: section === n ? "#E8730A" : "#2c2c2e" }}>{sectionLabel(n)}</button>
+              style={{ ...btn, background: section === n ? T.accentSoft : T.fill2, color: section === n ? T.accentPale : T.label, borderColor: section === n ? T.accent : "transparent" }}>{sectionLabel(n)}</button>
           ))}
         </div>
         {isOwner && kind === "person" && (
-          <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, fontSize: 14, color: "#d1d1d6" }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, fontSize: 14, color: T.label2, minHeight: 32 }}>
             <input type="checkbox" checked={maker} onChange={(e) => setMaker(e.target.checked)} />
             Can make and revoke codes (for MC)
           </label>
         )}
         <button type="submit" disabled={!name.trim() || !!busy}
-          style={{ ...btn, marginTop: 12, background: "#E8730A", opacity: !name.trim() || busy ? 0.5 : 1 }}>
+          style={{ ...btn, marginTop: 16, ...sg.primary, width: "100%", minHeight: 48, opacity: !name.trim() || busy ? 0.5 : 1 }}>
           {busy === "create" ? "Making…" : "Make code"}
         </button>
         {made && (
-          <div role="status" style={{ marginTop: 14, padding: 14, borderRadius: 10, background: "#0b2a14", border: "1px solid #30d158" }}>
-            <div style={{ fontSize: 14, color: "#d1d1d6" }}>Code for <b>{made.name}</b></div>
+          <div role="status" style={{ marginTop: 16, padding: 16, borderRadius: R.md, background: T.greenSoft, border: "1px solid rgba(48,209,88,.45)" }}>
+            <div style={{ fontSize: 14, color: T.label2 }}>Code for <b>{made.name}</b></div>
             <div data-new-code="" style={{ fontSize: 44, fontWeight: 800, letterSpacing: 8, margin: "6px 0", fontFamily: "ui-monospace, Menlo, monospace" }}>
               {made.code}
             </div>
-            <div style={{ fontSize: 13, color: "#A7AFBD", lineHeight: 1.45 }}>
+            <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.45 }}>
               Give this to {made.name}. It is shown only now — write it down or hand it over before you leave this screen.
               {made.kind === "shared" ? " It works on one device." : " It works on up to 2 devices."}
               {` The device will work in ${sectionLabel(made.section)}.`}
@@ -206,20 +207,20 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         )}
       </form>
 
-      {err && <div role="alert" style={{ ...box, borderColor: "#ff453a", color: "#ff6961" }}>{err}</div>}
-      {list.error && <div role="alert" style={{ ...box, borderColor: "#ff453a", color: "#ff6961" }}>{list.error}</div>}
+      {err && <div role="alert" style={{ ...box, borderColor: T.red, color: T.redText }}>{err}</div>}
+      {list.error && <div role="alert" style={{ ...box, borderColor: T.red, color: T.redText }}>{list.error}</div>}
 
       {/* ── DEVICES ───────────────────────────────────────────────────────── */}
       <div style={box}>
         <div style={label}>Devices ({activeDevices.length})</div>
-        {list.loading && !list.devices.length && <div style={{ marginTop: 10, color: "#A7AFBD" }}>Loading…</div>}
-        {!list.loading && !activeDevices.length && <div style={{ marginTop: 10, color: "#A7AFBD" }}>No devices enrolled yet.</div>}
+        {list.loading && !list.devices.length && <div style={{ marginTop: 12, color: T.label3 }}>Loading…</div>}
+        {!list.loading && !activeDevices.length && <div style={{ marginTop: 12, color: T.label3 }}>No devices enrolled yet.</div>}
         {activeDevices.map((d) => (
-          <div key={d.deviceId} data-device-row={d.deviceId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid #2c2c2e", flexWrap: "wrap" }}>
+          <div key={d.deviceId} data-device-row={d.deviceId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: `1px solid ${T.separator}`, flexWrap: "wrap" }}>
             <div style={{ minWidth: 0, flex: "1 1 220px" }}>
-              <div style={{ fontSize: 16, fontWeight: 600 }}>{d.personName || "—"}{d.kind === "shared" ? " (shop device)" : ""}</div>
-              <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 2 }}>{d.deviceType || "Unknown device"} · {sectionLabel(d.section)}</div>
-              <div style={{ fontSize: 12.5, color: "#A7AFBD", marginTop: 2 }}>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>{d.personName || "—"}{d.kind === "shared" ? " (shop device)" : ""}</div>
+              <div style={{ fontSize: 13, color: T.label3, marginTop: 2 }}>{d.deviceType || "Unknown device"} · {sectionLabel(d.section)}</div>
+              <div style={{ fontSize: 12.5, color: T.label3, marginTop: 2 }}>
                 Enrolled {when(d.enrolledAtMs, now)} · Last seen {when(d.lastSeenAtMs, now)} · {d.rejectCount} reject{d.rejectCount === 1 ? "" : "s"}
               </div>
             </div>
@@ -233,14 +234,14 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
       {/* ── PEOPLE ────────────────────────────────────────────────────────── */}
       <div style={box}>
         <div style={label}>People and shop devices</div>
-        {!list.loading && !list.people.length && <div style={{ marginTop: 10, color: "#A7AFBD" }}>No codes made yet.</div>}
+        {!list.loading && !list.people.length && <div style={{ marginTop: 12, color: T.label3 }}>No codes made yet.</div>}
         {list.people.map((p) => (
-          <div key={p.personId} data-person-row={p.personId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid #2c2c2e", flexWrap: "wrap", opacity: p.status === "active" ? 1 : 0.55 }}>
+          <div key={p.personId} data-person-row={p.personId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: `1px solid ${T.separator}`, flexWrap: "wrap", opacity: p.status === "active" ? 1 : 0.55 }}>
             <div style={{ minWidth: 0, flex: "1 1 220px" }}>
-              <div style={{ fontSize: 16, fontWeight: 600 }}>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>
                 {p.name}{p.kind === "shared" ? " (shop device)" : ""}{p.canManageCodes ? " · makes codes" : ""} · {sectionLabel(p.section)}
               </div>
-              <div style={{ fontSize: 12.5, color: "#A7AFBD", marginTop: 2 }}>
+              <div style={{ fontSize: 12.5, color: T.label3, marginTop: 2 }}>
                 {p.status === "active"
                   ? `Code on ${p.devices} of ${p.maxDevices} device${p.maxDevices === 1 ? "" : "s"} · made ${when(p.createdAtMs, now)}${p.createdBy ? ` by ${p.createdBy}` : ""}`
                   : `Revoked ${when(p.revokedAtMs, now)}`}
@@ -259,7 +260,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         <div style={box}>
           <div style={label}>Revoked devices ({oldDevices.length})</div>
           {oldDevices.map((d) => (
-            <div key={d.deviceId} style={{ padding: "10px 0", borderTop: "1px solid #2c2c2e", fontSize: 13, color: "#A7AFBD" }}>
+            <div key={d.deviceId} style={{ padding: "10px 0", borderTop: `1px solid ${T.separator}`, fontSize: 13, color: T.label3 }}>
               {d.personName || "—"} · {d.deviceType || "Unknown device"} · revoked {when(d.revokedAtMs, now)}{d.revokedBy ? ` by ${d.revokedBy}` : ""} · {d.rejectCount} reject{d.rejectCount === 1 ? "" : "s"}
             </div>
           ))}
