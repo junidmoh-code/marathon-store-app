@@ -10,7 +10,10 @@ const hubOld = (hub) => async (p) => { await p.say("Hub count & displays"); awai
 // Today the Count tab of Hub Clean-up opens (or resumes) the session before the full list does it again
 // (HubCleanup.jsx 323-330, then HubSneakerCount). The new app takes the same road: Stock > Hub Clean-up (P13) > the hub >
 // Count > Full List & Variance (stock.count), then the same hub on Hub Count.
-const hubNew = (hub) => async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.cleanup']"); await p.say(hub); await p.say("Count"); await p.tap("[data-to='stock.count']"); await p.say(hub); };
+const needsP13 = async (p) => { if (!(await p.evaluate(() => !!document.querySelector("[data-to='stock.cleanup']")))) throw new Error("needs P13 joined: no Hub Clean-up (stock.cleanup) row on Duplicates"); };
+// S145T's route (their P12/P13 jobs): a device last in Hub Clean-up opens there by itself.
+const toCleanup = async (p) => { if (p.at && (await p.at("Hub Clean-up"))) return; await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.wait(800); await needsP13(p); await p.tap("[data-to='stock.cleanup']"); };
+const hubNew = (hub) => async (p) => { await toCleanup(p); await p.say(hub); await p.say("Count"); await p.tap("[data-to='stock.count']"); await p.say(hub); };
 const count = { size: "iphone", role: "hub_sneaker_count" };
 const NUM = "input[inputmode=numeric]";   // the first size of the open product, in both apps
 const filter = (p) => p.type('input[placeholder^="Filter this hub"]', HUB_SHOE);
