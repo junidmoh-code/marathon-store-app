@@ -1,6 +1,7 @@
 // node shots.mjs <build dir> <out dir> <size,size> [name filter] : one screenshot per screen in screens.json
-import fs from "node:fs"; import { serve, launch, open } from "./drive.mjs";
+import fs from "node:fs"; import { SUPER_ADMIN_EMAILS } from "../../../src/config/superAdmins.js"; import { serve, launch, open } from "./drive.mjs";
 const [dir, out, sizes = "iphone", filter = ""] = process.argv.slice(2);
+const OWNERS = SUPER_ADMIN_EMAILS.map((e) => e.split("@")[0]);
 const list = JSON.parse(fs.readFileSync(new URL("./screens.json", import.meta.url))).filter((s) => new RegExp(filter).test(s.name));
 fs.mkdirSync(out, { recursive: true }); const s = await serve(dir); const b = await launch(); const rep = [];
 const jobs = sizes.split(",").flatMap((size) => list.map((sc) => ({ size, sc })));
@@ -11,6 +12,8 @@ async function one(size, sc) {
     for (const c of sc.click || []) { await p.evaluate((t) => { const el = [...document.querySelectorAll("button,[role=button],[role=tab],a,div,span,label")].filter((e) => e.textContent.trim().startsWith(t) && e.getClientRects().length).sort((a, b) => a.textContent.length - b.textContent.length)[0]; if (!el) throw new Error("not found: " + t); el.click(); }, c); await new Promise((r) => setTimeout(r, 600)); }
   } catch (e) { p.errors.push(String(e.message)); }
   const m = await p.evaluate(() => ({ overflowX: document.documentElement.scrollWidth - innerWidth, text: document.body.innerText.length, missing: Object.entries(window.__reads || {}).filter(([, v]) => !v).map(([k]) => k), writes: (window.__writes || []).length }));
+  // pictures get shared: the signed-in account's own name is swapped for "owner"
+  await p.evaluate((names) => { const re = new RegExp(`(${names.join("|")})(@[\\w.-]+)?`, "gi"); const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode()); ) if (re.test(t.data)) t.data = t.data.replace(re, "owner"); document.querySelectorAll("input,textarea").forEach((i) => { if (re.test(i.value)) i.value = "owner"; }); }, OWNERS);
   await p.screenshot({ path: `${out}/${sc.name}.${size}.png` }); rep.push({ name: sc.name, size, ...m, errors: p.errors }); await p.done();
 }
 await Promise.all([work(), work(), work(), work()]);
