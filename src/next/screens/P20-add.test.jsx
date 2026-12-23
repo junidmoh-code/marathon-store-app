@@ -1,12 +1,23 @@
-// @vitest-environment jsdom
-// P20-add (S145-REDESIGN): the new Add Product, Still Saving and Share Out screens
-// hand the same handlers to the same old code. Made-up data only; every server
-// callable and database read is a mock, nothing leaves this process.
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+// P20-add (S145-REDESIGN): the new Add Product hands the same handlers to the same
+// old code. Made-up data only; every server callable and database read is a mock,
+// nothing leaves this process. No browser here (jsdom is not installed): the
+// screens are drawn with react-test-renderer and pressed through their props.
+import React from "react";
+import TestRenderer, { act } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const media = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+globalThis.window = globalThis.window || {
+  innerWidth: 390, innerHeight: 844, location: { hash: "", pathname: "/new.html", assign() {} }, matchMedia: media,
+  addEventListener() {}, removeEventListener() {}, requestAnimationFrame: (fn) => fn(), confirm: () => false, alert() {},
+};
+globalThis.document = globalThis.document || {
+  getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], activeElement: null, body: {},
+  addEventListener() {}, removeEventListener() {}, createElement: () => ({ getContext: () => null }),
+};
+globalThis.requestAnimationFrame = globalThis.requestAnimationFrame || ((fn) => fn());
+vi.mock("react-dom", async (orig) => ({ ...(await orig()), createPortal: (c) => c }));
 
 // ── every way out of this process, shut ──
 const calls = [];
@@ -59,22 +70,29 @@ function makeH(over = {}) {
 }
 const makeNav = () => ({ push: vi.fn(), replace: vi.fn(), pop: vi.fn(), popToRoot: vi.fn(), tab: "products", stacks: { products: [{ key: "products.home", id: 1, params: {} }, { key: "products.add", id: 2, params: {} }] }, scrollers: new Map() });
 
-let root, box;
-const draw = async (el) => { await act(async () => { root.render(el); }); };
-const buttons = () => [...document.querySelectorAll("button")];
-const btn = (text) => buttons().find((b) => b.textContent.trim().toLowerCase().includes(text.toLowerCase()));
-const press = async (text) => { const b = btn(text); if (!b) throw new Error(`no button “${text}” in: ${buttons().map((x) => x.textContent.trim()).filter(Boolean).join(" | ")}`); await act(async () => { b.click(); }); };
-const type = async (input, value) => {
-  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
-};
-const text = () => document.body.textContent;
+// A stand-in for the page's elements, for the screens' refs.
+const nodeMock = () => ({
+  addEventListener() {}, removeEventListener() {}, toggleAttribute() {}, setAttribute() {}, removeAttribute() {}, focus() {}, blur() {}, click() {}, closest: () => null,
+  scrollTo() {}, scrollTop: 0, offsetHeight: 0, clientHeight: 0, getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 0, bottom: 0, right: 0 }),
+  setSelectionRange() {}, style: {}, isConnected: true, dispatchEvent() {}, querySelector: () => null, querySelectorAll: () => [], contains: () => false,
+});
+let root = null;
+const draw = async (el) => { await act(async () => { if (root) root.update(el); else root = TestRenderer.create(el, { createNodeMock: nodeMock }); }); };
+const textOf = (n) => (typeof n === "string" ? n : (n.children || []).map(textOf).join(""));
+const all = (type) => root.root.findAll((n) => n.type === type);
+const buttons = () => all("button").map((n) => ({ node: n, disabled: !!n.props.disabled, text: textOf(n).trim(), click: () => n.props.onClick?.({ preventDefault() {}, stopPropagation() {}, currentTarget: nodeMock(), target: nodeMock() }) }));
+const btn = (t) => buttons().find((b) => b.text.toLowerCase().includes(t.toLowerCase()));
+const press = async (t) => { const b = btn(t); if (!b) throw new Error(`no button “${t}” in: ${buttons().map((x) => x.text).filter(Boolean).join(" | ")}`); await act(async () => { if (!b.disabled) b.click(); }); };
+const input = (placeholder) => root.root.find((n) => n.type === "input" && n.props.placeholder === placeholder);
+const type = async (el, value) => { await act(async () => { el.props.onChange({ target: { value, selectionStart: value.length }, nativeEvent: { isComposing: false } }); }); };
+const text = () => textOf(root.root);
+const byData = (k, v) => root.root.find((n) => typeof n.type === "string" && n.props[k] === v);
 
 beforeEach(() => {
-  box = document.createElement("div"); document.body.appendChild(box); root = createRoot(box);
-  NAV = makeNav(); APP = { products: [], access: { canOpen: () => true } }; calls.length = 0;
+  root = null; NAV = makeNav(); APP = { products: [], access: { canOpen: () => true } }; calls.length = 0;
   for (const f of Object.values(callables)) f.mockClear();
 });
-afterEach(async () => { await act(async () => { root.unmount(); }); box.remove(); document.body.innerHTML = ""; });
+afterEach(async () => { if (root) await act(async () => { root.unmount(); }); root = null; });
 
 describe("package", () => {
   it("draws its three keys, adds the two from PACKAGES.md word for word, and has no host of its own (P19's runs AdminView's engine)", () => {
@@ -122,7 +140,7 @@ describe("Add Product · the style code gate", () => {
   it("looks the typed code up through the same callable (mocked)", async () => {
     H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
     expect(btn("Continue").disabled).toBe(true);
-    await type(document.querySelector("input[placeholder='CT8527-016']"), "CT8527-016");
+    await type(input("CT8527-016"), "CT8527-016");
     expect(text()).toContain("Will be saved as CT8527-016");
     await press("Continue");
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
@@ -134,7 +152,7 @@ describe("Add Product · the style code gate", () => {
     await press("This shoe has no style code");
     expect(btn("Add Without a Style Code").disabled).toBe(true);
     expect(text()).toContain("Enter the product name first.");
-    await type(document.querySelector("input[placeholder='e.g. Gucci Ace Leather Sneaker']"), "Made Up Leather Runner");
+    await type(input("e.g. Gucci Ace Leather Sneaker"), "Made Up Leather Runner");
     expect(text()).toContain("Run the duplicate search for this name before continuing.");
     await press("Search Existing Products");
     expect(text()).toContain("No existing product matches “Made Up Leather Runner”.");
@@ -166,7 +184,7 @@ describe("Add Product · the form", () => {
   });
   it("a size is tapped, as today, by its text", async () => {
     H = sneaker({ form: form({ name: "Made Up Runner", categoryKey: "sneakers" }) }); await draw(<AddProduct />);
-    await act(async () => { document.querySelector("[data-size='9']").click(); });
+    await act(async () => { byData("data-size", "9").props.onClick(); });
     expect(H.setForm).toHaveBeenCalled(); expect(H.setRecvQtys).toHaveBeenCalled();
     expect(text()).toContain("Only the sizes you select exist on this product");
   });
