@@ -143,7 +143,9 @@ function Confirm({ E, P, loser, survivor }) {
       {E.error && <div className="nx-t-fn nx-red" role="alert" style={{ padding: "12px var(--m-side) 0" }}>{E.error}</div>}
       {!P.allStock && <div className="nx-t-fn nx-yellow" style={{ padding: "12px var(--m-side) 0" }}>Loading the full stock picture…{P.onEnsureStock ? "" : " (unavailable)"}</div>}
       <div style={{ padding: "16px var(--m-side) 0" }}>
-        <Button kind="red" data-act="merge" busy={E.busy} disabled={off} onClick={() => { if (!mayWrite("merge")) return; E.commit(); }} style={{ minHeight: 60, background: off ? undefined : "var(--m-red)", color: off ? undefined : "#fff" }}>
+        {/* The kit's red kind is red words on the grey button; this one makes a product disappear, so its grey is turned
+            red (the kit's own colour, through the kit's own variable). Faded while it is off, like every button. */}
+        <Button kind="red" data-act="merge" busy={E.busy} disabled={off} onClick={() => { if (!mayWrite("merge")) return; E.commit(); }} style={{ minHeight: 60, "--m-f2": "var(--m-red)", color: "#fff" }}>
           {E.plan === PLAN_ERROR ? "Can’t merge — the outcome is unknown" : E.plan === null ? "Working out what happens…" : "MERGE — one product remains"}
         </Button>
         {!mayWrite("merge") && <Untested />}
@@ -152,7 +154,7 @@ function Confirm({ E, P, loser, survivor }) {
         {!mayWrite("merge") && <div style={{ marginTop: 12 }}><Button kind="tint" data-act="merge-current" disabled={held} onClick={() => leave(P.door || "stock.duplicates.merge")}>Merge in the Current App</Button></div>}
       </div>
       <p className="nx-t-fn nx-l2" style={{ margin: "10px var(--m-side) 24px" }}>
-        Admin-only, atomic, and recorded: the server refuses anything uncertain and keeps the full before-state under /product_merges.
+        Only an admin can merge. It happens all at once or not at all, and it is recorded: the server refuses anything uncertain and keeps a full record of how everything stood before.
       </p>
     </>
   );
@@ -190,7 +192,7 @@ function Outcome({ E, P, loser, survivor }) {
   }
   if (O?.engineReady !== true) return null;
   return (
-    <Group header="What Will Happen" footer="Removals are adjustment movements in the ledger naming this merge, never a silent deletion, and the full before-state is kept under /product_merges so a merge can be reversed.">
+    <Group header="What Will Happen" footer="Removals are adjustment movements in the ledger naming this merge, never a silent deletion, and a full record of how everything stood before is kept so a merge can be reversed.">
       {E.plan.length === 0 ? (
         <div className="nx-t-fn nx-l2" style={{ padding: "12px var(--m-side)" }}>{rowLabel(loser)} holds no stock anywhere. Nothing moves and nothing is removed: the record simply becomes a redirect.</div>
       ) : E.plan.map((row) => {
