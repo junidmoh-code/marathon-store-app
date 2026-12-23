@@ -12,6 +12,7 @@ import { database, auth } from "../../firebase";
 import { serverNowMs } from "../../utils/serverTime";
 import { useSolvedLog, markSolvedUndone } from "./solvedLogStore";
 import { undoSneakerRequest } from "./missingActions";
+import { T, R, sg } from "../../theme/tokens";
 
 const SEED_RE = /^stock\/(hub3|hub2|marathon-pe|trophy|concrete|marathon-pine)\/([^/]+)\/[^/]+$/;
 const BLOCK_RE = /^settings\/autosolve\/blocked\/(sneakers|clothing)\/[^.#$[\]/]{1,120}$/;
@@ -46,33 +47,33 @@ export default function AutoSolveHistory({ canUndo = true }) {
     const r = await undoAutoSolveRow(u);
     setUi((m) => ({ ...m, [u.key]: { busy: false, err: r.ok ? null : r.msg, done: r.ok } }));
   };
-  if (!rows.length) return <div style={{ padding: 18, color: "rgba(255,255,255,.6)", fontSize: 13 }}>{log.settled ? "Nothing solved yet." : "Loading…"}</div>;
+  if (!rows.length) return <div style={{ padding: 18, color: T.label2, fontSize: 13 }}>{log.settled ? "Nothing solved yet." : "Loading…"}</div>;
   return (
     <div data-history>
       {rows.map((u) => {
         const auto = u.kind === "autosolve";
         const undone = u.status === "undone" || ui[u.key]?.done;
         return (
-          <div key={u.key} data-history-row={u.key} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 10px", marginBottom: 6, borderRadius: 12, background: auto ? "rgba(61,220,132,.07)" : "rgba(255,255,255,.04)", border: `1px solid ${auto ? "rgba(61,220,132,.25)" : "rgba(255,255,255,.08)"}`, opacity: undone ? 0.55 : 1 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 9, overflow: "hidden", background: "#fff", flexShrink: 0 }}>
+          <div key={u.key} data-history-row={u.key} style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px", marginBottom: 8, borderRadius: R.md, background: T.card, border: `1px solid ${auto ? "rgba(48,209,88,.35)" : T.cardRim}`, opacity: undone ? 0.55 : 1 }}>
+            <div style={{ width: 44, height: 44, borderRadius: 9, overflow: "hidden", background: T.elev3, flexShrink: 0 }}>
               {u.photo ? <img src={u.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
             </div>
-            <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "rgba(255,255,255,.8)" }}>
+            <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: T.label2 }}>
               <div style={{ fontWeight: 800, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{auto ? "Auto-solved — " : u.kind === "concrete" ? "Concrete — " : "Solved — "}{u.name}</div>
               <div>{auto ? u.msg || u.reason : u.msg || ""}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.64)" }}>{[u.byName, when(u.at)].filter(Boolean).join(" · ")}{undone ? " · Undone" : ""}</div>
-              {ui[u.key]?.err ? <div style={{ fontSize: 11.5, color: "#ff6b6b" }}>{ui[u.key].err}</div> : null}
+              <div style={{ fontSize: 11, color: T.label3 }}>{[u.byName, when(u.at)].filter(Boolean).join(" · ")}{undone ? " · Undone" : ""}</div>
+              {ui[u.key]?.err ? <div style={{ fontSize: 11.5, color: T.redText }}>{ui[u.key].err}</div> : null}
             </div>
             {auto && !undone && canUndo ? (
               <button data-undo={u.key} onClick={() => onUndo(u)} disabled={!!ui[u.key]?.busy}
-                style={{ background: "rgba(251,191,36,.08)", border: "1px solid rgba(251,191,36,.4)", color: "#fbbf24", borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, flexShrink: 0 }}>
+                style={{ ...sg.warn, borderRadius: R.pill, padding: "0 16px", minHeight: 44, fontWeight: 800, fontSize: 13, flexShrink: 0 }}>
                 {ui[u.key]?.busy ? "…" : "Undo"}
               </button>
             ) : null}
           </div>
         );
       })}
-      {log.hasMore ? <button onClick={log.loadMore} style={{ width: "100%", minHeight: 40, borderRadius: 10, background: "rgba(255,255,255,.06)", color: "#fff", border: "none", fontWeight: 700 }}>Show older</button> : null}
+      {log.hasMore ? <button onClick={log.loadMore} style={{ ...sg.quiet, width: "100%", minHeight: 44, borderRadius: R.pill, fontWeight: 700 }}>Show older</button> : null}
     </div>
   );
 }
