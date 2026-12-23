@@ -1,5 +1,6 @@
 // P03-cardslip-s: the slip that is kept (seed.js now answers a receipt): Sent, Today's slip is in, Send It Again. Made-up photos. NOT RUN by the writer.
-import { PHOTOS } from "./P03-cardslip.mjs";
+import { photo } from "./P01-shop-t.mjs";
+const PHOTOS = { a: photo("slip-sa", [230, 230, 220]), b: photo("slip-sb", [200, 210, 240]), c: photo("slip-sc", [240, 200, 200]) };
 const who = { as: "grants", role: "card_slip", size: "iphone" };
 const attach = async (p, file) => { const h = await p.$("input[type=file][capture]"); if (!h) throw new Error("no camera input on the screen"); await h.uploadFile(file); await p.wait(1200); await p.sees("Photo attached"); };
 const open = async (p) => { if (!(await p.$("[data-act=take-photo], [data-testid=slip-portal]"))) { await p.tap(".nx-tab[data-tab=shop]"); await p.tap("[data-to='shop.cardslip']"); } };

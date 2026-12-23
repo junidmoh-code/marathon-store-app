@@ -174,8 +174,8 @@ export async function openPage(browser, base, at, job) {
       if (el) {
         const spot = await el.evaluate((e) => {
           if (e.disabled || e.closest("[inert]")) return { why: "switched off" };
-          e.scrollIntoView({ block: "center", inline: "center" }); const r = e.getBoundingClientRect();
-          for (const [fx, fy] of [[.5, .5], [.5, .15], [.5, .85], [.1, .5], [.9, .5]]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; const top = document.elementFromPoint(x, y); if (top && (e.contains(top) || (top.contains(e) && top.closest("button,a,label,[role=button]") === e.closest("button,a,label,[role=button]") && e.closest("button,a,label,[role=button]")))) return { x, y }; }
+          // As a finger does: what is in view and free is tapped where it is; only what is not gets scrolled to the middle first.
+          let r; for (const scroll of [false, true]) { if (scroll) e.scrollIntoView({ block: "center", inline: "center" }); r = e.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.5, .15], [.5, .85], [.1, .5], [.9, .5]]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; const top = document.elementFromPoint(x, y); if (top && (e.contains(top) || (top.contains(e) && top.closest("button,a,label,[role=button]") === e.closest("button,a,label,[role=button]") && e.closest("button,a,label,[role=button]")))) return { x, y }; } }
           const c = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { why: `covered by ${c ? `<${c.tagName.toLowerCase()} class="${c.className}"> ${c.textContent.slice(0, 40)}` : "nothing (off the screen)"}` };
         });
         if (!spot.why) { await p.mouse.click(spot.x, spot.y); await p.settle(); return; }
