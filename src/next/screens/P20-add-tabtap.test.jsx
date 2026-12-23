@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const S = vi.hoisted(() => ({ nav: null, root: null, adminMounts: 0, issuesCalls: 0 }));
+const S = vi.hoisted(() => ({ nav: null, root: null, adminMounts: 0, adminStops: 0, issuesCalls: 0, busy: false, A: null }));
 
 // createHost exactly as src/next/engine.jsx makes it (that file pulls in every old engine, so it is not imported here).
 vi.mock("../engine", () => {
@@ -18,7 +18,15 @@ vi.mock("../engine", () => {
   return { useRoot: () => S.root, createHost: (useEngine) => { const st = store(); return { Host: (props) => { useHost(st, useEngine(props)); return null; }, use: () => useSyncExternalStore(st.sub, st.get) }; } };
 });
 vi.mock("../nav", () => ({ useNav: () => S.nav }));
-vi.mock("../../engine/admin", () => ({ useAdminEngine: () => { useEffect(() => { S.adminMounts++; }, []); return { addFormBusy: false, saving: false }; } }));
+// The stand-in keeps a search in its own state, as engine/admin.jsx keeps productSearch: it is lost if the engine stops.
+vi.mock("../../engine/admin", async () => {
+  const { useState } = await import("react");
+  return { useAdminEngine: () => {
+    useEffect(() => { S.adminMounts++; return () => { S.adminStops++; }; }, []);
+    const [productSearch, setProductSearch] = useState("");
+    return { addFormBusy: S.busy, saving: false, productSearch, setProductSearch };
+  } };
+});
 vi.mock("../../engine/productDetail", () => ({ useProductDetailEngine: () => ({}) }));
 vi.mock("../../engine/names", () => ({ useNameReviewEngine: () => ({}) }));
 vi.mock("../../components/admin/duplicateGate", () => ({ prefillIsFresh: () => false }));
@@ -27,7 +35,7 @@ vi.mock("../../createProduct/SaveIssuesList.engine.jsx", () => ({
   useSaveIssuesEngine: () => { useEffect(() => { S.issuesCalls++; }, []); return { issues: [] }; },   // the lifted engine calls productSaveIssues once per mount
 }));
 
-const { AdminHost } = await import("../hosts/P19-catalogue.jsx");
+const { AdminHost, useAdmin } = await import("../hosts/P19-catalogue.jsx");
 const P19 = (await import("../packages/P19-catalogue.js")).default;
 const FOR = P19.hosts.find((h) => /AdminHost/.test(h.Host.displayName || "")).for;
 
@@ -40,16 +48,17 @@ function Slot({ hold, app }) {
   S.root = { ...engine, access };
   return <AdminHost app={engine} onExit={() => {}} onHeld={onHeld} />;
 }
+function Reader() { S.A = useAdmin(); return null; }   // a screen reading the engine
 function Shell({ app = ADMIN }) {
   const [held, setHeld] = useState(false);
   const stack = S.nav.stacks[S.nav.tab] || [];
-  return held || stack.some((s) => FOR.test(s.key)) ? <Slot hold={setHeld} app={app} /> : null;
+  return <><Reader />{held || stack.some((s) => FOR.test(s.key)) ? <Slot hold={setHeld} app={app} /> : null}</>;
 }
 const at = (...keys) => ({ tab: "products", stacks: { products: keys.map((key, i) => ({ key, id: i + 1, params: {} })) } });
 const open = (app) => { let r; act(() => { r = TestRenderer.create(<Shell app={app} />); }); return r; };
 const go = (r, nav, app) => { S.nav = nav; act(() => { r.update(<Shell app={app} />); }); };
 
-beforeEach(() => { S.adminMounts = 0; S.issuesCalls = 0; });
+beforeEach(() => { S.adminMounts = 0; S.adminStops = 0; S.issuesCalls = 0; S.busy = false; S.A = null; });
 
 describe("AdminView's engine in the Products tab", () => {
   it("P19's AdminHost answers for the Products home too", () => {
@@ -105,9 +114,54 @@ describe("AdminView's engine in the Products tab", () => {
     expect(S.adminMounts).toBe(1);
     go(r, at("products.home", "products.list"), other);                   // their list: a fresh start
     expect(S.adminMounts).toBe(2); expect(S.issuesCalls).toBe(2);
-    go(r, at("products.home", "products.list"), { ...other, permRecord: { stockRole: "store" } });   // their role changed
-    expect(S.adminMounts).toBe(3);
     act(() => r.unmount());
+  });
+  it("a role or permission change that keeps the list does not restart the engine (a half-typed product stays)", () => {
+    S.nav = at("products.home", "products.list", "products.add"); const r = open();
+    act(() => S.A.setProductSearch("made-up search"));
+    go(r, at("products.home", "products.list", "products.add"), { ...ADMIN, permRecord: { stockRole: "store", permissions: { x: true } } });
+    go(r, at("products.home", "products.list", "products.add"), { ...ADMIN, isSuperAdmin: true });
+    expect(S.adminMounts).toBe(1); expect(S.adminStops).toBe(0); expect(S.issuesCalls).toBe(1);
+    expect(S.A.productSearch).toBe("made-up search");
+    act(() => r.unmount());
+  });
+  it("a role change that takes the list away stops the engine", () => {
+    S.nav = at("products.home", "products.list"); const r = open();
+    go(r, at("products.home", "products.list"), { ...ADMIN, access: NO_LIST.access, permRecord: { stockRole: "store" } });
+    expect(S.adminMounts).toBe(1); expect(S.adminStops).toBe(1);
+    act(() => r.unmount());
+  });
+  it("busy keeps a running engine after the list is taken away, but never starts one again", () => {
+    S.busy = true;
+    S.nav = at("products.home", "products.list", "products.add"); const r = open();
+    const lost = { ...ADMIN, access: NO_LIST.access, permRecord: { stockRole: "store" } };
+    go(r, at("products.home", "products.list", "products.add"), lost);    // a product being saved: kept
+    expect(S.adminMounts).toBe(1); expect(S.adminStops).toBe(0);
+    S.busy = false;
+    go(r, at("products.home", "products.list", "products.add"), lost);    // the save is done: it stops …
+    go(r, at("products.home", "products.list", "products.add"), lost);
+    expect(S.adminStops).toBe(1); expect(S.adminMounts).toBe(1);          // … and nothing starts it again
+    act(() => r.unmount());
+  });
+  it("another person signs in while the last one's engine is busy: the busy flag does not start an engine for them", () => {
+    S.busy = true;
+    S.nav = at("products.home", "products.list", "products.add"); const r = open();
+    go(r, at("products.home", "products.add"), { ...NO_LIST, permRecord: { stockRole: "store" } });
+    expect(S.adminMounts).toBe(1); expect(S.adminStops).toBe(1); expect(S.issuesCalls).toBe(1);
+    act(() => r.unmount());
+  });
+  it("list with a search → Missing Prices (or another screen from its menu) → Back: the search is still there, one start, one productSaveIssues", () => {
+    for (const k of ["products.prices", "products.categories", "products.concrete", "products.settings.taxonomy"]) {
+      S.adminMounts = 0; S.issuesCalls = 0;
+      S.nav = at("products.home", "products.list"); const r = open();
+      act(() => S.A.setProductSearch("made-up search"));
+      go(r, at("products.home", "products.list", k));
+      expect(S.A?.productSearch, k).toBe("made-up search");
+      go(r, at("products.home", "products.list"));                          // Back
+      expect(S.A.productSearch, k).toBe("made-up search");
+      expect(S.adminMounts, k).toBe(1); expect(S.issuesCalls, k).toBe(1);
+      act(() => r.unmount());
+    }
   });
   it("nothing for a person who may not open the product list", () => {
     S.nav = at("products.home", "products.list"); const r = open(NO_LIST);
