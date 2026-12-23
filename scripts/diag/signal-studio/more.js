@@ -27,6 +27,12 @@ export const DATA = {
     product(r, d, "qa-loose-3", 3, { name: "Made Up Loose Bag Plain", category: "Accessories", subcategory: "Bags", productType: "clothing", sizes: ["_"] });
     product(r, d, "qa-loose-4", 4, { name: "Made Up Loose Runner Plain", category: "Footwear", subcategory: "Sneakers", productType: "sneaker", sizes: ["7", "8"], hubs: ["hub1"] });
   },
+  // Missing Products (P16): made-up keep numbers, so a product that only Central holds has a place to go. Without them today's list leaves
+  // every one out as "No policy". Shapes as in MissingProductsScreen.render.test.jsx and solveSections.render.test.jsx. Made up, for the fake backend only.
+  "missing-policy": (r, d) => { const c = r.config.refillEngine, run = {};
+    for (const p of d.SHOES) for (const s of p.sizes || []) run[d.enc(s)] = 2;
+    c.footwearRunByLocation = { hub1: run, hub2: { ...run } }; c.categoryPolicy = {};
+    for (const p of d.CLOTHES) if (p.categoryKey) c.categoryPolicy[p.categoryKey] = { hub2: { target: 6, minQty: 2, reorderPoint: 2 }, "marathon-pe": { target: 3, minQty: 1, reorderPoint: 1 }, trophy: { target: 3, minQty: 1, reorderPoint: 1 } }; },
   // Photo Replacement (P22): three products added this month by the owner, whose own photo with its master is on them, so "Use this one"
   // is offered (src/utils/photoReplacement.js: createdBy.at after 29 Nov 2026 09:20, photoMaster.forUrl the current photo, photoMaster.by the person).
   "photo-queue": (r, d) => { ["Tee", "Cap", "Hoodie"].forEach((w, i) => { const id = `qa-photo-${i + 1}`, at = d.NOW - (6 - i) * d.DAY;
