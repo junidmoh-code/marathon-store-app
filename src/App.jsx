@@ -134,6 +134,7 @@ import DisplayRegistrationCard from "./components/stock/DisplayRegistrationCard"
 import StockAuditView from "./components/stock/StockAuditView";
 import { WebOrderBanner } from "./components/online/WebOrderBadge.jsx";
 import { hubQueueDay } from "./utils/onlineOrders.js";
+import { compareHubQueue, leadsInToday } from "./utils/hubQueueOrder.js";
 import { stockAuditVisibleForViewer } from "./config/stockAudit";
 import DisplayRegistrationView from "./components/stock/DisplayRegistrationView";
 import { useShopifyAwaitingCount } from "./components/shopify/ShopifyPublishView";
@@ -234,6 +235,7 @@ import {
 } from "./utils/sectionRouting";
 import { tvOrderKeyRanges, keyInOrderRanges, tvSectionFromSearch, isSharedSequenceOrderKey } from "./utils/orderNumbering";
 import { lookupOrderByNumber, rankOrdersForNumber, parseTypedOrderNumber, saDayOf, orderWhenLabel, shortCustomerName, trackableOrders, liveKeysForTyped, overlayLiveOrders } from "./utils/orderNumberLookup";
+import { readTypedOrder, liveReadForShop } from "./utils/trackingLiveRead";
 import { siblingOrderShop, mergeSharedOrders, withSharedRange, boardShowsOrder, tvSectionForShop } from "./utils/sharedOrders";
 import { useStockCells, useStockCellsState, useDisplaySlots, useDisplaySlotsState, useDisplayRowsState, useLocations, useRefillRequests, useEngineConfig, usePathState } from "./components/stock/useStock";
 import { policyKeepFor } from "./components/stock/saleRowPolicyCap";
@@ -15297,14 +15299,12 @@ function WarehouseView({ products = [], onExit }) {
     return o.createdAt; // incoming + all
   };
 
-  // WEBSITE ORDERS FIRST (Junid, 24 Nov 2026): a website pick still to be pulled sits at the top of the
-  // queue, oldest first (the one waiting longest is the one to pull), above walk-in and refill work.
+  // OLDEST WAITING ORDER ON TOP (Junid, 23 Dec 2026): website and store orders in one list by the time they
+  // came in, a new one joining at the bottom (utils/hubQueueOrder.js).
   const webWaitingPick = (o) => o.channel === "online" && o.status === STATUS.INCOMING;
   const filtered = hubOrders
     .filter(o => filter === "all" ? o.status !== STATUS.COMING_TOMORROW : o.status === filter)
-    // A held order back on its day leads the list (Junid 26 Nov 2026), then website picks.
-    .sort((a, b) => (webWaitingPick(b) - webWaitingPick(a))
-      || (webWaitingPick(a) ? (queueDateOf(a) || "").localeCompare(queueDateOf(b) || "") : (queueDateOf(b) || "").localeCompare(queueDateOf(a) || "")));
+    .sort(compareHubQueue(queueDateOf));
 
   // Tally for the incoming pill at top right
   const incomingCount = hubOrders.filter(o => o.status === STATUS.INCOMING).length;
@@ -15394,13 +15394,13 @@ function WarehouseView({ products = [], onExit }) {
           {/* ORDER CARDS — grouped by day, last 3 days only (Phase 10) */}
           <div style={{ padding:"0 13px" }}>
             {/* This hub's daily shelf checks (Junid, 24 Nov 2026). Website picks still to be pulled are NOT
-                repeated in a box of their own (Junid, 24 Nov 2026 evening): they lead the list below, in the
+                repeated in a box of their own (Junid, 24 Nov 2026 evening): they are in the list below, in the
                 Today group whatever day they came in, bold, with their three-letter code and waiting time. */}
             {/* SHELF CHECK card removed (Junid, 26 Nov 2026 11:15: routine off everywhere). */}
             <DayCollapsible
               sectionKey={`wh-${filter}`}
               items={filtered}
-              dateOf={(o) => hubQueueDay(o, webWaitingPick, queueDateOf, serverNowIso())}
+              dateOf={(o) => hubQueueDay(o, (x) => leadsInToday(x, webWaitingPick, queueDateOf, serverNowIso()), queueDateOf, serverNowIso())}
               columns={isWide ? 2 : 1}
               // Cards here are STATEFUL now (TomorrowActionButton holds a
               // Central probe); the date-index fallback key would hand one
@@ -16787,7 +16787,7 @@ function CustomerView({ orders, shop = null, onExit }) {
   const liveReadRef = useRef(liveRead);
   const ordersRef = useRef(orders);
   ordersRef.current = orders;
-  const heldOrders = useMemo(() => trackableOrders(overlayLiveOrders(orders, liveRead), revealClock).map(o => holdHub2Ready(o, revealClock)), [orders, liveRead, revealClock]);
+  const heldOrders = useMemo(() => trackableOrders(overlayLiveOrders(orders, liveReadForShop(liveRead, shop)), revealClock).map(o => holdHub2Ready(o, revealClock)), [orders, liveRead, shop, revealClock]);
   // Keep an open detail pane live: re-sync `found` from heldOrders as the reveal
   // clock ticks and as orders update — else a held order never flips to Ready at
   // its reveal, and later live status changes (Ready→Collected/OOS) stay hidden
@@ -16834,7 +16834,7 @@ function CustomerView({ orders, shop = null, onExit }) {
     let reads;
     try {
       reads = keys.map((k) => Promise.race([
-        get(ref(database, `orders/${k}`)).then((snap) => [k, snap.val()]).catch(() => null),
+        readTypedOrder(database, k, shop).then((order) => [k, order]).catch(() => null),
         timeout,
       ]));
     } catch { setChecking(false); return; }
@@ -16847,7 +16847,7 @@ function CustomerView({ orders, shop = null, onExit }) {
         if (liveReadRef.current.size > 20) liveReadRef.current = new Map([...liveReadRef.current].slice(-20));
         setLiveRead(liveReadRef.current);
         const now = serverNowMs();
-        const merged = trackableOrders(overlayLiveOrders(ordersRef.current, liveReadRef.current), now).map(o => holdHub2Ready(o, now));
+        const merged = trackableOrders(overlayLiveOrders(ordersRef.current, liveReadForShop(liveReadRef.current, shop)), now).map(o => holdHub2Ready(o, now));
         runLookup(clean, merged);
       }
     }).catch(() => {}).finally(() => { if (seq === searchSeq.current) setChecking(false); });
