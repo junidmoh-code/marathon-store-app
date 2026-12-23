@@ -51,7 +51,7 @@ export function MovementsScreen() {
           : <Group inset={72}>{E.matches.map((m) => (
             <button key={m.id} type="button" className="nx-row nx-row--2" data-act="history" onClick={() => { E.setProductId(m.id); type(""); }}>
               <ProductPic product={m} size={44} />
-              <span className="nx-row__t"><span className="nx-clip">{m.name}</span>{m.category && <span className="nx-t-fn nx-l2">{m.category}</span>}</span>
+              <span className="nx-row__t"><span className="nx-clip2">{m.name}</span>{m.category && <span className="nx-t-fn nx-l2">{m.category}</span>}</span>
               <span className="nx-t-fn nx-amber">History</span>
             </button>))}</Group>)}
       {p && <>

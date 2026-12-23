@@ -62,11 +62,11 @@ export const screens = [
     { name: "a transfer is received", do: (p) => p.tap("[data-act=receive]"), may: "[data-transfer]" },
   ] },
   { name: "p10-transit-warehouse", as: "warehouse", go: stock("stock.transit") },
-  { name: "p10-excess", as: "super", go: stock("stock.excess"), steps: [
+  { name: "p10-excess", as: "super", go: stock("stock.excess"), may: ".nx-state, [data-card]", steps: [
     { name: "to Central", do: (p) => p.say(".nx-seg__b", "To Central") },
     { name: "place menu opens", do: (p) => p.tap('[aria-haspopup=menu][aria-label="Place"]') },
     { name: "pick list menu opens", do: (p) => p.tap('[aria-haspopup=menu][aria-label="Print Pick Lists"]') },
-    { name: "typing a search", do: (p) => p.type("input[type=search]", "Tee") },
+    { name: "typing a search", do: (p) => p.type("input[type=search]", "Tee"), may: ".nx-state, [data-card]" },
   ] },
   // The owner, through Excess Stock (the admin's row).
   { name: "p10-excess-central", as: "super", go: async (p) => { await centralSetUp(p); await stock("stock.excess")(p); await p.tap("[data-to='stock.excess.central']"); await hub2(p); }, steps: [
@@ -83,8 +83,8 @@ export const screens = [
     { name: "a delegate named", do: (p) => p.tap("[data-act=delegate]") },
     { name: "the box is released", do: (p) => p.tap("[data-act=release]"), may: "[data-shipment] ~ *, [data-shipment]" },
   ] },
-  { name: "p10-movements", as: "super", go: stock("stock.movements"), steps: [
-    { name: "typing a search", do: (p) => p.type("input[type=search]", "Velo") },
+  { name: "p10-movements", as: "super", go: stock("stock.movements"), may: "[data-act=history], .nx-state", steps: [
+    { name: "typing a search", do: (p) => p.type("input[type=search]", "Velo"), may: "[data-act=history], .nx-state" },
     { name: "a product's history opens", do: async (p) => { await p.type("input[type=search]", "Velo"); await p.tap("[data-act=history]"); } },
   ] },
 ];
