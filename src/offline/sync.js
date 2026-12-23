@@ -480,6 +480,8 @@ export function createSyncEngine({
   // "Was this device behind when it was last open?" Then its screens are about
   // to read live, on the socket the feed would wait behind: start off it.
   startOffSocket = () => false,
+  // Told (true/false) when the feed leaves the socket and when it is level with it again.
+  onBesideSocket = () => {},
 } = {}) {
   let setupRunning = null;
 
@@ -879,6 +881,7 @@ export function createSyncEngine({
 
   // ── one leg's snapshot download ───────────────────────────────────────────
   async function downloadSnapshotLeg(leg, { onPage = () => {} } = {}) {
+    await socketLevel(leg.name);
     const at = now();
     // Pages staged under one account's scope are not a part-finished
     // download for another's: the staging scope names both.
@@ -1414,10 +1417,31 @@ export function createSyncEngine({
   // its own request, from that same moment, until the feed is level AND the
   // socket has answered one small question again (socketAnswers).
   let offSocket = false;
+  // ── AHEAD OF THE SOCKET ───────────────────────────────────────────────────
+  // The SDK answers a get() from MEMORY when a live listener covers the path.
+  // On the socket that is safe: a change always arrives before its log record.
+  // Off it, the feed can apply a change the socket has not delivered yet, and
+  // a download answered from that memory would put the older row back, with
+  // the cursor already past the change: wrong for good. So from the first page
+  // read beside the socket until the socket itself has answered a real read
+  // (a log page, which no listener covers), nothing is downloaded or repaired.
+  let ahead = false;
+  let restPage = null;        // a page being read beside the socket right now
+  const tellBeside = () => { try { onBesideSocket(offSocket || ahead); } catch { /* the listener's bug */ } };
+  const downloading = () => MIRROR_LEGS.some((l) => !isAppendOnly(l) && inFlight.has(l.name));
+  async function socketLevel(legName) {
+    if (restPage) await restPage.catch(() => {});
+    if (!offSocket && !ahead) return;
+    if (!(await socketAnswers())) throw new MirrorOfflineError(legName);
+    backOnSocket();
+  }
+  const backOnSocket = () => { offSocket = false; ahead = false; tellBeside(); };
   let restOffUntil = 0;
   let startAsked = false;
-  const restReady = () => !!adapter.feedRest && now() >= restOffUntil;
-  const leaveSocket = () => { offSocket = true; };
+  // Never beside a download under way (the setup loop's): its pages come from
+  // the socket, and would be swapped in over what the feed had just written.
+  const restReady = () => !!adapter.feedRest && now() >= restOffUntil && !downloading();
+  const leaveSocket = () => { offSocket = true; tellBeside(); };
   async function socketAnswers() {
     // Something asked earlier is still in the queue: so would this be.
     if ((adapter.socketWaitingSince?.() ?? null) !== null) return false;
@@ -1435,10 +1459,12 @@ export function createSyncEngine({
     const socketRow = (leg, key, more = {}) => adapter.readPath(rowPath(leg, key), { ...scopeOf(leg), ...more });
     if (!offSocket || !restReady()) {
       try {
-        return await runChangeFeedPage({ ...opts, pageSize: feedPageSize, readRow: (leg, key) => {
+        const res = await runChangeFeedPage({ ...opts, pageSize: feedPageSize, readRow: (leg, key) => {
           const o = scopeOf(leg);
           return o ? adapter.readPath(rowPath(leg, key), o) : adapter.readPath(rowPath(leg, key));
         } });
+        if (ahead) { ahead = false; tellBeside(); }     // the socket answered for this page
+        return res;
       } catch (err) {
         if (err?.name !== "OfflineTimeoutError") throw err;
         shrinkFeedPage();
@@ -1446,32 +1472,32 @@ export function createSyncEngine({
         leaveSocket();        // …and the same page is asked for again, now
       }
     }
+    ahead = true;
+    tellBeside();
     try {
-      return await runChangeFeedPage({
+      restPage = runChangeFeedPage({
         ...opts, pageSize: feedPageSize,
         readPage: (path, o) => adapter.feedRest.readKeyPage(path, o),
         readRow: async (leg, key) => {
           // A shop's own part of a node can only be asked for on the socket:
           // waited for as long as it takes to reach the front of the queue.
           if (scopeOf(leg)?.scope) return socketRow(leg, key, { big: true });
-          try { return await adapter.feedRest.readPath(rowPath(leg, key)); }
-          catch (err) {
-            // Refused here is not yet refused: only the socket's own answer
-            // may take a leg away from this account.
-            if (err?.name === "FeedRestError" && err.refused) return socketRow(leg, key, { big: true });
-            throw err;
-          }
+          // Refused here is not refused (every account may read every other
+          // leg; an expired token is told the same): the page is given up, not
+          // the row, and all of it is read again on the socket.
+          return adapter.feedRest.readPath(rowPath(leg, key));
         },
       });
+      return await restPage;
     } catch (err) {
       if (err?.name === "OfflineTimeoutError") {
         shrinkFeedPage();
         // Neither way answered: the next pass starts with the socket again, so
         // a phone is never left on a way in that does not work for it.
-        if (/key page/.test(err.message ?? "")) offSocket = false;
+        if (/key page/.test(err.message ?? "")) { offSocket = false; tellBeside(); }
       } else if (err?.name === "FeedRestError") restOffUntil = now() + FEED_REST_OFF_MS;   // back to the socket meanwhile
       throw err;
-    }
+    } finally { restPage = null; }
   }
   async function runPass({ signal = false, onFeed = null } = {}) {
     const report = { feed: null, range: [], census: null, errors: [] };
@@ -1555,7 +1581,7 @@ export function createSyncEngine({
       }
       // `caughtUp`: read to the END of the log, not merely "this pass worked".
       report.feed = { applied, deleted, paths, caughtUp };
-      if (offSocket) {
+      if (offSocket || ahead) {
         report.feed.offSocket = true;
       }
       feedPageSize = CHANGE_PAGE_SIZE; // a whole pass got through: full pages again
@@ -1598,7 +1624,7 @@ export function createSyncEngine({
         // are on disk: say so, so their readers are woken (the cursor, and the
         // feed's freshness, are not touched).
         const c = err.committed ?? {};
-        report.feed = { applied: applied + (c.applied ?? 0), deleted: deleted + (c.deleted ?? 0), paths: [...paths, ...(c.paths ?? [])], skipped: "scope-changed" };
+        report.feed = { applied: applied + (c.applied ?? 0), deleted: deleted + (c.deleted ?? 0), paths: [...paths, ...(c.paths ?? [])], skipped: "scope-changed", ...(ahead ? { offSocket: true } : {}) };
       } else if (err instanceof FeedCursorStuckError) {
         // Counted like a leg; a timeout is not (it costs no page, and the
         // pass backoff already spaces it).
@@ -1608,7 +1634,7 @@ export function createSyncEngine({
       } else {
         // (feedPage has already made the next page smaller.)
         if (err?.name === "OfflineTimeoutError" || err?.name === "FeedRestError") lineDown = true;
-        if (applied + deleted > 0) report.feed = { applied, deleted, paths, skipped: "failed" };
+        if (applied + deleted > 0) report.feed = { applied, deleted, paths, skipped: "failed", ...(ahead ? { offSocket: true } : {}) };
         report.errors.push({ where: "feed", reason: err.name, message: err.message });
       }
     }
@@ -1633,9 +1659,11 @@ export function createSyncEngine({
     // are all read ON it: behind a queue each would wait out its 90 s, count as
     // a failure and be benched. They wait until the socket answers again, and
     // the feed goes on being read every minute meanwhile.
-    if (offSocket && feedCaughtUp) {
+    // Whatever ended the feed step (an account change, an expired cursor), and
+    // for a second reason: see AHEAD OF THE SOCKET.
+    if (!lineDown && (offSocket || ahead)) {
       if (!(await socketAnswers())) return report;
-      offSocket = false;
+      backOnSocket();
     }
 
     // The log timed out: the histories would each wait on the same line (up to

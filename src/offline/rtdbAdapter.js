@@ -18,7 +18,7 @@ import {
   limitToFirst, limitToLast, onValue, onChildAdded,
 } from "firebase/database";
 import { database } from "../firebase";
-import { withTimeout, isTimeout, READ_TIMEOUT_MS, BIG_READ_TIMEOUT_MS } from "./bounded";
+import { withTimeout, READ_TIMEOUT_MS, BIG_READ_TIMEOUT_MS } from "./bounded";
 import { orderedChildren } from "./rtdbOrder";
 import { createRestReader } from "./feedRest";
 
@@ -322,18 +322,13 @@ export function createRtdbAdapter({
     // The NEWEST key a node holds. The change feed asks it once, at the start
     // of a setup download, to know where its cursor begins.
     async lastKey(path) {
-      let snap;
-      try {
-        snap = await withTimeout(
-          get(query(ref(db, path), orderByKey(), limitToLast(1))),
-          { ms: READ_TIMEOUT_MS, label: `/${path} (last key)`, sleepAware: true },
-        );
-      } catch (err) {
-        // The same queue the feed's first page dies in (feedRest.js), met by a
-        // phone that is only starting its download.
-        if (!isTimeout(err) || !rest) throw err;
-        try { return await rest.lastKey(path); } catch { throw err; }
-      }
+      // ON THE SOCKET ONLY, and waited for like the download it begins: the
+      // download's pages come down the same socket, so this answer proves they
+      // are not older than the cursor it gives (sync.js AHEAD OF THE SOCKET).
+      const snap = await withTimeout(
+        tracked(get(query(ref(db, path), orderByKey(), limitToLast(1)))),
+        { ms: BIG_READ_TIMEOUT_MS, label: `/${path} (last key)`, sleepAware: true },
+      );
       const keys = [...weigh(orderedChildren(snap)).keys()];
       return keys.length ? keys[keys.length - 1] : null;
     },

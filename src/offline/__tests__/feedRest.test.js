@@ -28,10 +28,6 @@ describe("the key page", () => {
     const own = reader(async () => answer({ "-a": { k: 1 } }));
     expect(await own.readKeyPage("mirror_changes", { after: "-a", limit: 2 })).toBe(null);
   });
-  test("the newest key", async () => {
-    expect(await reader(async () => answer({ "-z": 1 })).lastKey("mirror_changes")).toBe("-z");
-    expect(await reader(async () => answer(null)).lastKey("mirror_changes")).toBe(null);
-  });
 });
 
 describe("a value has the shape the SDK gives it", () => {

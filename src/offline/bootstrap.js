@@ -32,7 +32,7 @@
 // so nothing starts until auth says there is a user, and everything stops when
 // it says there is not.
 
-import { markMirrorFeedOk, markMirrorFeedFailed, markMirrorFeedProgress, autoRetryUpdate, resetMirrorFreshness, setMirrorSuspended } from "./resumeFreshness";
+import { markMirrorFeedOk, markMirrorFeedFailed, markMirrorFeedProgress, autoRetryUpdate, mayReopenSocket, noteSocketWorks, setFeedBesideSocket, resetMirrorFreshness, setMirrorSuspended } from "./resumeFreshness";
 import { openMirrorDb, isLostTransaction } from "./db";
 import { createRtdbAdapter } from "./rtdbAdapter";
 import { createConnectionTracker } from "./connection";
@@ -47,7 +47,6 @@ import { readWholeLeg, MISS } from "./localReads";
 import { setServingLegs, notifyServingChanged, isLegServing } from "./serving";
 import { legVerdict, getLegHealth, vouchingRecord } from "./health";
 import { decideServing, feedIsStale, withoutBehindLegs, readBehindFlag, writeBehindFlag, SETTLED_PASSES, LIVE_HOLD_MS, BEHIND_GRACE_MS } from "./servingDecision";
-import { lastBounceTime } from "./resumeReconnect";
 import { createScopedAdapter, servingName, validScopeValue, SCOPED_READ_REFUSED } from "./legScope";
 import { setForcedUpdateMode, setUpdateBusy } from "../update/updateChecker";
 import {
@@ -68,16 +67,6 @@ export const PASS_BACKOFF_MS = 5 * 60 * 1000;
 // A change-log read that TIMED OUT is tried again sooner than that, each time
 // a little later: nothing is wrong with the copy, only with the line (S89).
 export const FEED_RETRY_MS = [15 * 1000, 30 * 1000, 60 * 1000];
-// Closing and reopening the socket throws away whatever is half-way down it,
-// and the SDK asks for all of it again. Done on EVERY timed-out page (once a
-// minute) it kept a slow phone from ever finishing its live reads, and the
-// feed waits behind those: on a 1 Mbps line the first page never arrived
-// (S147, 23 Dec 2026). So: once when a run of timeouts starts, and after that
-// only this often.
-export const SOCKET_REOPEN_EVERY_MS = 5 * 60 * 1000;
-// …twice as long after each, up to this, for as long as nothing on it answers:
-// a line too slow for its live reads in 5 minutes must get longer, not again 5.
-export const SOCKET_REOPEN_MAX_MS = 40 * 60 * 1000;
 // With the feed getting through beside it, a socket that has left a read
 // unanswered this long is taken for dead. (10 MB in front of a read is 80 s on
 // a 1 Mbps line. A phone that was away a minute reopens it on return anyway.)
@@ -249,6 +238,7 @@ export async function startOfflineMirror({
     // An empty answer to a scoped read is believed only on a live connection.
     isOnline: () => connection.isConnected(),
     startOffSocket: readBehindFlag,
+    onBesideSocket: setFeedBesideSocket,
     inUse: () => {
       try { return typeof document === "undefined" || document.visibilityState !== "hidden"; }
       catch { return true; }
@@ -377,7 +367,7 @@ export async function startOfflineMirror({
       // (a later store fenced): their readers hear of it either way.
       if (feed?.skipped && (feed.applied ?? 0) + (feed.deleted ?? 0) > 0) {
         bumpLegs(MIRROR_LEGS.filter((l) => l.feed === "changes").map((l) => l.name));
-        if (feed.paths?.length) confirmPending(feed.paths);
+        if (feed.paths?.length && !feed.offSocket) confirmPending(feed.paths);
       }
       if (feed && !feed.skipped && !failed) {
         // Screens whose rows the feed moved are woken, and this device's own
@@ -386,7 +376,10 @@ export async function startOfflineMirror({
         if ((feed.applied ?? 0) + (feed.deleted ?? 0) > 0) {
           bumpLegs(MIRROR_LEGS.filter((l) => l.feed === "changes").map((l) => l.name));
         }
-        if (feed.paths?.length) confirmPending(feed.paths);
+        // Not off the socket: this phone's own write may still be queued on it,
+        // and the row just read be the one from before it. The echo goes when
+        // the write's own record comes round, or by its three minutes.
+        if (feed.paths?.length && !feed.offSocket) confirmPending(feed.paths);
         // Two facts, not one. The feed ANSWERS (servingDecision: the copy is
         // being kept, do not fall back to whole-node live reads); and the copy
         // is CURRENT, which is true only at the end of the log.
@@ -476,15 +469,7 @@ export async function startOfflineMirror({
   // runs as soon as the pass in flight has finished.
   let passRunning = false;
   let feedTimeouts = 0; // in a row
-  let reopenedAt = null; // when a pass last reopened the socket
-  // …by a pass, or by anything else that does it (coming back to the page).
-  const mayReopen = () => now() - Math.max(reopenedAt ?? -Infinity, lastBounceTime() || -Infinity) >= reopenEvery;
-  let reopenEvery = SOCKET_REOPEN_EVERY_MS;
-  const reopenSocket = () => {
-    if (!autoRetryUpdate(now())) return;
-    if (reopenedAt !== null) reopenEvery = Math.min(SOCKET_REOPEN_MAX_MS, reopenEvery * 2);
-    reopenedAt = now();
-  };
+  const reopenSocket = () => { if (mayReopenSocket(now())) autoRetryUpdate(now(), { reopen: true }); };
   let passAgain = false;
   async function tick() {
     if (stopped) return;
@@ -521,21 +506,20 @@ export async function startOfflineMirror({
       // can only read there (whether or not this pass's feed failed on them).
       const waitingSince = adapter.socketWaitingSince?.() ?? null;
       if (waitingSince !== null) {
-        if (now() - waitingSince >= SOCKET_DEAD_AFTER_MS && mayReopen()) reopenSocket();
-      } else if (!feedError && !report.feed?.offSocket) { reopenedAt = null; reopenEvery = SOCKET_REOPEN_EVERY_MS; }
+        if (now() - waitingSince >= SOCKET_DEAD_AFTER_MS) reopenSocket();
+      } else if (!feedError && !report.feed?.offSocket) noteSocketWorks();
       if (report.feed && !report.feed.skipped && report.feed.caughtUp === false) {
         // READ ON AT ONCE. The cursor moved, so this always ends.
         signalled = true;
         ms = 0;
       } else if (feedError && (feedError.reason === "OfflineTimeoutError" || feedError.reason === "FeedRestError" || isLostTransaction(feedError))) {
         ms = FEED_RETRY_MS[Math.min(feedTimeouts, FEED_RETRY_MS.length - 1)];
-        const first = feedTimeouts === 0;
         feedTimeouts += 1;
         signalled = true;
         // The log itself did not answer, either way: the line is dead (a phone
         // that slept). Reopen it now; the retry also asks for a pass. Not on
-        // every timeout after that — see SOCKET_REOPEN_EVERY_MS.
-        if (/key page/.test(feedError.message ?? "") && (first || mayReopen())) reopenSocket();
+        // every timeout after that (resumeFreshness.js SOCKET_REOPEN_EVERY_MS).
+        if (/key page/.test(feedError.message ?? "")) reopenSocket();
       } else {
         feedTimeouts = 0;
         if (report.errors.length) ms = PASS_BACKOFF_MS;

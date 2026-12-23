@@ -10,7 +10,7 @@ vi.mock("../../update/updateChecker", () => ({ setForcedUpdateMode: () => {}, se
 
 import { freshMirrorDb } from "./helpers";
 import { createFakeRtdb, pushKeyForMs } from "./fakeAdapter";
-import { startOfflineMirror, SOCKET_REOPEN_EVERY_MS, SOCKET_DEAD_AFTER_MS } from "../bootstrap";
+import { startOfflineMirror, SOCKET_DEAD_AFTER_MS } from "../bootstrap";
 import { createSyncEngine, FEED_SMALL_PAGE, FEED_TINY_PAGE } from "../sync";
 import { CHANGES_ROOT, CHANGE_PAGE_SIZE, FEED_CURSOR_META } from "../changeFeed";
 import { createScopedAdapter } from "../legScope";
@@ -19,7 +19,7 @@ import { readWholeLeg } from "../localReads";
 import { setMirrorSwitchValue, _resetMirrorSwitchForTests } from "../killSwitch";
 import { _resetServingForTests } from "../serving";
 import { writeBehindFlag } from "../servingDecision";
-import { registerUpdateRetry, _resetResumeFreshnessForTests } from "../resumeFreshness";
+import { registerUpdateRetry, autoRetryUpdate, isFeedBesideSocket, SOCKET_REOPEN_EVERY_MS, _resetResumeFreshnessForTests } from "../resumeFreshness";
 import { _resetBounceForTests } from "../resumeReconnect";
 
 const T0 = 1_796_000_000_000;
@@ -46,6 +46,7 @@ async function phone({ changes = 1500, rest = true, socketDead = true } = {}) {
     ...w.adapter,
     readKeyPage: async (path, o) => {
       if (path === CHANGES_ROOT) { if (o.limit === 1) asked.probes += 1; else asked.socketPages += 1; if (line.socketDead) throw pageTimeout(); }
+      if (line.stale?.[path]) return o.after ? null : line.stale[path];
       return real.page(path, o);
     },
     readPath: async (path, o) => { asked.socketRows += 1; return real.row(path, o); },
@@ -75,7 +76,7 @@ async function phone({ changes = 1500, rest = true, socketDead = true } = {}) {
   asked.restPages.length = 0; asked.restRows.length = 0;
   line.socketDead = socketDead;
   const bounced = vi.fn();
-  registerUpdateRetry(bounced);
+  registerUpdateRetry(({ manual }) => { if (manual) bounced(); });
   const next = async () => {
     const i = timers.findLastIndex((x) => !x.off);
     const { fn, ms } = timers[i];
@@ -240,6 +241,43 @@ describe("a healthy phone", () => {
   }, 60_000);
 });
 
+describe("the feed ahead of the socket", () => {
+  test("a leg is not downloaded again until the socket has caught up: its older answer would overwrite the newer row", async () => {
+    const p = await phone({ changes: 10 });
+    p.w.write("products/p1", { id: "p1", price: 2 });
+    p.w.write(`${CHANGES_ROOT}/${lastKeyOf(11)}`, { n: "products", k: "p1" });
+    await p.db.setMetaMany({}, { deleteKeys: ["setup.products"] });      // a repair is due
+    p.line.stale = { products: { p1: { id: "p1", price: 1 } } };         // what the SDK holds in memory
+    await p.rt.tickOnce();
+    expect(isFeedBesideSocket()).toBe(true);
+    expect((await p.db.get("products", "p1")).price).toBe(2);
+    await expect(p.rt.engine.runSetup()).rejects.toMatchObject({ name: "MirrorOfflineError" });   // the other way in
+    expect((await p.db.get("products", "p1")).price).toBe(2);
+    p.line.socketDead = false; p.line.stale = null;                      // it answers: it has delivered the change
+    await p.next();
+    expect(isFeedBesideSocket()).toBe(false);
+    expect(await p.db.getMeta("setup.products")).toBeTruthy();
+    expect((await p.db.get("products", "p1")).price).toBe(2);
+    p.rt.stop();
+  }, 60_000);
+
+  test("the app-wide retry does not reopen the socket under it", async () => {
+    const p = await phone({ changes: 10 });
+    await p.rt.tickOnce();
+    for (let i = 1; i <= 10; i += 1) autoRetryUpdate(p.clock.t + i * 60_000);
+    expect(p.bounced).not.toHaveBeenCalled();
+    p.rt.stop();
+  }, 60_000);
+
+  test("with no second way in, the app-wide retry reopens it at once and then ever more rarely", () => {
+    const bounced = vi.fn();
+    registerUpdateRetry(({ manual }) => { if (manual) bounced(); });
+    for (let i = 0; i <= 60; i += 1) autoRetryUpdate(T0 + i * 60_000);
+    expect(bounced.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(bounced.mock.calls.length).toBeLessThanOrEqual(5);
+  });
+});
+
 describe("which way a row may be read", () => {
   const engineFor = async ({ scope = null, restRow, socketRow }) => {
     const db = await freshMirrorDb();
@@ -254,16 +292,21 @@ describe("which way a row may be read", () => {
     }, () => scope);
     const engine = createSyncEngine({ db, adapter, now: () => T0 + 60_000, startOffSocket: () => true, scopeValueFor: () => scope, mayRepair: () => false });
     const report = await engine.runPass({ signal: true });
-    return { report, scoped, restRead, db };
+    return { report, scoped, restRead, db, engine };
   };
   test("a shop's own part is asked for on the socket, patiently, never over HTTPS", async () => {
     const { scoped, restRead } = await engineFor({ scope: "pine", restRow: async () => { throw new Error("must not be asked"); } });
     expect(restRead).not.toHaveBeenCalled();
     expect(scoped).toHaveBeenCalledWith("orders", "destShop", "pine", "001", { big: true });
   });
-  test("a refusal over HTTPS (an expired token) is checked on the socket and does not lose the row", async () => {
-    const { report, db } = await engineFor({ restRow: async () => { throw new FeedRestError("/orders/001", 401, { refused: true }); } });
-    expect(report.feed).toMatchObject({ applied: 1, caughtUp: true, offSocket: true });
+  test("a refusal over HTTPS (an expired token) gives up the page, not the row: the socket reads all of it next", async () => {
+    const { report, db, engine, restRead } = await engineFor({ restRow: async () => { throw new FeedRestError("/orders/001", 401, { refused: true }); } });
+    expect(report.errors[0]).toMatchObject({ where: "feed", reason: "FeedRestError" });
+    expect(await db.getMeta(FEED_CURSOR_META)).toBe(lastKeyOf(1));
+    const asked = restRead.mock.calls.length;
+    expect((await engine.runPass({ signal: true })).feed).toMatchObject({ applied: 1, caughtUp: true });
+    expect(restRead.mock.calls.length).toBe(asked);
     expect(await db.getMeta(FEED_CURSOR_META)).toBe(lastKeyOf(5));
+    expect((await db.getMeta("setup.orders"))?.notPermitted).toBeUndefined();
   });
 });

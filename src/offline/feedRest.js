@@ -122,12 +122,5 @@ export function createRestReader({ db, getIdToken, fetchFn, onBytes = null } = {
       }
       return page.size ? page : null;
     },
-
-    async lastKey(path) {
-      const body = await read(path, `orderBy=${quoted("$key")}&limitToLast=1&`, `/${path} (last key)`);
-      if (!body || typeof body !== "object") return null;
-      const keys = Object.keys(body).filter((k) => body[k] !== null).sort(compareKeys);
-      return keys.length ? keys[keys.length - 1] : null;
-    },
   };
 }
