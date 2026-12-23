@@ -14,7 +14,7 @@ import { Chips } from "./P22-photos-chips";
 import { Alert, Button, Group, Icon, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
 import { ProductPic } from "./shared";
 import { useConcrete, useConcreteAll } from "../hosts/P22-photos.jsx";
-import { NOT_TESTED, anyOff, gate, mayWrite } from "./P22-photos-live";
+import { NOT_TESTED, Untested, anyOff, gate, mayWrite } from "./P22-photos-live";
 const offNote = (what) => <div style={{ padding: "0 var(--m-side) 10px" }}><Warn text={`${NOT_TESTED}. ${what} stays off here until this screen's same-writes test passes.`} /></div>;
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -61,6 +61,8 @@ export function ConcreteProducts() {
                   <span className="nx-clip2">{p.name || p.id}</span>
                   <span className="nx-t-fn nx-l2 nx-clip">{topCategory(p)} · {subcategoryOf(p, E.registry)}</span>
                   {unconfirmed && <button type="button" className="nx-live nx-t-fn nx-yellow" data-act="confirm-brand" disabled={!!E.busy[p.id] || !mayWrite("concrete.confirm-brand")} onClick={gate("concrete.confirm-brand", () => E.confirm(p))} style={{ minHeight: 44, textAlign: "left", fontWeight: 600 }}>Brand not confirmed yet. Tap to confirm</button>}
+                  {unconfirmed && <Untested job="concrete.confirm-brand" />}
+                  <Untested job="concrete.flip" />
                 </span>
                 <span className="nx-live" style={{ display: "grid", placeItems: "center", minWidth: 51, minHeight: 44 }}>
                   <Switch on={on} disabled={!!E.busy[p.id] || !mayWrite("concrete.flip")} label={`Concrete only: ${p.name || p.id}`} onChange={gate("concrete.flip", (next) => E.flip(p, next))} />
@@ -88,8 +90,8 @@ export function ConcreteAllProducts() {
         </span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        <Button kind="grey" data-act="remove-concrete" disabled={E.busy || !mayWrite("concrete.all")} onClick={gate("concrete.all", () => E.setConfirm({ on: false, ids: [...E.selected] }))}>Remove</Button>
-        <Button data-act="add-concrete" disabled={E.busy || !mayWrite("concrete.all")} onClick={gate("concrete.all", () => E.setConfirm({ on: true, ids: [...E.selected] }))}>Add to Concrete</Button>
+        <div><Button kind="grey" data-act="remove-concrete" disabled={E.busy || !mayWrite("concrete.all")} onClick={gate("concrete.all", () => E.setConfirm({ on: false, ids: [...E.selected] }))}>Remove</Button><Untested job="concrete.all" /></div>
+        <div><Button data-act="add-concrete" disabled={E.busy || !mayWrite("concrete.all")} onClick={gate("concrete.all", () => E.setConfirm({ on: true, ids: [...E.selected] }))}>Add to Concrete</Button><Untested job="concrete.all" /></div>
       </div>
     </div>
   );
@@ -116,6 +118,7 @@ export function ConcreteAllProducts() {
                 <span className="nx-row__t">
                   <span className="nx-clip">{p.name || p.id}</span>
                   <span className="nx-t-fn nx-l2 nx-clip">{topCategory(p)}{p.brand ? ` · ${p.brand}` : ""}</span>
+                  {E.canVerify && <Untested job="concrete.all" />}
                 </span>
                 <span className="nx-live" style={{ display: "grid", placeItems: "center", minWidth: 51, minHeight: 44 }}>
                   <Switch on={on} disabled={E.busy || !E.canVerify || !mayWrite("concrete.all")} label={`Concrete only: ${p.name || p.id}`} onChange={gate("concrete.all", (next) => E.run([p.id], next))} />
@@ -130,7 +133,7 @@ export function ConcreteAllProducts() {
           ? "They become Concrete-only: they come off marathonclub.co.za (within a couple of minutes, in trading hours) and appear in the Concrete publishing tab, ready to publish. Missing Products lists them under Concrete."
           : "They go back to Marathon. Any that are live on the Concrete store are switched off there. Marathon does not republish them by itself: publish them from the Marathon tab.") : ""}
         buttons={[{ text: "Cancel", disabled: E.busy, onClick: () => { if (!E.busy) E.setConfirm(null); } },
-          { text: E.busy ? "Saving…" : c ? `Yes, ${c.on ? "Add" : "Remove"} ${c.ids.length}` : "", bold: true, disabled: E.busy || !mayWrite("concrete.all"), onClick: gate("concrete.all", () => E.run(c.ids, c.on)) }]} />
+          { text: !mayWrite("concrete.all") ? NOT_TESTED : E.busy ? "Saving…" : c ? `Yes, ${c.on ? "Add" : "Remove"} ${c.ids.length}` : "", bold: true, disabled: E.busy || !mayWrite("concrete.all"), onClick: gate("concrete.all", () => E.run(c.ids, c.on)) }]} />
     </Page>
   );
 }
