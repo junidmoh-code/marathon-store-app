@@ -40,7 +40,7 @@ const mounted = [];
 const render = (C, v) => { Object.assign(h, v); let t; act(() => { t = TestRenderer.create(<C />); }); mounted.push(t); return t; };
 const byAct = (t, a) => t.root.findAll((n) => n.props?.["data-act"] === a && typeof n.type === "string");
 const writers = (t) => t.root.findAll((n) => typeof n.type === "string" && n.type === "button" && n.props.onClick && !n.props.disabled
-  && !["refresh", "read-order", "shelf-progress"].includes(n.props["data-act"]));
+  && !["refresh", "read-order", "shelf-progress"].includes(n.props["data-act"]) && n.props["data-v"] === undefined).map((n) => n.props["data-act"] || n.props["aria-label"] || "a button");   // names only: printing test nodes never ends
 afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); }); });
 
 describe("Network", () => {

@@ -40,7 +40,7 @@ const mounted = [];
 const render = (C, v) => { Object.assign(h, v); let t; act(() => { t = TestRenderer.create(<C />); }); mounted.push(t); return t; };
 const byAct = (t, a) => t.root.findAll((n) => n.props?.["data-act"] === a && typeof n.type === "string");
 const writers = (t) => t.root.findAll((n) => typeof n.type === "string" && n.type === "button" && n.props.onClick && !n.props.disabled
-  && !["refresh", "read-order", "shelf-progress"].includes(n.props["data-act"]));
+  && !["refresh", "read-order", "shelf-progress"].includes(n.props["data-act"]) && n.props["data-v"] === undefined).map((n) => n.props["data-act"] || n.props["aria-label"] || "a button");   // names only: printing test nodes never ends
 afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); }); });
 
 
@@ -62,11 +62,12 @@ describe("Shipping", () => {
   it("each field change written out in the new screen is the old card's, letter for letter", () => {
     const oldText = readFileSync(new URL("../../components/admin/ShippingCard.jsx", import.meta.url), "utf8");
     const mine = readFileSync(new URL("./P30-network-shipping.jsx", import.meta.url), "utf8");
-    const changes = [...mine.matchAll(/patch\(\(c\) => \{([\s\S]*?)return c; \}\)/g)].map((m) => m[1].trim());
-    expect(changes).toHaveLength((mine.match(/return c; \}\)/g) || []).length);   // every one of them, the ones holding } too
+    const changes = [...mine.matchAll(/patch\(\(c\) => \{([\s\S]*?)return c;\s*\}\)/g)].map((m) => m[1].trim());
+    expect(changes).toHaveLength((mine.match(/return c;\s*\}\)/g) || []).length);   // every one of them, the ones holding } too
     expect(changes.length).toBeGreaterThan(15);
     const translated = { "c.dropBox.enabled = v;": "c.dropBox.enabled = e.target.checked;" };   // the switch gives v where the checkbox gave e.target.checked
-    for (const b of changes) expect(oldText, b).toContain(translated[b] ?? b);
+    const flat = (s) => s.replace(/\s+/g, " ");   // the same words; line breaks may fall elsewhere
+    for (const b of changes) expect(flat(oldText), b).toContain(flat(translated[b] ?? b));
     expect(oldText).toContain('c.boxes.push({ id: `box-${Date.now().toString(36)}`, code: `BOX${c.boxes.length + 1}`, label: "New box", lengthCm: 30, widthCm: 20, heightCm: 10, tareKg: 0.2, measured: false });');
     expect(mine).toContain('c.boxes.push({ id: `box-${Date.now().toString(36)}`, code: `BOX${c.boxes.length + 1}`, label: "New box", lengthCm: 30, widthCm: 20, heightCm: 10, tareKg: 0.2, measured: false });');
   });

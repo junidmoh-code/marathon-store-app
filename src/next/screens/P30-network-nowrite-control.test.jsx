@@ -10,6 +10,7 @@ import TestRenderer, { act } from "react-test-renderer";
 vi.mock("../writes", () => ({ MADE_UP: true, writeSwitch: () => () => true }));
 vi.mock("firebase/database", async () => (await import("./P30-network-fakefb.js")).db);
 vi.mock("firebase/storage", async () => (await import("./P30-network-fakefb.js")).storage);
+vi.mock("firebase/auth", async (orig) => ({ ...(await orig()), onAuthStateChanged: (_a, cb) => { cb({ uid: "u1", email: "owner@example.com" }); return () => {}; } }));
 vi.mock("firebase/functions", async () => (await import("./P30-network-fakefb.js")).functions);
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, storage: {}, auth: { currentUser: { uid: "u1" } }, app: {} }));
 vi.mock("../../config/superAdmins", async (orig) => ({ ...(await orig()), isSuperAdmin: () => true }));
