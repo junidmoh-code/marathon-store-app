@@ -38,6 +38,8 @@ describe("P22 saving buttons", () => {
     // and the new-app QA build is that config, unchanged in what it defines and swaps
     const newapp = read("scripts/diag/newapp/vite.qa.mjs");
     expect(newapp).toMatch(/import base from "\.\.\/signal-studio\/vite\.config\.mjs";/);
-    expect(newapp).not.toMatch(/define|alias/);
+    expect(newapp).not.toMatch(/alias/);
+    // the one thing it adds is the mark of the shared write switch (src/next/writes.js)
+    expect(newapp.match(/\bdefine\b/g).length).toBeLessThanOrEqual(2); expect(newapp).toContain('__MADE_UP_DATA__: "true"'); expect(newapp).not.toMatch(/__BUILD_VERSION__/);
   });
 });
