@@ -1,0 +1,5 @@
+[
+ { "component": "ClothingRefillsTab", "hook": "useClothingRefillsEngine", "file": "clothingRefills.jsx", "last": "fmtTime", "what": "the clothing refill list: open and history, the shop filter, the list that does not move under the finger" },
+ { "component": "CRFulfillCard", "hook": "useCRFulfillEngine", "file": "crFulfil.jsx", "last": "focusedHere", "what": "one clothing refill, size by size: the amounts, the sizes refused, and Send" },
+ { "component": "UndoCRButton", "hook": "useCRUndoEngine", "file": "crUndo.jsx", "last": "run", "what": "undoing a clothing refill" }
+]

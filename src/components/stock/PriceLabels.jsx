@@ -7,51 +7,21 @@ import { TRANSPORTS, defaultTransportId, rememberTransport } from "./printers";
 import { printPriceLabels, formatPrice, toJob, MAX_PRICE_LABELS } from "./printers/priceLabel";
 import PrinterStatus from "./PrinterStatus";
 import { BG, FONT, GRAY, BLUE_L, GREEN, RED, bGreen, bBlue, tabOn, tabOff, input } from "./ui";
+/*@engine*/
+import {
+  newLine, blank, usePriceLabelsEngine,
+} from "./PriceLabels.engine.jsx";
+/*@engine end*/
 
 const field = { ...input, width: "100%", boxSizing: "border-box", fontSize: 16 };
 const caption = { display: "block", fontSize: 11, color: GRAY, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 6 };
-
-const STORE_KEY = "marathon.priceLabels.lines";
-const newLine = () => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: "", price: "", count: "1", on: true });
-function loadLines() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-    if (Array.isArray(saved) && saved.length && saved.every((l) => l && l.id)) return saved;
-  } catch { /* storage blocked or damaged: start fresh */ }
-  return [newLine()];
-}
-const blank = (l) => !String(l.name || "").trim() && !String(l.price || "").trim();
+/*@lifted core1: STORE_KEY, newLine, loadLines, blank (PriceLabels.engine.jsx)*/
 const tick = { width: 20, height: 20, flexShrink: 0 };
 
-export default function PriceLabels({ onExit }) {
-  const [lines, setLines] = useState(loadLines);
-  useEffect(() => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(lines)); } catch { /* storage blocked */ }
-  }, [lines]);
-  const edit = (id, patch) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
-  const remove = (id) => setLines((ls) => (ls.length > 1 ? ls.filter((l) => l.id !== id) : [newLine()]));
-  const [transport, setTransportState] = useState(defaultTransportId);
-  const setTransport = (id) => { rememberTransport(id); setTransportState(id); };
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(null);   // { ok, text } — stays until the next print
-
-  // A ticked line left completely empty is ignored; a half-filled one holds the print.
-  const chosen = lines.filter((l) => l.on && !blank(l));
-  const unfinished = chosen.filter((l) => !toJob(l)).length;
-  const total = chosen.reduce((n, l) => n + (toJob(l)?.copies || 0), 0);
-  const ready = total > 0 && !unfinished;
-  const allOn = lines.every((l) => l.on);
-
-  const print = async () => {
-    if (!ready || busy) return;
-    setBusy(true);
-    setMsg(null);
-    const res = await printPriceLabels({ lines: chosen, transport });
-    setBusy(false);
-    setMsg(res.ok
-      ? { ok: true, text: `Sent ${res.printed} label(s) to ${res.routeLabel}.` }
-      : { ok: false, text: `Print failed: ${res.error}` });
-  };
+export default function PriceLabels({ onExit }) {/*@lifted usePriceLabelsEngine (PriceLabels.engine.jsx)*/
+  const {
+    lines, setLines, edit, remove, transport, setTransport, busy, msg, total, ready, allOn, print,
+  } = usePriceLabelsEngine({ onExit });/*@back*/
 
   return (
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
