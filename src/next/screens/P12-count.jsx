@@ -104,7 +104,7 @@ function CountList({ H }) {
         ? <Group footer={`No product matches "${add}" that is not already listed.`}><Row title="No Match" /></Group>
         : <Group header="Add From Zero">{H.addMatches.map((p) => (
           <div key={p.id} className="nx-item" style={{ "--nx-ph": "44px", minHeight: 60 }}>
-            <button type="button" className="nx-item__tap" aria-label={`Add ${p.name}`} data-act="add" onClick={() => H.onAdd(p)} />
+            <button type="button" className="nx-item__tap" aria-label={`Add ${p.name}`} data-act="add" onClick={() => H.addProduct(p)} />
             <ProductPic product={p} size={44} />
             <span className="nx-row__t"><span className="nx-clip">{p.name}</span><span className="nx-t-fn nx-l2">No stock cell at this hub, starts from 0</span></span>
           </div>))}</Group>)}

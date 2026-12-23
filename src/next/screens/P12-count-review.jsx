@@ -31,8 +31,10 @@ export function CountedReviewScreen() {
     </div>
   );
   const clearN = E.confirmClear ? nonZero(E.confirmClear) : 0;
-  const toast = E.toast && E.toast.kind !== "ok" ? { bad: true, text: E.toast.text }
-    : E.undo ? { text: `Cleared ${E.undo.label} (${E.undo.items.length} size${E.undo.items.length === 1 ? "" : "s"}).`, action: { text: E.busyKey === "undo" ? "Undoing…" : "Undo", onClick: E.doUndo } }
+  // Today the Undo bar and the message show together: an error message keeps the Undo button beside it.
+  const undo = E.undo ? { text: E.busyKey === "undo" ? "Undoing…" : "Undo", onClick: E.doUndo } : null;
+  const toast = E.toast && E.toast.kind !== "ok" ? { bad: true, text: E.toast.text, action: undo }
+    : E.undo ? { text: `Cleared ${E.undo.label} (${E.undo.items.length} size${E.undo.items.length === 1 ? "" : "s"}).`, action: undo }
     : E.toast ? { text: E.toast.text } : null;
   return (
     <>
