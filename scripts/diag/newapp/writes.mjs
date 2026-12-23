@@ -35,6 +35,10 @@
 //   p.type(css, text)              tap a box and type
 //   p.sees(text)                   stop unless this text is on the screen
 //   p.wait(ms), p.text(css), and everything a puppeteer page has
+// EVERY TAP IN THE NEW APP IS A DOUBLE TAP where that is dangerous: when another window or screen lies under the finger 150 ms after
+// p.tap or p.say, the same point is tapped once more, as a hurried person does. Today's app is tapped once. So a second tap that goes
+// through a closing window, or presses one that just opened, and writes there is a difference (src/next/doubletap.js must stop it).
+// The job's line tells how many were sent. single: "why" on a job switches this off for that job, and the reason is printed.
 // A job with printer: true (phone sizes) gets a made-up Bluetooth label printer: every label it is sent is compared.
 //
 // WHAT IS MADE EQUAL BEFORE COMPARING, and why. Nothing else is.
@@ -197,6 +201,14 @@ export async function openPage(browser, base, at, job) {
       await sleep(60);
     }
   };
+  // What lies under the finger: the window or screen, by a number of its own.
+  const under = (x, y) => p.evaluate((x, y) => { const e = document.elementFromPoint(x, y), at = e?.closest(".nx-hold, .nx-screen"); if (!at) return 0; const ids = (window.__places = window.__places || new WeakMap()); if (!ids.has(at)) ids.set(at, (window.__placeN = (window.__placeN || 0) + 1)); return ids.get(at); }, x, y).catch(() => 0);
+  p.doubles = []; p.slow = 0;
+  const again = async (x, y, was, back, what, t) => {
+    await sleep(Math.max(0, 150 - (Date.now() - t))); const is = await under(x, y); if (!was || !is || is === was || back) return;
+    if (Date.now() - t > 330) { p.slow++; return; }   // too late to be a double tap: a slow computer, no fault of the app
+    await p.mouse.click(x, y); p.doubles.push(what);
+  };
   const press = async (find, args, what) => {
     let why = "not found";
     for (let go = 0; go < 12; go++) {
@@ -205,10 +217,13 @@ export async function openPage(browser, base, at, job) {
         const spot = await el.evaluate((e) => {
           if (e.disabled || e.closest("[inert]")) return { why: "switched off" };
           // As a finger does: what is in view and free is tapped where it is; only what is not gets scrolled to the middle first.
-          let r; for (const scroll of [false, true]) { if (scroll) e.scrollIntoView({ block: "center", inline: "center" }); r = e.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.5, .15], [.5, .85], [.1, .5], [.9, .5]]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; const top = document.elementFromPoint(x, y); if (top && (e.contains(top) || (top.contains(e) && top.closest("button,a,label,[role=button]") === e.closest("button,a,label,[role=button]") && e.closest("button,a,label,[role=button]")))) return { x, y }; } }
+          let r; for (const scroll of [false, true]) { if (scroll) e.scrollIntoView({ block: "center", inline: "center" }); r = e.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.5, .15], [.5, .85], [.1, .5], [.9, .5]]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; const top = document.elementFromPoint(x, y); if (top && (e.contains(top) || (top.contains(e) && top.closest("button,a,label,[role=button]") === e.closest("button,a,label,[role=button]") && e.closest("button,a,label,[role=button]")))) return { x, y, back: !!e.closest(".nx-back") }; } }
           const c = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { why: `covered by ${c ? `<${c.tagName.toLowerCase()} class="${c.className}"> ${c.textContent.slice(0, 40)}` : "nothing (off the screen)"}` };
         });
-        if (!spot.why) { await p.mouse.click(spot.x, spot.y); await p.settle(); return; }
+        if (!spot.why) {
+          const twice = at === "/new.html" && !job.single, was = twice ? await under(spot.x, spot.y) : 0, t = Date.now();
+          await p.mouse.click(spot.x, spot.y); if (twice) await again(spot.x, spot.y, was, spot.back, what, t); await p.settle(); return;
+        }
         why = spot.why;
       }
       await sleep(250);
@@ -262,7 +277,7 @@ async function once(browser, base, side, job, minAge) {
   const writes = norm([...got.log.filter((e) => !NOT_OUTSIDE.has(e.k)).map((e) => (e.path ? { ...e, path: bare(e.path) } : e)), ...got.lost.map((path) => ({ k: "refused by the real database", path }))]);
   const reads = new Map(); for (const e of [...got.log.filter((x) => READS.has(x.k)), ...got.kids.map((x) => ({ path: x.path }))]) { const k = norm(bare(String(e.path))); reads.set(k, (reads.get(k) || 0) + 1); }
   const kept = Object.fromEntries(Object.keys({ ...before, ...now }).filter((k) => !/^nx\.|^marathon_role$/.test(k) && before[k] !== now[k]).sort().map((k) => [k, norm(now[k] === undefined ? "(removed)" : now[k])]));
-  return { stopped, age, writes, reads, kept, errors: [...new Set(p.errors)], keys: keysOfPage(got.log, got.keyLog, got.effects, got.ranges, (e) => !NOT_OUTSIDE.has(e.k)) };
+  return { stopped, age, writes, reads, kept, errors: [...new Set(p.errors)], doubles: p.doubles, slow: p.slow, keys: keysOfPage(got.log, got.keyLog, got.effects, got.ranges, (e) => !NOT_OUTSIDE.has(e.k)) };
 }
 
 /** --home: what today's app reads on its own home screen, for the same person on the same device. Measured, never written down.
@@ -284,14 +299,14 @@ async function main() {
   const home = fileURLToPath(new URL("./writes/", import.meta.url)), re = new RegExp(filter, "i"), jobs = [];
   for (const f of fs.readdirSync(home).filter((x) => x.endsWith(".mjs")).sort()) for (const j of (await import(pathToFileURL(path.join(home, f)))).jobs) jobs.push({ ...j, id: `${f.slice(0, -4)}/${j.name}` });
   const todo = jobs.filter((j) => re.test(j.id)); if (!todo.length) { console.error(`no job matches ${filter}`); process.exit(2); }
-  const S = await serve(dir), O = oldDir ? await serve(oldDir) : S, B = await launch(); let bad = 0; const extra = new Map();
+  const S = await serve(dir), O = oldDir ? await serve(oldDir) : S, B = await launch(); let bad = 0, doubles = 0; const extra = new Map();
   for (const job of todo) {
     let a = await run(B, O.url, "old", job), b = await run(B, S.url, "new", job); const say = [];
     const home = argv.includes("--home") ? await homeReads(B, O.url, job) : new Set();
     // Some reads start on a timer, so the page that was open longer has more of them. Any difference is looked at
     // once more with both pages kept open equally long; that second look decides, and the first is still told.
     const odd = () => [...compareWrites(a.writes, b.writes).map((x) => x.trim()), ...[...b.reads.keys()].filter((k) => !a.reads.has(k)).map((k) => `read ${k}`)];
-    const keysOf = () => { for (const k of HOWS) if (b.keys?.[k].size) console.log(`    keys ${k}: ${[...b.keys[k]].sort().join(", ")}`); };   // for a result per key
+    const keysOf = () => { if (job.single) console.log(`    tapped once only: ${job.single}`); if (b.doubles?.length) console.log(`    double taps sent: ${b.doubles.length} (${[...new Set(b.doubles)].join("; ").slice(0, 300)})`); if (b.slow) console.log(`    note: ${b.slow} double taps not sent, this computer was too slow`); doubles += b.doubles?.length || 0; for (const k of HOWS) if (b.keys?.[k].size) console.log(`    keys ${k}: ${[...b.keys[k]].sort().join(", ")}`); };   // for a result per key
     if (job.expect !== "different" && !a.stopped && !b.stopped && odd().length) { const first = odd(), hold = Math.max(a.age, b.age) + 2000; a = await run(B, O.url, "old", job, hold); b = await run(B, S.url, "new", job, hold); if (J(first) !== J(odd())) say.push(`note: the first look differed (pages open for different times?): ${first.slice(0, 4).join(" | ").slice(0, 400)}`); }
     if (a.stopped) say.push(`STOPPED in the old app: ${a.stopped}`); if (b.stopped) say.push(`STOPPED in the new app: ${b.stopped}`);
     const diff = [...compareWrites(a.writes, b.writes), ...deep(a.kept, b.kept).map((d) => `DEVICE  ${d}`)];
@@ -321,6 +336,6 @@ async function main() {
   }
   await B.close(); S.close(); if (O !== S) O.close();
   if (extra.size) { console.log("\nPaths only the new app reads:"); for (const [k, l] of extra) console.log(`  ${k}   in ${l.length} job${l.length > 1 ? "s" : ""}, first: ${l[0]}`); }
-  console.log(`\n${todo.length - bad} of ${todo.length} as they should be`); process.exit(bad ? 1 : 0);
+  console.log(`\ndouble taps sent in all: ${doubles}`); console.log(`\n${todo.length - bad} of ${todo.length} as they should be`); process.exit(bad ? 1 : 0);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e); process.exit(2); });
