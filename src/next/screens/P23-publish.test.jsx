@@ -329,3 +329,42 @@ describe("a write on its way holds the engine", () => {
     expect(S.held.at(-1)).toBe(false);                      // landed: let go
   });
 });
+
+describe("looks and words (S145-EYES 7 and 20)", () => {
+  it("7: the tick is a kit button inside the row's margin, and the grade sits under the name, not in a column of its own", async () => {
+    const t = await render(<App><PublishList /></App>);
+    const tick = byAct(t, "select")[0];
+    expect(tick.props.className).toMatch(/^nx-/);                       // the kit's reset: no browser square
+    expect(String(tick.props.style.margin || "")).not.toMatch(/-/);     // no negative margin out of the row
+    expect(tick.props.style.marginLeft).toBeUndefined();
+    expect(tick.props.style.width).toBeGreaterThanOrEqual(44);          // the tap target stays 44 × 44
+    expect(tick.props.style.height).toBeGreaterThanOrEqual(44);
+    expect(tick.findAll((n) => typeof n.type === "string" && n.props.className === "nx-tick")).toHaveLength(1);
+    const grade = byAct(t, "grade")[0];
+    let up = grade.parent; while (up && !/nx-row__t/.test(up.props?.className || "")) up = up.parent;
+    expect(up).toBeTruthy();
+  });
+
+  it("7: Blocked says why; plain words when the record gives no reason", async () => {
+    const { blockedLine } = await import("./P23-publish.jsx");
+    expect(blockedLine({ state: "blocked", condition: EXC, blockedReason: "Handle already used on Shopify" }, "Runner Grey Sneaker")).toBe("Blocked: Handle already used on Shopify");
+    expect(blockedLine({ state: "blocked" }, "Runner Grey Sneaker")).toMatch(/^Blocked: Condition not set/);
+    expect(blockedLine(null, "x")).toBe("Blocked: reason not given");
+  });
+
+  it("20: Condition and Description read the same grade: no grade → both say so; graded → the description, no hint", async () => {
+    const { gradeNow } = await import("./P23-publish-detail.jsx");
+    expect(gradeNow({ condition: EXC })).toEqual({ set: true, text: EXC });
+    expect(gradeNow({ condition: "Excellent" }).set).toBe(false);
+    expect(gradeNow(null).set).toBe(false);
+    const t = await render(<App><PublishDetail pid="p1" /></App>);       // p1 has no grade
+    expect(byAct(t, "grade-now")).toHaveLength(1);
+    expect(all(t)).toMatch(/No grade is chosen yet/);
+    expect(all(t)).toMatch(/no grade is chosen\. Set it under Condition/);
+    expect(all(t)).not.toMatch(/Pick a condition grade\. The description/);
+    const t2 = await render(<App><PublishDetail pid="p2" /></App>);      // p2 is graded Excellent
+    expect(byAct(t2, "grade-now")).toHaveLength(0);
+    expect(byAct(t2, "description-none")).toHaveLength(0);
+    expect(all(t2)).not.toMatch(/No grade is chosen/);
+  });
+});
