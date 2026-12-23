@@ -127,7 +127,7 @@ export function proposeName(name) {
   let to = s, moved = false;
   if (first && first.at > 0 && !LEADS.test(body) && !COLLAB.test(body)) {
     const front = first.misspelt ? first.brand : (first.brand === "G-Star Raw" || first.brand === "G-Star") ? first.text : first.brand;
-    const rest = squash(body.slice(0, first.at) + " " + body.slice(first.at + first.len));
+    const rest = squash(body.slice(0, first.at) + " " + body.slice(first.at + first.len).replace(/^-+(?=\p{L})/u, " "));
     to = `${pre}${front} ${lowerFirst(rest)}`; moved = true;
   }
   to = squash(to);

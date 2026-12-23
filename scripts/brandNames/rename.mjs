@@ -86,6 +86,7 @@ export async function renameOne(db, row, { by, uid, store, now = Date.now, newId
 export async function undoOne(db, row, before, { by, uid, now = Date.now, newId = randomUUID }) {
   let clash = false;
   const txn = await db.ref(`products/${row.k}/name`).transaction((c) => { if (c === null) return null; if (c !== row.to) { clash = true; return undefined; } clash = false; return before.name; });
+  if (clash && txn.snapshot.val() === before.name) return { ok: true, already: true }; // undone in an earlier run
   if (!txn.committed || clash || txn.snapshot.val() !== before.name) return { ok: false, why: "renamed again since; left alone" };
   const at = now();
   try { await db.ref().update({
