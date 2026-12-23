@@ -1,10 +1,10 @@
 // How far a job is: a bar, a list of steps, and a pill for a job that goes on while the person works elsewhere (S145-REDESIGN).
-import React, { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import "./parts.css";
 import { setUpdateBusy } from "../../update/updateChecker";
 import { Icon, IconButton } from "../kit";
-import { useNav } from "../nav";
+import { useLift } from "./lift";
 
 const part = (done, total) => (total > 0 ? Math.min(1, Math.max(0, done / total)) : 0);
 const Bar = ({ done, total, tone }) => <span className="nx-bar" data-tone={tone}><span style={{ transform: `scaleX(${part(done, total)})` }} /></span>;
@@ -37,17 +37,9 @@ export function startJob(id, first) {
 }
 export const useJobs = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => jobs);
 
-/** Once, in the frame. It floats above the tab bar, the cart and a screen's fixed buttons, and lists make room under it. */
+/** Once, in the frame. It floats above the tab bar, the cart, a screen's fixed buttons and a Message, and lists make room under it. */
 export function JobPill() {
-  const list = useJobs(), nav = useNav(); const j = list.find((x) => x.state === "fail") || list[list.length - 1]; const [y, setY] = useState(0); const on = !!j;
-  useLayoutEffect(() => {
-    if (!on) return undefined; const screens = [...document.querySelectorAll(".nx-tabpane[data-on] .nx-screen[data-pos=top]")], layer = document.getElementById("nx-float");
-    const ro = new ResizeObserver(() => look()), seen = new Set(); const watch = (f) => { if (!seen.has(f)) { seen.add(f); ro.observe(f); } };
-    const look = () => { let h = 0; for (const r of document.querySelectorAll(".nx-sv__r")) if (!seen.has(r)) { seen.add(r); mo.observe(r, { childList: true, subtree: true }); }   // a detail beside its list brings its own buttons
-      for (const f of document.querySelectorAll(".nx-tabpane[data-on] .nx-screen[data-pos=top] .nx-foot, #nx-float .nx-cart")) { watch(f); h = Math.max(h, f.offsetHeight + (f.classList.contains("nx-cart") ? 10 : 0)); } setY(h); };
-    const mo = new MutationObserver(() => look()); [...screens, layer].forEach((n) => n && mo.observe(n, { childList: true, subtree: n === layer })); look(); const t = setTimeout(look, 60);
-    return () => { clearTimeout(t); mo.disconnect(); ro.disconnect(); };
-  }, [on, nav.tab, nav.stacks]);
+  const list = useJobs(); const j = list.find((x) => x.state === "fail") || list[list.length - 1]; const y = useLift(!!j, true);
   const [, late] = useState(0); useEffect(() => late(1), []);
   const layer = document.getElementById("nx-float"); if (!j || !layer) return null;
   const main = <><span className="nx-stepi">{j.state === "work" ? <span className="nx-spin" /> : <Icon name={j.state === "done" ? "check" : "warning"} size={20} className={j.state === "done" ? "nx-green" : "nx-red"} />}</span><span className="nx-clip" style={{ flex: 1 }}>{j.text || j.title}{list.length > 1 ? ` (+${list.length - 1})` : ""}</span>{j.state === "work" && j.total > 0 && <span className="nx-num nx-l2">{j.done} of {j.total}</span>}</>;

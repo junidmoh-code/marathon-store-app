@@ -89,3 +89,18 @@
 .nx-swipe { position: relative; overflow: hidden; } .nx-swipe__c { position: relative; background: var(--m-bg); touch-action: pan-y; transition: transform var(--m-snap); } .nx-group__b .nx-swipe__c { background: var(--m-s1); } .nx-sheet .nx-swipe__c { background: var(--m-s2); } .nx-sheet .nx-group__b .nx-swipe__c { background: var(--m-s3); }
 .nx-swipe__a { position: absolute; right: 0; top: 0; bottom: 0; display: flex; } .nx-swipe__b { min-width: 76px; padding: 0 12px !important; display: grid !important; align-content: center; justify-items: center; gap: 3px; background: #5B5B60 !important; color: #fff; font: 500 .8125rem/1rem var(--m-font) !important; letter-spacing: -.08px !important; } .nx-swipe__b[data-red] { background: var(--m-red) !important; }
 .nx-swipe:has(+ .nx-swipe) .nx-item::after { display: block; }
+
+/* ── Segmented with a disabled choice, Alert with a picture (both in kit.jsx) ── */
+.nx-seg .nx-seg__b:disabled, .nx-seg .nx-seg__b:disabled small { color: var(--m-l3); }
+.nx-al__p { height: 120px; margin: 18px 18px 0; } .nx-al__p img { display: block; width: 100%; height: 100%; object-fit: contain; } .nx-al__p + .nx-al__t { padding-top: 12px; }
+
+/* ── GuideBoxes ── */
+.nx-guide { position: relative; overflow: hidden; } .nx-guide > img { display: block; width: 100%; height: auto; }
+.nx-guide__b { position: absolute; box-sizing: border-box; border: 2px dashed var(--m-accent); pointer-events: none; } .nx-guide__b[data-line] { border-bottom: 3px solid var(--m-accent); }
+.nx-guide__l { position: absolute; left: 0; top: 0; max-width: 100%; box-sizing: border-box; padding: 1px 6px 2px; border-radius: 0 0 6px 0; background: rgba(0,0,0,.72); color: var(--m-accent-text); font: 600 .75rem/1rem var(--m-font); }
+
+/* ── Message: above a screen's fixed buttons; the job pill stands above it (lift.js) ── */
+.nx-msg { position: absolute; left: 0; right: 0; bottom: calc(10px + var(--y, 0px)); margin: 0 auto; width: min(440px, calc(100% - 32px)); min-height: 48px; box-sizing: border-box; border-radius: 14px; background: #35363C; box-shadow: 0 8px 24px rgba(0,0,0,.5); display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; font: 600 .9375rem/1.25rem var(--m-font); pointer-events: auto; animation: nx-rise 320ms cubic-bezier(.32,.72,0,1); } .nx-msg > svg { flex: none; }
+.nx-msg__t { flex: 1; min-width: 0; padding: 8px 8px 8px 0; overflow-wrap: anywhere; }
+.nx-app:has(.nx-msg) .nx-scroll { --nx-float: 90px; } .nx-app:has(.nx-msg):has(.nx-cart) .nx-scroll, .nx-app:has(.nx-msg):has(.nx-job) .nx-scroll { --nx-float: 162px; } .nx-app:has(.nx-msg):has(.nx-job):has(.nx-cart) .nx-scroll { --nx-float: 222px; }
+.nx-app:has(.nx-msg) .nx-screen:has(.nx-foot) .nx-scroll { padding-bottom: calc(var(--m-tab) + var(--m-bot) + 240px); } .nx-app:has(.nx-msg):has(.nx-job) .nx-screen:has(.nx-foot) .nx-scroll { padding-bottom: calc(var(--m-tab) + var(--m-bot) + 300px); }
