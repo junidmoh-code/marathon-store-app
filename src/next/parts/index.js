@@ -8,5 +8,6 @@ export { BarRows, PERIODS, PeriodControl } from "./chart";
 export { ChipRow } from "./chips";
 export { SplitView, useSplit } from "./splitview";
 export { CameraCover } from "./camera";
+export { CurrentAppRow } from "./currentapp";
 export { ScanField, SwipeRow } from "./rows";
 export { SwitchRow } from "../kit";
