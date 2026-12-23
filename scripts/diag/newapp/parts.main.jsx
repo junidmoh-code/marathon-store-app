@@ -22,7 +22,7 @@ function Good({ name, code, left, note, rowKey, on }) {
 }
 const goodProps = (g) => ({ name: g.name, code: g.code, left: g.left, note: g.note });
 
-const PAGES = [["parts.list", "Long List", "stack"], ["parts.fields", "Form Fields", "sliders"]];
+const PAGES = [["parts.list", "Long List", "stack"], ["parts.fields", "Form Fields", "sliders"], ["parts.table", "Table", "grid"], ["parts.progress", "Progress", "restock"], ["parts.chart", "Bars and Period", "chart"], ["parts.split", "List and Detail", "tray"], ["parts.rows", "Swipe and Scan", "scan"], ["parts.camera", "Camera", "camera"]];
 function Home() {
   const nav = useNav();
   return <Page title="Parts"><Group inset={58}>{PAGES.map(([k, t, i]) => <Row key={k} icon={i} title={t} chevron data-to={k} onClick={() => nav.push(k, { title: t })} />)}</Group></Page>;
@@ -33,7 +33,7 @@ function ListPage() {
   const sections = useMemo(() => TONES.map((t) => ({ key: t, label: t, items: found.filter((g) => g.name.endsWith(t)), open: !shut[t], onToggle: () => setShut((s) => ({ ...s, [t]: !s[t] })) })).map((s) => ({ ...s, count: s.items.length })), [found, shut]);
   window.__list = { show: setShow, add: () => setExtra((x) => x + 1) };
   return (
-    <Page title="Long List" stick={108} trail={<IconButton icon="plus" label="Add one at the top" onClick={() => setExtra((x) => x + 1)} />} under={<><Search value={q} onChange={setQ} placeholder="Name or code" /><Segmented label="Look" value={kind} onChange={setKind} options={[["days", "Sections"], ["plain", "Plain"], ["block", "Block"]]} /></>}>
+    <Page title="Long List" stick={104} trail={<IconButton icon="plus" label="Add one at the top" onClick={() => setExtra((x) => x + 1)} />} under={<><Search value={q} onChange={setQ} placeholder="Name or code" /><Segmented label="Look" value={kind} onChange={setKind} options={[["days", "Sections"], ["plain", "Plain"], ["block", "Block"]]} /></>}>
       <P.LongList {...(kind === "days" ? { sections } : { items: found })} grouped={kind === "block"} inset={84} estimate={73} reset={`${q}${kind}`} showKey={show} Row={Good} props={goodProps} on={{ open: (k) => nav.push("parts.fields", { title: k }) }} />
     </Page>
   );
@@ -44,11 +44,11 @@ function FieldsPage() {
   const put = (k) => (v) => { set(k)(v); setDirty(true); }; window.__form = f; window.__again = () => tick((x) => x + 1);
   const leave = P.useLeaveGuard(dirty, { title: "Discard This Product?", message: "The details you typed are not saved.", onDiscard: () => setDirty(false) }), leaveSheet = P.useLeaveGuard(sheet && !!draft, { title: "Discard This Note?" });
   return (
-    <Page title="Form Fields" trail={<button type="button" className="nx-ib nx-t-h" style={{ width: "auto", padding: "0 12px" }} onClick={() => { leave.done(); setDirty(false); showToast({ text: "Saved" }); nav.pop(); }}>Save</button>}>
+    <Page title="Form Fields" back="Parts" trail={<button type="button" className="nx-ib nx-t-h" style={{ width: "auto", padding: "0 12px" }} onClick={() => { leave.done(); setDirty(false); showToast({ text: "Saved" }); nav.pop(); }}>Save</button>}>
       <Group header="Text">
         <P.Field label="Name" value={f.name} onChange={put("name")} placeholder="As on the box" autoCapitalize="words" />
         <P.Field label="Style Code" value={f.code} onChange={put("code")} clean={(t) => t.toUpperCase().replace(/\s/g, "")} hint="Printed inside the tongue" error={f.code && f.code.length < 5 ? "At least 5 letters or numbers" : null} />
-        <P.Field label="Phone" value={f.phone} onChange={put("phone")} inputMode="tel" prefix="+27" placeholder="82 000 0000" />
+        <P.Field label="Phone" value={f.phone} onChange={put("phone")} inputMode="tel" prefix="+27" placeholder="82 000" />
         <P.Field label="Weight" value={f.w} onChange={put("w")} inputMode="decimal" suffix="g" placeholder="0" />
       </Group>
       <Group header="Numbers">
@@ -68,7 +68,43 @@ function FieldsPage() {
     </Page>
   );
 }
-const SCREENS = { "parts.home": Home, "parts.list": ListPage, "parts.fields": FieldsPage, "other.home": () => <Page title="Other Tab"><Group><Row title="Nothing here" /></Group></Page> };
+const SIZES = ["3", "4", "5", "6", "7", "8", "9", "10", "11", "12"], PLACES = ["Trophy", "Gateway", "Central", "Marathon PE", "Hub 1", "Hub 2", "Hub 3", "Pine", "Concrete", "Store Room Upstairs", "Online", "Repairs"];
+const GRID = PLACES.map((name, i) => ({ id: name, name, ...Object.fromEntries(SIZES.map((s, j) => [s, (i * 5 + j * 3) % 7 === 0 ? null : (i * 37 + j * 11) % 140])) })).map((r) => ({ ...r, sum: SIZES.reduce((a, s) => a + (r[s] || 0), 0) }));
+const COLS = [{ key: "name", label: "Location" }, ...SIZES.map((s) => ({ key: s, label: s, tone: (r) => (r[s] === 0 ? "red" : null) })), { key: "sum", label: "Total" }], SUM = { name: "All", ...Object.fromEntries([...SIZES, "sum"].map((s) => [s, GRID.reduce((a, r) => a + (r[s] || 0), 0) * 9])) };
+const TablePage = () => <Page title="Table"><P.Table label="Pairs by size" columns={COLS} rows={GRID} total={SUM} onRow={(r) => { window.__row = r.id; showToast({ text: r.name, icon: "info" }); }} /><P.Table label="Small" first="7rem" columns={[{ key: "name", label: "Shop" }, { key: "6", label: "Sold" }, { key: "7", label: "Left" }]} rows={GRID.slice(0, 3)} /></Page>;
+function ProgressPage() {
+  const [n, setN] = useState(12), [bad, setBad] = useState(true), job = useRef(null);
+  window.__job = { start: () => { job.current = P.startJob("demo", { title: "Sending photos", total: 40, done: 12, onOpen: () => showToast({ text: "Opened" }) }); }, step: (x) => job.current.step(x), fail: () => job.current.fail("3 photos did not go", () => window.__job.start()), end: () => job.current.end() };
+  return <Page title="Progress" footer={<div className="nx-foot"><Button onClick={() => window.__job.start()}>Send Photos</Button></div>}><Group header="Bar"><P.Progress label="Products checked" done={n} total={40} /><P.Progress label="Stopped" done={30} total={40} tone="red" /><Row button title="One more" onClick={() => setN((x) => Math.min(40, x + 1))} /></Group>
+    <Group header="Steps" inset={52}><P.Steps onRetry={() => setBad(false)} steps={[{ key: "a", title: "Save the product", state: "done" }, { key: "b", title: "Send the photos", state: bad ? "fail" : "work", text: bad ? "No connection" : null }, { key: "c", title: "Make the studio picture", state: "work", text: "About a minute" }, { key: "d", title: "Put it on the website", state: "wait" }]} /></Group></Page>;
+}
+function PickRow({ name, code, on, rowKey, open }) { return <Row title={name} sub={code} chevron data-on={open ? "" : undefined} onClick={() => on.open(rowKey)} />; }
+function SplitList() { const nav = useNav(), s = P.useSplit(); return <Page title="Products"><P.LongList items={GOODS} estimate={62} Row={PickRow} props={(g) => ({ name: g.name, code: g.code, open: s.selected?.params.id === g.id })} on={{ open: (k) => nav.push("parts.detail", { id: k, title: "Product" }) }} /></Page>; }
+function Detail({ id }) { const nav = useNav(), g = GOODS.find((x) => x.id === id), [t, setT] = useState(""); P.useLeaveGuard(!!t); return <Page title={g.name} large={false}><Group header="Product"><Row title="Code" value={g.code} /><Row title="Left" value={g.left} /><P.Field label="Note" value={t} onChange={setT} placeholder="Type here" /></Group><Group><Row title="The Next One" chevron data-act="deeper" onClick={() => nav.push("parts.detail", { id: `p${+id.slice(1) + 1}`, title: "Next" })} /></Group></Page>; }
+const SplitPage = () => <P.SplitView list={<SplitList />} detail={{ "parts.detail": Detail }} />;
+function RowsPage() {
+  const [q, setQ] = useState(""), [got, setGot] = useState([]), [list, setList] = useState(GOODS.slice(0, 14)), [cam, setCam] = useState(false); window.__got = got; window.__left = list.length; const drop = (id) => setList((l) => l.filter((x) => x.id !== id));
+  return <Page title="Swipe and Scan" stick={54} under={<P.ScanField value={q} onChange={setQ} onScan={(c) => setGot((x) => [...x, c])} onCamera={() => setCam(true)} />}>
+    <Group footer={got.length ? `Scanned: ${got.join(", ")}` : "Scanned: nothing yet"}><Row title="Search" value={q || "–"} /></Group>
+    <div>{list.map((g) => <P.SwipeRow key={g.id} actions={[{ text: "Print", icon: "printer", onClick: () => showToast({ text: "Printed" }) }, { text: "Remove", icon: "close", red: true, onClick: () => drop(g.id) }]}><div className="nx-item" style={{ "--nx-ph": "56px" }}><button type="button" className="nx-item__tap" aria-label={g.name} onClick={() => { window.__opened = g.id; }} /><span className="nx-ph" style={{ width: 56, height: 56 }}><Icon name="shoe" size={26} /></span><span className="nx-row__t"><span className="nx-clip2">{g.name}</span><span className="nx-t-fn nx-l2">{g.code}</span></span><button type="button" className="nx-cap nx-cap--grey" onClick={() => drop(g.id)}>Remove</button></div></P.SwipeRow>)}</div>
+    <P.CameraCover open={cam} onClose={() => setCam(false)} onRead={(c) => { setCam(false); setGot((x) => [...x, c]); }} onType={() => setCam(false)} /></Page>;
+}
+function CameraPage() {
+  const [k, setK] = useState(null); const off = () => setK(null);
+  return <Page title="Camera"><Group>{[["code", "Scan a Barcode"], ["label", "Read a Tongue Label"], ["own", "A Reader of Your Own"]].map(([v, t]) => <Row key={v} title={t} chevron data-cam={v} onClick={() => setK(v)} />)}</Group>
+    <P.CameraCover open={k === "code"} onClose={off} onRead={off} onType={off} /><P.CameraCover open={k === "label"} reader="label" title="Tongue Label" onClose={off} onRead={off} onTokens={off} onType={off} /><P.CameraCover open={k === "own"} title="Count Shelf" onClose={off} hint="Your own words"><OwnVideo /></P.CameraCover></Page>;
+}
+function OwnVideo() { const v = useRef(null); useLayoutEffect(() => { let s = null, gone = false; navigator.mediaDevices.getUserMedia({ video: true }).then((x) => { s = x; if (gone) x.getTracks().forEach((t) => t.stop()); else { v.current.srcObject = x; v.current.play().catch(() => {}); } }).catch(() => {}); return () => { gone = true; s?.getTracks().forEach((t) => t.stop()); }; }, []); return <video ref={v} muted playsInline />; }
+const HOURS = [3, 9, 21, 34, 55, 48, 0, 1, 420].map((v, i) => ({ key: i, label: `${i + 9}:00`, value: v }));
+function ChartPage() {
+  const [mode, setMode] = useState("week"), [date, setDate] = useState("2026-12-23"), [n, setN] = useState(0); window.__period = { mode, n, date };
+  const words = { week: "28 Dec 2026 – 3 Jan 2027", month: "September 2026", year: "2026" };
+  return <Page title="Bars and Period" under={<P.PeriodControl mode={mode} onMode={setMode} text={words[mode]} date={date} onDate={setDate} onStep={(d) => setN((x) => x + d)} noNext={n >= 1} />}>
+    <Group header="Busiest Hours" footer="Peak hour: 17:00"><P.BarRows items={HOURS.map((h) => ({ ...h, lit: h.value === 420 }))} /></Group>
+    <Group header="Top Products" inset={68}><P.BarRows items={GOODS.slice(0, 6).map((g, i) => ({ key: g.id, label: g.name, sub: g.code, value: 60 - i * 9, pic: <span className="nx-ph" style={{ width: 40, height: 40 }}><Icon name="shoe" size={20} /></span>, onClick: () => { window.__bar = g.id; } }))} /></Group>
+    <Group header="Returns"><P.BarRows items={[]} empty="No returns in this period" /></Group></Page>;
+}
+const SCREENS = { "parts.home": Home, "parts.chart": ChartPage, "parts.table": TablePage, "parts.progress": ProgressPage, "parts.split": SplitPage, "parts.detail": Detail, "parts.rows": RowsPage, "parts.camera": CameraPage, "parts.list": ListPage, "parts.fields": FieldsPage, "other.home": () => <Page title="Other Tab"><Group><Row title="Nothing here" /></Group></Page> };
 const TABS = [{ key: "parts", root: "parts.home", icon: "grid", label: "Parts" }, { key: "other", root: "other.home", icon: "bag", label: "Other" }];
 function App() {
   const nav = useNavState(TABS, { tab: "parts", keys: [] }); window.__nav = nav; const el = useRef(null); useLayoutEffect(() => { document.documentElement.classList.add("nx"); }, []);
@@ -79,7 +115,7 @@ function App() {
       {["nx-float", "nx-sheets", "nx-covers", "nx-menus", "nx-alerts", "nx-toasts"].map((id) => <div key={id} id={id} className="nx-layer" />)}
       {ready && <NavProvider nav={nav}>
         <main className="nx-stage">{TABS.map((t) => <div key={t.key} className="nx-tabpane" data-on={nav.tab === t.key ? "" : undefined} inert={nav.tab === t.key ? undefined : ""}><Stack tab={t.key} screens={SCREENS} /></div>)}</main>
-        <nav className="nx-tabbar">{TABS.map((t) => item(t, "nx-tab"))}</nav><nav className="nx-side"><div className="nx-t-t2" style={{ padding: "4px 12px 16px" }}>Marathon</div>{TABS.map((t) => item(t, "nx-side__i"))}</nav>
+        <P.JobPill /><nav className="nx-tabbar">{TABS.map((t) => item(t, "nx-tab"))}</nav><nav className="nx-side"><div className="nx-t-t2" style={{ padding: "4px 12px 16px" }}>Marathon</div>{TABS.map((t) => item(t, "nx-side__i"))}</nav>
       </NavProvider>}
       <Toasts /><P.LeaveAlert />
     </div>
