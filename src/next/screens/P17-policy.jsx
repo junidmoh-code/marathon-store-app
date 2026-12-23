@@ -69,7 +69,7 @@ function EnginePolicyList() {
         <Row title="Refills per Scan" value={census?.cap ?? "…"} />
         <Row title="Old Rows" value={loading ? "…" : String(E.oldRows)} />
       </Group>
-      {SCREENS["stock.settings.seating"] && <Group><NavRow to="stock.settings.seating" icon="pin" title="Where a Product Sits" /><NavRow to="stock.settings.seating" params={{ seg: "arming" }} icon="pin" title="What Each Hub Carries" /></Group>}
+      {SCREENS["stock.settings.seating"] && <Group><NavRow to="stock.settings.seating" icon="pin" title="Seating" sub="Where each product sits" /><NavRow to="stock.settings.seating" params={{ seg: "arming" }} icon="pin" title="Arming" sub="What each hub carries" /></Group>}
       {loading && <><div className="nx-note nx-t-fn nx-l2" role="status">Reading the policy…</div><SkeletonRows n={8} photo={44} /></>}
       {!loading && error && <State icon="warning" title="Could Not Read the Policy" text={error} action={{ text: "Try Again", onClick: () => E.load(true) }} />}
 

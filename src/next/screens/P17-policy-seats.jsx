@@ -36,10 +36,10 @@ export function SeatingArming({ seg: first, productId }) {
   const picked = useRef("");
   const viewer = viewerOf(app);
   const ok = !!app && enginePolicyVisibleForViewer(viewer);
-  if (!ok) return <Page title="Where Products Sit" large={false}><State icon="warning" title="You Don't Have Access to Engine Policy" text="Ask an admin if you need it." /></Page>;
-  const segs = <Segmented label="Tab" options={[["seating", "By Product"], ["arming", "By Hub"]]} value={seg} onChange={setSeg} />;
+  if (!ok) return <Page title="Seating and Arming" large={false}><State icon="warning" title="You Don't Have Access to Engine Policy" text="Ask an admin if you need it." /></Page>;
+  const segs = <Segmented label="Tab" options={[["seating", "Seating"], ["arming", "Arming"]]} value={seg} onChange={setSeg} />;
   return front ? (seg === "seating" ? <SeatingPane segs={segs} app={app} viewer={viewer} productId={productId} picked={picked} /> : <ArmingPane segs={segs} app={app} viewer={viewer} />)
-    : <Page title="Where Products Sit" under={segs}><SkeletonRows n={5} /></Page>;
+    : <Page title="Seating and Arming" under={segs}><SkeletonRows n={5} /></Page>;
 }
 
 // ═══ SEATING: one product, every location ═══
@@ -57,7 +57,7 @@ function SeatingPane({ segs, app, viewer, productId, picked }) {
   const pick = (p) => { setQuery(""); choose(p.id); };
   return (
     <>
-      <Page title="Where Products Sit" stick={108}
+      <Page title="Seating and Arming" stick={108}
         under={<div style={{ display: "grid", gap: 8 }}>{segs}
           <Search value={query} onChange={(t) => { setQuery(t); E.setError(""); }} placeholder="Search a product, or scan" aria-label="Search a product">
             <IconButton icon="scan" label="Scan" onClick={() => E.setCamera(true)} data-act="scan" />
@@ -132,7 +132,7 @@ function ArmingPane({ segs, app, viewer }) {
   );
   return (
     <>
-      <Page title="Where Products Sit" under={under} trail={<IconButton icon="returns" label="Refresh" disabled={loading} onClick={E.load} data-act="refresh" />}>
+      <Page title="Seating and Arming" under={under} trail={<IconButton icon="returns" label="Refresh" disabled={loading} onClick={E.load} data-act="refresh" />}>
         <SeatsInCurrentApp viewer={viewer} />
         {error && <Group footer={<Warn text={error} />}><Row title="Refresh to Try Again" /></Group>}
         {configError && <Group footer={<Warn text="The engine policy could not be read. Every count above is against an empty policy." />}><Row title="Policy Not Read" /></Group>}
