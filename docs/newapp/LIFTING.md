@@ -276,4 +276,4 @@ Made with `node scripts/diag/newapp/lift.mjs --table` on 23 December 2026. Liste
 
 No piece of 10 lines or more in: components/layby/QrScanner.jsx (P05), components/stock/PineDesignerTab.jsx (P05), components/stock/CameraScanner.jsx (P08,P13), components/online/ShelfProgressCard.jsx (P10,P30), components/stock/DuplicatesHome.jsx (P13), components/stock/healthWidgets.jsx (P15), components/stock/MissingCard.jsx (P16), components/stock/NotListed.jsx (P16), components/stock/FilterPicker.jsx (P18), components/shared/CandidateCards.jsx (P19), components/admin/CategoryFirstStep.jsx (P20), components/admin/SizeQtyBoxes.jsx (P20), components/admin/BulkPricePreview.jsx (P21), components/TvPromoSection.jsx (P30).
 
-One old file has one owner, but PACKAGES.md names `TongueLabelReader.jsx` in P01, P08 and P13, and `InitialDistributionWizard.jsx` in P08 and P20. Before lifting one of these, ask the lead who does it; the others import the result.
+One old file has one owner. `TongueLabelReader.jsx` is used as it is, as the camera part (P01, P08, P13 import it, nobody lifts it). `InitialDistributionWizard.jsx` belongs to P20; P08 imports the result.
