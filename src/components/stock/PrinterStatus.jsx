@@ -10,30 +10,18 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { getPrinterStatus, subscribePrinterStatus, printerStatusText, startUsbPrinterWatch, chooseUsbPrinter } from "./printers";
 import { FONT } from "./ui";
+/*@engine*/
+import {
+  usePrinterStatusEngine,
+} from "./PrinterStatus.engine.jsx";
+/*@engine end*/
 
 const DOT = { usb: "#4ADE80", os: "#7FA6FF", none: "#F87171", checking: "#F5A623", idle: "rgba(233,238,255,.35)" };
 
-export default function PrinterStatus({ style }) {
-  const s = useSyncExternalStore(subscribePrinterStatus, getPrinterStatus, getPrinterStatus);
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => { startUsbPrinterWatch(); }, []);
-
-  const head = s.state === "usb" ? `USB → ${s.name}`
-    : s.state === "os" ? "System print → default printer"
-    : s.state === "checking" ? "Looking for the label printer…"
-    : s.state === "none" ? "No label printer reachable"
-    : "Label printer";
-  const sub = s.detail || "";
-  const lines = s.lines || [];
-  const noneAllowed = s.state === "os" && !!s.noPrinter && typeof navigator !== "undefined" && !!navigator.usb;
-  const printedNote = s.printed ? ` · last label: ${s.printed === "usb" ? "USB" : "system print"}` : "";
-
-  const copy = async () => {
-    const text = printerStatusText(s);
-    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); }
-    catch { /* clipboard blocked — the text is on screen to photograph */ }
-  };
+export default function PrinterStatus({ style }) {/*@lifted usePrinterStatusEngine (PrinterStatus.engine.jsx)*/
+  const {
+    s, open, setOpen, copied, head, sub, lines, noneAllowed, printedNote, copy,
+  } = usePrinterStatusEngine({ style });/*@back*/
 
   return (
     <div style={{ fontFamily: FONT, fontSize: 11.5, color: "rgba(233,238,255,.7)", ...style }}>
