@@ -29,8 +29,10 @@ import { cachedTotals, totalsFailed } from "../../components/stock/networkTotals
 import { LabelCamera, TongueLabelReader } from "../../components/stock/TongueLabelReader";
 import {
   BLOCK_CLAIM_UNAVAILABLE, BLOCK_PRODUCT_UNAVAILABLE, BYPASS_NEEDS_DUPLICATE_CHECK, BYPASS_NEEDS_NAME, BYPASS_NEEDS_REASON,
-  TARGET_CHOOSE, TARGET_READY, isCategoryEnforced, orderCandidatesByColourway, resolveAddStockTarget,
+  TARGET_CHOOSE, TARGET_READY, orderCandidatesByColourway, resolveAddStockTarget,
 } from "../../components/admin/styleCodeGateLogic";
+import { makeCategoryContinue } from "../../engine/adminCategoryContinue";
+import { makeGateProceed } from "../../engine/adminGateProceed";
 import { useStyleCodeGateEngine } from "../../components/admin/StyleCodeGate.engine.jsx";
 import { useStyleCodeBypassEngine } from "../../components/admin/StyleCodeBypass.engine.jsx";
 import { useNewProductFormEngine } from "../../components/admin/NewProductForm.engine.jsx";
@@ -109,11 +111,8 @@ function CategoryStep({ H, onCancel }) {
   const { ready } = H.styleCodeConfig, value = H.form.categoryKey;
   const chosen = !!value && !!ready;   // as CategoryFirstStep: never route on the default list
   const willGate = chosen && Array.isArray(H.styleCodeConfig.enforced) && H.styleCodeConfig.enforced.includes(value);
-  // as AdminView: a category with no style code goes straight to the form, with an empty intake.
-  const go = () => {
-    H.setCategoryChosen(true);
-    if (!isCategoryEnforced(value, H.styleCodeConfig.enforced)) H.setIntake({ styleCode: "", styleCodeNormalised: "", exempt: null, suggestedName: "", suggestedBrand: null, suggestedImageUrl: null, model: null });
-  };
+  // AdminView's own Continue (lifted, engine/adminCategoryContinue.jsx): no style code → straight to the form.
+  const go = makeCategoryContinue({ setCategoryChosen: H.setCategoryChosen, form: H.form, styleCodeConfig: H.styleCodeConfig, setIntake: H.setIntake });
   return (
     <Page title="Add Product" context={<Step>Step 1 · What is it?</Step>}
       footer={<Foot><Button data-act="continue" disabled={!chosen} onClick={go}>{ready ? "Continue" : "Loading…"}</Button><Button kind="plain" data-act="cancel" onClick={onCancel}>Cancel</Button></Foot>}>
@@ -126,8 +125,8 @@ function CategoryStep({ H, onCancel }) {
 
 // ── STEP 2 FOR SNEAKERS: THE STYLE CODE GATE (C214-C219, C213, C312) ──
 function GateStep({ H, products, onCancel, onAddStock }) {
-  // as AdminView: a confirmed or typed code goes to the form; a fetched name fills the name.
-  const onProceed = (payload) => { H.setIntake(payload); if (payload.suggestedName) H.setForm((f) => ({ ...f, name: payload.suggestedName })); };
+  // AdminView's own onProceed (lifted, engine/adminGateProceed.jsx): the code goes to the form; a fetched name fills the name.
+  const onProceed = makeGateProceed({ setIntake: H.setIntake, setForm: H.setForm });
   const G = useStyleCodeGateEngine({ onCancel, onProceed, onAddStock, products });
   const code = G.result?.displayCode || formatStyleCodeForDisplay(G.normalised);
   const page = (footer, body) => <Page title="Add Sneaker" context={<Step>Step 1 of 2 · Style code</Step>} footer={<Foot>{footer}</Foot>}>{body}</Page>;
