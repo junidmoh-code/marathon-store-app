@@ -6,10 +6,10 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ drafts: [], A: null, nav: null, screen: { id: 1, top: true, active: true, canBack: true }, retryNow: null, dismiss: null, issuesCall: null, issues: null }));
+const m = vi.hoisted(() => ({ drafts: [], A: null, nav: null, screen: { id: 1, top: true, active: true, canBack: true }, retryNow: null, dismiss: null, issuesCall: null, issues: null, openOld: null }));
 vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A, useSaveIssues: () => m.issues }));
-vi.mock("../nav", () => ({ useNav: () => m.nav, useScreen: () => m.screen }));
-vi.mock("../registry", () => ({ SCREENS: { "products.add": { title: "Add Product" }, "products.distribute": { title: "Share Out" } } }));
+vi.mock("../nav", async (orig) => ({ ...(await orig()), useNav: () => m.nav, useScreen: () => m.screen }));
+vi.mock("../registry", () => ({ SCREENS: { "products.add": { title: "Add Product" }, "products.distribute": { title: "Share Out" } }, openOldApp: (...a) => m.openOld(...a) }));
 vi.mock("../../createProduct/outboxBrowser", () => ({ useSavingProducts: () => m.drafts, outbox: { retryNow: (...a) => m.retryNow(...a), dismiss: (...a) => m.dismiss(...a) }, startProductOutbox: () => {} }));
 vi.mock("../../update/updateChecker.js", () => ({ setUpdateBusy: () => {} }));
 vi.mock("../../firebase", () => ({ functions: {} }));
@@ -19,18 +19,18 @@ vi.mock("../kit", () => {
   const Page = ({ title, children, footer }) => <div data-page={title}>{children}{footer}</div>;
   const Group = ({ header, footer, children }) => <section>{header}{children}{footer}</section>;
   const Row = ({ title, sub, value, right, onClick, disabled, button, red, icon, ...p }) => (onClick ? <button type="button" onClick={onClick} disabled={disabled} {...p}>{title}{sub}{value}{right}</button> : <div {...p}>{title}{sub}{value}{right}</div>);
-  const State = ({ title, text }) => <div>{title}{text}</div>;
+  const State = ({ title, text, action }) => <div>{title}{text}{action && <button type="button" data-act="state-action" onClick={action.onClick}>{action.text}</button>}</div>;
   return { Page, Group, Row, State };
 });
 
-import { SavingScreen, mayWrite } from "./P20-add-saving.jsx";
+import { OUTBOX_OFF, SavingScreen, mayWrite } from "./P20-add-saving.jsx";
 
 let root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   m.nav = { tab: "products", stacks: { products: [{ key: "products.home", params: {}, id: 1 }, { key: "products.add", params: {}, id: 2 }, { key: "products.add.saving", params: {}, id: 3 }] }, push: vi.fn(), pop: vi.fn() };
   m.A = { distribProduct: null, onFixDraft: vi.fn(), onDraftReceived: vi.fn() };
-  m.retryNow = vi.fn(); m.dismiss = vi.fn(); m.drafts = []; m.issuesCall = vi.fn(); m.issues = null; m.screen = { id: 1, top: true, active: true, canBack: true }; root = null;
+  m.retryNow = vi.fn(); m.dismiss = vi.fn(); m.openOld = vi.fn(); m.drafts = []; m.issuesCall = vi.fn(); m.issues = null; m.screen = { id: 1, top: true, active: true, canBack: true }; root = null;
 });
 afterEach(async () => { if (root) await act(async () => { root.unmount(); }); vi.unstubAllGlobals(); });
 const draw = async () => { await act(async () => { if (root) root.update(<SavingScreen />); else root = create(<SavingScreen />); }); };
@@ -53,9 +53,16 @@ describe("the one write switch (src/next/writes.js, not mocked here)", () => {
 });
 
 describe("products.add.saving", () => {
-  it("says when nothing is saving", async () => {
+  it("while today's outbox is not started here (productOutbox off), it never says Nothing Saving: it sends the person to today's app", async () => {
+    expect(mayWrite("productOutbox")).toBe(false);
     await draw();
-    expect(text()).toContain("Nothing Saving");
+    expect(text()).not.toContain("Nothing Saving");
+    expect(text()).toContain(OUTBOX_OFF);
+    expect(OUTBOX_OFF).toBe("Unsent products on this phone aren't shown here yet. Open the current app to see and send them.");
+    await tap(one("state-action"));
+    expect(m.openOld).toHaveBeenCalledWith("products.list");
+    m.drafts = [saved()]; await draw();   // products it does have are still listed, with the same words above them
+    expect(text()).toContain("Test Runner One"); expect(text()).toContain(OUTBOX_OFF);
   });
   it("each status in today's words", async () => {
     m.drafts = [

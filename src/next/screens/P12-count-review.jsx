@@ -7,7 +7,7 @@ import React from "react";
 import { labelFor, transferTargets, wallAllowedLocations } from "../../components/stock/locations";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
-import { ChoiceList, Field } from "../parts";
+import { ChoiceList, CurrentAppRow, Field } from "../parts";
 import { Alert, Button, Group, Icon, Menu, Page, Row, Search, Sheet, SkeletonRows, State, ToastView, Warn, cx } from "../kit";
 import { useScreen } from "../nav";
 import { useCountedReview } from "../hosts/P12-count.jsx";
@@ -27,7 +27,7 @@ export function CountedReviewScreen() {
     <div style={{ display: "flex", gap: 8 }}>
       <Menu label="Location" className="nx-btn nx-btn--grey" items={[["all", `All (${E.totalCells})`], ...E.locsWithCounts.map((l) => [l, `${labelFor(l, E.registry)} (${E.countByLoc(l)})`])]
         .map(([v, text]) => ({ key: v, text, icon: E.locFilter === v ? "check" : undefined, onClick: () => { E.setLocFilter(v); E.cancelEdit(); } }))}>
-        <span className="nx-clip" data-testid="loc-filter">{locText}</span></Menu>
+        <span className="nx-clip nx-num" data-testid="loc-filter" style={{ display: "inline-block", width: "10em", textAlign: "left" }}>{locText}</span></Menu>
       <Menu label="Category" className="nx-btn nx-btn--grey" items={E.TYPE_CHIPS.map((v) => ({ key: v, text: v === "all" ? "All" : v, icon: E.typeFilter === v ? "check" : undefined, onClick: () => { E.setTypeFilter(v); E.cancelEdit(); } }))}>
         <span className="nx-clip">{E.typeFilter === "all" ? "All Categories" : E.typeFilter}</span></Menu>
     </div>
@@ -41,6 +41,7 @@ export function CountedReviewScreen() {
   return (
     <>
       <Page title="Counted Stock" under={<><Search value={E.q} onChange={E.setQ} placeholder="Search product or barcode" />{filters}</>}>
+        <CurrentAppRow screen="stock.count.review" may={COUNTED_JOBS.map((j) => mayWrite(j))} />
         <div className="nx-note nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px" }}>Every size that holds a quantity now. Clear sets a size to 0 (an adjustment that can be undone) and marks it uncounted, ready to count again. Only quantities change, never the product or its barcode.</div>
         {COUNTED_JOBS.some((j) => !mayWrite(j)) && <Group footer={<Warn text={`${NOT_TESTED}. Save, Move, Clear and Undo stay off until their same-writes test and review have passed.`} />}><Row icon="warning" title={NOT_TESTED} data-testid="not-tested" /></Group>}
         {E.filtered.length === 0

@@ -10,11 +10,12 @@
 //   HiddenProducts / AutoSolveHistory / NotListed   the body alone, for a Cover inside Missing (as today's
 //                                                   screen swaps its list for them);
 // Every button that writes is off with "Not tested yet" until its same-writes test and review pass: the one switch, src/next/writes.js (S145-ANSWERS answer 1).
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { Group, Row, Search, SkeletonRows, State, Warn } from "../kit";
 import { ProductPic } from "./shared";
 import { NOT_TESTED, mayWrite } from "../packages/P16-missing.js";
 import { useNotListedRowEngine } from "../../components/stock/NotListed.engine.jsx";
+import { useLeave } from "./lead-exits";
 import { fmtAt, useHiddenProductsEngine } from "../../components/stock/HiddenProducts.engine.jsx";
 import { useAutoSolveHistoryEngine, when } from "../../components/stock/AutoSolveHistory.engine.jsx";
 import { HIDE_REASONS, reasonLabel } from "../../components/stock/hiddenProductsCore";
@@ -26,6 +27,12 @@ const ACTION_LABEL = { unhide: "Unhide", unmark: "Unmark", policy: "Engine Polic
 const ACTION_JOB = { unhide: "unhide", unmark: "unmark", policy: null };
 // Show more on Not Listed: today's drawing adds 200 (MissingProductsScreen.jsx line 226, the onMore it passes).
 const NL_STEP = 200;
+// The element that scrolls a view (the Cover's sheet body, or the page).
+const scrollerOf = (el) => { for (let n = el?.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement; };
+// A reason chip drawn at its whole tap size (40 tall, at least 54 wide), so what is drawn is what answers: no
+// invisible margin round a smaller pill (the press check, missing-hidden). The look of the kit's grey and tint capsules.
+const chipAt = (on) => ({ height: 40, minWidth: 54, padding: "0 14px", borderRadius: 999, border: 0, font: "700 .9375rem/40px var(--m-font)",
+  background: on ? "var(--m-accent-soft)" : "var(--m-f2)", color: on ? "var(--m-accent-text)" : "var(--m-l1)" });
 
 const off = (text) => <div className="nx-note nx-t-fn" data-not-tested><Warn text={`${NOT_TESTED}. ${text}`} /></div>;
 
@@ -44,8 +51,8 @@ export function HiddenProducts({ B }) {
       {/* The reason filter, one tap as today (HiddenProducts.jsx chip row): a wrapping row of capsules. */}
       <div role="group" aria-label="Reason" data-act="reason" style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "4px var(--m-side) 12px" }}>
         {filters.map(([k, label]) => (
-          <button key={k} type="button" className={H.reasonFilter === k ? "nx-cap nx-cap--tint" : "nx-cap nx-cap--grey"} aria-pressed={H.reasonFilter === k}
-            data-reason={k} onClick={() => H.setReasonFilter(k)} style={{ minWidth: 0 }}>{label}</button>
+          <button key={k} type="button" aria-pressed={H.reasonFilter === k}
+            data-reason={k} onClick={() => H.setReasonFilter(k)} style={chipAt(H.reasonFilter === k)}>{label}</button>
         ))}
       </div>
       <Group>
@@ -79,13 +86,33 @@ export function HiddenProducts({ B }) {
 // ── History (AutoSolveHistory.jsx). Today's screen draws <AutoSolveHistory /> (line 220): canUndo is its default, true. ──
 export function AutoSolveHistory({ canUndo = true }) {
   const H = useAutoSolveHistoryEngine({ canUndo });
+  // SHOW OLDER KEEPS THE PLACE (drawing only; the same loadMore, no new read): the first row on screen is noted with its
+  // top before the older rows come, and after they are drawn the scroller is moved by however far that row moved, so
+  // the rows already there stay where they were and the older ones appear below.
+  const boxRef = useRef(null), anchor = useRef(null);
+  const older = () => {
+    const box = boxRef.current, sc = scrollerOf(box);
+    const top = sc ? sc.getBoundingClientRect().top : 0;
+    const el = box && [...box.querySelectorAll("[data-history-row]")].find((r) => r.getBoundingClientRect().bottom > top);
+    anchor.current = el && sc ? { key: el.getAttribute("data-history-row"), top: el.getBoundingClientRect().top, sc, at: sc.scrollTop } : null;
+    H.log.loadMore();
+  };
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    if (!a) return;
+    anchor.current = null;
+    const el = [...(boxRef.current?.querySelectorAll("[data-history-row]") || [])].find((r) => r.getAttribute("data-history-row") === a.key);
+    if (!el) { a.sc.scrollTop = a.at; return; }
+    const moved = el.getBoundingClientRect().top - a.top;
+    if (moved) a.sc.scrollTop += moved;
+  }, [H.rows.length]);
   // A failed read says so (the log store keeps its error), instead of looking like an empty history.
   if (!H.rows.length && H.log.error) return <State icon="warning" title="Couldn't Load the History" text={H.log.error} />;
   if (!H.rows.length) return H.log.settled ? <State icon="clock" title="Nothing Solved Yet" /> : <SkeletonRows n={5} photo={44} />;
   const undoOn = mayWrite("historyUndo");
   let anyUndo = false;
   return (
-    <div data-history>
+    <div data-history ref={boxRef}>
       {H.rows.map((u) => {
         const auto = u.kind === "autosolve";
         const undone = u.status === "undone" || H.ui[u.key]?.done;
@@ -108,7 +135,7 @@ export function AutoSolveHistory({ canUndo = true }) {
           </div>
         );
       })}
-      {H.log.hasMore ? <Group><Row title="Show Older" button onClick={H.log.loadMore} data-act="older" /></Group> : null}
+      {H.log.hasMore ? <Group><Row title="Show Older" button onClick={older} data-act="older" /></Group> : null}
       {anyUndo && !undoOn && off("Undo is switched off until its same-writes test and review pass.")}
     </div>
   );
@@ -145,6 +172,7 @@ export function NotListed({ B }) {
 function NotListedRow({ B, r }) {
     // NotListed.jsx Row, lifted (NotListed.engine.jsx useNotListedRowEngine): which action, and whether this viewer may do it.
     const { act, allowed } = useNotListedRowEngine({ row: r, can: B.nlCan });
+    const { held } = useLeave();   // Engine Policy may open today's app: not while a cart is held (lead-exits)
     const job = act && ACTION_JOB[act];
     const busy = !!B.nlBusy[r.pid];
     const untested = !!job && !mayWrite(job);
@@ -161,7 +189,7 @@ function NotListedRow({ B, r }) {
         </span>
         {allowed && (
           <button type="button" className="nx-cap nx-cap--tint" data-act={`not-listed-${act}`} aria-label={ACTION_LABEL[act]} aria-busy={busy || undefined}
-            disabled={busy || untested} onClick={() => { if (job && !mayWrite(job)) return; B.onNotListed(act, r); }}>{busy ? "…" : ACTION_LABEL[act]}</button>
+            disabled={busy || untested || (act === "policy" && held)} onClick={() => { if (job && !mayWrite(job)) return; B.onNotListed(act, r); }}>{busy ? "…" : ACTION_LABEL[act]}</button>
         )}
       </div>
   );

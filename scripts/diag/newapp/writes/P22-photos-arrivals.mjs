@@ -18,7 +18,8 @@ const O = {
   reject: async (p, why) => { await p.tap("[data-testid=feedback-toggle]"); await p.say(why, { in: "[data-testid=reject-chips]" }); },
   method: (p, label) => p.say(label, { in: "[data-testid=method]" }),
   stockPrice: async (p, v) => { await p.type('input[aria-label="Stock price (R)"]', v); await p.say("Save", { in: "[data-testid=price-fields]" }); },
-  tab: (p, label) => p.say(label, { in: "[role=tab]" }),
+  // p.say looks INSIDE its scope, and today's tab is a bare [role=tab] button holding its text ("Approved 4"): so the scope is the list of tabs.
+  tab: (p, label) => p.say(label, { in: "[role=tablist]" }),
   unapprove: (p) => p.tap("[data-testid=unapprove]"),
   pause: (p, which) => p.tap(`[data-testid=pause-${which}] [role=switch]`),
   preview: (p) => p.tap("[data-testid=post-preview]"),
@@ -57,7 +58,8 @@ export const jobs = [
   J("save a stock price on a new item", (p, A) => A.stockPrice(p, "450")),
   J("un-approve an approved item, back to New", async (p, A) => { await A.tab(p, "Approved"); await A.unapprove(p); }),
   J("pause New Arrivals generation", (p, A) => A.pause(p, "generation")),
-  J("preview the posts (plan only, nothing posted)", (p, A) => A.preview(p)),
+  // "Preview posts" is on the Approved tab only, in both apps.
+  J("preview the posts (plan only, nothing posted)", async (p, A) => { await A.tab(p, "Approved"); await A.preview(p); }),
   J("open, switch tabs and refresh: reads only", async (p, A) => { await A.tab(p, "Approved"); await A.tab(p, "Done"); await A.refresh(p); }, { quiet: true }),
   // Self-check: approve in the old app, skip in the new one. This must be caught.
   { ...J("self-check: approve against skip", (p, A) => A.approve(p)), expect: "different",

@@ -11,6 +11,7 @@ import { useRoot } from "../engine";
 import { useLabels } from "../hosts/P14-displays.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P14-displays.js";
 import { Button, Group, Icon, Menu, Page, Row, Search, SkeletonRows, State, Stepper, showToast } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { ProductPic, useGrow } from "./shared";
 // Today's USB printer status strip (PrinterStatus, LabelPrintView line 194, shown when transport === "xprinter") is P18's:
 // it needs newapp/P18-labels (484a9391) joined, where P18-labels-printers.jsx exports it.
@@ -53,6 +54,7 @@ export function DisplayLabels() {
   return (
     <Page title={TITLE} stick={56} footer={footer}
       under={<Search value={E.query} onChange={E.setQuery} placeholder="Search a product by name" data-testid="labels-search" />}>
+      <CurrentAppRow screen="stock.displays" may={[mayWrite("labels")]} />
       <p className="nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px", margin: 0 }}>{E.isWide ? "Add products to the queue, set quantities, then print the batch — name · price · barcode." : "Tap products to queue them, then print the batch — name · price · barcode."}</p>
       {filters}
       {E.isWide && E.cartItems.length === 0 && <Group header="Print Queue · 0 labels · 0 products"><Row title="Tap products to build a batch, then print them all at once." /></Group>}

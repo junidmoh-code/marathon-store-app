@@ -79,9 +79,9 @@ function Fixed({ title, lead, trail, children, footer }) {
   const inner = <Inner title={title} lead={lead} trail={trail} footer={footer}>{children}</Inner>;
   const layer = document.getElementById("nx-covers");
   // Today's pop-up shows on every page. Without the frame's covers layer (the owner's sign-in page) it goes on the page itself.
-  if (!layer) return createPortal(<div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} data-intake-sheet="" style={{ position: "fixed", inset: 0 }}><div className="nx-cover" style={{ transform: "none" }}>{inner}</div></div>, document.body);
+  if (!layer) return createPortal(<div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} data-intake-sheet="" data-intake-next="" style={{ position: "fixed", inset: 0 }}><div className="nx-cover" style={{ transform: "none" }}>{inner}</div></div>, document.body);
   return createPortal(
-    <div ref={box} tabIndex={-1} className="nx-hold" data-open={live ? "" : undefined} role="dialog" aria-modal="true" aria-label={title} data-intake-sheet="">
+    <div ref={box} tabIndex={-1} className="nx-hold" data-open={live ? "" : undefined} role="dialog" aria-modal="true" aria-label={title} data-intake-sheet="" data-intake-next="">
       <div className="nx-cover">{inner}</div>
     </div>,
     layer,
@@ -129,7 +129,13 @@ function Head({ rec, title, text, notice }) {
   );
 }
 
+/** Always leaves a hidden mark that P09's pop-up is the one mounted (data-intake-next-mounted), also when it draws
+ *  nothing, so a test can tell it from today's IntakeRefillSheet. */
 export function IntakeSheet() {
+  return <><i hidden data-intake-next-mounted="" /><Sheet /></>;
+}
+
+function Sheet() {
   const E = useIntakeEngine();
   if (E == null) return null;   // nothing waiting on this device
   if (E.engineReady !== true) return <PutBack drawing={E} />;   // the put-back notice (see the top)

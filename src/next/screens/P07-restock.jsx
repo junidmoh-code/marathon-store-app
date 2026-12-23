@@ -13,6 +13,7 @@ import { formatDuration, refillAgeTone } from "../../utils/duration";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { Button, Group, NavRow, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 // A104, Shelf checks, is P10's: its row sits first on Restock, as the strip sits above Source today. It draws nothing
 // for an account that may not see shelf checks. P10-moves.jsx comes with P10 in the combined build.
 import { ShelfChecksRow } from "./P10-moves.jsx";
@@ -38,6 +39,8 @@ export const mayWrite = writeSwitch(PASSED);
 /** The handler itself refuses too, whatever the button shows. */
 const guard = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn?.(...a); };
 const NotYet = () => <span className="nx-t-fn nx-l3" data-testid="not-tested">Not tested yet</span>;
+/** The jobs a request line can offer this person. The sale-line jobs have no line today (see above), so they are not asked. */
+const jobsFor = (S) => ["fulfil-request", "fulfil-partial", "out-of-stock-request", ...(S.actorRole === "admin" ? ["release-now"] : [])];
 
 /** The count beside a tab, as today's Source tab bar works it out. */
 function badgeOf(S, key) {
@@ -223,6 +226,7 @@ export function Restock() {
   return (
     <Page title="Restock" under={under} stick={(many ? Math.ceil(S.sourceTabs.length / 3) * 52 : S.sourceTabs.length >= 2 ? 56 : 0) + (lines ? 56 : 0)}>
       <ShelfChecksRow />
+      {!history && S.canTransfer && <CurrentAppRow screen="stock.restock" may={jobsFor(S).map((j) => mayWrite(j))} />}
       {history ? (
         // Refill History was the tab open last. It is its own screen here.
         <Group footer="Choose a list above to work it.">{SCREENS["stock.restock.history"] ? <NavRow to="stock.restock.history" title="Refill History" icon="clock" /> : <Row title="Refill History" />}</Group>

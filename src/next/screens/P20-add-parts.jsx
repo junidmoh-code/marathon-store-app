@@ -72,7 +72,9 @@ export function useDistributeWhenAsked(H, how = "push") {
  *    add.lookup         the style code lookup (resolveStyleCode, labelAlias)
  *    add.readlabel      the billed label reader (readStyleCodeLabel): tongue label and box barcode photos
  *    add.exempt         "Add Without a Style Code" (the exemption is written with the product)
- *    print.open         opening the print sheet (it reserves barcodes)
+ *    print.open         "Print Labels": setPrintOpen(false), then the print sheet (stock.barcodes, P18's BarcodePrint,
+ *                       which reserves barcodes as it opens). The same key in P20-add-saving.jsx gates onDraftReceived;
+ *                       both are listed in docs/newapp/P20-add-checklist.md ("The print.open key"). Flip them together.
  *    (Still Saving and Share Out keep their own keys, in their own files) */
 const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);

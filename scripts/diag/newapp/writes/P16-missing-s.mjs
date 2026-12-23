@@ -1,6 +1,6 @@
 // P16-missing-s: Unhide inside Not Listed. Not Listed holds products only Central has; the hidden one of seed.js is not such
 // a product, so one is hidden first with __qa.set, the same in both apps (no write of the app). NOT RUN by the writer.
-const job = { as: "super", role: "missing_products", size: "iphone" };
+const job = { as: "super", role: "missing_products", size: "iphone", store: { "qa.more": "missing-policy" } };
 const hide = async (p, n = 0) => { const pid = await p.evaluate((n) => {
   const st = window.__qa.get("stock") || {}, units = (c) => Object.entries(c || {}).reduce((t, [k, v]) => t + (k === "_meta" ? 0 : Math.max(Number(v?.qty) || 0, 0)), 0);
   const only = Object.keys(st.central || {}).filter((pid) => units(st.central[pid]) > 0 && Object.keys(st).every((l) => l === "central" || !units(st[l]?.[pid]))).sort();

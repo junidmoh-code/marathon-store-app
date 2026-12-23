@@ -20,6 +20,7 @@ import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useRoot } from "../engine";
 import { useRecords, useReview } from "../hosts/P13-cleanup.jsx";
 import { Alert, Button, Group, NavRow, Page, Photo, SkeletonRows, State, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { SCREENS } from "../registry";
 import { Photos, ProductPic } from "./shared";
 import { MoreButton, mayWrite, Untested, useOfferMerge } from "./P13-cleanup-shared";
@@ -45,6 +46,7 @@ export function DuplicatesReviewScreen() {
   return (
     <>
       <Page title="Possible Duplicates" context={<span className="nx-t-fn nx-l2" data-testid="dup-head">{head}</span>}>
+        {E.groups?.length > 0 && <CurrentAppRow screen="stock.count" may={[mayWrite("notSame"), mayWrite("notThisOne")]} />}
         {/* Today's other segment of this card, "Hub count & displays", stays one tap away. */}
         {SCREENS["stock.cleanup"] && app?.access?.canOpen("stock.cleanup") && <Group><NavRow to="stock.cleanup" icon="count" title="Hub Count & Displays" /></Group>}
         {E.loadError && <Group footer={<Warn text={`Could not read the list. ${E.loadError}`} />}><div /></Group>}

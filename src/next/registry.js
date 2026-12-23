@@ -42,7 +42,7 @@ export const SCREENS = {
   "stock.count.session": s("Stock Take", "Count one place.", "stock_admin", { ...ST, tab: "count" }),
   "stock.count.review": s("Counted Stock", "Look at the differences and post them.", "stock_admin", { ...ST, tab: "recount" }),
   "stock.audit": s("Stock Audit", "Out of stock checks and the audit list.", "stock_audit", { role: "stock_audit" }),
-  "stock.setqty": s("Set Quantity", "Correct how many are really there.", "stock", { ...ST, tab: "setqty" }),
+  "stock.setqty": s("Set Quantity", "Correct how many are really there.", "stock", { ...ST, tab: "setqty", also: "adjust" }),
   "stock.displays": s("Display Registration", "Record which pair stands on each display.", "display_registration", { role: "display_registration" }),
   "stock.displays.records": s("Display Records", "Records that the shop floor contradicts.", "stock_admin", { ...ST, tab: "displayrecs" }),
   "stock.duplicates": s("Duplicates", "Two records of the same product.", "stock_admin", { ...ST, tab: "duplicates" }),

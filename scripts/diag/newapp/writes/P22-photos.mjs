@@ -22,7 +22,8 @@ export const jobs = [
     old: async (p) => { await p.say("Approve", { n: OLD_CARD }); await p.wait(800); },
     new: async (p) => { await open(p, "products.photos"); await p.tap("[data-act=reject]", NEW_CARD); await p.wait(800); } },
 
-  { ...owner, hash: "#photo-replacement", name: "photo replacement: use the current photo",
+  // The made-up queue of three whose photos the owner added (seed photo-queue, S145T fdb5dae8): Use current photo shows.
+  { ...owner, hash: "#photo-replacement", store: { "qa.more": "photo-queue" }, name: "photo replacement: use the current photo",
     old: async (p) => { await p.tap("[data-testid=pr-keep]"); await p.wait(800); },
     new: async (p) => { await open(p, "products.photos.replace"); await p.tap("[data-testid=pr-keep]"); await p.wait(800); } },
 

@@ -4,7 +4,7 @@
 // uploads and edits (useMediaStripEngine) are the old code, lifted word for word. The node and the
 // fold-back of every committed write (applyWrite) come from the list's engine in the host, as today.
 // The writes named here are the same calls with the same arguments the old page's buttons make.
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { OFFERED_CONDITIONS, pendingProposal, proposalApplyBlocker } from "../../components/shopify/shopifyPublishCore";
 import { applyNameProposal, dismissNameProposal, setCondition, setDesiredState, setRrpDiscount } from "../../components/shopify/shopifyPublishStore";
 import { publicFacts, useShopifyProductPageEngine } from "../../components/shopify/ShopifyProductPage.engine.jsx";
@@ -12,14 +12,16 @@ import { PHASE_TEXT, fmtBytes, fmtDuration, shopifyLine, useMediaStripEngine } f
 import { RRP_DISCOUNT_CHOICES, rrpDiscountPctOf, rrpPreview } from "../../utils/shopifyRrp";
 import { Alert, Button, Group, Page, Photo, Row, Shelf, SkeletonRows, State, SwitchRow } from "../kit";
 import { useNav } from "../nav";
-import { StudioCard } from "./P23-publish-studio";
-import { Field } from "../parts";
+import { StudioCard, mayStudio } from "./P23-publish-studio";
+import { CurrentAppRow, Field } from "../parts";
+import { replaceWarning, studioSaves } from "./P23-publish-studio-use";
 import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
 import { holdTarget } from "../../components/shopify/publishTarget.js";
 import { NOT_TESTED, gate as guard, mayWrite } from "./P23-publish.jsx";
 import { AdminLinkRow, MediaBadges, ShopifyLineRow } from "./P23-publish-more.jsx";
 
 const untested = (k) => (mayWrite(k) ? undefined : NOT_TESTED);
+const DETAIL_JOBS = ["cancel-publish", "publish", "media", "off-to-rename", "save-name", "use-name", "keep-name", "condition", "rrp", "switch-on", "switch-off"];
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const money = (price) => (price > 0 ? `R ${price.toFixed(2)}` : "No price set");
@@ -66,6 +68,11 @@ function Product({ V, p, node, onBack }) {
   const proposal = pendingProposal(node), gate = proposal ? proposalApplyBlocker(node) : null, conf = Number(proposal?.identity?.confidence);
   const facts = P.confirming ? publicFacts(p, node, P.dialogName) : null;
   const sel = M.selected, i = M.i, isVideo = sel?.type === "video";
+  // AI Studio's save (studio.use, off until tested): today's handlers, made from THIS drawing's M, with the
+  // guards from S145L's review (P23-publish-studio-use.js). The store is the one this product was opened from.
+  const storeLoaded = useRef(T?.tab).current, storeNow = useRef(); storeNow.current = T?.tab;
+  const studioHold = useRef(false);
+  const studio = studioSaves({ M, product: p, storeNow: () => storeNow.current, storeLoaded, aim: T?.aim, holdRef: studioHold });
 
   const error = P.error && <div className="nx-t-fn nx-red" role="alert" data-testid="page-error" style={{ fontWeight: 600 }}>{P.error}</div>;
   const footer = !P.isLive && (
@@ -81,6 +88,7 @@ function Product({ V, p, node, onBack }) {
   return (
     <>
       <Page title="Online Product" large={false} footer={footer}>
+        <CurrentAppRow screen="products.publish" may={[...DETAIL_JOBS.map((j) => mayWrite(j)), ...(M.canGenerate ? ["studio.generate", "studio.use"].map((j) => mayStudio(j)) : [])]} />
         <div style={{ padding: "8px var(--m-side) 16px", display: "grid", gap: 4 }}>
           <h1 className="nx-t-t2" style={{ margin: 0, overflowWrap: "anywhere" }}>{node?.cleanName || P.effective.name || p.name}</h1>
           <span className="nx-t-fn nx-l2">In the shop system: {p.name}</span>
@@ -122,7 +130,8 @@ function Product({ V, p, node, onBack }) {
             <Row title="Remove…" red data-act="remove" sub={untested("media")} disabled={M.busy || !M.rem || !mayWrite("media")} onClick={guard("media", () => M.setConfirmRemove(true))} />
           </Group>
         )}
-        {sel && !isVideo && M.canGenerate && <StudioCard key={`${p.id}-${sel.id}`} product={p} node={node} sourceUrl={sel.url} photoCount={M.items.length} isPrimary={i === 0} busy={M.busy || M.uploading} />}
+        {sel && !isVideo && M.canGenerate && <StudioCard key={`${p.id}-${sel.id}`} product={p} node={node} sourceUrl={sel.url} photoCount={M.items.length} isPrimary={i === 0} busy={M.busy || M.uploading}
+          onReplace={studio.onReplace} onAdd={studio.onAdd} replaceWarn={replaceWarning({ isPrimary: i === 0, store: storeLoaded, live: P.isLive })} />}
 
         {/* C324, C325: the listing name */}
         <Group header="Listing Name" footer={P.nameLocked ? "The listing is on. It has to come off the shop to be renamed. The reconciler sends the name again at the next turn-on." : P.nameSaved ? "Name saved. This is what the online shop shows." : "What the online shop shows."}>

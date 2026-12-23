@@ -41,7 +41,7 @@ vi.mock("../parts", async () => {
     CurrentAppRow: () => null,
     Field: ({ label, value, onChange, onEnter, prefix, suffix, clear, error, hint, inputMode, ...p }) => h("input", { ...p, "data-label": label, "data-enter": onEnter ? "on" : "off", value: value ?? "", onChange: (e) => onChange(e.target.value) }),
     PickerRow: ({ label, value, onChange }) => h("button", { "data-picker": label, "data-value": value ?? "", onClick: () => onChange("picked") }),
-    ChoiceList: () => null,
+    ChoiceList: ({ options, onChange }) => h("div", { "data-choices": "" }, options.map((o) => h("button", { key: String(o.value), "data-choice": o.value, disabled: !!o.disabled, onClick: () => onChange(o.value) }, o.label))),
     CheckRow: ({ title, on, onChange }) => h("button", { "data-check": title, "aria-checked": !!on, onClick: () => onChange(!on) }),
     DateField: () => null,
     LongList: ({ items }) => h("ul", null, items.map((i) => h("li", { key: i.id, "data-plan-row": i.id }, i.name))),
@@ -53,6 +53,8 @@ const W = vi.hoisted(() => ({ real: false }));
 vi.mock("../writes", async () => { const real = await vi.importActual("../writes"); return { MADE_UP: true, writeSwitch: (passed) => (job) => (W.real ? real.writeSwitch(passed)(job) : true) }; });
 vi.mock("./shared", () => ({ ProductPic: () => null, Photos: () => null, useGrow: (n) => [n, null] }));
 vi.mock("../nav", () => ({ useNav: () => ({ tab: "products" }) }));
+// A category in the made-up registry here may be assigned; the real check (legacy fields) is the old file's, not tested here.
+vi.mock("../../utils/productTaxonomy.js", async (orig) => ({ ...(await orig()), isAssignable: (reg, key) => !!reg?.cats?.[key] }));
 vi.mock("../../components/admin/PriceFlag.engine.jsx", () => ({ usePriceFlagEngine: () => ({ why: null }) }));
 const priceEdit = { current: null };
 vi.mock("../../components/stock/MarketingView.engine.jsx", () => ({ useMarketingPriceEditEngine: (args) => { priceEdit.current.args = args; return priceEdit.current; } }));
@@ -287,6 +289,18 @@ describe("products.categories", () => {
     expect(yes[0].props.disabled).toBe(false);
     await press(yes[0]);
     expect(A.applyAssign).toHaveBeenCalledWith([P2], "shirts");
+  });
+  it("the large photo lists the categories in the cover itself (no sheet under it); a choice assigns that product", async () => {
+    const pic = { ...P2, photoUrl: "https://example.test/t.jpg" };
+    const A = { ...assign(), photoView: pic }; E.current.categories = { assign: A, review: review(), registry: { cats: { shirts: { key: "shirts", label: "Shirts" } } }, source: "live" };
+    const r = await draw(<Categories />);
+    const cover = r.root.find((n) => n.props["data-cover"] === P2.name);
+    expect(cover.findAll((n) => n.props["data-picker"] === "Pick Category")).toHaveLength(0);
+    const shirts = cover.find((n) => n.type === "button" && n.props["data-choice"] === "shirts");
+    expect(shirts.props.disabled).toBe(false);
+    await press(shirts);
+    expect(A.setPhotoView).toHaveBeenCalledWith(null);
+    expect(A.assignOne).toHaveBeenCalledWith(pic, "shirts");
   });
   it("Uncategorised: Review and Assign asks first, with before and after", async () => {
     const R = { ...review(), sel: new Set([P2.id]), selectedList: [P2], bulkSub: "Shirts", subToTop: { Shirts: "Clothing" }, remaining: 4, subCount: () => 7, list: [P2] };

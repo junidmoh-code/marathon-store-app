@@ -33,7 +33,11 @@ const checks = CHECKS.map(([what, was, is, words, as = "super"]) => ({ ...base, 
   old: async (p) => { await p.say(was); await p.sees("← Dashboard"); },
   new: async (p) => { await health(p); await p.say(is); await p.sees(words); } }));
 // Cards that are another screen of the new app.
-const doors = [["Waiting for Central", "Waiting for Central", "stock.restock"], ["In Transit", "In Transit", "stock.transit"], ["Excess Inventory", "Excess Inventory", "stock.excess"]].map(([was, is, to]) => ({
+// Waiting for Central: the new row opens today's Health in today's app (38f3d9f1), and the Hub 2 queue is one tap further there.
+const central = { ...base, role: "health", name: "health door: Waiting for Central", quiet: true,
+  old: async (p) => { await p.say("Waiting for Central"); await p.sees("← Dashboard"); },
+  new: async (p) => { await health(p); await p.tap("[data-act=old-central]"); await p.say("Waiting for Central"); await p.sees("← Dashboard"); } };
+const doors = [["In Transit", "In Transit", "stock.transit"], ["Excess Inventory", "Excess Inventory", "stock.excess"]].map(([was, is, to]) => ({
   ...base, role: "health", name: `health door: ${was}`, quiet: true,
   old: async (p) => { await p.say(was); await p.sees("← Dashboard"); },
   new: async (p) => { await health(p); await p.say(is, { in: `[data-to='${to}']` }); } }));
@@ -62,11 +66,11 @@ const decisions = [
 // ── Attention ──
 const A = {
   pick: async (p, label, choice) => { await p.say(label, { in: ".atn-bar" }); await p.say(choice, { in: ".atn-bar" }); },
-  add: (p) => p.tap(".atn-grid button[aria-expanded]", 0),
+  add: async (p) => { await p.wait(800); await p.tap('.atn-grid button[title^="Add to Marketing"], .atn-grid button[title^="Picked"]', 0); },
 };
 const B = {
   pick: async (p, id, choice) => { await p.tap(`[data-pick=${id}]`); await p.say(choice, { in: "#nx-menus" }); },
-  add: (p) => p.tap(".nx-prow .nx-live [aria-haspopup=menu]", 0),
+  add: async (p) => { await p.wait(800); await p.tap(".nx-prow .nx-live [aria-haspopup=menu]", 0); },
   marketing: (p) => p.tap(".nx-mi", 0), display: (p) => p.tap(".nx-mi", 1),
 };
 const attentions = [
@@ -85,7 +89,7 @@ const attentions = [
     new: async (p) => { await attention(p); await p.tap(".nx-prow [data-act=places]"); await p.waitForSelector("#nx-sheets .nx-group", { timeout: 3000 }); } },
 ];
 
-export const jobs = [...decisions, ...attentions, ...checks, ...doors,
+export const jobs = [...decisions, ...attentions, ...checks, central, ...doors,
   // Self-check: the old side takes the product off Display, the new side files it into Marketing. It must be caught.
   { ...base, role: "attention", name: "self-check: another list for the same product is caught", expect: "different",
     old: async (p) => { await p.say("Overstock"); await p.wait(400); await p.type(".atn-search", "Poolside Slide"); await A.add(p); await p.say("Display"); },
