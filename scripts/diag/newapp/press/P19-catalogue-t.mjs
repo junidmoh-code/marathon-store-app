@@ -1,17 +1,17 @@
 // P19-catalogue: the product list, one product's page and the name clean-up. Made-up data only; what is pressed here
 // reaches the fakes and nothing else. WRITTEN, NOT RUN, against the lead's newest P19 screens (f7f2f465).
 const ME = { as: "super" };
-const SEARCH = "input[placeholder='Name, code or photo number']";
+const SEARCH = "input[placeholder='Search name, code or photo number…']";   // today's words since P19-catalogue-more.jsx
 const products = (p) => p.tap(".nx-tab[data-tab=products],.nx-side__i[data-tab=products]");
 const list = async (p) => { await products(p); await p.tap("[data-to='products.list']"); };
-const find = (name, tab) => async (p) => { await list(p); if (tab) { await p.tap("[data-act=category]"); await p.say(".nx-as button", tab); } await p.type(SEARCH, name); await p.tap("[data-act=open-product]"); };
+const find = (name, tab) => async (p) => { await list(p); if (tab) await p.say("[role=radio][data-cat]", `${tab} (`); await p.type(SEARCH, name); await p.tap("[data-act=open-product]"); };
 const shoe = find("Airstride 90 Sail"), names = async (p) => { await products(p); await p.tap("[data-to='products.photos']"); await p.tap("[data-to='products.names']"); };
 const receive = async (p) => { await shoe(p); await p.say("button.nx-day", "Receive Stock"); };
 
 export const screens = [
   { name: "catalogue-list", ...ME, go: list, steps: [
-    { name: "the category choices open", do: (p) => p.tap("[data-act=category]") },
-    { name: "another category is chosen", do: async (p) => { await p.tap("[data-act=category]"); await p.say(".nx-as button", "Clothing"); }, may: "[data-product]" },
+    // The category is a row of one-tap chips (P19-catalogue-chips.jsx), no menu any more.
+    { name: "another category is chosen", do: (p) => p.say("[role=radio][data-cat]", "Clothing ("), may: "[data-product]" },
     { name: "the other lists open", do: (p) => p.tap("[aria-label='Other product lists']") },
     { name: "a search that finds nothing", do: (p) => p.type(SEARCH, "zzqx"), may: "[data-product]" },
     { name: "a product opens", do: (p) => p.tap("[data-act=open-product]") },

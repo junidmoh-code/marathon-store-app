@@ -84,7 +84,7 @@ switch src/next/writes.js). This check changes no read and no write.
 | Name editor | D:110, D:164-177 | see C207 |
 | Style code chips, "Loading…" / "No style code, claim or label alias on record" | D:180-189 | yes |
 | Type Sneaker / Clothing, disabled while changing, "Changing…" | D:114-116 | yes |
-| Type rule "…only change Type by Junid, Jafer or MC. Every change is logged." | D:114 "…by the owners…" | note: names left out on purpose? Lead to decide |
+| Type rule "…only change Type by <three named owners>. Every change is logged." | D:114 "…by the owners…" | yes: "the owners" on purpose (no staff names in the public repo) |
 | Size chips, tap saves at once; fitted-cap error, barcode error to the banner | D:117-119; messages from engine via D:80 | yes |
 
 ## A041 Receive stock
@@ -124,8 +124,8 @@ switch src/next/writes.js). This check changes no read and no write.
 | Enter saves, Escape cancels | D:172 | yes |
 | "Save" / "Saving…", disabled until canSave; "Cancel" | D:173-174 ("Save Name") | yes |
 | status message (error red / saved green), role alert/status | D:167 | yes |
-| Rule "…renamed by Junid, Jafer or MC…" | D:168 "…by the owners…" | note (as Type) |
-| Whole editor | D:110 shows only the name + "Not ready yet" while engine/core has no setProductNameCall | **GAP→lead** |
+| Rule "…renamed by <three named owners>…" | D:168 "…by the owners…" | yes: "the owners" on purpose (as Type) |
+| Whole editor | NameSection on the lifted editor (useProductNameEditorEngine) and core.setProductNameCall | yes (Save off: "Not tested yet" until "name.save" passes) |
 
 ## C313 Find box / C314 Upload box
 | Today | New | |
@@ -139,7 +139,7 @@ switch src/next/writes.js). This check changes no read and no write.
 | Generate box, Upload box, Search again | B:98-104 | yes |
 | Upload: "Use for all <brand> <kind>", "Save box"/"Saving…", Cancel, saved note, error | B:39-51 | yes |
 | Auto box "Generate with the <brand> box" | B:79-82 | yes (not used on the detail page, as today) |
-| Every button | "Not ready yet" while engine/core has no productBoxApi | **GAP→lead** |
+| Every button | FindBoxPanel + UploadBoxPanel on core.productBoxApi, both kept as today | yes (off: "Not tested yet" until box.* pass) |
 
 ## C315 Style code chips
 | Today | New | |
@@ -166,14 +166,14 @@ switch src/next/writes.js). This check changes no read and no write.
 | Also reached from AI Studio > Name Cleanup | only from the products list menu | note: AI Studio home is the lead's homes.jsx |
 
 ## Needs the lead
-1. **setProductNameCall** in engine/core (lift): until then products.detail shows the name with "Not ready yet" and no editor (C207).
-2. **productBoxApi** in engine/core (lift): until then Find box / Upload box are "Not ready yet" (C313/C314).
+1. ~~setProductNameCall~~ done: in engine/core (lift joined); the rename editor is drawn, Save off until tested (C207).
+2. ~~productBoxApi~~ done: in engine/core (lift joined); Find box and Upload box are drawn, off until tested (C313/C314).
 3. **Same-writes jobs and reviews** for every write key (photo, box-photo, name.save, type, sizes, receive, prices, shoebox, printed-barcode, hubs, delete, names-decide, names-bulk, names-run, box.*): all OFF now.
 4. **products.distribute (P20) and stock.barcodes (P18)** must exist for the after-receive steps; else "Not ready yet".
-5. **products.add.saving (P20)** carries today's SavingProductsList / SaveIssuesList; P19 only links to it.
-6. **Wording with real names**: today's Type and rename rules name "Junid, Jafer or MC"; the new screen says "the owners". Decide which.
+5. **Needs a Person** is read once by the admin host (useSaveIssues) and drawn on products.list as today; products.add.saving (P20) carries SavingProductsList and can read the same useSaveIssues.
+6. ~~Wording with real names~~ settled: the new screen says "the owners" (no staff names in the public repo).
 7. **Link to products.names from AI Studio**: homes.jsx (lead).
-8. A product that disappears: today the detail goes back by itself; the new one says so and offers Back (navigation, not drawing).
+8. ~~A product that disappears~~ done: as today, the detail goes back by itself once (only when it was there, and only while on top); a product never there still says so with Back.
 
 ## Count
 6 gaps fixed in src/next/screens/P19-catalogue-more.jsx (tested in P19-catalogue-more.test.jsx): list subtitle, search words,

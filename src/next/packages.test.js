@@ -6,7 +6,7 @@ describe("packages", () => {
   it("every package in the folder is sound", () => { expect(PACKAGE_PROBLEMS).toEqual([]); });
   it("every drawn screen is in the registry, and no two hosts answer for the same screen", () => {
     for (const k of Object.keys(PACKAGE_SCREENS)) expect(SCREENS[k], k).toBeTruthy();
-    for (const k of Object.keys(SCREENS)) expect(PACKAGE_HOSTS.filter((h) => h.for.test(k)).length, k).toBeLessThan(2);
+    for (const k of Object.keys(SCREENS)) expect(PACKAGE_HOSTS.filter((h) => h.for.test(k) && !h.beside).length, k).toBeLessThan(2);
   });
   it("a bad package is left out and named, and the good one still works", () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
