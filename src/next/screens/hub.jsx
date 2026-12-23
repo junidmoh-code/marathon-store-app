@@ -132,7 +132,8 @@ function Day({ d, open, want = -1, onToggle, render }) {
 /** The engine's own messages, with its own clock and its own Retry. */
 function HubToast({ H }) {
   const p = H.printToast, s = H.sentBanner;
-  return <ToastView t={p ? { bad: p.kind !== "ok", text: p.text, action: p.retry && mayWrite("retry") ? { text: "Retry", onClick: p.retry } : null } : s ? { text: s.text } : null} onClose={() => { H.setPrintToast(null); H.setSentBanner(null); }} />;
+  const words = p && (p.retry && !mayWrite("retry") ? p.text.replace("tap Retry", "tap the button again") : p.text);   // no Retry here yet: do not name it
+  return <ToastView t={p ? { bad: p.kind !== "ok", text: words, action: p.retry && mayWrite("retry") ? { text: "Retry", onClick: p.retry } : null } : s ? { text: s.text } : null} onClose={() => { H.setPrintToast(null); H.setSentBanner(null); }} />;
 }
 
 const Flags = ({ o }) => <>
