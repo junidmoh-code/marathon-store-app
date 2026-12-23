@@ -34,6 +34,7 @@
 //     found: "[data-found-row]",             // rows a search finds, if they are not .nx-prow, .nx-item or [data-glide]: they may change place
 //                                           // only within half a second of a key press in the search field, never by themselves or under a finger
 //     allow: [{ check: "cut", el: "nx-alt", why: "product names are cut at two lines on purpose" }],   // `el`: part of the printed element
+//                                           // `when`: part of the printed line under it, to allow it for one press or step only: when: "filter-button"
 //     skip: ["answer"],                      // checks that make no sense here
 //   }];
 //   p.tap(selector, n)   real tap on the n-th one in sight     p.say(selector, words)   the same, by the words on it
@@ -80,7 +81,7 @@ async function equip(p) {
 
 async function check(s, fresh, seenShapes, tell) {
   const on = (c) => (!only || only.includes(c)) && !(s.skip || []).includes(c);
-  const fail = (c, el, what) => tell({ check: c, el, what, ok: (s.allow || []).find((a) => a.check === c && el.includes(a.el))?.why });
+  const fail = (c, el, what) => tell({ check: c, el, what, ok: (s.allow || []).find((a) => a.check === c && el.includes(a.el) && (!a.when || what.includes(a.when)))?.why });
   const all = (c, list, before = "") => { for (const x of list) fail(c, x.el, before + x.what); };
   const did = {}; let p = await fresh(); const again = async () => { await p.done(); p = await fresh(); };
   const K = (fn, ...a) => p.evaluate(fn, ...a); const find = () => K(() => window.__k.find());

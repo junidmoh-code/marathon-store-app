@@ -1,7 +1,7 @@
 // The first screens of the new app: ordering, the hub, the first screen of each area, signing in.
 const hub = { as: "warehouse", role: "warehouse", store: { warehouseHub: "hub1" } };
-const LIST = ".nx-prow,[role=list],[data-testid=display-sell-counter]";
-const UNDER = "the brand and price fields open under the segments on purpose: only the list below them moves";
+const LIST = ".nx-prow,[role=list]";
+const UNDER = "the brand and price fields open under the segments on purpose: only the list below them moves, with its Display pairs today line";
 const KEYS = "the keyboard is one file shared word for word with the till app, and ten keys do not fit a phone at 44 px each";
 const product = (p) => p.tap(".nx-prow .nx-item__tap", 1);
 const cart = async (p) => { await product(p); await p.tap(".nx-sz:not([data-out])", 1); await p.tap("[data-testid=add-to-cart]"); };
@@ -10,7 +10,7 @@ const area = (name, key) => ({ name, as: "super", go: (p) => p.tap(`.nx-tab[data
 
 export const screens = [
   // On purpose: the brand and price fields open UNDER the segments, so the list below them, with its "Display pairs today" line, makes room.
-  { name: "shop-order", as: "assistant", may: LIST, found: "[role=list]", allow: [{ check: "select", el: "div.nx-stickybar", why: UNDER }, { check: "shift", el: "div.nx-stickybar", why: UNDER }], steps: [
+  { name: "shop-order", as: "assistant", may: LIST, found: "[role=list]", allow: ["div.nx-stickybar", '"Display pairs today'].flatMap((el) => [{ check: "select", el, when: "filter-button", why: UNDER }, { check: "shift", el, when: "brand and price search opens", why: UNDER }]), steps: [
     { name: "size sheet opens", do: product },
     { name: "menu opens", do: (p) => p.tap("[aria-haspopup=menu]") },
     { name: "cart bar appears", do: cart, lands: "[data-testid=cart-bar]" },
