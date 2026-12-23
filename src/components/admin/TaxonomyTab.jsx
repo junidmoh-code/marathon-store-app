@@ -65,7 +65,7 @@ export default function TaxonomyTab({ registry, source }) {
 
   const live = source === "live";
   return (
-    <div>
+    <div style={{ padding: "0 16px 30px" }}>
       {!live && (
         <div style={{ ...card, borderColor: "rgba(251,191,36,.45)" }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: T.amberText }}>Read-only — live registry not loaded</div>
