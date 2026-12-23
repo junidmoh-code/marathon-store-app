@@ -5,8 +5,8 @@
 // the host (hosts/P13-cleanup.jsx) only while this screen is open in the tab in front. The panels' logic is
 // lifted too (useRegisterPanelEngine, useCountPanelEngine, useChoosePanelEngine, useLinkPanelEngine).
 // What could not be lifted is the glue written inside the old JSX itself (the choose panel's four answers, the
-// "is this the shoe?" buttons, the colourway buttons): it is repeated here word for word, marked "as today, line N" (line numbers of the old file after the lift),
-// and src/next/screens/P13-cleanup.test.js finds every piece unchanged in the old file.
+// "is this the shoe?" buttons, the colourway buttons, Go): it may not be copied (S145-ANSWERS: copies are for guarded
+// files only), so those buttons open the current app (toCurrent).
 // The cameras are today's own components (TongueLabelReader, CameraScanner), each inside a Cover.
 // Every button that writes stays off with "Not tested yet" until its same-writes job and review pass: THE ONE WRITE
 // SWITCH (src/next/writes.js). Each handler that writes also starts with `if (!mayWrite(job)) return;`.
@@ -21,19 +21,19 @@ import { TongueLabelReader } from "../../components/stock/TongueLabelReader.jsx"
 import {
   cleanupHubLabel, countPanelFor, displayStoreLabel, displayStoresForHub, locationsHolding, realSizes, registerPanelFor, STYLE_SKIP_REASONS,
 } from "../../components/stock/hubCleanupCore";
-import { addLabelAlias, answerStyleCodeSibling, lookupBarcode, recordLabelCodes, recordUnresolvedScan, unresolvedScanKey } from "../../components/stock/hubCleanupStore";
+import { lookupBarcode } from "../../components/stock/hubCleanupStore";
 import { countsAllCategories, sizeLabelOf } from "../../components/stock/hubCountCore";
 import { labelFor } from "../../components/stock/locations";
 import { SizeTag } from "../../components/SizeTag.jsx";
 import { deactivationLine } from "../../utils/deactivation.js";
 import { identityFor } from "../../utils/labelIdentity";
-import { formatStyleCodeForDisplay, normaliseStyleCode } from "../../utils/styleCode";
+import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useRoot } from "../engine";
 import { useCleanup } from "../hosts/P13-cleanup.jsx";
 import { Button, Cover, Group, Icon, NavRow, Page, Row, Search, Segmented, SkeletonRows, State, Stepper, ToastView, Warn } from "../kit";
 import { useScreen } from "../nav";
 import { Field } from "../parts";
-import { SCREENS } from "../registry";
+import { openOldApp, SCREENS } from "../registry";
 import { ProductPic } from "./shared";
 import { writeSwitch } from "../writes";
 import { CandidateRows, IdentityText, MoreButton, StockChips, Untested, useOfferMerge } from "./P13-cleanup-shared";
@@ -45,11 +45,16 @@ import { CandidateRows, IdentityText, MoreButton, StockChips, Untested, useOffer
 //   countSession  openOrResumeSession + publishSessionTotal, made by entering the Count tab
 //   link          recordLabelCodes / addLabelAlias / recordUnresolvedScan / answerStyleCodeSibling / recordColourwayAnswer
 //   deactivate    deactivateProduct / reactivateProduct
+//   scanner       the hardware barcode listener the engine installs on start (each scan runs handleCode, which can
+//                 write): the engine is not started at all until this passes (hosts/P13-cleanup.jsx)
+//   labelRead     the PAID tongue-label reader (readStyleCodeLabel, learnLabelLayout) behind every TongueLabelReader
 export const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 /** The Count tab writes by opening: it is entered only when its session may be written. */
 const tabAllowed = (t) => t !== "count" || mayWrite("countSession");
 
+/** Where this screen cannot do what today's does (glue inside the old JSX), the button opens the current app. */
+const toCurrent = () => openOldApp("stock.cleanup");
 const pad = { padding: "0 var(--m-side)" };
 const Note = ({ children, tone = "nx-l2", style }) => <div className={`nx-t-fn ${tone}`} style={{ ...pad, margin: "0 0 12px", ...style }}>{children}</div>;
 /** A box that says something has happened or needs answering, in the kit's grey. */
@@ -64,6 +69,7 @@ export function HubCleanupScreen() {
     initialLoser: E.merge.loser, initialSurvivor: E.merge.other, products, allStock: E.allStock, registry: E.registry,
     onEnsureStock: E.ensureAllStock, onScanLookup: lookupBarcode, onClose: () => E.setMerge(null), onMerged: E.refreshAfterMerge,
   } : null, "Hub Clean-up");
+  if (!mayWrite("scanner")) return <Page title="Hub Clean-up"><State icon="warning" title="Not Tested Yet" text="Hub Clean-up listens for the barcode scanner as soon as it opens, and a scan can save. Until that is tested, use it in the current app." action={{ text: "Open in the Current App", onClick: toCurrent }} /></Page>;
   if (!E) return <Page title="Hub Clean-up"><SkeletonRows n={4} photo={52} /></Page>;
   const toast = scr.active && E.toast ? { bad: E.toast.kind === "err", icon: E.toast.kind === "warn" ? "warning" : "check", text: E.toast.text } : null;
 
@@ -137,13 +143,14 @@ function Hits({ E, onPick, sub }) {
 /** The optional shop-barcode shortcut, as today: camera, or type the digits and Go. */
 function Shortcut({ E, writes }) {
   const off = E.busy || (writes && !mayWrite("link"));
-  const go = () => { if (writes && !mayWrite("link")) return; const v = E.manual.trim(); E.setManual(""); if (v) E.handleCode(v); };   // as today, lines 400-401
+  // Today Go is written inside the old JSX (HubCleanup.jsx 400-401): not liftable, not copied, so typed digits go in the current app.
+  const go = toCurrent;
   return (
     <Group header="Shortcut, If This Shoe Carries One of Our Shop Barcode Stickers" footer={writes && !mayWrite("link") ? <Untested /> : null}>
       <Row icon="scan" title="Scan a Shop Barcode" chevron disabled={off} data-act="scan" onClick={() => { if (writes && !mayWrite("link")) return; E.setCameraOpen(true); }} />
       <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px var(--m-side) 10px" }}>
-        <div style={{ flex: 1, minWidth: 0 }}><Field value={E.manual} onChange={E.setManual} placeholder="Or type its digits" inputMode="numeric" onEnter={go} disabled={off} /></div>
-        <button type="button" className="nx-cap nx-cap--grey" data-act="go" disabled={off || !E.manual.trim()} onClick={() => go()} style={{ minWidth: 56, minHeight: 44 }}>Go</button>
+        <div style={{ flex: 1, minWidth: 0 }}><Field value={E.manual} onChange={E.setManual} placeholder="Or type its digits" inputMode="numeric" onEnter={go} disabled={E.busy} /></div>
+        <button type="button" className="nx-cap nx-cap--grey" data-act="go" disabled={E.busy} onClick={() => go()} style={{ minWidth: 56, minHeight: 44 }}>Go in the Current App</button>
       </div>
     </Group>
   );
@@ -180,9 +187,9 @@ function CountTab({ E }) {
       ) : <Note>Pick up a shoe and photograph the label inside the tongue: the style number brings up its count. Not the shop barcode sticker, not the box.</Note>}
       {off && off.laybyItems > 0 && <Group footer={<Warn text={`${off.laybyItems} layby unit${off.laybyItems === 1 ? "" : "s"} pulled to shops are still booked at this hub. The layby records carry no product or size, so a shelf here can be short by units this screen cannot name. If a shortfall looks layby-shaped, flag it rather than adjusting.`} />}><div /></Group>}
       <div style={{ ...pad, marginBottom: 12 }} data-testid="count-reader">
-        <TongueLabelReader big busy={E.busy || !mayWrite("link")} onCode={(code, meta) => { if (!mayWrite("link")) return; E.handleStyleNumber(code, meta); }}
-          onTokens={(tokens, meta) => { if (!mayWrite("link")) return; E.handleAliasTokens(tokens, meta); }} />
-        {!mayWrite("link") && <Untested />}
+        <TongueLabelReader big busy={E.busy || !mayWrite("link") || !mayWrite("labelRead")} onCode={(code, meta) => { if (!mayWrite("link") || !mayWrite("labelRead")) return; E.handleStyleNumber(code, meta); }}
+          onTokens={(tokens, meta) => { if (!mayWrite("link") || !mayWrite("labelRead")) return; E.handleAliasTokens(tokens, meta); }} />
+        {(!mayWrite("link") || !mayWrite("labelRead")) && <Untested />}
       </div>
       <Search value={E.query} onChange={E.setQuery} placeholder="Or search by name" />
       <Hits E={E} onPick={(x) => { E.setPanel(countPanelFor(x)); E.setQuery(""); }} sub={(x) => `${realSizes(x).length} sizes`} />
@@ -310,35 +317,17 @@ const chooseTitle = (pnl) => (pnl.siblings ? "Which Colourway Is It?" : pnl.mult
 /** C089: the mid-band confirm, the candidate large, one question. */
 function AliasConfirm({ E, cand }) {
   const ac = E.aliasConfirm;
-  // As today, lines 854-859: a yes files this reading as a further alias and opens the count.
-  const yes = async () => {
-    if (!mayWrite("link")) return;
-    const { tokens } = ac;
-    E.setAliasConfirm(null);
-    addLabelAlias({ productId: cand.id, tokens }).catch(() => {});
-    E.setPanel(countPanelFor(cand));
-  };
-  // As today, lines 864-874: no moves to the next candidate, then to the link panel without the rejected ones.
-  const no = () => {
-    const next = ac.index + 1;
-    if (next < ac.candidates.length) E.setAliasConfirm({ ...ac, index: next });
-    else {
-      const { tokens, candidates, modelName } = ac;
-      E.setAliasConfirm(null);
-      E.setPanel({ mode: "link", kind: "tokens", tokens, modelName: modelName || null,
-                   preview: `reading (${tokens.length} tokens): ${tokens.slice(0, 5).join(" ")}`,
-                   excludeIds: candidates.map((p) => p.id) });
-    }
-  };
+  // Today Yes and No are written inside the old JSX (HubCleanup.jsx 854-874): not liftable, not copied, so both open
+  // the current app. Cancel only closes this question.
+  const yes = toCurrent, no = toCurrent;
   return (
     <div style={{ textAlign: "center", padding: "16px var(--m-side)" }}>
       <ProductPic product={cand} size={220} radius={20} />
       <div className="nx-t-t2" style={{ margin: "16px 0 6px" }}>{cand.name}</div>
       <div className="nx-t-fn nx-l2" style={{ marginBottom: 20 }}>Matched by this label's wording. Confirm it and this reading files itself for next time.</div>
-      <Button data-act="alias-yes" disabled={E.busy || !mayWrite("link")} onClick={yes}>Yes — This Is the Shoe</Button>
-      {!mayWrite("link") && <Untested />}
+      <Button data-act="alias-yes" disabled={E.busy} onClick={yes}>Yes — This Is the Shoe (Opens the Current App)</Button>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
-        <Button kind="grey" data-act="alias-no" disabled={E.busy} onClick={no}>No — {ac.index + 1 < ac.candidates.length ? "Show the Next Match" : "None of These"}</Button>
+        <Button kind="grey" data-act="alias-no" disabled={E.busy} onClick={no}>No — {ac.index + 1 < ac.candidates.length ? "Show the Next Match" : "None of These"} (Current App)</Button>
         <Button kind="plain" onClick={() => E.setAliasConfirm(null)}>Cancel</Button>
       </div>
     </div>
@@ -347,51 +336,10 @@ function AliasConfirm({ E, cand }) {
 
 /** C092: one code on several products. The person taps the shoe in their hand. */
 function ChoosePanel({ E }) {
-  const panel = E.panel, tab = E.tab, hub = E.hub, flash = E.flash;
-  // As today, lines 755-805: the four answers the old screen gives this panel, word for word.
-  const onPick = (p) => {
-    if (panel.allCodes && panel.allCodes.length > 1 && panel.code && !mayWrite("link")) return;
-    if (panel.allCodes && panel.allCodes.length > 1 && panel.code) {
-      const chosen = normaliseStyleCode(panel.code);
-      recordLabelCodes({
-        productId: p.id, chosenCode: chosen,
-        otherCodes: panel.allCodes.filter((c) => normaliseStyleCode(c) !== chosen),
-      }).catch(() => {});
-    }
-    if (tab === "count") { E.setPanel(countPanelFor(p)); }
-    else { E.setPanel(registerPanelFor(p)); E.ensureAllStock().catch(() => {}); }
-  };
-  const onNone = async () => {
-    if (!mayWrite("link")) return;
-    const label = `${panel.code} (new colourway)`;
-    const noted = await recordUnresolvedScan({ hub, code: label, context: tab }).catch((e) => ({ ok: false, message: String(e?.message || e) }));
-    if (!noted?.ok) {
-      flash("err", `Couldn't save the new-colourway sighting (${noted?.message || "write failed"}) — try again.`);
-      return;
-    }
-    E.setUnresolved((u) => ({
-      ...u,
-      [unresolvedScanKey(label)]: { code: label, context: tab },
-    }));
-    E.setPanel(null);
-    flash("warn", `Noted — “${panel.code}” on a colourway we don't have. Register it in Admin → Add Sneaker; the code will attach as a sibling.`);
-  };
-  const onMerge = async () => {
-    await E.ensureAllStock().catch(() => {});
-    E.setMerge({ loser: panel.claimants[0], other: panel.claimants[1] || null });
-    E.setPanel(null);
-  };
-  const onShowAll = tab === "count" ? () => {
-    E.setPanel({
-      mode: "link", kind: "code", everything: true,
-      display: (panel.link && panel.link.display) || panel.code,
-      normalised: (panel.link && panel.link.normalised) || normaliseStyleCode(panel.code),
-      allCodes: panel.allCodes || null,
-      modelName: (panel.link && panel.link.modelName) || null,
-      tokens: (panel.link && panel.link.tokens) || null,
-      owners: (panel.link && panel.link.owners) || null,
-    });
-  } : null;
+  const panel = E.panel, tab = E.tab;
+  // Today the four answers to this panel are written inside the old JSX (HubCleanup.jsx 755-805): not liftable, not
+  // copied, so each opens the current app. A pick may first file a colourway answer (the lifted engine's own write).
+  const onPick = toCurrent, onNone = toCurrent, onMerge = toCurrent, onShowAll = tab === "count" ? toCurrent : null;
   const C = useChoosePanelEngine({ panel, tab, busy: E.busy, onPick, onNone, onMerge, onShowAll, onClose: () => E.setPanel(null) });
   // C.pick files a colourway answer (recordColourwayAnswer) when siblings and a photo palette: a link write too.
   const pickOff = E.busy || !mayWrite("link");
@@ -414,10 +362,9 @@ function ChoosePanel({ E }) {
       {panel.sweepFailed && <Note tone="nx-yellow">The label-code index couldn't be reached, so a product registered only under one of this label's other numbers may be missing here. Use "show me everything" if none of these is the shoe.</Note>}
       {(panel.unloadedIds || []).length > 0 && <Note tone="nx-yellow">{panel.unloadedIds.length} more product{panel.unloadedIds.length > 1 ? "s" : ""} own this code but {panel.unloadedIds.length > 1 ? "aren't" : "isn't"} loaded on this device. Reload before trusting this list.</Note>}
       <div style={{ display: "grid", gap: 10, ...pad }}>
-        {onShowAll && <Button kind="tint" data-act="show-all" disabled={E.busy} onClick={onShowAll}>It's Not One of These — Show Me Everything</Button>}
-        <Button kind="grey" data-act="new-colourway" disabled={E.busy || !mayWrite("link")} onClick={onNone}>None of These — It's a New Colourway</Button>
-        {!mayWrite("link") && <Untested />}
-        {!C.siblings && <Button kind="plain" data-act="choose-merge" disabled={E.busy} onClick={onMerge}>These Are the Same Product Twice — Review &amp; Merge…</Button>}
+        {onShowAll && <Button kind="tint" data-act="show-all" disabled={E.busy} onClick={onShowAll}>It's Not One of These — Show Me Everything (Current App)</Button>}
+        <Button kind="grey" data-act="new-colourway" disabled={E.busy} onClick={onNone}>None of These — It's a New Colourway (Current App)</Button>
+        {!C.siblings && <Button kind="plain" data-act="choose-merge" disabled={E.busy} onClick={onMerge}>These Are the Same Product Twice (Current App)</Button>}
       </div>
     </div>
   );
@@ -478,31 +425,9 @@ function RegisterPanel({ E, products }) {
   const { product, size, conflictOwners, chosenCode, siblingOk } = R;
   const busy = E.busy, onMerge = (loser, other) => E.setMerge({ loser, other });
   const id = identityFor(product, E.identity.map);
-  // As today, lines 1306-1320: "different colourway" is recorded against every owner of the code.
-  const different = async () => {
-    if (!mayWrite("link")) return;
-    R.setSiblingBusy(true); R.setSiblingErr(null);
-    try {
-      for (const other of conflictOwners) {
-        await answerStyleCodeSibling({
-          action: "differentColourway", code: R.chosenNormalised,
-          productId: product.id, otherId: other.id,
-        });
-      }
-      R.setSiblingOkFor(R.chosenNormalised);
-    } catch (err) {
-      R.setSiblingErr(`Couldn't record that (${err?.message || err}) — try again.`);
-    } finally { R.setSiblingBusy(false); }
-  };
-  // As today, lines 1324-1330: "same shoe" is recorded, and the merge opens.
-  const same = async () => {
-    if (!mayWrite("link")) return;
-    answerStyleCodeSibling({
-      action: "sameShoe", code: R.chosenNormalised,
-      productId: product.id, otherId: conflictOwners[0].id,
-    }).catch(() => {});
-    onMerge(product, conflictOwners[0]);
-  };
+  // Today the colourway answers (HubCleanup.jsx 1306-1330) are written inside the old JSX: the lifter cannot take them
+  // and they may not be copied, so both buttons open the current app (S145-ANSWERS: lift, else open today's app).
+  const different = toCurrent, same = toCurrent;
   const regOff = !mayWrite("register");
   return (
     <div style={{ paddingBottom: 32 }}>
@@ -534,7 +459,7 @@ function RegisterPanel({ E, products }) {
               right={<button type="button" className="nx-cap nx-cap--grey" aria-label="Remove the label wording" onClick={() => R.setAliasTokens(null)}>Remove</button>} /></Group>
           ) : !R.onFileReaderOpen ? (
             <div style={pad}><Button kind="plain" data-act="also-wording" onClick={() => R.setOnFileReaderOpen(true)}>Also Capture the Label Wording (Optional)</Button></div>
-          ) : <div style={{ ...pad, marginBottom: 12 }}><TongueLabelReader busy={busy} onCode={R.takeCode} onTokens={R.takeTokens} /></div>}
+          ) : <div style={{ ...pad, marginBottom: 12 }}><TongueLabelReader busy={busy || !mayWrite("labelRead")} onCode={(c, m) => { if (!mayWrite("labelRead")) return; R.takeCode(c, m); }} onTokens={(t, m) => { if (!mayWrite("labelRead")) return; R.takeTokens(t, m); }} />{!mayWrite("labelRead") && <Untested />}</div>}
         </>
       ) : chosenCode && conflictOwners.length === 0 ? (
         <>
@@ -555,11 +480,11 @@ function RegisterPanel({ E, products }) {
           <Note tone=""><b>Is {conflictOwners.length > 1 ? "any of those the same shoe" : "that the same shoe"}, or a different colourway?</b> <span className="nx-l2">The tongue label prints no colour, so one code on several colourways is normal. Look at the photos.</span></Note>
           {R.siblingErr && <Note tone="nx-red">{R.siblingErr}</Note>}
           <div style={{ display: "grid", gap: 8, ...pad, marginBottom: 16 }}>
-            <Button kind="tint" data-act="different-colourway" disabled={busy || R.siblingBusy || !mayWrite("link")} onClick={different}>
-              {R.siblingBusy ? "Recording…" : conflictOwners.length > 1 ? "DIFFERENT Colourway to ALL of These — Keep Them All" : "DIFFERENT Colourway — Keep Both"}
+            <Button kind="tint" data-act="different-colourway" disabled={busy} onClick={different}>
+              {R.siblingBusy ? "Recording…" : conflictOwners.length > 1 ? "DIFFERENT Colourway to ALL of These — Keep Them All" : "DIFFERENT Colourway — Keep Both"} (Opens the Current App)
             </Button>
-            <Button kind="grey" data-act="same-shoe" disabled={busy || R.siblingBusy || !mayWrite("link")} onClick={same}>{conflictOwners.length > 1 ? "SAME as One of These — Review & Merge…" : "SAME Shoe — Review & Merge…"}</Button>
-            {!mayWrite("link") && <Untested />}
+            <Button kind="grey" data-act="same-shoe" disabled={busy} onClick={same}>{conflictOwners.length > 1 ? "SAME as One of These" : "SAME Shoe"} (Opens the Current App)</Button>
+
             <Button kind="plain" data-act="re-enter" onClick={() => { R.setChosenCode(null); R.setCodeSource(null); R.setSiblingErr(null); }}>Re-enter the Code</Button>
           </div>
         </>
@@ -572,7 +497,7 @@ function RegisterPanel({ E, products }) {
         <Group><Row title={`No style number — ${R.SKIP_LABELS[R.skipReason]}`} right={<button type="button" className="nx-cap nx-cap--grey" data-act="change-skip" onClick={() => R.setSkipReason(null)}>Change</button>} /></Group>
       ) : (
         <div style={{ ...pad, marginBottom: 16 }}>
-          <TongueLabelReader busy={busy} onCode={R.takeCode} onTokens={R.takeTokens} />
+          <TongueLabelReader busy={busy || !mayWrite("labelRead")} onCode={(c, m) => { if (!mayWrite("labelRead")) return; R.takeCode(c, m); }} onTokens={(t, m) => { if (!mayWrite("labelRead")) return; R.takeTokens(t, m); }} />{!mayWrite("labelRead") && <Untested />}
           {!R.skipOpen ? <Button kind="plain" data-act="no-code" onClick={() => R.setSkipOpen(true)}>This Shoe Has No Readable Style Number</Button>
             : <div style={{ display: "grid", gap: 8, marginTop: 10 }}>{STYLE_SKIP_REASONS.map((r) => <Button key={r} kind="grey" onClick={() => { R.setSkipReason(r); R.setSkipOpen(false); }}>{R.SKIP_LABELS[r]}</Button>)}</div>}
         </div>

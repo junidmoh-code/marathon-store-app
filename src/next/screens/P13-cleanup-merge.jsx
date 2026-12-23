@@ -20,6 +20,7 @@ import { outcomeLines } from "../../components/stock/mergeDisposition";
 import { identityFor } from "../../utils/labelIdentity";
 import { Button, Cover, Group, Page, Row, Search, State, Warn } from "../kit";
 import { useNav } from "../nav";
+import { openOldApp } from "../registry";
 import { ProductPic } from "./shared";
 import { CandidateRows, IdentityText, MoreButton, StockChips, mayWrite, Untested, useMergeOffer } from "./P13-cleanup-shared";
 
@@ -57,7 +58,7 @@ function MergeBody({ P }) {
 // ── Step 1 (C116): which product is it really? ───────────────────────────────
 function PickTarget({ E, P }) {
   const { loser, suggest } = E;
-  const pick = (p) => { E.setSurvivor(p); E.setError(""); };   // as today, line 517
+  const pick = (p) => { E.setSurvivor(p); E.setError(""); };   // the tap wired to the engine's own setters, as today (line 260)
   return (
     <>
       <Group header="Merging Away">
@@ -67,7 +68,8 @@ function PickTarget({ E, P }) {
         </div>
       </Group>
       <Group header="Which Product Is It Really?"><div style={{ padding: 12 }}>
-        <TongueLabelReader big busy={E.busy || E.reading} onCode={E.handleLabelCode} onTokens={E.handleLabelTokens} />
+        <TongueLabelReader big busy={E.busy || E.reading || !mayWrite("labelRead")} onCode={(c, m) => { if (!mayWrite("labelRead")) return; E.handleLabelCode(c, m); }} onTokens={(t, m) => { if (!mayWrite("labelRead")) return; E.handleLabelTokens(t, m); }} />
+        {!mayWrite("labelRead") && <Untested />}
       </div></Group>
       {suggest && (
         <Group header="From the Label" footer={<>
@@ -86,8 +88,9 @@ function PickTarget({ E, P }) {
           <CandidateRows suggestions={suggest.rows} photo={96} disabled={E.busy} onPick={pick} />
         </Group>
       )}
-      {suggest && !E.showAll && <MoreButton act="show-all" onClick={() => E.setShowAll(true)}>It's Not One of These — Show Me Everything</MoreButton>}
-      {suggest && E.showAll && <Everything E={E} P={P} pick={pick} />}
+      {/* Today "show me everything" builds its list inside the old drawing (MergeProducts.jsx 269-272), which the lifter
+          cannot take and which may not be copied: here it opens today's app. */}
+      {suggest && <MoreButton act="show-all" onClick={() => openOldApp("stock.duplicates.merge")}>It's Not One of These — Show Me Everything in Today's App</MoreButton>}
       <div style={{ marginTop: 8 }}><Search value={E.query} onChange={E.setQuery} placeholder="Or search by name" /></div>
       {E.error && <div className="nx-t-fn nx-red" role="alert" style={{ padding: "0 var(--m-side) 10px" }}>{E.error}</div>}
       <Group header={E.candidates.length === 0
@@ -101,22 +104,6 @@ function PickTarget({ E, P }) {
   );
 }
 
-/** "It's not one of these": everything else in the catalogue, 40 at a time. */
-function Everything({ E, P, pick }) {
-  // As today, MergeProducts.jsx lines 526-529, word for word.
-  const pool = (P.products || []).filter(E.offerable);
-  const shownIds = new Set(E.suggest.rows.map((r) => r.product.id));
-  const rest = pool.filter((p) => !shownIds.has(p.id))
-    .map((p) => ({ product: p, code: p.styleCodeNormalised || null, field: null, reasons: ["everything else in the catalogue"] }));
-  return (
-    <>
-      <Group header={`Everything else — ${rest.length} product${rest.length === 1 ? "" : "s"}. Narrow it with the name search below.`}>
-        <CandidateRows suggestions={rest} limit={E.allLimit} photo={72} disabled={E.busy} onPick={pick} />
-      </Group>
-      {rest.length > E.allLimit && <MoreButton onClick={() => E.setAllLimit((n) => n + 40)}>Show More</MoreButton>}
-    </>
-  );
-}
 
 /** Today's TargetRow: photo, name, every location with its quantity, the codes it answers to. */
 function TargetRow({ product, E, P, onPick }) {
@@ -155,7 +142,7 @@ function Confirm({ E, P, loser, survivor }) {
       {E.error && <div className="nx-t-fn nx-red" role="alert" style={{ padding: "12px var(--m-side) 0" }}>{E.error}</div>}
       {!P.allStock && <div className="nx-t-fn nx-yellow" style={{ padding: "12px var(--m-side) 0" }}>Loading the full stock picture…{P.onEnsureStock ? "" : " (unavailable)"}</div>}
       <div style={{ padding: "16px var(--m-side) 0" }}>
-        <Button kind="red" data-act="merge" busy={E.busy} disabled={off} onClick={E.commit} style={{ minHeight: 60, background: off ? undefined : "var(--m-red)", color: off ? undefined : "#fff" }}>
+        <Button kind="red" data-act="merge" busy={E.busy} disabled={off} onClick={() => { if (!mayWrite("merge")) return; E.commit(); }} style={{ minHeight: 60, background: off ? undefined : "var(--m-red)", color: off ? undefined : "#fff" }}>
           {E.plan === PLAN_ERROR ? "Can’t merge — the outcome is unknown" : E.plan === null ? "Working out what happens…" : "MERGE — one product remains"}
         </Button>
         {!mayWrite("merge") && <Untested />}
@@ -204,12 +191,11 @@ function Outcome({ E, P, loser, survivor }) {
       ) : E.plan.map((row) => {
         const label = labelFor(row.loc, P.registry);
         const before = O.survivorAt(row.loc);
-        const after = before + row.transferQty;   // as today, line 177
         return (
           <div key={row.loc} style={{ padding: "10px var(--m-side)", borderTop: "1px solid var(--m-sep)" }} data-testid="plan-row">
             <b>{label}</b>
             {outcomeLines(row, label).map((line) => <span key={line.kind} className={`nx-t-fn ${line.kind === "remove" ? "nx-red" : "nx-green"}`} style={{ display: "block", marginTop: 4 }}>{line.kind === "remove" ? "✕ " : "→ "}{line.text}</span>)}
-            <span className="nx-t-c1 nx-l2 nx-num" style={{ display: "block", marginTop: 6 }}>{rowLabel(survivor)} at {label}: {before} → {after} · {rowLabel(loser)}: {row.transferQty + row.removeQty} → 0</span>
+            <span className="nx-t-c1 nx-l2 nx-num" style={{ display: "block", marginTop: 6 }}>{rowLabel(survivor)} at {label} now: {before}</span>{/* today also shows "before → after" and the loser's total → 0: sums in the old drawing, not copied (see hand-in) */}
           </div>
         );
       })}

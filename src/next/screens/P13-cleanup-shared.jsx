@@ -6,6 +6,7 @@ import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 
 import { labelFor } from "../../components/stock/locations";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useNav, useScreen } from "../nav";
+import { writeSwitch } from "../writes";
 import { ProductPic } from "./shared";
 
 // ── The merge hand-over ──────────────────────────────────────────────────────
@@ -21,31 +22,30 @@ const setOffer = (v) => { if (offer !== v) { offer = v; tell(); } };
 export const useMergeOffer = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => offer);
 
 /** In the screen that owns the merge state: props is what today's caller passes to MergeProducts, or null while closed. */
-export function useOfferMerge(props, backTitle) {
+/** key: which door the merge opens through. Today a stock admin opens it from the Stock console's Duplicates tab (card
+ *  stock_admin) and a hub counter from the Duplicates card (hub_count): two keys, one screen, each with its own card. */
+export function useOfferMerge(props, backTitle, key = "stock.duplicates.merge") {
   const nav = useNav(), scr = useScreen(); const open = !!props; const id = useRef(0); const mine = useRef(null);
   useLayoutEffect(() => {
     if (open) { if (!mine.current) mine.current = { n: ++id.current }; setOffer({ ...props, from: scr.id, n: mine.current.n }); }
     else { mine.current = null; if (offer && offer.from === scr.id) setOffer(null); }
   });
-  useEffect(() => { if (open) nav.push("stock.duplicates.merge", { title: backTitle }); }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) nav.push(key, { title: backTitle }); }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // ── Buttons that write: off until tested (Junid, 23 Dec 22:55) ───────────────
 // The preview runs on the shop's live data. Every button of this package that writes stays switched off, with
 // "Not tested yet" beside it, until its same-writes job (scripts/diag/newapp/writes/P13-cleanup.mjs) AND its
-// review have passed. Then its line here becomes true, and nothing else changes.
-export const TESTED = {
-  merge: false,          // mergeProducts (MergeProducts.engine.jsx commit)
-  notSame: false,        // duplicatesResolve "dismissed"
-  notThisOne: false,     // duplicatesResolve "exclude"
-  register: false,       // registerDisplayUnit / addExtraDisplayUnit
-  count: false,          // confirmCell / adjustCell / flagCell
-  link: false,           // recordLabelCodes / addLabelAlias / recordUnresolvedScan from the link, choose and alias panels
-  deactivate: false,     // deactivateProduct / reactivateProduct
-};
-/** Whether a writing button may be pressed: when tested, or on the made-up-data build (its fake database sets
- *  window.__qa and is never in the preview or the live app), where the same-writes jobs have to press it. */
-export const mayWrite = (key) => TESTED[key] === true || (typeof window !== "undefined" && !!window.__qa);
+// review have passed. The ONE switch (src/next/writes.js): a job goes in PASSED as `job: true` only with its named
+// passed test and review. Every button is disabled while !mayWrite(job), and its handler starts with
+// `if (!mayWrite(job)) return;`. One key per write job:
+//   merge       mergeProducts (MergeProducts.engine.jsx commit)
+//   notSame     duplicatesResolve "dismissed" (DuplicatesReview)
+//   notThisOne  duplicatesResolve "exclude" (DuplicatesReview)
+//   labelRead   the PAID tongue-label reader (readStyleCodeLabel, learnLabelLayout) on Merge's "which product is it really?"
+// Hub Clean-up (P13-cleanup-hub.jsx) uses the same switch with its own keys, one per write job.
+export const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 /** Beside a switched-off button. */
 export const Untested = () => <span className="nx-t-c1 nx-yellow" data-testid="untested" style={{ display: "block", textAlign: "center", marginTop: 4 }}>Not tested yet</span>;
 

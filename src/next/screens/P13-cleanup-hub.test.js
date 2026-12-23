@@ -20,7 +20,7 @@ describe("Hub Clean-up writes", () => {
   });
   it("every call that writes is inside a handler that first asks the switch", () => {
     const calls = ["E.doRegister(", "E.doExtra(", "C.record_(", "E.doDeactivate(", "E.doReactivate(", "E.doLinkPick(", "E.doLinkNote(",
-      "E.handleCode(", "E.handleStyleNumber(", "E.handleAliasTokens(", "C.pick(", "addLabelAlias(", "recordLabelCodes(", "recordUnresolvedScan(", "answerStyleCodeSibling("];
+      "E.handleCode(", "E.handleStyleNumber(", "E.handleAliasTokens(", "C.pick("];
     const lines = src.split("\n");
     for (const c of calls) {
       const at = lines.map((l, i) => (l.includes(c) && !l.trim().startsWith("//") && !l.includes("import ") ? i : -1)).filter((i) => i >= 0);
@@ -31,9 +31,22 @@ describe("Hub Clean-up writes", () => {
       }
     }
   });
+  it("the old-JSX glue is not copied: those buttons open the current app", () => {
+    for (const w of ["addLabelAlias(", "recordLabelCodes(", "recordUnresolvedScan(", "answerStyleCodeSibling("]) expect(src, w).not.toContain(w);
+    expect(src).toContain("const toCurrent = () => openOldApp(\"stock.cleanup\");");
+    for (const s of ["const yes = toCurrent, no = toCurrent;", "const onPick = toCurrent, onNone = toCurrent, onMerge = toCurrent", "const different = toCurrent, same = toCurrent;", "const go = toCurrent;"]) expect(src, s).toContain(s);
+  });
   it("entering Count (which opens a count session today) asks the switch", () => {
     expect(src).toMatch(/const tabAllowed = \(t\) => t !== "count" \|\| mayWrite\("countSession"\);/);
     expect(src).toMatch(/onChange=\{\(t\) => \{ if \(!tabAllowed\(t\)\) return; E\.setTab\(t\); \}\}/);
+  });
+  it("the scanner listener and the paid label reader are behind the switch", () => {
+    expect(src).toContain("if (!mayWrite(\"scanner\")) return <Page title=\"Hub Clean-up\">");
+    const host = readFileSync(new URL("../hosts/P13-cleanup.jsx", import.meta.url), "utf8");
+    expect(host).toContain("export const CleanupHost = (props) => (mayWrite(\"scanner\") ? <cleanup.Host {...props} /> : null);");
+    const readers = src.split("<TongueLabelReader").slice(1);
+    expect(readers.length).toBe(3);
+    for (const r of readers) expect(r.slice(0, 300)).toContain("!mayWrite(\"labelRead\")");
   });
   it("keeps the selectors the same-writes jobs press", () => {
     for (const s of ['data-act="hub"', 'act="register-row"', 'data-act="no-code"', 'data-act="register"', 'data-act="deactivate"', 'className="nx-sz"', 'data-testid="dispstore"']) expect(src, s).toContain(s);

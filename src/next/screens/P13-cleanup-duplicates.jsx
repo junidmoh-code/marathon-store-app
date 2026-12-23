@@ -12,7 +12,6 @@
 import React, { useState } from "react";
 import { PAGE_SIZE, matchLine, whatWillHappen, formatPrice, relativeTime } from "../../components/stock/duplicatesReviewCore";
 import { SINCE_LABEL } from "../../components/stock/duplicateSales";
-import { loadAllStock } from "../../components/stock/hubCleanupStore";
 import { locationsHolding } from "../../components/stock/hubCleanupCore";
 import { labelFor } from "../../components/stock/locations";
 import { decodeSizeKey } from "../../utils/sizeKey";
@@ -60,7 +59,7 @@ export function DuplicatesReviewScreen() {
           )}
       </Page>
       <Alert open={!!asking} title="Different products — never suggest this again?"
-        buttons={[{ text: "Cancel", onClick: () => setAsking(null) }, { text: "Yes", red: true, bold: true, onClick: () => { const g = asking; setAsking(null); E.notSame(g); } }]} />
+        buttons={[{ text: "Cancel", onClick: () => setAsking(null) }, { text: "Yes", red: true, bold: true, onClick: () => { if (!mayWrite("notSame")) return; const g = asking; setAsking(null); E.notSame(g); } }]} />
       <Photos photos={E.zoom ? [E.zoom] : null} onClose={() => E.setZoom(null)} />
     </>
   );
@@ -108,7 +107,7 @@ function ReviewColumn({ pid, g, E, keep, many, busy, nameOf }) {
         <span className="nx-t-fn nx-l2">{code ? `Code ${code}` : "No style code"}</span>
         {price && <span className="nx-t-fn nx-num">{price}</span>}
         <StockLines pid={pid} E={E} />
-        {many && <button type="button" className="nx-btn nx-btn--plain" style={{ pointerEvents: "auto", minHeight: 44, padding: 0, justifyContent: "flex-start" }} data-act="not-this-one" disabled={busy || !mayWrite("notThisOne")} onClick={() => E.notThisOne(g, pid)}>Not This One{!mayWrite("notThisOne") ? " (not tested yet)" : ""}</button>}
+        {many && <button type="button" className="nx-btn nx-btn--plain" style={{ pointerEvents: "auto", minHeight: 44, padding: 0, justifyContent: "flex-start" }} data-act="not-this-one" disabled={busy || !mayWrite("notThisOne")} onClick={() => { if (!mayWrite("notThisOne")) return; E.notThisOne(g, pid); }}>Not This One{!mayWrite("notThisOne") ? " (not tested yet)" : ""}</button>}
       </div>
     </div>
   );
@@ -135,13 +134,14 @@ export function DuplicateRecordsScreen() {
   const app = useRoot(), E = useRecords();
   const products = app?.products || [];
   const registry = E?.registry;   // what StockView reads and passes today (hosts/P13-cleanup.jsx)
-  // As today, DuplicatesTab.jsx lines 133-139: the same four props.
+  // As today, DuplicatesTab.jsx lines 133-139: the props, wired to the engine's own state and load.
   useOfferMerge(E && E.merge ? {
     initialLoser: E.merge.loser, initialSurvivor: E.merge.survivor, products, allStock: E.allStock, registry,
-    onEnsureStock: async () => { const s = await loadAllStock(E.locs); E.setAllStock(s); return s; },
+    // Today also onEnsureStock (loadAllStock in the old JSX, not liftable, not copied). It runs only while allStock is
+    // missing, and this list exists only once allStock is loaded (the engine's groups wait for it), so it never runs.
     onClose: () => E.setMerge(null),
     onMerged: () => { E.setMerge(null); E.load(); },
-  } : null, "Duplicates");
+  } : null, "Duplicates", "stock.duplicates.admerge");
   if (!E) return <Page title="Duplicates"><SkeletonRows n={4} photo={62} /></Page>;
   const groups = E.groups;
   const shown = groups ? groups.slice(0, E.limit) : [];
