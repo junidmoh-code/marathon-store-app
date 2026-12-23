@@ -9,7 +9,7 @@ import { useRoot } from "../engine";
 import { Group, Page, Row, SkeletonRows, State } from "../kit";
 import { Field, NumberField } from "../parts";
 import { useNameReview } from "../hosts/P19-catalogue.jsx";
-import { NOT_TESTED, tested } from "./P19-catalogue.jsx";
+import { NOT_TESTED, guard, tested } from "./P19-catalogue.jsx";
 import { ProductPic, useGrow } from "./shared";
 
 const why = (k) => (tested(k) ? undefined : NOT_TESTED);
@@ -29,9 +29,9 @@ function Names({ N, app }) {
     <Page title="Name Clean-up" context={<span className="nx-context nx-l2" data-testid="to-review">{N.pending.length} to review</span>}>
       <Group header="Suggestions" footer={foot ? <span role="status" data-testid="run-msg">{foot}</span> : undefined}>
         <NumberField label="Run AI on Next" value={N.runN === "" || N.runN == null ? null : Number(N.runN)} onChange={(v) => N.setRunN(v == null ? "" : v)} min={1} max={500} />
-        <Row button title={N.runBusy ? "Running…" : "Generate Suggestions"} sub={why("names-run")} disabled={!tested("names-run") || N.runBusy} onClick={N.runAI} data-act="generate-names" />
-        {N.highCount > 0 && <Row button title={N.bulkBusy ? "Approving…" : `Approve ${N.highCount} High-Confidence (85% or More)`} sub={why("names-bulk")} disabled={!tested("names-bulk") || N.bulkBusy} onClick={N.approveAllHigh} data-act="approve-high" />}
-        {N.pending.length > 0 && <Row button title={N.bulkBusy ? "Approving…" : `Approve All (${N.pending.length})`} sub={why("names-bulk")} disabled={!tested("names-bulk") || N.bulkBusy} onClick={N.approveAll} data-act="approve-all" />}
+        <Row button title={N.runBusy ? "Running…" : "Generate Suggestions"} sub={why("names-run")} disabled={!tested("names-run") || N.runBusy} onClick={guard("names-run", N.runAI)} data-act="generate-names" />
+        {N.highCount > 0 && <Row button title={N.bulkBusy ? "Approving…" : `Approve ${N.highCount} High-Confidence (85% or More)`} sub={why("names-bulk")} disabled={!tested("names-bulk") || N.bulkBusy} onClick={guard("names-bulk", N.approveAllHigh)} data-act="approve-high" />}
+        {N.pending.length > 0 && <Row button title={N.bulkBusy ? "Approving…" : `Approve All (${N.pending.length})`} sub={why("names-bulk")} disabled={!tested("names-bulk") || N.bulkBusy} onClick={guard("names-bulk", N.approveAll)} data-act="approve-all" />}
       </Group>
       {N.pending.length === 0
         ? <State icon="sparkle" title="No Name Suggestions" text="No name suggestions to review. Use Generate Suggestions to run the AI over products that do not have a proposal yet." />
@@ -55,8 +55,8 @@ function Suggestion({ N, row, product }) {
         </span>
       </div>
       <Field label="New Name" value={N.edits[row.id] ?? row.suggested ?? ""} onChange={(t) => N.setEdits((s) => ({ ...s, [row.id]: t }))} disabled={busy} data-testid="suggested-name" title="Suggested name (editable)" />
-      <Row button title={busy ? "Saving…" : "Approve"} disabled={off || busy || !N.finalName(row)} data-act="approve-name" onClick={() => N.approve(row)} />
-      <Row red title="Reject" disabled={off || busy} data-act="reject-name" onClick={() => N.reject(row)} />
+      <Row button title={busy ? "Saving…" : "Approve"} disabled={off || busy || !N.finalName(row)} data-act="approve-name" onClick={guard("names-decide", () => N.approve(row))} />
+      <Row red title="Reject" disabled={off || busy} data-act="reject-name" onClick={guard("names-decide", () => N.reject(row))} />
     </Group>
   );
 }

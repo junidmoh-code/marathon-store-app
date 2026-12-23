@@ -3,7 +3,7 @@
 // sums and saves in src/engine/ (lifted word for word). Here each runs ONCE, only
 // while one of its screens is open in the Products tab, and hands what it returns to
 // the screens. Nothing here reads or writes by itself.
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { createHost } from "../engine";
 import { useNav } from "../nav";
 import { useAdminEngine } from "../../engine/admin";
@@ -15,13 +15,21 @@ import { serverNowMs } from "../../utils/serverTime";
 const NONE = [];
 
 // The list's engine (AdminView): search, category, counts, the all-time sales line, and P20's add flow.
-const admin = createHost(({ app, onExit }) => useAdminEngine({ products: app.products || NONE, orders: app.orders || NONE, onExit }));
+// Each engine reports "busy" up as a plain true/false (onBusy), so the host itself never subscribes to the
+// engines it draws: a host that read admin.use() while drawing <admin.Host> would draw again on every new
+// value and loop ("Maximum update depth exceeded").
+const useBusy = (busy, onBusy) => { useEffect(() => { onBusy?.(busy); }, [busy, onBusy]); };
+const admin = createHost(({ app, onExit, onBusy }) => {
+  const A = useAdminEngine({ products: app.products || NONE, orders: app.orders || NONE, onExit });
+  useBusy(!!(A && (A.addFormBusy || A.saving)), onBusy);   // P20's half-typed or saving product
+  return A;
+});
 
 // One product (AdminProductDetail), given the props AdminView gives it today.
-const detail = createHost(({ app, product, onBack }) => {
+const detail = createHost(({ app, product, onBack, onBusy }) => {
   const A = admin.use();
   const p = A?.receivePrefill;
-  return useProductDetailEngine({
+  const D = useProductDetailEngine({
     product,
     allProducts: app.products || NONE,
     insightsLog: A?.insightsLog || NONE,
@@ -29,6 +37,9 @@ const detail = createHost(({ app, product, onBack }) => {
     onPrefillConsumed: () => A?.setReceivePrefill(null),
     onBack,
   });
+  // A receive, a save, a photo going up, or the after-receive steps: kept while another tab is in front.
+  useBusy(!!(D && (D.recvBusy || D.priceSaving || D.photoUploading || D.boxUploading || D.typeBusy || D.savingPrintedBarcode || D.distribOpen || D.printOpen)), onBusy);
+  return D;
 });
 
 // The name suggestions (AdminReviewNamesTab): the owner's only, as in AI Studio today.
@@ -41,17 +52,15 @@ export const useAdmin = admin.use, useProductDetail = detail.use, useNameReview 
 export function AdminHost({ app, onExit, onHeld }) {
   const nav = useNav();
   const stack = nav.stacks[nav.tab]?.some((s) => s.key === "products.detail") ? nav.stacks[nav.tab] : nav.stacks.products || NONE;
-  const open = stack.filter((s) => s.key === "products.detail").pop();
-  const id = open?.params?.productId;
+  const id = stack.filter((s) => s.key === "products.detail").pop()?.params?.productId;
   const product = id ? (app.products || NONE).find((x) => x.id === id) : null;
-  const A = admin.use(), D = detail.use();
-  // A save on its way, a receive, a photo going up, or P20's half-typed or saving product: kept while another tab is in front.
-  const busy = !!(A && (A.addFormBusy || A.saving)) || !!(D && (D.recvBusy || D.priceSaving || D.photoUploading || D.boxUploading || D.typeBusy || D.savingPrintedBarcode || D.distribOpen || D.printOpen));
-  useEffect(() => { onHeld(busy); }, [busy, onHeld]);
+  const [busyA, setBusyA] = useState(false), [busyD, setBusyD] = useState(false);
+  useEffect(() => { onHeld(busyA || busyD); }, [busyA, busyD, onHeld]);
+  useEffect(() => { if (!product) setBusyD(false); }, [product]);
   return (
     <>
-      <admin.Host app={app} onExit={onExit} />
-      {product && <detail.Host key={product.id} app={app} product={product} onBack={() => nav.pop()} />}
+      <admin.Host app={app} onExit={onExit} onBusy={setBusyA} />
+      {product && <detail.Host key={product.id} app={app} product={product} onBack={() => nav.pop()} onBusy={setBusyD} />}
     </>
   );
 }

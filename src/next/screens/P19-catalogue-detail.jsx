@@ -6,7 +6,7 @@
 // The one old part still shown as it is: PrintedBarcodeCapture, a camera reader (allowed by BUILDING.md).
 // After a receive, today's two follow-ups are other packages' screens: the first distribution (P20,
 // products.distribute) and the barcode labels (P18, stock.barcodes).
-import React from "react";
+import React, { useEffect } from "react";
 import * as core from "../../engine/core";
 import { useProductNameEditorEngine } from "../../components/admin/ProductNameEditor.engine.jsx";
 import { copyText, useIdentityChipEngine } from "../../components/shared/IdentityLine.engine.jsx";
@@ -29,7 +29,7 @@ import { CheckRow, Field, NumberField, PickerRow } from "../parts";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
 import { useProductDetail } from "../hosts/P19-catalogue.jsx";
-import { NOT_READY, NOT_TESTED, tested } from "./P19-catalogue.jsx";
+import { NOT_READY, NOT_TESTED, guard, tested } from "./P19-catalogue.jsx";
 import { OrderPic, Photos } from "./shared";
 
 // Today's callable for a rename (App.jsx: setProductNameCall), asked of the lead as a shared helper in engine/core
@@ -57,7 +57,13 @@ function Detail({ D, app, nav }) {
   const locs = transferTargets(D.recvRegistry).map((l) => ({ value: l.id, label: labelFor(l.id, D.recvRegistry) }));
   const priceKeys = (e) => { if (e.key === "Enter") e.target.blur(); };
   const open = (k, params) => (SCREENS[k] && app.access?.canOpen?.(k) !== false ? () => nav.push(k, params) : null);
-  const distribute = open("products.distribute", { productId: p.id, title: p.name });
+  const distribute = open("products.distribute", { productId: p.id, from: "detail" });
+  // A043: after a receive, today opens the first-distribution wizard by itself. Here: P20's screen, by itself.
+  // When it is closed, the label print follows as today (unless the printed barcode makes labels redundant).
+  useEffect(() => {
+    if (!D.distribOpen || !distribute) return;
+    D.setDistribOpen(false); if (!labelIsRedundant(D.printedCode, D.indexCheck)) D.setPrintOpen(true); distribute();
+  }, [D.distribOpen]);   // eslint-disable-line react-hooks/exhaustive-deps
   const labels = D.lastReceived ? open("stock.barcodes", { productId: D.lastReceived.productId, items: D.lastReceived.items }) : null;
   const hubNote = [D.isClothing ? "Clothing cannot be stocked at Hub 1." : "", why("hubs") || ""].filter(Boolean).join(" ");
   return (
@@ -72,11 +78,11 @@ function Detail({ D, app, nav }) {
         {D.saveError && <Group><Row icon="warning" red title={D.saveError} sub="Tap to dismiss" role="alert" data-product-save-error="" onClick={() => D.setSaveError(null)} /></Group>}
 
         {/* PHOTO */}
-        <input ref={D.fileRef} type="file" accept="image/*" hidden onChange={D.handlePhotoFile} data-testid="photo-file" />
+        <input ref={D.fileRef} type="file" accept="image/*" hidden onChange={guard("photo", D.handlePhotoFile)} data-testid="photo-file" />
         <Group header={D.photos.length > 1 ? `Photo · ${D.photos.length}` : "Photo"}>
-          <Row button title={D.photoUploading ? "Uploading…" : "Replace Photo"} sub={why("photo")} disabled={!can("photo") || D.photoUploading} onClick={() => D.fileRef.current?.click()} data-act="replace-photo" />
-          {p.photoUrl && <Row red title="Remove Photo" sub={why("photo")} disabled={!can("photo") || D.photoUploading} onClick={D.removePhoto} data-act="remove-photo" />}
-          {D.canUndoPhoto && <Row button title="Undo Photo" sub={why("photo") || "Put the previous photo back"} disabled={!can("photo") || D.photoUploading} onClick={D.undoPhoto} data-act="undo-photo" />}
+          <Row button title={D.photoUploading ? "Uploading…" : "Replace Photo"} sub={why("photo")} disabled={!can("photo") || D.photoUploading} onClick={guard("photo", () => D.fileRef.current?.click())} data-act="replace-photo" />
+          {p.photoUrl && <Row red title="Remove Photo" sub={why("photo")} disabled={!can("photo") || D.photoUploading} onClick={guard("photo", D.removePhoto)} data-act="remove-photo" />}
+          {D.canUndoPhoto && <Row button title="Undo Photo" sub={why("photo") || "Put the previous photo back"} disabled={!can("photo") || D.photoUploading} onClick={guard("photo", D.undoPhoto)} data-act="undo-photo" />}
         </Group>
         {D.extras.length > 0 && <Group header="Extra Angles">
           <Shelf items={D.extras.map((u) => ({ key: u, label: "View extra angle", node: <Photo src={u} size={64} />, onClick: () => D.setGalleryView(D.photos.length ? D.photos : [u]) }))} />
@@ -84,11 +90,11 @@ function Detail({ D, app, nav }) {
 
         {/* BOX PHOTO: not for clothing (the backend's own test) */}
         {D.isSneakerForBox && <>
-          <input ref={D.boxFileRef} type="file" accept="image/*" hidden onChange={D.handleBoxFile} data-testid="box-file" />
+          <input ref={D.boxFileRef} type="file" accept="image/*" hidden onChange={guard("box-photo", D.handleBoxFile)} data-testid="box-file" />
           <Group header="Box Photo" footer="Used by AI house-style shots to show the real retail box.">
             {p.photoBoxUrl ? <Row title="Box Photo" chevron onClick={() => D.setGalleryView([p.photoBoxUrl])} right={<Photo src={p.photoBoxUrl} size={36} icon="box" />} /> : <Row title="Box Photo" value="None" />}
-            <Row button title={D.boxUploading ? "Uploading…" : p.photoBoxUrl ? "Replace Box Photo" : "Add Box Photo"} sub={why("box-photo")} disabled={!can("box-photo") || D.boxUploading} onClick={() => D.boxFileRef.current?.click()} data-act="box-photo" />
-            {p.photoBoxUrl && <Row red title="Remove Box Photo" sub={why("box-photo")} disabled={!can("box-photo") || D.boxUploading} onClick={D.removeBoxPhoto} data-act="remove-box-photo" />}
+            <Row button title={D.boxUploading ? "Uploading…" : p.photoBoxUrl ? "Replace Box Photo" : "Add Box Photo"} sub={why("box-photo")} disabled={!can("box-photo") || D.boxUploading} onClick={guard("box-photo", () => D.boxFileRef.current?.click())} data-act="box-photo" />
+            {p.photoBoxUrl && <Row red title="Remove Box Photo" sub={why("box-photo")} disabled={!can("box-photo") || D.boxUploading} onClick={guard("box-photo", D.removeBoxPhoto)} data-act="remove-box-photo" />}
           </Group>
         </>}
         {hasBoxTools(p) && <Group header="Find the Box" footer="Find the brand's box online or upload a photo of it, for the house-style photos.">
@@ -102,10 +108,10 @@ function Detail({ D, app, nav }) {
 
         {/* TYPE, SIZES */}
         <Group header="Type" footer={why("type") || (D.typeBusy ? "Changing…" : "A product with stock or sales can only change type by the owners. Every change is logged.")}>
-          {[["sneaker", "Sneaker"], ["clothing", "Clothing"]].map(([v, label]) => <Row key={v} title={label} check={(p.productType || "sneaker") === v} disabled={!can("type") || D.typeBusy} onClick={() => D.setType(v)} data-type={v} />)}
+          {[["sneaker", "Sneaker"], ["clothing", "Clothing"]].map(([v, label]) => <Row key={v} title={label} check={(p.productType || "sneaker") === v} disabled={!can("type") || D.typeBusy} onClick={guard("type", () => D.setType(v))} data-type={v} />)}
         </Group>
         <Group header="Available Sizes" footer={why("sizes") || "A tap adds or removes the size at once."}>
-          <div className="nx-sizes">{D.sizeChoices.map((s) => <button type="button" key={s} className="nx-sz" data-size={s} aria-pressed={D.productSizes.includes(s)} disabled={!can("sizes")} onClick={() => D.toggleSize(s)}><b><SizeTag size={s} item={p} /></b></button>)}</div>
+          <div className="nx-sizes">{D.sizeChoices.map((s) => <button type="button" key={s} className="nx-sz" data-size={s} aria-pressed={D.productSizes.includes(s)} disabled={!can("sizes")} onClick={guard("sizes", () => D.toggleSize(s))}><b><SizeTag size={s} item={p} /></b></button>)}</div>
         </Group>
 
         {/* RECEIVE STOCK: optional, its own action. Choosing where and how many is not a write. */}
@@ -114,7 +120,7 @@ function Detail({ D, app, nav }) {
           <PickerRow label="Receive Into" value={D.recvLoc || null} onChange={(v) => D.setRecvLoc(v ?? "")} options={locs} placeholder="Required" title="Receive Into" />
           {D.productSizes.length === 0 ? <Row title="Add sizes above first." />
             : sizesHeld.map((s) => <NumberField key={s} label={`Size ${formatSize(s, p)}`} value={D.recvQtys[s] == null || D.recvQtys[s] === "" ? null : Number(D.recvQtys[s])} onChange={(v) => D.setRecvQtys((q) => ({ ...q, [s]: v == null ? "" : String(v) }))} />)}
-          <Row button data-act="receive" disabled={!can("receive") || D.recvBusy || !D.recvLoc} onClick={D.doReceive} sub={why("receive")}
+          <Row button data-act="receive" disabled={!can("receive") || D.recvBusy || !D.recvLoc} onClick={guard("receive", D.doReceive)} sub={why("receive")}
             title={D.recvBusy ? "Receiving…" : D.recvLoc ? `Receive into ${labelFor(D.recvLoc, D.recvRegistry)}` : "Pick a Destination First"} />
           {D.recvMsg && <Row title={<span className={D.recvMsg.ok ? "nx-green" : "nx-red"} role="status">{D.recvMsg.text}</span>} />}
         </Group>}
@@ -134,16 +140,16 @@ function Detail({ D, app, nav }) {
           <Row title="SKU" value={<span className="nx-num">{typeof p.sku === "string" && p.sku.trim() ? p.sku : "—"}</span>} />
           {isPerfume(p) && D.indexWarning && <Warn text={D.indexWarning} />}
           {isPerfume(p) && <div inert={can("printed-barcode") ? undefined : ""} data-writes-off={can("printed-barcode") ? undefined : ""}>
-            <PrintedBarcodeCapture productId={p.id} products={allProducts} value={(D.recapture || !D.printedCode) ? null : D.printedCode} busy={D.savingPrintedBarcode} onCapture={D.savePrintedBarcode} onClear={D.clearPrintedBarcode} />
+            <PrintedBarcodeCapture productId={p.id} products={allProducts} value={(D.recapture || !D.printedCode) ? null : D.printedCode} busy={D.savingPrintedBarcode} onCapture={guard("printed-barcode", D.savePrintedBarcode)} onClear={guard("printed-barcode", D.clearPrintedBarcode)} />
           </div>}
         </Group>
 
         {/* HUBS */}
         <Group header="Hubs" footer={hubNote || undefined}>
-          {hubs.map(({ id, label }) => { const no = D.isClothing && id === "hub1"; return <CheckRow key={id} title={label} on={D.productHubs.includes(id) && !no} disabled={!can("hubs") || no} onChange={() => D.toggleHub(id)} data-hub={id} />; })}
+          {hubs.map(({ id, label }) => { const no = D.isClothing && id === "hub1"; return <CheckRow key={id} title={label} on={D.productHubs.includes(id) && !no} disabled={!can("hubs") || no} onChange={guard("hubs", () => D.toggleHub(id))} data-hub={id} />; })}
         </Group>
 
-        <Group><Row red title="Delete Product" sub={why("delete")} disabled={!can("delete")} onClick={D.handleDelete} data-act="delete-product" /></Group>
+        <Group><Row red title="Delete Product" sub={why("delete")} disabled={!can("delete")} onClick={guard("delete", D.handleDelete)} data-act="delete-product" /></Group>
       </Page>
       <Photos photos={D.galleryView} onClose={() => D.setGalleryView(null)} />
     </>
@@ -156,11 +162,11 @@ function NameSection({ p, allProducts, D }) {
   const off = !can("name");
   const foot = <>{E.message && <span role={E.bad ? "alert" : "status"} data-testid="name-status" className={E.bad ? "nx-red" : E.status?.kind === "saved" ? "nx-green" : undefined}>{E.message} </span>}
     {why("name") || "A product with stock or sales can only be renamed by the owners. Every rename is logged."}</>;
-  if (!E.editing) return <Group header="Name" footer={foot}><Row title={p.name} data-testid="name-text" value="Edit" chevron disabled={off} onClick={E.start} data-act="name-edit" /></Group>;
+  if (!E.editing) return <Group header="Name" footer={foot}><Row title={p.name} data-testid="name-text" value="Edit" chevron disabled={off} onClick={guard("name", E.start)} data-act="name-edit" /></Group>;
   return (
     <Group header="Name" footer={foot}>
-      <Field label="Name" value={E.draft} disabled={E.saving} data-testid="name-input" onChange={(t) => { E.setDraft(t); if (E.status?.kind === "error") E.setStatus(null); }} onKeyDown={(e) => { if (e.key === "Escape") E.cancel(); }} onEnter={() => { if (!off) E.save(); }} />
-      <Row button title={E.saving ? "Saving…" : "Save Name"} disabled={off || !E.canSave} onClick={E.save} data-act="name-save" />
+      <Field label="Name" value={E.draft} disabled={E.saving} data-testid="name-input" onChange={(t) => { E.setDraft(t); if (E.status?.kind === "error") E.setStatus(null); }} onKeyDown={(e) => { if (e.key === "Escape") E.cancel(); }} onEnter={guard("name", E.save)} />
+      <Row button title={E.saving ? "Saving…" : "Save Name"} disabled={off || !E.canSave} onClick={guard("name", E.save)} data-act="name-save" />
       <Row button title="Cancel" disabled={E.saving} onClick={E.cancel} data-act="name-cancel" />
     </Group>
   );
@@ -195,10 +201,10 @@ function Pricing({ p, D, priceKeys }) {
   const off = !can("prices");
   return (
     <Group header="Pricing (ZAR)" footer={why("prices")}>
-      <Field label="Stock Price" prefix="R" inputMode="decimal" placeholder="—" value={D.stockPriceDraft} disabled={off || D.priceSaving} onChange={D.setStockPriceDraft} onBlur={() => D.savePrice("stockPrice", D.stockPriceDraft)} onKeyDown={priceKeys} data-testid="stock-price" />
-      <Field label="Retail Price" prefix="R" inputMode="decimal" placeholder="—" value={D.retailPriceDraft} disabled={off || D.priceSaving} onChange={D.setRetailPriceDraft} onBlur={() => D.savePrice("retailPrice", D.retailPriceDraft)} onKeyDown={priceKeys} data-testid="retail-price" />
+      <Field label="Stock Price" prefix="R" inputMode="decimal" placeholder="—" value={D.stockPriceDraft} disabled={off || D.priceSaving} onChange={D.setStockPriceDraft} onBlur={guard("prices", () => D.savePrice("stockPrice", D.stockPriceDraft))} onKeyDown={priceKeys} data-testid="stock-price" />
+      <Field label="Retail Price" prefix="R" inputMode="decimal" placeholder="—" value={D.retailPriceDraft} disabled={off || D.priceSaving} onChange={D.setRetailPriceDraft} onBlur={guard("prices", () => D.savePrice("retailPrice", D.retailPriceDraft))} onKeyDown={priceKeys} data-testid="retail-price" />
       {F.why && <Warn text={`${F.why[0].toUpperCase() + F.why.slice(1)}. It can’t be approved, posted or put on the website until this is fixed.`} />}
-      {!D.isClothing && <SwitchRow title="Shoebox Option" sub={why("shoebox")} on={p.hasShoeBoxOption === true} disabled={!can("shoebox")} onChange={D.toggleShoebox} />}
+      {!D.isClothing && <SwitchRow title="Shoebox Option" sub={why("shoebox")} on={p.hasShoeBoxOption === true} disabled={!can("shoebox")} onChange={guard("shoebox", D.toggleShoebox)} />}
     </Group>
   );
 }

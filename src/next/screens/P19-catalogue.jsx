@@ -13,6 +13,7 @@ import { ActionSheet, Alert, Icon, IconButton, Menu, NavRow, Group, Page, Row, S
 import { LongList } from "../parts";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
+import { writeSwitch } from "../writes";
 import { useAdmin } from "../hosts/P19-catalogue.jsx";
 import { ProductPic } from "./shared";
 
@@ -20,12 +21,10 @@ import { ProductPic } from "./shared";
 // "Not tested yet" until its same-writes job (scripts/diag/newapp/writes/P19-catalogue.mjs) AND its review have
 // passed; then its key goes in here. Keys: photo, box-photo, name, type, sizes, receive, prices, shoebox,
 // printed-barcode, hubs, delete, names-decide, names-bulk, names-run.
-export const TESTED = new Set([]);
-/* global __BUILD_VERSION__ */
-// Only in the made-up-data build (version "qa.0", every firebase entry point swapped for the fakes) does every
-// control work, so the same-writes jobs can run. The preview and the real app are "<git sha>.<time>": off.
-export const qaBuild = () => typeof __BUILD_VERSION__ === "string" && __BUILD_VERSION__ === "qa.0";
-export const tested = (k) => TESTED.has(k) || qaBuild();
+export const PASSED = {};   // "delete": true only with a named passed same-writes job AND review
+export const tested = writeSwitch(PASSED);   // the one switch (../writes.js): on in the made-up-data build only
+/** A handler that does nothing while its write is switched off (the button is off too). */
+export const guard = (k, fn) => (...a) => { if (!tested(k)) return undefined; return fn?.(...a); };
 export const NOT_TESTED = "Not tested yet";
 // Waits for a shared helper the lead lifts out of App.jsx (setProductNameCall, productBoxApi).
 export const NOT_READY = "Not ready yet";
