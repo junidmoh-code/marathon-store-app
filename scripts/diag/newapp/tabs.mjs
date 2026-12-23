@@ -3,14 +3,15 @@
 // Run before every preview refresh. For each line of the live tab list it signs in as that kind of
 // (made-up) person, presses its way to the tab in the new app, and on a "not built yet" page presses
 // "Open in the Current App" and looks whether today's app really shows that tab. It presses; it does
-// not read code. Writes plan/tab-check.tsv (with --only / --area the other lines are kept).
+// not read code. Writes docs/newapp/tab-check.tsv (with --only / --area the other lines are kept).
 // Exits 1 when any line in the file is "no". "not on live" = in the list, but no one can see it today.
-import fs from "node:fs";
+import fs from "node:fs"; import { fileURLToPath } from "node:url";
 import { launch, open, serve } from "../signal-studio/drive.mjs";
+import { SCREENS } from "../../../src/next/registry.js";
 import { PLACE, liveLines } from "./live-tabs.mjs";
 const args = process.argv.slice(2), dir = args[0]; const opt = (n) => { const i = args.indexOf(n); return i < 0 ? null : args[i + 1]; };
 const only = opt("--only")?.split(","), areas = opt("--area")?.split(","), say = args.includes("--say");
-const OUT = opt("--out") || "/Users/marathonclub/brain/workers/S145-REDESIGN/plan/tab-check.tsv";
+const OUT = opt("--out") || fileURLToPath(new URL("../../../docs/newapp/tab-check.tsv", import.meta.url));
 if (!dir || !fs.existsSync(dir)) { console.error("tabs.mjs <build dir> [--only roles] [--area areas] [--out file]"); process.exit(2); }
 
 // Which made-up account stands for a line. Conditions the plain preset does not meet are met by its "-plus" twin.
@@ -38,6 +39,8 @@ const crashed = (t) => /hit an error|something went wrong|Quota/i.test(t);
 const S = await serve(dir), B = await launch(); const start = Date.now(); const oldHome = {};
 const freshOld = async (as) => { const p = await open(B, S.url, { as, wait: 300 }); await until(async () => (await text(p)).length > 60); const t = await settled(p); await p.done(); return t; };
 
+/** The menu in the corner of the screen in front. */
+const inMenu = async (p, title) => { if (!(await inTop(p, "[aria-haspopup=menu]", true))) return false; return until(() => p.evaluate((t) => { const e = [...document.querySelectorAll(".nx-mi")].find((x) => x.innerText.trim() === t); e?.click(); return !!e; }, title), 2500); };
 /** Goes to a screen of the new app the way a person does. Answers null, or why not. */
 async function go(p, key, place) {
   const area = key.split(".")[0];
@@ -47,7 +50,7 @@ async function go(p, key, place) {
     if (place.hub) { if (!(await tapNew(p, `[data-hub=${place.hub}]`))) return `no ${place.hub} on the Orders tab`; await wait(450); }
   }
   if (key === "shop.browse" || key === `${area}.home` || place.saved) return null;
-  if (!(await tapNew(p, `[data-to="${key}"]`))) return "no row for it";
+  if (!(await until(() => inTop(p, `[data-to="${key}"]`, true), area === "shop" ? 1200 : 5000)) && !(await inMenu(p, SCREENS[key].title))) return "no row or menu line for it";
   await wait(450); return null;
 }
 /** One tab as one person. { ok, built, how } */
@@ -88,7 +91,6 @@ async function check(as, place) {
   } catch (e) { return { ok: false, built: false, how: `stopped: ${e.message.slice(0, 100)}` }; } finally { await p.done(); }
 }
 
-const { SCREENS } = await import("../../../src/next/registry.js");
 const titleOf = (key) => { const a = { shop: "Shop", orders: "Orders", stock: "Stock", products: "Products", you: "You" }[key.split(".")[0]], t = SCREENS[key]?.title; return !t || /\.home$/.test(key) ? a : `${a} > ${t}`; };
 const HEAD = ["role", "tab", "sub-tab", "where it is now", "reachable yes/no", "built yes/no"]; const id = (r) => r.slice(0, 3).join("\t");
 const kept = new Map(fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8").trim().split("\n").slice(1).map((l) => { const r = l.split("\t"); return [id(r), r]; }) : []);

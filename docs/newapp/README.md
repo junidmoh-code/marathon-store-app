@@ -14,7 +14,7 @@ You need nothing but this repository and Node 22 or 24. No access to the shop's 
 6. **BUILDING.md** Step by step, with a worked example.
 7. **TESTING.md** The commands.
 
-To look things up: **capability-map.tsv** says what every part of today's app does (553 lines), **homes.tsv** says where each goes in the new one. `node docs/newapp/check.mjs` proves that none is lost.
+To look things up: **capability-map.tsv** says what every part of today's app does (561 lines: also its new screen, whether it is built, and whether a test runs it), **homes.tsv** says where each goes in the new one. `node docs/newapp/check.mjs` proves that none is lost.
 
 ## Claim a package
 

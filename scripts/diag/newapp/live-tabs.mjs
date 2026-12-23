@@ -1,12 +1,12 @@
 // ─── EVERY TAB OF TODAY'S APP → WHERE IT IS IN THE NEW ONE (S145-REDESIGN) ────
 // Used by map.mjs (the capability map) and tabs.mjs (the check that opens each one).
 // The list of tabs itself is S152's, made from the live code; this file only says where each one went.
-//   at    the new app's screen (src/next/registry.js)       cap  its line in the capability map; none = the map adds a T line
+//   at    the new app's screen (src/next/registry.js)       cap  its line in the capability map
 //   press what to press in today's app, once its screen is open, to come to this tab (" *": more words may follow)
 //   own   the new screen is for this one tab: its button must open today's app ON it, whatever tab that device had open last
 //   gone  not on the live app: why. Settled from commit 340fe2d7.
 import fs from "node:fs";
-export const LIVE_TABS = "/Users/marathonclub/brain/reports/S152-live-tabs.tsv";
+export const LIVE_TABS = new URL("../../../docs/newapp/live-tabs.tsv", import.meta.url);
 export function liveLines(file = LIVE_TABS) {
   const rows = fs.readFileSync(file, "utf8").split("\n").filter((l) => l && !l.startsWith("#")).slice(1);
   return rows.map((l) => { const [role, tab, sub, when, where] = l.split("\t"); return { role, tab, sub, when, where }; });
@@ -27,15 +27,15 @@ for (const [hub, names] of [[1, ["Order Queue", "Display Refills", "Layby", "Con
   for (const n of names) PLACE[`Warehouse|Hub ${hub} > ${n}`] = at(HUB[n][0], HUB[n][1], { hub: `hub${hub}`, press: [n], own: true });
 PLACE["Warehouse|CR Orders > Open"] = at("orders.refills", "A084", { hub: "hub2", press: ["CR Orders", "Open ("] });
 PLACE["Warehouse|CR Orders > History"] = at("orders.refills", "A086", { hub: "hub2", press: ["CR Orders", "History ("] });
-PLACE["Warehouse|Hub 3 > Marathon > Hub 1"] = at("orders.pulls", null, { hub: "hub3", press: ["Marathon", "Hub 1"] });
-PLACE["Warehouse|Hub 3 > Marathon > Hub 2"] = at("orders.pulls", null, { hub: "hub3", press: ["Marathon", "Hub 2"] });
+PLACE["Warehouse|Hub 3 > Marathon > Hub 1"] = at("orders.pulls", "T006", { hub: "hub3", press: ["Marathon", "Hub 1"] });
+PLACE["Warehouse|Hub 3 > Marathon > Hub 2"] = at("orders.pulls", "T007", { hub: "hub3", press: ["Marathon", "Hub 2"] });
 const NO_STOCKROOM = "Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.";
-for (const n of ["Order Queue", "CR Orders", "Display Refills", "Layby"]) PLACE[`Warehouse|Concrete Stockroom > ${n}`] = at(HUB[n][0], null, { gone: NO_STOCKROOM });
-PLACE["Warehouse|Trial hub C > Order Queue"] = at("orders.queue", null, { hub: "hubC", saved: true, press: ["Order Queue"] });   // no picker offers Hub C; a device already on it keeps it
+["Order Queue", "CR Orders", "Display Refills", "Layby"].forEach((n, i) => { PLACE[`Warehouse|Concrete Stockroom > ${n}`] = at(HUB[n][0], `T00${i + 1}`, { gone: NO_STOCKROOM }); });
+PLACE["Warehouse|Trial hub C > Order Queue"] = at("orders.queue", "T005", { hub: "hubC", saved: true, press: ["Order Queue"] });   // no picker offers Hub C; a device already on it keeps it
 
 tab("Source", "stock.restock", "A102", [["Hub 1 Refill", "A103"], ["Hub 2 Refill", "A103"], ["Hub 3 Refill", "A103"], ["Pine", "C363"], ["Concrete (stockroom / shop tabs)", "C363", "Concrete"],
   ["line switch > Sneakers", "A103", ["Hub 2 Refill", "Sneakers"]], ["line switch > Clothing", "A103", ["Hub 2 Refill", "Clothing"]]]);
-PLACE["Source|Other shop tabs from the registry"] = at("stock.restock", null, { gone: "Not on the live app today: every other shop (Marathon PE, Trophy) is in SOURCE_TABS_REMOVED (src/utils/sectionRouting.js:301). A shop added to the registry later gets a tab by itself." });
+PLACE["Source|Other shop tabs from the registry"] = at("stock.restock", "T008", { gone: "Not on the live app today: every other shop (Marathon PE, Trophy) is in SOURCE_TABS_REMOVED (src/utils/sectionRouting.js:301). A shop added to the registry later gets a tab by itself." });
 PLACE["Source|Clothing Sold view"] = at("stock.restock.sold", "A096", { gone: "Not on the live app: ClothingSoldView (src/App.jsx:18114) is in the code but no screen draws it." });
 const history = (sub, press, more = {}) => { PLACE[`Source|Refill History${sub ? ` > ${sub}` : ""}`] = at("stock.restock.history", sub ? "C150" : "A105", { press: ["Refill History", ...(press ? [press] : [])], own: true, ...more }); };
 history("", null); history("requested", "Open"); history("queued", "Queued"); history("fulfilled", "Refilled"); history("rejected", "Rejected"); history("withdrawn", "No longer needed"); history("parked", "Parked");
