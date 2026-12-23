@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { inAlternativesScope, needsVision } from "../../functions/lib/alt-enrich.mjs";
 const require = createRequire(import.meta.url);
 const { planRename, renameUpdate, NAME_PROPOSALS_ROOT } = require("../../functions/lib/product-rename.cjs");
 
@@ -27,14 +28,25 @@ export function openDb() {
 export function saveJson(file, v) { const tmp = `${file}.tmp`; writeFileSync(tmp, JSON.stringify(v, null, 1)); renameSync(tmp, file); }
 export const loadJson = (file, dflt) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : dflt);
 
-/** before.json / applied.json of one undo folder. The FIRST before-state of a product is kept, never overwritten. */
+/** before-state.json / applied.json of one undo folder. Both are written BEFORE the database is touched: a rename cut off
+ *  half way can still be undone, and an entry whose rename never happened is harmless (undo only acts on a name we set). */
 export function makeUndoStore(dir) {
   mkdirSync(dir, { recursive: true });
   const B = join(dir, "before-state.json"), A = join(dir, "applied.json");
   return {
-    before(k, p) { const all = loadJson(B, {}); if (!all[k]) { all[k] = { name: p.name, nameChangedAt: p.nameChangedAt ?? null, previousNames: p.previousNames ?? null }; saveJson(B, all); } },
+    before(k, p) { const all = loadJson(B, {}); all[k] = { name: p.name, nameChangedAt: p.nameChangedAt ?? null, previousNames: p.previousNames ?? null }; saveJson(B, all); },
     applied(row) { const all = loadJson(A, []); all.push(row); saveJson(A, all); },
   };
+}
+
+/** Why this product's name must not change right now, or null. Reads two small nodes. */
+export async function guard(db, k, p) {
+  // The website title: reconcile.mjs takes it from shopify_publish/{pid}/cleanName, and only without one from the name.
+  const web = (await db.ref(`shopify_publish/${k}`).once("value")).val();
+  if (web && !web.cleanName && (web.liveState === "on" || web.desiredState === "on")) return "its website title would follow this name";
+  // functions/alternativesProfile.js: a name change on such a shoe starts a PAID photo read.
+  if (inAlternativesScope({ id: k, ...p }) && needsVision(p, (await db.ref(`product_attributes/${k}`).once("value")).val())) return "a name change would start a paid photo read";
+  return null;
 }
 
 /**
@@ -48,12 +60,13 @@ export async function renameOne(db, row, { by, uid, store, now = Date.now, newId
   const plan = planRename(p, row.to, { from: row.from, isManager: true });
   if (!plan.ok) return { ok: false, why: p.name !== row.from ? "name changed since it was proposed" : plan.message };
   if (plan.noop) return { ok: false, why: "already has this name" };
+  const stop = await guard(db, row.k, p); if (stop) return { ok: false, wait: true, why: stop };
   const [proposal, reqs] = await Promise.all([
     db.ref(`${NAME_PROPOSALS_ROOT}/${row.k}`).once("value").then((s) => s.val()),
     db.ref("refill_requests").orderByChild("productId").equalTo(row.k).once("value").then((s) => s.val()),
   ]);
   const open = Object.values(reqs || {}).filter((r) => r && !r.resolvedAt && !CLOSED.includes(r.status)).length;
-  store.before(row.k, p); // on disk BEFORE anything is written
+  store.before(row.k, p); store.applied({ k: row.k, from: row.from, to: row.to, at: now() }); // on disk BEFORE anything is written
   let clash = false;
   const txn = await db.ref(`products/${row.k}/name`).transaction((c) => { if (c === null) return null; if (c !== row.from) { clash = true; return undefined; } clash = false; return row.to; });
   if (!txn.committed || clash || txn.snapshot.val() !== row.to) return { ok: false, why: "name changed at the moment of writing" };
@@ -64,7 +77,6 @@ export async function renameOne(db, row, { by, uid, store, now = Date.now, newId
     await db.ref(`products/${row.k}/name`).transaction((c) => (c === null ? null : c === row.to ? row.from : undefined));
     return { ok: false, why: `write failed, old name put back: ${e.message}` };
   }
-  store.applied({ k: row.k, from: row.from, to: row.to, at });
   const after = (await ref.once("value")).val();
   const moved = changedFrozen(p, after);
   if (after?.name !== row.to || !(after.previousNames || []).includes(row.from) || moved.length) return { ok: true, readBack: false, why: `read-back differs: ${moved.join(", ") || "name / old name"}`, openRefillRequests: open };

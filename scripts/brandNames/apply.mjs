@@ -27,8 +27,8 @@ if (opt("--undo")) {
   let n = 0; for (const [k, r] of last) { if (only && !only.includes(k)) continue; if (n++ >= limit) break; const x = commit ? await undoOne(db, r, before[k], { ...WHO, by: "S143-BRANDNAMES undo" }) : { ok: "dry run" }; console.log(k, JSON.stringify(r.to), "->", JSON.stringify(before[k].name), JSON.stringify(x)); }
 } else {
   const [file, dir] = args; const rows = loadJson(file, null); if (!rows || !dir || dir.startsWith("--")) { console.error("usage: apply.mjs <approved.json> <undo-dir> [--only] [--limit] [--commit]"); process.exit(2); }
-  const applied = new Set(loadJson(join(dir, "applied.json"), []).map((r) => r.k)); // a second run carries on where the first stopped
-  const held = holdsFor(rows, await allNames(db)); const store = makeUndoStore(dir); const res = loadJson(join(dir, "results.json"), {}); let n = 0, bad = 0;
+  const held = holdsFor(rows, await allNames(db)); const store = makeUndoStore(dir); const res = loadJson(join(dir, "results.json"), {}); // a second run carries on where the first stopped
+  const applied = new Set(Object.keys(res).filter((k) => res[k].ok)); let n = 0, bad = 0;
   for (const r of rows) {
     if (only ? !only.includes(r.k) : applied.has(r.k)) continue; if (n >= limit) break; n++;
     const x = held.has(r.k) ? { ok: false, why: held.get(r.k) } : commit ? await renameOne(db, r, { ...WHO, store }) : { ok: true, dry: true };

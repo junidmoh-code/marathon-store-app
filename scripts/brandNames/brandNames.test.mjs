@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { proposeName } from "./plan.mjs";
 import { holdsFor } from "./holds.mjs";
 import { agrees, room } from "./localModel.mjs";
-import { firstLook, verdict } from "./new-products.mjs";
+import { firstLook, verdict, catchUp } from "./new-products.mjs";
 import { renameOne, undoOne, makeUndoStore, changedFrozen } from "./rename.mjs";
 
 const to = (n) => proposeName(n)?.to ?? null;
@@ -52,6 +52,12 @@ describe("new products", () => {
   });
 });
 
+it("catchUp brings a name changed since the copy was made, and refuses without a cursor", async () => {
+  const log = { a1: { n: "products", k: "p2" }, a2: { n: "stock", k: "x" } }; const names = { p2: { name: "Lacoster white" } };
+  const db = { ref: (p) => (p === "mirror_changes" ? { orderByKey: () => ({ startAt: () => ({ limitToFirst: () => ({ once: async () => ({ val: () => log }) }) }) }) } : { once: async () => ({ val: () => "Lacoste white" }) }) };
+  expect(await catchUp(db, names, "a0")).toBe(true); expect(names.p2.name).toBe("Lacoste white"); expect(await catchUp(db, names, null)).toBe(false);
+});
+
 // A small in-memory database with the calls rename.mjs makes.
 function fakeDb(root, { failUpdate = false } = {}) {
   const get = (p) => p.split("/").filter(Boolean).reduce((o, k) => o?.[k], root) ?? null;
@@ -78,6 +84,18 @@ describe("renameOne / undoOne", () => {
     expect((await renameOne(fakeDb(r), row, { ...W, store })).ok).toBe(false); expect(r.products.p1.name).toBe("Other");
     const q = root(); expect((await renameOne(fakeDb(q, { failUpdate: true }), row, { ...W, store })).ok).toBe(false); expect(q.products.p1.name).toBe("Golf lacoster");
     expect(JSON.parse(readFileSync(join(dir, "before-state.json"))).p1.name).toBe("Golf lacoster");
+  });
+  it("never changes a name the website title follows, nor one that would start a paid photo read", async () => {
+    const store = makeUndoStore(mkdtempSync(join(tmpdir(), "bn-"))); const r = root(); r.shopify_publish = { p1: { liveState: "on" } };
+    expect(await renameOne(fakeDb(r), row, { ...W, store })).toMatchObject({ ok: false, wait: true }); r.shopify_publish.p1.cleanName = "Polo in brown"; expect((await renameOne(fakeDb(r), row, { ...W, store })).ok).toBe(true);
+    const q = root(); Object.assign(q.products.p1, { category: "Footwear", productType: "sneaker", photoUrl: "https://x/y.jpg" }); expect(await renameOne(fakeDb(q), row, { ...W, store })).toMatchObject({ ok: false, wait: true }); expect(q.products.p1.name).toBe("Golf lacoster");
+  });
+  it("a rename cut off between the name and its history can still be undone", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "bn-")), store = makeUndoStore(dir); const r = root(); const db = fakeDb(r); const real = db.ref; let cut = false;
+    db.ref = (p = "") => { const x = real(p); if (p === "" && !cut) return { ...x, update: () => new Promise(() => { cut = true; }) }; return x; };
+    renameOne(db, row, { ...W, store }); await new Promise((f) => setTimeout(f, 20)); expect(r.products.p1.name).toBe("Lacoste golf");
+    const before = JSON.parse(readFileSync(join(dir, "before-state.json"))).p1; expect(JSON.parse(readFileSync(join(dir, "applied.json")))[0].to).toBe("Lacoste golf");
+    expect((await undoOne(db, row, before, W)).ok).toBe(true); expect(r.products.p1.name).toBe("Golf lacoster");
   });
   it("undo leaves a product a person renamed since", async () => { const r = root(); r.products.p1.name = "By hand"; expect((await undoOne(fakeDb(r), row, { name: "Golf lacoster", nameChangedAt: null, previousNames: null }, W)).ok).toBe(false); expect(r.products.p1.name).toBe("By hand"); });
 });
