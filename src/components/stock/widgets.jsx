@@ -38,7 +38,7 @@ export function NumberInput({ value, onChange, min = 0, placeholder }) {
   return (
     <input type="number" inputMode="numeric" value={value} placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)} min={min}
-      style={{ ...input, width: "100%" }} />
+      style={{ ...input, width: "100%", boxSizing: "border-box", fontVariantNumeric: "tabular-nums" }} />
   );
 }
 
@@ -46,7 +46,7 @@ export function TextInput({ value, onChange, placeholder }) {
   return (
     <input type="text" value={value} placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      style={{ ...input, width: "100%" }} />
+      style={{ ...input, width: "100%", boxSizing: "border-box", fontVariantNumeric: "tabular-nums" }} />
   );
 }
 

@@ -6,6 +6,7 @@
 
 import React, { useState } from "react";
 import { GRAY, BLUE_L, BORDER, FONT } from "./ui";
+import { T, sg } from "../../theme/tokens";
 
 export default function FilterPicker({ label, value, options, onChange, placeholder, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -15,25 +16,25 @@ export default function FilterPicker({ label, value, options, onChange, placehol
   const isPlaceholder = match == null && !value && !!placeholder;
   const current = match ?? (value || placeholder || "");
   return (
-    <div style={{ borderRadius: 12, border: BORDER, background: "rgba(255,255,255,.03)", marginBottom: 10, overflow: "hidden" }}>
+    <div style={{ borderRadius: 14, border: BORDER, background: T.card, marginBottom: 12, overflow: "hidden" }}>
       <button onClick={() => setOpen((o) => !o)}
         style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
-                 background: "none", border: "none", padding: "11px 14px", cursor: "pointer", fontFamily: FONT }}>
-        <span style={{ fontSize: 10, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", fontWeight: 700 }}>{label}</span>
+                 background: "none", border: "none", padding: "13px 14px", minHeight: 48, cursor: "pointer", fontFamily: FONT }}>
+        <span style={{ fontSize: 11, color: GRAY, textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 700, whiteSpace: "nowrap" }}>{label}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          <span style={{ fontSize: 13.5, fontWeight: 700, color: isPlaceholder ? GRAY : "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{current}</span>
+          <span style={{ fontSize: 15, fontWeight: 800, color: isPlaceholder ? GRAY : "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{current}</span>
           <span style={{ color: BLUE_L, fontSize: 11, transform: open ? "rotate(180deg)" : "none", transition: "transform .15s" }}>▾</span>
         </span>
       </button>
       {open && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 7, padding: "2px 12px 12px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "2px 12px 12px" }}>
           {options.map((o) => {
             const on = o.id === value;
             return (
               <button key={o.id} onClick={() => { onChange(o.id); setOpen(false); }}
-                style={{ padding: "7px 14px", borderRadius: 999, cursor: "pointer", fontSize: 12.5, fontWeight: 700, fontFamily: FONT, whiteSpace: "nowrap",
-                         border: on ? "1px solid #E8730A" : "1px solid rgba(232,115,10,.22)",
-                         background: on ? "rgba(232,115,10,.22)" : "rgba(255,255,255,.03)", color: on ? "#fff" : "rgba(255,255,255,.646)" }}>
+                style={{ padding: "10px 16px", minHeight: 40, borderRadius: 999, cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: FONT, whiteSpace: "nowrap",
+                         border: on ? sg.tinted.border : sg.quiet.border,
+                         background: on ? T.accentSoft : T.fill2, color: on ? T.accentText : T.label2 }}>
                 {o.label}
               </button>
             );

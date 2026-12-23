@@ -19,7 +19,8 @@ import { database } from "../../firebase";
 import { useStockCells, useStockTargets, useRefillRequests, useEngineConfig, useStockHeld } from "./useStock";
 import { applyMovement } from "./applyMovement";
 import { encodeSizeKey } from "../../utils/sizeKey";
-import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, FONT } from "./ui";
+import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bBlue, FONT } from "./ui";
+import { T, sg } from "../../theme/tokens";
 import { ProductCard, Badge, SizeStepperChip, CHIP_GRID } from "./healthWidgets";
 import { openPickList } from "../../print/pickList";
 import { serverNowMs } from "../../utils/serverTime";
@@ -251,9 +252,9 @@ export default function MoveExcess({ products = [], actorRole }) {
 
   const pill = (on) => ({
     padding: "7px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-    border: on ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.1)",
-    background: on ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.03)",
-    color: on ? BLUE_L : "rgba(255,255,255,.634)",
+    border: on ? sg.tinted.border : sg.quiet.border,
+    background: on ? T.accentSoft : T.fill2,
+    color: on ? T.accentText : T.label2, minHeight: 40, fontVariantNumeric: "tabular-nums",
   });
 
   return (
@@ -261,7 +262,7 @@ export default function MoveExcess({ products = [], actorRole }) {
       {/* Summary strip */}
       <div style={{ ...GLASS, padding: "11px 14px", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <div>
-          <div style={{ fontSize: 13.5, fontWeight: 800 }}>Excess rebalance</div>
+          <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-0.02em" }}>Excess rebalance</div>
           <div style={{ color: GRAY, fontSize: 11, marginTop: 2 }}>
             Above approved targets{movedTotal > 0 ? ` · ${movedTotal} units moved this session` : ""}
           </div>
@@ -273,7 +274,7 @@ export default function MoveExcess({ products = [], actorRole }) {
 
       {/* Location sections — every excess product visible, per location */}
       <div style={{ ...GLASS, padding: "10px 12px", marginBottom: 10 }}>
-        <div style={{ fontSize: 10.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".06em", fontWeight: 800, marginBottom: 8 }}>
+        <div style={{ fontSize: 12, color: T.label2, lineHeight: 1.4, fontWeight: 700, marginBottom: 10 }}>
           Print pick lists — hand each route to a different staff member (printing moves nothing; confirm here after)
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -306,7 +307,7 @@ export default function MoveExcess({ products = [], actorRole }) {
       <input
         value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products…"
         style={{ width: "100%", boxSizing: "border-box", marginBottom: 12, padding: "11px 14px", borderRadius: 12,
-                 border: "1px solid rgba(255,255,255,.12)", background: "rgba(255,255,255,.04)", color: "#fff",
+                 border: sg.field.border, background: sg.field.background, color: "#fff",
                  fontSize: 13.5, fontFamily: FONT, outline: "none" }}
       />
 
@@ -319,7 +320,7 @@ export default function MoveExcess({ products = [], actorRole }) {
 
       {shown.length === 0 && (
         <div style={{ ...GLASS, padding: 24, textAlign: "center" }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: GREEN }}>Nothing to rebalance 🎉</div>
+          <div style={{ fontSize: 17, fontWeight: 800, color: GREEN }}>Nothing to rebalance 🎉</div>
           <div style={{ color: GRAY, fontSize: 12.5, marginTop: 6 }}>
             {locFilter === "all" ? "No location holds" : `${label(locFilter)} holds nothing`} meaningfully above its approved targets.
           </div>
@@ -342,7 +343,7 @@ export default function MoveExcess({ products = [], actorRole }) {
         const hubRecommended = c.sizes.reduce((t, s) => t + (s.toHub || 0), 0);
         const centralTotal = c.sizes.reduce((t, s) => t + centralQtyOf(c, s), 0);
         const centralRecommended = c.sizes.reduce((t, s) => t + (s.toCentral || 0), 0);
-        const section = { border: "1px solid rgba(255,255,255,.09)", borderRadius: 12, padding: "10px 12px", marginTop: 10 };
+        const section = { border: sg.well.border, background: T.fill2, borderRadius: 14, padding: "12px 12px", marginTop: 10 };
         const sectionHead = { display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8, fontSize: 12.5 };
         return (
           <ProductCard key={c.key}
@@ -370,7 +371,7 @@ export default function MoveExcess({ products = [], actorRole }) {
                   ))}
                 </div>
                 <button onClick={() => transferTo(c, "hub")} disabled={busy === c.key || hubTotal === 0}
-                        style={{ ...bGreen, width: "100%", marginTop: 10, padding: "11px", opacity: busy === c.key || hubTotal === 0 ? 0.55 : 1 }}>
+                        style={{ ...bBlue, width: "100%", minHeight: 48, fontSize: "0.95rem", fontVariantNumeric: "tabular-nums", marginTop: 12, padding: "11px", opacity: busy === c.key || hubTotal === 0 ? 0.55 : 1 }}>
                   {busy === c.key ? "Transferring…" : `Transfer ${hubTotal} to ${label(hubDest)}`}
                 </button>
               </div>
@@ -393,7 +394,7 @@ export default function MoveExcess({ products = [], actorRole }) {
                 ))}
               </div>
               <button onClick={() => transferTo(c, "central")} disabled={busy === c.key || centralTotal === 0}
-                      style={{ ...bGreen, width: "100%", marginTop: 10, padding: "11px", opacity: busy === c.key || centralTotal === 0 ? 0.55 : 1 }}>
+                      style={{ ...bBlue, width: "100%", minHeight: 48, fontSize: "0.95rem", fontVariantNumeric: "tabular-nums", marginTop: 12, padding: "11px", opacity: busy === c.key || centralTotal === 0 ? 0.55 : 1 }}>
                 {busy === c.key ? "Transferring…" : `Transfer ${centralTotal} to Central`}
               </button>
             </div>
