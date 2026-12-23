@@ -17,6 +17,8 @@ import { Button, Group, IconButton, NavRow, Page, Row, Search, Segmented, Sheet,
 import { Photos, ProductPic, useGrow } from "./shared";
 import { useReview } from "../hosts/P22-photos.jsx";
 import { NOT_TESTED, anyOff, gate, mayWrite } from "./P22-photos-live";
+import { StudioLine, QUALITY_HINT, ENGINE_HINT, StyleHint, houseTag } from "./P22-photos-more";
+import { StudioStats } from "./P22-photos-studio-stats";
 const OFF = (job) => !mayWrite(job);
 const offNote = <div style={{ padding: "0 var(--m-side) 10px" }}><Warn text={`${NOT_TESTED}. Generate, approve, reject and keep stay off here until this screen's same-writes test passes.`} /></div>;
 import { serverNowMs } from "../../utils/serverTime";
@@ -45,7 +47,7 @@ export function PhotoStudio() {
     </div>
   );
   return (
-    <Page title="AI Studio" footer={footer} context={<div className="nx-t-sub nx-l2">{E.pending.length} to review</div>}>
+    <Page title="AI Studio" footer={footer} context={<StudioLine n={E.pending.length} owner={owner} />}>
       {anyOff("photos.generate", "photos.approve", "photos.reject", "photos.keep-angle") && offNote}
       {owner && <Group>
         {can("products.settings.stylekit") && <NavRow to="products.settings.stylekit" icon="grid" />}
@@ -53,13 +55,15 @@ export function PhotoStudio() {
         {can("you.insights.report") && <NavRow to="you.insights.report" params={{ report: "reorder" }} title="Reorder" icon="chart" />}
         {can("products.settings.spend") && <NavRow to="products.settings.spend" icon="coins" />}
       </Group>}
+      <StudioStats photos={E.pending.length} />
       <Group footer={E.runMsg || null}>
         <Row title="Choose Products" icon="photos" chevron data-act="choose" onClick={() => E.setPicking(true)} value={E.selectedIds.size ? `${E.selectedIds.size} picked` : ""} />
-        <PickerRow label="Quality" title="Quality" value={E.quality} onChange={E.setQuality} options={QUALITY} />
-        <PickerRow label="Engine" title="Engine" value={E.engine} onChange={E.setEngine} options={ENGINE} disabled={E.house} hint={E.house ? "House style always runs on Nano Banana Pro" : undefined} />
+        <PickerRow label="Quality" title="Quality" value={E.quality} onChange={E.setQuality} options={QUALITY} hint={QUALITY_HINT} />
+        <PickerRow label="Engine" title="Engine" value={E.engine} onChange={E.setEngine} options={ENGINE} disabled={E.house} hint={E.house ? "House style always runs on Nano Banana Pro" : ENGINE_HINT} />
         <div style={{ padding: "8px var(--m-side)" }}>
           <Segmented label="Style" options={[["white", "White Background"], ["house", "House Style"]]} value={E.style} onChange={E.setStyle} />
         </div>
+        <StyleHint house={E.house} />
         {E.pending.length > 0 && <Row title={E.bulkBusy ? "Approving…" : `Approve All (${E.pending.length})`} button disabled={E.bulkBusy || OFF("photos.approve-all")} data-act="approve-all" onClick={gate("photos.approve-all", E.approveAll)} />}
       </Group>
       {E.decidedCount > 0 && <div className="nx-t-fn nx-l3" style={{ padding: "0 var(--m-side) 8px" }}>{E.decidedCount} already decided (hidden).</div>}
@@ -79,7 +83,7 @@ export function PhotoStudio() {
 function Proposal({ row, E, onZoom }) {
   const busy = E.busyId === row.id, regen = E.regenIds.has(row.id), off = busy || regen, extras = E.galleryOf(row.id), dl = E.dlIds.has(row.id);
   const house = row.houseStyle || row.style;
-  const tags = [row.style === "house" && "House", row.qualityFlag === "blurred_bottom" && "Blurred bottom", (row.houseStyle || row.style === "concrete") && (house === "concrete" ? "Concrete" : "Marathon"),
+  const tags = [row.style === "house" && houseTag(row), row.qualityFlag === "blurred_bottom" && "Blurred bottom", (row.houseStyle || row.style === "concrete") && (house === "concrete" ? "Concrete" : "Marathon"),
     row.engine && `${engineName(row.engine)}${Number(row.costUSD) > 0 ? ` · $${Number(row.costUSD).toFixed(3)}` : ""}`].filter(Boolean).join(" · ");
   const big = { width: "100%", height: "auto", aspectRatio: "1 / 1", borderRadius: 12 };
   return (
