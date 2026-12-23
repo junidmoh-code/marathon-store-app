@@ -3,7 +3,7 @@
 // must do nothing, and each key must answer false, until PASSED names it.
 import { describe, it, expect, vi } from "vitest";
 
-vi.mock("../../firebase", () => ({ database: { fake: true }, auth: { currentUser: null } }));
+vi.mock("../../firebase", () => ({ database: { fake: true }, auth: { currentUser: null }, functions: {}, storage: {} }));
 vi.mock("firebase/database", () => ({ ref: () => ({}), get: async () => ({ val: () => null }), set: async () => {}, runTransaction: async () => ({}), onValue: () => () => {} }));
 // The USB watch and the USB chooser are recorded here, never run: with the switch off nothing may call them.
 const usb = vi.hoisted(() => ({ watch: [], choose: [] }));
