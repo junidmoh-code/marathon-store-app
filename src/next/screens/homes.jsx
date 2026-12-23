@@ -54,6 +54,7 @@ export function OrdersHome() {
       })}</Group>)}
       <Rows header="Customers" rows={[["orders.track", "search"], ["orders.online", "globe"]]} />
       <Rows header="Screens" rows={[["orders.tv", "screen"]]} />
+      <Rows rows={[["orders.settings", "gear"]]} />
     </Page>
   );
 }

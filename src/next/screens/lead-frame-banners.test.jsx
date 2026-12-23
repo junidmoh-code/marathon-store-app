@@ -102,10 +102,10 @@ describe("another shop (C257, C258)", () => {
     act(() => S.requestSwitch("concrete")); tap(act1(t, "switch-yes")); expect(S.getActiveStore().activeShop).toBe("concrete");
     expect(words(t)).toContain("Working in CONCRETE"); expect(old(o, "store-away-banner")).toBeTruthy();
   });
-  it("Back goes home at once, and logs what today's button logs", () => {
-    const go = (press) => { log.mockClear(); act(() => S.requestSwitch("trophy")); act(() => S.confirmSwitch()); press(); expect(S.getActiveStore().activeShop).toBe("marathon-pe"); return log.mock.calls.map((c) => JSON.stringify(c)); };
+  it("Back goes home at once, and logs what today's button logs", async () => {
+    const go = async (press) => { act(() => S.requestSwitch("trophy")); act(() => S.confirmSwitch()); await act(async () => {}); log.mockClear(); press(); await act(async () => {}); expect(S.getActiveStore().activeShop).toBe("marathon-pe"); return log.mock.calls.map(([{ id, clientAtMs, ...e }]) => e); };
     const t = draw(<N.StoreNotes />), o = draw(<OldStore />);
-    const mine = go(() => tap(act1(t, "back-home"))), theirs = go(() => tap(old(o, "store-back-home")));
+    const mine = await go(() => tap(act1(t, "back-home"))), theirs = await go(() => tap(old(o, "store-back-home")));
     expect(mine.length).toBeGreaterThan(0); expect(mine).toEqual(theirs); expect(words(t)).toBe("");
   });
   it("on live data, until tested: nothing new is drawn and today's is not hidden", () => {
@@ -117,13 +117,17 @@ describe("another shop (C257, C258)", () => {
 describe("orders not yet on the till (C256, A069)", () => {
   const s = (over) => ({ enabled: true, failing: true, pending: 2, till: "Till 1", needsGesture: false, needsRepair: false, lastError: null, ...over });
   it.each([[null], [s({ enabled: false })], [s({ failing: false })], [s()], [s({ lastError: "connect timed out" })], [s({ needsGesture: true, pending: 1 })], [s({ needsRepair: true, needsGesture: true })]])("%o: shown, and with a button, when today's is", (bt) => {
-    h.st.bt = bt; draw(<N.StoreNotes />); const a = draw(<N.BtNote />), b = draw(<OldBt />); expect(!!a.toJSON()).toBe(!!b.toJSON());
+    h.st.bt = bt; draw(<N.StoreNotes />); const a = draw(<N.BtHandoffStatus />), b = draw(<OldBt />); expect(!!a.toJSON()).toBe(!!b.toJSON());
     const n = (t) => t.root.findAll((x) => x.type === "button").length; expect(n(a)).toBe(n(b)); expect(h.st.flush).toBe(2);
     if (n(a)) { tap(act1(a, "bt-connect")); expect(h.st.connect).toBe(1); }
     if (bt?.lastError) expect(words(a)).toContain(bt.lastError);
   });
-  it("only over the screen in front, and today's own note on live data until tested", () => {
+  it("only over the screen in front", () => {
     h.st.bt = s(); h.st.front = false; draw(<N.StoreNotes />); expect(draw(<N.BtHandoffStatus />).toJSON()).toBeNull();
-    expect(words(draw(<off.BtHandoffStatus />))).toBe(words(draw(<OldBt />)));
+  });
+  it("on live data, until tested: says what waits, sends nothing by opening or by a tap", () => {
+    h.st.bt = s({ needsGesture: true }); draw(<off.StoreNotes />); const t = draw(<off.BtHandoffStatus />);
+    expect(words(t)).toContain("2 orders not yet on Till 1"); expect(words(t)).toContain("Not tested yet"); const b = act1(t, "bt-connect"); expect(b.props.disabled).toBe(true);
+    tap(b); expect([h.st.flush, h.st.connect]).toEqual([0, 0]);
   });
 });

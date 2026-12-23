@@ -6,7 +6,6 @@
 // notes float above the tab bar, and the shop strip has its own place at the top.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import OldBtHandoffStatus from "../../btHandoff/BtHandoffStatus.jsx";
 import { btHandoff } from "../../btHandoff/handoff.js";
 import { storeName } from "../../components/ActiveStoreLayer";
 import { clockWarningText, formatSaDate, shouldWarn } from "../../components/ClockWarningBanner";
@@ -17,9 +16,9 @@ import { Button, Icon, IconButton, Sheet } from "../kit";
 import { useScreen } from "../nav";
 import { writeSwitch } from "../writes";
 
-// Three of these buttons write (a line in the shop-switch log, or orders sent to the till). Until such a job is in
-// PASSED, with a named passed same-writes test and review, today's own banner stays on screen for it, so nobody is
-// left without the button: jobs switchStore, backHome, btConnect.
+// What writes or sends here: switchStore and backHome (a line in the shop-switch log), and btSend (orders to the till,
+// by its button and by the note being opened). Each stays off until it is in PASSED, with a named passed same-writes
+// test and review. For the first two, today's banner (mounted by AuthGate, not from here) stays on screen until then.
 const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
 
@@ -105,13 +104,14 @@ function SwitchQuestion({ from, to }) {
 }
 
 // ── Orders not yet on the till (btHandoff/BtHandoffStatus.jsx) ──
-export const BtHandoffStatus = () => (mayWrite("btConnect") ? <BtNote /> : <OldBtHandoffStatus />);
-export function BtNote() {
-  const [s, setS] = useState(null); const front = useScreen().active;
-  useEffect(() => { const h = btHandoff(); const off = h.subscribe(setS); h.flush().catch(() => {}); return off; }, []);   // as today: what was left in the queue goes on
+// Today's note also starts sending what was left in the queue as it opens. That is a send, so it is behind the switch;
+// while it is off the note still says what is waiting (listening to the state sends nothing).
+export function BtHandoffStatus() {
+  const [s, setS] = useState(null); const front = useScreen().active, may = mayWrite("btSend");
+  useEffect(() => { const h = btHandoff(); const off = h.subscribe(setS); if (mayWrite("btSend")) h.flush().catch(() => {}); return off; }, []);
   if (!s?.enabled || !s.failing || !front) return null;
   const n = `${s.pending} order${s.pending === 1 ? "" : "s"} not yet on ${s.till}`, tap = s.needsGesture && !s.needsRepair;
   const text = s.needsRepair ? `${s.till} refuses this tablet's pairing code. Scan the pairing QR on the till again.`
     : s.needsGesture ? `${n}. Tap Connect and pick the till.` : `${n}, still trying (${s.lastError || "no answer"}). Online sales are not affected.`;
-  return <Float><div className="nx-fnote" role="status" data-testid="bt-note"><Icon name="warning" size={20} className="nx-yellow" /><span>{text}</span>{tap && <button type="button" className="nx-cap" data-act="bt-connect" aria-label={`Connect to ${s.till}`} onClick={() => btHandoff().prepareFromGesture()}>Connect</button>}</div></Float>;
+  return <Float><div className="nx-fnote" role="status" data-testid="bt-note"><Icon name="warning" size={20} className="nx-yellow" /><span>{text}{!may && <small className="nx-yellow" style={{ display: "block" }}>Not tested yet. Use the current app to send them.</small>}</span>{tap && <button type="button" className="nx-cap" data-act="bt-connect" aria-label={`Connect to ${s.till}`} disabled={!may} onClick={() => { if (!mayWrite("btSend")) return; btHandoff().prepareFromGesture(); }}>Connect</button>}</div></Float>;
 }
