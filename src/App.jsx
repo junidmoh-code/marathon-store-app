@@ -5059,7 +5059,7 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
             return (
               <button key={label} type="button" onClick={() => toggle(instr)} disabled={!fits}
                       title={fits ? undefined : `No room left — the instruction is capped at ${NOTE_MAX} characters.`}
-                      style={{ fontFamily:"inherit", minHeight:44, background: on ? T.accentSoft : T.fill2, color: on ? T.accentText : T.label2, border:"1px solid "+(on ? T.accentLine : T.separator), borderRadius:999, padding:"6px 14px", fontSize:12, fontWeight:700, cursor: fits ? "pointer" : "not-allowed", opacity: fits ? 1 : .4 }}>
+                      style={{ fontFamily:"inherit", minHeight:44, background: on ? T.accentSoft : T.fill2, color: on ? T.accentText : T.label2, border:"1px solid "+(on ? T.accentLine : T.separator), borderRadius:999, padding: on ? "6px 6px" : "6px 14px", fontSize:12, fontWeight:700, cursor: fits ? "pointer" : "not-allowed", opacity: fits ? 1 : .4 }}>
                 {on ? "✓ " : ""}{label}
               </button>
             );
