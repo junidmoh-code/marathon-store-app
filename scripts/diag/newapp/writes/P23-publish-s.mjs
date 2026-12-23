@@ -22,6 +22,11 @@ export const jobs = [
   { ...pub, name: "switched off before: put it on the shop again",
     old: async (p) => { await O(p, OFF); await p.say("On"); await p.say("Put it live"); await p.sees("for the reconciler run"); },
     new: async (p) => { await N(p, OFF); await p.tap('[role=switch][aria-label="On the Online Shop"]'); await p.say("Put It Live"); await p.sees("for the reconciler run"); } },
+  // The AI Studio card: opened, choices made, closed. Regenerate is PAID and is never pressed, in either app.
+  { ...both("ai studio: open the card on the first photo and close it", "Photo 1", async (p) => { await p.say("✦ AI Studio"); await p.tap('[aria-label="Close AI Studio"]'); }, async (p) => { await p.tap("[data-act=ai-studio]"); await p.tap("[data-act=ai-studio-close]"); }), quiet: true },
+  { ...both("ai studio: a fix, a comment and the House preset, then close: nothing is asked for", "Photo 1",
+    async (p) => { await p.say("✦ AI Studio"); await p.say("Blurry"); await p.type('textarea[placeholder^="e.g. shoot it straight on"]', "Testing words"); await p.say("House"); await p.tap('[aria-label="Close AI Studio"]'); },
+    async (p) => { await p.tap("[data-act=ai-studio]"); await p.say("Blurry"); await p.type('textarea[placeholder^="e.g. shoot it straight on"]', "Testing words"); await p.say("House"); await p.tap("[data-act=ai-studio-close]"); }), quiet: true },
   { ...pub, name: "self-check: the suggested name refused in the one and used in the other must be caught", expect: "different",
     old: async (p) => { await O(p, NAMED); await p.say("Keep the old one"); await p.wait(800); },
     new: async (p) => { await N(p, NAMED); await p.tap("[data-act=use-name]"); await p.wait(800); } },
