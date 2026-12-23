@@ -10,8 +10,8 @@ vi.mock("../../update/updateChecker", () => ({ setForcedUpdateMode: () => {}, se
 
 import { freshMirrorDb } from "./helpers";
 import { createFakeRtdb, pushKeyForMs } from "./fakeAdapter";
-import { startOfflineMirror, SOCKET_REOPEN_EVERY_MS } from "../bootstrap";
-import { createSyncEngine, FEED_SMALL_PAGE, FEED_TINY_PAGE, FEED_REST_HOLD_MS } from "../sync";
+import { startOfflineMirror, SOCKET_REOPEN_EVERY_MS, SOCKET_DEAD_AFTER_MS } from "../bootstrap";
+import { createSyncEngine, FEED_SMALL_PAGE, FEED_TINY_PAGE } from "../sync";
 import { CHANGES_ROOT, CHANGE_PAGE_SIZE, FEED_CURSOR_META } from "../changeFeed";
 import { createScopedAdapter } from "../legScope";
 import { FeedRestError } from "../feedRest";
@@ -40,12 +40,12 @@ async function phone({ changes = 1500, rest = true, socketDead = true } = {}) {
   const clock = { t: T0 };
   const timers = [];
   const real = { page: w.adapter.readKeyPage, row: w.adapter.readPath };
-  const asked = { socketPages: 0, restPages: [], restRows: [], socketRows: 0 };
+  const asked = { socketPages: 0, probes: 0, restPages: [], restRows: [], socketRows: 0 };
   const line = { socketDead: false, waitingSince: null, restPage: null, restRow: null };
   const adapter = {
     ...w.adapter,
     readKeyPage: async (path, o) => {
-      if (path === CHANGES_ROOT) { asked.socketPages += 1; if (line.socketDead) throw pageTimeout(); }
+      if (path === CHANGES_ROOT) { if (o.limit === 1) asked.probes += 1; else asked.socketPages += 1; if (line.socketDead) throw pageTimeout(); }
       return real.page(path, o);
     },
     readPath: async (path, o) => { asked.socketRows += 1; return real.row(path, o); },
@@ -159,28 +159,51 @@ describe("the socket does not answer the feed", () => {
     p.rt.stop();
   }, 60_000);
 
-  test("HTTPS gets through while the socket answers nothing for five minutes: the socket is reopened for the screens on it", async () => {
+  test("HTTPS gets through while the socket answers nothing: the socket is reopened for the screens on it, ever more rarely", async () => {
     const p = await phone({ changes: 10 });
     p.line.waitingSince = p.clock.t;
     await p.rt.tickOnce();
     expect(p.bounced).not.toHaveBeenCalled();
-    p.clock.t += SOCKET_REOPEN_EVERY_MS;
+    p.clock.t += SOCKET_DEAD_AFTER_MS;
+    await p.next();
+    expect(p.bounced).toHaveBeenCalledTimes(1);
+    const from = p.clock.t;
+    while (p.clock.t - from < 60 * 60_000) await p.next();
+    expect(p.bounced.mock.calls.length).toBeLessThanOrEqual(5);   // 5, 10, 20, 40 min; not 60 times
+    p.rt.stop();
+  }, 60_000);
+
+  test("a shop tablet whose own orders time out on a dead socket gets the socket reopened", async () => {
+    const p = await phone({ changes: 10 });
+    p.line.waitingSince = p.clock.t;
+    p.line.restRow = (path) => { throw timeout(path); };          // the row, never the page
+    await p.rt.tickOnce();
+    p.clock.t += SOCKET_DEAD_AFTER_MS;
     await p.next();
     expect(p.bounced).toHaveBeenCalledTimes(1);
     p.rt.stop();
   }, 60_000);
 
-  test("once level, and the hold is over, it goes back to the socket", async () => {
+  test("level but still beside the socket: nothing else is asked of the socket, and the feed is read every minute", async () => {
+    const p = await phone({ changes: 10 });
+    await p.rt.tickOnce();
+    const walks = p.w.calls.readChildPage.length;
+    for (let i = 0; i < 4; i += 1) expect(await p.next()).toBe(60_000);
+    expect(p.w.calls.readChildPage.length).toBe(walks);
+    expect(p.rt.engine.legFailures()).toEqual([]);
+    p.rt.stop();
+  }, 60_000);
+
+  test("the socket answers again: the feed and everything else go back to it in the same pass", async () => {
     const p = await phone({ changes: 10 });
     await p.rt.tickOnce();
     p.line.socketDead = false;
-    p.asked.socketPages = 0;
+    const walks = p.w.calls.readChildPage.length;
     await p.next();
-    expect(p.asked.socketPages).toBe(0);
-    p.clock.t += FEED_REST_HOLD_MS;
+    expect(p.w.calls.readChildPage.length).toBeGreaterThan(walks);
+    p.asked.restPages.length = 0;
     await p.next();
-    await p.next();
-    expect(p.asked.socketPages).toBe(1);
+    expect(p.asked.restPages).toEqual([]);
     p.rt.stop();
   }, 60_000);
 
@@ -207,6 +230,7 @@ describe("a healthy phone", () => {
       p.rt.stop();
       expect(p.asked.restPages).toEqual([]);
       expect(p.asked.restRows).toEqual([]);
+      expect(p.asked.probes).toBe(0);
       expect(p.bounced).not.toHaveBeenCalled();
       return { pages, rows: p.asked.socketRows };
     };

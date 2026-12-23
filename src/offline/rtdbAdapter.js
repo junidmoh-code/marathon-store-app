@@ -206,7 +206,7 @@ export function createRtdbAdapter({
     return value;
   };
   const rest = createRestReader({ db, getIdToken, fetchFn, onBytes });
-  // Socket reads of a key page that were given up on and have still not been
+  // Socket reads the feed makes (its page, a shop's own rows) that were given up on and have still not been
   // answered. A slow socket answers them in the end; a dead one never does,
   // which is the only way to tell the two apart from here (feedRest.js).
   const waiting = new Map();   // read -> when it was asked
@@ -220,7 +220,7 @@ export function createRtdbAdapter({
     // The change feed's second way in, off the shared socket (feedRest.js).
     // null on a device that cannot use it.
     feedRest: rest,
-    // When the oldest unanswered socket key page was asked for, or null.
+    // When the oldest of those still unanswered was asked for, or null.
     socketWaitingSince: () => (waiting.size ? Math.min(...waiting.values()) : null),
 
     // One path, whole. `big` raises the budget for the setup download's large
@@ -300,7 +300,7 @@ export function createRtdbAdapter({
     // busy: the answer is queued behind other downloads, not lost).
     async readScopedRow(path, field, value, key, { big = false } = {}) {
       const parts = scopedRowConstraints(field, value, key);
-      const snap = await withTimeout(get(query(ref(db, path), ...parts)), {
+      const snap = await withTimeout(tracked(get(query(ref(db, path), ...parts))), {
         ms: big ? BIG_READ_TIMEOUT_MS : READ_TIMEOUT_MS, label: `/${path}/${key} (${field}=${value})`, sleepAware: true,
       });
       const all = orderedChildren(snap);

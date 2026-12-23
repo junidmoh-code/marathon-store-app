@@ -75,6 +75,13 @@ export const FEED_RETRY_MS = [15 * 1000, 30 * 1000, 60 * 1000];
 // (S147, 23 Dec 2026). So: once when a run of timeouts starts, and after that
 // only this often.
 export const SOCKET_REOPEN_EVERY_MS = 5 * 60 * 1000;
+// …twice as long after each, up to this, for as long as nothing on it answers:
+// a line too slow for its live reads in 5 minutes must get longer, not again 5.
+export const SOCKET_REOPEN_MAX_MS = 40 * 60 * 1000;
+// With the feed getting through beside it, a socket that has left a read
+// unanswered this long is taken for dead. (10 MB in front of a read is 80 s on
+// a 1 Mbps line. A phone that was away a minute reopens it on return anyway.)
+export const SOCKET_DEAD_AFTER_MS = 2 * 60 * 1000;
 const PHOTO_YIELD_MS = 1000;
 // The photo leg runs LAST and only once the data legs are complete: a picture
 // must never be downloading while a number is missing.
@@ -471,8 +478,13 @@ export async function startOfflineMirror({
   let feedTimeouts = 0; // in a row
   let reopenedAt = null; // when a pass last reopened the socket
   // …by a pass, or by anything else that does it (coming back to the page).
-  const mayReopen = () => now() - Math.max(reopenedAt ?? -Infinity, lastBounceTime() || -Infinity) >= SOCKET_REOPEN_EVERY_MS;
-  const reopenSocket = () => { if (autoRetryUpdate(now())) reopenedAt = now(); };
+  const mayReopen = () => now() - Math.max(reopenedAt ?? -Infinity, lastBounceTime() || -Infinity) >= reopenEvery;
+  let reopenEvery = SOCKET_REOPEN_EVERY_MS;
+  const reopenSocket = () => {
+    if (!autoRetryUpdate(now())) return;
+    if (reopenedAt !== null) reopenEvery = Math.min(SOCKET_REOPEN_MAX_MS, reopenEvery * 2);
+    reopenedAt = now();
+  };
   let passAgain = false;
   async function tick() {
     if (stopped) return;
@@ -503,13 +515,14 @@ export async function startOfflineMirror({
       const report = await runOnePass();
       const feedError = report.errors.find((e) => e.where === "feed");
       if (!feedError) feedTimeouts = 0;
-      // The feed is getting through beside the socket. Is the socket slow, or
-      // dead? A slow one answers in the end; one that has left a page
-      // unanswered this long is reopened, for the screens reading live on it.
-      if (!feedError && report.feed?.offSocket && mayReopen()) {
-        const since = adapter.socketWaitingSince?.() ?? null;
-        if (since !== null && now() - since >= SOCKET_REOPEN_EVERY_MS) reopenSocket();
-      }
+      // Is the socket slow, or dead? A slow one answers in the end; one that
+      // has left a read unanswered this long is reopened: for the screens
+      // reading live on it, and for a shop tablet's own orders, which the feed
+      // can only read there (whether or not this pass's feed failed on them).
+      const waitingSince = adapter.socketWaitingSince?.() ?? null;
+      if (waitingSince !== null) {
+        if (now() - waitingSince >= SOCKET_DEAD_AFTER_MS && mayReopen()) reopenSocket();
+      } else if (!feedError && !report.feed?.offSocket) { reopenedAt = null; reopenEvery = SOCKET_REOPEN_EVERY_MS; }
       if (report.feed && !report.feed.skipped && report.feed.caughtUp === false) {
         // READ ON AT ONCE. The cursor moved, so this always ends.
         signalled = true;

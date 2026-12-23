@@ -133,10 +133,8 @@ export const FEED_SMALL_PAGE = 100;
 // …and this size when that timed out as well: every further timeout asks for
 // less, down to a page the weakest line can carry.
 export const FEED_TINY_PAGE = 25;
-// After the shared socket failed to answer, the feed stays off it this long
-// once it is level again; and after the second way in failed for any reason
-// but time, it is not tried again for this long (feedRest.js).
-export const FEED_REST_HOLD_MS = 10 * 60 * 1000;
+// After the second way in failed for any reason but time, it is not tried
+// again for this long (feedRest.js).
 export const FEED_REST_OFF_MS = 60 * 1000;
 // Append-only pages per leg per pass, in the steady state. Setup ignores this
 // and walks to the end.
@@ -1413,14 +1411,21 @@ export function createSyncEngine({
   let feedPageSize = CHANGE_PAGE_SIZE;
   // ── WHICH WAY THE FEED IS READ (feedRest.js has the measurements) ─────────
   // On the socket, always, until the socket fails to answer in time. Then over
-  // its own request, from that same moment, until FEED_REST_HOLD_MS after the
-  // feed is level again.
+  // its own request, from that same moment, until the feed is level AND the
+  // socket has answered one small question again (socketAnswers).
   let offSocket = false;
-  let offSocketAt = 0;        // when the socket last failed to answer
   let restOffUntil = 0;
   let startAsked = false;
   const restReady = () => !!adapter.feedRest && now() >= restOffUntil;
-  const leaveSocket = () => { offSocket = true; offSocketAt = now(); };
+  const leaveSocket = () => { offSocket = true; };
+  async function socketAnswers() {
+    // Something asked earlier is still in the queue: so would this be.
+    if ((adapter.socketWaitingSince?.() ?? null) !== null) return false;
+    try {
+      await adapter.readKeyPage(CHANGES_ROOT, { after: (await db.getMeta(FEED_CURSOR_META)) ?? null, limit: 1 });
+      return true;
+    } catch { return false; }
+  }
   const shrinkFeedPage = () => { feedPageSize = feedPageSize > FEED_SMALL_PAGE ? FEED_SMALL_PAGE : FEED_TINY_PAGE; };
 
   // One page of the feed, whichever way it is being read. A page is applied by
@@ -1552,7 +1557,6 @@ export function createSyncEngine({
       report.feed = { applied, deleted, paths, caughtUp };
       if (offSocket) {
         report.feed.offSocket = true;
-        if (caughtUp && now() - offSocketAt >= FEED_REST_HOLD_MS) offSocket = false;
       }
       feedPageSize = CHANGE_PAGE_SIZE; // a whole pass got through: full pages again
       failures.delete(FEED_LEDGER);
@@ -1623,6 +1627,15 @@ export function createSyncEngine({
       report.census = { skipped: "feed-behind" };
       report.repaired = null;
       return report;
+    }
+
+    // Level, but beside the socket. The histories, the census and the repairs
+    // are all read ON it: behind a queue each would wait out its 90 s, count as
+    // a failure and be benched. They wait until the socket answers again, and
+    // the feed goes on being read every minute meanwhile.
+    if (offSocket && feedCaughtUp) {
+      if (!(await socketAnswers())) return report;
+      offSocket = false;
     }
 
     // The log timed out: the histories would each wait on the same line (up to
