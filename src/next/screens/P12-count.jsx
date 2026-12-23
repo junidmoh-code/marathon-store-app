@@ -14,7 +14,8 @@ import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { Field } from "../parts";
 import { Group, Icon, IconButton, Menu, NavRow, Page, Row, Search, Segmented, SkeletonRows, State, Switch, ToastView, Warn, cx } from "../kit";
 import { useScreen } from "../nav";
-import { SCREENS, openOldApp } from "../registry";
+import { SCREENS } from "../registry";
+import { CART_FIRST, useLeave } from "./lead-exits";
 import { useRoot } from "../engine";
 import { useHubCount } from "../hosts/P12-count.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P12-count.js";
@@ -23,7 +24,7 @@ const HUB_JOBS = ["hubSession", "hubConfirm", "hubAdjust", "hubRecord", "hubAppl
 import { Photos, ProductPic } from "./shared";
 
 export function HubCount() {
-  const H = useHubCount(), scr = useScreen(), app = useRoot();
+  const H = useHubCount(), scr = useScreen(), app = useRoot(), { held, leave } = useLeave();
   // Today a hub counter lands on Duplicates home with "Hub count & displays" (App.jsx 13129, the same hubCountRouteOpen
   // as this screen): Hub Clean-up (P13) is that place here. Shown only when it is built and this person may open it.
   const cleanup = SCREENS["stock.cleanup"] && app?.access?.canOpen("stock.cleanup") ? <Group><NavRow to="stock.cleanup" icon="count" title="Hub Clean-up" sub="Register displays, count, clear leftovers" /></Group> : null;
@@ -38,7 +39,7 @@ export function HubCount() {
         <Head H={H} />
         {cleanup}
         {!H.hub ? <State icon="building" title="Pick a Hub" text="The count list loads once and stays put. Nothing changes by itself while you count." />
-          : !mayWrite("hubSession") ? <State icon="warning" title={NOT_TESTED} text="This hub's list opens once its same-writes test and review have passed." action={{ text: "Open in the Current App", onClick: () => openOldApp("stock.count") }} />
+          : !mayWrite("hubSession") ? <State icon="warning" title={NOT_TESTED} text={`This hub's list opens once its same-writes test and review have passed.${held ? ` ${CART_FIRST}` : ""}`} action={held ? null : { text: "Open in the Current App", onClick: () => leave("stock.count") }} />
           : H.loadError ? <State icon="warning" title="This Hub Did Not Load" text={H.loadError} />
           : !ready ? <SkeletonRows n={6} photo={56} />
           : <Body H={H} />}
