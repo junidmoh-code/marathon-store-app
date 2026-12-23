@@ -124,7 +124,7 @@ describe("the new app opens exactly the cards today's home shows", () => {
     expect(SCREENS["products.publish"].role).toBe("shopify_publish");
     expect(wrong.sort()).toEqual(["shop.retag: opens #bf-sale-list, the card opens assistant", "products.settings.styles: opens #house-styles, the card opens #black-friday",
       // The same place: openOldApp also stores the role shopify_publish, and today's app goes by that; it knows only #shopify/<product> as an address (ShopifyPublishView.engine.jsx:36).
-      "products.publish: opens #shopify, the card opens shopify_publish"].sort());   // no cards of their own today: opened by a link, or from inside Black Friday
+      "products.publish: opens #shopify, the card opens shopify_publish"].sort());   // the first two have no card of their own today: opened by a link, or from inside Black Friday
   });
   // Who, for each address or saved screen where the two differ.
   const differs = (part, gone) => { const o = {}; for (const [name, r] of Object.entries(all)) for (const [k, x] of Object.entries(r[part])) if (x.old !== !!x.next) add(o, `${k} ${x.next ? "opens only in the new app" : gone}`, name); return o; };
