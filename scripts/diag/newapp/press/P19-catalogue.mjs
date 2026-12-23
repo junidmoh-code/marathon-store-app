@@ -50,6 +50,7 @@ const receiveOne = async (p) => {
   await into("[data-act=receive]")(p); await p.tap("[data-act=receive]");
 };
 const names = async (p) => { await list(p); await p.tap("[aria-haspopup=menu]"); await p.say(".nx-mi", "Name Clean-up"); await p.waitForSelector("[data-testid=to-review]", { timeout: 8000 }); };
+const back = (p) => p.tap(".nx-nav .nx-back");
 const GROW = ".nx-group";   // a section that opens in place pushes what is under it down: meant
 
 export const screens = [
@@ -98,9 +99,14 @@ export const screens = [
     st("where to receive: the sheet", (p) => p.say(".nx-row", "Receive Into")),
     st("a place picked", pickPlace),
     st("typing a quantity", (p) => p.type(".nx-fld--n input", "2")),
-    st("received: the After Receiving rows come", async (p) => { await pickPlace(p); await into(".nx-fld--n input")(p); await p.type(".nx-fld--n input", "1"); await into("[data-act=receive]")(p); await p.tap("[data-act=receive]"); }, GROW),
+    st("received: first distribution opens by itself", async (p) => { await pickPlace(p); await into(".nx-fld--n input")(p); await p.type(".nx-fld--n input", "1"); await into("[data-act=receive]")(p); await p.tap("[data-act=receive]"); }, GROW),
   ] },
-  { name: "catalogue-detail-after-receive", as: "super", go: async (p) => { await detail(p); await receiveOne(p); await into("[data-act=distribute]")(p); }, steps: [
+  // After a receive the first-distribution screen (P20) opens by itself, as today; back from it, the label row waits.
+  { name: "catalogue-detail-after-receive", as: "super", go: async (p) => {
+    await detail(p); await receiveOne(p); await p.wait(800);
+    if (!(await has(p, "[data-act=receive]"))) await back(p);
+    await into("[data-act=print-labels],[data-act=distribute]")(p);
+  }, steps: [
     st("Not Now", async (p) => { if (await has(p, "[data-act=print-labels]")) await p.say(".nx-row", "Not Now"); else throw new Error("proves nothing: no Print Barcode Labels row after receiving"); }, GROW),
   ] },
   { name: "catalogue-detail-photo", as: "super", go: async (p) => { await detail(p); await into("[data-act=replace-photo]")(p); }, steps: [
