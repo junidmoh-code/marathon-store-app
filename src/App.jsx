@@ -9834,6 +9834,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
         .ad-svimg{position:relative;background:${T.elev3};min-height:320px;display:grid;place-items:center;overflow:hidden}
         .ad-svbody{padding:24px 24px 22px;display:flex;flex-direction:column;gap:15px}
         .ad-svname{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+        .ad-svbody>div>.ad-svname{padding-right:34px}
         .ad-svprice{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,${T.accentText},${T.accentText},${T.accentPale},${T.accentText},${T.accentText});background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:adSiri 5s linear infinite}
         .ad-svsz button{min-width:50px;min-height:44px;padding:11px 12px;border-radius:12px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;color:#fff;background:${T.fill};border:1px solid rgba(255,255,255,.28);transition:background-color .12s,border-color .12s;font-family:inherit}
         .ad-svsz button[aria-pressed="true"]{background:rgba(232,115,10,.34);border-color:${T.accent};box-shadow:inset 0 0 0 1px ${T.accent};color:#fff}
