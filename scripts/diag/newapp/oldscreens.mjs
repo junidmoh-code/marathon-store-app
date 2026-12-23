@@ -109,6 +109,8 @@ async function see(url, sc) {
     page: document.body.innerHTML.replace(/></g, ">\n<") + "\nticked " + [...document.querySelectorAll("input")].map((e) => e.checked).join() }));
   // times go on while a page is open
   for (const k of ["writes", "calls", "page"]) s[k] = mask(s[k]);
+  // React writes a style again in another order when it changes one part of it after the first drawing: same parts, same look.
+  s.page = s.page.replace(/ style="([^"]*)"/g, (_, t) => ` style="${t.replace(/&quot;/g, "'").split(/;\s*/).filter(Boolean).sort().join("; ")}"`);
   if (!lost && (await p.evaluate(() => window.__pending > 0))) lost = "still busy after 4 seconds";
   if (!lost && (await busy(p))) lost = "still loading, or a word that says so";
   s.errors = [...new Set(p.errors)].join("\n"); for (const k of Object.keys(s)) s[k] = s[k].replace(id, "<device>"); await p.done(); return { ...s, lost };
