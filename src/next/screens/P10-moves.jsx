@@ -93,21 +93,21 @@ function Watch({ onCount }) {
   return null;
 }
 
-/** For P07: the top row of Restock. Nothing until a website order waits; then it keeps its place. While opening the
- *  list is not tested (key shelfChecksOpen), no list is read: the row always shows, says so, and opens today's app. */
+/** For P07: the top row of Restock, always there, as the way into Shelf Checks. While opening the list is not tested
+ *  (key shelfChecksOpen), no list is read: it says so and opens today's app. Once it is, it reads the list while
+ *  Restock is in front and shows how many website orders wait. (Today's strip draws nothing while none wait; a row
+ *  that is always there is how the screen is reached at all, also before the first answer: c5 press found it missing.) */
 export function ShelfChecksRow() {
   const nav = useNav(), scr = useScreen();
   const [on] = useState(mayOpenShelf);   // decided once per mount: Watch, and so the engine, is never mounted while off
-  const front = nav.tab === "stock" && scr.active !== false;
-  const [count, setCount] = useState(0), [seen, setSeen] = useState(false);
-  useEffect(() => { if (count > 0) setSeen(true); }, [count]);
+  const front = nav?.tab === "stock" && scr.active !== false;
+  const [count, setCount] = useState(null);
   if (!on) return <Group><Row icon="globe" title="Website Orders" sub="Not tested yet: open them in the current app" chevron onClick={() => openOldApp("stock.restock")} data-act="shelf-old" /></Group>;
   return (
     <>
       {front && <Watch onCount={setCount} />}
-      {(seen || count > 0) && (
-        <Group><NavRow to="stock.shelfchecks" icon="globe" title="Website Orders" badge={count || undefined} sub={count ? "Pull them and put them on the morning stock run" : "None waiting"} /></Group>
-      )}
+      <Group><NavRow to="stock.shelfchecks" icon="globe" title="Website Orders" badge={count || undefined}
+        sub={count == null ? "Central's website orders" : count ? "Pull them and put them on the morning stock run" : "None waiting"} /></Group>
     </>
   );
 }
