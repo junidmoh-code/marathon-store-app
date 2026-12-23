@@ -16,16 +16,14 @@ import { T, R, TYPE, sg } from "../../theme/tokens";
 
 export default function DisplayRegistrationCard({ onOpen }) {
   return (
-    <div style={{ ...sg.card, padding: 16, marginBottom: 12 }}>
+    // One tap target: the whole card opens it (S145-REDESIGN).
+    <button type="button" onClick={onOpen} style={{ ...sg.card, width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: 13, minHeight: 74, padding: "12px 14px", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
       {/* Title only — owner asked for no description line (2026-08-26). */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2.2"><rect x="3" y="5" width="18" height="12" rx="2"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
-        <div style={{ ...TYPE.headline, color: T.label }}>Display Registration</div>
-      </div>
-      <button onClick={onOpen}
-        style={{ ...sg.tinted, width: "100%", padding: "10px 12px", minHeight: 44, borderRadius: R.sm, fontSize: 14, cursor: "pointer" }}>
-        Open →
-      </button>
-    </div>
+      <span style={{ width: 46, height: 46, borderRadius: 15, flexShrink: 0, display: "grid", placeItems: "center", background: T.accentSoft, boxShadow: `inset 0 0 0 1px ${T.accentLine}` }}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="1.9" strokeLinecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
+      </span>
+      <span style={{ ...TYPE.headline, color: T.label, flex: 1, minWidth: 0 }}>Display Registration</span>
+      <span style={{ ...sg.tinted, borderRadius: R.pill, padding: "8px 14px", fontSize: 14, whiteSpace: "nowrap" }}>Open →</span>
+    </button>
   );
 }

@@ -153,6 +153,9 @@ import RefillQueue from "./components/stock/RefillQueue";
 import Hub3PullTab from "./components/stock/Hub3PullTab";
 import { allowPageZoom } from "./pageZoom.js";
 import WarehouseTabRow from "./components/stock/WarehouseTabRow";
+import TabBar from "./shell/TabBar";
+import { Page, ScreenHeader, Segmented, Chips, NumberTabs, DayHead, ProductTile, CartBar, Icon } from "./shell/kit";
+import { HomeTop, HomeStats, HomeTools } from "./shell/HomePhone";
 import { countByDest } from "./components/stock/hub3PullCore";
 import PineDesignerTab from "./components/stock/PineDesignerTab";
 import { concreteCount, isPineDesignerRow } from "./components/stock/pineDesignerCore";
@@ -1755,20 +1758,8 @@ function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, i
         if (s.items.length === 0) return null;
         const open = !!openMap[s.key];
         return (
-          <div key={s.key} style={{ ...sg.card, overflow:"hidden" }}>
-            <div onClick={() => toggle(s.key)} className="sg-press"
-                 style={{ display:"flex", alignItems:"center", justifyContent:"space-between", minHeight:50, boxSizing:"border-box", padding:"10px 16px", cursor:"pointer" }}>
-              <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <div style={{ ...TYPE.headline, fontSize:16, color:T.label }}>{s.label}</div>
-                <div style={{ background:T.fill2, color:T.label2, border:`1px solid ${T.separator}`, borderRadius:999, padding:"2px 10px", fontSize:12, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>
-                  {s.items.length}
-                </div>
-              </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.label3} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-                   style={{ transition:"transform 150ms ease", transform: open ? "rotate(180deg)" : "rotate(0deg)", flexShrink:0 }}>
-                <polyline points="6 9 12 15 18 9"/>
-              </svg>
-            </div>
+          <div key={s.key}>
+            <DayHead label={s.label} count={s.items.length} open={open} onToggle={() => toggle(s.key)} />
             {/* SMOOTH ON HUB TABLETS (Junid, 26 Nov 2026). A closed day renders
                 nothing (it used to build every card hidden: Hub 2 had ~300 cards
                 in Yesterday re-rendered on each update), and an open day has no
@@ -1777,9 +1768,9 @@ function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, i
                 layout and paint while off screen (content-visibility), so a long
                 list scrolls like a short one and still scrolls to its very end. */}
             {open && (
-              <div style={{ borderTop:`1px solid ${T.separator}`, padding:"10px 8px 12px", ...(columns > 1
-                     ? { display:"grid", gridTemplateColumns:`repeat(${columns}, minmax(0,1fr))`, gap:12, alignItems:"start" }
-                     : { display:"flex", flexDirection:"column", gap:10 }) }}>
+              <div className="sh-open" style={{ padding:"4px 0 14px", ...(columns > 1
+                     ? { display:"grid", gridTemplateColumns:`repeat(auto-fill, minmax(min(100%, max(330px, calc(${100 / columns}% - 12px))), 1fr))`, gap:12, alignItems:"start" }
+                     : { display:"flex", flexDirection:"column", gap:12 }) }}>
                 {/* keyOf gives STATEFUL cards a stable identity — the date-index
                     fallback reuses component state across neighbours when items
                     sharing a timestamp shift position (fine for stateless rows). */}
@@ -4027,25 +4018,25 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
   // ── DESKTOP HOME (≥1024px) — a live retail-ops dashboard: greeting, today's
   //    numbers, and a BENTO of workspaces (featured primary + weighted rest).
   //    Mobile keeps the hero image + RoleCard list. ──
+  const hr = new Date().getHours();
+  const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+  const dateStr = new Date().toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" });
+  const stats = [
+    { k: "Orders today", v: assistantBadge, role: ROLES.WAREHOUSE },
+    { k: "In queue", v: incoming, role: ROLES.WAREHOUSE },
+    { k: "To restock", v: sourceBadge, warn: sourceBadge > 0, role: ROLES.SOURCE },
+    // "Returns" stat removed with the tile — it linked into the same module and
+    // would have been the one remaining door to a screen with nothing to do.
+  // A one-shop account (destShop) without Source doesn't see "To restock":
+  // it counts /restock_log across EVERY shop (owner, 2026-10-17: a PE
+  // assistant sees nothing of Trophy). The order figures are already theirs
+  // alone — they come off the destShop-scoped order feed.
+  ].filter((s) => !(s.role === ROLES.SOURCE && homePerm?.destShop && !hasPermission(ROLE_TO_PERMISSION[ROLES.SOURCE])));
   if (isDesktop) {
-    const hr = new Date().getHours();
-    const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
-    const dateStr = new Date().toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" });
     const ops = groups[0].cards;                                   // Operations
     const featured = ops.find(c => c.key === "assistant") || ops[0] || null;
     const opsRest = ops.filter(c => c !== featured);
     const others = groups.slice(1).filter(g => g.cards.length > 0); // Insights, Admin
-    const stats = [
-      { k: "Orders today", v: assistantBadge, role: ROLES.WAREHOUSE },
-      { k: "In queue", v: incoming, role: ROLES.WAREHOUSE },
-      { k: "To restock", v: sourceBadge, warn: sourceBadge > 0, role: ROLES.SOURCE },
-      // "Returns" stat removed with the tile — it linked into the same module and
-      // would have been the one remaining door to a screen with nothing to do.
-    // A one-shop account (destShop) without Source doesn't see "To restock":
-    // it counts /restock_log across EVERY shop (owner, 2026-10-17: a PE
-    // assistant sees nothing of Trophy). The order figures are already theirs
-    // alone — they come off the destShop-scoped order feed.
-    ].filter((s) => !(s.role === ROLES.SOURCE && homePerm?.destShop && !hasPermission(ROLE_TO_PERMISSION[ROLES.SOURCE])));
     return (
       <div style={{ minHeight:"100vh", background:"transparent", color:"#F0F2F7", fontFamily:FONT, position:"relative" }}>
         <div style={{ position:"absolute", inset:0, pointerEvents:"none", background:"none" }} />
@@ -4158,57 +4149,41 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
     );
   }
 
+  // Phone and tablet home (S145-REDESIGN): greeting on the mountain, today's
+  // numbers, then the tools as tiles. The bell and the initial at the top jump
+  // to the alerts row and the sign-out row at the foot of this page.
+  const jumpTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
   return (
-    <div style={{ minHeight:"100vh", background:"transparent", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden" }}>
-      {/* MARATHON HERO */}
-      <div style={{ position:"relative", height:260, overflow:"hidden" }}>
-        <img src="/hero/marathon.jpg" alt="Marathon" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"contain", objectPosition:"center", mixBlendMode:"lighten", WebkitMaskImage:"radial-gradient(ellipse 72% 42% at center, #000 58%, transparent)", maskImage:"radial-gradient(ellipse 72% 42% at center, #000 58%, transparent)", zIndex:0 }}/>
-        <div style={{ position:"absolute", bottom:0, left:0, right:0, height:100, background:"radial-gradient(ellipse 50% 50% at 50% 70%,rgba(0,0,0,.5),transparent)", zIndex:1 }}/>
-        {/* The bare signed-in name, under the Marathon logo — the one who-am-I
-            signal now that the floating "Signed in:" pill is gone. Name only:
-            no wrapper text, no pill chrome, no sign-out (that's the red row at
-            the bottom of this page). */}
-        <div style={{ position:"absolute", bottom:4, left:0, right:0, padding:"0 16px", textAlign:"center", zIndex:2, color:T.label, ...TYPE.title1, textShadow:"0 1px 10px rgba(0,0,0,.9)" }}>{name}</div>
-        <div style={{ position:"absolute", top:0, left:0, right:0, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 16px 0", zIndex:5 }}>
-          <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(8,10,15,.6)", backdropFilter:"blur(10px)", border:`1px solid ${T.cardRim}`, padding:0, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" stroke={T.label2} fill="none" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-          </button>
-          <div style={{ display:"flex", gap:7 }}>
-            <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(8,10,15,.6)", backdropFilter:"blur(10px)", border:`1px solid ${T.cardRim}`, padding:0, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" stroke={T.label2} fill="none" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
-            </button>
-            <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(8,10,15,.6)", backdropFilter:"blur(10px)", border:`1px solid ${T.cardRim}`, padding:0, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" stroke={T.label2} fill="none" strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ROLE GROUPS — each tile gated by hasPermission (shared `groups` data).
-          Empty groups are hidden so staff with limited permissions don't see
-          empty headings. Inventory Health lives in the Administration group above. */}
-      <div style={{ padding:"14px 16px 36px", background:"transparent" }}>
+    <div style={{ minHeight:"100vh", background:"transparent", fontFamily:FONT, color:T.label }}>
+      <Page>
+        <HomeTop name={name} greet={greet} dateStr={dateStr} onAlerts={() => jumpTo("home-alerts")} onAccount={() => jumpTo("home-account")} />
+        <HomeStats stats={stats.map((s) => ({ ...s, onClick: hasPermission(ROLE_TO_PERMISSION[s.role]) ? () => onSelect(s.role) : undefined }))} />
+        <div style={{ padding:"14px 16px 0" }}>
         {/* [S127-DUPLICATES] Display Registration first (Junid, 19 Dec 2026);
             hub count and Shipment Release follow the groups below. */}
         {displayRegCard}
+        </div>
+        {/* TOOLS — each tile gated by hasPermission (shared `groups` data).
+            Empty groups are hidden so staff with limited permissions don't see
+            empty headings. */}
         {anyCards ? groups.filter(g => g.cards.length > 0).map(g => (
-          <GroupSection key={g.label} label={g.label}>
-            {g.cards.map((c, i) => (
-              <RoleCard key={c.key} icon={c.icon} name={c.name} desc={c.desc} badge={c.badge} onClick={c.onClick} last={i === g.cards.length - 1} />
-            ))}
-          </GroupSection>
+          <HomeTools key={g.label} group={g} products={products} />
         )) : (
           <div style={{ textAlign:"center", color:T.label2, padding:"3rem 1rem", fontSize:14 }}>
             No tools assigned to your account yet. Ask an admin to update your permissions.
           </div>
         )}
+        <div style={{ padding:"30px 16px 0" }}>
         {/* [S127-DUPLICATES] TEMPORARY — hub sneaker stock-take + Shipment Release,
             lower down, outside the anyCards branch (Junid, 19 Dec 2026). */}
         {hubCountCard}
         {stockHoldCard}
+        <div id="home-alerts" />
         <NotificationSettingsRow push={push} mute={mute} />
+        <div id="home-account" />
         <HomeSignOutRow name={name} onSignOut={homeSignOut} />
-      </div>
+        </div>
+      </Page>
     </div>
   );
 }
@@ -9517,7 +9492,7 @@ const SIZE_LOADING_STYLE = { opacity: 0.45, cursor: "progress", animation: "mcSi
 const SIZE_LOADING_NOTE_STYLE = { color: T.label3, fontSize: "0.8rem", fontWeight: 600, marginBottom: "0.5rem" };
 // The phone sheet's chips, over sizeChipTheme: one box for every state (so no chip changes size), a solid
 // tile for a size on offer and an orange one for the chosen size. Unavailable keeps the theme's dashed look.
-const SHEET_CHIP_BOX = { minWidth: 58, minHeight: 48, borderRadius: 14, fontVariantNumeric: "tabular-nums" };
+const SHEET_CHIP_BOX = { minWidth: 58, minHeight: 56, borderRadius: 14, fontVariantNumeric: "tabular-nums" };
 const sheetChipOn = (sel) => (sel
   ? { background: "rgba(232,115,10,.34)", borderColor: T.accent, boxShadow: `inset 0 0 0 1px ${T.accent}`, color: "#fff" }
   : { background: T.fill, borderColor: "rgba(255,255,255,.28)", color: "#fff" });
@@ -12789,13 +12764,6 @@ export function AssistantView({ products, onExit, orders = [] }) {
     }
   };
 
-  const sheetStyle = {
-    background:T.elev1, border:`1px solid ${T.cardRim}`,
-    borderTopLeftRadius:R.xl, borderTopRightRadius:R.xl,
-    padding:"20px 18px 24px", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
-    boxShadow: SHADOW.float,
-  };
-
   // Phase 15: a user assigned to zero stores can't place orders anywhere. Block
   // the whole order surface with a clear message rather than showing an empty
   // store toggle + product grid that would route nowhere.
@@ -12818,7 +12786,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
   }
 
   return (
-    <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, maxWidth:880, margin:"0 auto", overflowX:"hidden", paddingBottom: cart.length > 0 ? 90 : 40 }}>
+    <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, maxWidth:880, margin:"0 auto" }}>
+      <Page low cart={cart.length > 0}>
       {/* Desktop workspace (≥1024px, sneaker + clothing customer orders) —
           full-screen overlay reusing this view's cart + checkout. Phone/iPad
           + CR fall through to the existing layout below. The shared Checkout
@@ -12860,10 +12829,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
           iPad (≥768px) goes 5-up (photo) / 2-up (refill). Fixed counts (not auto-fill)
           so it's exactly 5 across on tablet regardless of orientation. */}
       <style>{`
-        .mc-grid-photo  { grid-template-columns: repeat(2, 1fr); }
         .mc-grid-refill { grid-template-columns: 1fr; }
         @media (min-width: 768px) {
-          .mc-grid-photo  { grid-template-columns: repeat(5, 1fr); }
           .mc-grid-refill { grid-template-columns: repeat(2, 1fr); }
         }
         /* Siri-style price: all 4 candidate hues mixed into one animated,
@@ -12875,26 +12842,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
           -webkit-text-fill-color: transparent; color: transparent;
           animation: mcPriceSiri 4s linear infinite;
         }
-        .mc-card > .mc-press:active { filter: brightness(1.18); }
         @keyframes mcPriceSiri { from { background-position: 0% 0; } to { background-position: 300% 0; } }
         @media (prefers-reduced-motion: reduce) { .mc-price-siri { animation: none; } }
       `}</style>
-      {/* TOP BAR */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 12px" }}>
-        <div onClick={onExit}
-             className="sg-press"
-             style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:999, padding:"8px 14px", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", gap:6, cursor:"pointer" }}>
-          <span style={{ fontSize:13, fontWeight:600, color:T.label, whiteSpace:"nowrap" }}>← Switch View</span>
-        </div>
-        <div style={{ textAlign:"center", background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:RADIUS_IN, padding:"4px 14px" }}>
-          <div style={{ fontSize:11, color:T.label2, letterSpacing:"0.5px" }}>Viewing as:</div>
-          <div style={{ fontSize:15, fontWeight:800, color:T.accentText, letterSpacing:"0.04em" }}>ASSISTANT</div>
-        </div>
-        {/* Spacer balances the ← Switch View button so "ASSISTANT" stays
-            centred; the product mode selector now lives in its own row below. */}
-        <div style={{ width:92 }} />
-      </div>
-
+      <ScreenHeader onBack={onExit} eyebrow="Store Assistant" title="Place an order" />
       {/* Product mode — Sneakers / Clothing, both CUSTOMER order flows.
           Clothing was restored 2026-07-16, now routed to the universe's CR hub
           (hub2/hub3) with live per-size availability. The CR (manual Clothing
@@ -12903,21 +12854,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
           requests itself; the CR plumbing (ClothingCard / addClothingLines /
           placeRefillRequests) is kept intact behind mode==="cr" as the manual
           fallback if automation ever needs bypassing. */}
-      <div style={{ display:"flex", justifyContent:"center", padding:"0 14px 8px" }}>
-        <div style={{ display:"flex", width:"100%", maxWidth:360, background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:16, padding:3, gap:2 }}>
-          {[["sneaker","Sneakers"],["clothing","Clothing"]].map(([val, label]) => {
-            const on = mode === val;
-            return (
-              <button key={val} onClick={() => { setMode(val); resetSheet(); }}
-                style={{ flex:1, minHeight:40, padding:"7px 6px", borderRadius:12, border:"none", cursor:"pointer", fontSize:13, fontWeight:700,
-                         background: on ? T.accentSoft : "transparent",
-                         color: on ? "#fff" : T.label3,
-                         boxShadow: on ? `inset 0 0 0 1px ${T.accentLine}` : "none" }}>
-                {label}
-              </button>
-            );
-          })}
-        </div>
+      <div style={{ padding:"14px 16px 0" }}>
+        <Segmented label="What are you ordering?" options={[["sneaker","Sneakers"],["clothing","Clothing"]]} value={mode}
+          onChange={(val) => { setMode(val); resetSheet(); }} />
       </div>
 
       {/* SHOP toggle — the assistant picks which physical shop (Marathon PE /
@@ -12927,27 +12866,15 @@ export function AssistantView({ products, onExit, orders = [] }) {
           central/pine assignment); hidden entirely when they have exactly one
           (auto-selected by the clamp effect) so there's zero chance of mis-picking. */}
       {!singleShop && (
-      <div style={{ display:"flex", justifyContent:"center", padding:"0 14px 8px" }}>
-        <div style={{ display:"flex", flexWrap:"wrap", justifyContent:"center", maxWidth:"100%", background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:16, padding:3, gap:2 }}>
-          {availableShops.map((s) => {
-            const on = effectiveShop === s.id;
-            return (
-              <button key={s.id} onClick={() => requestShopSwitch(s.id)}
-                style={{ minHeight:40, padding:"6px clamp(9px, 3.2vw, 14px)", borderRadius:12, border:"none", cursor:"pointer", fontSize:12, fontWeight:700,
-                         background: on ? T.accentSoft : "transparent",
-                         color: on ? "#fff" : T.label3,
-                         boxShadow: on ? `inset 0 0 0 1px ${T.accentLine}` : "none" }}>
-                {labelFor(s.id, shopRegistry)}
-              </button>
-            );
-          })}
+        <div style={{ paddingTop:10 }}>
+          <Chips label="Shop this order is for" icon="pin" value={effectiveShop} onChange={requestShopSwitch}
+            options={availableShops.map((s) => [s.id, labelFor(s.id, shopRegistry)])} />
         </div>
-      </div>
       )}
 
       {cartClearedNote && (
         <div role="status" data-testid="cart-cleared-note"
-             style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:96, zIndex:99980, width:"min(560px, calc(100vw - 28px))", boxSizing:"border-box",
+             style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:"calc(152px + env(safe-area-inset-bottom, 0px))", zIndex:99980, width:"min(560px, calc(100vw - 28px))", boxSizing:"border-box",
                       padding:"12px 14px", borderRadius:16, display:"flex", gap:10, alignItems:"center",
                       background:"rgba(40,26,4,.96)", border:"1px solid rgba(251,191,36,.7)", color:"#fff", fontSize:13.5, boxShadow:SHADOW.float }}>
           <span style={{ flex:1 }}>
@@ -13064,13 +12991,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           decision 2026-07-16). The ShopStockPanel/ShopStockList components are
           kept intact above in case the card returns elsewhere. */}
 
-      {/* PLACE ORDER HERO */}
-      <div style={{ position:"relative", width:"100%", height:160, overflow:"hidden", marginBottom:4 }}>
-        <img src="/hero/place-order.jpg" alt="Place Order" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"cover", objectPosition:"center", mixBlendMode:"lighten", WebkitMaskImage:"radial-gradient(ellipse 72% 48% at center, #000 58%, transparent)", maskImage:"radial-gradient(ellipse 72% 48% at center, #000 58%, transparent)" }}/>
-      </div>
-      <div style={{ fontSize:14, color:T.label2, padding:"2px 14px 14px" }}>Tap a product to add it to the cart</div>
-
-      <div style={{ padding:"0 13px" }}>
+      <div style={{ padding:"14px 16px 0" }}>
       {/* ── Confirmation banner ── */}
       {lastOrders.length > 0 && (() => {
         // Clothing now appears in both flows, so key the headline off the
@@ -13122,9 +13043,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* SEARCH BAR — desktop has its own in the workspace top bar. */}
       <div style={{ paddingBottom:14, display: isDesktop ? "none" : undefined }}>
-        <div style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:22, padding:"12px 16px", display:"flex", alignItems:"center", gap:10 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" stroke={T.label3} fill="none" strokeWidth="2" strokeLinecap="round" style={{ flexShrink:0 }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..." style={{ background:"transparent", border:"none", outline:"none", color:"#fff", fontSize:14, flex:1, minWidth:0 }}/>
+        <div className="sh-search">
+          <Icon name="search" />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..."/>
           {isRefillMode ? (
             // Clothing Refill keeps its camera button exactly as it was.
             <button type="button" onClick={() => setLabelFinderOpen(true)} title="Find by the tongue label"
@@ -13135,10 +13056,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
             </button>
           ) : (
             // S105: ONE button in the camera's place; the camera moved to the right end of the second bar.
-            <SplitButton split={split} onToggle={() => setSplit(toggledSplit(split))} />
+            <SplitButton split={split} onToggle={() => setSplit(toggledSplit(split))} style={{ minHeight:42, borderRadius:999, padding:"0 13px" }} />
           )}
         </div>
         {!isRefillMode && <SplitBar split={split} setSplit={setSplit} onLabelFind={() => setLabelFinderOpen(true)} variant="phone" style={{ marginTop: 8 }} />}
+        <div style={{ fontSize:13, lineHeight:"18px", fontWeight:500, color:T.label2, padding:"10px 4px 0" }}>Tap a product to add it to the cart</div>
       </div>
 
       {/* PRODUCT GRID — Sneakers AND clothing-for-customer use the 2-col
@@ -13167,7 +13089,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           <div style={{ margin: "0 0 8px" }}><DisplaySellCounter sold={displaySoldToday} /></div>
         )}
         {/* Responsive: 2 columns on a phone, 5 on iPad (see .mc-grid-photo above). */}
-        <div className="mc-grid-photo" style={{ display:"grid", gap:10 }}>
+        <div className="mc-grid-photo sh-shelf">
           {photoGrid.map(p => {
             const isSel = selected && selected.id === p.id;
             // Every size out at this shop's own hub (Pine / Concrete only —
@@ -13175,68 +13097,37 @@ export function AssistantView({ products, onExit, orders = [] }) {
             const unavail = unavailableIds.has(p.id);
             const cardPrice = retailPriceOf(p);   // docs/ASSISTANT-NO-PRICE-SET.md
             return (
-              <div key={p.id} onClick={() => { resetSheet(); setSelected(p); }}
-                   className="mc-card"
-                   style={{ background:T.elev2,
-                            border: `1px solid ${isSel ? T.accent : T.cardRim}`,
-                            borderRadius:18, overflow:"hidden", cursor:"pointer", position:"relative",
-                            boxShadow: isSel ? `0 0 0 1px ${T.accent}` : "none" }}>
-                <div className="mc-press" style={{ width:"100%", height:140, position:"relative", borderBottom:`1px solid ${T.separator}`, background:T.elev3, display:"flex", alignItems:"center", justifyContent:"center", fontSize:52 }}>
-                  {/* contain (was cover): photos are mostly 3:4 portrait — cover
-                      cropped ~45% of the shoe in this 140px-tall box on phone
-                      and tablet too, not just the desktop grid. */}
-                  {p.photoUrl
-                    ? <StudioPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}
-                        fallback={<PrimaryPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}/>}/>
-                    : <span>{p.photo}</span>}
+              <ProductTile key={p.id} on={!!isSel} onClick={() => { resetSheet(); setSelected(p); }}
+                /* contain (was cover): photos are mostly 3:4 portrait — cover cropped ~45% of the shoe. */
+                photo={p.photoUrl
+                  ? <StudioPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}
+                      fallback={<PrimaryPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}/>}/>
+                  : <span>{p.photo}</span>}
+                overlays={<>
                   {splitShown.lastPairIds.has(p.id) && <DisplayOnlyBadge style={{ bottom: 40, left: 8 }} />}
                   {unavail && (
-                    <span data-testid="card-unavailable" style={{ position:"absolute", bottom:8, right:8, background:"rgba(20,14,4,.82)", border:"1px solid rgba(255,170,40,.5)", color:"#FFC46B", fontSize:11, fontWeight:800, letterSpacing:".04em", padding:"3px 8px", borderRadius:999 }}>
-                      UNAVAILABLE
-                    </span>
+                    <span data-testid="card-unavailable" className="sh-tag" style={{ top:52, left:8, color:T.amberText }}>UNAVAILABLE</span>
                   )}
                   {/* View full photo(s) — opens the gallery viewer (primary + extra
                       angles) without triggering the card's add-to-cart tap. */}
                   {p.photoUrl && (
-                    <button onClick={(e) => { e.stopPropagation(); setFullPhoto(withStudioFirst(p, productPhotos(p))); }}
-                      title={p.gallery?.length ? `View ${productPhotos(p).length} photos` : "View full photo"}
-                      style={{ position:"absolute", top:8, right:8, width:30, height:30, borderRadius:8, border:"none", cursor:"pointer",
-                               background:"rgba(0,0,0,.55)", color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", padding:0 }}>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+                    <button type="button" className="sh-prod__zoom" onClick={(e) => { e.stopPropagation(); setFullPhoto(withStudioFirst(p, productPhotos(p))); }}
+                      title={p.gallery?.length ? `View ${productPhotos(p).length} photos` : "View full photo"}>
+                      <i><Icon name="expand" /></i>
                     </button>
                   )}
-                  {p.gallery?.length > 0 && (
-                    <span style={{ position:"absolute", bottom:8, left:8, display:"inline-flex", alignItems:"center", gap:4, background:"rgba(0,0,0,.6)", color:"#fff", fontSize:11, fontWeight:600, padding:"3px 8px", borderRadius:999 }}>
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-                      {productPhotos(p).length}
-                    </span>
-                  )}
-                </div>
-                {/* ADMIN ACTIONS ON THE CARD ITSELF (owner spec 2026-08-31):
-                    deactivate / reactivate / merge, right where the product is
-                    seen. Renders nothing for a non-admin. */}
-                <ProductActionsButton product={p} products={products}
-                                      style={{ position:"absolute", top:8, left:8, zIndex:2 }} />
-                <div className="mc-press" style={{ padding:"12px 13px 14px" }}>
-                  <div style={{ fontSize:15, fontWeight:800, letterSpacing:"-0.01em", lineHeight:1.25, color:T.label, marginBottom:4 }}>
-                    {p.name}{isDeactivated(p) && <DeactivatedChip small />}
-                  </div>
-                  {cardPrice !== null ? (
-                    <div className="mc-price-siri" style={{ fontSize:18, fontWeight:800, letterSpacing:"-0.02em", fontVariantNumeric:"tabular-nums", marginBottom:4, width:"fit-content" }}>
-                      R{cardPrice.toLocaleString("en-ZA", { minimumFractionDigits:0, maximumFractionDigits:2 })}
-                    </div>
-                  ) : (
-                    <div style={{ fontSize:12, fontWeight:600, color:T.label3, marginBottom:4 }}>No price set</div>
-                  )}
-                  <div style={{ fontSize:13, fontWeight:600, color: deadForOrder(p) ? T.label2 : unavail ? T.amberText : T.label2 }}>
-                    {deadForOrder(p) ? "Deactivated — no sizes on offer" : unavail ? ((p.productType || "sneaker") === "clothing" ? "No sizes right now" : "Tap for similar →") : "Tap to add →"}
-                  </div>
-                </div>
-                <div style={{ position:"absolute", bottom:12, right:12, width:28, height:28,
-                              background: T.accentSoft,
-                              border: `1px solid ${isSel ? T.accent : T.accentLine}`,
-                              borderRadius:999, display:"flex", alignItems:"center", justifyContent:"center", color:T.accentText, fontSize:16, fontWeight:600 }}>+</div>
-              </div>
+                  {p.gallery?.length > 0 && <span className="sh-tag" style={{ bottom:8, left:8 }}><Icon name="photos" />{productPhotos(p).length}</span>}
+                  {/* ADMIN ACTIONS ON THE CARD ITSELF (owner spec 2026-08-31):
+                      deactivate / reactivate / merge, right where the product is
+                      seen. Renders nothing for a non-admin. */}
+                  <ProductActionsButton product={p} products={products} style={{ position:"absolute", top:8, left:8, zIndex:2 }} />
+                </>}
+                name={<>{p.name}{isDeactivated(p) && <DeactivatedChip small />}</>}
+                price={cardPrice !== null
+                  ? <div className="sh-prod__price mc-price-siri" style={{ width:"fit-content" }}>R{cardPrice.toLocaleString("en-ZA", { minimumFractionDigits:0, maximumFractionDigits:2 })}</div>
+                  : <div className="sh-prod__price sh-prod__price--none">No price set</div>}
+                hintTone={!deadForOrder(p) && unavail ? "warn" : undefined}
+                hint={deadForOrder(p) ? "Deactivated — no sizes on offer" : unavail ? ((p.productType || "sneaker") === "clothing" ? "No sizes right now" : "Tap for similar →") : "Tap to add"} />
             );
           })}
         </div>
@@ -13248,32 +13139,30 @@ export function AssistantView({ products, onExit, orders = [] }) {
       {/* ── Size picker bottom sheet ── */}
       {selected && (
         <div className="sg-scrim" style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.72)", display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000, paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
-          <div className="sg-sheet" style={sheetStyle}>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"1.5rem" }}>
-              <div style={{ display:"flex", alignItems:"center", gap:"1rem" }}>
+          <div className="sh-sheet">
+            <div style={{ position:"relative" }}>
                 {selected.photoUrl
-                  ? <div style={{ position:"relative" }}>
+                  ? <div style={{ position:"relative", height:"min(30vh, 250px)", boxSizing:"border-box", paddingTop:14 }}>
                       <StudioPhoto product={selected} alt={selected.name} onClick={() => setFullPhoto(withStudioFirst(selected, productPhotos(selected)))}
                            title="View full photo"
-                           style={{ width:"56px", height:"56px", objectFit:"cover", borderRadius:RADIUS_IN, outline:`1px solid ${T.cardRim}`, outlineOffset:-1, cursor:"zoom-in" }}
+                           style={{ display:"block", height:"100%", maxWidth:"100%", margin:"0 auto", objectFit:"contain", borderRadius:20, cursor:"zoom-in" }}
                            fallback={<PrimaryPhoto product={selected} alt={selected.name} onClick={() => setFullPhoto(productPhotos(selected))}
                                        title={selected.gallery?.length ? `View ${productPhotos(selected).length} photos` : "View full photo"}
-                                       style={{ width:"56px", height:"56px", objectFit:"cover", borderRadius:RADIUS_IN, outline:`1px solid ${T.cardRim}`, outlineOffset:-1, cursor:"zoom-in" }} />} />
+                                       style={{ display:"block", height:"100%", maxWidth:"100%", margin:"0 auto", objectFit:"contain", borderRadius:20, cursor:"zoom-in" }} />} />
                       {selected.gallery?.length > 0 && (
-                        <span style={{ position:"absolute", bottom:-4, right:-4, background:T.accent, color:T.accentInk, fontSize:11, fontWeight:700, padding:"1px 6px", borderRadius:999, border:`2px solid ${T.elev1}` }}>{productPhotos(selected).length}</span>
+                        <span className="sh-tag" style={{ bottom:12, left:14, pointerEvents:"none" }}><Icon name="photos" />{productPhotos(selected).length}</span>
                       )}
                     </div>
-                  : <div style={{ fontSize:"2.8rem" }}>{selected.photo}</div>}
-                <div>
-                  <div style={{ fontWeight:800, fontSize:"1.15rem", letterSpacing:"-0.02em", lineHeight:1.25 }}>{selected.name}
+                  : <div style={{ fontSize:"3.4rem", textAlign:"center", padding:"18px 0 0" }}>{selected.photo}</div>}
+              <button onClick={resetSheet} aria-label="Close" className="sh-round" style={{ position:"absolute", top:12, right:12, display:"grid", placeItems:"center" }}><Icon name="close" size={20} /></button>
+            </div>
+            <div style={{ padding:"16px 18px 0" }}>
+                <div style={{ marginBottom:18 }}>
+                  <div style={{ ...TYPE.title1, fontSize:22, lineHeight:"27px" }}>{selected.name}
                     {isDeactivated(selected) && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: ".06em", padding: "2px 6px", borderRadius: 6, background: T.fill, border: `1px solid ${T.cardRim}`, color: T.info, verticalAlign: "middle" }}>DEACTIVATED</span>}
                   </div>
-                  <div style={{ color:T.label3, fontSize:"0.8rem" }}>{selected.category}</div>
+                  <div style={{ color:T.label3, fontSize:14, marginTop:3 }}>{selected.category}</div>
                 </div>
-              </div>
-              <button onClick={resetSheet}
-                style={{ ...bGray, borderRadius:"50%", width:"44px", height:"44px", flexShrink:0, padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
-            </div>
 
             <div style={{ ...sg.groupLabel, marginBottom:"0.6rem" }}>Select Size</div>
             {/* Inline availability note — shows ABOVE the size row when a
@@ -13342,7 +13231,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 {unavailableHintFor(selected)}
               </div>
             )}
-            <div style={{ display:"flex", gap:"0.5rem", flexWrap:"wrap", marginBottom:"1.25rem" }}>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(72px, 1fr))", gap:8, marginBottom:18 }}>
               {selectedSizes.map(s => {
                 // Clothing sizes the serving hub has ZERO of are greyed out and
                 // not selectable — tapping one raises the note above instead of
@@ -13458,6 +13347,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
             </div>
             )}
 
+            </div>
+            <div className="sh-sheet__foot">
             {(() => {
               const canAdd = !!(pendingSize || pendingDisplayPartner);
               const qtyOnly = pendingSize && !pendingDisplayPartner;
@@ -13475,7 +13366,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                   : ((selected.productType || "sneaker") === "clothing" ? "Select a size" : "Select a size or display option");
               return (
                 <button onClick={addToCart} disabled={!canAdd}
-                  style={{ width:"100%", ...(canAdd ? bPrimary : bGray), minHeight:52, borderRadius:RADIUS_IN, padding:"0.9rem", fontSize:"1rem", marginBottom:"0.65rem", opacity:canAdd?1:0.6, cursor:canAdd?"pointer":"not-allowed" }}>
+                  className={"sh-btn sh-btn--wide sh-btn--big" + (canAdd ? " sh-btn--primary" : "")}>
                   {btnLabel}
                 </button>
               );
@@ -13483,12 +13374,13 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
             {cart.length > 0 && (
               <button onClick={() => { resetSheet(); (hasCustomerInCart ? openCheckout() : placeRefillRequests()); }}
-                style={{ width:"100%", ...bGhost, minHeight:48, borderRadius:RADIUS_IN, padding:"0.75rem", fontSize:"0.95rem" }}>
+                className="sh-btn sh-btn--wide">
                 {hasCustomerInCart
                   ? `Checkout (${customerCount} item${customerCount > 1 ? "s" : ""}) →`
                   : `Place Refill Request (${refillCount} item${refillCount > 1 ? "s" : ""}) →`}
               </button>
             )}
+            </div>
           </div>
         </div>
       )}
@@ -13496,28 +13388,29 @@ export function AssistantView({ products, onExit, orders = [] }) {
       {/* ── Checkout bottom sheet ── */}
       {checkoutOpen && (
         <div className="sg-scrim" style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.72)", display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000, paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
-          <div className="sg-sheet" style={sheetStyle}>
-            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"1.25rem" }}>
-              <span style={{ ...TYPE.title2 }}>Checkout</span>
-              <button onClick={closeCheckout} style={{ ...bGray, borderRadius:"50%", width:"44px", height:"44px", flexShrink:0, padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
+          <div className="sh-sheet">
+            <div style={{ padding:"20px 18px 0" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16 }}>
+              <span style={{ ...TYPE.largeTitle }}>Checkout</span>
+              <button onClick={closeCheckout} aria-label="Close" className="sh-round"><Icon name="close" size={20} /></button>
             </div>
 
             {/* Cart review */}
-            <div style={{ ...sg.well, borderRadius:RADIUS_IN, padding:"0.85rem 1rem", marginBottom:"1.25rem" }}>
-              <div style={{ ...sg.groupLabel, marginBottom:"0.5rem" }}>Order Summary</div>
+            <div style={{ marginBottom:18 }}>
+              <div style={{ ...sg.groupLabel, marginBottom:6 }}>Order Summary</div>
               {/* Only the lines this Checkout will place (sneakers + clothing
                   customer). Clothing refill lines stay in the cart for the
                   Place Refill Request bar, so they're not listed here. Remove
                   by index against the full cart to delete the right line. */}
               {cart.map((item, idx) => ({ item, idx })).filter(({ item }) => isCustomerLine(item)).map(({ item, idx }, i, arr) => (
-                <div key={idx} style={{ display:"flex", alignItems:"center", gap:"0.75rem", padding:"0.45rem 0", borderBottom: i < arr.length-1 ? `1px solid ${T.separator}` : "none" }}>
+                <div key={idx} style={{ display:"flex", alignItems:"center", gap:13, minHeight:76, borderBottom: i < arr.length-1 ? `1px solid ${T.separator}` : "none" }}>
                   {item.product.photoUrl
-                    ? <StudioPhoto product={item.product} style={{ width:34, height:34, objectFit:"cover", borderRadius:8, background:T.elev3, flexShrink:0 }}
-                        fallback={<PrimaryPhoto product={item.product} alt="" style={{ width:34, height:34, objectFit:"cover", borderRadius:8, background:T.elev3, flexShrink:0 }} />} />
-                    : <span style={{ fontSize:"1.3rem", flexShrink:0 }}>{item.product.photo}</span>}
-                  <span style={{ flex:1, color:T.label, fontWeight:600, fontSize:"0.87rem" }}>{item.product.name}</span>
-                  <span style={{ color:T.accentPale, fontWeight:"700", fontSize:"0.87rem", flexShrink:0 }}>{item.size ? `Sz ${kidsBothLabel(item.size, item.product) ?? item.size}` : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
-                  <button onClick={() => removeFromCart(idx)} style={{ background:"transparent", border:"none", color:T.label3, cursor:"pointer", fontSize:"0.9rem", padding:"10px", margin:"-10px -10px -10px -10px", flexShrink:0 }}>✕</button>
+                    ? <StudioPhoto product={item.product} style={{ width:60, height:60, objectFit:"cover", borderRadius:16, background:T.elev3, flexShrink:0 }}
+                        fallback={<PrimaryPhoto product={item.product} alt="" style={{ width:60, height:60, objectFit:"cover", borderRadius:16, background:T.elev3, flexShrink:0 }} />} />
+                    : <span style={{ width:60, textAlign:"center", fontSize:"1.9rem", flexShrink:0 }}>{item.product.photo}</span>}
+                  <span style={{ flex:1, minWidth:0, color:T.label, fontWeight:650, fontSize:15, lineHeight:"19px" }}>{item.product.name}</span>
+                  <span style={{ background:"#fff", color:"#05070B", borderRadius:10, padding:"5px 10px", fontWeight:800, fontSize:14, flexShrink:0, fontVariantNumeric:"tabular-nums" }}>{item.size ? `Sz ${kidsBothLabel(item.size, item.product) ?? item.size}` : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
+                  <button onClick={() => removeFromCart(idx)} aria-label="Remove" style={{ background:"transparent", border:"none", color:T.label3, cursor:"pointer", width:44, height:44, margin:"0 -12px 0 -8px", padding:0, display:"grid", placeItems:"center", flexShrink:0 }}><Icon name="close" size={18} /></button>
                 </div>
               ))}
             </div>
@@ -13566,6 +13459,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
               <span style={{ color:T.label, fontSize:"0.88rem" }}>Customer wants to receive Marathon Club deals?</span>
             </label>
 
+            </div>
+            <div className="sh-sheet__foot">
             {(() => {
               // Button label reflects the qty shortcut: if every cart line
               // is the same product + size (the "3 pairs of size 8" case),
@@ -13596,11 +13491,12 @@ export function AssistantView({ products, onExit, orders = [] }) {
               return (<>
                 {submitRefusal && <div role="alert" style={SUBMIT_REFUSAL_STYLE}>{submitRefusal}</div>}
                 <button onClick={() => placeOrders()} disabled={!canPlace}
-                  style={{ ...(canPlace ? bPrimary : bGray), minHeight:52, borderRadius:RADIUS_IN, padding:"0.9rem 1rem", fontSize:"1rem", width:"100%", opacity:canPlace?1:0.6, cursor:canPlace?"pointer":"not-allowed" }}>
+                  className={"sh-btn sh-btn--wide sh-btn--big" + (canPlace ? " sh-btn--primary" : "")}>
                   {submitting ? "Placing orders…" : placeLabel}
                 </button>
               </>);
             })()}
+            </div>
           </div>
         </div>
       )}
@@ -13618,42 +13514,30 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* ── Phase 12B: Floating cart trigger ── (desktop has its own drawer) */}
       {cart.length > 0 && !checkoutOpen && !selected && !isDesktop && (
-        <div style={{ position:"fixed", bottom:0, left:0, right:0, padding:"12px 14px calc(14px + env(safe-area-inset-bottom, 0px))", background:"linear-gradient(transparent, rgba(0,0,0,.92) 30%)", zIndex:50, pointerEvents:"none" }}>
-          <div style={{ maxWidth:880, margin:"0 auto", pointerEvents:"auto" }}>
-            <button
-              onClick={hasCustomerInCart ? openCheckout : () => placeRefillRequests()}
-              disabled={submitting}
-              style={{ width:"100%", minHeight:52, padding:"13px 16px", borderRadius:999, border:"1px solid transparent",
-                       background:T.accent, color:T.accentInk,
-                       fontSize:15, fontWeight:700, fontVariantNumeric:"tabular-nums", cursor:"pointer",
-                       display:"flex", alignItems:"center", justifyContent:"center", gap:8,
-                       boxShadow:SHADOW.primary,
-                       opacity: submitting ? 0.7 : 1 }}>
-              <span>
-                {submitting
-                  ? (hasCustomerInCart ? "Placing orders…" : "Placing refill…")
-                  : (hasCustomerInCart
-                      ? `Checkout (${customerCount})`
-                      : `Place Refill Request (${refillCount})${singleShop ? "" : ` · ${labelFor(effectiveShop, shopRegistry)}`}`)
-                }
-              </span>
-              <span style={{ fontSize:16 }}>→</span>
-            </button>
-          </div>
-        </div>
+        <CartBar onClick={hasCustomerInCart ? openCheckout : () => placeRefillRequests()} disabled={submitting}
+          pics={cart.slice(-3).map((item, i) => (item.product.photoUrl
+            ? <PrimaryPhoto key={i} product={item.product} alt="" />
+            : <span key={i}>{item.product.photo}</span>))}>
+          {submitting
+            ? (hasCustomerInCart ? "Placing orders…" : "Placing refill…")
+            : (hasCustomerInCart
+                ? `Checkout (${customerCount})`
+                : `Place Refill Request (${refillCount})${singleShop ? "" : ` · ${labelFor(effectiveShop, shopRegistry)}`}`)}
+        </CartBar>
       )}
 
       {/* ── Scroll-to-top FAB ── appears after scrolling down; one tap returns
           to the search box. Sits above the floating cart bar when it's shown. */}
       {showScrollTop && !isDesktop && (
         <button onClick={scrollToTop} aria-label="Scroll to top"
-          style={{ position:"fixed", right:16, bottom: cart.length > 0 && !checkoutOpen && !selected ? 92 : 24, zIndex:60,
+          style={{ position:"fixed", right:16, bottom: `calc(${cart.length > 0 && !checkoutOpen && !selected ? 156 : 86}px + env(safe-area-inset-bottom, 0px))`, zIndex:44,
                    width:46, height:46, borderRadius:"50%", cursor:"pointer",
                    background:T.elev3, border:`1px solid ${T.cardRim}`, color:T.label,
                    boxShadow:SHADOW.float, display:"flex", alignItems:"center", justifyContent:"center" }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
         </button>
       )}
+      </Page>
     </div>
   );
 }
@@ -14229,27 +14113,27 @@ function WarehouseView({ products = [], onExit }) {
   // Hub selector screen — shown until staff pick a hub
   if (!selectedHub) {
     return (
-      <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"2rem" }}>
-        <div style={{ fontWeight:"800", fontSize:"1.75rem", letterSpacing:"0.06em", marginBottom:"0.5rem", color:T.label }}>WAREHOUSE</div>
-        <p style={{ color:T.label2, marginBottom:"2rem", fontSize:"0.9375rem", textAlign:"center" }}>Select your hub to continue</p>
+      <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT }}>
+      <Page>
+        <ScreenHeader onBack={onExit} eyebrow="Warehouse" title="Choose your hub" />
+        <p className="sh-sub" style={{ margin:"14px 0 0" }}>Select your hub to continue</p>
         {/* Sections: the hubs come from the network registry, grouped by section
             and limited to the sections this viewer may work in. */}
         {warehouseHubGroups(whNet, canSeeHub).map((group, gi, groups) => (
-        <div key={group.section} style={{ width:"100%", maxWidth:"520px", marginBottom:"1.25rem" }}>
-        {groups.length > 1 && <div style={{ ...sg.groupLabel, color:T.label2, marginBottom:8 }}>{group.name}</div>}
-        <div style={{ display:"flex", gap:12, width:"100%", maxWidth:"520px" }}>
+        <div key={group.section} className="sh-section">
+        {groups.length > 1 && <div className="sh-section__head"><h2 className="sh-section__title">{group.name}</h2></div>}
+        <div style={{ display:"flex", flexDirection:"column", gap:12, padding:"0 16px" }}>
           {group.items.map(({ id: val, label }) => (
-            <button key={val} onClick={() => selectHub(val)}
-              style={{ flex:1, minWidth:0, background:CARD, border:BORDER, borderRadius:RADIUS, padding:"2rem 0.5rem", cursor:"pointer", color:"#fff", textAlign:"center", boxShadow:GLOW, transition:"border-color 0.15s", fontFamily:FONT, overflowWrap:"anywhere" }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor=T.accentLine; }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor=T.cardRim; }}>
-              <div style={{ fontWeight:800, fontSize:"1.75rem", letterSpacing:"-0.02em", color:T.accentText, marginBottom:6 }}>{label}</div>
-              <div style={{ color:T.label3, fontSize:"0.8125rem" }}>Tap to select</div>
+            <button key={val} type="button" className="sh-tile" onClick={() => selectHub(val)} style={{ flexDirection:"row", alignItems:"center", justifyContent:"flex-start", gap:14, minHeight:96, padding:"16px 18px" }}>
+              <span className="sh-tile__ic" style={{ width:56, height:56, borderRadius:18, color:T.accentText }}><Icon name="box" size={28} /></span>
+              <span style={{ flex:1, minWidth:0 }}><span className="sh-tile__n" style={{ fontSize:24, lineHeight:"29px" }}>{label}</span><span className="sh-tile__d">Tap to select</span></span>
+              <span className="sh-go"><Icon name="arrow" size={21} /></span>
             </button>
           ))}
         </div>
         </div>
         ))}
+      </Page>
       </div>
     );
   }
@@ -15388,27 +15272,13 @@ function WarehouseView({ products = [], onExit }) {
       {mainTab === "queue" && (
         <>
           {/* PILLS */}
-          <div style={{ display:"flex", gap:6, padding:"0 13px 12px", overflowX:"auto", scrollbarWidth:"none" }}>
-            {queueFilters.map(t => {
-              const on = filter === t.key;
-              return (
-                <div key={t.key} onClick={() => setFilter(t.key)} className="sg-press"
-                     style={{ minHeight:44, boxSizing:"border-box", flexShrink:0, padding:"0 14px", borderRadius:R.pill, fontSize:13, fontWeight:700, whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:6,
-                              background: on ? "#2A1705" : T.elev2,
-                              border: on ? sg.tinted.border : sg.quiet.border,
-                              color: on ? T.accentText : T.label2 }}>
-                  {t.label}
-                  {t.count > 0 && (
-                    <span style={{ background: on ? T.accent : T.fill, color: on ? T.accentInk : T.label, fontSize:11, fontWeight:800, fontVariantNumeric:"tabular-nums", minWidth:20, height:20, padding:"0 5px", boxSizing:"border-box", borderRadius:R.pill, display:"flex", alignItems:"center", justifyContent:"center" }}>{t.count}</span>
-                  )}
-                </div>
-              );
-            })}
+          <div style={{ paddingBottom:14 }}>
+            <NumberTabs label="Orders to show" options={queueFilters} value={filter} onChange={setFilter} />
           </div>
 
           {laybyPhoto && <GalleryLightbox photos={laybyPhoto} onClose={() => setLaybyPhoto(null)}/>}
           {/* ORDER CARDS — grouped by day, last 3 days only (Phase 10) */}
-          <div style={{ padding:"0 13px" }}>
+          <div style={{ padding:"0 16px" }}>
             {/* This hub's daily shelf checks (Junid, 24 Nov 2026). Website picks still to be pulled are NOT
                 repeated in a box of their own (Junid, 24 Nov 2026 evening): they are in the list below, in the
                 Today group whatever day they came in, bold, with their three-letter code and waiting time. */}
@@ -15448,21 +15318,6 @@ function WarehouseView({ products = [], onExit }) {
             const oos      = status === STATUS.OUT_OF_STOCK;
             // A website pick still to be pulled: its code is the headline of the red box, not the header (Junid, 24 Nov 2026, 21:05).
             const webPick  = order.channel === "online" && incoming;
-            // Card backgrounds + bar by status
-            const cardBg = incoming ? T.fill2
-                          : ready   ? "rgba(48,209,88,.07)"
-                          : oos     ? "rgba(255,69,58,.08)"
-                                    : T.elev2;
-            const cardBorder = incoming && order.channel === "online" ? `2px solid ${T.red}`
-                              : incoming ? `1px solid ${T.cardRim}`
-                              : ready   ? "1px solid rgba(48,209,88,.3)"
-                              : oos     ? "1px solid rgba(255,69,58,.32)"
-                                        : `1px solid ${T.separator}`;
-            const barColor = incoming ? T.accent
-                            : ready   ? T.green
-                            : oos     ? T.red
-                                      : "rgba(211,216,226,.55)";
-            const chipBg = incoming ? T.accentSoft : ready ? T.greenSoft : oos ? T.redSoft : T.fill2;
             const chipColor = incoming ? T.accentText : ready ? T.greenText : oos ? T.redText : T.label3;
             const chipLabel = incoming ? "Incoming" : ready ? "Ready" : oos ? "Out of Stock" : (STATUS_CONFIG[status]?.label || status);
             // The card's identity for a push focus marker: id AND createdAt,
@@ -15472,29 +15327,23 @@ function WarehouseView({ products = [], onExit }) {
             const focused = focusOrderKey != null && focusOrderKey === cardKey;
             return (
               <div data-order-card={cardKey}
-                   style={{ borderRadius:R.md, overflow:"hidden", position:"relative", background:cardBg,
-                            border: focused ? "1px solid rgba(232,115,10,.95)" : cardBorder,
-                            boxShadow: focused ? "0 0 0 3px rgba(232,115,10,.35)" : undefined,
-                            transition:"box-shadow .25s ease, border-color .25s ease" }}>
-                {/* color bar */}
-                <div style={{ position:"absolute", left:0, top:12, bottom:12, width:3, borderRadius:"0 3px 3px 0", background:barColor }}/>
-                <div style={{ padding:"12px 12px 12px 16px", display:"flex", alignItems:"flex-start", gap:11 }}>
-                  <ProductPhoto productId={order.productId} product={whProductsById[order.productId]} url={order.productPhotoUrl} photo={order.productPhoto} size={60} radius={12}/>
-                  <div style={{ flex:1, minWidth:0, overflowWrap:"anywhere" }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6, minHeight:24 }}>
-                      {!webPick && <div style={{ fontSize:16, fontWeight:800, color:T.accentText, letterSpacing:"0.02em", fontVariantNumeric:"tabular-nums" }}>#{order.id}</div>}
-                      <div style={{ fontSize:11, fontWeight:700, padding:"3px 9px", borderRadius:R.pill, display:"flex", alignItems:"center", gap:5, background:chipBg, color:chipColor, whiteSpace:"nowrap" }}>
-                        {incoming && <span style={{ width:5, height:5, borderRadius:"50%", background:T.accent, boxShadow:`0 0 3px ${T.accent}`, display:"inline-block" }}/>}
-                        {chipLabel}
-                      </div>
+                   className={"sh-order" + (focused ? " sh-order--focus" : webPick ? " sh-order--red" : "")}>
+                <div className="sh-order__top">
+                  <div className="sh-order__photo">
+                    <ProductPhoto productId={order.productId} product={whProductsById[order.productId]} url={order.productPhotoUrl} photo={order.productPhoto} size={104} radius={16}/>
+                  </div>
+                  <div className="sh-order__body">
+                    <div className="sh-order__line">
+                      {!webPick && <span className="sh-order__no">#{order.id}</span>}
+                      <span className="sh-order__time">{new Date(order.createdAt).toLocaleTimeString()}</span>
                       {ready ? (
                         // Ready-tab ⋮ menu — reprint the dispatch label if the original
                         // auto-print was lost to a printer trip (print-only; no re-deduct).
                         // Styled as a clearly tappable bordered control, not a faint dot.
-                        <div style={{ marginLeft:"auto", position:"relative" }}>
+                        <div style={{ position:"relative" }}>
                           <button onClick={() => setMenuOpenId(menuOpenId === order.id ? null : order.id)}
                                   aria-label="Order actions"
-                                  style={{ ...sg.quiet, display:"flex", alignItems:"center", justifyContent:"center", width:44, height:44, margin:"-10px -4px -10px 0", borderRadius:R.sm, fontSize:19, fontWeight:800, lineHeight:1, cursor:"pointer", padding:0 }}>⋮</button>
+                                  style={{ ...sg.quiet, display:"flex", alignItems:"center", justifyContent:"center", width:44, height:44, margin:"-9px 0 -9px 0", borderRadius:R.pill, fontSize:19, fontWeight:800, lineHeight:1, cursor:"pointer", padding:0 }}>⋮</button>
                           {menuOpenId === order.id && (
                             <>
                               {/* click-away backdrop */}
@@ -15509,19 +15358,20 @@ function WarehouseView({ products = [], onExit }) {
                             </>
                           )}
                         </div>
-                      ) : (
-                        <div style={{ marginLeft:"auto", color:T.label3, fontSize:16 }}>···</div>
-                      )}
+                      ) : null}
                     </div>
+                    <span className="sh-dot" style={{ color:chipColor }}>{chipLabel}</span>
                     {/* A website pick still to be pulled: red, bold, with how long it has waited (Junid, 24 Nov 2026). */}
                     {webPick && <WebOrderBanner since={order.createdAt} code={order.id} />}
                     {/* Moved here by the system from another place (Junid, 26 Nov 2026). */}
                     {order.movedNote && <div data-testid="moved-note" style={{ display:"inline-block", margin:"4px 0 6px", padding:"3px 9px", borderRadius:8, fontSize:12, fontWeight:800, color:T.amberText, background:T.amberSoft, border:"1px solid rgba(251,191,36,.45)" }}>{order.movedNote}</div>}
-                    <div style={{ fontSize: webPick ? 17 : 15, lineHeight:1.35, fontWeight: webPick ? 800 : 700, letterSpacing:"-0.01em", color:T.label }}>{order.productName}{order.size ? ` — Size ${order.size}` : ""}{order.qty > 1 ? ` × ${order.qty}` : ""}</div>
-                    <div style={{ fontSize:12, color:T.label2, marginTop:4, display:"flex", alignItems:"center", gap:5 }}>
-                      <svg width="10" height="10" style={{ flexShrink:0 }} viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                      {order.customerName}{order.customerPhone ? ` · ${order.customerPhone}` : ""}
-                    </div>
+                    <div className={"sh-order__name" + (webPick ? " sh-order__name--web" : "")}>{order.productName}</div>
+                    {(order.size || order.qty > 1) && (
+                      <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:8 }}>
+                        {order.size ? <span className="sh-order__size">Size {order.size}</span> : null}
+                        {order.qty > 1 && <span className="sh-order__qty">× {order.qty}</span>}
+                      </div>
+                    )}
                     {/* A website order the hub already marked Out of Stock once —
                         escalation round 2 (docs/ONLINE-ORDERS.md § Escalation). */}
                     {/* A website order swapped after the hub sent this pair (scripts/lib/swap-line.mjs). */}
@@ -15541,7 +15391,7 @@ function WarehouseView({ products = [], onExit }) {
                         {order.requestDisplayPartner && <span style={{ ...sg.tinted, borderRadius:R.pill, padding:"1px 8px", fontSize:11 }}>Partner</span>}
                       </div>
                     )}
-                    <div style={{ fontSize:11, color:T.label3, marginTop:2, fontVariantNumeric:"tabular-nums" }}>{new Date(order.createdAt).toLocaleTimeString()}</div>
+                    <div className="sh-order__who">{order.customerName}{order.customerPhone ? ` · ${order.customerPhone}` : ""}</div>
                   </div>
                 </div>
 
@@ -15614,16 +15464,15 @@ function WarehouseView({ products = [], onExit }) {
                       });
                     };
                     return (
-                      <div style={{ padding:"0 12px 12px 16px" }}>
+                      <div style={{ paddingTop:12 }}>
                         {displayPairBanner}
                         {flow.step === "idle" && (
                           <div style={{ display:"flex", gap:8 }}>
-                            <button onClick={() => d({ type: "OPEN_SEND" })}
-                              style={{ ...sg.ok, flex:2, minHeight:48, padding:"12px 10px", borderRadius:R.sm, fontSize:14, fontWeight:800, cursor:"pointer", fontFamily:FONT }}>
+                            <button onClick={() => d({ type: "OPEN_SEND" })} className="sh-btn sh-btn--go" style={{ flex:1.7, minHeight:52, padding:"0 10px" }}>
                               Send display pair…
                             </button>
                             <button onClick={() => d({ type: "OPEN_OOS" })}
-                              style={{ ...sg.danger, flex:1, minHeight:48, padding:"12px 8px", borderRadius:R.sm, fontSize:13, cursor:"pointer", fontFamily:FONT }}>
+                              className="sh-btn sh-btn--no" style={{ flex:1, minHeight:52, padding:"0 8px", fontSize:14 }}>
                               Out of Stock…
                             </button>
                           </div>
@@ -15680,39 +15529,30 @@ function WarehouseView({ products = [], onExit }) {
                     );
                   }
                   return (
-                    <div style={{ padding:"0 12px 12px 16px" }}>
-                      {displayPairBanner}
+                    <div>
+                      {displayPairBanner && <div style={{ paddingTop:12 }}>{displayPairBanner}</div>}
                       {!pickerOpen ? (
-                        // 2×2 action grid — Sent / OOS on top row, Tomorrow / Substitute on bottom.
-                        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-                          <button onClick={() => markSentAndPrint(order)}
-                                  style={{ ...sg.ok, minHeight:44, padding:"10px 8px", borderRadius:R.sm, fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontFamily:FONT }}>
-                            <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        // The everyday action is one wide button; the two exceptions sit under it.
+                        <div className="sh-order__acts">
+                          <button onClick={() => markSentAndPrint(order)} className="sh-btn sh-btn--go">
+                            <Icon name="check" />
                             Mark as Sent
                           </button>
                           <button onClick={() => updateStatus(order, STATUS.OUT_OF_STOCK)}
-                                  style={{ ...sg.danger, minHeight:44, padding:"10px 8px", borderRadius:R.sm, fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontFamily:FONT }}>
-                            <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                  className="sh-btn sh-btn--no">
                             Out of stock
                           </button>
                           {/* "Schedule for Tomorrow" REMOVED (Junid, 26 Nov 2026 11:32): no on-hold orders. */}
                           <button onClick={() => subAvailable && setPickerOpenId(order.id)}
                                   disabled={!subAvailable}
                                   title={subAvailable ? "" : "No valid substitute size in range"}
-                                  style={{ minHeight:44, padding:"10px 8px", borderRadius:R.sm, fontSize:13, fontWeight:700, cursor: subAvailable ? "pointer" : "not-allowed", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontFamily:FONT,
-                                           background: subAvailable ? T.amberSoft : T.fill2,
-                                           border: subAvailable ? sg.warn.border : sg.quiet.border,
-                                           color: subAvailable ? T.amberText : T.label3,
-                                           opacity: subAvailable ? 1 : 0.6 }}>
-                            <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                              <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
-                            </svg>
+                                  className="sh-btn">
                             Substitute Size
                           </button>
                         </div>
                       ) : (
                         // Inline picker — pick a size below/above the requested, or cancel.
-                        <div style={{ background:"rgba(251,191,36,.07)", border:"1px solid rgba(251,191,36,.3)", borderRadius:R.md, padding:10 }}>
+                        <div style={{ background:"rgba(251,191,36,.08)", borderRadius:18, padding:12, marginTop:12 }}>
                           <div style={{ fontSize:12, fontWeight:700, color:T.amberText, marginBottom:8, display:"flex", alignItems:"center", gap:6 }}>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
                             Pick a substitute for Size <SizeTag size={order.size} item={order} />
@@ -15912,12 +15752,12 @@ function WarehouseView({ products = [], onExit }) {
 
 
   return (
-    <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
+    <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT }}>
       {/* What was just sent — visible for a few seconds after the card leaves,
           so the operator can SEE what they did (owner fix 2026-08-06). */}
       {sentBanner && (
-        <div className="sg-enter" style={{ position:"sticky", top:0, zIndex:60, margin:"0 10px", padding:"12px 14px",
-                      background:T.green, borderRadius:"0 0 16px 16px",
+        <div className="sg-enter" style={{ position:"sticky", top:"calc(8px + env(safe-area-inset-top, 0px))", zIndex:60, margin:"0 auto", width:"calc(100% - 24px)", maxWidth:560, boxSizing:"border-box", padding:"14px 16px",
+                      background:T.green, borderRadius:18,
                       fontSize:14, fontWeight:800, color:T.greenInk, textAlign:"center",
                       boxShadow:SHADOW.float }}>
           ✓ {sentBanner.text}
@@ -15938,57 +15778,15 @@ function WarehouseView({ products = [], onExit }) {
           )}
         </div>
       )}
-      {/* TOP BAR */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:2, padding:"50px 12px 10px" }}>
-        <div onClick={onExit} className="sg-press"
-             style={{ ...sg.quiet, minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", borderRadius:R.pill, padding:"0 8px", fontSize:12, whiteSpace:"nowrap", color:T.label2, cursor:"pointer" }}>
-          ← Switch View
-        </div>
-        <div style={{ textAlign:"center" }}>
-          <div style={{ fontSize:11, color:T.label3, letterSpacing:"0.04em" }}>Viewing as:</div>
-          <div style={{ fontSize:14, fontWeight:800, color:T.label, letterSpacing:"0.02em" }}>WAREHOUSE</div>
-        </div>
-        <div style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:R.md, padding:"7px 8px", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", gap:5, cursor:"pointer" }}>
-          <div style={{ width:7, height:7, background:T.accent, borderRadius:"50%", boxShadow:`0 0 6px ${T.accentGlow}` }}/>
-          <div>
-            <div style={{ fontSize:16, fontWeight:800, color:T.label, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{incomingCount}</div>
-            <div style={{ fontSize:11, color:T.label3 }}>incoming</div>
-          </div>
-          <span style={{ color:T.accentText, fontSize:13 }}>›</span>
-        </div>
-      </div>
-
-      {/* CIRCUIT LINE */}
-      <div style={{ height:20, padding:"0 14px", margin:"4px 0 2px", overflow:"hidden" }}>
-        <svg width="100%" height="100%" viewBox="0 0 400 20" preserveAspectRatio="none">
-          <path d="M0,10 L60,10 L80,3 L140,3 L160,10 L220,10 L240,17 L300,17 L320,10 L400,10" stroke="rgba(255,154,61,.4)" strokeWidth="1" fill="none" strokeLinecap="round"/>
-          <circle cx="80" cy="3" r="2.5" fill="rgba(255,154,61,.7)"/>
-          <circle cx="160" cy="10" r="2.5" fill="rgba(255,154,61,.7)"/>
-          <circle cx="240" cy="17" r="2.5" fill="rgba(255,154,61,.7)"/>
-          <circle cx="320" cy="10" r="2.5" fill="rgba(255,154,61,.7)"/>
-        </svg>
-      </div>
-
-      {/* WAREHOUSE QUEUE HERO IMAGE */}
-      <div style={{ position:"relative", width:"100%", height:130, overflow:"hidden", margin:"4px 0 0" }}>
-        <img src="/hero/warehouse.jpg" alt="Warehouse Queue" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"cover", objectPosition:"center", mixBlendMode:"lighten", WebkitMaskImage:"radial-gradient(ellipse 62% 62% at center, #000 62%, transparent)", maskImage:"radial-gradient(ellipse 62% 62% at center, #000 62%, transparent)" }}/>
-      </div>
-
-      {/* HUB ROW */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, padding:"0 14px 8px" }}>
-        <div style={{ ...sg.tinted, minWidth:0, borderRadius:R.pill, padding:"9px 16px", fontSize:14, fontWeight:800 }}>
-          {HUB_LABELS[selectedHub] || selectedHub}
-        </div>
-        <div onClick={() => { localStorage.removeItem("warehouseHub"); setSelectedHub(null); }}
-             className="sg-press" style={{ ...sg.quiet, flexShrink:0, minHeight:44, boxSizing:"border-box", borderRadius:R.pill, padding:"0 16px", color:T.label2, fontSize:13, cursor:"pointer", display:"flex", alignItems:"center", gap:6 }}>
-          <svg width="11" height="11" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2">
-            <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/>
-          </svg>
-          Switch Hub
-        </div>
-      </div>
-
-      <div style={{ fontSize:12, color:T.label2, padding:"2px 14px 10px" }}>Update order status in real time.</div>
+      <Page low>
+      {/* HEADER: where you are, how many are waiting, and the switch to another hub. */}
+      <ScreenHeader onBack={onExit} eyebrow={`${incomingCount} incoming`} title={HUB_LABELS[selectedHub] || selectedHub} barTrail={incomingCount || null}
+        trail={
+          <button type="button" className="sh-chip" onClick={() => { localStorage.removeItem("warehouseHub"); setSelectedHub(null); }} style={{ flexShrink:0 }}>
+            <Icon name="swap" />Switch Hub
+          </button>
+        } />
+      <div className="sh-sub" style={{ paddingTop:4, paddingBottom:14 }}>Update order status in real time.</div>
 
       {/* ON HOLD CARD */}
       {onHoldCard}
@@ -16007,6 +15805,7 @@ function WarehouseView({ products = [], onExit }) {
       <WarehouseTabRow tabs={tabDefs} active={mainTab} onPick={setMainTab} />
 
       {content}
+      </Page>
     </div>
   );
 }
@@ -18918,19 +18717,10 @@ function SourceView({ onExit, orders, returnsLog, products }) {
     return (
       <>
         {mode && (
-          <div style={{ display: "flex", gap: 8, marginBottom: 6 }}>
-            {[["sneakers", "Sneakers"], ["clothing", "Clothing"]].map(([val, label]) => {
-              const active = mode === val;
-              return (
-                <button key={val} onClick={() => setLineOf(h)(val)} aria-pressed={active} data-hub-line={val}
-                        style={{ fontFamily:"inherit", flex: 1, minHeight: 44, padding: "10px 12px", borderRadius: RADIUS_IN, cursor: "pointer",
-                                 border: active ? sg.tinted.border : sg.quiet.border,
-                                 background: active ? T.accentSoft : T.fill2,
-                                 color: active ? T.accentText : T.label2, fontWeight: 700, fontSize: 14 }}>
-                  {label}{hubLineCounts[h]?.[val] ? <span style={{ fontVariantNumeric: "tabular-nums" }}>{` · ${hubLineCounts[h][val]}`}</span> : null}
-                </button>
-              );
-            })}
+          <div style={{ marginBottom: 8 }}>
+            <Segmented label="Sneakers or clothing" value={mode} onChange={setLineOf(h)}
+              options={[["sneakers", "Sneakers"], ["clothing", "Clothing"]].map(([val, label]) => [val,
+                <>{label}{hubLineCounts[h]?.[val] ? <span style={{ fontVariantNumeric: "tabular-nums" }}>{` · ${hubLineCounts[h][val]}`}</span> : null}</>, { "data-hub-line": val }])} />
           </div>
         )}
         <RefillQueue products={products} dest={h} lineFilter={lineFilter} listKey={mode || "all"}
@@ -19036,43 +18826,28 @@ function SourceView({ onExit, orders, returnsLog, products }) {
   }
 
   return (
-    <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
-      {/* TOP BAR */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 10px", position:"relative" }}>
-        <div onClick={onExit} className="sg-press" style={{ ...sg.quiet, minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", borderRadius:R.pill, padding:"0 14px", fontSize:13, whiteSpace:"nowrap", color:T.label2, cursor:"pointer" }}>← Exit</div>
-        <div style={{ display:"flex", alignItems:"center", gap:5 }}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="1.6" strokeLinecap="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
-          <div style={{ fontSize:14, fontWeight:800, color:T.label, letterSpacing:"0.02em" }}>SOURCE</div>
-        </div>
-        {/* Right side intentionally empty — the Held pill is gone: a hold is an
-            ordinary refill request in the hub queues now (owner spec 2026-08-08). */}
-        <div style={{ width:68 }} />
-      </div>
-      <div style={{ height:1, background:`linear-gradient(90deg,transparent,${T.accentLine},transparent)`, margin:"0 14px" }}/>
-      {/* TOP TABS — driven by viewTabs, the SAME list the desktop nav uses.
+    <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT }}>
+      <Page low>
+      {/* Right side intentionally empty — the Held pill is gone: a hold is an
+          ordinary refill request in the hub queues now (owner spec 2026-08-08). */}
+      <ScreenHeader onBack={onExit} eyebrow="Source" title="Restock requests" />
+      {/* LANES — driven by viewTabs, the SAME list the desktop nav uses.
           This was a hardcoded four-entry copy, so every tab added to the list
           (Hub 1 Refill) existed on desktop and was unreachable on mobile — the
           devices the shop floor actually uses. Never re-inline this list.
-          (CodeRabbit, PR #291 — Major.) */}
-      <div style={{ display:"flex", gap:0, padding:"0 8px", borderBottom:`1px solid ${T.separator}`, marginBottom:4, marginTop:8, overflowX:"auto" }}>
-        {/* flex:"0 0 auto" + nowrap, NOT flex:1. The container is overflowX:auto,
-            but a flex:1 item SHRINKS before its container ever scrolls — so with
-            six tabs the labels compress and "Refill History" wraps on a 430px
-            phone instead of the strip scrolling. Adding the sixth tab is what
-            made this reachable. (CodeRabbit, PR #332.) */}
-        {viewTabs.map(([key, label]) => {
-          const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
-          return (
-            <div key={key} onClick={() => setTab(key)} className="sg-press"
-                 style={{ flex:"0 0 auto", whiteSpace:"nowrap", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", justifyContent:"center", padding:"10px 11px", fontSize:13, fontWeight:600, fontVariantNumeric:"tabular-nums", textAlign:"center", cursor:"pointer", borderBottom:"2px solid " + (tab===key ? T.accent : "transparent"), color: tab===key ? T.accentText : T.label2 }}>
-              {label}{badge > 0 && ` ${badge}`}
-            </div>
-          );
-        })}
+          (CodeRabbit, PR #291 — Major.) The strip scrolls sideways and keeps the
+          chosen lane in view; a lane never shrinks below its label (PR #332). */}
+      <div style={{ padding:"18px 0 16px" }}>
+        <NumberTabs scroll label="Where to restock" value={tab} onChange={setTab}
+          options={viewTabs.map(([key, label]) => ({
+            key, label, icon: key === "refillhistory" ? "history" : undefined,
+            count: key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0,
+          }))} />
       </div>
-      <div style={{ padding:16 }}>
+      <div style={{ padding:"0 16px" }}>
         {content}
       </div>
+      </Page>
     </div>
   );
 }
@@ -22420,6 +22195,7 @@ function AppInner() {
   // Gates the shared /insights_log subscription (mounted at the bottom of this
   // component): the read is rules-gated on a non-anonymous user.
   const insightsAuthReady = useAuthReady();
+  const shellNarrow = useIsNarrow(1024);
   // Display Checks route access — master flag + module gate (super-admin, or a
   // store-scoped display_checks grant). Used both to guard a stale persisted role
   // and to mount the view. Dark by default (master flag off).
@@ -23042,6 +22818,25 @@ function AppInner() {
   else if (role === ROLES.CUSTOMER)  view = guard(ROLES.CUSTOMER,         <CustomerView  orders={sharedOrders} shop={myShop} onExit={() => setRole(null)} />);
   else if (role === ROLES.BROADCAST_GROUPS) view = guard(ROLES.BROADCAST_GROUPS, <BroadcastGroupsView authUser={authUser} onExit={() => setRole(null)} />);
 
+  // ── THE TAB BAR (S145-REDESIGN) ───────────────────────────────────────────
+  // Phones and tablets: Home and the daily tools this person already has on
+  // their home screen, by the SAME gates as the tiles (permission, stock access,
+  // hidden cards). It grants nothing: the route gates above still decide. Shown
+  // on home and on the screens rebuilt to leave room for it; every other screen
+  // keeps its own way back.
+  const tabHidden = (key) => isCardHidden(key, permRecord, isSuperAdmin);
+  const shellTabs = [
+    { key: "home", label: "Home", icon: "home" },
+    hasPermission(ROLE_TO_PERMISSION[ROLES.ASSISTANT]) && !tabHidden("assistant") && { key: ROLES.ASSISTANT, label: "Assistant", icon: "bag" },
+    hasPermission(ROLE_TO_PERMISSION[ROLES.WAREHOUSE]) && !tabHidden("warehouse") && { key: ROLES.WAREHOUSE, label: "Warehouse", icon: "box" },
+    hasPermission(ROLE_TO_PERMISSION[ROLES.SOURCE]) && !tabHidden("source") && { key: ROLES.SOURCE, label: "Source", icon: "restock" },
+    canAccessStock && !tabHidden("stock") && !tabHidden("stock_locator") && { key: ROLES.STOCK_LOCATOR, label: "Locator", icon: "pin" },
+    !tabHidden("barcodes") && { key: ROLES.BARCODES, label: "Barcodes", icon: "barcode" },
+  ].filter(Boolean).slice(0, 5);
+  const onShellScreen = !/^#(admin|new-arrivals|black-friday|house-styles|bf-|photo-replacement|concrete-products)/.test(hash)
+    && (!role || role === ROLES.ASSISTANT || role === ROLES.WAREHOUSE || role === ROLES.SOURCE);
+  const pickTab = (key) => { setRole(key === "home" ? null : key); };
+
   // "This device's clock is wrong" — gated on ROLE, not on tree position. Being a
   // child of AuthGate is NOT enough to mean staff-only: ROLES.DISPLAY renders the
   // SAME TvWithAutoCollect the #tv shell does, right here inside AppInner, so a
@@ -23068,6 +22863,7 @@ function AppInner() {
       <InsightsLogProvider authReady={insightsAuthReady}>
         <AppErrorBoundary key={role || "home"}>{view}</AppErrorBoundary>
       </InsightsLogProvider>
+      {shellNarrow && onShellScreen && <TabBar tabs={shellTabs} active={role || "home"} onPick={pickTab} />}
     </>
   );
 }

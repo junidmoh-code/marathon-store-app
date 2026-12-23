@@ -347,7 +347,7 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
   const sent = row.sent || 0;
   return (
     <div data-size={row.size} data-origin={row.origin} data-row={row.rowKey}
-         style={{ borderTop: `1px solid ${T.separator}`, marginTop: 10, paddingTop: 10,
+         style={{ borderTop: `1px solid ${T.separator}`, paddingTop: 12,
                   opacity: busy ? 0.6 : 1, transition: "opacity 120ms ease" }}>
       {/* ONE ROW, ALWAYS: size + count on the left, Fulfil and Out of Stock
           side by side on the right. The row never wraps — the left side
@@ -355,20 +355,20 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
           line of its own under Fulfil on a phone. */}
       <div data-line-actions style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap" }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, flex: "1 1 auto", overflow: "hidden", whiteSpace: "nowrap" }}>
-          <span style={{ ...sg.well, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, minWidth: 36, height: 34, padding: "0 6px", boxSizing: "border-box", fontSize: 17, fontWeight: 800, color: T.label, fontVariantNumeric: "tabular-nums" }}><SizeTag size={row.size} item={row} /></span>
-          <span style={{ fontSize: 15, fontWeight: 800, color: T.accentText, fontVariantNumeric: "tabular-nums" }}>×{remaining}</span>
+          <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, minWidth: 48, height: 48, padding: "0 8px", boxSizing: "border-box", borderRadius: 14, background: "#fff", fontSize: 18, fontWeight: 800, letterSpacing: "-.02em", color: "#05070B", fontVariantNumeric: "tabular-nums" }}><SizeTag size={row.size} item={row} /></span>
+          <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-.02em", color: T.accentText, fontVariantNumeric: "tabular-nums" }}>×{remaining}</span>
           {sent > 0 && <span style={{ fontSize: 11, color: GRAY }}>· {sent} sent</span>}
           {row.policyCap && <span data-policy-cap style={{ fontSize: 11, color: GRAY }}>· keeps {row.policyCap.keep}</span>}
           {row.webRef && <span data-web-ref style={{ fontSize: 10, fontWeight: 800, letterSpacing: ".08em", color: T.greenText, border: "1px solid rgba(48,209,88,.45)", borderRadius: 999, padding: "1px 7px" }}>WEBSITE · {row.webRef}</span>}
         </span>
         <button disabled={busy} onClick={onToggleFulfil}
-                style={{ ...BTN, ...SHRINKABLE, padding: "10px clamp(10px, 3.4vw, 18px)",
-                         border: fulfilOpen ? "1px solid rgba(48,209,88,.45)" : `1px solid ${T.accentLine}`,
-                         background: fulfilOpen ? T.greenSoft : T.accentSoft,
-                         color: fulfilOpen ? T.greenText : T.accentText }}>
+                style={{ ...BTN, ...SHRINKABLE, minHeight: 48, borderRadius: 14, padding: "10px clamp(12px, 4.4vw, 24px)", fontSize: 15, fontWeight: 800,
+                         border: fulfilOpen ? "1px solid rgba(48,209,88,.45)" : `1px solid ${T.accent}`,
+                         background: fulfilOpen ? T.greenSoft : T.accent,
+                         color: fulfilOpen ? T.greenText : T.accentInk }}>
           {canAct ? "Fulfil" : "Available"}
         </button>
-        <button disabled={busy} onClick={onOutOfStock} style={{ ...BTN_NEUTRAL, ...SHRINKABLE, padding: "10px clamp(6px, 2.2vw, 12px)", background: "transparent", color: T.redText }}>
+        <button disabled={busy} onClick={onOutOfStock} style={{ ...BTN_NEUTRAL, ...SHRINKABLE, minHeight: 48, borderRadius: 14, padding: "10px clamp(6px, 2.2vw, 12px)", border: "1px solid transparent", background: "transparent", color: T.redText }}>
           Out of Stock
         </button>
       </div>
@@ -905,7 +905,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   const statusLine = (
     <button type="button" onClick={() => hasDetail && setDetailOpen((v) => !v)}
             style={{ display: "block", width: "100%", textAlign: "left", border: "none", background: "transparent",
-                     color: T.label2, fontSize: 13, fontFamily: FONT, padding: "8px 2px", margin: "0 0 8px", minHeight: 40,
+                     color: T.label2, fontSize: 14, fontWeight: 600, fontFamily: FONT, padding: "8px 4px", margin: "0 0 6px", minHeight: 44,
                      cursor: hasDetail ? "pointer" : "default", lineHeight: 1.5,
                      // ONE line, always (Junid, 6 Dec 2026): a longer status must not wrap and push the list.
                      whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -1112,20 +1112,22 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   };
 
   const cardEls = drawCards.map((card) => (
-    <div key={card.drawKey} style={{ ...CARD, padding: "14px 12px 6px" }}>
-      {/* On a very narrow phone the age pill drops to its own line so the product name stays readable. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, rowGap: 8, flexWrap: "wrap" }}>
-        <Photo url={card.photoUrl} photo={card.photo} />
-        <div style={{ flex: "1 1 110px", minWidth: 0 }}>
-          <div style={{ fontWeight: 800, color: T.label, fontSize: 16, lineHeight: "20px", letterSpacing: "-0.015em", overflow: "hidden", overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{card.productName}</div>
-          <div style={{ fontSize: 12, color: T.label3, marginTop: 2 }}>
-            {card.lines.length} size{card.lines.length === 1 ? "" : "s"}
+    <div key={card.drawKey} className="sh-refill" style={{ fontFamily: FONT }}>
+      <div className="sh-refill__top">
+        {card.photoUrl
+          ? <img src={card.photoUrl} alt="" className="sh-refill__photo" />
+          : <span className="sh-refill__photo">{card.photo || ""}</span>}
+        <div style={{ minWidth: 0 }}>
+          <div className="sh-refill__name">{card.productName}</div>
+          <div className="sh-refill__meta">
+            <span>{card.lines.length} size{card.lines.length === 1 ? "" : "s"}</span>
+            {Number.isFinite(card.oldestMs) && card.oldestMs !== Infinity && (
+              <AgePill elapsedMs={now - card.oldestMs} raisedIso={card.oldestIso} />
+            )}
           </div>
         </div>
-        {Number.isFinite(card.oldestMs) && card.oldestMs !== Infinity && (
-          <AgePill elapsedMs={now - card.oldestMs} raisedIso={card.oldestIso} />
-        )}
       </div>
+      <div className="sh-refill__lines">
       {card.lines.map(({ item, key, gone }) => {
         const row = item.row;
         const c = gone ? completedFor(row) : null;
@@ -1136,6 +1138,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
           </StableRow>
         );
       })}
+      </div>
     </div>
   ));
 
@@ -1191,7 +1194,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
       {!canTransfer && pick.length > 0 && (
         <div style={{ ...sg.warn, borderRadius: R.sm, padding: "8px 12px", fontSize: 13, margin: "0 0 12px" }}>You need a stock role to transfer — viewing only.</div>
       )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {cardEls}
         {shadowEls}
       </div>

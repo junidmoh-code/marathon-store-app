@@ -26,6 +26,7 @@ import {
   formatLaybyMoney, isLaybyException, isPullExpired, ageLabel, parseLaybyScan, normalizeInvoiceNo,
 } from "./contract";
 import { T, SHADOW, sg } from "../../theme/tokens";
+import { Icon } from "../../shell/kit";
 import { StateBlock } from "../../theme/ui";
 
 // Palette — mirrors the warehouse view constants in App.jsx.
@@ -47,20 +48,19 @@ export function LaybyExceptionsBanner({ laybys, selectedHub, nowMs, onOpen }) {
   );
   if (exceptions.length === 0) return null;
   return (
-    <div onClick={onOpen} className="sg-press"
-         style={{ margin:"0 13px 12px", background:T.redSoft, border:"1px solid rgba(255,69,58,.5)", borderRadius:14, padding:"11px 13px", display:"flex", alignItems:"center", gap:11, cursor:"pointer" }}>
+    <div onClick={onOpen} className="sh-alert">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={RED} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
         <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
       </svg>
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontWeight:800, fontSize:13.5, color:RED }}>
+        <div style={{ fontWeight:750, fontSize:15, lineHeight:"19px", letterSpacing:"-.01em", color:RED }}>
           {exceptions.length} layby parcel{exceptions.length > 1 ? "s" : ""} missing in transit
         </div>
-        <div style={{ fontSize:11.5, color:T.label2, marginTop:1 }}>
+        <div style={{ fontSize:13, lineHeight:"17px", color:T.label2, marginTop:2 }}>
           Never scanned in past the deadline — find {exceptions.length > 1 ? "them" : "it"} today. Tap to review.
         </div>
       </div>
-      <div style={{ fontSize:12, color:RED, fontWeight:700 }}>Review →</div>
+      <div style={{ fontSize:14, color:RED, fontWeight:700, whiteSpace:"nowrap" }}>Review →</div>
     </div>
   );
 }
@@ -149,16 +149,14 @@ export function PullCard({ pull, selectedHub, nowMs, onSent, onReject, onReturn,
   };
 
   return (
-    <div style={{ borderRadius:22, overflow:"hidden", position:"relative", background:CARD, boxShadow:SHADOW.card,
-                  border:"1px solid " + (resolved ? look.border : isReturn ? "rgba(251,191,36,.45)" : expired ? "rgba(255,69,58,.45)" : T.cardRim) }}>
-      <div style={{ position:"absolute", left:0, top:0, bottom:0, width:3, background: resolved ? look.color : isReturn ? AMBER : expired ? RED : "#D3D8E2" }}/>
-      <div style={{ padding:"14px 14px 12px 18px" }}>
+    <div className="sh-order" style={{ padding:0, overflow:"hidden", boxShadow:"inset 0 0 0 1px " + (resolved ? look.border : isReturn ? "rgba(251,191,36,.45)" : expired ? "rgba(255,69,58,.45)" : "rgba(255,255,255,.12)") }}>
+      <div style={{ padding:"14px 14px 12px" }}>
         {/* INVOICE NUMBER — huge + unmistakable */}
         <div style={{ display:"flex", alignItems:"flex-start", gap:12 }}>
+          <span style={{ width:52, height:52, borderRadius:16, flexShrink:0, display:"grid", placeItems:"center", background:T.accentSoft, color:BLUE, boxShadow:"inset 0 0 0 1px rgba(232,115,10,.34)" }}><Icon name="handbox" size={27} /></span>
           <div style={{ flex:1, minWidth:0 }}>
-            <span style={{ display:"inline-block", background:"rgba(232,115,10,.18)", color:BLUE, border:"1px solid rgba(232,115,10,.4)", borderRadius:8, padding:"2px 8px", fontSize:10, fontWeight:800, letterSpacing:".1em", marginBottom:6 }}>LAYBY</span>
-            <div style={{ fontSize:11, fontWeight:700, color:MUTED, letterSpacing:".12em", textTransform:"uppercase" }}>Layby invoice</div>
-            <div style={{ fontSize:34, fontWeight:900, color:"#fff", lineHeight:1.05, letterSpacing:".02em", wordBreak:"break-all", fontVariantNumeric:"tabular-nums" }}>{invOf(pull)}</div>
+            <div className="sh-dot" style={{ color:BLUE }}>Layby invoice</div>
+            <div style={{ fontSize:26, fontWeight:850, color:"#fff", lineHeight:1.12, letterSpacing:"-.02em", wordBreak:"break-all", fontVariantNumeric:"tabular-nums" }}>{invOf(pull)}</div>
           </div>
           <div style={{ textAlign:"right", flexShrink:0 }}>
             {resolved ? (
@@ -187,40 +185,40 @@ export function PullCard({ pull, selectedHub, nowMs, onSent, onReject, onReturn,
       </div>
 
       {resolved ? (
-        <div data-testid="pull-resolved" style={{ padding:"0 14px 14px 18px", fontSize:12, color:T.label3 }}>
+        <div data-testid="pull-resolved" style={{ padding:"0 14px 14px", fontSize:12, color:T.label3 }}>
           {look.label.charAt(0) + look.label.slice(1).toLowerCase()}
           {look.by && pull[look.by] ? ` by ${labelFor(pull[look.by])}` : ""}
           {look.at && ageLabel(pull[look.at], nowMs) ? ` · ${ageLabel(pull[look.at], nowMs)} ago` : ""}
           {status === PULL_STATUS.REJECTED && pull.rejectionReason ? ` — “${pull.rejectionReason}”` : ""}
         </div>
       ) : refused ? (
-        <div data-testid="pull-refused" style={{ padding:"0 14px 12px 18px", fontSize:12.5, fontWeight:700, color:AMBER }}>
+        <div data-testid="pull-refused" style={{ padding:"0 14px 14px", fontSize:12.5, fontWeight:700, color:AMBER }}>
           Already {resolvedLookOf(refused).label.toLowerCase()} on another device — nothing changed.
         </div>
       ) : isReturn ? (
-        <div style={{ padding:"0 14px 12px 18px" }}>
+        <div style={{ padding:"0 14px 14px" }}>
           <button onClick={doReturn} disabled={busy}
-                  style={{ width:"100%", minHeight:46, padding:"12px 8px", borderRadius:14, fontSize:14, ...sg.warn, fontWeight:800, cursor: busy ? "default" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, opacity: busy ? .6 : 1 }}>
+                  className="sh-btn sh-btn--warn sh-btn--wide" style={{ minHeight:52, opacity: busy ? .6 : 1 }}>
             <svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
             Return to stock
           </button>
           <div style={{ fontSize:11, color:MUTED, marginTop:8 }}>Layby cancelled at the store — pull it, remove the label, return the units to stock.</div>
         </div>
       ) : !rejecting ? (
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, padding:"0 14px 12px 18px" }}>
+        <div style={{ display:"grid", gridTemplateColumns:"1.7fr 1fr", gap:8, padding:"0 14px 14px" }}>
           <button onClick={doSent} disabled={busy}
-                  style={{ minHeight:46, padding:"12px 8px", borderRadius:14, fontSize:14, ...sg.ok, fontWeight:800, cursor: busy ? "default" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, opacity: busy ? .6 : 1 }}>
+                  className="sh-btn sh-btn--go" style={{ minHeight:52, opacity: busy ? .6 : 1 }}>
             <svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
             Sent
           </button>
           <button onClick={() => setRejecting(true)} disabled={busy}
-                  style={{ minHeight:46, padding:"12px 8px", borderRadius:14, fontSize:14, ...sg.danger, fontWeight:800, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
+                  className="sh-btn sh-btn--no" style={{ minHeight:52 }}>
             <svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             Reject
           </button>
         </div>
       ) : (
-        <div style={{ padding:"0 14px 12px 18px" }}>
+        <div style={{ padding:"0 14px 14px" }}>
           <div style={{ background:"rgba(255,69,58,.08)", border:"1px solid rgba(255,69,58,.35)", borderRadius:14, padding:"12px" }}>
             <div style={{ fontSize:11.5, fontWeight:700, color:RED, marginBottom:7 }}>Reason for rejection (sent back to the store)</div>
             <input autoFocus value={reason} onChange={e => setReason(e.target.value)}
