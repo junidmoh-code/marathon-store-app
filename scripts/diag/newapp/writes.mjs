@@ -71,6 +71,7 @@ export function normaliser() {
     .replace(/\d{4}-\d\d-\d\dT\d\d[:_-]\d\d[:_-]\d\d(?:[._-]\d+)?Z/g, (m) => { const t = Date.parse(m.replace(/T(\d\d)[:_-](\d\d)[:_-](\d\d)(?:[._-](\d+))?Z/, (_, h, i, x, f) => `T${h}:${i}:${x}.${(f || "0").slice(0, 3)}Z`)); return isTime(t) ? when(t) : m; })
     .replace(/(?<![0-9A-Za-z])r(20\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{3})(?!\d)/g, (m, y, mo, d, h, i, x, f) => { const t = Date.parse(`${y}-${mo}-${d}T${h}:${i}:${x}.${f}Z`); return isTime(t) ? `r${when(t)}#${id(m)}` : m; })
     .replace(/(?<![0-9A-Za-z_-])([-0-9A-Z_a-z]{8})qa(\d{10})(?!\d)/g, (m, k, n) => { const t = [...k].reduce((a, c) => a * 64 + PUSH.indexOf(c), 0); return isTime(t) ? `<seed ${when(t)} ${n}>` : m; })
+    .replace(/(?<=(?:start|end)At\()[-0-9A-Z_a-z]{8}(?=\))/g, (m) => { const t = [...m].reduce((a, c) => a * 64 + PUSH.indexOf(c), 0); return isTime(t) ? `key of ${when(t)}` : m; })   // a time written as the start of a push key
     .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (isTime(+m) ? when(+m) : m))
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, id)
     .replace(/(?<![0-9a-z])m[0-9a-z]{7}(?![0-9a-z])/g, (m) => { const t = parseInt(m, 36); return t >= T0 && t < T0 + STEP * 12 ? when(t) : m; })
@@ -133,6 +134,9 @@ function checkMyself() {
   const ev = (ms, n = 1) => [w("rows/1", Object.fromEntries(Array.from({ length: n }, (_, i) => [`sent_2026-12-23T08-00-0${i + 2}-${ms}Z`, { size: "8" }])))];
   if (!same(ev(624), ev(692))) bad.push("a time written with dashes was not made equal");
   if (same(ev(624, 2), ev(624, 1))) bad.push("missed one of two events of the same minute");
+  const cursor = (ms) => [w(`insights_log orderByKey() startAt(${key(ms, 0).slice(0, 8)})`, 1)];
+  if (!same(cursor(100), cursor(900))) bad.push("a push key used as a time was not made equal");
+  if (same(cursor(100), cursor(100 - 864e5))) bad.push("missed a read that starts a day earlier");
   const two = (last) => [w("rows/r20261223080003100", 1), w("rows/r20261223080003200", 2), { k: "write", op: "remove", path: `rows/${last}` }], A1 = "r20261223080003100", A2 = "r20261223080003200";
   if (!same(two(A1), two(A1)) || same(two(A1), two(A2))) bad.push("missed the wrong one of two record keys made in the same minute");
   if (bad.length) { console.error(`writes: the comparison itself is broken: ${bad.join("; ")}`); process.exit(2); }
@@ -198,7 +202,11 @@ export async function openPage(browser, base, at, job) {
     if (!at) throw new Error(`quick ${sel}: not found`);
     await p.mouse.click(...at);
   };
-  p.type = async (sel, text) => { await p.tap(sel); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
+  // A tap puts the cursor where the finger lands, and the two apps draw a field at different widths: typing always goes on at the end.
+  const toEnd = () => p.evaluate(() => { const e = document.activeElement; if (!e || !/^(INPUT|TEXTAREA)$/.test(e.tagName) || !e.value || /^(date|time|datetime-local|month|week|file|checkbox|radio|range|color)$/.test(e.type)) return false; e.select(); return true; });
+  p.type = async (sel, text) => { await p.tap(sel); if (await toEnd()) await p.keyboard.press("ArrowRight"); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
+  // Is the new app already on this screen (a saved role opens one by itself)? Going there again would open it twice, and every call it makes would count twice.
+  p.at = async (title) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => [...document.querySelectorAll(".nx-tabpane[data-on] .nx-screen[data-pos=top] h1")].some((h) => h.textContent.trim() === t), title)) return true; await sleep(250); } return false; };
   p.text = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent).join("\n"), sel);
   p.sees = async (text) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => document.body.innerText.replace(/\s+/g, " ").toLowerCase().includes(t.toLowerCase()), text)) return; await sleep(250); } throw new Error(`"${text}" is not on the screen`); };
   await p.settle(700, 15000);

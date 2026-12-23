@@ -38,6 +38,11 @@ const claimOf = (d, ...ps) => ({ claim: { productId: ps[0].id, claimedAt: d.NOW 
 // createProduct's answer (src/createProduct/createProductCore.js normaliseResult; functions/createProduct returns the same).
 const created = (x, more) => ({ ok: true, productId: x?.productId ?? null, name: x?.form?.name ?? "", sku: "1049", barcode: "00020048", sizes: ["_"], recvLoc: x?.recvLoc ?? null, received: [], seeded: [], printedBarcode: null, barcodes: null, styleCodeNormalised: null, styleCode: null, warnings: [], createdAt: "2026-12-23T08:00:00.000Z", ...more });
 let saves = 0;
+const madePhoto = (at, url, code, more) => ({ code, url, path: `new_arrivals/${code}.jpg`, at, model: "made-up-model", promptVersion: "qa", method: "full", provider: "gemini", houseStyle: "marathon", layers: {}, how: { code, draftCount: 0 }, plate: "junid-shoe", kind: "shoe", costUsd: 0.1, costZar: 1.9, costEstimated: false, usdZar: 19, ...more });
+const withPhotos = (it, i, d) => {
+  const t1 = d.NOW - (i + 3) * d.HOUR, t2 = d.NOW - (i + 2) * d.HOUR, g1 = `qa-gen-${i + 1}a`, g2 = `qa-gen-${i + 1}b`, other = d.SHOES[i + 8].photoUrl;
+  return { ...it, currentGen: g2, generations: { [g1]: madePhoto(t1, other, `G-00${i + 1}1`, i === 0 ? { loved: true, lovedAt: t1 + 60000 } : {}), [g2]: madePhoto(t2, it.generatedUrl, `G-00${i + 1}2`) } };
+};
 // A finished photo on a Black Friday row, as viewItem draws it (functions/blackFriday/core.cjs): the new photo shows at once.
 const madeRow = (row, genId) => ({ ...row, use: "generated", genId, sig: genId, aiGenId: genId, generatedUrl: row.photo, shown: row.photo, shownFrom: "ai", houseStyle: "marathon", generations: 1, generating: false, failed: null });
 
@@ -57,6 +62,9 @@ export const ANSWERS = {
   "save-waits": { createProduct: (x) => { saves += 1; if (saves <= 3) throw refuse("unavailable", "This product is being saved right now. It will finish by itself."); return created(x); } },
   "save-refused": { createProduct: (x) => { saves += 1; if (saves === 1) throw refuse("failed-precondition", "That category is no longer available. Pick a category again."); return created(x); } },
   "save-received": { createProduct: (x) => created(x, { received: [{ size: "_", added: 4, movementId: "qa-received-1" }] }) },
+  // New Arrivals (P22): every item with a photo has two made ones (functions/newArrivals/studio/record.mjs generationEntry, as
+  // core.cardItem lets it through). The newer is the item's own; of the first item the earlier one is already loved.
+  "arrivals-photos": { newArrivalsList: (x, d) => { const a = d.usual(x); return { ...a, items: a.items.map((it, i) => (it.status === "new" ? it : withPhotos(it, i, d))) }; }, newArrivalsHow: (x) => ({ code: x?.genId ? `G-${String(x.genId).slice(-4)}` : null, none: true }) },
   // Card Machines (P29): today's batch is already in, by photo and by hand; a replacement is taken. functions/cardBatchCapture.
   "card-again": {
     cardBatchCapture: (x) => {
@@ -71,6 +79,31 @@ export const ANSWERS = {
     cardTerminalAdmin: (x, d) => (x?.action === "options" ? { ...d.usual(x), unassigned: { QA000009: { tid: "QA000009", merchantNo: "000000000000009", business: "QA Shop", firstSeenAt: d.NOW - 3 * d.DAY, lastSeenAt: d.NOW - d.HOUR, days: { "2026-12-22": { cents: 129900, txns: 3 } } } } } : undefined),
   },
 };
+
+// ── ANSWERS THAT ARE ALWAYS ON (seed.js CALLABLES): asked for by the code typed or the action, so no job of before meets them ──
+// Add Product's gate, by the code that is TYPED; every other code still gets { ok: true }. ZK5001-010 the catalogue knows,
+// ZK5002-010 we have it, ZK5003-010 is two colourways of ours, ZK5004-010 the lookup is down.
+const TYPED = { ZK5001010: "code-found", ZK5002010: "code-owned", ZK5003010: "code-two", ZK5004010: "code-broken" };
+export const typedCode = (x, d) => { const n = TYPED[norm(x?.code)]; return n ? ANSWERS[n].resolveStyleCode(x, d) : { ok: true }; };
+// Saves that need a person (functions/productSave/core.cjs findSaveIssues): newest first, between 30 minutes and 48 hours old.
+export const saveIssues = (d) => ({ issues: [["Testing Gloves Plain Ruby", "1051", 2, ["photo"]], ["Testing Umbrella Plain Ruby", "1052", 5, ["photo", "barcode"]]]
+  .map(([name, sku, h, missing]) => ({ productId: `p${d.NOW - h * d.HOUR}`, name, sku, savedAt: d.NOW - h * d.HOUR, missing, deviceId: null })), at: d.NOW });
+// Find Box (functions/boxFinder/core.cjs boxFind; box = library.cjs boxView). The brand's box is found at once; "Search again"
+// finds two to choose from. A made-up brand is no brand the server knows: known false (lib/box-brands.cjs brandOf).
+export function boxAnswer(x, d) {
+  const p = d.PRODUCTS.find((q) => q.id === x?.pid), brand = p?.brand || "Velo", key = String(x?.key || brand).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const pic = d.SHOES[5].photoUrl, box = { url: pic, thumb: pic, kind: "photo", from: "brand" }, of = p ? { pid: p.id } : {};
+  const view = (more) => ({ brand, key, known: false, state: "none", choices: [], chosenId: null, ...more });
+  const choices = [1, 2].map((n) => ({ id: `qa-box-${n}`, url: d.SHOES[n].photoUrl, thumb: d.SHOES[n].photoUrl, sourceUrl: null, pageUrl: null, title: `Made-up box ${n}`, score: 3 - n }));
+  if (x?.action === "auto") return { offers: {} };
+  if (x?.action === "find") return x.again === true ? { ...view({ state: "ready", choices }), ...of } : { ...view({ state: "found", box }), ...of };
+  if (x?.action === "status") return p ? { ...view({ state: "found", box }), ...of } : view({ state: "ready", choices });
+  if (x?.action === "choose") return { ...view({ state: "ready", choices, chosenId: x.id }), ...of };
+  if (x?.action === "use") return { ok: true, key, brand, box, ...of };
+  if (x?.action === "upload") return { brand, key, known: false, state: "found", box: { ...box, kind: "upload", from: "product" }, forBrand: x.forBrand === true, ...of };
+  if (x?.action === "generate") return { brand, key, known: false, state: "generating", choices: [], ...of };
+  return { ok: true };
+}
 
 /** Called by buildSeed, last. */
 export function addMore(root, d) {

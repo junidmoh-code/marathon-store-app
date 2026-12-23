@@ -11,7 +11,7 @@ const OLD_PIN = 'input[placeholder="••••"]';
 
 export const jobs = [
   // ── one person ──
-  { ...owner, name: "person: lock to another store, Marathon Pine", ...staff("qa-u4", (p) => p.say("Marathon Pine"), (p) => p.tap("[data-shop=marathon-pine]")) },
+  { ...owner, name: "person: lock to another store, Marathon Pine", ...staff("qa-u4", (p) => p.say("Pine"), (p) => p.tap("[data-shop=marathon-pine]")) },
   { ...owner, name: "person: one division, Marathon", ...staff("qa-u7", (p) => p.say("Marathon"), (p) => p.tap('[data-division="2"]')) },
   { ...owner, name: "person: an added permission is taken away again",
     ...staff("qa-u7", async (p) => { await p.tap("[role=switch]", 10); await p.wait(800); await p.tap("[role=switch]", 10); },
