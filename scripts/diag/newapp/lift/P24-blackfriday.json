@@ -8,5 +8,6 @@
   { "source": "components/blackFriday/BlackFridayScreen.jsx", "component": "SchedulingPanel", "hook": "useBfSchedulingEngine", "last": "on", "what": "the Scheduling panel's values" },
   { "source": "components/bfCandidates/BfCandidatesScreen.jsx", "component": "BfCandidatesScreen", "hook": "useBfCandidatesEngine", "last": "endsLine", "what": "the sale candidates card: lists, sale, extend, photos" },
   { "source": "components/bfCandidates/BfCandidatesScreen.jsx", "component": "Row", "hook": "useBfCandidateRowEngine", "last": "put", "what": "one candidate row's price box" },
-  { "source": "components/bfCandidates/BfCandidatesScreen.jsx", "component": "ExtendSheet", "hook": "useBfExtendEngine", "last": "setEndDay", "what": "the Extend sheet's date" }
+  { "source": "components/bfCandidates/BfCandidatesScreen.jsx", "component": "ExtendSheet", "hook": "useBfExtendEngine", "last": "setEndDay", "what": "the Extend sheet's date" },
+ { "source": "components/blackFriday/BlackFridayScreen.jsx", "component": "BlackFridayScreen", "hook": "makeApproveBig", "inner": {"prop": "onClick", "has": "api.approveBig("}, "what": "Approve all 30+" }
 ]
