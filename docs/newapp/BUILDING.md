@@ -46,7 +46,7 @@ node scripts/diag/newapp/lift.mjs --look components/stock/CountSession.jsx
 ```
 says what can be moved and which `last` to use. **LIFTING.md** has the steps, a real example, what is refused and why, and a table of all old files. First look once more for a store or core file with the same job; there often is one. If the old component takes its data and actions as props, call what its parent passes.
 
-Guarded files (LIFTING.md) are not lifted without the owner's word: write down the file and lines, build the rest, and ask in your hand-in. Do not copy.
+Guarded files are never lifted: import what they export, or copy word for word with the two tests. See "Guarded files" below.
 
 ### 4. The package file
 `src/next/packages/P11-locator.js` is picked up by itself.
@@ -175,10 +175,14 @@ The app makes room for the keyboard by itself inside Page and Sheet. Use normal 
 `src/next/parts` has `LongList` (hundreds of rows and more), `Field`, `NumberField`, `TextArea`, `DateField`, `PickerRow`, `ChoiceList`, `CheckRow`, and `useLeaveGuard(dirty, …)` that asks before unsaved work is lost. The comment above each says how to call it; more parts arrive in the same folder. Use them, do not make your own. Something missing? Write it in your hand-in and go on with the rest.
 
 ## Guarded files
-Some old files decide what is ordered, refilled or moved, and only the owner may let them change (`.github/scripts/junid-approved-guard.sh` has the list; LIFTING.md marks them). For those:
-- never change or lift the file, and never add code that raises, changes or closes a refill request in a way of its own;
-- a function the file or its store already EXPORTS may be called, with the same arguments, for the same people;
-- logic buried in the component stays there: build the rest of the screen, and for that part open today's app with `openOldApp("the.key")`. Name the lines in your hand-in. The lead takes the question to the owner.
+Some old files decide what is ordered, refilled or moved (`.github/scripts/junid-approved-guard.sh` has the list; LIFTING.md marks them). Junid answered on 23 Dec 2026, 22:53: **the new screens may share that logic, with the old files left unchanged.** Two ways, and no third:
+1. **Call the very same code.** Import what the old file or its store already exports, with the same arguments, for the same people. Always try this first.
+2. **An exact copy, word for word, in your own new file** (`src/next/hosts/<package>-*.jsx`), only where the logic is locked inside an old screen. Two tests are needed, and without both it is not ready: one that finds the copied text unchanged in the old file, and one (TESTING.md, same writes) that shows the same writes as the old screen on made-up data.
+
+And always:
+- The old file is not touched. Not even a pure move: no lift of a guarded file, never `--owner-said-yes`. The same holds for `MissingProductsScreen.jsx`, whose lines hold the same logic.
+- Not one rule, target, policy number or condition for creating a request changes. Where you think the logic itself should change, add a line to `~/brain/reports/S145-logic-for-junid.txt` (file, line, one sentence) and leave it alone.
+- This yes is not the GitHub label. Never add `junid-approved`, never edit or work around the guard script. A copy that names `refill_requests`, `stock_targets` and the like will trip that check: that is expected. Name your files and lines in the hand-in.
 
 ## Never
 - Write to the database, call a server function or read a path that the old screen does not, or in another moment than it does.
