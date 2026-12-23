@@ -32,7 +32,15 @@ export const DATA = {
   "missing-policy": (r, d) => { const c = r.config.refillEngine, run = {};
     for (const p of d.SHOES) for (const s of p.sizes || []) run[d.enc(s)] = 2;
     c.footwearRunByLocation = { hub1: run, hub2: { ...run } }; c.categoryPolicy = {};
-    for (const p of d.CLOTHES) if (p.categoryKey) c.categoryPolicy[p.categoryKey] = { hub2: { target: 6, minQty: 2, reorderPoint: 2 }, "marathon-pe": { target: 3, minQty: 1, reorderPoint: 1 }, trophy: { target: 3, minQty: 1, reorderPoint: 1 } }; },
+    // Garments: a category with sizes needs perSize, or its numbers speak for "one size" only (seatingCore.js, solvePlan.js categoryRun); Concrete is kept straight from
+    // Central (missingRestock.render.test.jsx CONFIG). Two garments that only Central holds and nobody has asked for: they are the clothing cards.
+    c.centralFedClothing = { concrete: 4 };
+    product(r, d, "qa-missing-1", 15, { name: "Made Up Central Tee Plain", category: "Clothing", subcategory: "T-Shirts", categoryKey: "t-shirts", productType: "clothing" }, { central: 24 });
+    product(r, d, "qa-missing-2", 16, { name: "Made Up Central Hoodie Plain", category: "Clothing", subcategory: "Hoodies & Sweatshirts", categoryKey: "hoodies", productType: "clothing" }, { central: 24 });
+    for (const p of d.CLOTHES) if (p.categoryKey) c.categoryPolicy[p.categoryKey] = { ...((p.sizes || []).some((s) => s !== "_") ? { perSize: true } : {}), hub2: { target: 6, minQty: 2, reorderPoint: 2 }, "marathon-pe": { target: 3, minQty: 1, reorderPoint: 1 }, trophy: { target: 3, minQty: 1, reorderPoint: 1 } }; },
+  // …and one of its sneakers received again yesterday (restockCore.js: settings/restocks/t{firstAt}_{pid}): only such a card has a Hide.
+  "missing-restock": (r, d) => { const at = d.NOW - d.DAY, pid = d.SHOES[4].id, key = `t${String(at).padStart(13, "0")}_${pid}`;
+    r.settings.restocks = { [key]: { pid, firstAt: at, at, seenAt: at, restock: true, units: 6, sizes: { 8: { size: "8", qty: 6 } }, rev: 1, key } }; },
   // Photo Replacement (P22): three products added this month by the owner, whose own photo with its master is on them, so "Use this one"
   // is offered (src/utils/photoReplacement.js: createdBy.at after 29 Nov 2026 09:20, photoMaster.forUrl the current photo, photoMaster.by the person).
   "photo-queue": (r, d) => { ["Tee", "Cap", "Hoodie"].forEach((w, i) => { const id = `qa-photo-${i + 1}`, at = d.NOW - (6 - i) * d.DAY;

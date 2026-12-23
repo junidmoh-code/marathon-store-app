@@ -15,6 +15,7 @@
 // history jobs put rows into the fake database with window.__qa.set BEFORE the job's taps; that is not a write by
 // either app (it is not logged) and it is the same in both runs.
 const job = { as: "super", role: "missing_products", size: "iphone", store: { "qa.more": "missing-policy" } };
+const AGAIN = { "qa.more": "missing-policy,missing-restock" };
 const LIVE = "[data-slot-state=live]";
 
 // Both apps: press and hold the unlabelled HoldSpot (HiddenProducts.jsx, 600 ms). Old: between the title and History;
@@ -107,8 +108,8 @@ export const jobs = [
     old: async (p) => { await O.clothing(p); await O.division(p); await O.division(p); await p.wait(1200); },
     new: async (p) => { await N.clothing(p); await p.tap(`${LIVE}.nx-item .nx-item__tap`); await p.tap("[data-act=division]"); await p.tap("[data-act=division]"); await p.wait(1200); } },
   // ── Hide exists only on a card received again (a restock); if the made-up data has none, the job stops and says so.
-  { ...job, name: "hide a restock until it is received again", ...both(async (p, A) => { await A.hide(p); await p.wait(1200); }) },
-  { ...job, name: "hide a restock, then Undo", ...both(async (p, A) => { await A.hide(p); await p.wait(800); await A.undoToast(p); await p.wait(1200); }) },
+  { ...job, store: AGAIN, name: "hide a restock until it is received again", ...both(async (p, A) => { await A.hide(p); await p.wait(1200); }) },
+  { ...job, store: AGAIN, name: "hide a restock, then Undo", ...both(async (p, A) => { await A.hide(p); await p.wait(800); await A.undoToast(p); await p.wait(1200); }) },
   // ── Hidden: open it (old: press and hold), Unhide the one seeded entry; filter and sort only read.
   { ...job, name: "open Hidden", quiet: true, ...both(async (p, A) => { await A.hidden(p); await p.wait(1200); }) },
   { ...job, name: "unhide from Hidden", ...both(async (p, A) => { await A.hidden(p); await A.unhide(p); await p.wait(1200); }) },
