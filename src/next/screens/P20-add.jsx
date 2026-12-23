@@ -48,6 +48,7 @@ import { CheckRow, Field, NumberField, PickerRow } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { ProductPic } from "./shared";
 import { CandidateRows, Lead, Note, NotTested, PrintStep, mayWrite, useDistributeWhenAsked, useOpenProduct } from "./P20-add-parts.jsx";
+import { BARCODE_TYPED, DUP_ADD_CTA, HubsFooter, NEW_COLOURWAY, PickMark, PoseThumb, photoHeader } from "./P20-add-more.jsx";
 
 const Step = ({ children }) => <span className="nx-t-fn nx-l2">{children}</span>;
 const Foot = ({ children }) => <div className="nx-foot">{children}</div>;
@@ -223,14 +224,14 @@ function Existing({ G, products, onAddStock, onProceed, page, back }) {
   const ownerCount = Array.isArray(result.owners) ? result.owners.length : 0;
   return page(<>
     <Button data-act="add-stock" disabled={!ready} onClick={ready ? () => onAddStock(target.productId) : undefined}>{mustChoose ? "Select a Product First" : "Add Stock to This Product"}</Button>
-    <div style={{ display: "grid", gridTemplateColumns: result.claim?.productId ? "1fr 1fr" : "1fr", gap: 8 }}>
+    <div style={{ display: "grid", gap: 8 }}>
       {result.claim?.productId && <Button kind="plain" data-act="new-colourway" onClick={() => onProceed({
         // as StyleCodeGate: a new colourway of a claimed code is registered as a sibling, not a duplicate.
         ...G.provenance("manual"),
         sibling: { primaryId: result.claim.productId },
         suggestedName: [(labelExtras && photoMatchesCode && labelExtras.modelName) || "", (labelExtras && photoMatchesCode && labelExtras.colorway) || ""].filter(Boolean).join(" ").trim(),
         suggestedBrand: null, suggestedImageUrl: null, model: null,
-      })}>New Colourway</Button>}
+      })}>{NEW_COLOURWAY}</Button>}
       {back("Different Code", () => { G.setStep("enter"); G.setResult(null); G.setSelectedProductId(null); })}
     </div>
   </>, <>
@@ -250,7 +251,7 @@ function Existing({ G, products, onAddStock, onProceed, page, back }) {
             <span className="nx-t-fn nx-l2 nx-num">{result.displayCode}{full.category ? ` · ${full.category}` : ""}</span>
             {ready && target.basis === "claim" && target.productId === p.id && <span className="nx-t-fn nx-green">This code is registered to this product</span>}
           </span>
-          {chosen && <Icon name="check" size={20} className="nx-green" />}
+          {selectable ? <PickMark chosen={chosen} /> : chosen && <Icon name="check" size={20} className="nx-green" />}
         </div>
       );
     })}</div></div>
@@ -330,7 +331,7 @@ function FormStep({ H, app, onPicked }) {
         <Lead>Enter <b>0</b> for a size you did not receive — it still saves. <span className={F.units > 0 ? "nx-green nx-num" : "nx-num"} style={{ fontWeight: 600 }}>{F.units} unit{F.units === 1 ? "" : "s"} → {labelFor(H.recvLoc, H.recvRegistry) || "—"}</span></Lead>
       </>}
 
-      <Group header="Hubs · Select at least one" footer={tried && !F.hubsOk ? <span className="nx-red">Select at least one hub.</span> : H.formIsClothing ? "Clothing cannot be stocked at Hub 1." : null}>
+      <Group header="Hubs · Select at least one" footer={<HubsFooter tried={tried} hubsOk={F.hubsOk} clothing={H.formIsClothing} />}>
         {VALID_HUBS.map((id) => { const off = H.formIsClothing && id === "hub1"; return <CheckRow key={id} title={locationName(currentNetwork(), id)} on={form.hubs.includes(id) && !off} disabled={off} onChange={() => H.toggleHub(id)} data-hub={id} />; })}
       </Group>
 
@@ -360,7 +361,7 @@ function Duplicates({ typed, products, locationIds, onPick }) {
   if (D.choice.kind === DUP_RESOLVED && !D.overridden) return (
     <>
       <Lead><span className="nx-yellow" style={{ fontWeight: 600 }}>Already in the catalogue. </span>This code is already <b>{D.choice.row.product.name || "a product"}</b>. Add the stock you have typed to it — you do not need to create it again.</Lead>
-      <CandidateRows suggestions={rows([D.choice.row])} onPick={onPick} cta="Add Stock" photo={64} limit={1} />
+      <CandidateRows suggestions={rows([D.choice.row])} onPick={onPick} cta={DUP_ADD_CTA} photo={64} limit={1} />
       <Group><Row button title="Not This One?" data-act="not-this" onClick={() => D.setOverrideFor(D.query)} />{createNew}</Group>
     </>
   );
@@ -387,11 +388,11 @@ function Photos({ H, F }) {
   );
   return (
     <>
-      <Group header={`Product Photo · ${guide.kind === "footwear" ? "one photo: the shoe with its box" : "optional"}`}
+      <Group header={photoHeader(guide)}
         footer={F.photoMissing.length ? <span className={tried ? "nx-red" : undefined}>{`Still needed before saving: ${F.photoMissing.map((st) => st.title.toLowerCase()).join(" and ")}.`}</span> : null}>
         {guide.steps.map((st) => { const filled = stepFilled(st, form); return (
           <div key={st.id} data-photo-step={st.id}>
-            <Row title={<>{st.title} <span className={cx("nx-t-fn", filled ? "nx-green" : "nx-red")}>{filled ? "Taken" : st.required ? "Required" : ""}</span></>} sub={st.instruction} right={<Photo src={form.photoUrl || null} size={56} icon="camera" />} />
+            <Row title={<>{st.title} <span className={cx("nx-t-fn", filled ? "nx-green" : "nx-red")}>{filled ? "Taken" : st.required ? "Required" : ""}</span></>} sub={st.instruction} right={<PoseThumb step={st} src={form.photoUrl || null} />} />
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: "0 16px 12px" }}>
               <Button kind="tint" data-act="take-photo" disabled={H.saving} onClick={() => (cameraStreamAvailable() ? setCamera(st) : pick(st))}>{filled ? "Retake" : `Take ${st.title.toLowerCase()}`}</Button>
               <Button kind="grey" data-act="choose-photo" disabled={H.saving} onClick={() => pick(st)}>Choose from Photos</Button>
@@ -440,7 +441,7 @@ function Printed({ H, products, error }) {
       <Group header="Barcode · The code already printed on the box" footer={foot}>
         <input ref={P.fileRef} type="file" accept="image/*" capture="environment" onChange={P.handlePhoto} hidden />
         <Row button icon="camera" title={busyText || "Photograph the Barcode"} sub="The barcode already printed on the box — not a label you stick on." disabled={H.saving || !!P.working} data-act="barcode-photo" onClick={() => P.setCameraOpen(true)} />
-        <Field label="Number" inputMode="numeric" placeholder="…or type the number" value={P.typed} onChange={P.setTyped} onEnter={() => P.applyTyped()}
+        <Field label="Number" inputMode="numeric" {...BARCODE_TYPED} value={P.typed} onChange={P.setTyped} onEnter={() => P.applyTyped()}
           suffix={<button type="button" className="nx-cap nx-cap--grey" disabled={!P.typed.trim() || !!P.working || H.saving} onClick={() => P.applyTyped()}>Set</button>} />
         <Row button title={form.printedBarcodeAuto ? "Using a shop-generated barcode — tap to undo" : "Barcode unreadable — generate a shop barcode instead"} check={!!form.printedBarcodeAuto} disabled={H.saving || !!P.working} data-act="barcode-auto" onClick={H.useAutoBarcode} />
       </Group>
