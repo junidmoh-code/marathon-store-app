@@ -89,7 +89,7 @@ const COLLAB = /\sx\s/i;
 // Words that make "jordan"/"nike"… part of something else than the maker's name.
 const NOT_BRAND = [/\bmichael jordan\b/i, /\bfly emirates\b/i];
 
-const MODEL_AFTER_AIR = /^[\s-]*(max|force|jordan|zoom|vapormax|presto|huarache|foamposite|flightposite|more|griffey|pegasus|dn|structure|humara|rift|snax|monarch|tuned|span|kukini|penny|swoopes)\b/i;
+const MODEL_AFTER_AIR = /^[\s-]*(max|forces?|jordan|zoom|vapormax|presto|huarache|foamposite|flightposite|more|griffey|pegasus|dn|structure|humara|rift|snax|monarch|tuned|span|kukini|penny|swoopes)\b/i;
 
 /** Every known brand written in the name, longest form first, without overlaps: [{ brand, misspelt, at, len, text }] in name order. */
 export function brandsIn(name) {
@@ -98,7 +98,7 @@ export function brandsIn(name) {
     const m = f.re.exec(s); if (!m) continue;
     const a = m.index, b = a + m[0].length;
     // "Nike Air Max", "Nike Air Force", "Nike SB Dunk": Air / SB belongs to the model, so only "Nike" is the brand that moves.
-    if (!f.misspelt && ((f.brand === "Nike Air" && MODEL_AFTER_AIR.test(s.slice(b))) || (f.brand === "Nike SB" && /^\s*dunk\b/i.test(s.slice(b))))) continue;
+    if (!f.misspelt && ((f.brand === "Nike Air" && MODEL_AFTER_AIR.test(s.slice(b))) || (f.brand === "Nike SB" && /^[\s-]*dunks?\b/i.test(s.slice(b))))) continue;
     if (used.some(([x, y]) => a < y && b > x)) continue;
     used.push([a, b]); out.push({ brand: f.brand, misspelt: f.misspelt, at: a, len: m[0].length, text: m[0] });
   }

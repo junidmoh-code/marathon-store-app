@@ -24,6 +24,8 @@ describe("proposeName", () => {
     ["Sneaker Nike Air Max 97 white", "Nike Sneaker Air Max 97 white"],
     ["White Nike Air Force 1", "Nike White Air Force 1"],
     ["Cream Nike SB Dunk low", "Nike Cream SB Dunk low"],
+    ["Cream Nike SB-Dunks low", "Nike Cream SB-Dunks low"],
+    ["White Nike Air Forces", "Nike White Air Forces"],
     ["SB Nike Dunk Low cream", "Nike SB Dunk Low cream"],
     ["Sport Nike Air tracksuit black", "Nike Air sport tracksuit black"],
   ])("%s → %s", (a, b) => { expect(to(a)).toBe(b); expect(to(b)).toBe(null); });

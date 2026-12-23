@@ -25,7 +25,7 @@ export async function allNames(database) { // narrow pages, never the whole node
 
 if (opt("--undo")) {
   const dir = opt("--undo"); const before = loadJson(join(dir, "before-state.json"), {}); const last = new Map(loadJson(join(dir, "applied.json"), []).map((r) => [r.k, r]));
-  let n = 0; for (const [k, r] of last) { if (only && !only.includes(k)) continue; if (n++ >= limit) break; const x = commit ? await undoOne(db, r, before[k], { ...WHO, by: "S143-BRANDNAMES undo" }) : { ok: "dry run" }; console.log(k, JSON.stringify(r.to), "->", JSON.stringify(before[k].name), JSON.stringify(x)); }
+  let n = 0; for (const [k, r] of last) { if (only && !only.includes(k)) continue; if (n++ >= limit) break; const x = commit ? await undoOne(db, r, before[k], { ...WHO, by: "S143-BRANDNAMES undo" }) : { ok: "dry run" }; console.log(k, JSON.stringify(r.to), "->", JSON.stringify(before[k].name), JSON.stringify(x)); if (!x.ok) process.exitCode = 1; }
 } else {
   const [file, dir] = args; const rows = loadJson(file, null); if (!rows || !dir || dir.startsWith("--")) { console.error("usage: apply.mjs <approved.json> <undo-dir> [--only] [--limit] [--commit]"); process.exit(2); }
   const held = holdsFor(rows, await allNames(db)); const store = makeUndoStore(dir); const res = loadJson(join(dir, "results.json"), {}); // a second run carries on where the first stopped
