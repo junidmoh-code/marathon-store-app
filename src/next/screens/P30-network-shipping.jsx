@@ -49,7 +49,9 @@ export function ShippingSettings() {
   const G = { save: writeGate("shipping.save"), quotes: writeGate("shipping.quotes") };
 
   return (
-    <Page title={TITLE} footer={<div className="nx-foot"><Button busy={saveState === "saving"} disabled={G.save.off} onClick={only("shipping.save", save)} data-act="save-shipping">{G.save.off ? `Save · ${G.save.note}` : "Save"}</Button></div>}>
+    // The Save bar is kept slim (4 px above and below the button, not 10): at 70 px it, with the tab bar, covered the
+    // lowest 5 to 10 px of the field rows just above it, so those answered a tap over less than 44 px.
+    <Page title={TITLE} footer={<div className="nx-foot" style={{ paddingBlock: 4 }}><Button busy={saveState === "saving"} disabled={G.save.off} onClick={only("shipping.save", save)} data-act="save-shipping">{G.save.off ? `Save · ${G.save.note}` : "Save"}</Button></div>}>
       <Group footer={<>Courier Guy parcels are worked out from these numbers: nobody types a size or a weight.{unmeasuredCount > 0 && <span className="nx-amber"> {unmeasuredCount} still unmeasured.</span>}</>}>
         <Row title="Book Real Shipments" sub="Enable after measurement" value={live ? "On" : "Off, dry run"} right={<Switch on={live} label="Book real shipments" disabled onChange={() => {}} />} />
       </Group>
