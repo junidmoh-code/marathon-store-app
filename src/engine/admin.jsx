@@ -52,7 +52,8 @@ import {
   logInsight, ALL_TIME_START, ALL_TIME_END, useSaDayTick, parseProductHash, useIsNarrow, AdminProductRow,
 } from "./core";
 
-export function useAdminEngine({ products, orders, onExit }) {/*@lift useAdminEngine*/
+const today_useAdminEngine = { get startProductOutbox() { return startProductOutbox; } };
+export function useAdminEngine({ products, orders, onExit }, { startProductOutbox = today_useAdminEngine.startProductOutbox } = {}) {/*@lift useAdminEngine*/
   // Concrete (second Shopify store): the All products marking list and the
   // Brand Check queue. Brand Check is Junid or a stockRole admin only.
   const { user: adminUser, permRecord: adminPerm } = usePermissions();

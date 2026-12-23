@@ -1,6 +1,8 @@
 // P02-displaychecks-s: No Stock on a check the system still counts stock for (made-up check qa-dc-3 in seed.js answers so).
 // NOT RUN by the writer.
-const dc = { as: "super", role: "display_checks", size: "iphone" };
+// "grants" (display_checks and display_manager, home shop Marathon PE), as in P02-displaychecks.mjs: for the owner the new
+// app also starts the Order screen's engine, and its display-slot repair would hide what this package writes.
+const dc = { as: "grants", role: "display_checks", size: "iphone" };
 /** Today's card has no name of its own: the button is found by the product on the card. */
 const openOld = async (p) => {
   const name = await p.evaluate(() => { const find = (n) => { if (!n || typeof n !== "object") return null; if (n["qa-dc-3"]?.productName) return n["qa-dc-3"].productName; for (const v of Object.values(n)) { const x = find(v); if (x) return x; } return null; }; return find({ a: window.__qa.get("displayChecks"), b: window.__qa.get("displayChecks_active") }); });

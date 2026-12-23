@@ -8,15 +8,17 @@ const till = (store, id) => async (p) => { await p.fake("users/qa-grants/cardSli
 const attach = async (p, file, css = "input[type=file][capture]") => { const h = await p.$(css); if (!h) throw new Error(`no ${css} on the screen`); await h.uploadFile(file); await p.wait(1200); };
 // What comes and goes inside one till's section when a photo lands or a slip is sent.
 const SECTION = "[data-testid=slip-form] .nx-group, [data-testid=slip-form] .nx-row, [data-testid=slip-not-sent]";
+// Submit replaces the form with the receipt ("Sent — thank you"): the till's section is meant to change size then.
+const SENT_MAY = "section[aria-label^='Card slip'], section[aria-label^='Card slip'] *";
 
 export const screens = [
   { name: "cardslip", ...who, go: open, may: SECTION, steps: [
     { name: "a photo is attached", do: (p) => attach(p, PHOTOS.a), may: SECTION },
-    { name: "submit, sent", do: async (p) => { await attach(p, PHOTOS.a); await p.tap("[data-act=submit]"); await p.wait(900); }, may: SECTION },
+    { name: "submit, sent", do: async (p) => { await attach(p, PHOTOS.a); await p.tap("[data-act=submit]"); await p.wait(900); }, may: SENT_MAY },
   ] },
   { name: "cardslip-typed", ...who, go: till("trophy", "till-2"), may: SECTION, steps: [
     { name: "typing the total", do: (p) => p.type("[data-act=total]", "1234.50") },
-    { name: "photo then submit", do: async (p) => { await attach(p, PHOTOS.a); await p.type("[data-act=total]", "0"); await p.tap("[data-act=submit]"); await p.wait(900); }, may: SECTION },
+    { name: "photo then submit", do: async (p) => { await attach(p, PHOTOS.a); await p.type("[data-act=total]", "0"); await p.tap("[data-act=submit]"); await p.wait(900); }, may: SENT_MAY },
   ] },
   { name: "cardslip-report", ...who, go: till("marathon-pe", "till-3"), may: SECTION, steps: [
     { name: "two photos of the report", do: async (p) => { await attach(p, PHOTOS.a); await attach(p, PHOTOS.b); }, may: SECTION },

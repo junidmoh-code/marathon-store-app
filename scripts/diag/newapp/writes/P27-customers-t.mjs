@@ -19,7 +19,7 @@ export const give = async (p, css, ...files) => {
 
 const you = (p) => p.tap(".nx-tab[data-tab=you],.nx-side__i[data-tab=you]");
 const seg = async (p, words) => { await you(p); await p.tap("[data-to='you.customers']"); await p.say(words, { in: ".nx-seg" }); };
-const broadcast = async (p) => { await you(p); await p.tap("[data-to='you.broadcast']"); };
+const broadcast = async (p) => { if (await p.at("Group Broadcast")) return; await you(p); await p.tap("[data-to='you.broadcast']"); };
 const cust = (tab) => ({ as: "super", size: "iphone", role: "customers_db", store: { "tabState:customers": tab } });
 const groups = { as: "super", size: "iphone", role: "broadcast_groups" };
 const OLD_TOGGLE = 'label > div[style*="999px"]', OLD_CAPTION = 'textarea[placeholder="Write your broadcast message…"]', NEW_CAPTION = "[data-testid=group-broadcast] textarea";

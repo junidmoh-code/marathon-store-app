@@ -326,17 +326,19 @@ import { styleCodeProgress } from "./utils/styleCodeCapture";
 /*@engine*/
 import { isValidElement as isDrawing } from "react";
 import {
-  ProductIcon, _normPhotoKey, PHOTO_MAP_BY_ID, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION, STATUS,
-  subSizeOptions, sourceDisplaySize, FONT, BG, CARD, BLUE, BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab, useAuthReady,
+  productBoxApi, ProductIcon, _normPhotoKey, PHOTO_MAP_BY_ID, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION,
+  STATUS, subSizeOptions, sourceDisplaySize, FONT, BG, CARD, BLUE, BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab, useAuthReady,
   resolveProductById, seedSearchIdentityFrom, HUB_LABELS, SHOP_LABELS, getSADateString, dateStrToLocal, useRestockLogRaw, tsMs, useReturnsLog,
   setCustomerOptIn, matchCustomers, holdHub2Ready, RoleIcons, RECENT_DAYS, RECENT_CAP, saDay, STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT,
-  NAME_HIGH_CONFIDENCE, useIsNarrow, orderShopLabel, relTime, absTime, getSAPastDateString, INSIGHT_ACTION, _MONTHS, MAX_PHOTOS, MAX_VIDEOS,
-  bcastRelTime, useNameProposals, usePhotoProposals,
+  NAME_HIGH_CONFIDENCE, useIsNarrow, setProductNameCall, orderShopLabel, relTime, absTime, getSAPastDateString, INSIGHT_ACTION, _MONTHS, MAX_PHOTOS,
+  MAX_VIDEOS, bcastRelTime,
 } from "./engine/core";
 import { useHomeEngine } from "./engine/home";
 import { useAssistantEngine } from "./engine/assistant";
 import { useWarehouseEngine } from "./engine/warehouse";
 import { useAppEngine } from "./engine/root";
+import { makeCategoryContinue } from "./engine/adminCategoryContinue";
+import { makeGateProceed } from "./engine/adminGateProceed";
 import { useClothingRefillsEngine } from "./engine/clothingRefills";
 import { useCRFulfillEngine } from "./engine/crFulfil";
 import { useCRUndoEngine } from "./engine/crUndo";
@@ -345,6 +347,10 @@ import { useSourceEngine } from "./engine/source";
 import { useAdminEngine } from "./engine/admin";
 import { useProductDetailEngine } from "./engine/productDetail";
 import { useNameReviewEngine } from "./engine/names";
+import { makeAddStockInstead } from "./engine/adminAddStockInstead";
+import { makePickExisting } from "./engine/adminPickExisting";
+import { makeCaptureBoxBarcode } from "./engine/adminCaptureBoxBarcode";
+import { makeClearBoxBarcode } from "./engine/adminClearBoxBarcode";
 import { useMissingPricesEngine } from "./engine/missingPrices";
 import { useCategoryReviewEngine } from "./engine/categoryReview";
 import { useReviewPhotosEngine } from "./engine/aiPhotos";
@@ -365,16 +371,13 @@ import { useInsightReorderEngine } from "./engine/insightsReorder";
 import { useCustomersEngine } from "./engine/customers";
 import { useCustomerDrillEngine } from "./engine/customerDrill";
 import { useBroadcastGroupsEngine } from "./engine/broadcastGroups";
+import { useAiStudioEngine } from "./engine/aiStudio";
 export {
   useBroadcastHistory, useNameProposals, usePhotoProposals,
 } from "./engine/core";
 /*@engine end*/
 import { claimStyleCode, claimFailureMessage, writeProductThenClaim, CLAIM_OK, CLAIM_TAKEN } from "./utils/styleCodeClaim";
-/*@lifted core1: sendWhatsAppTemplate, compressImageFile, uploadThumbObject, removeThumbObject, downloadByUrl, writeApprovedProposalThumb (engine/core.jsx)*/
-
-// FIND BOX / UPLOAD BOX (S38-BOXFIX): the boxFind callable (functions/boxFinder) for the product page.
-const productBoxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
-/*@lifted core2: uploadBoxPhoto, ProductIcon, _normPhotoKey, PHOTO_MAP_BY_ID (engine/core.jsx)*/
+/*@lifted core1: sendWhatsAppTemplate, compressImageFile, uploadThumbObject, removeThumbObject, downloadByUrl and 6 more (engine/core.jsx)*/
 function ProductThumb({ name, photoMap, size = 40, product = null, productId = null }) {
   const normName = _normPhotoKey(name);
   const byId = product || (productId != null ? photoMap?.[PHOTO_MAP_BY_ID]?.[productId] : undefined);
@@ -403,7 +406,7 @@ function ProductThumb({ name, photoMap, size = 40, product = null, productId = n
     </div>
   );
 }
-/*@lifted core3: ProductPhoto (engine/core.jsx)*/
+/*@lifted core2: ProductPhoto (engine/core.jsx)*/
 
 // The live product for an id, from a products array (one Map per array, cached).
 const _liveProductMaps = new WeakMap();
@@ -413,7 +416,7 @@ function liveProductOf(products, id) {
   if (!m) { m = new Map(products.filter(p => p && p.id).map(p => [p.id, p])); _liveProductMaps.set(products, m); }
   return m.get(id) || null;
 }
-/*@lifted core4: productPhotos, isStudioTile, STUDIO_GROUND (engine/core.jsx)*/
+/*@lifted core3: productPhotos, isStudioTile, STUDIO_GROUND (engine/core.jsx)*/
 
 // Full-screen photo viewer: shows a product's photos (primary + extra angles) with
 // prev/next arrows, swipe, dots + a thumbnail strip. Accepts an array of URLs (or a
@@ -452,9 +455,9 @@ function GalleryLightbox({ photos, onClose }) {
     </div>
   );
 }
-/*@lifted core5: ROLES, ROLE_TO_PERMISSION, STATUS, SIZE_MIN, SIZE_MAX and 8 more (engine/core.jsx)*/
+/*@lifted core4: ROLES, ROLE_TO_PERMISSION, STATUS, SIZE_MIN, SIZE_MAX and 8 more (engine/core.jsx)*/
 const BORDER_BRIGHT = "1px solid rgba(60,110,255,.6)";
-/*@lifted core6: RADIUS, GLOW, STATUS_CONFIG (engine/core.jsx)*/
+/*@lifted core5: RADIUS, GLOW, STATUS_CONFIG (engine/core.jsx)*/
 
 // Button style presets
 const bGreen    = { background:"rgba(0,150,70,.2)",    border:"1px solid rgba(0,150,70,.5)",    color:"#4ADE80",  borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
@@ -496,19 +499,19 @@ const inputStyle = {
   padding: "0.65rem 1rem", color: "#fff", fontSize: "0.95rem", outline: "none",
   width: "100%", boxSizing: "border-box",
 };
-/*@lifted core7: usePersistedTab, useAuthReady, ALL_PRODUCTS_BY_ID, resolveProductById, useProducts and 9 more (engine/core.jsx)*/
+/*@lifted core6: usePersistedTab, useAuthReady, ALL_PRODUCTS_BY_ID, resolveProductById, useProducts and 9 more (engine/core.jsx)*/
 
 function updateProductSizes(id, sizes) {
   if (!id) return Promise.resolve();
   return update(ref(database, `products/${id}`), { sizes })
     .catch(err => console.warn("updateProductSizes failed:", err));
 }
-/*@lifted core8: CLOTHING_SIZES, BOTTOMS_SIZES, isWaistSizeSet, KIDS_SIZES, isKidsSizeSet and 5 more (engine/core.jsx)*/
+/*@lifted core7: CLOTHING_SIZES, BOTTOMS_SIZES, isWaistSizeSet, KIDS_SIZES, isKidsSizeSet and 5 more (engine/core.jsx)*/
 
 // The submit-time stock guard's refusal on the checkout sheet — the same red
 // family as the sheet's other blocking notes.
 const SUBMIT_REFUSAL_STYLE = { background: "rgba(255,80,80,.1)", border: "1px solid rgba(255,80,80,.4)", color: "#FF8A8A", borderRadius: 10, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, marginBottom: 10 };
-/*@lifted core9: crHubsNow, getProductHubs (engine/core.jsx)*/
+/*@lifted core8: crHubsNow, getProductHubs (engine/core.jsx)*/
 
 // Hubs that hold sellable stock (hubC is a clothing-trial destination, NOT a
 // stock location). Used to validate a return's origin hub before any reversal.
@@ -558,7 +561,7 @@ function updateProductHubs(id, hubs) {
   return update(ref(database, `products/${id}`), { hubs })
     .catch(err => console.warn("updateProductHubs failed:", err));
 }
-/*@lifted core10: useOrders, useHubOrders (engine/core.jsx)*/
+/*@lifted core9: useOrders, useHubOrders (engine/core.jsx)*/
 
 // ─── TV ORDERS (BANDWIDTH-SCOPED) ────────────────────────────────────────────
 // The always-on TV kiosk's variant of useOrders: an orderByKey range that
@@ -699,7 +702,7 @@ function useSectionTvOrders(section) {
   }, [authReady, live, shape, ranges]);
   return orders;
 }
-/*@lifted core11: writeOrder, updateOrder, logInsight (engine/core.jsx)*/
+/*@lifted core10: writeOrder, updateOrder, logInsight (engine/core.jsx)*/
 
 // Whole-node readers share ONE subscription via InsightsLogProvider — this hook
 // only registers interest in it. Same signature and same newest-first ordering
@@ -790,9 +793,9 @@ function useInsightsLogRecentDays(days) {
   }, [authReady, days, saDay, liveInsights]);
   return log;
 }
-/*@lifted core12: ALL_TIME_START, ALL_TIME_END, useSaDayTick, getSADateString (engine/core.jsx)*/
+/*@lifted core11: ALL_TIME_START, ALL_TIME_END, useSaDayTick, getSADateString (engine/core.jsx)*/
 const getSAHour = saHour;
-/*@lifted core13: dateStrToLocal (engine/core.jsx)*/
+/*@lifted core12: dateStrToLocal (engine/core.jsx)*/
 
 // (toKey, the old name→RTDB-key sanitizer, moved to utils/insights.js as
 // sourceNameKey — it now only labels LEGACY pre-cutover cells; Source group
@@ -1202,7 +1205,7 @@ async function reverseClothingRefill({ store, productId, size, qty, hub, batchId
     movementId: `clthundo_${batchId}_${encodeSizeKey(size)}`,
   });
 }
-/*@lifted core14: CLOTHING_CR_REASON, CLOTHING_CR_UNDO_REASON, CLOTHING_CR_UNCOUNTED_REASON, CLOTHING_CR_UNCOUNTED_UNDO_REASON, fireCRRefill and 6 more (engine/core.jsx)*/
+/*@lifted core13: CLOTHING_CR_REASON, CLOTHING_CR_UNDO_REASON, CLOTHING_CR_UNCOUNTED_REASON, CLOTHING_CR_UNCOUNTED_UNDO_REASON, fireCRRefill and 6 more (engine/core.jsx)*/
 
 // Bounded read of /stock_movements: a ts-windowed query over the last
 // CLOTHING_SOLD_BACKLOG_DAYS days — NEVER an unbounded whole-ledger subscription.
@@ -1278,7 +1281,7 @@ function relativeTimeFromIso(iso) {
   const days = Math.floor(hrs / 24);
   return `${days}d ago`;
 }
-/*@lifted core15: useRestockLogRaw, EMPTY_RESTOCK_ROWS (engine/core.jsx)*/
+/*@lifted core14: useRestockLogRaw, EMPTY_RESTOCK_ROWS (engine/core.jsx)*/
 
 // computeRestockCounts (today's-sales group builder) lives in utils/insights.js
 // beside restockCountsFromLog — the two feeds meet at the same
@@ -1302,7 +1305,7 @@ function orderReadyDate(order) {
   if (!order.readyAt) return null;
   return new Date(new Date(order.readyAt).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
-/*@lifted core16: tsMs (engine/core.jsx)*/
+/*@lifted core15: tsMs (engine/core.jsx)*/
 
 function orderSaleDate(order) {
   const r = order.readyAt     ? new Date(order.readyAt).getTime()     : null;
@@ -1378,7 +1381,7 @@ function logReturn(entry) {
   push(ref(database, "returns_log"), entry)
     .catch(err => console.warn("logReturn failed:", err));
 }
-/*@lifted core17: useReturnsLog, phoneToKey, setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers (engine/core.jsx)*/
+/*@lifted core16: useReturnsLog, phoneToKey, setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers (engine/core.jsx)*/
 
 // Floating dropdown rendered absolutely under an input. `onPick` receives
 // the chosen customer; `onAddNew` is the manual-entry escape hatch.
@@ -1419,7 +1422,7 @@ export function CustomerSuggestionDropdown({ query, mode, customers, onPick, onA
     </div>
   );
 }
-/*@lifted core18: useBroadcastHistory, saveBroadcast, useGroupBroadcastHistory (engine/core.jsx)*/
+/*@lifted core17: useBroadcastHistory, saveBroadcast, useGroupBroadcastHistory (engine/core.jsx)*/
 
 // ─── SERVER TIME BINDING ──────────────────────────────────────────────────────
 // The ONE place /.info/serverTimeOffset is read. Everything that writes a
@@ -1429,7 +1432,7 @@ export function CustomerSuggestionDropdown({ query, mode, customers, onPick, onA
 // lands the offset is 0, i.e. the old device-clock behaviour, never a blocked
 // sale. `database` is imported above, so this cannot run before init.
 onValue(ref(database, ".info/serverTimeOffset"), (snap) => setServerTimeOffsetMs(snap.val()));
-/*@lifted core19: HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS, holdHub2Ready (engine/core.jsx)*/
+/*@lifted core18: HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS, holdHub2Ready (engine/core.jsx)*/
 
 // ─── CUSTOMERS VIEW ───────────────────────────────────────────────────────────
 const CUSTOMERS_SESSION_KEY = "customersAuth";
@@ -1828,7 +1831,7 @@ function CustomerDrillModal({ drill, detail, onClose, fmt }) {/*@lifted useCusto
     </div>
   );
 }
-/*@lifted core20: RoleIcons (engine/core.jsx)*/
+/*@lifted core19: RoleIcons (engine/core.jsx)*/
 
 // Section header svg icons
 const GroupIcons = {
@@ -2171,7 +2174,7 @@ function HomeSignOutRow({ name, onSignOut }) {
     </div>
   );
 }
-/*@lifted core21: SNEAKER_SIZES, parseProductHash, useNameProposals, usePhotoProposals, RECENT_DAYS and 3 more (engine/core.jsx)*/
+/*@lifted core20: SNEAKER_SIZES, parseProductHash, useNameProposals, usePhotoProposals, RECENT_DAYS and 3 more (engine/core.jsx)*/
 const RECENT_MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const recentDayLabel = (day) => {
   if (day === saDay(serverNowMs())) return "Today";
@@ -2625,7 +2628,7 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
     </div>
   );
 }
-/*@lifted core22: STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT (engine/core.jsx)*/ // the generators' "first 6 sent" (lib/style-kit-catalogue.mjs)
+/*@lifted core21: STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT (engine/core.jsx)*/ // the generators' "first 6 sent" (lib/style-kit-catalogue.mjs)
 
 function StyleKitPanel({ products = [] }) {/*@lifted useStyleKitEngine (engine/styleKit.jsx)*/
   const {
@@ -2857,7 +2860,7 @@ function StyleKitPanel({ products = [] }) {/*@lifted useStyleKitEngine (engine/s
     </div>
   );
 }
-/*@lifted core23: NAME_HIGH_CONFIDENCE (engine/core.jsx)*/
+/*@lifted core22: NAME_HIGH_CONFIDENCE (engine/core.jsx)*/
 const confColor = (c) => (c >= NAME_HIGH_CONFIDENCE ? "#4ACA7A" : c >= 0.6 ? "#F59E0B" : "#FF6B6B");
 
 // ── REVIEW UNCATEGORIZED ───────────────────────────────────────────────────────
@@ -3071,7 +3074,7 @@ const SocialView = lazyScreen(() => import("./components/social/SocialView"), "S
 const MarketingView = lazyScreen(() => import("./components/stock/MarketingView"), "MarketingView");
 const BarcodeCatalog = lazyScreen(() => import("./components/stock/BarcodeCatalog"), "BarcodeCatalog");
 const PriceLabels = lazyScreen(() => import("./components/stock/PriceLabels"), "PriceLabels");
-/*@lifted core24: MISSING_PRICE_FILTERS (engine/core.jsx)*/
+/*@lifted core23: MISSING_PRICE_FILTERS (engine/core.jsx)*/
 
 function MissingPricesTab({ products = [] }) {/*@lifted useMissingPricesEngine (engine/missingPrices.jsx)*/
   const {
@@ -3449,21 +3452,7 @@ const AI_TOOL_ICON = {
     </svg>
   ),
 };
-// `photoPerm: true` = a tool a `photo_generation` holder may also see. Exactly
-// one tool carries it. Everything else is super-admin only, so granting photo
-// generation opens the Photo Studio and nothing beside it — including Spend,
-// which is the owner's own view of the bill and not a staff surface.
-const AI_TOOLS = [
-  { id: "photos",   label: "Photo Studio", desc: "White-bg + house-style shots", photoPerm: true },
-  { id: "stylekit", label: "Style Kit",    desc: "House-style references" },
-  { id: "names",    label: "Name Cleanup", desc: "Tidy product names" },
-  { id: "reorder",  label: "Reorder",      desc: "Plan + slow movers" },
-  { id: "spend",    label: "Spend",        desc: "What AI is costing, and who spent it" },
-];
-/*@lifted core25: useIsNarrow (engine/core.jsx)*/
-
-// Tolerant epoch-ms parse for status timestamps that may be ISO strings or ms.
-const aiTsMs = (v) => (typeof v === "number" ? v : Date.parse(v) || 0);
+/*@lifted core24: AI_TOOLS, useIsNarrow, aiTsMs (engine/core.jsx)*/
 
 function AiStatCard({ label, value, sub, tint, icon }) {
   return (
@@ -3478,53 +3467,10 @@ function AiStatCard({ label, value, sub, tint, icon }) {
   );
 }
 
-function AiStudioView({ products, onExit }) {
-  const { user, isSuperAdmin } = usePermissions();
-  const [tool, setTool] = usePersistedTab("aistudio", "photos");
-  // The tool list this viewer may use. A `photo_generation` holder gets the one
-  // tool their permission buys; the super-admin gets all of them.
-  const tools = useMemo(() => (isSuperAdmin ? AI_TOOLS : AI_TOOLS.filter((t) => t.photoPerm)), [isSuperAdmin]);
-  // usePersistedTab restores whatever was last open — including, for an account
-  // that used to be super-admin or that simply has a stale localStorage entry, a
-  // tool this viewer is no longer allowed. Fall back to the first tool they DO
-  // have rather than rendering a body the gate above already refused.
-  const activeId = tools.some((t) => t.id === tool) ? tool : tools[0].id;
-  const narrow = useIsNarrow(980);
-
-  // Stat-row data — live, same sources the tools themselves use.
-  const nameProposals  = useNameProposals();
-  const photoProposals = usePhotoProposals();
-  const pendingPhotos = useMemo(() => Object.values(photoProposals || {}).filter(v => v && v.status !== "approved" && v.status !== "rejected").length, [photoProposals]);
-  const pendingNames  = useMemo(() => Object.values(nameProposals  || {}).filter(v => v && v.status !== "approved" && v.status !== "rejected").length, [nameProposals]);
-  const [reorderStatus, setReorderStatus] = useState(null);
-  useEffect(() => {
-    const unsub = onValue(ref(database, "insights/reorderPlan/status"),
-      snap => setReorderStatus(snap.val()),
-      err  => console.warn("reorderPlan/status read error:", err.message));
-    return () => unsub();
-  }, []);
-  const reorderValue = useMemo(() => {
-    if (reorderStatus?.state === "running") return "Running…";
-    const t = aiTsMs(reorderStatus?.finishedAt) || aiTsMs(reorderStatus?.startedAt);
-    return t ? new Date(t).toLocaleDateString("en-ZA", { day:"numeric", month:"short" }) : "Never run";
-  }, [reorderStatus]);
-
-  // Same name → photo lookup InsightsView builds for InsightReorderTab.
-  const productPhotoMap = useMemo(() => {
-    const normKey = s => s.trim().replace(/\s+/g, ' ').toLowerCase().replace(/\s*-\s*/g, '-');
-    const map = {}, byId = {};
-    (products || []).forEach(p => {
-      if (!p.name) return;
-      const entry = { id: p.id, photoUrl: p.photoUrl || null, photo: p.photo || "", photoUpdatedAt: p.photoUpdatedAt, thumbAt: p.thumbAt };
-      map[p.name] = entry;
-      map[normKey(p.name)] = entry;
-      if (p.id) byId[p.id] = entry;
-    });
-    map[PHOTO_MAP_BY_ID] = byId;
-    return map;
-  }, [products]);
-
-  const badgeOf = (id) => id === "photos" ? pendingPhotos : id === "names" ? pendingNames : 0;
+function AiStudioView({ products, onExit }) {/*@lifted useAiStudioEngine (engine/aiStudio.jsx)*/
+  const {
+    user, isSuperAdmin, setTool, tools, activeId, narrow, pendingPhotos, pendingNames, reorderStatus, reorderValue, productPhotoMap, badgeOf,
+  } = useAiStudioEngine({ products, onExit });/*@back*/
 
   const navItem = (t) => {
     const on = activeId === t.id;
@@ -3777,15 +3723,7 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
           enforced={styleCodeConfig.enforced}
           configReady={styleCodeConfig.ready}
           onCancel={() => { setShowAdd(false); setCategoryChosen(false); }}
-          onContinue={() => {
-            setCategoryChosen(true);
-            // NOT ENFORCED → straight to the product form, no gate and no
-            // style-code fields, exactly as before this feature existed.
-            if (!isCategoryEnforced(form.categoryKey, styleCodeConfig.enforced)) {
-              setIntake({ styleCode: "", styleCodeNormalised: "", exempt: null,
-                          suggestedName: "", suggestedBrand: null, suggestedImageUrl: null, model: null });
-            }
-          }}
+          onContinue={/*@lifted makeCategoryContinue (engine/adminCategoryContinue.jsx)*/makeCategoryContinue({ setCategoryChosen, form, styleCodeConfig, setIntake })/*@back*/}
         />
       )}
 
@@ -3798,14 +3736,8 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
         <StyleCodeGate
           products={products}
           onCancel={() => { setShowAdd(false); setCategoryChosen(false); }}
-          onAddStock={(productId) => {
-            setShowAdd(false); setIntake(null); setCategoryChosen(false);
-            if (productId) window.location.hash = "product/" + productId;
-          }}
-          onProceed={(payload) => {
-            setIntake(payload);
-            if (payload.suggestedName) setForm((f) => ({ ...f, name: payload.suggestedName }));
-          }}
+          onAddStock={/*@lifted makeAddStockInstead (engine/adminAddStockInstead.jsx)*/makeAddStockInstead({ setShowAdd, setIntake, setCategoryChosen })/*@back*/}
+          onProceed={/*@lifted makeGateProceed (engine/adminGateProceed.jsx)*/makeGateProceed({ setIntake, setForm })/*@back*/}
         />
       )}
 
@@ -3829,20 +3761,12 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
               typed={form.name}
               products={products}
               locationIds={dupLocationIds}
-              onPick={(p) => {
-                if (!p?.id) return;
-                // Everything already typed travels with them. Sizes are filtered
-                // against the TARGET product on arrival (splitPrefillSizes), and
-                // anything it cannot hold is named on screen rather than dropped.
-                setReceivePrefill({ productId: p.id, loc: recvLoc, qtys: recvQtys, at: serverNowMs() });
-                setShowAdd(false); setIntake(null); setCategoryChosen(false);
-                window.location.hash = "product/" + p.id;
-              }}
+              onPick={/*@lifted makePickExisting (engine/adminPickExisting.jsx)*/makePickExisting({ setReceivePrefill, recvLoc, recvQtys, setShowAdd, setIntake, setCategoryChosen })/*@back*/}
 
             />
           }
-          onCapturePrintedBarcode={(code) => setForm((f) => ({ ...f, printedBarcode: code, printedBarcodeAuto: false }))}
-          onClearPrintedBarcode={() => setForm((f) => ({ ...f, printedBarcode: null }))}
+          onCapturePrintedBarcode={/*@lifted makeCaptureBoxBarcode (engine/adminCaptureBoxBarcode.jsx)*/makeCaptureBoxBarcode({ setForm })/*@back*/}
+          onClearPrintedBarcode={/*@lifted makeClearBoxBarcode (engine/adminClearBoxBarcode.jsx)*/makeClearBoxBarcode({ setForm })/*@back*/}
           onUseAutoBarcode={useAutoBarcode}
           saving={saving} saveAttempted={saveAttempted} onSave={addProduct}
         />
@@ -4061,8 +3985,7 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
     </div>
   );
 }
-/*@lifted core26: AdminProductRow, setProductTypeCall (engine/core.jsx)*/
-const setProductNameCall = httpsCallable(functions, "setProductName");
+/*@lifted core25: AdminProductRow, setProductTypeCall, setProductNameCall (engine/core.jsx)*/
 
 function AdminProductDetail({ product: listProduct, allProducts = [], insightsLog, receivePrefill = null, onPrefillConsumed, onBack }) {/*@lifted useProductDetailEngine (engine/productDetail.jsx)*/
   const {
@@ -6924,7 +6847,7 @@ function TomorrowActionButton({ order, product, onOutcome, hideWhenOOS = false }
     </button>
   );
 }
-/*@lifted core27: SEND_CONFIRM_MS (engine/core.jsx)*/
+/*@lifted core26: SEND_CONFIRM_MS (engine/core.jsx)*/
 function WarehouseView({ products = [], onExit }) {/*@lifted useWarehouseEngine (engine/warehouse.jsx)*/
   const engine_ = useWarehouseEngine({ onExit, products });
   if (isDrawing(engine_)) return engine_;   // the piece drew something itself and stopped, as it did here
@@ -7969,7 +7892,7 @@ function SizeStatusChips({ items }) {
     </div>
   );
 }
-/*@lifted core28: crSendsInFlight, noteCrSend (engine/core.jsx)*/
+/*@lifted core27: crSendsInFlight, noteCrSend (engine/core.jsx)*/
 function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onViewPhoto, products, fmtTime, open, onToggle, focusOrderKey = null }) {/*@lifted useCRFulfillEngine (engine/crFulfil.jsx)*/
   const {
     rejects, busy, msg, pending, resolved, capOf, displayQ, setQ, toggleReject, product, photos, hasPhotos, totalSend, totalReject, canSend, send,
@@ -8227,7 +8150,7 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
     </div>
   );
 }
-/*@lifted core29: orderShopLabel, relTime, absTime (engine/core.jsx)*/
+/*@lifted core28: orderShopLabel, relTime, absTime (engine/core.jsx)*/
 
 
 function CustomerView({ orders, shop = null, onExit }) {/*@lifted useTrackEngine (engine/track.jsx)*/
@@ -9002,7 +8925,7 @@ const SOURCE_TRANSFER_ROLES   = ["store", "warehouse", "admin"];
 // groups — re-printing all of them per rebuild would bury every other console
 // signal, including the per-fulfil legacy-movement warning below.
 const _warnedCatalogCollisions = new Set();
-/*@lifted core30: getSAPastDateString (engine/core.jsx)*/
+/*@lifted core29: getSAPastDateString (engine/core.jsx)*/
 
 const HISTORY_RETENTION_DAYS = 5;
 
@@ -10708,7 +10631,7 @@ function periodStart(p) {
   if (p === "year")  { d.setMonth(0,1); d.setHours(0,0,0,0); }
   return d.toISOString();
 }
-/*@lifted core31: groupCount, INSIGHT_ACTION (engine/core.jsx)*/
+/*@lifted core30: groupCount, INSIGHT_ACTION (engine/core.jsx)*/
 
 function InsightStatCard({ icon, label, value, color=BLUE, sub, photoEl }) {
   return (
@@ -10747,7 +10670,7 @@ function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }
     </div>
   );
 }
-/*@lifted core32: _MONTHS (engine/core.jsx)*/
+/*@lifted core31: _MONTHS (engine/core.jsx)*/
 
 function InsightsDatePicker({ mode, setMode, dateStr, setDateStr }) {/*@lifted useInsightsDateEngine (engine/insightsDate.jsx)*/
   const {
@@ -12418,7 +12341,7 @@ function IOSInstallTooltip() {
     </div>
   );
 }
-/*@lifted core33: MAX_PHOTOS, MAX_VIDEOS (engine/core.jsx)*/
+/*@lifted core32: MAX_PHOTOS, MAX_VIDEOS (engine/core.jsx)*/
 
 function BroadcastGroupsView({ authUser, onExit }) {/*@lifted useBroadcastGroupsEngine (engine/broadcastGroups.jsx)*/
   const {
@@ -12631,7 +12554,7 @@ function BroadcastHistoryRow({ item }) {
     </div>
   );
 }
-/*@lifted core34: bcastRelTime (engine/core.jsx)*/
+/*@lifted core33: bcastRelTime (engine/core.jsx)*/
 
 function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, donePhotoCount, doneVideoCount, sending, sendError, sendSuccess, onCancel, onConfirm }) {
   const success = !!sendSuccess;
