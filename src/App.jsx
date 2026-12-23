@@ -14226,21 +14226,21 @@ function WarehouseView({ products = [], onExit }) {
   if (!selectedHub) {
     return (
       <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"2rem" }}>
-        <div style={{ fontWeight:"800", fontSize:"1.5rem", letterSpacing:"0.06em", marginBottom:"0.5rem", color:"#fff" }}>WAREHOUSE</div>
-        <p style={{ color:"#A7AFBD", marginBottom:"2.5rem", fontSize:"0.9rem" }}>Select your hub to continue</p>
+        <div style={{ fontWeight:"800", fontSize:"1.75rem", letterSpacing:"0.06em", marginBottom:"0.5rem", color:T.label }}>WAREHOUSE</div>
+        <p style={{ color:T.label2, marginBottom:"2rem", fontSize:"0.9375rem", textAlign:"center" }}>Select your hub to continue</p>
         {/* Sections: the hubs come from the network registry, grouped by section
             and limited to the sections this viewer may work in. */}
         {warehouseHubGroups(whNet, canSeeHub).map((group, gi, groups) => (
         <div key={group.section} style={{ width:"100%", maxWidth:"520px", marginBottom:"1.25rem" }}>
-        {groups.length > 1 && <div style={{ color:"#A7AFBD", fontSize:"0.8rem", fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:"0.5rem" }}>{group.name}</div>}
-        <div style={{ display:"flex", gap:"1rem", width:"100%", maxWidth:"520px" }}>
+        {groups.length > 1 && <div style={{ ...sg.groupLabel, color:T.label2, marginBottom:8 }}>{group.name}</div>}
+        <div style={{ display:"flex", gap:12, width:"100%", maxWidth:"520px" }}>
           {group.items.map(({ id: val, label }) => (
             <button key={val} onClick={() => selectHub(val)}
-              style={{ flex:1, background:CARD, border:BORDER, borderRadius:RADIUS, padding:"2.2rem 0.75rem", cursor:"pointer", color:"#fff", textAlign:"center", boxShadow:GLOW, transition:"border-color 0.15s" }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor=`rgba(232,115,10,.5)`; }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor=`rgba(232,115,10,.12)`; }}>
-              <div style={{ fontWeight:"800", fontSize:"2rem", color:BLUE, marginBottom:"0.3rem" }}>{label}</div>
-              <div style={{ color:"#A7AFBD", fontSize:"0.85rem" }}>Tap to select</div>
+              style={{ flex:1, minWidth:0, background:CARD, border:BORDER, borderRadius:RADIUS, padding:"2rem 0.5rem", cursor:"pointer", color:"#fff", textAlign:"center", boxShadow:GLOW, transition:"border-color 0.15s", fontFamily:FONT, overflowWrap:"anywhere" }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor=T.accentLine; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor=T.cardRim; }}>
+              <div style={{ fontWeight:800, fontSize:"1.75rem", letterSpacing:"-0.02em", color:T.accentText, marginBottom:6 }}>{label}</div>
+              <div style={{ color:T.label3, fontSize:"0.8125rem" }}>Tap to select</div>
             </button>
           ))}
         </div>
@@ -15341,7 +15341,7 @@ function WarehouseView({ products = [], onExit }) {
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ filter:"drop-shadow(0 0 4px rgba(232,115,10,.5))" }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
               <div style={{ fontSize:14, fontWeight:700, color:"#FF9A3D", letterSpacing:"0.3px" }}>ON HOLD</div>
               <div style={{ width:28, height:28, borderRadius:"50%", background:"rgba(232,115,10,.25)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, color:"#FF9A3D", boxShadow:"0 0 8px rgba(232,115,10,.4)" }}>{onHoldOrders.length}</div>
-              <div style={{ fontSize:11, color:"rgba(255,255,255,.628)", lineHeight:1.4 }}>Next-day<br/>follow-up</div>
+              <div style={{ fontSize:11, color:T.label3, lineHeight:1.4 }}>Next-day<br/>follow-up</div>
             </div>
             <div style={{ fontSize:12, color:"#FF9A3D", fontWeight:600 }}>{onHoldExpanded ? "Hide ∧" : "Show all ∨"}</div>
           </div>
@@ -15349,7 +15349,7 @@ function WarehouseView({ products = [], onExit }) {
             <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:10, paddingTop:10, borderTop:"1px solid rgba(255,255,255,.06)" }}>
               <ProductPhoto productId={onHoldOrders[0].productId} product={whProductsById[onHoldOrders[0].productId]} url={onHoldOrders[0].productPhotoUrl} photo={onHoldOrders[0].productPhoto} size={44} radius={8}/>
               <div style={{ fontSize:13, fontWeight:700, color:"#FF9A3D" }}>#{onHoldOrders[0].id}</div>
-              <div style={{ fontSize:13, color:"rgba(255,255,255,.8)", flex:1 }}>{onHoldOrders[0].productName}{onHoldOrders[0].size ? ` — Size ${onHoldOrders[0].size}` : ""}</div>
+              <div style={{ fontSize:13, color:T.label2, flex:1 }}>{onHoldOrders[0].productName}{onHoldOrders[0].size ? ` — Size ${onHoldOrders[0].size}` : ""}</div>
               {onHoldOrders.length > 1 && <div style={{ fontSize:12, color:"#FF9A3D", fontWeight:600 }}>+{onHoldOrders.length - 1} more</div>}
             </div>
           )}
@@ -15386,18 +15386,18 @@ function WarehouseView({ products = [], onExit }) {
       {mainTab === "queue" && (
         <>
           {/* PILLS */}
-          <div style={{ display:"flex", gap:7, padding:"0 13px 12px", overflowX:"auto", scrollbarWidth:"none" }}>
+          <div style={{ display:"flex", gap:6, padding:"0 13px 12px", overflowX:"auto", scrollbarWidth:"none" }}>
             {queueFilters.map(t => {
               const on = filter === t.key;
               return (
-                <div key={t.key} onClick={() => setFilter(t.key)}
-                     style={{ padding:"6px 14px", borderRadius:20, fontSize:12, fontWeight:600, whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:5,
-                              background: on ? "rgba(232,115,10,.12)" : "rgba(10,12,16,1)",
-                              border:"1px solid " + (on ? "rgba(232,115,10,.4)" : "rgba(255,255,255,.07)"),
-                              color: on ? "#FF9A3D" : "rgba(255,255,255,.622)" }}>
+                <div key={t.key} onClick={() => setFilter(t.key)} className="sg-press"
+                     style={{ minHeight:44, boxSizing:"border-box", flexShrink:0, padding:"0 14px", borderRadius:R.pill, fontSize:13, fontWeight:700, whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:6,
+                              background: on ? "#2A1705" : T.elev2,
+                              border: on ? sg.tinted.border : sg.quiet.border,
+                              color: on ? T.accentText : T.label2 }}>
                   {t.label}
                   {t.count > 0 && (
-                    <span style={{ background: on ? "#E8730A" : "rgba(255,255,255,.15)", color: on ? "#000" : "#fff", fontSize:10, fontWeight:on?800:700, width:18, height:18, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center" }}>{t.count}</span>
+                    <span style={{ background: on ? T.accent : T.fill, color: on ? T.accentInk : T.label, fontSize:11, fontWeight:800, fontVariantNumeric:"tabular-nums", minWidth:20, height:20, padding:"0 5px", boxSizing:"border-box", borderRadius:R.pill, display:"flex", alignItems:"center", justifyContent:"center" }}>{t.count}</span>
                   )}
                 </div>
               );
@@ -15447,21 +15447,21 @@ function WarehouseView({ products = [], onExit }) {
             // A website pick still to be pulled: its code is the headline of the red box, not the header (Junid, 24 Nov 2026, 21:05).
             const webPick  = order.channel === "online" && incoming;
             // Card backgrounds + bar by status
-            const cardBg = incoming ? "rgba(26,30,39,.5)"
-                          : ready   ? "rgba(0,30,15,.4)"
-                          : oos     ? "rgba(40,10,10,.4)"
-                                    : "rgba(10,12,16,1)";
-            const cardBorder = incoming && order.channel === "online" ? "2px solid #FF453A"
-                              : incoming ? "1px solid rgba(232,115,10,.2)"
-                              : ready   ? "1px solid rgba(0,180,80,.15)"
-                              : oos     ? "1px solid rgba(200,40,40,.15)"
-                                        : "1px solid rgba(255,255,255,.07)";
-            const barColor = incoming ? "rgba(232,115,10,.8)"
-                            : ready   ? "rgba(0,180,80,.8)"
-                            : oos     ? "rgba(200,40,40,.8)"
+            const cardBg = incoming ? T.fill2
+                          : ready   ? "rgba(48,209,88,.07)"
+                          : oos     ? "rgba(255,69,58,.08)"
+                                    : T.elev2;
+            const cardBorder = incoming && order.channel === "online" ? `2px solid ${T.red}`
+                              : incoming ? `1px solid ${T.cardRim}`
+                              : ready   ? "1px solid rgba(48,209,88,.3)"
+                              : oos     ? "1px solid rgba(255,69,58,.32)"
+                                        : `1px solid ${T.separator}`;
+            const barColor = incoming ? T.accent
+                            : ready   ? T.green
+                            : oos     ? T.red
                                       : "rgba(211,216,226,.55)";
-            const chipBg = incoming ? "rgba(232,115,10,.15)" : ready ? "rgba(0,180,80,.12)" : oos ? "rgba(200,40,40,.12)" : "rgba(255,255,255,.05)";
-            const chipColor = incoming ? "#E8730A" : ready ? "#4ACA7A" : oos ? "#FF6B6B" : "#888";
+            const chipBg = incoming ? T.accentSoft : ready ? T.greenSoft : oos ? T.redSoft : T.fill2;
+            const chipColor = incoming ? T.accentText : ready ? T.greenText : oos ? T.redText : T.label3;
             const chipLabel = incoming ? "Incoming" : ready ? "Ready" : oos ? "Out of Stock" : (STATUS_CONFIG[status]?.label || status);
             // The card's identity for a push focus marker: id AND createdAt,
             // because order numbers are recycled daily and the bare id would
@@ -15470,19 +15470,19 @@ function WarehouseView({ products = [], onExit }) {
             const focused = focusOrderKey != null && focusOrderKey === cardKey;
             return (
               <div data-order-card={cardKey}
-                   style={{ borderRadius:14, overflow:"hidden", position:"relative", background:cardBg,
+                   style={{ borderRadius:R.md, overflow:"hidden", position:"relative", background:cardBg,
                             border: focused ? "1px solid rgba(232,115,10,.95)" : cardBorder,
                             boxShadow: focused ? "0 0 0 3px rgba(232,115,10,.35)" : undefined,
                             transition:"box-shadow .25s ease, border-color .25s ease" }}>
                 {/* color bar */}
-                <div style={{ position:"absolute", left:0, top:0, bottom:0, width:3, background:`linear-gradient(180deg,transparent,${barColor},transparent)` }}/>
+                <div style={{ position:"absolute", left:0, top:12, bottom:12, width:3, borderRadius:"0 3px 3px 0", background:barColor }}/>
                 <div style={{ padding:"12px 12px 12px 16px", display:"flex", alignItems:"flex-start", gap:11 }}>
-                  <ProductPhoto productId={order.productId} product={whProductsById[order.productId]} url={order.productPhotoUrl} photo={order.productPhoto} size={60} radius={10}/>
-                  <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:4 }}>
-                      {!webPick && <div style={{ fontSize:13, fontWeight:800, color:"#FF9A3D", letterSpacing:"0.5px" }}>#{order.id}</div>}
-                      <div style={{ fontSize:10, fontWeight:600, padding:"2px 8px", borderRadius:10, display:"flex", alignItems:"center", gap:4, background:chipBg, color:chipColor }}>
-                        {incoming && <span style={{ width:5, height:5, borderRadius:"50%", background:"#E8730A", boxShadow:"0 0 3px #E8730A", display:"inline-block" }}/>}
+                  <ProductPhoto productId={order.productId} product={whProductsById[order.productId]} url={order.productPhotoUrl} photo={order.productPhoto} size={60} radius={12}/>
+                  <div style={{ flex:1, minWidth:0, overflowWrap:"anywhere" }}>
+                    <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6, minHeight:24 }}>
+                      {!webPick && <div style={{ fontSize:16, fontWeight:800, color:T.accentText, letterSpacing:"0.02em", fontVariantNumeric:"tabular-nums" }}>#{order.id}</div>}
+                      <div style={{ fontSize:11, fontWeight:700, padding:"3px 9px", borderRadius:R.pill, display:"flex", alignItems:"center", gap:5, background:chipBg, color:chipColor, whiteSpace:"nowrap" }}>
+                        {incoming && <span style={{ width:5, height:5, borderRadius:"50%", background:T.accent, boxShadow:`0 0 3px ${T.accent}`, display:"inline-block" }}/>}
                         {chipLabel}
                       </div>
                       {ready ? (
@@ -15492,14 +15492,14 @@ function WarehouseView({ products = [], onExit }) {
                         <div style={{ marginLeft:"auto", position:"relative" }}>
                           <button onClick={() => setMenuOpenId(menuOpenId === order.id ? null : order.id)}
                                   aria-label="Order actions"
-                                  style={{ display:"flex", alignItems:"center", justifyContent:"center", minWidth:34, height:28, background:"rgba(74,202,128,.14)", border:"1px solid rgba(74,202,128,.45)", borderRadius:8, color:"#4ACA7A", fontSize:18, fontWeight:800, lineHeight:1, cursor:"pointer", padding:"0 8px" }}>⋮</button>
+                                  style={{ ...sg.quiet, display:"flex", alignItems:"center", justifyContent:"center", width:44, height:44, margin:"-10px -4px -10px 0", borderRadius:R.sm, fontSize:19, fontWeight:800, lineHeight:1, cursor:"pointer", padding:0 }}>⋮</button>
                           {menuOpenId === order.id && (
                             <>
                               {/* click-away backdrop */}
                               <div onClick={() => setMenuOpenId(null)} style={{ position:"fixed", inset:0, zIndex:40 }}/>
-                              <div style={{ position:"absolute", right:0, top:32, zIndex:50, minWidth:160, background:"#0D1016", border:"1px solid rgba(255,255,255,.14)", borderRadius:10, boxShadow:"0 8px 24px rgba(0,0,0,.5)", overflow:"hidden" }}>
+                              <div className="sg-pop" style={{ position:"absolute", right:0, top:38, zIndex:50, minWidth:170, background:T.elev3, border:`1px solid ${T.cardRim}`, borderRadius:R.sm, boxShadow:SHADOW.float, overflow:"hidden" }}>
                                 <button onClick={() => reprintDispatchLabel(order)}
-                                        style={{ display:"flex", alignItems:"center", gap:8, width:"100%", padding:"11px 13px", background:"none", border:"none", color:"#fff", fontSize:12.5, fontWeight:600, textAlign:"left", cursor:"pointer" }}>
+                                        style={{ display:"flex", alignItems:"center", gap:8, width:"100%", minHeight:44, padding:"11px 14px", background:"none", border:"none", color:"#fff", fontSize:13, fontWeight:600, textAlign:"left", cursor:"pointer", fontFamily:FONT }}>
                                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                                   Reprint label
                                 </button>
@@ -15508,38 +15508,38 @@ function WarehouseView({ products = [], onExit }) {
                           )}
                         </div>
                       ) : (
-                        <div style={{ marginLeft:"auto", color:"rgba(255,255,255,.604)", fontSize:16 }}>···</div>
+                        <div style={{ marginLeft:"auto", color:T.label3, fontSize:16 }}>···</div>
                       )}
                     </div>
                     {/* A website pick still to be pulled: red, bold, with how long it has waited (Junid, 24 Nov 2026). */}
                     {webPick && <WebOrderBanner since={order.createdAt} code={order.id} />}
                     {/* Moved here by the system from another place (Junid, 26 Nov 2026). */}
-                    {order.movedNote && <div data-testid="moved-note" style={{ display:"inline-block", margin:"4px 0 6px", padding:"3px 9px", borderRadius:8, fontSize:12, fontWeight:800, color:"#FBBF24", background:"rgba(251,191,36,.12)", border:"1px solid rgba(251,191,36,.35)" }}>{order.movedNote}</div>}
-                    <div style={{ fontSize: webPick ? 17 : 15, fontWeight: webPick ? 800 : 600, color:"#fff" }}>{order.productName}{order.size ? ` — Size ${order.size}` : ""}{order.qty > 1 ? ` × ${order.qty}` : ""}</div>
-                    <div style={{ fontSize:11, color:"rgba(255,255,255,.628)", marginTop:3, display:"flex", alignItems:"center", gap:4 }}>
-                      <svg width="10" height="10" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    {order.movedNote && <div data-testid="moved-note" style={{ display:"inline-block", margin:"4px 0 6px", padding:"3px 9px", borderRadius:8, fontSize:12, fontWeight:800, color:T.amberText, background:T.amberSoft, border:"1px solid rgba(251,191,36,.45)" }}>{order.movedNote}</div>}
+                    <div style={{ fontSize: webPick ? 17 : 15, lineHeight:1.35, fontWeight: webPick ? 800 : 700, letterSpacing:"-0.01em", color:T.label }}>{order.productName}{order.size ? ` — Size ${order.size}` : ""}{order.qty > 1 ? ` × ${order.qty}` : ""}</div>
+                    <div style={{ fontSize:12, color:T.label2, marginTop:4, display:"flex", alignItems:"center", gap:5 }}>
+                      <svg width="10" height="10" style={{ flexShrink:0 }} viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                       {order.customerName}{order.customerPhone ? ` · ${order.customerPhone}` : ""}
                     </div>
                     {/* A website order the hub already marked Out of Stock once —
                         escalation round 2 (docs/ONLINE-ORDERS.md § Escalation). */}
                     {/* A website order swapped after the hub sent this pair (scripts/lib/swap-line.mjs). */}
                     {order.channel === "online" && order.returnToShelf && !order.returnToShelf.doneAt && (
-                      <div role="alert" data-testid="hub-return-to-shelf" style={{ marginTop:6, padding:"6px 9px", borderRadius:8, background:"rgba(74,202,128,.14)", border:"2px solid #4ACA7A", color:"#4ACA7A", fontSize:12, fontWeight:900, letterSpacing:".04em" }}>
+                      <div role="alert" data-testid="hub-return-to-shelf" style={{ marginTop:6, padding:"6px 9px", borderRadius:8, background:T.greenSoft, border:`2px solid ${T.green}`, color:T.greenText, fontSize:12, fontWeight:900, letterSpacing:".04em" }}>
                         RETURN TO SHELF — the website customer swapped it; put this pair back
                       </div>
                     )}
                     {order.channel === "online" && order.checkProperly === true && (
-                      <div role="alert" style={{ marginTop:6, padding:"6px 9px", borderRadius:8, background:"rgba(255,107,107,.14)", border:"2px solid #FF6B6B", color:"#FF6B6B", fontSize:12, fontWeight:900, letterSpacing:".04em" }}>
+                      <div role="alert" style={{ marginTop:6, padding:"6px 9px", borderRadius:8, background:T.redSoft, border:`2px solid ${T.red}`, color:T.redText, fontSize:12, fontWeight:900, letterSpacing:".04em" }}>
                         CHECK PROPERLY — website order
                       </div>
                     )}
                     {(order.requestDisplay || order.requestDisplayPartner) && (
-                      <div style={{ display:"flex", gap:4, flexWrap:"wrap", marginTop:3 }}>
-                        {order.requestDisplay && <span style={{ background:"rgba(232,115,10,.1)", color:"#FF9A3D", border:"1px solid rgba(232,115,10,.25)", borderRadius:10, padding:"1px 7px", fontSize:9, fontWeight:600 }}>Display</span>}
-                        {order.requestDisplayPartner && <span style={{ background:"rgba(232,115,10,.12)", color:"#FF9A3D", border:"1px solid rgba(232,115,10,.3)", borderRadius:10, padding:"1px 7px", fontSize:9, fontWeight:600 }}>Partner</span>}
+                      <div style={{ display:"flex", gap:4, flexWrap:"wrap", marginTop:6 }}>
+                        {order.requestDisplay && <span style={{ ...sg.tinted, borderRadius:R.pill, padding:"1px 8px", fontSize:11 }}>Display</span>}
+                        {order.requestDisplayPartner && <span style={{ ...sg.tinted, borderRadius:R.pill, padding:"1px 8px", fontSize:11 }}>Partner</span>}
                       </div>
                     )}
-                    <div style={{ fontSize:10, color:"rgba(255,255,255,.61)", marginTop:1 }}>{new Date(order.createdAt).toLocaleTimeString()}</div>
+                    <div style={{ fontSize:11, color:T.label3, marginTop:2, fontVariantNumeric:"tabular-nums" }}>{new Date(order.createdAt).toLocaleTimeString()}</div>
                   </div>
                 </div>
 
@@ -15578,11 +15578,11 @@ function WarehouseView({ products = [], onExit }) {
                   // false outcome this banner exists to kill. So the banner
                   // rides the ORDER FLAG alone and renders on BOTH branches.
                   const displayPairBanner = order.displayPairRequest === true ? (
-                    <div style={{ background:"rgba(251,191,36,.12)", border:"1px solid rgba(251,191,36,.5)", borderRadius:10, padding:"9px 12px", marginBottom:8 }}>
-                      <div style={{ color:"#FBBF24", fontSize:12.5, fontWeight:800, letterSpacing:".04em" }}>
+                    <div style={{ background:T.amberSoft, border:"1px solid rgba(251,191,36,.5)", borderRadius:R.sm, padding:"9px 12px", marginBottom:8 }}>
+                      <div style={{ color:T.amberText, fontSize:12.5, fontWeight:800, letterSpacing:".04em" }}>
                         DISPLAY PAIR — it is ON THE DISPLAY{order.displayPairStore ? ` at ${labelFor(order.displayPairStore)}` : " (shop not recorded — check the display walls)"}
                       </div>
-                      <div style={{ color:"#E8D5A8", fontSize:11.5, fontWeight:600, marginTop:2 }}>
+                      <div style={{ color:T.label2, fontSize:12, fontWeight:600, marginTop:2 }}>
                         The shelf is empty on purpose: take size {formatSize(order.size)} off the display and send it. Do not mark it out of stock.
                       </div>
                     </div>
@@ -15612,51 +15612,48 @@ function WarehouseView({ products = [], onExit }) {
                       });
                     };
                     return (
-                      <div style={{ padding:"0 12px 10px 16px" }}>
+                      <div style={{ padding:"0 12px 12px 16px" }}>
                         {displayPairBanner}
                         {flow.step === "idle" && (
                           <div style={{ display:"flex", gap:8 }}>
                             <button onClick={() => d({ type: "OPEN_SEND" })}
-                              style={{ flex:2, padding:"14px 10px", borderRadius:10, fontSize:14, fontWeight:800, cursor:"pointer",
-                                       background:"rgba(0,150,70,.2)", border:"1px solid rgba(0,180,80,.35)", color:"#4ACA7A" }}>
+                              style={{ ...sg.ok, flex:2, minHeight:48, padding:"12px 10px", borderRadius:R.sm, fontSize:14, fontWeight:800, cursor:"pointer", fontFamily:FONT }}>
                               Send display pair…
                             </button>
                             <button onClick={() => d({ type: "OPEN_OOS" })}
-                              style={{ flex:1, padding:"14px 10px", borderRadius:10, fontSize:12.5, fontWeight:700, cursor:"pointer",
-                                       background:"rgba(150,20,20,.15)", border:"1px solid rgba(180,40,40,.25)", color:"#FF6B6B" }}>
+                              style={{ ...sg.danger, flex:1, minHeight:48, padding:"12px 8px", borderRadius:R.sm, fontSize:13, cursor:"pointer", fontFamily:FONT }}>
                               Out of Stock…
                             </button>
                           </div>
                         )}
                         {flow.step === "size" && (
                           <div>
-                            <div style={{ fontSize:12, fontWeight:800, color:"#FBBF24", marginBottom:8 }}>
+                            <div style={{ fontSize:12, fontWeight:800, color:T.amberText, marginBottom:8, letterSpacing:".03em" }}>
                               WHICH SIZE ARE YOU SENDING?{order.size ? ` (the shop asked for ${order.size})` : ""}
                             </div>
                             <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
                               {sizeChoices.length ? sizeChoices.map((s) => (
                                 <button key={s} onClick={() => d({ type: "PICK_SIZE", size: s })}
-                                  style={{ padding:"12px 16px", borderRadius:10, fontSize:14, fontWeight:800, cursor:"pointer",
-                                           background: String(order.size) === s ? "rgba(74,222,128,.16)" : "rgba(232,115,10,.14)",
-                                           border: String(order.size) === s ? "1px solid rgba(74,222,128,.55)" : "1px solid rgba(232,115,10,.45)",
-                                           color: String(order.size) === s ? "#B7F0CC" : "#FFD6AD", minWidth:56 }}>
+                                  style={{ minHeight:48, padding:"12px 16px", borderRadius:R.sm, fontSize:15, fontWeight:800, cursor:"pointer", fontFamily:FONT,
+                                           background: String(order.size) === s ? T.greenSoft : T.fill2,
+                                           border: String(order.size) === s ? sg.ok.border : sg.quiet.border,
+                                           color: String(order.size) === s ? T.greenText : T.label, minWidth:56 }}>
                                   {kidsBothLabel(s, guardProduct) ?? <SizeTag size={s} item={guardProduct} />}
                                 </button>
                               )) : (
-                                <div style={{ fontSize:11.5, color:"rgba(255,255,255,.634)", fontStyle:"italic" }}>
+                                <div style={{ fontSize:12, color:T.label2, fontStyle:"italic" }}>
                                   This product has no sizes on record — fix the product first, then send.
                                 </div>
                               )}
                               <button onClick={() => d({ type: "CANCEL" })}
-                                style={{ padding:"12px 14px", borderRadius:10, fontSize:12.5, fontWeight:700, cursor:"pointer",
-                                         background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.16)", color:"rgba(255,255,255,.65)" }}>
+                                style={{ ...sg.quiet, minHeight:48, padding:"12px 14px", borderRadius:R.sm, fontSize:13, color:T.label2, cursor:"pointer", fontFamily:FONT }}>
                                 Cancel
                               </button>
                             </div>
                           </div>
                         )}
                         {(flow.step === "confirm" || flow.step === "oos-confirm") && (
-                          <div style={{ background:"rgba(13,16,22,.75)", border:"1px solid rgba(255,197,143,.3)", borderRadius:12, padding:"14px 14px" }}>
+                          <div style={{ background:T.elev2, border:`1px solid ${T.accentLine}`, borderRadius:R.md, padding:"14px 14px" }}>
                             <div style={{ fontSize:17, fontWeight:800, color:"#fff", lineHeight:1.4, marginBottom:12 }}>
                               {flow.step === "confirm"
                                 ? sendConfirmCopy({ productName: order.productName || guardProduct?.name, size: flow.size, hubLabel })
@@ -15664,15 +15661,14 @@ function WarehouseView({ products = [], onExit }) {
                             </div>
                             <div style={{ display:"flex", gap:8 }}>
                               <button onClick={commitFlow}
-                                style={{ flex:2, padding:"14px 10px", borderRadius:10, fontSize:14.5, fontWeight:800, cursor:"pointer",
-                                         background: flow.step === "confirm" ? "rgba(0,150,70,.25)" : "rgba(150,20,20,.22)",
-                                         border: flow.step === "confirm" ? "1px solid rgba(0,180,80,.5)" : "1px solid rgba(180,40,40,.45)",
-                                         color: flow.step === "confirm" ? "#4ACA7A" : "#FF8B8B" }}>
+                                style={{ flex:2, minHeight:48, padding:"12px 10px", borderRadius:R.sm, fontSize:14.5, fontWeight:800, cursor:"pointer", fontFamily:FONT,
+                                         background: flow.step === "confirm" ? T.greenSoft : T.redSoft,
+                                         border: flow.step === "confirm" ? sg.ok.border : sg.danger.border,
+                                         color: flow.step === "confirm" ? T.greenText : T.redText }}>
                                 {flow.step === "confirm" ? "✓ CONFIRM SEND" : "✓ Confirm Out of Stock"}
                               </button>
                               <button onClick={() => d({ type: "CANCEL" })}
-                                style={{ flex:1, padding:"14px 10px", borderRadius:10, fontSize:13, fontWeight:700, cursor:"pointer",
-                                         background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.16)", color:"rgba(255,255,255,.7)" }}>
+                                style={{ ...sg.quiet, flex:1, minHeight:48, padding:"12px 10px", borderRadius:R.sm, fontSize:13, color:T.label2, cursor:"pointer", fontFamily:FONT }}>
                                 Cancel
                               </button>
                             </div>
@@ -15682,18 +15678,18 @@ function WarehouseView({ products = [], onExit }) {
                     );
                   }
                   return (
-                    <div style={{ padding:"0 12px 10px 16px" }}>
+                    <div style={{ padding:"0 12px 12px 16px" }}>
                       {displayPairBanner}
                       {!pickerOpen ? (
                         // 2×2 action grid — Sent / OOS on top row, Tomorrow / Substitute on bottom.
                         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
                           <button onClick={() => markSentAndPrint(order)}
-                                  style={{ padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, background:"rgba(0,150,70,.2)", border:"1px solid rgba(0,180,80,.3)", color:"#4ACA7A" }}>
+                                  style={{ ...sg.ok, minHeight:44, padding:"10px 8px", borderRadius:R.sm, fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontFamily:FONT }}>
                             <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
                             Mark as Sent
                           </button>
                           <button onClick={() => updateStatus(order, STATUS.OUT_OF_STOCK)}
-                                  style={{ padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, background:"rgba(150,20,20,.15)", border:"1px solid rgba(180,40,40,.25)", color:"#FF6B6B" }}>
+                                  style={{ ...sg.danger, minHeight:44, padding:"10px 8px", borderRadius:R.sm, fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontFamily:FONT }}>
                             <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                             Out of stock
                           </button>
@@ -15701,10 +15697,10 @@ function WarehouseView({ products = [], onExit }) {
                           <button onClick={() => subAvailable && setPickerOpenId(order.id)}
                                   disabled={!subAvailable}
                                   title={subAvailable ? "" : "No valid substitute size in range"}
-                                  style={{ padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor: subAvailable ? "pointer" : "not-allowed", display:"flex", alignItems:"center", justifyContent:"center", gap:5,
-                                           background: subAvailable ? "rgba(245,158,11,.12)" : "rgba(255,255,255,.03)",
-                                           border:"1px solid " + (subAvailable ? "rgba(245,158,11,.35)" : "rgba(255,255,255,.06)"),
-                                           color: subAvailable ? "#F59E0B" : "rgba(255,255,255,.61)",
+                                  style={{ minHeight:44, padding:"10px 8px", borderRadius:R.sm, fontSize:13, fontWeight:700, cursor: subAvailable ? "pointer" : "not-allowed", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontFamily:FONT,
+                                           background: subAvailable ? T.amberSoft : T.fill2,
+                                           border: subAvailable ? sg.warn.border : sg.quiet.border,
+                                           color: subAvailable ? T.amberText : T.label3,
                                            opacity: subAvailable ? 1 : 0.6 }}>
                             <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
@@ -15714,28 +15710,28 @@ function WarehouseView({ products = [], onExit }) {
                         </div>
                       ) : (
                         // Inline picker — pick a size below/above the requested, or cancel.
-                        <div style={{ background:"rgba(245,158,11,.06)", border:"1px solid rgba(245,158,11,.25)", borderRadius:10, padding:"10px 10px 8px" }}>
-                          <div style={{ fontSize:11, fontWeight:600, color:"#F59E0B", marginBottom:8, display:"flex", alignItems:"center", gap:6 }}>
+                        <div style={{ background:"rgba(251,191,36,.07)", border:"1px solid rgba(251,191,36,.3)", borderRadius:R.md, padding:10 }}>
+                          <div style={{ fontSize:12, fontWeight:700, color:T.amberText, marginBottom:8, display:"flex", alignItems:"center", gap:6 }}>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
                             Pick a substitute for Size <SizeTag size={order.size} item={order} />
                           </div>
                           <div style={{ display:"flex", gap:8 }}>
                             {below && (
                               <button onClick={() => commitSub(below)}
-                                      style={{ flex:1, padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, background:"rgba(245,158,11,.15)", border:"1px solid rgba(245,158,11,.4)", color:"#F59E0B" }}>
+                                      style={{ ...sg.warn, flex:1, minHeight:44, padding:"10px 8px", borderRadius:R.sm, fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontFamily:FONT }}>
                                 <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="19 12 12 19 5 12"/><line x1="12" y1="5" x2="12" y2="19"/></svg>
                                 Size <SizeTag size={below} item={order} />
                               </button>
                             )}
                             {above && (
                               <button onClick={() => commitSub(above)}
-                                      style={{ flex:1, padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, background:"rgba(245,158,11,.15)", border:"1px solid rgba(245,158,11,.4)", color:"#F59E0B" }}>
+                                      style={{ ...sg.warn, flex:1, minHeight:44, padding:"10px 8px", borderRadius:R.sm, fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontFamily:FONT }}>
                                 <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="5 12 12 5 19 12"/><line x1="12" y1="19" x2="12" y2="5"/></svg>
                                 Size <SizeTag size={above} item={order} />
                               </button>
                             )}
                             <button onClick={() => setPickerOpenId(null)}
-                                    style={{ padding:"11px 12px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer", background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.1)", color:"rgba(255,255,255,.7)" }}>
+                                    style={{ ...sg.quiet, minHeight:44, padding:"10px 14px", borderRadius:R.sm, fontSize:13, color:T.label2, cursor:"pointer", fontFamily:FONT }}>
                               Cancel
                             </button>
                           </div>
@@ -15837,62 +15833,62 @@ function WarehouseView({ products = [], onExit }) {
       const on = activeTab === key;
       return (
         <button key={key} onClick={() => setMainTab(key)}
-          style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13, fontWeight:600, borderRadius:10, padding:"9px 11px",
-                   background: on ? "rgba(232,115,10,.13)" : "transparent", border: on ? "1px solid rgba(232,115,10,.42)" : "1px solid transparent",
-                   color: on ? "#FFD6AD" : "rgba(240,242,247,.646)", transition:"background .14s, color .14s" }}>
+          style={{ display:"flex", alignItems:"center", gap:11, width:"100%", minHeight:44, flexShrink:0, textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13.5, fontWeight:600, borderRadius:R.sm, padding:"9px 11px",
+                   background: on ? T.accentSoft : "transparent", border: on ? sg.tinted.border : "1px solid transparent",
+                   color: on ? T.accentText : T.label2, transition:"background .14s, color .14s" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0, opacity:.9 }}>{WH_TAB_ICON[key]}</svg>
           <span style={{ flex:1 }}>{label}</span>
           {badge != null && badge > 0 && (
-            <span style={{ background:"#F59E0B", color:"#000", fontSize:10.5, fontWeight:800, minWidth:19, height:19, borderRadius:"50%", padding:"0 5px", display:"inline-flex", alignItems:"center", justifyContent:"center" }}>{badge}</span>
+            <span style={{ background:T.amber, color:"#000", fontSize:11, fontWeight:800, minWidth:19, height:19, borderRadius:"50%", padding:"0 5px", display:"inline-flex", alignItems:"center", justifyContent:"center" }}>{badge}</span>
           )}
         </button>
       );
     };
     return (
-      <div style={{ height:"100vh", maxHeight:"100dvh", background:"#000", color:"#F0F2F7", fontFamily:FONT, display:"grid", gridTemplateColumns:"236px minmax(0,1fr)", overflow:"hidden" }}>
+      <div style={{ height:"100vh", maxHeight:"100dvh", background:"transparent", color:"#F0F2F7", fontFamily:FONT, display:"grid", gridTemplateColumns:"236px minmax(0,1fr)", overflow:"hidden" }}>
         {printToast && (
           <div style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:"calc(24px + env(safe-area-inset-bottom, 0px))", zIndex:9999, maxWidth:400, width:"90%",
-                        background: printToast.kind === "ok" ? "rgba(6,20,12,.97)" : "rgba(24,8,8,.97)",
-                        border:"1px solid " + (printToast.kind === "ok" ? "rgba(74,222,128,.4)" : "rgba(248,113,113,.4)"),
-                        color:"#fff", borderRadius:12, padding:"12px 16px", fontSize:13, fontWeight:600, boxShadow:"0 20px 50px -20px rgba(0,0,0,.8)" }}>
+                        background:T.elev1,
+                        border:"1px solid " + (printToast.kind === "ok" ? T.green : T.red),
+                        color:"#fff", borderRadius:R.md, padding:"12px 16px", fontSize:13, fontWeight:600, boxShadow:SHADOW.float }}>
             {printToast.text}
           </div>
         )}
         {/* RAIL */}
-        <aside style={{ background:"rgba(255,255,255,.015)", borderRight:"1px solid rgba(255,255,255,.08)", padding:"22px 13px 16px", display:"flex", flexDirection:"column", gap:3, overflow:"auto" }}>
+        <aside style={{ background:"rgba(4,6,10,.82)", borderRight:`1px solid ${T.separator}`, padding:"22px 13px 16px", display:"flex", flexDirection:"column", gap:3, overflow:"auto" }}>
           <div style={{ display:"flex", alignItems:"baseline", gap:8, padding:"0 9px 10px" }}>
             <span style={{ fontSize:19, fontWeight:800, fontStyle:"italic", letterSpacing:-.6 }}>marathon</span>
             <span style={{ fontSize:9.5, fontWeight:700, letterSpacing:5, color:"#FF9A3D" }}>CLUB</span>
           </div>
-          <button onClick={onExit} style={{ display:"flex", alignItems:"center", gap:8, background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.08)", color:"rgba(240,242,247,.6)", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, cursor:"pointer", fontFamily:FONT, marginBottom:6 }}>&larr; Exit</button>
+          <button onClick={onExit} style={{ ...sg.quiet, display:"flex", alignItems:"center", gap:8, minHeight:44, flexShrink:0, color:T.label2, borderRadius:R.sm, padding:"9px 12px", fontSize:13, cursor:"pointer", fontFamily:FONT, marginBottom:6 }}>&larr; Exit</button>
           {/* Hub chip + switch */}
-          <div style={{ display:"flex", alignItems:"center", gap:8, background:"rgba(232,115,10,.1)", border:"1px solid rgba(232,115,10,.32)", borderRadius:11, padding:"9px 12px", marginBottom:8 }}>
-            <span style={{ width:7, height:7, borderRadius:"50%", background:"#E8730A", boxShadow:"0 0 8px #E8730A", flexShrink:0 }}/>
+          <div style={{ display:"flex", alignItems:"center", gap:8, background:T.accentSoft, border:`1px solid ${T.accentLine}`, borderRadius:R.sm, padding:"9px 12px", marginBottom:8 }}>
+            <span style={{ width:7, height:7, borderRadius:"50%", background:T.accent, boxShadow:`0 0 8px ${T.accent}`, flexShrink:0 }}/>
             <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ fontSize:9, letterSpacing:".14em", textTransform:"uppercase", color:"rgba(240,242,247,.628)", fontWeight:700 }}>Hub</div>
+              <div style={{ fontSize:11, letterSpacing:".12em", textTransform:"uppercase", color:T.label3, fontWeight:700 }}>Hub</div>
               <div style={{ fontSize:13.5, fontWeight:800, color:"#F0F2F7", lineHeight:1.1 }}>{HUB_LABELS[selectedHub] || selectedHub}</div>
             </div>
             <button onClick={() => { localStorage.removeItem("warehouseHub"); setSelectedHub(null); }} title="Switch hub"
-              style={{ background:"transparent", border:"none", color:"#FFD6AD", cursor:"pointer", padding:4, display:"flex" }}>
+              style={{ background:"transparent", border:"none", color:T.accentPale, cursor:"pointer", width:44, height:44, margin:"-8px -10px -8px 0", padding:0, flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", borderRadius:R.sm }}>
               <svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
             </button>
           </div>
-          <div style={{ fontSize:9, letterSpacing:".2em", textTransform:"uppercase", color:"rgba(240,242,247,.616)", padding:"6px 9px", fontWeight:700 }}>Queues</div>
+          <div style={{ ...sg.groupLabel, fontSize:11, padding:"6px 9px" }}>Queues</div>
           {tabDefs.map(navItem)}
           <div style={{ flex:1 }} />
           <div style={{ display:"flex", gap:8 }}>
-            <div style={{ flex:1, background:"rgba(255,255,255,.022)", border:"1px solid rgba(255,255,255,.08)", borderRadius:11, padding:"9px 10px" }}>
-              <div style={{ fontSize:18, fontWeight:800, color:"#FFD6AD", lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{incomingCount}</div>
-              <div style={{ fontSize:9.5, color:"rgba(240,242,247,.634)", marginTop:3, letterSpacing:".04em", textTransform:"uppercase", fontWeight:600 }}>Incoming</div>
+            <div style={{ ...sg.well, flex:1, padding:"9px 10px" }}>
+              <div style={{ fontSize:22, fontWeight:800, color:T.accentText, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{incomingCount}</div>
+              <div style={{ fontSize:11, color:T.label3, marginTop:4, letterSpacing:".04em", textTransform:"uppercase", fontWeight:600 }}>Incoming</div>
             </div>
             {/* "On hold" tile removed (Junid 26 Nov 2026). */}
           </div>
         </aside>
         {/* MAIN */}
         <div style={{ minWidth:0, display:"flex", flexDirection:"column", overflow:"hidden" }}>
-          <div style={{ padding:"20px 30px 16px", borderBottom:"1px solid rgba(255,255,255,.08)", background:"radial-gradient(800px 280px at 15% -60%, rgba(232,115,10,.08), transparent)" }}>
-            <div style={{ fontSize:23, fontWeight:800, letterSpacing:-.4 }}>{activeLabel}</div>
-            <div style={{ fontSize:12.5, color:"rgba(240,242,247,.646)", marginTop:3 }}>{HUB_LABELS[selectedHub] || selectedHub} &middot; real-time order status</div>
+          <div style={{ padding:"20px 30px 16px", borderBottom:`1px solid ${T.separator}`, background:"rgba(4,6,10,.6)" }}>
+            <div style={{ fontSize:24, fontWeight:800, letterSpacing:-.5 }}>{activeLabel}</div>
+            <div style={{ fontSize:13, color:T.label2, marginTop:3 }}>{HUB_LABELS[selectedHub] || selectedHub} &middot; real-time order status</div>
           </div>
           <div style={{ flex:1, overflow:"auto", padding:"18px 30px 48px" }}>
             <div style={{ maxWidth:1200, margin:"0 auto" }}>
@@ -15918,45 +15914,45 @@ function WarehouseView({ products = [], onExit }) {
       {/* What was just sent — visible for a few seconds after the card leaves,
           so the operator can SEE what they did (owner fix 2026-08-06). */}
       {sentBanner && (
-        <div style={{ position:"sticky", top:0, zIndex:60, margin:"0 10px", padding:"12px 14px",
-                      background:"rgba(0,150,70,.95)", borderRadius:"0 0 12px 12px",
-                      fontSize:14, fontWeight:800, color:"#fff", textAlign:"center",
-                      boxShadow:"0 8px 24px rgba(0,0,0,.45)" }}>
+        <div className="sg-enter" style={{ position:"sticky", top:0, zIndex:60, margin:"0 10px", padding:"12px 14px",
+                      background:T.green, borderRadius:"0 0 16px 16px",
+                      fontSize:14, fontWeight:800, color:T.greenInk, textAlign:"center",
+                      boxShadow:SHADOW.float }}>
           ✓ {sentBanner.text}
         </div>
       )}
       {/* Dispatch-label print toast — auto-print result on "Mark as Sent" (non-blocking). */}
       {printToast && (
         <div style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:"calc(24px + env(safe-area-inset-bottom, 0px))", zIndex:9999, maxWidth:400, width:"90%",
-                      padding:"11px 14px", borderRadius:10, fontSize:12, fontWeight:600, textAlign:"center",
-                      background: printToast.kind === "ok" ? "rgba(0,150,70,.92)" : "rgba(150,30,30,.94)",
-                      color:"#fff", border:"1px solid rgba(255,255,255,.18)", boxShadow:"0 6px 24px rgba(0,0,0,.4)" }}>
+                      padding:"12px 14px", borderRadius:R.md, fontSize:13, fontWeight:600, textAlign:"center", boxSizing:"border-box",
+                      background:T.elev1,
+                      color:"#fff", border:"1px solid " + (printToast.kind === "ok" ? T.green : T.red), boxShadow:SHADOW.float }}>
           {printToast.text}
           {printToast.retry && (
-            <button onClick={printToast.retry} style={{ marginLeft:10, padding:"5px 12px", borderRadius:8, border:"1px solid rgba(255,255,255,.5)", background:"rgba(255,255,255,.15)", color:"#fff", fontWeight:800, fontSize:12, cursor:"pointer" }}>Retry</button>
+            <button onClick={printToast.retry} style={{ ...sg.tinted, marginLeft:10, minHeight:44, padding:"6px 16px", borderRadius:R.pill, fontWeight:800, fontSize:13, cursor:"pointer", fontFamily:FONT }}>Retry</button>
           )}
           {printToast.retry && (
-            <button onClick={() => setPrintToast(null)} aria-label="Dismiss" style={{ marginLeft:6, padding:"5px 8px", borderRadius:8, border:0, background:"transparent", color:"#fff", fontSize:13, cursor:"pointer" }}>✕</button>
+            <button onClick={() => setPrintToast(null)} aria-label="Dismiss" style={{ marginLeft:6, minWidth:44, minHeight:44, padding:"5px 8px", borderRadius:R.pill, border:0, background:"transparent", color:T.label2, fontSize:14, cursor:"pointer" }}>✕</button>
           )}
         </div>
       )}
       {/* TOP BAR */}
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 10px" }}>
-        <div onClick={onExit}
-             style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.1)", borderRadius:10, padding:"8px 14px", fontSize:12, color:"rgba(255,255,255,.7)", cursor:"pointer" }}>
+        <div onClick={onExit} className="sg-press"
+             style={{ ...sg.quiet, minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", borderRadius:R.pill, padding:"0 14px", fontSize:13, color:T.label2, cursor:"pointer" }}>
           ← Switch View
         </div>
         <div style={{ textAlign:"center" }}>
-          <div style={{ fontSize:10, color:"rgba(255,255,255,.628)", letterSpacing:"0.5px" }}>Viewing as:</div>
-          <div style={{ fontSize:15, fontWeight:700, color:"#fff", letterSpacing:"0.5px" }}>WAREHOUSE</div>
+          <div style={{ fontSize:11, color:T.label3, letterSpacing:"0.04em" }}>Viewing as:</div>
+          <div style={{ fontSize:16, fontWeight:800, color:T.label, letterSpacing:"0.04em" }}>WAREHOUSE</div>
         </div>
-        <div style={{ background:"rgba(232,115,10,.42)", border:"1px solid rgba(232,115,10,.35)", borderRadius:12, padding:"7px 12px", display:"flex", alignItems:"center", gap:6, cursor:"pointer" }}>
-          <div style={{ width:7, height:7, background:"#E8730A", borderRadius:"50%", boxShadow:"0 0 6px rgba(232,115,10,.8)" }}/>
+        <div style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:R.md, padding:"7px 12px", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", gap:7, cursor:"pointer" }}>
+          <div style={{ width:7, height:7, background:T.accent, borderRadius:"50%", boxShadow:`0 0 6px ${T.accentGlow}` }}/>
           <div>
-            <div style={{ fontSize:14, fontWeight:700, color:"#fff", lineHeight:1 }}>{incomingCount}</div>
-            <div style={{ fontSize:9, color:"rgba(255,255,255,.64)" }}>incoming</div>
+            <div style={{ fontSize:16, fontWeight:800, color:T.label, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{incomingCount}</div>
+            <div style={{ fontSize:11, color:T.label3 }}>incoming</div>
           </div>
-          <span style={{ color:"#FF9A3D", fontSize:13 }}>›</span>
+          <span style={{ color:T.accentText, fontSize:13 }}>›</span>
         </div>
       </div>
 
@@ -15973,18 +15969,16 @@ function WarehouseView({ products = [], onExit }) {
 
       {/* WAREHOUSE QUEUE HERO IMAGE */}
       <div style={{ position:"relative", width:"100%", height:130, overflow:"hidden", margin:"4px 0 0" }}>
-        <img src="/hero/warehouse.jpg" alt="Warehouse Queue" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"cover", objectPosition:"center" }}/>
-        <div style={{ position:"absolute", bottom:0, left:0, right:0, height:50, background:"linear-gradient(transparent,#000)" }}/>
-        <div style={{ position:"absolute", top:0, left:0, right:0, height:20, background:"linear-gradient(#000,transparent)" }}/>
+        <img src="/hero/warehouse.jpg" alt="Warehouse Queue" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"cover", objectPosition:"center", filter:"hue-rotate(172deg)", mixBlendMode:"lighten", WebkitMaskImage:"radial-gradient(ellipse 62% 62% at center, #000 62%, transparent)", maskImage:"radial-gradient(ellipse 62% 62% at center, #000 62%, transparent)" }}/>
       </div>
 
       {/* HUB ROW */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"0 14px 10px" }}>
-        <div style={{ background:"rgba(232,115,10,.35)", border:"1px solid rgba(232,115,10,.5)", borderRadius:10, padding:"7px 16px", color:"#FF9A3D", fontSize:13, fontWeight:700 }}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, padding:"0 14px 8px" }}>
+        <div style={{ ...sg.tinted, minWidth:0, borderRadius:R.pill, padding:"9px 16px", fontSize:14, fontWeight:800 }}>
           {HUB_LABELS[selectedHub] || selectedHub}
         </div>
         <div onClick={() => { localStorage.removeItem("warehouseHub"); setSelectedHub(null); }}
-             style={{ background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.1)", borderRadius:10, padding:"7px 16px", color:"rgba(255,255,255,.7)", fontSize:12, fontWeight:500, cursor:"pointer", display:"flex", alignItems:"center", gap:6 }}>
+             className="sg-press" style={{ ...sg.quiet, flexShrink:0, minHeight:44, boxSizing:"border-box", borderRadius:R.pill, padding:"0 16px", color:T.label2, fontSize:13, cursor:"pointer", display:"flex", alignItems:"center", gap:6 }}>
           <svg width="11" height="11" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2">
             <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/>
           </svg>
@@ -15992,7 +15986,7 @@ function WarehouseView({ products = [], onExit }) {
         </div>
       </div>
 
-      <div style={{ fontSize:12, color:"rgba(255,255,255,.616)", padding:"2px 14px 10px" }}>Update order status in real time.</div>
+      <div style={{ fontSize:12, color:T.label2, padding:"2px 14px 10px" }}>Update order status in real time.</div>
 
       {/* ON HOLD CARD */}
       {onHoldCard}
@@ -16075,10 +16069,10 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
   };
 
   if (!dueRefills.length && !completedRefills.length) return (
-    <div style={{ textAlign:"center", color:"#A7AFBD", padding:"4rem" }}>
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeOpacity="0.4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-      <div style={{ fontSize:"1rem", marginTop:"0.75rem", color:"rgba(255,255,255,.646)" }}>No display refills pending.</div>
-      <div style={{ fontSize:"0.85rem", color:"#333", marginTop:"0.5rem" }}>Partner orders sent from {HUB_LABELS[selectedHub] || selectedHub} appear here 15 minutes after they're marked sent.</div>
+    <div style={{ ...sg.card, textAlign:"center", color:T.label3, padding:"2.5rem 1.25rem" }}>
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={T.label3} strokeOpacity="0.8" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      <div style={{ fontSize:"1.0625rem", fontWeight:700, marginTop:"0.75rem", color:T.label }}>No display refills pending.</div>
+      <div style={{ fontSize:"0.8125rem", color:T.label3, marginTop:"0.5rem", lineHeight:1.5 }}>Partner orders sent from {HUB_LABELS[selectedHub] || selectedHub} appear here 15 minutes after they're marked sent.</div>
     </div>
   );
 
@@ -16086,11 +16080,11 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
     <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
       {/* Header: count + instruction */}
       {dueRefills.length > 0 && (
-        <div style={{ background:"rgba(245,158,11,.06)", border:"1px solid rgba(245,158,11,.3)", borderRadius:14, padding:"12px 14px", display:"flex", alignItems:"center", gap:12 }}>
-          <div style={{ fontWeight:800, fontSize:30, color:"#F59E0B", lineHeight:1, letterSpacing:"-1px" }}>{dueRefills.length}</div>
+        <div style={{ ...sg.card, border:"1px solid rgba(251,191,36,.35)", padding:"14px 16px", display:"flex", alignItems:"center", gap:14 }}>
+          <div style={{ fontWeight:800, fontSize:32, color:T.amberText, lineHeight:1, letterSpacing:"-1px", fontVariantNumeric:"tabular-nums" }}>{dueRefills.length}</div>
           <div style={{ flex:1 }}>
-            <div style={{ fontWeight:700, color:"#fff", fontSize:13 }}>Display Refill{dueRefills.length !== 1 ? "s" : ""} Due</div>
-            <div style={{ color:"rgba(255,255,255,.64)", fontSize:11, marginTop:2 }}>Put each item back on the display shelf, then tap Refilled.</div>
+            <div style={{ fontWeight:700, color:T.label, fontSize:15 }}>Display Refill{dueRefills.length !== 1 ? "s" : ""} Due</div>
+            <div style={{ color:T.label3, fontSize:12, marginTop:2 }}>Put each item back on the display shelf, then tap Refilled.</div>
           </div>
         </div>
       )}
@@ -16098,11 +16092,11 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
       {/* Show / Hide Completed toggle */}
       {completedRefills.length > 0 && (
         <button onClick={() => setShowCompleted(v => !v)}
-                style={{ alignSelf:"flex-start", display:"flex", alignItems:"center", gap:6, padding:"7px 11px", borderRadius:999,
-                         border: showCompleted ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.1)",
-                         background: showCompleted ? "rgba(232,115,10,.12)" : "rgba(255,255,255,.03)",
-                         color: showCompleted ? BLUE_L : "rgba(255,255,255,.646)",
-                         fontWeight:600, fontSize:12, cursor:"pointer" }}>
+                style={{ alignSelf:"flex-start", display:"flex", alignItems:"center", gap:6, minHeight:44, padding:"0 16px", borderRadius:R.pill,
+                         border: showCompleted ? sg.tinted.border : sg.quiet.border,
+                         background: showCompleted ? "#2A1705" : T.elev2,
+                         color: showCompleted ? T.accentText : T.label2,
+                         fontWeight:700, fontSize:13, cursor:"pointer", fontFamily:FONT }}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             {showCompleted
               ? <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></>
@@ -16114,12 +16108,12 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
 
       {/* All-caught-up state */}
       {dueRefills.length === 0 && completedRefills.length > 0 && !showCompleted && (
-        <div style={{ background:CARD, border:"1px solid rgba(74,222,128,.4)", borderRadius:14, padding:"22px 18px", textAlign:"center", boxShadow:"0 0 12px rgba(74,222,128,.12)" }}>
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ filter:"drop-shadow(0 0 6px rgba(74,222,128,.35))" }}>
+        <div style={{ ...sg.card, border:"1px solid rgba(48,209,88,.4)", padding:"24px 18px", textAlign:"center" }}>
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke={T.green} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ filter:"drop-shadow(0 0 6px rgba(48,209,88,.35))" }}>
             <circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/>
           </svg>
-          <div style={{ color:"#fff", fontSize:14, fontWeight:700, marginTop:10 }}>All caught up</div>
-          <div style={{ color:"rgba(255,255,255,.646)", fontSize:12, marginTop:4 }}>{completedRefills.length} task{completedRefills.length !== 1 ? "s" : ""} resolved.</div>
+          <div style={{ color:T.label, fontSize:17, fontWeight:700, marginTop:10 }}>All caught up</div>
+          <div style={{ color:T.label3, fontSize:13, marginTop:4 }}>{completedRefills.length} task{completedRefills.length !== 1 ? "s" : ""} resolved.</div>
         </div>
       )}
 
@@ -16127,16 +16121,16 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
           Pick a size, see it selected, then Send. Two deliberate actions, so a
           mis-tap costs nothing — it was one tap and irreversible before. */}
       {sizeSheet && (
-        <div onClick={() => setSizeSheet(null)}
+        <div onClick={() => setSizeSheet(null)} className="sg-scrim"
              style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.78)", backdropFilter:"blur(4px)",
                       display:"flex", alignItems:"center", justifyContent:"center", padding:16, zIndex:80 }}>
-          <div onClick={(e) => e.stopPropagation()}
-               style={{ background:"rgba(10,12,16,.97)", border:"1px solid rgba(232,115,10,.32)", borderRadius:18,
-                        padding:"20px 20px 16px", maxWidth:420, width:"100%", boxShadow:"0 24px 60px rgba(0,0,0,.6)" }}>
-            <div style={{ fontSize:16.5, fontWeight:800, color:"#fff", marginBottom:3 }}>
+          <div onClick={(e) => e.stopPropagation()} className="sg-dialog"
+               style={{ ...sg.sheet, borderRadius:R.lg, boxSizing:"border-box", overflowWrap:"anywhere",
+                        padding:"20px 20px 16px", maxWidth:420, width:"100%", maxHeight:"calc(100dvh - 32px)", overflowY:"auto" }}>
+            <div style={{ ...TYPE.title2, color:T.label, marginBottom:6 }}>
               Which size is going on the display?
             </div>
-            <div style={{ fontSize:12.5, color:"rgba(240,242,247,.646)", lineHeight:1.5, marginBottom:14 }}>
+            <div style={{ fontSize:13, color:T.label2, lineHeight:1.5, marginBottom:14 }}>
               #{sizeSheet.order.id} · {sizeSheet.order.productName}
               <br />
               The size of the pair you are putting out NOW — not the one that was sent.
@@ -16148,17 +16142,17 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
                 const on = sizeSheet.picked === sz;
                 return (
                   <button key={sz} onClick={() => setSizeSheet((v) => ({ ...v, picked: sz }))}
-                    style={{ padding:"13px 17px", borderRadius:12, fontSize:15, fontWeight:800, cursor:"pointer", minWidth:56,
-                             background: on ? "#E8730A" : "rgba(232,115,10,.1)",
-                             border: `2px solid ${on ? "#E8730A" : "rgba(232,115,10,.3)"}`,
-                             color: on ? "#fff" : "#FFD6AD",
-                             boxShadow: on ? "0 0 16px rgba(232,115,10,.35)" : "none",
+                    style={{ padding:"13px 17px", borderRadius:R.sm, fontSize:15, fontWeight:800, cursor:"pointer", minWidth:56, minHeight:48, fontFamily:FONT,
+                             background: on ? T.accent : T.fill2,
+                             border: `2px solid ${on ? T.accent : T.separator}`,
+                             color: on ? T.accentInk : T.label,
+                             boxShadow: on ? `0 0 16px ${T.accentGlow}` : "none",
                              transition:"background .12s, border-color .12s" }}>
                     <SizeTag size={sz} item={sizeSheet.order} />
                   </button>
                 );
               }) : (
-                <div style={{ fontSize:12.5, color:"#FBBF24" }}>
+                <div style={{ fontSize:13, color:T.amberText }}>
                   This product has no sizes on record — fix the product first.
                 </div>
               )}
@@ -16166,16 +16160,16 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
 
             <div style={{ display:"flex", gap:9, justifyContent:"flex-end", flexWrap:"wrap" }}>
               <button onClick={() => setSizeSheet(null)}
-                style={{ background:"transparent", border:"1px solid rgba(255,255,255,.18)", color:"rgba(240,242,247,.7)",
-                         borderRadius:11, padding:"11px 17px", fontSize:13, fontWeight:700, cursor:"pointer" }}>
+                style={{ ...sg.quiet, color:T.label2, minHeight:48,
+                         borderRadius:R.sm, padding:"11px 17px", fontSize:13, cursor:"pointer", fontFamily:FONT }}>
                 Cancel
               </button>
               <button
                 disabled={!sizeSheet.picked}
                 onClick={() => { const { order, picked } = sizeSheet; setSizeSheet(null); onSetStatus(order, "refilled", picked); }}
-                style={{ background: sizeSheet.picked ? "#4ADE80" : "rgba(255,255,255,.06)",
-                         border:"none", color: sizeSheet.picked ? "#04351a" : "rgba(240,242,247,.618)",
-                         borderRadius:11, padding:"11px 22px", fontSize:13.5, fontWeight:800,
+                style={{ background: sizeSheet.picked ? T.green : T.fill2, minHeight:48, fontFamily:FONT,
+                         border:"none", color: sizeSheet.picked ? T.greenInk : T.label3,
+                         borderRadius:R.sm, padding:"11px 22px", fontSize:14, fontWeight:800,
                          cursor: sizeSheet.picked ? "pointer" : "not-allowed" }}>
                 {sizeSheet.picked ? `Size ${formatSize(sizeSheet.picked)} is on the display` : "Pick a size"}
               </button>
@@ -16195,41 +16189,41 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
           includeOlder={true}
           emptyMessage="No display refills due."
           renderItem={(order) => (
-            <div style={{ background:CARD, border:"1px solid rgba(245,158,11,.4)", borderLeft:"3px solid #F59E0B", borderRadius:RADIUS, padding:14, boxShadow:"0 0 12px rgba(245,158,11,.1)" }}>
+            <div style={{ background:T.fill2, border:"1px solid rgba(251,191,36,.35)", borderLeft:`3px solid ${T.amber}`, borderRadius:R.md, padding:12, overflowWrap:"anywhere" }}>
               <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:10 }}>
-                <ProductPhoto productId={order.productId} url={order.productPhotoUrl} photo={order.productPhoto} size={48} radius={10}/>
+                <ProductPhoto productId={order.productId} url={order.productPhotoUrl} photo={order.productPhoto} size={56} radius={12}/>
                 <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:2 }}>
-                    <span style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:800, fontSize:"1.1rem", color:BLUE_L, lineHeight:1 }}>#{order.id}</span>
-                    <span style={{ background:"rgba(245,158,11,.15)", color:"#F59E0B", border:"1px solid rgba(245,158,11,.35)", borderRadius:999, padding:"1px 8px", fontSize:9, fontWeight:700, textTransform:"uppercase", letterSpacing:".5px" }}>Partner</span>
+                  <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:6, marginBottom:4 }}>
+                    <span style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:800, fontSize:"1.1rem", color:T.accentText, lineHeight:1 }}>#{order.id}</span>
+                    <span style={{ background:T.amberSoft, color:T.amberText, border:"1px solid rgba(251,191,36,.45)", borderRadius:999, padding:"1px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:".5px" }}>Partner</span>
                     {/* A wall-walk "Not on the wall" request has no customer behind
                         it — say whose wall it is for, since that is the whole job. */}
                     {order.wallWalk === true && (
-                      <span style={{ background:"rgba(232,115,10,.12)", color:"#FF9A3D", border:"1px solid rgba(232,115,10,.3)", borderRadius:999, padding:"1px 8px", fontSize:9, fontWeight:700, textTransform:"uppercase", letterSpacing:".5px" }}>
+                      <span style={{ background:T.accentSoft, color:T.accentText, border:`1px solid ${T.accentLine}`, borderRadius:999, padding:"1px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:".5px" }}>
                         {/* A new-stock request is for the DIVISION, not a shop
                             (Junid, 9 Dec 2026): one pair per side, registered
                             to a shop at "On the wall". Never print a shop. */}
                         {displayRequestBadge(order, labelFor)}
                       </span>
                     )}
-                    <span style={{ marginLeft:"auto", background:"rgba(255,255,255,.04)", color:"rgba(255,255,255,.646)", border:"1px solid rgba(255,255,255,.08)", borderRadius:999, padding:"1px 8px", fontSize:10, fontWeight:600 }}>
+                    <span style={{ marginLeft:"auto", background:T.fill2, color:T.label2, border:`1px solid ${T.separator}`, borderRadius:999, padding:"1px 8px", fontSize:11, whiteSpace:"nowrap", fontWeight:600 }}>
                       waiting {fmtWaiting(order.displayRefillScheduledAt)}
                     </span>
                   </div>
-                  <div style={{ fontWeight:700, color:"#fff", fontSize:13 }}>{order.productName}{order.size || order.sentSize ? ` — Size ${formatSize(sourceDisplaySize(order), order)}` : ""}</div>
+                  <div style={{ fontWeight:700, color:T.label, fontSize:14, lineHeight:1.35 }}>{order.productName}{order.size || order.sentSize ? ` — Size ${formatSize(sourceDisplaySize(order), order)}` : ""}</div>
                 </div>
               </div>
               {/* A revived Stock Depleted task: the engine's replenishment has
                   landed, so the display can be refilled now. */}
               {order._revivedDepleted && (
-                <div style={{ background:"rgba(74,222,128,.1)", border:"1px solid rgba(74,222,128,.4)", borderRadius:8, padding:"6px 10px", marginBottom:10, color:"#4ADE80", fontSize:11.5, fontWeight:700 }}>
+                <div style={{ background:T.greenSoft, border:"1px solid rgba(48,209,88,.45)", borderRadius:R.sm, padding:"8px 10px", marginBottom:10, color:T.greenText, fontSize:12, fontWeight:700 }}>
                   Stock has arrived — this display was waiting on stock. Put a pair on the display and tap Refilled.
                 </div>
               )}
               {/* A cross-store pull: the replacement pair belongs on the
                   slot's own floor, which is not the ordering shop's. */}
               {order.displayPairRequest === true && order.displayPairStore && order.displayPairStore !== order.destShop && (
-                <div style={{ background:"rgba(251,191,36,.08)", border:"1px solid rgba(251,191,36,.35)", borderRadius:8, padding:"6px 10px", marginBottom:10, color:"#FBBF24", fontSize:11.5, fontWeight:700 }}>
+                <div style={{ background:T.amberSoft, border:"1px solid rgba(251,191,36,.4)", borderRadius:R.sm, padding:"8px 10px", marginBottom:10, color:T.amberText, fontSize:12, fontWeight:700 }}>
                   The display this refill replaces is on {labelFor(order.displayPairStore)}'s floor — the new pair goes there.
                 </div>
               )}
@@ -16243,12 +16237,12 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
                           if (sz.needed) setSizeSheet({ order, options: sz.options, picked: null });
                           else onSetStatus(order, "refilled", sz.known || null);
                         }}
-                        style={{ flex:1, padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, background:"rgba(0,150,70,.2)", border:"1px solid rgba(0,180,80,.4)", color:"#4ADE80" }}>
+                        style={{ ...sg.ok, flex:1, minHeight:44, padding:"10px 8px", borderRadius:R.sm, fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontFamily:FONT }}>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
                   Refilled
                 </button>
                 <button onClick={() => onSetStatus(order, "stockDepleted")}
-                        style={{ flex:1, padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, background:"rgba(150,20,20,.15)", border:"1px solid rgba(180,40,40,.4)", color:"#F87171" }}>
+                        style={{ ...sg.danger, flex:1, minHeight:44, padding:"10px 8px", borderRadius:R.sm, fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, fontFamily:FONT }}>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   Stock Depleted
                 </button>
@@ -16263,9 +16257,9 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
       {showCompleted && completedRefills.length > 0 && (
         <>
           <div style={{ marginTop:10, marginBottom:2, display:"flex", alignItems:"center", gap:8 }}>
-            <div style={{ height:1, flex:1, background:"rgba(255,255,255,.06)" }} />
-            <div style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,.628)", letterSpacing:"1.2px" }}>COMPLETED</div>
-            <div style={{ height:1, flex:1, background:"rgba(255,255,255,.06)" }} />
+            <div style={{ height:1, flex:1, background:T.separator }} />
+            <div style={{ fontSize:11, fontWeight:700, color:T.label2, letterSpacing:"1.2px" }}>COMPLETED</div>
+            <div style={{ height:1, flex:1, background:T.separator }} />
           </div>
           <DayCollapsible
             sectionKey="refills-done"
@@ -16278,17 +16272,17 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
             emptyMessage="No completed refills."
             renderItem={(order) => {
               const isDepleted = order.displayRefillStatus === "stockDepleted";
-              const accent = isDepleted ? "rgba(248,113,113,.5)"  : "rgba(74,222,128,.5)";
-              const tint   = isDepleted ? "rgba(248,113,113,.1)"  : "rgba(74,222,128,.1)";
-              const text   = isDepleted ? "#F87171"               : "#4ADE80";
+              const accent = isDepleted ? "rgba(255,69,58,.45)"   : "rgba(48,209,88,.45)";
+              const tint   = isDepleted ? T.redSoft               : T.greenSoft;
+              const text   = isDepleted ? T.redText               : T.greenText;
               return (
-                <div style={{ background:CARD, border:`1px solid ${accent}`, borderLeft:`3px solid ${accent}`, borderRadius:RADIUS, padding:14, opacity:0.85 }}>
+                <div style={{ background:T.fill2, border:`1px solid ${accent}`, borderLeft:`3px solid ${accent}`, borderRadius:R.md, padding:12, opacity:0.85, overflowWrap:"anywhere" }}>
                   <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:8 }}>
                     <ProductPhoto productId={order.productId} product={liveProductOf(products, order.productId)} url={order.productPhotoUrl} photo={order.productPhoto} size={44} radius={10}/>
                     <div style={{ flex:1, minWidth:0 }}>
                       <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:2 }}>
-                        <span style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:800, fontSize:"1rem", color:"rgba(255,255,255,.85)", lineHeight:1 }}>#{order.id}</span>
-                        <span style={{ display:"inline-flex", alignItems:"center", gap:4, background:tint, color:text, border:`1px solid ${accent}`, borderRadius:999, padding:"1px 7px", fontSize:9, fontWeight:700, textTransform:"uppercase", letterSpacing:".5px" }}>
+                        <span style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:800, fontSize:"1rem", color:T.label, lineHeight:1 }}>#{order.id}</span>
+                        <span style={{ display:"inline-flex", alignItems:"center", gap:4, background:tint, color:text, border:`1px solid ${accent}`, borderRadius:999, padding:"2px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:".4px", whiteSpace:"nowrap" }}>
                           <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
                             {isDepleted
                               ? <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>
@@ -16297,12 +16291,12 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
                           {isDepleted ? "Stock Depleted" : "Refilled"}
                         </span>
                       </div>
-                      <div style={{ fontWeight:600, color:"rgba(255,255,255,.85)", fontSize:12 }}>{order.productName}{order.size || order.sentSize ? ` — Size ${formatSize(sourceDisplaySize(order))}` : ""}</div>
+                      <div style={{ fontWeight:600, color:T.label2, fontSize:13 }}>{order.productName}{order.size || order.sentSize ? ` — Size ${formatSize(sourceDisplaySize(order))}` : ""}</div>
                     </div>
                   </div>
                   <div style={{ display:"flex", justifyContent:"flex-end" }}>
                     <button onClick={() => onUndo(order)}
-                            style={{ padding:"7px 12px", borderRadius:10, border:"1px solid rgba(255,255,255,.12)", background:"rgba(255,255,255,.04)", color:"rgba(255,255,255,.7)", fontWeight:600, fontSize:11, cursor:"pointer", display:"flex", alignItems:"center", gap:5 }}>
+                            style={{ ...sg.quiet, minHeight:44, padding:"0 16px", borderRadius:R.pill, color:T.label2, fontSize:13, cursor:"pointer", display:"flex", alignItems:"center", gap:6, fontFamily:FONT }}>
                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
                       </svg>
@@ -16335,8 +16329,8 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
 // (components/stock/Transfer.jsx) so the CR size boxes match it exactly.
 // (Copied, not imported: Transfer.jsx is being modified on another branch.)
 const crStepBtn = {
-  width: 26, height: 30, flexShrink: 0, borderRadius: 8, border: "1px solid rgba(232,115,10,.3)",
-  background: "rgba(232,115,10,.1)", color: "#FFD6AD", fontSize: 16, fontWeight: 700, cursor: "pointer",
+  width: 30, height: 40, padding: 0, flexShrink: 0, borderRadius: 10, border: `1px solid ${T.separator}`,
+  background: T.fill2, color: T.label, fontSize: 18, fontWeight: 700, cursor: "pointer",
   fontFamily: FONT, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center",
 };
 
@@ -16348,15 +16342,15 @@ function SizeStatusChips({ items }) {
       {items.map(it => {
         const done = it.status === "available";
         const rej  = it.status === "rejected" || it.status === "outOfStock";
-        const border = done ? "rgba(74,222,128,.4)" : rej ? "rgba(248,113,113,.4)" : "rgba(232,115,10,.25)";
-        const bg     = done ? "rgba(74,222,128,.08)" : rej ? "rgba(248,113,113,.08)" : "rgba(232,115,10,.08)";
-        const badge  = done ? { c:"#4ADE80", t:`✓${it.refilledQty ?? it.qty}${(it.refilledQty != null && it.refilledQty < it.qty) ? `/${it.qty}` : ""}` }
-                     : rej  ? { c:"#F87171", t:"rejected" }
-                     :        { c:BLUE_L, t:`×${it.qty}` };
+        const border = done ? "rgba(48,209,88,.4)" : rej ? "rgba(255,69,58,.4)" : T.separator;
+        const bg     = done ? T.greenSoft : rej ? T.redSoft : T.fill2;
+        const badge  = done ? { c:T.greenText, t:`✓${it.refilledQty ?? it.qty}${(it.refilledQty != null && it.refilledQty < it.qty) ? `/${it.qty}` : ""}` }
+                     : rej  ? { c:T.redText, t:"rejected" }
+                     :        { c:T.accentText, t:`×${it.qty}` };
         return (
-          <span key={it.orderId} style={{ display:"inline-flex", alignItems:"center", gap:5, background:bg, border:`1px solid ${border}`, borderRadius:7, padding:"3px 8px", fontSize:11, fontWeight:600, color:"#fff" }}>
+          <span key={it.orderId} style={{ display:"inline-flex", alignItems:"center", gap:5, background:bg, border:`1px solid ${border}`, borderRadius:8, padding:"3px 8px", fontSize:12, fontWeight:600, color:"#fff" }}>
             <SizeTag size={it.size} item={it} />
-            <span style={{ color:badge.c, fontSize:10, fontWeight:700 }}>{badge.t}</span>
+            <span style={{ color:badge.c, fontSize:11, fontWeight:700 }}>{badge.t}</span>
           </span>
         );
       })}
@@ -16446,67 +16440,67 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
     <div data-order-card={focusKeys}
          style={{ background:CARD,
                   border: focusedHere ? "1px solid rgba(232,115,10,.95)"
-                        : open ? "1px solid rgba(232,115,10,.55)" : "1px solid rgba(232,115,10,.3)",
-                  borderLeft:"3px solid #E8730A", borderRadius:RADIUS,
+                        : open ? `1px solid ${T.accentLine}` : `1px solid ${T.cardRim}`,
+                  borderLeft:`3px solid ${T.accent}`, borderRadius:R.lg,
                   boxShadow: focusedHere ? "0 0 0 3px rgba(232,115,10,.35)"
                            : open ? "0 0 12px rgba(232,115,10,.15)" : "none",
                   transition:"box-shadow .25s ease, border-color .25s ease", overflow:"hidden" }}>
       {/* Compact header row — always visible; tap to expand/collapse. */}
       <div onClick={onToggle} role="button" tabIndex={0} aria-expanded={open}
            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
-           style={{ display:"flex", alignItems:"center", gap:10, padding:"9px 11px", cursor:"pointer" }}>
+           className="sg-press" style={{ display:"flex", alignItems:"center", gap:10, padding:"11px", minHeight:64, boxSizing:"border-box", cursor:"pointer" }}>
         <div onClick={hasPhotos ? (e) => { e.stopPropagation(); onViewPhoto(photos); } : undefined}
              title={hasPhotos ? "Tap to enlarge" : undefined}
              style={{ position:"relative", flexShrink:0, cursor: hasPhotos ? "zoom-in" : "default", borderRadius:8 }}>
-          <ProductPhoto productId={batch.productId} product={product} url={batch.productPhotoUrl} photo={batch.productPhoto} size={38} radius={8}/>
+          <ProductPhoto productId={batch.productId} product={product} url={batch.productPhotoUrl} photo={batch.productPhoto} size={44} radius={10}/>
           {hasPhotos && (
-            <div style={{ position:"absolute", right:-3, bottom:-3, width:14, height:14, borderRadius:7, background:"rgba(4,6,10,.9)", border:"1px solid rgba(232,115,10,.5)", display:"flex", alignItems:"center", justifyContent:"center" }}>
-              <svg width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="3" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <div style={{ position:"absolute", right:-3, bottom:-3, width:14, height:14, borderRadius:7, background:"rgba(4,6,10,.9)", border:`1px solid ${T.accentLine}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+              <svg width="7" height="7" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="3" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </div>
           )}
         </div>
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontWeight:700, color:"#fff", fontSize:13, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{batch.productName}</div>
-          <div style={{ color:"rgba(255,255,255,.634)", fontSize:10, marginTop:1 }}>
+          <div style={{ fontWeight:700, color:T.label, fontSize:14, lineHeight:1.3, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden", overflowWrap:"anywhere" }}>{batch.productName}</div>
+          <div style={{ color:T.label3, fontSize:11, marginTop:2 }}>
             {batch.destShop ? `${labelFor(batch.destShop)} · ` : ""}{relativeTimeFromIso(batch.createdAt) || fmtTime(batch.createdAt)}
             {batch.autoRefill && (
-              <span style={{ marginLeft:6, fontSize:9, fontWeight:700, color:"#FBBF24", border:"1px solid rgba(251,191,36,.4)", borderRadius:5, padding:"1px 5px", verticalAlign:"middle" }}>
+              <span style={{ marginLeft:6, fontSize:11, fontWeight:700, color:T.amberText, border:"1px solid rgba(251,191,36,.4)", borderRadius:6, padding:"1px 5px", verticalAlign:"middle" }}>
                 {batch.shadow ? "AUTO (SHADOW)" : "AUTO"}
               </span>
             )}
             {[...new Set((batch.items || []).map((it) => it.webRef).filter(Boolean))].map((r) => (
-              <span key={r} data-web-ref style={{ marginLeft:6, fontSize:9, fontWeight:800, color:"#4ACA7A", border:"1px solid rgba(74,202,122,.45)", borderRadius:5, padding:"1px 5px", verticalAlign:"middle", letterSpacing:".06em" }}>
+              <span key={r} data-web-ref style={{ marginLeft:6, fontSize:11, fontWeight:800, color:T.greenText, border:"1px solid rgba(48,209,88,.45)", borderRadius:6, padding:"1px 5px", verticalAlign:"middle", letterSpacing:".06em" }}>
                 WEBSITE · {r}
               </span>
             ))}
           </div>
         </div>
-        <span style={{ flexShrink:0, fontSize:10.5, fontWeight:700, color:BLUE_L, background:"rgba(232,115,10,.1)", border:"1px solid rgba(232,115,10,.3)", borderRadius:999, padding:"3px 9px", whiteSpace:"nowrap" }}>
+        <span style={{ flexShrink:0, fontSize:11, fontWeight:700, fontVariantNumeric:"tabular-nums", color:T.label2, background:T.fill2, border:`1px solid ${T.separator}`, borderRadius:999, padding:"3px 9px", whiteSpace:"nowrap" }}>
           {pending.length} size{pending.length === 1 ? "" : "s"} · {pendingUnits(pending)} unit{pendingUnits(pending) === 1 ? "" : "s"}
           {resolved.length > 0 ? ` · ${resolved.length} done` : ""}
         </span>
-        <span style={{ color:"#FF9A3D", transform: open ? "rotate(90deg)" : "none", transition:"transform .15s", fontSize:13, flexShrink:0 }}>▸</span>
+        <span style={{ color:T.accentText, transform: open ? "rotate(90deg)" : "none", transition:"transform .15s", fontSize:13, flexShrink:0 }}>▸</span>
       </div>
 
       {open && batch.shadow && (
         // Shadow preview: exactly what Live Mode will create, but read-only.
-        <div style={{ padding:"2px 11px 11px", borderTop:"1px solid rgba(251,191,36,.2)" }}>
+        <div style={{ padding:"2px 11px 11px", borderTop:"1px solid rgba(251,191,36,.25)" }}>
           <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginTop:10 }}>
             {pending.map(it => (
-              <span key={it.orderId} style={{ border:"1px solid rgba(251,191,36,.35)", background:"rgba(251,191,36,.07)", borderRadius:10, padding:"6px 11px", fontSize:12.5 }}>
+              <span key={it.orderId} style={{ border:"1px solid rgba(251,191,36,.35)", background:"rgba(251,191,36,.07)", borderRadius:R.sm, padding:"6px 11px", fontSize:13 }}>
                 <b style={{ color:"#fff" }}>{it.size}</b>
-                <span style={{ color:"#FBBF24", fontWeight:700 }}> ×{it.qty}</span>
+                <span style={{ color:T.amberText, fontWeight:700 }}> ×{it.qty}</span>
               </span>
             ))}
           </div>
-          <div style={{ color:"rgba(255,255,255,.628)", fontSize:11, marginTop:10 }}>
+          <div style={{ color:T.label3, fontSize:12, marginTop:10 }}>
             Shadow preview — the engine would create this request for real in Live Mode. Nothing to action yet.
           </div>
         </div>
       )}
 
       {open && !batch.shadow && (
-        <div style={{ padding:"2px 11px 11px", borderTop:"1px solid rgba(232,115,10,.12)" }}>
+        <div style={{ padding:"2px 11px 11px", borderTop:`1px solid ${T.separator}` }}>
           {resolved.length > 0 && <SizeStatusChips items={resolved} />}
 
           {/* Per-size stepper GRID — verbatim the Transfer screen's size boxes
@@ -16514,34 +16508,34 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
               row, −/[number]/+ capped at hub stock) plus a corner ✕ to reject
               the size. Stepper is ALWAYS visible — 0-stock sizes just cap at 0
               ("0 here" in amber) instead of hiding the input. */}
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(118px, 1fr))", gap:8, marginTop:10 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(118px, 1fr))", gap:10, marginTop:12 }}>
             {pending.map(it => {
               const cap = capOf(it);                           // = requested qty; the + button goes this high
               const rejected = !!rejects[it.orderId];
               const q = displayQ(it);
               return (
-                <div key={it.orderId} style={{ position:"relative", background:CARD, borderRadius:10, padding:"7px 8px",
-                       border: rejected ? "1px solid rgba(248,113,113,.5)" : q ? "1px solid rgba(74,222,128,.4)" : "1px solid rgba(232,115,10,.12)" }}>
+                <div key={it.orderId} style={{ position:"relative", background:T.fill2, borderRadius:R.sm, padding:"7px 8px",
+                       border: rejected ? "1px solid rgba(255,69,58,.5)" : q ? "1px solid rgba(48,209,88,.45)" : `1px solid ${T.separator}` }}>
                   {/* Corner ✕ — reject this size (tap again to undo). */}
                   <button onClick={() => toggleReject(it.orderId)} title={rejected ? "Undo reject" : "Reject this size"}
-                          style={{ position:"absolute", top:-7, right:-7, width:20, height:20, borderRadius:10, fontSize:10, fontWeight:700, cursor:"pointer", lineHeight:1, display:"flex", alignItems:"center", justifyContent:"center", padding:0,
-                                   border: rejected ? "1px solid rgba(248,113,113,.7)" : "1px solid rgba(180,40,40,.45)",
-                                   background: rejected ? "rgba(248,113,113,.3)" : "rgba(15,6,6,.95)", color:"#F87171" }}>
+                          style={{ position:"absolute", top:-10, right:-8, width:28, height:28, borderRadius:14, fontSize:12, fontWeight:700, cursor:"pointer", lineHeight:1, display:"flex", alignItems:"center", justifyContent:"center", padding:0,
+                                   border: rejected ? `1px solid ${T.red}` : "1px solid rgba(255,69,58,.45)",
+                                   background: rejected ? "#5A1A16" : T.elev1, color:T.redText }}>
                     ✕
                   </button>
-                  <div style={{ display:"flex", alignItems:"baseline", justifyContent:"space-between", marginBottom:5 }}>
-                    <span style={{ fontSize:12, color:BLUE_L, fontWeight:700 }}><SizeTag size={it.size} item={it} />{it.webRef && <span data-web-ref style={{ marginLeft:4, fontSize:8.5, fontWeight:800, color:"#4ACA7A" }}>{it.webRef}</span>}</span>
-                    <span style={{ fontSize:9, color:"rgba(255,255,255,.628)" }}>×{it.qty}</span>
+                  <div style={{ display:"flex", alignItems:"baseline", justifyContent:"space-between", gap:4, marginBottom:6, paddingRight:16 }}>
+                    <span style={{ fontSize:13, color:T.accentText, fontWeight:700 }}><SizeTag size={it.size} item={it} />{it.webRef && <span data-web-ref style={{ marginLeft:4, fontSize:11, fontWeight:800, color:T.greenText }}>{it.webRef}</span>}</span>
+                    <span style={{ fontSize:11, color:T.label3 }}>×{it.qty}</span>
                   </div>
                   {rejected ? (
-                    <div style={{ height:30, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, color:"#F87171" }}>rejected</div>
+                    <div style={{ height:40, display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700, color:T.redText }}>rejected</div>
                   ) : (
                     <div style={{ display:"flex", alignItems:"center", gap:4 }}>
                       <button onClick={() => setQ(it.orderId, q - 1, cap)} style={{ ...crStepBtn, opacity: q <= 0 ? 0.4 : 1 }}>−</button>
                       <input type="number" inputMode="numeric" min="0" max={cap} value={q || ""} placeholder="0"
                              disabled={!canFulfil || cap <= 0}
                              onChange={(e) => setQ(it.orderId, e.target.value, cap)}
-                             style={{ ...stockInput, width:"100%", minWidth:0, boxSizing:"border-box", textAlign:"center", padding:"6px 2px", opacity: (!canFulfil || cap <= 0) ? 0.5 : 1 }} />
+                             style={{ ...stockInput, width:"100%", minWidth:0, boxSizing:"border-box", textAlign:"center", padding:"6px 2px", height:40, opacity: (!canFulfil || cap <= 0) ? 0.5 : 1 }} />
                       <button onClick={() => setQ(it.orderId, q + 1, cap)} style={{ ...crStepBtn, opacity: q >= cap ? 0.4 : 1 }}>+</button>
                     </div>
                   )}
@@ -16550,19 +16544,19 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
             })}
           </div>
 
-          {msg && <div style={{ marginTop:10, fontSize:11.5, color:"#F5A623" }}>{msg}</div>}
+          {msg && <div style={{ marginTop:10, fontSize:12, color:T.amberText }}>{msg}</div>}
 
           <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:12 }}>
-            <div style={{ flex:1, fontSize:11, color:"rgba(255,255,255,.634)" }}>
+            <div style={{ flex:1, minWidth:0, fontSize:12, color:T.label3 }}>
               {canFulfil
                 ? `Send ${totalSend} unit(s)${totalReject ? ` · reject ${totalReject}` : ""} → ${batch.destShop ? labelFor(batch.destShop) : "shop"}`
                 : "No stock role — you can Reject; transfers need a warehouse/admin stock role."}
             </div>
             <button onClick={send} disabled={!canSend}
-                    style={{ padding:"11px 20px", borderRadius:10, fontSize:12.5, fontWeight:700, cursor: canSend ? "pointer" : "not-allowed",
-                             background: canSend ? "rgba(0,150,70,.22)" : "rgba(255,255,255,.04)",
-                             border: `1px solid ${canSend ? "rgba(0,180,80,.5)" : "rgba(255,255,255,.1)"}`,
-                             color: canSend ? "#4ADE80" : "rgba(255,255,255,.622)", display:"flex", alignItems:"center", gap:6 }}>
+                    style={{ minHeight:44, minWidth:96, justifyContent:"center", padding:"11px 20px", borderRadius:R.sm, fontSize:14, fontWeight:700, fontFamily:FONT, cursor: canSend ? "pointer" : "not-allowed",
+                             background: canSend ? T.greenSoft : T.fill2,
+                             border: canSend ? sg.ok.border : sg.quiet.border,
+                             color: canSend ? T.greenText : T.label3, display:"flex", alignItems:"center", gap:6 }}>
               {busy ? "Sending…" : "Send"}
             </button>
           </div>
@@ -16591,7 +16585,7 @@ function UndoCRButton({ batch, onUndo }) {
   };
   return (
     <button onClick={run} disabled={busy}
-            style={{ padding:"7px 12px", borderRadius:10, border:"1px solid rgba(255,255,255,.12)", background:"rgba(255,255,255,.04)", color:"rgba(255,255,255,.7)", fontWeight:600, fontSize:11, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1, display:"flex", alignItems:"center", gap:5 }}>
+            style={{ ...sg.quiet, minHeight:44, padding:"0 16px", borderRadius:R.pill, color:T.label2, fontSize:13, fontFamily:FONT, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1, display:"flex", alignItems:"center", gap:6 }}>
       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
         <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
       </svg>
@@ -16646,23 +16640,23 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
   };
 
   const pill = (on) => ({
-    padding:"7px 16px", borderRadius:999, fontSize:12, fontWeight:700, cursor:"pointer",
-    border: on ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.1)",
-    background: on ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.03)",
-    color: on ? BLUE_L : "rgba(255,255,255,.634)",
+    minHeight:44, padding:"0 16px", borderRadius:999, fontSize:13, fontWeight:700, cursor:"pointer", fontFamily:FONT,
+    border: on ? sg.tinted.border : sg.quiet.border,
+    background: on ? "#2A1705" : T.elev2,
+    color: on ? T.accentText : T.label2,
   });
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
       {/* Open / History pills (+ Refresh: the Open list as it is now — greyed cards go, waiting ones join) */}
-      <div style={{ display:"flex", gap:6 }}>
+      <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
         <button onClick={() => setView("open")} style={pill(view === "open")}>Open{shownActive.length ? ` (${shownActive.length})` : ""}</button>
         <button onClick={() => setView("history")} style={pill(view === "history")}>History{shownCompleted.length ? ` (${shownCompleted.length})` : ""}</button>
         {view === "open" && <button onClick={crList.refresh} style={{ ...pill(false), marginLeft:"auto" }}>Refresh</button>}
       </div>
       {view === "open" && <NewRowsBar count={crList.newCount} onShow={crList.showNew} style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 90px)" }} />}
       {/* Store pills — Marathon PE / Trophy refills never mix */}
-      <div style={{ display:"flex", gap:6 }}>
+      <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
         {[["all", "All stores"], ...shops.map((s) => [s, SHOP_LABELS[s] || s])].map(([val, label]) => (
           <button key={val} onClick={() => setStoreFilter(val)} style={pill(storeFilter === val)}>
             {label}{val !== "all" && storeCount(activeBatches, val) ? ` (${storeCount(activeBatches, val)})` : ""}
@@ -16693,16 +16687,16 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
           })}
         </div>
       ) : (
-        <div style={{ textAlign:"center", color:"#A7AFBD", padding:"3rem 1rem" }}>
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" strokeOpacity="0.6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
-          <div style={{ fontSize:"0.95rem", marginTop:"0.75rem", color:"rgba(255,255,255,.646)" }}>No open CR requests.</div>
-          <div style={{ fontSize:"0.8rem", color:"#333", marginTop:"0.4rem" }}>Shop refill requests appear here; resolved ones move to History.</div>
+        <div style={{ ...sg.card, textAlign:"center", color:T.label3, padding:"2.5rem 1.25rem" }}>
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={T.green} strokeOpacity="0.6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+          <div style={{ fontSize:"1.0625rem", fontWeight:700, marginTop:"0.75rem", color:T.label }}>No open CR requests.</div>
+          <div style={{ fontSize:"0.8125rem", color:T.label3, marginTop:"0.4rem", lineHeight:1.5 }}>Shop refill requests appear here; resolved ones move to History.</div>
         </div>
       ))}
 
       {/* HISTORY — resolved requests (fulfilled / partial / rejected), day-grouped. */}
       {view === "history" && (completedBatches.length === 0 ? (
-        <div style={{ textAlign:"center", color:"#A7AFBD", padding:"3rem 1rem", fontSize:"0.9rem" }}>Nothing resolved recently.</div>
+        <div style={{ ...sg.card, textAlign:"center", color:T.label2, padding:"2.5rem 1.25rem", fontSize:"0.9375rem" }}>Nothing resolved recently.</div>
       ) : (
         <DayCollapsible
           sectionKey="clothing-done"
@@ -16712,22 +16706,22 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
           emptyMessage="No completed clothing refills."
           renderItem={(batch) => {
             const st = batch.status;                         // "available" | "partial" | "rejected"
-            const accent = st === "rejected" ? "rgba(248,113,113,.5)" : st === "partial" ? "rgba(245,166,35,.5)" : "rgba(74,222,128,.5)";
-            const tint   = st === "rejected" ? "rgba(248,113,113,.1)"  : st === "partial" ? "rgba(245,166,35,.1)"  : "rgba(74,222,128,.1)";
-            const text   = st === "rejected" ? "#F87171"              : st === "partial" ? "#F5A623"              : "#4ADE80";
+            const accent = st === "rejected" ? "rgba(255,69,58,.45)"  : st === "partial" ? "rgba(251,191,36,.45)" : "rgba(48,209,88,.45)";
+            const tint   = st === "rejected" ? T.redSoft               : st === "partial" ? T.amberSoft              : T.greenSoft;
+            const text   = st === "rejected" ? T.redText               : st === "partial" ? T.amberText              : T.greenText;
             const label  = st === "rejected" ? "Rejected" : st === "partial" ? "Partial" : "Fulfilled";
             return (
-              <div style={{ background:CARD, border:`1px solid ${accent}`, borderLeft:`3px solid ${accent}`, borderRadius:RADIUS, padding:14, opacity:0.85 }}>
+              <div style={{ background:T.fill2, border:`1px solid ${accent}`, borderLeft:`3px solid ${accent}`, borderRadius:R.md, padding:12, opacity:0.85, overflowWrap:"anywhere" }}>
                 <div style={{ display:"flex", alignItems:"flex-start", gap:12, marginBottom:8 }}>
                   <ProductPhoto productId={batch.productId} product={liveProductOf(products, batch.productId)} url={batch.productPhotoUrl} photo={batch.productPhoto} size={48} radius={10}/>
                   <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:2 }}>
-                      <span style={{ fontWeight:700, color:"rgba(255,255,255,.85)", fontSize:13 }}>{batch.productName}</span>
-                      <span style={{ display:"inline-flex", alignItems:"center", gap:4, background:tint, color:text, border:`1px solid ${accent}`, borderRadius:999, padding:"1px 7px", fontSize:9, fontWeight:700, textTransform:"uppercase", letterSpacing:".5px" }}>
+                    <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:6, marginBottom:2 }}>
+                      <span style={{ fontWeight:700, color:T.label, fontSize:14, minWidth:0 }}>{batch.productName}</span>
+                      <span style={{ display:"inline-flex", alignItems:"center", gap:4, background:tint, color:text, border:`1px solid ${accent}`, borderRadius:999, padding:"2px 8px", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:".4px", whiteSpace:"nowrap" }}>
                         {label}
                       </span>
                     </div>
-                    <div style={{ color:"rgba(255,255,255,.628)", fontSize:10 }}>
+                    <div style={{ color:T.label3, fontSize:11 }}>
                       Submitted {fmtTime(batch.createdAt)}{batch.destShop ? ` · → ${labelFor(batch.destShop)}` : ""}
                     </div>
                     <SizeStatusChips items={batch.items} />
@@ -16878,11 +16872,11 @@ function CustomerView({ orders, shop = null, onExit }) {
   // pane keeps the order the person chose, and says plainly it has been replaced.
   const foundReplaced = !!found && heldOrders.some(o => o.id === found.id && o.createdAt !== found.createdAt);
   const earlierMark = foundReplaced ? (
-    <div role="note" style={{ marginBottom: 12, background: "rgba(251,191,36,.1)", border: "1px solid rgba(251,191,36,.4)", color: "#FBBF24", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 700 }}>
+    <div role="note" style={{ marginBottom: 12, background: T.amberSoft, border: "1px solid rgba(251,191,36,.45)", color: T.amberText, borderRadius: R.md, padding: "10px 14px", fontSize: 13, fontWeight: 700 }}>
       #{found.id} now belongs to a newer order — this one was placed {orderWhenLabel(found)}. Track another order to see the new one.
     </div>
   ) : foundEarlier ? (
-    <div role="note" style={{ marginBottom: 12, background: "rgba(251,191,36,.1)", border: "1px solid rgba(251,191,36,.4)", color: "#FBBF24", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 700 }}>
+    <div role="note" style={{ marginBottom: 12, background: T.amberSoft, border: "1px solid rgba(251,191,36,.45)", color: T.amberText, borderRadius: R.md, padding: "10px 14px", fontSize: 13, fontWeight: 700 }}>
       {found.createdAt ? `Not today's order — placed ${orderWhenLabel(found)}` : "Not today's order — date unknown"}
     </div>
   ) : null;
@@ -16891,7 +16885,7 @@ function CustomerView({ orders, shop = null, onExit }) {
   const livePick = (o) => heldOrders.find(x => x.id === o.id && x.createdAt === o.createdAt) || o;
   const pickerList = picks ? (
     <div role="group" aria-label={`Orders with number ${pickedNumber}`} style={{ marginTop: 16 }}>
-      <div role="status" style={{ fontSize: 13, fontWeight: 700, color: "rgba(240,242,247,.75)", marginBottom: 10 }}>
+      <div role="status" style={{ fontSize: 14, fontWeight: 700, color: T.label, marginBottom: 10 }}>
         {picks.length} orders have #{pickedNumber}. Tap the right one.
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -16900,14 +16894,14 @@ function CustomerView({ orders, shop = null, onExit }) {
           const c = STATUS_CONFIG[o.status];
           return (
             <button key={`${o.id}:${o.createdAt || i}`} onClick={() => pickOrder(o)} className="ot-press"
-                    style={{ width: "100%", background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 14, padding: 12, cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: 11, fontFamily: FONT }}>
+                    style={{ width: "100%", background: T.card, border: `1px solid ${T.cardRim}`, color: T.label, borderRadius: R.md, padding: 12, cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: 11, fontFamily: FONT }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: earlier ? "#FBBF24" : "#fff" }}>{orderWhenLabel(o)}</div>
-                <div style={{ fontSize: 12, color: "rgba(240,242,247,.6)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <div style={{ fontSize: 14, fontWeight: 800, color: earlier ? T.amberText : "#fff" }}>{orderWhenLabel(o)}</div>
+                <div style={{ fontSize: 12, color: T.label3, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {orderShopLabel(o) || "—"} · {shortCustomerName(o.customerName)} · {o.productName}
                 </div>
               </div>
-              {c && <span style={{ flexShrink: 0, background: c.bg, color: c.color, border: `1px solid ${c.border}`, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{c.label}</span>}
+              {c && <span style={{ flexShrink: 0, maxWidth: 112, textAlign: "center", lineHeight: "14px", background: c.bg, color: c.color, border: `1px solid ${c.border}`, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{c.label}</span>}
             </button>
           );
         })}
@@ -16938,10 +16932,10 @@ function CustomerView({ orders, shop = null, onExit }) {
   }, [found]);
 
   const STEP_C = {
-    done:    { dot: "#4ADE80", ring: "rgba(74,222,128,.25)", text: "#fff" },
-    current: { dot: "#E8730A", ring: "rgba(232,115,10,.3)",  text: "#fff" },
-    error:   { dot: "#F87171", ring: "rgba(248,113,113,.25)", text: "#FCA5A5" },
-    pending: { dot: "rgba(255,255,255,.18)", ring: "transparent", text: "rgba(255,255,255,.628)" },
+    done:    { dot: T.green,  ring: "rgba(48,209,88,.25)", text: T.label },
+    current: { dot: T.accent, ring: "rgba(232,115,10,.3)", text: T.label },
+    error:   { dot: T.red,    ring: "rgba(255,69,58,.25)", text: T.redText },
+    pending: { dot: "rgba(255,255,255,.18)", ring: "transparent", text: T.label3 },
   };
 
   const shopLabel = found ? orderShopLabel(found) : null;
@@ -16970,46 +16964,46 @@ function CustomerView({ orders, shop = null, onExit }) {
     if (found?.requestDisplayPartner) tags.push("Display Partner");
     else if (found?.requestDisplay) tags.push("Display");
     const detailRow = (label, value) => value == null || value === "" ? null : (
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "11px 0", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
-        <span style={{ fontSize: 12.5, color: "rgba(240,242,247,.64)", flexShrink: 0 }}>{label}</span>
-        <span style={{ fontSize: 13.5, fontWeight: 600, color: "#fff", textAlign: "right", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</span>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "11px 0", borderBottom: `1px solid ${T.separator}` }}>
+        <span style={{ fontSize: 12.5, color: T.label3, flexShrink: 0 }}>{label}</span>
+        <span style={{ fontSize: 13.5, fontWeight: 600, color: T.label, textAlign: "right", minWidth: 0, overflowWrap: "anywhere" }}>{value}</span>
       </div>
     );
     return (
-      <div style={{ height: "100vh", maxHeight: "100dvh", background: "#000", color: "#F0F2F7", fontFamily: FONT, display: "grid", gridTemplateColumns: "340px minmax(0,1fr)", overflow: "hidden" }}>
+      <div style={{ height: "100vh", maxHeight: "100dvh", background: "transparent", color: "#F0F2F7", fontFamily: FONT, display: "grid", gridTemplateColumns: "340px minmax(0,1fr)", overflow: "hidden" }}>
         <style>{`@keyframes otPulse{0%,100%{box-shadow:0 0 0 0 rgba(232,115,10,.5)}50%{box-shadow:0 0 0 6px rgba(232,115,10,0)}}
           .ot-press{transition:transform .1s ease, filter .12s ease}.ot-press:active{transform:scale(.98)}.ot-press:hover{filter:brightness(1.08)}
           .ot-row{transition:background .12s ease, border-color .12s ease}.ot-row:hover{background:rgba(255,255,255,.05)}`}</style>
         {/* RAIL — search + orders */}
-        <aside style={{ background: "rgba(255,255,255,.015)", borderRight: "1px solid rgba(255,255,255,.08)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <aside style={{ background: "rgba(4,6,10,.82)", borderRight: `1px solid ${T.separator}`, display: "flex", flexDirection: "column", overflow: "hidden" }}>
           <div style={{ padding: "22px 16px 12px" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                 <span style={{ fontSize: 19, fontWeight: 800, fontStyle: "italic", letterSpacing: "-0.6px" }}>marathon</span>
-                <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 5, color: "#FF9A3D" }}>CLUB</span>
+                <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 5, color: T.accentText }}>CLUB</span>
               </div>
-              {onExit && <button onClick={onExit} className="ot-press" style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", color: "rgba(240,242,247,.6)", borderRadius: 9, padding: "6px 11px", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: FONT }}>← Exit</button>}
+              {onExit && <button onClick={onExit} className="ot-press" style={{ ...sg.quiet, color: T.label2, minHeight: 44, borderRadius: R.pill, padding: "0 14px", fontSize: 13, cursor: "pointer", fontFamily: FONT }}>← Exit</button>}
             </div>
             <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.3px", marginBottom: 12 }}>Order Tracking</div>
             <div style={{ position: "relative" }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", opacity: .4 }}><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" /></svg>
               <input value={orderId} onChange={e => setOrderId(e.target.value)} onKeyDown={e => e.key === "Enter" && doSearch()} placeholder="Order # or customer…"
-                style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px 10px 34px", borderRadius: 11, fontSize: 13.5, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.12)", color: "#fff", outline: "none", fontFamily: FONT }} />
+                style={{ ...sg.field, width: "100%", boxSizing: "border-box", minHeight: 44, padding: "10px 12px 10px 34px", fontSize: 14, outline: "none", fontFamily: FONT }} />
             </div>
           </div>
           <div style={{ flex: 1, overflow: "auto", padding: "4px 10px 16px", display: "flex", flexDirection: "column", gap: 7 }}>
-            {railList.length === 0 && <div style={{ padding: 24, textAlign: "center", color: "rgba(240,242,247,.628)", fontSize: 13 }}>No matching orders.</div>}
+            {railList.length === 0 && <div style={{ padding: 24, textAlign: "center", color: T.label3, fontSize: 13 }}>No matching orders.</div>}
             {railList.map(o => {
               const c = STATUS_CONFIG[o.status];
               const on = found && found.id === o.id && found.createdAt === o.createdAt;
               return (
                 <button key={`${o.id}:${o.createdAt || ""}`} className="ot-row" onClick={() => pickOrder(o)}
-                  style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, cursor: "pointer", textAlign: "left", fontFamily: FONT,
-                           background: on ? "rgba(232,115,10,.14)" : "transparent", border: on ? "1px solid rgba(232,115,10,.45)" : "1px solid transparent" }}>
+                  style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0, padding: 8, borderRadius: R.sm, cursor: "pointer", textAlign: "left", fontFamily: FONT, color: T.label,
+                           background: on ? T.accentSoft : "transparent", border: on ? sg.tinted.border : "1px solid transparent" }}>
                   <ProductPhoto productId={o.productId} url={o.productPhotoUrl} photo={o.productPhoto} size={40} radius={9} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>#{o.id} · {o.productName}</div>
-                    <div style={{ fontSize: 11, color: "rgba(240,242,247,.634)", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.customerName || "—"}</div>
+                    <div style={{ fontSize: 11, color: T.label3, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.customerName || "—"}</div>
                   </div>
                   {c && <span style={{ flexShrink: 0, width: 8, height: 8, borderRadius: "50%", background: c.color, boxShadow: `0 0 6px ${c.color}` }} title={c.label} />}
                 </button>
@@ -17026,37 +17020,37 @@ function CustomerView({ orders, shop = null, onExit }) {
             <div style={{ padding: "36px 40px 60px", maxWidth: 880, margin: "0 auto" }}>
               {earlierMark}
               {/* HERO — compact, cohesive */}
-              <div style={{ display: "flex", gap: 20, alignItems: "center", background: "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))", border: "1px solid rgba(255,255,255,.1)", borderRadius: 22, padding: 20, boxShadow: "0 26px 60px -36px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.08)", marginBottom: 16 }}>
-                <div style={{ width: 116, height: 116, borderRadius: 18, overflow: "hidden", border: "1px solid rgba(255,255,255,.12)", background: "rgba(255,255,255,.06)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 50, flexShrink: 0 }}>
+              <div className="sg-edge" style={{ ...sg.card, position: "relative", display: "flex", gap: 20, alignItems: "center", padding: 20, marginBottom: 16 }}>
+                <div style={{ width: 116, height: 116, borderRadius: RADIUS_IN, overflow: "hidden", border: `1px solid ${T.separator}`, background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 50, flexShrink: 0 }}>
                   {found.productPhotoUrl ? <PrimaryPhoto product={{ id: found.productId, photoUrl: found.productPhotoUrl }} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} onError={e => { e.currentTarget.style.display = "none"; }} /> : (found.productPhoto || "👟")}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 15, fontWeight: 800, color: "#FFD6AD", letterSpacing: ".02em", fontVariantNumeric: "tabular-nums" }}>#{found.id}</span>
+                    <span style={{ fontSize: 15, fontWeight: 800, color: T.accentPale, letterSpacing: ".02em", fontVariantNumeric: "tabular-nums" }}>#{found.id}</span>
                     <span style={{ background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.border}`, borderRadius: 999, padding: "5px 13px", fontWeight: 800, fontSize: 12.5, display: "flex", alignItems: "center", gap: 6 }}>
                       <span style={{ width: 6, height: 6, borderRadius: "50%", background: cfg.color, boxShadow: `0 0 7px ${cfg.color}` }} />
                       {cfg.label}
                     </span>
                   </div>
-                  <div style={{ fontSize: 22, fontWeight: 800, color: "#fff", marginTop: 7, lineHeight: 1.2 }}>{found.productName}</div>
+                  <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", color: T.label, marginTop: 7, lineHeight: 1.2, overflowWrap: "anywhere" }}>{found.productName}</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 12 }}>
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: "#F0F2F7", background: "rgba(232,115,10,.14)", border: "1px solid rgba(232,115,10,.28)", borderRadius: 8, padding: "3px 10px" }}>Size <SizeTag item={found} size={found.size} /></span>
-                    {found.qty > 1 && <span style={{ fontSize: 11.5, fontWeight: 700, color: "rgba(240,242,247,.7)", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 8, padding: "3px 10px" }}>×{found.qty}</span>}
-                    {shopLabel && <span style={{ fontSize: 11.5, fontWeight: 700, color: "rgba(240,242,247,.7)", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 8, padding: "3px 10px" }}>{shopLabel}</span>}
-                    {tags.map(t => <span key={t} style={{ fontSize: 11.5, fontWeight: 700, color: "#FBBF24", background: "rgba(251,191,36,.12)", border: "1px solid rgba(251,191,36,.3)", borderRadius: 8, padding: "3px 10px" }}>{t}</span>)}
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: T.label, background: T.accentSoft, border: `1px solid ${T.accentLine}`, borderRadius: 999, padding: "3px 10px" }}>Size <SizeTag item={found} size={found.size} /></span>
+                    {found.qty > 1 && <span style={{ fontSize: 11.5, fontWeight: 700, color: T.label2, background: T.fill2, border: `1px solid ${T.separator}`, borderRadius: 999, padding: "3px 10px" }}>×{found.qty}</span>}
+                    {shopLabel && <span style={{ fontSize: 11.5, fontWeight: 700, color: T.label2, background: T.fill2, border: `1px solid ${T.separator}`, borderRadius: 999, padding: "3px 10px" }}>{shopLabel}</span>}
+                    {tags.map(t => <span key={t} style={{ fontSize: 11.5, fontWeight: 700, color: T.amberText, background: T.amberSoft, border: "1px solid rgba(251,191,36,.45)", borderRadius: 999, padding: "3px 10px" }}>{t}</span>)}
                   </div>
                 </div>
               </div>
 
               {/* Status message strip */}
-              <div style={{ background: `linear-gradient(90deg, ${cfg.color}22, transparent)`, borderLeft: `3px solid ${cfg.color}`, borderRadius: 12, padding: "13px 16px", marginBottom: 16, fontSize: 13.5, color: "rgba(240,242,247,.85)", lineHeight: 1.5 }}>
+              <div style={{ background: `linear-gradient(90deg, ${cfg.color}22, transparent), ${T.card}`, borderLeft: `3px solid ${cfg.color}`, borderRadius: R.sm, padding: "13px 16px", marginBottom: 16, fontSize: 13.5, color: T.label2, lineHeight: 1.5 }}>
                 <b style={{ color: cfg.color }}>{cfg.label}{statusAt ? ` · ${relTime(statusAt)}` : ""}</b> — {STATUS_MSG[found.status] || ""}
               </div>
 
               {/* Two columns: timeline + details */}
               <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16, alignItems: "start" }}>
-                <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 18, padding: "20px 22px 8px", boxShadow: "0 18px 44px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)" }}>
-                  <div style={{ fontSize: 11, color: "rgba(240,242,247,.628)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 18 }}>Progress</div>
+                <div style={{ ...sg.card, padding: "20px 22px 8px" }}>
+                  <div style={{ fontSize: 11, color: T.label3, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 18 }}>Progress</div>
                   {steps.map((st, i) => {
                     const c = STEP_C[st.state];
                     const last = i === steps.length - 1;
@@ -17064,37 +17058,37 @@ function CustomerView({ orders, shop = null, onExit }) {
                       <div key={st.label} style={{ display: "flex", gap: 15 }}>
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
                           <div style={{ width: 20, height: 20, borderRadius: "50%", background: c.dot, border: `2px solid ${c.ring === "transparent" ? "rgba(255,255,255,.14)" : c.ring}`, display: "flex", alignItems: "center", justifyContent: "center", animation: st.state === "current" ? "otPulse 1.8s infinite" : "none" }}>
-                            {st.state === "done" && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#04120a" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+                            {st.state === "done" && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={T.greenInk} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
                             {st.state === "error" && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#1a0606" strokeWidth="4" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>}
                           </div>
-                          {!last && <div style={{ width: 2, flex: 1, minHeight: 30, background: st.state === "done" ? "rgba(74,222,128,.35)" : "rgba(255,255,255,.08)", margin: "4px 0" }} />}
+                          {!last && <div style={{ width: 2, flex: 1, minHeight: 30, background: st.state === "done" ? "rgba(48,209,88,.4)" : T.separator, margin: "4px 0" }} />}
                         </div>
                         <div style={{ flex: 1, paddingBottom: last ? 12 : 18, marginTop: -1 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
                             <div style={{ fontSize: 15, fontWeight: 700, color: c.text }}>{st.label}</div>
-                            {st.time && <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.634)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{absTime(st.time)}</div>}
+                            {st.time && <div style={{ fontSize: 11.5, color: T.label3, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{absTime(st.time)}</div>}
                           </div>
-                          <div style={{ fontSize: 12.5, color: st.state === "pending" ? "rgba(240,242,247,.616)" : "rgba(240,242,247,.646)", marginTop: 3 }}>{st.sub}</div>
+                          <div style={{ fontSize: 12.5, color: st.state === "pending" ? T.label3 : T.label2, marginTop: 3 }}>{st.sub}</div>
                         </div>
                       </div>
                     );
                   })}
                 </div>
 
-                <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 18, padding: "20px 20px 8px", boxShadow: "0 18px 44px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)" }}>
-                  <div style={{ fontSize: 11, color: "rgba(240,242,247,.628)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 6 }}>Details</div>
+                <div style={{ ...sg.card, padding: "20px 20px 8px" }}>
+                  <div style={{ fontSize: 11, color: T.label3, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 6 }}>Details</div>
                   {detailRow("Customer", found.customerName)}
                   {detailRow("Phone", found.customerPhone)}
                   {detailRow("Ordered from", shopLabel)}
-                  {subbed && detailRow("Sent instead", <span style={{ color: "#FBBF24" }}><SizeTag size={subbed} item={found} /></span>)}
+                  {subbed && detailRow("Sent instead", <span style={{ color: T.amberText }}><SizeTag size={subbed} item={found} /></span>)}
                   {detailRow("Placed", absTime(found.createdAt))}
                 </div>
               </div>
             </div>
           ) : (
-            <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, textAlign: "center", padding: 40, color: "rgba(240,242,247,.628)" }}>
-              <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="rgba(255,154,61,.55)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
-              <div style={{ fontSize: 17, fontWeight: 700, color: "rgba(240,242,247,.7)" }}>{searched ? `No order #${orderId} found` : "Select an order to track"}</div>
+            <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, textAlign: "center", padding: 40, color: T.label3 }}>
+              <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+              <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.018em", color: T.label }}>{searched ? `No order #${orderId} found` : "Select an order to track"}</div>
               <div style={{ fontSize: 13, maxWidth: 340, lineHeight: 1.5 }}>{searched ? "Double-check the number on the slip, or pick one from the list." : "Search by order number or customer, or pick one from the list on the left."}</div>
             </div>
           )}
@@ -17112,13 +17106,13 @@ function CustomerView({ orders, shop = null, onExit }) {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 22 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <span style={{ fontSize: 20, fontWeight: 800, fontStyle: "italic", letterSpacing: "-0.6px" }}>marathon</span>
-          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 5, color: "#FF9A3D" }}>CLUB</span>
+          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 5, color: T.accentText }}>CLUB</span>
         </div>
-        {onExit && <button onClick={onExit} className="ot-press" style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", color: "rgba(240,242,247,.6)", borderRadius: 9, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: FONT }}>← Back</button>}
+        {onExit && <button onClick={onExit} className="ot-press" style={{ ...sg.quiet, color: T.label2, minHeight: 44, borderRadius: R.pill, padding: "0 16px", fontSize: 13, cursor: "pointer", fontFamily: FONT }}>← Back</button>}
       </div>
 
-      <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.5px", marginBottom: 4 }}>Order Tracking</h1>
-      <div style={{ fontSize: 13, color: "rgba(240,242,247,.64)", marginBottom: 22 }}>Enter your order number to see live status.</div>
+      <h1 style={{ ...TYPE.largeTitle, marginBottom: 4 }}>Order Tracking</h1>
+      <div style={{ fontSize: 14, color: T.label2, marginBottom: 22 }}>Enter your order number to see live status.</div>
 
       {/* Search */}
       {!found && (
@@ -17129,9 +17123,9 @@ function CustomerView({ orders, shop = null, onExit }) {
                  // use (an order key like "P007" is on the board), when the customer
                  // needs the letter too.
                  inputMode={heldOrders.some(o => /^[A-QS-Z]/.test(String(o?.id ?? ""))) ? "text" : "numeric"}
-                 style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 16, padding: "18px", color: "#fff", fontSize: 34, fontWeight: 800, textAlign: "center", letterSpacing: "12px", outline: "none", marginBottom: 10, fontVariantNumeric: "tabular-nums" }} />
+                 style={{ width: "100%", boxSizing: "border-box", background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: R.lg, padding: "18px", color: "#fff", fontSize: 34, fontWeight: 800, textAlign: "center", letterSpacing: "12px", outline: "none", marginBottom: 10, fontVariantNumeric: "tabular-nums" }} />
           <button onClick={() => doSearch()} className="ot-press"
-                  style={{ width: "100%", background: "linear-gradient(180deg, #F58A2A, #E8730A)", color: "#160A00", border: "none", borderRadius: 13, padding: 15, fontSize: 14.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT, boxShadow: "0 10px 24px -10px rgba(232,115,10,.8)" }}>
+                  style={{ ...sg.primary, width: "100%", borderRadius: RADIUS_IN, padding: 14, fontSize: 15, cursor: "pointer", fontFamily: FONT }}>
             Track order →
           </button>
         </div>
@@ -17140,11 +17134,11 @@ function CustomerView({ orders, shop = null, onExit }) {
       {!found && pickerList}
 
       {searched && !found && !picks && checking && (
-        <div role="status" style={{ marginTop: 16, color: "rgba(240,242,247,.6)", fontSize: 13.5 }}>Checking…</div>
+        <div role="status" style={{ marginTop: 16, color: T.label2, fontSize: 13.5 }}>Checking…</div>
       )}
 
       {searched && !found && !picks && !checking && (
-        <div style={{ maxWidth: isWide ? 460 : "100%", marginTop: 16, color: "#F87171", background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.35)", borderRadius: 14, padding: "14px 16px", fontSize: 13.5, textAlign: "center" }}>
+        <div style={{ maxWidth: isWide ? 460 : "100%", marginTop: 16, color: T.redText, background: T.redSoft, border: "1px solid rgba(255,69,58,.45)", borderRadius: R.md, padding: "14px 16px", fontSize: 13.5, textAlign: "center" }}>
           No order <b>#{orderId}</b> found. Double-check the number on your slip.
         </div>
       )}
@@ -17154,10 +17148,10 @@ function CustomerView({ orders, shop = null, onExit }) {
       {found && cfg && (
         <div style={{ display: isWide ? "grid" : "block", gridTemplateColumns: isWide ? "minmax(0, 460px) minmax(0, 1fr)" : undefined, gap: isWide ? 18 : 0, alignItems: "start" }}>
           {/* Hero card — photo, product, shop, status */}
-          <div style={{ background: "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))", border: "1px solid rgba(255,255,255,.1)", borderRadius: 20, padding: isWide ? 22 : 18, boxShadow: "0 20px 50px -24px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.08)", marginBottom: isWide ? 0 : 14 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+          <div className="sg-edge" style={{ ...sg.card, position: "relative", padding: isWide ? 22 : 18, marginBottom: isWide ? 0 : 14 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
               <div>
-                <div style={{ fontSize: 11, color: "rgba(240,242,247,.628)", fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase" }}>Order</div>
+                <div style={{ fontSize: 11, color: T.label3, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase" }}>Order</div>
                 <div style={{ fontSize: 30, fontWeight: 800, color: "#fff", lineHeight: 1, letterSpacing: ".02em", fontVariantNumeric: "tabular-nums" }}>#{found.id}</div>
               </div>
               <div style={{ background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.border}`, borderRadius: 999, padding: "7px 15px", fontWeight: 700, fontSize: 13.5, display: "flex", alignItems: "center", gap: 6 }}>
@@ -17168,18 +17162,18 @@ function CustomerView({ orders, shop = null, onExit }) {
             <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
               <ProductPhoto productId={found.productId} url={found.productPhotoUrl} photo={found.productPhoto} size={78} radius={14} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 700, color: "#fff", lineHeight: 1.25 }}>{found.productName}</div>
+                <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.015em", color: T.label, lineHeight: 1.3, overflowWrap: "anywhere" }}>{found.productName}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 7, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#F0F2F7", background: "rgba(232,115,10,.12)", border: "1px solid rgba(232,115,10,.25)", borderRadius: 7, padding: "2px 9px" }}>Size <SizeTag size={found.size} item={found} /></span>
-                  {found.qty > 1 && <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(240,242,247,.6)", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 7, padding: "2px 9px" }}>×{found.qty}</span>}
+                  <span style={{ fontSize: 12, fontWeight: 700, color: T.label, background: T.accentSoft, border: `1px solid ${T.accentLine}`, borderRadius: 999, padding: "2px 9px" }}>Size <SizeTag size={found.size} item={found} /></span>
+                  {found.qty > 1 && <span style={{ fontSize: 12, fontWeight: 700, color: T.label2, background: T.fill2, border: `1px solid ${T.separator}`, borderRadius: 999, padding: "2px 9px" }}>×{found.qty}</span>}
                 </div>
               </div>
             </div>
             {/* Meta row: shop + placed time + customer */}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 18px", marginTop: 16, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,.07)" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 18px", marginTop: 16, paddingTop: 14, borderTop: `1px solid ${T.separator}` }}>
               {shopLabel && (
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 10, color: "rgba(240,242,247,.628)", fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", marginBottom: 3, display: "flex", alignItems: "center", gap: 5 }}>
+                  <div style={{ fontSize: 11, color: T.label3, fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", marginBottom: 3, display: "flex", alignItems: "center", gap: 5 }}>
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l1-5h16l1 5M4 9v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M3 9h18" /></svg>
                     Ordered from
                   </div>
@@ -17187,12 +17181,12 @@ function CustomerView({ orders, shop = null, onExit }) {
                 </div>
               )}
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 10, color: "rgba(240,242,247,.628)", fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", marginBottom: 3 }}>Placed</div>
+                <div style={{ fontSize: 11, color: T.label3, fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", marginBottom: 3 }}>Placed</div>
                 <div style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}>{relTime(found.createdAt) || "—"}</div>
               </div>
               {found.customerName && (
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 10, color: "rgba(240,242,247,.628)", fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", marginBottom: 3 }}>Customer</div>
+                  <div style={{ fontSize: 11, color: T.label3, fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", marginBottom: 3 }}>Customer</div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{found.customerName}</div>
                 </div>
               )}
@@ -17200,8 +17194,8 @@ function CustomerView({ orders, shop = null, onExit }) {
           </div>
 
           {/* Timeline */}
-          <div style={{ background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 18, padding: "18px 18px 8px" }}>
-            <div style={{ fontSize: 11, color: "rgba(240,242,247,.628)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 14 }}>Progress</div>
+          <div style={{ ...sg.card, padding: "18px 18px 8px" }}>
+            <div style={{ fontSize: 11, color: T.label3, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 14 }}>Progress</div>
             {steps.map((st, i) => {
               const c = STEP_C[st.state];
               const last = i === steps.length - 1;
@@ -17211,18 +17205,18 @@ function CustomerView({ orders, shop = null, onExit }) {
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
                     <div style={{ width: 18, height: 18, borderRadius: "50%", background: c.dot, border: `2px solid ${c.ring === "transparent" ? "rgba(255,255,255,.14)" : c.ring}`, display: "flex", alignItems: "center", justifyContent: "center",
                                   animation: st.state === "current" ? "otPulse 1.8s infinite" : "none" }}>
-                      {st.state === "done" && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#04120a" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+                      {st.state === "done" && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={T.greenInk} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
                       {st.state === "error" && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#1a0606" strokeWidth="4" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>}
                     </div>
-                    {!last && <div style={{ width: 2, flex: 1, minHeight: 26, background: st.state === "done" ? "rgba(74,222,128,.35)" : "rgba(255,255,255,.08)", margin: "3px 0" }} />}
+                    {!last && <div style={{ width: 2, flex: 1, minHeight: 26, background: st.state === "done" ? "rgba(48,209,88,.4)" : T.separator, margin: "3px 0" }} />}
                   </div>
                   {/* label + time */}
                   <div style={{ flex: 1, paddingBottom: last ? 10 : 16, marginTop: -2 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
                       <div style={{ fontSize: 14.5, fontWeight: 700, color: c.text }}>{st.label}</div>
-                      {st.time && <div style={{ fontSize: 11, color: "rgba(240,242,247,.628)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{absTime(st.time)}</div>}
+                      {st.time && <div style={{ fontSize: 11, color: T.label3, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{absTime(st.time)}</div>}
                     </div>
-                    <div style={{ fontSize: 12, color: st.state === "pending" ? "rgba(240,242,247,.616)" : "rgba(240,242,247,.646)", marginTop: 2 }}>{st.sub}</div>
+                    <div style={{ fontSize: 12, color: st.state === "pending" ? T.label3 : T.label2, marginTop: 2 }}>{st.sub}</div>
                   </div>
                 </div>
               );
@@ -17231,7 +17225,7 @@ function CustomerView({ orders, shop = null, onExit }) {
 
           {/* Search another */}
           <button onClick={reset} className="ot-press"
-                  style={{ gridColumn: isWide ? "1 / -1" : undefined, width: isWide ? "auto" : "100%", justifySelf: isWide ? "start" : undefined, marginTop: 16, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.12)", color: "rgba(240,242,247,.75)", borderRadius: 13, padding: isWide ? "12px 22px" : 14, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
+                  style={{ gridColumn: isWide ? "1 / -1" : undefined, width: isWide ? "auto" : "100%", justifySelf: isWide ? "start" : undefined, marginTop: 16, background: T.elev2, border: `1px solid ${T.cardRim}`, color: T.label, borderRadius: RADIUS_IN, padding: isWide ? "12px 22px" : 14, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
             ← Track another order
           </button>
         </div>
@@ -17240,19 +17234,19 @@ function CustomerView({ orders, shop = null, onExit }) {
       {/* Recent orders (before searching) */}
       {!found && !searched && heldOrders.length > 0 && (
         <div style={{ marginTop: 26 }}>
-          <div style={{ fontSize: 11, color: "rgba(240,242,247,.628)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 10 }}>Recent orders</div>
-          <div style={{ display: "grid", gridTemplateColumns: isWide ? "repeat(auto-fill, minmax(320px, 1fr))" : "1fr", gap: 10 }}>
+          <div style={{ fontSize: 11, color: T.label3, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 10 }}>Recent orders</div>
+          <div style={{ display: "grid", gridTemplateColumns: isWide ? "repeat(auto-fill, minmax(320px, 1fr))" : "minmax(0, 1fr)", gap: 10 }}>
             {heldOrders.slice(0, isWide ? 12 : 5).map(o => {
               const c = STATUS_CONFIG[o.status];
               return (
                 <button key={`${o.id}:${o.createdAt || ""}`} onClick={() => pickOrder(o)} className="ot-press"
-                        style={{ width: "100%", background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 14, padding: 10, cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: 11, fontFamily: FONT }}>
+                        style={{ width: "100%", minWidth: 0, background: T.card, border: `1px solid ${T.cardRim}`, color: T.label, borderRadius: R.md, padding: 10, cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: 11, fontFamily: FONT }}>
                   <ProductPhoto productId={o.productId} url={o.productPhotoUrl} photo={o.productPhoto} size={44} radius={10} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>#{o.id} · {o.productName}</div>
-                    <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.634)", marginTop: 2 }}>{o.customerName || "—"}{orderShopLabel(o) ? ` · ${orderShopLabel(o)}` : ""}</div>
+                    <div style={{ fontSize: 12, color: T.label3, marginTop: 2, overflowWrap: "anywhere" }}>{o.customerName || "—"}{orderShopLabel(o) ? ` · ${orderShopLabel(o)}` : ""}</div>
                   </div>
-                  {c && <span style={{ flexShrink: 0, background: c.bg, color: c.color, border: `1px solid ${c.border}`, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{c.label}</span>}
+                  {c && <span style={{ flexShrink: 0, maxWidth: 112, textAlign: "center", lineHeight: "14px", background: c.bg, color: c.color, border: `1px solid ${c.border}`, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{c.label}</span>}
                 </button>
               );
             })}
