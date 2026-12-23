@@ -12,7 +12,7 @@ import { useSetQuantityEngine } from "../../components/stock/SetQuantity.engine.
 import { useAdjustEngine } from "../../components/stock/Adjust.engine.jsx";
 import { stockWho } from "../packages/P08-transfer.js";
 
-// Which half is open: "setqty" or "adjust". The rule (Junid's safety point via S145M, 24 Dec): a way in called Set
+// Which half is open: "setqty" or "adjust". The rule (S145M's review finding, 24 Dec): a way in called Set
 // Quantity always opens the Set Qty half; the Adjust half opens only when the Adjust row asks for it just before
 // opening, with setStockMode("adjust") while the screen is closed (lead-frame-stock.jsx openAdjust). Nothing here
 // reads the device on opening, so every other way in (the Set Quantity row, a search result, an address link, and a
