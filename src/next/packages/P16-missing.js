@@ -13,7 +13,6 @@ import { writeSwitch } from "../writes";
  *    solve         Solve (takes and gives back the solve claim, then the hook's writes)   [list card and Send to Shops]
  *    division      the division mark (second tap of the division button)
  *    hide          Hide a restock until it is received again
- *    pick          choose a shop on a card (only a choice in memory: writes nothing, but kept off with the card, S145 ruling)
  *    undoSolve, undoDivision, undoHide, undoUnmark   the Undo of each of those (card or message)
  *    unhide        Unhide, in Hidden and in Not Listed (the same update)
  *    unmark        Unmark, in Not Listed

@@ -27,7 +27,7 @@ import { HoldSpot } from "../../components/stock/HiddenProducts";
 const ROW_H = 132;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // While a card's writes are off (the one switch), it offers today's app instead, so Missing Products stays usable.
-const cardOn = () => ["pick", "solve", "hide"].every((k) => mayWrite(k));
+const cardOn = () => ["solve", "hide"].every((k) => mayWrite(k));
 const openCurrent = () => openOldApp("stock.missing");
 // The words on the Not Listed buttons (NotListed.jsx ACTION_LABEL).
 const ACTION_LABEL = { unhide: "Unhide", unmark: "Unmark", policy: "Engine Policy" };
@@ -52,7 +52,7 @@ function useCard(B, d) {
   // The old drawing's four tap handlers sit inline in its JSX, where the lifter cannot reach them. They are kept
   // here in the very same characters, under the same names (armed, disarm, ready, busy, onPick, onSolve, onHide,
   // onUndo, undoBusy, row, d); hosts/P16-missing-engine.copy.test.js finds each one unchanged in MissingRow.jsx, at
-  // its line. Each is behind the one switch with its own key (pick, solve, hide, and the Undo's own key), on the
+  // its line. Solve, Hide and Undo are behind the one switch with their own keys (pick writes nothing: no key), on the
   // button and inside the handler; while off, the card offers "Open in the Current App".
   const { armed, disarm, ready } = E, onPick = B.onPick, onSolve = B.onSolve, undoBusy = d.undoBusy;
   const old = {
@@ -67,7 +67,8 @@ function useCard(B, d) {
   };
   return {
     E, row, product, busy, selected, divisionLabel, onHide, onUndo,
-    pick: (x) => { if (!mayWrite("pick")) return; old.pick(x)(); },
+    // pick writes nothing (it only changes the choice held in memory), so it needs no key and stays on.
+    pick: (x) => old.pick(x)(),
     solve: () => { if (!mayWrite("solve")) return; old.solve(); },
     hide: () => { if (!mayWrite("hide")) return; old.hide(); },
     undo: () => { if (!mayWrite(undoJob(d.label))) return; old.undo(); },
@@ -124,7 +125,7 @@ function Card({ B, d, nav }) {
           <>
             {(chips || row.dests).map((x) => (x.off
               ? <button key={x.id} type="button" className="nx-cap nx-cap--grey" data-dest-off={x.id} disabled aria-label={`${x.name} (not offered now)`} style={{ flex: "1 1 0", minWidth: 0, padding: "0 8px", opacity: 0.35, overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</button>
-              : <button key={x.id} type="button" className={C.selected.includes(x.id) ? "nx-cap nx-cap--tint" : "nx-cap nx-cap--grey"} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} disabled={!mayWrite("pick")} onClick={() => C.pick(x)}
+              : <button key={x.id} type="button" className={C.selected.includes(x.id) ? "nx-cap nx-cap--tint" : "nx-cap nx-cap--grey"} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} onClick={() => C.pick(x)}
                 style={{ flex: "1 1 0", minWidth: 0, padding: "0 8px", overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</button>))}
             <button type="button" className={E.ready ? "nx-cap" : "nx-cap nx-cap--grey"} data-act="solve" aria-disabled={!E.ready} aria-busy={C.busy || undefined}
               disabled={!mayWrite("solve")} onClick={C.solve} style={{ opacity: E.ready || C.busy ? 1 : 0.5 }}>Solve</button>
@@ -243,7 +244,7 @@ function SolveBody({ B, d }) {
         <Group header="Send To">
           {row.dests.map((x) => (
             <Row key={x.id} title={x.name} sub={`${plural(x.units, unit)} · ${x.sizes.map((s) => formatSize(s)).join(", ")}`} check={C.selected.includes(x.id)}
-              disabled={!mayWrite("pick")} onClick={() => C.pick(x)} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} />
+              onClick={() => C.pick(x)} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} />
           ))}
         </Group>
       )}

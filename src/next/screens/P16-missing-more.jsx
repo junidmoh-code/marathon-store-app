@@ -79,6 +79,8 @@ export function HiddenProducts({ B }) {
 // ── History (AutoSolveHistory.jsx). Today's screen draws <AutoSolveHistory /> (line 220): canUndo is its default, true. ──
 export function AutoSolveHistory({ canUndo = true }) {
   const H = useAutoSolveHistoryEngine({ canUndo });
+  // A failed read says so (the log store keeps its error), instead of looking like an empty history.
+  if (!H.rows.length && H.log.error) return <State icon="warning" title="Couldn't Load the History" text={H.log.error} />;
   if (!H.rows.length) return H.log.settled ? <State icon="clock" title="Nothing Solved Yet" /> : <SkeletonRows n={5} photo={44} />;
   const undoOn = mayWrite("historyUndo");
   let anyUndo = false;
@@ -123,15 +125,29 @@ export function NotListed({ B }) {
   if (!rows.length) {
     return <>{search}<State icon={searching ? "search" : "check"} title={searching ? "Nothing Found" : "All Listed"} text={searching ? undefined : "Every product Central holds for this division is on the list."} /></>;
   }
-  let offShown = false;
-  const list = rows.slice(0, B.nlLimit).map((r) => {
-    // NotListed.jsx Row, lifted (NotListed.engine.jsx useNotListedRowEngine): which action, and whether this viewer
-    // may do it. It holds no React hook (two plain lines), so it is safe to call per row.
+  const page = rows.slice(0, B.nlLimit);
+  // The switched-off note: shown while this viewer may Unhide or Unmark and that key is off.
+  const offShown = (B.nlCan.unhide && !mayWrite("unhide")) || (B.nlCan.unmark && !mayWrite("unmark"));
+  const list = page.map((r) => <NotListedRow key={r.pid} B={B} r={r} />);
+  return (
+    <>
+      {search}
+      <div data-not-listed>
+        {list}
+        {rows.length > B.nlLimit && <Group><Row title="More" button onClick={() => B.setNlLimit((n) => n + NL_STEP)} data-act="not-listed-more" /></Group>}
+        {offShown && off("Unhide and Unmark are switched off until their same-writes test and review pass.")}
+      </div>
+    </>
+  );
+}
+
+// One Not Listed row: a component of its own, so the lifted row engine is called once per render at the top.
+function NotListedRow({ B, r }) {
+    // NotListed.jsx Row, lifted (NotListed.engine.jsx useNotListedRowEngine): which action, and whether this viewer may do it.
     const { act, allowed } = useNotListedRowEngine({ row: r, can: B.nlCan });
     const job = act && ACTION_JOB[act];
     const busy = !!B.nlBusy[r.pid];
     const untested = !!job && !mayWrite(job);
-    if (allowed && untested) offShown = true;
     const p = B.byId.get(r.pid);
     return (
       <div key={r.pid} className="nx-item" data-not-listed-row={r.pid} data-reason={r.reason} style={{ "--nx-ph": "44px", minHeight: 68 }}>
@@ -148,16 +164,5 @@ export function NotListed({ B }) {
             disabled={busy || untested} onClick={() => { if (job && !mayWrite(job)) return; B.onNotListed(act, r); }}>{busy ? "…" : ACTION_LABEL[act]}</button>
         )}
       </div>
-    );
-  });
-  return (
-    <>
-      {search}
-      <div data-not-listed>
-        {list}
-        {rows.length > B.nlLimit && <Group><Row title="More" button onClick={() => B.setNlLimit((n) => n + NL_STEP)} data-act="not-listed-more" /></Group>}
-        {offShown && off("Unhide and Unmark are switched off until their same-writes test and review pass.")}
-      </div>
-    </>
   );
 }

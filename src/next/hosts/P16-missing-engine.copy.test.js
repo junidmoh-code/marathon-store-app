@@ -71,8 +71,9 @@ describe("the card's tap handlers are MissingRow.jsx's own, unchanged", () => {
       expect(old.length).toBeGreaterThan(10);
       expect(copyOf(name, line)).toBe(prefix + old);
     });
-    it(`${name}: behind the one switch with its own key, in the handler and on the button`, () => {
+    it(`${name}: behind the one switch with its own key (pick writes nothing: none), in the handler and on the button`, () => {
       const src = CARD.join("\n");
+      if (name === "pick") { expect(src).toContain("pick: (x) => old.pick(x)(),"); expect(src).not.toContain("mayWrite(\"pick\")"); return; }
       const key = name === "undo" ? "undoJob(d.label)" : `"${name}"`;
       expect(src).toContain(`${name}: (${name === "pick" ? "x" : ""}) => { if (!mayWrite(${key})) return; old.${name}(`);
       expect(src).toContain(name === "undo" ? "disabled={d.undoBusy || !mayWrite(undoJob(d.label))}" : `disabled={!mayWrite(${key})}`);
@@ -80,7 +81,7 @@ describe("the card's tap handlers are MissingRow.jsx's own, unchanged", () => {
   }
   it("while off, each card offers the current app", () => {
     const src = CARD.join("\n");
-    expect(src).toContain('const cardOn = () => ["pick", "solve", "hide"].every((k) => mayWrite(k));');
+    expect(src).toContain('const cardOn = () => ["solve", "hide"].every((k) => mayWrite(k));');
     expect(src).toContain('const openCurrent = () => openOldApp("stock.missing");');
     expect(src.match(/!cardOn\(\)/g).length).toBe(2);   // the list card and Send to Shops
   });
