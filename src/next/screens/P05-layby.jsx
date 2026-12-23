@@ -13,14 +13,18 @@ import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { useHub } from "../engine";
 import { Button, Cover, Warn, Group, Icon, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, ToastView } from "../kit";
 import { useNav, useScreen } from "../nav";
+import { writeSwitch } from "../writes";
 import { useConcrete, useLayby, usePulls } from "../hosts/P05-layby.jsx";
 import { HubLists } from "./hub";
 import { ProductPic, useGrow } from "./shared";
 
-// Junid, 22:55: on the live preview a button that writes stays switched off, with "Not tested yet" beside it, until its
-// same-writes test and its review have passed. The made-up test build (window.__qa) keeps them on so that test can run.
-const PASSED = { receive: false, send: false };
-const untested = (k) => !PASSED[k] && !(typeof window !== "undefined" && typeof window.__qa?.set === "function");
+// ── Buttons that write: src/next/writes.js, the one switch for the whole new app ──
+// One key per write job. A job goes in PASSED only with its same-writes test AND its review passed, both named beside it.
+// The button is off while mayWrite(job) is false, and the handler asks again (only), so Enter, a scan or a double tap cannot get round it.
+// Receiving has three ways in, each its own job: the row, the typed number (also Enter), the scan.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
+const only = (job, fn) => (...a) => (mayWrite(job) ? fn(...a) : undefined);
 const NOT_YET = "Not tested yet. This button is switched off here until it is tested; use the current app for now.";
 const hasTab = (H, k) => !!H?.tabDefs?.some(([key]) => key === k);
 const items = (n) => (typeof n === "number" ? `${n} item${n === 1 ? "" : "s"}` : "—");
@@ -36,24 +40,24 @@ function LaybyList({ H, E }) {
   const nav = useNav(), scr = useScreen();
   const seg = <Segmented label="Which parcels" value={E.sub} onChange={E.setSub} options={[["receiving", "Receiving", E.receiving.length || null], ["exceptions", "Exceptions", E.exceptions.length || null]]} />;
   const scan = () => { E.setFlash(null); E.setScanning(true); nav.push("orders.layby.scan"); };
-  const [n, end] = useGrow(E.receiving.length, E.sub); const off = untested("receive");
+  const [n, end] = useGrow(E.receiving.length, E.sub); const off = !mayWrite("receiveTyped") || !mayWrite("receiveScan") || !mayWrite("receiveRow");
   return (
     <>
       <Page title="Layby" stick={62} under={seg}>
         <HubLists here="layby" />
         {E.sub === "receiving" ? <>
           <Group footer={off ? <Warn text={NOT_YET} /> : "Scan the code on the parcel label, or type its invoice number."}>
-            <Row icon="scan" title="Scan Layby" button chevron disabled={off} onClick={scan} data-act="scan" />
+            <Row icon="scan" title="Scan Layby" button chevron disabled={!mayWrite("receiveScan")} onClick={only("receiveScan", scan)} data-act="scan" />
           </Group>
           <div className="nx-form" style={{ margin: "0 var(--m-side) 22px", maxWidth: 680 }}>
             <div className="nx-field">
               <input aria-label="Invoice number" placeholder="Invoice number, e.g. L-00045" value={E.manual} autoCapitalize="characters" autoComplete="off" enterKeyHint="go"
-                onChange={(e) => E.setManual(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !off) E.onManual(); }} data-testid="layby-manual" />
-              <button type="button" className="nx-cap nx-cap--tint" data-act="receive-typed" disabled={!E.manual.trim() || E.busy || off} onClick={E.onManual}>Receive</button>
+                onChange={(e) => E.setManual(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") only("receiveTyped", () => E.onManual())(); }} data-testid="layby-manual" />
+              <button type="button" className="nx-cap nx-cap--tint" data-act="receive-typed" disabled={!E.manual.trim() || E.busy || !mayWrite("receiveTyped")} onClick={only("receiveTyped", () => E.onManual())}>Receive</button>
             </div>
           </div>
           {E.receiving.length === 0 ? <State icon="parcel" title="No Parcels Waiting" text="No parcels awaiting receipt at this hub." />
-            : <div data-testid="layby-receiving">{E.receiving.slice(0, n).map((l) => <Receiving key={l.key} l={l} H={H} E={E} off={off} />)}{end}</div>}
+            : <div data-testid="layby-receiving">{E.receiving.slice(0, n).map((l) => <Receiving key={l.key} l={l} H={H} E={E} />)}{end}</div>}
         </> : E.exceptions.length === 0 ? <State icon="check" title="No Exceptions" text="Every dispatched parcel is accounted for." />
           : <>
             <p className="nx-t-fn nx-red" style={{ margin: "4px var(--m-side) 6px" }}>Dispatched but never scanned in past the deadline. Find {E.exceptions.length > 1 ? "these" : "this"} today.</p>
@@ -64,7 +68,7 @@ function LaybyList({ H, E }) {
     </>
   );
 }
-function Receiving({ l, H, E, off }) {
+function Receiving({ l, H, E }) {
   const late = isLaybyException(l, H.nowTick);
   return (
     <div className="nx-item" style={{ "--nx-ph": "0px", minHeight: 64 }} data-layby={l.key}>
@@ -72,8 +76,8 @@ function Receiving({ l, H, E, off }) {
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}><b className="nx-t-h nx-num">{l.invoiceNo || "—"}</b>{late && <span className="nx-t-c1 nx-red" style={{ fontWeight: 700 }}>OVERDUE</span>}</span>
         <span className="nx-t-fn nx-l2 nx-clip2">{l.customerName || "—"} · {items(l.itemCount)} · from {labelFor(l.originStore)}</span>
       </span>
-      <button type="button" className="nx-cap" data-act="receive" aria-label={`Receive ${l.invoiceNo || "parcel"}`} disabled={E.busy || off}
-        onClick={() => E.tryReceive({ laybyId: l.laybyId || l.key, invoiceNo: normalizeInvoiceNo(l.invoiceNo) })}>Receive</button>
+      <button type="button" className="nx-cap" data-act="receive" aria-label={`Receive ${l.invoiceNo || "parcel"}`} disabled={E.busy || !mayWrite("receiveRow")}
+        onClick={only("receiveRow", () => E.tryReceive({ laybyId: l.laybyId || l.key, invoiceNo: normalizeInvoiceNo(l.invoiceNo) }))}>Receive</button>
     </div>
   );
 }
@@ -96,16 +100,16 @@ function Exception({ l, H }) {
 export function LaybyScan() {
   const H = useHub(), E = useLayby(), nav = useNav(), scr = useScreen();
   // Opened from the search too: the camera is only there where the Receive buttons would be on.
-  const may = hasTab(H, "layby") && !untested("receive");
+  const may = hasTab(H, "layby") && mayWrite("receiveScan");
   const done = useRef(null);
-  done.current = (raw) => { E?.onScan(raw); if (scr.top) nav.pop(); };
+  done.current = (raw) => { only("receiveScan", () => E?.onScan(raw))(); if (scr.top) nav.pop(); };
   // The reader restarts when onScan changes, so it is given one that never does.
   const onScan = useCallback((raw) => done.current(raw), []);
   const close = () => { E?.setScanning(false); if (scr.top) nav.pop(); };
   return (
     <>
       <Page title="Scan a Parcel" large={false}>{!H ? <SkeletonRows n={2} photo={0} /> : !hasTab(H, "layby") ? <State icon="parcel" title="No Layby at This Hub" text="Layby parcels are kept at the hubs that store them." />
-        : untested("receive") ? <State icon="warning" title="Not Tested Yet" text={NOT_YET} /> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
+        : !mayWrite("receiveScan") ? <State icon="warning" title="Not Tested Yet" text={NOT_YET} /> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
       <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
     </>
   );
@@ -114,17 +118,17 @@ export function LaybyScan() {
 // ── Marathon Pulls (Hub 3) and Concrete Requests (Hub 1, Hub 2): one list ─────
 export function Pulls() {
   const H = useHub(), E = usePulls();
-  return <PullList H={H} E={E} tab="marathon" title="Marathon Pulls" intro={HUB3_INTRO} only="Marathon Pulls are answered at Hub 3." testId="hub3-pull" />;
+  return <PullList H={H} E={E} tab="marathon" title="Marathon Pulls" intro={HUB3_INTRO} only="Marathon Pulls are answered at Hub 3." testId="hub3-pull" job="pullSend" />;
 }
 export function Concrete() {
   const H = useHub(), E = useConcrete();
-  return <PullList H={H} E={E} tab="concrete" title="Concrete Requests" intro="Older designer shoes that have not sold here. Send them to Hub 3 for Pine, keep what is not listed." only="Concrete requests are answered at Hub 1 and Hub 2." testId="pine-designer" />;
+  return <PullList H={H} E={E} tab="concrete" title="Concrete Requests" intro="Older designer shoes that have not sold here. Send them to Hub 3 for Pine, keep what is not listed." only="Concrete requests are answered at Hub 1 and Hub 2." testId="pine-designer" job="concreteSend" />;
 }
-function PullList({ H, E, tab, title, intro, only, testId }) {
+function PullList({ H, E, tab, title, intro, only: where, testId, job }) {
   const ok = hasTab(H, tab);
   const [n, end] = useGrow(E?.cards?.length || 0, E?.sub);
   if (!H || (ok && !E)) return <Page title={title}><SkeletonRows n={5} photo={56} /></Page>;
-  if (!ok) return <Page title={title}><State icon="send" title="Not at This Hub" text={only} /></Page>;
+  if (!ok) return <Page title={title}><State icon="send" title="Not at This Hub" text={where} /></Page>;
   const segs = E.subTabs ? <Segmented label="Asked by" value={E.sub} onChange={E.setTapped} options={E.subTabs.map((d) => [d, DEST_LABEL[d], E.counts[d]])} /> : null;
   return (
     <>
@@ -145,18 +149,18 @@ function PullList({ H, E, tab, title, intro, only, testId }) {
               <Icon name="chevron" size={15} className="nx-row__c" />
             </div>))}{end}</div>}
       </Page>
-      <SendSheet H={H} E={E} />
+      <SendSheet H={H} E={E} job={job} />
     </>
   );
 }
 
 /** One product: each size sent in full, fewer, or rejected, then one Send. As today, nothing is sent before it. */
-function SendSheet({ H, E }) {
+function SendSheet({ H, E, job }) {
   const c = E.openCard; const total = c ? sendLines(c, E.choice).reduce((t, x) => t + x.send, 0) : 0; const to = c ? DEST_LABEL[c.dest] : "";
   return (
     <Sheet open={!!c} onClose={E.close} detent="content" title={c ? E.nameOf(c.productId) : " "} label="Send"
       lead={c ? <ProductPic product={H.whProductsById?.[c.productId]} size={44} /> : null}
-      footer={c && <>{untested("send") && <p className="nx-t-fn nx-yellow" style={{ margin: "0 0 8px" }}>{NOT_YET}</p>}<Button kind={total > 0 ? "fill" : "red"} data-act="send" disabled={untested("send")} onClick={() => E.send(c)}>{total > 0 ? `Send ${total} to ${to}` : "Reject All"}</Button></>}>
+      footer={c && <>{!mayWrite(job) && <p className="nx-t-fn nx-yellow" style={{ margin: "0 0 8px" }}>{NOT_YET}</p>}<Button kind={total > 0 ? "fill" : "red"} data-act="send" disabled={!mayWrite(job)} onClick={only(job, () => E.send(c))}>{total > 0 ? `Send ${total} to ${to}` : "Reject All"}</Button></>}>
       {c && <>
         <p className="nx-t-sub nx-amber" style={{ margin: "0 0 8px", fontWeight: 600 }}>Send to {to}</p>
         <Group>{c.lines.map((l) => {

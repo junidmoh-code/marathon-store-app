@@ -21,14 +21,15 @@ import { useRoot } from "../engine";
 import { useDisplayChecks } from "../hosts/P02-displaychecks.jsx";
 import { ActionSheet, Button, Cover, DayHeader, Group, Icon, IconButton, Page, Row, Search, Segmented, Sheet, SkeletonRows, SplitBar, State, Warn, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
+import { writeSwitch } from "../writes";
 import { ProductPic, useGlide, useGrow } from "./shared";
 
-// ── Buttons that write (Junid, 23 Dec 22:55) ──
-// The preview runs on the shop's live data, so every button that writes ships switched off, with "Not tested yet"
-// beside it, until its same-writes test and its review have passed. The lead says when to switch each one on (true).
-// On made-up data (the test builds, where window.__qa exists) they work, so the same-writes tests can run.
-const WRITES_ON = { check: false, override: false, website: false, styleCode: false };   // override: "Still Not There, Record No Stock", on its own
-const writes = (k) => WRITES_ON[k] === true || (typeof window !== "undefined" && !!window.__qa);
+// ── Buttons that write: src/next/writes.js, the one switch for the whole new app ──
+// One key per write job. A job goes in PASSED only with its same-writes test AND its review passed, both named beside it.
+// The button is off while mayWrite(job) is false, and the handler asks again (only), so Enter, a scan or a double tap cannot get round it.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
+const only = (job, fn) => (...a) => (mayWrite(job) ? fn(...a) : undefined);
 const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;
 
 const sizeOf = (c) => (c?.size && c.size !== "_" ? String(c.size) : null);
@@ -188,13 +189,13 @@ function WebRow({ store, row, handover, now }) {
         </span>
         {R.error && <span className="nx-t-fn nx-red" role="alert">{R.error}</span>}
         <span className="nx-order__f nx-live">
-          {writes("website") ? <span style={{ flex: 1 }} /> : <span style={{ flex: 1 }}><NotTested /></span>}
+          {(R.isReturn ? mayWrite("webPutBack") : mayWrite("webNotFound") && mayWrite("webHanded")) ? <span style={{ flex: 1 }} /> : <span style={{ flex: 1 }}><NotTested /></span>}
           {R.isReturn
-            ? <button type="button" className="nx-cap" data-act="put-back" disabled={R.busy || !writes("website")} onClick={() => R.complete("put_back")}>Put Back</button>
+            ? <button type="button" className="nx-cap" data-act="put-back" disabled={R.busy || !mayWrite("webPutBack")} onClick={only("webPutBack", () => R.complete("put_back"))}>Put Back</button>
             : <>
-              <button type="button" className={cx("nx-cap nx-cap--grey", R.confirmNotFound && "nx-red")} data-act="notfound" disabled={R.busy || !writes("website")}
-                onClick={() => (R.confirmNotFound ? R.complete("not_found") : R.setConfirmNotFound(true))}>{R.confirmNotFound ? "Tap Again: Not Found" : "Not Found"}</button>
-              <button type="button" className="nx-cap" data-act="handed" disabled={R.busy || !writes("website")} onClick={() => R.complete("handed")}>Handed Over</button>
+              <button type="button" className={cx("nx-cap nx-cap--grey", R.confirmNotFound && "nx-red")} data-act="notfound" disabled={R.busy || !mayWrite("webNotFound")}
+                onClick={only("webNotFound", () => (R.confirmNotFound ? R.complete("not_found") : R.setConfirmNotFound(true)))}>{R.confirmNotFound ? "Tap Again: Not Found" : "Not Found"}</button>
+              <button type="button" className="nx-cap" data-act="handed" disabled={R.busy || !mayWrite("webHanded")} onClick={only("webHanded", () => R.complete("handed"))}>Handed Over</button>
             </>}
         </span>
       </span>
@@ -215,19 +216,19 @@ function CheckSheetSlot({ E, check, onClose, progress, products }) {
 function CheckSheet({ open, store, check, onClose, progress, product }) {
   const C = useCheckSheetEngine({ store, check, onClose, styleCodeProgress: progress, product });
   const close = () => { if (!C.busy) onClose(); };
-  const off = !writes(C.online ? "website" : C.override ? "override" : "check");
+  const jobs = C.online ? ["webHanded", "webNotFound"] : C.override ? ["noStockAnyway"] : ["confirmed", "noStock"];
   const footer = <>
-    {off && <NotTested />}
+    {!jobs.every(mayWrite) && <NotTested />}
     {C.online ? <>
-      <Button data-act="handed" busy={C.busy} disabled={off} onClick={() => C.complete("handed")}>Handed to Packer</Button>
-      <Button kind="grey" data-act="not-found" disabled={C.busy || off} onClick={() => C.complete("not_found")}>Not Found</Button>
+      <Button data-act="handed" busy={C.busy} disabled={!mayWrite("webHanded")} onClick={only("webHanded", () => C.complete("handed"))}>Handed to Packer</Button>
+      <Button kind="grey" data-act="not-found" disabled={C.busy || !mayWrite("webNotFound")} onClick={only("webNotFound", () => C.complete("not_found"))}>Not Found</Button>
       <Button kind="plain" disabled={C.busy} onClick={onClose}>Cancel</Button>
     </> : C.override ? <>
       <Button data-act="check-again" disabled={C.busy} onClick={() => C.setOverride(null)}>Check Again</Button>
-      <Button kind="plain" data-act="record-no-stock" busy={C.busy} disabled={!writes("override")} onClick={() => C.complete("no_stock", true)}>Still Not There, Record No Stock</Button>
+      <Button kind="plain" data-act="record-no-stock" busy={C.busy} disabled={!mayWrite("noStockAnyway")} onClick={only("noStockAnyway", () => C.complete("no_stock", true))}>Still Not There, Record No Stock</Button>
     </> : <>
-      <Button data-act="confirmed" busy={C.busy} disabled={off} onClick={() => C.complete("confirmed")}>Display Confirmed</Button>
-      <Button kind="grey" data-act="no-stock" disabled={C.busy || off} onClick={() => C.complete("no_stock")}>No Stock Available</Button>
+      <Button data-act="confirmed" busy={C.busy} disabled={!mayWrite("confirmed")} onClick={only("confirmed", () => C.complete("confirmed"))}>Display Confirmed</Button>
+      <Button kind="grey" data-act="no-stock" disabled={C.busy || !mayWrite("noStock")} onClick={only("noStock", () => C.complete("no_stock"))}>No Stock Available</Button>
       <Button kind="plain" disabled={C.busy} onClick={onClose}>Cancel</Button>
     </>}
   </>;
@@ -265,10 +266,10 @@ function StyleCode({ productId, productName, existingCode, progress }) {
       <input ref={S.fileRef} type="file" accept="image/*" capture="environment" onChange={S.takePhoto} hidden />
       <Row button icon="camera" title={S.photo ? "Label Photo Added, Retake" : "Photo of the Label (Optional)"} right={S.photo ? <img src={S.photo.dataUrl} alt="Label" width={36} height={36} style={{ objectFit: "cover", borderRadius: 6 }} /> : null} onClick={() => S.fileRef.current && S.fileRef.current.click()} />
       <div style={{ display: "flex", gap: 8, padding: "8px 16px" }}>
-        <Button kind="tint" data-act="save-style-code" disabled={!S.canSave || !writes("styleCode")} busy={S.busy} onClick={S.save}>Save Style Code</Button>
+        <Button kind="tint" data-act="save-style-code" disabled={!S.canSave || !mayWrite("styleCode")} busy={S.busy} onClick={only("styleCode", () => S.save())}>Save Style Code</Button>
         <Button kind="plain" disabled={S.busy} onClick={() => { S.setOpen(false); S.setError(null); }}>Cancel</Button>
       </div>
-      {!writes("styleCode") && <div style={{ padding: "0 16px 10px" }}><NotTested /></div>}
+      {!mayWrite("styleCode") && <div style={{ padding: "0 16px 10px" }}><NotTested /></div>}
     </Group>
   );
 }

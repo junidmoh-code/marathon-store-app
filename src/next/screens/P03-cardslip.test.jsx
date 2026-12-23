@@ -8,6 +8,8 @@ import TestRenderer, { act } from "react-test-renderer";
 
 const host = vi.hoisted(() => ({ v: null }));
 const calls = vi.hoisted(() => []);
+const made = vi.hoisted(() => ({ up: true }));   // false: the real switch (src/next/writes.js) decides, as on live data
+vi.mock("../writes", async (real) => { const w = await real(); return { ...w, writeSwitch: (passed) => { const may = w.writeSwitch(passed); return (job) => made.up || may(job); } }; });
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, storage: {}, auth: {} }));
 vi.mock("../../components/PermissionsContext", () => ({ usePermissions: () => ({ permRecord: null, user: null }) }));
 vi.mock("firebase/database", () => ({ ref: () => ({}), onValue: () => () => {} }));
@@ -56,17 +58,19 @@ afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); })
 beforeEach(() => {
   calls.length = 0; calls.fail = null; calls.reply = null;
   globalThis.document = { createElement: () => ({ getContext: () => ({ drawImage: () => {} }), toDataURL: () => "data:image/jpeg;base64,QUJDRA==" }) };
-  globalThis.window = { __qa: {} };   // made-up data: Submit is on, as in a QA build
+  globalThis.window = {}; made.up = true;   // made-up data: Submit is on, as in the test build
 });
 afterEach(() => { delete globalThis.window; });
 
 describe("Card Slip, the new screen", () => {
   it("on live data Submit is switched off, with Not tested yet beside it", async () => {
-    delete globalThis.window;
+    made.up = false;
     const t = render(engine([ABSA]));
     await pick(files(t)[0]);
     expect(submit(t).props.disabled).toBe(true);
     expect(all(t)).toMatch(/Not tested yet/);
+    await press(submit(t));   // the handler asks too: a press that gets past the button sends nothing
+    expect([...calls]).toEqual([]);
   });
 
   it("loads, then says when no till is set up", () => {
