@@ -548,7 +548,7 @@ C384	slice	components	cmp.print	engine piece kept as is, called by label and bar
 C385	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
 C386	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
 C387	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
-C388	slice	you	you.about	dev only row
+C388	slice	you	retired	a developer's test page, not in the build; nobody can reach it in the app
 C389	P20-add	products	products.add	guided photo camera
 C390	slice	shell	shell.tv	stays as it is
 C391	slice	shell	shell.tv	stays as it is

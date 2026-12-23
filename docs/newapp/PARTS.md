@@ -24,6 +24,7 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 | `ChipRow` | `{ options: [[value, text, count]] or [{ value, label, count, disabled }], value, onChange, multiple, clearable, disabled, label }` | `<ChipRow label="Category" options={cats} value={cat} onChange={setCat} />` |
 | `GuideBoxes` | `{ boxes: [{ key, label, left, top, right, bottom, line }], children: the picture }` | `<GuideBoxes boxes={[{ ...spec.box, label: "Garment" }]}><img src={plate.url} alt="" /></GuideBoxes>` |
 | `Message` | `{ text, icon, bad, action: { text, onClick }, onClose }` | `<Message text={saved} onClose={() => setSaved(null)} />` |
+| `NewRows` | `{ count, onShow }`; `useNewRowsTap(count, onShow)` gives the tap alone | `<NewRows count={list.newCount} onShow={list.showNew} />` |
 | `Progress` | `{ done, total, label, unit, tone }` | `<Progress label="Checked" done={12} total={40} />` |
 | `Steps` | `{ steps: [{ key, title, state: "wait", "work", "done" or "fail", text }], onRetry(key) }` | `<Group inset={52}><Steps steps={steps} onRetry={again} /></Group>` |
 | `startJob` | `(id, { title, total, onOpen })` gives `{ step, set, done, fail, end }` | `const job = startJob("photos", { title: "Sending photos", total: 40 });` |
@@ -79,6 +80,8 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 **GuideBoxes** only draws: it catches no taps and is not read out, so say in words what the boxes mean. The positions are yours: the four edges as parts of the picture from 0 to 1, exactly as today's `plate.spec.box` and `plate.spec.items` hold them. For a bag add `line: true`: a solid bottom line where it stands. The picture must be the only child and as wide as the box; give the `<img>` its `width` and `height`, or the page moves when it loads.
 
 **Message** floats at the bottom of its own screen, while `text` is given. The order from below is fixed: the phone's edge, the tab bar, the screen's `nx-foot` or the cart, the Message, the job pill. None covers another, and lists make room. Clear `text` yourself; show one at a time, in few words. It hides while the phone's keyboard is up, so for something that must be seen while typing use `showToast`, which comes at the top and never meets the bar. Do not put your own message into `#nx-float`: it would lie behind the `nx-foot`.
+
+**NewRows** is today's "N new, tap to show" for a list made with `useStableList`. It floats above the tabs, pushes nothing, shows only while its screen is in front, and ignores taps in its first 700 ms. A screen with its own button takes `useNewRowsTap`; never give `showNew` to a button directly.
 
 **SplitView.** To opt in:
 1. Wrap the list where the package file names it: the screen of the list key returns `<SplitView list={…} detail={{ key: Component }} />`.

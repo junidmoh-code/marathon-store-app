@@ -17,6 +17,7 @@ import { Button, Group, NavRow, Page, Row, Segmented, Sheet, SkeletonRows, State
 // for an account that may not see shelf checks. P10-moves.jsx comes with P10 in the combined build.
 import { ShelfChecksRow } from "./P10-moves.jsx";
 import { useNav } from "../nav";
+import { NewRows } from "../parts/newrows";
 import { SCREENS } from "../registry";
 import { writeSwitch } from "../writes";
 import { useQueue, useSource } from "../hosts/P07-restock";
@@ -145,7 +146,6 @@ function QueueBody({ S, Q }) {
       <Group footer={Q.releaseErr ? <Warn text={Q.releaseErr} /> : Q.viewingOnly ? <Warn text="You need a stock role to transfer. Viewing only." /> : undefined}>
         <Row title={<span className="nx-clip" style={{ display: "block" }}>{Q.statusText}</span>} data-testid="status"
           right={<>
-            {Q.stable.newCount > 0 && <button type="button" className="nx-cap nx-cap--tint nx-live" onClick={Q.stable.showNew} data-act="show-new">{Q.stable.newCount} New</button>}
             {Q.hasDetail && <button type="button" className="nx-cap nx-cap--grey nx-live" onClick={Q.toggleDetail} aria-expanded={Q.detailOpen} data-act="detail">{Q.detailOpen ? "Hide" : "Details"}</button>}
           </>} />
       </Group>
@@ -202,6 +202,7 @@ function QueueBody({ S, Q }) {
         </Group>
       )}
 
+      <NewRows count={Q.stable.newCount} onShow={Q.stable.showNew} data-act="show-new" />
       {openLine && openLine.fulfilOpen && <SupplySheet key={Q.openRow} supply={openLine.supply} isReq={openLine.isReq} onClose={openLine.supply.onCancel} />}
     </>
   );

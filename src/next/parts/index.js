@@ -8,6 +8,7 @@ export { BarRows, PERIODS, PeriodControl } from "./chart";
 export { ChipRow } from "./chips";
 export { GuideBoxes } from "./guideboxes";
 export { Message } from "./message";
+export { NewRows, useNewRowsTap } from "./newrows";
 export { SplitView, useSplit } from "./splitview";
 export { CameraCover } from "./camera";
 export { CurrentAppRow } from "./currentapp";
