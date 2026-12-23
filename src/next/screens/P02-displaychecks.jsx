@@ -4,7 +4,6 @@
 // into pages/DisplayChecks/*.engine.jsx: this file only draws what those hooks return and calls
 // what they give. The shop is the app-wide active shop, switched the same way as today.
 import React, { useEffect, useState } from "react";
-import { DISPLAY_SCOPES, DISPLAY_SCOPE_LABELS, isDisplayChecksStoreEnabled } from "../../config/displayChecks";
 import { WebOrderCode, WebWaitChip } from "../../components/online/WebOrderBadge";
 import { formatSaTime, isNoStock, isOnlinePick } from "../../pages/DisplayChecks/feedModel";
 import { useTick } from "../../pages/DisplayChecks/index.engine.jsx";
@@ -14,16 +13,14 @@ import { useCheckSheetEngine } from "../../pages/DisplayChecks/CheckSheet.engine
 import { useStyleCodeCaptureEngine } from "../../pages/DisplayChecks/StyleCodeCapture.engine.jsx";
 import { ScanCamera, useAvailabilityEngine, useResultCardEngine, useSizeTableEngine } from "../../pages/DisplayChecks/AvailabilityView.engine.jsx";
 import { humanDuration, useAnalyticsEngine } from "../../pages/DisplayChecks/AnalyticsView.engine.jsx";
-import { DAYS, useDisplayCheckSettingsEngine } from "../../pages/DisplayChecks/SettingsView.engine.jsx";
 import { requestSwitch } from "../../utils/activeStore";
 import { PACKER_INSTRUCTION } from "../../utils/onlineOrders";
 import { SHOP_LABELS } from "../../utils/stores";
 import { formatStyleCodeForDisplay, isKnownStyleCodeFormat } from "../../utils/styleCode";
 import { useRoot } from "../engine";
 import { useDisplayChecks } from "../hosts/P02-displaychecks.jsx";
-import { ActionSheet, Button, Cover, DayHeader, Group, Icon, IconButton, Page, Row, Search, Segmented, Sheet, SkeletonRows, SplitBar, State, SwitchRow, Warn, cx } from "../kit";
+import { ActionSheet, Button, Cover, DayHeader, Group, Icon, IconButton, Page, Row, Search, Segmented, Sheet, SkeletonRows, SplitBar, State, Warn, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { DateField, NumberField, PickerRow } from "../parts";
 import { ProductPic, useGlide, useGrow } from "./shared";
 
 const sizeOf = (c) => (c?.size && c.size !== "_" ? String(c.size) : null);
@@ -33,7 +30,7 @@ const picOf = (c) => ({ id: c.productId, photoUrl: c.photoUrl || null, productTy
 const Head = ({ children }) => <div className="nx-t-fn nx-l2" style={{ padding: "18px var(--m-side) 6px", textTransform: "uppercase" }}>{children}</div>;
 
 /** The shop over the large title: pressing it lists every shop, as today's chips did. */
-function ShopContext({ E }) {
+export function ShopContext({ E }) {
   const [open, setOpen] = useState(false);
   if (E.PICKER_STORES.length < 2) return <span className="nx-context" style={{ color: "var(--m-l2)" }}>{E.storeLabel}</span>;
   return (
@@ -350,46 +347,3 @@ function Analytics({ E }) {
   );
 }
 
-// ── Settings (its own screen, for those who manage checks) ──
-export function DisplayCheckSettings() {
-  const E = useDisplayChecks(), scr = useScreen(), front = useNav().tab === "shop";
-  if (!E) return <Page title="Display Check Settings"><SkeletonRows n={6} photo={29} /></Page>;
-  if (!E.canManage) return <Page title="Display Check Settings" context={<ShopContext E={E} />}><State icon="gear" title="For Managers" text="Only people who manage display checks at this shop can change these settings." /></Page>;
-  return <SettingsBody E={E} active={front && scr.top} />;
-}
-function SettingsBody({ E, active }) {
-  const S = useDisplayCheckSettingsEngine({ store: E.store, wide: false, active, isSuper: E.isSuper });
-  const store = E.store;
-  const page = (children) => <Page title="Display Check Settings" context={<ShopContext E={E} />}>{children}</Page>;
-  if (!store) return page(<State icon="shop" title="No Store Selected" />);
-  if (!S.loaded) return page(<SkeletonRows n={8} photo={29} />);
-  const said = S.sw.enabled === null ? `Not set. Following the store's network setting (${isDisplayChecksStoreEnabled(store, undefined, {}) ? "on" : "off"}).` : `Set by you: ${S.sw.enabled ? "on" : "off"}.`;
-  const msg = (m) => (m ? (m.ok ? m.text : <Warn text={m.text} />) : null);
-  const staff = S.staff.map((x) => ({ value: x.uid, label: x.name }));
-  return page(<>
-    {E.isSuper && <>
-      <Group header="Display Check at This Store" footer={<>{said}{S.swMsg && <><br />{msg(S.swMsg)}</>}</>}>
-        {[[true, "On"], [false, "Off"]].map(([v, label]) => <Row key={label} title={label} check={S.sw.enabled === v} disabled={S.savingSw} data-act={`switch-${label.toLowerCase()}`} onClick={() => S.saveSwitch({ enabled: v, scope: S.sw.scope })} />)}
-      </Group>
-      <Group header="What Goes on the Check" footer="Which sold items create a display check at this store.">
-        {DISPLAY_SCOPES.map((sc) => <Row key={sc} title={DISPLAY_SCOPE_LABELS[sc]} check={S.sw.scope === sc} disabled={S.savingSw} data-act={`scope-${sc}`}
-          onClick={() => S.saveSwitch({ enabled: S.sw.enabled === null ? isDisplayChecksStoreEnabled(store, undefined, {}) : S.sw.enabled, scope: sc })} />)}
-      </Group>
-    </>}
-    <Group header="Check Engine" footer={msg(S.msg) || "The engine picks these up on its next run."}>
-      <NumberField label="Wake Delay" suffix="min" value={numOrNull(S.cfg.wakeDelayMinutes)} onChange={(v) => S.setCfg((c) => ({ ...c, wakeDelayMinutes: v ?? "" }))} hint="How long a held check waits before it re-opens after stock reappears." data-testid="dc-wake" />
-      <NumberField label="Repeat Window" suffix="min" value={numOrNull(S.cfg.repeatWindowMinutes)} onChange={(v) => S.setCfg((c) => ({ ...c, repeatWindowMinutes: v ?? "" }))} hint="A re-sell of the same size inside this window won't raise a second check." data-testid="dc-repeat" />
-      <DateField type="time" label="Close Time" value={S.cfg.closeTime} onChange={(v) => S.setCfg((c) => ({ ...c, closeTime: v }))} hint="Store close (SAST). Outstanding checks roll over after this." />
-      <div style={{ padding: "8px 16px 12px" }}><Button kind="tint" data-act="save-config" busy={S.saving} onClick={S.saveConfig}>Save</Button></div>
-    </Group>
-    <Group header="Weekly Roster" footer={<>{msg(S.rosterMsg) || "Whoever is set for a weekday gets that day's checks. Lock freezes the week."}</>}>
-      <SwitchRow title="Locked" sub={S.roster.locked ? "The week is frozen" : "Draft"} on={S.roster.locked} onChange={(v) => S.setRoster((r) => ({ ...r, locked: v }))} />
-      {S.staffError ? <Row title={<Warn text="Couldn't load the staff list. Open Settings again to retry." />} />
-        : S.staff.length === 0 ? <Row title={<Warn text={`No staff are scoped to this store (${store}) yet, so there's no one to assign. Set their store in User Management first.`} />} />
-          : DAYS.map(([k, label]) => <PickerRow key={k} label={label} title={`Who Checks on ${label}`} value={S.roster.days?.[k]?.uid || null} empty="—" options={staff} disabled={S.roster.locked} onChange={(uid) => S.setDay(k, uid)} />)}
-      <div style={{ padding: "8px 16px 12px" }}><Button kind="tint" data-act="save-roster" busy={S.savingRoster} disabled={S.staff.length === 0} onClick={S.saveRoster}>Save Roster</Button></div>
-    </Group>
-  </>);
-}
-/** The field shows a number; today's box held text, and the engine reads either the same way when it saves. */
-const numOrNull = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
