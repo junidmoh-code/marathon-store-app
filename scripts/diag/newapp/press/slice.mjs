@@ -36,5 +36,5 @@ export const screens = [
   { name: "hub-home", ...hub, go: (p) => p.tap(".nx-back") },
   area("home-orders", "orders"), area("home-stock", "stock"), area("home-products", "products"), area("home-you", "you"),
   { name: "not-built", as: "super", go: async (p) => { await area("", "stock").go(p); await p.tap("[data-to='stock.locator']"); } },
-  { name: "sign-in", as: null, allow: [..."1234567890"].map((k) => ({ check: "target", el: `button "${k}" in div`, why: KEYS })), steps: [{ name: "the PIN field is tapped", do: (p) => p.tap(".nx-field input", 1) }] },
+  { name: "sign-in", as: null, allow: [..."1234567890"].map((k) => ({ check: "target", el: `button "${k}" in div`, why: KEYS })), steps: [{ name: "the PIN field is tapped", do: (p) => p.tap(".nx-field input", 1), may: ".nx-signin__kb > *" }] },
 ];
