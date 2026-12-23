@@ -30,6 +30,7 @@ export function HubCount() {
       <Page title="Hub Count" under={<HubPicker H={H} />}
         trail={ready ? <IconButton icon="restock" label="Refresh" data-act="refresh" onClick={H.refreshRecorded} /> : null}>
         {HUB_JOBS.some((j) => !mayWrite(j)) && <Group footer={<Warn text={`${NOT_TESTED}. Confirm, Adjust, Record, Apply and the two switches stay off until their same-writes test and review have passed. Opening a hub starts a count session in today's data, so the hub list stays closed too. Count in the current app meanwhile.`} />}><Row icon="warning" title={NOT_TESTED} data-testid="not-tested" /></Group>}
+        <div className="nx-note nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px" }}>Temporary stock-take · counts are recorded, corrections are ledgered</div>
         <Head H={H} />
         {!H.hub ? <State icon="building" title="Pick a Hub" text="The count list loads once and stays put. Nothing changes by itself while you count." />
           : !mayWrite("hubSession") ? <State icon="warning" title={NOT_TESTED} text="This hub's list opens once its same-writes test and review have passed." action={{ text: "Open in the Current App", onClick: () => openOldApp("stock.count") }} />
