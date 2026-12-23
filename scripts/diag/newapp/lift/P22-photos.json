@@ -9,5 +9,6 @@
  { "source": "components/concrete/AllProductsList.jsx", "component": "AllProductsList", "hook": "useAllProductsEngine", "last": "run", "what": "All products: filters, selection, add to or remove from Concrete" },
  { "source": "components/houseStyles/HouseStylesPage.jsx", "component": "Slot", "hook": "useHouseSlotEngine", "last": "plateSlot", "what": "one house style group: upload, delete, scene note" },
  { "source": "components/houseStyles/HouseStylesPage.jsx", "component": "HouseStylesPage", "hook": "useHouseStylesEngine", "last": "groups", "what": "House Styles: which house, the groups, make a plate from a photo" },
- { "source": "components/concrete/ConcretePlates.jsx", "component": "ConcretePlates", "hook": "useConcretePlatesEngine", "last": "keys", "what": "the Concrete plates: upload, make, test, approve, discard" }
+ { "source": "components/concrete/ConcretePlates.jsx", "component": "ConcretePlates", "hook": "useConcretePlatesEngine", "last": "keys", "what": "the Concrete plates: upload, make, test, approve, discard" },
+ { "source": "components/newArrivals/NewArrivalsScreen.jsx", "component": "NewArrivalsScreen", "hook": "useNewArrivalsEngine", "last": "floating", "what": "New Arrivals: the list per tab and group, prices, approve, skip, undo, love, generate, pause" }
 ]
