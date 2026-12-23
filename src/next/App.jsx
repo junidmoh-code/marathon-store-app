@@ -22,6 +22,7 @@ import { accessFor, useHoldAccess } from "./access";
 import { Boundary } from "./boundary";
 import { screenForHash, screenForRole } from "./links";
 import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./engine";
+import { useOrderStart } from "./orderstart";
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
 import { LeaveAlert } from "./parts/leaveguard";
@@ -108,6 +109,7 @@ function Shell() {
   // What must stay while another tab is in front: { shop, hub, <a package's host> }.
   const [held, setHeld] = useState({});
   const hold = useCallback((id, on) => setHeld((h) => (!!h[id] === !!on ? h : { ...h, [id]: !!on })), []);
+  const orderOn = useOrderStart(inShop, top, !!held.shop);
   const holdShop = useCallback((on) => hold("shop", on), [hold]), holdHub = useCallback((on) => hold("hub", on), [hold]);
   const hubOn = !!hub && (inHub || held.hub);
   const role = inHub ? ROLES.WAREHOUSE : inShop ? ROLES.ASSISTANT : hubOn ? ROLES.WAREHOUSE : null;
@@ -136,7 +138,7 @@ function Shell() {
     <InsightsLogProvider authReady={app.insightsAuthReady}>
     <NavProvider nav={nav}>
       <CopyWatch />
-      {(inShop || held.shop) && access.canOpen("shop.browse") && <ShopHost products={app.products} orders={app.sharedOrders} onExit={goHome} onHeld={holdShop} />}
+      {orderOn && access.canOpen("shop.browse") && <ShopHost products={app.products} orders={app.sharedOrders} onExit={goHome} onHeld={holdShop} />}
       {hubOn && access.canOpen("orders.queue") && <HubHost key={hub} products={app.products} onExit={goHome} onLost={loseHub} onHeld={holdHub} />}
       {/^(orders|stock|products|you)\.home$/.test(top) && <HomeHost app={app} />}
       {SCREEN_HOSTS.filter((h) => held[h.id] || stack.some((s) => h.for.test(s.key))).map((h) => <HostSlot key={h.id} h={h} app={app} onExit={goHome} hold={hold} />)}

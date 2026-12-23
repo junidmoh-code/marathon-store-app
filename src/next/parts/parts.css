@@ -50,7 +50,7 @@
 .nx-stepi { width: 24px; height: 24px; flex: none; display: grid; place-items: center; } .nx-stepo { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--m-l3); } .nx-row [data-hide] { visibility: hidden; }
 .nx-job { position: absolute; left: 0; right: 0; bottom: calc(10px + var(--y, 0px)); margin: 0 auto; width: min(340px, calc(100% - 32px)); height: 48px; border-radius: 14px; background: #35363C; box-shadow: 0 8px 24px rgba(0,0,0,.5); display: flex; align-items: center; overflow: hidden; font: 600 .9375rem/1.25rem var(--m-font); pointer-events: auto; animation: nx-rise 320ms cubic-bezier(.32,.72,0,1); }
 .nx-job__m { flex: 1; min-width: 0; height: 48px; display: flex !important; align-items: center; gap: 10px; padding: 0 14px 0 12px !important; } .nx-job .nx-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 0; background: none; }
-.nx-app:has(.nx-job) .nx-scroll { --nx-float: 60px; } .nx-app:has(.nx-job):has(.nx-cart) .nx-scroll { --nx-float: 132px; } .nx-app:has(.nx-job) .nx-screen:has(.nx-foot) .nx-scroll { padding-bottom: calc(var(--m-tab) + var(--m-bot) + 210px); }
+.nx-app:has(.nx-job) .nx-scroll { --nx-float: 60px; } .nx-app:has(.nx-job):has(.nx-cart) .nx-scroll { --nx-float: 132px; } .nx-app:has(.nx-job) .nx-screen:has(.nx-foot, .nx-footslot:not(:empty)) .nx-scroll { padding-bottom: calc(var(--m-tab) + var(--m-bot) + max(210px, var(--nx-foot, 0px) + 84px)); }
 
 /* ── BarRows, PeriodControl ── */
 .nx-barrow__t { flex: 1; min-width: 0; display: grid; gap: 3px; } .nx-barrow__l { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .nx-barrow__l .nx-num { flex: none; color: var(--m-l2); } .nx-barrow .nx-bar { margin-top: 4px; }

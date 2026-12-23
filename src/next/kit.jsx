@@ -13,7 +13,15 @@ const layer = (id) => document.getElementById(id);
 // ── A screen: bar, large title, scrolling content ──
 /** title; context: node over the large title; trail: bar buttons; under: search / segments that stay under the bar; large=false for a detail. */
 export function Page({ title, back, context, trail, under, stick = 0, large = true, footer, children, ...rest }) {
-  const nav = useNav(), scr = useScreen(); const box = useRef(null), bar = useRef(null);
+  const nav = useNav(), scr = useScreen(); const box = useRef(null), bar = useRef(null), foot = useRef(null);
+  // The list keeps free what the bottom bar really takes, however tall it is.
+  const hasFoot = !!footer;
+  useLayoutEffect(() => {
+    const f = foot.current, b = box.current; if (!f || !b) return undefined;
+    const fit = () => b.style.setProperty("--nx-foot", `${f.offsetHeight}px`); fit();
+    const o = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit); o?.observe(f);
+    return () => { o?.disconnect(); b.style.removeProperty("--nx-foot"); };
+  }, [hasFoot]);
   const list = nav.stacks[nav.tab] || [], prev = list[list.length - 2];
   const longTitle = back || prev?.params?.title || SCREENS[prev?.key]?.title || "Back";
   const backTitle = longTitle.length > 10 && window.innerWidth < 360 ? "Back" : longTitle;   // as an iPhone does when it does not fit
@@ -30,7 +38,7 @@ export function Page({ title, back, context, trail, under, stick = 0, large = tr
         {under && <div className={stick ? "nx-stickybar" : undefined}><div className="nx-under">{under}</div></div>}
         {children}
       </div>
-      {footer}
+      {footer && <div className="nx-footslot" ref={foot}>{footer}</div>}
     </>
   );
 }
