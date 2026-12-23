@@ -11,23 +11,20 @@ import { memo, useEffect } from "react";
 import { useSavingProducts, outbox, startProductOutbox } from "./outboxBrowser";
 import { photosPending } from "./outboxCore";
 import { setUpdateBusy } from "../update/updateChecker.js";
+/*@engine*/
+import {
+  usePhotoQueuePillEngine,
+} from "./PhotoQueuePill.engine.jsx";
+export {
+  photoQueueLabel,
+} from "./PhotoQueuePill.engine.jsx";
+/*@engine end*/
+/*@lifted core1: photoQueueLabel (PhotoQueuePill.engine.jsx)*/
 
-export function photoQueueLabel(n) {
-  if (!n) return null;
-  return n === 1 ? "1 photo uploading" : `${n} photos uploading`;
-}
-
-function PhotoQueuePill() {
-  // Started at app start, not only on the Add Product screen: after a reload
-  // the queue must resume on whatever screen the phone opens.
-  useEffect(() => { startProductOutbox(); }, []);
-  const drafts = useSavingProducts();
-  const n = photosPending(drafts);
-  const hold = outbox.holdsReload();
-  useEffect(() => { setUpdateBusy("product-outbox", hold); }, [hold]);
-  useEffect(() => () => setUpdateBusy("product-outbox", false), []);
-  const waiting = drafts.some((d) => d.error && d.error.retrying);
-  const label = photoQueueLabel(n);
+function PhotoQueuePill() {/*@lifted usePhotoQueuePillEngine (PhotoQueuePill.engine.jsx)*/
+  const {
+    n, waiting, label,
+  } = usePhotoQueuePillEngine();/*@back*/
   if (!label) return null;
   return (
     <div data-photo-queue={n} aria-live="polite" style={{
