@@ -212,7 +212,7 @@ function SolveBody({ B, d }) {
         <div className="nx-t-sub nx-l2">{E.armed ? <span className="nx-amber">Tap again to move to {C.divisionLabel}</span> : stockLine(row)}</div>
       </div>
       {live && B.canAct && (
-        <Group header="Send To" footer={row.kind === "clothing" ? "One shop per product." : undefined}>
+        <Group header="Send To">
           {row.dests.map((x) => (
             <Row key={x.id} title={x.name} sub={`${plural(x.units, unit)} · ${x.sizes.map((s) => formatSize(s)).join(", ")}`} check={C.selected.includes(x.id)}
               onClick={() => C.pick(x.id)} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} />
