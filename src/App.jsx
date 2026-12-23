@@ -9160,16 +9160,16 @@ function ClothingCard({ product, onAdd, onViewPhoto, allProducts = [] }) {
   };
 
   return (
-    <div style={{ background:"rgba(255,255,255,.03)", border:"1px solid rgba(255,255,255,.06)", borderRadius:12, overflow:"hidden" }}>
+    <div style={{ ...sg.card, overflow:"hidden" }}>
       <div style={{ display:"flex", gap:12, padding:"12px 13px 0" }}>
         <div onClick={product.photoUrl && onViewPhoto ? () => onViewPhoto(productPhotos(product)) : undefined}
              title={product.photoUrl ? (product.gallery?.length ? `View ${productPhotos(product).length} photos` : "View full photo") : undefined}
-             style={{ position:"relative", width:96, height:96, flexShrink:0, background:"rgba(255,255,255,.05)", borderRadius:10, overflow:"hidden", display:"flex", alignItems:"center", justifyContent:"center", cursor: product.photoUrl && onViewPhoto ? "zoom-in" : "default" }}>
+             style={{ position:"relative", width:96, height:96, flexShrink:0, background:T.elev3, borderRadius:RADIUS_IN, outline:`1px solid ${T.cardRim}`, outlineOffset:-1, overflow:"hidden", display:"flex", alignItems:"center", justifyContent:"center", cursor: product.photoUrl && onViewPhoto ? "zoom-in" : "default" }}>
           {product.photoUrl
             ? <PrimaryPhoto product={product} alt={product.name} style={{ width:"100%", height:"100%", objectFit:"cover" }}/>
             : <span style={{ fontSize:36 }}>{product.photo}</span>}
           {product.gallery?.length > 0 && (
-            <span style={{ position:"absolute", bottom:5, left:5, display:"inline-flex", alignItems:"center", gap:3, background:"rgba(0,0,0,.6)", color:"#fff", fontSize:10, fontWeight:600, padding:"2px 6px", borderRadius:999 }}>
+            <span style={{ position:"absolute", bottom:5, left:5, display:"inline-flex", alignItems:"center", gap:3, background:"rgba(0,0,0,.6)", color:"#fff", fontSize:11, fontWeight:600, padding:"2px 6px", borderRadius:999 }}>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
               {productPhotos(product).length}
             </span>
@@ -9177,7 +9177,7 @@ function ClothingCard({ product, onAdd, onViewPhoto, allProducts = [] }) {
         </div>
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ display:"flex", alignItems:"flex-start", gap:8, marginBottom:8 }}>
-            <div style={{ flex:1, minWidth:0, fontSize:15, fontWeight:700, color:"#fff" }}>
+            <div style={{ flex:1, minWidth:0, fontSize:15, fontWeight:800, lineHeight:1.25, letterSpacing:"-0.01em", color:T.label }}>
               {product.name}{isDeactivated(product) && <DeactivatedChip small />}
             </div>
             <ProductActionsButton product={product} products={allProducts} style={{ flexShrink:0 }} />
@@ -9187,31 +9187,30 @@ function ClothingCard({ product, onAdd, onViewPhoto, allProducts = [] }) {
               const n = qty[sz] || 0;
               return (
                 <div key={sz} style={{ display:"flex", alignItems:"center", gap:8 }}>
-                  <div style={{ minWidth:42, padding:"3px 8px", borderRadius:7, background:"rgba(232,115,10,.1)", border:"1px solid rgba(232,115,10,.25)", color:BLUE_L, fontSize:12, fontWeight:700, textAlign:"center" }}><SizeTag size={sz} item={product} /></div>
+                  <div style={{ minWidth:42, padding:"6px 8px", borderRadius:999, ...sg.well, color:T.label, fontSize:13, fontWeight:700, textAlign:"center" }}><SizeTag size={sz} item={product} /></div>
                   <button onClick={() => bump(sz, -1)} disabled={n === 0}
-                    style={{ width:28, height:28, borderRadius:7, border:"1px solid rgba(255,255,255,.12)", background: n === 0 ? "rgba(255,255,255,.02)" : "rgba(232,115,10,.08)", color: n === 0 ? "rgba(255,255,255,.61)" : BLUE_L, fontSize:16, fontWeight:700, cursor: n === 0 ? "not-allowed" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>
+                    style={{ width:34, height:34, borderRadius:12, border:`1px solid ${n === 0 ? T.separator : T.accentLine}`, background: n === 0 ? "transparent" : T.accentSoft, color: n === 0 ? T.label3 : T.accentText, fontSize:16, fontWeight:700, cursor: n === 0 ? "not-allowed" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>
                     −
                   </button>
-                  <div style={{ minWidth:24, textAlign:"center", fontSize:14, fontWeight:700, color: n > 0 ? "#fff" : "rgba(255,255,255,.628)" }}>{n}</div>
+                  <div style={{ minWidth:24, textAlign:"center", fontSize:15, fontWeight:700, fontVariantNumeric:"tabular-nums", color: n > 0 ? T.label : T.label3 }}>{n}</div>
                   <button onClick={() => bump(sz, 1)}
-                    style={{ width:28, height:28, borderRadius:7, border:"1px solid rgba(232,115,10,.35)", background:"rgba(232,115,10,.12)", color:BLUE_L, fontSize:16, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>
+                    style={{ width:34, height:34, borderRadius:12, border:`1px solid ${T.accentLine}`, background:T.accentSoft, color:T.accentText, fontSize:16, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>
                     +
                   </button>
                 </div>
               );
             })}
             {sizes.length === 0 && (
-              <div style={{ color:"rgba(255,255,255,.628)", fontSize:12, fontStyle:"italic" }}>No sizes set up for this product yet.</div>
+              <div style={{ color:T.label3, fontSize:12, fontStyle:"italic" }}>No sizes set up for this product yet.</div>
             )}
           </div>
         </div>
       </div>
       <div style={{ padding:"10px 13px 12px" }}>
         <button onClick={handleAdd} disabled={total === 0}
-          style={{ width:"100%", padding:"9px 12px", borderRadius:10, fontSize:13, fontWeight:700, cursor: total === 0 ? "not-allowed" : "pointer",
-                   background: total === 0 ? "rgba(255,255,255,.03)" : "rgba(0,150,70,.2)",
-                   border: total === 0 ? "1px solid rgba(255,255,255,.06)" : "1px solid rgba(0,180,80,.4)",
-                   color: total === 0 ? "rgba(255,255,255,.616)" : "#4ADE80",
+          style={{ width:"100%", minHeight:44, padding:"9px 12px", fontSize:14, cursor: total === 0 ? "not-allowed" : "pointer",
+                   ...(total === 0 ? sg.quiet : sg.tinted), borderRadius:RADIUS_IN, fontWeight:700,
+                   ...(total === 0 ? { color:T.label3 } : null),
                    display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           {total === 0 ? "Add quantities to add" : `Add ${total} item${total !== 1 ? "s" : ""} to cart`}
@@ -9247,7 +9246,7 @@ function ShopStockList({ shopId, products, registry }) {
 
   if (!rows.length) {
     return (
-      <div style={{ color:"rgba(255,255,255,.628)", fontSize:12.5, textAlign:"center", padding:"16px 8px" }}>
+      <div style={{ color:T.label3, fontSize:13, textAlign:"center", padding:"16px 8px" }}>
         No stock recorded at {labelFor(shopId, registry)} yet.
       </div>
     );
@@ -9255,16 +9254,16 @@ function ShopStockList({ shopId, products, registry }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
       {rows.map(r => (
-        <div key={r.id} style={{ background:"rgba(255,255,255,.03)", border:"1px solid rgba(232,115,10,.15)", borderRadius:10, padding:"9px 11px" }}>
+        <div key={r.id} style={{ ...sg.well, borderRadius:RADIUS_IN, padding:"9px 11px" }}>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:5 }}>
-            <span style={{ color:"#fff", fontSize:13, fontWeight:600 }}>{r.name}</span>
-            <span style={{ color:"rgba(255,255,255,.634)", fontSize:11 }}>{r.total} on hand</span>
+            <span style={{ color:T.label, fontSize:13, fontWeight:700 }}>{r.name}</span>
+            <span style={{ color:T.label3, fontSize:11, fontVariantNumeric:"tabular-nums" }}>{r.total} on hand</span>
           </div>
           <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
             {r.sizes.map(({ sz, qty }) => (
-              <span key={sz} style={{ fontSize:11, color: qty > 0 ? "#fff" : "rgba(255,255,255,.622)",
-                background: qty > 0 ? "rgba(232,115,10,.12)" : "rgba(255,255,255,.03)",
-                border:"1px solid rgba(232,115,10,.18)", borderRadius:7, padding:"2px 7px" }}>
+              <span key={sz} style={{ fontSize:11, color: qty > 0 ? T.label : T.label3,
+                background: qty > 0 ? T.fill : "transparent",
+                border:`1px solid ${T.separator}`, borderRadius:999, padding:"2px 7px" }}>
                 <SizeTag size={sz} item={r} />: {qty}
               </span>
             ))}
@@ -9288,24 +9287,24 @@ function ShopStockPanel({ products }) {
     <div style={{ padding:"0 14px 8px" }}>
       <button onClick={() => setOpen(o => !o)}
         style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"space-between",
-                 background:"rgba(255,255,255,.04)", border:"1px solid rgba(232,115,10,.25)", borderRadius:12,
-                 padding:"10px 14px", color:"#fff", cursor:"pointer", fontSize:12.5, fontWeight:700 }}>
-        <span>Shop stock <span style={{ color:"rgba(255,255,255,.628)", fontWeight:500 }}>· view only</span></span>
-        <span style={{ color:"#FF9A3D", transform: open ? "rotate(90deg)" : "none", transition:"transform .15s" }}>▸</span>
+                 background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:RADIUS_IN, minHeight:44,
+                 padding:"10px 14px", color:T.label, cursor:"pointer", fontSize:12.5, fontWeight:700 }}>
+        <span>Shop stock <span style={{ color:T.label3, fontWeight:500 }}>· view only</span></span>
+        <span style={{ color:T.accentText, transform: open ? "rotate(90deg)" : "none", transition:"transform .15s" }}>▸</span>
       </button>
       {open && (
         <div style={{ marginTop:8 }}>
           {/* Three shops — the split of the old single combined view. Each reads
               its own /stock location below. */}
           <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}>
-            <div style={{ display:"flex", background:"rgba(255,255,255,.04)", border:"1px solid rgba(232,115,10,.25)", borderRadius:12, padding:3, gap:2 }}>
+            <div style={{ display:"flex", background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:RADIUS_IN, padding:3, gap:2 }}>
               {shops.map(s => {
                 const on = shopId === s.id;
                 return (
                   <button key={s.id} onClick={() => setShopId(s.id)}
                     style={{ padding:"6px 16px", borderRadius:9, border:"none", cursor:"pointer", fontSize:11.5, fontWeight:700,
-                             background: on ? "rgba(232,115,10,.25)" : "transparent",
-                             color: on ? "#fff" : "rgba(255,255,255,.64)" }}>
+                             background: on ? T.accentSoft : "transparent", boxShadow: on ? `inset 0 0 0 1px ${T.accentLine}` : "none",
+                             color: on ? "#fff" : T.label3 }}>
                     {labelFor(s.id, registry)}
                   </button>
                 );
