@@ -19,6 +19,12 @@ vi.mock("../../components/shopify/imageDecode", () => ({
   isAcceptedImageFile: () => true, describePickedFile: () => "",
 }));
 vi.mock("../hosts/P03-cardslip.jsx", () => ({ useCardSlip: () => host.v }));
+// The write switch: on (as on made-up data) unless a test asks for the real one, which is off in a unit test.
+const sw = vi.hoisted(() => ({ mocked: true }));
+vi.mock("../writes", async () => {
+  const real = await vi.importActual("../writes");
+  return { MADE_UP: true, writeSwitch: (passed) => { const off = real.writeSwitch(passed); return (job) => (sw.mocked ? true : off(job)); } };
+});
 // The kit and the parts drawn as plain elements: what is checked is what the screen puts in them.
 vi.mock("../kit", async () => {
   const R = await import("react");
@@ -56,17 +62,18 @@ afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); })
 beforeEach(() => {
   calls.length = 0; calls.fail = null; calls.reply = null;
   globalThis.document = { createElement: () => ({ getContext: () => ({ drawImage: () => {} }), toDataURL: () => "data:image/jpeg;base64,QUJDRA==" }) };
-  globalThis.window = { __qa: {} };   // made-up data: Submit is on, as in a QA build
+  sw.mocked = true;   // made-up data: Submit is on, as in a QA build
 });
-afterEach(() => { delete globalThis.window; });
 
 describe("Card Slip, the new screen", () => {
-  it("on live data Submit is switched off, with Not tested yet beside it", async () => {
-    delete globalThis.window;
+  it("with the real switch (live data) Submit is off, says Not tested yet, and its handler sends nothing", async () => {
+    sw.mocked = false;
     const t = render(engine([ABSA]));
     await pick(files(t)[0]);
     expect(submit(t).props.disabled).toBe(true);
     expect(all(t)).toMatch(/Not tested yet/);
+    await press(submit(t));
+    expect([...calls]).toEqual([]);
   });
 
   it("loads, then says when no till is set up", () => {
