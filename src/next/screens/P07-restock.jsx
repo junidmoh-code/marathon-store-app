@@ -26,6 +26,8 @@ import { SENDING_MSG, fmtSaDateTime, isProblemMsg, useSupplyPanel } from "../hos
 import { ProductPic, useGrow } from "./shared";
 
 const HISTORY = "refillhistory";
+/** "Size M-32", item-aware as today's SizeTag; nothing at all for an empty size, as SizeTag draws nothing. */
+const sizeText = (r) => (r?.size == null || r.size === "" ? "" : `Size ${formatSize(r.size, r)}`);
 
 // THE ONE WRITE SWITCH (src/next/writes.js). A button that writes stays off, with "Not tested yet" beside it, until
 // its same-writes job AND its review have passed; then its key goes into PASSED with the test named. One key per job
@@ -117,7 +119,7 @@ function Line({ Q, row, gone }) {
     const undo = Q.goneUndo(row);
     return (
       <div className="nx-item" data-row={row.rowKey} data-gone="" style={{ opacity: 0.55 }}>
-        <span className="nx-row__t"><span>Size {formatSize(row.size, row)}</span><span className="nx-t-fn nx-l2">{Q.goneLabel(row) || "No longer open"}</span></span>
+        <span className="nx-row__t"><span>{sizeText(row)}</span><span className="nx-t-fn nx-l2">{Q.goneLabel(row) || "No longer open"}</span></span>
         {undo && <button type="button" className="nx-cap nx-cap--grey nx-live" data-act="undo" disabled={!mayWrite("undo")} onClick={guard("undo", undo.onClick)}>Undo</button>}{undo && !mayWrite("undo") && <NotYet />}
       </div>
     );
@@ -126,7 +128,7 @@ function Line({ Q, row, gone }) {
     <div className="nx-item" data-row={row.rowKey} data-origin={row.origin} style={{ opacity: L.busy ? 0.6 : 1, flexWrap: "wrap" }}>
       {/* Never narrower than the size and its count (320 px, 24 Dec): with no room, Fulfil and Out of Stock drop below. */}
       <span className="nx-row__t" style={{ minWidth: 112, flex: "1 1 112px" }}>
-        <span className="nx-clip"><b>Size {formatSize(row.size, row)}</b> <span className="nx-amber nx-num">×{L.remaining}</span></span>
+        <span className="nx-clip"><b>{sizeText(row)}</b> <span className="nx-amber nx-num">×{L.remaining}</span></span>
         <span className="nx-t-fn nx-l2 nx-clip">
           {[L.sent > 0 && `${L.sent} sent`, row.policyCap && `keeps ${row.policyCap.keep}`, row.webRef && `Website ${row.webRef}`].filter(Boolean).join(" · ") || " "}
         </span>
@@ -162,16 +164,16 @@ function QueueBody({ S, Q }) {
           <Group key={`wait-${g.key}`} header={undefined}>
             <Row title={g.productName} icon={undefined} right={<Age fromMs={g.oldestMs} now={Q.now} />} />
             {g.rows.map((row) => (
-              <Row key={row.rowKey} title={`Size ${formatSize(row.size)} ×${row.qty || 1}`} sub={`Raised ${fmtSaDateTime(row.createdAt)}${row.webRef ? ` · Website ${row.webRef}` : ""}`}
+              <Row key={row.rowKey} title={`${sizeText(row)} ×${row.qty || 1}`} sub={`Raised ${fmtSaDateTime(row.createdAt)}${row.webRef ? ` · Website ${row.webRef}` : ""}`}
                 right={Q.canRelease(row) ? <>{!mayWrite("release-now") && <NotYet />}<button type="button" className="nx-cap nx-cap--tint nx-live" disabled={Q.releasingId !== null || !mayWrite("release-now")} onClick={guard("release-now", () => Q.releaseNow(row))} data-act="release">{Q.releasingId === row.id ? "Releasing…" : "Release Now"}</button></> : null} />
             ))}
           </Group>
         ))}
         <Group header="Already Covered">
-          {Q.covered.map((r) => <Row key={`cov-${r.id}`} title={Q.byId.get(r.productId)?.name || r.productId} sub={`Size ${formatSize(r.size)}: asked ×${r.qty || 1}, ${r.onHand} on the shelf at ${Q.destLabel}. The engine withdraws it on its next scan.`} />)}
+          {Q.covered.map((r) => <Row key={`cov-${r.id}`} title={Q.byId.get(r.productId)?.name || r.productId} sub={`${sizeText(r)}: asked ×${r.qty || 1}, ${r.onHand} on the shelf at ${Q.destLabel}. The engine withdraws it on its next scan.`} />)}
           {Q.cappedSale.covered.map((r) => (
             <Row key={`cov-${r.rowKey}`} title={Q.byId.get(r.productId)?.name || r.productName || r.productId}
-              sub={`Size ${formatSize(r.size)}: ${r.policyCap.keep == null
+              sub={`${sizeText(r)}: ${r.policyCap.keep == null
                 ? `sold ×${r.policyCap.asked}; no policy at ${Q.destLabel}, and only the scan raises requests. Nothing to send from here.`
                 : `${Q.destLabel} keeps ${r.policyCap.keep}, has ${r.policyCap.onHand} on the shelf${r.policyCap.inbound > 0 ? ` and ${r.policyCap.inbound} on the way` : ""}.${r.policyCap.scan ? " The hourly scan asks for this size by policy. Nothing to send from here." : " Nothing to send."}`}`} />
           ))}
@@ -195,7 +197,7 @@ function QueueBody({ S, Q }) {
       {end}
 
       <Group header={Q.shadows.length ? "Shadow Preview" : undefined} footer={Q.shadows.length ? "The engine would raise these in Live Mode. Nothing to do." : undefined}>
-        {Q.shadows.map((row) => <Row key={row.rowKey} title={row.productName} sub={`Size ${formatSize(row.size)} ×${row.qty || 1}`} />)}
+        {Q.shadows.map((row) => <Row key={row.rowKey} title={row.productName} sub={`${sizeText(row)} ×${row.qty || 1}`} />)}
       </Group>
 
       {Q.completedSale.length > 0 && (
@@ -203,7 +205,7 @@ function QueueBody({ S, Q }) {
           <Row title="Completed Today" count={Q.completedSale.length} chevron onClick={() => Q.setCompletedOpen((v) => !v)} aria-expanded={Q.completedOpen} data-act="completed" />
           {Q.completedOpen && Q.completedSale.map((c) => (
             <Row key={`done:${c.date}:${c.key}:${c.size}`} title={c.productName}
-              sub={`Size ${formatSize(c.size)}${c.qty > 1 ? ` ×${c.qty}` : ""} · ${c.response === "available" ? "Fulfilled" : "Out of Stock"}`}
+              sub={`${sizeText(c)}${c.qty > 1 ? ` ×${c.qty}` : ""} · ${c.response === "available" ? "Fulfilled" : "Out of Stock"}`}
               right={<>{!mayWrite("undo-completed") && <NotYet />}<button type="button" className="nx-cap nx-cap--grey nx-live" disabled={!mayWrite("undo-completed")} onClick={guard("undo-completed", () => Q.undoCompleted(c))} data-act="undo-completed">Undo</button></>} />
           ))}
         </Group>
