@@ -67,6 +67,7 @@ import { Specials } from "./P21-pricing-specials.jsx";
 import { Marketing } from "./P21-pricing-marketing.jsx";
 import { Categories } from "./P21-pricing-categories.jsx";
 import { Taxonomy } from "./P21-pricing-taxonomy.jsx";
+import { TESTED, live, qaWrites } from "./P21-pricing-shared.jsx";
 
 beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
 afterEach(() => { vi.unstubAllGlobals(); E.current = {}; });
@@ -155,10 +156,11 @@ describe("products.pricing (Bulk Pricing)", () => {
     await press(byAct(r, "confirm")[0]);
     expect(B.applyPlan).toHaveBeenCalledTimes(1);
   });
-  it("an invalid plan offers nothing to apply", async () => {
+  it("an invalid plan shows no preview at all, as BulkPricePreview returns null", async () => {
     const B = { ...base(), previewOpen: true, plan: { ok: false, error: "x" } }; E.current.bulk = B;
     const r = await draw(<BulkPricing />);
-    expect(byAct(r, "confirm")[0].props.disabled).toBe(true);
+    expect(byAct(r, "confirm")).toHaveLength(0);
+    expect(text(r)).not.toContain("Check Before Saving");
   });
   it("Restore asks first: the history row opens the check, only its button restores", async () => {
     const B = base(); E.current.bulk = B;
@@ -313,6 +315,28 @@ describe("price writes stay off until their same-writes job has passed", () => {
     const inputs = r.root.findAll((n) => n.type === "input");
     expect(inputs.length).toBeGreaterThan(0);
     expect(inputs.filter((n) => n.props["data-enter"] === "on")).toHaveLength(0);
+  });
+});
+
+describe("the test switch works only on the made-up database", () => {
+  const store = (v) => ({ getItem: (k) => (k === "qa.p21.writes" ? v : null) });
+  it("nothing is tested yet", () => { expect(TESTED.size).toBe(0); });
+  it("off with no window at all", () => { expect(qaWrites()).toBe(false); expect(live("prices.save")).toBe(false); });
+  it("off without window.__qa, even with the flag set (the preview and live)", () => {
+    vi.stubGlobal("window", { localStorage: store("1") });
+    expect(qaWrites()).toBe(false); expect(live("pricing.apply")).toBe(false);
+  });
+  it("off with window.__qa but no flag", () => {
+    vi.stubGlobal("window", { __qa: {}, localStorage: store(null) });
+    expect(live("pricing.apply")).toBe(false);
+  });
+  it("off when reading the flag fails", () => {
+    vi.stubGlobal("window", { __qa: {}, localStorage: { getItem: () => { throw new Error("blocked"); } } });
+    expect(live("pricing.apply")).toBe(false);
+  });
+  it("on only with window.__qa and the flag", () => {
+    vi.stubGlobal("window", { __qa: {}, localStorage: store("1") });
+    expect(live("pricing.apply")).toBe(true);
   });
 });
 

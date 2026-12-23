@@ -34,7 +34,7 @@ function Sizes({ registry, live }) {
   const { runs, usedBy } = useSizesPanelEngine({ registry, live });
   return (
     <>
-      <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 16px" }}>A size run is the size list a category offers on Add Product. A size added here is there at once, on every device, for every category on that run. Sizes are never renamed, reordered or removed: they are live stock keys.</p>
+      <Group><Row title="Size Runs" sub="A size run is the size list a category offers on Add Product. A size added here is there at once, on every device, for every category on that run. Sizes are never renamed, reordered or removed: they are live stock keys." /></Group>
       {Object.values(runs).map((run) => <RunGroup key={run.key} runKey={run.key} run={run} runs={runs} usedBy={usedBy[run.key] || []} live={live} />)}
     </>
   );
@@ -45,7 +45,7 @@ function RunGroup({ runKey, run, runs, usedBy, live }) {
   const hint = R.done ? `Added ${R.done}` : R.verdict?.ok ? `Will be added as ${R.verdict.size}, in order. Every category on this run gets it.` : undefined;
   return (
     <Group header={`${run.label || runKey} · ${run.sizes.length} sizes`} footer={usedBy.length ? `Used by ${usedBy.join(" · ")}` : undefined}>
-      <div className="nx-row" style={{ flexWrap: "wrap", gap: 6 }}>{run.sizes.map((sz) => <span key={sz} className="nx-tag nx-num">{sz}</span>)}</div>
+      <Row title={run.sizes.join(" · ")} />
       <Field label="Add Size" placeholder="e.g. 5XL" value={R.input} onChange={(t) => { R.setInput(t); R.setError(null); }} onEnter={tested("taxonomy.size") ? R.add : undefined} disabled={!live || R.busy} error={line} hint={hint} data-testid={`add-size-${runKey}`} />
       <Row button title={!tested("taxonomy.size") ? `Add Size · ${NOT_TESTED}` : R.busy ? "Adding…" : "Add Size"} data-act="add-size" disabled={!tested("taxonomy.size") || !live || R.busy || !R.verdict || !R.verdict.ok} onClick={R.add} />
     </Group>
@@ -94,7 +94,7 @@ function Create({ registry, runs, live }) {
       {C.derived && !C.derived.ok && <Note tone="bad">{C.derived.message}</Note>}
       {C.derived && C.derived.ok && <Group header="What Saving Will Do">{C.derived.preview.map((l, i) => <Row key={i} title={<span className="nx-t-sub">{l}</span>} />)}</Group>}
       {C.msg && <Note tone={C.msg.kind === "ok" ? "ok" : "bad"}>{C.msg.text}</Note>}
-      <div style={{ padding: "0 16px 28px" }}><WriteButton job="taxonomy.create" data-act="create-category" busy={C.busy} disabled={!live || !C.derived || !C.derived.ok} onClick={C.create}>Create Category</WriteButton></div>
+      <div className="nx-form"><WriteButton job="taxonomy.create" data-act="create-category" busy={C.busy} disabled={!live || !C.derived || !C.derived.ok} onClick={C.create}>Create Category</WriteButton></div>
     </>
   );
 }

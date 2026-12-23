@@ -4,11 +4,10 @@
 import React from "react";
 import { asStoredPrice } from "../../utils/priceBatch";
 import { useMarketingPriceEditEngine } from "../../components/stock/MarketingView.engine.jsx";
-import { Button, Group, IconButton, Page, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
+import { Button, Group, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
 import { Field } from "../parts";
 import { useMarketing } from "../hosts/P21-pricing.jsx";
-import { ProductPic } from "./shared";
-import { NOT_TESTED, Note, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, live, plural } from "./P21-pricing-shared.jsx";
+import { NOT_TESTED, Note, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, live, plural } from "./P21-pricing-shared.jsx";
 
 const SKIPPED = " ⚠ The on-special check could not read /specials for this write.";
 
@@ -19,23 +18,23 @@ export function Marketing() {
   const lists = <Segmented label="List" options={M.lists.map((l) => [l.id, l.label, l.count])} value={open?.id} onChange={(id) => { M.setOpenListId(id); M.setSelected(new Set()); }} />;
   const foot = n > 0 && (
     <div className="nx-foot" data-testid="reprice-bar">
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="nx-t-h nx-num" style={{ flex: 1 }}>{n} Ticked</span><button type="button" className="nx-cap nx-cap--grey" data-act="clear" onClick={() => M.setSelected(new Set())}>Clear</button></div>
+      <Picked text={`${n} Ticked`} onClear={() => M.setSelected(new Set())} />
       <Segmented label="Change" options={[["percent", "% Change"], ["absolute", "Set Price"]]} value={M.mode} onChange={M.setMode} />
-      {M.mode === "percent"
-        ? <div className="nx-form"><Field label="" placeholder="% e.g. -20" aria-label="Percentage change" suffix="%" inputMode="decimal" value={M.percentDraft} onChange={M.setPercentDraft} data-testid="percent" /></div>
-        : (
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 }}>
-            <div className="nx-form"><Field label="" placeholder="Stock" aria-label="New stock price" prefix="R" inputMode="decimal" clear={false} value={M.stockDraft} onChange={M.setStockDraft} data-testid="stock" /></div>
-            <div className="nx-form"><Field label="" placeholder="Retail" aria-label="New retail price" prefix="R" inputMode="decimal" clear={false} value={M.retailDraft} onChange={M.setRetailDraft} data-testid="retail" /></div>
-          </div>
-        )}
+      <div className="nx-form">
+        {M.mode === "percent"
+          ? <Field label="Change" placeholder="% e.g. -20" suffix="%" inputMode="decimal" value={M.percentDraft} onChange={M.setPercentDraft} data-testid="percent" />
+          : <>
+            <Field label="Stock" placeholder="Stock" prefix="R" inputMode="decimal" clear={false} value={M.stockDraft} onChange={M.setStockDraft} data-testid="stock" />
+            <Field label="Retail" placeholder="Retail" prefix="R" inputMode="decimal" clear={false} value={M.retailDraft} onChange={M.setRetailDraft} data-testid="retail" />
+          </>}
+      </div>
       <Button data-act="preview" onClick={M.openPreview}>Preview</Button>
     </div>
   );
 
   return (
     <Page title="Marketing Lists" under={lists} stick={52} footer={foot}>
-      <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 12px" }}>{open?.blurb} · picked from Attention · tick to reprice</p>
+      <Group><Row title={open?.label} sub={`${open?.blurb || ""} · picked from Attention · tick to reprice`} /></Group>
       {M.guardDown && <Note tone="warn" action={{ text: "Try Again", act: "retry-guard", onClick: M.reloadSpecials }}>The on-special guard cannot read the specials list. Products on special are not marked here.</Note>}
       {M.error && <Note tone="bad">{M.error}</Note>}
       {M.notice && <Note tone={M.notice.kind === "ok" ? "ok" : "bad"} onClose={() => M.setNotice(null)} testid="notice">{M.notice.text}</Note>}
@@ -55,10 +54,10 @@ export function Marketing() {
               return (
                 <ProductRow key={c.id} product={c.product || { id: c.id, photoUrl: c.photo }} on={on}
                   act="edit-price" openLabel={`Edit the price of ${c.name}`} onOpen={c.missing ? undefined : () => M.setEditTarget(c.product)}
-                  tick={can ? <Tick on={on} label={`Select ${c.name}`} onChange={() => M.toggleSelect(c.id)} /> : <span style={{ width: 22, flex: "none" }} />}
+                  tick={can ? <Tick on={on} label={`Select ${c.name}`} onChange={() => M.toggleSelect(c.id)} /> : <Tick on={false} disabled label={`${c.name}: cannot be repriced here`} onChange={() => {}} />}
                   title={c.missing ? "Removed from catalogue" : c.name}
                   sub={c.missing ? <span className="nx-yellow">{c.id}</span> : <><b className={retail !== null ? undefined : "nx-yellow"}>{retail !== null ? fmt(retail) : "No price"}</b> · stock {fmt(stock)}{onSpecial && <b className="nx-green"> · On Special</b>}</>}
-                  right={<IconButton icon="close" size={18} label={live("marketing.remove") ? `Remove from ${open.label}` : `Remove from ${open.label}: ${NOT_TESTED}`} data-act="remove" data-job="marketing.remove" disabled={M.busy || !live("marketing.remove")} onClick={() => M.removeItem(c.id)} style={{ color: "var(--m-l2)", marginRight: -10 }} />} />
+                  right={<IconButton icon="close" size={18} label={live("marketing.remove") ? `Remove from ${open.label}` : `Remove from ${open.label}: ${NOT_TESTED}`} data-act="remove" data-job="marketing.remove" disabled={M.busy || !live("marketing.remove")} onClick={() => M.removeItem(c.id)} />} />
               );
             })}
           </div>
@@ -90,10 +89,7 @@ function PriceEdit({ M }) {
   return (
     <Sheet open onClose={close} scrimCloses={!E.saving} title="Edit Price" detent="content" label={`Edit price: ${t.name || t.id}`}
       footer={<WriteButton job="marketing.save" data-act="save-price" busy={E.saving} onClick={E.save}>Save</WriteButton>}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "0 0 16px" }}>
-        <ProductPic product={t} size={48} />
-        <span className="nx-row__t"><span className="nx-t-h nx-clip2">{t.name}</span>{onSpecial && <span className="nx-t-fn nx-green">On special: retail is the special price. End the special to change the normal price.</span>}</span>
-      </div>
+      <ProductRow product={t} title={<span className="nx-t-h">{t.name}</span>} sub={onSpecial ? <span className="nx-green">On special: retail is the special price. End the special to change the normal price.</span> : undefined} />
       <Group footer={E.err ? <Warn text={E.err} /> : <PriceFlagLine pid={t.id} categoryKey={t.categoryKey} stockPrice={E.stockDraft} retailPrice={E.retailDraft} />}>
         <Field label="Stock Price" prefix="R" inputMode="decimal" value={E.stockDraft} onChange={E.setStockDraft} onEnter={live("marketing.save") ? E.save : undefined} disabled={E.saving} data-testid="stock-price" />
         <Field label="Retail Price" prefix="R" inputMode="decimal" value={E.retailDraft} onChange={E.setRetailDraft} onEnter={live("marketing.save") ? E.save : undefined} disabled={E.saving} data-testid="retail-price" />

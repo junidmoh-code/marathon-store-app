@@ -7,8 +7,8 @@ import { needsCost, needsRetail, createdAt, updatedAt } from "../../utils/missin
 import { ActionSheet, Button, Group, IconButton, Menu, Page, Row, Search, Sheet, SkeletonRows, State } from "../kit";
 import { Field } from "../parts";
 import { useMissingPrices } from "../hosts/P21-pricing.jsx";
-import { Photos, ProductPic } from "./shared";
-import { Note, Pager, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, live, plural } from "./P21-pricing-shared.jsx";
+import { Photos } from "./shared";
+import { Note, Pager, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, live, plural } from "./P21-pricing-shared.jsx";
 
 const missingWord = (p) => (needsCost(p) && needsRetail(p) ? "No Cost or Retail" : needsCost(p) ? "No Cost" : "No Retail");
 
@@ -26,10 +26,10 @@ export function MissingPrices() {
   );
   const foot = sel > 0 && (
     <div className="nx-foot" data-testid="bulk-bar">
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="nx-t-h nx-num" style={{ flex: 1 }}>{sel} Selected</span><button type="button" className="nx-cap nx-cap--grey" data-act="clear" onClick={() => M.setSelected(new Set())}>Clear</button></div>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 }}>
-        <div className="nx-form"><Field label="" placeholder="Stock price" prefix="R" inputMode="decimal" clear={false} value={M.bulkStock} onChange={M.setBulkStock} data-testid="bulk-stock" /></div>
-        <div className="nx-form"><Field label="" placeholder="Retail price" prefix="R" inputMode="decimal" clear={false} value={M.bulkRetail} onChange={M.setBulkRetail} data-testid="bulk-retail" /></div>
+      <Picked text={`${sel} Selected`} onClear={() => M.setSelected(new Set())} />
+      <div className="nx-form">
+        <Field label="Stock" placeholder="Stock price" prefix="R" inputMode="decimal" clear={false} value={M.bulkStock} onChange={M.setBulkStock} data-testid="bulk-stock" />
+        <Field label="Retail" placeholder="Retail price" prefix="R" inputMode="decimal" clear={false} value={M.bulkRetail} onChange={M.setBulkRetail} data-testid="bulk-retail" />
       </div>
       <Button data-act="preview" onClick={M.openBulkPreview}>Preview</Button>
     </div>
@@ -59,7 +59,7 @@ export function MissingPrices() {
                     title={p.name}
                     sub={`${p.brand ? `${p.brand} · ` : ""}${p.category || "—"} · SKU ${p.sku || "—"}`}
                     foot={<span className="nx-t-c1 nx-l3">Created {M.fmtDate(createdAt(p))} · Updated {M.fmtDate(updatedAt(p))}</span>}
-                    right={<span className="nx-t-fn nx-amber" style={{ flex: "none", textAlign: "right", maxWidth: 76 }}>{missingWord(p)}</span>} />
+                    right={<span className="nx-tag nx-amber">{missingWord(p)}</span>} />
                 );
               })}
             </div>
@@ -87,12 +87,8 @@ function PriceSheet({ M }) {
       footer={<WriteButton job="prices.save" data-act="save-next" busy={M.saving} onClick={M.savePrice}>Save and Next</WriteButton>}>
       {p && (
         <>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "0 0 16px" }}>
-            {p.photoUrl
-              ? <button type="button" aria-label="Show the photo large" data-act="photo" onClick={() => M.setPhotoView({ url: p.photoUrl, name: p.name })} style={{ borderRadius: 10 }}><ProductPic product={p} size={56} /></button>
-              : <ProductPic product={p} size={56} />}
-            <span className="nx-row__t"><span className="nx-t-h nx-clip2">{p.name}</span><span className="nx-t-fn nx-l2 nx-clip">{p.brand ? `${p.brand} · ` : ""}{p.category || "—"}</span></span>
-          </div>
+          <ProductRow product={p} title={<span className="nx-t-h">{p.name}</span>} sub={`${p.brand ? `${p.brand} · ` : ""}${p.category || "—"}`}
+            act="photo" openLabel="Show the photo large" onOpen={p.photoUrl ? () => M.setPhotoView({ url: p.photoUrl, name: p.name }) : undefined} />
           <Group header="Pricing (ZAR)" footer={<PriceFlagLine pid={p.id} categoryKey={p.categoryKey} stockPrice={M.costDraft} retailPrice={M.retailDraft} />}>
             {needsCost(p) && <Field key={`c${p.id}`} label="Stock Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.costDraft} onChange={M.setCostDraft} onEnter={live("prices.save") ? M.savePrice : undefined} autoFocus data-testid="cost" />}
             {needsRetail(p) && <Field key={`r${p.id}`} label="Retail Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.retailDraft} onChange={M.setRetailDraft} onEnter={live("prices.save") ? M.savePrice : undefined} autoFocus={!needsCost(p)} data-testid="retail" />}

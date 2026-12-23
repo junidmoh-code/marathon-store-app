@@ -6,7 +6,7 @@ import { typeOf } from "../../utils/missingPrices";
 import { ActionSheet, Button, Group, IconButton, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
 import { CheckRow, Field } from "../parts";
 import { useBulkPricing } from "../hosts/P21-pricing.jsx";
-import { Note, Pager, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, plural } from "./P21-pricing-shared.jsx";
+import { Note, Pager, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, plural } from "./P21-pricing-shared.jsx";
 
 // The names today's history list gives each kind of batch.
 const KIND = { single_edit: "Single Edit", bulk_fill: "Bulk Fill", bulk_change: "Bulk Change", special_start: "Special Started", special_end: "Special Ended", restore: "Restore" };
@@ -24,21 +24,23 @@ export function BulkPricing() {
   );
   const foot = n > 0 && (
     <div className="nx-foot" data-testid="change-bar">
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="nx-t-h nx-num" style={{ flex: 1 }}>{n} Selected</span><button type="button" className="nx-cap nx-cap--grey" data-act="clear" onClick={() => B.setSelected(new Set())}>Clear</button></div>
+      <Picked text={`${n} Selected`} onClear={() => B.setSelected(new Set())} />
       <Segmented label="Change" options={[["percent", "% Change"], ["absolute", "Set Price"]]} value={B.mode} onChange={B.setMode} />
-      {B.mode === "percent" ? (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", gap: 8, alignItems: "center" }}>
-          <div className="nx-form"><Field label="" placeholder="% e.g. -20" suffix="%" inputMode="decimal" value={B.percentDraft} onChange={B.setPercentDraft} data-testid="percent" /></div>
-          <div className="nx-form"><CheckRow title="Retail" on={B.applyToRetail} onChange={B.setApplyToRetail} /></div>
-          <div className="nx-form"><CheckRow title="Stock" on={B.applyToStock} onChange={B.setApplyToStock} /></div>
-        </div>
-      ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 }}>
-          <div className="nx-form"><Field label="" placeholder="Stock price" prefix="R" inputMode="decimal" clear={false} value={B.stockDraft} onChange={B.setStockDraft} data-testid="stock" /></div>
-          <div className="nx-form"><Field label="" placeholder="Retail price" prefix="R" inputMode="decimal" clear={false} value={B.retailDraft} onChange={B.setRetailDraft} data-testid="retail" /></div>
-        </div>
-      )}
-      {B.canSpecial && <div className="nx-form"><CheckRow title="Special" sub="Back to full price when new stock arrives" on={B.asSpecial} onChange={B.setAsSpecial} /></div>}
+      <div className="nx-form">
+        {B.mode === "percent" ? (
+          <>
+            <Field label="Change" placeholder="% e.g. -20" suffix="%" inputMode="decimal" value={B.percentDraft} onChange={B.setPercentDraft} data-testid="percent" />
+            <CheckRow title="Retail" on={B.applyToRetail} onChange={B.setApplyToRetail} />
+            <CheckRow title="Stock" on={B.applyToStock} onChange={B.setApplyToStock} />
+          </>
+        ) : (
+          <>
+            <Field label="Stock" placeholder="Stock price" prefix="R" inputMode="decimal" clear={false} value={B.stockDraft} onChange={B.setStockDraft} data-testid="stock" />
+            <Field label="Retail" placeholder="Retail price" prefix="R" inputMode="decimal" clear={false} value={B.retailDraft} onChange={B.setRetailDraft} data-testid="retail" />
+          </>
+        )}
+        {B.canSpecial && <CheckRow title="Special" sub="Back to full price when new stock arrives" on={B.asSpecial} onChange={B.setAsSpecial} />}
+      </div>
       <Button data-act="preview" onClick={B.openPreview}>Preview</Button>
     </div>
   );
@@ -61,8 +63,7 @@ export function BulkPricing() {
                 tick={<Tick on={on} disabled={off} label={`Select ${p.name || p.id}`} onChange={() => B.toggleSelect(p.id)} />}
                 title={p.name}
                 sub={`${typeOf(p)} · SKU ${p.sku || "—"}${off ? " · On special: end the special to reprice" : ""}`}
-                foot={<PriceFlagLine pid={p.id} categoryKey={p.categoryKey} stockPrice={p.stockPrice} retailPrice={p.retailPrice} />}
-                right={<span className="nx-t-fn nx-num" style={{ flex: "none", textAlign: "right" }}><span className="nx-l2">Stock {price(p.stockPrice)}</span><br /><b>Retail {price(p.retailPrice)}</b></span>} />
+                foot={<><span className="nx-t-fn nx-l2 nx-num">Stock {price(p.stockPrice)} · Retail {price(p.retailPrice)}</span><PriceFlagLine pid={p.id} categoryKey={p.categoryKey} stockPrice={p.stockPrice} retailPrice={p.retailPrice} /></>} />
             );
           })}
         </div>
@@ -86,8 +87,10 @@ export function BulkPricing() {
 function History({ B }) {
   const h = B.history;
   return (
-    <Group header="Price Change History" footer={h?.error ? <Warn text={`History unavailable. ${h.error}`} /> : Array.isArray(h) && !h.length ? "No price batches yet." : undefined}>
+    <Group header="Price Change History">
       {h === null && <Row title="Loading…" />}
+      {h?.error && <Row title={<Warn text={`History unavailable. ${h.error}`} />} />}
+      {Array.isArray(h) && !h.length && <Row title="No price batches yet." />}
       {Array.isArray(h) && h.map((b) => (
         <Row key={b.batchId} title={<span className="nx-clip2">{KIND[b.action] || b.action} · {b.label || "—"}</span>}
           sub={`${plural(b.count, "product")} · ${when(b.at)} · ${b.byEmail || b.by || "—"}${b.restoredAt ? ` · Restored ${when(b.restoredAt)}` : ""}`}
@@ -107,7 +110,7 @@ function RestoreSheet({ B }) {
       footer={<WriteButton job="pricing.restore" data-act="confirm-restore" busy={B.busy} onClick={B.doRestore}>Restore</WriteButton>}>
       {c && (
         <>
-          <p className="nx-t-sub nx-l2" style={{ margin: "0 0 16px" }}>{c.record.label || c.batchId}: returns {plural(c.record.count, "product")} to the exact prices they held before the batch.</p>
+          <Group><Row title={c.record.label || c.batchId} sub={`Returns ${plural(c.record.count, "product")} to the exact prices they held before the batch.`} /></Group>
           {drift.length > 0 && (
             <Group header={`${drift.length} ${drift.length === 1 ? "value was" : "values were"} changed again after this batch`} footer={<Warn text="Restoring overwrites those changes too." />}>
               {drift.slice(0, 8).map((d, i) => <Row key={i} title={<span className="nx-clip">{d.name || d.pid}</span>} sub={`${d.field === "stockPrice" ? "Stock" : "Retail"} is ${fmt(d.current)}, the batch set ${fmt(d.expected)}`} />)}
