@@ -19,7 +19,7 @@
 // one package, which commits the lifted file, its engine file and lift/<package>.sha.json.
 import fs from "node:fs"; import path from "node:path"; import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { Refusal, analyse, block, callBack, checkNames, cutOut, engineNameOf, exportsOf, hookText, importsFor, look, pieceNote, plan, renderSource, wrap } from "./liftCore.mjs";
+import { Refusal, analyse, block, callBack, checkNames, cutOut, engineNameOf, exportsOf, hookText, importsFor, look, oneDown, pieceNote, plan, renderSource, wrap } from "./liftCore.mjs";
 const args = process.argv.slice(2); const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] || stop(`${flag} needs a value`) : null);
 const root = fileURLToPath(new URL("../../../", import.meta.url)), srcDir = path.join(root, "src"), LIFT = path.join(root, "scripts/diag/newapp/lift");
 const { appSource, isLifted, putBack } = await import(new URL("../../../src/engine/appSource.js", import.meta.url).href);
@@ -101,9 +101,12 @@ if (!only) {
     const A = analyse(src); const P = plan(A, HOOKS, { app: true, roots: CORE_ROOTS }); const { hooks, pieces, inHook, inCore, coreNames, coreExported } = P; const { body, uses } = A;
     console.log("App.jsx: core pieces", pieces.length, "names", coreNames.length, "lines", pieces.reduce((a, p) => a + lines(src.slice(p.start, p.end)), 0)); if (dry) console.log(coreNames.join(" "));
     for (const h of hooks) console.log(" ", h.hook, "lines", lines(h.text), "declared", h.declared.length, "used by old drawing", h.usedAfter.length);
+    // What the owner's guard would see, by name and line of the whole App.jsx.
+    const told = (name, start, end) => { const at0 = lines(src.slice(0, start)); src.slice(start, end).split("\n").forEach((l, i) => { if (namesGuarded(l)) console.log(`  GUARD ${name}, line ${at0 + i}: ${l.trim().slice(0, 140)}`); }); };
+    if (dry) { for (const h of hooks) told(h.hook, h.start, h.end); for (const i of P.moved) told(P.A.names(body[i]).join(" ") || "runs at load", body[i].node.start, body[i].node.end); }
     const HEAD = (what) => `// ─── ENGINE: ${what} ───\n// Moved out of App.jsx word for word by scripts/diag/newapp/lift.mjs (S145-REDESIGN,\n// 23 Dec 2026). The old screens and the new app both run THIS code. The text\n// between "@lift" and "@end" is the original; lift.test.js proves nothing changed.\n`;
-    const up = (v) => v.replace(/^\.\//, "../"); const imports = (ok, extra = []) => [...importsFor(P, ok, up), ...extra].join("\n"); const made = [];
-    made.push(["core.jsx", HEAD("shared helpers and data hooks") + imports(inCore) + "\n\n" + pieces.map((p) => block(p.id, src.slice(p.start, p.end))).join("\n") + `\n\nexport {\n${wrap(coreNames.filter((n) => !coreExported.includes(n)))}\n};\n`]);
+    const imports = (ok, extra = []) => [...importsFor(P, ok, oneDown), ...extra].join("\n"); const made = [];
+    made.push(["core.jsx", HEAD("shared helpers and data hooks") + imports(inCore) + "\n\n" + pieces.map((p) => block(p.id, p.text)).join("\n") + `\n\nexport {\n${wrap(coreNames.filter((n) => !coreExported.includes(n)))}\n};\n`]);
     for (const h of hooks) { const ok = (at) => (at >= h.start && at < h.end) || (at >= h.range[0] && at < h.range[1]); const need = coreNames.filter((n) => uses[n].some((u) => ok(u.at)));
       made.push([h.file, HEAD(h.what) + imports(ok, need.length ? [`import {\n${wrap(need)}\n} from "./core";`] : []) + "\n\n" + hookText(h, !h.onlyJsx)]); }
     const cuts = [...pieces.map((p) => ({ start: p.start, end: p.end, by: pieceNote(p, "engine/core.jsx") })), ...hooks.map((h) => ({ start: h.start, end: h.end, by: callBack(h, `engine/${h.file}`, !h.onlyJsx) }))].sort((a, b) => a.start - b.start);
