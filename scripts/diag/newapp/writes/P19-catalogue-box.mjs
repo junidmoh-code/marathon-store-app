@@ -28,7 +28,7 @@ const O = {   // today's admin product page
   save: (p) => p.say("Save box"),
 };
 const N = {   // the new product page
-  open: async (p) => { await p.tap(".nx-tab[data-tab=products],.nx-side__i[data-tab=products]"); await p.tap(`[data-act=open-product][aria-label="${SHOE}"]`); },
+  open: async (p) => { await p.tap(".nx-tab[data-tab=products],.nx-side__i[data-tab=products]"); await p.tap("[data-to='products.list']"); await p.tap(`[data-act=open-product][aria-label="${SHOE}"]`); },
   find: (p) => p.tap("[data-act=findbox]"),
   again: (p) => p.tap("[data-act=findbox-again]"),
   use: (p) => p.tap("[data-act=findbox-use]"),

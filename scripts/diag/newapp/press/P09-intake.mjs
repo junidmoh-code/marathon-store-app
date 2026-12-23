@@ -51,26 +51,29 @@ export const introduce = async (p) => {
   await p.tap("[data-to='stock.introduce']");
 };
 
-const ROWS = "[data-size-row],[data-shop],[data-hub]";   // a row that is tapped changes its own words (Tap Again, Done)
+const ROWS = "[data-size-row],[data-shop],[data-hub]";
+// The pop-up covers the whole screen. Opened over the Orders home, the checks would measure the home under it (its
+// search field, its split bars when an order arrives), so it is opened over the You tab, which has neither.
+const over = (put) => async (p) => { await p.tap(".nx-tab[data-tab=you],.nx-side__i[data-tab=you]"); await put(p); };   // a row that is tapped changes its own words (Tap Again, Done)
 export const screens = [
   { name: "introduce", as: "super", go: introduce },
   { name: "introduce-not-admin", as: "warehouse", go: introduce },
 
-  { name: "intake-ask", as: "super", go: give(REC.ask), steps: [
+  { name: "intake-ask", as: "super", go: over(give(REC.ask)), steps: [
     { name: "a store tapped once", do: (p) => p.tap("[data-shop=trophy]"), may: ROWS },
   ] },
-  { name: "intake-ask-store", as: "super", go: give(REC.askStore), steps: [
+  { name: "intake-ask-store", as: "super", go: over(give(REC.askStore)), steps: [
     { name: "a store tapped once", do: (p) => p.tap("[data-shop=marathon-pe]"), may: ROWS },
   ] },
-  { name: "intake-hub", as: "super", go: give(REC.hub), steps: [
+  { name: "intake-hub", as: "super", go: over(give(REC.hub)), steps: [
     { name: "a hub tapped once", do: (p) => p.tap("[data-hub=hub2]"), may: ROWS },
   ] },
-  { name: "intake-take", as: "super", go: give(REC.take), steps: [
+  { name: "intake-take", as: "super", go: over(give(REC.take)), steps: [
     { name: "a size taken", do: (p) => p.tap('[data-confirm="8"]'), may: ROWS },
     { name: "cancel asks first", do: (p) => p.tap("[data-cancel-x]") },
   ] },
-  { name: "intake-take-done", as: "super", go: give(REC.takeDone) },
-  { name: "intake-finish", as: "super", go: give(REC.finish) },
-  { name: "intake-nothing", as: "super", go: give(REC.nothing) },
-  { name: "intake-put-back", as: "super", go: givePutBack },
+  { name: "intake-take-done", as: "super", go: over(give(REC.takeDone)) },
+  { name: "intake-finish", as: "super", go: over(give(REC.finish)) },
+  { name: "intake-nothing", as: "super", go: over(give(REC.nothing)) },
+  { name: "intake-put-back", as: "super", go: over(givePutBack) },
 ];

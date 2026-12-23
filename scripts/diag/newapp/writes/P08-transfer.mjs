@@ -6,7 +6,9 @@
 // size 3 holds 11 and size 4 holds 14; at Hub 1 size 3 holds 2 and size 8 holds 4; at Marathon PE size 3
 // holds 1. Its barcode 00020002 carries no size. The perfume (barcode 00020042) is one-size; Hub 2 holds 2.
 const SHOE = "Velo Airstride 90 Sail Orange", PERFUME = "Atelier Nine Amber Oud 100ml", TEE = "Marathon Club Essential Tee White";
+const LOOSE = "Made Up Loose Tee Plain";   // qa-loose-1 (scripts/diag/signal-studio/more.js, "uncategorised"): no category, sizes S..XL, 40 each at Central
 const setqty = { role: "stock", store: { "tabState:stock": "setqty" }, size: "iphone" };
+const loose = { ...setqty, store: { "tabState:stock": "setqty", "qa.more": "uncategorised" } };
 const adjust = { role: "stock", store: { "tabState:stock": "adjust" }, size: "iphone" };
 const transfer = { role: "stock", store: { "tabState:stock": "transfer" }, size: "iphone", as: "super" };
 const SHOE_ID = "p1700000041906", SHOE_CODE = "00020002", PERFUME_CODE = "00020042";
@@ -86,6 +88,10 @@ export const jobs = [
   { ...setqty, as: "super", name: "set qty: received perfume into Central (today: the intake share-out call, no wizard, as every seeded product has a category)",
     old: async (p) => { await O.find(p, PERFUME); await O.set(p, 0, 30); await O.commit(p, "Received — 1 size"); await p.sees("1 size updated"); },
     new: async (p) => { await go(p); await N.find(p, PERFUME); await N.set(p, "_", 30); await N.commit(p); await p.sees("1 size updated"); } },
+  // A product with no category is the one kind today's Set Qty still asks about (SetQuantity.engine.jsx: additive, Central, !intakeDistributes)
+  ...["super", "warehouse"].map((as) => ({ ...loose, as, name: `set qty: receive an uncategorised product into Central, share-out question follows (${as === "super" ? "owner" : as})`,
+    old: async (p) => { await O.find(p, LOOSE); await O.set(p, 0, 45); await O.commit(p, "Received — 1 size"); await p.sees("1 size updated"); await p.sees("Start Distribution"); await p.say("Skip for Now"); },
+    new: async (p) => { await go(p); await N.find(p, LOOSE); await N.set(p, "S", 45); await N.commit(p); await p.sees("1 size updated"); await p.sees("Start Distribution"); await p.say("Skip for Now"); } })),
   { ...setqty, as: "super", name: "set qty: received at Hub 1, then the barcode print sheet (reserves the codes)",
     old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.commit(p, "Received — 1 size"); await p.say("🏷️ Print barcodes"); await p.sees("Print selected"); },
     new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 9); await N.commit(p); await p.tap("[data-act=print]"); await p.sees("Print selected"); } },
@@ -151,6 +157,9 @@ export const jobs = [
   { ...setqty, as: "super", name: "self-check: another count is set", expect: "different",
     old: async (p) => { await O.find(p, SHOE); await O.set(p, 0, 15); await O.commit(p, "Received — 1 size"); },
     new: async (p) => { await go(p); await N.find(p, SHOE); await N.set(p, "3", 16); await N.commit(p); } },
+  ...["super", "warehouse"].map((as) => ({ ...loose, as, name: `self-check: an uncategorised product, another count (${as === "super" ? "owner" : as})`, expect: "different",
+    old: async (p) => { await O.find(p, LOOSE); await O.set(p, 0, 45); await O.commit(p, "Received — 1 size"); await p.sees("Start Distribution"); await p.say("Skip for Now"); },
+    new: async (p) => { await go(p); await N.find(p, LOOSE); await N.set(p, "S", 46); await N.commit(p); await p.sees("Start Distribution"); await p.say("Skip for Now"); } })),
   { ...transfer, name: "self-check: another destination", expect: "different",
     old: async (p) => { await p.say("Hub 2"); await O.scan(p, PERFUME_CODE); await p.say("Destination →"); await p.say("Hub 1"); await p.say("Confirm → Hub 1"); },
     new: async (p) => { await T.open(p); await p.tap("[data-src=hub2]"); await T.scan(p, PERFUME_CODE); await T.send(p, "marathon-pe"); } },

@@ -1,0 +1,14 @@
+[
+ { "source": "components/social/SocialView.jsx", "component": "PublisherStrip", "hook": "usePublisherStripEngine", "last": "colour", "what": "the publisher's heartbeat and the revive request" },
+ { "source": "components/social/SocialView.jsx", "component": "PostRow", "hook": "usePostRowEngine", "last": "run", "what": "one queue item and the decisions on it" },
+ { "source": "components/social/SocialView.jsx", "component": "Queue", "hook": "useSocialQueueEngine", "last": "onChanged", "what": "the approval queue, one status filter at a time" },
+ { "source": "components/social/SocialView.jsx", "helpers": ["STATUS_BADGE"] },
+ { "source": "components/social/AlbumCard.jsx", "component": "AlbumCard", "hook": "useAlbumEngine", "last": "copy", "what": "every picture the generator made, and the price of a fit" },
+ { "source": "components/social/AlbumCard.jsx", "helpers": ["FILTERS"] },
+ { "source": "components/social/GenerateCard.jsx", "component": "GenerateCard", "hook": "useGenerateEngine", "last": "run", "what": "choosing what to generate, and the one paid run" },
+ { "source": "components/social/GenerateCard.jsx", "helpers": ["FORMAT_INFO"] },
+ { "source": "components/social/StyleLibraryCard.jsx", "component": "Tile", "hook": "useStyleTileEngine", "last": "dirty", "what": "one style reference's note and tags while edited" },
+ { "source": "components/social/StyleLibraryCard.jsx", "component": "StyleLibraryCard", "hook": "useStyleLibraryEngine", "last": "shown", "what": "the style reference library: pages, uploads, edits" },
+ { "source": "components/social/PolicyCard.jsx", "component": "PolicyCard", "hook": "usePolicyEngine", "last": "save", "what": "the daily autopilot's times per format" },
+ { "source": "components/social/PolicyCard.jsx", "helpers": ["formatTime12h"] }
+]

@@ -105,8 +105,10 @@ const downloadByUrl = (url) => getBlob(storageRef(storage, url));
 const writeApprovedProposalThumb = (productId, proposedUrl) =>
   writeApprovedThumbFromUrl(productId, proposedUrl, {
     download: downloadByUrl, upload: uploadThumbObject, remove: removeThumbObject,
-  });/*@end core1*/
-/*@lift core2*/
+  });
+
+// FIND BOX / UPLOAD BOX (S38-BOXFIX): the boxFind callable (functions/boxFinder) for the product page.
+const productBoxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
 
 // Upload a sneaker's box photo → products/{id}/source_box.jpg + photoBoxUrl.
 // House-style sneaker generations attach it automatically so the AI reproduces
@@ -146,8 +148,8 @@ const _normPhotoKey = s => typeof s === "string"
 // By id first when the caller has one (a product or productId); then exact name;
 // then normalized key (trim, collapse spaces, lowercase, remove spaces around
 // hyphens) to handle old order names that drifted from catalog.
-const PHOTO_MAP_BY_ID = Symbol("photoMapById");/*@end core2*/
-/*@lift core3*/
+const PHOTO_MAP_BY_ID = Symbol("photoMapById");/*@end core1*/
+/*@lift core2*/
 
 // Helper to render product photo or icon — replaces inline `{p.photoUrl ? <img> : "👟"}` patterns
 //
@@ -167,8 +169,8 @@ function ProductPhoto({ productId = null, product = null, url, photo, size = 60,
         fallback={<ProductIcon size={Math.round(size * 0.5)} />}/>
     </div>
   );
-}/*@end core3*/
-/*@lift core4*/
+}/*@end core2*/
+/*@lift core3*/
 
 // All of a product's photos for the viewer: primary photoUrl first, then any kept
 // extra angles (products/{id}.gallery), deduped. Used everywhere a gallery shows.
@@ -181,8 +183,8 @@ function productPhotos(p) {
 
 // Generated sneaker-wall tiles (marathon-photo-studio) are transparent PNGs at products/<id>/studio-wall.png.
 const isStudioTile = (u) => typeof u === "string" && /products%2F[A-Za-z0-9_-]+%2Fstudio-wall\.png/.test(u);
-const STUDIO_GROUND = { background: "radial-gradient(120% 100% at 50% 40%,#fff 0%,#eef0f3 70%,#e3e6eb 100%)" };/*@end core4*/
-/*@lift core5*/
+const STUDIO_GROUND = { background: "radial-gradient(120% 100% at 50% 40%,#fff 0%,#eef0f3 70%,#e3e6eb 100%)" };/*@end core3*/
+/*@lift core4*/
 
 const ROLES = { ADMIN: "admin", ASSISTANT: "assistant", WAREHOUSE: "warehouse", CUSTOMER: "customer", DISPLAY: "display", INSIGHTS: "insights", SOURCE: "source", RETURNS: "returns", CUSTOMERS_DB: "customers_db", BROADCAST_GROUPS: "broadcast_groups", USER_MANAGEMENT: "user_management", STOCK: "stock", HEALTH: "health", ATTENTION: "attention", MARKETING: "marketing", BARCODES: "barcodes", LABEL_PRINT: "label_print", AI_STUDIO: "ai_studio", DISPLAY_CHECKS: "display_checks", HUB_SNEAKER_COUNT: "hub_sneaker_count", STOCK_HOLD: "stock_hold", DISPLAY_REGISTRATION: "display_registration", SHOPIFY_PUBLISH: "shopify_publish", ENGINE_POLICY: "engine_policy", MISSING_PRODUCTS: "missing_products", TOTAL_STOCK: "total_stock", STOCK_LOCATOR: "stock_locator", SOCIAL: "social", CARD_RECON: "card_recon", CARD_SLIP: "card_slip", TV_AD: "tv_ad", STOCK_AUDIT: "stock_audit", PRICE_LABELS: "price_labels" };
 
@@ -254,8 +256,8 @@ const BG     = "#000000";
 const CARD   = "rgba(4,5,10,1)";
 const BLUE   = "#4A7FFF";
 const BLUE_L = "#6A9FFF";
-const BORDER = "1px solid rgba(60,110,255,.12)";/*@end core5*/
-/*@lift core6*/
+const BORDER = "1px solid rgba(60,110,255,.12)";/*@end core4*/
+/*@lift core5*/
 const RADIUS = "14px";
 const GLOW   = "0 0 12px rgba(60,110,255,.15)";
 
@@ -265,8 +267,8 @@ const STATUS_CONFIG = {
   out_of_stock:     { label: "Out of Stock",          color: "#F87171", bg: "rgba(248,113,113,.15)",  border: "rgba(248,113,113,.35)", icon: "" },
   collected:        { label: "Collected",             color: "#9CA3AF", bg: "rgba(156,163,175,.15)",  border: "rgba(156,163,175,.35)", icon: "" },
   coming_tomorrow:  { label: "Coming Tomorrow",       color: BLUE_L,    bg: "rgba(74,130,255,.15)",   border: "rgba(74,130,255,.35)",  icon: "" },
-};/*@end core6*/
-/*@lift core7*/
+};/*@end core5*/
+/*@lift core6*/
 
 // ─── PRODUCTS HOOK + DIRECT FIREBASE WRITES ──────────────────────────────────
 // Products are stored at /products/{id} — one node per product, never a full
@@ -571,8 +573,8 @@ function updateProductName(id, newName, product = null) {
       });
     })
     .catch(err => console.warn("updateProductName failed:", err));
-}/*@end core7*/
-/*@lift core8*/
+}/*@end core6*/
+/*@lift core7*/
 
 // Canonical clothing size order. Clothing products use the same `sizes`
 // array shape as sneakers — letter sizes for tops, numeric WAIST sizes for bottoms.
@@ -632,8 +634,8 @@ const CR_HUB_BY_UNIVERSE = { central: "hub2", pine: "hub3" };
 // "No product is unavailable" — one shared empty set, so the Marathon PE /
 // Trophy screen hands its cards the same object on every render.
 const NO_UNAVAILABLE = new Set();
-const NO_LAST_PAIR = new Set();/*@end core8*/
-/*@lift core9*/
+const NO_LAST_PAIR = new Set();/*@end core7*/
+/*@lift core8*/
 // Sections: CR_HUB_BY_UNIVERSE is now only Marathon PE's / Trophy's answer (the
 // literal they have always had). Every other shop asks the network registry
 // (utils/sectionRouting.js), and the hubs that carry the CR tab are read from
@@ -642,8 +644,8 @@ const NO_LAST_PAIR = new Set();/*@end core8*/
 const crHubsNow = () => crHubIds(currentNetwork());
 function getProductHubs(product) {
   return product?.hubs || (product?.hub ? [product.hub] : []);
-}/*@end core9*/
-/*@lift core10*/
+}/*@end core8*/
+/*@lift core9*/
 
 // NOTE: product-level depletion *blocking* (Phase 15 — `depletedAt`/`depletedBy`
 // flagging a product blurred + un-orderable, the Depleted Products view, and
@@ -851,8 +853,8 @@ function useHubOrders(hub, network) {
 
   const pending = useMemo(() => Object.assign([], { settled: false, scope: hub }), [hub]);
   return orders.scope === hub ? orders : pending;
-}/*@end core10*/
-/*@lift core11*/
+}/*@end core9*/
+/*@lift core10*/
 
 // Write a brand-new order. Used by AssistantView.
 function writeOrder(order) {
@@ -927,8 +929,8 @@ function logInsight(entry) {
   } catch (err) {
     console.warn("logInsight refused:", err?.message || err);
   }
-}/*@end core11*/
-/*@lift core12*/
+}/*@end core10*/
+/*@lift core11*/
 
 // The sentinels InsightsView already uses for its All Time period, hoisted so
 // the two all-time screens ask for the same window in the same words.
@@ -953,15 +955,15 @@ function useSaDayTick() {
 // directions: getSADateString() stamps the restock log's `date` AND decides what
 // counts as "today" in the queues. A device whose date was a day behind wrote
 // orders into yesterday and the warehouse queue never showed them.
-const getSADateString = saDateString;/*@end core12*/
-/*@lift core13*/
+const getSADateString = saDateString;/*@end core11*/
+/*@lift core12*/
 
 // Parses "YYYY-MM-DD" as a local-time Date (avoids UTC-parse gotcha).
 function dateStrToLocal(s) {
   const [y, m, d] = s.split("-").map(Number);
   return new Date(y, m - 1, d);
-}/*@end core13*/
-/*@lift core14*/
+}/*@end core12*/
+/*@lift core13*/
 
 // ── CR (Clothing Refill / "Shop Refill") fulfilment = a REAL hub→store transfer ──
 // A shop's CR request is fulfilled per-size by the warehouse. Each fulfilled size
@@ -1062,8 +1064,8 @@ function settleOrderWrite(p) {
 async function runCRLeg(fn) {
   try { return (await fn()) || { ok: false, reason: "transfer failed" }; }
   catch { return { ok: false, reason: "network error" }; }
-}/*@end core14*/
-/*@lift core15*/
+}/*@end core13*/
+/*@lift core14*/
 
 // Raw OOS log for today — real-time stream, no compilation needed.
 function useRestockLogRaw(date) {
@@ -1097,8 +1099,8 @@ function useRestockLogRaw(date) {
   }, [authReady, date, live]);
   return entries && entries.date === date ? entries.rows : EMPTY_RESTOCK_ROWS;
 }
-const EMPTY_RESTOCK_ROWS = Object.freeze([]);/*@end core15*/
-/*@lift core16*/
+const EMPTY_RESTOCK_ROWS = Object.freeze([]);/*@end core14*/
+/*@lift core15*/
 
 // Canonical "ready/collected on date X" — earliest of readyAt and collectedAt,
 // returned as a SA-time YYYY-MM-DD string. Null if neither timestamp exists.
@@ -1114,8 +1116,8 @@ function tsMs(v) {
   if (v == null || v === "") return 0;
   const n = typeof v === "number" ? v : new Date(v).getTime();
   return Number.isNaN(n) ? 0 : n;
-}/*@end core16*/
-/*@lift core17*/
+}/*@end core15*/
+/*@lift core16*/
 
 function useReturnsLog() {
   const authReady = useAuthReady();
@@ -1243,8 +1245,8 @@ function matchCustomers(customers, query, mode) {
   // most recent first, missing dates last.
   hits.sort(byMostRecentOrder);
   return hits.slice(0, 5);
-}/*@end core17*/
-/*@lift core18*/
+}/*@end core16*/
+/*@lift core17*/
 
 export function useBroadcastHistory() {
   const authReady = useAuthReady();
@@ -1288,8 +1290,8 @@ function useGroupBroadcastHistory() {
     return () => unsub();
   }, [authReady]);
   return items;
-}/*@end core18*/
-/*@lift core19*/
+}/*@end core17*/
+/*@lift core18*/
 
 // ─── ORDER NUMBER COUNTER ─────────────────────────────────────────────────────
 // Cycles 001 → 999 → 001, resets at SA midnight. Uses a Firebase transaction so
@@ -1356,8 +1358,8 @@ function holdHub2Ready(o, nowMs) {
   if (isNaN(revealMs)) return o;                       // malformed → don't hold (fail open, customer still told)
   if (nowMs < revealMs) return { ...o, status: STATUS.INCOMING };
   return { ...o, readyAt: o.notifyReadyAt };
-}/*@end core19*/
-/*@lift core20*/
+}/*@end core18*/
+/*@lift core19*/
 
 // ─── ROLE SELECTOR ────────────────────────────────────────────────────────────
 // ── Role icon SVGs (match HTML design exactly) ─────────────────────────────
@@ -1707,8 +1709,8 @@ const RoleIcons = {
       <circle cx="7.8" cy="7.8" r="1.4"/>
     </svg>
   ),
-};/*@end core20*/
-/*@lift core21*/
+};/*@end core19*/
+/*@lift core20*/
 
 // ─── ADMIN VIEW ───────────────────────────────────────────────────────────────
 // Sneaker size options (clothing uses CLOTHING_SIZES). Hoisted to module
@@ -1782,8 +1784,8 @@ const uploadTs = (p) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 // SA-time (UTC+2, no DST) day bucket → header label "Today" / "Yesterday" / "3 Jul".
-const saDay = (ms) => new Date(ms + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);/*@end core21*/
-/*@lift core22*/
+const saDay = (ms) => new Date(ms + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);/*@end core20*/
+/*@lift core21*/
 
 // ─── STYLE KIT — HOUSE-STYLE REFERENCE MANAGER + CATALOGUE ────────────────────
 // Super-admin panel (inside AI Studio) for the reference images + locked prompts
@@ -1801,11 +1803,11 @@ const saDay = (ms) => new Date(ms + 2 * 60 * 60 * 1000).toISOString().slice(0, 1
 // spread across types is visible at a glance. The generator ignores them and
 // sends the first enabled clothing refs regardless of label.
 const STYLE_KIT_KINDS = ["cap", "tee", "jeans", "jacket", "tracksuit", "other"];
-const STYLE_KIT_MAX_SENT = SK_MAX_REFS_SENT;/*@end core22*/
-/*@lift core23*/
+const STYLE_KIT_MAX_SENT = SK_MAX_REFS_SENT;/*@end core21*/
+/*@lift core22*/
 
-const NAME_HIGH_CONFIDENCE = 0.85;/*@end core23*/
-/*@lift core24*/
+const NAME_HIGH_CONFIDENCE = 0.85;/*@end core22*/
+/*@lift core23*/
 
 // Missing-Prices category chips: All + the real top-levels (so a new category
 // appears automatically) + an Uncategorized catch-all. Keys match typeOf()
@@ -1815,8 +1817,8 @@ const MISSING_PRICE_FILTERS = [
   ["all", "All"],
   ...TOP_CATEGORIES.map((c) => [c, c]),
   [UNCATEGORIZED_TOP, "Uncategorized"],
-];/*@end core24*/
-/*@lift core25*/
+];/*@end core23*/
+/*@lift core24*/
 
 // Matches the sidebar breakpoint: true below `px` wide (tablet and down).
 //
@@ -1855,8 +1857,8 @@ function useIsNarrow(px = 980) {
     };
   }, [effectivePx]);
   return narrow;
-}/*@end core25*/
-/*@lift core26*/
+}/*@end core24*/
+/*@lift core25*/
 
 // ─── ADMIN PRODUCT ROW ───────────────────────────────────────────────────────
 // Compact tappable card in the admin list. Single-line metadata combines
@@ -1896,8 +1898,9 @@ function AdminProductRow({ product }) {
 // existing compression pipeline and uploads immediately on file pick (no
 // preview step; consistent with the auto-save theme). Delete prompts for
 // confirmation then navigates back.
-const setProductTypeCall = httpsCallable(functions, "setProductType");/*@end core26*/
-/*@lift core27*/
+const setProductTypeCall = httpsCallable(functions, "setProductType");
+const setProductNameCall = httpsCallable(functions, "setProductName");/*@end core25*/
+/*@lift core26*/
 // ONE REJECT BUTTON (Junid, 26 Nov 2026): when Central has none, this button
 // used to read "Out of stock" right beside the card's own "Out of stock" — two
 // buttons for one action. The card's button is the one (it runs the same
@@ -1906,8 +1909,8 @@ const setProductTypeCall = httpsCallable(functions, "setProductType");/*@end cor
 // shows nothing (hideWhenOOS); with Central holding the size it is
 // "Schedule for Tomorrow".
 
-const SEND_CONFIRM_MS = 15000;/*@end core27*/
-/*@lift core28*/
+const SEND_CONFIRM_MS = 15000;/*@end core26*/
+/*@lift core27*/
 
 // ONE COMPACT card PER PRODUCT per destination shop (accordion) — the Open
 // queue arrives here already merged by mergeActiveCRBatches, so its size lines
@@ -1923,8 +1926,8 @@ const SEND_CONFIRM_MS = 15000;/*@end core27*/
 // waits for them (S25-FASTSAVE). Module-level, so collapsing the card or
 // leaving the tab mid-send still holds it.
 let crSendsInFlight = 0;
-const noteCrSend = (d) => { crSendsInFlight = Math.max(0, crSendsInFlight + d); setUpdateBusy("cr-send", crSendsInFlight > 0); };/*@end core28*/
-/*@lift core29*/
+const noteCrSend = (d) => { crSendsInFlight = Math.max(0, crSendsInFlight + d); setUpdateBusy("cr-send", crSendsInFlight > 0); };/*@end core27*/
+/*@lift core28*/
 
 // ─── CUSTOMER VIEW ────────────────────────────────────────────────────────────
 // Shop the order was placed for. destShop is the source of truth; fall back to
@@ -1951,14 +1954,14 @@ function relTime(iso) {
 function absTime(iso) {
   if (!iso) return null;
   return new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
-}/*@end core29*/
-/*@lift core30*/
+}/*@end core28*/
+/*@lift core29*/
 // Returns YYYY-MM-DD for `daysAgo` days before today in SA time.
 function getSAPastDateString(daysAgo) {
   const t = serverNowMs() + 2 * 60 * 60 * 1000 - daysAgo * 24 * 60 * 60 * 1000;
   return new Date(t).toISOString().slice(0, 10);
-}/*@end core30*/
-/*@lift core31*/
+}/*@end core29*/
+/*@lift core30*/
 
 function groupCount(arr, keyFn) {
   const map = {};
@@ -1971,15 +1974,15 @@ const INSIGHT_ACTION = {
   ready:        { label:"Ready",        color:"#4A7FFF", bg:"rgba(60,110,255,.15)" },
   out_of_stock: { label:"Out of Stock", color:"#F87171", bg:"rgba(248,113,113,.15)" },
   tomorrow:     { label:"Tomorrow",     color:BLUE_L,   bg:"rgba(74,130,255,.15)" },
-};/*@end core31*/
-/*@lift core32*/
+};/*@end core30*/
+/*@lift core31*/
 
 // ─── GLOBAL INSIGHTS DATE PICKER ─────────────────────────────────────────────
 // ─── INSIGHTS: GLOBAL DATE PICKER ────────────────────────────────────────────
 // Three modes: Day (date input + arrows), Week (Mon–Sun + arrows), Month (+ arrows).
 // Sits between the tab bar and tab content; state lives in InsightsView.
-const _MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];/*@end core32*/
-/*@lift core33*/
+const _MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];/*@end core31*/
+/*@lift core32*/
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Group Broadcast (Phase 3)
@@ -1999,8 +2002,8 @@ const _MONTHS = ["January","February","March","April","May","June","July","Augus
 //   5. Recent Broadcasts section reads /broadcastHistory (top 10).
 
 const MAX_PHOTOS = 50;
-const MAX_VIDEOS = 50;/*@end core33*/
-/*@lift core34*/
+const MAX_VIDEOS = 50;/*@end core32*/
+/*@lift core33*/
 
 function bcastRelTime(date) {
   const diff = Math.floor((serverNowMs() - date.getTime()) / 1000);
@@ -2009,20 +2012,21 @@ function bcastRelTime(date) {
   if (diff < 86400)  { const h = Math.floor(diff / 3600);  return `${h} hr${h === 1 ? "" : "s"} ago`; }
   if (diff < 604800) { const d = Math.floor(diff / 86400); return `${d} day${d === 1 ? "" : "s"} ago`; }
   return date.toLocaleDateString();
-}/*@end core34*/
+}/*@end core33*/
 
 export {
-  sendWhatsAppTemplate, compressImageFile, uploadThumbObject, removeThumbObject, downloadByUrl, writeApprovedProposalThumb, uploadBoxPhoto,
-  ProductIcon, _normPhotoKey, PHOTO_MAP_BY_ID, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION, STATUS, SIZE_MIN,
-  SIZE_MAX, subSizeOptions, sourceDisplaySize, FONT, BG, CARD, BLUE, BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab, useAuthReady,
-  ALL_PRODUCTS_BY_ID, resolveProductById, useProducts, SKU_MAX, BARCODE_MAX, reserveNextSkuAndBarcode, mintAndVerifyFallbackBarcode, operatorError,
-  addProductToFirebase, deleteProductFromFirebase, seedSearchIdentityFrom, updateProductName, CLOTHING_SIZES, BOTTOMS_SIZES, isWaistSizeSet,
-  KIDS_SIZES, isKidsSizeSet, HUB_LABELS, SHOP_LABELS, CR_HUB_BY_UNIVERSE, NO_UNAVAILABLE, NO_LAST_PAIR, crHubsNow, getProductHubs, useOrders,
-  useHubOrders, writeOrder, updateOrder, logInsight, ALL_TIME_START, ALL_TIME_END, useSaDayTick, getSADateString, dateStrToLocal, CLOTHING_CR_REASON,
-  CLOTHING_CR_UNDO_REASON, CLOTHING_CR_UNCOUNTED_REASON, CLOTHING_CR_UNCOUNTED_UNDO_REASON, fireCRRefill, reverseCRRefill, fireCRUncounted,
-  reverseCRUncounted, ORDER_SETTLE_MS, settleOrderWrite, runCRLeg, useRestockLogRaw, EMPTY_RESTOCK_ROWS, tsMs, useReturnsLog, phoneToKey,
-  setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers, saveBroadcast, useGroupBroadcastHistory, HUB2_DISPATCH_HOLD_MS,
+  sendWhatsAppTemplate, compressImageFile, uploadThumbObject, removeThumbObject, downloadByUrl, writeApprovedProposalThumb, productBoxApi,
+  uploadBoxPhoto, ProductIcon, _normPhotoKey, PHOTO_MAP_BY_ID, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION,
+  STATUS, SIZE_MIN, SIZE_MAX, subSizeOptions, sourceDisplaySize, FONT, BG, CARD, BLUE, BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab,
+  useAuthReady, ALL_PRODUCTS_BY_ID, resolveProductById, useProducts, SKU_MAX, BARCODE_MAX, reserveNextSkuAndBarcode, mintAndVerifyFallbackBarcode,
+  operatorError, addProductToFirebase, deleteProductFromFirebase, seedSearchIdentityFrom, updateProductName, CLOTHING_SIZES, BOTTOMS_SIZES,
+  isWaistSizeSet, KIDS_SIZES, isKidsSizeSet, HUB_LABELS, SHOP_LABELS, CR_HUB_BY_UNIVERSE, NO_UNAVAILABLE, NO_LAST_PAIR, crHubsNow, getProductHubs,
+  useOrders, useHubOrders, writeOrder, updateOrder, logInsight, ALL_TIME_START, ALL_TIME_END, useSaDayTick, getSADateString, dateStrToLocal,
+  CLOTHING_CR_REASON, CLOTHING_CR_UNDO_REASON, CLOTHING_CR_UNCOUNTED_REASON, CLOTHING_CR_UNCOUNTED_UNDO_REASON, fireCRRefill, reverseCRRefill,
+  fireCRUncounted, reverseCRUncounted, ORDER_SETTLE_MS, settleOrderWrite, runCRLeg, useRestockLogRaw, EMPTY_RESTOCK_ROWS, tsMs, useReturnsLog,
+  phoneToKey, setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers, saveBroadcast, useGroupBroadcastHistory, HUB2_DISPATCH_HOLD_MS,
   HELD_DISPATCH_HUBS, holdHub2Ready, RoleIcons, SNEAKER_SIZES, parseProductHash, RECENT_DAYS, RECENT_CAP, uploadTs, saDay, STYLE_KIT_KINDS,
-  STYLE_KIT_MAX_SENT, NAME_HIGH_CONFIDENCE, MISSING_PRICE_FILTERS, useIsNarrow, AdminProductRow, setProductTypeCall, SEND_CONFIRM_MS, crSendsInFlight,
-  noteCrSend, orderShopLabel, relTime, absTime, getSAPastDateString, groupCount, INSIGHT_ACTION, _MONTHS, MAX_PHOTOS, MAX_VIDEOS, bcastRelTime,
+  STYLE_KIT_MAX_SENT, NAME_HIGH_CONFIDENCE, MISSING_PRICE_FILTERS, useIsNarrow, AdminProductRow, setProductTypeCall, setProductNameCall,
+  SEND_CONFIRM_MS, crSendsInFlight, noteCrSend, orderShopLabel, relTime, absTime, getSAPastDateString, groupCount, INSIGHT_ACTION, _MONTHS, MAX_PHOTOS,
+  MAX_VIDEOS, bcastRelTime,
 };

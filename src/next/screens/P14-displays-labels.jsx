@@ -12,13 +12,12 @@ import { useLabels } from "../hosts/P14-displays.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P14-displays.js";
 import { Button, Group, Icon, Menu, Page, Row, Search, SkeletonRows, State, Stepper, showToast } from "../kit";
 import { ProductPic, useGrow } from "./shared";
+// Today's USB printer status strip (PrinterStatus, LabelPrintView line 194, shown when transport === "xprinter") is P18's:
+// it needs newapp/P18-labels (484a9391) joined, where P18-labels-printers.jsx exports it.
+import { PrinterStatusLine } from "./P18-labels-printers.jsx";
 
 const TITLE = "Display Labels";
 const plural = (n, w) => `${n} ${w}${n !== 1 ? "s" : ""}`;
-// TODO(P18 join): today's USB printer status (PrinterStatus.jsx, shown when transport === "xprinter", old LabelPrintView
-// line 286) is P18's: import { PrinterStatusRows } from "./P18-labels-printers.jsx" here once newapp/P18-labels is joined.
-// Until then nothing is drawn in its place (S145-ANSWERS answer 3).
-const PrinterStatusLine = () => null;
 
 export function DisplayLabels() {
   const app = useRoot(), E = useLabels();
@@ -39,6 +38,7 @@ export function DisplayLabels() {
     </Menu>}
   </div>;
 
+  // LabelPrintView.jsx lines 100-104: drawing only, no write (for a later lift, gaps/P14.md).
   const empty = E.query.trim() ? `No products match “${E.query}”.`
     : E.storeId !== "all" ? `No ${E.cat !== "all" ? `${E.cat.toLowerCase()} ` : ""}products with stock at ${labelFor(E.storeId, E.registry)}.`
     : E.cat !== "all" ? `No ${E.cat} products.` : "No products yet.";
@@ -46,14 +46,16 @@ export function DisplayLabels() {
   const footer = <div className="nx-foot">
     {!mayWrite("labels") && <span className="nx-t-fn nx-l3" data-testid="not-tested" style={{ textAlign: "center" }}>{NOT_TESTED}</span>}
     <Button busy={E.busy} disabled={E.totalLabels === 0 || !mayWrite("labels")} data-act="print-batch" onClick={() => { if (!mayWrite("labels")) return; E.printBatch(); }}>
-      {E.totalLabels === 0 ? "Queue Is Empty" : `Print ${plural(E.totalLabels, "Label")}`}
+      {E.busy ? "Printing…" : E.totalLabels === 0 ? "Queue Is Empty" : `Print ${plural(E.totalLabels, "Label")}`}
     </Button>
   </div>;
 
   return (
     <Page title={TITLE} stick={56} footer={footer}
       under={<Search value={E.query} onChange={E.setQuery} placeholder="Search a product by name" data-testid="labels-search" />}>
+      <p className="nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px", margin: 0 }}>{E.isWide ? "Add products to the queue, set quantities, then print the batch — name · price · barcode." : "Tap products to queue them, then print the batch — name · price · barcode."}</p>
       {filters}
+      {E.isWide && E.cartItems.length === 0 && <Group header="Print Queue · 0 labels · 0 products"><Row title="Tap products to build a batch, then print them all at once." /></Group>}
       {E.cartItems.length > 0 && <Group header={`Print Queue · ${plural(E.totalLabels, "label")} · ${plural(E.cartItems.length, "product")}`}
         footer={<button type="button" className="nx-amber" data-act="clear" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={E.clearCart}>Clear the Queue</button>}>
         {E.cartItems.map(({ product: p, qty }) => (
