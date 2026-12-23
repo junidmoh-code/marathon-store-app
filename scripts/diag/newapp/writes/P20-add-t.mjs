@@ -28,7 +28,7 @@ const O = {   // today: Admin > Products > Add Product
   start: async (p, key) => { await p.say("Add Product"); await p.select('select[aria-label="Product category"]', key); await p.say("Continue"); },
   into: async (p, id) => { const all = await p.$$("select"); await all[all.length - 1].select(id); await p.settle(); },   // category, then "Receive into"
   size: (p, s) => p.say(s),
-  qty: (p, s, n) => p.type(`input[aria-label="Quantity received, size ${s}"]`, n),
+  qty: (p, s, n) => p.type(s === "Quantity" ? 'input[aria-label="Quantity received"]' : `input[aria-label="Quantity received, size ${s}"]`, n),   // one size: today's box is "Quantity received"
   photo: async (p) => { await p.say("Choose from photos"); await give(p); },
   save: async (p, name) => { await p.say("Save Product"); await p.sees(name); },
 };
