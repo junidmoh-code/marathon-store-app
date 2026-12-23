@@ -7,7 +7,8 @@ const SHOE = "Velo Airstride 90 Sail Orange", PERFUME = "Atelier Nine Amber Oud 
 const open = (key) => async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap(`[data-to='${key}']`); };
 const find = (name) => async (p) => { await p.type("input[type=search]", name.split(" ").slice(1, 3).join(" ")); await p.tap(`[data-act=pick][aria-label="${name}"]`); };
 const product = find(SHOE);
-const where = async (p, label) => { await p.say(".nx-row", "Location"); await p.say(".nx-choice *", label); };
+const done = async (p) => { await p.evaluate(() => document.activeElement?.blur()); await p.wait(300); };   // the keyboard down, so the bottom bar is back
+const where = async (p, label) => { await p.say(".nx-row", "Location"); await p.say(".nx-choice [role=radio]", label); };
 const adjustOn = async (p) => { await open("stock.setqty")(p); await p.say(".nx-seg__b", "Adjust"); };
 
 // Transfer, step by step: each state builds on the one before.
@@ -16,14 +17,14 @@ const T = {
   search: async (p) => { await T.src(p); await p.type("input[type=search]", "Airstride 90"); },
   sizes: async (p) => { await T.search(p); await p.tap(`[data-found] .nx-item__tap[aria-label="${SHOE}"]`); },
   cart: async (p) => { await T.sizes(p); await p.type("input[data-size='3']", "2"); await p.type("input[data-size='8']", "1"); },
-  sheet: async (p) => { await T.cart(p); await p.tap("[data-act=destination]"); },
+  sheet: async (p) => { await T.cart(p); await done(p); await p.tap("[data-act=destination]"); },
 };
 // After a save: Set Qty of the perfume into Central (the share-out question), or of the sneaker at Hub 1 (Print Barcodes).
 const saved = {
-  perfume: async (p) => { await open("stock.setqty")(p); await find(PERFUME)(p); await p.type("input[data-size='_']", "30"); await p.tap("[data-act=commit]"); await p.wait(900); },
+  perfume: async (p) => { await open("stock.setqty")(p); await find(PERFUME)(p); await p.type("input[data-size='_']", "30"); await done(p); await p.tap("[data-act=commit]"); await p.wait(900); },
   // qa-loose-1 (more.js "uncategorised"): no category, so today's share-out wizard opens after a receipt into Central.
-  loose: async (p) => { await open("stock.setqty")(p); await find("Made Up Loose Tee Plain")(p); await p.type("input[data-size='S']", "45"); await p.tap("[data-act=commit]"); await p.wait(900); },
-  shoe: async (p) => { await open("stock.setqty")(p); await product(p); await where(p, "Hub 1"); await p.type("input[data-size='8']", "9"); await p.tap("[data-act=commit]"); await p.wait(900); },
+  loose: async (p) => { await open("stock.setqty")(p); await find("Made Up Loose Tee Plain")(p); await p.type("input[data-size='S']", "45"); await done(p); await p.tap("[data-act=commit]"); await p.wait(900); },
+  shoe: async (p) => { await open("stock.setqty")(p); await product(p); await where(p, "Hub 1"); await p.type("input[data-size='8']", "9"); await done(p); await p.tap("[data-act=commit]"); await p.wait(900); },
 };
 
 export const screens = [
@@ -54,11 +55,11 @@ export const screens = [
     { name: "a location is chosen", do: (p) => where(p, "Hub 1") },
     { name: "a product is chosen", do: product },
     { name: "the size list opens", from: product, do: (p) => p.say(".nx-row", "Size") },
-    { name: "a size is chosen", from: async (p) => { await where(p, "Hub 1"); await product(p); }, do: async (p) => { await p.say(".nx-row", "Size"); await p.say(".nx-choice *", "8"); } },
+    { name: "a size is chosen", from: async (p) => { await where(p, "Hub 1"); await product(p); }, do: async (p) => { await p.say(".nx-row", "Size"); await p.say(".nx-choice [role=radio]", "8"); } },
     { name: "a signed number is typed", from: product, do: (p) => p.type("input[data-act=delta]", "-2") },
     { name: "back to Set Qty", do: (p) => p.say(".nx-seg__b", "Set Qty") },
   ] },
-  { name: "adjust-filled", as: "super", go: async (p) => { await adjustOn(p); await where(p, "Hub 1"); await product(p); await p.say(".nx-row", "Size"); await p.say(".nx-choice *", "8"); await p.type("input[data-act=delta]", "-1"); }, steps: [
+  { name: "adjust-filled", as: "super", go: async (p) => { await adjustOn(p); await where(p, "Hub 1"); await product(p); await p.say(".nx-row", "Size"); await p.say(".nx-choice [role=radio]", "8"); await p.type("input[data-act=delta]", "-1"); }, steps: [
     { name: "below zero is named", do: (p) => p.type("input[data-act=delta]", "0") },
   ] },
 
@@ -69,10 +70,10 @@ export const screens = [
     { name: "a product is searched", from: T.src, do: (p) => p.type("input[type=search]", "Airstride"), may: "[data-found]" },
     { name: "its sizes open", from: T.search, do: (p) => p.tap(`[data-found] .nx-item__tap[aria-label="${SHOE}"]`), may: "[data-found]" },
     { name: "one is put in the cart", from: T.sizes, do: (p) => p.type("input[data-size='3']", "1"), may: "[data-found],[data-cart],[data-testid=cart-head],[data-testid=cart-bar]" },
-    { name: "the destination sheet opens", from: T.cart, do: (p) => p.tap("[data-act=destination]") },
+    { name: "the destination sheet opens", from: async (p) => { await T.cart(p); await done(p); }, do: (p) => p.tap("[data-act=destination]") },
     { name: "a destination is chosen", from: T.sheet, do: (p) => p.tap("[data-dest=hub2]") },
   ] },
-  { name: "transfer-cart", as: "super", go: async (p) => { await open("stock.transfer")(p); await T.cart(p); }, steps: [
+  { name: "transfer-lines", as: "super", go: async (p) => { await open("stock.transfer")(p); await T.cart(p); }, steps: [
     { name: "a line is changed", do: (p) => p.type("input[data-line$='__8']", "2") },
     { name: "a size is taken out", do: (p) => p.tap("[aria-label^='Remove size']", 1) },
   ] },

@@ -14,7 +14,7 @@
 // Made-up data. The seed holds one hidden product (settings/missingProductsHidden, P(44)) and no solve history. The
 // history jobs put rows into the fake database with window.__qa.set BEFORE the job's taps; that is not a write by
 // either app (it is not logged) and it is the same in both runs.
-const job = { as: "super", role: "missing_products", size: "iphone" };
+const job = { as: "super", role: "missing_products", size: "iphone", store: { "qa.more": "missing-policy" } };
 const LIVE = "[data-slot-state=live]";
 
 // Both apps: press and hold the unlabelled HoldSpot (HiddenProducts.jsx, 600 ms). Old: between the title and History;

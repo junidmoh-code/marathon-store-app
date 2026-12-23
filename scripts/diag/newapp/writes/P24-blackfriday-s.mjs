@@ -25,6 +25,17 @@ export const jobs = [
     old: async (p) => { await O.bf(p); await p.sees("Review new photos"); await O.bfLeave(p); }, new: async (p) => { await N.bf(p); await p.sees("Review new photos"); await N.leave(p); } },
   { ...owner("bf-sneakers"), name: "bfc state: shoes without a box on the Sneakers tab: open, wait, leave",
     old: async (p) => { await O.cand(p); await O.candLeave(p); }, new: async (p) => { await N.cand(p); await N.leave(p); } },
+  // Made photos, Posted and Rejected ("bf-photos"), and a candidate with a chosen photo ("bfc-photos"). Both screens carry the same test ids.
+  ...[["bf photos: Use AI photo on the first product", "review", async (p) => p.tap("[data-testid^=use-ai-]")],
+    ["bf photos: Use current photo on the product that shows its made photo", "review", async (p) => p.say("Use current photo")],
+    ["bf photos: open the first, choose its other photo", "review", async (p) => { await p.tap("[data-testid^=thumb-]", 0); await p.wait(700); await p.tap("[data-testid=viewer-use]"); }],
+    ["bf photos: Posted, Back to review on the first", "posted", async (p) => p.tap("[data-testid^=back-]")],
+    ["bf photos: the Rejected list, Undo on the first", "review", async (p) => { await p.tap("[data-testid=rejected-link]"); await p.wait(500); await p.tap("[data-testid^=undo-]"); }],
+  ].map(([name, tab, steps]) => ({ ...owner("bf-photos"), name,
+    old: async (p) => { await p.say("Black Friday"); await p.tap(`[data-testid=tab-${tab}]`); await p.wait(800); await steps(p); await p.wait(1500); },
+    new: async (p) => { await go(p, "products.bf"); await p.tap(".nx-seg__b", { review: 1, posted: 3 }[tab]); await p.wait(800); await steps(p); await p.wait(1500); } })),
+  { ...owner("bfc-photos"), name: "bfc photos: Use current photo on the first candidate",
+    old: async (p) => { await p.say("BF Candidates"); await p.wait(1000); await p.say("Use current photo"); await p.wait(1200); }, new: async (p) => { await go(p, "products.bf.candidates"); await p.wait(1000); await p.say("Use current photo"); await p.wait(1200); } },
   // Planted: the server's tick is cleared in the new app only.
   { ...owner("bf-ticks"), name: "self-check: the server's tick cleared in the new app only is caught", expect: "different",
     old: async (p) => { await O.bf(p); await O.bfLeave(p); }, new: async (p) => { await N.bf(p); await p.tap("[data-testid=bulk-clear]"); await p.wait(1500); await N.leave(p); } },

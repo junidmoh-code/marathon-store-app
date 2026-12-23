@@ -41,7 +41,7 @@ export function ConcreteProducts() {
   return (
     <Page title="Concrete Products" under={under} context={<div className="nx-t-sub nx-l2">Switch on = Concrete-only (sold on the Concrete website only) · {E.onCount} on</div>}>
       {anyOff("concrete.flip", "concrete.confirm-brand") && offNote("The Concrete switch")}
-      <CurrentAppRow screen="products.concrete" may={["concrete.flip", "concrete.confirm-brand"].map(mayWrite)} />
+      <CurrentAppRow screen="products.concrete" may={["concrete.flip", "concrete.confirm-brand"].map((j) => mayWrite(j))} />
       {app?.isSuperAdmin === true && <Group><Row title="Concrete Plates" sub="The fixed backgrounds every Concrete photo uses" icon="photos" chevron data-act="open-plates" onClick={() => setPlates(true)} /></Group>}
       <Sheet open={plates && front && app?.isSuperAdmin === true} onClose={() => setPlates(false)} title="Concrete Plates" detent="large">
         {plates && front && app?.isSuperAdmin === true && <Plates off={anyOff("plates.upload", "plates.approve", "plates.make", "plates.test", "plates.discard")} />}
@@ -107,7 +107,7 @@ export function ConcreteAllProducts() {
   return (
     <Page title="All Products" under={under} footer={bar}>
       {E.canVerify && !mayWrite("concrete.all") && offNote("Adding to or removing from Concrete")}
-      {E.canVerify && <CurrentAppRow screen="products.list" may={["concrete.all"].map(mayWrite)} />}
+      {E.canVerify && <CurrentAppRow screen="products.list" may={[mayWrite("concrete.all")]} />}
       <Group footer={!E.canVerify ? "Only the owner or a stock admin can change which products are Concrete-only." : E.msg ? (E.msg.ok ? E.msg.text : <Warn text={E.msg.text} />) : `${plural(E.list.length, "product")}`}>
         <Chips label="Category" value={E.category} onChange={(v) => { E.setCategory(v); E.setShown(PAGE); }} options={E.cats.map((x) => [x, x === "all" ? "All" : x])} />
       </Group>

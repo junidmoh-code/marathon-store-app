@@ -8,8 +8,13 @@ const JOBS = ["register", "count", "countSession", "link", "deactivate"];
 
 describe("Hub Clean-up writes", () => {
   it("uses the one switch, with nothing passed yet", () => {
-    expect(src).toMatch(/import \{ writeSwitch \} from "\.\.\/writes";/);
-    expect(src).toMatch(/export const PASSED = \{\};/);
+    // ONE PASSED for all of P13: Hub Clean-up takes it from P13-cleanup-shared.jsx, and has none of its own.
+    expect(src).toContain("import { PASSED, mayWrite } from \"./P13-cleanup-shared\";");
+    expect(src).not.toMatch(/writeSwitch\(/);
+    expect(src).not.toMatch(/const PASSED = /);
+    const shared = readFileSync(new URL("./P13-cleanup-shared.jsx", import.meta.url), "utf8");
+    expect(shared.split("export const PASSED = {};").length - 1).toBe(1);
+    expect(shared).toContain("export const mayWrite = writeSwitch(PASSED);");
     expect(src).not.toMatch(/__qa|TESTED|LIVE_OK|WRITES_ON|WRITES_READY|qaWrites/);
   });
   it("is off outside the made-up build, on inside it", () => {
@@ -33,7 +38,7 @@ describe("Hub Clean-up writes", () => {
   });
   it("the old-JSX glue is not copied: those buttons open the current app", () => {
     for (const w of ["addLabelAlias(", "recordLabelCodes(", "recordUnresolvedScan(", "answerStyleCodeSibling("]) expect(src, w).not.toContain(w);
-    expect(src).toContain("const toCurrent = () => openOldApp(\"stock.cleanup\");");
+    expect(src).toContain("const useToCurrent = () => { const { held, leave } = useLeave(); return { held, toCurrent: () => leave(\"stock.cleanup\") }; };");
     for (const s of ["const yes = toCurrent, no = toCurrent;", "const onPick = toCurrent, onNone = toCurrent, onMerge = toCurrent", "const different = toCurrent, same = toCurrent;", "const go = toCurrent;"]) expect(src, s).toContain(s);
   });
   it("entering Count (which opens a count session today) asks the switch", () => {
@@ -41,9 +46,10 @@ describe("Hub Clean-up writes", () => {
     expect(src).toMatch(/onChange=\{\(t\) => \{ if \(!tabAllowed\(t\)\) return; E\.setTab\(t\); \}\}/);
   });
   it("the scanner listener and the paid label reader are behind the switch", () => {
-    expect(src).toContain("if (!mayWrite(\"scanner\")) return <Page title=\"Hub Clean-up\">");
+    expect(src).toContain("if (!mayWrite(\"scanner\") || !mayWrite(\"link\")) return <Page title=\"Hub Clean-up\">");
     const host = readFileSync(new URL("../hosts/P13-cleanup.jsx", import.meta.url), "utf8");
-    expect(host).toContain("export const CleanupHost = (props) => (mayWrite(\"scanner\") ? <cleanup.Host {...props} /> : null);");
+    // the engine installs the scanner listener, and an unknown code writes recordUnresolvedScan (link): both keys
+    expect(host).toContain("export const CleanupHost = (props) => (mayWrite(\"scanner\") && mayWrite(\"link\") ? <cleanup.Host {...props} /> : null);");
     const readers = src.split("<TongueLabelReader").slice(1);
     expect(readers.length).toBe(3);
     for (const r of readers) expect(r.slice(0, 300)).toContain("!mayWrite(\"labelRead\")");

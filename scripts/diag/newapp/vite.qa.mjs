@@ -6,5 +6,6 @@
 import { fileURLToPath } from "node:url";
 import base from "../signal-studio/vite.config.mjs";
 import { editsPlugin } from "./parts.edits.mjs";
+import { keysPlugin } from "./keys.plugin.mjs";   // says which write key a job presses, in this build only
 const at = (f) => fileURLToPath(new URL(`../../../${f}`, import.meta.url));
-export default { ...base, define: { ...base.define, __MADE_UP_DATA__: "true" }, plugins: [...base.plugins, ...(process.env.PARTS_EDITS ? [editsPlugin()] : [])], build: { ...base.build, rollupOptions: { input: { index: at("index.html"), new: at("new.html"), parts: at("scripts/diag/newapp/parts.html") } } } };
+export default { ...base, define: { ...base.define, __MADE_UP_DATA__: "true" }, plugins: [keysPlugin(), ...base.plugins, ...(process.env.PARTS_EDITS ? [editsPlugin()] : [])], build: { ...base.build, rollupOptions: { input: { index: at("index.html"), new: at("new.html"), parts: at("scripts/diag/newapp/parts.html") } } } };

@@ -42,6 +42,7 @@ const cleanup = createHost(({ app, onExit, onHeld }) => {
   return v;
 });
 // The engine installs the hardware barcode listener the moment it starts, and a scan can write (handleCode): it is
-// not started at all until the "scanner" job has passed (the screen then says so and offers the current app).
-export const CleanupHost = (props) => (mayWrite("scanner") ? <cleanup.Host {...props} /> : null);
+// not started at all until the "scanner" job has passed, and "link" too: an unknown code on the Count tab writes
+// recordUnresolvedScan from inside the engine (the screen then says so and offers the current app).
+export const CleanupHost = (props) => (mayWrite("scanner") && mayWrite("link") ? <cleanup.Host {...props} /> : null);
 export const useCleanup = cleanup.use;

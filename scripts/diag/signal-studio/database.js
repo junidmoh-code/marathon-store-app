@@ -101,6 +101,9 @@ export const get = (r) => {
 // window.__lost: values the real database refuses (undefined, NaN, functions) but the JSON copy in the log cannot show.
 const lost = (v, at, out = []) => { if (v === undefined || typeof v === "function" || (typeof v === "number" && !Number.isFinite(v))) out.push(`${at} = ${String(v).slice(0, 20)}`); else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) lost(x, `${at}/${k}`, out); return out; };
 const noteLost = (path, v) => { const l = lost(v, path); if (l.length) (W.__lost = W.__lost || []).push(...l); };
+// A job can ask for a refused write, store: { "qa.refuse": "push_assignments/" }: as the real SDK does it, the change shows at once, then goes back
+// and the promise fails. It is logged like any other: the two apps must have asked for the same.
+const REFUSE = flag("qa.refuse"); const refused = (path, patch) => !!REFUSE && Object.keys(patch || {}).some((k) => (path ? `${path}/${k}` : k).startsWith(REFUSE));
 const write = (op, path, patch, value) => {
   noteLost(path, patch);
   const entry = { k: "write", op, path, value: clone(value) };
@@ -110,6 +113,10 @@ const write = (op, path, patch, value) => {
     for (const [k, v] of Object.entries(patch || {})) { put(base + k, clone(resolve(v, at(base + k)))); written.push(base + k); }
     notify(written);
   };
+  if (online && refused(path, patch)) return new Promise((_, rej) => {
+    const keys = Object.keys(patch).map((k) => (path ? `${path}/${k}` : k)), was = keys.map((k) => [k, clone(at(k))]);
+    apply(); later(() => { for (const [k, v] of was) put(k, v); notify(keys); rej(Object.assign(new Error("PERMISSION_DENIED: Permission denied"), { code: "PERMISSION_DENIED" })); }, LATENCY.ms);
+  });
   return new Promise((res) => {
     if (online) return later(() => { apply(); res(); }, LATENCY.ms);
     entry.offline = true; later(apply, 0); waiting.push(res);
