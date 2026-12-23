@@ -38,16 +38,6 @@ export const CategoriesHost = categories.Host, useCategoriesEngines = categories
 const pricing = createHost(({ app, onHeld }) => {
   const v = useBulkPricingEngine({ products: app.products || [] });
   useHold(v.busy, onHeld);
-  // The one hook BulkPricingTab keeps after the lifted part (BulkPricingTab.jsx, after doRestore): if live product changes
-  // make the open plan invalid, the preview closes WITH a message instead of vanishing. The lifter cannot move a hook that
-  // comes after `last`, so it is repeated here, word for word; the old screen still runs its own.
-  const { previewOpen, plan, setPreviewOpen, setNotice } = v;
-  useEffect(() => {
-    if (previewOpen && plan && !plan.ok) {
-      setPreviewOpen(false);
-      setNotice({ kind: "err", text: "The selection changed and the plan is no longer valid: " + plan.error });
-    }
-  }, [previewOpen, plan]); // eslint-disable-line react-hooks/exhaustive-deps
   return v;
 });
 export const BulkPricingHost = pricing.Host, useBulkPricing = pricing.use;

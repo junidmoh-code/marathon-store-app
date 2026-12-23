@@ -1,10 +1,10 @@
 // P21-pricing (S145-REDESIGN): a price change is always shown before it is saved, and every write goes through the old
 // engine's own function. The engines are stand-ins here (vi.fn): no store, no Firebase, no real product, no price changed.
 import React from "react";
-import fs from "node:fs";
 import path from "node:path";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { _raw } from "../../engine/appSource.js";
 
 // ── light stand-ins for the kit: the same props, drawn plainly so the test can press them ──
 vi.mock("../kit", async () => {
@@ -346,14 +346,13 @@ describe("price writes stay off until their same-writes job has passed (the real
   });
 });
 
-describe("copied, not lifted: BulkPricingTab's last hook", () => {
-  it("BulkPricingHost repeats the old effect word for word", () => {
-    const old = fs.readFileSync(path.resolve(__dirname, "../../components/admin/BulkPricingTab.jsx"), "utf8");
-    const host = fs.readFileSync(path.resolve(__dirname, "../hosts/P21-pricing.jsx"), "utf8");
+describe("BulkPricingTab's last hook: lifted, so it runs once", () => {
+  it("is in the engine, and neither the old screen nor the host has a second one", () => {
+    const read = (f) => _raw.read(path.resolve(__dirname, f), "utf8");   // the real reader: the wrapped one gives an old file whole
+    const engine = read("../../components/admin/BulkPricingTab.engine.jsx"), old = read("../../components/admin/BulkPricingTab.jsx"), host = read("../hosts/P21-pricing.jsx");
     for (const line of [
       "if (previewOpen && plan && !plan.ok) {",
-      "setPreviewOpen(false);",
       "setNotice({ kind: \"err\", text: \"The selection changed and the plan is no longer valid: \" + plan.error });",
-    ]) { expect(old).toContain(line); expect(host).toContain(line); }
+    ]) { expect(engine.split(line)).toHaveLength(2); expect(old).not.toContain(line); expect(host).not.toContain(line); }
   });
 });
