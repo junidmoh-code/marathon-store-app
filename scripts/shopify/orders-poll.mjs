@@ -124,10 +124,29 @@ async function refundCases() {
   } finally { db.close(); }
 }
 
+// The blocked-customer check (onlineOrders/blockList.mjs). Imported here, inside a try, so that nothing
+// wrong with it can ever stop orders coming in: without it every order goes through, and the failure is logged
+// and noted for the blocked-orders job to email.
+let screenOrder = null;
+if (COMMIT) {
+  try {
+    const { makeScreen } = await import("./onlineOrders/blockList.mjs");
+    screenOrder = makeScreen({ store: (await import("./storeConfig.mjs")).STORE.key, log: (line) => console.log(line) });
+  } catch (e) {
+    console.error(`⚠ blocked-customer check NOT RUNNING, every order goes through: ${String(e?.message || e)}`);
+    // Noted where blocked-orders.mjs looks, with no import that could be the broken one.
+    try {
+      const { appendFileSync } = await import("node:fs");
+      appendFileSync(join(process.env.BLOCKLIST_DIR || join(homedir(), ".config", "marathon", "blocklist"), "errors.log"), `${new Date().toISOString()} the check could not be loaded; every order goes through\n`);
+    } catch { /* orders still come in */ }
+  }
+}
+
 const started = Date.now();
 try {
   const summary = await runOrdersPoll({
     db,
+    screenOrder,
     pretendGoLiveMs,
     graphql: NO_SHOPIFY ? null : graphql,
     nowMs: () => serverNowMs(liveDb),

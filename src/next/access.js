@@ -4,14 +4,19 @@
 // them: those counts read data, and a tab bar is on screen all day.
 // scripts/diag/newapp/access.mjs opens the old home and this list as each kind of
 // person on made-up data and fails if they differ.
+import { useEffect, useState } from "react";
 import { ROLE_TO_PERMISSION, ROLES } from "../engine/core";
-import { isCardHidden } from "../components/hiddenCards";
+import { canReleaseStockHold } from "../config/stockHold";
+import { loadHoldConfig } from "../components/stock/stockHoldStore";
+import { isCardHidden, isRoleHidden } from "../components/hiddenCards";
 import { canVerifyBrand } from "../components/concrete/concreteStore";
 import { CONCRETE_PRODUCTS_CARD } from "../config/temporaryCards";
 import { hasSlipScope } from "../components/cardrecon/slipScope";
 import { enginePolicyVisibleForViewer } from "../config/enginePolicy";
 import { SCREENS, AREAS, areaOf } from "./registry";
 
+/** card → the old screen it opens: hiding either name hides both, as today. */
+const ROLE_OF = Object.fromEntries(Object.values(SCREENS).filter((x) => x.card && x.role).map((x) => [x.card, x.role]));
 /** The keys of the cards this person has today. `app` is what useAppEngine() returns. */
 export function cardsFor(app) {
   const { authUser: user, permRecord: perm, isSuperAdmin: owner, hasPermission: has, canAccessStock: stock, deviceIdentity: device } = app;
@@ -31,15 +36,26 @@ export function cardsFor(app) {
     tv_ad: app.tvAdRouteOpen, ai_studio: app.aiStudioRouteOpen,
     engine_policy: enginePolicyVisibleForViewer({ email: user?.email, permFlags: perm?.permFlags }),
     // Not cards of the list, but rows beside it or screens opened from inside another.
-    hub_count: app.hubCountRouteOpen, stock_hold: app.stockHoldRouteOpen, display_registration: app.displayRegRouteOpen, returns: role(ROLES.RETURNS),
+    // stock_hold: only once this person is known to be the owner or a named delegate (useHoldAccess, below).
+    // Returns has no card today (removed 29 Jul 2026), so no one opens it.
+    hub_count: app.hubCountRouteOpen, stock_hold: app.stockHoldRouteOpen && app.stockHoldAllowed === true, display_registration: app.displayRegRouteOpen,
+    stock_admin: stock && app.stockRole === "admin" && !isCardHidden("stock", perm, owner),
   };
-  return new Set(Object.keys(all).filter((k) => all[k] && !isCardHidden(k, perm, owner)));
+  return new Set(Object.keys(all).filter((k) => all[k] && (k === "hub_count" || !isCardHidden(k, perm, owner)) && !isRoleHidden(ROLE_OF[k], perm, owner)));
 }
 
+/** The one small read today's Shipment Release card makes on the home, once per sign-in. Closed until it answers. */
+export function useHoldAccess({ stockHoldRouteOpen, authUser }) {
+  const [ok, setOk] = useState(false); const email = authUser?.email, uid = authUser?.uid;
+  useEffect(() => { let on = true; setOk(false); if (!stockHoldRouteOpen || !uid) return undefined; loadHoldConfig().then((c) => { if (on) setOk(canReleaseStockHold({ email, uid }, c)); }).catch(() => {}); return () => { on = false; }; }, [stockHoldRouteOpen, email, uid]);
+  return ok;
+}
 /** canOpen(key): may this person open this screen? Screens with no card are open to whoever has something in that area. */
 export function accessFor(app) {
   const cards = cardsFor(app);
   const canOpen = (key) => { const x = SCREENS[key]; return !!x && (x.card ? cards.has(x.card) : areaHas(areaOf(key))); };
   const areaHas = (area) => area === "you" || Object.entries(SCREENS).some(([k, x]) => areaOf(k) === area && x.card && cards.has(x.card));
-  return { cards, canOpen, areas: AREAS.filter((a) => (a.key === "shop" ? cards.has("assistant") || cards.has("display_checks") || cards.has("card_slip") : areaHas(a.key))) };
+  return { cards, canOpen, areas: AREAS.filter((a) => (a.key === "shop" ? cards.has("assistant") || cards.has("display_checks") || cards.has("card_slip") : areaHas(a.key)))
+    // Someone who checks displays or sends slips but takes no orders starts on a list of those jobs.
+    .map((a) => (a.key === "shop" && !cards.has("assistant") ? { ...a, root: "shop.home" } : a)) };
 }

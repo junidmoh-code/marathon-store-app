@@ -7,7 +7,7 @@ import { mirrorStatus, useMirrorState } from "../../offline/MirrorDot.jsx";
 import { downloadLine } from "../../offline/MirrorDownloadGate";
 import { notificationSetting } from "../../push/NotificationSettingsRow.jsx";
 import { useRoot, useShop } from "../engine";
-import { Group, NavRow, Page, Row, SkeletonRows, SwitchRow } from "../kit";
+import { Group, NavRow, Page, Row, SkeletonRows, SwitchRow, Warn } from "../kit";
 import { useNav } from "../nav";
 import { openOldApp } from "../registry";
 import { initials, personName } from "./shared";
@@ -17,7 +17,7 @@ export function AlertsGroup() {
   const app = useRoot(); const x = app && notificationSetting(app.push, app.mute);
   if (!x) return null;
   return (
-    <Group header="Alerts" footer={<span className={x.trouble || x.error ? "nx-yellow" : undefined}>{x.sub}</span>}>
+    <Group header="Alerts" footer={x.trouble || x.error ? <Warn text={x.sub} /> : x.sub}>
       <SwitchRow icon="bell" title="New Order Alerts" on={x.on} disabled={x.busy} onChange={x.onToggle} />
       {x.showSilenceLink && <Row button title="Silence Alerts on All My Devices" disabled={x.busy} onClick={() => { if (!x.busy) x.setMuted(true); }} />}
     </Group>

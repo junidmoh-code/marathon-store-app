@@ -1,2 +1,2 @@
 import fs from "node:fs"; const { appSource } = await import(process.cwd() + "/src/engine/appSource.js");
-const a = appSource(), b = fs.readFileSync("../wt/main-ref/src/App.jsx", "utf8"); console.log(a === b ? "IDENTICAL" : "DIFFERENT", a.length, b.length); if (a !== b) { let i = 0; while (a[i] === b[i]) i++; console.log(JSON.stringify(a.slice(i - 80, i + 120)), JSON.stringify(b.slice(i - 80, i + 120))); }
+const a = appSource(), b = fs.readFileSync(process.argv[2] || "../wt/main-ref/src/App.jsx", "utf8"); console.log(a === b ? "IDENTICAL" : "DIFFERENT", a.length, b.length); if (a !== b) { let i = 0; while (a[i] === b[i]) i++; console.log(JSON.stringify(a.slice(i - 80, i + 120)), JSON.stringify(b.slice(i - 80, i + 120))); }

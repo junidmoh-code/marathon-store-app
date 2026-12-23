@@ -324,6 +324,7 @@ import { useStyleCodeConfig } from "./components/admin/useStyleCodeConfig";
 import { isCategoryEnforced } from "./components/admin/styleCodeGateLogic";
 import { styleCodeProgress } from "./utils/styleCodeCapture";
 /*@engine*/
+import { isValidElement as isDrawing } from "react";
 import {
   ProductIcon, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION, STATUS, subSizeOptions, FONT, BG, CARD, BLUE,
   BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab, useAuthReady, resolveProductById, useProducts, HUB_LABELS, SHOP_LABELS, getProductHubs,
@@ -9935,6 +9936,8 @@ function TomorrowActionButton({ order, product, onOutcome, hideWhenOOS = false }
 }
 /*@lifted core22: SEND_CONFIRM_MS (engine/core.jsx)*/
 function WarehouseView({ products = [], onExit }) {/*@lifted useWarehouseEngine (engine/warehouse.jsx)*/
+  const engine_ = useWarehouseEngine({ onExit, products });
+  if (isDrawing(engine_)) return engine_;   // the piece drew something itself and stopped, as it did here
   const {
     mainTab, setMainTab, filter, setFilter, onHoldExpanded, setOnHoldExpanded, whNet, setSelectedHub, selectedHub, liveOrders, pickerOpenId,
     setPickerOpenId, sendFlows, sentBanner, setSentBanner, sendFlowKey, sendFlowDispatch, menuOpenId, setMenuOpenId, focusOrderKey, printToast,
@@ -9942,7 +9945,7 @@ function WarehouseView({ products = [], onExit }) {/*@lifted useWarehouseEngine 
     dueWithRevived, completedSansRevived, showRefilledCompleted, setShowRefilledCompleted, clothingActiveBatches, clothingCompletedBatches, canFulfilCR,
     crHubCells, crPhoto, setCrPhoto, isWide, updateStatus, markSentWithTransfer, markSentAndPrint, reprintDispatchLabel, setDisplayRefillStatus,
     undoDisplayRefill, fulfillCRBatch, undoClothingRefill, onHoldOrders, queueFilters, queueDateOf, webWaitingPick, filtered, incomingCount, tabDefs,
-  } = useWarehouseEngine({ onExit, products });/*@back*/
+  } = engine_;/*@back*/
 
   // ON-HOLD card — actionable next-day follow-up list, shared by both layouts.
   const onHoldCard = (
