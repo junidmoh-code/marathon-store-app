@@ -147,6 +147,9 @@ export function DuplicateRecordsScreen() {
   const shown = groups ? groups.slice(0, E.limit) : [];
   return (
     <Page title="Duplicates" context={groups ? <span className="nx-t-fn nx-l2">{groups.length} groups</span> : null}>
+      {/* Today the Mac mini's list (Possible Duplicates) and Hub Clean-up are on the Duplicates card, a door this tab
+          never had. Until the Stock home has rows for them, they are one tap away from here, for those with that card. */}
+      {SCREENS["stock.duplicates.review"] && app?.access?.canOpen("stock.duplicates.review") && <Group><NavRow to="stock.duplicates.review" icon="swap" title="Possible Duplicates" sub="The Mac mini's list, to merge or dismiss" />{SCREENS["stock.cleanup"] && app?.access?.canOpen("stock.cleanup") && <NavRow to="stock.cleanup" icon="count" title="Hub Clean-up" />}</Group>}
       {groups === null ? (
         <>
           {E.error && <Group footer={<Warn text={`Could not read stock. ${E.error}`} />}><div /></Group>}
