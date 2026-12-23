@@ -5,7 +5,7 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../nav", () => ({ useNav: () => ({ push() {}, pop() {} }), useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }));
+vi.mock("../nav", () => ({ NavProvider: ({ children }) => children, useNav: () => ({ push() {}, pop() {} }), useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }));
 vi.mock("../overlays", () => ({ useOverlay: () => {} }));
 vi.mock("../registry", () => ({ SCREENS: {} }));
 vi.mock("../parts/osk.jsx", () => ({ oskWanted: () => false, useOsk: (t, o = {}) => ({ props: { inputMode: o.inputMode }, focus() {}, blur() {}, node: null }) }));
