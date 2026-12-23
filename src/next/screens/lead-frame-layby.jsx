@@ -22,7 +22,7 @@ export function MissingParcels({ H }) {
     <>
       <Group inset={58}><Row icon={n ? "warning" : "check"} data-testid="missing-parcels" data-act="missing" chevron={n > 0} onClick={n ? go : undefined}
         title={n ? <span className="nx-red" style={{ fontWeight: 600 }}>{n} Layby Parcel{n > 1 ? "s" : ""} Missing</span> : <span className="nx-l2">Layby Parcels</span>}
-        sub={n ? `Never scanned in past the deadline. Find ${n > 1 ? "them" : "it"} today.` : "None missing in transit"} /></Group>
+        sub={n ? `Not scanned in. Find ${n > 1 ? "them" : "it"} today.` /* one line, as tall as "None missing" */ : "None missing in transit"} /></Group>
       <Sheet open={open} onClose={() => setOpen(false)} title="Missing Parcels"><MissingList list={list} now={H.nowTick} /></Sheet>
     </>
   );

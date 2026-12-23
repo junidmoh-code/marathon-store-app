@@ -106,6 +106,7 @@ function SwitchQuestion({ from, to }) {
 // ── Orders not yet on the till (btHandoff/BtHandoffStatus.jsx) ──
 // Today's note also starts sending what was left in the queue as it opens. That is a send, so it is behind the switch;
 // while it is off the note still says what is waiting (listening to the state sends nothing).
+// NOT USED YET: shop.jsx keeps today's note until btSend has passed on a paired tablet, which must never lose the resend.
 export function BtHandoffStatus() {
   const [s, setS] = useState(null); const front = useScreen().active, may = mayWrite("btSend");
   useEffect(() => { const h = btHandoff(); const off = h.subscribe(setS); if (mayWrite("btSend")) h.flush().catch(() => {}); return off; }, []);
