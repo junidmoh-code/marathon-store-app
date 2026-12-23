@@ -4,10 +4,11 @@
 import { isMissingProductsHash } from "../utils/missingProductsRoute";
 import { SCREENS } from "./registry";
 
-export function screenForHash(hash) {
+/** may(key): only a screen this person may open; the first that fits wins. */
+export function screenForHash(hash, may = () => true) {
   if (!hash || hash === "#" || hash === "#admin" || hash === "#tv") return null;
-  if (isMissingProductsHash(hash)) return "stock.missing";
-  return Object.keys(SCREENS).find((k) => SCREENS[k].hash && (hash === SCREENS[k].hash || hash.startsWith(`${SCREENS[k].hash}/`))) || null;
+  if (isMissingProductsHash(hash)) return may("stock.missing") ? "stock.missing" : null;
+  return Object.keys(SCREENS).find((k) => SCREENS[k].hash && (hash === SCREENS[k].hash || hash.startsWith(`${SCREENS[k].hash}/`)) && may(k)) || null;
 }
 /** tab: the old screen's remembered tab, when it had one. */
 export function screenForRole(role, tab) {

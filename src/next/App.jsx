@@ -24,7 +24,7 @@ import { screenForHash, screenForRole } from "./links";
 import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./engine";
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
-import { SCREENS, areaOf, oldAppPath } from "./registry";
+import { SCREENS, areaOf, oldAppPath, tabKey } from "./registry";
 import { NotBuilt } from "./screens/notbuilt";
 import { OwnerSignIn, SignIn } from "./screens/signin";
 import { SCREEN_COMPONENTS, SCREEN_HOSTS } from "./screens";
@@ -47,8 +47,8 @@ const dropHash = () => window.history.replaceState(window.history.state, "", win
 function startPlace(access) {
   const has = (a) => access.areas.some((x) => x.key === a);
   const over = (key, params) => { const a = access.areas.find((x) => x.key === areaOf(key)); return { tab: a.key, keys: a.root === key ? [] : [key], params }; };
-  const hash = window.location.hash, linked = screenForHash(hash);
-  if (linked && access.canOpen(linked)) { dropHash(); return over(linked, { hash }); }
+  const hash = window.location.hash, linked = screenForHash(hash, access.canOpen);
+  if (linked) { dropHash(); return over(linked, { hash }); }
   const role = read("marathon_role");
   // An alert for one of the hub's other lists opens that list, once it is built.
   const list = Object.keys(SCREENS).find((k) => SCREENS[k].tab && SCREENS[k].tab === read("tabState:warehouse"));
@@ -56,7 +56,7 @@ function startPlace(access) {
   if (role === ROLES.WAREHOUSE && access.canOpen("orders.queue")) return queue;
   if (role === ROLES.ASSISTANT && access.canOpen("shop.browse")) return { tab: "shop", keys: [] };
   // Any other job this device was last in, or that an alert saved.
-  const saved = screenForRole(role, read(`tabState:${role}`));
+  const saved = screenForRole(role, read(tabKey(role)));
   if (saved && access.canOpen(saved)) return over(saved);
   const last = read(PLACE);
   if (last && has(last)) return { tab: last, keys: [] };
@@ -83,7 +83,7 @@ function Shell() {
   useLayoutEffect(() => { nav.prune(access.canOpen); }, [cardKeys, areas]);   // eslint-disable-line react-hooks/exhaustive-deps
   // An address tapped while the app is open (an alert, an email).
   const may = useRef(access.canOpen); may.current = access.canOpen;
-  useEffect(() => { const on = () => { const h = window.location.hash, key = screenForHash(h); if (!key || !may.current(key)) return; dropHash(); nav.open(key, { hash: h }); }; window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, [nav]);
+  useEffect(() => { const on = () => { const h = window.location.hash, key = screenForHash(h, may.current); if (!key) return; dropHash(); nav.open(key, { hash: h }); }; window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, [nav]);
 
   const loseHub = useCallback(() => { setHub(null); nav.popToRoot("orders"); }, [nav]);
 
