@@ -22,7 +22,7 @@ export default {
   more: {
     "stock.settings.engine": { title: "Engine Policy", job: "What each kind of product should have, and where.", card: "engine_policy", role: "engine_policy" },
     "stock.settings.engine.category": { title: "Category", job: "One category's numbers.", card: "engine_policy", role: "engine_policy" },
-    "stock.settings.seating": { title: "Seating and Arming", job: "Which shops a product is placed in.", card: "engine_policy", role: "engine_policy" },
+    "stock.settings.seating": { title: "Where Products Sit", job: "Which shops a product is placed in.", card: "engine_policy", role: "engine_policy" },
     "stock.product": { title: "Product Stock", job: "One product's targets and history.", card: "health", role: "health" },
   },
   // One engine (the census and every policy write) for the list and the category screens above it.

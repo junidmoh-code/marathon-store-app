@@ -69,7 +69,7 @@ function EnginePolicyList() {
         <Row title="Refills per Scan" value={census?.cap ?? "…"} />
         <Row title="Old Rows" value={loading ? "…" : String(E.oldRows)} />
       </Group>
-      {SCREENS["stock.settings.seating"] && <Group><NavRow to="stock.settings.seating" icon="pin" title="Seating" /><NavRow to="stock.settings.seating" params={{ seg: "arming" }} icon="pin" title="Arming" /></Group>}
+      {SCREENS["stock.settings.seating"] && <Group><NavRow to="stock.settings.seating" icon="pin" title="Where a Product Sits" /><NavRow to="stock.settings.seating" params={{ seg: "arming" }} icon="pin" title="What Each Hub Carries" /></Group>}
       {loading && <><div className="nx-note nx-t-fn nx-l2" role="status">Reading the policy…</div><SkeletonRows n={8} photo={44} /></>}
       {!loading && error && <State icon="warning" title="Could Not Read the Policy" text={error} action={{ text: "Try Again", onClick: () => E.load(true) }} />}
 
@@ -100,7 +100,7 @@ function EnginePolicyList() {
         <State icon="search" title="No Category Found" text={`No category called “${find.trim()}”. A new category is added in Admin → Categories; it then appears here as “no policy”.`} />
       )}
       {ready && !find.trim() && <OutsideTheList outside={E.outside} />}
-      {ready && <History entries={census?.history} onRevert={E.revert} busy={E.busy} />}
+      {ready && <History entries={census?.history} onRevert={E.revert} busy={E.busy} nameOf={(k) => allLabel(E, k)} />}
     </Page>
   );
 }
@@ -181,7 +181,10 @@ function CentralFed({ location, perSize, busy, onSave }) {
 }
 
 // ── Change history (EnginePolicyCard.jsx History) ──
-function History({ entries, onRevert, busy, header = "Change History" }) {
+// Words only (S145-EYES 13, 34): places by their names, fields by the column names the editor shows (COLUMN_LABELS),
+// categories by their labels, no status words when an entry has none. Which entries, and Revert, are as before.
+const FIELD_WORD = (f) => COLUMN_LABELS[f] || f;
+function History({ entries, onRevert, busy, header = "Change History", nameOf = (k) => k }) {
 /*@copy components/stock/EnginePolicyCard.jsx:1820-1821 (guarded: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
   const list = (entries || []).slice(0, 20);
   if (!list.length) return null;
@@ -190,13 +193,13 @@ function History({ entries, onRevert, busy, header = "Change History" }) {
   return (
     <Group header={header} footer={on ? null : `Revert: ${NOT_TESTED}`}>
       {list.map((h) => {
-        const what = h.kind === "targets" ? (h.productName || h.pid) : h.kind === "centralFed" ? `${locLabel(h.location)} clothing per size` : h.kind === "policyFollow" ? `${locLabel(h.location)} follows` : (h.categoryKey || h.groupKey || "rows");
-        const tags = [h.kind === "group" && "group", h.kind === "rows" && `${h.rowCount} rows`, h.kind === "targets" && locLabel(h.loc)].filter(Boolean);
+        const what = h.kind === "targets" ? (h.productName || h.pid) : h.kind === "centralFed" ? `${locLabel(h.location)} clothing per size` : h.kind === "policyFollow" ? `${locLabel(h.location)} follows` : ((h.categoryKey || h.groupKey) ? nameOf(h.categoryKey || h.groupKey) : "Old Rows");
+        const tags = [h.kind === "group" && "Group", h.kind === "rows" && plural(h.rowCount || 0, "Old Row"), h.kind === "targets" && locLabel(h.loc)].filter(Boolean);
         const line = (h.changes || []).slice(0, 3).map((ch) =>
-          `${ch.loc || ""}${ch.sizeKey ? `${sizeLabel(ch.sizeKey)}` : ""}${ch.size ? ` ${sizeLabel(ch.size)}` : ""} ${ch.field} ${ch.from ?? "not set"} -> ${ch.to ?? "not set"}`).join(", ") || (h.kind === "group" ? "group" : h.kind === "centralFed" ? `${h.before ?? "off"} -> ${h.after ?? "off"}` : h.kind === "concreteDivision" ? divisionHistoryLine(h) : h.kind === "policyFollow" ? policyFollowHistoryLine(h) : "no field changes");
+          `${ch.loc ? `${locLabel(ch.loc)} ` : ""}${ch.sizeKey ? `${sizeLabel(ch.sizeKey)} ` : ""}${ch.size ? `${sizeLabel(ch.size)} ` : ""}${FIELD_WORD(ch.field)} ${ch.from ?? "not set"} → ${ch.to ?? "not set"}`).join(", ") || (h.kind === "group" ? "Group" : h.kind === "centralFed" ? `${h.before ?? "off"} → ${h.after ?? "off"}` : h.kind === "concreteDivision" ? divisionHistoryLine(h) : h.kind === "policyFollow" ? policyFollowHistoryLine(h) : "no field changes");
         const canRevert = h.status === "applied" && h.kind !== "rows" && !divisionRevertRetired(h);
         return (
-          <Row key={h.id} data-history={h.id} title={<>{what}{tags.length > 0 && <span className="nx-l2">{` · ${tags.join(" · ")}`}</span>}{h.status !== "applied" && <span className={h.status === "aborted_on_drift" ? "nx-yellow" : "nx-red"}>{` · ${h.status === "aborted_on_drift" ? "not applied — changed underneath" : h.status}`}</span>}</>}
+          <Row key={h.id} data-history={h.id} title={<>{what}{tags.length > 0 && <span className="nx-l2">{` · ${tags.join(" · ")}`}</span>}{h.status && h.status !== "applied" && <span className={h.status === "aborted_on_drift" ? "nx-yellow" : "nx-red"}>{` · ${h.status === "aborted_on_drift" ? "not applied — changed underneath" : h.status}`}</span>}</>}
             sub={`${fmtWhen(h.at)}${whoLabel(h.by) ? ` · ${whoLabel(h.by)}` : ""} · ${line}${(h.changes || []).length > 3 ? ` +${h.changes.length - 3}` : ""}`}
             right={canRevert ? <button type="button" className="nx-cap nx-cap--grey" data-act="revert" disabled={!!busy || !on} onClick={() => onRevert(h)}>Revert</button> : null} />
         );
@@ -305,7 +308,7 @@ function CategoryDetail({ E, c }) {
 
         {banner.length > 0 && (
           <Group header={`${plural(banner.length, "Change")} Not Yet Saved`} footer={banner.length > 40 ? `…and ${banner.length - 40} more` : null}>
-            {banner.slice(0, 40).map((ch, i) => <Row key={i} title={locLabel(ch.loc)} sub={ch.text || `${ch.label}: ${ch.from} -> ${ch.to}`} />)}
+            {banner.slice(0, 40).map((ch, i) => <Row key={i} title={ch.loc ? locLabel(ch.loc) : ch.label} sub={ch.text || `${ch.label}: ${ch.from} → ${ch.to}`} />)}
           </Group>
         )}
 
@@ -315,7 +318,7 @@ function CategoryDetail({ E, c }) {
       <Sheet open={panel === "history"} onClose={() => E.setPanel("")} title="Policy History" detent="large">
         {panel === "history" && (
           // Which entries belong to this screen: EnginePolicyCard.jsx:1289-1291, the same test.
-          <History header="" busy={busy} onRevert={E.revert} entries={historyFor(census, c)} />
+          <History header="" busy={busy} onRevert={E.revert} entries={historyFor(census, c)} nameOf={(k) => allLabel(E, k)} />
         )}
       </Sheet>
       <Sheet open={panel === "rows"} onClose={() => E.setPanel("")} title="Old Rows" detent="large"

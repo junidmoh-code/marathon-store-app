@@ -87,7 +87,7 @@ const O = {   // today's app
 };
 const N = {   // the new app
   seating: async (p) => { await newEngine(p); await p.tap("[data-to='stock.settings.seating']"); },
-  arming: async (p) => { await N.seating(p); await p.say("Arming", { in: "[aria-label=Tab]" }); },
+  arming: async (p) => { await N.seating(p); await p.say("By Hub", { in: "[aria-label=Tab]" }); },
   product: async (p, P) => { await p.type('input[aria-label="Search a product"]', P.q); await p.tap(`[data-pick="${P.id}"]`); },
   stockProduct: async (p, P) => { await N.seating(p); await N.product(p, P); await p.tap("[data-to='stock.product']"); },
   seat: (p, label, loc) => p.tap(`[data-seat="${loc}"]`),
