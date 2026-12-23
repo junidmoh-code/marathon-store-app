@@ -1,0 +1,4 @@
+[
+ { "component": "AdminView", "hook": "makeCategoryContinue", "file": "adminCategoryContinue.jsx", "inner": { "prop": "onContinue", "has": "isCategoryEnforced(" }, "what": "Add Product: Continue after the category (P20)" },
+ { "component": "AdminView", "hook": "makeGateProceed", "file": "adminGateProceed.jsx", "inner": { "prop": "onProceed", "has": "payload.suggestedName" }, "what": "Add Product: the style code gate is done (P20)" }
+]
