@@ -19,6 +19,15 @@ describe("a button that writes", () => {
     expect(fs.readFileSync("scripts/diag/newapp/vite.qa.mjs", "utf8")).toContain('__MADE_UP_DATA__: "true"');
     expect(fs.readFileSync("vite.config.js", "utf8")).not.toContain("MADE_UP");
   });
+  it("the frame sends nothing by itself and shows no untested pop-up on live data", () => {
+    const app = fs.readFileSync("src/next/App.jsx", "utf8");
+    expect(app).toContain(`{mayWrite("productOutbox") && <PhotoQueuePill />}`);
+    expect(app).toContain(`{mayWrite("intakePopup") && <IntakeRefillSheet />}`);
+    expect(app.match(/<PhotoQueuePill|<IntakeRefillSheet/g)).toHaveLength(2);
+    expect(app).toContain("const PASSED = {};");
+    const own = files("src/next").filter((f) => /startProductOutbox|setOutboxSender|kickOutbox/.test(fs.readFileSync(`src/next/${f}`, "utf8")));
+    expect(own).toEqual([]);
+  });
   it("no screen looks at the page to decide it", () => {
     const own = files("src/next").filter((f) => /__qa|__madeUpBuild|__MADE_UP_DATA__/.test(fs.readFileSync(`src/next/${f}`, "utf8")) && f !== "writes.js");
     expect(own).toEqual([]);
