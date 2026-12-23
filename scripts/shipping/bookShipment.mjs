@@ -688,6 +688,9 @@ export async function bookShipment(order, deps = {}) {
   if (order?.shipping?.shipmentId) {
     return { skipped: true, reason: "already booked", shipping: order.shipping };
   }
+  // Collected in person, or travelling in another order's parcel (shipGroup.mjs): nothing is ever booked for it.
+  if (order?.collected) return { skipped: true, reason: "collected in person: nothing ships" };
+  if (order?.shipping?.sharedParcel?.from) return { skipped: true, reason: "in another order's parcel: its booking is the parcel's" };
   // A RETURN-ONLY collection record (store credit / refund instead of a replacement, Junid 26 Nov 2026): its line is
   // the item coming BACK. Nothing ever goes out for it; its collection is bookReturn.mjs's, never this.
   if (isReturnOnlyOrder(order) || hasReturnOnlyLine(order)) {
