@@ -152,7 +152,7 @@ describe("the new app opens exactly the cards today's home shows", () => {
 
 describe("a screen that is one tab of the old Stock screen", () => {
   // registry key → the tab's name on the old Stock screen (StockView draws its own list for each person)
-  const TAB = { "stock.transfer": "Transfer", "stock.transit": "In Transit", "stock.setqty": "Set Qty", "stock.movements": "History", "stock.excess": "Move Excess" };
+  const TAB = { "stock.transfer": "Transfer", "stock.transit": "In Transit", "stock.setqty": "Set Qty", "stock.movements": "History", "stock.excess": "Move Excess", "stock.count.session": "Count", "stock.count.review": "Counted", "stock.duplicates": "Duplicates", "stock.displays.records": "Display Records" };
   it("is open to exactly the people who have that tab", async () => {
     const wrong = [];
     for (const p of people(["stock"]).filter((x) => /^(owner|owner with no record|everything, hides (hub_sneaker_count|customers_db)|preset admin|preset warehouse|only stock_management|only stock role (admin|warehouse)|everything)$/.test(x.name))) {
