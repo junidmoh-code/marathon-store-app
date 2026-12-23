@@ -73,7 +73,8 @@ vi.mock("../kit", async () => {
 });
 
 const { PublishHost } = await import("../hosts/P23-publish.jsx");
-const { PublishList } = await import("./P23-publish.jsx");
+const { PublishList, TESTED } = await import("./P23-publish.jsx");
+const ALL = ["grade", "batch", "publish", "cancel-publish", "media", "off-to-rename", "save-name", "use-name", "keep-name", "condition", "rrp", "switch-on", "switch-off"];
 const { PublishDetail } = await import("./P23-publish-detail.jsx");
 
 const EXC = "Excellent — no visible wear";
@@ -98,6 +99,7 @@ const App = ({ children }) => <><PublishHost app={{ products: PRODUCTS }} onExit
 
 const loc = { hash: "" };
 beforeEach(() => {
+  TESTED.clear(); for (const k of ALL) TESTED.add(k);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {}, location: loc, history: { back() {} }, scrollY: 0, scrollTo() {}, open: vi.fn() });
   vi.stubGlobal("sessionStorage", { getItem: () => null, setItem() {} });
@@ -218,5 +220,23 @@ describe("Online Product (C323-C326, C331)", () => {
     await press(find(t, (p) => p["data-thumb"] && /Photo 1/.test(p["aria-label"]))[0]);
     await press(byAct(t, "ai-studio")[0]);
     expect(S.old).toEqual([["products.publish", "#shopify/p2"]]);
+  });
+});
+
+describe("the same-writes gate", () => {
+  it("with nothing tested, every button that writes is shown, off, and says Not tested yet; Enter saves nothing", async () => {
+    TESTED.clear();
+    const list = await render(<App><PublishList /></App>);
+    expect(byAct(list, "grade").every((b) => b.props.disabled === true)).toBe(true);
+    await press(byAct(list, "select-all")[0]);
+    expect(byAct(list, "batch")[0].props.disabled).toBe(true); expect(all(list)).toMatch(/Not tested yet/);
+    const t = await render(<App><PublishDetail pid="p1" /></App>);
+    for (const a of ["publish", "condition", "rrp-65", "rrp-70", "gallery"]) expect(byAct(t, a)[0].props.disabled, a).toBe(true);
+    const input = find(t, (p) => p["data-testid"] === "listing-name")[0];
+    await act(async () => { input.props.onChange({ target: { value: "Runner Grey Trainer" } }); });
+    expect(byAct(t, "save-name")[0].props.disabled).toBe(true);
+    await act(async () => { find(t, (p) => p["data-testid"] === "listing-name")[0].props.onKeyDown({ key: "Enter", target: { value: "Runner Grey Trainer" } }); });
+    await settle();
+    expect(S.calls.filter((c) => !c[0].startsWith("load"))).toEqual([]);
   });
 });

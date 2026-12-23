@@ -15,6 +15,11 @@ import { useNav } from "../nav";
 import { usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
 import { ProductPic } from "./shared";
 
+// SAME-WRITES GATE (lead, 23 Dec 22:55): a button that writes stays off and says "Not tested yet" until its
+// same-writes job (scripts/diag/newapp/writes/P23-publish.mjs) has passed on a build. A key is added here only then.
+export const TESTED = new Set([]);
+export const tested = (k) => TESTED.has(k);
+export const NOT_TESTED = "Not tested yet";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // The row's state, in words (today's chip: STATE_BADGE in ShopifyPublishView.jsx).
 const CHIP = {
@@ -78,7 +83,7 @@ function PublishRow({ V, p, onOpen }) {
       {!(R.state === "live" && R.on) && (
         <span style={{ ...live, display: "grid", gap: 8, marginTop: 18, flex: "none" }}>
           {OFFERED_CONDITIONS.map((c) => (
-            <button key={c} type="button" className={`nx-cap ${node?.condition === c ? "" : "nx-cap--grey"}`} data-act="grade" disabled={R.busy}
+            <button key={c} type="button" className={`nx-cap ${node?.condition === c ? "" : "nx-cap--grey"}`} data-act="grade" disabled={R.busy || !tested("grade")} title={tested("grade") ? undefined : NOT_TESTED}
               aria-pressed={node?.condition === c} aria-label={`Condition ${c}`} onClick={() => R.setGrade(c)}>{c.split(" — ")[0]}</button>
           ))}
         </span>
@@ -143,7 +148,7 @@ export function PublishList() {
       <div className="nx-t-fn nx-l2" style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b className="nx-num" style={{ color: "var(--m-l1)" }}>{V.selected.size} of {RECONCILE_MAX_APPLY} selected</b><span>At most {RECONCILE_MAX_APPLY}, as one reconciler run</span></div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 }}>
         <Button kind="grey" disabled={V.batchBusy} onClick={() => V.setSelected(new Set())}>Clear</Button>
-        <Button data-act="batch" disabled={V.batchBusy || V.batchItems.length === 0} onClick={() => V.setBatchConfirm(true)}>Publish Selected…</Button>
+        <Button data-act="batch" disabled={V.batchBusy || V.batchItems.length === 0 || !tested("batch")} onClick={() => V.setBatchConfirm(true)}>{tested("batch") ? "Publish Selected…" : NOT_TESTED}</Button>
       </div>
     </div>
   );
