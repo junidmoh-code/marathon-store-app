@@ -21,6 +21,7 @@ import { retailPriceOf } from "../../utils/retailPrice";
 import { mirrorVerdict } from "../../offline/useMirroredPath";
 import { getMirrorDbHandle } from "../../offline/mirrorDbHandle";
 import { recheckMirroredRows } from "../../offline/rowRecheck";
+import { isFeedBesideSocket } from "../../offline/resumeFreshness";
 
 export const PRICE_RECHECK_MAX_PER_PASS = 25;
 
@@ -49,6 +50,11 @@ export function idsToRecheck(products, { done = checked, busy = inFlight, max = 
 }
 
 const liveRead = async (path) => {
+  // Asked again before each row: the feed may have left the socket since the
+  // pass began, and applied a price this read would answer from before. (A price
+  // it applies DURING the read is safe: the row is then no longer the one
+  // compared, and rowRecheck leaves it alone.) Tried again with the next change.
+  if (isFeedBesideSocket()) throw new Error("the feed is ahead of the socket");
   const snap = await get(ref(database, path));
   return snap.exists() ? snap.val() : null;
 };
@@ -56,8 +62,10 @@ const liveRead = async (path) => {
 /** One pass. Exported for tests; the hook is the only production caller. */
 export async function runPriceRecheck(products, {
   // The REAL verdict, not the serving hint: a leg that is drifted, benched or
-  // mid-swap reads live, and its local copy must not be read or patched.
-  serving = async () => (await mirrorVerdict("products")) === "yes",
+  // mid-swap reads live, and its local copy must not be read or patched. Nor
+  // while the feed runs ahead of the socket this re-read would come from: the
+  // answer could be the older row (offline/sync.js AHEAD OF THE SOCKET).
+  serving = async () => !isFeedBesideSocket() && (await mirrorVerdict("products")) === "yes",
   openDb = getMirrorDbHandle,
   read = liveRead,
   recheck = recheckMirroredRows,
