@@ -22015,10 +22015,10 @@ function BroadcastGroupsView({ authUser, onExit }) {
       <div style={{ maxWidth:430, margin:"0 auto", padding:"1rem", display:"flex", flexDirection:"column", gap:"1rem" }}>
 
         <BroadcastSection title="Groups" trailing={hasGroups ? `${selectedIds.size} selected` : null}>
-          {groups === null && !loadError && <div style={{ color:"#A7AFBD", fontSize:"0.85rem", padding:"0.5rem 0" }}>Loading groups…</div>}
+          {groups === null && !loadError && <div style={{ color:T.label3, fontSize:"0.85rem", padding:"0.5rem 0" }}>Loading groups…</div>}
           {loadError && <BroadcastErrorBlock onRetry={fetchGroups}>{loadError}</BroadcastErrorBlock>}
           {groups && groups.length === 0 && !loadError && (
-            <div style={{ color:"#A7AFBD", fontSize:"0.85rem", padding:"0.5rem 0" }}>No groups returned by the broadcast service.</div>
+            <div style={{ color:T.label3, fontSize:"0.85rem", padding:"0.5rem 0" }}>No groups returned by the broadcast service.</div>
           )}
           {groups && groups.map(g => (
             <BroadcastGroupRow key={g.id} group={g} selected={selectedIds.has(g.id)} onToggle={() => toggleGroup(g.id)} />
@@ -22031,24 +22031,24 @@ function BroadcastGroupsView({ authUser, onExit }) {
             onChange={e => setCaption(e.target.value.slice(0, 1024))}
             placeholder="Write your broadcast message…"
             rows={4}
-            style={{ width:"100%", background:"transparent", color:"#fff", border:"none", outline:"none", padding:"0.25rem 0", fontSize:"0.95rem", fontFamily:FONT, resize:"vertical" }}
+            style={{ width:"100%", background:"transparent", color:"#fff", border:"none", outline:"none", padding:"0.25rem 0", fontSize:"1rem", boxSizing:"border-box", fontFamily:FONT, resize:"vertical" }}
           />
         </BroadcastSection>
 
         <BroadcastSection
           title="Media"
           trailing={(photoCount < MAX_PHOTOS || videoCount < MAX_VIDEOS) ? (
-            <button onClick={() => fileInputRef.current?.click()} style={{ ...bBlue, padding:"0.35rem 0.75rem" }}>+ Add</button>
+            <button onClick={() => fileInputRef.current?.click()} style={{ ...bBlue, padding:"0.35rem 0.9rem", minHeight:44, margin:"-10px 0" }}>+ Add</button>
           ) : null}
         >
           <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/3gpp,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.mov,.3gp,.webm" onChange={handleAddMedia} style={{ display:"none" }} />
-          <div style={{ fontSize:"0.75rem", color:"#9CA3AF", marginBottom: media.length > 0 ? "0.55rem" : "0.4rem" }}>
-            Photos: <span style={{ color: photoCount >= MAX_PHOTOS ? "#F87171" : "#fff", fontWeight:600 }}>{photoCount}/{MAX_PHOTOS}</span>
-            <span style={{ color:"#A7AFBD", padding:"0 8px" }}>·</span>
-            Videos: <span style={{ color: videoCount >= MAX_VIDEOS ? "#F87171" : "#fff", fontWeight:600 }}>{videoCount}/{MAX_VIDEOS}</span>
+          <div style={{ fontSize:"0.75rem", fontVariantNumeric:"tabular-nums", color:T.label3, marginBottom: media.length > 0 ? "0.55rem" : "0.4rem" }}>
+            Photos: <span style={{ color: photoCount >= MAX_PHOTOS ? T.redText : "#fff", fontWeight:600 }}>{photoCount}/{MAX_PHOTOS}</span>
+            <span style={{ color:T.label3, padding:"0 8px" }}>·</span>
+            Videos: <span style={{ color: videoCount >= MAX_VIDEOS ? T.redText : "#fff", fontWeight:600 }}>{videoCount}/{MAX_VIDEOS}</span>
           </div>
           {media.length === 0 && (
-            <div style={{ color:"#A7AFBD", fontSize:"0.85rem" }}>Optional. Up to {MAX_PHOTOS} photos (JPG/PNG/WEBP, 16 MB each) and {MAX_VIDEOS} videos (MP4/MOV, 200 MB each).</div>
+            <div style={{ color:T.label3, fontSize:"0.85rem" }}>Optional. Up to {MAX_PHOTOS} photos (JPG/PNG/WEBP, 16 MB each) and {MAX_VIDEOS} videos (MP4/MOV, 200 MB each).</div>
           )}
           {media.length > 0 && (
             <div style={{ display:"flex", flexWrap:"wrap", gap:"0.5rem" }}>
@@ -22059,9 +22059,9 @@ function BroadcastGroupsView({ authUser, onExit }) {
 
         {(hasGroups || hasCaption || hasDoneMedia) && (
           <BroadcastSection>
-            <div style={{ color:"#9CA3AF", fontSize:"0.85rem", marginBottom:"0.75rem", lineHeight:1.4 }}>
+            <div style={{ color:T.label3, fontSize:"0.85rem", marginBottom:"0.75rem", lineHeight:1.4 }}>
               {hasGroups
-                ? <>Sending to <span style={{ color:BLUE_L, fontWeight:600 }}>{selectedIds.size}</span> group{selectedIds.size === 1 ? "" : "s"} · ~<span style={{ color:BLUE_L, fontWeight:600 }}>{totalRecipients.toLocaleString()}</span> recipient{totalRecipients === 1 ? "" : "s"}</>
+                ? <>Sending to <span style={{ color:T.accentText, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>{selectedIds.size}</span> group{selectedIds.size === 1 ? "" : "s"} · ~<span style={{ color:T.accentText, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>{totalRecipients.toLocaleString()}</span> recipient{totalRecipients === 1 ? "" : "s"}</>
                 : "Select at least one group to send."}
             </div>
             <button
@@ -22069,9 +22069,9 @@ function BroadcastGroupsView({ authUser, onExit }) {
               disabled={!canSend}
               style={{
                 width:"100%", padding:"0.9rem",
-                background: canSend ? BLUE : "rgba(232,115,10,.15)",
-                color: canSend ? "#fff" : "rgba(255,255,255,.628)",
-                border:"none", borderRadius:RADIUS, fontSize:"1rem", fontWeight:600,
+                ...(canSend ? sg.primary : sg.quiet),
+                color: canSend ? T.accentInk : T.label3,
+                borderRadius:RADIUS_IN, fontSize:"1rem", fontWeight:700, fontFamily:FONT, minHeight:52,
                 cursor: canSend ? "pointer" : "default",
               }}>
               {anyMediaPending ? "Uploading media…" : "Send Broadcast"}
@@ -22080,7 +22080,7 @@ function BroadcastGroupsView({ authUser, onExit }) {
         )}
 
         <BroadcastSection title="Recent Broadcasts">
-          {history.length === 0 && <div style={{ color:"#A7AFBD", fontSize:"0.85rem" }}>No broadcasts yet.</div>}
+          {history.length === 0 && <div style={{ color:T.label3, fontSize:"0.85rem" }}>No broadcasts yet.</div>}
           {history.map(item => <BroadcastHistoryRow key={item.id} item={item} />)}
         </BroadcastSection>
       </div>
@@ -22105,13 +22105,13 @@ function BroadcastGroupsView({ authUser, onExit }) {
 
 function BroadcastTopBar({ onExit, onRefresh, refreshing }) {
   return (
-    <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:10, background:"rgba(0,0,0,.85)", backdropFilter:"blur(10px)", borderBottom:BORDER, padding:"0.75rem 1rem", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-      <button onClick={onExit} style={{ background:"transparent", border:"none", color:BLUE, cursor:"pointer", fontSize:"0.9rem", fontWeight:600, padding:"4px 8px", display:"flex", alignItems:"center", gap:6 }}>
+    <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:10, ...sg.bar, backdropFilter:"blur(10px)", padding:"0.75rem 1rem", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+      <button onClick={onExit} style={{ background:"transparent", border:"none", color:T.accentText, cursor:"pointer", fontSize:"0.9rem", fontWeight:600, padding:"13px 10px", margin:"-9px -2px", fontFamily:FONT, display:"flex", alignItems:"center", gap:6 }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         Exit
       </button>
-      <div style={{ fontSize:"0.95rem", fontWeight:600, color:"#fff" }}>Group Broadcast</div>
-      <button onClick={onRefresh} disabled={refreshing} style={{ background:"transparent", border:"none", color:BLUE, cursor: refreshing ? "default" : "pointer", padding:"4px 8px", opacity: refreshing ? 0.4 : 1 }}>
+      <div style={{ ...TYPE.headline, color:T.label }}>Group Broadcast</div>
+      <button onClick={onRefresh} disabled={refreshing} style={{ background:"transparent", border:"none", color:T.accentText, cursor: refreshing ? "default" : "pointer", padding:"13px 13px", margin:"-9px -5px", opacity: refreshing ? 0.4 : 1 }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ animation: refreshing ? "bcastSpin 1s linear infinite" : "none" }}>
           <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
         </svg>
@@ -22122,11 +22122,11 @@ function BroadcastTopBar({ onExit, onRefresh, refreshing }) {
 
 function BroadcastSection({ title, trailing, children }) {
   return (
-    <div style={{ background:CARD, border:BORDER, borderRadius:RADIUS, padding:"0.9rem", boxShadow:GLOW }}>
+    <div style={{ ...sg.card, padding:14, minWidth:0 }}>
       {title && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"0.6rem", gap:8 }}>
-          <div style={{ fontSize:"0.7rem", fontWeight:800, color:BLUE, letterSpacing:"2px", textTransform:"uppercase" }}>{title}</div>
-          {trailing != null && <div style={{ fontSize:"0.75rem", color:"#A7AFBD" }}>{trailing}</div>}
+          <div style={{ ...sg.groupLabel }}>{title}</div>
+          {trailing != null && <div style={{ fontSize:"0.75rem", color:T.label3, fontVariantNumeric:"tabular-nums" }}>{trailing}</div>}
         </div>
       )}
       {children}
@@ -22136,10 +22136,10 @@ function BroadcastSection({ title, trailing, children }) {
 
 function BroadcastErrorBlock({ children, onRetry }) {
   return (
-    <div style={{ background:"rgba(248,113,113,.08)", border:"1px solid rgba(248,113,113,.3)", borderRadius:10, padding:"0.7rem", color:"#F87171", fontSize:"0.85rem", display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
-      <div>{children}</div>
+    <div style={{ ...sg.danger, fontWeight:600, borderRadius:14, padding:"0.7rem", fontSize:"0.85rem", display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
+      <div style={{ minWidth:0, overflowWrap:"anywhere" }}>{children}</div>
       {onRetry && (
-        <button onClick={onRetry} style={{ background:"transparent", border:"1px solid rgba(248,113,113,.3)", color:"#F87171", borderRadius:10, padding:"0.35rem 0.75rem", fontWeight:600, fontSize:"0.8rem", cursor:"pointer" }}>Retry</button>
+        <button onClick={onRetry} style={{ ...AD.danger, flexShrink:0 }}>Retry</button>
       )}
     </div>
   );
@@ -22147,15 +22147,15 @@ function BroadcastErrorBlock({ children, onRetry }) {
 
 function BroadcastGroupRow({ group, selected, onToggle }) {
   return (
-    <div onClick={onToggle} style={{ display:"flex", alignItems:"center", gap:10, padding:"0.6rem 0", borderBottom:"1px solid rgba(255,255,255,.04)", cursor:"pointer" }}>
-      <div style={{ width:22, height:22, borderRadius:6, background: selected ? BLUE : "transparent", border: selected ? `1px solid ${BLUE}` : "1px solid rgba(255,255,255,.18)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-        {selected && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+    <div onClick={onToggle} style={{ display:"flex", alignItems:"center", gap:10, padding:"0.6rem 0", borderBottom:`1px solid ${T.separator}`, minHeight:44, cursor:"pointer" }}>
+      <div style={{ width:22, height:22, borderRadius:6, background: selected ? T.accent : "transparent", border: selected ? `1px solid ${T.accent}` : `1px solid ${T.cardRim}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+        {selected && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.accentInk} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
       </div>
       <div style={{ flex:1, minWidth:0 }}>
         <div style={{ fontSize:"0.9rem", color:"#fff", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{group.name || group.id}</div>
-        <div style={{ fontSize:"0.75rem", color:"#A7AFBD", display:"flex", alignItems:"center", gap:6, marginTop:2 }}>
+        <div style={{ fontSize:"0.75rem", color:T.label3, fontVariantNumeric:"tabular-nums", display:"flex", alignItems:"center", gap:6, marginTop:2 }}>
           <span>{(group.participantCount || 0).toLocaleString()} {group.participantCount === 1 ? "person" : "people"}</span>
-          {group.isAdmin && <span style={{ background:"rgba(232,115,10,.15)", color:BLUE_L, padding:"1px 7px", borderRadius:999, fontSize:"0.7rem", fontWeight:600 }}>admin</span>}
+          {group.isAdmin && <span style={{ background:T.accentSoft, color:T.accentText, padding:"1px 7px", borderRadius:999, fontSize:"0.7rem", fontWeight:600 }}>admin</span>}
         </div>
       </div>
     </div>
@@ -22164,14 +22164,14 @@ function BroadcastGroupRow({ group, selected, onToggle }) {
 
 function BroadcastMediaThumb({ item, onRemove }) {
   return (
-    <div style={{ position:"relative", width:72, height:72, borderRadius:10, overflow:"hidden", background:"rgba(255,255,255,.05)", border:BORDER, flexShrink:0 }}>
+    <div style={{ position:"relative", width:72, height:72, borderRadius:14, overflow:"hidden", background:T.elev3, border:BORDER, flexShrink:0 }}>
       {item.kind === "image"
         ? <img src={item.previewUrl} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} />
         : <div style={{ width:"100%", height:"100%", display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
           </div>}
       {item.status === "uploading" && (
-        <div style={{ position:"absolute", inset:0, background:"rgba(0,0,0,.55)", display:"flex", alignItems:"center", justifyContent:"center", color:BLUE_L, fontSize:"0.7rem", fontWeight:600 }}>Uploading…</div>
+        <div style={{ position:"absolute", inset:0, background:"rgba(0,0,0,.55)", display:"flex", alignItems:"center", justifyContent:"center", color:T.accentText, fontSize:"0.7rem", fontWeight:600 }}>Uploading…</div>
       )}
       {item.status === "error" && (
         <div
@@ -22180,13 +22180,13 @@ function BroadcastMediaThumb({ item, onRemove }) {
           style={{ position:"absolute", inset:0, background:"rgba(150,20,20,.7)", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", color:"#fff", textAlign:"center", padding:4, cursor: item.error ? "pointer" : "default" }}>
           <div style={{ fontSize:"0.7rem", fontWeight:600 }}>Failed</div>
           {item.error && (
-            <div style={{ fontSize:"0.55rem", marginTop:2, opacity:0.9, lineHeight:1.15, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden", padding:"0 2px" }}>
+            <div style={{ fontSize:11, marginTop:2, opacity:0.9, lineHeight:1.15, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden", padding:"0 2px" }}>
               {item.error}
             </div>
           )}
         </div>
       )}
-      <button onClick={onRemove} style={{ position:"absolute", top:3, right:3, width:20, height:20, borderRadius:999, background:"rgba(0,0,0,.7)", border:"none", color:"#fff", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", padding:0 }}>
+      <button onClick={onRemove} style={{ position:"absolute", top:3, right:3, width:28, height:28, borderRadius:999, background:"rgba(0,0,0,.7)", border:"none", color:"#fff", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", padding:0 }}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -22198,16 +22198,16 @@ function BroadcastHistoryRow({ item }) {
   const rel  = when ? bcastRelTime(when) : "";
   const errored = item.status && item.status !== "ok";
   return (
-    <div style={{ padding:"0.6rem 0", borderBottom:"1px solid rgba(255,255,255,.04)" }}>
+    <div style={{ padding:"0.6rem 0", borderBottom:`1px solid ${T.separator}` }}>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
-        <div style={{ fontSize:"0.8rem", color:"#A7AFBD" }}>{rel}</div>
-        {errored && <span style={{ color:"#F87171", fontSize:"0.7rem", fontWeight:600 }}>FAILED</span>}
+        <div style={{ fontSize:"0.8rem", color:T.label3 }}>{rel}</div>
+        {errored && <span style={{ color:T.redText, fontSize:"0.7rem", fontWeight:600 }}>FAILED</span>}
       </div>
-      <div style={{ fontSize:"0.78rem", color:"#9CA3AF", marginTop:2 }}>
+      <div style={{ fontSize:"0.78rem", color:T.label3, marginTop:2, fontVariantNumeric:"tabular-nums" }}>
         {(item.groupCount || 0)} group{item.groupCount === 1 ? "" : "s"} · ~{(item.totalRecipients || 0).toLocaleString()} recipient{item.totalRecipients === 1 ? "" : "s"} · {(item.mediaCount || 0)} media
       </div>
       {item.captionPreview && (
-        <div style={{ fontSize:"0.82rem", color:"#fff", marginTop:4, fontStyle:"italic" }}>"{item.captionPreview}"</div>
+        <div style={{ fontSize:"0.82rem", color:T.label, marginTop:4, fontStyle:"italic", overflowWrap:"anywhere" }}>"{item.captionPreview}"</div>
       )}
     </div>
   );
@@ -22225,18 +22225,18 @@ function bcastRelTime(date) {
 function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, donePhotoCount, doneVideoCount, sending, sendError, sendSuccess, onCancel, onConfirm }) {
   const success = !!sendSuccess;
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(0,0,0,.7)", backdropFilter:"blur(4px)", display:"flex", alignItems:"center", justifyContent:"center", padding:"1rem" }}>
-      <div style={{ width:"100%", maxWidth:400, background:CARD, border:BORDER_BRIGHT, borderRadius:RADIUS, padding:"1.25rem", boxShadow:GLOW, fontFamily:FONT }}>
-        <h2 style={{ margin:0, fontSize:"1.1rem", color:"#fff", fontWeight:600 }}>
+    <div className="sg-scrim" style={{ position:"fixed", inset:0, zIndex:10000, background:T.scrim, backdropFilter:"blur(4px)", display:"flex", alignItems:"center", justifyContent:"center", padding:"1rem" }}>
+      <div className="sg-dialog" style={{ width:"100%", maxWidth:400, ...sg.sheet, borderRadius:22, padding:"1.25rem", fontFamily:FONT, maxHeight:"100%", overflowY:"auto", boxSizing:"border-box", overflowWrap:"anywhere" }}>
+        <h2 style={{ margin:0, ...TYPE.title2, color:T.label }}>
           {success ? "Broadcast sent" : "Confirm broadcast"}
         </h2>
 
         {!success && (
           <>
-            <div style={{ marginTop:"0.85rem", fontSize:"0.85rem", color:"#9CA3AF", lineHeight:1.4 }}>
-              Sending to <span style={{ color:BLUE_L, fontWeight:600 }}>{selectedGroups.length}</span> group{selectedGroups.length === 1 ? "" : "s"}, ~<span style={{ color:BLUE_L, fontWeight:600 }}>{totalRecipients.toLocaleString()}</span> recipient{totalRecipients === 1 ? "" : "s"}:
+            <div style={{ marginTop:"0.85rem", fontSize:"0.85rem", color:T.label2, lineHeight:1.4 }}>
+              Sending to <span style={{ color:T.accentText, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>{selectedGroups.length}</span> group{selectedGroups.length === 1 ? "" : "s"}, ~<span style={{ color:T.accentText, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>{totalRecipients.toLocaleString()}</span> recipient{totalRecipients === 1 ? "" : "s"}:
             </div>
-            <ul style={{ margin:"0.5rem 0 0", padding:"0 0 0 1rem", color:"#bbb", fontSize:"0.82rem", maxHeight:150, overflowY:"auto" }}>
+            <ul style={{ margin:"0.5rem 0 0", padding:"0 0 0 1rem", color:T.label2, fontSize:"0.82rem", maxHeight:150, overflowY:"auto" }}>
               {selectedGroups.map(g => (
                 <li key={g.id}>{g.name || g.id} ({(g.participantCount || 0).toLocaleString()})</li>
               ))}
@@ -22244,28 +22244,28 @@ function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, doneP
 
             {caption && (
               <div style={{ marginTop:"0.85rem" }}>
-                <div style={{ fontSize:"0.7rem", color:"#A7AFBD", letterSpacing:"1.5px", textTransform:"uppercase", fontWeight:600 }}>Caption</div>
-                <div style={{ marginTop:4, fontSize:"0.85rem", color:"#ddd", lineHeight:1.4, maxHeight:120, overflow:"auto", whiteSpace:"pre-wrap" }}>{caption}</div>
+                <div style={{ fontSize:"0.7rem", color:T.label3, letterSpacing:"1.5px", textTransform:"uppercase", fontWeight:600 }}>Caption</div>
+                <div style={{ marginTop:4, fontSize:"0.85rem", color:T.label2, lineHeight:1.4, maxHeight:120, overflow:"auto", whiteSpace:"pre-wrap" }}>{caption}</div>
               </div>
             )}
 
             {(donePhotoCount > 0 || doneVideoCount > 0) && (
-              <div style={{ marginTop:"0.6rem", fontSize:"0.8rem", color:"#9CA3AF" }}>
+              <div style={{ marginTop:"0.6rem", fontSize:"0.8rem", color:T.label3 }}>
                 Media: {donePhotoCount} photo{donePhotoCount === 1 ? "" : "s"}, {doneVideoCount} video{doneVideoCount === 1 ? "" : "s"}
               </div>
             )}
 
             {sendError && (
-              <div style={{ marginTop:"0.85rem", color:"#F87171", fontSize:"0.85rem", background:"rgba(248,113,113,.08)", border:"1px solid rgba(248,113,113,.3)", borderRadius:10, padding:"0.6rem" }}>
+              <div style={{ marginTop:"0.85rem", fontSize:"0.85rem", ...sg.danger, fontWeight:600, borderRadius:14, padding:"0.6rem" }}>
                 {sendError}
               </div>
             )}
 
             <div style={{ marginTop:"1rem", display:"flex", gap:"0.6rem" }}>
-              <button onClick={onCancel} disabled={sending} style={{ flex:1, padding:"0.7rem", background:"transparent", border:"1px solid rgba(255,255,255,.18)", color:"#9CA3AF", borderRadius:RADIUS, fontSize:"0.9rem", fontWeight:600, cursor: sending ? "default" : "pointer", opacity: sending ? 0.5 : 1 }}>
+              <button onClick={onCancel} disabled={sending} style={{ flex:1, padding:"0.7rem", ...sg.quiet, color:T.label2, borderRadius:RADIUS_IN, minHeight:48, fontFamily:FONT, fontSize:"0.9rem", fontWeight:600, cursor: sending ? "default" : "pointer", opacity: sending ? 0.5 : 1 }}>
                 Cancel
               </button>
-              <button onClick={onConfirm} disabled={sending} style={{ flex:1.4, padding:"0.7rem", background: sending ? "rgba(232,115,10,.4)" : BLUE, border:"none", color:"#fff", borderRadius:RADIUS, fontSize:"0.9rem", fontWeight:600, cursor: sending ? "default" : "pointer" }}>
+              <button onClick={onConfirm} disabled={sending} style={{ flex:1.4, padding:"0.7rem", ...(sending ? sg.tinted : sg.primary), borderRadius:RADIUS_IN, minHeight:48, fontFamily:FONT, fontSize:"0.9rem", fontWeight:600, cursor: sending ? "default" : "pointer" }}>
                 {sending ? "Sending…" : (sendError ? "Retry" : "Confirm & Send")}
               </button>
             </div>
@@ -22274,14 +22274,14 @@ function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, doneP
 
         {success && (
           <>
-            <div style={{ marginTop:"0.85rem", color:"#4ADE80", fontSize:"0.9rem" }}>
+            <div style={{ marginTop:"0.85rem", color:T.greenText, fontSize:"0.9rem" }}>
               Broadcast queued successfully.
             </div>
-            <div style={{ marginTop:"0.6rem", fontSize:"0.78rem", color:"#A7AFBD", lineHeight:1.5 }}>
-              {sendSuccess.broadcastId && <div>Broadcast ID: <code style={{ color:"#9CA3AF" }}>{sendSuccess.broadcastId}</code></div>}
+            <div style={{ marginTop:"0.6rem", fontSize:"0.78rem", color:T.label3, lineHeight:1.5 }}>
+              {sendSuccess.broadcastId && <div>Broadcast ID: <code style={{ color:T.label3 }}>{sendSuccess.broadcastId}</code></div>}
               {sendSuccess.durationMs != null && <div>Took {(sendSuccess.durationMs / 1000).toFixed(1)} s</div>}
             </div>
-            <button onClick={onCancel} style={{ marginTop:"1rem", width:"100%", padding:"0.7rem", background:BLUE, border:"none", color:"#160A00", borderRadius:RADIUS, fontSize:"0.9rem", fontWeight:600, cursor:"pointer" }}>
+            <button onClick={onCancel} style={{ marginTop:"1rem", width:"100%", padding:"0.7rem", ...sg.primary, borderRadius:RADIUS_IN, minHeight:48, fontFamily:FONT, fontSize:"0.9rem", fontWeight:700, cursor:"pointer" }}>
               Done
             </button>
           </>
