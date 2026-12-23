@@ -25,11 +25,17 @@ import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./e
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
 import { LeaveAlert } from "./parts/leaveguard";
+import { writeSwitch } from "./writes";
 import { SCREENS, areaOf, oldAppPath, tabKey } from "./registry";
 import { NotBuilt } from "./screens/notbuilt";
 import { OwnerSignIn, SignIn } from "./screens/signin";
 import { SCREEN_COMPONENTS, SCREEN_HOSTS } from "./screens";
 
+// These two act without a new tap or with buttons nobody has tested in here: a product draft left unsent on this device
+// goes out as soon as the first one starts, and the intake pop-up writes a plan. Off on live data until each has passed;
+// what is waiting stays on the device, and today's app sends it as always.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
 const PLACE = "nx.place";
 const isHub = (key) => SCREENS[key]?.card === "warehouse";   // the screens the hub's engine runs
 const OldApp = lazy(() => import("../App.jsx"));
@@ -227,8 +233,8 @@ export default function App() {
       <AuthGate renderTv={() => <ToTv />} LoginScreen={SignIn}>
         <AppErrorBoundary>
           <Gate><Frame><Shell /><Notices /></Frame></Gate>
-          <PhotoQueuePill />
-          <IntakeRefillSheet />
+          {mayWrite("productOutbox") && <PhotoQueuePill />}
+          {mayWrite("intakePopup") && <IntakeRefillSheet />}
         </AppErrorBoundary>
       </AuthGate>
     </>
