@@ -13,5 +13,6 @@ export default {
     "products.add.saving": { title: "Still Saving", job: "New products on their way, and any that need you.", card: "admin", role: "admin" },
     "products.distribute": { title: "Share Out", job: "Send the first stock to the shops and hubs.", card: "admin", role: "admin" },
   },
-  hosts: [{ for: /^products\.distribute$/, Host: screen(() => import("../hosts/P20-add-distribute.jsx"), "DistributeHost") }],
+  // beside: a second host on a screen P19's AdminHost also answers for (S145-REDESIGN allowed it, marked).
+  hosts: [{ for: /^products\.distribute$/, beside: true, Host: screen(() => import("../hosts/P20-add-distribute.jsx"), "DistributeHost") }],
 };

@@ -60,5 +60,9 @@ export function DistributeHost({ app, onHeld }) {
   else last.current = found;
   const product = last.current;
   useEffect(() => () => onHeld(false), [onHeld]);
+  // The two hosts mount in no fixed order: nothing starts before AdminView's engine (P19's AdminHost) has answered
+  // once. After that a batch on its way keeps going even if AdminHost is gone (another tab, nothing of its own held).
+  const adminSeen = useRef(false); if (A) adminSeen.current = true;
+  if (!adminSeen.current) return null;
   return product ? <dist.Host key={product.id} product={product} onHeld={hold} /> : null;
 }
