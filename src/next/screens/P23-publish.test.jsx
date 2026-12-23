@@ -244,6 +244,23 @@ describe("Online Product (C323-C326, C331)", () => {
     const tile = find(t, (p) => p["data-thumb"] === "m2")[0];
     expect(tile.props["aria-label"]).toMatch(/not on Shopify/i);
   });
+
+  it("opened from a stale #shopify/<pid>: the product page with its not-found words is on top, nothing pops, the address is not touched", async () => {
+    // Why App.jsx must take the address away first: left in it, today's stale-hash guard clears it (popstate = Back).
+    loc.hash = "#shopify/gone";
+    await render(<App><PublishList /></App>);
+    expect(loc.hash).toBe("");
+    // As the new app opens it: products.publish carries hash "#shopify", App.jsx drops the address and hands it on.
+    loc.hash = ""; S.nav = [];
+    await render(<App><PublishList hash="#shopify/gone" /></App>);
+    expect(S.nav).toEqual([["push", "products.publish.detail", { pid: "gone", title: "Online Shop" }]]);
+    const d = await render(<App><PublishDetail pid="gone" /></App>);
+    expect(all(d)).toMatch(/This Product Is No Longer Here/);
+    expect(S.nav.filter((x) => x[0] === "pop")).toEqual([]);
+    expect(loc.hash).toBe("");
+    const { shopifyPidOf } = await import("./P23-publish.jsx");
+    expect([shopifyPidOf("#shopify/p9"), shopifyPidOf("#shopify"), shopifyPidOf(undefined)]).toEqual(["p9", null, null]);
+  });
 });
 
 describe("the same-writes gate", () => {

@@ -27,6 +27,8 @@ export const mayWrite = writeSwitch(PASSED);
 /** A handler that writes: does nothing while its job may not write, so Enter or a double tap cannot get round it. */
 export const gate = (k, fn) => (...a) => { if (!mayWrite(k)) return undefined; return fn(...a); };
 export const NOT_TESTED = "Not tested yet";
+/** The product of a #shopify/<pid> address (today's parseShopifyHash pattern), or null. */
+export const shopifyPidOf = (hash) => { const m = String(hash || "").match(/^#shopify\/(.+)$/); return m ? m[1] : null; };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // The row's state, in words (today's chip: STATE_BADGE in ShopifyPublishView.jsx).
 const CHIP = {
@@ -115,9 +117,12 @@ function BatchConfirm({ V, go }) {
   );
 }
 
-export function PublishList() {
+export function PublishList({ hash } = {}) {
   const V = usePublishView(), T = usePublishTabs(), nav = useNav(), app = useRoot();
   const open = (pid) => nav.push("products.publish.detail", { pid, title: "Online Shop" });
+  // Opened from #shopify/<pid>: App.jsx took it out of the address before this mounted (so the engine's stale-hash guard
+  // never clears the address and pops the screen) and hands it on here. The product page shows "no longer here" itself.
+  useEffect(() => { const pid = shopifyPidOf(hash); if (pid) open(pid); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // Every write first points the browser's one publish target at THIS screen's store (hosts/P23-publish.jsx, aimAt);
   // refused while other work holds it: the old words under the store switch, nothing written.
   const go = (fn) => (...a) => { const no = T?.aim(); if (no) { T.setBusyNote(no); return undefined; } return fn(...a); };

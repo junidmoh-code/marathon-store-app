@@ -65,7 +65,7 @@ export const SCREENS = {
   "products.photos": s("AI Studio", "Make and approve product photos and names.", "ai_studio", { role: "ai_studio" }),
   "products.photos.replace": s("Photo Replacement", "Re-photograph new products.", "photo_replacement", { hash: "#photo-replacement" }),
   "products.arrivals": s("New Arrivals", "New uploads waiting for approval.", "new_arrivals", { hash: "#new-arrivals" }),
-  "products.publish": s("Online Shop", "Clean names, set condition, publish.", "shopify_publish", { role: "shopify_publish" }),
+  "products.publish": s("Online Shop", "Clean names, set condition, publish.", "shopify_publish", { role: "shopify_publish", hash: "#shopify" }),
   "products.concrete": s("Concrete Products", "Mark clothing that belongs to Concrete only.", "concrete_products", { hash: "#concrete-products" }),
   "products.bf": s("Black Friday", "Price groups, approval and WhatsApp.", "black_friday", { hash: "#black-friday" }),
   "products.bf.candidates": s("Sale Candidates", "Slow stock that could go on sale.", "bf_candidates", { hash: "#bf-candidates" }),
