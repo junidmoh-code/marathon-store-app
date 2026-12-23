@@ -7,7 +7,7 @@ if (fs.existsSync(out)) { console.error("choose a new pictures folder"); process
 fs.mkdirSync(out, { recursive: true });
 const S = await serve(dir), B = await launch(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const live = "document.querySelector('.nx-tabpane[data-on] .nx-screen[data-pos=top]')";
-const tap = async (p, sel, n = 0) => { const ok = await p.evaluate((sel, n) => { const v = [...document.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && !e.closest("[inert]"); }); const e = v[n]; if (!e) return false; e.click(); return true; }, sel, n); if (!ok) console.log("   NOT FOUND", sel); await wait(650); };
+const tap = async (p, sel, n = 0) => { const ok = await p.evaluate((sel, n) => { const v = [...document.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > 0 && r.left < innerWidth && !e.closest("[inert]"); }); const e = v[n]; if (!e) return false; const r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight - 90) e.scrollIntoView({ block: "center" }); e.click(); return true; }, sel, n); if (!ok) console.log("   NOT FOUND", sel); await wait(650); };
 const say = (p, sel, text) => p.evaluate((sel, text) => { const e = [...document.querySelectorAll(sel)].find((x) => x.textContent.includes(text) && !x.closest("[inert]")); e?.click(); return !!e; }, sel, text).then(async (ok) => { if (!ok) console.log("   NOT FOUND", text); await wait(650); });
 const steps = {
   shop: { as: "assistant", run: async (p, pic) => {

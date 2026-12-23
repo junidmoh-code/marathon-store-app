@@ -11,7 +11,7 @@
 //      values the real database would refuse (undefined, NaN).
 //   2. SAVED ON THIS DEVICE: the localStorage values the job changed.
 //   3. READS: every read and listener the new app opens and the old one does not is reported by path, and is a
-//      failure. A path the new app opens MORE OFTEN is printed as a note, not a failure.
+//      failure. (Differences are looked at twice, both pages kept open equally long: some reads start on a timer.) A path the new app opens MORE OFTEN is printed as a note, not a failure.
 // A job in which neither app writes anything fails too (nothing was proved), unless it says `quiet: true`.
 //
 // ADDING JOBS. Make one file, scripts/diag/newapp/writes/<your package>.mjs. It is picked up by itself; do not
@@ -23,12 +23,15 @@
 //     old: async (p) => { await p.say("Mark as Sent"); },
 //     new: async (p) => { await p.tap("[data-act=sent]"); },
 //   }];
+// A difference that was looked at and agreed is named, never switched off: expected: { why: "...", differences:
+// /^ADDED +set some\/path/, reads: ["path"] }. Anything beyond it still fails, and so does the job when it is gone.
 // Optional: hash "#admin/cost"; wait (ms to keep watching at the end, 1500); quiet; expect: "different" for a
 // self-check that must be caught; allowReads: ["path"] for an extra read that was looked at and agreed (say why).
 // What p can do (each one waits until the app is quiet, and STOPS the job when the thing is not there, is
 // switched off, or is covered by something else, so a job never passes by doing nothing):
 //   p.tap(css, n = 0)              a real tap on the n-th visible match
 //   p.say(text, { in: css, n })    a real tap on the control with this text or label, inside `in`
+//   p.quick(css)                   a hurried tap: the moment it is drawn, with no waiting before or after
 //   p.type(css, text)              tap a box and type
 //   p.sees(text)                   stop unless this text is on the screen
 //   p.wait(ms), p.text(css), and everything a puppeteer page has
@@ -43,6 +46,7 @@
 //     difference only in such a text, the two apps drew a different amount of numbers: look before forgiving it.
 //   - The order of fields inside one value, which has no meaning in the database. The order of writes is kept.
 //   - "How long it took" numbers (fields ending in Ms, duration, elapsed, latency): <dur>.
+//   - A slash in front of a path: "/a/b" and "a/b" are the same place.
 //   - The web address of the page, and the names of built files.
 //   - On the device: the new app's own memory (nx.*) and marathon_role (which screen is open) are left out.
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath, pathToFileURL } from "node:url";
@@ -76,6 +80,7 @@ export function normaliser() {
 
 /* ── comparing ── */
 const READS = new Set(["read", "listen", "get", "rest"]), NOT_OUTSIDE = new Set([...READS, "unlisten", "vibrate", "goOffline", "goOnline", "downloadURL"]);
+const bare = (p) => (typeof p === "string" ? p.replace(/^\/+/, "") : p);   // "/a/b" and "a/b" are one place in the database
 const nameOf = (e) => [e.k === "write" ? e.op : e.k, e.k !== "write" && e.op, e.path ?? e.name].filter((x) => x != null && x !== false).join(" ");
 const cut = (v, n = 260) => { const s = v === undefined ? "(not there)" : J(v); return s.length > n ? `${s.slice(0, n)}…` : s; };
 function deep(a, b, at = "", out = []) {
@@ -114,7 +119,7 @@ function checkMyself() {
 }
 
 /* ── one page, and what a job can do on it ── */
-async function openPage(browser, base, at, job) {
+export async function openPage(browser, base, at, job) {
   const [width, height] = SIZES[job.size || "iphone"], phone = job.size !== "desktop";
   const ctx = await browser.createBrowserContext(), p = await ctx.newPage(); p.done = () => ctx.close().catch(() => {}); p.errors = [];
   await p.setViewport({ width, height, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone });
@@ -122,6 +127,13 @@ async function openPage(browser, base, at, job) {
   p.on("pageerror", (e) => p.errors.push(String(e.message || e).slice(0, 300))); p.on("dialog", (d) => d.accept().catch(() => {}));
   await p.setRequestInterception(true); p.on("request", (r) => (r.url().startsWith(base) || /^(data|blob):/.test(r.url()) ? r.continue() : r.abort()).catch(() => {}));
   await p.evaluateOnNewDocument(boot, T0, job.role || null, job.store || {});
+  // No printer can be chosen here: both apps are told the person closed the list, and that they asked is compared.
+  await p.evaluateOnNewDocument(() => {
+    for (const [k, ask] of [["bluetooth", "requestDevice"], ["usb", "requestDevice"], ["serial", "requestPort"]]) {
+      const api = { [ask]: async () => { (window.__log = window.__log || []).push({ k: "printer", op: k }); throw new DOMException("User cancelled", "NotFoundError"); }, getDevices: async () => [], getPorts: async () => [], getAvailability: async () => true, addEventListener() {}, removeEventListener() {} };
+      try { Object.defineProperty(navigator, k, { value: api, configurable: true }); } catch { /* not in this browser */ }
+    }
+  });
   await p.goto(`${base}${at}?as=${job.as || "super"}${job.hash || ""}`, { waitUntil: "load", timeout: 30000 });
 
   p.wait = sleep;
@@ -160,24 +172,36 @@ async function openPage(browser, base, at, job) {
     const c = all.map((e) => ({ e, r: rank(e), b: e.matches("button,a,label,[role=button],[role=tab],[role=switch],[role=menuitem]") ? 0 : 1, s: t(e.textContent).length })).filter((x) => x.r < 9).sort((a, b) => a.r - b.r || a.b - b.b || a.s - b.s);
     return c.length ? c.filter((x) => x.r === c[0].r && x.b === c[0].b && (x.b === 0 || x.s === c[0].s))[n]?.e || null : null;
   }, [text, scope, n], `say "${text}"${scope === "body" ? "" : ` in ${scope}`}`);
-  p.enter = p.type.bind(p);
+  /** A hurried finger: taps the thing the moment it is drawn, where it is drawn then, and waits for nothing after. */
+  p.quick = async (sel) => {
+    const at = await p.evaluate((sel) => new Promise((ok) => { const t = performance.now(); const look = () => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length && !x.disabled && !x.closest("[inert]")); if (e) { const r = e.getBoundingClientRect(); return ok([r.left + r.width / 2, r.top + r.height / 2]); } return performance.now() - t > 4000 ? ok(null) : requestAnimationFrame(look); }; look(); }), sel);
+    if (!at) throw new Error(`quick ${sel}: not found`);
+    await p.mouse.click(...at);
+  };
   p.type = async (sel, text) => { await p.tap(sel); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
   p.text = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent).join("\n"), sel);
   p.sees = async (text) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => document.body.innerText.replace(/\s+/g, " ").toLowerCase().includes(t.toLowerCase()), text)) return; await sleep(250); } throw new Error(`"${text}" is not on the screen`); };
   await p.settle(700, 15000);
   return p;
 }
-async function run(browser, base, side, job) {
+async function run(browser, base, side, job, minAge = 0) {
+  const none = { age: 0, writes: [], reads: new Map(), kept: {}, errors: [] }; let timer;
+  const late = new Promise((ok) => { timer = setTimeout(() => ok({ ...none, stopped: "the page stopped answering for 2 minutes" }), 120000 + minAge); });
+  return Promise.race([once(browser, base, side, job, minAge).catch((e) => ({ ...none, stopped: String(e.message || e).slice(0, 300) })), late]).finally(() => clearTimeout(timer));
+}
+async function once(browser, base, side, job, minAge) {
+  const t0 = Date.now();
   const p = await openPage(browser, base, side === "old" ? "/" : "/new.html", job); let stopped = null;
   const device = () => p.evaluate(() => Object.fromEntries(Object.entries(localStorage))).catch(() => ({}));
   const before = { ...(job.store || {}) };
-  try { await job[side](p); await sleep(job.wait ?? 1500); await p.settle(); } catch (e) { stopped = e.message; if (process.env.WRITES_PICTURES) await p.screenshot({ path: path.join(process.env.WRITES_PICTURES, `${job.id.replace(/\W+/g, "-")}-${side}.png`) }).catch(() => {}); }
+  try { await job[side](p); await sleep(Math.max(job.wait ?? 1500, minAge - (Date.now() - t0))); await p.settle(); } catch (e) { stopped = e.message; if (process.env.WRITES_PICTURES) await p.screenshot({ path: path.join(process.env.WRITES_PICTURES, `${job.id.replace(/\W+/g, "-")}-${side}.png`) }).catch(() => {}); }
+  const age = Date.now() - t0;
   const got = await p.evaluate(() => ({ log: window.__log || [], kids: window.__childListens || [], lost: window.__lost || [] })); const now = await device(); await p.done();
   const norm = normaliser();
-  const writes = norm([...got.log.filter((e) => !NOT_OUTSIDE.has(e.k)), ...got.lost.map((path) => ({ k: "refused by the real database", path }))]);
-  const reads = new Map(); for (const e of [...got.log.filter((x) => READS.has(x.k)), ...got.kids.map((x) => ({ path: x.path }))]) { const k = norm(String(e.path)); reads.set(k, (reads.get(k) || 0) + 1); }
+  const writes = norm([...got.log.filter((e) => !NOT_OUTSIDE.has(e.k)).map((e) => (e.path ? { ...e, path: bare(e.path) } : e)), ...got.lost.map((path) => ({ k: "refused by the real database", path }))]);
+  const reads = new Map(); for (const e of [...got.log.filter((x) => READS.has(x.k)), ...got.kids.map((x) => ({ path: x.path }))]) { const k = norm(bare(String(e.path))); reads.set(k, (reads.get(k) || 0) + 1); }
   const kept = Object.fromEntries(Object.keys({ ...before, ...now }).filter((k) => !/^nx\.|^marathon_role$/.test(k) && before[k] !== now[k]).sort().map((k) => [k, norm(now[k] === undefined ? "(removed)" : now[k])]));
-  return { stopped, writes, reads, kept, errors: [...new Set(p.errors)] };
+  return { stopped, age, writes, reads, kept, errors: [...new Set(p.errors)] };
 }
 
 /* ── the run ── */
@@ -191,10 +215,21 @@ async function main() {
   const todo = jobs.filter((j) => re.test(j.id)); if (!todo.length) { console.error(`no job matches ${filter}`); process.exit(2); }
   const S = await serve(dir), O = oldDir ? await serve(oldDir) : S, B = await launch(); let bad = 0; const extra = new Map();
   for (const job of todo) {
-    const a = await run(B, O.url, "old", job), b = await run(B, S.url, "new", job), say = [];
+    let a = await run(B, O.url, "old", job), b = await run(B, S.url, "new", job); const say = [];
+    // Some reads start on a timer, so the page that was open longer has more of them. Any difference is looked at
+    // once more with both pages kept open equally long; that second look decides, and the first is still told.
+    const odd = () => [...compareWrites(a.writes, b.writes).map((x) => x.trim()), ...[...b.reads.keys()].filter((k) => !a.reads.has(k)).map((k) => `read ${k}`)];
+    if (job.expect !== "different" && !a.stopped && !b.stopped && odd().length) { const first = odd(), hold = Math.max(a.age, b.age) + 2000; a = await run(B, O.url, "old", job, hold); b = await run(B, S.url, "new", job, hold); if (J(first) !== J(odd())) say.push(`note: the first look differed (pages open for different times?): ${first.slice(0, 4).join(" | ").slice(0, 400)}`); }
     if (a.stopped) say.push(`STOPPED in the old app: ${a.stopped}`); if (b.stopped) say.push(`STOPPED in the new app: ${b.stopped}`);
     const diff = [...compareWrites(a.writes, b.writes), ...deep(a.kept, b.kept).map((d) => `DEVICE  ${d}`)];
-    const more = [...b.reads].filter(([k]) => !a.reads.has(k) && !(job.allowReads || []).includes(k)), often = [...b.reads].filter(([k, n]) => a.reads.has(k) && n > a.reads.get(k));
+    const allow = new Set(job.allowReads || []), more = [...b.reads].filter(([k]) => !a.reads.has(k) && !allow.has(k)), often = [...b.reads].filter(([k, n]) => a.reads.has(k) && n > a.reads.get(k));
+    const agreed = job.expected, beyond = agreed ? [...diff.filter((d) => !agreed.differences?.test(d)), ...more.filter(([k]) => !(agreed.reads || []).includes(k)).map(([k]) => `EXTRA READ ${k}`)] : [];
+    if (agreed && !a.stopped && !b.stopped) {
+      const gone = !diff.length && !more.length, good = !gone && !beyond.length; if (!good) bad++;
+      console.log(`${good ? "EXPECTED " : "DIFFERENT"} ${job.id}  (${a.writes.length} writes old, ${b.writes.length} new, ${more.length} extra reads)`);
+      console.log(`    agreed difference: ${agreed.why}`); if (gone) console.log("    the agreed difference is no longer there: take `expected` away"); for (const x of beyond) console.log(`    BEYOND WHAT WAS AGREED ${x}`);
+      continue;
+    }
     for (const [k] of more) extra.set(k, [...(extra.get(k) || []), job.id]);
     const empty = !a.writes.length && !b.writes.length && !job.quiet;
     let ok;
