@@ -8,6 +8,8 @@ const nav = { tab: "shop", stacks: { shop: [{ key: "shop.browse" }, { key: "shop
 let shop = null, finderArgs = null, finder = null, listArgs = null, list = null;
 vi.mock("../nav", () => ({ useNav: () => nav, useScreen: () => ({ id: 1, top: true, active: true, canBack: true }) }));
 vi.mock("../engine", () => ({ useShop: () => shop, useRoot: () => null, useCopy: () => null }));
+let on = true;   // the one write switch: true as in the made-up-data build, false as on the preview
+vi.mock("../writes", () => ({ writeSwitch: () => () => on }));
 vi.mock("./shared", () => ({ ProductPic: () => null }));
 vi.mock("../../components/stock/TongueLabelReader", () => ({ TongueLabelReader: () => null }));
 vi.mock("../../components/assistant/AssistantLabelFinder.engine.jsx", () => ({ useLabelFinderEngine: (a) => { finderArgs = a; return finder; } }));
@@ -39,6 +41,22 @@ it("Find by Label: the old finder's engine gets the shop's catalogue, and a pick
   act(() => { tap.props.onClick(); tap.props.onClick(); });
   expect(nav.pop).toHaveBeenCalledTimes(1); expect(shop.setSelected).toHaveBeenCalledTimes(1);
   expect(shop.resetSheet).toHaveBeenCalled(); expect(shop.setSelected).toHaveBeenCalledWith(base[1]);
+});
+
+it("Find by Label on the preview: no photo reader at all; a typed style number searches as today", () => {
+  on = false;
+  try {
+    shop = { base: [], noStoreAccess: false, resetSheet: vi.fn(), setSelected: vi.fn() };
+    finder = { busy: false, note: null, query: "", setQuery: vi.fn(), showAll: false, setShowAll: vi.fn(), allLimit: 40, setAllLimit: vi.fn(), finish: vi.fn(), offerable: () => true, handleCode: vi.fn(), handleTokens: vi.fn(), searchRows: [] };
+    const r = draw(<ShopLabel />);
+    expect(r.root.findAllByType(TongueLabelReader).length).toBe(0); expect(text(r)).toContain("Not tested yet");
+    expect(r.root.find((n) => n.type === "button" && n.props["data-act"] === "label-photo").props.disabled).toBe(true);
+    const field = () => r.root.find((n) => n.type === "input" && n.props["data-testid"] === "label-typed"), send = () => act(() => r.root.findByType("form").props.onSubmit({ preventDefault() {} }));
+    act(() => field().props.onChange({ target: { value: "ct8527-016" } })); send();
+    expect(finder.handleCode).toHaveBeenCalledTimes(1); expect(finder.handleCode).toHaveBeenCalledWith("CT8527-016", { source: "manual", labelPhoto: null });
+    act(() => field().props.onChange({ target: { value: "--" } })); send();
+    expect(finder.handleCode).toHaveBeenCalledTimes(1); expect(text(r)).toContain("doesn't look like a style number");
+  } finally { on = true; }
 });
 
 it("Find by Label: loading while the order engine starts, and the engine is not run without the catalogue", () => {

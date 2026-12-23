@@ -1,7 +1,7 @@
 // ─── A HUB'S ORDER QUEUE (S145-REDESIGN) ─────────────────────────────────────
 // Every rule and write is the engine's (engine/warehouse.jsx). Taps are never
 // more than today: Sent and Out are one tap on the row, a substitute is two.
-import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { HUB_LABELS, STATUS, getSADateString, getSAPastDateString, resolveProductById, subSizeOptions } from "../../engine/core";
 import { DISPOSITION, PULL_STATUS, ageLabel, dispositionOf, formatLaybyMoney, isLaybyException, isPullExpired, isPullResolved, pullStatusOf, storageHubOf } from "../../components/layby/contract";
 import { fetchLaybyItems, fetchProductPhoto } from "../../components/layby/laybyItems";
@@ -20,15 +20,12 @@ import { hubQueueDay } from "../../utils/onlineOrders.js";
 import { sendConfirmCopy, sendFlowInit, sendFlowReduce, sentBannerCopy } from "../../utils/sendConfirm";
 import { serverNowIso } from "../../utils/serverTime";
 import { formatSize } from "../../utils/sizeLabel";
-import { Boundary } from "../boundary";
 import { useHub, useRoot } from "../engine";
 import { Alert, Button, DayHeader, Group, Icon, Menu, Page, Row, Segmented, Sheet, SkeletonRows, State, ToastView, cx } from "../kit";
-import { screen } from "../lazy";
 import { useNav, useScreen } from "../nav";
 import { Avatar, OrderPic, Photos, clock, useGlide, useGrow } from "./shared";
-
-/** The parcel's products by photo (C232), from P05-layby. Fetched when a layby row is opened; if it cannot be, the row's own lines still say everything. */
-const LaybyItems = screen(() => import("./P05-layby.jsx"), "LaybyItems");
+import { LaybyItems } from "./P05-layby-items";
+import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 
 export const HUB_LISTS = { queue: ["orders.queue", "tray"], clothing: ["orders.refills", "shirt"], refills: ["orders.display", "swap"], layby: ["orders.layby", "parcel"], marathon: ["orders.pulls", "send"], concrete: ["orders.concrete", "building"] };
 const hubName = (h) => HUB_LABELS[h] || labelFor(h) || h || "Hub";
@@ -218,14 +215,15 @@ export function useLaybyActs(H, pull) {
   return { busy, refused, send: run("markPullSent", () => markPullSent(pull, H.selectedHub), `${no} marked sent to store.`), back: run("returnPullToStock", () => returnPullToStock(pull, H.selectedHub), `${no} returned to stock.`), reject: (reason) => run("rejectPull", () => rejectPull(pull, reason, H.selectedHub), `${no} rejected. Store notified.`)() };
 }
 function LaybyRow({ H, o, onReject }) {
-  const p = o._pull, act = useLaybyActs(H, p), { items, product } = useLaybyItem(p, H.whProductsById); const [open, setOpen] = useState(false);
+  const p = o._pull, act = useLaybyActs(H, p), { items, product } = useLaybyItem(p, H.whProductsById); const [open, setOpen] = useState(false), [inside, setInside] = useState(false);
   const done = isPullResolved(p), back = dispositionOf(p) === DISPOSITION.RETURN_TO_STOCK, late = !done && !back && isPullExpired(p.dueDate, H.nowTick); const look = done ? resolvedLookOf(pullStatusOf(p)) : null;
   const tidy = (s) => s.charAt(0) + s.slice(1).toLowerCase(); const first = items[0];
   const facts = [["Customer", p.customerName], ["Phone", p.customerPhone], ["Items", typeof p.itemCount === "number" ? String(p.itemCount) : null], ["Balance", formatLaybyMoney(p.balanceRemaining)], !back && ["Due", p.dueDate], ["For Store", labelFor(p.requestingStore)]].filter(Boolean);
   return (
     <div className="nx-item nx-order" data-glide={`layby:${p.pullId || p.key || o.id}`} data-layby={p.pullId || p.key}>
       <button type="button" className="nx-item__tap" aria-label={`Layby ${p.invoiceNo}`} aria-expanded={open} onClick={() => setOpen((x) => !x)} />
-      <OrderPic order={{ productId: first?.productId }} product={product} size={60} />
+      {!items.length ? <OrderPic order={{ productId: first?.productId }} product={product} size={60} /> : <button type="button" className="nx-live" style={{ padding: 0, borderRadius: 10 }} aria-label={`What is in ${p.invoiceNo || "the parcel"}`} data-act="layby-items" onClick={() => { const url = primaryPhotoUrl(product); if (items.length <= 1 && url) H.setLaybyPhoto([url]); else setInside(true); }}><OrderPic order={{ productId: first?.productId }} product={product} size={60} /></button>}
+      <Sheet open={inside} onClose={() => setInside(false)} title={p.invoiceNo || "Layby"} detent="content"><LaybyItems pull={p} productsById={H.whProductsById} onOpenPhoto={H.setLaybyPhoto} /></Sheet>
       <span className="nx-order__t">
         <span className="nx-order__h"><b className="nx-num" style={{ fontSize: "1.25rem" }}>{p.invoiceNo || "—"}</b><span className="nx-t-fn nx-l2 nx-clip">Layby · {ageLabel(p.requestedAt, H.nowTick)} ago</span></span>
         <span className="nx-t-sub nx-clip2">{first?.name || p.customerName || "Parcel"}{items.length > 1 ? ` and ${items.length - 1} more` : ""}</span>
@@ -233,7 +231,6 @@ function LaybyRow({ H, o, onReject }) {
         {back && !done && <span className="nx-t-fn nx-yellow">Cancelled at the store. Pull it, remove the label, return the units to stock.</span>}
         {act.refused && <span className="nx-t-fn nx-yellow">Already {resolvedLookOf(act.refused).label.toLowerCase()} on another device. Nothing changed.</span>}
         {open && <span className="nx-t-fn" style={{ display: "grid", gap: 3, padding: "4px 0" }}>{items.map((i) => <span key={i.lineId}>{i.name || "—"}, size {i.size || "—"}{i.qty > 1 ? ` × ${i.qty}` : ""}</span>)}{facts.map(([k, v]) => <span key={k}><span className="nx-l2">{k}</span>  {v || "—"}</span>)}{done && pullStatusOf(p) === PULL_STATUS.REJECTED && p.rejectionReason && <span>“{p.rejectionReason}”</span>}</span>}
-        {open && <Boundary quiet name="Layby item photos"><Suspense fallback={null}><LaybyItems pull={p} productsById={H.whProductsById} onOpenPhoto={H.setLaybyPhoto} /></Suspense></Boundary>}
         <span className="nx-order__f nx-live"><span className="nx-tag">{first?.size ? <SizeTag size={first.size} /> : "Parcel"}</span><span style={{ flex: 1 }} />
           {done ? <span className="nx-dot nx-t-fn" style={{ color: look.color }}>{tidy(look.label)}{look.by && p[look.by] ? ` by ${labelFor(p[look.by])}` : ""}</span> : act.refused ? null
             : back ? <button type="button" className="nx-cap" disabled={act.busy} onClick={act.back}>Return to Stock</button>
