@@ -17,6 +17,7 @@ import { fmtTs, groupByProduct, locLabel, useHealth } from "../hosts/P15-health.
 import { Group, Menu, Icon, NavRow, Page, Row, SkeletonRows, State, Warn } from "../kit";
 import { SCREENS } from "../registry";
 import { CART_FIRST, useLeave } from "./lead-exits";
+import { PACKAGE_SCREENS } from "../packages";
 import { CurrentAppRow } from "../parts";
 import { ProductPic, useGrow } from "./shared";
 import { DIVISION_REASON, SNR_REASON, UNARMED_REASON, autoRefillRoute, decodeSizeKey, retryCountOf, retryRowsOf, useAutoRefillRows, useNegativeFix, useRecount } from "./P15-health-copied.jsx";
@@ -59,9 +60,12 @@ function OldRow({ id, title, sub, count, value }) {
   return <Row title={title} sub={held ? CART_FIRST : sub} count={count} value={value} chevron disabled={held} data-act={`old-${id}`} onClick={() => leave("stock.health")} />;
 }
 /** Another package's screen when it exists and this person may open it; else the current app. */
+// Only a screen a package has BUILT: a key only listed in the registry opens "not built", whose way out goes through
+// openOldApp with that key and writes today's tabState (stock.transit: tabState:stock = intransit), which today's
+// Health never writes (it opens In Transit and Excess in place). Otherwise today's app on Health: no tab is written.
 function Elsewhere({ to, params, id, title, sub, count, badge }) {
   const app = useRoot();
-  return SCREENS[to] && app?.access.canOpen(to) ? <NavRow to={to} params={params} title={title} sub={sub} count={count} badge={badge} />
+  return PACKAGE_SCREENS[to] && app?.access.canOpen(to) ? <NavRow to={to} params={params} title={title} sub={sub} count={count} badge={badge} />
     : <OldRow id={id} title={title} sub={sub ? `${sub}. Opens in the current app` : "Opens in the current app"} count={count} />;
 }
 /** A card: its number as today (also 0). red: today's card is red, drawn as a red badge. */
