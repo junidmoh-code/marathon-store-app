@@ -15,16 +15,17 @@ import CameraScanner from "../../components/stock/CameraScanner";
 import { sectionName } from "../../utils/networkRegistry";
 import { useRoot } from "../engine";
 import { Button, Cover, Group, IconButton, NavRow, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
-import { useNav } from "../nav";
+import { useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { Photos, ProductPic } from "./shared";
 import { viewerOf } from "../packages/P17-policy.js";
 import { SeatLine, SeatSheet, Tags, plural, useArmingListEffects } from "./P17-policy-parts.jsx";
 import { flashToast } from "./P17-policy-product.jsx";
 
-export function SeatingArming() {
-  const app = useRoot(), front = useNav().tab === "stock";
-  const [seg, setSeg] = useState("seating");
+export function SeatingArming({ seg: first }) {
+  // Draws while this screen is in front, on whichever tab it was opened (as stock.product, b9848e72).
+  const app = useRoot(), front = useScreen().active;
+  const [seg, setSeg] = useState(first === "arming" ? "arming" : "seating");
   const viewer = viewerOf(app);
   const ok = !!app && enginePolicyVisibleForViewer(viewer);
   if (!ok) return <Page title="Seating and Arming" large={false}><State icon="warning" title="You Don't Have Access to Engine Policy" text="Ask an admin if you need it." /></Page>;
