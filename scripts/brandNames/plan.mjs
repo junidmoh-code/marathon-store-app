@@ -84,7 +84,7 @@ const FORMS = ROWS.flatMap(([brand, ok, bad]) => [...ok.map((f) => [f, brand, fa
 // A name that already starts with one of these is a branded name in its own right (a model line, a collaboration, a house
 // label): its order is never changed.
 const LEADS = /^(air force|air max|airmax|airforce|sb dunk|dunk|samba|yeezy|a bathing ape|bathing ape|bape|hugo|karl|coco chanel|ck|lv|d&g|patek|fragment design|bad bunny|travis scott|supreme|comme des|versus|heuer|creed|psg|goyard|hublot|audemars|dc |vans|on|ea7|i essentials|bleu de|blue de|de chanel|matin kim|michael jordan|stephen curry|kobe bryant|lebron)\b/i;
-const PREFIX = /^(kids|kid|kid's|men|women|ladies)\s+/i; // "Kids Nike …" is Junid's own rule: Kids stays first
+const PREFIX = /^(kid(?:[’']?s)?|men(?:[’']?s)?|women(?:[’']?s)?|lad(?:y|ies)[’']?s?|boy[’']?s?[’']?|girl[’']?s?[’']?)\s+/i; // "Kids Nike …" is Junid's own rule: Kids stays first
 const COLLAB = /\sx\s/i;
 // Words that make "jordan"/"nike"… part of something else than the maker's name.
 const NOT_BRAND = [/\bmichael jordan\b/i, /\bfly emirates\b/i];
