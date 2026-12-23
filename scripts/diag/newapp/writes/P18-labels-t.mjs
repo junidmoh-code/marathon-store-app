@@ -46,14 +46,7 @@ export const jobs = [
   { ...phone, name: "barcodes: look at a photo", quiet: true,
     old: async (p) => { await p.type('input[placeholder="Search products…"]', FIND); await p.tap("img"); },
     new: async (p) => { await N.open(p); await p.type("input[type=search]", FIND); await p.tap(`[data-product="${ID}"] [aria-label='View full photo']`); await p.waitForSelector("#nx-covers img", { timeout: 3000 }); } },
-  // ── The wide Studio ──
-  { ...wide, name: "barcodes, wide: two sizes, one copy more, one taken out of the tray, print",
-    old: async (p) => { await O.find(p); await O.size(p, 0); await O.size(p, 1); await p.say("+", { in: ".bcs-stp" }); await p.say("✕", { n: 1 }); await p.say("Print ", { in: "aside.bcs-tray" }); },
-    new: async (p) => { await N.open(p); await N.find(p); await N.size(p, "3"); await N.size(p, "4"); await p.tap("#nx-sheets .nx-stepb", 1); await N.close(p); await p.tap("[data-act=tray-remove]", 1); await p.tap("[data-act=print-all]"); } },
-  // Today the Studio's Print is switched off while every count is 0 (BarcodeCatalog.jsx, `off = busy || !totalCopies`).
-  { ...wide, name: "barcodes, wide: Print with every count at 0 does nothing", quiet: true,
-    old: async (p) => { await O.find(p); await O.size(p, 0); await O.copies(p, 0, "0"); await p.sees("Print 0 labels"); await press(p, "aside.bcs-tray button", "Print "); },
-    new: async (p) => { await N.open(p); await N.find(p); await N.size(p, "3"); await N.copies(p, "3", "0"); await N.close(p); await press(p, "[data-act=print-all]"); } },
+  // The wide Studio (1024 and up) has no job here: on such a screen the new Barcodes opens today's app on purpose (P18-labels.jsx, E.wide).
   // ── Price labels ──
   { ...prices, name: "price labels: two lines, the second not ticked, three copies",
     old: async (p) => { await put(p, 'input[aria-label="Product name"]', 0, "Made-up Cap"); await put(p, "input[inputmode=decimal]", 0, "199"); await put(p, "input[inputmode=numeric]", 0, "3"); await p.say("+ Add line"); await put(p, 'input[aria-label="Product name"]', 1, "Made-up Belt"); await put(p, "input[inputmode=decimal]", 1, "89"); await p.tap("[aria-label='Print line 2']"); await p.say("Print 3 labels"); },

@@ -36,13 +36,24 @@ const central = { as: "super", size: "iphone", role: "health", store: { "tabStat
 const oldCentral = async (p) => { await centralSetUp(p); await p.settle(); await p.say("Excess Inventory"); await p.say("Hub 2"); await p.tap('[role=button][aria-expanded="false"]'); };
 const newCentral = async (p) => { await centralSetUp(p); await p.settle(); if (await p.$('[aria-label="Hub"]')) await p.say("Hub 2", { in: '[aria-label="Hub"]' }); await p.tap("[data-act=card]"); };
 
+// The made-up webShelfList answers no rows (seed.js is shared and not edited): this page-side answer gives one,
+// for the page loaded again after it is in place. Made-up data only.
+const oneWebRow = async (p) => {
+  await p.evaluateOnNewDocument(() => {
+    Object.defineProperty(Object.prototype, "webShelfList", { configurable: true, enumerable: false, writable: true,
+      value: () => ({ ok: true, on: true, checks: [], today: {}, webRows: [{ key: "qa-web-9", checkId: "qa-check-9", kind: "online_pick", orderNumber: 1790, ref: "#1790", productId: "qa-web-p9", productName: "Made-up Socks", size: "M", qty: 1, createdAt: Date.parse("2026-12-23T07:00:00Z") }] }) });
+  });
+  await p.reload({ waitUntil: "load" });
+  await p.settle(700, 15000);
+};
+
 export const jobs = [
   // ── In Transit (C101) ──
   { ...transit, name: "transit: receive a transfer in full",
     old: (p) => p.say("Receive into Hub 1"),
     new: (p) => p.tap(`${T1} [data-act=receive]`) },
   { ...transit, name: "transit: receive a transfer one short on its first line",
-    old: async (p) => { await p.click("input[type=number]", { clickCount: 3 }); await p.keyboard.type("1"); await p.settle(); await p.say("Receive into Hub 1"); },
+    old: async (p) => { await p.refill("input[type=number]", "1"); await p.say("Receive into Hub 1"); },
     new: async (p) => { await p.tap(`${T1} button[aria-label^="Less"]`); await p.tap(`${T1} [data-act=receive]`); } },
   { ...transit, name: "transit: admin switches the transit lanes off",
     old: (p) => p.tap('[aria-label="Toggle transit lanes"]'),
@@ -104,6 +115,15 @@ export const jobs = [
   { as: "super", size: "iphone", role: "source", name: "shelf checks: open",
     old: (p) => p.settle(),
     new: (p) => p.settle() },
+  // Every account that opens Source makes the call today, not only the owner.
+  { as: "warehouse", size: "iphone", role: "source", name: "shelf checks: open, as a warehouse account",
+    old: (p) => p.settle(),
+    new: (p) => p.settle() },
+  // Planted: the new side also opens Shelf Checks, whose own copy of the engine calls webShelfList a second time.
+  // One made-up website row on both sides (as writes/P10-moves-c.mjs does it), so the Restock row is there to tap.
+  { as: "super", size: "iphone", role: "source", name: "self-check: shelf checks opened on top of Restock", expect: "different",
+    old: (p) => oneWebRow(p),
+    new: async (p) => { await oneWebRow(p); await p.tap("[data-to='stock.shelfchecks']"); await p.settle(); } },
 
   // ── Self-checks: a planted difference must be caught ──
   { ...transit, name: "self-check: another transfer is received", expect: "different",

@@ -5,6 +5,9 @@
 // useTerminalSettingsEngine: the terminal list: POS tills, unassigned portal terminals and the admin call
 // useTerminalFormEngine: add, edit or replace one terminal
 // useMoveFormEngine: a terminal carried to another till
+// makeMoveSubmit: the Moved form's submit
+// makeSaveMove: saving a terminal's move
+// makeSaveTerminal: saving an added, edited or replaced terminal
 import { useEffect, useMemo, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
@@ -128,7 +131,13 @@ export function useTerminalSettingsEngine({ terminals, onClose, assignTid = null
   const open = useMemo(() => unassigned.filter((u) => !isAssigned(u, terminals)), [unassigned, terminals]);
   const assign = (u) => { setMsg(null); setForm({ mode: "add", prefill: { tid: u.tid, bank: "standard-bank", mid: u.merchantNo || "" } }); };
   // Opened from the POS's "Assign" (#card-assign=<TID>): once the tills are in.
-  const [assignDone, setAssignDone] = useState(false);/*@end useTerminalSettingsEngine*/
+  const [assignDone, setAssignDone] = useState(false);
+  useEffect(() => {
+    if (!assignTid || assignDone || !stores) return;
+    setAssignDone(true);
+    const u = open.find((x) => x.tid === assignTid);
+    setForm({ mode: "add", prefill: { tid: assignTid, bank: "standard-bank", mid: u?.merchantNo || "" } });
+  }, [assignTid, assignDone, stores, open]);/*@end useTerminalSettingsEngine*/
   return {
     stores, setStores, loadErr, setLoadErr, form, setForm, confirmRetire, setConfirmRetire, busy, setBusy, msg, setMsg, unassigned, setUnassigned,
     registry, groups, nowMs, today, rows, call, base, open, assign, assignDone, setAssignDone,
@@ -190,4 +199,24 @@ export function useMoveFormEngine({ base, stores, busy, onSubmit, onCancel }) {/
   return {
     storeId, setStoreId, tillId, setTillId, label, setLabel, labelTyped, setLabelTyped, when, setWhen, store, tills, atMs, ready, pickTill,
   };
+}
+
+export function makeMoveSubmit({ ready, busy, onSubmit, base, storeId, tillId, label, atMs }) {
+  return /*@lift makeMoveSubmit*/(e) => { e.preventDefault(); if (ready && !busy) onSubmit({ tid: base.tid, storeId, tillId, label: label.trim(), effectiveFrom: atMs }); }/*@end makeMoveSubmit*/;
+}
+
+export function makeSaveMove({ call, stores }) {
+  return /*@lift makeSaveMove*/(t) => call({ action: "move", terminal: t },
+            `${t.tid} is on ${storeName(stores, t.storeId)} ${tillName(stores, t.storeId, t.tillId)} from ${sastWhen(t.effectiveFrom)} SAST.`)/*@end makeSaveMove*/;
+}
+
+export function makeSaveTerminal({ form, call }) {
+  return /*@lift makeSaveTerminal*/(t) => {
+            if (form.mode === "replace") {
+              call({ action: "replace", oldTid: form.tid, terminal: { tid: t.tid, label: t.label, mid: t.mid, capture: t.capture, ...(t.bank ? { bank: t.bank } : {}) } },
+                `${form.tid} is retired and ${t.tid} now takes its till.`);
+            } else {
+              call({ action: form.mode, terminal: t }, form.mode === "add" ? `${t.tid} added.` : `${t.tid} saved.`);
+            }
+          }/*@end makeSaveTerminal*/;
 }

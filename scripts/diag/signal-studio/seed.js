@@ -1,7 +1,8 @@
 // MADE-UP DATA for the redesign QA build and its screenshots. No real customer, phone, PIN or staff member.
 import { JUNID_EMAIL } from "../../../src/config/superAdmins.js";
 import { photo } from "./photos.js";
-import { addMore, moreAnswer } from "./more.js";
+import { addMore, moreAnswer, typedCode, saveIssues, boxAnswer } from "./more.js";
+import { policyAnswer } from "./policy.js";
 import { TAXONOMY_SEED } from "../../../src/utils/productTaxonomy.js";
 import { ROLE_DEFAULT_PERMS, permFlagsFor } from "../../../src/components/permissionCatalog.js";
 import { SEED_REGISTRY } from "../../../src/utils/networkRegistry.js";
@@ -343,15 +344,16 @@ function buildExtras(orders, log, stock) {
   // broadcast history, AI proposals, reorder plan, social, shopify
   const broadcastHistory = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [pushId(NOW - i * DAY), { timestamp: iso(NOW - i * DAY - HOUR), userEmail: "owner@example.invalid", groupCount: 2 + (i % 4), totalRecipients: 180 * (2 + (i % 4)), captionPreview: ["New arrivals just landed", "Weekend special on caps", "Back in stock: Court Classic", "Holiday trading hours"][i % 4], mediaCount: 1 + (i % 3), status: i === 3 ? "error" : "ok", broadcastId: `qa-b${i}`, durationMs: 42000 }]));
   const broadcasts = Object.fromEntries(Array.from({ length: 4 }, (_, i) => [pushId(NOW - i * 3 * DAY), { message: "New arrivals in store this week.", sentAt: iso(NOW - i * 3 * DAY), timestamp: iso(NOW - i * 3 * DAY), recipientCount: 12 + i, count: 12 + i, sentBy: "Owner" }]));
-  const nameProposals = byPid(14, (i, p) => ({ id: p.id, current: p.name, name: p.name, suggested: `${p.name} — ${["Low Top", "Relaxed Fit", "Classic"][i % 3]}`, confidence: ["high", "medium", "low"][i % 3], category: p.category, status: i < 11 ? "pending" : "approved", photoUrl: p.photoUrl, createdAt: NOW - i * HOUR }));
+  const nameProposals = byPid(14, (i, p) => ({ id: p.id, current: p.name, name: p.name, suggested: `${p.name} — ${["Low Top", "Relaxed Fit", "Classic"][i % 3]}`, confidence: i < 8 ? 0.4 + i * 0.05 : 0.86 + (i - 8) * 0.01, category: p.category, status: i < 11 ? "pending" : "approved", photoUrl: p.photoUrl, createdAt: NOW - i * HOUR }));
   const photoProposals = byPid(8, (i, p) => ({ id: p.id, name: p.name, originalUrl: p.photoUrl, proposedUrl: PRODUCTS[(i + 2) % 40].photoUrl, style: "studio-dark", engine: "gemini", template: "sneaker", costUSD: 0.04, status: i < 6 ? "pending" : "approved", createdAt: NOW - i * HOUR, ...(i === 2 ? { qualityFlag: "soft focus" } : {}) }));
   const reorderPlan = { status: { state: "done", startedAt: NOW - 3 * DAY, finishedAt: NOW - 3 * DAY + 90000 }, latest: { generatedAt: NOW - 3 * DAY, plan: {
     summary: "Sneakers are selling ahead of cover; two clothing lines are slow.",
     recommendations: Array.from({ length: 12 }, (_, i) => ({ productName: P(i).name, productId: P(i).id, action: ["reorder", "review", "slow_mover", "skip"][i % 4], priority: ["high", "medium", "low"][i % 3], totalSuggested: 24 - i, suggestedSizes: { 7: 6, 8: 8 }, sizes: { 7: 6, 8: 8 }, reasoning: "Sold out twice in the last fortnight.", reason: "Sold out twice in the last fortnight." })),
     topSellers: Array.from({ length: 5 }, (_, i) => ({ productName: P(i).name, unitsSold: 40 - i * 6, note: "steady" })), sleepers: [{ productName: P(30).name, unitsSold: 1, note: "no movement" }], dataQualityNotes: ["Two products have no stock price."] } } };
+  // The first two drafts can be approved. The third keeps the shop words ("in store"), so its Approve stays off (socialCore.js, SHOP_PHRASES).
   const social_posts = Object.fromEntries(["draft", "draft", "draft", "approved", "approved", "posted", "posted", "failed", "discarded", "sample"].map((status, i) => {
     const media = [0, 1, 2].slice(0, 1 + (i % 3)).map((k) => ({ url: PRODUCTS[i * 3 + k].photoUrl, type: "image" }));
-    return [`qa-post-${i}`, { kind: ["single", "flatlay", "pairing", "new_arrivals", "outfit"][i % 5], status, caption: "Fresh in this week. Clean lines, easy colours. Come and see them in store.", media, products: [{ id: PRODUCTS[i * 3].id, name: PRODUCTS[i * 3].name }], platforms: { instagram: true, facebook: true, tiktok: i % 2 === 0 }, scheduledAt: NOW + (i - 4) * 5 * HOUR, createdAt: NOW - i * HOUR, updatedAt: NOW - i * HOUR, ...(status === "posted" || status === "failed" ? { results: { instagram: { state: status === "failed" ? "failed" : "posted", attempts: 1, at: NOW - i * HOUR, ...(status === "failed" ? { error: "Media upload rejected" } : {}) }, facebook: { state: "posted", attempts: 1 } } } : {}) }];
+    return [`qa-post-${i}`, { kind: ["single", "flatlay", "pairing", "new_arrivals", "outfit"][i % 5], status, caption: i < 2 ? "Fresh in this week. Clean lines, easy colours." : "Fresh in this week. Clean lines, easy colours. Come and see them in store.", media, products: [{ id: PRODUCTS[i * 3].id, name: PRODUCTS[i * 3].name }], platforms: { instagram: true, facebook: true, tiktok: i % 2 === 0 }, scheduledAt: NOW + (i - 4) * 5 * HOUR, createdAt: NOW - i * HOUR, updatedAt: NOW - i * HOUR, ...(status === "posted" || status === "failed" ? { results: { instagram: { state: status === "failed" ? "failed" : "posted", attempts: 1, at: NOW - i * HOUR, ...(status === "failed" ? { error: "Media upload rejected" } : {}) }, facebook: { state: "posted", attempts: 1 } } } : {}) }];
   }));
   const shopify_publish = byPid(30, (i, p) => {
     const state = ["live", "live", "blocked", "nominated", "draft", "awaiting", "awaiting", "awaiting"][i % 8];
@@ -361,7 +363,8 @@ function buildExtras(orders, log, stock) {
   // insights rollup popular list, specials, attention lists, TV settings
   const specials = byPid(6, (i, p) => ({ name: p.name, photoUrl: p.photoUrl, startedByEmail: "owner@example.invalid", wasPrice: p.retailPrice || 999, price: Math.round((p.retailPrice || 999) * 0.8), startedAt: iso(NOW - (i + 1) * DAY), plannedEndAt: iso(NOW + 5 * DAY) }));
   const attention_lists = { marketing: { items: Object.fromEntries(PRODUCTS.slice(0, 9).map((p, i) => [p.id, { addedAt: NOW - i * HOUR, addedBy: "qa-super" }])) }, display: { items: Object.fromEntries(PRODUCTS.slice(20, 27).map((p, i) => [p.id, { addedAt: NOW - i * HOUR, addedBy: "qa-super" }])) } };
-  const promoPhotos = Object.fromEntries([1, 2, 3].map((i) => [`ph${i}`, { url: PRODUCTS[i * 5].photoUrl, enabled: i !== 3, path: "qa", addedAt: NOW - i * DAY }]));
+  // A picture inside the address (data:) is never drawn by src/utils/tvBackgrounds.js, so these are files of the app.
+  const promoPhotos = Object.fromEntries([1, 2, 3].map((i) => [`ph${i}`, { url: "/icons/icon-512.png", path: `products/tv-backgrounds/ph${i}.jpg`, thumbUrl: "/icons/icon-192.png", thumbPath: `products/tv-backgrounds/ph${i}_thumb.jpg`, name: `Made-up wall ${i}`, order: i, enabled: i !== 3, uploadedAt: NOW - i * DAY, addedAt: NOW - i * DAY, addedBy: "qa-super" }]));
 
   // admin cards
   const push_assignments = { hub1: { "qa-warehouse": true }, hub2: { "qa-u8": true }, hub3: {}, central: { "qa-super": true } };
@@ -398,14 +401,14 @@ function buildExtras(orders, log, stock) {
       stockHold: { config: { enabled: true, delegates: { "qa-u8": true, "qa-admin-plus": true, "qa-hubstaff-plus": true, "qa-shopstaff-plus": true } }, held: { hub1: Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`h${i}`, { productId: SHOES[i].id, productName: SHOES[i].name, size: size(SHOES[i], i), qty: 2 + i, from: "central", to: "hub1", heldAt: NOW - (5 + i) * HOUR, releaseMs: NOW + (i - 1) * HOUR, shipmentId: "ship-am" }])) } },
       tvAd: { enabled: false, mediaUrl: PRODUCTS[2].photoUrl, mediaType: "image", intervalSeconds: 300, durationSeconds: 15, updatedAt: NOW - DAY },
       tvPromo: { enabled: true, title: "Holiday hours", text: "Open 08:00 to 18:00 all week", updatedAt: NOW - DAY },
-      tvBackgrounds: { photos: promoPhotos, intervalSeconds: 30 },
+      tvBackgrounds: { photos: promoPhotos, mode: "default", defaultId: "ph1", rotateSeconds: 30, updatedAt: NOW - DAY, updatedBy: "qa-super" },
     },
   };
 }
 
 const POOL = () => PRODUCTS.filter((p) => p.photoUrl);
 const bfRow = (p, i, tab) => ({ pid: p.id, name: p.name, price: Math.round((p.retailPrice || 799) * 0.7), qty: 60 - i * 6, sizes: p.sizes.length > 1 ? `${p.sizes[0]}-${p.sizes[p.sizes.length - 1]}` : "One size", kind: p.category === "Footwear" ? "footwear" : "clothing", big: 60 - i * 6 >= 30, na: false, photo: p.photoUrl, shown: p.photoUrl, use: "current", genId: null, generatedUrl: null, generations: 0, generating: false, styleApproved: true, tab, changedSinceApproval: false, posted: null });
-const arrival = (p, i, status) => ({ pid: p.id, status, enqueuedAt: NOW - i * HOUR, statusAt: NOW - i * HOUR, name: p.name, originalUrl: p.photoUrl, generatedUrl: status === "new" ? null : p.photoUrl, suggestedName: p.name.replace(/^\S+ /, ""), ...(status === "new" ? {} : { verdict: { pass: true, failed: [], label: "✓ passed" } }), product: { name: p.name, stockPrice: p.stockPrice, retailPrice: p.retailPrice, sizes: p.sizes } });
+const arrival = (p, i, status) => ({ pid: p.id, status, enqueuedAt: NOW - i * HOUR, statusAt: NOW - i * HOUR, name: p.name, originalUrl: p.photoUrl, generatedUrl: status === "new" ? null : p.photoUrl, suggestedName: p.name.replace(/^\S+ /, ""), ...(status === "new" ? {} : { verdict: { pass: true, failed: [], label: "✓ passed" } }), sourceUrl: p.photoUrl, product: { name: p.name, photoUrl: p.photoUrl, stockPrice: p.stockPrice, retailPrice: p.retailPrice, sizes: p.sizes } });   // photoUrl and sourceUrl as functions/newArrivals/core.cjs gives them
 const REFS = (n) => POOL().slice(n, n + 3).map((p, i) => ({ id: `r${n}${i}`, url: p.photoUrl, path: "qa" }));
 function census() {
   const counts = {}; for (const p of PRODUCTS) counts[p.categoryKey] = (counts[p.categoryKey] || 0) + 1;
@@ -435,6 +438,8 @@ export const CALLABLES = {
     if (d?.action === "slip") { const at = (slipAt[d.pickedTid] = Date.now()); return { ok: true, received: true, receipt: { at, dayYmd: slipDay(at) } }; }
     return { ok: true };
   },
+  // Add Product (P20), Find Box (P19): more.js.
+  resolveStyleCode: (d) => typedCode(d, MADE), productSaveIssues: () => saveIssues(MADE), boxFind: (d) => boxAnswer(d, MADE),
   // Display Checks (P02): one check (qa-dc-3) says stock is still counted, until the person insists.
   completeDisplayCheck: (d) => (d?.result === "no_stock" && d.checkId === NEEDS_OVERRIDE && d.override !== true ? { ok: false, needsOverride: true, stockQty: 2 } : { ok: true }),
   // Card Terminals (P29): the shops and tills to choose from.
@@ -444,13 +449,15 @@ export const CALLABLES = {
     people: [["qa-p1", "Thandi M.", "person", 2, 1, 2], ["qa-p2", "Hub tablet", "shared", 1, 1, 1]].map(([personId, name, kind, section, devices, maxDevices]) => ({ personId, name, kind, section, devices, maxDevices, status: "active", canManageCodes: false, createdAtMs: NOW - 9 * DAY, createdBy: "Owner" })),
     devices: [["qa-d1", "Thandi M.", "person", 2, "iPhone", "active"], ["qa-d2", "Hub tablet", "shared", 1, "iPad", "active"], ["qa-d3", "Thandi M.", "person", 2, "Android phone", "revoked"]].map(([deviceId, personName, kind, section, deviceType, status], i) => ({ deviceId, personName, kind, section, deviceType, status, enrolledAtMs: NOW - (8 - i) * DAY, lastSeenAtMs: NOW - (i + 1) * HOUR, rejectCount: 0, ...(status === "revoked" ? { revokedAtMs: NOW - DAY } : {}) })) }
     : d?.action === "createCode" ? { ok: true, code: "00000000", person: { personId: "qa-p3", name: d.name, kind: d.kind || "person", section: d.section ?? 2, status: "active", devices: 0, maxDevices: d.kind === "shared" ? 1 : 2, canManageCodes: false, createdAtMs: NOW, createdBy: "Owner" } } : { ok: true }),
-  setCategoryPolicy: (d) => (d?.action === "census" ? census() : { ok: true, preview: { create: 4, close: 1, rows: [] } }),
+  setCategoryPolicy: (d) => policyAnswer(d, census, { PRODUCTS, NOW, DAY }),   // policy.js (P17)
   getBroadcastGroups: { groups: ["VIP customers", "Sneaker drop list", "Staff announcements", "Pine locals and regulars with a very long group name"].map((name, i) => ({ id: `g${i}`, name, participantCount: 180 * (i + 1), isAdmin: true })) },
   houseStyles: () => ({ ok: true, groups: ["clothing", "bags", "caps", "accessories", "footwear"], styles: Object.fromEntries(["marathon", "concrete"].map((h, k) => [h, Object.fromEntries(["clothing", "bags", "caps", "accessories", "footwear"].map((g, i) => [g, { refs: i < 3 ? REFS(k * 5 + i * 3) : [], note: i ? "" : "Soft window light, plain plinth." }]))])) }),
   bfCampaignList: () => ({ section: "main", newArrivals: [], review: POOL().slice(0, 7).map((p, i) => bfRow(p, i, "review")), approved: POOL().slice(7, 10).map((p, i) => bfRow(p, i, "approved")), posted: [], rejected: [], totals: { review: 7, approved: 3, rejected: 0, spentZar: 12.5 }, styles: {}, schedule: null, plan: [], postingPaused: false, meta: { main: 10, big: 5, under: 22 } }),
   bfSaleList: (d) => { const rows = POOL().slice(22, 34).map((p, i) => ({ pid: p.id, name: p.name, tab: d?.tab || "clothing", qty: 40 - i * 2, arrivedOn: "10 Jul 2026", received: 40, sold: i, stockPrice: p.stockPrice || 200, retailPrice: p.retailPrice || 350, locs: { "marathon-pe": 30 - i, central: 10 }, photo: p.photoUrl, ownPhoto: p.photoUrl, sale: i < 3 ? { price: 199, until: "Mon 30 Nov", endDay: saDate(NOW + 7 * DAY) } : null, posted: null })); return { rows, counts: { clothing: 12, sneakers: 8, onSale: 3, removed: 1 }, total: 12, more: false, cutoff: "july", cutoffs: ["may", "june", "july", "august"].map((k) => ({ key: k, label: k[0].toUpperCase() + k.slice(1) })), saleEnds: null, defaultEndDay: saDate(NOW + 7 * DAY), defaultUntil: "Mon 30 Nov", today: saDate(NOW), locNames: { "marathon-pe": "Marathon PE", central: "Central" }, meta: { builtAt: NOW - HOUR } }; },
   bfSaleStoreList: { ok: true, stores: [{ loc: "marathon-pe", name: "Marathon PE", items: POOL().slice(22, 28).map((p, i) => ({ pid: p.id, name: p.name, photo: p.photoUrl, qty: 9 - i, until: "Mon 30 Nov", price: 199 })), back: [] }, { loc: "trophy", name: "Trophy", items: [], back: [] }] },
   bfSaleSet: (d) => (d?.action === "removed" ? { ok: true, removed: [{ pid: "z", name: "Old Tee" }] } : { ok: true, done: d?.pids || [] }),
+  // Skip and its Undo answer as functions/newArrivals/newArrivals.js does (skip, restore).
+  newArrivalsSkip: (d) => ({ skippedPids: d?.pids || [], skipped: [] }), newArrivalsRestore: (d) => ({ restored: d?.pids || [], skipped: [] }),
   newArrivalsList: (d) => { const tab = d?.tab || "new"; const items = POOL().slice(0, tab === "new" ? 6 : 4).map((p, i) => arrival(p, i, tab === "approved" ? "approved" : tab === "done" ? "approved" : i < 4 ? "ready" : "new")); return { ok: true, items, total: items.length, nextCursor: null, tabCounts: { new: 6, approved: 4, done: 4 }, groupCounts: { sneakers: 6, clothing: 3 }, pause: { generate: false, post: false }, canPause: true }; },
 };
 

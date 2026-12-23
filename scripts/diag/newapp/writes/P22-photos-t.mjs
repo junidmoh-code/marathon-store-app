@@ -132,16 +132,16 @@ export const jobs = [
     new: async (p) => { await photos(p); await p.say("House Style", { in: ".nx-seg" }); await regen.new(p); await attach(p, PHOTOS.a, `${SHEET} input[type=file]`); await p.tap("[data-act=regenerate-go]"); await go(p, "new"); } },
 
   // ── Photo Replacement ──
-  { ...owner, hash: "#photo-replacement", name: "photo replacement: a new photo from the camera",
+  { ...owner, hash: "#photo-replacement", store: { "qa.more": "photo-queue" }, name: "photo replacement: a new photo from the camera",
     old: async (p) => { await p.tap("[data-testid=pr-camera]"); await attach(p, PHOTOS.a, "[data-testid=pr-camera-input]"); await p.wait(1500); },
     new: async (p) => { await open(p, "products.photos.replace"); await p.tap("[data-testid=pr-camera]"); await attach(p, PHOTOS.a, "[data-testid=pr-camera-input]"); await p.wait(1500); } },
-  { ...owner, hash: "#photo-replacement", name: "photo replacement: a new photo from the library",
+  { ...owner, hash: "#photo-replacement", store: { "qa.more": "photo-queue" }, name: "photo replacement: a new photo from the library",
     old: async (p) => { await p.tap("[data-testid=pr-library]"); await attach(p, PHOTOS.b, "[data-testid=pr-library-input]"); await p.wait(1500); },
     new: async (p) => { await open(p, "products.photos.replace"); await p.tap("[data-testid=pr-library]"); await attach(p, PHOTOS.b, "[data-testid=pr-library-input]"); await p.wait(1500); } },
-  { ...owner, hash: "#photo-replacement", name: "photo replacement: skip the first, use the next one's photo",
+  { ...owner, hash: "#photo-replacement", store: { "qa.more": "photo-queue" }, name: "photo replacement: skip the first, use the next one's photo",
     old: async (p) => { await p.tap("[data-testid=pr-skip]"); await p.tap("[data-testid=pr-keep]"); await p.wait(900); },
     new: async (p) => { await open(p, "products.photos.replace"); await p.tap("[data-testid=pr-skip]"); await p.tap("[data-testid=pr-keep]"); await p.wait(900); } },
-  { ...owner, hash: "#photo-replacement", name: "photo replacement: tap the second of Up Next, use its photo",
+  { ...owner, hash: "#photo-replacement", store: { "qa.more": "photo-queue" }, name: "photo replacement: tap the second of Up Next, use its photo",
     old: async (p) => { await p.tap("[data-testid=pr-upnext-row]", 1); await p.tap("[data-testid=pr-keep]"); await p.wait(900); },
     new: async (p) => { await open(p, "products.photos.replace"); await p.tap("[data-testid=pr-upnext-row]", 1); await p.wait(700); await p.tap("[data-testid=pr-keep]"); await p.wait(900); } },
 

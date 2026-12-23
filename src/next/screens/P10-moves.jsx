@@ -10,18 +10,17 @@
 // them store "central", central and its own re-read (load) as onDone (ShelfChecksPanel.jsx line 133), as here.
 // Each answer is a write: off with "Not tested yet" until its key passes (src/next/writes.js).
 //
-// ShelfChecksRow is the strip's place at the top of Restock (stock.restock, P07): one row with the count,
-// shown once there is something waiting, which then keeps its space while the screen is open (as Source's
-// KeepHeight does today). P07 places it: <ShelfChecksRow /> as the first thing in its Page.
+// ShelfChecksRow is the strip's place at the top of Restock (stock.restock, P07): one row, always there, with the
+// count once known, so its space never changes (as Source's KeepHeight keeps it today). P07 places it:
+// <ShelfChecksRow /> as the first thing in its Page.
 import React, { useEffect, useState } from "react";
-import { useShelfChecksEngine } from "../../components/online/ShelfChecksPanel.engine.jsx";
 import { WebOrderCode, WebWaitChip } from "../../components/online/WebOrderBadge";
 import { useWebsiteOrderRowEngine, useWebsiteOrdersEngine } from "../../pages/DisplayChecks/WebsiteOrdersStrip.engine.jsx";
 import { Group, NavRow, Page, Photo, Row, SkeletonRows, State } from "../kit";
-import { useNav, useScreen } from "../nav";
+import { useNav } from "../nav";
 import { writeSwitch } from "../writes";
 import { openOldApp } from "../registry";
-import { SHELF_PROPS, mayOpenShelf, useShelf } from "../hosts/P10-moves.jsx";
+import { SHELF_TRIO, ShelfEngine, mayOpenShelf, useShelf } from "../hosts/P10-moves.jsx";
 
 // The one write switch (src/next/writes.js): a key goes true here only with its passed same-writes job and review.
 const PASSED = {};
@@ -85,29 +84,31 @@ export function ShelfChecksScreen() {
   );
 }
 
-/** Reads only while the screen holding the row is the one in front, as Source reads only while it is open. */
-function Watch({ onCount }) {
-  const v = useShelfChecksEngine(SHELF_PROPS);
-  const n = v?.engineReady === true ? v.webRows.length : null;
-  useEffect(() => { if (n != null) onCount(n); }, [n, onCount]);
-  return null;
-}
-
-/** For P07: the top row of Restock. Nothing until a website order waits; then it keeps its place. While opening the
- *  list is not tested (key shelfChecksOpen), no list is read: the row always shows, says so, and opens today's app. */
+/** For P07: the top row of Restock, the way into Shelf Checks. While opening the list is not tested (key
+ *  shelfChecksOpen), nothing is read: it says so and opens today's app. Once it is, it mounts the one engine for
+ *  Central's list (shared with Shelf Checks) and shows how many website orders wait. */
 export function ShelfChecksRow() {
-  const nav = useNav(), scr = useScreen();
-  const [on] = useState(mayOpenShelf);   // decided once per mount: Watch, and so the engine, is never mounted while off
-  const front = nav.tab === "stock" && scr.active !== false;
-  const [count, setCount] = useState(0), [seen, setSeen] = useState(false);
-  useEffect(() => { if (count > 0) setSeen(true); }, [count]);
+  const nav = useNav();
+  const [on] = useState(mayOpenShelf);   // decided once per mount: the engine is never mounted while off
+  // Today Refill History is a tab inside Source and the strip sits above every tab, so one panel stays mounted (its
+  // timer running) across them. Here History and Shelf Checks are screens pushed over Restock: the one engine stays
+  // mounted while any of the three is on top, so going there and back makes no new call. Another bottom tab, or
+  // another screen on top, unmounts it, as leaving Source does today.
+  const stack = nav?.stacks?.stock || [];
+  const keep = nav?.tab === "stock" && SHELF_TRIO.test(stack[stack.length - 1]?.key || "");
   if (!on) return <Group><Row icon="globe" title="Website Orders" sub="Not tested yet: open them in the current app" chevron onClick={() => openOldApp("stock.restock")} data-act="shelf-old" /></Group>;
   return (
     <>
-      {front && <Watch onCount={setCount} />}
-      {(seen || count > 0) && (
-        <Group><NavRow to="stock.shelfchecks" icon="globe" title="Website Orders" badge={count || undefined} sub={count ? "Pull them and put them on the morning stock run" : "None waiting"} /></Group>
-      )}
+      {keep && <ShelfEngine />}
+      <ShelfLink />
     </>
   );
+}
+// Reads the engine's answer beside it, not above it: the engine hands a new value each time it draws, so the one
+// that mounts it must not redraw on that value.
+function ShelfLink() {
+  const E = useShelf();
+  const count = E?.engineReady === true ? E.webRows.length : null;
+  return <Group><NavRow to="stock.shelfchecks" icon="globe" title="Website Orders" badge={count || undefined}
+    sub={count == null ? "Central's website orders" : count ? "Pull them and put them on the morning stock run" : "None waiting"} /></Group>;
 }

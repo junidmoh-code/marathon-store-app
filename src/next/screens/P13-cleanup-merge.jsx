@@ -20,7 +20,7 @@ import { outcomeLines } from "../../components/stock/mergeDisposition";
 import { identityFor } from "../../utils/labelIdentity";
 import { Button, Cover, Group, Page, Row, Search, State, Warn } from "../kit";
 import { useNav } from "../nav";
-import { openOldApp } from "../registry";
+import { CART_FIRST, useLeave } from "./lead-exits";
 import { ProductPic } from "./shared";
 import { CandidateRows, IdentityText, MoreButton, ReaderOff, StockChips, mayWrite, Untested, useMergeOffer } from "./P13-cleanup-shared";
 
@@ -58,6 +58,7 @@ function MergeBody({ P }) {
 // ── Step 1 (C116): which product is it really? ───────────────────────────────
 function PickTarget({ E, P }) {
   const { loser, suggest } = E;
+  const { held, leave } = useLeave();
   const pick = (p) => { E.setSurvivor(p); E.setError(""); };   // the tap wired to the engine's own setters, as today (line 260)
   return (
     <>
@@ -89,7 +90,7 @@ function PickTarget({ E, P }) {
       )}
       {/* Today "show me everything" builds its list inside the old drawing (MergeProducts.jsx 269-272), which the lifter
           cannot take and which may not be copied: here it opens today's app. */}
-      {suggest && <MoreButton act="show-all" onClick={() => openOldApp(P.door || "stock.duplicates.merge")}>It's Not One of These — Show Me Everything in Today's App</MoreButton>}
+      {suggest && <MoreButton act="show-all" disabled={held} onClick={() => leave(P.door || "stock.duplicates.merge")}>It's Not One of These — Show Me Everything in Today's App</MoreButton>}
       <div style={{ marginTop: 8 }}><Search value={E.query} onChange={E.setQuery} placeholder="Or search by name" /></div>
       {E.error && <div className="nx-t-fn nx-red" role="alert" style={{ padding: "0 var(--m-side) 10px" }}>{E.error}</div>}
       <Group header={E.candidates.length === 0
@@ -124,6 +125,7 @@ function TargetRow({ product, E, P, onPick }) {
 // ── Step 2 (C117): the confirm. Nothing merges without it. ───────────────────
 function Confirm({ E, P, loser, survivor }) {
   const off = E.busy || !P.allStock || E.plan === null || E.plan === PLAN_ERROR || !mayWrite("merge");
+  const { held, leave } = useLeave();
   return (
     <>
       <p className="nx-t-fn nx-l2" style={{ margin: "4px var(--m-side) 12px" }}>
@@ -147,7 +149,7 @@ function Confirm({ E, P, loser, survivor }) {
         {!mayWrite("merge") && <Untested />}
         {/* Until this confirm can show today's before → after numbers (sums inside the old drawing, not liftable) and
             its merge has passed its test, the merge itself is done in the current app, from this same confirm. */}
-        {!mayWrite("merge") && <div style={{ marginTop: 12 }}><Button kind="tint" data-act="merge-current" onClick={() => openOldApp(P.door || "stock.duplicates.merge")}>Merge in the Current App</Button></div>}
+        {!mayWrite("merge") && <div style={{ marginTop: 12 }}><Button kind="tint" data-act="merge-current" disabled={held} onClick={() => leave(P.door || "stock.duplicates.merge")}>Merge in the Current App</Button></div>}
       </div>
       <p className="nx-t-fn nx-l2" style={{ margin: "10px var(--m-side) 24px" }}>
         Admin-only, atomic, and recorded: the server refuses anything uncertain and keeps the full before-state under /product_merges.
@@ -180,6 +182,7 @@ function Party({ role, tone, p, P }) {
 /** Today's OutcomePlan: the plan the count records decide, per location, with before and after. */
 function Outcome({ E, P, loser, survivor }) {
   const O = useOutcomePlanEngine({ plan: E.plan, planFailed: E.planFailed, loser, survivor, allStock: P.allStock, registry: P.registry });
+  const { held, leave } = useLeave();
   if (!P.allStock) return null;
   if (E.plan === null) return <div className="nx-t-fn nx-yellow" style={{ padding: "0 var(--m-side) 12px" }} data-testid="plan-wait">Checking what has already been counted at each location…</div>;
   if (E.plan === PLAN_ERROR) {
@@ -204,7 +207,7 @@ function Outcome({ E, P, loser, survivor }) {
       {/* Today each location also shows "<survivor> at X: before → after · <loser>: n → 0". Those two sums sit inside
           the old drawing (MergeProducts.jsx 149-163); the lifter cannot cut there and a sum may not be copied, so the
           numbers stay one tap away in the current app (never remove an existing option). */}
-      {E.plan.length > 0 && <Row icon="count" title="Before → After Numbers" sub="Open in the Current App" chevron data-act="before-after" onClick={() => openOldApp(P.door || "stock.duplicates.merge")} />}
+      {E.plan.length > 0 && <Row icon="count" title="Before → After Numbers" sub={held ? CART_FIRST : "Open in the Current App"} chevron disabled={held} data-act="before-after" onClick={() => leave(P.door || "stock.duplicates.merge")} />}
     </Group>
   );
 }
