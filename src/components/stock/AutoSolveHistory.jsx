@@ -60,7 +60,7 @@ export default function AutoSolveHistory({ canUndo = true }) {
             <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "rgba(255,255,255,.8)" }}>
               <div style={{ fontWeight: 800, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{auto ? "Auto-solved — " : u.kind === "concrete" ? "Concrete — " : "Solved — "}{u.name}</div>
               <div>{auto ? u.msg || u.reason : u.msg || ""}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>{[u.byName, when(u.at)].filter(Boolean).join(" · ")}{undone ? " · Undone" : ""}</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.64)" }}>{[u.byName, when(u.at)].filter(Boolean).join(" · ")}{undone ? " · Undone" : ""}</div>
               {ui[u.key]?.err ? <div style={{ fontSize: 11.5, color: "#ff6b6b" }}>{ui[u.key].err}</div> : null}
             </div>
             {auto && !undone && canUndo ? (

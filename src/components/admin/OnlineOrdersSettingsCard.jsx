@@ -31,10 +31,10 @@ import { ONLINE_ORDERS_PATH, ONLINE_ORDERS_CONFIG_PATH } from "../../utils/onlin
 import { escalationRows, overrideUpdates } from "../onlineOrders/escalations";
 import { attentionRows, resolveAttentionUpdates, resolveLabel, OPEN_STATUSES, openOrderRows, rungByHandUpdates } from "../onlineOrders/attention";
 
-const page = { minHeight: "100vh", background: "#000", color: "#f2f2f7", padding: 16, maxWidth: 760, margin: "0 auto", fontFamily: "-apple-system, system-ui, sans-serif", boxSizing: "border-box" };
+const page = { minHeight: "100vh", background: "transparent", color: "#F0F2F7", padding: 16, maxWidth: 760, margin: "0 auto", fontFamily: "-apple-system, system-ui, sans-serif", boxSizing: "border-box" };
 const box = { border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e", marginTop: 16 };
-const label = { fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 };
-const btn = { background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" };
+const label = { fontSize: 12, color: "#A7AFBD", textTransform: "uppercase", letterSpacing: 0.6 };
+const btn = { background: "#2c2c2e", color: "#F0F2F7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" };
 const row = { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, padding: "12px 0", borderTop: "1px solid #2c2c2e" };
 
 const KIND_WORDS = {
@@ -168,7 +168,7 @@ export default function OnlineOrdersSettingsCard({ authUser, onExit, write = def
         <div style={{ ...row, borderTop: "none", alignItems: "center" }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600 }}>{!cfg.settled ? "Reading…" : cfg.enabled ? "On" : "Off"}</div>
-            <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>
+            <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 4 }}>
               Hub picks, shop floor entries and the walk-in guard. Website orders come in and hold stock either way.
             </div>
             {cfg.error && <div style={{ fontSize: 13, color: "#ff6961", marginTop: 4 }}>The switch could not be read — the rule for /config/onlineOrders may be missing.</div>}
@@ -193,23 +193,23 @@ export default function OnlineOrdersSettingsCard({ authUser, onExit, write = def
       <div style={box}>
         <div style={label}>Order numbers and codes</div>
         <div style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: 18, marginTop: 8 }}>#1768 · QGZ</div>
-        <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>A website order is its Shopify number everywhere. Each pair a hub sends gets its own three-letter code (never I or O) as its hub order number — letters mean website, digits mean walk-in.</div>
+        <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 4 }}>A website order is its Shopify number everywhere. Each pair a hub sends gets its own three-letter code (never I or O) as its hub order number — letters mean website, digits mean walk-in.</div>
       </div>
 
       <div style={box}>
         <div style={label}>Needs attention{att.settled && !att.error ? ` (${att.rows.length})` : ""}</div>
-        {!att.settled && <p style={{ color: "#8e8e93" }}>Reading…</p>}
+        {!att.settled && <p style={{ color: "#A7AFBD" }}>Reading…</p>}
         {att.error && <p style={{ color: "#ff6961" }}>The list could not be read — the rule (and ".indexOn": ["attentionOpen"]) for /online_orders may be missing.</p>}
-        {att.settled && !att.error && att.rows.length === 0 && <p style={{ color: "#8e8e93" }}>Nothing needs you.</p>}
+        {att.settled && !att.error && att.rows.length === 0 && <p style={{ color: "#A7AFBD" }}>Nothing needs you.</p>}
         {att.rows.map((r) => {
           const act = resolveLabel(r.kind);
           return (
             <div key={r.orderId} style={row}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700 }}>{r.ref} <span style={{ fontWeight: 400, color: "#8e8e93" }}>· {r.customer}</span></div>
+                <div style={{ fontWeight: 700 }}>{r.ref} <span style={{ fontWeight: 400, color: "#A7AFBD" }}>· {r.customer}</span></div>
                 <div style={{ fontSize: 13, color: "#ff9f0a", marginTop: 3 }}>{KIND_WORDS[r.kind] || r.kind}</div>
                 {r.reason && <div style={{ fontSize: 13, marginTop: 3, wordBreak: "break-word" }}>{r.reason}</div>}
-                {r.at && <div style={{ fontSize: 12, color: "#8e8e93", marginTop: 3 }}>{saWhen(r.at)}</div>}
+                {r.at && <div style={{ fontSize: 12, color: "#A7AFBD", marginTop: 3 }}>{saWhen(r.at)}</div>}
               </div>
               {act && (
                 <button type="button" style={{ ...btn, flexShrink: 0 }} disabled={busy === r.orderId} onClick={() => resolve(r)}>
@@ -222,19 +222,19 @@ export default function OnlineOrdersSettingsCard({ authUser, onExit, write = def
       </div>
       <div style={box}>
         <div style={label}>Escalations{esc.settled && !esc.error ? ` (${esc.rows.length})` : ""}</div>
-        <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>
+        <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 4 }}>
           Lines a shop or hub could not find, being asked of Hub 2 and Central, then of the customer.
         </div>
-        {!esc.settled && <p style={{ color: "#8e8e93" }}>Reading…</p>}
+        {!esc.settled && <p style={{ color: "#A7AFBD" }}>Reading…</p>}
         {esc.error && <p style={{ color: "#ff6961" }}>The list could not be read — the rule for /online_escalations may be missing (docs/ONLINE-ORDERS-RULES.json).</p>}
-        {esc.settled && !esc.error && esc.rows.length === 0 && <p style={{ color: "#8e8e93" }}>Nothing is being escalated.</p>}
+        {esc.settled && !esc.error && esc.rows.length === 0 && <p style={{ color: "#A7AFBD" }}>Nothing is being escalated.</p>}
         {esc.rows.map((r) => (
           <div key={r.key} style={row} data-testid="escalation-row">
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700 }}>{r.ref} <span style={{ fontWeight: 400, color: "#8e8e93" }}>· line {r.lineIndex + 1} · {r.title}{r.size ? ` size ${r.size}` : ""}{r.qty > 1 ? ` ×${r.qty}` : ""}</span></div>
+              <div style={{ fontWeight: 700 }}>{r.ref} <span style={{ fontWeight: 400, color: "#A7AFBD" }}>· line {r.lineIndex + 1} · {r.title}{r.size ? ` size ${r.size}` : ""}{r.qty > 1 ? ` ×${r.qty}` : ""}</span></div>
               <div style={{ fontSize: 13, marginTop: 3 }}>{r.where}</div>
-              <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 3 }}>Next: {r.next}{r.nextAt ? ` · ${saWhen(r.nextAt)}` : ""}</div>
-              {r.agent && <div style={{ fontSize: 13, color: "#0a84ff", marginTop: 3 }}>{r.agent}</div>}
+              <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 3 }}>Next: {r.next}{r.nextAt ? ` · ${saWhen(r.nextAt)}` : ""}</div>
+              {r.agent && <div style={{ fontSize: 13, color: "#FF9A3D", marginTop: 3 }}>{r.agent}</div>}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
               {r.canMarkUnavailable && (
@@ -253,14 +253,14 @@ export default function OnlineOrdersSettingsCard({ authUser, onExit, write = def
       </div>
       <div style={box}>
         <div style={label}>Open orders ({openRows.length})</div>
-        <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>
+        <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 4 }}>
           An order already rung at a till by hand must not be packed as well. Release it here and its picks and holds go.
         </div>
         {openRows.map((r) => (
           <div key={r.orderId} style={row}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700 }}>{r.ref} <span style={{ fontWeight: 400, color: "#8e8e93" }}>· {r.customer} · {r.lines} line{r.lines === 1 ? "" : "s"}</span></div>
-              <div style={{ fontSize: 12, color: "#8e8e93", marginTop: 3 }}>{r.status}{r.createdAt ? ` · ${saWhen(r.createdAt)}` : ""}</div>
+              <div style={{ fontWeight: 700 }}>{r.ref} <span style={{ fontWeight: 400, color: "#A7AFBD" }}>· {r.customer} · {r.lines} line{r.lines === 1 ? "" : "s"}</span></div>
+              <div style={{ fontSize: 12, color: "#A7AFBD", marginTop: 3 }}>{r.status}{r.createdAt ? ` · ${saWhen(r.createdAt)}` : ""}</div>
             </div>
             {releasing !== r.orderId ? (
               <button type="button" style={{ ...btn, flexShrink: 0 }} disabled={busy === r.orderId} onClick={() => setReleasing(r.orderId)}>Rung by hand at a till</button>

@@ -78,7 +78,7 @@ export default class RowBoundary extends Component {
           {String(this.state.error?.message || this.state.error)}
         </div>
         {recordId && (
-          <div style={{ color: "rgba(255,255,255,.38)", fontSize: 10.5, marginTop: 5, fontFamily: "ui-monospace, monospace" }}>
+          <div style={{ color: "rgba(255,255,255,.626)", fontSize: 10.5, marginTop: 5, fontFamily: "ui-monospace, monospace" }}>
             {recordId}
           </div>
         )}

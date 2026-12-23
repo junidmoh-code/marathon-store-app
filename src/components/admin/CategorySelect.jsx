@@ -13,7 +13,7 @@
 import { useMemo, useRef, useState } from "react";
 import { groupedCategories, catByKey, isAssignable } from "../../utils/productTaxonomy.js";
 
-const BLUE = "#4A7FFF";
+const BLUE = "#E8730A";
 
 export default function CategorySelect({
   registry,
@@ -41,20 +41,20 @@ export default function CategorySelect({
   // "Select a category…". The operator must SEE that the selection is bad.
   const orphan = !!value && !selected;
 
-  const borderColor = invalid ? "#F87171" : focus ? BLUE : "rgba(74,127,255,.34)";
+  const borderColor = invalid ? "#F87171" : focus ? BLUE : "rgba(232,115,10,.34)";
 
   return (
     <div style={{ position: "relative", width: "100%" }}>
       <div
         style={{
           display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
-          background: "#08090C",
+          background: "#04060A",
           border: `2px solid ${borderColor}`,
           borderRadius: 12,
           padding: "14px 16px",
           minHeight: 52,
           boxSizing: "border-box",
-          boxShadow: focus ? `0 0 0 4px rgba(74,127,255,.16), 0 0 18px rgba(74,127,255,.22)` : "inset 0 1px 0 rgba(255,255,255,.04)",
+          boxShadow: focus ? `0 0 0 4px rgba(232,115,10,.16), 0 0 18px rgba(232,115,10,.22)` : "inset 0 1px 0 rgba(255,255,255,.04)",
           transition: "border-color .14s, box-shadow .14s",
           opacity: disabled ? 0.5 : 1,
         }}
@@ -63,14 +63,14 @@ export default function CategorySelect({
           fontSize: 16,
           fontWeight: selected || orphan ? 700 : 500,
           letterSpacing: selected || orphan ? "-0.01em" : 0,
-          color: selected || orphan ? "#fff" : "rgba(255,255,255,.40)",
+          color: selected || orphan ? "#fff" : "rgba(255,255,255,.628)",
           overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
         }}>
           {selected ? selected.label
             : orphan ? `${resolved ? resolved.label : value} — unavailable, pick again`
             : placeholder}
         </span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={focus || selected ? BLUE : "rgba(255,255,255,.35)"}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={focus || selected ? BLUE : "rgba(255,255,255,.622)"}
              strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
           <polyline points="6 9 12 15 18 9" />
         </svg>

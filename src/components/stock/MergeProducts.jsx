@@ -56,7 +56,7 @@ const PAGE = 40;
 const PLAN_ERROR = "error";
 
 function Photo({ product, size = 88 }) {
-  const empty = <div style={{ width: size, height: size, borderRadius: 14, background: "rgba(120,150,255,.08)",
+  const empty = <div style={{ width: size, height: size, borderRadius: 14, background: "rgba(255,197,143,.08)",
                                  display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30 }}>👟</div>;
   return <PrimaryPhoto product={product} fallback={empty}
                        style={{ width: size, height: size, objectFit: "cover", borderRadius: 14,
@@ -71,7 +71,7 @@ function CellList({ product, allStock, registry }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {locs.map(({ loc, qty, sizes }) => (
         <div key={loc} style={{ background: "rgba(255,255,255,.03)", border: BORDER, borderRadius: 10, padding: "7px 9px" }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: qty < 0 ? "#FFC9C9" : "#CFE0FF" }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: qty < 0 ? "#FFC9C9" : "#F0F2F7" }}>
             {labelFor(loc, registry)} · {qty}
           </div>
           <div style={{ fontSize: 11, color: GRAY, marginTop: 2, lineHeight: 1.5 }}>
@@ -105,9 +105,9 @@ function TargetRow({ product, identityMap, allStock, registry, onPick }) {
               : locs.map(({ loc, qty }) => (
                   <span key={loc} style={{ fontSize: 11.5, fontWeight: 800, padding: "4px 8px", borderRadius: 8,
                                            fontVariantNumeric: "tabular-nums",
-                                           background: qty < 0 ? "rgba(248,113,113,.12)" : "rgba(74,127,255,.12)",
-                                           border: qty < 0 ? "1px solid rgba(248,113,113,.4)" : "1px solid rgba(74,127,255,.32)",
-                                           color: qty < 0 ? "#FFC9C9" : "#CFE0FF" }}>
+                                           background: qty < 0 ? "rgba(248,113,113,.12)" : "rgba(232,115,10,.12)",
+                                           border: qty < 0 ? "1px solid rgba(248,113,113,.4)" : "1px solid rgba(232,115,10,.32)",
+                                           color: qty < 0 ? "#FFC9C9" : "#F0F2F7" }}>
                     {labelFor(loc, registry)} · {qty}
                   </span>
                 ))}
@@ -177,7 +177,7 @@ function OutcomePlan({ plan, planFailed, loser, survivor, allStock, registry }) 
             const after = before + row.transferQty;
             return (
               <div key={row.loc} style={{ background: "rgba(255,255,255,.03)", border: BORDER, borderRadius: 12, padding: "10px 12px" }}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: "#CFE0FF" }}>{label}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: "#F0F2F7" }}>{label}</div>
                 {outcomeLines(row, label).map((line) => (
                   <div key={line.kind} style={{ fontSize: 13, marginTop: 5, lineHeight: 1.5,
                                                 color: line.kind === "remove" ? "#FFC9C9" : "#B7F0CC" }}>
@@ -444,7 +444,7 @@ export default function MergeProducts({
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 80, background: "#05070C", overflowY: "auto", fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 80, background: "#04060A", overflowY: "auto", fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div style={{ maxWidth: 620, margin: "0 auto", padding: "14px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0 14px" }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: BLUE_L }}>Merge products</div>

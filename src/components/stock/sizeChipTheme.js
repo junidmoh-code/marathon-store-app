@@ -37,8 +37,8 @@
 // sheet is unchanged.
 
 /** The accent the app uses for a selectable size. */
-const BLUE = "#3C6EFF";
-const BLUE_L = "#7AA2FF";
+const BLUE = "#E8730A";
+const BLUE_L = "#FFC58F";
 
 // ── The phone sheet's chips (the primary surface) ────────────────────────────
 const PHONE_BASE = {
@@ -60,7 +60,7 @@ export function phoneSizeChipStyle({ out, selected }) {
       //    dropping the glyph. .38 measured at roughly 3:1 against these chip
       //    surfaces and a 16px size label wants 4.5:1 (CodeRabbit). No
       //    line-through, and no blanket opacity: both would undo this.
-      color: "rgba(233,238,255,.62)",   // 6.5:1 — see the pairing note below
+      color: "rgba(240,242,247,.62)",   // 6.5:1 — see the pairing note below
       // Still tappable: the tap is what opens the sheet.
       cursor: "pointer",
     };
@@ -68,8 +68,8 @@ export function phoneSizeChipStyle({ out, selected }) {
   return {
     ...PHONE_BASE,
     borderStyle: "solid",
-    borderColor: selected ? BLUE : "rgba(60,110,255,.15)",
-    background: selected ? "rgba(60,110,255,.15)" : "transparent",
+    borderColor: selected ? BLUE : "rgba(232,115,10,.15)",
+    background: selected ? "rgba(232,115,10,.15)" : "transparent",
     // ── THE AVAILABLE CHIP HAD TO MOVE TOO ────────────────────────────────
     // Raising the unavailable label to .62 INVERTED the pair: composited on
     // its own faintly-filled surface it lands at rgb(153,157,171), luminance
@@ -81,7 +81,7 @@ export function phoneSizeChipStyle({ out, selected }) {
     // day. .78 puts it at 10.3:1 and luminance .509 — comfortably the
     // brighter of the two, so the ordering says what it should: this size is
     // live, that one is not.
-    color: selected ? BLUE_L : "rgba(233,238,255,.78)",
+    color: selected ? BLUE_L : "rgba(240,242,247,.78)",
     cursor: "pointer",
   };
 }
@@ -95,7 +95,7 @@ export function quickViewSizeChipStyle({ out }) {
       borderStyle: "dashed",
       borderColor: "rgba(255,255,255,.20)",
       background: "rgba(255,255,255,.045)",
-      color: "rgba(233,238,255,.62)",   // see phoneSizeChipStyle for the pairing
+      color: "rgba(240,242,247,.62)",   // see phoneSizeChipStyle for the pairing
       textDecoration: "line-through",   // desktop only (2026-10-20, see header)
       cursor: "pointer",
     };
@@ -121,7 +121,7 @@ export function hoverGridSizeChipStyle({ out, tappable }) {
     borderStyle: "dashed",
     borderColor: "rgba(255,255,255,.20)",
     background: "rgba(255,255,255,.045)",
-    color: "rgba(233,238,255,.62)",
+    color: "rgba(240,242,247,.62)",
     textDecoration: "line-through",     // desktop only (2026-10-20, see header)
     // Only a SNEAKER tile opens a sheet. Clothing and deactivated tiles have
     // nothing to open — a plain arrow, never the ⊘ "not-allowed" cursor
@@ -153,6 +153,6 @@ export function chipDistinctionCount(styleFn, base = {}) {
 export const HOVER_GRID_BASE_CHIP = Object.freeze({
   borderStyle: "solid",
   borderColor: "rgba(255,255,255,.12)",
-  background: "rgba(74,127,255,.08)",
-  color: "#dfe7ff",
+  background: "rgba(232,115,10,.08)",
+  color: "#F0F2F7",
 });

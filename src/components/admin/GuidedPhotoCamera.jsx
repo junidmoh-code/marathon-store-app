@@ -182,8 +182,8 @@ export default function GuidedPhotoCamera({ step, onCapture, onFallback, onClose
               {step.instruction}
             </div>
             <button type="button" onClick={onFallback}
-              style={{ background: "rgba(74,127,255,.2)", border: "2px solid rgba(74,127,255,.6)", borderRadius: 12,
-                       color: "#D7E3FF", minHeight: 50, padding: "0 20px", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>
+              style={{ background: "rgba(232,115,10,.2)", border: "2px solid rgba(232,115,10,.6)", borderRadius: 12,
+                       color: "#F0F2F7", minHeight: 50, padding: "0 20px", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>
               Choose from photos
             </button>
           </div>
@@ -207,7 +207,7 @@ export default function GuidedPhotoCamera({ step, onCapture, onFallback, onClose
             </div>
             <button type="button" onClick={shoot} disabled={shooting}
               style={{ width: "100%", minHeight: 62, borderRadius: 15, fontSize: 17, fontWeight: 800, cursor: "pointer",
-                       background: "rgba(74,127,255,.2)", border: "2px solid rgba(74,127,255,.6)", color: "#D7E3FF",
+                       background: "rgba(232,115,10,.2)", border: "2px solid rgba(232,115,10,.6)", color: "#F0F2F7",
                        opacity: shooting ? 0.6 : 1 }}>
               {shooting ? "Taking photo…" : "◉ Take photo"}
             </button>
@@ -228,13 +228,13 @@ export function GuidedPhotoStep({ step, filled, previewUrl, onFile, invalid, dis
   const fileRef = useRef(null);
   const pick = () => { if (fileRef.current) fileRef.current.click(); };
   const take = () => { if (cameraStreamAvailable()) setCameraOpen(true); else pick(); };
-  const borderColor = invalid ? "#F87171" : filled ? "rgba(74,222,128,.55)" : "rgba(60,110,255,.28)";
+  const borderColor = invalid ? "#F87171" : filled ? "rgba(74,222,128,.55)" : "rgba(232,115,10,.28)";
 
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "stretch", background: "rgba(60,110,255,.05)",
+    <div style={{ display: "flex", gap: 12, alignItems: "stretch", background: "rgba(232,115,10,.05)",
                   border: `2px ${filled ? "solid" : "dashed"} ${borderColor}`, borderRadius: 12, padding: 12 }}>
       <div style={{ width: 72, height: 72, flexShrink: 0, borderRadius: 10, overflow: "hidden",
-                    background: "rgba(255,255,255,.04)", border: "1px solid rgba(60,110,255,.2)" }}>
+                    background: "rgba(255,255,255,.04)", border: "1px solid rgba(232,115,10,.2)" }}>
         {previewUrl
           ? <img src={previewUrl} alt={step.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           : (
@@ -249,16 +249,16 @@ export function GuidedPhotoStep({ step, filled, previewUrl, onFile, invalid, dis
           {filled && <span style={{ fontSize: 11, fontWeight: 800, color: "#4ADE80" }}>✓ TAKEN</span>}
           {!filled && step.required && <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".06em", color: "#F87171" }}>REQUIRED</span>}
         </div>
-        <div style={{ fontSize: 12, color: "rgba(233,238,255,.55)", lineHeight: 1.4 }}>{step.instruction}</div>
+        <div style={{ fontSize: 12, color: "rgba(240,242,247,.646)", lineHeight: 1.4 }}>{step.instruction}</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
           <button type="button" onClick={take} disabled={disabled}
-            style={{ background: "rgba(74,127,255,.18)", border: "1px solid rgba(74,127,255,.55)", borderRadius: 10,
-                     color: "#D7E3FF", fontSize: 13, fontWeight: 800, padding: "9px 14px", minHeight: 40, cursor: "pointer" }}>
+            style={{ background: "rgba(232,115,10,.18)", border: "1px solid rgba(232,115,10,.55)", borderRadius: 10,
+                     color: "#F0F2F7", fontSize: 13, fontWeight: 800, padding: "9px 14px", minHeight: 40, cursor: "pointer" }}>
             {filled ? "Retake" : `Take ${step.title.toLowerCase()}`}
           </button>
           <button type="button" onClick={pick} disabled={disabled}
             style={{ background: "transparent", border: "1px solid rgba(255,255,255,.16)", borderRadius: 10,
-                     color: "rgba(233,238,255,.65)", fontSize: 12.5, fontWeight: 700, padding: "9px 12px", minHeight: 40, cursor: "pointer" }}>
+                     color: "rgba(240,242,247,.65)", fontSize: 12.5, fontWeight: 700, padding: "9px 12px", minHeight: 40, cursor: "pointer" }}>
             Choose from photos
           </button>
         </div>

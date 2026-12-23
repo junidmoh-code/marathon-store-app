@@ -30,8 +30,8 @@ export function filterProducts(products, { q = "", category = "all", concrete = 
 }
 
 const chip = (on) => ({
-  background: on ? "#4A7FFF" : "rgba(255,255,255,.05)", color: on ? "#fff" : "rgba(255,255,255,.65)",
-  border: "1px solid " + (on ? "#4A7FFF" : "rgba(255,255,255,.1)"), borderRadius: 999, padding: "6px 12px",
+  background: on ? "#E8730A" : "rgba(255,255,255,.05)", color: on ? "#fff" : "rgba(255,255,255,.65)",
+  border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.1)"), borderRadius: 999, padding: "6px 12px",
   fontSize: 12, fontWeight: 700, cursor: "pointer",
 });
 
@@ -41,7 +41,7 @@ export function ConcreteSwitch({ on, onChange, disabled }) {
     <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={(e) => { e.stopPropagation(); onChange(!on); }}
       title={on ? "Concrete-only — tap to return it to Marathon" : "Marathon — tap to make it Concrete-only"}
       style={{ display: "flex", alignItems: "center", gap: 6, background: on ? "rgba(214,214,214,.16)" : "transparent",
-               border: "1px solid " + (on ? "rgba(230,230,230,.6)" : "rgba(255,255,255,.14)"), color: on ? "#fff" : "rgba(255,255,255,.45)",
+               border: "1px solid " + (on ? "rgba(230,230,230,.6)" : "rgba(255,255,255,.14)"), color: on ? "#fff" : "rgba(255,255,255,.634)",
                borderRadius: 999, padding: "5px 12px", minHeight: 36, fontSize: 11, fontWeight: 800, letterSpacing: ".06em", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}>
       <span style={{ width: 8, height: 8, borderRadius: 4, background: on ? "#E5E5E5" : "rgba(255,255,255,.2)" }} />
       CONCRETE
@@ -83,12 +83,12 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {[["all", "Everything"], ["on", "Concrete-only"], ["off", "Marathon"]].map(([k, l]) =>
           <button key={k} style={chip(concrete === k)} onClick={() => { setConcrete(k); setShown(PAGE); }}>{l}</button>)}
-        <span style={{ marginLeft: "auto", fontSize: 12, color: "rgba(255,255,255,.5)", alignSelf: "center" }}>{list.length} products</span>
+        <span style={{ marginLeft: "auto", fontSize: 12, color: "rgba(255,255,255,.64)", alignSelf: "center" }}>{list.length} products</span>
       </div>
 
       {/* Marking takes a product off marathonclub.co.za now (Concrete-only), so
           only Junid / a stockRole admin may (Sonnet review, PR #952 B2). */}
-      {!canVerify && <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)" }}>Only Junid or an admin can change which products are Concrete-only.</div>}
+      {!canVerify && <div style={{ fontSize: 12, color: "rgba(255,255,255,.64)" }}>Only Junid or an admin can change which products are Concrete-only.</div>}
       {selected.size > 0 && canVerify && (
         <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 3, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 12, padding: 10 }}>
           <b style={{ fontSize: 13 }}>{selected.size} selected</b>
@@ -106,12 +106,12 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
         return (
           <div key={p.id} onClick={() => toggleSel(p.id)}
             style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, cursor: "pointer",
-                     background: sel ? "rgba(74,127,255,.12)" : "rgba(255,255,255,.025)", border: "1px solid " + (sel ? "rgba(74,127,255,.5)" : "rgba(255,255,255,.06)") }}>
+                     background: sel ? "rgba(232,115,10,.12)" : "rgba(255,255,255,.025)", border: "1px solid " + (sel ? "rgba(232,115,10,.5)" : "rgba(255,255,255,.06)") }}>
             <input type="checkbox" readOnly checked={sel} style={{ width: 18, height: 18 }} />
             {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={48} /> : null}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name || p.id}</div>
-              <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.45)" }}>{topCategory(p)}{p.brand ? ` · ${p.brand}` : ""}</div>
+              <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.634)" }}>{topCategory(p)}{p.brand ? ` · ${p.brand}` : ""}</div>
             </div>
             <ConcreteSwitch on={on} disabled={busy || !canVerify} onChange={(next) => run([p.id], next)} />
           </div>

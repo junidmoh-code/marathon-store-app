@@ -128,7 +128,7 @@ export default function ProductDisplayHistory({ productId, registry }) {
                   {open ? "On display now" : "Closed"} · {labelFor(r.store, registry)} · size {formatSize(rowSizeText(r))}
                   {!open && r.closedReason ? ` · ${CLOSE_REASON_TEXT[r.closedReason] || r.closedReason}` : ""}
                 </div>
-                <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.5)", marginTop: 2 }}>
+                <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.64)", marginTop: 2 }}>
                   {OPEN_VIA_TEXT[r.openedVia] || "source not recorded"}
                   {r.bookedHub ? ` · booked at ${labelFor(r.bookedHub, registry)}` : ""}
                 </div>

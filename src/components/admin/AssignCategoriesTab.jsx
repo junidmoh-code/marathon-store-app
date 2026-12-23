@@ -49,8 +49,8 @@ import {
 } from "../../utils/productTaxonomy.js";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 
-const BLUE = "#4A7FFF";
-const CARD = "rgba(12,16,30,.55)";
+const BLUE = "#E8730A";
+const CARD = "rgba(13,16,22,.55)";
 
 // Safety cap on "select all matching" — the largest legacy bucket is ~390, so
 // this is a runaway guard, not a workflow limit.
@@ -86,8 +86,8 @@ const AssignRow = memo(function AssignRow({ p, on, saving, busy, onToggle, onPho
       display: "flex", alignItems: "center", gap: 12, padding: "11px 13px",
       // Flat translucent fill. Visually near-identical to the old blurred card,
       // minus the per-row compositing layer that froze phones.
-      background: on ? "rgba(74,127,255,.11)" : "rgba(14,18,32,.72)",
-      border: `1px solid ${on ? "rgba(74,127,255,.45)" : "rgba(120,150,255,.14)"}`,
+      background: on ? "rgba(232,115,10,.11)" : "rgba(13,16,22,.72)",
+      border: `1px solid ${on ? "rgba(232,115,10,.45)" : "rgba(255,197,143,.14)"}`,
       borderRadius: 14,
     }}>
       <input type="checkbox" checked={on} onChange={() => onToggle(p.id)} aria-label={`Select ${p.name || p.id}`}
@@ -117,16 +117,16 @@ const AssignRow = memo(function AssignRow({ p, on, saving, busy, onToggle, onPho
         <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {p.name || p.id}
         </div>
-        <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.42)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {p.brand ? <b style={{ color: "rgba(233,238,255,.6)" }}>{p.brand}</b> : "no brand"}
+        <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.63)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {p.brand ? <b style={{ color: "rgba(240,242,247,.6)" }}>{p.brand}</b> : "no brand"}
           {" · now: "}
           {p.category || "—"}{p.subcategory ? ` / ${p.subcategory}` : ""}
           {" · "}{p.productType || "no type"}
         </div>
         <button type="button" disabled={busy || saving} onClick={() => onPick(p)}
           aria-label={`Assign a category to ${p.name || p.id}`}
-          style={{ marginTop: 8, background: "rgba(74,127,255,.12)", border: "1px solid rgba(74,127,255,.42)",
-                   color: "#9DBCFF", borderRadius: 10, padding: "10px 14px", fontSize: 13.5, fontWeight: 700,
+          style={{ marginTop: 8, background: "rgba(232,115,10,.12)", border: "1px solid rgba(232,115,10,.42)",
+                   color: "#FFD6AD", borderRadius: 10, padding: "10px 14px", fontSize: 13.5, fontWeight: 700,
                    cursor: busy || saving ? "wait" : "pointer", opacity: saving ? .5 : 1, minHeight: 42 }}>
           {saving ? "Saving…" : "Pick category ▾"}
         </button>
@@ -378,7 +378,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
   // ── styles ────────────────────────────────────────────────────────────────
   const field = {
-    background: "#08090C", border: "2px solid rgba(74,127,255,.28)", borderRadius: 11,
+    background: "#04060A", border: "2px solid rgba(232,115,10,.28)", borderRadius: 11,
     padding: "11px 13px", color: "#fff", fontSize: 14, fontWeight: 600, outline: "none",
     width: "100%", boxSizing: "border-box", minHeight: 46,
   };
@@ -404,7 +404,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {/* ── HEADER + PROGRESS ─────────────────────────────────────────────── */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "6px 0 10px" }}>
         <span style={{ fontSize: 19, fontWeight: 800, color: "#fff", letterSpacing: "-0.01em" }}>Assign Categories</span>
-        <span style={{ background: "rgba(74,127,255,.15)", border: "1px solid rgba(74,127,255,.35)", color: "#9DBCFF",
+        <span style={{ background: "rgba(232,115,10,.15)", border: "1px solid rgba(232,115,10,.35)", color: "#FFD6AD",
                        fontSize: 12.5, fontWeight: 800, padding: "3px 11px", borderRadius: 12, fontVariantNumeric: "tabular-nums" }}>
           {remaining.toLocaleString()} remaining
         </span>
@@ -412,7 +412,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
       {baseline > 0 && (
         <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 12, color: "rgba(233,238,255,.55)", marginBottom: 5 }}>
+          <div style={{ fontSize: 12, color: "rgba(240,242,247,.646)", marginBottom: 5 }}>
             Assigned <b style={{ color: "#4ACA7A" }}>{done.toLocaleString()}</b> of {baseline.toLocaleString()} · {pct}%
           </div>
           <div style={{ height: 6, borderRadius: 4, background: "rgba(255,255,255,.08)", overflow: "hidden" }}>
@@ -421,7 +421,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
         </div>
       )}
 
-      <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.45)", marginBottom: 12, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.634)", marginBottom: 12, lineHeight: 1.5 }}>
         Records what each product actually is. This writes the new category field <b>only</b> — the existing
         category, product type, refill behaviour and display checks are untouched.
       </div>
@@ -430,17 +430,17 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {unstampedSneakers.length > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", background: CARD,
                       backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
-                      border: "1px solid rgba(74,127,255,.20)", borderRadius: 14, padding: "13px 15px", marginBottom: 14 }}>
+                      border: "1px solid rgba(232,115,10,.2)", borderRadius: 14, padding: "13px 15px", marginBottom: 14 }}>
           <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: "#E9EEFF" }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: "#F0F2F7" }}>
               {unstampedSneakers.length.toLocaleString()} legacy sneakers ready to stamp
             </div>
-            <div style={{ fontSize: 12, color: "rgba(233,238,255,.45)", marginTop: 2 }}>
+            <div style={{ fontSize: 12, color: "rgba(240,242,247,.634)", marginTop: 2 }}>
               Already treated as Sneakers and hidden from this queue. Stamping makes it real data.
             </div>
           </div>
           <button type="button" disabled={busy} onClick={() => setConfirm({ kind: "sneakers", items: unstampedSneakers, key: "sneakers" })}
-            style={{ background: "rgba(74,127,255,.14)", border: `1px solid ${BLUE}`, color: "#9DBCFF", borderRadius: 11,
+            style={{ background: "rgba(232,115,10,.14)", border: `1px solid ${BLUE}`, color: "#FFD6AD", borderRadius: 11,
                      padding: "11px 17px", fontSize: 13, fontWeight: 700, cursor: busy ? "wait" : "pointer", whiteSpace: "nowrap" }}>
             Auto-assign to Sneakers
           </button>
@@ -468,9 +468,9 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {/* ── BATCH BAR ─────────────────────────────────────────────────────── */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: CARD,
                     backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
-                    border: "1px solid rgba(120,150,255,.16)", borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>
+                    border: "1px solid rgba(255,197,143,.16)", borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>
         <button type="button" onClick={selectAllMatching} disabled={!list.length || busy}
-          style={{ background: "transparent", border: "1px solid rgba(74,127,255,.35)", color: "#9DBCFF", borderRadius: 10,
+          style={{ background: "transparent", border: "1px solid rgba(232,115,10,.35)", color: "#FFD6AD", borderRadius: 10,
                    padding: "9px 14px", fontSize: 12.5, fontWeight: 700, cursor: list.length ? "pointer" : "not-allowed", opacity: list.length ? 1 : .45 }}>
           Select all {list.length.toLocaleString()} shown
         </button>
@@ -478,7 +478,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
           <>
             <span style={{ fontSize: 12.5, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>{sel.size.toLocaleString()} selected</span>
             <button type="button" onClick={() => setSel(new Set())} disabled={busy}
-              style={{ background: "transparent", border: "none", color: "rgba(233,238,255,.5)", fontSize: 12.5, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}>
+              style={{ background: "transparent", border: "none", color: "rgba(240,242,247,.64)", fontSize: 12.5, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}>
               Clear
             </button>
             <select value={bulkKey} onChange={(e) => setBulkKey(e.target.value)} style={{ ...pickerStyle, flex: "1 1 190px", width: "auto" }} aria-label="Assign selected to">
@@ -487,14 +487,14 @@ export default function AssignCategoriesTab({ products = [], registry }) {
             </select>
             <button type="button" disabled={!bulkKey || busy}
               onClick={() => setConfirm({ kind: "bulk", items: selectedList, key: bulkKey })}
-              style={{ background: bulkKey ? BLUE : "rgba(255,255,255,.06)", border: "none", color: bulkKey ? "#fff" : "rgba(255,255,255,.35)",
+              style={{ background: bulkKey ? BLUE : "rgba(255,255,255,.06)", border: "none", color: bulkKey ? "#fff" : "rgba(255,255,255,.622)",
                        borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 800, cursor: bulkKey && !busy ? "pointer" : "not-allowed" }}>
               Assign
             </button>
           </>
         )}
         {sel.size === 0 && (
-          <span style={{ fontSize: 12.5, color: "rgba(233,238,255,.4)" }}>
+          <span style={{ fontSize: 12.5, color: "rgba(240,242,247,.628)" }}>
             Filter to a group, select all, assign in one step.
           </span>
         )}
@@ -517,13 +517,13 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
       {/* ── THE LIST ──────────────────────────────────────────────────────── */}
       {remaining === 0 ? (
-        <div style={{ textAlign: "center", padding: "48px 16px", color: "rgba(233,238,255,.45)" }}>
+        <div style={{ textAlign: "center", padding: "48px 16px", color: "rgba(240,242,247,.634)" }}>
           <div style={{ fontSize: 34, marginBottom: 10 }}>✓</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#E9EEFF" }}>Every product has a category.</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#F0F2F7" }}>Every product has a category.</div>
           <div style={{ fontSize: 12.5, marginTop: 6 }}>New products get one at creation — this queue stays empty.</div>
         </div>
       ) : list.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "34px 16px", color: "rgba(233,238,255,.4)", fontSize: 13.5 }}>
+        <div style={{ textAlign: "center", padding: "34px 16px", color: "rgba(240,242,247,.628)", fontSize: 13.5 }}>
           No products match these filters. {remaining.toLocaleString()} still to assign overall.
         </div>
       ) : (
@@ -535,13 +535,13 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
           {list.length > visible.length && (
             <button type="button" onClick={() => setShown((n) => n + PAGE_SIZE * 2)}
-              style={{ background: "rgba(74,127,255,.10)", border: "1px solid rgba(74,127,255,.35)", color: "#9DBCFF",
+              style={{ background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.35)", color: "#FFD6AD",
                        borderRadius: 12, padding: "13px 16px", fontSize: 13.5, fontWeight: 700, cursor: "pointer", marginTop: 3 }}>
               Show more — {(list.length - visible.length).toLocaleString()} more match
             </button>
           )}
           {list.length > 0 && (
-            <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.35)", padding: "4px 2px", textAlign: "center" }}>
+            <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.622)", padding: "4px 2px", textAlign: "center" }}>
               Showing {visible.length.toLocaleString()} of {list.length.toLocaleString()}
               {list.length >= SELECT_CAP && ` · “Select all” stops at ${SELECT_CAP.toLocaleString()}`}
             </div>
@@ -557,10 +557,10 @@ export default function AssignCategoriesTab({ products = [], registry }) {
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", zIndex: 65,
                    display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
           <div onClick={(e) => e.stopPropagation()}
-            style={{ background: "#0B0E18", border: "1px solid rgba(74,127,255,.28)",
+            style={{ background: "#0A0C10", border: "1px solid rgba(232,115,10,.28)",
                      borderRadius: "18px 18px 0 0", padding: "16px 16px 22px", width: "100%", maxWidth: 520,
                      maxHeight: "82vh", overflowY: "auto", boxShadow: "0 -18px 50px rgba(0,0,0,.6)" }}>
-            <div style={{ fontSize: 12, color: "rgba(233,238,255,.45)", marginBottom: 2 }}>Assign category to</div>
+            <div style={{ fontSize: 12, color: "rgba(240,242,247,.634)", marginBottom: 2 }}>Assign category to</div>
             <div style={{ fontSize: 15.5, fontWeight: 800, color: "#fff", marginBottom: 14,
                           overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {pickFor.name || pickFor.id}
@@ -568,7 +568,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
             {groups.map((g) => (
               <div key={g.top} style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".08em", color: "rgba(233,238,255,.35)",
+                <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".08em", color: "rgba(240,242,247,.622)",
                               textTransform: "uppercase", marginBottom: 7 }}>{g.label}</div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   {g.options.map((c) => {
@@ -576,9 +576,9 @@ export default function AssignCategoriesTab({ products = [], registry }) {
                     return (
                       <button key={c.key} type="button" disabled={!ok || busy}
                         onClick={() => { const t = pickFor; setPickFor(null); assignOne(t, c.key); }}
-                        style={{ background: ok ? "rgba(74,127,255,.10)" : "rgba(255,255,255,.03)",
-                                 border: `1px solid ${ok ? "rgba(74,127,255,.35)" : "rgba(255,255,255,.10)"}`,
-                                 color: ok ? "#CFE0FF" : "rgba(233,238,255,.3)", borderRadius: 10,
+                        style={{ background: ok ? "rgba(232,115,10,.1)" : "rgba(255,255,255,.03)",
+                                 border: `1px solid ${ok ? "rgba(232,115,10,.35)" : "rgba(255,255,255,.10)"}`,
+                                 color: ok ? "#F0F2F7" : "rgba(240,242,247,.616)", borderRadius: 10,
                                  padding: "11px 14px", fontSize: 13.5, fontWeight: 700, minHeight: 44,
                                  cursor: ok && !busy ? "pointer" : "not-allowed" }}>
                         {ok ? c.label : `${c.label} — misconfigured`}
@@ -591,7 +591,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
             <button type="button" onClick={() => setPickFor(null)}
               style={{ width: "100%", background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.16)",
-                       color: "rgba(233,238,255,.75)", borderRadius: 11, padding: "13px", fontSize: 13.5,
+                       color: "rgba(240,242,247,.75)", borderRadius: 11, padding: "13px", fontSize: 13.5,
                        fontWeight: 700, cursor: "pointer", marginTop: 4 }}>
               Cancel
             </button>
@@ -618,8 +618,8 @@ export default function AssignCategoriesTab({ products = [], registry }) {
               <div style={{ fontSize: 16, fontWeight: 800, color: "#fff", lineHeight: 1.3 }}>
                 {photoView.name || photoView.id}
               </div>
-              <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.45)", marginTop: 4 }}>
-                {photoView.brand ? <b style={{ color: "rgba(233,238,255,.65)" }}>{photoView.brand}</b> : "no brand"}
+              <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.634)", marginTop: 4 }}>
+                {photoView.brand ? <b style={{ color: "rgba(240,242,247,.65)" }}>{photoView.brand}</b> : "no brand"}
                 {" · now: "}{photoView.category || "—"}{photoView.subcategory ? ` / ${photoView.subcategory}` : ""}
                 {" · "}{photoView.productType || "no type"}
                 {photoView.sizes?.length ? ` · ${photoView.sizes.join(", ")}` : ""}
@@ -645,7 +645,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
             <button type="button" onClick={() => setPhotoView(null)}
               style={{ background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.16)",
-                       color: "rgba(233,238,255,.75)", borderRadius: 11, padding: "12px 18px",
+                       color: "rgba(240,242,247,.75)", borderRadius: 11, padding: "12px 18px",
                        fontSize: 13.5, fontWeight: 700, cursor: "pointer" }}>
               Close
             </button>
@@ -659,26 +659,26 @@ export default function AssignCategoriesTab({ products = [], registry }) {
                       display: "flex", alignItems: "center", justifyContent: "center", padding: 18, zIndex: 60 }}
              onClick={() => !busy && setConfirm(null)}>
           <div onClick={(e) => e.stopPropagation()} style={{
-            background: "rgba(10,13,24,.96)", border: "1px solid rgba(74,127,255,.3)", borderRadius: 18,
+            background: "rgba(10,12,16,.96)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 18,
             padding: "22px 22px 18px", maxWidth: 420, width: "100%", boxShadow: "0 24px 60px rgba(0,0,0,.6)" }}>
             <div style={{ fontSize: 17, fontWeight: 800, color: "#fff", marginBottom: 8 }}>
               {confirm.kind === "sneakers" ? "Stamp legacy sneakers?" : "Assign category?"}
             </div>
-            <div style={{ fontSize: 13.5, color: "rgba(233,238,255,.65)", lineHeight: 1.55, marginBottom: 16 }}>
+            <div style={{ fontSize: 13.5, color: "rgba(240,242,247,.65)", lineHeight: 1.55, marginBottom: 16 }}>
               {confirm.items.length.toLocaleString()} product{confirm.items.length === 1 ? "" : "s"} →{" "}
-              <b style={{ color: "#9DBCFF" }}>{labelForKey(registry, confirm.key)}</b>.
+              <b style={{ color: "#FFD6AD" }}>{labelForKey(registry, confirm.key)}</b>.
               <br /><br />
               Writes the new category field only. Current category, product type, refill and display checks stay exactly as they are. Reversible with Undo.
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button type="button" onClick={() => setConfirm(null)} disabled={busy}
-                style={{ background: "transparent", border: "1px solid rgba(255,255,255,.18)", color: "rgba(233,238,255,.7)",
+                style={{ background: "transparent", border: "1px solid rgba(255,255,255,.18)", color: "rgba(240,242,247,.7)",
                          borderRadius: 10, padding: "10px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
                 Cancel
               </button>
               <button type="button" disabled={busy}
                 onClick={() => applyAssign(confirm.items, confirm.key)}
-                style={{ background: BLUE, border: "none", color: "#fff", borderRadius: 10, padding: "10px 20px",
+                style={{ background: BLUE, border: "none", color: "#160A00", borderRadius: 10, padding: "10px 20px",
                          fontSize: 13, fontWeight: 800, cursor: busy ? "wait" : "pointer" }}>
                 {busy ? "Assigning…" : `Assign ${confirm.items.length.toLocaleString()}`}
               </button>

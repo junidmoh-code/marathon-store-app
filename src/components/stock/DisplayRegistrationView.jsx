@@ -138,17 +138,17 @@ export function requestLine(r) {
 // ── PALETTE ─────────────────────────────────────────────────────────────────
 // No amber anywhere (owner: "no orange colour should be used"). One ink, one
 // accent, three weights of grey — the restraint IS the design.
-const INK = "#F5F6F8";
-const DIM = "rgba(245,246,248,.52)";
-const FAINT = "rgba(245,246,248,.34)";
+const INK = "#F0F2F7";
+const DIM = "rgba(240,242,247,.642)";
+const FAINT = "rgba(240,242,247,.34)";
 const LINE = "1px solid rgba(255,255,255,.09)";
-const ACCENT = "#4A7FFF";
+const ACCENT = "#E8730A";
 const GOOD = "#4ADE80";
 const BAD = "#F87171";
 const SURFACE = "rgba(255,255,255,.035)";
 
 const sheet = {
-  page: { minHeight: "100vh", background: "#000", color: INK, fontFamily: FONT,
+  page: { minHeight: "100vh", background: "transparent", color: INK, fontFamily: FONT,
           padding: "22px 18px 72px", maxWidth: 640, margin: "0 auto",
           WebkitFontSmoothing: "antialiased", letterSpacing: "-0.01em" },
   h1: { fontSize: 26, fontWeight: 700, letterSpacing: "-0.03em", margin: 0 },
@@ -799,7 +799,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
             ? "Nothing matches that here."
             : `Every shoe in the warehouse already has a display record for ${division.label}. Search to correct one.`}
           {!q && (
-            <div style={{ marginTop: 10, color: "rgba(245,246,248,.24)" }}>
+            <div style={{ marginTop: 10, color: "rgba(240,242,247,.609)" }}>
               This list can only see shoes the warehouse still holds. Search for a shoe whose warehouse stock has run out.
             </div>
           )}

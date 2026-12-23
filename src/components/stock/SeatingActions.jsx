@@ -156,7 +156,7 @@ export default function SeatingActions({ seat, product, label, registry, locatio
       {/* ── move and switch off ── */}
       {confirm === "move" && (
         <div style={{ marginBottom: ".7rem" }}>
-          <div style={{ fontSize: ".82rem", color: "#dfe7ff", marginBottom: 6 }}>
+          <div style={{ fontSize: ".82rem", color: "#F0F2F7", marginBottom: 6 }}>
             {lines.length} {lines.length === 1 ? "size" : "sizes"} out of {label}
           </div>
 
@@ -205,7 +205,7 @@ export default function SeatingActions({ seat, product, label, registry, locatio
               role change on an open screen. */}
           {canSwitchOff ? (
             <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: ".7rem",
-              fontSize: ".8rem", color: "#dfe7ff", cursor: "pointer" }}>
+              fontSize: ".8rem", color: "#F0F2F7", cursor: "pointer" }}>
               <input
                 type="checkbox"
                 checked={alsoOff}
@@ -259,7 +259,7 @@ export default function SeatingActions({ seat, product, label, registry, locatio
       {/* ── switch off ── */}
       {confirm === "off" ? (
         <div style={{ marginBottom: ".7rem" }}>
-          <div style={{ fontSize: ".82rem", color: "#dfe7ff" }}>
+          <div style={{ fontSize: ".82rem", color: "#F0F2F7" }}>
             {plan.length} {plan.length === 1 ? "size" : "sizes"} set to 0 at {label}.
           </div>
           <div style={{ fontSize: ".75rem", color: GRAY, marginTop: 4 }}>

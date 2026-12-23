@@ -10,12 +10,12 @@
 export const FONT   = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 export const BG     = "#000000";
 export const CARD   = "rgba(255,255,255,.024)";
-export const BLUE   = "#4A7FFF";
-export const BLUE_L = "#9DBCFF";
+export const BLUE   = "#E8730A";
+export const BLUE_L = "#FFD6AD";
 export const BORDER = "1px solid rgba(255,255,255,.08)";
-export const BORDER_BRIGHT = "1px solid rgba(74,127,255,.55)";
+export const BORDER_BRIGHT = "1px solid rgba(232,115,10,.55)";
 export const RADIUS = "15px";
-export const GLOW   = "0 0 12px rgba(60,110,255,.15)";
+export const GLOW   = "0 0 12px rgba(232,115,10,.15)";
 
 // Glass finish — subtle translucent surface for the reworked Stock screens.
 export const GLASS = {
@@ -29,7 +29,7 @@ export const GLASS = {
 
 // OPAQUE variant for floating overlays/sheets — the translucent GLASS lets the list
 // behind bleed through and become unreadable. Same finish, solid background.
-export const GLASS_SOLID = { ...GLASS, background: "#0a0e18", backdropFilter: "none", WebkitBackdropFilter: "none", boxShadow: "0 30px 80px -20px rgba(0,0,0,.8)" };
+export const GLASS_SOLID = { ...GLASS, background: "#0A0C10", backdropFilter: "none", WebkitBackdropFilter: "none", boxShadow: "0 30px 80px -20px rgba(0,0,0,.8)" };
 
 export const GREEN = "#4ADE80";
 export const RED   = "#F87171";
@@ -40,11 +40,11 @@ export const AMBER = "#FBBF24";
 const BR = "11px";
 export const bGreen = { background:"rgba(74,222,128,.16)",  border:"1px solid rgba(74,222,128,.45)",  color:GREEN, borderRadius:BR, fontWeight:"700", cursor:"pointer", fontSize:"0.85rem", padding:"10px 14px", fontFamily:FONT };
 export const bRed   = { background:"rgba(248,113,113,.14)", border:"1px solid rgba(248,113,113,.4)",  color:RED,   borderRadius:BR, fontWeight:"700", cursor:"pointer", fontSize:"0.85rem", padding:"10px 14px", fontFamily:FONT };
-export const bBlue  = { background:"rgba(74,127,255,.12)",  border:"1px solid rgba(74,127,255,.4)",   color:BLUE_L,borderRadius:BR, fontWeight:"700", cursor:"pointer", fontSize:"0.85rem", padding:"10px 14px", fontFamily:FONT };
-export const bGray  = { background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.14)", color:"#dfe7ff", borderRadius:BR, fontWeight:"700", cursor:"pointer", fontSize:"0.85rem", padding:"10px 14px", fontFamily:FONT };
-export const bGhost = { background:"rgba(255,255,255,.03)", border:"1px solid rgba(255,255,255,.14)", color:"#dfe7ff", borderRadius:BR, fontWeight:"700", cursor:"pointer", fontSize:"0.85rem", padding:"10px 14px", fontFamily:FONT };
+export const bBlue  = { background:"rgba(232,115,10,.12)",  border:"1px solid rgba(232,115,10,.4)",   color:BLUE_L,borderRadius:BR, fontWeight:"700", cursor:"pointer", fontSize:"0.85rem", padding:"10px 14px", fontFamily:FONT };
+export const bGray  = { background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.14)", color:"#F0F2F7", borderRadius:BR, fontWeight:"700", cursor:"pointer", fontSize:"0.85rem", padding:"10px 14px", fontFamily:FONT };
+export const bGhost = { background:"rgba(255,255,255,.03)", border:"1px solid rgba(255,255,255,.14)", color:"#F0F2F7", borderRadius:BR, fontWeight:"700", cursor:"pointer", fontSize:"0.85rem", padding:"10px 14px", fontFamily:FONT };
 
-export const tabOn  = { background:"rgba(74,127,255,.16)", border:"1px solid rgba(74,127,255,.45)", color:BLUE_L, borderRadius:"999px", padding:"7px 14px", fontWeight:700, cursor:"pointer", fontSize:"0.8rem", fontFamily:FONT };
+export const tabOn  = { background:"rgba(232,115,10,.16)", border:"1px solid rgba(232,115,10,.45)", color:BLUE_L, borderRadius:"999px", padding:"7px 14px", fontWeight:700, cursor:"pointer", fontSize:"0.8rem", fontFamily:FONT };
 export const tabOff = { background:"rgba(255,255,255,.03)", border:"1px solid rgba(255,255,255,.1)", color:GRAY,  borderRadius:"999px", padding:"7px 14px", fontWeight:700, cursor:"pointer", fontSize:"0.8rem", fontFamily:FONT };
 
 export const input  = { background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.14)", color:"#fff", borderRadius:"12px", padding:"11px 13px", fontSize:"0.92rem", fontFamily:FONT, outline:"none" };

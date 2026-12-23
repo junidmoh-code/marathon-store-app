@@ -255,7 +255,7 @@ export default function ProductTargetEditor({ seat, ctx, label, onDone, onFail, 
           <div style={{ color: GRAY, fontSize: ".78rem", marginTop: 4 }}>These are the numbers already on the rows.</div>
         ) : (
           <>
-            <div style={{ fontSize: ".78rem", color: "#e5e7eb", marginTop: 4 }}>
+            <div style={{ fontSize: ".78rem", color: "#F0F2F7", marginTop: 4 }}>
               {preview.model.changedSizes} {preview.model.changedSizes === 1 ? "size changes" : "sizes change"}
               {preview.model.retracts > 0 && ` · ${preview.model.retracts} open ${preview.model.retracts === 1 ? "refill retracts" : "refills retract"}`}
               {` · ${preview.model.unitsWanted} ${preview.model.unitsWanted === 1 ? "unit" : "units"} short after`}

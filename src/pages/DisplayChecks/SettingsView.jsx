@@ -22,9 +22,9 @@ const DAYS = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["
 function Field({ label, hint, children }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ ...META, color: "rgba(233,238,255,.55)" }}>{label}</div>
+      <div style={{ ...META, color: "rgba(240,242,247,.646)" }}>{label}</div>
       {children}
-      {hint && <div style={{ fontFamily: FONT, fontSize: 11.5, color: "rgba(233,238,255,.4)" }}>{hint}</div>}
+      {hint && <div style={{ fontFamily: FONT, fontSize: 11.5, color: "rgba(240,242,247,.628)" }}>{hint}</div>}
     </div>
   );
 }
@@ -34,7 +34,7 @@ const inputStyle = {
   borderRadius: 10, padding: "11px 13px", outline: "none", width: "100%", boxSizing: "border-box",
 };
 const selectStyle = {
-  fontFamily: FONT, fontSize: 12.5, color: INK, background: "#12141c", border: GLASS_BORDER,
+  fontFamily: FONT, fontSize: 12.5, color: INK, background: "#0D1016", border: GLASS_BORDER,
   borderRadius: 9, padding: "8px 8px", outline: "none", width: "100%", boxSizing: "border-box", cursor: "pointer",
 };
 
@@ -136,18 +136,18 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
     } finally { setSavingSw(false); }
   };
 
-  if (!store) return <div style={{ ...META, color: "rgba(233,238,255,.4)" }}>NO STORE SELECTED</div>;
-  if (!loaded) return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "20px 0" }}>READING SETTINGS…</div>;
+  if (!store) return <div style={{ ...META, color: "rgba(240,242,247,.628)" }}>NO STORE SELECTED</div>;
+  if (!loaded) return <div style={{ ...META, color: "rgba(240,242,247,.628)", padding: "20px 0" }}>READING SETTINGS…</div>;
 
   return (
     <div style={{ maxWidth: 760, display: "flex", flexDirection: "column", gap: 20 }}>
-      <div style={{ ...META, color: "rgba(233,238,255,.5)" }}>{SHOP_LABELS[store]?.toUpperCase() || "—"}</div>
+      <div style={{ ...META, color: "rgba(240,242,247,.64)" }}>{SHOP_LABELS[store]?.toUpperCase() || "—"}</div>
 
       {/* The store's switch and scope — owner only */}
       {isSuper && (
         <div style={{ ...PANEL, padding: 20, display: "flex", flexDirection: "column", gap: 14 }} data-testid="dc-switch">
           <div style={{ ...META, color: BLUE_SOFT }}>DISPLAY CHECK AT THIS STORE</div>
-          <div style={{ fontFamily: FONT, fontSize: 13, color: "rgba(233,238,255,.6)" }}>
+          <div style={{ fontFamily: FONT, fontSize: 13, color: "rgba(240,242,247,.6)" }}>
             {sw.enabled === null
               ? `Not set — following the store's network setting (${isDisplayChecksStoreEnabled(store, undefined, {}) ? "on" : "off"}).`
               : `Set by you: ${sw.enabled ? "on" : "off"}.`}
@@ -157,8 +157,8 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
               <button key={label} type="button" disabled={savingSw} aria-pressed={sw.enabled === v}
                       onClick={() => saveSwitch({ enabled: v, scope: sw.scope })}
                       style={{ ...META, cursor: "pointer", padding: "8px 14px", borderRadius: 999,
-                               background: sw.enabled === v ? "rgba(74,127,255,.18)" : GLASS_BG, border: sw.enabled === v ? `1px solid ${BLUE}` : GLASS_BORDER,
-                               color: sw.enabled === v ? BLUE_SOFT : "rgba(233,238,255,.5)" }}>{label}</button>
+                               background: sw.enabled === v ? "rgba(232,115,10,.18)" : GLASS_BG, border: sw.enabled === v ? `1px solid ${BLUE}` : GLASS_BORDER,
+                               color: sw.enabled === v ? BLUE_SOFT : "rgba(240,242,247,.64)" }}>{label}</button>
             ))}
           </div>
           <Field label="WHAT GOES ON THE CHECK" hint="Which sold items create a display check at this store.">
@@ -167,8 +167,8 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
                 <button key={sc} type="button" disabled={savingSw} aria-pressed={sw.scope === sc}
                         onClick={() => saveSwitch({ enabled: sw.enabled === null ? isDisplayChecksStoreEnabled(store, undefined, {}) : sw.enabled, scope: sc })}
                         style={{ ...META, cursor: "pointer", padding: "8px 14px", borderRadius: 999,
-                                 background: sw.scope === sc ? "rgba(74,127,255,.18)" : GLASS_BG, border: sw.scope === sc ? `1px solid ${BLUE}` : GLASS_BORDER,
-                                 color: sw.scope === sc ? BLUE_SOFT : "rgba(233,238,255,.5)" }}>{DISPLAY_SCOPE_LABELS[sc]}</button>
+                                 background: sw.scope === sc ? "rgba(232,115,10,.18)" : GLASS_BG, border: sw.scope === sc ? `1px solid ${BLUE}` : GLASS_BORDER,
+                                 color: sw.scope === sc ? BLUE_SOFT : "rgba(240,242,247,.64)" }}>{DISPLAY_SCOPE_LABELS[sc]}</button>
               ))}
             </div>
           </Field>
@@ -191,7 +191,7 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
           </Field>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <button onClick={saveConfig} disabled={saving} style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 700, cursor: saving ? "default" : "pointer", color: "#fff", background: saving ? "rgba(74,127,255,.4)" : BLUE, border: "none", borderRadius: 10, padding: "11px 22px" }}>{saving ? "Saving…" : "Save"}</button>
+          <button onClick={saveConfig} disabled={saving} style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 700, cursor: saving ? "default" : "pointer", color: "#fff", background: saving ? "rgba(232,115,10,.4)" : BLUE, border: "none", borderRadius: 10, padding: "11px 22px" }}>{saving ? "Saving…" : "Save"}</button>
           {msg && <span style={{ fontFamily: FONT, fontSize: 12.5, color: msg.ok ? "#4ADE80" : "rgba(255,140,140,.95)" }}>{msg.text}</span>}
         </div>
       </div>
@@ -200,7 +200,7 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
       <div style={{ ...PANEL, padding: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
           <div style={{ ...META, color: BLUE_SOFT }}>WEEKLY ROSTER</div>
-          <label style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer", ...META, color: roster.locked ? AMBER : "rgba(233,238,255,.5)" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer", ...META, color: roster.locked ? AMBER : "rgba(240,242,247,.64)" }}>
             <input type="checkbox" checked={roster.locked} onChange={(e) => setRoster((r) => ({ ...r, locked: e.target.checked }))} />
             {roster.locked ? "LOCKED" : "DRAFT"}
           </label>
@@ -218,7 +218,7 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
           <div style={{ display: "grid", gridTemplateColumns: wide ? "repeat(7,1fr)" : "repeat(2,1fr)", gap: 8 }}>
             {DAYS.map(([k, label]) => (
               <div key={k} style={{ background: GLASS_BG, border: GLASS_BORDER, borderRadius: 10, padding: "9px 8px" }}>
-                <div style={{ ...META, color: "rgba(233,238,255,.4)", marginBottom: 6, textAlign: "center" }}>{label.toUpperCase()}</div>
+                <div style={{ ...META, color: "rgba(240,242,247,.628)", marginBottom: 6, textAlign: "center" }}>{label.toUpperCase()}</div>
                 <select value={roster.days?.[k]?.uid || ""} disabled={roster.locked} onChange={(e) => setDay(k, e.target.value)} style={{ ...selectStyle, opacity: roster.locked ? 0.5 : 1 }}>
                   <option value="">—</option>
                   {staff.map((s) => <option key={s.uid} value={s.uid}>{s.name}</option>)}
@@ -229,10 +229,10 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
         )}
 
         <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 16 }}>
-          <button onClick={saveRoster} disabled={savingRoster || staff.length === 0} style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 700, cursor: (savingRoster || !staff.length) ? "default" : "pointer", color: "#fff", background: (savingRoster || !staff.length) ? "rgba(74,127,255,.4)" : BLUE, border: "none", borderRadius: 10, padding: "11px 22px" }}>{savingRoster ? "Saving…" : "Save roster"}</button>
+          <button onClick={saveRoster} disabled={savingRoster || staff.length === 0} style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 700, cursor: (savingRoster || !staff.length) ? "default" : "pointer", color: "#fff", background: (savingRoster || !staff.length) ? "rgba(232,115,10,.4)" : BLUE, border: "none", borderRadius: 10, padding: "11px 22px" }}>{savingRoster ? "Saving…" : "Save roster"}</button>
           {rosterMsg && <span style={{ fontFamily: FONT, fontSize: 12.5, color: rosterMsg.ok ? "#4ADE80" : "rgba(255,140,140,.95)" }}>{rosterMsg.text}</span>}
         </div>
-        <div style={{ fontFamily: FONT, fontSize: 11.5, color: "rgba(233,238,255,.4)", marginTop: 12 }}>
+        <div style={{ fontFamily: FONT, fontSize: 11.5, color: "rgba(240,242,247,.628)", marginTop: 12 }}>
           Whoever's set for a weekday gets that day's checks. Lock freezes the week; cover-for-a-day is the next slice.
         </div>
       </div>

@@ -37,7 +37,7 @@ import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { GRAY, GREEN, AMBER, BLUE_L, BORDER, FONT, bGray, bBlue } from "./ui";
 
 function Photo({ product, size = 62 }) {
-  const empty = <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.42, flexShrink: 0 }}>👟</div>;
+  const empty = <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.42, flexShrink: 0 }}>👟</div>;
   return <PrimaryPhoto product={product} fallback={empty} style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} />;
 }
 
@@ -71,7 +71,7 @@ function MemberRow({ m, registry, recommended, chosen, onChoose }) {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6 }}>
             {m.byLoc.map((l) => (
               <span key={l.loc} style={{ fontSize: 11, fontWeight: 700, borderRadius: 999, padding: "3px 8px", fontVariantNumeric: "tabular-nums",
-                                         background: "rgba(74,127,255,.09)", border: "1px solid rgba(74,127,255,.28)", color: BLUE_L }}>
+                                         background: "rgba(232,115,10,.09)", border: "1px solid rgba(232,115,10,.28)", color: BLUE_L }}>
                 {labelFor(l.loc, registry)} {l.qty}
                 <span style={{ color: GRAY, fontWeight: 600 }}>
                   {" "}{l.sizes.map((s) => `${formatSize(decodeSizeKey(s.sizeKey))}×${s.qty}`).join(" ")}

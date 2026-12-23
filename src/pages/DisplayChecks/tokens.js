@@ -8,12 +8,12 @@
 
 export const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 export const MONO = "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace";
-export const BLUE = "#4A7FFF";
-export const BLUE_SOFT = "#6A9FFF";
+export const BLUE = "#E8730A";
+export const BLUE_SOFT = "#E8730A";
 export const AMBER = "#E8A54A";
-export const INK = "#f3f6ff";
+export const INK = "#F0F2F7";
 export const GLASS_BG = "rgba(255,255,255,.03)";
-export const GLASS_BORDER = "1px solid rgba(74,127,255,.16)";
+export const GLASS_BORDER = "1px solid rgba(232,115,10,.16)";
 
 export const PANEL = {
   background: GLASS_BG,
@@ -28,6 +28,6 @@ export const META = {
   fontFamily: MONO,
   textTransform: "uppercase",
   letterSpacing: "0.12em",
-  color: "rgba(233,238,255,.45)",
+  color: "rgba(240,242,247,.634)",
   fontSize: 11,
 };

@@ -29,7 +29,7 @@ const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maxi
 const PAGE_SIZE = 50;
 
 const INPUT = { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12 };
-const BTN = (on) => ({ background: on ? "#4A7FFF" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#4A7FFF" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#fff" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" });
+const BTN = (on) => ({ background: on ? "#E8730A" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#fff" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" });
 
 const ACTION_LABEL = {
   single_edit: "Single edit", bulk_fill: "Bulk fill", bulk_change: "Bulk change",
@@ -192,9 +192,9 @@ export default function BulkPricingTab({ products = [] }) {
     <div style={{ padding: "0 14px 30px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0 8px" }}>
         <span style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>Bulk Pricing</span>
-        <span style={{ fontSize: 12, color: "rgba(255,255,255,.45)" }}>{list.length} products</span>
+        <span style={{ fontSize: 12, color: "rgba(255,255,255,.634)" }}>{list.length} products</span>
       </div>
-      <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
+      <div style={{ fontSize: 12, color: "rgba(255,255,255,.634)", marginBottom: 12 }}>
         Select products, then set a fixed price or apply a percentage change. Every change previews first and is undoable by batch from History.
       </div>
 
@@ -207,7 +207,7 @@ export default function BulkPricingTab({ products = [] }) {
       {notice && (
         <div style={{ background: notice.kind === "ok" ? "rgba(74,202,122,.08)" : "rgba(255,99,99,.08)", border: `1px solid ${notice.kind === "ok" ? "rgba(74,202,122,.35)" : "rgba(255,99,99,.4)"}`, borderRadius: 10, padding: "9px 12px", marginBottom: 12, fontSize: 12, color: notice.kind === "ok" ? "#4ACA7A" : "#FF8A8A", display: "flex", gap: 10 }}>
           <span style={{ flex: 1, overflowWrap: "anywhere" }}>{notice.text}</span>
-          <button onClick={() => setNotice(null)} style={{ background: "none", border: "none", color: "rgba(255,255,255,.4)", cursor: "pointer" }}>✕</button>
+          <button onClick={() => setNotice(null)} style={{ background: "none", border: "none", color: "rgba(255,255,255,.628)", cursor: "pointer" }}>✕</button>
         </div>
       )}
 
@@ -224,12 +224,12 @@ export default function BulkPricingTab({ products = [] }) {
 
       {/* Change bar */}
       {selected.size > 0 && (
-        <div style={{ background: "rgba(74,127,255,.07)", border: "1px solid rgba(74,127,255,.35)", borderRadius: 10, padding: "10px", marginBottom: 12, display: "flex", flexDirection: "column", gap: 9 }}>
+        <div style={{ background: "rgba(232,115,10,.07)", border: "1px solid rgba(232,115,10,.35)", borderRadius: 10, padding: "10px", marginBottom: 12, display: "flex", flexDirection: "column", gap: 9 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "#9DBCFF" }}>{selected.size} selected</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "#FFD6AD" }}>{selected.size} selected</span>
             <button onClick={() => setMode("percent")} style={BTN(mode === "percent")}>% change</button>
             <button onClick={() => setMode("absolute")} style={BTN(mode === "absolute")}>Set price</button>
-            <button onClick={() => setSelected(new Set())} style={{ background: "none", border: "none", color: "rgba(255,255,255,.45)", fontSize: 12, cursor: "pointer", marginLeft: "auto" }}>Clear</button>
+            <button onClick={() => setSelected(new Set())} style={{ background: "none", border: "none", color: "rgba(255,255,255,.634)", fontSize: 12, cursor: "pointer", marginLeft: "auto" }}>Clear</button>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             {mode === "percent" ? (
@@ -253,7 +253,7 @@ export default function BulkPricingTab({ products = [] }) {
                 <input type="checkbox" checked={asSpecial} onChange={(e) => setAsSpecial(e.target.checked)} /> Special — back to full price when new stock arrives
               </label>
             )}
-            <button onClick={openPreview} style={{ background: "#4A7FFF", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Preview…</button>
+            <button onClick={openPreview} style={{ background: "#E8730A", color: "#160A00", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Preview…</button>
           </div>
         </div>
       )}
@@ -265,35 +265,35 @@ export default function BulkPricingTab({ products = [] }) {
           const sel = selected.has(p.id);
           return (
             <div key={p.id}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, opacity: onSpecial ? 0.55 : 1, background: sel ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (sel ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, opacity: onSpecial ? 0.55 : 1, background: sel ? "rgba(232,115,10,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (sel ? "rgba(232,115,10,.4)" : "rgba(255,255,255,.07)") }}>
               <input type="checkbox" checked={sel} disabled={onSpecial} onChange={() => toggleSelect(p.id)}
                 aria-label={`Select ${p.name || p.id}`}
-                style={{ width: 16, height: 16, accentColor: "#4A7FFF", cursor: onSpecial ? "default" : "pointer", flexShrink: 0 }} />
+                style={{ width: 16, height: 16, accentColor: "#E8730A", cursor: onSpecial ? "default" : "pointer", flexShrink: 0 }} />
               {p.photoUrl
                 ? <PrimaryPhoto product={p} alt="" style={{ width: 40, height: 40, borderRadius: 8, objectFit: "cover", background: "rgba(255,255,255,.08)", flexShrink: 0 }} />
                 : <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
-                <div style={{ fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
+                <div style={{ fontSize: 11, color: "rgba(255,255,255,.628)", marginTop: 2 }}>
                   {typeOf(p)} · SKU {p.sku || "—"}{onSpecial ? " · ON SPECIAL — end the special to reprice" : ""}
                 </div>
                 <PriceFlag pid={p.id} categoryKey={p.categoryKey} stockPrice={p.stockPrice} retailPrice={p.retailPrice} />
               </div>
               <div style={{ textAlign: "right", flexShrink: 0, fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
-                <div style={{ color: "rgba(255,255,255,.55)" }}>Stock {fmt(typeof p.stockPrice === "number" && p.stockPrice > 0 ? p.stockPrice : null)}</div>
+                <div style={{ color: "rgba(255,255,255,.646)" }}>Stock {fmt(typeof p.stockPrice === "number" && p.stockPrice > 0 ? p.stockPrice : null)}</div>
                 <div style={{ color: "#fff", fontWeight: 700 }}>Retail {fmt(typeof p.retailPrice === "number" && p.retailPrice > 0 ? p.retailPrice : null)}</div>
               </div>
             </div>
           );
         })}
-        {pageItems.length === 0 && <div style={{ textAlign: "center", padding: "40px 0", color: "rgba(255,255,255,.4)", fontSize: 13 }}>No products match.</div>}
+        {pageItems.length === 0 && <div style={{ textAlign: "center", padding: "40px 0", color: "rgba(255,255,255,.628)", fontSize: 13 }}>No products match.</div>}
       </div>
 
       {/* Pagination */}
       {totalPages > 1 && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 14 }}>
           <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} style={BTN(false)}>← Prev</button>
-          <span style={{ fontSize: 12, color: "rgba(255,255,255,.5)" }}>Page {page} of {totalPages}</span>
+          <span style={{ fontSize: 12, color: "rgba(255,255,255,.64)" }}>Page {page} of {totalPages}</span>
           <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} style={BTN(false)}>Next →</button>
         </div>
       )}
@@ -301,16 +301,16 @@ export default function BulkPricingTab({ products = [] }) {
       {/* History — every batch, restorable by id in one action */}
       <div style={{ marginTop: 26 }}>
         <div style={{ fontSize: 14, fontWeight: 800, color: "#fff", marginBottom: 8 }}>Price change history</div>
-        {history === null && <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)" }}>Loading…</div>}
+        {history === null && <div style={{ fontSize: 12, color: "rgba(255,255,255,.628)" }}>Loading…</div>}
         {history?.error && <div style={{ fontSize: 12, color: "#FF8A8A" }}>History unavailable: {history.error}</div>}
-        {Array.isArray(history) && history.length === 0 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)" }}>No price batches yet.</div>}
+        {Array.isArray(history) && history.length === 0 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.628)" }}>No price batches yet.</div>}
         {Array.isArray(history) && history.map((h) => (
           <div key={h.batchId} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 10px", borderRadius: 9, background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.07)", marginBottom: 5 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 12.5, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {ACTION_LABEL[h.action] || h.action} · {h.label || "—"}
               </div>
-              <div style={{ fontSize: 10.5, color: "rgba(255,255,255,.4)", marginTop: 1 }}>
+              <div style={{ fontSize: 10.5, color: "rgba(255,255,255,.628)", marginTop: 1 }}>
                 {h.count} product{h.count === 1 ? "" : "s"} · {h.at ? new Date(h.at).toLocaleString() : "—"} · {h.byEmail || h.by || "—"}
                 {h.restoredAt ? ` · RESTORED ${new Date(h.restoredAt).toLocaleString()}` : ""}
               </div>
@@ -343,7 +343,7 @@ export default function BulkPricingTab({ products = [] }) {
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 16 }} onClick={busy ? undefined : () => setRestoreCandidate(null)}>
           <div style={{ background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 14, padding: 18, maxWidth: 500, width: "100%", maxHeight: "80vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ fontSize: 15, fontWeight: 800, color: "#fff" }}>Restore batch</div>
-            <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)", marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: "rgba(255,255,255,.64)", marginTop: 4 }}>
               {restoreCandidate.record.label || restoreCandidate.batchId} — returns {restoreCandidate.record.count} product{restoreCandidate.record.count === 1 ? "" : "s"} to the exact prices they held before the batch.
             </div>
             {restoreCandidate.drift.length > 0 && (
@@ -359,7 +359,7 @@ export default function BulkPricingTab({ products = [] }) {
             )}
             <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
               <button onClick={() => setRestoreCandidate(null)} disabled={busy} style={{ flex: 1, background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: "11px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer" }}>Cancel</button>
-              <button onClick={doRestore} disabled={busy} style={{ flex: 1, background: "#4A7FFF", border: "1px solid #4A7FFF", borderRadius: 10, padding: "11px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer" }}>{busy ? "Restoring…" : "Restore"}</button>
+              <button onClick={doRestore} disabled={busy} style={{ flex: 1, background: "#E8730A", border: "1px solid #E8730A", borderRadius: 10, padding: "11px", fontSize: 13, fontWeight: 700, color: "#160A00", cursor: "pointer" }}>{busy ? "Restoring…" : "Restore"}</button>
             </div>
           </div>
         </div>

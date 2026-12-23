@@ -94,16 +94,16 @@ const QUEUED_HOLD_MS = 90000;
 // A destination pill: a full-size tap target that plainly reads on or off.
 const bigPill = (on) => ({
   minHeight: 46, padding: "10px 20px", borderRadius: 999, fontSize: 14.5, fontWeight: 800, cursor: "pointer", fontFamily: FONT,
-  border: on ? "1px solid rgba(60,110,255,.7)" : "1px solid rgba(255,255,255,.16)",
-  background: on ? "rgba(60,110,255,.24)" : "rgba(255,255,255,.03)",
-  color: on ? "#fff" : "rgba(255,255,255,.55)",
+  border: on ? "1px solid rgba(232,115,10,.7)" : "1px solid rgba(255,255,255,.16)",
+  background: on ? "rgba(232,115,10,.24)" : "rgba(255,255,255,.03)",
+  color: on ? "#fff" : "rgba(255,255,255,.646)",
 });
 
 const destChip = (on) => ({
   padding: "8px 13px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-  border: on ? "1px solid rgba(60,110,255,.55)" : "1px solid rgba(255,255,255,.1)",
-  background: on ? "rgba(60,110,255,.15)" : "rgba(255,255,255,.03)",
-  color: on ? BLUE_L : "rgba(255,255,255,.5)",
+  border: on ? "1px solid rgba(232,115,10,.55)" : "1px solid rgba(255,255,255,.1)",
+  background: on ? "rgba(232,115,10,.15)" : "rgba(255,255,255,.03)",
+  color: on ? BLUE_L : "rgba(255,255,255,.64)",
 });
 
 // THE LOGIC, AS A HOOK (Junid, 22 Nov 2026). The Missing Products screen lists

@@ -73,15 +73,15 @@ function sizeRank(s) {
 // Compact filter chip (destination row).
 const chip = (on) => ({
   padding: "7px 14px", borderRadius: 999, cursor: "pointer", fontSize: 12.5, fontWeight: 700, fontFamily: FONT, whiteSpace: "nowrap",
-  border: on ? "1px solid #4A7FFF" : "1px solid rgba(60,110,255,.22)",
-  background: on ? "rgba(60,110,255,.22)" : "rgba(255,255,255,.03)",
-  color: on ? "#fff" : "rgba(255,255,255,.5)",
+  border: on ? "1px solid #E8730A" : "1px solid rgba(232,115,10,.22)",
+  background: on ? "rgba(232,115,10,.22)" : "rgba(255,255,255,.03)",
+  color: on ? "#fff" : "rgba(255,255,255,.64)",
 });
 
 function Thumb({ product, size = 44 }) {
   const url = product?.photoUrl;
   if (url) return <img src={url} alt="" style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
-  return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, flexShrink: 0 }}>👟</div>;
+  return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, flexShrink: 0 }}>👟</div>;
 }
 
 // SizeTag, or a plain "One size" pill for the "_" cell.
@@ -809,7 +809,7 @@ export default function Transfer({ products, registry, actorRole }) {
 }
 
 const stepBtn = {
-  width: 26, height: 30, flexShrink: 0, borderRadius: 8, border: "1px solid rgba(60,110,255,.3)",
-  background: "rgba(60,110,255,.1)", color: "#9CB8FF", fontSize: 16, fontWeight: 700, cursor: "pointer",
+  width: 26, height: 30, flexShrink: 0, borderRadius: 8, border: "1px solid rgba(232,115,10,.3)",
+  background: "rgba(232,115,10,.1)", color: "#FFD6AD", fontSize: 16, fontWeight: 700, cursor: "pointer",
   fontFamily: FONT, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center",
 };

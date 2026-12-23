@@ -101,9 +101,9 @@ function parseShopifyHash() {
 // yet run.
 const STATE_BADGE = {
   awaiting:   { label: "awaiting review", color: GRAY,    border: "rgba(255,255,255,.18)" },
-  approved:   { label: "approved",        color: "#dfe7ff", border: "rgba(255,255,255,.3)" },
-  publishing: { label: "publishing…",     color: BLUE_L,  border: "rgba(74,127,255,.5)" },
-  switching:  { label: "switching…",      color: BLUE_L,  border: "rgba(74,127,255,.5)" },
+  approved:   { label: "approved",        color: "#F0F2F7", border: "rgba(255,255,255,.3)" },
+  publishing: { label: "publishing…",     color: BLUE_L,  border: "rgba(232,115,10,.5)" },
+  switching:  { label: "switching…",      color: BLUE_L,  border: "rgba(232,115,10,.5)" },
   on:         { label: "ON — LIVE",       color: GREEN,   border: "rgba(74,222,128,.8)" },
   off:        { label: "off",             color: GRAY,    border: "rgba(255,255,255,.18)" },
   blocked:    { label: "blocked",         color: RED,     border: "rgba(248,113,113,.55)" },
@@ -138,7 +138,7 @@ function Thumb({ p, node }) {
                 style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 10, flexShrink: 0 }}
                 onError={(e) => { e.currentTarget.style.display = "none"; }} />;
   }
-  return <div style={{ width: 44, height: 44, borderRadius: 10, background: "rgba(120,150,255,.08)",
+  return <div style={{ width: 44, height: 44, borderRadius: 10, background: "rgba(255,197,143,.08)",
                        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>{p?.photo || "👟"}</div>;
 }
 
@@ -277,7 +277,7 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
           <Thumb p={product} node={node} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ flex: 1, minWidth: 0, fontSize: 11, color: "rgba(255,255,255,.3)",
+              <div style={{ flex: 1, minWidth: 0, fontSize: 11, color: "rgba(255,255,255,.616)",
                             whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {product.name}
               </div>
@@ -300,7 +300,7 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
               </div>
             )}
           </div>
-          <span style={{ color: "rgba(255,255,255,.18)", fontSize: 14, alignSelf: "center", flexShrink: 0 }}>›</span>
+          <span style={{ color: "rgba(255,255,255,.602)", fontSize: 14, alignSelf: "center", flexShrink: 0 }}>›</span>
         </div>
 
         {/* Everything below sits OUTSIDE the navigable element, indented to
@@ -1129,7 +1129,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
         ? `Couldn't load the publishing pipeline: ${loadError}`
         : sectionError;
       return (
-        <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", paddingBottom: 40 }}>
+        <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", paddingBottom: 40 }}>
           <div style={{ display: "flex", alignItems: "center", padding: "50px 14px 12px" }}>
             <button onClick={backToList} type="button"
               style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", cursor: "pointer", fontFamily: FONT }}>
@@ -1161,7 +1161,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
       {/* TOP BAR — same shape as the other full-page views (LabelPrintView) */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
         <div onClick={onExit}
@@ -1169,8 +1169,8 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
           <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Switch View</span>
         </div>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", letterSpacing: "0.5px" }}>Viewing as:</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#4A7FFF", letterSpacing: "0.5px" }}>{title}</div>
+          <div style={{ fontSize: 10, color: "rgba(255,255,255,.628)", letterSpacing: "0.5px" }}>Viewing as:</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#FF9A3D", letterSpacing: "0.5px" }}>{title}</div>
         </div>
         <div style={{ width: 92 }} />
       </div>

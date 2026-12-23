@@ -52,7 +52,7 @@ export function QuarantineScreen({ deviceId }) {
         {OWNER_NAME} needs to look at this phone. Please bring it to {OWNER_NAME} as soon as you can.
         The app is paused on this device only. Nothing you were doing has been lost.
       </div>
-      <div style={{ marginTop: 28, fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.8 }}>
+      <div style={{ marginTop: 28, fontSize: 12, color: "#A7AFBD", textTransform: "uppercase", letterSpacing: 0.8 }}>
         Device
       </div>
       <div style={{ marginTop: 6, fontSize: 15, fontFamily: "ui-monospace, Menlo, monospace", color: "#ffd60a", wordBreak: "break-all", maxWidth: 440 }}>

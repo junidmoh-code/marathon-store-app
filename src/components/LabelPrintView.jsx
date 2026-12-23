@@ -32,15 +32,15 @@ const byName = (a, b) => String(a?.name || "").localeCompare(String(b?.name || "
 // the redesigned app; replaces the old blue-heavy chip).
 const chip = (on) => ({
   padding: "7px 13px", borderRadius: 999, cursor: "pointer", fontSize: 12.5, fontWeight: 700, fontFamily: FONT,
-  border: on ? "1px solid rgba(74,127,255,.45)" : "1px solid rgba(255,255,255,.1)",
-  background: on ? "rgba(74,127,255,.16)" : "rgba(255,255,255,.03)",
-  color: on ? "#9DBCFF" : "rgba(233,238,255,.55)",
+  border: on ? "1px solid rgba(232,115,10,.45)" : "1px solid rgba(255,255,255,.1)",
+  background: on ? "rgba(232,115,10,.16)" : "rgba(255,255,255,.03)",
+  color: on ? "#FFD6AD" : "rgba(240,242,247,.646)",
   transition: "background .14s, color .14s, border-color .14s",
 });
 
 function Thumb({ p, size = 44, radius = 10 }) {
   if (p?.photoUrl) return <PrimaryPhoto product={p} alt="" style={{ width: size, height: size, objectFit: "cover", borderRadius: radius, flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
-  return <div style={{ width: size, height: size, borderRadius: radius, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, flexShrink: 0 }}>{p?.photo || "👟"}</div>;
+  return <div style={{ width: size, height: size, borderRadius: radius, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, flexShrink: 0 }}>{p?.photo || "👟"}</div>;
 }
 
 // myShop: the viewer's destShop. A one-shop account picks only its own shop.
@@ -160,7 +160,7 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
     <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
       {stores.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 7, alignItems: "center" }}>
-          <span style={{ fontSize: 10, color: "rgba(233,238,255,.35)", textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 700, marginRight: 2 }}>Store</span>
+          <span style={{ fontSize: 10, color: "rgba(240,242,247,.622)", textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 700, marginRight: 2 }}>Store</span>
           {[{ id: "all", label: myShop ? "All products" : "All stores" }, ...stores.map((s) => ({ id: s.id, label: labelFor(s.id, registry) }))].map((o) => (
             <button key={o.id} onClick={() => setStore(o.id)} style={chip(storeId === o.id)}>{o.label}</button>
           ))}
@@ -168,7 +168,7 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
       )}
       {categories.length > 1 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 7, alignItems: "center" }}>
-          <span style={{ fontSize: 10, color: "rgba(233,238,255,.35)", textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 700, marginRight: 2 }}>Category</span>
+          <span style={{ fontSize: 10, color: "rgba(240,242,247,.622)", textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 700, marginRight: 2 }}>Category</span>
           {["all", ...categories].map((c) => (
             <button key={c} onClick={() => setCat(c)} style={chip(cat === c)}>{c === "all" ? "All" : c}</button>
           ))}
@@ -188,7 +188,7 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
 
   const gridCols = isWide ? "repeat(auto-fill, minmax(150px, 1fr))" : "repeat(2, 1fr)";
   const gridEl = shown.length === 0 ? (
-    <div style={{ textAlign: "center", color: "rgba(255,255,255,.4)", fontSize: 14, padding: "48px 0" }}>
+    <div style={{ textAlign: "center", color: "rgba(255,255,255,.628)", fontSize: 14, padding: "48px 0" }}>
       {query.trim()
         ? `No products match “${query}”.`
         : storeId !== "all"
@@ -202,11 +202,11 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
         const price = RANDS(p.retailPrice);
         return (
           <div key={p.id} onClick={() => addToCart(p)}
-            style={{ background: "rgba(255,255,255,.024)", border: inCart ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.08)",
+            style={{ background: "rgba(255,255,255,.024)", border: inCart ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.08)",
                      borderRadius: 14, overflow: "hidden", cursor: "pointer", position: "relative", transition: "border-color .14s, transform .14s",
-                     boxShadow: inCart ? "0 14px 34px -22px rgba(74,127,255,.5)" : "none" }}>
+                     boxShadow: inCart ? "0 14px 34px -22px rgba(232,115,10,.5)" : "none" }}>
             {inCart > 0 && (
-              <div style={{ position: "absolute", top: 8, right: 8, zIndex: 2, minWidth: 22, height: 22, padding: "0 6px", borderRadius: 999, background: "#4A7FFF", color: "#fff", fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px -2px rgba(74,127,255,.7)" }}>{inCart}</div>
+              <div style={{ position: "absolute", top: 8, right: 8, zIndex: 2, minWidth: 22, height: 22, padding: "0 6px", borderRadius: 999, background: "#E8730A", color: "#160A00", fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px -2px rgba(232,115,10,.7)" }}>{inCart}</div>
             )}
             <div style={{ width: "100%", aspectRatio: "1 / 1", position: "relative", background: "rgba(255,255,255,.05)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 46 }}>
               {p.photoUrl
@@ -216,8 +216,8 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
             <div style={{ padding: "11px 12px 12px" }}>
               <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff", marginBottom: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 800, color: "#9DBCFF", fontVariantNumeric: "tabular-nums" }}>{price || "—"}</span>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: inCart ? "#9DBCFF" : "rgba(233,238,255,.4)", display: "flex", alignItems: "center", gap: 4 }}>
+                <span style={{ fontSize: 13, fontWeight: 800, color: "#FFD6AD", fontVariantNumeric: "tabular-nums" }}>{price || "—"}</span>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: inCart ? "#FFD6AD" : "rgba(240,242,247,.628)", display: "flex", alignItems: "center", gap: 4 }}>
                   {inCart ? `${inCart} queued` : (<>+ Add</>)}
                 </span>
               </div>
@@ -232,18 +232,18 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
   const queueEl = (
     <div style={{ background: "rgba(255,255,255,.024)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16, overflow: "hidden", display: "flex", flexDirection: "column" }}>
       <div style={{ padding: "14px 15px", borderBottom: "1px solid rgba(255,255,255,.07)", display: "flex", alignItems: "center", gap: 10 }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9DBCFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFD6AD" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: "#fff" }}>Print queue</div>
-          <div style={{ fontSize: 11, color: "rgba(233,238,255,.45)", marginTop: 1 }}>{totalLabels} label{totalLabels !== 1 ? "s" : ""} · {cartItems.length} product{cartItems.length !== 1 ? "s" : ""}</div>
+          <div style={{ fontSize: 11, color: "rgba(240,242,247,.634)", marginTop: 1 }}>{totalLabels} label{totalLabels !== 1 ? "s" : ""} · {cartItems.length} product{cartItems.length !== 1 ? "s" : ""}</div>
         </div>
         {cartItems.length > 0 && (
-          <button onClick={clearCart} style={{ background: "transparent", border: "none", color: "rgba(233,238,255,.5)", fontSize: 11.5, fontWeight: 600, cursor: "pointer", padding: 4 }}>Clear</button>
+          <button onClick={clearCart} style={{ background: "transparent", border: "none", color: "rgba(240,242,247,.64)", fontSize: 11.5, fontWeight: 600, cursor: "pointer", padding: 4 }}>Clear</button>
         )}
       </div>
 
       {cartItems.length === 0 ? (
-        <div style={{ padding: "26px 18px", textAlign: "center", color: "rgba(233,238,255,.4)", fontSize: 12.5, lineHeight: 1.5 }}>
+        <div style={{ padding: "26px 18px", textAlign: "center", color: "rgba(240,242,247,.628)", fontSize: 12.5, lineHeight: 1.5 }}>
           Tap products to build a batch, then print them all at once.
         </div>
       ) : (
@@ -253,7 +253,7 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
               <Thumb p={p} size={40} radius={9} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#9DBCFF", marginTop: 1, fontVariantNumeric: "tabular-nums" }}>{RANDS(p.retailPrice) || "—"}</div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#FFD6AD", marginTop: 1, fontVariantNumeric: "tabular-nums" }}>{RANDS(p.retailPrice) || "—"}</div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
                 <button onClick={() => setQty(p.id, qty - 1)} aria-label="Decrease" style={qtyBtn}>−</button>
@@ -278,8 +278,8 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
         <button onClick={printBatch} disabled={busy || totalLabels === 0}
           style={{ width: "100%", padding: "12px", borderRadius: 11, border: "none", fontSize: 13.5, fontWeight: 800, fontFamily: FONT,
                    cursor: busy || totalLabels === 0 ? "not-allowed" : "pointer",
-                   background: totalLabels === 0 ? "rgba(255,255,255,.05)" : "rgba(74,127,255,.92)",
-                   color: totalLabels === 0 ? "rgba(233,238,255,.35)" : "#fff",
+                   background: totalLabels === 0 ? "rgba(255,255,255,.05)" : "rgba(232,115,10,.92)",
+                   color: totalLabels === 0 ? "rgba(240,242,247,.622)" : "#fff",
                    display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
           {busy ? "Printing…" : totalLabels === 0 ? "Queue is empty" : `Print ${totalLabels} label${totalLabels !== 1 ? "s" : ""}`}
         </button>
@@ -291,31 +291,31 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
   // ── DESKTOP WORKSPACE (≥1024px) — rail + browse + sticky queue ──
   if (isWide) {
     return (
-      <div style={{ height: "100vh", background: "#000", color: "#f3f6ff", fontFamily: FONT, display: "grid", gridTemplateColumns: "236px minmax(0,1fr)", overflow: "hidden" }}>
+      <div style={{ height: "100vh", background: "#000", color: "#F0F2F7", fontFamily: FONT, display: "grid", gridTemplateColumns: "236px minmax(0,1fr)", overflow: "hidden" }}>
         {/* RAIL */}
         <aside style={{ background: "rgba(255,255,255,.015)", borderRight: "1px solid rgba(255,255,255,.08)", padding: "22px 13px 16px", display: "flex", flexDirection: "column", gap: 3, overflow: "auto" }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "0 9px 10px" }}>
             <span style={{ fontSize: 19, fontWeight: 800, fontStyle: "italic", letterSpacing: -.6 }}>marathon</span>
-            <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 5, color: "#4A7FFF" }}>CLUB</span>
+            <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 5, color: "#FF9A3D" }}>CLUB</span>
           </div>
-          <button onClick={onExit} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.08)", color: "rgba(233,238,255,.6)", borderRadius: 10, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: FONT, marginBottom: 10 }}>← Exit</button>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(74,127,255,.1)", border: "1px solid rgba(74,127,255,.32)", borderRadius: 11, padding: "10px 12px" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9DBCFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
-            <div style={{ fontSize: 13.5, fontWeight: 800, color: "#cfe0ff" }}>Print Labels</div>
+          <button onClick={onExit} style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.08)", color: "rgba(240,242,247,.6)", borderRadius: 10, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: FONT, marginBottom: 10 }}>← Exit</button>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.32)", borderRadius: 11, padding: "10px 12px" }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFD6AD" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
+            <div style={{ fontSize: 13.5, fontWeight: 800, color: "#F0F2F7" }}>Print Labels</div>
           </div>
           <div style={{ flex: 1 }} />
           <div style={{ background: "rgba(255,255,255,.022)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 11, padding: "11px 12px" }}>
-            <div style={{ fontSize: 22, fontWeight: 800, color: totalLabels ? "#9DBCFF" : "rgba(233,238,255,.5)", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{totalLabels}</div>
-            <div style={{ fontSize: 10, color: "rgba(233,238,255,.45)", marginTop: 4, letterSpacing: ".04em", textTransform: "uppercase", fontWeight: 600 }}>Labels queued</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: totalLabels ? "#FFD6AD" : "rgba(240,242,247,.64)", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{totalLabels}</div>
+            <div style={{ fontSize: 10, color: "rgba(240,242,247,.634)", marginTop: 4, letterSpacing: ".04em", textTransform: "uppercase", fontWeight: 600 }}>Labels queued</div>
           </div>
         </aside>
 
         {/* MAIN */}
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <div style={{ padding: "20px 30px 18px", borderBottom: "1px solid rgba(255,255,255,.08)", background: "radial-gradient(800px 280px at 15% -60%, rgba(74,127,255,.08), transparent)", display: "flex", alignItems: "center", gap: 24 }}>
+          <div style={{ padding: "20px 30px 18px", borderBottom: "1px solid rgba(255,255,255,.08)", background: "radial-gradient(800px 280px at 15% -60%, rgba(232,115,10,.08), transparent)", display: "flex", alignItems: "center", gap: 24 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 23, fontWeight: 800, letterSpacing: -.4 }}>Print Labels</div>
-              <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.55)", marginTop: 3 }}>Add products to the queue, set quantities, then print the batch — name · price · barcode.</div>
+              <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.646)", marginTop: 3 }}>Add products to the queue, set quantities, then print the batch — name · price · barcode.</div>
             </div>
             {searchEl}
           </div>
@@ -338,7 +338,7 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
 
   // ── MOBILE — single column, queue inline above the grid ──
   return (
-    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
       {/* TOP BAR */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
         <div onClick={onExit}
@@ -346,14 +346,14 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
           <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Switch View</span>
         </div>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", letterSpacing: "0.5px" }}>Viewing as:</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#4A7FFF", letterSpacing: "0.5px" }}>PRINT LABELS</div>
+          <div style={{ fontSize: 10, color: "rgba(255,255,255,.628)", letterSpacing: "0.5px" }}>Viewing as:</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#FF9A3D", letterSpacing: "0.5px" }}>PRINT LABELS</div>
         </div>
         <div style={{ width: 92 }} />
       </div>
 
       <div style={{ padding: "0 14px 8px" }}>
-        <div style={{ fontSize: 13.5, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Tap products to queue them, then print the batch — name · price · barcode.</div>
+        <div style={{ fontSize: 13.5, color: "rgba(255,255,255,.628)", marginBottom: 12 }}>Tap products to queue them, then print the batch — name · price · barcode.</div>
         {searchEl}
       </div>
 
@@ -369,5 +369,5 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
 
 const qtyBtn = {
   width: 26, height: 26, borderRadius: 8, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.05)",
-  color: "#dfe7ff", fontSize: 15, fontWeight: 800, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FONT,
+  color: "#F0F2F7", fontSize: 15, fontWeight: 800, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FONT,
 };

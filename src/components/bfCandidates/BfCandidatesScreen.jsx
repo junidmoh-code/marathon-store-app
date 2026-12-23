@@ -119,7 +119,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 700, color: "#fff", fontSize: "0.92rem", overflowWrap: "anywhere" }}>{r.name}</div>
-        <div style={{ color: "#dfe7ff", fontSize: "0.82rem", marginTop: 3 }}>
+        <div style={{ color: "#F0F2F7", fontSize: "0.82rem", marginTop: 3 }}>
           {r.qty === null ? "Not on the candidates list any more" : <><b>{r.qty}</b> on hand</>}{r.arrivedOn ? (r.lastReceivedOn
             ? <> · in since {r.arrivedOn} · sold {r.sold} of {r.received}</>
             : <> · arrived {r.arrivedOn} · received {r.received} · sold {r.sold}</>) : null}
@@ -535,7 +535,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
       : ends.same ? `Sale ends ${ends.lastLabel} 23:59` : `Sales end ${ends.firstLabel} to ${ends.lastLabel} 23:59 · new ones ${view.defaultUntil}`;
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
       <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "10px 14px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button type="button" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
@@ -553,10 +553,10 @@ export default function BfCandidatesScreen({ api, onExit }) {
           <a href="#bf-sale-list" style={{ color: BLUE_L, fontSize: "0.78rem", fontWeight: 700, marginLeft: "auto" }}>Store re-tag lists</a>
         </div>
         {view && view.posting && view.posting.banner && (
-          <div role="status" style={{ color: "#dfe7ff", fontSize: "0.8rem", marginTop: 8 }}>{view.posting.banner}</div>
+          <div role="status" style={{ color: "#F0F2F7", fontSize: "0.8rem", marginTop: 8 }}>{view.posting.banner}</div>
         )}
         {view && view.endPassed && (
-          <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, color: "#dfe7ff", fontSize: "0.8rem", flexWrap: "wrap" }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, color: "#F0F2F7", fontSize: "0.8rem", flexWrap: "wrap" }}>
             That date has passed. New sales end at 23:59 on
             <input aria-label="End date for new sales" type="date" value={newEnd} min={view.today || undefined} onChange={(e) => setNewEnd(e.target.value)} style={{ ...input, padding: "6px 8px", fontSize: "0.8rem" }} />
           </label>
@@ -600,7 +600,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
       <input ref={fileRef} aria-label="Replace photo file" type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => uploadPicked(e.target.files && e.target.files[0])} />
       {selecting && (
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: "rgba(8,11,20,.97)", borderTop: "1px solid rgba(255,255,255,.12)", padding: "10px 14px calc(10px + env(safe-area-inset-bottom))" }}>
+        <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: "rgba(10,12,16,.97)", borderTop: "1px solid rgba(255,255,255,.12)", padding: "10px 14px calc(10px + env(safe-area-inset-bottom))" }}>
           <div style={{ color: GRAY, fontSize: "0.78rem", marginBottom: 8 }}>
             {picked.length} selected
             <button type="button" style={{ background: "none", border: "none", color: BLUE_L, fontWeight: 700, marginLeft: 10, cursor: "pointer", fontFamily: FONT }} onClick={() => setTicks(new Set(rows.slice(0, MAX_PICK).map((r) => r.pid)))}>Select all {Math.min(rows.length, MAX_PICK)}</button>
@@ -616,7 +616,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
       {dialog && dialog.type === "confirm" && (
         <Sheet title="This price is not lower than the stock price" onClose={() => setDialog(null)}>
-          <div style={{ color: "#dfe7ff", fontSize: "0.88rem", lineHeight: 1.45 }}>
+          <div style={{ color: "#F0F2F7", fontSize: "0.88rem", lineHeight: 1.45 }}>
             At {price(dialog.price)}, resellers would pay the same or MORE than they do now for:
             <ul style={{ margin: "8px 0", paddingLeft: 18 }}>
               {dialog.need.slice(0, 12).map((n) => <li key={n.pid}>{n.name} ({n.stockPrice ? `stock price ${price(n.stockPrice)}` : `no stock price set; retail ${price(n.retailPrice)}`})</li>)}
@@ -655,7 +655,7 @@ function ExtendSheet({ n, view, working, onClose, onSave }) {
   const [endDay, setEndDay] = useState("");
   return (
     <Sheet title={`Extend ${n === 1 ? "this sale" : `all ${n} sales`}`} onClose={onClose}>
-      <label style={{ display: "block", color: "#dfe7ff", fontSize: "0.8rem", fontWeight: 700 }}>New end date (23:59 that day)
+      <label style={{ display: "block", color: "#F0F2F7", fontSize: "0.8rem", fontWeight: 700 }}>New end date (23:59 that day)
         <input aria-label="New end date" type="date" value={endDay} min={(view && view.today) || undefined} onChange={(e) => setEndDay(e.target.value)} style={{ ...input, display: "block", width: "100%", boxSizing: "border-box", marginTop: 6 }} />
       </label>
       <div style={{ display: "flex", gap: 8, marginTop: 16 }}>

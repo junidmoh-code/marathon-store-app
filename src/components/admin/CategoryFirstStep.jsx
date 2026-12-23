@@ -14,7 +14,7 @@
 
 import CategorySelect from "./CategorySelect";
 
-const BLUE = "#4A7FFF";
+const BLUE = "#E8730A";
 
 export default function CategoryFirstStep({
   taxonomy, taxonomySource, value, onChange, onContinue, onCancel,
@@ -30,13 +30,13 @@ export default function CategoryFirstStep({
 
   return (
     <div style={{
-      background: "rgba(4,5,10,1)", border: "1px solid rgba(60,110,255,.12)", borderRadius: 18,
-      padding: "22px 20px 24px", marginBottom: "1.5rem", boxShadow: "0 0 12px rgba(60,110,255,.15)",
+      background: "rgba(4,6,10,1)", border: "1px solid rgba(232,115,10,.12)", borderRadius: 18,
+      padding: "22px 20px 24px", marginBottom: "1.5rem", boxShadow: "0 0 12px rgba(232,115,10,.15)",
       display: "flex", flexDirection: "column", gap: 18,
     }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <span style={{ fontSize: 19, fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>Add Product</span>
-        <span style={{ fontSize: 11.5, color: "rgba(233,238,255,.42)" }}>Step 1 · What is it?</span>
+        <span style={{ fontSize: 11.5, color: "rgba(240,242,247,.63)" }}>Step 1 · What is it?</span>
       </div>
 
       {taxonomySource === "fallback" && (
@@ -52,11 +52,11 @@ export default function CategoryFirstStep({
 
       <div>
         <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".09em", textTransform: "uppercase",
-                      color: "rgba(233,238,255,.62)", marginBottom: 9 }}>
+                      color: "rgba(240,242,247,.62)", marginBottom: 9 }}>
           Category <span style={{ color: "#F87171" }}>REQUIRED</span>
         </div>
         <CategorySelect registry={taxonomy} value={value} onChange={onChange} />
-        <div style={{ marginTop: 9, fontSize: 12, color: "rgba(233,238,255,.4)", lineHeight: 1.5 }}>
+        <div style={{ marginTop: 9, fontSize: 12, color: "rgba(240,242,247,.628)", lineHeight: 1.5 }}>
           This sets the sizes and how the product is handled everywhere else.
         </div>
       </div>
@@ -65,7 +65,7 @@ export default function CategoryFirstStep({
           Only shown once the live config has loaded — announcing a step off a
           default we are about to replace would flash it and take it away. */}
       {chosen && configReady && (
-        <div style={{ fontSize: 12.5, lineHeight: 1.55, color: willGate ? "#4A7FFF" : "rgba(233,238,255,.45)" }}>
+        <div style={{ fontSize: 12.5, lineHeight: 1.55, color: willGate ? "#FF9A3D" : "rgba(240,242,247,.634)" }}>
           {willGate
             ? "Next: the style code from the inside-tongue label."
             : "No style code needed for this category — you'll go straight to the details."}
@@ -73,14 +73,14 @@ export default function CategoryFirstStep({
       )}
 
       <button type="button" disabled={!chosen} onClick={onContinue}
-        style={{ background: chosen ? BLUE : "rgba(74,127,255,.14)", border: "none",
-                 color: chosen ? "#fff" : "rgba(233,238,255,.35)", borderRadius: 13,
+        style={{ background: chosen ? BLUE : "rgba(232,115,10,.14)", border: "none",
+                 color: chosen ? "#fff" : "rgba(240,242,247,.622)", borderRadius: 13,
                  padding: "16px 28px", fontSize: 15, fontWeight: 800,
                  cursor: chosen ? "pointer" : "not-allowed", minHeight: 54 }}>
         {configReady ? "Continue" : "Loading…"}
       </button>
       <button type="button" onClick={onCancel}
-        style={{ background: "none", border: "none", color: "rgba(233,238,255,.4)",
+        style={{ background: "none", border: "none", color: "rgba(240,242,247,.628)",
                  fontSize: 12, cursor: "pointer", padding: 8 }}>
         Cancel
       </button>

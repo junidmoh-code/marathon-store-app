@@ -26,7 +26,7 @@ function StatTile({ label, value, sub }) {
       <div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: INK, fontVariantNumeric: "tabular-nums" }}>
         {value}
       </div>
-      {sub != null && <div style={{ ...META, fontSize: 10, color: "rgba(233,238,255,.35)" }}>{sub}</div>}
+      {sub != null && <div style={{ ...META, fontSize: 10, color: "rgba(240,242,247,.622)" }}>{sub}</div>}
     </div>
   );
 }
@@ -59,10 +59,10 @@ function Section({ title, count, defaultOpen, children }) {
     <div style={{ marginTop: 20 }}>
       <button type="button" onClick={() => setOpen((o) => !o)}
               style={{ ...META, fontSize: 11, background: "none", border: "none", cursor: "pointer",
-                       color: "rgba(233,238,255,.55)", padding: "8px 0", display: "flex",
+                       color: "rgba(240,242,247,.646)", padding: "8px 0", display: "flex",
                        alignItems: "center", gap: 8, width: "100%", textAlign: "left" }}>
         <span style={{ transform: open ? "rotate(90deg)" : "none", transition: "transform .15s", display: "inline-block" }}>›</span>
-        {title} <span style={{ color: "rgba(233,238,255,.3)" }}>({count})</span>
+        {title} <span style={{ color: "rgba(240,242,247,.616)" }}>({count})</span>
       </button>
       {open && <div style={{ marginTop: 8 }}>{children}</div>}
     </div>
@@ -100,7 +100,7 @@ export default function TodayView({ store, active, activeItems, completedItems, 
   if (!store) {
     return (
       <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center",
-                    ...META, color: "rgba(233,238,255,.4)" }}>
+                    ...META, color: "rgba(240,242,247,.628)" }}>
         NO STORE IN SCOPE
       </div>
     );
@@ -114,7 +114,7 @@ export default function TodayView({ store, active, activeItems, completedItems, 
       <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center",
                     display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ ...META, color: AMBER }}>FEED UNAVAILABLE</div>
-        <div style={{ fontFamily: FONT, fontSize: 14, color: "rgba(233,238,255,.5)" }}>
+        <div style={{ fontFamily: FONT, fontSize: 14, color: "rgba(240,242,247,.64)" }}>
           Today's checks couldn't be read for this store. This isn't an empty day — it's a read
           error{typeof error === "string" ? ` (${error})` : ""}. It clears on its own once the feed is reachable.
         </div>
@@ -133,7 +133,7 @@ export default function TodayView({ store, active, activeItems, completedItems, 
       <StatStrip stats={feed.stats} />
 
       {!ready && (
-        <div style={{ ...META, textAlign: "center", padding: "24px 0", color: "rgba(233,238,255,.35)" }}>
+        <div style={{ ...META, textAlign: "center", padding: "24px 0", color: "rgba(240,242,247,.622)" }}>
           LOADING FEED…
         </div>
       )}
@@ -142,7 +142,7 @@ export default function TodayView({ store, active, activeItems, completedItems, 
         <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center",
                       display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ ...META, color: BLUE_SOFT }}>NOTHING OUTSTANDING</div>
-          <div style={{ fontFamily: FONT, fontSize: 14, color: "rgba(233,238,255,.5)" }}>
+          <div style={{ fontFamily: FONT, fontSize: 14, color: "rgba(240,242,247,.64)" }}>
             No clothing or perfume has sold today, or every display has been checked. New checks appear here the moment an item sells.
           </div>
         </div>
@@ -151,8 +151,8 @@ export default function TodayView({ store, active, activeItems, completedItems, 
       {/* Outstanding — the work you can act on, always expanded */}
       {gridRows.length > 0 && (
         <div>
-          <div style={{ ...META, fontSize: 11, color: "rgba(233,238,255,.55)", padding: "8px 0 12px" }}>
-            OUTSTANDING <span style={{ color: "rgba(233,238,255,.3)" }}>({gridRows.length})</span>
+          <div style={{ ...META, fontSize: 11, color: "rgba(240,242,247,.646)", padding: "8px 0 12px" }}>
+            OUTSTANDING <span style={{ color: "rgba(240,242,247,.616)" }}>({gridRows.length})</span>
           </div>
           <CardGrid>
             {gridRows.map((c) => (

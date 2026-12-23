@@ -156,7 +156,7 @@ export function MirrorDot({ style }) {
 
 const panel = {
   position: "absolute", top: 18, right: 0, zIndex: 50, minWidth: 220,
-  background: "#18181b", color: "#f4f4f5", borderRadius: 10, padding: "10px 12px",
+  background: "#18181b", color: "#F0F2F7", borderRadius: 10, padding: "10px 12px",
   font: "12.5px/1.5 -apple-system,system-ui,sans-serif", boxShadow: "0 8px 24px rgba(0,0,0,.35)",
 };
-const line = { color: "#a1a1aa" };
+const line = { color: "#A7AFBD" };

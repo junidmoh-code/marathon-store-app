@@ -39,13 +39,13 @@ export function DetailShell({ title, count, onBack, children, sub }) {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "2px 0 12px" }}>
-        <button onClick={onBack} style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "8px 12px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
+        <button onClick={onBack} style={{ background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.25)", color: BLUE_L, borderRadius: 10, padding: "8px 12px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 15, fontWeight: 800 }}>{title}</div>
           {sub && <div style={{ fontSize: 11, color: GRAY, marginTop: 1 }}>{sub}</div>}
         </div>
         {count != null && (
-          <span style={{ fontSize: 11.5, fontWeight: 700, color: BLUE_L, background: "rgba(60,110,255,.1)", border: "1px solid rgba(60,110,255,.3)", borderRadius: 999, padding: "4px 11px" }}>{count}</span>
+          <span style={{ fontSize: 11.5, fontWeight: 700, color: BLUE_L, background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 999, padding: "4px 11px" }}>{count}</span>
         )}
       </div>
       {children}
@@ -57,12 +57,12 @@ const TONE_BG = {
   [GREEN]: "rgba(0,150,70,.12)",
   [RED]: "rgba(150,20,20,.12)",
   [AMBER]: "rgba(245,158,11,.12)",
-  [BLUE_L]: "rgba(60,110,255,.12)",
+  [BLUE_L]: "rgba(232,115,10,.12)",
 };
 
 export function Badge({ children, tone = BLUE_L }) {
   return (
-    <span style={{ fontSize: 10, fontWeight: 700, color: tone, background: TONE_BG[tone] || "rgba(60,110,255,.12)", border: `1px solid ${tone}55`, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>
+    <span style={{ fontSize: 10, fontWeight: 700, color: tone, background: TONE_BG[tone] || "rgba(232,115,10,.12)", border: `1px solid ${tone}55`, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>
       {children}
     </span>
   );
@@ -98,13 +98,13 @@ export function PhotoThumb({ url, product, productId, onOpen, size = 44, alt = "
         onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
         style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0,
                  cursor: onOpen ? "zoom-in" : "default", border: "1px solid rgba(255,255,255,.08)",
-                 background: "rgba(60,110,255,.1)" }}
+                 background: "rgba(232,115,10,.1)" }}
       />
     );
   }
   return (
     <div aria-hidden="true"
-      style={{ width: size, height: size, borderRadius: 10, flexShrink: 0, background: "rgba(120,150,255,.08)",
+      style={{ width: size, height: size, borderRadius: 10, flexShrink: 0, background: "rgba(255,197,143,.08)",
                display: "flex", alignItems: "center", justifyContent: "center", fontSize: Math.round(size / 2.4) }}>
       {fallback}
     </div>
@@ -132,7 +132,7 @@ export function ProductCard({ photo, photos, product, productId, onPhotoTap, nam
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 13px" }}>
         <div
           onClick={onPhotoTap}
-          style={{ width: 54, height: 54, borderRadius: 11, flexShrink: 0, overflow: "hidden", background: "rgba(60,110,255,.1)", cursor: onPhotoTap ? "zoom-in" : "default" }}
+          style={{ width: 54, height: 54, borderRadius: 11, flexShrink: 0, overflow: "hidden", background: "rgba(232,115,10,.1)", cursor: onPhotoTap ? "zoom-in" : "default" }}
         >
           {live
             ? <PrimaryPhoto product={live} productId={productId ?? live.id} snapshot={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
@@ -159,15 +159,15 @@ export function ProductCard({ photo, photos, product, productId, onPhotoTap, nam
 export function SizeStepperChip({ size, qty, max, onChange, rejected, onReject, hint, disabled }) {
   const off = rejected || disabled;
   const btn = {
-    width: 26, height: 26, borderRadius: 8, border: "1px solid rgba(60,110,255,.3)",
-    background: "rgba(60,110,255,.08)", color: BLUE_L, fontWeight: 800, fontSize: 14,
+    width: 26, height: 26, borderRadius: 8, border: "1px solid rgba(232,115,10,.3)",
+    background: "rgba(232,115,10,.08)", color: BLUE_L, fontWeight: 800, fontSize: 14,
     cursor: off ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center",
     opacity: off ? 0.35 : 1, fontFamily: FONT,
   };
   return (
     <div style={{
-      position: "relative", border: rejected ? "1px solid rgba(150,20,20,.45)" : "1px solid rgba(60,110,255,.22)",
-      background: rejected ? "rgba(150,20,20,.07)" : "rgba(60,110,255,.05)",
+      position: "relative", border: rejected ? "1px solid rgba(150,20,20,.45)" : "1px solid rgba(232,115,10,.22)",
+      background: rejected ? "rgba(150,20,20,.07)" : "rgba(232,115,10,.05)",
       borderRadius: 12, padding: "8px 8px 7px", textAlign: "center", opacity: disabled ? 0.5 : 1,
     }}>
       {onReject && (
@@ -191,7 +191,7 @@ export function SizeStepperChip({ size, qty, max, onChange, rejected, onReject, 
 // "M  −3" (negative counts), "L  need 2" (missing sizes), etc.
 export function SizeFactChip({ size, value, tone = BLUE_L }) {
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, border: `1px solid ${tone}40`, background: TONE_BG[tone] || "rgba(60,110,255,.08)", borderRadius: 10, padding: "5px 10px", fontSize: 12 }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, border: `1px solid ${tone}40`, background: TONE_BG[tone] || "rgba(232,115,10,.08)", borderRadius: 10, padding: "5px 10px", fontSize: 12 }}>
       <span style={{ fontWeight: 800, color: "#fff" }}>{size}</span>
       <span style={{ fontWeight: 700, color: tone }}>{value}</span>
     </span>

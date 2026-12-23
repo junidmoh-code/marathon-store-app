@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
-const BLUE = "#4A7FFF";
+const BLUE = "#E8730A";
 
 export const GATE_TITLE = "Please ask MC for your code.";
 
@@ -111,7 +111,7 @@ export default function EnrolmentGate({ enrol, signIn }) {
   }, [press]);
 
   return (
-    <div data-enrolment-gate="" style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT,
+    <div data-enrolment-gate="" style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT,
       display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
       padding: "24px 16px", boxSizing: "border-box" }}>
       <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, textAlign: "center", lineHeight: 1.25, maxWidth: 360 }}>
@@ -132,7 +132,7 @@ export default function EnrolmentGate({ enrol, signIn }) {
       </div>
 
       <div role="status" aria-live="polite" style={{ minHeight: 44, marginTop: 14, maxWidth: 340, textAlign: "center",
-        fontSize: 15, lineHeight: 1.4, color: error ? "#F87171" : "#8e8e93" }}>
+        fontSize: 15, lineHeight: 1.4, color: error ? "#F87171" : "#A7AFBD" }}>
         {done ? "Opening…" : busy ? "Checking…" : error || ""}
       </div>
 

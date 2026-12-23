@@ -180,16 +180,16 @@ export default function AssistantLabelFinder({ products, onFound, onClose }) {
   }, [products, query]);
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 900, background: "#05070C", overflowY: "auto",
+    <div style={{ position: "fixed", inset: 0, zIndex: 900, background: "#04060A", overflowY: "auto",
                   fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "14px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0 10px" }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: "#9DBCFF" }}>Find by the tongue label</div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: "#FFD6AD" }}>Find by the tongue label</div>
           <button type="button" onClick={onClose}
-            style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(233,238,255,.75)",
+            style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.75)",
                      borderRadius: 12, padding: "10px 18px", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✕ Close</button>
         </div>
-        <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.55)", lineHeight: 1.5, marginBottom: 12 }}>
+        <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.646)", lineHeight: 1.5, marginBottom: 12 }}>
           Fold the tongue forward and photograph the printed label <u>inside</u> it — the small one with the
           style number and sizes. Not the shop barcode sticker, not the box.
         </div>
@@ -209,7 +209,7 @@ export default function AssistantLabelFinder({ products, onFound, onClose }) {
             {!showAll && (
               <button type="button" onClick={() => setShowAll(true)}
                 style={{ width: "100%", minHeight: 46, marginTop: 10, fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-                         background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(233,238,255,.75)", borderRadius: 12 }}>
+                         background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.75)", borderRadius: 12 }}>
                 It's not one of these — show me everything
               </button>
             )}
@@ -226,7 +226,7 @@ export default function AssistantLabelFinder({ products, onFound, onClose }) {
                   {rest.length > allLimit && (
                     <button type="button" onClick={() => setAllLimit((n) => n + 40)}
                       style={{ width: "100%", minHeight: 44, marginTop: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-                               background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(233,238,255,.75)", borderRadius: 12 }}>Show more</button>
+                               background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.75)", borderRadius: 12 }}>Show more</button>
                   )}
                 </div>
               );

@@ -72,7 +72,7 @@ function Evidence({ row }) {
             : e.kind === "unattributed"
               ? `Left ${labelFor(e.store)}${e.size ? ` — was size ${formatSize(e.size)}` : ""} · no hub on the record, so it counts for neither`
               : `Left ${labelFor(e.store)}${e.size ? ` — was size ${formatSize(e.size)}` : ""}`}
-          {e.at ? <span style={{ color: "rgba(255,255,255,.35)" }}>{`  ·  ${String(e.at).slice(0, 10)}`}</span> : null}
+          {e.at ? <span style={{ color: "rgba(255,255,255,.622)" }}>{`  ·  ${String(e.at).slice(0, 10)}`}</span> : null}
         </div>
       ))}
     </div>
@@ -254,7 +254,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
             <span style={{ fontWeight: 800, fontSize: 15, color: "#fff" }}>Displays with no record</span>
             <span style={{ fontWeight: 800, fontSize: 15, color: AMBER }}>{loaded ? unregPending.length : "…"}</span>
           </div>
-          <p style={{ margin: "10px 0 0", fontSize: 13, color: "rgba(233,238,255,.72)", lineHeight: 1.5 }}>
+          <p style={{ margin: "10px 0 0", fontSize: 13, color: "rgba(240,242,247,.72)", lineHeight: 1.5 }}>
             A pair is standing on a shop floor that the display register has never heard of. Almost all
             of these were put out by a <b style={{ color: "#fff" }}>display refill</b>, which records the shop but
             never writes a register row.
@@ -286,7 +286,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
             <div key={k} style={{ ...card, display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
               <div style={{ flex: "1 1 240px", minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, color: "#fff" }}>{row.productName}</div>
-                <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.6)", marginTop: 2 }}>
+                <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.6)", marginTop: 2 }}>
                   Size <b style={{ color: "#fff" }}>{formatSize(rowSizeText(row))}</b>
                   {` · on the floor at ${labelFor(row.store)} · booked at ${labelFor(row.bookedHub)}`}
                   {row.at ? ` · ${String(row.at).slice(0, 10)}` : ""}
@@ -300,7 +300,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
                       style={{ ...bGray, opacity: busy ? 0.5 : 1 }}>Register it</button>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 300 }}>
-                      <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.7)", lineHeight: 1.45 }}>
+                      <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.7)", lineHeight: 1.45 }}>
                         Records that this pair is on display at {labelFor(row.store)}. No stock moves.
                       </div>
                       <div style={{ display: "flex", gap: 6 }}>
@@ -326,7 +326,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {HUBS.map((h) => (
             <button key={h} onClick={() => { setHub(h); setConfirm(null); setBulk(false); setNote(null); }}
-              style={{ ...bGray, ...(hub === h ? { borderColor: BLUE, color: BLUE_L, background: "rgba(74,127,255,.14)" } : null) }}>
+              style={{ ...bGray, ...(hub === h ? { borderColor: BLUE, color: BLUE_L, background: "rgba(232,115,10,.14)" } : null) }}>
               {labelFor(h)}
             </button>
           ))}
@@ -334,7 +334,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
             {registerLoaded && slotsLoaded ? `${Object.values(counts).reduce((a, b) => a + b, 0)} live records` : "Loading…"}
           </div>
         </div>
-        <p style={{ margin: "10px 0 0", fontSize: 13, color: "rgba(233,238,255,.72)", lineHeight: 1.5 }}>
+        <p style={{ margin: "10px 0 0", fontSize: 13, color: "rgba(240,242,247,.72)", lineHeight: 1.5 }}>
           A display record tells the count that a booked pair is standing on a shop floor, so the
           shelf should be one short. When the record is wrong the counter is handed a difference
           that is not real. <b style={{ color: "#fff" }}>Retiring one moves no stock</b> — it only stops the
@@ -360,7 +360,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
               <div style={{ fontSize: 13, color: "#fff", fontWeight: 700 }}>
                 Retire {allActionable.length} record{allActionable.length === 1 ? "" : "s"}?
               </div>
-              <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.7)", lineHeight: 1.5 }}>
+              <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.7)", lineHeight: 1.5 }}>
                 Every one of these is contradicted by a live shop record. No stock moves. Each hub cell
                 will expect one more pair on the shelf at the next count. Nothing with an unknown shop
                 is included.
@@ -391,7 +391,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
               <span style={{ fontWeight: 800, fontSize: 15, color: meta.tone }}>{rows.length}</span>
               <span style={{ marginLeft: "auto", color: GRAY, fontSize: 18, lineHeight: 1 }}>{isOpen ? "−" : "+"}</span>
             </button>
-            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "rgba(233,238,255,.6)", lineHeight: 1.5 }}>{meta.blurb}</p>
+            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "rgba(240,242,247,.6)", lineHeight: 1.5 }}>{meta.blurb}</p>
 
             {isOpen && rows.length > 0 && (
               <div id={`disprec-${cls}`} style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -406,7 +406,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
                             {row.productName}
                             {row.deactivated && <span style={{ marginLeft: 8, fontSize: 11, color: GRAY, fontWeight: 600 }}>finished line</span>}
                           </div>
-                          <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.6)", marginTop: 2 }}>
+                          <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.6)", marginTop: 2 }}>
                             Registered size <b style={{ color: "#fff" }}>{sizeText(row)}</b>
                             {row.qty > 1 ? ` · ${row.qty} units` : ""}
                             {row.at ? ` · ${String(row.at).slice(0, 10)}` : ""}
@@ -422,7 +422,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
                               </button>
                             ) : (
                               <div style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 300 }}>
-                                <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.7)", lineHeight: 1.45 }}>{retireEffectLine(row)}</div>
+                                <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.7)", lineHeight: 1.45 }}>{retireEffectLine(row)}</div>
                                 <div style={{ display: "flex", gap: 6 }}>
                                   <button onClick={() => retire(row)} disabled={!!busy} style={{ ...bRed, opacity: busy ? 0.5 : 1 }}>
                                     {busy === k ? "Retiring…" : "Confirm"}

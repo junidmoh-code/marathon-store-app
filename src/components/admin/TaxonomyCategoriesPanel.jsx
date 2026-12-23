@@ -22,22 +22,22 @@ import { deriveNewCategory, checksChoiceForLane, REFILL_LANES } from "../../util
 const REGISTRY = "settings/productTaxonomy";
 
 const card = {
-  background: "rgba(4,5,10,1)", border: "1px solid rgba(60,110,255,.14)",
+  background: "rgba(4,6,10,1)", border: "1px solid rgba(232,115,10,.14)",
   borderRadius: 16, padding: "18px 18px 16px", marginBottom: 14,
 };
 const fieldLabel = {
   fontSize: 11, fontWeight: 800, letterSpacing: ".07em", textTransform: "uppercase",
-  color: "rgba(233,238,255,.5)", marginBottom: 7,
+  color: "rgba(240,242,247,.64)", marginBottom: 7,
 };
 const textField = {
-  background: "#08090C", border: "2px solid rgba(74,127,255,.28)", borderRadius: 10,
+  background: "#04060A", border: "2px solid rgba(232,115,10,.28)", borderRadius: 10,
   padding: "10px 12px", color: "#fff", fontSize: 14, fontWeight: 700, outline: "none",
   width: "100%", boxSizing: "border-box",
 };
 const choiceBtn = (on) => ({
-  background: on ? "rgba(74,127,255,.16)" : "rgba(255,255,255,.04)",
-  border: on ? "2px solid rgba(74,127,255,.7)" : "1px solid rgba(255,255,255,.14)",
-  color: on ? "#9DBCFF" : "rgba(233,238,255,.6)",
+  background: on ? "rgba(232,115,10,.16)" : "rgba(255,255,255,.04)",
+  border: on ? "2px solid rgba(232,115,10,.7)" : "1px solid rgba(255,255,255,.14)",
+  color: on ? "#FFD6AD" : "rgba(240,242,247,.6)",
   borderRadius: 10, padding: "9px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer",
 });
 
@@ -55,7 +55,7 @@ export default function CategoriesPanel({ registry, live }) {
   return (
     <div>
       <CreateCard registry={registry} runs={runs} live={live} />
-      <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.5)", margin: "18px 2px 10px", fontWeight: 700 }}>
+      <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.64)", margin: "18px 2px 10px", fontWeight: 700 }}>
         Existing categories ({cats.length})
       </div>
       {cats.map((c) => <CatRow key={c.key} cat={c} runs={runs} live={live} />)}
@@ -131,7 +131,7 @@ function CreateCard({ registry, runs, live }) {
         ))}
       </div>
       {!oneSize && runs[sizeRunKey] && (
-        <div style={{ marginTop: 7, fontSize: 11.5, color: "rgba(233,238,255,.42)" }}>
+        <div style={{ marginTop: 7, fontSize: 11.5, color: "rgba(240,242,247,.63)" }}>
           {runSizes(runs[sizeRunKey]).join(" · ")}
         </div>
       )}
@@ -150,8 +150,8 @@ function CreateCard({ registry, runs, live }) {
           <button onClick={() => setChecks(false)} style={choiceBtn(!checks)}>No</button>
         </div>
       ) : (
-        <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.55)", lineHeight: 1.5 }}>
-          <b style={{ color: forced.forced ? "#4ADE80" : "rgba(233,238,255,.75)" }}>{forced.forced ? "Yes" : "No"}</b> — {forced.why}
+        <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.646)", lineHeight: 1.5 }}>
+          <b style={{ color: forced.forced ? "#4ADE80" : "rgba(240,242,247,.75)" }}>{forced.forced ? "Yes" : "No"}</b> — {forced.why}
         </div>
       )}
 
@@ -164,7 +164,7 @@ function CreateCard({ registry, runs, live }) {
             What saving will do
           </div>
           {derived.preview.map((line, i) => (
-            <div key={i} style={{ fontSize: 12.5, color: "rgba(233,238,255,.72)", lineHeight: 1.55, marginTop: i ? 5 : 0 }}>{line}</div>
+            <div key={i} style={{ fontSize: 12.5, color: "rgba(240,242,247,.72)", lineHeight: 1.55, marginTop: i ? 5 : 0 }}>{line}</div>
           ))}
         </div>
       )}
@@ -172,7 +172,7 @@ function CreateCard({ registry, runs, live }) {
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 16 }}>
         <button onClick={create} disabled={!live || busy || !derived || !derived.ok}
           style={{ background: derived && derived.ok && live ? "#4ADE80" : "rgba(255,255,255,.06)",
-                   color: derived && derived.ok && live ? "#04220f" : "rgba(233,238,255,.35)",
+                   color: derived && derived.ok && live ? "#04220f" : "rgba(240,242,247,.622)",
                    border: "none", borderRadius: 10, padding: "12px 22px", fontSize: 13.5, fontWeight: 800,
                    cursor: derived && derived.ok && live ? "pointer" : "default" }}>
           {busy ? "Creating…" : "Create category"}
@@ -235,20 +235,20 @@ function CatRow({ cat, runs, live }) {
         ) : (
           <span style={{ fontSize: 14, fontWeight: 800, color: "#fff" }}>{cat.label || cat.key}</span>
         )}
-        <span style={{ fontSize: 11, color: "rgba(233,238,255,.35)", fontWeight: 600 }}>{cat.key}</span>
+        <span style={{ fontSize: 11, color: "rgba(240,242,247,.622)", fontWeight: 600 }}>{cat.key}</span>
         {cat.active === false && (
           <span style={{ fontSize: 10.5, fontWeight: 800, color: "#FBBF24", border: "1px solid rgba(251,191,36,.4)", borderRadius: 8, padding: "1px 7px" }}>retired</span>
         )}
         <span style={{ flex: 1 }} />
         {editing && !oneSize && (
           <select value={runKey} onChange={(e) => setRunKey(e.target.value)} disabled={busy}
-                  style={{ background: "#08090C", color: "#fff", border: "1px solid rgba(74,127,255,.4)", borderRadius: 8, padding: "6px 8px", fontSize: 12.5, fontWeight: 700 }}>
+                  style={{ background: "#04060A", color: "#fff", border: "1px solid rgba(232,115,10,.4)", borderRadius: 8, padding: "6px 8px", fontSize: 12.5, fontWeight: 700 }}>
             {!cat.sizeRunKey && <option value="">custom sizes (no run)</option>}
             {offerableRuns.map((r) => <option key={r.key} value={r.key}>{r.label || r.key}</option>)}
           </select>
         )}
         {!editing && (
-          <span style={{ fontSize: 11.5, color: "rgba(233,238,255,.45)" }}>
+          <span style={{ fontSize: 11.5, color: "rgba(240,242,247,.634)" }}>
             {oneSize ? "one size" : cat.sizeRunKey ? `run: ${cat.sizeRunKey}` : "custom sizes"}
           </span>
         )}

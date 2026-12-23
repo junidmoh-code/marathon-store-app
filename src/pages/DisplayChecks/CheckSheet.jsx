@@ -137,7 +137,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
         aria-label={`Complete display check: ${name}`}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        style={{ ...PANEL, background: "rgba(14,16,22,.94)", width: "100%", maxWidth: 520,
+        style={{ ...PANEL, background: "rgba(10,12,16,.94)", width: "100%", maxWidth: 520,
                  borderRadius: wide ? 20 : "20px 20px 0 0", padding: 20, display: "flex",
                  flexDirection: "column", gap: 16, maxHeight: "88vh", overflowY: "auto", outline: "none" }}
       >
@@ -198,7 +198,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
             </button>
             <button type="button" disabled={busy} onClick={onClose}
                     style={{ ...META, fontSize: 11, background: "none", border: "none",
-                             color: "rgba(233,238,255,.4)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
+                             color: "rgba(240,242,247,.628)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
               Cancel
             </button>
           </div>
@@ -210,12 +210,12 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
               <div style={{ ...META, color: AMBER, fontSize: 12, letterSpacing: "0.1em" }}>INVENTORY SHOWS {override.stockQty} × {size || "—"}</div>
               <div style={{ fontFamily: FONT, fontSize: 15, color: INK, marginTop: 6 }}>Check the shelf again.</div>
             </div>
-            <button type="button" disabled={busy} onClick={() => setOverride(null)} style={btn(BLUE, "#04102e")}>
+            <button type="button" disabled={busy} onClick={() => setOverride(null)} style={btn(BLUE, "#0D1016")}>
               Check again
             </button>
             <button type="button" disabled={busy} onClick={() => complete("no_stock", true)}
                     style={{ ...META, fontSize: 12, letterSpacing: "0.1em", background: "none",
-                             border: "none", color: "rgba(233,238,255,.5)", cursor: busy ? "default" : "pointer",
+                             border: "none", color: "rgba(240,242,247,.64)", cursor: busy ? "default" : "pointer",
                              padding: "6px", textDecoration: "underline" }}>
               Still not there — record no stock
             </button>
@@ -223,7 +223,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
         ) : (
           // ── The two results ──
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <button type="button" disabled={busy} onClick={() => complete("confirmed")} style={btn(BLUE, "#04102e")}>
+            <button type="button" disabled={busy} onClick={() => complete("confirmed")} style={btn(BLUE, "#0D1016")}>
               Display Confirmed
             </button>
             <button type="button" disabled={busy} onClick={() => complete("no_stock")}
@@ -232,7 +232,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
             </button>
             <button type="button" disabled={busy} onClick={onClose}
                     style={{ ...META, fontSize: 11, background: "none", border: "none",
-                             color: "rgba(233,238,255,.4)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
+                             color: "rgba(240,242,247,.628)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
               Cancel
             </button>
           </div>

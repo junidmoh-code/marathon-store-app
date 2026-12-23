@@ -54,7 +54,7 @@ export default function PriceLabels({ onExit }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT }}>
       <div style={{ padding: "14px 16px 8px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <button onClick={onExit} style={{ background: "none", border: "none", padding: 0, color: BLUE_L, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: FONT }}>← Home</button>
         <div style={{ fontSize: 15, fontWeight: 700 }}>Price Labels</div>

@@ -36,14 +36,14 @@ import CategoriesPanel from "./TaxonomyCategoriesPanel.jsx";
 const REGISTRY = "settings/productTaxonomy";
 
 const card = {
-  background: "rgba(4,5,10,1)", border: "1px solid rgba(60,110,255,.14)",
+  background: "rgba(4,6,10,1)", border: "1px solid rgba(232,115,10,.14)",
   borderRadius: 16, padding: "18px 18px 16px", marginBottom: 14,
 };
 const chip = {
   display: "inline-flex", alignItems: "center", justifyContent: "center",
   minWidth: 44, minHeight: 36, padding: "0 10px", borderRadius: 9,
   background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)",
-  color: "rgba(233,238,255,.82)", fontSize: 13.5, fontWeight: 800,
+  color: "rgba(240,242,247,.82)", fontSize: 13.5, fontWeight: 800,
 };
 
 export default function TaxonomyTab({ registry, source }) {
@@ -56,7 +56,7 @@ export default function TaxonomyTab({ registry, source }) {
     return (
       <div style={{ ...card, textAlign: "center", padding: "34px 18px" }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: "#F87171" }}>No access</div>
-        <div style={{ marginTop: 8, fontSize: 13, color: "rgba(233,238,255,.55)", lineHeight: 1.5 }}>
+        <div style={{ marginTop: 8, fontSize: 13, color: "rgba(240,242,247,.646)", lineHeight: 1.5 }}>
           The Taxonomy screen needs the product-admin permission. Ask an admin to update your account.
         </div>
       </div>
@@ -69,7 +69,7 @@ export default function TaxonomyTab({ registry, source }) {
       {!live && (
         <div style={{ ...card, borderColor: "rgba(251,191,36,.4)" }}>
           <div style={{ fontSize: 13, fontWeight: 800, color: "#FBBF24" }}>Read-only — live registry not loaded</div>
-          <div style={{ marginTop: 6, fontSize: 12.5, color: "rgba(233,238,255,.55)", lineHeight: 1.5 }}>
+          <div style={{ marginTop: 6, fontSize: 12.5, color: "rgba(240,242,247,.646)", lineHeight: 1.5 }}>
             You are looking at the built-in fallback list ({source === "loading" ? "still loading" : "read failed or not seeded"}).
             Adding sizes or categories is disabled until the live registry loads — a change written over the fallback could fork the real data.
           </div>
@@ -81,8 +81,8 @@ export default function TaxonomyTab({ registry, source }) {
           const on = panel === key;
           return (
             <button key={key} onClick={() => setPanel(key)}
-              style={{ flex: "0 0 auto", background: on ? "#4A7FFF" : "rgba(255,255,255,.05)", color: on ? "#fff" : "rgba(255,255,255,.6)",
-                       border: "1px solid " + (on ? "#4A7FFF" : "rgba(255,255,255,.1)"), borderRadius: 10, padding: "9px 16px",
+              style={{ flex: "0 0 auto", background: on ? "#E8730A" : "rgba(255,255,255,.05)", color: on ? "#fff" : "rgba(255,255,255,.6)",
+                       border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.1)"), borderRadius: 10, padding: "9px 16px",
                        fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
               {label}
             </button>
@@ -117,7 +117,7 @@ function SizesPanel({ registry, live }) {
 
   return (
     <div>
-      <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.5)", lineHeight: 1.55, marginBottom: 14 }}>
+      <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.64)", lineHeight: 1.55, marginBottom: 14 }}>
         A size run is the size breakdown a category offers on the Add Product form. Adding a size here makes it
         available to every category on that run, immediately, on every device. Existing sizes can never be renamed,
         reordered or removed — they are live stock keys.
@@ -185,15 +185,15 @@ function RunCard({ runKey, run, runs, usedBy, live }) {
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <div>
           <span style={{ fontSize: 15, fontWeight: 800, color: "#fff" }}>{run.label || runKey}</span>
-          <span style={{ marginLeft: 8, fontSize: 11, color: "rgba(233,238,255,.35)", fontWeight: 600 }}>{runKey}</span>
+          <span style={{ marginLeft: 8, fontSize: 11, color: "rgba(240,242,247,.622)", fontWeight: 600 }}>{runKey}</span>
         </div>
-        <span style={{ fontSize: 11.5, color: "rgba(233,238,255,.4)" }}>{run.sizes.length} sizes</span>
+        <span style={{ fontSize: 11.5, color: "rgba(240,242,247,.628)" }}>{run.sizes.length} sizes</span>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 12 }}>
         {run.sizes.map((sz) => <span key={sz} style={chip}>{sz}</span>)}
       </div>
       {usedBy.length > 0 && (
-        <div style={{ marginTop: 10, fontSize: 11.5, color: "rgba(233,238,255,.42)", lineHeight: 1.5 }}>
+        <div style={{ marginTop: 10, fontSize: 11.5, color: "rgba(240,242,247,.63)", lineHeight: 1.5 }}>
           Used by: {usedBy.join(" · ")}
         </div>
       )}
@@ -204,11 +204,11 @@ function RunCard({ runKey, run, runs, usedBy, live }) {
           onKeyDown={(e) => { if (e.key === "Enter") add(); }}
           placeholder="Add size (e.g. 5XL)"
           disabled={!live || busy}
-          style={{ flex: "0 1 190px", background: "#08090C", border: "2px solid rgba(74,127,255,.28)", borderRadius: 10,
+          style={{ flex: "0 1 190px", background: "#04060A", border: "2px solid rgba(232,115,10,.28)", borderRadius: 10,
                    padding: "10px 12px", color: "#fff", fontSize: 14, fontWeight: 700, outline: "none", minWidth: 0 }} />
         <button onClick={add} disabled={!live || busy || !verdict || !verdict.ok}
-          style={{ background: verdict && verdict.ok && live ? "#4A7FFF" : "rgba(255,255,255,.06)",
-                   color: verdict && verdict.ok && live ? "#fff" : "rgba(233,238,255,.35)",
+          style={{ background: verdict && verdict.ok && live ? "#E8730A" : "rgba(255,255,255,.06)",
+                   color: verdict && verdict.ok && live ? "#fff" : "rgba(240,242,247,.622)",
                    border: "none", borderRadius: 10, padding: "11px 18px", fontSize: 13, fontWeight: 800,
                    cursor: verdict && verdict.ok && live ? "pointer" : "default" }}>
           {busy ? "Adding…" : "Add size"}
@@ -218,7 +218,7 @@ function RunCard({ runKey, run, runs, usedBy, live }) {
         <div style={{ marginTop: 9, fontSize: 12.5, color: "#F87171", fontWeight: 600, lineHeight: 1.5 }}>{verdict.message}</div>
       )}
       {verdict && verdict.ok && (
-        <div style={{ marginTop: 9, fontSize: 12, color: "rgba(233,238,255,.5)", lineHeight: 1.5 }}>
+        <div style={{ marginTop: 9, fontSize: 12, color: "rgba(240,242,247,.64)", lineHeight: 1.5 }}>
           Will be added as <b style={{ color: "#B7F0CC" }}>{verdict.size}</b>, in sort position — every category on this run gets it.
         </div>
       )}

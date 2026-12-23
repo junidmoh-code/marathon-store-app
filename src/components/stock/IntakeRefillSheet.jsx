@@ -182,7 +182,7 @@ export default function IntakeRefillSheet() {
   if (putBack) {
     return (
       <div data-intake-sheet data-put-back-notice style={{ position: "fixed", inset: 0, zIndex: 5001, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
-        <div style={{ width: "100%", maxWidth: 480, background: "#0d1117", border: "3px solid #ff6b6b", borderRadius: 20, padding: "20px 18px", color: "#fff", fontWeight: 900 }}>
+        <div style={{ width: "100%", maxWidth: 480, background: "#0A0C10", border: "3px solid #ff6b6b", borderRadius: 20, padding: "20px 18px", color: "#fff", fontWeight: 900 }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{putBack.name}</div>
           <div style={{ fontSize: 28, lineHeight: 1.15, marginTop: 6, color: "#ff6b6b" }}>Size {putBack.size}: only {putBack.moved} moved</div>
           <div style={{ fontSize: 22, marginTop: 10 }}>Put {putBack.back} back at Central</div>
@@ -276,7 +276,7 @@ export default function IntakeRefillSheet() {
 
   const shell = (children) => (
     <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0A0C10", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
         <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
         </div>
@@ -313,7 +313,7 @@ export default function IntakeRefillSheet() {
             const on = armed === sh.id;
             return (
               <button key={sh.id} data-shop={sh.id} disabled={!!busy} onClick={() => choose(sh.id)}
-                style={{ flex: 1, minHeight: 120, borderRadius: 18, border: on ? "3px solid #fff" : "2px solid rgba(255,255,255,.15)", background: on ? (sh.id === "trophy" ? "#a855f7" : "#3b82f6") : "rgba(255,255,255,.07)", color: "#fff", fontSize: 24, fontWeight: 900 }}>
+                style={{ flex: 1, minHeight: 120, borderRadius: 18, border: on ? "3px solid #fff" : "2px solid rgba(255,255,255,.15)", background: on ? (sh.id === "trophy" ? "#a855f7" : "#E8730A") : "rgba(255,255,255,.07)", color: "#fff", fontSize: 24, fontWeight: 900 }}>
                 {busy === sh.id ? "…" : on ? `Tap again: ${sh.label}` : sh.label}
                 <div style={{ fontSize: 13, fontWeight: 700, opacity: 0.8, marginTop: 6 }}>then {divisionNeverKeeps(sh.sideId, { categoryKey: rec.categoryKey }) ? "Hub 2" : sh.side}</div>
               </button>
@@ -354,7 +354,7 @@ export default function IntakeRefillSheet() {
   const unitWord = rec.kind === "clothing" ? (units === 1 ? "piece" : "pieces") : (units === 1 ? "pair" : "pairs");
   return (
     <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0A0C10", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
         <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
           <div style={{ position: "absolute", left: 12, top: 12, background: "#111", color: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13 }}>
@@ -365,7 +365,7 @@ export default function IntakeRefillSheet() {
               style={{ position: "absolute", right: 10, top: 10, width: 40, height: 40, borderRadius: 999, border: "none", background: "rgba(17,17,17,.85)", color: "#fff", fontSize: 22, fontWeight: 900, lineHeight: "40px", padding: 0 }}>×</button>
           ) : null}
           {askCancel === `${pid}/${current.id}` && canCancelStep(current) ? (
-            <div data-cancel-confirm style={{ position: "absolute", inset: 0, background: "rgba(13,17,23,.96)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, padding: 12, zIndex: 2 }}>
+            <div data-cancel-confirm style={{ position: "absolute", inset: 0, background: "rgba(10,12,16,.96)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, padding: 12, zIndex: 2 }}>
               <div style={{ color: "#fff", fontSize: 18, fontWeight: 900, textAlign: "center" }}>Are you sure you want to cancel {HUB_NAME[current.loc] || current.loc}?</div>
               <div style={{ display: "flex", gap: 10, width: "100%" }}>
                 <button data-cancel-back onClick={() => setAskCancel(null)} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "2px solid rgba(255,255,255,.3)", background: "transparent", color: "#fff", fontSize: 16, fontWeight: 900 }}>Back</button>
@@ -376,7 +376,7 @@ export default function IntakeRefillSheet() {
         </div>
         <div style={{ padding: "14px 18px 6px" }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rec.name}</div>
-          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#60a5fa" : stepNo === 4 ? "#f472b6" : "#3ddc84" }}>{current.title}</div>
+          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#FF9A3D" : stepNo === 4 ? "#f472b6" : "#3ddc84" }}>{current.title}</div>
           <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} {unitWord} · take each size there now, then confirm it</div>
           {rec.notice ? <div data-intake-notice style={{ fontSize: 14, color: "#ffb020", marginTop: 6 }}>{rec.notice}</div> : null}
         </div>

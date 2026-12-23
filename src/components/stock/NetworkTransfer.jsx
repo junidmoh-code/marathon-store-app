@@ -96,15 +96,15 @@ const STD_FALLBACK = {
 // A destination pill: a full-size tap target that plainly reads on or off.
 const bigPill = (on) => ({
   minHeight: 46, padding: "10px 20px", borderRadius: 999, fontSize: 14.5, fontWeight: 800, cursor: "pointer", fontFamily: FONT,
-  border: on ? "1px solid rgba(60,110,255,.7)" : "1px solid rgba(255,255,255,.16)",
-  background: on ? "rgba(60,110,255,.24)" : "rgba(255,255,255,.03)",
-  color: on ? "#fff" : "rgba(255,255,255,.55)",
+  border: on ? "1px solid rgba(232,115,10,.7)" : "1px solid rgba(255,255,255,.16)",
+  background: on ? "rgba(232,115,10,.24)" : "rgba(255,255,255,.03)",
+  color: on ? "#fff" : "rgba(255,255,255,.646)",
 });
 const destChip = (on) => ({
   padding: "8px 13px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-  border: on ? "1px solid rgba(60,110,255,.55)" : "1px solid rgba(255,255,255,.1)",
-  background: on ? "rgba(60,110,255,.15)" : "rgba(255,255,255,.03)",
-  color: on ? BLUE_L : "rgba(255,255,255,.5)",
+  border: on ? "1px solid rgba(232,115,10,.55)" : "1px solid rgba(255,255,255,.1)",
+  background: on ? "rgba(232,115,10,.15)" : "rgba(255,255,255,.03)",
+  color: on ? BLUE_L : "rgba(255,255,255,.64)",
 });
 
 // `allStock` is passed IN by HealthView rather than subscribed here. Two
@@ -1412,7 +1412,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
       <div key={u.key} data-solved-key={u.key} style={{ ...GLASS, padding: "9px 12px", marginBottom: 8, fontSize: 12.5, opacity: undone ? 0.55 : 1 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {!compact && (
-            <div style={{ width: 44, height: 44, borderRadius: 9, overflow: "hidden", flexShrink: 0, background: "rgba(60,110,255,.1)" }}>
+            <div style={{ width: 44, height: 44, borderRadius: 9, overflow: "hidden", flexShrink: 0, background: "rgba(232,115,10,.1)" }}>
               {(p || u.photo) && <PrimaryPhoto product={p || { id: u.pid, photoUrl: u.photo }} productId={u.pid} snapshot={u.photo || null} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
             </div>
           )}
@@ -1660,7 +1660,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
                 </div>
                 {blocks.map((b) => (
                   <div key={b.section} style={{ marginBottom: 8 }}>
-                    <div style={{ fontSize: 10.5, color: "rgba(255,255,255,.4)", margin: "0 0 5px" }}>{b.name}</div>
+                    <div style={{ fontSize: 10.5, color: "rgba(255,255,255,.628)", margin: "0 0 5px" }}>{b.name}</div>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {b.stores.map((st) => {
                         const on = ticks.includes(st.id);
@@ -1761,7 +1761,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
                   {fb.held.map((h) => (
                     <div key={h.size} style={{ marginTop: 5, color: GRAY }}>{h.why || `${sizeLabel(h.size)} stays at ${hubName} first.`}</div>
                   ))}
-                  <div style={{ marginTop: 5, color: "rgba(255,255,255,.4)", fontSize: 11 }}>No stock moves now — it moves when Central fulfils; then the normal route resumes.</div>
+                  <div style={{ marginTop: 5, color: "rgba(255,255,255,.628)", fontSize: 11 }}>No stock moves now — it moves when Central fulfils; then the normal route resumes.</div>
                 </div>
                 ) : (
                 <div key={sStore} style={{ ...GLASS, padding: "10px 12px", marginTop: 10, fontSize: 12.5, color: "rgba(255,255,255,.75)" }}>
@@ -1780,7 +1780,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
                       ? <> · {hubName} pulls ~{plan.hubUnits} from Central ({plan.cover >= plan.hubUnits ? <span style={{ color: GREEN }}>covers ✓</span> : <span style={{ color: AMBER }}>Central has {plan.cover}/{plan.hubUnits}</span>})</>
                       : <> · {hubName} {plan.cover >= plan.storeUnits ? <span style={{ color: GREEN }}>has all {plan.storeUnits} ✓</span> : <span style={{ color: AMBER }}>has {plan.cover}/{plan.storeUnits}</span>}</>}
                   </div>
-                  <div style={{ marginTop: 5, color: "rgba(255,255,255,.4)", fontSize: 11 }}>No stock moves now — this just marks it carried; the engine raises the refills.</div>
+                  <div style={{ marginTop: 5, color: "rgba(255,255,255,.628)", fontSize: 11 }}>No stock moves now — this just marks it carried; the engine raises the refills.</div>
                 </div>
                   );
                 })}
@@ -1833,7 +1833,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   const bulkBar = (
     <>
       {selectMode && selectedPids.length > 0 && (
-        <div style={{ ...GLASS, position: "sticky", bottom: 8, padding: "10px 12px", marginTop: 10, background: "rgba(20,22,30,.97)" }}>
+        <div style={{ ...GLASS, position: "sticky", bottom: 8, padding: "10px 12px", marginTop: 10, background: "rgba(13,16,22,.97)" }}>
           {/* ONE primary action: hide everything marked, no reason attached —
               the owner's stated flow (2026-08-13). The two reason tags stay
               as secondary chips for the batches that want one. */}

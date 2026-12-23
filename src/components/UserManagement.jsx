@@ -55,12 +55,12 @@ const BG         = "#000";
 const CARD       = "#1c1c1e";              // iOS grouped-list bg
 const CARD_HOVER = "#2c2c2e";
 const DIVIDER    = "rgba(84,84,88,.6)";
-const BLUE       = "#4A7FFF";
-const BLUE_L     = "#6A9FFF";
+const BLUE       = "#E8730A";
+const BLUE_L     = "#FF9A3D";
 const GREEN      = "#34C759";              // iOS switch-on / "Saved"
 const RED        = "#FF453A";
-const TEXT_2     = "#8e8e93";
-const TEXT_3     = "#3a3a3c";
+const TEXT_2     = "#A7AFBD";
+const TEXT_3     = "#A7AFBD";
 
 // Permission catalog + derivations (PERMISSION_GROUPS / ALL_PERMISSIONS /
 // STOCK_PERM_KEYS) and ROLE_DEFAULT_PERMS live in ./permissionCatalog — pure data
@@ -281,17 +281,17 @@ function UserManagementAuthed({ authUser, onExit }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: 60 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, paddingBottom: 60 }}>
       {/* Global keyframes for the toggle busy-spinner. */}
       <style>{"@keyframes umSpin{to{transform:rotate(360deg)}}"}</style>
       {!isDetail && selfNeedsStock && (
-        <div style={{ margin: "8px 16px 0", background: "rgba(60,110,255,.10)", border: "1px solid rgba(60,110,255,.35)",
+        <div style={{ margin: "8px 16px 0", background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.35)",
                       borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: "#cfe0ff", lineHeight: 1.5 }}>
+          <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: "#F0F2F7", lineHeight: 1.5 }}>
             You have no <b>stock role</b>, so receiving/transfers will be denied for your account. Grant yourself Admin stock access?
           </div>
           <button onClick={grantSelfStock} disabled={granting}
-                  style={{ background: "rgba(60,110,255,.25)", border: "1px solid rgba(60,110,255,.5)", color: "#fff",
+                  style={{ background: "rgba(232,115,10,.25)", border: "1px solid rgba(232,115,10,.5)", color: "#fff",
                            borderRadius: 9, padding: "8px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", opacity: granting ? 0.6 : 1 }}>
             {granting ? "Granting…" : "Grant Admin"}
           </button>
@@ -331,7 +331,7 @@ function UserManagementAuthed({ authUser, onExit }) {
 
 function NotAuthorized({ onExit }) {
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT,
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT,
                   display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "1rem", gap: 16 }}>
       <div style={{ fontSize: 22, fontWeight: 600 }}>Not authorized</div>
       <div style={{ color: TEXT_2, fontSize: 14, textAlign: "center", maxWidth: 320 }}>
@@ -464,7 +464,7 @@ function AvatarCircle({ name }) {
   const initials = initialsFromName(name);
   return (
     <div style={{ width: 36, height: 36, borderRadius: 999, flexShrink: 0,
-                  background: "linear-gradient(135deg, rgba(60,110,255,.4), rgba(106,159,255,.6))",
+                  background: "linear-gradient(135deg, rgba(232,115,10,.4), rgba(232,115,10,.6))",
                   display: "flex", alignItems: "center", justifyContent: "center",
                   fontSize: 13, fontWeight: 600, color: "#fff", letterSpacing: "0.02em" }}>
       {initials}
@@ -997,7 +997,7 @@ function InlineEditField({ value, onSave, placeholder, style }) {
       onChange={(e) => setDraft(e.target.value.slice(0, 50))}
       onBlur={async () => { setEditing(false); await onSave(draft); }}
       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setDraft(value); setEditing(false); } }}
-      style={{ ...style, background: "rgba(60,110,255,.08)", border: `1px solid ${BLUE}`,
+      style={{ ...style, background: "rgba(232,115,10,.08)", border: `1px solid ${BLUE}`,
                borderRadius: 6, padding: "2px 6px", outline: "none", width: "100%", boxSizing: "border-box",
                fontFamily: FONT }}
     />
@@ -1044,7 +1044,7 @@ function Toggle({ on, onChange, busy, disabled }) {
             onClick={() => { if (!disabled) onChange(!on); }}
             style={{ width: 51, height: 31, borderRadius: 999, border: "none", padding: 0, position: "relative",
                      flexShrink: 0, cursor: disabled ? "default" : "pointer",
-                     background: on ? GREEN : "#39393d",
+                     background: on ? GREEN : "#3C2008",
                      opacity: disabled ? 0.5 : 1,
                      transition: "background 260ms cubic-bezier(.4,0,.2,1)" }}>
       <span style={{ position: "absolute", top: 2, left: 2, height: 27,
@@ -1379,7 +1379,7 @@ function LockIcon() {
 // ─── Inline style presets ────────────────────────────────────────────────────
 
 const linkBtn      = { background: "transparent", border: "none", color: BLUE, cursor: "pointer", fontSize: 15, padding: "4px 4px", fontFamily: FONT };
-const primaryBtn   = { background: BLUE, color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: FONT };
+const primaryBtn   = { background: BLUE, color: "#160A00", border: "none", borderRadius: 10, padding: "10px 16px", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: FONT };
 const secondaryBtn = { background: "transparent", border: `1px solid ${TEXT_3}`, color: "#fff", borderRadius: 10, padding: "10px 16px", fontSize: 14, fontWeight: 500, cursor: "pointer", fontFamily: FONT };
 const dangerBtn    = { background: RED, color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: FONT };
 const tappableRow  = { width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "13px 16px", background: "transparent", border: "none", color: "#fff", cursor: "pointer", fontSize: 15, fontFamily: FONT };

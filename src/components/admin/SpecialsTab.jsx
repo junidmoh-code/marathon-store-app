@@ -24,7 +24,7 @@ import { specialsCandidates } from "./adminSearch";
 
 const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}` : "—");
 const INPUT = { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12 };
-const BTN = (on) => ({ background: on ? "#4A7FFF" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#4A7FFF" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#fff" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" });
+const BTN = (on) => ({ background: on ? "#E8730A" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#fff" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" });
 
 export default function SpecialsTab({ products = [] }) {
   const [specials, setSpecials] = useState(null); // null = loading
@@ -133,7 +133,7 @@ export default function SpecialsTab({ products = [] }) {
         <span style={{ background: "rgba(74,202,122,.15)", border: "1px solid rgba(74,202,122,.35)", color: "#4ACA7A", fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 12 }}>{active.length} active</span>
         <button onClick={refresh} style={{ ...BTN(false), marginLeft: "auto" }}>Refresh</button>
       </div>
-      <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
+      <div style={{ fontSize: 12, color: "rgba(255,255,255,.634)", marginBottom: 12 }}>
         A special changes the shelf price the till charges; the normal price is parked and comes back exactly when you end it.
         A special ends by itself, back at the normal price, the moment new stock of it is received from a supplier into Central or a hub. Otherwise end it here — the planned end date is a reminder only.
       </div>
@@ -141,14 +141,14 @@ export default function SpecialsTab({ products = [] }) {
       {notice && (
         <div style={{ background: notice.kind === "ok" ? "rgba(74,202,122,.08)" : "rgba(255,99,99,.08)", border: `1px solid ${notice.kind === "ok" ? "rgba(74,202,122,.35)" : "rgba(255,99,99,.4)"}`, borderRadius: 10, padding: "9px 12px", marginBottom: 12, fontSize: 12, color: notice.kind === "ok" ? "#4ACA7A" : "#FF8A8A", display: "flex", gap: 10 }}>
           <span style={{ flex: 1, overflowWrap: "anywhere" }}>{notice.text}</span>
-          <button onClick={() => setNotice(null)} style={{ background: "none", border: "none", color: "rgba(255,255,255,.4)", cursor: "pointer" }}>✕</button>
+          <button onClick={() => setNotice(null)} style={{ background: "none", border: "none", color: "rgba(255,255,255,.628)", cursor: "pointer" }}>✕</button>
         </div>
       )}
 
       {/* ── Active specials ── */}
-      {specials === null && <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", padding: "10px 0" }}>Loading…</div>}
+      {specials === null && <div style={{ fontSize: 12, color: "rgba(255,255,255,.628)", padding: "10px 0" }}>Loading…</div>}
       {specials !== null && active.length === 0 && (
-        <div style={{ textAlign: "center", padding: "26px 0", color: "rgba(255,255,255,.4)", fontSize: 13, background: "rgba(255,255,255,.02)", border: "1px dashed rgba(255,255,255,.12)", borderRadius: 12, marginBottom: 18 }}>
+        <div style={{ textAlign: "center", padding: "26px 0", color: "rgba(255,255,255,.628)", fontSize: 13, background: "rgba(255,255,255,.02)", border: "1px dashed rgba(255,255,255,.12)", borderRadius: 12, marginBottom: 18 }}>
           No specials running. Search below to put products on special.
         </div>
       )}
@@ -164,14 +164,14 @@ export default function SpecialsTab({ products = [] }) {
                   fallback={<div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</div>
-                  <div style={{ fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
+                  <div style={{ fontSize: 11, color: "rgba(255,255,255,.628)", marginTop: 2 }}>
                     Started {e.startedAt ? new Date(e.startedAt).toLocaleDateString() : "—"}{e.startedByEmail ? ` by ${e.startedByEmail}` : ""}
                     {e.plannedEndAt ? <> · planned end {String(e.plannedEndAt).slice(0, 10)}{overdue(e) && <b style={{ color: "#FBBF24" }}> · OVERDUE</b>}</> : null}
                   </div>
                 </div>
                 <div style={{ textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
                   <div style={{ fontSize: 14, fontWeight: 800, color: "#4ACA7A" }}>{fmt(e.price)}</div>
-                  <div style={{ fontSize: 11, color: "rgba(255,255,255,.45)", textDecoration: "line-through" }}>{fmt(e.wasPrice)}</div>
+                  <div style={{ fontSize: 11, color: "rgba(255,255,255,.634)", textDecoration: "line-through" }}>{fmt(e.wasPrice)}</div>
                 </div>
               </div>
             ))}
@@ -194,10 +194,10 @@ export default function SpecialsTab({ products = [] }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
           {candidates.map((p) => (
             <label key={p.id}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 9px", borderRadius: 9, cursor: "pointer", background: addSelected.has(p.id) ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (addSelected.has(p.id) ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 9px", borderRadius: 9, cursor: "pointer", background: addSelected.has(p.id) ? "rgba(232,115,10,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (addSelected.has(p.id) ? "rgba(232,115,10,.4)" : "rgba(255,255,255,.07)") }}>
               <input type="checkbox" checked={addSelected.has(p.id)} onChange={() => toggleAdd(p.id)}
                 aria-label={`Select ${p.name || p.id}`}
-                style={{ width: 15, height: 15, accentColor: "#4A7FFF", flexShrink: 0 }} />
+                style={{ width: 15, height: 15, accentColor: "#E8730A", flexShrink: 0 }} />
               {p.photoUrl
                 ? <PrimaryPhoto product={p} alt="" style={{ width: 34, height: 34, borderRadius: 7, objectFit: "cover", background: "rgba(255,255,255,.08)", flexShrink: 0 }} />
                 : <div style={{ width: 34, height: 34, borderRadius: 7, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />}
@@ -207,15 +207,15 @@ export default function SpecialsTab({ products = [] }) {
           ))}
         </div>
       )}
-      {search.trim() && candidates.length === 0 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginBottom: 10 }}>No matching products (already-on-special ones are hidden).</div>}
+      {search.trim() && candidates.length === 0 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.628)", marginBottom: 10 }}>No matching products (already-on-special ones are hidden).</div>}
 
       {addSelected.size > 0 && (
-        <div style={{ background: "rgba(74,127,255,.07)", border: "1px solid rgba(74,127,255,.35)", borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 9 }}>
+        <div style={{ background: "rgba(232,115,10,.07)", border: "1px solid rgba(232,115,10,.35)", borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 9 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "#9DBCFF" }}>{addSelected.size} selected</span>
-            {selectedProducts.slice(0, 4).map((p) => <span key={p.id} style={{ fontSize: 11, color: "rgba(255,255,255,.55)" }}>{(p.name || "").slice(0, 22)}</span>)}
-            {addSelected.size > 4 && <span style={{ fontSize: 11, color: "rgba(255,255,255,.4)" }}>+{addSelected.size - 4} more</span>}
-            <button onClick={() => setAddSelected(new Set())} style={{ background: "none", border: "none", color: "rgba(255,255,255,.45)", fontSize: 12, cursor: "pointer", marginLeft: "auto" }}>Clear</button>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "#FFD6AD" }}>{addSelected.size} selected</span>
+            {selectedProducts.slice(0, 4).map((p) => <span key={p.id} style={{ fontSize: 11, color: "rgba(255,255,255,.646)" }}>{(p.name || "").slice(0, 22)}</span>)}
+            {addSelected.size > 4 && <span style={{ fontSize: 11, color: "rgba(255,255,255,.628)" }}>+{addSelected.size - 4} more</span>}
+            <button onClick={() => setAddSelected(new Set())} style={{ background: "none", border: "none", color: "rgba(255,255,255,.634)", fontSize: 12, cursor: "pointer", marginLeft: "auto" }}>Clear</button>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <button onClick={() => setMode("percent")} style={BTN(mode === "percent")}>% off</button>
@@ -227,7 +227,7 @@ export default function SpecialsTab({ products = [] }) {
               Planned end
               <input type="date" value={plannedEnd} onChange={(e) => setPlannedEnd(e.target.value)} style={{ ...INPUT, colorScheme: "dark" }} />
             </label>
-            <button onClick={openStartPreview} style={{ background: "#4A7FFF", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Preview…</button>
+            <button onClick={openStartPreview} style={{ background: "#E8730A", color: "#160A00", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Preview…</button>
           </div>
         </div>
       )}

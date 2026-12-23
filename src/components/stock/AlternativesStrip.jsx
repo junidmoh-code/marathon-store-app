@@ -50,7 +50,7 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
     return (
       <div role="status" style={{ marginBottom: compact ? 8 : "0.9rem", padding: compact ? "8px 10px" : "10px 12px",
                                   borderRadius: 10, border: "1px dashed rgba(255,255,255,.16)",
-                                  color: "rgba(233,238,255,.62)", fontSize: compact ? 11.5 : 12.5, fontWeight: 700 }}>
+                                  color: "rgba(240,242,247,.62)", fontSize: compact ? 11.5 : 12.5, fontWeight: 700 }}>
         Nothing in size {formatSize(requestedSize)} is available anywhere right now
       </div>
     );
@@ -59,7 +59,7 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
   const cardW = compact ? 132 : 148;
   return (
     <div style={{ marginBottom: compact ? 8 : "0.9rem" }}>
-      <div style={{ color: "rgba(233,238,255,.5)", fontSize: compact ? 10.5 : 11, fontWeight: 800,
+      <div style={{ color: "rgba(240,242,247,.64)", fontSize: compact ? 10.5 : 11, fontWeight: 800,
                     letterSpacing: ".07em", textTransform: "uppercase", marginBottom: 7 }}>
         Available now instead
       </div>
@@ -93,20 +93,20 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
               )}
             </div>
             <div style={{ padding: "7px 8px 9px" }}>
-              <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.25, color: "#E9EEFF",
+              <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.25, color: "#F0F2F7",
                             display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                 {r.product.name}
               </div>
-              <div style={{ marginTop: 4, fontSize: 12, fontWeight: 800, color: "#7AA2FF" }}>
+              <div style={{ marginTop: 4, fontSize: 12, fontWeight: 800, color: "#FFC58F" }}>
                 {money(r.product.retailPrice)}
               </div>
               {/* The sizes are the point of the card. Printed in full rather
                   than counted: "4 sizes" makes the assistant tap to find out
                   whether any of them is the one in front of them. */}
-              <div style={{ marginTop: 4, fontSize: 10.5, fontWeight: 700, color: "rgba(233,238,255,.62)", lineHeight: 1.3 }}>
+              <div style={{ marginTop: 4, fontSize: 10.5, fontWeight: 700, color: "rgba(240,242,247,.62)", lineHeight: 1.3 }}>
                 {r.sizes.map((sz) => (sz === "Free Size" ? "OS" : formatSize(sz, r.product))).join(" · ")}
               </div>
-              <div style={{ marginTop: 5, fontSize: 10, fontWeight: 600, color: "rgba(157,188,255,.72)", lineHeight: 1.3 }}>
+              <div style={{ marginTop: 5, fontSize: 10, fontWeight: 600, color: "rgba(255,214,173,.72)", lineHeight: 1.3 }}>
                 {r.why}{r.hubLabel ? ` · ${r.hubLabel}` : ""}
               </div>
             </div>

@@ -184,15 +184,15 @@ const S = {
   wrap: {
     position: "fixed", inset: 0, zIndex: 2147483000, display: "flex",
     alignItems: "center", justifyContent: "center", padding: 16,
-    background: "#0b0b0c", color: "#f4f4f5",
+    background: "#0b0b0c", color: "#F0F2F7",
     font: "14px/1.55 -apple-system,system-ui,'Segoe UI',sans-serif",
   },
   card: { width: "100%", maxWidth: 420 },
   title: { fontSize: 20, fontWeight: 650, letterSpacing: "-0.01em", marginBottom: 8 },
-  sub: { color: "#a1a1aa", marginBottom: 22 },
-  note: { marginTop: 14, color: "#71717a", fontSize: 12.5 },
+  sub: { color: "#A7AFBD", marginBottom: 22 },
+  note: { marginTop: 14, color: "#A7AFBD", fontSize: 12.5 },
   button: {
     width: "100%", padding: "11px 14px", borderRadius: 10, border: 0,
-    background: "#f4f4f5", color: "#18181b", fontSize: 14, fontWeight: 600, cursor: "pointer",
+    background: "#F0F2F7", color: "#18181b", fontSize: 14, fontWeight: 600, cursor: "pointer",
   },
 };

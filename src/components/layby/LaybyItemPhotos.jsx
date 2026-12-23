@@ -13,12 +13,12 @@ import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { fetchLaybyItems, fetchProductPhoto } from "./laybyItems";
 
-const MUTED = "rgba(255,255,255,.45)";
+const MUTED = "rgba(255,255,255,.634)";
 export const LAYBY_PHOTO_PX = 112;
 
 function ShoeGlyph() {
   return (
-    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.622)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M2 16h20v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M2 16l1-6 5 2 3-4 4 3 7 2v3"/>
     </svg>
   );

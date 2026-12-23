@@ -132,8 +132,8 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
           return (
             <div key={k.key} onClick={() => !busy && toggleKind(k.key)}
                  style={{ ...GLASS, padding: "11px 13px", cursor: busy ? "default" : "pointer",
-                          borderColor: on ? "rgba(74,127,255,.55)" : undefined,
-                          background: on ? "rgba(74,127,255,.08)" : undefined }}>
+                          borderColor: on ? "rgba(232,115,10,.55)" : undefined,
+                          background: on ? "rgba(232,115,10,.08)" : undefined }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 700, color: on ? BLUE_L : "#fff" }}>{k.label}</span>
                 <span style={{ fontSize: 11, color: k.generates ? AMBER : GREEN, fontWeight: 700, whiteSpace: "nowrap" }}>

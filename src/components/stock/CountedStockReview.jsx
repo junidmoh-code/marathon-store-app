@@ -32,7 +32,7 @@ function Thumb({ product, productId, onOpen }) {
   const url = primaryPhotoUrl(product);
   if (url) return <PrimaryPhoto product={product} productId={productId} alt="" loading="lazy" onClick={onOpen} onError={(e) => { e.currentTarget.style.display = "none"; }}
     style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 8, flexShrink: 0, cursor: "zoom-in" }} />;
-  return <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👟</div>;
+  return <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👟</div>;
 }
 
 export default function CountedStockReview({ products = [], registry, actorRole }) {
@@ -248,8 +248,8 @@ export default function CountedStockReview({ products = [], registry, actorRole 
           return (
             <button key={val} onClick={() => { setLocFilter(val); cancelEdit(); }}
               style={{ padding: "6px 13px", borderRadius: 9, cursor: "pointer", fontSize: 12, fontWeight: 700,
-                       background: on ? "rgba(60,110,255,.25)" : "rgba(255,255,255,.04)",
-                       border: on ? "1px solid rgba(60,110,255,.6)" : BORDER, color: on ? "#fff" : GRAY }}>
+                       background: on ? "rgba(232,115,10,.25)" : "rgba(255,255,255,.04)",
+                       border: on ? "1px solid rgba(232,115,10,.6)" : BORDER, color: on ? "#fff" : GRAY }}>
               {lbl}
             </button>
           );
@@ -267,8 +267,8 @@ export default function CountedStockReview({ products = [], registry, actorRole 
           return (
             <button key={val} onClick={() => { setTypeFilter(val); cancelEdit(); }}
               style={{ padding: "6px 14px", borderRadius: 9, cursor: "pointer", fontSize: 12, fontWeight: 600,
-                       background: on ? "rgba(60,110,255,.2)" : "rgba(255,255,255,.04)",
-                       border: on ? "1px solid rgba(60,110,255,.6)" : BORDER, color: on ? "#fff" : GRAY }}>
+                       background: on ? "rgba(232,115,10,.2)" : "rgba(255,255,255,.04)",
+                       border: on ? "1px solid rgba(232,115,10,.6)" : BORDER, color: on ? "#fff" : GRAY }}>
               {lbl}
             </button>
           );
@@ -278,7 +278,7 @@ export default function CountedStockReview({ products = [], registry, actorRole 
       {/* Undo a clear — available for 30 seconds. */}
       {undo && (
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", marginBottom: 12, borderRadius: 10,
-                      background: "rgba(60,110,255,.12)", border: "1px solid rgba(60,110,255,.45)" }}>
+                      background: "rgba(232,115,10,.12)", border: "1px solid rgba(232,115,10,.45)" }}>
           <span style={{ flex: 1, fontSize: 12, color: "#fff" }}>
             Cleared <b>{undo.label}</b> ({undo.items.length} size{undo.items.length === 1 ? "" : "s"}).
           </span>
@@ -311,7 +311,7 @@ export default function CountedStockReview({ products = [], registry, actorRole 
                     </div>
                     {/* Move — relocate this product's counted stock to another location. */}
                     <button onClick={() => { setMoveGroup(g); setMoveLoc(""); }} disabled={!!busyKey} title="Move counted stock to another location"
-                      style={{ ...bGhost, padding: "6px 11px", fontSize: 11.5, color: BLUE_L, borderColor: "rgba(60,110,255,.45)", opacity: (busyKey === `move:${gk}`) ? 0.6 : 1 }}>
+                      style={{ ...bGhost, padding: "6px 11px", fontSize: 11.5, color: BLUE_L, borderColor: "rgba(232,115,10,.45)", opacity: (busyKey === `move:${gk}`) ? 0.6 : 1 }}>
                       {busyKey === `move:${gk}` ? "Moving…" : "Move"}
                     </button>
                     {/* Clear — opens a red confirmation popup before wiping anything. */}
@@ -344,7 +344,7 @@ export default function CountedStockReview({ products = [], registry, actorRole 
                             </div>
                           ) : (
                             <button onClick={() => startEdit(g.loc, g.pid, s.size, s.qty)} disabled={!!busyKey} title={s.qty === 0 ? "Not counted — tap to add" : "Tap to correct"}
-                              style={{ width: "100%", marginTop: 3, background: "transparent", border: s.qty === 0 ? "1px dashed rgba(120,150,255,.35)" : "1px solid rgba(60,110,255,.3)", borderRadius: 8, padding: "5px 0", cursor: "pointer" }}>
+                              style={{ width: "100%", marginTop: 3, background: "transparent", border: s.qty === 0 ? "1px dashed rgba(255,197,143,.35)" : "1px solid rgba(232,115,10,.3)", borderRadius: 8, padding: "5px 0", cursor: "pointer" }}>
                               <span style={{ fontSize: 17, fontWeight: 800, color: s.qty === 0 ? GRAY : (s.qty < 0 ? RED : GREEN) }}>{s.qty}</span>
                             </button>
                           )}
@@ -366,7 +366,7 @@ export default function CountedStockReview({ products = [], registry, actorRole 
         <div onClick={() => !busyKey && setMoveGroup(null)}
           style={{ position: "fixed", inset: 0, zIndex: 100, background: "rgba(0,0,0,.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
           <div onClick={e => e.stopPropagation()}
-            style={{ width: "100%", maxWidth: 380, background: "#0d1426", border: "1px solid rgba(60,110,255,.5)", borderRadius: 14, padding: 20, boxShadow: "0 0 40px rgba(60,110,255,.35)" }}>
+            style={{ width: "100%", maxWidth: 380, background: "#0D1016", border: "1px solid rgba(232,115,10,.5)", borderRadius: 14, padding: 20, boxShadow: "0 0 40px rgba(232,115,10,.35)" }}>
             <div style={{ fontSize: 16, fontWeight: 800, color: "#fff", textAlign: "center" }}>Move counted stock</div>
             <div style={{ fontSize: 13, color: "#fff", textAlign: "center", marginTop: 10, lineHeight: 1.5 }}>
               Move all counted quantities of<br /><b>{moveGroup.name}</b><br />

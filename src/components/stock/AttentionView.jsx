@@ -63,9 +63,9 @@ const CSS = `
   .atn-seg button{flex:1 1 0;min-width:0;border:none;border-radius:10px;padding:9px 4px;cursor:pointer;
     background:transparent;color:#9CA3AF;font-weight:700;font-size:12px;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
-  .atn-seg button:hover{color:#cfd8ee}
-  .atn-seg button[aria-pressed="true"]{background:rgba(74,127,255,.18);color:#fff;
-    box-shadow:inset 0 0 0 1px rgba(74,127,255,.45)}
+  .atn-seg button:hover{color:#FFD6AD}
+  .atn-seg button[aria-pressed="true"]{background:rgba(232,115,10,.18);color:#fff;
+    box-shadow:inset 0 0 0 1px rgba(232,115,10,.45)}
   /* One line, always: the bar scrolls sideways rather than growing a second row. */
   .atn-bar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;
     margin-bottom:12px;padding-bottom:2px;scrollbar-width:none}
@@ -204,7 +204,7 @@ export default function AttentionView({ products, onExit }) {
 
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <button onClick={onExit} style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
+        <button onClick={onExit} style={{ background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-.01em" }}>Attention</div>
           <div style={{ fontSize: 12.5, color: GRAY, marginTop: 2 }}>{activeView?.blurb}</div>
@@ -212,7 +212,7 @@ export default function AttentionView({ products, onExit }) {
         <button
           onClick={() => setReloadToken((n) => n + 1)}
           disabled={busy}
-          style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#dfe7ff", borderRadius: 10, padding: "9px 14px", fontWeight: 700, fontSize: 12.5, cursor: busy ? "default" : "pointer", opacity: busy ? 0.55 : 1, fontFamily: FONT }}
+          style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#F0F2F7", borderRadius: 10, padding: "9px 14px", fontWeight: 700, fontSize: 12.5, cursor: busy ? "default" : "pointer", opacity: busy ? 0.55 : 1, fontFamily: FONT }}
         >
           {busy ? "Loading…" : "Refresh"}
         </button>
@@ -274,8 +274,8 @@ export default function AttentionView({ products, onExit }) {
             style={{
               borderRadius: 10, padding: "7px 11px", fontWeight: 700, fontSize: 11.5, cursor: "pointer",
               fontFamily: FONT, whiteSpace: "nowrap",
-              background: hideJustArrived ? "rgba(74,127,255,.16)" : "rgba(255,255,255,.04)",
-              border: hideJustArrived ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.12)",
+              background: hideJustArrived ? "rgba(232,115,10,.16)" : "rgba(255,255,255,.04)",
+              border: hideJustArrived ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.12)",
               color: hideJustArrived ? BLUE_L : GRAY,
             }}
           >
@@ -332,7 +332,7 @@ export default function AttentionView({ products, onExit }) {
             <div style={{ display: "flex", justifyContent: "center", marginTop: 20 }}>
               <button
                 onClick={() => setLimit((n) => n + PAGE)}
-                style={{ background: "rgba(74,127,255,.12)", border: "1px solid rgba(74,127,255,.4)", color: BLUE_L, borderRadius: 11, padding: "11px 20px", fontWeight: 700, fontSize: "0.85rem", cursor: "pointer", fontFamily: FONT }}
+                style={{ background: "rgba(232,115,10,.12)", border: "1px solid rgba(232,115,10,.4)", color: BLUE_L, borderRadius: 11, padding: "11px 20px", fontWeight: 700, fontSize: "0.85rem", cursor: "pointer", fontFamily: FONT }}
               >
                 Show more — {count(rows.length - shown.length)} left
               </button>
@@ -367,8 +367,8 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
         aria-expanded={open}
         style={{
           display: "flex", alignItems: "center", gap: 5, fontFamily: FONT, cursor: "pointer", whiteSpace: "nowrap",
-          background: open ? "rgba(74,127,255,.14)" : "rgba(255,255,255,.04)",
-          border: open ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.12)",
+          background: open ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.04)",
+          border: open ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.12)",
           borderRadius: 10, padding: "7px 10px",
         }}
       >
@@ -392,9 +392,9 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
                 onClick={() => { onPick(o.id); setOpen(false); }}
                 style={{
                   display: "block", width: "100%", textAlign: "left", fontFamily: FONT, cursor: "pointer",
-                  background: on ? "rgba(74,127,255,.16)" : "transparent",
+                  background: on ? "rgba(232,115,10,.16)" : "transparent",
                   border: "none", borderRadius: 8, padding: "9px 10px",
-                  color: on ? "#fff" : "#cfd8ee", fontSize: 12.5, fontWeight: on ? 800 : 600,
+                  color: on ? "#fff" : "#FFD6AD", fontSize: 12.5, fontWeight: on ? 800 : 600,
                 }}
               >
                 {on ? "✓ " : ""}{o.label}
@@ -445,7 +445,7 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
             style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
           />
         ) : (
-          <div className="atn-init" style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.16)", fontWeight: 800 }}>
+          <div className="atn-init" style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.599)", fontWeight: 800 }}>
             {(row.name || "?").trim().charAt(0).toUpperCase()}
           </div>
         )}
@@ -580,10 +580,10 @@ function AddToList({ productId, lists, onAdd, onRemove }) {
                     display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left",
                     fontFamily: FONT, cursor: busy ? "default" : "pointer", border: "none", borderRadius: 8,
                     padding: "10px 9px", background: on ? "rgba(74,222,128,.14)" : "transparent",
-                    color: on ? "#fff" : "#cfd8ee",
+                    color: on ? "#fff" : "#FFD6AD",
                   }}
                 >
-                  <span style={{ color: on ? GREEN : "rgba(255,255,255,.25)", fontSize: 13 }}>{on ? "✓" : "＋"}</span>
+                  <span style={{ color: on ? GREEN : "rgba(255,255,255,.61)", fontSize: 13 }}>{on ? "✓" : "＋"}</span>
                   <span style={{ flex: 1 }}>
                     <span style={{ display: "block", fontSize: 12.5, fontWeight: on ? 800 : 700 }}>{l.label}</span>
                     <span style={{ display: "block", fontSize: 10, color: GRAY, marginTop: 1 }}>{l.blurb}</span>
@@ -658,7 +658,7 @@ function LocChip({ label, qty, shop, sizes }) {
           fontFamily: FONT, cursor: "pointer", fontSize: 9.5, borderRadius: 6, padding: "3px 6px", whiteSpace: "nowrap",
           background: open ? `${accent}26` : "rgba(255,255,255,.04)",
           border: open ? `1px solid ${accent}` : "1px solid rgba(255,255,255,.12)",
-          color: open ? "#fff" : "#cfd8ee",
+          color: open ? "#fff" : "#FFD6AD",
         }}
       >
         <b style={{ color: accent }}>{qty}</b> {label}

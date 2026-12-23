@@ -327,14 +327,14 @@ export default function ExcessHubToCentral({ products = [], actorRole }) {
                 style={{
                   padding: "6px 14px", borderRadius: 999, border: "none", cursor: "pointer", fontFamily: FONT,
                   fontSize: 12, fontWeight: 700,
-                  background: hub === h ? "rgba(74,127,255,.18)" : "transparent",
+                  background: hub === h ? "rgba(232,115,10,.18)" : "transparent",
                   color: hub === h ? BLUE_L : GRAY,
                 }}>
                 {hubLabel(h)}
               </button>
             ))}
           </div>
-          <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L, background: "rgba(60,110,255,.1)", border: "1px solid rgba(60,110,255,.3)", borderRadius: 999, padding: "5px 12px", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L, background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 999, padding: "5px 12px", whiteSpace: "nowrap" }}>
             {cards.length} product{cards.length === 1 ? "" : "s"} · {unitTotal} unit{unitTotal === 1 ? "" : "s"}
           </span>
         </div>
@@ -371,12 +371,12 @@ export default function ExcessHubToCentral({ products = [], actorRole }) {
 
       {undo && (
         <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 80, display: "flex", justifyContent: "center", padding: "0 12px 16px" }}>
-          <div style={{ ...GLASS, background: "#0a0e18", display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", borderRadius: 999, boxShadow: "0 20px 50px -18px rgba(0,0,0,.8)" }}>
+          <div style={{ ...GLASS, background: "#0A0C10", display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", borderRadius: 999, boxShadow: "0 20px 50px -18px rgba(0,0,0,.8)" }}>
             <span style={{ fontSize: 12.5, fontWeight: 700, color: "#fff" }}>
               Sent {undo.total} to {DEST_LABEL}
             </span>
             <button onClick={undoNow} style={{
-              background: "rgba(74,127,255,.16)", border: "1px solid rgba(74,127,255,.45)", color: BLUE_L,
+              background: "rgba(232,115,10,.16)", border: "1px solid rgba(232,115,10,.45)", color: BLUE_L,
               borderRadius: 999, padding: "8px 18px", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: FONT,
             }}>
               Undo
@@ -402,7 +402,7 @@ function Card({ card, open, busy, locked, hubLabel, destLabel: DEST_LABEL, qtyFo
           }
         }}
         style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer", height: 50 }}>
-        <div style={{ width: 50, height: 50, borderRadius: 11, flexShrink: 0, overflow: "hidden", background: "rgba(60,110,255,.1)" }}>
+        <div style={{ width: 50, height: 50, borderRadius: 11, flexShrink: 0, overflow: "hidden", background: "rgba(232,115,10,.1)" }}>
           {card.photo && <img src={card.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>

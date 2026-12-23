@@ -42,15 +42,15 @@ import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 // only colour is the single accent the app already uses. A screen that reaches
 // for a third hue to say "look here" is a screen that has stopped ranking.
 const INK = "#fff";
-const DIM = "rgba(235,238,245,.46)";
-const FAINT = "rgba(235,238,245,.30)";
+const DIM = "rgba(240,242,247,.635)";
+const FAINT = "rgba(240,242,247,.3)";
 const LINE = "1px solid rgba(255,255,255,.07)";
-const ACCENT = "#4A7FFF";
-const ACCENT_SOFT = "#9DBCFF";
+const ACCENT = "#E8730A";
+const ACCENT_SOFT = "#FFC58F";
 const ALERT = "#F87171";
 
 const shell = {
-  minHeight: "100vh", background: "#000", color: INK, fontFamily: FONT,
+  minHeight: "100vh", background: "transparent", color: INK, fontFamily: FONT,
   padding: "22px 18px 72px", maxWidth: 680, margin: "0 auto",
   WebkitFontSmoothing: "antialiased",
 };
@@ -75,8 +75,8 @@ const chip = (on) => ({
 const fixBtn = (busy) => ({
   padding: "7px 15px", borderRadius: 999, cursor: busy ? "default" : "pointer",
   fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, letterSpacing: "-.01em",
-  border: `1px solid ${busy ? "rgba(255,255,255,.12)" : "rgba(74,127,255,.42)"}`,
-  background: busy ? "transparent" : "rgba(74,127,255,.13)",
+  border: `1px solid ${busy ? "rgba(255,255,255,.12)" : "rgba(232,115,10,.42)"}`,
+  background: busy ? "transparent" : "rgba(232,115,10,.13)",
   color: busy ? FAINT : ACCENT_SOFT,
   whiteSpace: "nowrap",
 });

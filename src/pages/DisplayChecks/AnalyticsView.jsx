@@ -28,9 +28,9 @@ function humanDuration(ms) {
 function Kpi({ label, value, tint, sub }) {
   return (
     <div style={{ ...PANEL, padding: "15px 16px" }}>
-      <div style={{ ...META, color: "rgba(233,238,255,.4)" }}>{label}</div>
+      <div style={{ ...META, color: "rgba(240,242,247,.628)" }}>{label}</div>
       <div style={{ fontFamily: MONO, fontSize: 26, fontWeight: 700, color: tint || INK, fontVariantNumeric: "tabular-nums", marginTop: 6 }}>{value}</div>
-      {sub != null && <div style={{ ...META, color: "rgba(233,238,255,.35)", marginTop: 3 }}>{sub}</div>}
+      {sub != null && <div style={{ ...META, color: "rgba(240,242,247,.622)", marginTop: 3 }}>{sub}</div>}
     </div>
   );
 }
@@ -84,11 +84,11 @@ export default function AnalyticsView({ store, wide, activeItems, completedItems
     return Object.entries(by).sort((a, b) => b[1] - a[1]);
   }, [waiting]);
 
-  if (!ready) return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "20px 0" }}>READING TODAY…</div>;
+  if (!ready) return <div style={{ ...META, color: "rgba(240,242,247,.628)", padding: "20px 0" }}>READING TODAY…</div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={{ ...META, color: "rgba(233,238,255,.5)" }}>TODAY · {SHOP_LABELS[store]?.toUpperCase() || "—"}</div>
+      <div style={{ ...META, color: "rgba(240,242,247,.64)" }}>TODAY · {SHOP_LABELS[store]?.toUpperCase() || "—"}</div>
 
       <div style={{ display: "grid", gridTemplateColumns: wide ? "repeat(5,1fr)" : "repeat(2,1fr)", gap: 12 }}>
         <Kpi label="ASSIGNED" value={stats.assigned} />
@@ -103,22 +103,22 @@ export default function AnalyticsView({ store, wide, activeItems, completedItems
           <div style={{ display: "flex" }}>
             <div style={{ flex: 1, padding: "16px", borderRight: "1px solid rgba(255,255,255,.06)" }}>
               <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: "#4ADE80", fontVariantNumeric: "tabular-nums" }}>{stats.confirmed}</div>
-              <div style={{ ...META, color: "rgba(233,238,255,.5)", marginTop: 4 }}>DISPLAY CONFIRMED</div>
+              <div style={{ ...META, color: "rgba(240,242,247,.64)", marginTop: 4 }}>DISPLAY CONFIRMED</div>
             </div>
             <div style={{ flex: 1, padding: "16px" }}>
               <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: stats.noStock > 0 ? "rgba(255,120,120,.9)" : INK, fontVariantNumeric: "tabular-nums" }}>{stats.noStock}</div>
-              <div style={{ ...META, color: "rgba(233,238,255,.5)", marginTop: 4 }}>NO STOCK</div>
+              <div style={{ ...META, color: "rgba(240,242,247,.64)", marginTop: 4 }}>NO STOCK</div>
             </div>
           </div>
         </Section>
 
         <Section title="BY STAFF">
           {staff.length === 0 ? (
-            <div style={{ ...META, color: "rgba(233,238,255,.35)", padding: "18px 16px", textAlign: "center" }}>NO COMPLETIONS YET TODAY</div>
+            <div style={{ ...META, color: "rgba(240,242,247,.622)", padding: "18px 16px", textAlign: "center" }}>NO COMPLETIONS YET TODAY</div>
           ) : staff.map(([who, s], i) => (
             <div key={who} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "11px 16px", borderTop: i > 0 ? "1px solid rgba(255,255,255,.05)" : "none" }}>
               <span style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 600, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{who}</span>
-              <span style={{ fontFamily: MONO, fontSize: 13, color: "rgba(233,238,255,.7)", fontVariantNumeric: "tabular-nums" }}>
+              <span style={{ fontFamily: MONO, fontSize: 13, color: "rgba(240,242,247,.7)", fontVariantNumeric: "tabular-nums" }}>
                 {s.done}{s.noStock > 0 && <span style={{ color: "rgba(255,120,120,.8)" }}> · {s.noStock} no-stock</span>}
               </span>
             </div>
@@ -128,7 +128,7 @@ export default function AnalyticsView({ store, wide, activeItems, completedItems
 
       <Section title="WAITING ON STOCK · BUYING SIGNAL">
         {heldProducts.length === 0 ? (
-          <div style={{ ...META, color: "rgba(233,238,255,.35)", padding: "18px 16px", textAlign: "center" }}>NOTHING HELD — EVERY SOLD SIZE HAD STOCK TO RESTOCK FROM</div>
+          <div style={{ ...META, color: "rgba(240,242,247,.622)", padding: "18px 16px", textAlign: "center" }}>NOTHING HELD — EVERY SOLD SIZE HAD STOCK TO RESTOCK FROM</div>
         ) : heldProducts.map(([name, n], i) => (
           <div key={name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "11px 16px", borderTop: i > 0 ? "1px solid rgba(255,255,255,.05)" : "none" }}>
             <span style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 600, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
@@ -137,7 +137,7 @@ export default function AnalyticsView({ store, wide, activeItems, completedItems
         ))}
       </Section>
 
-      <div style={{ ...META, color: "rgba(233,238,255,.28)", textAlign: "center", marginTop: 4 }}>
+      <div style={{ ...META, color: "rgba(240,242,247,.614)", textAlign: "center", marginTop: 4 }}>
         TODAY ONLY · MONTH-OVER-MONTH TRENDS ARRIVE WITH THE STATS FUNCTION
       </div>
     </div>

@@ -21,7 +21,7 @@ const isLater = (house, group) => LATER.has(group) && !(house === "concrete" && 
 
 const callHS = (data) => httpsCallable(functions, "houseStyles", { timeout: 120000 })(data).then((r) => r.data);
 
-const BG = "#0B0D12";
+const BG = "#0A0C10";
 const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
 const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.85)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
 
@@ -64,7 +64,7 @@ function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
     <div style={box} data-testid={`slot-${house}-${group}`}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
         <b style={{ fontSize: 14 }}>{GROUP_LABEL[group]}</b>
-        <span style={{ fontSize: 11.5, color: "rgba(255,255,255,.5)" }}>{slot.refs.length} photo{slot.refs.length === 1 ? "" : "s"}{isLater(house, group) && !slot.refs.length ? (house === "concrete" && (group === "caps" || group === "accessories") ? " · uses PLATE-BAG until its own" : " · for later") : ""}</span>
+        <span style={{ fontSize: 11.5, color: "rgba(255,255,255,.64)" }}>{slot.refs.length} photo{slot.refs.length === 1 ? "" : "s"}{isLater(house, group) && !slot.refs.length ? (house === "concrete" && (group === "caps" || group === "accessories") ? " · uses PLATE-BAG until its own" : " · for later") : ""}</span>
         <button style={{ ...btn(!slot.refs.length && !isLater(house, group) && !plateSlot), marginLeft: "auto" }} disabled={busy} data-testid={`upload-${house}-${group}`} onClick={() => fileRef.current?.click()}>Upload photos</button>
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { const f = e.target.files; if (f && f.length) upload([...f]); e.target.value = ""; }} />
       </div>
@@ -121,7 +121,7 @@ export default function HouseStylesPage({ onExit }) {
   };
   const groups = data?.groups || ["clothing", "bags", "caps", "accessories", "footwear"];
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: "Inter, system-ui, sans-serif", padding: "14px 14px calc(40px + env(safe-area-inset-bottom))" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: "Inter, system-ui, sans-serif", padding: "14px 14px calc(40px + env(safe-area-inset-bottom))" }}>
       <div style={{ maxWidth: 680, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button onClick={onExit} style={{ ...btn(false), minHeight: 40 }} aria-label="Back">←</button>
@@ -141,7 +141,7 @@ export default function HouseStylesPage({ onExit }) {
             : "Concrete never generates a background: every Concrete photo is a fixed plate made once from your photo, and only the product changes. Clothing: tap \"Single piece (pink pants on the post)\" and \"Two-piece set (black tracksuit on the T-bar)\". Bags: tap \"Bag on the plinth\" — caps, beanies and other accessories stand on that plinth too until they have their own. Each upload makes the plate and one test photo straight away; approve the plate when it looks right."}
         </div>
         {error && <div style={{ color: "#F87171", fontSize: 13 }}>{error} <button style={btn(false)} onClick={load}>Retry</button></div>}
-        {!data && !error && <div style={{ color: "rgba(255,255,255,.5)" }}>Loading…</div>}
+        {!data && !error && <div style={{ color: "rgba(255,255,255,.64)" }}>Loading…</div>}
         {data && groups.map((g) => (
           <React.Fragment key={`${house}-${g}`}>
             <Slot house={house} group={g} slot={data.styles[house][g]} busy={busy} setBusy={setBusy} onChanged={load} onMakePlate={(which, ref) => setConfirm({ which, ref })} />

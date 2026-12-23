@@ -16,7 +16,7 @@ import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 
 const PHOTO = 92;
-const photoBox = { width: PHOTO, height: PHOTO, borderRadius: 13, flexShrink: 0, overflow: "hidden", background: "rgba(60,110,255,.1)" };
+const photoBox = { width: PHOTO, height: PHOTO, borderRadius: 13, flexShrink: 0, overflow: "hidden", background: "rgba(232,115,10,.1)" };
 
 export function CardPhoto({ product, productId, snapshot, size = PHOTO, onTap }) {
   const live = product || (productId ? { id: productId, photoUrl: snapshot } : null);
@@ -31,13 +31,13 @@ export function CardPhoto({ product, productId, snapshot, size = PHOTO, onTap })
   return <div style={{ ...photoBox, width: size, height: size }}>{img}</div>;
 }
 
-const linkBtn = { background: "none", border: "none", color: "rgba(255,255,255,.5)", fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: "10px 4px", minHeight: 44, fontFamily: FONT, textDecoration: "underline", textUnderlineOffset: 3 };
+const linkBtn = { background: "none", border: "none", color: "rgba(255,255,255,.64)", fontSize: 12.5, fontWeight: 600, cursor: "pointer", padding: "10px 4px", minHeight: 44, fontFamily: FONT, textDecoration: "underline", textUnderlineOffset: 3 };
 
 export const primaryBtn = (tone, disabled) => ({
   width: "100%", minHeight: 50, borderRadius: 13, fontSize: 15.5, fontWeight: 800, fontFamily: FONT,
   cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.4 : 1,
-  background: tone === BLUE_L ? "rgba(60,110,255,.16)" : "rgba(74,222,128,.14)",
-  border: `1px solid ${tone === BLUE_L ? "rgba(60,110,255,.55)" : "rgba(74,222,128,.5)"}`,
+  background: tone === BLUE_L ? "rgba(232,115,10,.16)" : "rgba(74,222,128,.14)",
+  border: `1px solid ${tone === BLUE_L ? "rgba(232,115,10,.55)" : "rgba(74,222,128,.5)"}`,
   color: tone,
 });
 

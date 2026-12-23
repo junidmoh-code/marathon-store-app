@@ -107,7 +107,7 @@ function shopCodesOf(product) {
 // ─── Shared bits ─────────────────────────────────────────────────────────────
 
 function Photo({ product, size = 96, radius = 14, full = false }) {
-  const empty = <div style={{ width: size, height: size, borderRadius: radius, background: "rgba(120,150,255,.08)",
+  const empty = <div style={{ width: size, height: size, borderRadius: radius, background: "rgba(255,197,143,.08)",
                          display: "flex", alignItems: "center", justifyContent: "center", fontSize: size / 3, flexShrink: 0 }}>👟</div>;
   return <PrimaryPhoto product={product} fallback={empty} size={full ? "full" : "thumb"}
               onError={(e) => { e.currentTarget.style.display = "none"; }}
@@ -126,9 +126,9 @@ function SizeGrid({ sizes, chosen, onPick, marks = {}, disabled }) {
           <button key={s} type="button" disabled={disabled} onClick={() => onPick(s)}
             style={{ minHeight: 64, borderRadius: 14, cursor: "pointer", position: "relative",
                      fontSize: 22, fontWeight: 900, fontFamily: FONT, letterSpacing: "-0.01em",
-                     background: active ? "rgba(74,222,128,.22)" : "rgba(74,127,255,.13)",
-                     border: active ? "2px solid rgba(74,222,128,.9)" : "2px solid rgba(74,127,255,.45)",
-                     color: active ? "#B7F0CC" : "#D7E3FF" }}>
+                     background: active ? "rgba(74,222,128,.22)" : "rgba(232,115,10,.13)",
+                     border: active ? "2px solid rgba(74,222,128,.9)" : "2px solid rgba(232,115,10,.45)",
+                     color: active ? "#B7F0CC" : "#F0F2F7" }}>
             <SizeTag size={s} />
             {mark != null && (
               <span style={{ position: "absolute", top: 5, right: 7, fontSize: 10.5, fontWeight: 800, color: GREEN }}>{mark}</span>
@@ -145,9 +145,9 @@ function SizeGrid({ sizes, chosen, onPick, marks = {}, disabled }) {
 
 function BigButton({ children, onClick, tone = "blue", disabled, style }) {
   const tones = {
-    blue: { background: "rgba(74,127,255,.18)", border: "2px solid rgba(74,127,255,.55)", color: "#D7E3FF" },
+    blue: { background: "rgba(232,115,10,.18)", border: "2px solid rgba(232,115,10,.55)", color: "#F0F2F7" },
     green: { background: "rgba(74,222,128,.18)", border: "2px solid rgba(74,222,128,.6)", color: "#B7F0CC" },
-    ghost: { background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(233,238,255,.75)" },
+    ghost: { background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.75)" },
     red: { background: "rgba(248,113,113,.14)", border: "2px solid rgba(248,113,113,.5)", color: "#FFC9C9" },
   };
   return (
@@ -189,8 +189,8 @@ function LeftoverExits({ product, twin, busy, onMerge, onDeactivate }) {
         <button type="button" disabled={busy} onClick={() => onMerge(product, twin.product)}
           style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left",
                    padding: 10, borderRadius: 15, fontFamily: FONT, cursor: busy ? "not-allowed" : "pointer",
-                   opacity: busy ? 0.45 : 1, background: "rgba(74,127,255,.13)",
-                   border: "2px solid rgba(74,127,255,.55)", color: "#D7E3FF" }}>
+                   opacity: busy ? 0.45 : 1, background: "rgba(232,115,10,.13)",
+                   border: "2px solid rgba(232,115,10,.55)", color: "#F0F2F7" }}>
           <Photo product={twin.product} size={56} radius={12} />
           <span style={{ minWidth: 0, flex: 1 }}>
             <span style={{ display: "block", fontSize: 12, fontWeight: 800, letterSpacing: ".04em", color: BLUE_L }}>
@@ -223,7 +223,7 @@ function LeftoverExits({ product, twin, busy, onMerge, onDeactivate }) {
 // of the screen (the defect this rebuild removes).
 function Panel({ title, onClose, children }) {
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", overflowY: "auto",
+    <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#04060A", overflowY: "auto",
                   fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "14px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0 14px" }}>
@@ -1311,7 +1311,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
         ← {hub ? "Hubs" : "Back"}
       </div>
       <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", letterSpacing: ".5px" }}>Hub Stock Cleanup</div>
+        <div style={{ fontSize: 10, color: "rgba(255,255,255,.628)", letterSpacing: ".5px" }}>Hub Stock Cleanup</div>
         <div style={{ fontSize: 15, fontWeight: 800, color: BLUE_L }}>{hub ? cleanupHubLabel(hub) : "Choose hub"}</div>
       </div>
       <div style={{ width: 78 }} />
@@ -1321,13 +1321,13 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
   // Hub choice — one decision, two giant targets.
   if (!hub) {
     return (
-      <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+      <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT }}>
         {header}
         <div style={{ maxWidth: 560, margin: "0 auto", padding: "20px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
           {countCardHubs().map((h) => (
             <button key={h} type="button" onClick={() => setHub(h)}
               style={{ minHeight: 96, borderRadius: 18, fontSize: 26, fontWeight: 900, fontFamily: FONT, cursor: "pointer",
-                       background: "rgba(74,127,255,.14)", border: "2px solid rgba(74,127,255,.5)", color: "#D7E3FF" }}>
+                       background: "rgba(232,115,10,.14)", border: "2px solid rgba(232,115,10,.5)", color: "#F0F2F7" }}>
               {cleanupHubLabel(h)}
             </button>
           ))}
@@ -1340,7 +1340,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: 50 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, paddingBottom: 50 }}>
       {header}
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "0 16px" }}>
 
@@ -1398,7 +1398,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 ))}
                 {searchHits.length > searchShown && (
                   <button type="button" onClick={() => setSearchShown((n) => n + SEARCH_PAGE)}
-                    style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)", color: "rgba(233,238,255,.75)",
+                    style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)", color: "rgba(240,242,247,.75)",
                              borderRadius: 12, minHeight: 46, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
                     Show more — {searchHits.length - searchShown} of {searchHits.length} matches below
                   </button>
@@ -1411,7 +1411,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
             {!query.trim() && (
               <div style={{ marginTop: 18 }}>
                 <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase",
-                              color: "rgba(233,238,255,.55)", marginBottom: 8 }}>
+                              color: "rgba(240,242,247,.646)", marginBottom: 8 }}>
                   Not yet registered — holds stock at {cleanupHubLabel(hub)}
                 </div>
                 {leftoversUnknown && (
@@ -1429,7 +1429,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                     <button key={product.id} type="button"
                       onClick={() => { setPanel(registerPanelFor(product)); ensureAllStock().catch(() => {}); }}
                       style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 12px", textAlign: "left", cursor: "pointer",
-                               background: "rgba(12,16,30,.7)", border: "1px solid rgba(120,150,255,.22)", borderRadius: 13 }}>
+                               background: "rgba(13,16,22,.7)", border: "1px solid rgba(255,197,143,.22)", borderRadius: 13 }}>
                       <Photo product={product} size={52} radius={10} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{product.name}</div>
@@ -1444,7 +1444,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
 
             {/* Optional shortcut only — never the default, never required. */}
             <div style={{ marginTop: 22, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,.07)" }}>
-              <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.45)", marginBottom: 8 }}>
+              <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.634)", marginBottom: 8 }}>
                 Shortcut, if this shoe happens to carry one of our shop barcode stickers:
               </div>
               <div style={{ display: "flex", gap: 8 }}>
@@ -1472,8 +1472,8 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
         {!loading && tab === "count" && (
           <>
             {countsAllCategories(hub) ? (
-              <div data-testid="all-category-help" style={{ fontSize: 12.5, color: "#D7E3FF", margin: "0 2px 10px", lineHeight: 1.55,
-                            background: "rgba(74,127,255,.08)", border: "1px solid rgba(74,127,255,.3)", borderRadius: 11, padding: "9px 11px" }}>
+              <div data-testid="all-category-help" style={{ fontSize: 12.5, color: "#F0F2F7", margin: "0 2px 10px", lineHeight: 1.55,
+                            background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 11, padding: "9px 11px" }}>
                 <strong>{cleanupHubLabel(hub)} counts everything — shoes, clothing, one-size.</strong> Scan an item's shop
                 barcode: each scan of the same item and size adds one. When that shelf is done, tap{" "}
                 {canAdjust ? "Adjust" : "Flag"} (or Shelf matches). Shoes without a barcode: photograph the tongue label.
@@ -1519,7 +1519,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 ))}
                 {searchHits.length > searchShown && (
                   <button type="button" onClick={() => setSearchShown((n) => n + SEARCH_PAGE)}
-                    style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)", color: "rgba(233,238,255,.75)",
+                    style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)", color: "rgba(240,242,247,.75)",
                              borderRadius: 12, minHeight: 46, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
                     Show more — {searchHits.length - searchShown} of {searchHits.length} matches below
                   </button>
@@ -1529,7 +1529,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
 
             {/* Fallback 3 — the shop-barcode shortcut. Optional, never the default. */}
             <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.07)" }}>
-              <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.45)", marginBottom: 8 }}>
+              <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.634)", marginBottom: 8 }}>
                 Shortcut, if this shoe happens to carry one of our shop barcode stickers:
               </div>
               <div style={{ display: "flex", gap: 8 }}>
@@ -1555,7 +1555,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
             {/* The calm "never registered" list — the point of pass two's misses. */}
             {Object.keys(unresolved).length > 0 && (
               <div style={{ marginTop: 22 }}>
-                <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: "rgba(233,238,255,.5)", marginBottom: 8 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: "rgba(240,242,247,.64)", marginBottom: 8 }}>
                   Scans nothing owns — never registered
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -1583,7 +1583,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
               <div style={{ color: GRAY, fontSize: 12 }}>Refreshing registrations…</div>
             )}
             {allStock && !leftoversUnknown && leftovers.length === 0 && (
-              <div style={{ textAlign: "center", padding: "40px 16px", color: "rgba(233,238,255,.5)" }}>
+              <div style={{ textAlign: "center", padding: "40px 16px", color: "rgba(240,242,247,.64)" }}>
                 <div style={{ fontSize: 30, marginBottom: 10 }}>✅</div>
                 <div style={{ fontSize: 15, fontWeight: 700 }}>Nothing left over.</div>
                 <div style={{ fontSize: 13, marginTop: 6 }}>Every product holding stock at {cleanupHubLabel(hub)} was seen on the floor.</div>
@@ -1591,7 +1591,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
             )}
             {leftovers.map(({ product, hubQty, locations }) => (
               <div key={product.id}
-                   style={{ background: "rgba(12,16,30,.75)", border: "1px solid rgba(120,150,255,.28)", borderRadius: 18, padding: 16 }}>
+                   style={{ background: "rgba(13,16,22,.75)", border: "1px solid rgba(255,197,143,.28)", borderRadius: 18, padding: 16 }}>
                 <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
                   <Photo product={product} size={92} radius={14} />
                   <div style={{ minWidth: 0, flex: 1 }}>
@@ -1619,9 +1619,9 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                   {(locations || locationsHolding(product.id, allStock || {})).map(({ loc, qty }) => (
                     <span key={loc} style={{ fontSize: 13, fontWeight: 800, padding: "7px 12px", borderRadius: 10,
                                              fontVariantNumeric: "tabular-nums",
-                                             background: qty < 0 ? "rgba(248,113,113,.12)" : "rgba(74,127,255,.12)",
-                                             border: qty < 0 ? "1px solid rgba(248,113,113,.4)" : "1px solid rgba(74,127,255,.35)",
-                                             color: qty < 0 ? "#FFC9C9" : "#CFE0FF" }}>
+                                             background: qty < 0 ? "rgba(248,113,113,.12)" : "rgba(232,115,10,.12)",
+                                             border: qty < 0 ? "1px solid rgba(248,113,113,.4)" : "1px solid rgba(232,115,10,.35)",
+                                             color: qty < 0 ? "#FFC9C9" : "#F0F2F7" }}>
                       {labelFor(loc, registry)} · {qty}
                     </span>
                   ))}
@@ -1653,7 +1653,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 </div>
                 {finishedLines.map(({ product, cellLocs }) => (
                   <div key={product.id}
-                       style={{ background: "rgba(12,16,30,.75)", border: "1px dashed rgba(255,196,107,.4)", borderRadius: 18, padding: 16 }}>
+                       style={{ background: "rgba(13,16,22,.75)", border: "1px dashed rgba(255,196,107,.4)", borderRadius: 18, padding: 16 }}>
                     <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
                       <Photo product={product} size={64} radius={12} />
                       <div style={{ minWidth: 0, flex: 1 }}>
@@ -1691,7 +1691,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 </div>
                 {unregisteredElsewhere.map(({ product, net, cellLocs, locations }) => (
                   <div key={product.id}
-                       style={{ background: "rgba(12,16,30,.6)", border: "1px dashed rgba(120,150,255,.35)", borderRadius: 18, padding: 16 }}>
+                       style={{ background: "rgba(13,16,22,.6)", border: "1px dashed rgba(255,197,143,.35)", borderRadius: 18, padding: 16 }}>
                     <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
                       <Photo product={product} size={64} radius={12} />
                       <div style={{ minWidth: 0, flex: 1 }}>
@@ -1710,7 +1710,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                         {locations.map(({ loc, qty }) => (
                           <span key={loc} style={{ fontSize: 12.5, fontWeight: 800, padding: "6px 10px", borderRadius: 10,
                                                    fontVariantNumeric: "tabular-nums",
-                                                   background: "rgba(74,127,255,.1)", border: "1px solid rgba(74,127,255,.32)", color: BLUE_L }}>
+                                                   background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.32)", color: BLUE_L }}>
                             {labelFor(loc, registry)} · {qty}
                           </span>
                         ))}
@@ -1741,11 +1741,11 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 </div>
                 {deactivatedRows.map(({ product, units, locations }) => (
                   <div key={product.id}
-                       style={{ background: "rgba(12,16,30,.55)", border: "1px solid rgba(150,160,190,.25)", borderRadius: 18, padding: 16, opacity: .92 }}>
+                       style={{ background: "rgba(13,16,22,.55)", border: "1px solid rgba(232,115,10,.25)", borderRadius: 18, padding: 16, opacity: .92 }}>
                     <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
                       <Photo product={product} size={64} radius={12} />
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 15.5, fontWeight: 800, color: "#D7DCEF", lineHeight: 1.25 }}>{product.name}</div>
+                        <div style={{ fontSize: 15.5, fontWeight: 800, color: "#F0F2F7", lineHeight: 1.25 }}>{product.name}</div>
                         <div style={{ fontSize: 12.5, color: GRAY, marginTop: 3 }}>{deactivationLine(product)}</div>
                         {units > 0 && (
                           <div style={{ fontSize: 12.5, fontWeight: 700, color: AMBER, marginTop: 3 }}>
@@ -2075,7 +2075,7 @@ function LinkPanel({ panel, products, busy, onPick, onNote, onClose }) {
       {suggestions.length > 0 ? (
         <div style={{ marginBottom: 16 }}>
           <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase",
-                        color: "rgba(233,238,255,.55)", marginBottom: 8 }}>
+                        color: "rgba(240,242,247,.646)", marginBottom: 8 }}>
             {anyRealMatch
               ? "Is it one of these? Compare the shoe in your hand to the photo."
               : "Nothing matched closely — the closest we have. Compare the photos carefully."}
@@ -2092,7 +2092,7 @@ function LinkPanel({ panel, products, busy, onPick, onNote, onClose }) {
           {suggestions.length > suggestShown && (
             <button type="button" onClick={() => setSuggestShown((n) => n + SUGGEST_PAGE)}
               style={{ width: "100%", marginTop: 8, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)",
-                       color: "rgba(233,238,255,.75)", borderRadius: 12, minHeight: 44, fontSize: 13, fontWeight: 700,
+                       color: "rgba(240,242,247,.75)", borderRadius: 12, minHeight: 44, fontSize: 13, fontWeight: 700,
                        cursor: "pointer", fontFamily: FONT }}>
               Show {suggestions.length - suggestShown} more suggestion{suggestions.length - suggestShown === 1 ? "" : "s"}
             </button>
@@ -2110,7 +2110,7 @@ function LinkPanel({ panel, products, busy, onPick, onNote, onClose }) {
         </div>
       )}
 
-      <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.45)", margin: "0 0 6px" }}>
+      <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.634)", margin: "0 0 6px" }}>
         {suggestions.length > 0 ? "Not one of these? Search by name — the last resort:" : "Search by name:"}
       </div>
       <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus={suggestions.length === 0}
@@ -2134,7 +2134,7 @@ function LinkPanel({ panel, products, busy, onPick, onNote, onClose }) {
           ))}
           {hits.length > linkShown && (
             <button type="button" onClick={() => setLinkShown((n) => n + LINK_PAGE)}
-              style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)", color: "rgba(233,238,255,.75)",
+              style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)", color: "rgba(240,242,247,.75)",
                        borderRadius: 12, minHeight: 46, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
               Show more — {hits.length - linkShown} of {hits.length} matches below
             </button>
@@ -2297,7 +2297,7 @@ function ChoosePanel({ panel, tab, busy, onPick, onNone, onMerge, onShowAll, onC
     <Panel title={siblings ? "Which colourway is it?"
                  : panel.multiToken ? "This label's numbers name more than one product"
                  : "One code, more than one product"} onClose={onClose}>
-      <div style={{ fontSize: 14.5, color: siblings ? "#CFE0FF" : "#FDE9B0", lineHeight: 1.5, marginBottom: 14 }}>
+      <div style={{ fontSize: 14.5, color: siblings ? "#F0F2F7" : "#FDE9B0", lineHeight: 1.5, marginBottom: 14 }}>
         {siblings ? (
           <>“{panel.code}” is on <strong>{panel.claimants.length} colourways</strong> — the label can't
             tell them apart, but you can. Tap the shoe in your hand.</>
@@ -2541,9 +2541,9 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
         {(stockLocs || []).map(({ loc, qty: q }) => (
           <span key={loc} style={{ fontSize: 12, fontWeight: 800, padding: "5px 10px", borderRadius: 9,
                                    fontVariantNumeric: "tabular-nums",
-                                   background: q < 0 ? "rgba(248,113,113,.12)" : "rgba(74,127,255,.1)",
-                                   border: q < 0 ? "1px solid rgba(248,113,113,.35)" : "1px solid rgba(74,127,255,.28)",
-                                   color: q < 0 ? "#FFC9C9" : "#CFE0FF" }}>
+                                   background: q < 0 ? "rgba(248,113,113,.12)" : "rgba(232,115,10,.1)",
+                                   border: q < 0 ? "1px solid rgba(248,113,113,.35)" : "1px solid rgba(232,115,10,.28)",
+                                   color: q < 0 ? "#FFC9C9" : "#F0F2F7" }}>
             {labelFor(loc, registry)} · {q}
           </span>
         ))}
@@ -2593,7 +2593,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
             </div>
           ) : !onFileReaderOpen ? (
             <button type="button" onClick={() => setOnFileReaderOpen(true)}
-              style={{ background: "none", border: "none", color: "rgba(233,238,255,.42)", textDecoration: "underline",
+              style={{ background: "none", border: "none", color: "rgba(240,242,247,.63)", textDecoration: "underline",
                        fontSize: 12, marginTop: 8, cursor: "pointer", fontFamily: FONT }}>
               Also capture the label wording (optional)
             </button>
@@ -2634,7 +2634,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
            question, answered by a human, recorded either way — never a block,
            never an automatic merge, never silent. Both products are shown
            LARGE with photos: colour lives in the photo, not the name. */
-        <div style={{ background: "rgba(74,127,255,.06)", border: "1px solid rgba(74,127,255,.35)", borderRadius: 13,
+        <div style={{ background: "rgba(232,115,10,.06)", border: "1px solid rgba(232,115,10,.35)", borderRadius: 13,
                       padding: "14px", marginBottom: 18 }}>
           <div style={{ fontSize: 14.5, fontWeight: 800, marginBottom: 10 }}>
             {chosenCode} is already on {conflictOwners.length > 1 ? `${conflictOwners.length} shoes` : "this shoe"}:
@@ -2656,7 +2656,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
               </div>
             ))}
           </div>
-          <div style={{ fontSize: 13.5, color: "#CFE0FF", lineHeight: 1.55, marginBottom: 12 }}>
+          <div style={{ fontSize: 13.5, color: "#F0F2F7", lineHeight: 1.55, marginBottom: 12 }}>
             <strong>Is {conflictOwners.length > 1 ? "any of those the same shoe" : "that the same shoe"}, or a
             different colourway?</strong> The tongue label prints no colour, so one code on several
             colourways is normal — look at the photos.
@@ -2724,7 +2724,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
         </div>
       ) : skipReason ? (
         <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 13,
-                      padding: "12px 14px", marginBottom: 18, fontSize: 13, color: "rgba(233,238,255,.75)",
+                      padding: "12px 14px", marginBottom: 18, fontSize: 13, color: "rgba(240,242,247,.75)",
                       display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ flex: 1 }}>No style number — {SKIP_LABELS[skipReason]}</span>
           <button type="button" onClick={() => setSkipReason(null)}
@@ -2735,7 +2735,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
           <TongueLabelReader busy={busy} onCode={takeCode} onTokens={takeTokens} />
           {!skipOpen ? (
             <button type="button" onClick={() => setSkipOpen(true)}
-              style={{ background: "none", border: "none", color: "rgba(233,238,255,.42)", textDecoration: "underline",
+              style={{ background: "none", border: "none", color: "rgba(240,242,247,.63)", textDecoration: "underline",
                        fontSize: 12, marginTop: 10, cursor: "pointer", fontFamily: FONT }}>
               This shoe has no readable style number
             </button>
@@ -2771,9 +2771,9 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
             {displayStoresForHub(hub).map((s) => (
               <button key={s} type="button" disabled={busy} onClick={() => setDispStore(s)}
                 style={{ flex: 1, minHeight: 56, borderRadius: 14, cursor: "pointer", fontSize: 16, fontWeight: 800, fontFamily: FONT,
-                         background: dispStore === s ? "rgba(74,222,128,.22)" : "rgba(74,127,255,.13)",
-                         border: dispStore === s ? "2px solid rgba(74,222,128,.9)" : "2px solid rgba(74,127,255,.45)",
-                         color: dispStore === s ? "#B7F0CC" : "#D7E3FF" }}>
+                         background: dispStore === s ? "rgba(74,222,128,.22)" : "rgba(232,115,10,.13)",
+                         border: dispStore === s ? "2px solid rgba(74,222,128,.9)" : "2px solid rgba(232,115,10,.45)",
+                         color: dispStore === s ? "#B7F0CC" : "#F0F2F7" }}>
                 {displayStoreLabel(s)}
               </button>
             ))}
@@ -2784,7 +2784,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
       {size && !existing && (
         <>
           <div style={{ display: "flex", alignItems: "center", gap: 14, margin: "20px 0" }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: "rgba(233,238,255,.8)", flex: 1 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "rgba(240,242,247,.8)", flex: 1 }}>
               How many size <SizeTag size={size} item={product} /> on display?
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

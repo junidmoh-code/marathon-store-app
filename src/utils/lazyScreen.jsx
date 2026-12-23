@@ -54,7 +54,7 @@ export function isFetchFailure(err, nav = typeof navigator !== "undefined" ? nav
   return FETCH_FAILED.test(String((err && err.message) || err || ""));
 }
 
-const box = { padding: "28px 18px", textAlign: "center", color: "rgba(233,238,255,.6)", fontFamily: "'Inter', -apple-system, sans-serif", fontSize: 14 };
+const box = { padding: "28px 18px", textAlign: "center", color: "rgba(240,242,247,.6)", fontFamily: "'Inter', -apple-system, sans-serif", fontSize: 14 };
 
 class LoadBoundary extends Component {
   constructor(props) { super(props); this.state = { failed: false, crash: null }; }
@@ -71,7 +71,7 @@ class LoadBoundary extends Component {
         <div style={{ color: "#fff", fontWeight: 700, marginBottom: 6 }}>This screen could not be loaded.</div>
         <div style={{ marginBottom: 14 }}>The connection dropped, or the app was updated while it was open.</div>
         <button onClick={() => { this.setState({ failed: false }); this.props.onRetry(); }}
-          style={{ background: "#4A7FFF", color: "#fff", border: "none", borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer", marginRight: 8 }}>Try again</button>
+          style={{ background: "#E8730A", color: "#160A00", border: "none", borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer", marginRight: 8 }}>Try again</button>
         <button onClick={() => { try { window.location.reload(); } catch { /* no window */ } }}
           style={{ background: "rgba(255,255,255,.1)", color: "#fff", border: "none", borderRadius: 10, padding: "10px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Reload the app</button>
       </div>

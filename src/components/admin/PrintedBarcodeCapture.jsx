@@ -237,7 +237,7 @@ export default function PrintedBarcodeCapture({
   };
 
   const label = { fontSize: 11, fontWeight: 800, letterSpacing: ".07em", textTransform: "uppercase",
-                  color: "rgba(233,238,255,.5)", marginBottom: 8 };
+                  color: "rgba(240,242,247,.64)", marginBottom: 8 };
 
   // ── ACCEPTED — shown LARGE, because this number is about to become the
   //    product's identity and the operator's last chance to compare it with
@@ -253,7 +253,7 @@ export default function PrintedBarcodeCapture({
                         wordBreak: "break-all" }}>
             {groupForDisplay(value)}
           </div>
-          <div style={{ marginTop: 7, fontSize: 12, color: "rgba(233,238,255,.5)" }}>
+          <div style={{ marginTop: 7, fontSize: 12, color: "rgba(240,242,247,.64)" }}>
             Check this against the box before you continue.
           </div>
         </div>
@@ -307,7 +307,7 @@ export default function PrintedBarcodeCapture({
                  opacity: busy || working ? 0.5 : 1, cursor: busy || working ? "not-allowed" : "pointer" }}>
         {busyText || "📷 Photograph the barcode"}
       </button>
-      <div style={{ marginTop: 7, fontSize: 11.5, color: "rgba(233,238,255,.42)", lineHeight: 1.45 }}>
+      <div style={{ marginTop: 7, fontSize: 11.5, color: "rgba(240,242,247,.63)", lineHeight: 1.45 }}>
         The barcode already printed on the box — not a label you stick on.
       </div>
 
@@ -337,7 +337,7 @@ export default function PrintedBarcodeCapture({
       {onUseAuto && (
         <button type="button" disabled={busy || !!working} onClick={onUseAuto}
           style={{ ...bGhost, width: "100%", minHeight: 46, marginTop: 10, fontSize: 12.5,
-                   color: usingAuto ? GREEN : "rgba(233,238,255,.6)" }}>
+                   color: usingAuto ? GREEN : "rgba(240,242,247,.6)" }}>
           {usingAuto
             ? "✓ Using a shop-generated barcode — tap to undo"
             : "Barcode unreadable — generate a shop barcode instead"}

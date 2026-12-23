@@ -65,7 +65,7 @@ function ResultTag({ record }) {
     return (
       <div style={{ ...META, fontSize: 11, color: handed ? WEB_GREEN : AMBER, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <span>{handed ? "✓ HANDED TO PACKER" : "✗ NOT FOUND"}</span>
-        <span style={{ color: "rgba(233,238,255,.4)" }}>· {String(who).toUpperCase()} · {formatSaTime(record.completedAt)}</span>
+        <span style={{ color: "rgba(240,242,247,.628)" }}>· {String(who).toUpperCase()} · {formatSaTime(record.completedAt)}</span>
       </div>
     );
   }
@@ -73,12 +73,12 @@ function ResultTag({ record }) {
   const overridden = noStock && record.resultOverridden === true;
   const who = (record.completedBy && (record.completedBy.name || record.completedBy.uid)) || "—";
   const when = formatSaTime(record.completedAt);
-  const color = overridden ? AMBER : noStock ? "rgba(233,238,255,.55)" : BLUE_SOFT;
+  const color = overridden ? AMBER : noStock ? "rgba(240,242,247,.55)" : BLUE_SOFT;
   const label = overridden ? "NO STOCK · OVERRIDDEN" : noStock ? "NO STOCK" : "CONFIRMED";
   return (
     <div style={{ ...META, fontSize: 11, color, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
       <span>{noStock ? "✗" : "✓"} {label}</span>
-      <span style={{ color: "rgba(233,238,255,.4)" }}>· {String(who).toUpperCase()} · {when}</span>
+      <span style={{ color: "rgba(240,242,247,.628)" }}>· {String(who).toUpperCase()} · {when}</span>
     </div>
   );
 }
@@ -113,19 +113,19 @@ export default function CheckCard({ check, variant, onOpen }) {
                       display: "flex", alignItems: "center", justifyContent: "center" }}>
           {check.photoUrl
             ? <PrimaryPhoto product={{ id: check.productId, photoUrl: check.photoUrl }} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            : <span style={{ ...META, fontSize: 9, color: "rgba(233,238,255,.3)" }}>NO IMAGE</span>}
+            : <span style={{ ...META, fontSize: 9, color: "rgba(240,242,247,.616)" }}>NO IMAGE</span>}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: 1 }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {online && <OnlineBadge record={check} />}
             {isRepeat && <Chip label="REPEAT" color={AMBER} bg="rgba(232,165,74,.12)" border="rgba(232,165,74,.4)" />}
-            {held && <Chip label="WAITING ON STOCK" color="rgba(233,238,255,.5)" bg="rgba(255,255,255,.04)" border="rgba(255,255,255,.1)" />}
+            {held && <Chip label="WAITING ON STOCK" color="rgba(240,242,247,.64)" bg="rgba(255,255,255,.04)" border="rgba(255,255,255,.1)" />}
           </div>
           <div style={{ fontFamily: FONT, fontSize: 15.5, fontWeight: 680, color: INK, lineHeight: 1.25,
                         overflow: "hidden", textOverflow: "ellipsis" }}>
             {name}
           </div>
-          <div style={{ ...META, fontSize: 11, color: "rgba(233,238,255,.5)", display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ ...META, fontSize: 11, color: "rgba(240,242,247,.64)", display: "flex", gap: 10, flexWrap: "wrap" }}>
             {size && <span style={{ fontFamily: MONO }}>{size}</span>}
             {!online && soldAt && <span>SOLD {soldAt}</span>}
             {!online && saleCount > 1 && <span style={{ color: BLUE_SOFT }}>×{saleCount}</span>}
@@ -151,9 +151,9 @@ export default function CheckCard({ check, variant, onOpen }) {
                 fontFamily: FONT, fontSize: 14.5, fontWeight: 700, width: "100%",
                 padding: "12px 14px", borderRadius: 12, minHeight: 48,
                 cursor: onOpen ? "pointer" : "default",
-                color: onOpen ? (online ? "#04140a" : "#04102e") : "rgba(233,238,255,.4)",
-                background: onOpen ? (online ? WEB_GREEN : BLUE) : "rgba(74,127,255,.10)",
-                border: onOpen ? "none" : "1px solid rgba(74,127,255,.2)",
+                color: onOpen ? (online ? "#04140a" : "#0D1016") : "rgba(240,242,247,.628)",
+                background: onOpen ? (online ? WEB_GREEN : BLUE) : "rgba(232,115,10,.1)",
+                border: onOpen ? "none" : "1px solid rgba(232,115,10,.2)",
               }}
             >
               {online ? "Pick for website order" : "Check Display"}

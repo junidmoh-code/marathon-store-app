@@ -18,15 +18,15 @@ export function fmtTime(ms) {
 }
 
 export const S = {
-  page: { minHeight: "100vh", background: "#05070D", color: "#E9EEFF", fontFamily: FONT, padding: "18px 14px 40px", maxWidth: 560, margin: "0 auto" },
+  page: { minHeight: "100vh", background: "transparent", color: "#F0F2F7", fontFamily: FONT, padding: "18px 14px 40px", maxWidth: 560, margin: "0 auto" },
   h1: { fontSize: 20, fontWeight: 800, margin: "6px 0 2px" },
-  sub: { fontSize: 13, color: "rgba(233,238,255,.55)", lineHeight: 1.5 },
+  sub: { fontSize: 13, color: "rgba(240,242,247,.646)", lineHeight: 1.5 },
   card: { background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 14, marginTop: 14 },
-  btn: { width: "100%", minHeight: 54, borderRadius: 13, fontSize: 16, fontWeight: 800, fontFamily: FONT, cursor: "pointer", border: "2px solid rgba(74,127,255,.55)", background: "rgba(74,127,255,.18)", color: "#D7E3FF" },
-  btnGhost: { width: "100%", minHeight: 46, borderRadius: 13, fontSize: 14, fontWeight: 700, fontFamily: FONT, cursor: "pointer", border: "1px solid rgba(255,255,255,.16)", background: "rgba(255,255,255,.04)", color: "rgba(233,238,255,.75)" },
+  btn: { width: "100%", minHeight: 54, borderRadius: 13, fontSize: 16, fontWeight: 800, fontFamily: FONT, cursor: "pointer", border: "2px solid rgba(232,115,10,.55)", background: "rgba(232,115,10,.18)", color: "#F0F2F7" },
+  btnGhost: { width: "100%", minHeight: 46, borderRadius: 13, fontSize: 14, fontWeight: 700, fontFamily: FONT, cursor: "pointer", border: "1px solid rgba(255,255,255,.16)", background: "rgba(255,255,255,.04)", color: "rgba(240,242,247,.75)" },
   warn: { background: "rgba(251,191,36,.08)", border: "1px solid rgba(251,191,36,.3)", borderRadius: 11, padding: "10px 12px", fontSize: 13, color: "#FDE9B0", marginTop: 10, lineHeight: 1.5 },
   err: { background: "rgba(255,107,107,.08)", border: "1px solid rgba(255,107,107,.35)", borderRadius: 11, padding: "10px 12px", fontSize: 13.5, color: "#FFB3B3", marginTop: 10, lineHeight: 1.5 },
   row: { display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderBottom: "1px solid rgba(255,255,255,.06)", fontSize: 14 },
-  k: { color: "rgba(233,238,255,.55)" },
+  k: { color: "rgba(240,242,247,.646)" },
   v: { fontWeight: 700, fontVariantNumeric: "tabular-nums", textAlign: "right" },
 };

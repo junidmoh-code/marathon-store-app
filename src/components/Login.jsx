@@ -22,8 +22,8 @@ import { toAuthPassword, usernameToEmail } from "../utils/auth-utils";
 import OnScreenKeyboard, { isTouchOnlyDevice } from "./OnScreenKeyboard";
 
 const FONT   = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
-const BLUE   = "#4A7FFF";
-const BLUE_L = "#6A9FFF";
+const BLUE   = "#E8730A";
+const BLUE_L = "#FF9A3D";
 
 export default function Login() {
   const [username, setUsername] = useState("");
@@ -90,29 +90,29 @@ export default function Login() {
 
   const inputStyle = {
     width:"100%", padding:"10px 12px",
-    background:"rgba(255,255,255,.03)", border:"1px solid rgba(60,110,255,.2)",
+    background:"rgba(255,255,255,.03)", border:"1px solid rgba(232,115,10,.2)",
     borderRadius:10, color:"#fff", fontSize:15, fontFamily:"inherit",
     outline:"none", boxSizing:"border-box",
   };
 
   return (
-    <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT,
+    <div style={{ minHeight:"100vh", background:"transparent", color:"#fff", fontFamily:FONT,
                   display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
                   padding:"1rem", boxSizing:"border-box", gap:12 }}>
       <form onSubmit={submit}
             style={{ width:"100%", maxWidth:360,
-                     background:"rgba(4,5,10,1)", border:"1px solid rgba(60,110,255,.12)",
+                     background:"rgba(4,6,10,1)", border:"1px solid rgba(232,115,10,.12)",
                      borderRadius:14, padding:"2rem 1.5rem",
-                     boxShadow:"0 0 12px rgba(60,110,255,.15)" }}>
+                     boxShadow:"0 0 12px rgba(232,115,10,.15)" }}>
         <h1 style={{ margin:0, marginBottom:"0.4rem", fontSize:"1.4rem", fontWeight:700, letterSpacing:"0.02em" }}>
           Marathon staff sign-in
         </h1>
-        <p style={{ margin:0, marginBottom:"1.5rem", color:"#888", fontSize:"0.85rem" }}>
+        <p style={{ margin:0, marginBottom:"1.5rem", color:"#A7AFBD", fontSize:"0.85rem" }}>
           Enter your username and 4-digit PIN.
         </p>
 
         <label style={{ display:"block", marginBottom:12 }}>
-          <span style={{ color:"#888", fontSize:"0.78rem", display:"block", marginBottom:4 }}>Username</span>
+          <span style={{ color:"#A7AFBD", fontSize:"0.78rem", display:"block", marginBottom:4 }}>Username</span>
           <input value={username}
                  ref={usernameRef}
                  onChange={(e) => setUsername(e.target.value)}
@@ -124,7 +124,7 @@ export default function Login() {
         </label>
 
         <label style={{ display:"block", marginBottom:18 }}>
-          <span style={{ color:"#888", fontSize:"0.78rem", display:"block", marginBottom:4 }}>PIN</span>
+          <span style={{ color:"#A7AFBD", fontSize:"0.78rem", display:"block", marginBottom:4 }}>PIN</span>
           <input value={pin}
                  ref={pinRef}
                  onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
@@ -139,7 +139,7 @@ export default function Login() {
 
         <button type="submit" disabled={!canSubmit}
                 style={{ width:"100%", padding:"0.85rem",
-                         background:BLUE, color:"#fff", border:"none",
+                         background:BLUE, color:"#160A00", border:"none",
                          borderRadius:10, fontSize:15, fontWeight:700,
                          cursor: busy ? "default" : "pointer",
                          opacity: canSubmit ? 1 : 0.5 }}>
@@ -155,7 +155,7 @@ export default function Login() {
           </div>
         )}
 
-        <div style={{ marginTop:20, textAlign:"center", fontSize:12, color:"#555" }}>
+        <div style={{ marginTop:20, textAlign:"center", fontSize:12, color:"#A7AFBD" }}>
           Admin? <a href="#admin" style={{ color:BLUE_L, textDecoration:"none" }}>Sign in with Google</a>
         </div>
       </form>

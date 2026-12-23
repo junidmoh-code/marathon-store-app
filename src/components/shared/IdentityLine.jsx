@@ -21,7 +21,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 
-const GRAY = "rgba(233,238,255,.5)";
+const GRAY = "rgba(240,242,247,.64)";
 
 async function copyText(text) {
   try {
@@ -63,8 +63,8 @@ function Chip({ text, label, tone = "code", disabled }) {
   const timer = useRef(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const tones = {
-    code:  { bg: "rgba(74,127,255,.14)", border: "1px solid rgba(74,127,255,.42)", color: "#CFE0FF" },
-    alias: { bg: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(233,238,255,.72)" },
+    code:  { bg: "rgba(232,115,10,.14)", border: "1px solid rgba(232,115,10,.42)", color: "#F0F2F7" },
+    alias: { bg: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.72)" },
   };
   const t = tones[tone] || tones.code;
   return (

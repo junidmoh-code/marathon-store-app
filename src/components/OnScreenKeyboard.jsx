@@ -58,7 +58,7 @@ export default function OnScreenKeyboard({
   onSubmit,
   submitLabel = "Enter",
   canSubmit = true,
-  accent = "#4A7FFF",
+  accent = "#E8730A",
 }) {
   // One-shot shift, like a phone keyboard: uppercases the next letter only.
   const [shift, setShift] = useState(false);
@@ -108,7 +108,7 @@ export default function OnScreenKeyboard({
       style={{
         width: "100%", maxWidth: layout === "numeric" ? 280 : 560,
         margin: "0 auto", padding: 10, boxSizing: "border-box",
-        background: "rgba(10,13,24,.97)", border: "1px solid rgba(255,255,255,.08)",
+        background: "rgba(10,12,16,.97)", border: "1px solid rgba(255,255,255,.08)",
         borderRadius: 14, display: "flex", flexDirection: "column", gap: 6,
       }}
     >

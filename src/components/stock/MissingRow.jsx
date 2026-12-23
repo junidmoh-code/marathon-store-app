@@ -65,7 +65,7 @@ const solveBtn = (ready, busy) => ({
   cursor: ready ? "pointer" : "default", WebkitTapHighlightColor: "transparent", touchAction: "manipulation",
   background: ready || busy ? GREEN : "transparent",
   border: `1px solid ${ready || busy ? GREEN : "rgba(255,255,255,.1)"}`,
-  color: ready || busy ? "#052e14" : "rgba(255,255,255,.28)",
+  color: ready || busy ? "#052e14" : "rgba(255,255,255,.614)",
   opacity: busy ? 0.75 : 1,
 });
 // THE DIVISION BUTTON (Junid, 23 Nov 2026): where Hide was, beside the stock
@@ -90,7 +90,7 @@ const divisionTag = (busy) => ({
 const divisionConfirm = {
   position: "absolute", left: 0, right: 0, top: 0, height: TOP_H, boxSizing: "border-box", zIndex: 1,
   display: "flex", alignItems: "center", justifyContent: "center", padding: "0 8px", borderRadius: 9,
-  background: "#1a1430", border: "1px dashed rgba(196,160,255,.85)", color: "#e4d4ff",
+  background: "#1A1E27", border: "1px dashed rgba(196,160,255,.85)", color: "#e4d4ff",
   fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
 };
 
@@ -164,7 +164,7 @@ function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = fals
       {/* Greyed and inert when settled — the same boxes in the same places. */}
       <div style={settled ? greyed : { display: "contents" }}>
       <button type="button" aria-label="Look at the photo" onClick={() => onPhoto?.(live)}
-        style={{ position: "relative", width: PHOTO, height: PHOTO, borderRadius: 11, flexShrink: 0, overflow: "hidden", border: "none", padding: 0, background: "rgba(60,110,255,.1)", cursor: "zoom-in" }}>
+        style={{ position: "relative", width: PHOTO, height: PHOTO, borderRadius: 11, flexShrink: 0, overflow: "hidden", border: "none", padding: 0, background: "rgba(232,115,10,.1)", cursor: "zoom-in" }}>
         <PrimaryPhoto product={live} productId={row.pid} snapshot={row.photo || null} alt="" width={PHOTO} height={PHOTO} style={{ width: PHOTO, height: PHOTO, objectFit: "cover", display: "block" }} />
       </button>
       <div style={{ flex: 1, minWidth: 0, height: INNER, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>

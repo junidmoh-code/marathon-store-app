@@ -22,8 +22,8 @@
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { PrimaryPhoto } from "./PrimaryPhoto.jsx";
 
-const BLUE = "#4A7FFF";
-const meta = { fontSize: 12, color: "rgba(233,238,255,.45)", lineHeight: 1.5 };
+const BLUE = "#E8730A";
+const meta = { fontSize: 12, color: "rgba(240,242,247,.634)", lineHeight: 1.5 };
 
 // `highlightId` outlines ONE row — the count's colour-affinity leader keeps the
 // visual mark it had before this renderer was shared. Null (admin) renders the
@@ -46,7 +46,7 @@ export default function CandidateCards({
           onKeyDown={disabled ? undefined : (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(s.product); } }}
           style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(255,255,255,.03)",
                    border: highlightId && s.product.id === highlightId
-                     ? `2px solid ${BLUE}` : "1px solid rgba(120,150,255,.16)",
+                     ? `2px solid ${BLUE}` : "1px solid rgba(255,197,143,.16)",
                    borderRadius: 14, padding: 12, cursor: disabled ? "not-allowed" : "pointer",
                    ...(disabled ? { opacity: 0.5 } : null) }}>
           <div style={{ width: photoSize, height: photoSize, flexShrink: 0, borderRadius: 12, overflow: "hidden",
@@ -62,7 +62,7 @@ export default function CandidateCards({
                 {formatStyleCodeForDisplay(s.code)}{s.field === "pending" ? " (pending)" : ""}
               </div>
             )}
-            <div style={{ ...meta, marginTop: 4, color: "#AFC6FF" }}>{s.reasons.join(" · ")}</div>
+            <div style={{ ...meta, marginTop: 4, color: "#FFD6AD" }}>{s.reasons.join(" · ")}</div>
           </div>
           <span style={{ ...meta, color: BLUE, fontWeight: 800, flexShrink: 0 }}>{cta}</span>
         </div>

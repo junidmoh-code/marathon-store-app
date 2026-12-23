@@ -18,7 +18,7 @@
 import { useState } from "react";
 import { ONE_SIZE_SENTINEL } from "../../utils/productTaxonomy.js";
 
-const BLUE = "#4A7FFF";
+const BLUE = "#E8730A";
 
 // Number-input spinners cannot be removed from an inline style: Chromium and
 // Safari need a ::-webkit-*-spin-button pseudo-element rule, which the style
@@ -41,7 +41,7 @@ function QtyBox({ label, ariaLabel, value, onChange, autoFocus, wide }) {
     <label style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 7, minWidth: 0 }}>
       <span style={{
         fontSize: 11.5, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase",
-        textAlign: "center", color: positive ? "#9DBCFF" : "rgba(233,238,255,.45)", transition: "color .14s",
+        textAlign: "center", color: positive ? "#FFD6AD" : "rgba(240,242,247,.634)", transition: "color .14s",
       }}>
         {label}
       </span>
@@ -60,8 +60,8 @@ function QtyBox({ label, ariaLabel, value, onChange, autoFocus, wide }) {
         aria-label={ariaLabel || `Quantity received, size ${label}`}
         style={{
           width: "100%", height: 56, minWidth: wide ? 120 : 0, boxSizing: "border-box",
-          background: "#08090C",
-          border: `2px solid ${focus ? BLUE : positive ? "rgba(74,127,255,.55)" : "rgba(74,127,255,.28)"}`,
+          background: "#04060A",
+          border: `2px solid ${focus ? BLUE : positive ? "rgba(232,115,10,.55)" : "rgba(232,115,10,.28)"}`,
           borderRadius: 12,
           padding: "0 10px",
           textAlign: "center",
@@ -69,8 +69,8 @@ function QtyBox({ label, ariaLabel, value, onChange, autoFocus, wide }) {
           fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums",
           outline: "none",
           boxShadow: focus
-            ? "0 0 0 4px rgba(74,127,255,.16), 0 0 18px rgba(74,127,255,.22)"
-            : positive ? "inset 0 1px 0 rgba(255,255,255,.05), 0 0 10px rgba(74,127,255,.10)" : "inset 0 1px 0 rgba(255,255,255,.04)",
+            ? "0 0 0 4px rgba(232,115,10,.16), 0 0 18px rgba(232,115,10,.22)"
+            : positive ? "inset 0 1px 0 rgba(255,255,255,.05), 0 0 10px rgba(232,115,10,.1)" : "inset 0 1px 0 rgba(255,255,255,.04)",
           transition: "border-color .14s, box-shadow .14s, color .14s",
           // Spinner removal lives in SPINNER_CSS above — it needs pseudo-elements.
         }}
@@ -95,7 +95,7 @@ export default function SizeQtyBoxes({ sizes, oneSize, values, onChange }) {
             value={values[ONE_SIZE_SENTINEL] ?? ""}
             onChange={(v) => onChange(ONE_SIZE_SENTINEL, v)}
           />
-          <div style={{ marginTop: 9, fontSize: 12, color: "rgba(233,238,255,.42)", lineHeight: 1.45 }}>
+          <div style={{ marginTop: 9, fontSize: 12, color: "rgba(240,242,247,.63)", lineHeight: 1.45 }}>
             One-size product — a single stock line, no size breakdown.
           </div>
         </div>

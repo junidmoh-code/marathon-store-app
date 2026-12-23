@@ -56,7 +56,7 @@ export function DeactivatedChip({ small = false }) {
     <span style={{
       marginLeft: 6, fontSize: small ? 10 : 11, fontWeight: 800, letterSpacing: ".06em",
       padding: small ? "2px 6px" : "2px 7px", borderRadius: 6,
-      background: "rgba(150,160,190,.18)", border: "1px solid rgba(150,160,190,.4)",
+      background: "rgba(232,115,10,.18)", border: "1px solid rgba(232,115,10,.4)",
       color: "#B9C0D4", verticalAlign: "middle", whiteSpace: "nowrap",
     }}>DEACTIVATED</span>
   );
@@ -219,7 +219,7 @@ export function ProductActionSheet({ product, products = [], onChanged, onClose 
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
           {product.photoUrl
             ? <PrimaryPhoto product={product} alt="" style={{ width: 60, height: 60, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} />
-            : <div style={{ width: 60, height: 60, borderRadius: 10, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, flexShrink: 0 }}>👟</div>}
+            : <div style={{ width: 60, height: 60, borderRadius: 10, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, flexShrink: 0 }}>👟</div>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 800, color: "#fff", lineHeight: 1.25 }}>
               {product.name}{deactivated && <DeactivatedChip />}
@@ -242,7 +242,7 @@ export function ProductActionSheet({ product, products = [], onChanged, onClose 
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                 {held.map((r) => (
-                  <span key={r.loc} style={{ fontSize: 11.5, fontWeight: 700, color: BLUE_L, background: "rgba(74,127,255,.1)", border: "1px solid rgba(74,127,255,.3)", borderRadius: 999, padding: "3px 9px" }}>
+                  <span key={r.loc} style={{ fontSize: 11.5, fontWeight: 700, color: BLUE_L, background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 999, padding: "3px 9px" }}>
                     {labelFor(r.loc, registry)} {r.qty}
                     <span style={{ color: GRAY, fontWeight: 600 }}>
                       {" "}({r.sizes.map((s) => `${formatSize(decodeSizeKey(s.sizeKey))}×${s.qty}`).join(" ")})

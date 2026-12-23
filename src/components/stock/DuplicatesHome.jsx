@@ -23,7 +23,7 @@ export default function DuplicatesHome(props) {
   // containing block for that layer, so HubCleanup fills the area UNDER the
   // segment bar and renders exactly as before, while the bar stays reachable.
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", display: "flex", flexDirection: "column", fontFamily: FONT }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#04060A", display: "flex", flexDirection: "column", fontFamily: FONT }}>
       <div style={{ display: "flex", gap: 8, padding: "calc(env(safe-area-inset-top, 0px) + 10px) 12px 8px", flexShrink: 0 }}>
         {seg("duplicates", "Duplicates")}
         {seg("hub", "Hub count & displays")}
@@ -41,7 +41,7 @@ export default function DuplicatesHome(props) {
         )
         : (
           <div style={{ flex: 1, overflowY: "auto", padding: "4px 12px 28px", minHeight: 0 }}>
-            <div onClick={() => props.onExit && props.onExit()} style={{ cursor: "pointer", color: "#9DBCFF", fontSize: 13, fontWeight: 700, padding: "8px 0" }}>← Back</div>
+            <div onClick={() => props.onExit && props.onExit()} style={{ cursor: "pointer", color: "#FFD6AD", fontSize: 13, fontWeight: 700, padding: "8px 0" }}>← Back</div>
             <DuplicatesReview products={props.products} />
           </div>
         )}

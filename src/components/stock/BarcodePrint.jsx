@@ -69,7 +69,7 @@ export default function BarcodePrint({ product, items, onClose }) {
             ? <PrimaryPhoto product={product} alt="" onClick={() => setLightbox(true)}
                 onError={(e) => { e.currentTarget.style.display = "none"; }}
                 style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 8, flexShrink: 0, cursor: "zoom-in" }} />
-            : <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👟</div>}
+            : <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👟</div>}
           <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Print barcodes — {product.name}</div>
           <button onClick={() => !busy && onClose()} style={{ background: "none", border: "none", color: GRAY, fontSize: 18, cursor: "pointer", flexShrink: 0 }}>✕</button>
         </div>
@@ -86,9 +86,9 @@ export default function BarcodePrint({ product, items, onClose }) {
             return (
               <button key={t.id} onClick={() => supported && setTransport(t.id)} disabled={!supported}
                 style={{ padding: "8px 12px", borderRadius: 10, cursor: supported ? "pointer" : "not-allowed", fontSize: 12, fontWeight: 600,
-                         background: on ? "rgba(60,110,255,.2)" : "rgba(255,255,255,.04)",
-                         border: on ? "1px solid rgba(60,110,255,.6)" : "1px solid rgba(60,110,255,.15)",
-                         color: supported ? (on ? "#fff" : GRAY) : "rgba(255,255,255,.25)" }}>
+                         background: on ? "rgba(232,115,10,.2)" : "rgba(255,255,255,.04)",
+                         border: on ? "1px solid rgba(232,115,10,.6)" : "1px solid rgba(232,115,10,.15)",
+                         color: supported ? (on ? "#fff" : GRAY) : "rgba(255,255,255,.61)" }}>
                 {t.label}{!supported && <span style={{ color: GRAY, marginLeft: 6 }}>· n/a</span>}
               </button>
             );
@@ -105,7 +105,7 @@ export default function BarcodePrint({ product, items, onClose }) {
               const entry = codes[it.size];
               const checked = !!sel[it.size];
               return (
-                <div key={it.size} style={{ display: "flex", alignItems: "center", gap: 12, background: "rgba(255,255,255,.03)", border: "1px solid rgba(60,110,255,.15)", borderRadius: 10, padding: 10 }}>
+                <div key={it.size} style={{ display: "flex", alignItems: "center", gap: 12, background: "rgba(255,255,255,.03)", border: "1px solid rgba(232,115,10,.15)", borderRadius: 10, padding: 10 }}>
                   <input type="checkbox" checked={checked} onChange={e => setSel(s => ({ ...s, [it.size]: e.target.checked }))} style={{ width: 18, height: 18 }} />
                   <div style={{ minWidth: 44 }}>
                     <div style={{ color: "#fff", fontWeight: 700, fontSize: 14 }}><SizeTag size={it.size} item={product} /></div>

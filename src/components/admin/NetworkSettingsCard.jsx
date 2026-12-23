@@ -37,10 +37,10 @@ import {
   POS_FLAGS, posSwitchState, posFlagUpdate, recyclerTillUpdate,
 } from "./networkSettingsCore";
 
-const page = { minHeight: "100vh", background: "#000", color: "#f2f2f7", padding: 16, maxWidth: 760, margin: "0 auto", fontFamily: "-apple-system, system-ui, sans-serif" };
+const page = { minHeight: "100vh", background: "transparent", color: "#F0F2F7", padding: 16, maxWidth: 760, margin: "0 auto", fontFamily: "-apple-system, system-ui, sans-serif" };
 const box = { border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e", marginTop: 16 };
-const label = { fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 };
-const btn = { background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" };
+const label = { fontSize: 12, color: "#A7AFBD", textTransform: "uppercase", letterSpacing: 0.6 };
+const btn = { background: "#2c2c2e", color: "#F0F2F7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" };
 const on = { ...btn, background: "#123a1e", color: "#30d158" };
 const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: "1px solid #2c2c2e" };
 
@@ -160,7 +160,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
             <div style={{ ...row, flexWrap: "wrap" }} key={l.id} data-loc={l.id} data-solve={l.solve ? "on" : "off"} data-auto-refill={l.autoRefill}>
               <span>
                 <strong>{l.name}</strong>
-                <span style={{ color: "#8e8e93" }}> · {l.type === "store" ? `store · ${l.tills.length} till${l.tills.length === 1 ? "" : "s"}` : "hub"}</span>
+                <span style={{ color: "#A7AFBD" }}> · {l.type === "store" ? `store · ${l.tills.length} till${l.tills.length === 1 ? "" : "s"}` : "hub"}</span>
               </span>
               <span style={{ display: "inline-flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
@@ -214,7 +214,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
             options={[{ value: null, label: "None" }, ...pos.tills.map((t) => ({ value: t.tillId, label: t.name }))]}
             onPick={(t) => send(recyclerTillUpdate(registry, t, now(), uid), t ? "Recycler till set." : "No recycler till.")} />
         </div>
-        <p style={{ color: "#8e8e93", fontSize: 13 }}>Concrete starts with all of these off: card-only, manager-only price edits, no recycler. A till picks a change up without a restart.</p>
+        <p style={{ color: "#A7AFBD", fontSize: 13 }}>Concrete starts with all of these off: card-only, manager-only price edits, no recycler. A till picks a change up without a restart.</p>
       </div>
 
       <div style={box}>
@@ -225,7 +225,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
             options={[{ value: "shared", label: "Any store" }, { value: "section", label: "Its own section only" }]}
             onPick={(scope) => send(creditScopeUpdate(scope, now(), uid, raw?.creditScopeSince > 0 ? registry.creditScope : null), scope === "shared" ? "Credit is spendable at any store." : "Credit is spendable only in the section that issued it.")} />
         </div>
-        <p style={{ color: "#8e8e93", fontSize: 13 }}>Credit issued before sections existed carries no section and stays spendable everywhere.</p>
+        <p style={{ color: "#A7AFBD", fontSize: 13 }}>Credit issued before sections existed carries no section and stays spendable everywhere.</p>
       </div>
     </div>
   );

@@ -215,7 +215,7 @@ export default function PolicyCard({ onNotice, notice }) {
           {timeline.map((row, i) => (
             <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}>
               <span style={{ color: BLUE_L, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{formatTime12h(row.time)}</span>
-              <span style={{ color: "#dfe7ff" }}>{row.label}</span>
+              <span style={{ color: "#F0F2F7" }}>{row.label}</span>
             </div>
           ))}
         </div>

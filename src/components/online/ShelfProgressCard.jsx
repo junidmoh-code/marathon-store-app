@@ -55,20 +55,20 @@ export default function ShelfProgressCard() {
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>Shelf checks — progress per place</div>
         <button type="button" onClick={load} disabled={state.status === "loading"}
-                style={{ marginLeft: "auto", padding: "6px 12px", borderRadius: 8, border: "1px solid rgba(74,127,255,.5)", background: "rgba(74,127,255,.12)", color: "#9db8ff", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
+                style={{ marginLeft: "auto", padding: "6px 12px", borderRadius: 8, border: "1px solid rgba(232,115,10,.5)", background: "rgba(232,115,10,.12)", color: "#FFD6AD", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
           {state.status === "loading" ? "Loading…" : state.status === "ready" ? "Refresh" : "Show"}
         </button>
       </div>
       {state.status === "error" && <div style={{ fontSize: 13, color: "#FF6B6B", marginTop: 8 }}>Could not load. Try again.</div>}
       {state.status === "ready" && (
         <>
-          <div style={{ fontSize: 12, color: "rgba(233,238,255,.55)", margin: "6px 0 8px" }}>
+          <div style={{ fontSize: 12, color: "rgba(240,242,247,.646)", margin: "6px 0 8px" }}>
             Each place gets up to {state.data.perDay} shelves a day, website rejections first. Unchecked ones roll over. "Corrected" = the count was changed.
           </div>
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
               <thead>
-                <tr style={{ fontSize: 11, color: "rgba(233,238,255,.5)", textTransform: "uppercase", letterSpacing: ".06em" }}>
+                <tr style={{ fontSize: 11, color: "rgba(240,242,247,.64)", textTransform: "uppercase", letterSpacing: ".06em" }}>
                   <th style={{ ...th, textAlign: "left" }}>Place</th><th style={{ ...th, textAlign: "left" }}>On the list</th>
                   <th style={th}>Checked today</th><th style={th}>Found / corrected</th><th style={th}>Units</th>
                   <th style={th}>14 days</th><th style={{ ...th, textAlign: "left" }}>Week by week</th>
@@ -77,12 +77,12 @@ export default function ShelfProgressCard() {
               <tbody>
                 {state.data.places.map((p) => progressRow(p, state.data.saDate)).map((r) => (
                   <tr key={r.place} data-testid="shelf-progress-row">
-                    <td style={{ ...cellStyle, textAlign: "left", fontWeight: 600 }}>{r.place}{!r.on && <div style={{ fontSize: 11, fontWeight: 500, color: "rgba(233,238,255,.45)" }}>switched off</div>}</td>
-                    <td style={{ ...cellStyle, textAlign: "left" }}>{r.open}<div style={{ fontSize: 11, color: "rgba(233,238,255,.55)" }}>{r.list}</div></td>
+                    <td style={{ ...cellStyle, textAlign: "left", fontWeight: 600 }}>{r.place}{!r.on && <div style={{ fontSize: 11, fontWeight: 500, color: "rgba(240,242,247,.634)" }}>switched off</div>}</td>
+                    <td style={{ ...cellStyle, textAlign: "left" }}>{r.open}<div style={{ fontSize: 11, color: "rgba(240,242,247,.646)" }}>{r.list}</div></td>
                     <td style={cellStyle}>{r.today}</td>
                     <td style={cellStyle}>{r.todayFound} / {r.todayFixed}</td>
                     <td style={cellStyle}>{r.todayUnits}</td>
-                    <td style={cellStyle}>{r.checked14}<div style={{ fontSize: 11, color: "rgba(233,238,255,.55)" }}>{r.wrong14} wrong{r.wrongPct != null ? ` (${r.wrongPct}%)` : ""}</div></td>
+                    <td style={cellStyle}>{r.checked14}<div style={{ fontSize: 11, color: "rgba(240,242,247,.646)" }}>{r.wrong14} wrong{r.wrongPct != null ? ` (${r.wrongPct}%)` : ""}</div></td>
                     <td style={{ ...cellStyle, textAlign: "left", fontSize: 12 }}>
                       {r.weeks.length ? r.weeks.map((w) => <div key={w.week}>w/c {w.week.slice(5)}: {w.text}{w.pct != null ? ` (${w.pct}%)` : ""}</div>) : "—"}
                     </td>

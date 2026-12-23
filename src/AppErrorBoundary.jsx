@@ -85,21 +85,21 @@ export default class AppErrorBoundary extends Component {
     if (!this.state.error) return this.props.children;
     const btn = { borderRadius: 10, padding: "11px 20px", fontSize: 14, fontWeight: 700, cursor: "pointer" };
     return (
-      <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
+      <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
         <div style={{ maxWidth: 420, width: "100%" }}>
           <div style={{ fontSize: 40, marginBottom: 12 }}>⚠️</div>
           <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>This screen hit an error</div>
           <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.6)", lineHeight: 1.5, marginBottom: 6, wordBreak: "break-word" }}>
             {String(this.state.error?.message || this.state.error)}
           </div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,.35)", fontFamily: MONO, marginBottom: 16, wordBreak: "break-all" }}>
+          <div style={{ fontSize: 11, color: "rgba(255,255,255,.622)", fontFamily: MONO, marginBottom: 16, wordBreak: "break-all" }}>
             {this.route()}
           </div>
 
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             <button
               onClick={() => { this.setState({ error: null, stack: null, open: false }); try { window.location.hash = ""; } catch { /* ignore */ } }}
-              style={{ ...btn, background: "#4A7FFF", color: "#fff", border: "none" }}
+              style={{ ...btn, background: "#E8730A", color: "#160A00", border: "none" }}
             >Go back</button>
             <button
               onClick={() => window.location.reload()}
@@ -113,7 +113,7 @@ export default class AppErrorBoundary extends Component {
 
           <div
             onClick={() => this.setState((s) => ({ open: !s.open }))}
-            style={{ marginTop: 18, fontSize: 11.5, color: "rgba(255,255,255,.45)", cursor: "pointer" }}
+            style={{ marginTop: 18, fontSize: 11.5, color: "rgba(255,255,255,.634)", cursor: "pointer" }}
           >{this.state.open ? "Hide details" : "Show details"}</div>
 
           {this.state.open && (

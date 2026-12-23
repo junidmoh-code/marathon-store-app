@@ -64,7 +64,7 @@ export function NameProposalCard({ product, node, busy, onApply, onDismiss }) {
   const identity = proposal.identity;
   const conf = Number(identity?.confidence);
   return (
-    <div style={{ border: "1px solid rgba(74,127,255,.35)", background: "rgba(74,127,255,.06)",
+    <div style={{ border: "1px solid rgba(232,115,10,.35)", background: "rgba(232,115,10,.06)",
                   borderRadius: 12, padding: "12px 13px", marginTop: 10 }}>
       <div style={{ fontSize: 10, letterSpacing: ".12em", textTransform: "uppercase",
                     color: BLUE_L, fontWeight: 800 }}>
@@ -78,7 +78,7 @@ export function NameProposalCard({ product, node, busy, onApply, onDismiss }) {
         Now: {proposal.previousName ? `“${proposal.previousName}”` : "no listing name yet"}
       </div>
       {identity?.text && (
-        <div style={{ fontSize: 11, color: "rgba(255,255,255,.55)", marginTop: 7, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 11, color: "rgba(255,255,255,.646)", marginTop: 7, lineHeight: 1.5 }}>
           The model thinks this is <span style={{ color: "#fff", fontWeight: 700 }}>{identity.text}</span>
           {Number.isFinite(conf) ? ` — ${Math.round(conf * 100)}% sure` : ""}.
           {" "}That is a guess for searching in the shop only; it never goes on the storefront.
@@ -327,7 +327,7 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
   );
 
   return (
-    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
       {/* TOP BAR — same shape as the list page's (LabelPrintView treatment) */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
         {/* A real button, not a clickable div: this is the way back out of a
@@ -339,8 +339,8 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
           <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Publishing</span>
         </button>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", letterSpacing: "0.5px" }}>Viewing as:</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#4A7FFF", letterSpacing: "0.5px" }}>SHOPIFY PRODUCT</div>
+          <div style={{ fontSize: 10, color: "rgba(255,255,255,.628)", letterSpacing: "0.5px" }}>Viewing as:</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#FF9A3D", letterSpacing: "0.5px" }}>SHOPIFY PRODUCT</div>
         </div>
         <div style={{ width: 92 }} />
       </div>
@@ -348,7 +348,7 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
       <div style={{ padding: "0 14px" }}>
         {/* HEADER — original name (the reference), price, state */}
         <div style={{ padding: "6px 2px 0" }}>
-          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)" }}>
+          <div style={{ fontSize: 12, color: "rgba(255,255,255,.628)" }}>
             In the shop system: {product.name}
           </div>
           <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", marginTop: 4 }}>

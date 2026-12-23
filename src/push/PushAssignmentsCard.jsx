@@ -152,10 +152,10 @@ export const cardHubsFor = (registry) => [...pushHubsFor(registry), ...PUSH_SHOP
 const FONT    = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 const CARD    = "#1c1c1e";
 const DIVIDER = "rgba(84,84,88,.5)";
-const BLUE    = "#4A7FFF";
+const BLUE    = "#E8730A";
 const GREEN   = "#34C759";
 const AMBER   = "#F5A623";
-const TEXT_2  = "#8e8e93";
+const TEXT_2  = "#A7AFBD";
 
 export default function PushAssignmentsCard({ authUser, onExit }) {
   // GATE 2 of 3 — see the header. An independent check, not a re-read of the
@@ -163,7 +163,7 @@ export default function PushAssignmentsCard({ authUser, onExit }) {
   // it is mounted by mistake.
   if (!authUser || !isSuperAdminEmail(authUser.email)) {
     return (
-      <div style={{ minHeight: "100vh", background: "#000", color: TEXT_2, fontFamily: FONT, display: "grid", placeItems: "center", padding: 24, textAlign: "center" }}>
+      <div style={{ minHeight: "100vh", background: "transparent", color: TEXT_2, fontFamily: FONT, display: "grid", placeItems: "center", padding: 24, textAlign: "center" }}>
         <div>
           <div style={{ fontSize: 15, color: "#fff", fontWeight: 700, marginBottom: 8 }}>Not authorised</div>
           <div style={{ fontSize: 13, lineHeight: 1.5 }}>Order alerts are assigned by the account owner.</div>
@@ -501,7 +501,7 @@ function PushAssignmentsAuthed({ onExit }) {
   const silenced = (rows || []).filter((r) => r.hubs.length > 0 && r.muted === true).length;
 
   return (
-    <div style={{ minHeight: "100vh", background: "#000", fontFamily: FONT, color: "#fff", paddingBottom: 60 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", fontFamily: FONT, color: "#fff", paddingBottom: 60 }}>
       <div style={{ maxWidth: 760, margin: "0 auto", padding: "44px 14px 0" }}>
         <button onClick={onExit} style={{ background: "transparent", border: 0, color: BLUE, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", padding: "6px 0", marginBottom: 10 }}>
           ‹ Back
@@ -641,7 +641,7 @@ function PushAssignmentsAuthed({ onExit }) {
           </div>
         )}
 
-        <p style={{ fontSize: 11.5, lineHeight: 1.6, color: "rgba(233,238,255,.34)", margin: "18px 2px 0" }}>
+        <p style={{ fontSize: 11.5, lineHeight: 1.6, color: "rgba(240,242,247,.621)", margin: "18px 2px 0" }}>
           “No device” means that person’s browser has never been given permission
           to show alerts, so nothing can reach them yet — assigning them stores
           the decision but sends nothing until they open the app and switch
@@ -761,9 +761,9 @@ function StaffRow({ row, last, busy, saved, locked, groups, registry, onToggle }
                     minWidth: 62, padding: "8px 10px", borderRadius: 10, cursor: busy ? "wait" : (off ? "not-allowed" : "pointer"),
                     opacity: off ? 0.45 : 1,
                     fontFamily: "inherit", fontSize: 12.5, fontWeight: 700,
-                    color: on ? "#fff" : "rgba(233,238,255,.45)",
-                    background: on ? "rgba(74,127,255,.3)" : "rgba(255,255,255,.045)",
-                    border: `1px solid ${on ? "rgba(74,127,255,.62)" : "rgba(255,255,255,.1)"}`,
+                    color: on ? "#fff" : "rgba(240,242,247,.634)",
+                    background: on ? "rgba(232,115,10,.3)" : "rgba(255,255,255,.045)",
+                    border: `1px solid ${on ? "rgba(232,115,10,.62)" : "rgba(255,255,255,.1)"}`,
                     transition: "background .15s, border-color .15s, color .15s",
                   }}>
                   {label}

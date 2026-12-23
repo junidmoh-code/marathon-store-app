@@ -28,7 +28,7 @@ export function Photo({ url, size = 54 }) {
       style={{ width: size, height: size, borderRadius: 10, objectFit: "cover", background: "rgba(255,255,255,.05)", flexShrink: 0 }} />;
   }
   return (
-    <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(120,150,255,.08)",
+    <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(255,197,143,.08)",
                   display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.42, flexShrink: 0 }}>👟</div>
   );
 }
@@ -51,7 +51,7 @@ export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmL
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ fontSize: 14, fontWeight: 800, color: "#fff" }}>{title}</div>
-      {note && <div style={{ fontSize: 12, color: "rgba(233,238,255,.65)", lineHeight: 1.5 }}>{note}</div>}
+      {note && <div style={{ fontSize: 12, color: "rgba(240,242,247,.65)", lineHeight: 1.5 }}>{note}</div>}
       {sizes.length ? (
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
           {sizes.map((sz) => {
@@ -60,8 +60,8 @@ export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmL
               <button key={sz} type="button" onClick={() => setPicked(sz)}
                 style={{ padding: "11px 15px", borderRadius: 11, fontSize: 14, fontWeight: 800, cursor: "pointer", minWidth: 50,
                          fontFamily: FONT,
-                         background: on ? BLUE : "rgba(74,127,255,.10)",
-                         border: `2px solid ${on ? BLUE : "rgba(74,127,255,.30)"}`,
+                         background: on ? BLUE : "rgba(232,115,10,.1)",
+                         border: `2px solid ${on ? BLUE : "rgba(232,115,10,.3)"}`,
                          color: on ? "#fff" : BLUE_L }}>
                 {formatSize(sz)}
               </button>
@@ -101,8 +101,8 @@ export function RowHistory({ row }) {
   return (
     <ol style={{ margin: "6px 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
       {lines.map((l, i) => (
-        <li key={i} style={{ fontSize: 12, color: l.what === "closed" ? GRAY : "rgba(233,238,255,.75)", display: "flex", gap: 8 }}>
-          <span style={{ color: "rgba(255,255,255,.35)", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
+        <li key={i} style={{ fontSize: 12, color: l.what === "closed" ? GRAY : "rgba(240,242,247,.75)", display: "flex", gap: 8 }}>
+          <span style={{ color: "rgba(255,255,255,.622)", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
             {String(l.at).slice(0, 16).replace("T", " ")}
           </span>
           <span>
@@ -114,7 +114,7 @@ export function RowHistory({ row }) {
                 name. Showing the account is the honest version of "by whom";
                 inventing a display name would not be.
                 (Spec-conformance review.) */}
-            {l.by ? <span style={{ color: "rgba(255,255,255,.35)" }}>{` · by ${actorText(l.by)}`}</span> : null}
+            {l.by ? <span style={{ color: "rgba(255,255,255,.622)" }}>{` · by ${actorText(l.by)}`}</span> : null}
           </span>
         </li>
       ))}
@@ -141,7 +141,7 @@ export function HistoryToggle({ row }) {
  *  the size, when it was registered, and where it came from. */
 export function RowLine({ row }) {
   return (
-    <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.72)" }}>
+    <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.72)" }}>
       Size <b style={{ color: "#fff" }}>{formatSize(rowSizeText(row))}</b>
       {` · registered ${String(row.openedAt || "").slice(0, 10) || "date not recorded"}`}
       {` · ${OPEN_VIA_TEXT[row.openedVia] || "source not recorded"}`}
@@ -153,7 +153,7 @@ export function RowLine({ row }) {
 /** The one sentence, from the one place. */
 export function NoStockMovedLine({ row }) {
   return (
-    <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.7)", lineHeight: 1.45 }}>
+    <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.7)", lineHeight: 1.45 }}>
       {closeEffectLine(row)}
     </div>
   );

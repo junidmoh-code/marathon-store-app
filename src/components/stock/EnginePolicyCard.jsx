@@ -209,7 +209,7 @@ export default function EnginePolicyCard({ viewer, products, onExit }) {
 
 function Refused({ onExit }) {
   return (
-    <div style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "2rem 1rem" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", fontFamily: FONT, color: "#fff", padding: "2rem 1rem" }}>
       <div style={{ ...GLASS, maxWidth: 420, margin: "12vh auto", padding: "1.5rem" }}>
         <div style={{ fontSize: "1.05rem", fontWeight: 700 }}>You don't have access to Engine Policy</div>
         {/* The same voice the rest of this folder uses for a refusal — Adjust,
@@ -882,7 +882,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
   const oldRows = (census?.categories || []).reduce((n, c) => n + (c.ownRowCells || 0), 0);
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "1rem 1rem 4rem" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", fontFamily: FONT, color: "#fff", padding: "1rem 1rem 4rem" }}>
       <style>{CSS}</style>
       <div style={{ maxWidth: 900, margin: "0 auto" }}>
 
@@ -1058,7 +1058,7 @@ function Chip({ tone = "gray", children, onClick, title }) {
     gray:  { bg: "rgba(255,255,255,.05)", bd: "rgba(255,255,255,.14)", fg: "#c9d3e6" },
     green: { bg: "rgba(74,222,128,.12)",  bd: "rgba(74,222,128,.4)",   fg: GREEN },
     amber: { bg: "rgba(251,191,36,.1)",   bd: "rgba(251,191,36,.35)",  fg: AMBER },
-    blue:  { bg: "rgba(74,127,255,.12)",  bd: "rgba(74,127,255,.4)",   fg: BLUE_L },
+    blue:  { bg: "rgba(232,115,10,.12)",  bd: "rgba(232,115,10,.4)",   fg: BLUE_L },
     red:   { bg: "rgba(248,113,113,.1)",  bd: "rgba(248,113,113,.35)", fg: RED },
   }[tone];
   const style = {
@@ -1183,7 +1183,7 @@ function OutsideTheList({ outside }) {
 function CategoryRow({ category: c, onOpen }) {
   return (
     <div data-category-row={c.key} data-under-group={c.underGroup || undefined}
-      style={{ ...GLASS, marginBottom: 8, padding: ".8rem .9rem", ...(c.underGroup ? { marginLeft: 18, borderLeft: "2px solid rgba(60,110,255,.45)" } : null) }}>
+      style={{ ...GLASS, marginBottom: 8, padding: ".8rem .9rem", ...(c.underGroup ? { marginLeft: 18, borderLeft: "2px solid rgba(232,115,10,.45)" } : null) }}>
       <button type="button" className="ep-cat" onClick={onOpen}
         aria-label={`Open ${c.label}`}>
         <CategoryImage category={c} size={44} />
@@ -1241,7 +1241,7 @@ function CategoryDetail({
       {/* A MEMBER opened from inside its group: one line, because it is the
           one thing about this screen that is not obvious from the numbers. */}
       {!c.isGroup && c.footwearMember && !ownNumbers(c) ? (
-        <div style={{ color: "#dbe6ff", fontSize: ".82rem", marginBottom: ".9rem" }}>
+        <div style={{ color: "#F0F2F7", fontSize: ".82rem", marginBottom: ".9rem" }}>
           Footwear is set once, on {parent?.label || c.groupLabel || "Footwear"} — change the numbers there.
           {parent && (
             <button type="button" onClick={onBack} data-open-group
@@ -1251,7 +1251,7 @@ function CategoryDetail({
           )}
         </div>
       ) : !c.isGroup && c.memberOfGroup && (
-        <div style={{ color: "#dbe6ff", fontSize: ".82rem", marginBottom: ".9rem" }}>
+        <div style={{ color: "#F0F2F7", fontSize: ".82rem", marginBottom: ".9rem" }}>
           Saving here gives {c.label} its own numbers — they beat {parent?.label || c.groupLabel || "the group"}'s.
         </div>
       )}
@@ -1306,7 +1306,7 @@ function CategoryDetail({
                 {banner.length} {banner.length === 1 ? "change" : "changes"} not yet saved
               </div>
               {banner.slice(0, 40).map((ch, i) => (
-                <div key={i} style={{ fontSize: ".82rem", color: "#e5e7eb", lineHeight: 1.6 }}>
+                <div key={i} style={{ fontSize: ".82rem", color: "#F0F2F7", lineHeight: 1.6 }}>
                   <b>{locLabel(ch.loc)}</b> — {ch.text || `${ch.label}: ${ch.from} -> ${ch.to}`}
                 </div>
               ))}
@@ -1481,7 +1481,7 @@ function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDro
                   <span data-follows={r.follows} title={linkedTo?.[r.loc] === r.follows
                     ? `${locLabel(r.loc)} follows ${locLabel(r.follows)}: the products ${locLabel(r.loc)} carries keep ${locLabel(r.follows)}'s numbers. Change ${locLabel(r.follows)}'s and ${locLabel(r.loc)} follows.`
                     : `${locLabel(r.loc)} has no numbers of its own for this category, so it uses ${locLabel(r.follows)}'s. Change ${locLabel(r.follows)}'s and it follows. Give it numbers here only if it should differ.`}
-                    style={{ fontSize: ".72rem", color: "rgba(233,238,255,.6)" }}>
+                    style={{ fontSize: ".72rem", color: "rgba(240,242,247,.6)" }}>
                     follows {locLabel(r.follows)}
                   </span>
                 )}
@@ -1671,7 +1671,7 @@ function PreviewPanel({ preview, keyNow, cap, busy, category, errors, onRun }) {
     // a disarmed group is that the next scan asks for nothing from it.
     return (
       <div style={{ marginTop: "1rem", padding: ".9rem 1rem", borderRadius: RADIUS,
-        background: "rgba(74,127,255,.06)", border: "1px solid rgba(74,127,255,.3)" }}>
+        background: "rgba(232,115,10,.06)", border: "1px solid rgba(232,115,10,.3)" }}>
         <div style={{ fontWeight: 700, fontSize: ".9rem", color: BLUE_L }}>
           {m.armed ? "Next scan" : "Not armed — the next scan asks for nothing from this group"}
         </div>
@@ -1692,7 +1692,7 @@ function PreviewPanel({ preview, keyNow, cap, busy, category, errors, onRun }) {
   const line = firstSentence(previewVerdict(m, { cap }));
   return (
     <div style={{ marginTop: "1rem", padding: ".9rem 1rem", borderRadius: RADIUS,
-      background: "rgba(74,127,255,.06)", border: "1px solid rgba(74,127,255,.3)" }}>
+      background: "rgba(232,115,10,.06)", border: "1px solid rgba(232,115,10,.3)" }}>
       <div style={{ fontWeight: 700, fontSize: ".9rem", color: BLUE_L }}>Next scan</div>
       <div className="ep-stats" style={{ margin: ".8rem 0" }}>
         <Stat label="Refills asked for" value={m.totalRequests} of={cap != null ? `of ${cap} per scan` : ""} warn={cap != null && m.totalRequests > cap} />
@@ -1700,7 +1700,7 @@ function PreviewPanel({ preview, keyNow, cap, busy, category, errors, onRun }) {
         <Stat label="Below target, unfillable" value={(m.legs || []).reduce((n, l) => n + (l.parked || 0), 0)} />
         <Stat label="On their own rows" value={m.overriddenProducts} warn={m.overriddenProducts > 0} />
       </div>
-      <div style={{ fontSize: ".85rem", color: "#e5e7eb" }}>{line}</div>
+      <div style={{ fontSize: ".85rem", color: "#F0F2F7" }}>{line}</div>
       <RunButton />
     </div>
   );

@@ -46,7 +46,7 @@ function SaveIssuesList({ onOpen = null }) {
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.5)", marginTop: 2 }}>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.64)", marginTop: 2 }}>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}</div>
             </div>
             {onOpen && <button onClick={() => onOpen(x.productId)} style={{ background: "rgba(255,255,255,.1)", color: "#fff", border: "none", borderRadius: 9, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>Open</button>}
           </div>

@@ -80,9 +80,9 @@ function CheckRow({ check, busy, onAnswer, now }) {
         ? <PrimaryPhoto product={{ id: check.pid, photoUrl: check.photoUrl }} alt="" style={{ width: 52, height: 52, objectFit: "cover", borderRadius: 10, flex: "0 0 52px" }} />
         : <div style={{ width: 52, height: 52, borderRadius: 10, background: "rgba(255,255,255,.05)", flex: "0 0 52px" }} />}
       <div style={{ flex: "1 1 200px", minWidth: 0 }}>
-        <div style={{ fontFamily: FONT, fontSize: 15, fontWeight: 700, color: "#f3f6ff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{check.name}</div>
-        <div style={{ fontFamily: MONO, fontSize: 12, color: "rgba(233,238,255,.7)", marginTop: 2 }}>{check.size ? `SIZE ${check.size} · ` : ""}APP SHOWS {check.shown}</div>
-        <div style={{ fontFamily: FONT, fontSize: 13, color: check.why === "wrong_by_more" || check.why === "web_reject" || check.why === "store_reject" ? AMBER : "rgba(233,238,255,.8)", marginTop: 3 }}>{whyText(check, now)}</div>
+        <div style={{ fontFamily: FONT, fontSize: 15, fontWeight: 700, color: "#F0F2F7", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{check.name}</div>
+        <div style={{ fontFamily: MONO, fontSize: 12, color: "rgba(240,242,247,.7)", marginTop: 2 }}>{check.size ? `SIZE ${check.size} · ` : ""}APP SHOWS {check.shown}</div>
+        <div style={{ fontFamily: FONT, fontSize: 13, color: check.why === "wrong_by_more" || check.why === "web_reject" || check.why === "store_reject" ? AMBER : "rgba(240,242,247,.8)", marginTop: 3 }}>{whyText(check, now)}</div>
       </div>
       {several ? (
         <div data-testid="shelf-count" style={{ display: "flex", gap: 6, flexWrap: "wrap", flex: "1 1 220px", justifyContent: "flex-end" }}>
@@ -92,7 +92,7 @@ function CheckRow({ check, busy, onAnswer, now }) {
               {n}
             </button>
           ))}
-          {!allCounts && <button type="button" disabled={busy} onClick={() => setAllCounts(true)} data-testid="shelf-count-more" style={{ ...btn, padding: "0 12px", fontSize: 13, background: "none", color: "rgba(233,238,255,.7)", border: "1px dashed rgba(255,255,255,.25)" }}>More</button>}
+          {!allCounts && <button type="button" disabled={busy} onClick={() => setAllCounts(true)} data-testid="shelf-count-more" style={{ ...btn, padding: "0 12px", fontSize: 13, background: "none", color: "rgba(240,242,247,.7)", border: "1px dashed rgba(255,255,255,.25)" }}>More</button>}
         </div>
       ) : (
         <div style={{ display: "flex", gap: 8, flex: "0 0 auto" }}>
@@ -100,7 +100,7 @@ function CheckRow({ check, busy, onAnswer, now }) {
                   style={{ ...btn, background: GREEN, color: "#04140a", fontSize: 15, padding: "0 18px" }}>Found</button>
           <button type="button" disabled={busy} data-testid="shelf-notfound"
                   onClick={() => (confirmNo ? onAnswer(check, "not_found") : setConfirmNo(true))}
-                  style={{ ...btn, background: "rgba(255,255,255,.07)", color: confirmNo ? RED : "rgba(233,238,255,.8)", fontSize: 13, padding: "0 12px", border: confirmNo ? `1px solid ${RED}` : "1px solid transparent" }}>
+                  style={{ ...btn, background: "rgba(255,255,255,.07)", color: confirmNo ? RED : "rgba(240,242,247,.8)", fontSize: 13, padding: "0 12px", border: confirmNo ? `1px solid ${RED}` : "1px solid transparent" }}>
             {confirmNo ? "Tap again: not found" : "Not found"}
           </button>
         </div>
@@ -202,13 +202,13 @@ export default function ShelfChecksPanel({ loc, style = null, active = true, mod
   const webRows = loc === "central" ? data.webRows || [] : [];
   if (mode === "tab" && data.on === false) {
     return (
-      <div data-testid="shelf-off" style={{ fontFamily: FONT, fontSize: 14, color: "rgba(233,238,255,.6)", padding: "28px 8px", textAlign: "center" }}>
+      <div data-testid="shelf-off" style={{ fontFamily: FONT, fontSize: 14, color: "rgba(240,242,247,.6)", padding: "28px 8px", textAlign: "center" }}>
         The shelf check is not switched on for this shop yet.
       </div>
     );
   }
   if (mode === "tab" && !checks.length && !done) {
-    return <div data-testid="shelf-empty" style={{ fontFamily: FONT, fontSize: 14, color: "rgba(233,238,255,.6)", padding: "28px 8px", textAlign: "center" }}>Nothing to check today. The next list comes tomorrow morning.</div>;
+    return <div data-testid="shelf-empty" style={{ fontFamily: FONT, fontSize: 14, color: "rgba(240,242,247,.6)", padding: "28px 8px", textAlign: "center" }}>Nothing to check today. The next list comes tomorrow morning.</div>;
   }
   if (!webRows.length && !checks.length && !done) return null;
   return (
@@ -218,14 +218,14 @@ export default function ShelfChecksPanel({ loc, style = null, active = true, mod
         <div style={{ background: "rgba(255,255,255,.03)", border: "1px solid rgba(232,165,74,.35)", borderRadius: 16, padding: "12px 16px", marginBottom: 18 }}>
           <button type="button" onClick={() => setOpen((v) => !v)} data-testid="shelf-toggle"
                   style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}>
-            <span style={{ fontFamily: MONO, textTransform: "uppercase", letterSpacing: "0.12em", fontSize: 12, fontWeight: 800, color: "#f3f6ff" }}>Shelf check — today</span>
+            <span style={{ fontFamily: MONO, textTransform: "uppercase", letterSpacing: "0.12em", fontSize: 12, fontWeight: 800, color: "#F0F2F7" }}>Shelf check — today</span>
             <span data-testid="shelf-left" style={{ background: checks.length ? AMBER : GREEN, color: "#1a1204", fontFamily: MONO, fontWeight: 800, fontSize: 12, borderRadius: 999, padding: "2px 8px" }}>{checks.length ? `${checks.length} to check` : "all done"}</span>
-            <span style={{ fontFamily: FONT, fontSize: 12, color: "rgba(233,238,255,.6)" }}>{done} done today</span>
-            <span style={{ marginLeft: "auto", color: "rgba(233,238,255,.5)", fontSize: 12 }}>{open ? "Hide" : "Show"}</span>
+            <span style={{ fontFamily: FONT, fontSize: 12, color: "rgba(240,242,247,.6)" }}>{done} done today</span>
+            <span style={{ marginLeft: "auto", color: "rgba(240,242,247,.64)", fontSize: 12 }}>{open ? "Hide" : "Show"}</span>
           </button>
           {note && <div role="status" style={{ fontFamily: FONT, fontSize: 13, color: AMBER, marginTop: 8 }}>{note}</div>}
           {open && checks.map((c) => <CheckRow key={c.id} check={c} busy={busyId === c.id} onAnswer={answer} now={now} />)}
-          {open && checks.length > 0 && <div style={{ fontFamily: FONT, fontSize: 12, color: "rgba(233,238,255,.45)", marginTop: 8 }}>Tap, or scan the piece. Anything left rolls over to tomorrow.</div>}
+          {open && checks.length > 0 && <div style={{ fontFamily: FONT, fontSize: 12, color: "rgba(240,242,247,.634)", marginTop: 8 }}>Tap, or scan the piece. Anything left rolls over to tomorrow.</div>}
         </div>
       )}
     </div>

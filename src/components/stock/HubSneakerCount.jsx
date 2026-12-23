@@ -62,7 +62,7 @@ function Thumb({ product, onOpen, size = 44 }) {
                  cursor: onOpen ? "zoom-in" : "default", border: "1px solid rgba(255,255,255,.08)" }} />
     );
   }
-  return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👟</div>;
+  return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👟</div>;
 }
 
 // Full-screen photo view. Tap anywhere to close — a counter holding a shoe in
@@ -84,8 +84,8 @@ function PhotoLightbox({ url, onClose }) {
 function SizeBox({ label }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 62,
-                   padding: "7px 10px", borderRadius: 9, background: "rgba(74,127,255,.13)",
-                   border: "1px solid rgba(74,127,255,.4)", color: "#CFE0FF",
+                   padding: "7px 10px", borderRadius: 9, background: "rgba(232,115,10,.13)",
+                   border: "1px solid rgba(232,115,10,.4)", color: "#F0F2F7",
                    fontSize: 12, fontWeight: 800, flexShrink: 0, whiteSpace: "nowrap" }}>
       Size {label}
     </span>
@@ -420,7 +420,7 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
   const writesBlocked = !!snapshot && !offSources;
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, fontFamily: FONT, padding: "14px 12px 60px" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", fontFamily: FONT, padding: "14px 12px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
         <button onClick={onExit} style={{ ...bGray, padding: "7px 12px" }}>← Back</button>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -454,7 +454,7 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
       {/* For non-admin counters this is a supported flow, not a failure — say
           what their taps do, in their language, once, at the door. */}
       {!canAdjust && (
-        <div style={{ background: "rgba(74,127,255,.08)", border: "1px solid rgba(74,127,255,.3)", borderRadius: 11, padding: "9px 11px", margin: "10px 0", fontSize: 12, color: BLUE_L, lineHeight: 1.5 }}>
+        <div style={{ background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 11, padding: "9px 11px", margin: "10px 0", fontSize: 12, color: BLUE_L, lineHeight: 1.5 }}>
           <strong>Count freely — nothing you enter here moves stock.</strong> Where your count matches, tap
           Confirm. Where it differs, type what is really on the shelf and tap Record — an admin applies the
           correction afterwards.

@@ -70,11 +70,11 @@ const DIVISION_LABEL = { marathon: "Marathon", concrete: "Concrete" };
 const BUILT_IN = { marathon: "the built-in sneaker room", concrete: "the Concrete background" };
 
 const card = { background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16 };
-const muted = { fontSize: 12.5, color: "rgba(255,255,255,0.5)" };
+const muted = { fontSize: 12.5, color: "rgba(255,255,255,.64)" };
 const numInput = { width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" };
 const chip = (on) => ({
   flex: 1, minWidth: 0, padding: "4px 0", borderRadius: 5, fontSize: 10.5, fontWeight: 700, cursor: "pointer",
-  border: "none", background: on ? "rgba(74,127,255,0.85)" : "rgba(255,255,255,0.07)", color: on ? "#fff" : "rgba(255,255,255,0.4)",
+  border: "none", background: on ? "rgba(232,115,10,.85)" : "rgba(255,255,255,0.07)", color: on ? "#fff" : "rgba(255,255,255,.628)",
 });
 const smallBtn = { padding: "6px 8px", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", background: "rgba(255,255,255,0.1)", color: "#fff" };
 
@@ -94,7 +94,7 @@ export default function TvBackgroundsSection() {
               flex: 1, padding: "10px 12px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 14,
               letterSpacing: d === "concrete" ? 2 : 0.3,
               border: division === d ? "1px solid rgba(255,255,255,0.7)" : "1px solid rgba(255,255,255,0.15)",
-              background: division === d ? (d === "concrete" ? "#0B0B0C" : "#4A7FFF") : "rgba(0,0,0,0.3)", color: "#fff",
+              background: division === d ? (d === "concrete" ? "#0B0B0C" : "#E8730A") : "rgba(0,0,0,0.3)", color: "#fff",
             }}>{d === "concrete" ? "CONCRETE" : "Marathon"}</button>
         ))}
       </div>
@@ -217,7 +217,7 @@ function DivisionBackgrounds({ division, onBusy }) {
       style={{
         flex: 1, padding: "9px 12px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 13.5,
         border: "1px solid rgba(255,255,255,0.15)",
-        background: cfg.mode === mode ? "#4A7FFF" : "rgba(0,0,0,0.3)", color: "#fff",
+        background: cfg.mode === mode ? "#E8730A" : "rgba(0,0,0,0.3)", color: "#fff",
       }}>{label}</button>
   );
 
@@ -226,7 +226,7 @@ function DivisionBackgrounds({ division, onBusy }) {
       style={{
         padding: "5px 9px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer",
         border: value === today && value !== null ? "1px solid rgba(34,197,94,0.6)" : "1px solid rgba(255,255,255,0.15)",
-        background: dayFilter === value ? "#4A7FFF" : "rgba(0,0,0,0.3)", color: "#fff",
+        background: dayFilter === value ? "#E8730A" : "rgba(0,0,0,0.3)", color: "#fff",
       }}>{label}</button>
   );
 
@@ -318,7 +318,7 @@ function DivisionBackgrounds({ division, onBusy }) {
 
       <label style={{
         alignSelf: "flex-start", padding: "9px 16px", borderRadius: 8, cursor: "pointer",
-        background: "#4A7FFF", color: "#fff", fontWeight: 700, fontSize: 13.5,
+        background: "#E8730A", color: "#160A00", fontWeight: 700, fontSize: 13.5,
         opacity: uploading ? 0.6 : 1, pointerEvents: uploading ? "none" : "auto",
       }}>
         {uploading || `Add ${DIVISION_LABEL[division]} photos`}
@@ -349,7 +349,7 @@ function DivisionBackgrounds({ division, onBusy }) {
           )}
         </>
       )}
-      <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.4)" }}>
+      <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.628)" }}>
         Landscape photos work best — the TV fills its 16:9 screen with each one. Add as many as you like.
         Tap the days under a photo to show it only on those days; on a day with none picked, the every-day photos show.
       </div>

@@ -27,12 +27,12 @@ import {
 } from "./contract";
 
 // Palette — mirrors the warehouse view constants in App.jsx.
-const CARD   = "rgba(4,5,10,1)";
-const BLUE   = "#4A7FFF";
+const CARD   = "rgba(4,6,10,1)";
+const BLUE   = "#E8730A";
 const RED    = "#FF6B6B";
 const GREEN  = "#4ACA7A";
 const AMBER  = "#F59E0B";
-const MUTED  = "rgba(255,255,255,.4)";
+const MUTED  = "rgba(255,255,255,.628)";
 
 const hubOf = (x) => storageHubOf(x);
 const invOf = (x) => x?.invoiceNo || "—";
@@ -54,7 +54,7 @@ export function LaybyExceptionsBanner({ laybys, selectedHub, nowMs, onOpen }) {
         <div style={{ fontWeight:800, fontSize:13.5, color:"#FF9B9B" }}>
           {exceptions.length} layby parcel{exceptions.length > 1 ? "s" : ""} missing in transit
         </div>
-        <div style={{ fontSize:11.5, color:"rgba(255,255,255,.55)", marginTop:1 }}>
+        <div style={{ fontSize:11.5, color:"rgba(255,255,255,.646)", marginTop:1 }}>
           Never scanned in past the deadline — find {exceptions.length > 1 ? "them" : "it"} today. Tap to review.
         </div>
       </div>
@@ -68,9 +68,9 @@ function SubPill({ active, label, count, danger, onClick }) {
   return (
     <div onClick={onClick}
          style={{ padding:"6px 14px", borderRadius:20, fontSize:12, fontWeight:600, whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:6,
-                  background: active ? "rgba(60,110,255,.12)" : "rgba(6,9,20,1)",
-                  border:"1px solid " + (active ? "rgba(60,110,255,.4)" : "rgba(255,255,255,.07)"),
-                  color: active ? BLUE : "rgba(255,255,255,.35)" }}>
+                  background: active ? "rgba(232,115,10,.12)" : "rgba(10,12,16,1)",
+                  border:"1px solid " + (active ? "rgba(232,115,10,.4)" : "rgba(255,255,255,.07)"),
+                  color: active ? BLUE : "rgba(255,255,255,.622)" }}>
       {label}
       {count > 0 && (
         <span style={{ background: danger ? RED : (active ? BLUE : "rgba(255,255,255,.15)"), color: danger ? "#000" : (active ? "#000" : "#fff"), fontSize:10, fontWeight:800, minWidth:18, height:18, borderRadius:"50%", padding:"0 5px", display:"inline-flex", alignItems:"center", justifyContent:"center" }}>{count}</span>
@@ -148,13 +148,13 @@ export function PullCard({ pull, selectedHub, nowMs, onSent, onReject, onReturn,
 
   return (
     <div style={{ borderRadius:14, overflow:"hidden", position:"relative", background:CARD,
-                  border:"1px solid " + (resolved ? look.border : isReturn ? "rgba(245,158,11,.4)" : expired ? "rgba(220,60,60,.4)" : "rgba(60,110,255,.2)") }}>
+                  border:"1px solid " + (resolved ? look.border : isReturn ? "rgba(245,158,11,.4)" : expired ? "rgba(220,60,60,.4)" : "rgba(232,115,10,.2)") }}>
       <div style={{ position:"absolute", left:0, top:0, bottom:0, width:3, background: resolved ? look.color : isReturn ? AMBER : expired ? RED : BLUE }}/>
       <div style={{ padding:"14px 14px 12px 18px" }}>
         {/* INVOICE NUMBER — huge + unmistakable */}
         <div style={{ display:"flex", alignItems:"flex-start", gap:12 }}>
           <div style={{ flex:1, minWidth:0 }}>
-            <span style={{ display:"inline-block", background:"rgba(60,110,255,.18)", color:BLUE, border:"1px solid rgba(60,110,255,.4)", borderRadius:8, padding:"2px 8px", fontSize:10, fontWeight:800, letterSpacing:".1em", marginBottom:6 }}>LAYBY</span>
+            <span style={{ display:"inline-block", background:"rgba(232,115,10,.18)", color:BLUE, border:"1px solid rgba(232,115,10,.4)", borderRadius:8, padding:"2px 8px", fontSize:10, fontWeight:800, letterSpacing:".1em", marginBottom:6 }}>LAYBY</span>
             <div style={{ fontSize:11, fontWeight:700, color:MUTED, letterSpacing:".12em", textTransform:"uppercase" }}>Layby invoice</div>
             <div style={{ fontSize:34, fontWeight:900, color:"#fff", lineHeight:1.05, letterSpacing:".02em", wordBreak:"break-all" }}>{invOf(pull)}</div>
           </div>
@@ -251,7 +251,7 @@ function ReceivingRow({ layby, nowMs, onReceive, busy }) {
           <span style={{ fontSize:18, fontWeight:900, color:"#fff" }}>{invOf(layby)}</span>
           {exception && <span style={{ background:"rgba(220,60,60,.18)", color:RED, border:"1px solid rgba(220,60,60,.4)", borderRadius:8, padding:"1px 7px", fontSize:9.5, fontWeight:800 }}>OVERDUE</span>}
         </div>
-        <div style={{ fontSize:12, color:"rgba(255,255,255,.55)", marginTop:2 }}>
+        <div style={{ fontSize:12, color:"rgba(255,255,255,.646)", marginTop:2 }}>
           {layby.customerName || "—"} · {typeof layby.itemCount === "number" ? `${layby.itemCount} item${layby.itemCount === 1 ? "" : "s"}` : "—"} · from {labelFor(layby.originStore)}
         </div>
       </div>
@@ -353,9 +353,9 @@ export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, 
       {sub === "receiving" && (
         <>
           {/* Scan + manual entry */}
-          <div style={{ background:CARD, border:"1px solid rgba(60,110,255,.2)", borderRadius:12, padding:"12px 13px", marginBottom:12 }}>
+          <div style={{ background:CARD, border:"1px solid rgba(232,115,10,.2)", borderRadius:12, padding:"12px 13px", marginBottom:12 }}>
             <button onClick={() => { setFlash(null); setScanning(true); }}
-                    style={{ width:"100%", padding:"13px", borderRadius:10, fontSize:14, fontWeight:800, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8, background:"rgba(60,110,255,.16)", border:"1px solid rgba(60,110,255,.4)", color:BLUE }}>
+                    style={{ width:"100%", padding:"13px", borderRadius:10, fontSize:14, fontWeight:800, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8, background:"rgba(232,115,10,.16)", border:"1px solid rgba(232,115,10,.4)", color:BLUE }}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
               Scan layby
             </button>

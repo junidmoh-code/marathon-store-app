@@ -180,7 +180,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
   const totalDone = done.total + pending;
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "12px 14px 48px" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, padding: "12px 14px 48px" }}>
       <div style={{ maxWidth: 620, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button type="button" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
@@ -207,12 +207,12 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
         {current && (
           <div data-testid="pr-current" style={{ marginTop: 14 }}>
             <div style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", maxHeight: "62vh", borderRadius: 18, overflow: "hidden",
-                          background: "#0b0f1a", border: "1px solid rgba(255,255,255,.08)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          background: "#0A0C10", border: "1px solid rgba(255,255,255,.08)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <PrimaryPhoto key={current.id} product={current} size="full" alt={current.name || ""}
                 style={{ width: "100%", height: "100%", objectFit: "contain" }}
                 fallback={<div style={{ color: GRAY, fontSize: "1rem", fontWeight: 700 }}>No photo yet</div>} />
               <span style={{ position: "absolute", top: 10, left: 10, padding: "4px 9px", borderRadius: 999, fontSize: "0.7rem", fontWeight: 800, letterSpacing: ".06em",
-                             background: reason === "no-photo" ? "rgba(251,191,36,.18)" : "rgba(74,127,255,.2)",
+                             background: reason === "no-photo" ? "rgba(251,191,36,.18)" : "rgba(232,115,10,.2)",
                              color: reason === "no-photo" ? AMBER : BLUE_L }}>
                 {reason === "no-photo" ? "NO PHOTO" : "NEW PRODUCT"}
               </span>
@@ -225,7 +225,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
 
             <div style={{ marginTop: 12 }}>
               <div data-testid="pr-name" style={{ fontWeight: 800, fontSize: "1.25rem", lineHeight: 1.25 }}>{current.name || current.id}</div>
-              {sizesText(current) && <div style={{ color: "#dfe7ff", fontSize: "0.88rem", marginTop: 4 }}>Sizes: {sizesText(current)}</div>}
+              {sizesText(current) && <div style={{ color: "#F0F2F7", fontSize: "0.88rem", marginTop: 4 }}>Sizes: {sizesText(current)}</div>}
               <div data-testid="pr-added" style={{ color: GRAY, fontSize: "0.82rem", marginTop: 4 }}>
                 Added by {creatorName || (current.createdBy?.uid ? "a staff member" : "unknown")}
                 {when(productCreatedAtMs(current)) ? ` · ${when(productCreatedAtMs(current))}` : ""}
@@ -241,7 +241,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
                   style={{ ...bGreen, ...big }}>✓ Use this one</button>
               )}
               <button type="button" data-testid="pr-camera" disabled={!!busy} onClick={() => { targetRef.current = current.id; if (cameraRef.current) cameraRef.current.click(); }}
-                style={{ ...big, background: BLUE, border: "none", color: "#fff" }}>
+                style={{ ...big, background: BLUE, border: "none", color: "#160A00" }}>
                 📷 {canKeep ? "Replace" : current && reason === "no-photo" ? "Take photo" : "Take new photo"}
               </button>
               <div style={{ display: "flex", gap: 10 }}>
@@ -266,7 +266,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
                 style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "rgba(255,255,255,.03)",
                          border: "1px solid rgba(255,255,255,.08)", borderRadius: 12, padding: 8, marginBottom: 6, color: "#fff", fontFamily: FONT, cursor: "pointer" }}>
                 <PrimaryPhoto product={p} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 8, flexShrink: 0 }}
-                  fallback={<div style={{ width: 44, height: 44, borderRadius: 8, background: "rgba(120,150,255,.08)", flexShrink: 0 }} />} />
+                  fallback={<div style={{ width: 44, height: 44, borderRadius: 8, background: "rgba(255,197,143,.08)", flexShrink: 0 }} />} />
                 <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "0.9rem" }}>{p.name || p.id}</span>
               </button>
             ))}

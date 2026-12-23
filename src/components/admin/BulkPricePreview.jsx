@@ -14,13 +14,13 @@ const S = {
   backdrop: { position: "fixed", inset: 0, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 16 },
   sheet: { background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 14, padding: 18, maxWidth: 560, width: "100%", maxHeight: "86vh", display: "flex", flexDirection: "column" },
   title: { fontSize: 15, fontWeight: 800, color: "#fff" },
-  sub: { fontSize: 12, color: "rgba(255,255,255,.5)", marginTop: 3 },
+  sub: { fontSize: 12, color: "rgba(255,255,255,.64)", marginTop: 3 },
   list: { overflowY: "auto", margin: "12px 0", display: "flex", flexDirection: "column", gap: 5, flex: 1, minHeight: 0 },
   row: { display: "flex", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 9, background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.07)" },
   name: { flex: 1, minWidth: 0, fontSize: 12.5, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   cell: { fontSize: 11.5, fontVariantNumeric: "tabular-nums", textAlign: "right", minWidth: 106 },
   warn: { background: "rgba(251,191,36,.08)", border: "1px solid rgba(251,191,36,.3)", borderRadius: 9, padding: "8px 10px", fontSize: 11.5, color: "#FBBF24", marginTop: 8 },
-  btn: (primary, disabled) => ({ flex: 1, background: disabled ? "rgba(255,255,255,.06)" : primary ? "#4A7FFF" : "rgba(255,255,255,.07)", color: disabled ? "rgba(255,255,255,.3)" : "#fff", border: "1px solid " + (primary && !disabled ? "#4A7FFF" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "11px 12px", fontSize: 13, fontWeight: 700, cursor: disabled ? "default" : "pointer" }),
+  btn: (primary, disabled) => ({ flex: 1, background: disabled ? "rgba(255,255,255,.06)" : primary ? "#E8730A" : "rgba(255,255,255,.07)", color: disabled ? "rgba(255,255,255,.616)" : "#fff", border: "1px solid " + (primary && !disabled ? "#E8730A" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "11px 12px", fontSize: 13, fontWeight: 700, cursor: disabled ? "default" : "pointer" }),
 };
 
 // to === undefined ⇒ this field is untouched (hidden). to === null ⇒ the
@@ -29,9 +29,9 @@ function Delta({ label, from, to }) {
   if (to === undefined) return null;
   return (
     <div style={S.cell}>
-      <span style={{ color: "rgba(255,255,255,.35)", fontSize: 10, marginRight: 5 }}>{label}</span>
-      <span style={{ color: "rgba(255,255,255,.55)", textDecoration: "line-through" }}>{fmt(from)}</span>
-      <span style={{ color: "rgba(255,255,255,.35)" }}> → </span>
+      <span style={{ color: "rgba(255,255,255,.622)", fontSize: 10, marginRight: 5 }}>{label}</span>
+      <span style={{ color: "rgba(255,255,255,.646)", textDecoration: "line-through" }}>{fmt(from)}</span>
+      <span style={{ color: "rgba(255,255,255,.622)" }}> → </span>
       <span style={{ color: "#4ACA7A", fontWeight: 700 }}>{fmt(to)}</span>
     </div>
   );
@@ -70,7 +70,7 @@ export default function BulkPricePreview({ title, subtitle, plan, busy = false,
               <Delta label="Retail" from={r.fromRetail} to={r.toRetail} />
             </div>
           ))}
-          {nothing && <div style={{ textAlign: "center", padding: "26px 0", fontSize: 12.5, color: "rgba(255,255,255,.45)" }}>Nothing to write with the current choice.</div>}
+          {nothing && <div style={{ textAlign: "center", padding: "26px 0", fontSize: 12.5, color: "rgba(255,255,255,.634)" }}>Nothing to write with the current choice.</div>}
         </div>
 
         {skipped.length > 0 && (

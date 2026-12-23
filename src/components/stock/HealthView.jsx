@@ -117,9 +117,9 @@ function AutoRefillSummary({ shadow, openIndex, failedRefills, byId }) {
 
   const pill = (on) => ({
     padding: "7px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer",
-    border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)",
-    background: on ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.03)",
-    color: on ? BLUE_L : "rgba(255,255,255,.45)",
+    border: on ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.1)",
+    background: on ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.03)",
+    color: on ? BLUE_L : "rgba(255,255,255,.634)",
   });
 
   const summaryCard = (c) => {
@@ -200,7 +200,7 @@ function NegativeFixChip({ row, actorRole }) {
       <span style={{ fontWeight: 700, color: RED }}>{row.qty} · {locLabel(row.loc)}</span>
       {actorRole === "admin" && (
         <button onClick={fix} disabled={state === "busy"}
-          style={{ border: "1px solid rgba(60,110,255,.35)", background: "rgba(60,110,255,.1)", color: BLUE_L, borderRadius: 7, padding: "2px 8px", fontSize: 10.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
+          style={{ border: "1px solid rgba(232,115,10,.35)", background: "rgba(232,115,10,.1)", color: BLUE_L, borderRadius: 7, padding: "2px 8px", fontSize: 10.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
           {state === "busy" ? "…" : state === "failed" ? "Retry" : "Fix → 0"}
         </button>
       )}
@@ -247,7 +247,7 @@ function RecountChip({ row, actorRole }) {
           lifts via the arrival movement it books, not via this button. */}
       {canClear && row.rejections != null && (
         <button onClick={clear} disabled={state === "busy" || state === "cleared"}
-          style={{ border: "1px solid rgba(60,110,255,.35)", background: "rgba(60,110,255,.1)", color: BLUE_L, borderRadius: 7, padding: "2px 8px", fontSize: 10.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
+          style={{ border: "1px solid rgba(232,115,10,.35)", background: "rgba(232,115,10,.1)", color: BLUE_L, borderRadius: 7, padding: "2px 8px", fontSize: 10.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
           {state === "busy" ? "…" : state === "cleared" ? "Cleared ✓" : state === "failed" ? "Retry" : "Recounted — ask again"}
         </button>
       )}
@@ -795,8 +795,8 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
                 badges={<Badge tone={r.kind === "pending" ? AMBER : RED}>{r.kind === "pending" ? "PENDING" : r.kind === "failed" ? "FAILED" : "NEEDS A DECISION"}</Badge>}>
                 <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)", lineHeight: 1.5 }}>
                   <div>Size {r.size || r.sizeKey} · {r.qty ?? r.inTransitQty ?? "?"} unit(s) · to {HUB_NAMES[r.dest] || nameOf(r.dest)}{r.shipmentId ? ` · shipment ${r.shipmentId}` : ""}</div>
-                  <div style={{ color: "rgba(255,255,255,.55)" }}>{r.why || r.reason}</div>
-                  <div style={{ color: "rgba(255,255,255,.35)", fontSize: 11 }}>{r.productId} · {r.lineId}</div>
+                  <div style={{ color: "rgba(255,255,255,.646)" }}>{r.why || r.reason}</div>
+                  <div style={{ color: "rgba(255,255,255,.622)", fontSize: 11 }}>{r.productId} · {r.lineId}</div>
                 </div>
               </ProductCard>
             ))}
@@ -850,7 +850,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
   })();
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT }}>
       <div style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <button onClick={screen ? () => setScreen(null) : onExit}
                 style={{ background: "none", border: "none", padding: 0, color: BLUE_L, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: FONT }}>

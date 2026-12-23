@@ -28,7 +28,7 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
   return (
     <div data-testid="look-ask" role="dialog" aria-label="Choose the house style" onClick={() => onPick(null)}
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 90 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#0D1016", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
         <div style={{ fontSize: 15, fontWeight: 800 }}>House style{count > 1 ? ` for ${count} photos` : ""}</div>
         {name && count <= 1 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>}
         <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
@@ -41,9 +41,9 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
               <button key={l} type="button" data-testid={`look-ask-${l}`} aria-pressed={on} disabled={blocked}
                 onClick={() => onPick(l)}
                 style={{ flex: 1, minHeight: 64, borderRadius: 12, cursor: blocked ? "default" : "pointer", fontWeight: 800, fontSize: 16,
-                  border: on ? "2px solid #4A7FFF" : "1px solid rgba(255,255,255,.18)",
-                  background: blocked ? "rgba(255,255,255,.03)" : on ? (l === "concrete" ? "#E5E5E5" : "#4A7FFF") : "rgba(255,255,255,.06)",
-                  color: blocked ? "rgba(255,255,255,.35)" : on ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
+                  border: on ? "2px solid #E8730A" : "1px solid rgba(255,255,255,.18)",
+                  background: blocked ? "rgba(255,255,255,.03)" : on ? (l === "concrete" ? "#E5E5E5" : "#E8730A") : "rgba(255,255,255,.06)",
+                  color: blocked ? "rgba(255,255,255,.622)" : on ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
                 {LOOK_LABEL[l]}
                 <span style={{ display: "block", fontSize: 10.5, fontWeight: 600, opacity: 0.75 }}>{checking ? "Checking the plates…" : blocked ? (needBlock && need === "footwear" ? "No footwear plate" : needBlock ? `${PLATE_LABEL[need]} not approved yet` : "Upload Concrete references first") : LOOK_HINT[l]}</span>
               </button>
@@ -52,12 +52,12 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
         </div>
         {noPlates && (
           <div data-testid="look-ask-no-plates" style={{ fontSize: 12, color: "#FBBF24", marginTop: 8 }}>
-            Concrete has no approved plate yet. <a href="#house-styles/concrete" style={{ color: "#8FB0FF" }}>Upload Concrete references first</a> on House Styles.
+            Concrete has no approved plate yet. <a href="#house-styles/concrete" style={{ color: "#FFC58F" }}>Upload Concrete references first</a> on House Styles.
           </div>
         )}
         {needBlock && (
           <div data-testid="look-ask-plate-missing" style={{ fontSize: 12, color: "#FBBF24", marginTop: 8 }}>
-            {needBlock}{need !== "footwear" && <> <a href="#house-styles/concrete" style={{ color: "#8FB0FF" }}>Open House Styles</a></>}
+            {needBlock}{need !== "footwear" && <> <a href="#house-styles/concrete" style={{ color: "#FFC58F" }}>Open House Styles</a></>}
           </div>
         )}
         {plates && plates.ready && !needBlock && (!plates.single || !plates.set || !plates.bag) && (
@@ -65,7 +65,7 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
             {[!plates.single && "PLATE-SINGLE (one-piece items)", !plates.set && "PLATE-SET (two-piece sets)", !plates.bag && "PLATE-BAG (bags, caps, accessories)"].filter(Boolean).join(", ")} not approved yet — those are refused in Concrete.
           </div>
         )}
-        <div style={{ fontSize: 11, color: "rgba(255,255,255,.45)", marginTop: 8 }}>Starts on the product's division ({LOOK_LABEL[lookOf(defaultLook)]}). Regenerate always starts from the original photo.</div>
+        <div style={{ fontSize: 11, color: "rgba(255,255,255,.634)", marginTop: 8 }}>Starts on the product's division ({LOOK_LABEL[lookOf(defaultLook)]}). Regenerate always starts from the original photo.</div>
         <button type="button" data-testid="look-ask-cancel" onClick={() => onPick(null)} style={{ marginTop: 10, width: "100%", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: "8px 12px", fontWeight: 700, cursor: "pointer" }}>Cancel</button>
       </div>
     </div>

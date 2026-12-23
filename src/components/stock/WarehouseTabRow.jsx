@@ -35,15 +35,15 @@ export default function WarehouseTabRow({ tabs, active, onPick }) {
           <div key={key} role="tab" aria-selected={on} data-testid={`wh-tab-${key}`} onClick={() => onPick(key)}
             style={{ ...(corner ? { gridColumn: `span ${spans[i]}`, position: "relative", minWidth: 0 } : { flex: 1 }), padding: "10px 6px", borderRadius: 10, fontSize: 11.5, fontWeight: 600, textAlign: "center", cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
-              background: on ? "rgba(60,110,255,.12)" : "rgba(6,9,20,1)",
-              border: on ? "1px solid rgba(60,110,255,.4)" : "1px solid rgba(255,255,255,.07)",
-              color: on ? "#4A7FFF" : "rgba(255,255,255,.3)" }}>
+              background: on ? "rgba(232,115,10,.12)" : "rgba(10,12,16,1)",
+              border: on ? "1px solid rgba(232,115,10,.4)" : "1px solid rgba(255,255,255,.07)",
+              color: on ? "#FF9A3D" : "rgba(255,255,255,.616)" }}>
             {ICON[key] && (corner ? <span style={{ display: "inline-flex", flexShrink: 0 }}>{ICON[key]}</span> : ICON[key])}
             {corner ? <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span> : <span>{label}</span>}
             {showBadge && (
               <span style={{ background: on ? "#F59E0B" : "rgba(245,158,11,.85)", color: "#000", fontSize: 10, fontWeight: 800, minWidth: 18, height: 18, padding: "0 5px",
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
-                ...(corner ? { borderRadius: 999, flexShrink: 0, position: "absolute", top: -7, right: -4, boxShadow: "0 0 0 2px #05070f" } : { borderRadius: "50%" }) }}>{badge}</span>
+                ...(corner ? { borderRadius: 999, flexShrink: 0, position: "absolute", top: -7, right: -4, boxShadow: "0 0 0 2px #04060A" } : { borderRadius: "50%" }) }}>{badge}</span>
             )}
           </div>
         );

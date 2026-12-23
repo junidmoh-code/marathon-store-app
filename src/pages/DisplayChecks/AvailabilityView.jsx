@@ -137,10 +137,10 @@ function SizeTable({ product, sizes }) {
     return [...set].sort(sortSizes);
   }, [product, sizes]);
 
-  if (sizes === "loading") return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "10px 0" }}>READING STOCK…</div>;
+  if (sizes === "loading") return <div style={{ ...META, color: "rgba(240,242,247,.628)", padding: "10px 0" }}>READING STOCK…</div>;
   // A failed read must NOT masquerade as all-zeros — say so plainly (Kimi P1).
   if (sizes === "error") return <div style={{ ...META, color: ZERO_RED, padding: "10px 0" }}>COULDN'T READ STOCK — TRY AGAIN</div>;
-  if (!keys.length) return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "10px 0" }}>NO SIZES ON RECORD</div>;
+  if (!keys.length) return <div style={{ ...META, color: "rgba(240,242,247,.628)", padding: "10px 0" }}>NO SIZES ON RECORD</div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
@@ -193,7 +193,7 @@ function ResultCard({ product, storeId, big }) {
         <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 14, overflow: "hidden", background: "rgba(255,255,255,.04)", border: GLASS_BORDER, display: "flex", alignItems: "center", justifyContent: "center" }}>
           {img
             ? <img src={img} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-            : <span style={{ ...META, color: "rgba(233,238,255,.3)" }}>NO IMAGE</span>}
+            : <span style={{ ...META, color: "rgba(240,242,247,.616)" }}>NO IMAGE</span>}
         </div>
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -202,14 +202,14 @@ function ResultCard({ product, storeId, big }) {
         <SizeTable product={product} sizes={sizes} />
 
         {others === null ? (
-          <button onClick={loadOthers} style={{ ...META, marginTop: 14, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 10, padding: "8px 12px", color: "rgba(233,238,255,.7)", letterSpacing: ".08em" }}>▸ OTHER STORES</button>
+          <button onClick={loadOthers} style={{ ...META, marginTop: 14, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 10, padding: "8px 12px", color: "rgba(240,242,247,.7)", letterSpacing: ".08em" }}>▸ OTHER STORES</button>
         ) : others === "loading" ? (
-          <div style={{ ...META, marginTop: 14, color: "rgba(233,238,255,.4)" }}>READING OTHER STORES…</div>
+          <div style={{ ...META, marginTop: 14, color: "rgba(240,242,247,.628)" }}>READING OTHER STORES…</div>
         ) : (
           <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 12 }}>
             {otherStoreIds.map((s) => (
               <div key={s}>
-                <div style={{ ...META, color: "rgba(233,238,255,.55)", marginBottom: 4 }}>{SHOP_LABELS[s]?.toUpperCase() || s}</div>
+                <div style={{ ...META, color: "rgba(240,242,247,.646)", marginBottom: 4 }}>{SHOP_LABELS[s]?.toUpperCase() || s}</div>
                 <SizeTable product={product} sizes={others[s]} />
               </div>
             ))}
@@ -330,7 +330,7 @@ export default function AvailabilityView({ store, products, wide, active }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: wide ? 520 : 320, overflow: "auto" }}>
           {results.map((p) => (
             <button key={p.id} onClick={() => pick(p)}
-                    style={{ display: "flex", alignItems: "center", gap: 11, textAlign: "left", cursor: "pointer", background: selectedId === p.id ? "rgba(74,127,255,.12)" : "transparent", border: "1px solid " + (selectedId === p.id ? BLUE : "transparent"), borderRadius: 11, padding: "9px 10px", fontFamily: FONT }}>
+                    style={{ display: "flex", alignItems: "center", gap: 11, textAlign: "left", cursor: "pointer", background: selectedId === p.id ? "rgba(232,115,10,.12)" : "transparent", border: "1px solid " + (selectedId === p.id ? BLUE : "transparent"), borderRadius: 11, padding: "9px 10px", fontFamily: FONT }}>
               <span style={{ width: 38, height: 38, flexShrink: 0, borderRadius: 9, overflow: "hidden", background: "rgba(255,255,255,.05)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 {(p.photoUrl || p.photo) ? <PrimaryPhoto product={p} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
               </span>
@@ -340,15 +340,15 @@ export default function AvailabilityView({ store, products, wide, active }) {
         </div>
       )}
       {trimmed && !looksBarcode && results.length === 0 && (
-        <div style={{ ...META, color: "rgba(233,238,255,.4)" }}>NO MATCHES "{trimmed.toUpperCase()}"</div>
+        <div style={{ ...META, color: "rgba(240,242,247,.628)" }}>NO MATCHES "{trimmed.toUpperCase()}"</div>
       )}
 
       {recent.length > 0 && (
         <div>
-          <div style={{ ...META, color: "rgba(233,238,255,.35)", marginBottom: 8 }}>RECENT</div>
+          <div style={{ ...META, color: "rgba(240,242,247,.622)", marginBottom: 8 }}>RECENT</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
             {recent.map((p) => (
-              <button key={p.id} onClick={() => pick(p)} style={{ ...META, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 999, padding: "6px 11px", color: "rgba(233,238,255,.7)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</button>
+              <button key={p.id} onClick={() => pick(p)} style={{ ...META, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 999, padding: "6px 11px", color: "rgba(240,242,247,.7)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</button>
             ))}
           </div>
         </div>
@@ -360,12 +360,12 @@ export default function AvailabilityView({ store, products, wide, active }) {
     <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center" }}>
       <div style={{ ...META, color: ZERO_RED }}>NO MATCH</div>
       <div style={{ fontFamily: FONT, fontSize: 15, color: INK, marginTop: 10 }}>Nothing matched <b>{notFound}</b>.</div>
-      <div style={{ fontFamily: FONT, fontSize: 13, color: "rgba(233,238,255,.5)", marginTop: 6 }}>Check the code, or type the product name instead.</div>
+      <div style={{ fontFamily: FONT, fontSize: 13, color: "rgba(240,242,247,.64)", marginTop: 6 }}>Check the code, or type the product name instead.</div>
     </div>
   ) : selected ? (
     <ResultCard product={selected} storeId={store} big={wide} />
   ) : (
-    <div style={{ ...PANEL, padding: "48px 24px", textAlign: "center", color: "rgba(233,238,255,.4)" }}>
+    <div style={{ ...PANEL, padding: "48px 24px", textAlign: "center", color: "rgba(240,242,247,.628)" }}>
       <div style={{ ...META, color: BLUE_SOFT }}>READY</div>
       <div style={{ fontFamily: FONT, fontSize: 14.5, color: INK, marginTop: 10 }}>Search, key a barcode, or scan to see live stock.</div>
     </div>

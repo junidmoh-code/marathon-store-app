@@ -99,9 +99,9 @@ function stockFingerprint(allStock, pid) {
 
 const pill = (on) => ({
   padding: "7px 13px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-  border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)",
-  background: on ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.03)",
-  color: on ? BLUE_L : "rgba(255,255,255,.45)",
+  border: on ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.1)",
+  background: on ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.03)",
+  color: on ? BLUE_L : "rgba(255,255,255,.634)",
 });
 
 export default function NoTargetQueue({ products = [] }) {
@@ -457,7 +457,7 @@ export default function NoTargetQueue({ products = [] }) {
               sub={card.network.filter((n) => n.units > 0).map((n) => `${locLabel(n.loc)} ${n.units}`).join(" · ")}
               right={
                 <button onClick={() => { setOpenKey(open ? null : card.key); setAction((a) => ({ ...a, [card.key]: card.isNew ? "wizard" : null })); }}
-                        style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.3)", color: BLUE_L, borderRadius: 10, padding: "7px 12px", fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: FONT }}>
+                        style={{ background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.3)", color: BLUE_L, borderRadius: 10, padding: "7px 12px", fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: FONT }}>
                   {open ? "Close" : card.isNew ? "Introduce" : "Decide"}
                 </button>
               }

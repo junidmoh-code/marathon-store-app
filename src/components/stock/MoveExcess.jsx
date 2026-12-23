@@ -251,9 +251,9 @@ export default function MoveExcess({ products = [], actorRole }) {
 
   const pill = (on) => ({
     padding: "7px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-    border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)",
-    background: on ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.03)",
-    color: on ? BLUE_L : "rgba(255,255,255,.45)",
+    border: on ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.1)",
+    background: on ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.03)",
+    color: on ? BLUE_L : "rgba(255,255,255,.634)",
   });
 
   return (
@@ -266,7 +266,7 @@ export default function MoveExcess({ products = [], actorRole }) {
             Above approved targets{movedTotal > 0 ? ` · ${movedTotal} units moved this session` : ""}
           </div>
         </div>
-        <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L, background: "rgba(60,110,255,.1)", border: "1px solid rgba(60,110,255,.3)", borderRadius: 999, padding: "5px 12px", whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L, background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 999, padding: "5px 12px", whiteSpace: "nowrap" }}>
           {shown.length} product{shown.length === 1 ? "" : "s"}
         </span>
       </div>

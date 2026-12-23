@@ -29,7 +29,7 @@ const bigBtn = { width: "100%", minHeight: 52, borderRadius: 14, fontSize: "0.95
 function Photo({ product, meta, onZoom }) {
   const [failed, setFailed] = useState(false);
   const size = "min(44vw, 260px)";
-  const empty = <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 12, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40 }}>👟</div>;
+  const empty = <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 12, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40 }}>👟</div>;
   const url = meta?.photo;
   return (
     <div style={{ width: "100%", maxWidth: size }} onClick={(e) => { e.stopPropagation(); if (url && !failed) onZoom(url); }}>
@@ -98,7 +98,7 @@ function GroupCard({ group, products, productById, registry, allStock, isLoaded,
         })}
       </div>
 
-      <div data-testid="dup-plan" style={{ marginTop: 10, padding: "9px 11px", borderRadius: 12, background: "rgba(74,127,255,.07)", border: "1px solid rgba(74,127,255,.25)", fontSize: 12, lineHeight: 1.5, color: "#CFE0FF" }}>
+      <div data-testid="dup-plan" style={{ marginTop: 10, padding: "9px 11px", borderRadius: 12, background: "rgba(232,115,10,.07)", border: "1px solid rgba(232,115,10,.25)", fontSize: 12, lineHeight: 1.5, color: "#F0F2F7" }}>
         <div style={{ fontWeight: 800, marginBottom: 3 }}>What will happen</div>
         {lines.map((l, i) => <div key={i} style={{ marginTop: i ? 4 : 0 }}>{l}</div>)}
       </div>
@@ -112,7 +112,7 @@ function GroupCard({ group, products, productById, registry, allStock, isLoaded,
             <button type="button" onClick={() => { setConfirming(false); onNotSame(); }}
                     style={{ ...bigBtn, background: "rgba(248,113,113,.16)", border: "1px solid rgba(248,113,113,.5)", color: RED }}>Yes</button>
             <button type="button" onClick={() => setConfirming(false)}
-                    style={{ ...bigBtn, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#dfe7ff" }}>Cancel</button>
+                    style={{ ...bigBtn, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#F0F2F7" }}>Cancel</button>
           </div>
         </div>
       ) : (
@@ -306,7 +306,7 @@ export default function DuplicatesReview({ products = [] }) {
 
       {groups.length > shown.length && (
         <button type="button" onClick={() => setLimit((n) => n + PAGE_SIZE)}
-                style={{ ...bigBtn, marginTop: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#dfe7ff" }}>
+                style={{ ...bigBtn, marginTop: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.14)", color: "#F0F2F7" }}>
           Show more · {groups.length - shown.length} left
         </button>
       )}

@@ -216,8 +216,8 @@ export default function InitialDistributionWizard({ product, onClose }) {
   const centralLeft = sizes.reduce((n, s) => n + Math.max(0, remaining[s]), 0);
 
   const pill = (on) => ({
-    border: on ? "1px solid rgba(74,127,255,.65)" : "1px solid rgba(255,255,255,.14)",
-    background: on ? "rgba(60,110,255,.18)" : "rgba(255,255,255,.04)",
+    border: on ? "1px solid rgba(232,115,10,.65)" : "1px solid rgba(255,255,255,.14)",
+    background: on ? "rgba(232,115,10,.18)" : "rgba(255,255,255,.04)",
     color: on ? "#fff" : GRAY, borderRadius: 999, padding: "6px 12px",
     fontSize: 12, fontWeight: 700, cursor: busy ? "default" : "pointer",
     opacity: busy ? 0.6 : 1, fontFamily: FONT,
@@ -230,14 +230,14 @@ export default function InitialDistributionWizard({ product, onClose }) {
          onClick={() => !busy && onClose()}>
       {/* Centered card (owner: middle of the screen, not a bottom sheet). */}
       <div onClick={(e) => e.stopPropagation()}
-           style={{ ...GLASS_SOLID, width: "100%", maxWidth: 560, borderRadius: 20, border: "1px solid rgba(74,127,255,.35)", boxShadow: "0 0 60px -12px rgba(60,110,255,.35), 0 30px 80px -20px rgba(0,0,0,.85)", padding: "18px 18px 16px", maxHeight: "86vh", overflowY: "auto" }}>
+           style={{ ...GLASS_SOLID, width: "100%", maxWidth: 560, borderRadius: 20, border: "1px solid rgba(232,115,10,.35)", boxShadow: "0 0 60px -12px rgba(232,115,10,.35), 0 30px 80px -20px rgba(0,0,0,.85)", padding: "18px 18px 16px", maxHeight: "86vh", overflowY: "auto" }}>
 
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
           {product.photoUrl
             ? <PrimaryPhoto product={product} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }}
                    style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 8, flexShrink: 0 }} />
-            : <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>📦</div>}
+            : <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>📦</div>}
           <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             Initial distribution — {product.name}
           </div>
@@ -268,7 +268,7 @@ export default function InitialDistributionWizard({ product, onClose }) {
                   Resume's job; anything else is a deliberate manual Transfer. */}
               <button disabled={busy} onClick={() => { clearDistDraft(product.id); onClose(); }} style={{ ...bBtn("rgba(255,255,255,.08)", GRAY), opacity: busy ? 0.5 : 1 }}>Discard Distribution</button>
               <button disabled={busy} onClick={() => runTransfers(draft.pending, draft.moved || 0)}
-                      style={{ ...bBtn("#4A7FFF"), opacity: busy ? 0.5 : 1 }}>
+                      style={{ ...bBtn("#E8730A"), opacity: busy ? 0.5 : 1 }}>
                 {busy ? "Resuming…" : "Resume Distribution"}
               </button>
             </div>
@@ -282,7 +282,7 @@ export default function InitialDistributionWizard({ product, onClose }) {
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button onClick={onClose} style={bBtn("rgba(255,255,255,.08)", GRAY)}>Skip for Now</button>
               <button onClick={start} disabled={central == null}
-                      style={{ ...bBtn("#4A7FFF"), opacity: central == null ? 0.5 : 1 }}>Start Distribution</button>
+                      style={{ ...bBtn("#E8730A"), opacity: central == null ? 0.5 : 1 }}>Start Distribution</button>
             </div>
           </div>
         )}
@@ -375,10 +375,10 @@ export default function InitialDistributionWizard({ product, onClose }) {
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
                         <button disabled={busy} onClick={() => setFailedQty(i, f.qty - 1)}
-                                style={{ width: 24, height: 24, borderRadius: 8, border: "1px solid rgba(60,110,255,.3)", background: "rgba(60,110,255,.08)", color: BLUE_L, fontWeight: 800, cursor: "pointer" }}>−</button>
+                                style={{ width: 24, height: 24, borderRadius: 8, border: "1px solid rgba(232,115,10,.3)", background: "rgba(232,115,10,.08)", color: BLUE_L, fontWeight: 800, cursor: "pointer" }}>−</button>
                         <span style={{ minWidth: 20, textAlign: "center", fontSize: 13.5, fontWeight: 800, color: f.qty > 0 ? "#fff" : GRAY }}>{f.qty}</span>
                         <button disabled={busy} onClick={() => setFailedQty(i, f.qty + 1)}
-                                style={{ width: 24, height: 24, borderRadius: 8, border: "1px solid rgba(60,110,255,.3)", background: "rgba(60,110,255,.08)", color: BLUE_L, fontWeight: 800, cursor: "pointer" }}>+</button>
+                                style={{ width: 24, height: 24, borderRadius: 8, border: "1px solid rgba(232,115,10,.3)", background: "rgba(232,115,10,.08)", color: BLUE_L, fontWeight: 800, cursor: "pointer" }}>+</button>
                       </div>
                     </div>
                   ))}
@@ -386,7 +386,7 @@ export default function InitialDistributionWizard({ product, onClose }) {
                 <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
                   <button disabled={busy} onClick={() => !busy && onClose()} style={{ ...bBtn("rgba(255,255,255,.08)", GRAY), opacity: busy ? 0.5 : 1 }}>Close (keep for later)</button>
                   <button disabled={busy || retryLines.length === 0} onClick={() => runTransfers(retryLines, result.moved)}
-                          style={{ ...bBtn("#4A7FFF"), opacity: busy || retryLines.length === 0 ? 0.5 : 1 }}>
+                          style={{ ...bBtn("#E8730A"), opacity: busy || retryLines.length === 0 ? 0.5 : 1 }}>
                     {busy ? "Retrying…" : "Retry failed lines"}
                   </button>
                 </div>
@@ -394,7 +394,7 @@ export default function InitialDistributionWizard({ product, onClose }) {
             )}
             {result.failed.length === 0 && (
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                <button onClick={onClose} style={bBtn("#4A7FFF")}>Done</button>
+                <button onClick={onClose} style={bBtn("#E8730A")}>Done</button>
               </div>
             )}
           </div>

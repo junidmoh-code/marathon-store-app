@@ -52,15 +52,15 @@ function Row({ d, onFix, onReceived }) {
     // (S25-FASTSAVE, Junid: "Saved within about 1 second"); the server part is
     // named plainly beside it, and the SKU appears when the server answers.
     : d.status === QUEUED ? (!d.onDisk ? [waiting ? "Waiting for signal…" : "Saving…", "rgba(251,191,36,.16)", "#FBBF24"]
-      : [waiting ? "Saved on this phone · waiting for signal" : "Saved on this phone · sending…", "rgba(74,127,255,.18)", "#9DBCFF"])
-    : d.status === CREATED ? [d.extras && d.extras.form && d.extras.form.photoBlob ? "Saved · sending photo…" : "Saved · finishing…", "rgba(74,127,255,.18)", "#9DBCFF"]
+      : [waiting ? "Saved on this phone · waiting for signal" : "Saved on this phone · sending…", "rgba(232,115,10,.18)", "#FFC58F"])
+    : d.status === CREATED ? [d.extras && d.extras.form && d.extras.form.photoBlob ? "Saved · sending photo…" : "Saved · finishing…", "rgba(232,115,10,.18)", "#FFC58F"]
     : ["Saved", "rgba(34,197,94,.16)", "#86EFAC"];
   return (
     <div data-saving-product={d.status} style={{ background: rejected ? "rgba(239,68,68,.08)" : "rgba(255,255,255,.04)", border: `1px solid ${rejected ? "rgba(239,68,68,.5)" : "rgba(255,255,255,.09)"}`, borderRadius: 12, padding: "10px 12px", marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{d.name}</div>
-          {res && <div style={{ fontSize: 11, color: "rgba(255,255,255,.5)", marginTop: 2 }}>SKU {res.sku}{res.received && res.received.length ? ` · received ${res.received.map((r) => `${r.size}×${r.added}`).join(", ")}` : ""}</div>}
+          {res && <div style={{ fontSize: 11, color: "rgba(255,255,255,.64)", marginTop: 2 }}>SKU {res.sku}{res.received && res.received.length ? ` · received ${res.received.map((r) => `${r.size}×${r.added}`).join(", ")}` : ""}</div>}
         </div>
         <span style={pill(status[1], status[2])}>{status[0]}</span>
       </div>
@@ -73,7 +73,7 @@ function Row({ d, onFix, onReceived }) {
       )}
       {waiting && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
-          <div style={{ flex: 1, fontSize: 12, color: "rgba(255,255,255,.55)" }}>No connection to the server yet. It keeps trying by itself — nothing is lost.</div>
+          <div style={{ flex: 1, fontSize: 12, color: "rgba(255,255,255,.646)" }}>No connection to the server yet. It keeps trying by itself — nothing is lost.</div>
           <button onClick={() => outbox.retryNow(d.key)} style={btn("rgba(255,255,255,.1)")}>Try now</button>
         </div>
       )}
@@ -95,7 +95,7 @@ function Row({ d, onFix, onReceived }) {
       {res && (d.status === CREATED || d.status === DONE) && (
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
           {res.received && res.received.length > 0 && (
-            <button onClick={() => onReceived(d)} style={btn("#4A7FFF")}>{res.recvLoc === "central" ? "Distribute / print labels" : res.printedBarcode ? "Received" : "Print labels"}</button>
+            <button onClick={() => onReceived(d)} style={btn("#E8730A")}>{res.recvLoc === "central" ? "Distribute / print labels" : res.printedBarcode ? "Received" : "Print labels"}</button>
           )}
           {d.payload && d.payload.productId && d.payload.form && hasBoxTools({ categoryKey: d.payload.form.categoryKey, category: d.payload.form.category, name: d.name }) && (
             <>
@@ -115,7 +115,7 @@ function SavingProductsList({ onFix, onReceived }) {
   if (!drafts.length) return null;
   return (
     <div data-saving-products style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "rgba(255,255,255,.45)", margin: "0 2px 6px" }}>NEW PRODUCTS</div>
+      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "rgba(255,255,255,.634)", margin: "0 2px 6px" }}>NEW PRODUCTS</div>
       {drafts.map((d) => <Row key={d.key} d={d} onFix={onFix} onReceived={onReceived} />)}
     </div>
   );

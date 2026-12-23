@@ -39,8 +39,8 @@
 
 import { PUSH_STATE } from "./registerPush";
 
-const BLUE = "#4A7FFF";
-const BLUE_L = "#9DBCFF";
+const BLUE = "#E8730A";
+const BLUE_L = "#FFD6AD";
 const AMBER = "#F5A623";
 
 // ── THE STATES WHERE THE DEVICE IS THE OBSTACLE ─────────────────────────────
@@ -176,14 +176,14 @@ export default function NotificationSettingsRow({ push, mute }) {
       <div style={{
         display: "flex", alignItems: "center", gap: 13, minHeight: 48,
         padding: "12px 14px", borderRadius: 13,
-        border: `1px solid ${on ? "rgba(74,127,255,.35)" : "rgba(255,255,255,.08)"}`,
-        background: on ? "rgba(74,127,255,.07)" : "rgba(255,255,255,.022)",
+        border: `1px solid ${on ? "rgba(232,115,10,.35)" : "rgba(255,255,255,.08)"}`,
+        background: on ? "rgba(232,115,10,.07)" : "rgba(255,255,255,.022)",
       }}>
         <span style={{
           width: 34, height: 34, flex: "0 0 auto", borderRadius: 11, display: "grid", placeItems: "center",
-          color: on ? BLUE_L : "rgba(233,238,255,.4)",
-          background: on ? "rgba(74,127,255,.14)" : "rgba(255,255,255,.04)",
-          border: `1px solid ${on ? "rgba(74,127,255,.28)" : "rgba(255,255,255,.07)"}`,
+          color: on ? BLUE_L : "rgba(240,242,247,.628)",
+          background: on ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.04)",
+          border: `1px solid ${on ? "rgba(232,115,10,.28)" : "rgba(255,255,255,.07)"}`,
         }}>
           {/* A struck-through bell while muted: the state is legible from
               across the room, before anybody reads the sub-line. */}
@@ -197,7 +197,7 @@ export default function NotificationSettingsRow({ push, mute }) {
           <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: "#fff" }}>
             New order alerts
           </span>
-          <span style={{ display: "block", fontSize: 11.5, lineHeight: 1.45, color: (trouble || error) ? AMBER : "rgba(233,238,255,.5)" }}>
+          <span style={{ display: "block", fontSize: 11.5, lineHeight: 1.45, color: (trouble || error) ? AMBER : "rgba(240,242,247,.64)" }}>
             {sub}
           </span>
           {showSilenceLink && (
@@ -227,8 +227,8 @@ export default function NotificationSettingsRow({ push, mute }) {
           style={{
             flex: "0 0 auto", width: 52, height: 30, borderRadius: 999,
             cursor: busy ? "wait" : "pointer",
-            border: `1px solid ${on ? "rgba(74,127,255,.6)" : "rgba(255,255,255,.12)"}`,
-            background: on ? "rgba(74,127,255,.32)" : "rgba(255,255,255,.05)",
+            border: `1px solid ${on ? "rgba(232,115,10,.6)" : "rgba(255,255,255,.12)"}`,
+            background: on ? "rgba(232,115,10,.32)" : "rgba(255,255,255,.05)",
             position: "relative", padding: 0, opacity: busy ? 0.6 : 1,
             transition: "background .18s, border-color .18s",
           }}>

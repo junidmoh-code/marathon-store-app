@@ -62,7 +62,7 @@ function ProductRow({ product, onOpen }) {
         <div className="sl-rname">{product.name}</div>
         <div className="sl-rmeta">{num ? `#${num} · ` : ""}{priceText(product)}</div>
       </div>
-      <span style={{ color: "rgba(255,255,255,.55)", display: "flex" }}><ChevronRight /></span>
+      <span style={{ color: "rgba(255,255,255,.646)", display: "flex" }}><ChevronRight /></span>
     </button>
   );
 }
@@ -238,15 +238,15 @@ export default function StockLocator({ products = [], onExit }) {
         <i className="w1" /><i className="w2" /><i className="w3" />
         <svg viewBox="0 0 430 380" preserveAspectRatio="none">
           <defs>
-            <linearGradient id="sl-g1" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="rgb(150,170,220)" stopOpacity=".24" /><stop offset="1" stopColor="rgb(150,170,220)" stopOpacity="0" /></linearGradient>
-            <linearGradient id="sl-g2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="rgb(170,185,235)" stopOpacity=".18" /><stop offset="1" stopColor="rgb(170,185,235)" stopOpacity="0" /></linearGradient>
+            <linearGradient id="sl-g1" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="rgba(255,197,143,1)" stopOpacity=".24" /><stop offset="1" stopColor="rgba(255,197,143,1)" stopOpacity="0" /></linearGradient>
+            <linearGradient id="sl-g2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="rgba(255,197,143,1)" stopOpacity=".18" /><stop offset="1" stopColor="rgba(255,197,143,1)" stopOpacity="0" /></linearGradient>
             <filter id="sl-bl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9" /></filter>
           </defs>
           <g filter="url(#sl-bl)">
             <path d="M150 -10C185 70 235 135 330 168C385 186 430 160 450 140V-10Z" fill="url(#sl-g1)" />
             <path d="M270 -10C290 50 330 95 400 112C425 118 440 114 450 108V-10Z" fill="url(#sl-g2)" />
           </g>
-          <path d="M150 -10C185 70 235 135 330 168C385 186 430 160 450 140" fill="none" stroke="rgba(200,215,250,.12)" strokeWidth="1" />
+          <path d="M150 -10C185 70 235 135 330 168C385 186 430 160 450 140" fill="none" stroke="rgba(240,242,247,.594)" strokeWidth="1" />
         </svg>
       </div>
       <div className="sl-header">

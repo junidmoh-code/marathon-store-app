@@ -137,7 +137,7 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "14px 12px 60px" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", fontFamily: FONT, color: "#fff", padding: "14px 12px 60px" }}>
       <div style={{ maxWidth: 640, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, paddingTop: 36 }}>
           <button onClick={onExit} style={{ ...bGray, padding: "8px 13px" }}>← Back</button>

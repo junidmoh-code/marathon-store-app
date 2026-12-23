@@ -120,13 +120,13 @@ export default function AiSpendTab() {
     background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)",
     borderRadius: 14, padding: "16px 18px",
   };
-  const label = { fontSize: 11, fontWeight: 700, letterSpacing: .6, color: "rgba(255,255,255,.45)", textTransform: "uppercase" };
+  const label = { fontSize: 11, fontWeight: 700, letterSpacing: .6, color: "rgba(255,255,255,.634)", textTransform: "uppercase" };
 
   if (error) {
     return (
       <div style={{ ...card, marginTop: 20 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: "#FCA5A5" }}>Can’t read the spend log</div>
-        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.55)", marginTop: 6, lineHeight: 1.55 }}>
+        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.646)", marginTop: 6, lineHeight: 1.55 }}>
           {error}. /aiAssistant/usage needs a read rule in the Firebase console before this
           screen can load — it is in the rules block from
           <code style={{ margin: "0 4px" }}>scripts/social/print-social-rules.mjs</code>.
@@ -135,13 +135,13 @@ export default function AiSpendTab() {
     );
   }
   if (days === null) {
-    return <div style={{ ...card, marginTop: 20, color: "rgba(255,255,255,.5)", fontSize: 13 }}>Loading…</div>;
+    return <div style={{ ...card, marginTop: 20, color: "rgba(255,255,255,.64)", fontSize: 13 }}>Loading…</div>;
   }
   if (!rows.length) {
     return (
       <div style={{ ...card, marginTop: 20 }}>
         <div style={{ fontSize: 14, fontWeight: 700 }}>Nothing spent in the last {DAYS} days</div>
-        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.55)", marginTop: 6 }}>
+        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.646)", marginTop: 6 }}>
           Every paid AI run writes a line here as it happens.
         </div>
       </div>
@@ -178,7 +178,7 @@ export default function AiSpendTab() {
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5, minWidth: 520 }}>
             <thead>
-              <tr style={{ color: "rgba(255,255,255,.4)", textAlign: "left" }}>
+              <tr style={{ color: "rgba(255,255,255,.628)", textAlign: "left" }}>
                 {["Date", "Who", "What", "Images", "Cost"].map((h, i) => (
                   <th key={h} style={{ padding: "8px 18px", fontWeight: 700, textAlign: i >= 3 ? "right" : "left", whiteSpace: "nowrap" }}>{h}</th>
                 ))}
@@ -198,7 +198,7 @@ export default function AiSpendTab() {
           </table>
         </div>
         {rows.length > 200 && (
-          <div style={{ padding: "10px 18px", fontSize: 11.5, color: "rgba(255,255,255,.4)" }}>
+          <div style={{ padding: "10px 18px", fontSize: 11.5, color: "rgba(255,255,255,.628)" }}>
             Showing the most recent 200 of {rows.length} runs. The totals above count all {rows.length}.
           </div>
         )}

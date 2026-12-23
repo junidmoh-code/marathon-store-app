@@ -37,7 +37,7 @@ export default function ShopifyPublishTabs({ products = [], onExit }) {
   const btn = (t, label, count) => (
     <button key={t} type="button" onClick={() => choose(t)}
       style={{ flex: 1, padding: "10px 8px", borderRadius: 10, fontWeight: 800, fontSize: 13, cursor: "pointer",
-               background: tab === t ? (t === "concrete" ? "#E5E5E5" : "#4A7FFF") : "rgba(255,255,255,.05)",
+               background: tab === t ? (t === "concrete" ? "#E5E5E5" : "#E8730A") : "rgba(255,255,255,.05)",
                color: tab === t ? (t === "concrete" ? "#000" : "#fff") : "rgba(255,255,255,.6)",
                border: "1px solid " + (tab === t ? "transparent" : "rgba(255,255,255,.1)") }}>
       {label}{count != null ? ` · ${count}` : ""}

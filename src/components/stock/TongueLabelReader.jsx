@@ -43,9 +43,9 @@ export function cameraStreamAvailable() {
 
 function BigButton({ children, onClick, tone = "blue", disabled, style }) {
   const tones = {
-    blue: { background: "rgba(74,127,255,.18)", border: "2px solid rgba(74,127,255,.55)", color: "#D7E3FF" },
+    blue: { background: "rgba(232,115,10,.18)", border: "2px solid rgba(232,115,10,.55)", color: "#F0F2F7" },
     green: { background: "rgba(74,222,128,.18)", border: "2px solid rgba(74,222,128,.6)", color: "#B7F0CC" },
-    ghost: { background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(233,238,255,.75)" },
+    ghost: { background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.75)" },
   };
   return (
     <button type="button" disabled={disabled} onClick={onClick}
@@ -157,7 +157,7 @@ export function LabelCamera({
             </div>
             <button onClick={shoot} disabled={shooting}
               style={{ width: "100%", minHeight: 62, borderRadius: 15, fontSize: 17, fontWeight: 800, fontFamily: FONT, cursor: "pointer",
-                       background: "rgba(74,127,255,.2)", border: "2px solid rgba(74,127,255,.6)", color: "#D7E3FF",
+                       background: "rgba(232,115,10,.2)", border: "2px solid rgba(232,115,10,.6)", color: "#F0F2F7",
                        opacity: shooting ? 0.6 : 1 }}>
               {shooting ? "Capturing 3 frames…" : shootLabel}
             </button>

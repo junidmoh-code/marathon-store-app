@@ -47,11 +47,11 @@ export function WallPair({ p, gen, fallback = null, imgStyle, onOpen }) {
         .wp-root{position:relative;width:100%;height:100%;overflow:hidden}
         .wp-track{display:flex;width:200%;height:100%;transition:transform .22s ease}
         .wp-slide{width:50%;height:100%;flex:0 0 50%;display:flex;align-items:center;justify-content:center}
-        .wp-slide--gen{background:radial-gradient(120% 100% at 50% 40%,#fff 0%,#eef0f3 70%,#e3e6eb 100%)}
+        .wp-slide--gen{background:radial-gradient(120% 100% at 50% 40%,#fff 0%,#F0F2F7 70%,#F0F2F7 100%)}
         .wp-dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:8px}
         .wp-dot{width:44px;height:28px;border:0;padding:11px 8px;background:none;cursor:pointer;display:flex}
         .wp-dot::before{content:"";flex:1;border-radius:3px;background:rgba(127,127,140,.45)}
-        .wp-dot[aria-current="true"]::before{background:#5b63ff}
+        .wp-dot[aria-current="true"]::before{background:#E8730A}
         .wp-lab{position:absolute;top:14px;right:14px;font-size:11px;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:7px;background:rgba(0,0,0,.55);color:#fff}
         @media(prefers-reduced-motion:reduce){.wp-track{transition:none}}
       `}</style>

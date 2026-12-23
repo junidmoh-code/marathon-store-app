@@ -199,11 +199,11 @@ function Photo({ url, photo }) {
 
 // The one card surface — the app's navy card idiom (home page / hub cards).
 const CARD = {
-  background: "rgba(4,5,10,1)",
-  border: "1px solid rgba(60,110,255,.45)",
+  background: "rgba(4,6,10,1)",
+  border: "1px solid rgba(232,115,10,.45)",
   borderRadius: 14,
   padding: 14,
-  boxShadow: "0 0 10px rgba(60,110,255,.12)",
+  boxShadow: "0 0 10px rgba(232,115,10,.12)",
   fontFamily: FONT,
 };
 const BTN = {
@@ -276,8 +276,8 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
   };
 
   return (
-    <div style={{ marginTop: 10, borderTop: "1px solid rgba(60,110,255,.15)", paddingTop: 10 }}>
-      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".8px", color: "rgba(255,255,255,.45)", marginBottom: 7 }}>SUPPLY FROM</div>
+    <div style={{ marginTop: 10, borderTop: "1px solid rgba(232,115,10,.15)", paddingTop: 10 }}>
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".8px", color: "rgba(255,255,255,.634)", marginBottom: 7 }}>SUPPLY FROM</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
         {sources.map((l) => {
           const a = avail ? avail[l.id] : undefined;
@@ -285,11 +285,11 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
           return (
             <button key={l.id} onClick={() => setPick(l.id)} disabled={busy}
                     style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 40, padding: "7px 10px", borderRadius: 10,
-                             border: active ? "1px solid rgba(60,110,255,.7)" : "1px solid rgba(255,255,255,.1)",
-                             background: active ? "rgba(60,110,255,.16)" : "rgba(255,255,255,.03)",
-                             color: active ? "#6A9FFF" : "rgba(255,255,255,.65)", fontWeight: 700, fontSize: 11, cursor: "pointer", fontFamily: FONT }}>
+                             border: active ? "1px solid rgba(232,115,10,.7)" : "1px solid rgba(255,255,255,.1)",
+                             background: active ? "rgba(232,115,10,.16)" : "rgba(255,255,255,.03)",
+                             color: active ? "#FF9A3D" : "rgba(255,255,255,.65)", fontWeight: 700, fontSize: 11, cursor: "pointer", fontFamily: FONT }}>
               {l.label || labelFor(l.id, locationsReg)}
-              <span style={{ fontSize: 10, fontWeight: 600, color: a == null ? "rgba(255,255,255,.35)" : (a > 0 ? GREEN : RED) }}>
+              <span style={{ fontSize: 10, fontWeight: 600, color: a == null ? "rgba(255,255,255,.622)" : (a > 0 ? GREEN : RED) }}>
                 {avail == null ? "…" : (a == null ? "uncounted" : a)}
               </span>
             </button>
@@ -298,18 +298,18 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
       </div>
       {/* Fixed space from the first paint (Junid, 6 Dec 2026): the counts load after the panel opens, and the
           note / stepper appearing then would push Transfer & Fulfil down under the finger. */}
-      <div aria-hidden={!willNotDeduct} style={{ fontSize: 10, color: "rgba(255,255,255,.4)", marginBottom: 8, minHeight: 14, visibility: willNotDeduct ? "visible" : "hidden" }}>
+      <div aria-hidden={!willNotDeduct} style={{ fontSize: 10, color: "rgba(255,255,255,.628)", marginBottom: 8, minHeight: 14, visibility: willNotDeduct ? "visible" : "hidden" }}>
         {willNotDeduct ? <>Not counted at {labelFor(pick, locationsReg)} — units will be added to {destLabel} only.</> : null}
       </div>
       {(cap > 1 || wantQty > 1) && (
         <div aria-hidden={!(cap > 1)} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, visibility: cap > 1 ? "visible" : "hidden" }}>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontWeight: 600 }}>Quantity</span>
+          <span style={{ fontSize: 11, color: "rgba(255,255,255,.646)", fontWeight: 600 }}>Quantity</span>
           <button onClick={() => setQty(q - 1)} disabled={busy}
                   style={{ width: 34, height: 34, borderRadius: 8, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.04)", color: "#fff", fontWeight: 800, cursor: "pointer" }}>−</button>
           <span style={{ minWidth: 24, textAlign: "center", fontWeight: 800, color: "#fff", fontSize: 15 }}>{q}</span>
           <button onClick={() => setQty(q + 1)} disabled={busy}
                   style={{ width: 34, height: 34, borderRadius: 8, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.04)", color: "#fff", fontWeight: 800, cursor: "pointer" }}>+</button>
-          <span style={{ fontSize: 10, color: "rgba(255,255,255,.35)" }}>of {cap} open</span>
+          <span style={{ fontSize: 10, color: "rgba(255,255,255,.622)" }}>of {cap} open</span>
         </div>
       )}
       {err && <div style={{ fontSize: 11, color: RED, marginBottom: 8 }}>{err}</div>}
@@ -321,7 +321,7 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
       </div>
       {onWithoutTransfer && (
         <button onClick={onWithoutTransfer} disabled={busy}
-                style={{ marginTop: 8, width: "100%", padding: 7, borderRadius: 8, border: "none", background: "transparent", color: "rgba(255,255,255,.35)", fontSize: 10, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}>
+                style={{ marginTop: 8, width: "100%", padding: 7, borderRadius: 8, border: "none", background: "transparent", color: "rgba(255,255,255,.622)", fontSize: 10, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}>
           Complete without stock transfer
         </button>
       )}
@@ -367,7 +367,7 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
                          color: fulfilOpen ? GREEN : "rgba(255,255,255,.8)" }}>
           {canAct ? "Fulfil" : "Available"}
         </button>
-        <button disabled={busy} onClick={onOutOfStock} style={{ ...BTN_NEUTRAL, ...SHRINKABLE, padding: "10px 14px", color: "rgba(255,255,255,.55)" }}>
+        <button disabled={busy} onClick={onOutOfStock} style={{ ...BTN_NEUTRAL, ...SHRINKABLE, padding: "10px 14px", color: "rgba(255,255,255,.646)" }}>
           Out of Stock
         </button>
       </div>
@@ -932,7 +932,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
                 <span style={{ flex: 1, fontSize: 12, color: GRAY }}>size {String(row.size)} ×{row.qty || 1} · raised {fmtSaDateTime(row.createdAt)}{row.webRef && <span data-web-ref style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, color: "#4ACA7A" }}>WEBSITE · {row.webRef}</span>}</span>
                 {actorRole === "admin" && row.origin === "request" && (
                   <button onClick={() => releaseNow(row)} disabled={releasingId !== null}
-                          style={{ border: "1px solid rgba(74,127,255,.5)", background: "rgba(74,127,255,.12)", color: "#cfe0ff",
+                          style={{ border: "1px solid rgba(232,115,10,.5)", background: "rgba(232,115,10,.12)", color: "#F0F2F7",
                                    borderRadius: 9, minHeight: 34, padding: "5px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer",
                                    opacity: releasingId !== null ? 0.5 : 1, flexShrink: 0, fontFamily: FONT }}>
                     {releasingId === row.id ? "Releasing…" : "Release now"}

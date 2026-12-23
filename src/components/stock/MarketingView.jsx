@@ -37,7 +37,7 @@ const count = (n) => new Intl.NumberFormat("en-ZA").format(n || 0);
 const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}` : "—");
 
 const INPUT = { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12, fontFamily: FONT };
-const BTN = (on) => ({ background: on ? "#4A7FFF" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#4A7FFF" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#fff" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT });
+const BTN = (on) => ({ background: on ? "#E8730A" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#E8730A" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#fff" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT });
 
 export default function MarketingView({ products, onExit }) {
   const [openListId, setOpenListId] = useState(LISTS[0].id);
@@ -166,7 +166,7 @@ export default function MarketingView({ products, onExit }) {
     <div style={{ fontFamily: FONT, color: "#fff", padding: "18px 14px 44px", maxWidth: 1640, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
         <button onClick={onExit}
-          style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>
+          style={{ background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>
           ← Back
         </button>
         <div style={{ flex: 1 }}>
@@ -187,11 +187,11 @@ export default function MarketingView({ products, onExit }) {
               aria-pressed={on}
               style={{
                 ...GLASS, fontFamily: FONT, cursor: "pointer", textAlign: "left", padding: "11px 18px", minWidth: 148,
-                border: on ? "1px solid rgba(74,127,255,.55)" : "1px solid rgba(255,255,255,.08)",
-                background: on ? "rgba(74,127,255,.13)" : GLASS.background,
+                border: on ? "1px solid rgba(232,115,10,.55)" : "1px solid rgba(255,255,255,.08)",
+                background: on ? "rgba(232,115,10,.13)" : GLASS.background,
               }}
             >
-              <div style={{ fontSize: 14, fontWeight: 800, color: on ? "#fff" : "#cfd8ee" }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: on ? "#fff" : "#FFD6AD" }}>
                 {l.label} <span style={{ color: on ? BLUE_L : GRAY, fontWeight: 700 }}>{count(l.count)}</span>
               </div>
               <div style={{ fontSize: 10.5, color: on ? BLUE_L : GRAY, marginTop: 3 }}>{l.blurb}</div>
@@ -223,7 +223,7 @@ export default function MarketingView({ products, onExit }) {
 
       {/* Bulk bar — appears once anything is ticked */}
       {liveSelected.size > 0 && (
-        <div style={{ ...GLASS, border: "1px solid rgba(74,127,255,.4)", padding: 10, marginBottom: 14, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ ...GLASS, border: "1px solid rgba(232,115,10,.4)", padding: 10, marginBottom: 14, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L }}>{liveSelected.size} ticked</span>
           <button onClick={() => setMode("percent")} style={BTN(mode === "percent")}>% change</button>
           <button onClick={() => setMode("absolute")} style={BTN(mode === "absolute")}>Set price</button>
@@ -255,19 +255,19 @@ export default function MarketingView({ products, onExit }) {
             const retail = c.product ? asStoredPrice(c.product.retailPrice) : null;
             const stock = c.product ? asStoredPrice(c.product.stockPrice) : null;
             return (
-              <div key={c.id} style={{ ...GLASS, overflow: "hidden", border: sel ? "1px solid rgba(74,127,255,.65)" : GLASS.border || "1px solid rgba(255,255,255,.08)" }}>
+              <div key={c.id} style={{ ...GLASS, overflow: "hidden", border: sel ? "1px solid rgba(232,115,10,.65)" : GLASS.border || "1px solid rgba(255,255,255,.08)" }}>
                 <div style={{ aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", position: "relative" }}>
                   {c.photo ? (
                     <PrimaryPhoto product={c.product} productId={c.id} snapshot={c.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                   ) : (
-                    <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.16)", fontSize: 32, fontWeight: 800 }}>
+                    <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.599)", fontSize: 32, fontWeight: 800 }}>
                       {(c.name || "?").trim().charAt(0).toUpperCase()}
                     </div>
                   )}
                   {selectable(c) && (
                     <input type="checkbox" checked={sel} onChange={() => toggleSelect(c.id)}
                       aria-label={`Select ${c.name}`}
-                      style={{ position: "absolute", top: 7, left: 7, width: 20, height: 20, accentColor: "#4A7FFF", cursor: "pointer" }} />
+                      style={{ position: "absolute", top: 7, left: 7, width: 20, height: 20, accentColor: "#E8730A", cursor: "pointer" }} />
                   )}
                   {onSpecial && (
                     <div style={{ position: "absolute", bottom: 7, left: 7, background: "rgba(74,202,122,.9)", color: "#063", fontSize: 9.5, fontWeight: 800, borderRadius: 6, padding: "2px 7px" }}>
@@ -403,11 +403,11 @@ function PriceEditModal({ product, getCurrent, onSpecial, onClose, onSaved }) {
             {onSpecial && <div style={{ fontSize: 10.5, color: "#4ACA7A", fontWeight: 700, marginTop: 2 }}>ON SPECIAL — retail is the special price; end the special to change the normal price.</div>}
           </div>
         </div>
-        <label style={{ display: "block", fontSize: 11, color: "rgba(255,255,255,.45)", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 4 }}>Stock price (R)</label>
+        <label style={{ display: "block", fontSize: 11, color: "rgba(255,255,255,.634)", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 4 }}>Stock price (R)</label>
         <input type="number" inputMode="decimal" min="0" step="0.01" value={stockDraft} onChange={(e) => setStockDraft(e.target.value)} disabled={saving}
           onKeyDown={(e) => { if (e.key === "Enter") save(); }} aria-label="Stock price"
           style={{ ...INPUT, width: "100%", boxSizing: "border-box", marginBottom: 10 }} />
-        <label style={{ display: "block", fontSize: 11, color: "rgba(255,255,255,.45)", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 4 }}>Retail price (R)</label>
+        <label style={{ display: "block", fontSize: 11, color: "rgba(255,255,255,.634)", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 4 }}>Retail price (R)</label>
         <input type="number" inputMode="decimal" min="0" step="0.01" value={retailDraft} onChange={(e) => setRetailDraft(e.target.value)} disabled={saving}
           onKeyDown={(e) => { if (e.key === "Enter") save(); }} aria-label="Retail price"
           style={{ ...INPUT, width: "100%", boxSizing: "border-box", marginBottom: 10 }} />
@@ -417,7 +417,7 @@ function PriceEditModal({ product, getCurrent, onSpecial, onClose, onSaved }) {
           <button onClick={onClose} disabled={saving}
             style={{ flex: 1, background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: FONT }}>Cancel</button>
           <button onClick={save} disabled={saving}
-            style={{ flex: 1, background: "#4A7FFF", border: "1px solid #4A7FFF", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: FONT }}>{saving ? "Saving…" : "Save"}</button>
+            style={{ flex: 1, background: "#E8730A", border: "1px solid #E8730A", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#160A00", cursor: "pointer", fontFamily: FONT }}>{saving ? "Saving…" : "Save"}</button>
         </div>
       </div>
     </div>

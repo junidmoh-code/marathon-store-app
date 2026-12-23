@@ -34,19 +34,19 @@ import { labelFor, transferTargets } from "../stock/locations.js";
 import { guideFor, missingPhotoSteps, stepFilled } from "./photoGuides.js";
 import { GuidedPhotoStep } from "./GuidedPhotoCamera.jsx";
 
-const BLUE = "#4A7FFF";
-const BLUE_L = "#6A9FFF";
-const PANEL = "rgba(12,16,30,.55)";
+const BLUE = "#E8730A";
+const BLUE_L = "#FF9A3D";
+const PANEL = "rgba(13,16,22,.55)";
 
 // Section heading — uppercase, letter-spaced, with an optional required flag.
 function Label({ children, required, hint }) {
   return (
     <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 9 }}>
-      <span style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".09em", textTransform: "uppercase", color: "rgba(233,238,255,.62)" }}>
+      <span style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".09em", textTransform: "uppercase", color: "rgba(240,242,247,.62)" }}>
         {children}
       </span>
       {required && <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".06em", color: "#F87171" }}>REQUIRED</span>}
-      {hint && <span style={{ fontSize: 11.5, color: "rgba(233,238,255,.34)", fontStyle: "italic" }}>{hint}</span>}
+      {hint && <span style={{ fontSize: 11.5, color: "rgba(240,242,247,.621)", fontStyle: "italic" }}>{hint}</span>}
     </div>
   );
 }
@@ -56,9 +56,9 @@ function Panel({ children, accent }) {
   return (
     <div style={{
       background: PANEL, backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
-      border: `1px solid ${accent ? "rgba(74,127,255,.30)" : "rgba(120,150,255,.16)"}`,
+      border: `1px solid ${accent ? "rgba(232,115,10,.3)" : "rgba(255,197,143,.16)"}`,
       borderRadius: 16, padding: "16px 16px 18px",
-      boxShadow: accent ? "inset 0 1px 0 rgba(255,255,255,.05), 0 0 22px rgba(74,127,255,.08)" : "inset 0 1px 0 rgba(255,255,255,.05)",
+      boxShadow: accent ? "inset 0 1px 0 rgba(255,255,255,.05), 0 0 22px rgba(232,115,10,.08)" : "inset 0 1px 0 rgba(255,255,255,.05)",
     }}>
       {children}
     </div>
@@ -66,7 +66,7 @@ function Panel({ children, accent }) {
 }
 
 const textField = {
-  background: "#08090C", border: "2px solid rgba(74,127,255,.28)", borderRadius: 12,
+  background: "#04060A", border: "2px solid rgba(232,115,10,.28)", borderRadius: 12,
   padding: "14px 16px", color: "#fff", fontSize: 16, fontWeight: 600, outline: "none",
   width: "100%", boxSizing: "border-box", minHeight: 52,
 };
@@ -125,13 +125,13 @@ export default function NewProductForm({
 
   return (
     <div style={{
-      background: "rgba(4,5,10,1)", border: "1px solid rgba(60,110,255,.12)", borderRadius: 18,
-      padding: "22px 20px 24px", marginBottom: "1.5rem", boxShadow: "0 0 12px rgba(60,110,255,.15)",
+      background: "rgba(4,6,10,1)", border: "1px solid rgba(232,115,10,.12)", borderRadius: 18,
+      padding: "22px 20px 24px", marginBottom: "1.5rem", boxShadow: "0 0 12px rgba(232,115,10,.15)",
       display: "flex", flexDirection: "column", gap: 22,
     }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <span style={{ fontSize: 19, fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>New Product</span>
-        {styleCode && <span style={{ fontSize: 11.5, color: "rgba(233,238,255,.42)" }}>Step 2 of 2</span>}
+        {styleCode && <span style={{ fontSize: 11.5, color: "rgba(240,242,247,.63)" }}>Step 2 of 2</span>}
       </div>
 
       {/* ── THE STYLE CODE, CARRIED FROM STEP 1 ────────────────────────────
@@ -141,7 +141,7 @@ export default function NewProductForm({
           back to step 1, which re-runs the whole lookup. */}
       {styleCode && (
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
-                      background: "rgba(74,127,255,.08)", border: "1px solid rgba(74,127,255,.30)",
+                      background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.3)",
                       borderRadius: 12, padding: "12px 14px" }}>
           {suggestedImageUrl && (
             <img src={suggestedImageUrl} alt="" style={{ width: 44, height: 44, objectFit: "contain",
@@ -149,14 +149,14 @@ export default function NewProductForm({
           )}
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".09em",
-                          textTransform: "uppercase", color: "rgba(233,238,255,.5)" }}>Style code</div>
+                          textTransform: "uppercase", color: "rgba(240,242,247,.64)" }}>Style code</div>
             <div style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
                           fontSize: 16, fontWeight: 800, color: "#fff", letterSpacing: ".05em" }}>{styleCode}</div>
           </div>
           {onChangeStyleCode && (
             <button type="button" onClick={onChangeStyleCode}
-              style={{ background: "none", border: "1px solid rgba(120,150,255,.3)", borderRadius: 9,
-                       color: "rgba(233,238,255,.6)", fontSize: 12, fontWeight: 700, padding: "8px 12px",
+              style={{ background: "none", border: "1px solid rgba(255,197,143,.3)", borderRadius: 9,
+                       color: "rgba(240,242,247,.6)", fontSize: 12, fontWeight: 700, padding: "8px 12px",
                        cursor: "pointer", minHeight: 40 }}>
               Change
             </button>
@@ -189,7 +189,7 @@ export default function NewProductForm({
           placeholder="e.g. Nike Air Force 1 Triple White"
           value={form.name}
           onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-          style={{ ...textField, borderColor: saveAttempted && !nameOk ? "#F87171" : "rgba(74,127,255,.28)" }}
+          style={{ ...textField, borderColor: saveAttempted && !nameOk ? "#F87171" : "rgba(232,115,10,.28)" }}
         />
         {/* ── IS IT ALREADY IN THE CATALOGUE? ────────────────────────────────
             Clothing names ARE the supplier's article code, and the style-code
@@ -291,7 +291,7 @@ export default function NewProductForm({
           </div>
           {photoMissing.length > 0 && (
             <div style={{ marginTop: 8, fontSize: 12.5, fontWeight: 600,
-                          color: saveAttempted ? "#F87171" : "rgba(233,238,255,.45)" }}>
+                          color: saveAttempted ? "#F87171" : "rgba(240,242,247,.634)" }}>
               {`Still needed before saving: ${photoMissing.map((st) => st.title.toLowerCase()).join(" and ")}.`}
             </div>
           )}
@@ -301,15 +301,15 @@ export default function NewProductForm({
         <Label>Product photo</Label>
         <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageUpload} style={{ display: "none" }} />
         <button type="button" onClick={() => fileInputRef.current.click()}
-          style={{ background: "rgba(60,110,255,.05)", border: "2px dashed rgba(60,110,255,.28)", borderRadius: 12,
-                   padding: "14px 20px", color: "rgba(233,238,255,.55)", cursor: "pointer", fontSize: 13.5,
+          style={{ background: "rgba(232,115,10,.05)", border: "2px dashed rgba(232,115,10,.28)", borderRadius: 12,
+                   padding: "14px 20px", color: "rgba(240,242,247,.646)", cursor: "pointer", fontSize: 13.5,
                    fontWeight: 600, width: "100%", textAlign: "center" }}>
           {form.photoUrl ? "Photo uploaded — tap to change" : "Tap to upload photo"}
         </button>
         {form.photoUrl && (
           <img src={form.photoUrl} alt="preview"
                style={{ marginTop: 10, width: 72, height: 72, objectFit: "cover", borderRadius: 12,
-                        border: "1px solid rgba(60,110,255,.25)" }} />
+                        border: "1px solid rgba(232,115,10,.25)" }} />
         )}
       </div>
       )}
@@ -322,7 +322,7 @@ export default function NewProductForm({
         <Panel accent>
           <div style={{ marginBottom: 16 }}>
             <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".07em", textTransform: "uppercase",
-                          color: "rgba(233,238,255,.5)", marginBottom: 7 }}>
+                          color: "rgba(240,242,247,.64)", marginBottom: 7 }}>
               Receive into <span style={{ color: "#F87171" }}>*</span>
             </div>
             <LocationPicker registry={recvRegistry} value={recvLoc} onChange={setRecvLoc} filter={transferTargets} />
@@ -334,7 +334,7 @@ export default function NewProductForm({
           </div>
 
           {!selectedCat ? (
-            <div style={{ textAlign: "center", padding: "22px 12px", color: "rgba(233,238,255,.38)", fontSize: 13.5, lineHeight: 1.5 }}>
+            <div style={{ textAlign: "center", padding: "22px 12px", color: "rgba(240,242,247,.626)", fontSize: 13.5, lineHeight: 1.5 }}>
               Pick a category above and its size breakdown appears here.
             </div>
           ) : (
@@ -342,7 +342,7 @@ export default function NewProductForm({
               {!formOneSize && (
                 <div style={{ marginBottom: 14 }}>
                   <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".07em", textTransform: "uppercase",
-                                color: "rgba(233,238,255,.5)", marginBottom: 7 }}>
+                                color: "rgba(240,242,247,.64)", marginBottom: 7 }}>
                     Which sizes does this product come in? <span style={{ color: "#F87171" }}>*</span>
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -353,13 +353,13 @@ export default function NewProductForm({
                           style={{ minWidth: 54, minHeight: 46, borderRadius: 11, fontSize: 15, fontWeight: 800, cursor: "pointer",
                                    background: on ? "rgba(74,222,128,.18)" : "rgba(255,255,255,.04)",
                                    border: on ? "2px solid rgba(74,222,128,.7)" : "1px solid rgba(255,255,255,.16)",
-                                   color: on ? "#B7F0CC" : "rgba(233,238,255,.6)" }}>
+                                   color: on ? "#B7F0CC" : "rgba(240,242,247,.6)" }}>
                           {sz}
                         </button>
                       );
                     })}
                   </div>
-                  <div style={{ marginTop: 7, fontSize: 11.5, color: "rgba(233,238,255,.42)", lineHeight: 1.45 }}>
+                  <div style={{ marginTop: 7, fontSize: 11.5, color: "rgba(240,242,247,.63)", lineHeight: 1.45 }}>
                     Only the sizes you select exist on this product — they alone get stock cells and barcodes.
                   </div>
                   {saveAttempted && !sizesOk && (
@@ -379,10 +379,10 @@ export default function NewProductForm({
               )}
               <div style={{ marginTop: 14, display: "flex", alignItems: "center", justifyContent: "space-between",
                             gap: 10, flexWrap: "wrap", fontSize: 12.5 }}>
-                <span style={{ color: "rgba(233,238,255,.42)" }}>
-                  Enter <b style={{ color: "rgba(233,238,255,.62)" }}>0</b> for a size you did not receive — it still saves.
+                <span style={{ color: "rgba(240,242,247,.63)" }}>
+                  Enter <b style={{ color: "rgba(240,242,247,.62)" }}>0</b> for a size you did not receive — it still saves.
                 </span>
-                <span style={{ color: units > 0 ? "#4ADE80" : "rgba(233,238,255,.35)", fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
+                <span style={{ color: units > 0 ? "#4ADE80" : "rgba(240,242,247,.622)", fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
                   {units} unit{units === 1 ? "" : "s"} → {labelFor(recvLoc, recvRegistry) || "—"}
                 </span>
               </div>
@@ -401,12 +401,12 @@ export default function NewProductForm({
             return (
               <button key={val} type="button" disabled={disabled} onClick={() => toggleHub(val)}
                 style={{ padding: "12px 24px", borderRadius: 12, border: "2px solid",
-                         borderColor: checked ? BLUE : "rgba(74,127,255,.20)",
-                         background: checked ? "rgba(74,127,255,.14)" : "transparent",
-                         color: disabled ? "#333" : checked ? BLUE_L : "rgba(233,238,255,.45)",
+                         borderColor: checked ? BLUE : "rgba(232,115,10,.2)",
+                         background: checked ? "rgba(232,115,10,.14)" : "transparent",
+                         color: disabled ? "#333" : checked ? BLUE_L : "rgba(240,242,247,.634)",
                          cursor: disabled ? "not-allowed" : "pointer", fontWeight: 700, fontSize: 14,
                          minHeight: 48, opacity: disabled ? 0.45 : 1,
-                         boxShadow: checked ? "0 0 14px rgba(74,127,255,.18)" : "none",
+                         boxShadow: checked ? "0 0 14px rgba(232,115,10,.18)" : "none",
                          transition: "border-color .14s, background .14s, color .14s" }}>
                 {label}
               </button>
@@ -414,7 +414,7 @@ export default function NewProductForm({
           })}
         </div>
         {formIsClothing && (
-          <div style={{ fontSize: 12, color: "rgba(233,238,255,.38)", marginTop: 9, fontStyle: "italic" }}>
+          <div style={{ fontSize: 12, color: "rgba(240,242,247,.626)", marginTop: 9, fontStyle: "italic" }}>
             Clothing cannot be stocked at Hub 1.
           </div>
         )}
@@ -438,11 +438,11 @@ export default function NewProductForm({
       {/* ── SHOEBOX — footwear only, unchanged ────────────────────────────── */}
       {!formIsClothing && (
         <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer",
-                        color: "rgba(233,238,255,.8)", fontSize: 14, fontWeight: 600 }}>
+                        color: "rgba(240,242,247,.8)", fontSize: 14, fontWeight: 600 }}>
           <input type="checkbox" checked={!!form.hasShoeBoxOption} onChange={toggleShoebox}
                  style={{ width: 20, height: 20, accentColor: BLUE, cursor: "pointer" }} />
           Shoebox option
-          <span style={{ color: "rgba(233,238,255,.32)", fontSize: 12, fontStyle: "italic" }}>(auto-checked for footwear)</span>
+          <span style={{ color: "rgba(240,242,247,.618)", fontSize: 12, fontStyle: "italic" }}>(auto-checked for footwear)</span>
         </label>
       )}
 
@@ -450,18 +450,18 @@ export default function NewProductForm({
           staff add products exactly as before, and Junid marks Concrete-only
           products himself (the Concrete Products card / Missing Products). */}
 
-      <div style={{ fontSize: 12, color: "rgba(233,238,255,.3)", fontStyle: "italic" }}>
+      <div style={{ fontSize: 12, color: "rgba(240,242,247,.616)", fontStyle: "italic" }}>
         {isPerfume && form.printedBarcode
           ? "SKU is assigned automatically on save. This product uses the barcode printed on its box."
           : "SKU + barcode are assigned automatically on save."}
       </div>
 
       <button type="button" onClick={onSave} disabled={!canSave}
-        style={{ background: canSave ? BLUE : "rgba(74,127,255,.14)", border: "none",
-                 color: canSave ? "#fff" : "rgba(233,238,255,.35)", borderRadius: 13,
+        style={{ background: canSave ? BLUE : "rgba(232,115,10,.14)", border: "none",
+                 color: canSave ? "#fff" : "rgba(240,242,247,.622)", borderRadius: 13,
                  padding: "16px 28px", fontSize: 15, fontWeight: 800, letterSpacing: ".01em",
                  cursor: canSave ? "pointer" : "not-allowed", minHeight: 54,
-                 boxShadow: canSave ? "0 0 20px rgba(74,127,255,.28)" : "none",
+                 boxShadow: canSave ? "0 0 20px rgba(232,115,10,.28)" : "none",
                  transition: "background .14s, box-shadow .14s" }}>
         {saving ? "Saving…" : "Save Product"}
       </button>

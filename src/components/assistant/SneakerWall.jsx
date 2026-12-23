@@ -45,22 +45,22 @@ const WALL_CSS = `
   .sw-side{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:6px}
   .sw-side.r{flex:0 0 auto;justify-content:flex-end}
   .sw-chip{height:32px;padding:0 14px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#a9a9b3;font-size:13.5px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap;flex:0 0 auto}
-  .sw-chip[aria-pressed="true"]{border-color:#5b63ff;background:rgba(91,99,255,.18);color:#dfe1ff;font-weight:600}
-  .sw-chip:focus-visible,.sw-more:focus-visible,.sw-pill:focus-visible,.sw-cam:focus-visible,.sw-tile:focus-visible,.sw-loadmore:focus-visible{outline:2px solid #b9beff;outline-offset:2px}
+  .sw-chip[aria-pressed="true"]{border-color:#E8730A;background:rgba(232,115,10,.18);color:#F0F2F7;font-weight:600}
+  .sw-chip:focus-visible,.sw-more:focus-visible,.sw-pill:focus-visible,.sw-cam:focus-visible,.sw-tile:focus-visible,.sw-loadmore:focus-visible{outline:2px solid #FFC58F;outline-offset:2px}
   .sw-menuwrap{position:relative;flex:0 0 auto}
   .sw-more{width:32px;height:32px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#c9c9cf;cursor:pointer;display:grid;place-items:center;padding:0}
   .sw-menu{position:absolute;top:40px;left:0;z-index:20;min-width:220px;padding:6px;border-radius:14px;background:#050505;border:1px solid #1c1c1c;box-shadow:0 24px 60px rgba(0,0,0,.8);display:flex;flex-direction:column;gap:2px}
-  .sw-menu .who{padding:8px 12px 6px;font-size:11px;color:#8b8b95;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .sw-menu button{display:flex;align-items:center;gap:10px;text-align:left;padding:11px 12px;border-radius:10px;border:0;background:transparent;color:#e6e6ea;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+  .sw-menu .who{padding:8px 12px 6px;font-size:11px;color:#A7AFBD;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sw-menu button{display:flex;align-items:center;gap:10px;text-align:left;padding:11px 12px;border-radius:10px;border:0;background:transparent;color:#F0F2F7;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
   .sw-menu button:hover,.sw-menu button:focus-visible{background:rgba(255,255,255,.07);outline:none}
-  .sw-menu button[aria-current="true"]{color:#b9beff}
+  .sw-menu button[aria-current="true"]{color:#FFD6AD}
   .sw-search{flex:1 1 auto;max-width:520px;min-width:220px;height:36px;display:flex;align-items:center;gap:10px;padding:0 4px 0 14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);cursor:text}
-  .sw-search:focus-within{border-color:rgba(91,99,255,.7)}
+  .sw-search:focus-within{border-color:rgba(232,115,10,.7)}
   .sw-search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#f2f2f2;font-size:15px;font-family:inherit}
-  .sw-search input::placeholder{color:#8b8b95}
+  .sw-search input::placeholder{color:#A7AFBD}
   .sw-cam{width:28px;height:28px;flex:0 0 auto;border-radius:14px;border:0;background:rgba(255,255,255,.1);display:grid;place-items:center;cursor:pointer;padding:0}
-  .sw-pill{height:36px;padding:0 14px 0 11px;border-radius:18px;border:0;background:#5b63ff;color:#fff;font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;font-family:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .sw-badge{display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#fff;color:#3a40c7;font-size:12.5px}
+  .sw-pill{height:36px;padding:0 14px 0 11px;border-radius:18px;border:0;background:#E8730A;color:#fff;font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;font-family:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .sw-badge{display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#fff;color:#FF9A3D;font-size:12.5px}
   .sw-scroll{position:relative;flex:1;min-height:0;overflow:auto;padding:0 16px 16px}
   /* FIVE COLUMNS OF 5:4 TILES. At 1440×900: 274×219 tiles, three full rows
      in 745px. At 1280×800 five columns still (242×194, 668px) — four would
@@ -72,17 +72,17 @@ const WALL_CSS = `
   .sw-tile{position:relative;display:block;width:100%;aspect-ratio:5/4;border-radius:16px;overflow:hidden;background:#0a0a0a;border:0;padding:0;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 220px}
   /* The only resting-state change a tile has: a 2px accent ring on hover. */
   .sw-tile::after{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;z-index:3;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .12s}
-  .sw-tile:hover::after,.sw-tile:focus-visible::after{box-shadow:inset 0 0 0 2px #5b63ff}
+  .sw-tile:hover::after,.sw-tile:focus-visible::after{box-shadow:inset 0 0 0 2px #E8730A}
   .sw-tile img,.sw-photo img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:0;transition:opacity .2s}
   .sw-tile img.ok,.sw-photo img.ok{opacity:1}
   /* Generated studio tiles: a light ground so the soft shadow reads; the 1:1
      tile is cropped to 5:4 by cover, so the shoe spans 80% of every tile. */
-  .sw-gen{position:absolute;inset:0;display:block;background:radial-gradient(120% 100% at 50% 40%,#fff 0%,#eef0f3 70%,#e3e6eb 100%)}
-  .sw-noimg{position:absolute;inset:0;display:grid;place-items:center;padding:14px;text-align:center;color:#8b8b95;font-size:13px;font-weight:600;line-height:1.3}
-  .sw-foot{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0 6px;color:#8b8b95;font-size:12px}
-  .sw-loadmore{padding:11px 24px;border-radius:22px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e6e6ea;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
-  .sw-loadmore:hover{border-color:#5b63ff;background:rgba(91,99,255,.18)}
-  .sw-empty{text-align:center;color:#8b8b95;padding:80px 20px;font-size:15px}
+  .sw-gen{position:absolute;inset:0;display:block;background:radial-gradient(120% 100% at 50% 40%,#fff 0%,#F0F2F7 70%,#F0F2F7 100%)}
+  .sw-noimg{position:absolute;inset:0;display:grid;place-items:center;padding:14px;text-align:center;color:#A7AFBD;font-size:13px;font-weight:600;line-height:1.3}
+  .sw-foot{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0 6px;color:#A7AFBD;font-size:12px}
+  .sw-loadmore{padding:11px 24px;border-radius:22px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#F0F2F7;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+  .sw-loadmore:hover{border-color:#E8730A;background:rgba(232,115,10,.18)}
+  .sw-empty{text-align:center;color:#A7AFBD;padding:80px 20px;font-size:15px}
   .sw-scrim{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.6);animation:swFade .18s ease}
   .sw-drawer{position:fixed;top:0;right:0;bottom:0;z-index:56;width:min(420px,100vw);background:#050505;border-left:1px solid #1c1c1c;box-shadow:-30px 0 80px rgba(0,0,0,.6);display:flex;flex-direction:column;animation:swSlide .24s cubic-bezier(.2,.7,.2,1)}
   .sw-dhead{display:flex;align-items:center;gap:10px;padding:22px 18px 14px;border-bottom:1px solid #1c1c1c}
@@ -101,8 +101,8 @@ const WALL_CSS = `
   .ad-root--wall .ad-svimg,.ad-root--wall .ad-li{background:#0a0a0a}
   .ad-root--wall .ad-line{background:#0a0a0a;border-color:#1c1c1c}
   .ad-root--wall .ad-dfoot{border-top-color:#1c1c1c}
-  .ad-root--wall .ad-qlab,.ad-root--wall .ad-empty,.ad-root--wall .ad-lm,.ad-root--wall .ad-trow{color:rgba(233,238,255,.55)}
-  .ad-root--wall .ad-noprice{color:rgba(233,238,255,.55)!important}
+  .ad-root--wall .ad-qlab,.ad-root--wall .ad-empty,.ad-root--wall .ad-lm,.ad-root--wall .ad-trow{color:rgba(240,242,247,.646)}
+  .ad-root--wall .ad-noprice{color:rgba(240,242,247,.646)!important}
   /* THE POPUP OVER THE WALL keeps its normal size (820px wide, centred) and
      never grows past 85vh — the alternatives strip inside it scrolls
      sideways, the popup does not grow for it (round 3, item 10). */
@@ -116,8 +116,8 @@ const WALL_CSS = `
   /* The name block (and the back link) clear the ⋯ and ✕ in the corner. */
   .ad-root--wall .ad-svbody>div:first-child{padding-right:72px}
   /* "← back to <the shoe you came from>" after an alternative swapped in. */
-  .ad-svback{display:inline-flex;align-items:center;gap:4px;max-width:100%;margin:0 0 10px;padding:0;border:0;background:transparent;color:#b9beff;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .ad-svback:focus-visible{outline:2px solid #b9beff;outline-offset:2px;border-radius:4px}
+  .ad-svback{display:inline-flex;align-items:center;gap:4px;max-width:100%;margin:0 0 10px;padding:0;border:0;background:transparent;color:#FFD6AD;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ad-svback:focus-visible{outline:2px solid #FFC58F;outline-offset:2px;border-radius:4px}
 `;
 
 // tilePhotoSrc and HiResPhoto live in ./HiResPhoto.jsx (the classic grid's

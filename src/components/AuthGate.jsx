@@ -74,9 +74,9 @@ const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 
 function LoadingScreen({ label = "Loading…" }) {
   return (
-    <div style={{ minHeight:"100vh", background:"#000",
+    <div style={{ minHeight:"100vh", background:"transparent",
                   display:"flex", alignItems:"center", justifyContent:"center",
-                  color:"#555", fontFamily:FONT, fontSize:14 }}>
+                  color:"#A7AFBD", fontFamily:FONT, fontSize:14 }}>
       {label}
     </div>
   );

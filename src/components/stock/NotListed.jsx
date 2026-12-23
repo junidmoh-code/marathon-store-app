@@ -25,7 +25,7 @@ export function NotListedLine({ n, onOpen }) {
   return (
     <button type="button" data-not-listed-line={n} onClick={onOpen}
       style={{ display: "block", width: "100%", height: NOT_LISTED_LINE_H, marginTop: 6, padding: 0, border: "none", background: "none",
-        color: "rgba(255,255,255,.42)", fontFamily: FONT, fontSize: 12.5, fontWeight: 700, textAlign: "center", cursor: "pointer",
+        color: "rgba(255,255,255,.63)", fontFamily: FONT, fontSize: 12.5, fontWeight: 700, textAlign: "center", cursor: "pointer",
         WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>
       Not listed: <span style={{ fontVariantNumeric: "tabular-nums" }}>{n}</span>
     </button>
@@ -68,7 +68,7 @@ const Row = memo(function Row({ row, product, can, busy, onAct }) {
       {allowed && (
         <button type="button" data-action={`not-listed-${act}`} aria-label={ACTION_LABEL[act]} disabled={!!busy} onClick={() => onAct(act, row)}
           style={{ height: 40, padding: "0 12px", borderRadius: 10, flexShrink: 0, fontFamily: FONT, fontSize: 12.5, fontWeight: 800, cursor: busy ? "default" : "pointer",
-            background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.3)", color: BLUE_L, opacity: busy ? 0.6 : 1,
+            background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.3)", color: BLUE_L, opacity: busy ? 0.6 : 1,
             WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>{busy ? "…" : ACTION_LABEL[act]}</button>
       )}
     </div>

@@ -43,18 +43,18 @@ export const RULE_TEXT = `"config": {
 }`;
 
 const S = {
-  page: { background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "16px 16px 80px", maxWidth: 900, margin: "0 auto" },
-  btn: { background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" },
-  primary: { background: "#0a84ff", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" },
+  page: { background: "transparent", minHeight: "100vh", color: "#F0F2F7", padding: "16px 16px 80px", maxWidth: 900, margin: "0 auto" },
+  btn: { background: "#2c2c2e", color: "#F0F2F7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" },
+  primary: { background: "#E8730A", color: "#160A00", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" },
   section: { marginTop: 22, border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e" },
-  h2: { fontSize: 13, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6, margin: "0 0 10px" },
+  h2: { fontSize: 13, color: "#A7AFBD", textTransform: "uppercase", letterSpacing: 0.6, margin: "0 0 10px" },
   row: { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid #2c2c2e" },
   label: { fontSize: 14, minWidth: 180, flex: "1 1 180px" },
-  num: { width: 64, background: "#000", color: "#f2f2f7", border: "1px solid #3a3a3c", borderRadius: 6, padding: "4px 6px", fontSize: 14 },
-  text: { background: "#000", color: "#f2f2f7", border: "1px solid #3a3a3c", borderRadius: 6, padding: "4px 6px", fontSize: 14, minWidth: 120 },
+  num: { width: 64, background: "#000", color: "#F0F2F7", border: "1px solid #3a3a3c", borderRadius: 6, padding: "4px 6px", fontSize: 14 },
+  text: { background: "#000", color: "#F0F2F7", border: "1px solid #3a3a3c", borderRadius: 6, padding: "4px 6px", fontSize: 14, minWidth: 120 },
   unmeasured: { fontSize: 11, color: "#ff9f0a", border: "1px solid #ff9f0a", borderRadius: 4, padding: "1px 5px" },
   measured: { fontSize: 11, color: "#30d158", border: "1px solid #30d158", borderRadius: 4, padding: "1px 5px" },
-  muted: { fontSize: 13, color: "#8e8e93" },
+  muted: { fontSize: 13, color: "#A7AFBD" },
 };
 
 function Num({ value, onChange, step = 0.1, label }) {
@@ -254,14 +254,14 @@ export default function ShippingCard({ authUser, products = null, onExit }) {
 
   if (!isSuperAdmin) {
     return (
-      <div style={{ padding: 24, color: "#8e8e93", background: "#000", minHeight: "100vh" }}>
+      <div style={{ padding: 24, color: "#A7AFBD", background: "transparent", minHeight: "100vh" }}>
         This card is for the account owner only.
         <div><button onClick={onExit} style={{ ...S.btn, marginTop: 16 }}>Back</button></div>
       </div>
     );
   }
 
-  if (!cfg) return <div style={{ ...S.page, color: "#8e8e93" }}>Reading…</div>;
+  if (!cfg) return <div style={{ ...S.page, color: "#A7AFBD" }}>Reading…</div>;
 
   const unmeasuredCount =
     ITEM_KINDS.filter((k) => cfg.items[k]?.measured !== true).length +

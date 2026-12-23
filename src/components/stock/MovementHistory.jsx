@@ -21,7 +21,7 @@ function Thumb({ product, size = 38 }) {
   const url = primaryPhotoUrl(product);
   if (url) return <PrimaryPhoto product={product} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }}
     style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, flexShrink: 0 }} />;
-  return <div style={{ width: size, height: size, borderRadius: 8, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.45, flexShrink: 0 }}>👟</div>;
+  return <div style={{ width: size, height: size, borderRadius: 8, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.45, flexShrink: 0 }}>👟</div>;
 }
 
 // uid → display name map from /users, so the ledger shows WHO did each entry
@@ -112,7 +112,7 @@ export default function MovementHistory({ products, registry }) {
             <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{product.name}</div>
             <div style={{ fontSize: 11, color: GRAY }}>{movements.length} movement(s)</div>
           </div>
-          <button onClick={() => setProductId("")} style={{ background: "transparent", border: "1px solid rgba(60,110,255,.3)", borderRadius: 9, padding: "6px 12px", color: BLUE_L, fontSize: 12, cursor: "pointer" }}>Change</button>
+          <button onClick={() => setProductId("")} style={{ background: "transparent", border: "1px solid rgba(232,115,10,.3)", borderRadius: 9, padding: "6px 12px", color: BLUE_L, fontSize: 12, cursor: "pointer" }}>Change</button>
         </div>
       )}
 
@@ -134,7 +134,7 @@ export default function MovementHistory({ products, registry }) {
               <div style={{ fontSize: 11, color: GRAY, marginTop: 2 }}>{route}</div>
               {oldNew(m, registry) && <div style={{ fontSize: 11, color: GRAY, marginTop: 2 }}>{oldNew(m, registry)}</div>}
               {m.reason && <div style={{ fontSize: 11, color: BLUE_L, marginTop: 2 }}>“{m.reason}”</div>}
-              <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
+              <div style={{ fontSize: 10, color: "rgba(255,255,255,.628)", marginTop: 2 }}>
                 {when(m.ts)} · by <span style={{ color: "rgba(255,255,255,.7)" }}>{actorOf(m)}</span>
               </div>
             </div>

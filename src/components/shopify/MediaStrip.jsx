@@ -278,7 +278,7 @@ export default function MediaStrip({ product, node, onChanged }) {
             return (
               <div key={r.key} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11,
                                         color: r.phase === "failed" ? RED : r.phase === "done" ? GREEN : GRAY }}>
-                <span style={{ fontWeight: 700, color: "#dfe7ff" }}>{r.label}</span>
+                <span style={{ fontWeight: 700, color: "#F0F2F7" }}>{r.label}</span>
                 <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
                   {r.phase === "failed" ? r.error : PHASE_TEXT[r.phase] || r.phase}
                   {["uploading", "hashing", "paused"].includes(r.phase) && pct != null ? ` ${pct}%` : ""}
@@ -329,7 +329,7 @@ export default function MediaStrip({ product, node, onChanged }) {
               ? chip("Remove…", () => setConfirmRemove(true), !!rem)
               : (
                 <>
-                  <span style={{ fontSize: 11, color: "#dfe7ff", alignSelf: "center" }}>
+                  <span style={{ fontSize: 11, color: "#F0F2F7", alignSelf: "center" }}>
                     Remove this {selected.type} from the shop{i === 0 ? " (the next photo becomes primary)" : ""}?
                   </span>
                   <button type="button" disabled={busy} onClick={() => write(rem, () => setSel(null))}

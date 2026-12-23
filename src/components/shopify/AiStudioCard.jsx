@@ -292,8 +292,8 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
   }
 
   return (
-    <div style={{ width: "100%", marginTop: 8, border: "1px solid rgba(74,127,255,.28)", borderRadius: 13,
-                  background: "rgba(74,127,255,.05)", padding: "13px 13px 14px", fontFamily: FONT }}>
+    <div style={{ width: "100%", marginTop: 8, border: "1px solid rgba(232,115,10,.28)", borderRadius: 13,
+                  background: "rgba(232,115,10,.05)", padding: "13px 13px 14px", fontFamily: FONT }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 11 }}>
         <div>
           <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".12em", color: BLUE_L }}>✦ AI STUDIO</div>
@@ -371,7 +371,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
         placeholder="e.g. shoot it straight on, laces tucked in, keep the sole cream"
         style={{ ...inputStyle, width: "100%", boxSizing: "border-box", marginTop: 6,
                  fontSize: "0.8rem", resize: "vertical", fontFamily: FONT,
-                 border: note.trim() ? "1px solid rgba(74,127,255,.5)" : inputStyle.border }} />
+                 border: note.trim() ? "1px solid rgba(232,115,10,.5)" : inputStyle.border }} />
       <div style={{ fontSize: 9.5, color: GRAY, marginTop: 3 }}>
         {sanitiseNote(note).length}/{NOTE_MAX} · goes to the image model only — never to Shopify
       </div>

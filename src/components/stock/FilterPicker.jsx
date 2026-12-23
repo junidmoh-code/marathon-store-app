@@ -32,8 +32,8 @@ export default function FilterPicker({ label, value, options, onChange, placehol
             return (
               <button key={o.id} onClick={() => { onChange(o.id); setOpen(false); }}
                 style={{ padding: "7px 14px", borderRadius: 999, cursor: "pointer", fontSize: 12.5, fontWeight: 700, fontFamily: FONT, whiteSpace: "nowrap",
-                         border: on ? "1px solid #4A7FFF" : "1px solid rgba(60,110,255,.22)",
-                         background: on ? "rgba(60,110,255,.22)" : "rgba(255,255,255,.03)", color: on ? "#fff" : "rgba(255,255,255,.55)" }}>
+                         border: on ? "1px solid #E8730A" : "1px solid rgba(232,115,10,.22)",
+                         background: on ? "rgba(232,115,10,.22)" : "rgba(255,255,255,.03)", color: on ? "#fff" : "rgba(255,255,255,.646)" }}>
                 {o.label}
               </button>
             );

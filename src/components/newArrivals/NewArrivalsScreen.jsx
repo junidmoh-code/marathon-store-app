@@ -71,7 +71,7 @@ const TOAST_MS = 6000;
 const TOASTS_MAX = 3;
 const WRITES_WAIT_MS = 10_000;
 const FULL_LOAD_ROUNDS = 4;
-const INK = "#dfe7ff";
+const INK = "#F0F2F7";
 
 // ── small pieces ─────────────────────────────────────────────────────────────
 function GenCode({ gen, small = false }) {
@@ -82,7 +82,7 @@ function GenCode({ gen, small = false }) {
 function Tile({ url, label, children = null, testid = null, onOpen = null }) {
   return (
     <figure data-testid={testid} style={{ margin: 0, flex: 1, minWidth: 0 }}>
-      <div style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", borderRadius: 14, overflow: "hidden", background: "#0b0d12" }}>
+      <div style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", borderRadius: 14, overflow: "hidden", background: "#0A0C10" }}>
         {url
           ? <a href={url} target="_blank" rel="noreferrer" onClick={onOpen ? (e) => { e.preventDefault(); onOpen(); } : undefined}><img src={url} alt={label} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></a>
           : children || <div style={{ position: "absolute", inset: 0, color: GRAY, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12 }}>No photo yet</div>}
@@ -166,7 +166,7 @@ function StageStrip({ photos, testid, caption = null, onOpen = null }) {
       <div style={{ display: "flex", gap: 8, overflowX: "auto", scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
         {photos.map((s, i) => (
           <a key={`${s.stage}-${i}`} data-stage={s.stage} href={s.url} target="_blank" rel="noreferrer" onClick={onOpen ? (e) => { e.preventDefault(); onOpen(i); } : undefined} style={{ flex: "0 0 84px", scrollSnapAlign: "start", textDecoration: "none" }}>
-            <img src={s.url} alt={`After ${STAGE_SHORT[s.stage] || s.stage}`} loading="lazy" style={{ width: 84, height: 112, objectFit: "cover", borderRadius: 10, display: "block", background: "#111", border: s.final ? "2px solid #4A7FFF" : "2px solid transparent", boxSizing: "border-box" }} />
+            <img src={s.url} alt={`After ${STAGE_SHORT[s.stage] || s.stage}`} loading="lazy" style={{ width: 84, height: 112, objectFit: "cover", borderRadius: 10, display: "block", background: "#111", border: s.final ? "2px solid #E8730A" : "2px solid transparent", boxSizing: "border-box" }} />
             <div style={{ color: s.final ? INK : GRAY, fontSize: 10.5, fontWeight: s.final ? 700 : 500, marginTop: 3, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{i + 1}. {STAGE_SHORT[s.stage] || s.stage}{s.final ? " · final" : ""}</div>
           </a>
         ))}
@@ -1068,7 +1068,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   return (
     // Room at the bottom for the messages: they never cover the last card's buttons. Always the same room, so a
     // message coming or going never changes the page's height (at the bottom that would move the cards).
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "14px 14px 230px" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, padding: "14px 14px 230px" }}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
           <button onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
@@ -1149,10 +1149,10 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       {floating && (
         <div style={{ position: "fixed", left: 14, right: 14, bottom: "calc(14px + env(safe-area-inset-bottom, 0px))", zIndex: 50, display: "flex", flexDirection: "column", gap: 8, alignItems: "center", pointerEvents: "none" }}>
           {toasts.map((t) => (
-            <div key={t.id} data-testid="toast" role="status" style={{ ...GLASS, background: "#0a0e18", maxWidth: 532, width: "100%", boxSizing: "border-box", padding: "11px 12px", fontSize: 14, color: "#fff" }}>{t.text}</div>
+            <div key={t.id} data-testid="toast" role="status" style={{ ...GLASS, background: "#0A0C10", maxWidth: 532, width: "100%", boxSizing: "border-box", padding: "11px 12px", fontSize: 14, color: "#fff" }}>{t.text}</div>
           ))}
           {undo && (
-            <div data-testid="undo-toast" role="status" style={{ ...GLASS, background: "#0a0e18", maxWidth: 532, width: "100%", boxSizing: "border-box", padding: "8px 12px", display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "#fff", pointerEvents: "auto" }}>
+            <div data-testid="undo-toast" role="status" style={{ ...GLASS, background: "#0A0C10", maxWidth: 532, width: "100%", boxSizing: "border-box", padding: "8px 12px", display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "#fff", pointerEvents: "auto" }}>
               <div style={{ flex: 1 }}>{undo.text}</div>
               <button onClick={onUndo} style={{ ...bBlue, minHeight: 44, padding: "0 18px" }}>Undo</button>
             </div>

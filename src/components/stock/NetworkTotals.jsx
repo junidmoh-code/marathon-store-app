@@ -43,7 +43,7 @@ const PAGE = 25;
 function Thumb({ product, size = 44 }) {
   const url = primaryPhotoUrl(product);
   if (url) return <PrimaryPhoto product={product} alt="" style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
-  return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(120,150,255,.08)", flexShrink: 0 }} />;
+  return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(255,197,143,.08)", flexShrink: 0 }} />;
 }
 
 export default function NetworkTotals({ products = [], registry, onExit }) {
@@ -148,10 +148,10 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
   }, [hasObserver, more, loading, pageSize, query]);
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT }}>
       <style>{`
         .ts-row{transition:border-color .15s,background .15s}
-        .ts-row:hover{border-color:rgba(74,127,255,.4);background:rgba(74,127,255,.05)}
+        .ts-row:hover{border-color:rgba(232,115,10,.4);background:rgba(232,115,10,.05)}
       `}</style>
 
       <div style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -169,8 +169,8 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
 
         {/* The scope of the number, in one line. Not a panel, not a warning — but
             never absent: a total whose scope is invisible gets misread. */}
-        <div style={{ fontSize: 11, color: "rgba(233,238,255,.34)", marginBottom: 12, lineHeight: 1.5 }}>
-          All sizes at {counted}. <span style={{ color: "rgba(233,238,255,.5)" }}>Online</span> is what the
+        <div style={{ fontSize: 11, color: "rgba(240,242,247,.621)", marginBottom: 12, lineHeight: 1.5 }}>
+          All sizes at {counted}. <span style={{ color: "rgba(240,242,247,.64)" }}>Online</span> is what the
           website may sell — the exact number sent to Shopify: the sizes the product lists, never In Transit.
         </div>
 
@@ -181,7 +181,7 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
           {/* When it was counted. Six characters, and the difference between a
               number he can act on and a number an hour old that looks current. */}
           {readAt && !loading && (
-            <span style={{ fontSize: 11, color: "rgba(233,238,255,.3)", fontVariantNumeric: "tabular-nums" }}>
+            <span style={{ fontSize: 11, color: "rgba(240,242,247,.616)", fontVariantNumeric: "tabular-nums" }}>
               {readAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
@@ -199,7 +199,7 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
         {more && (
           <div ref={sentinel} style={{ marginTop: 12 }}>
             {hasObserver ? (
-              <div style={{ textAlign: "center", fontSize: 11.5, color: "rgba(233,238,255,.3)", padding: "10px 0" }}>
+              <div style={{ textAlign: "center", fontSize: 11.5, color: "rgba(240,242,247,.616)", padding: "10px 0" }}>
                 {shown.length} of {pool}
               </div>
             ) : (
@@ -238,7 +238,7 @@ function Row({ row, onRetry }) {
           </div>
         )}
         {online != null && (
-          <div data-online style={{ fontSize: 10.5, marginTop: 3, color: online === 0 ? GRAY : "rgba(233,238,255,.55)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+          <div data-online style={{ fontSize: 10.5, marginTop: 3, color: online === 0 ? GRAY : "rgba(240,242,247,.646)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
             online {online}
           </div>
         )}

@@ -77,7 +77,7 @@ async function copyText(text) {
 function Bar({ share }) {
   return (
     <div style={{ height: 4, background: "#2c2c2e", borderRadius: 2, overflow: "hidden", marginTop: 4 }}>
-      <div style={{ height: "100%", width: `${Math.max(2, Math.min(100, 100 * share))}%`, background: "#0a84ff" }} />
+      <div style={{ height: "100%", width: `${Math.max(2, Math.min(100, 100 * share))}%`, background: "#E8730A" }} />
     </div>
   );
 }
@@ -86,12 +86,12 @@ function Ranking({ title, rows, total, unattributed = null }) {
   if ((!rows || !rows.length) && !unattributed) return null;
   return (
     <div style={{ marginTop: 18 }}>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.6 }}>{title}</div>
+      <div style={{ fontSize: 13, color: "#A7AFBD", marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.6 }}>{title}</div>
       {(rows || []).map((r) => (
         <div key={r.key} style={{ padding: "8px 0", borderBottom: "1px solid #1c1c1e" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
-            <span style={{ fontSize: 14, color: "#f2f2f7", wordBreak: "break-word", flex: 1 }}>{r.key}</span>
-            <strong style={{ fontSize: 14, color: "#f2f2f7", whiteSpace: "nowrap" }}>{money(r.usd)}</strong>
+            <span style={{ fontSize: 14, color: "#F0F2F7", wordBreak: "break-word", flex: 1 }}>{r.key}</span>
+            <strong style={{ fontSize: 14, color: "#F0F2F7", whiteSpace: "nowrap" }}>{money(r.usd)}</strong>
           </div>
           <Bar share={total ? r.usd / total : 0} />
         </div>
@@ -104,7 +104,7 @@ function Ranking({ title, rows, total, unattributed = null }) {
             </span>
             <strong style={{ fontSize: 14, color: "#ff9f0a", whiteSpace: "nowrap" }}>{money(unattributed.usd)}</strong>
           </div>
-          <div style={{ fontSize: 12, color: "#8e8e93", marginTop: 2 }}>
+          <div style={{ fontSize: 12, color: "#A7AFBD", marginTop: 2 }}>
             {pct(unattributed.share)} of the bytes — inside the totals above, never folded into another line
           </div>
           <Bar share={total ? unattributed.usd / total : 0} />
@@ -124,26 +124,26 @@ function Suggestion({ item }) {
   };
   return (
     <div style={{ border: "1px solid #2c2c2e", borderRadius: 10, padding: 12, marginTop: 10, background: "#1c1c1e" }}>
-      <div style={{ fontSize: 14, color: "#f2f2f7", fontWeight: 600 }}>{item.title}</div>
+      <div style={{ fontSize: 14, color: "#F0F2F7", fontWeight: 600 }}>{item.title}</div>
       {/* A cause with no measured cost yet must not read as "costs $0.00/day,
           saves $0.00/day", which says "this is free" — the opposite of why the
           entry is here. It says what it is: not measured yet. */}
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 6 }}>
+      <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 6 }}>
         {item.costNowUsdPerDay > 0
           ? <>Costs {money(item.costNowUsdPerDay)}/day · saves about <strong style={{ color: "#30d158" }}>{money(item.savingUsdPerDay)}/day</strong> ({money(item.savingUsdPerMonth)}/month)</>
           : <>Not yet measured over a full day — the prompt says so, and tells whoever runs it to size the saving from the capture.</>}
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>Risk: {item.riskShort || item.risk}</div>
+      <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 4 }}>Risk: {item.riskShort || item.risk}</div>
       <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
         <button
           onClick={onCopy}
-          style={{ background: "#0a84ff", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}
+          style={{ background: "#E8730A", color: "#160A00", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}
         >
           {copied ? (copied === "copied" ? "Copied ✓" : copied) : "Copy prompt"}
         </button>
         <button
           onClick={() => setOpen((v) => !v)}
-          style={{ background: "transparent", color: "#0a84ff", border: "1px solid #0a84ff", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}
+          style={{ background: "transparent", color: "#FF9A3D", border: "1px solid #E8730A", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}
         >
           {open ? "Hide" : "Show"} prompt
         </button>
@@ -235,9 +235,9 @@ export default function CostWatchCard({ authUser, onExit }) {
 
   if (!isSuperAdmin) {
     return (
-      <div style={{ padding: 24, color: "#8e8e93", background: "#000", minHeight: "100vh" }}>
+      <div style={{ padding: 24, color: "#A7AFBD", background: "transparent", minHeight: "100vh" }}>
         This card is for the account owner only.
-        <div><button onClick={onExit} style={{ marginTop: 16, background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px" }}>Back</button></div>
+        <div><button onClick={onExit} style={{ marginTop: 16, background: "#2c2c2e", color: "#F0F2F7", border: "none", borderRadius: 8, padding: "8px 14px" }}>Back</button></div>
       </div>
     );
   }
@@ -250,24 +250,24 @@ export default function CostWatchCard({ authUser, onExit }) {
   const shown = (t?.byCause?.length || t?.byDevice?.length) ? t : y;
 
   return (
-    <div style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "16px 16px 60px" }}>
+    <div style={{ background: "transparent", minHeight: "100vh", color: "#F0F2F7", padding: "16px 16px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <h1 style={{ fontSize: 20, margin: 0 }}>Cost Watch</h1>
         <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={() => load()} style={{ background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}>Refresh</button>
-          <button onClick={onExit} style={{ background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}>Back</button>
+          <button onClick={() => load()} style={{ background: "#2c2c2e", color: "#F0F2F7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}>Refresh</button>
+          <button onClick={onExit} style={{ background: "#2c2c2e", color: "#F0F2F7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>
+      <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 4 }}>
         Firebase Realtime Database download, measured continuously on the Mac mini.
       </div>
 
-      {state.loading && <div style={{ marginTop: 24, color: "#8e8e93" }}>Reading…</div>}
+      {state.loading && <div style={{ marginTop: 24, color: "#A7AFBD" }}>Reading…</div>}
 
       {state.error === "denied" && (
         <div style={{ marginTop: 20, border: "1px solid #ff9f0a", borderRadius: 10, padding: 14, background: "#1c1c1e" }}>
           <div style={{ color: "#ff9f0a", fontWeight: 600, fontSize: 14 }}>The database rule for /cost_watch has not been added yet</div>
-          <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 8 }}>
+          <div style={{ fontSize: 13, color: "#A7AFBD", marginTop: 8 }}>
             The watcher writes this data with an admin credential, which bypasses rules, so it is being collected
             normally. Reading it from this card needs one rule, which the watcher is not allowed to add for itself.
             Add this inside <code>"rules"</code> in <code>database.rules.json</code> and deploy rules:
@@ -281,7 +281,7 @@ export default function CostWatchCard({ authUser, onExit }) {
       )}
 
       {!state.loading && !state.error && !t && !y && (
-        <div style={{ marginTop: 20, color: "#8e8e93", fontSize: 14 }}>
+        <div style={{ marginTop: 20, color: "#A7AFBD", fontSize: 14 }}>
           No measured days yet. The watcher publishes its first summary within about an hour of starting.
         </div>
       )}
@@ -291,10 +291,10 @@ export default function CostWatchCard({ authUser, onExit }) {
           <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
             {[{ label: "Today", d: t }, { label: "Yesterday", d: y }].map(({ label, d }) => (
               <div key={label} style={{ flex: 1, border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e" }}>
-                <div style={{ fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>{label}</div>
+                <div style={{ fontSize: 12, color: "#A7AFBD", textTransform: "uppercase", letterSpacing: 0.6 }}>{label}</div>
                 <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4 }}>{d ? money(d.usd) : "—"}</div>
                 {d && (
-                  <div style={{ fontSize: 12, color: d.coverage < 0.995 ? "#ff9f0a" : "#8e8e93", marginTop: 4 }}>
+                  <div style={{ fontSize: 12, color: d.coverage < 0.995 ? "#ff9f0a" : "#A7AFBD", marginTop: 4 }}>
                     {/* Coverage is stated on the face of the number, not in a
                         footnote. A low figure from a half-watched day must
                         never be mistaken for a cheap day. */}
@@ -333,7 +333,7 @@ export default function CostWatchCard({ authUser, onExit }) {
 
           {state.suggestions?.items?.length > 0 && (
             <div style={{ marginTop: 26 }}>
-              <div style={{ fontSize: 13, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>
+              <div style={{ fontSize: 13, color: "#A7AFBD", textTransform: "uppercase", letterSpacing: 0.6 }}>
                 Suggested fixes — copy a prompt and paste it into Claude Code
               </div>
               {state.suggestions.notYetMeasured && (

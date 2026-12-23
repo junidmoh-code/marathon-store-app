@@ -115,12 +115,12 @@ function PublisherStrip() {
 const STATUS_BADGE = {
   draft: { label: "draft", color: AMBER, border: "rgba(251,191,36,.55)" },
   approved: { label: "approved", color: GREEN, border: "rgba(74,222,128,.7)" },
-  posting: { label: "posting…", color: BLUE_L, border: "rgba(74,127,255,.5)" },
+  posting: { label: "posting…", color: BLUE_L, border: "rgba(232,115,10,.5)" },
   posted: { label: "posted", color: GREEN, border: "rgba(74,222,128,.8)" },
   failed: { label: "failed", color: RED, border: "rgba(248,113,113,.6)" },
   discarded: { label: "discarded", color: GRAY, border: "rgba(255,255,255,.18)" },
   // A lookbook sample: shown, never scheduled, never posted.
-  sample: { label: "sample", color: "#C4A7FF", border: "rgba(196,167,255,.6)" },
+  sample: { label: "sample", color: "#FFD6AD", border: "rgba(255,197,143,.6)" },
 };
 
 // Where one queue item goes: "REEL + STORY", "STORY + FEED". The twins are
@@ -128,7 +128,7 @@ const STATUS_BADGE = {
 function SurfacesChip({ formats }) {
   if (!formats || formats.length < 2) return null;
   return (
-    <span style={{ fontSize: 9.5, fontWeight: 800, color: BLUE_L, border: "1px solid rgba(74,127,255,.45)",
+    <span style={{ fontSize: 9.5, fontWeight: 800, color: BLUE_L, border: "1px solid rgba(232,115,10,.45)",
                    borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
       {formats.map((f) => f.toUpperCase()).join(" + ")}
     </span>
@@ -466,7 +466,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
               the fact. ── */}
           {enabledPlatforms(post).includes("tiktok") && (
             <div style={{ marginTop: 12, fontSize: 11, color: GRAY, lineHeight: 1.5 }}>
-              <strong style={{ color: "#dfe7ff" }}>TikTok title:</strong> {captionFor(post, "tiktok").title || "—"}
+              <strong style={{ color: "#F0F2F7" }}>TikTok title:</strong> {captionFor(post, "tiktok").title || "—"}
             </div>
           )}
           <div style={{ fontSize: 10.5, color: GRAY, marginTop: 10 }}>
@@ -588,15 +588,15 @@ export default function SocialView({ products = [], onExit }) {
   }, []);
 
   return (
-    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
         <div onClick={onExit}
              style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
           <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Switch View</span>
         </div>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", letterSpacing: "0.5px" }}>Viewing as:</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#4A7FFF", letterSpacing: "0.5px" }}>SOCIAL</div>
+          <div style={{ fontSize: 10, color: "rgba(255,255,255,.628)", letterSpacing: "0.5px" }}>Viewing as:</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#FF9A3D", letterSpacing: "0.5px" }}>SOCIAL</div>
         </div>
         <div style={{ width: 92 }} />
       </div>

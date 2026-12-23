@@ -109,7 +109,7 @@ export default function TvAdSettingsCard({ onExit }) {
   const loaded = !!settings;
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0B0F1A", color: "#fff", fontFamily: FONT, padding: "24px 20px 60px" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, padding: "24px 20px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>TV Ad</h1>
         {onExit && (
@@ -120,14 +120,14 @@ export default function TvAdSettingsCard({ onExit }) {
       </div>
 
       {!loaded ? (
-        <div style={{ color: "rgba(255,255,255,0.5)" }}>Loading…</div>
+        <div style={{ color: "rgba(255,255,255,.64)" }}>Loading…</div>
       ) : (
         <div style={{ maxWidth: 480, display: "flex", flexDirection: "column", gap: 20 }}>
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: "14px 16px" }}>
             <div>
               <div style={{ fontWeight: 700 }}>Show on TV</div>
-              <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.5)" }}>
+              <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.64)" }}>
                 {settings.enabled ? "The overlay will pop up on the queue screen." : "Off — the TV never shows the overlay."}
               </div>
             </div>
@@ -158,15 +158,15 @@ export default function TvAdSettingsCard({ onExit }) {
                 <img src={settings.mediaUrl} alt="Current TV ad" style={{ width: "100%", borderRadius: 8, maxHeight: 220, objectFit: "contain", background: "#000" }} />
               )
             ) : (
-              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)" }}>No ad uploaded yet.</div>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,.64)" }}>No ad uploaded yet.</div>
             )}
-            <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.4)", marginTop: 8 }}>
+            <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.628)", marginTop: 8 }}>
               {settings.updatedAt ? `Last changed ${new Date(settings.updatedAt).toLocaleString()}${settings.updatedBy ? ` by ${settings.updatedBy}` : ""}` : "Never changed."}
             </div>
             <div style={{ display: "flex", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
               <label style={{
                 display: "inline-block", padding: "9px 16px", borderRadius: 8, cursor: "pointer",
-                background: "#4A7FFF", color: "#fff", fontWeight: 700, fontSize: 13.5,
+                background: "#E8730A", color: "#160A00", fontWeight: 700, fontSize: 13.5,
                 opacity: uploading ? 0.6 : 1, pointerEvents: uploading ? "none" : "auto",
               }}>
                 {uploading ? "Uploading…" : "Upload image or video"}
@@ -202,14 +202,14 @@ export default function TvAdSettingsCard({ onExit }) {
                   onBlur={commitInterval}
                   style={{ width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" }}
                 />
-                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,0.5)" }}>min</span>
+                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,.64)" }}>min</span>
                 <input
                   type="number" min="0" max="59" value={intervalSecInput} aria-label="Interval seconds"
                   onChange={(e) => setIntervalSecInput(e.target.value)}
                   onBlur={commitInterval}
                   style={{ width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" }}
                 />
-                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,0.5)" }}>sec</span>
+                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,.64)" }}>sec</span>
               </div>
             </div>
             <div>
@@ -221,14 +221,14 @@ export default function TvAdSettingsCard({ onExit }) {
                   onBlur={commitDuration}
                   style={{ width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" }}
                 />
-                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,0.5)" }}>min</span>
+                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,.64)" }}>min</span>
                 <input
                   type="number" min="0" max="59" value={durationSecInput} aria-label="Duration seconds"
                   onChange={(e) => setDurationSecInput(e.target.value)}
                   onBlur={commitDuration}
                   style={{ width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" }}
                 />
-                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,0.5)" }}>sec</span>
+                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,.64)" }}>sec</span>
               </div>
             </div>
           </div>

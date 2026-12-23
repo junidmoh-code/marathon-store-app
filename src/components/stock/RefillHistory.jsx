@@ -52,9 +52,9 @@ const LOC_LABEL = {
 const loc = (k) => LOC_LABEL[k] || nameOf(k);   // a location this map does not name is named by the network registry
 
 const TONE = {
-  fulfilled: GREEN, requested: "#9DBCFF", queued: AMBER, rejected: RED,
+  fulfilled: GREEN, requested: "#FFC58F", queued: AMBER, rejected: RED,
   withdrawn: AMBER, parked: AMBER,
-  display_in: GREEN, display_out: "#9DBCFF",
+  display_in: GREEN, display_out: "#FFC58F",
 };
 // disp_ movements are EVERY order dispatched out of a hub, not only displays.
 const KIND_LABEL = { display_in: "Display → hub", display_out: "Sent out" };
@@ -70,16 +70,16 @@ const fmtDay = (saDay) => DAY_FMT.format(new Date(`${saDay}T12:00:00.000Z`));
 
 // The app's card idiom — navy surface, blue accent (home page / hub cards).
 const CARD = {
-  background: "rgba(4,5,10,1)",
-  border: "1px solid rgba(60,110,255,.35)",
+  background: "rgba(4,6,10,1)",
+  border: "1px solid rgba(232,115,10,.35)",
   borderRadius: 14,
-  boxShadow: "0 0 10px rgba(60,110,255,.10)",
+  boxShadow: "0 0 10px rgba(232,115,10,.1)",
 };
 const ARROW = (enabled) => ({
   width: 48, height: 48, borderRadius: 12, cursor: enabled ? "pointer" : "default",
-  border: enabled ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.08)",
-  background: enabled ? "rgba(60,110,255,.12)" : "rgba(255,255,255,.02)",
-  color: enabled ? "#9DBCFF" : "rgba(255,255,255,.25)",
+  border: enabled ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.08)",
+  background: enabled ? "rgba(232,115,10,.12)" : "rgba(255,255,255,.02)",
+  color: enabled ? "#FFD6AD" : "rgba(255,255,255,.61)",
   fontSize: 20, fontWeight: 800, fontFamily: FONT,
   display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
 });
@@ -245,10 +245,10 @@ export default function RefillHistory({ products = [] }) {
                     style={{ flex: "0 0 auto", minHeight: 44, padding: "10px 15px", borderRadius: 999, cursor: "pointer",
                              fontSize: 13.5, fontWeight: 800, fontFamily: FONT, whiteSpace: "nowrap",
                              border: on ? `1px solid ${tone}` : "1px solid rgba(255,255,255,.1)",
-                             background: on ? `${tone}22` : "rgba(4,5,10,1)",
-                             color: on ? "#fff" : "rgba(255,255,255,.55)" }}>
+                             background: on ? `${tone}22` : "rgba(4,6,10,1)",
+                             color: on ? "#fff" : "rgba(255,255,255,.646)" }}>
               {KIND_LABEL[k] || STATUS_LABEL[k]}
-              <span style={{ marginLeft: 7, color: on ? tone : "rgba(255,255,255,.35)", fontVariantNumeric: "tabular-nums" }}>
+              <span style={{ marginLeft: 7, color: on ? tone : "rgba(255,255,255,.622)", fontVariantNumeric: "tabular-nums" }}>
                 {loading ? "…" : (counts[k] || 0)}
               </span>
             </button>
@@ -287,7 +287,7 @@ export default function RefillHistory({ products = [] }) {
                 <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                   {p?.photoUrl
                     ? <MirroredImg productId={p.id} src={p.photoUrl} alt="" style={{ width: 48, height: 48, borderRadius: 9, objectFit: "cover", flexShrink: 0 }} />
-                    : <span style={{ width: 48, height: 48, borderRadius: 9, background: "rgba(60,110,255,.08)", flexShrink: 0 }} />}
+                    : <span style={{ width: 48, height: 48, borderRadius: 9, background: "rgba(232,115,10,.08)", flexShrink: 0 }} />}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 15.5, fontWeight: 700, color: "#fff", lineHeight: 1.3, overflowWrap: "anywhere" }}>
                       {p?.name || r.productId}
@@ -308,7 +308,7 @@ export default function RefillHistory({ products = [] }) {
                 {/* WHY and WHO — a rejection with no reason and no name is the
                     thing this view exists to prevent. */}
                 {(r.reason || r.actorUid || r.actorRole || r.byEngine || r.auto || r.uncounted || r.status === "rejected") && (
-                  <div style={{ fontSize: 12.5, color: GRAY, marginTop: 10, lineHeight: 1.55, borderTop: "1px solid rgba(60,110,255,.15)", paddingTop: 9 }}>
+                  <div style={{ fontSize: 12.5, color: GRAY, marginTop: 10, lineHeight: 1.55, borderTop: "1px solid rgba(232,115,10,.15)", paddingTop: 9 }}>
                     {r.status === "rejected" && <span style={{ color: RED, fontWeight: 700 }}>Rejected — marked not available on the shelf. </span>}
                     {r.reason && <span>{REASON_TEXT[r.reason] || r.reason}. </span>}
                     {(r.actorUid || r.actorRole) ? (
@@ -336,7 +336,7 @@ export default function RefillHistory({ products = [] }) {
         title={hubStep.label}
         sub={hubStep.key === "all" ? "hubs and shops together" : hubStep.key === "shops" ? "Marathon PE · Trophy · Pine · Hub 3" : null}
       />
-      <div style={{ fontSize: 11, color: "rgba(255,255,255,.3)", textAlign: "center" }}>
+      <div style={{ fontSize: 11, color: "rgba(255,255,255,.616)", textAlign: "center" }}>
         <span style={{ color: BLUE, fontWeight: 700 }}>{hubStep.label}</span> · step through All / Hub 1 / Hub 2 / Shops
       </div>
     </div>

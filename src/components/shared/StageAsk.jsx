@@ -25,8 +25,8 @@ import {
   setGeminiStyle, tapStage, stageNumbers, TILE_ORDER, STAGE_IRONING, STAGE_GHOST,
 } from "../../../functions/lib/photo-stages.mjs";
 
-const BLUE = "#4A7FFF";
-const DIM = "rgba(255,255,255,.55)";
+const BLUE = "#E8730A";
+const DIM = "rgba(255,255,255,.646)";
 // The tiles' own short names (the summary line and the log keep the full ones).
 const TILE_LABEL = { [STAGE_IRONING]: "Photoroom Ironing", [STAGE_GHOST]: "Photoroom Ghost", [STAGE_GEMINI]: "Gemini" };
 // Where Photoroom cannot run (a screen whose photo service has no stages): only Gemini.
@@ -147,7 +147,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   return (
     <div data-testid="stage-ask" role="dialog" aria-modal="true" aria-label="Photo stages" onClick={() => onDone(null)} onKeyDown={onKeyDown}
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 90 }}>
-      <div ref={panel} tabIndex={-1} onClick={(e) => e.stopPropagation()} style={{ outline: "none", background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
+      <div ref={panel} tabIndex={-1} onClick={(e) => e.stopPropagation()} style={{ outline: "none", background: "#0D1016", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, flex: "0 0 auto" }}>Photo stages</div>
           {name && <div style={{ fontSize: 12, color: DIM, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{name}</div>}
@@ -161,7 +161,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
             return (
               // The tile: its tap area (number + name), and — in Gemini's — the house style, INSIDE the tile.
               <div key={stage} data-testid={`stage-box-${stage}`} style={{ display: "flex", flexDirection: "column", borderRadius: 14, overflow: "hidden", opacity: locked ? 0.5 : 1,
-                border: n ? `2px solid ${BLUE}` : "2px solid rgba(255,255,255,.12)", background: n ? "rgba(74,127,255,.16)" : "rgba(255,255,255,.04)" }}>
+                border: n ? `2px solid ${BLUE}` : "2px solid rgba(255,255,255,.12)", background: n ? "rgba(232,115,10,.16)" : "rgba(255,255,255,.04)" }}>
                 <button type="button" data-testid={`stage-tile-${stage}`} data-on={n ? "1" : "0"} data-number={n || ""} aria-pressed={!!n} disabled={locked}
                   aria-label={`${STAGE_LABEL[stage]}${n ? ` — step ${n}` : " — off"}${hint ? ` — ${hint}` : ""}`}
                   onClick={() => { if (photoroom) change((c) => tapTile(c, stage)); /* Gemini alone here: it stays on — never a sheet with nothing to run */ }}
@@ -180,7 +180,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                       return (
                         <button key={l} type="button" data-testid={`stage-style-${l}`} aria-pressed={picked} disabled={blocked} onClick={() => setStyle(l)}
                           style={{ border: picked ? "none" : "1px solid rgba(255,255,255,.16)", borderRadius: 8, height: 30, fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: blocked ? "default" : "pointer",
-                            background: picked ? (l === "concrete" ? "#E5E5E5" : BLUE) : "transparent", color: blocked ? "rgba(255,255,255,.3)" : picked ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
+                            background: picked ? (l === "concrete" ? "#E5E5E5" : BLUE) : "transparent", color: blocked ? "rgba(255,255,255,.616)" : picked ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
                           {LOOK_LABEL[l]}
                         </button>
                       );
@@ -193,12 +193,12 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
         </div>
         {noPlates && (
           <div data-testid="stage-no-plates" style={{ fontSize: 12, color: "#FBBF24", marginTop: 8 }}>
-            Concrete has no approved plate yet. <a href="#house-styles/concrete" style={{ color: "#8FB0FF" }}>Upload Concrete references first</a> on House Styles.
+            Concrete has no approved plate yet. <a href="#house-styles/concrete" style={{ color: "#FFC58F" }}>Upload Concrete references first</a> on House Styles.
           </div>
         )}
         {needBlock && (
           <div data-testid="stage-plate-missing" style={{ fontSize: 12, color: "#FBBF24", marginTop: 8 }}>
-            {needBlock}{need !== "footwear" && PLATE_LABEL[need] && <> <a href="#house-styles/concrete" style={{ color: "#8FB0FF" }}>Open House Styles</a></>}
+            {needBlock}{need !== "footwear" && PLATE_LABEL[need] && <> <a href="#house-styles/concrete" style={{ color: "#FFC58F" }}>Open House Styles</a></>}
           </div>
         )}
         {connected === true && (
@@ -213,7 +213,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                 return (
                   <button key={m} type="button" data-testid={`stage-mode-${m}`} aria-pressed={picked} disabled={off} title={off ? "This key is not set" : undefined} onClick={() => change((c) => setMode(c, m))}
                     style={{ border: "none", padding: "0 12px", height: 30, fontSize: 12, fontWeight: 700, cursor: off ? "default" : "pointer",
-                      background: picked ? BLUE : "transparent", color: off ? "rgba(255,255,255,.3)" : "#fff" }}>
+                      background: picked ? BLUE : "transparent", color: off ? "rgba(255,255,255,.616)" : "#fff" }}>
                     {m === MODE_TRIAL ? "Free key" : "Paid key"}
                   </button>
                 );
@@ -237,7 +237,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <button type="button" data-testid="stage-cancel" onClick={() => onDone(null)} style={{ flex: "0 0 auto", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, padding: "0 16px", minHeight: 48, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
-          <button type="button" data-testid="stage-go" disabled={!canGo} onClick={go} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", fontSize: 16, fontWeight: 800, cursor: canGo ? "pointer" : "default", background: canGo ? BLUE : "rgba(255,255,255,.08)", color: canGo ? "#fff" : "rgba(255,255,255,.4)" }}>
+          <button type="button" data-testid="stage-go" disabled={!canGo} onClick={go} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", fontSize: 16, fontWeight: 800, cursor: canGo ? "pointer" : "default", background: canGo ? BLUE : "rgba(255,255,255,.08)", color: canGo ? "#fff" : "rgba(255,255,255,.628)" }}>
             {waiting ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : "Generate"}
           </button>
         </div>

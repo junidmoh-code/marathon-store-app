@@ -31,7 +31,7 @@ async function toBannerWebp(file) {
 
 const who = () => auth.currentUser?.email || auth.currentUser?.uid || "unknown";
 const card = { background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16 };
-const muted = { fontSize: 12.5, color: "rgba(255,255,255,0.5)" };
+const muted = { fontSize: 12.5, color: "rgba(255,255,255,.64)" };
 
 export default function TvPromoSection() {
   const cfg = useTvPromo();
@@ -70,7 +70,7 @@ export default function TvPromoSection() {
       style={{
         flex: 1, padding: "9px 12px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 13.5,
         border: "1px solid rgba(255,255,255,0.15)",
-        background: cfg.style === style ? "#4A7FFF" : "rgba(0,0,0,0.3)", color: "#fff",
+        background: cfg.style === style ? "#E8730A" : "rgba(0,0,0,0.3)", color: "#fff",
       }}>{label}</button>
   );
 
@@ -110,13 +110,13 @@ export default function TvPromoSection() {
           )}
           <label style={{
             alignSelf: "flex-start", padding: "9px 16px", borderRadius: 8, cursor: "pointer",
-            background: "#4A7FFF", color: "#fff", fontWeight: 700, fontSize: 13.5,
+            background: "#E8730A", color: "#160A00", fontWeight: 700, fontSize: 13.5,
             opacity: uploading ? 0.6 : 1, pointerEvents: uploading ? "none" : "auto",
           }}>
             {uploading ? "Uploading…" : cfg.photoUrl ? "Replace photo" : "Add photo"}
             <input type="file" accept="image/*" onChange={onFile} disabled={uploading} style={{ display: "none" }} />
           </label>
-          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.4)" }}>
+          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.628)" }}>
             Fills the strip under the fifth row. A wide banner (about 1920 × 300) fits edge to edge;
             a transparent PNG keeps its see-through parts.
           </div>

@@ -80,7 +80,7 @@ function PlateImage({ plate, which }) {
 }
 
 const empty = (text) => (
-  <div style={{ aspectRatio: "3/4", borderRadius: 8, background: "rgba(255,255,255,.04)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11.5, color: "rgba(255,255,255,.45)", textAlign: "center", padding: 8 }}>{text}</div>
+  <div style={{ aspectRatio: "3/4", borderRadius: 8, background: "rgba(255,255,255,.04)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11.5, color: "rgba(255,255,255,.634)", textAlign: "center", padding: 8 }}>{text}</div>
 );
 
 function PlateCard({ which, p, busy, onAct }) {
@@ -96,7 +96,7 @@ function PlateCard({ which, p, busy, onAct }) {
     <div style={box} data-testid={`plate-${which}`}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
         <b style={{ fontSize: 13 }}>{p.label}</b>
-        <span style={{ fontSize: 11.5, color: "rgba(255,255,255,.55)" }}>{p.what} · from {p.from}</span>
+        <span style={{ fontSize: 11.5, color: "rgba(255,255,255,.646)" }}>{p.what} · from {p.from}</span>
       </div>
       {up && (
         <>
@@ -104,7 +104,7 @@ function PlateCard({ which, p, busy, onAct }) {
             {`Upload: ${up.label}`}
           </button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onAct({ action: "upload", which, file: f }); }} />
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,.5)", marginTop: 4 }}>
+          <div style={{ fontSize: 11, color: "rgba(255,255,255,.64)", marginTop: 4 }}>
             Uploading makes the plate and one test photo on it straight away (two Gemini calls, about R8). Nothing uses it until you approve it.
           </div>
         </>
@@ -135,11 +135,11 @@ function PlateCard({ which, p, busy, onAct }) {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
           <figure style={{ margin: 0 }}>
             {p.approved ? <PlateImage plate={p.approved} which={which} /> : empty(`No plate approved yet — Concrete photos ${stands ? "of bags, caps and accessories" : "of this kind"} are refused until one is.`)}
-            <figcaption style={{ fontSize: 11, color: p.approved ? "#4ADE80" : "rgba(255,255,255,.5)", marginTop: 3 }}>{p.approved ? "Approved — in use" : "Approved"}</figcaption>
+            <figcaption style={{ fontSize: 11, color: p.approved ? "#4ADE80" : "rgba(255,255,255,.64)", marginTop: 3 }}>{p.approved ? "Approved — in use" : "Approved"}</figcaption>
           </figure>
           <figure style={{ margin: 0 }}>
             {p.approved?.test?.url ? <img src={p.approved.test.url} alt="" loading="lazy" style={{ width: "100%", display: "block", borderRadius: 8 }} /> : empty(making ? makingText : "No new plate waiting")}
-            <figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)", marginTop: 3 }}>{p.approved?.test?.url ? `Its test: ${p.approved.test.name || p.approved.test.pid}` : "New plate"}</figcaption>
+            <figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.64)", marginTop: 3 }}>{p.approved?.test?.url ? `Its test: ${p.approved.test.name || p.approved.test.pid}` : "New plate"}</figcaption>
           </figure>
         </div>
       )}
@@ -218,14 +218,14 @@ export default function ConcretePlates({ reloadKey = 0, only = null, onRefsChang
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }} data-testid="concrete-plates">
       <div>
         <b style={{ fontSize: 13 }}>Concrete plates — the fixed backgrounds</b>
-        <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.55)", marginTop: 2 }}>
+        <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.646)", marginTop: 2 }}>
           The background is never generated: every Concrete photo is the approved plate, unchanged, with only the product changed —
           clothing hung on its hanger (one-piece items on PLATE-SINGLE; sets on PLATE-SET, the top on the left hanger and the bottom on the right),
           bags, caps, beanies and accessories standing centred on the plinth of PLATE-BAG with a soft shadow. Every Generate asks Marathon or Concrete.
         </div>
       </div>
       {msg && <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.85)" }} data-testid="plates-msg">{msg}</div>}
-      {!plates && !msg && <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)" }}>Loading…</div>}
+      {!plates && !msg && <div style={{ fontSize: 12, color: "rgba(255,255,255,.64)" }}>Loading…</div>}
       {keys.map((w) => <PlateCard key={w} which={w} p={plates[w]} busy={busy} onAct={act} />)}
     </div>
   );
