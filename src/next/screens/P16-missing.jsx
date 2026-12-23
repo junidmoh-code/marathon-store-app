@@ -47,10 +47,10 @@ function useCard(B, d) {
   const onHide = B.canAct && row.restock ? B.onHide : null, onUndo = d.undo ? B.onCardUndo : null;
   return {
     E, row, product, busy, selected, divisionLabel, onHide, onUndo,
-    pick: (id) => { if (E.armed) E.disarm(); if (!busy) B.onPick(row, id); },                       // MissingRow.jsx 233
-    solve: () => { if (!mayWrite("solve")) return; if (E.armed) E.disarm(); if (E.ready) B.onSolve(row); },        // MissingRow.jsx 243
-    hide: () => { if (!mayWrite("hide")) return; if (E.armed) E.disarm(); if (!busy) onHide(row); },              // MissingRow.jsx 205
-    undo: () => { if (!mayWrite(undoJob(d.label))) return; if (!d.undoBusy) onUndo(row); },                       // MissingRow.jsx 262
+    pick: (id) => { if (E.armed) E.disarm(); if (!busy) B.onPick(row, id); },                       // MissingRow.jsx 221 (original, inline JSX)
+    solve: () => { if (!mayWrite("solve")) return; if (E.armed) E.disarm(); if (E.ready) B.onSolve(row); },        // MissingRow.jsx 229 (original; inline in its JSX, so the lifter cannot move it)
+    hide: () => { if (!mayWrite("hide")) return; if (E.armed) E.disarm(); if (!busy) onHide(row); },              // MissingRow.jsx 195 (original, inline JSX)
+    undo: () => { if (!mayWrite(undoJob(d.label))) return; if (!d.undoBusy) onUndo(row); },                       // MissingRow.jsx 245 (original, inline JSX)
     // the division button: its first tap only arms (no write); the guard keeps the second from marking
     division: () => { if (!mayWrite("division")) return; E.tapDivision(); },
   };

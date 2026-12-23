@@ -21,7 +21,7 @@ const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 export const NOT_TESTED = "Not tested yet";
 // Which Undo a settled card or a message carries, by today's own done label (MissingProductsScreen.jsx: settle()).
-export const undoJob = (label) => (label == null ? "undoUnmark" : /^Sent /.test(label) ? "undoSolve" : /^Hidden /.test(label) ? "undoHide" : "undoDivision");
+export const undoJob = (label) => (label == null ? "undoUnmark" : /^Sent /.test(label) ? "undoSolve" : /^Hidden /.test(label) ? "undoHide" : / only ✓$/.test(label) ? "undoDivision" : "undoUnknown");   // undoUnknown is never passed
 
 const file = () => import("../screens/P16-missing.jsx");
 export default {

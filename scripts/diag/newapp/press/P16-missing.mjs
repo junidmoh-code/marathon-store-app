@@ -1,7 +1,11 @@
 // P16-missing: Missing Products and Send to Shops. Nothing may move under a finger.
 const open = { as: "super", role: "missing_products" };
 const LIVE = "[data-slot-state=live]";
-const more = async (p) => { await p.tap("[aria-label=More][aria-haspopup=menu]"); await p.say(".nx-mi", "Hidden"); };
+// Hidden is reached as today: a finger held on the unlabelled strip above the title (HoldSpot, 600 ms).
+const hidden = async (p) => {
+  const at = await p.evaluate(() => { const b = document.querySelector("[data-hold] > div").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+  await p.down(at); await p.wait(900); await p.up(); await p.wait(500);
+};
 
 // 26 made-up auto-solves (one more than a page), so History has rows, an Undo and "Show Older".
 const history = async (p) => {
@@ -20,7 +24,6 @@ export const screens = [
     { name: "the kind is switched", do: (p) => p.say(".nx-seg__b", "Clothing"), may: "[data-slot]" },
     { name: "the division button is armed", do: (p) => p.tap(`${LIVE} [data-act=division]`) },
     { name: "a card is solved: it stays in its slot", do: async (p) => { await p.tap(`${LIVE} [data-dest]`); await p.tap(`${LIVE} [data-act=solve]`); } },
-    { name: "the more menu opens", do: (p) => p.tap("[aria-label=More][aria-haspopup=menu]") },
     { name: "the list is refreshed", do: (p) => p.tap("[data-act=refresh]"), may: "[data-slot]" },
   ] },
   { name: "missing-search", ...open, steps: [
@@ -36,7 +39,7 @@ export const screens = [
   { name: "missing-history", ...open, go: history, steps: [
     { name: "older rows are shown", do: (p) => p.tap("[data-act=older]"), may: "[data-history-row]" },
   ] },
-  { name: "missing-hidden", ...open, go: more, steps: [
+  { name: "missing-hidden", ...open, go: hidden, steps: [
     { name: "the sort is turned", do: (p) => p.tap("[data-act=sort]"), may: "[data-hidden-row]" },
   ] },
   { name: "missing-notlisted", ...open, go: (p) => p.tap("[data-act=not-listed]"), steps: [
