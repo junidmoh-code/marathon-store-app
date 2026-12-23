@@ -37,7 +37,7 @@ const P08 = import.meta.glob("../hosts/P08-transfer.jsx");
 export async function openAdjust(nav, files = P08) {
   const { SCREEN_COMPONENTS } = await import("./index");   // asked for on the tap: the list of screens itself imports this file
   const load = SCREEN_COMPONENTS["stock.setqty"] && Object.values(files)[0];
-  if (load) { if (typeof document === "undefined" || document.querySelector(".nx-tabpane[data-on] [data-act=adjust]")) nav.push("stock.setqty", { half: "adjust" }); return; }   // the half in the params, and only if this tab is still in front
+  if (load) { if (typeof document === "undefined" || document.querySelector(".nx-tabpane[data-on] .nx-screen[data-pos=\"top\"] [data-act=adjust]")) nav.push("stock.setqty", { half: "adjust" }); return; }   // the half in the params; only while Stock home is still the screen in front (a second quick tap pushes nothing)
   if (!mayLeave()) return;   // the cart is only in this app: asked again now, after the wait above
   try { localStorage.setItem("marathon_role", "stock"); localStorage.setItem(tabKey("stock"), "adjust"); } catch { /* no storage: it opens on its home */ }
   window.location.assign(oldAppPath());

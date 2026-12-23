@@ -82,6 +82,13 @@ describe("Adjust and the sync line (C160, C161)", () => {
     expect(setStockMode).not.toHaveBeenCalled(); expect(push).toHaveBeenCalledWith("stock.setqty", { half: "adjust" }); expect(window.location.assign).not.toHaveBeenCalled();
     await openAdjust({ push }, { a: async () => { throw new Error("no line"); } }); expect(push).toHaveBeenCalledTimes(2);
   });
+  it("with no page (no document, as here) it still pushes; on a page, only while Stock home is the screen in front", async () => {
+    h.screens["stock.setqty"] = () => null; const push = vi.fn(), files = { a: async () => ({}) };
+    expect(typeof document).toBe("undefined"); await openAdjust({ push }, files); expect(push).toHaveBeenCalledWith("stock.setqty", { half: "adjust" });
+    const asked = []; globalThis.document = { querySelector: (s) => { asked.push(s); return null; } };   // another screen in front, or a second quick tap
+    try { await openAdjust({ push }, files); } finally { delete globalThis.document; }
+    expect(push).toHaveBeenCalledTimes(1); expect(asked).toEqual([".nx-tabpane[data-on] .nx-screen[data-pos=\"top\"] [data-act=adjust]"]);
+  });
   it("says today's words, only to someone with today's Stock screen", async () => {
     expect(words(await draw(<SyncLine />))).toBe("All synced"); h.sync = { pending: 3, syncing: true }; expect(words(await draw(<SyncLine />))).toBe("Syncing 3…");
     h.can = () => false; expect((await draw(<SyncLine />)).toJSON()).toBeNull();
