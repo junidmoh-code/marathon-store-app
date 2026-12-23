@@ -4,8 +4,8 @@
 const go = async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock']"); };
 
 const steps = [
-  { name: "list chooser", do: (p) => p.tap("[aria-label='Choose a list']") },
-  { name: "Hub 2 with its line split", do: async (p) => { await p.tap("[aria-label='Choose a list']"); await p.say("Hub 2 Refill", { in: ".nx-menu" }); } },
+  { name: "Hub 1 list", do: (p) => p.say("Hub 1", { in: "[aria-label=List]" }) },
+  { name: "Hub 2 with its line split", do: async (p) => { await p.say("Hub 2", { in: "[aria-label=List]" }); } },
   { name: "supply sheet", do: (p) => p.tap("[data-act=fulfil]") },
   { name: "supply sheet, Hub 3 chosen", do: async (p) => { await p.tap("[data-act=fulfil]"); await p.tap("[data-act=from-hub3]"); } },
 ];
