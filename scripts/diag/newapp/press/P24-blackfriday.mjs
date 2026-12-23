@@ -4,8 +4,9 @@
 //   node scripts/diag/newapp/press.mjs <build> iphone "bf-"     (390)
 //   node scripts/diag/newapp/press.mjs <build> iphoneMax "bf-"  (440)
 // press.mjs itself checks sideways scroll (wide), 44px targets (target), holding (press) and every step (shift).
-// The made-up-data build has every write on, and its callables are fakes: Approve, Reject, Put on sale and
-// Remove from sale below reach nothing real. Nothing here posts, sends or makes a photo.
+// Once src/next/writes.js is in, the made-up-data build has every write on (no flags here), and its callables are
+// fakes: Approve, Reject, Put on sale and Remove from sale below reach nothing real. Until then those buttons are
+// off and their steps only prove that tapping an off button moves nothing.
 //
 // THE WINDOW-SCROLL BRIDGE (useWindowIsPage in P24-blackfriday-parts.jsx): while a P24 screen is the active one,
 // window.scrollY / scrollTo / scrollBy are its scroll box. Accepted only while useScreen().active (the lead,
@@ -136,13 +137,13 @@ export const screens = [
     { name: "On sale tab", do: (p) => candTab(p, "On sale"), may: ROWS_CAND },
     { name: "In store since opens", do: (p) => p.say(".nx-row", "In store since") },
     { name: "Select, then all", do: async (p) => { await p.tap("[data-testid=cand-select]"); await p.say("[data-testid=cand-select-bar] button", "Select all"); } },
-    { name: "Removed list opens", do: (p) => p.say(".nx-row", "Removed (") },
-    { name: "put one on sale", do: async (p) => { await p.type('input[placeholder="Sale price"]', "150"); await p.say(".nx-cap", "Put on sale"); }, may: ROWS_CAND },
-    { name: "end a sale", do: (p) => p.say(".nx-cap", "Remove from sale"), may: ROWS_CAND },
+    { name: "Removed list opens", do: (p) => p.tap("[data-testid=cand-removed]") },
+    { name: "put one on sale", do: async (p) => { await p.type('input[placeholder="Sale price"]', "150"); await p.say("[data-act=sale]", "Put on sale"); }, may: ROWS_CAND },
+    { name: "end a sale", do: (p) => p.tap("[data-act=endSale]"), may: ROWS_CAND },
   ] },
   { name: "bf-candidates-onsale", as: "super", go: async (p) => { await cand(p); await candTab(p, "On sale"); }, may: ROWS_CAND, steps: [
-    { name: "end a sale on the On sale tab", do: (p) => p.say(".nx-cap", "Remove from sale"), may: ROWS_CAND },
-    { name: "Extend opens", do: (p) => p.say(".nx-cap", "Extend") },
+    { name: "end a sale on the On sale tab", do: (p) => p.tap("[data-act=endSale]"), may: ROWS_CAND },
+    { name: "Extend opens", do: (p) => p.tap("[data-act=extend]") },
   ] },
   { name: "bf-candidates-bridge", as: "super", go: cand, steps: [
     { name: "window scroll while open, then Back", do: async (p) => { await bridged(SEL_CAND)(p); await back(p); await restored("Back")(p); } },
