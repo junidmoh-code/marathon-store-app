@@ -4,16 +4,17 @@
 // SetQuantity.engine.jsx and Adjust.engine.jsx and run by the host (hosts/P08-transfer.jsx). This file
 // only draws, and passes on what is typed and chosen exactly as the old drawing did.
 import React, { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { activeLocations, labelFor, transferTargets } from "../../components/stock/locations";
 import { formatSize } from "../../utils/sizeLabel";
+import BarcodePrint from "../../components/stock/BarcodePrint";                       // bridge until P18
+import InitialDistributionWizard from "../../components/stock/InitialDistributionWizard"; // bridge until P20
 import { useRoot } from "../engine";
-import { Alert, Button, Group, Page, Row, Search, Segmented, SkeletonRows, State, showToast } from "../kit";
-import { useNav } from "../nav";
+import { Button, Group, Page, Row, Search, Segmented, SkeletonRows, State, showToast } from "../kit";
 import { Field, NumberField, PickerRow } from "../parts";
-import { SCREENS, openOldApp } from "../registry";
 import { ProductPic } from "./shared";
 import { setStockMode, useAdjust, useSetQty, useStockMode } from "../hosts/P08-transfer.jsx";
-import { stockWho } from "../packages/P08-transfer.js";
+import { NOT_TESTED, stockWho, writesOn } from "../packages/P08-transfer.js";
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -55,7 +56,7 @@ const asNumber = (raw) => (raw == null || String(raw).trim() === "" || !/^-?\d+$
 const asText = (v) => (v == null ? "" : String(v));
 
 function useSetQtyPart() {
-  const E = useSetQty(), app = useRoot(), nav = useNav();
+  const E = useSetQty();
   useEngineToast(E?.toast, 3600);
   if (!E) return { body: <SkeletonRows n={4} />, footer: null };
   const { product, loc, sizes, intent, registry, pendingChanges, busy } = E;
@@ -64,7 +65,6 @@ function useSetQtyPart() {
   const change = () => { E.setProductId(""); E.setTargets({}); E.setLastSaved(null); E.setQ(""); };           // as the old Change
   const ready = product && loc && sizes.length > 0;
   const saved = E.lastSaved && product && E.lastSaved.productId === product.id ? E.lastSaved : null;
-  const canShare = SCREENS["products.distribute"] && app?.access?.canOpen("products.distribute");
   const body = (
     <>
       <ProductPart E={E} onPick={pick} onChange={change} />
@@ -87,22 +87,33 @@ function useSetQtyPart() {
             <Group><Field label="Note" value={E.note} onChange={E.setNote} placeholder="PO #, found in back, damaged" /></Group>
             {saved && (
               <Group footer="Barcodes for the sizes just saved.">
-                <Row icon="printer" title={`Print Barcodes, ${plural(saved.items.length, "size")}`} button onClick={() => E.setPrintOpen(true)} data-act="print" />
+                <Row icon="printer" title={`Print Barcodes, ${plural(saved.items.length, "size")}`} sub={writesOn("setqty") ? undefined : NOT_TESTED} disabled={!writesOn("setqty")} button onClick={() => E.setPrintOpen(true)} data-act="print" />
               </Group>
             )}
           </>
         )}
-      {/* C155: the print sheet and the first share-out are drawn by other packages (P18, P20). Until they are
-          shared parts, say so rather than show the old drawing. */}
-      <Alert open={!!E.printOpen && !!E.lastSaved} title="Print Barcodes" message="The print sheet is not in the new app yet. Barcodes in the current app prints this product's codes." buttons={[{ text: "Cancel", onClick: () => E.setPrintOpen(false) }, { text: "Open Barcodes", bold: true, onClick: () => { E.setPrintOpen(false); openOldApp("stock.barcodes"); } }]} />
-      <Alert open={!!E.distribOpen && !!product} title="Share Out" message={canShare ? `Send the first stock of ${product?.name || "this product"} to the shops and hubs.` : `The first share-out of ${product?.name || "this product"} is not in the new app yet.`}
-        buttons={[{ text: "Skip for Now", onClick: () => E.setDistribOpen(false) }, ...(canShare ? [{ text: "Start", bold: true, onClick: () => { E.setDistribOpen(false); nav.push("products.distribute", { productId: product.id, title: "Set Quantity" }); } }] : [])]} />
+      {/* C155. BRIDGE UNTIL P20 AND P18, the lead may swap: today's distribution wizard and barcode print sheet,
+          with the same props, at the same moment and for the same people as SetQuantity.jsx lines 272-284 (no gate
+          of their own), the way the new app shows today's intake pop-up: outside the sliding screen. */}
+      {E.distribOpen && product && createPortal(
+        <InitialDistributionWizard
+          product={product}
+          onClose={() => E.setDistribOpen(false)}
+        />, document.body
+      )}
+      {E.printOpen && E.lastSaved && createPortal(
+        <BarcodePrint
+          product={{ id: E.lastSaved.productId, name: E.lastSaved.productName, photoUrl: E.lastSaved.photoUrl }}
+          items={E.lastSaved.items}
+          onClose={() => E.setPrintOpen(false)}
+        />, document.body
+      )}
     </>
   );
-  const footer = ready ? (
-    <Button busy={busy} disabled={!pendingChanges.length} onClick={E.commit} data-act="commit">
+  const footer = ready ? (<>{!writesOn("setqty") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}
+    <Button busy={busy} disabled={!pendingChanges.length || !writesOn("setqty")} onClick={E.commit} data-act="commit">
       {pendingChanges.length ? `${intent.label}, ${plural(pendingChanges.length, "size")}` : "Enter a New Count"}
-    </Button>
+    </Button></>
   ) : null;
   return { body, footer };
 }
@@ -129,7 +140,7 @@ function useAdjustPart() {
       </Group>
     </>
   );
-  const footer = <Button busy={busy} onClick={E.submit} data-act="adjust">Apply Adjustment</Button>;
+  const footer = <>{!writesOn("adjust") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<Button busy={busy} disabled={!writesOn("adjust")} onClick={E.submit} data-act="adjust">Apply Adjustment</Button></>;
   return { body, footer };
 }
 

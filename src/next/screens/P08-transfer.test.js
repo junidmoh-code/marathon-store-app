@@ -29,12 +29,14 @@ describe("stockWho", () => {
 });
 
 describe("the package", () => {
-  it("is taken in without problems, with one host for stock.setqty only", () => {
+  it("is taken in without problems, with one host for stock.setqty and one for stock.transfer", () => {
     const out = takeIn({ "./packages/P08-transfer.js": { default: P08 } }, { screens: {}, hosts: [], problems: [] });
     expect(out.problems).toEqual([]);
     expect(Object.keys(out.screens).sort()).toEqual(["stock.setqty", "stock.transfer"]);
-    expect(out.hosts).toHaveLength(1);
+    expect(out.hosts).toHaveLength(2);
     expect(out.hosts[0].for.test("stock.setqty")).toBe(true);
     expect(out.hosts[0].for.test("stock.transfer")).toBe(false);
+    expect(out.hosts[1].for.test("stock.transfer")).toBe(true);
+    expect(out.hosts[1].for.test("stock.setqty")).toBe(false);
   });
 });
