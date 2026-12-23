@@ -4,7 +4,7 @@
 // (groupOrderLines) and every change to the cart are the ones today's wide
 // screen uses. Nothing here writes to the database: Place Order opens the same
 // checkout as on a phone.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { productPhotos } from "../../engine/core";
 import { HiResPhoto } from "../../components/assistant/HiResPhoto.jsx";
@@ -17,23 +17,34 @@ import { kidsBothLabel } from "../../utils/kidsSizeChart";
 import { retailPriceOf } from "../../utils/retailPrice";
 import { formatSize } from "../../utils/sizeLabel";
 import { Button, Icon, IconButton, Segmented, Stepper, cx, showToast } from "../kit";
-import { topOverlay } from "../overlays";
+import { topOverlay, useOverlayCount } from "../overlays";
 import { ProductPic } from "./shared";
+import { mayWrite } from "./shop";
 
 const money = (n) => `R${n.toLocaleString("en-ZA", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const sizeWord = (s, p) => kidsBothLabel(s, p) ?? (s === "Free Size" ? "One Size" : formatSize(s, p));
 
+/** A computer (the engine decides, as today) AND this screen passed its same-writes test. Until then a computer has the phone's layout. */
+export const isWide = (S) => !!S.isDesktop && mayWrite("orderWide");
 /** The photo wall instead of the list: only where today's preview is on, and only for sneakers. */
-export const onWall = (S) => !!(S.isDesktop && S.wallPreview && S.mode === "sneaker");
+export const onWall = (S) => !!(isWide(S) && S.wallPreview && S.mode === "sneaker");
 /** Which of today's lists of alternatives this is: its name in /alternatives_log, and how many it shows. */
-export const altPlace = (S) => (onWall(S) ? ["wall", 18] : S.isDesktop ? ["quickview", null] : ["sheet", null]);
+export const altPlace = (S) => (onWall(S) ? ["wall", 18] : isWide(S) ? ["quickview", null] : ["sheet", null]);
+
+/** The second half of a double click on Add must not fall on the size behind the window that just closed. Goes on a box as onClickCapture. */
+export const SETTLE = 400;
+export function useAfterWindow() {
+  const n = useOverlayCount(), was = useRef(n), until = useRef(0);
+  useLayoutEffect(() => { if (n < was.current) until.current = Date.now() + SETTLE; was.current = n; }, [n]);
+  return (e) => { if (Date.now() < until.current) { e.preventDefault(); e.stopPropagation(); } };
+}
 
 export const sizeGate = (S) => ({ clothingOrder: S.mode === "clothing", hubQty: S.hubQty, sneakerOut: S.sneakerOut, sneakerOutWhy: S.sneakerOutWhy, sneakerDisplayInfo: S.sneakerDisplayInfo, deadForOrder: S.deadForOrder, hubLabelFor: S.clothingHubLabelOf, sneakerLoading: S.sneakerLoading });
 const openWhy = (S, p, note) => { S.resetSheet(); S.setSelected(p); S.setNaNote(note); };
 /** One tap on a size. The order of the checks is today's (App.jsx, .ad-sz). A size that is out adds nothing: it opens the sheet that says why. */
 export function tapToAdd(S, p, size, st) {
-  if (st.loading) return 0;
+  if (st.loading || S.submitting) return 0;   // a pair added while an order is being placed would be emptied with it
   if (st.tappable) {
     const why = () => openWhy(S, p, { size, left: 0, snk: true });
     if (!(st.dInfo && S.askAgedDisplay(p, size, why))) why();
@@ -64,12 +75,12 @@ export function useWideKeys(on, search) {
 export const ShopChoice = ({ S }) => (S.singleShop ? null : <Segmented label="Order for" value={S.effectiveShop} onChange={(id) => S.requestShopSwitch(id)} options={S.availableShops.map((s) => [s.id, labelFor(s.id, S.shopRegistry)])} />);
 
 export function WideList({ S, list, products }) {
-  const [admin, setAdmin] = useState(null); const canRetire = useCanRetireProducts();
+  const [admin, setAdmin] = useState(null); const canRetire = useCanRetireProducts() && mayWrite("productActions"), settle = useAfterWindow();
   const cart = useMemo(() => inOrder(S.cart), [S.cart]), gate = sizeGate(S);
   return (
     <>
-      <div role="list">{list.map((p) => <WideRow key={p.id} p={p} S={S} gate={gate} cart={cart} onAdmin={canRetire ? () => setAdmin(p) : null} />)}</div>
-      {admin && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
+      <div role="list" onClickCapture={settle}>{list.map((p) => <WideRow key={p.id} p={p} S={S} gate={gate} cart={cart} onAdmin={canRetire ? () => setAdmin(p) : null} />)}</div>
+      {admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
     </>
   );
 }
@@ -98,7 +109,7 @@ function WideRow({ p, S, gate, cart, onAdmin }) {
 }
 /** Today's photo wall: the photo and nothing else; a tap opens the sizes. */
 export const PhotoWall = ({ S, list }) => (
-  <div className="nx-wall">{list.map((p) => (
+  <div className="nx-wall" onClickCapture={useAfterWindow()}>{list.map((p) => (
     <button type="button" key={p.id} className="nx-wall__b" data-product={p.id} aria-label={p.name} onClick={() => { S.resetSheet(); S.setSelected(p); }}>
       <StudioPhoto product={p} alt="" fallback={<HiResPhoto key={p.photoUrl || ""} p={p} fallback={<span className="nx-t-fn nx-l2">{p.name}</span>} />} />
     </button>))}</div>
@@ -131,7 +142,7 @@ export function OrderSide({ S }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="nx-t-sub nx-clip2">{g.product?.name}</div>
                 <div className="nx-t-fn nx-l2 nx-num">{g.dp ? <span className="nx-amber">Display Partner{size && <>, Size {size}</>}</span> : <>Size {size}</>}</div>
-                <div className="nx-oline__f"><Stepper label={`${g.product?.name}, size ${g.size || "any"}`} minusOff={!g.qty} plusOff={g.pull} onMinus={touch(() => S.removeOneLine(g.product.id, g.size, g.dp, g.pull))} onPlus={touch(() => more(g))} />
+                <div className="nx-oline__f"><Stepper label={`${g.product?.name}, size ${g.size || "any"}`} minusOff={!g.qty || S.submitting} plusOff={g.pull || S.submitting} onMinus={touch(() => S.removeOneLine(g.product.id, g.size, g.dp, g.pull))} onPlus={touch(() => more(g))} />
                   <span className="nx-num nx-t-h" data-testid="line-qty" style={{ minWidth: 24, textAlign: "center" }}>{g.qty}</span>
                   <span className="nx-num nx-t-sub nx-l2" style={{ marginLeft: "auto" }}>{price !== null ? money(price * g.qty) : "—"}</span></div>
               </div>

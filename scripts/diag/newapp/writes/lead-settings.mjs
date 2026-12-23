@@ -33,6 +33,28 @@ const N = {
   place: (p) => p.tap("[data-testid=place-order]"),
   step: (p, card, sign) => p.tap(`.nx-oline [aria-label^="${sign === "+" ? "More" : "Less"} ${card}"]`),
 };
+/** Two clicks at one place with nothing between them, as a hurried hand does. */
+const twice = async (p, sel) => {
+  const at = await p.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length && !x.closest("[inert]")); if (!e || e.disabled) return null; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+  if (!at) throw new Error(`double click ${sel}: not there or switched off`);
+  await p.mouse.click(...at); await p.mouse.click(...at); await p.settle();
+};
+/** Presses Place, and presses the window's own cross at the moment the button says it is placing. Stops when that moment was never seen. */
+const closeWhilePlacing = async (p, place, win, cross) => {
+  const got = await p.evaluate((place, win, cross) => new Promise((ok) => {
+    const b = document.querySelector(place); if (!b || b.disabled) return ok("Place cannot be pressed");
+    const o = new MutationObserver(() => { if (!/Placing/.test(b.textContent)) return; o.disconnect(); const x = b.closest(win)?.querySelector(cross); if (!x) return ok("no cross"); x.click(); ok("closed"); });
+    o.observe(document.body, { childList: true, subtree: true, characterData: true }); setTimeout(() => { o.disconnect(); ok("never saw it placing"); }, 4000); b.click();
+  }), place, win, cross);
+  if (got !== "closed") throw new Error(`close while placing: ${got}`);
+  await p.settle();
+};
+/** Presses plus on the only line until a press adds nothing. Stops when the hub never ran out: that would prove nothing. */
+const plusToTheEnd = async (p, A, card, count) => {
+  const now = async () => (await p.text(count)).trim(); let was = await now();
+  for (let i = 0; i < 40; i++) { await A.step(p, card, "+"); const n = await now(); if (n === was) return; was = n; }
+  throw new Error("40 more pairs and the hub still had some");
+};
 const both = (f) => ({ old: (p) => f(p, O), new: (p) => f(p, N) });
 const finish = async (p, A) => { await A.checkout(p); await A.customer(p); await A.place(p); await p.sees(`placed for ${name}`); };
 
@@ -63,6 +85,25 @@ export const jobs = [
   { ...wide, as: "super", store: { "mc.orderView": "wall" }, name: "wide: the photo wall, pick a shoe and order it",
     old: async (p) => { await p.tap(`.sw-tile[aria-label="${SHOE}"]`); await p.say("8", { in: ".ad-svsz" }); await p.tap(".ad-svadd"); await p.tap(".sw-pill"); await O.checkout(p); await O.customer(p); await O.place(p); await p.say("Send to Marathon PE"); await p.sees(`placed for ${name}`); },
     new: async (p) => { await p.tap(`.nx-wall__b[aria-label="${SHOE}"]`); await p.tap('.nx-sz[data-size="8"]'); await p.tap("[data-testid=add-to-cart]"); await N.checkout(p); await N.customer(p); await N.place(p); await p.say("Send to Marathon PE"); await p.sees(`placed for ${name}`); } },
+  { ...wide, name: "wide: plus on a display partner line, then order",
+    old: async (p) => { await O.open(p, SHOE); await p.say("Request Display Partner", { in: ".ad-svbody" }); await p.say("8", { in: ".ad-svsz" }); await p.tap(".ad-svadd"); await O.step(p, SHOE, "+"); await finish(p, O); },
+    new: async (p) => { await N.open(p, SHOE); await p.tap('[role=switch][aria-label="Ask for a Display Partner"]'); await p.tap('.nx-sz[data-size="8"]'); await p.tap("[data-testid=add-to-cart]"); await N.step(p, SHOE, "+"); await finish(p, N); } },
+  { ...wide, name: "wide: clothing, plus until the hub has no more, then order",
+    old: async (p) => { await O.clothing(p); await O.add(p, TEE, "L34"); await plusToTheEnd(p, O, TEE, ".ad-line .ad-step span"); await finish(p, O); },
+    new: async (p) => { await N.clothing(p); await N.add(p, TEE, "L"); await plusToTheEnd(p, N, TEE, "[data-testid=line-qty]"); await finish(p, N); } },
+  { ...wide, as: "super", store: { "mc.orderView": "wall" }, name: "wide: the photo wall, a size that is out, the first alternative",
+    old: async (p) => { await p.tap(`.sw-tile[aria-label="${SHOE}"]`); await p.say("7", { in: ".ad-svsz" }); await p.tap('.ad-svbody button:has([style*="aspect-ratio: 3 / 4"])'); await p.tap(".ad-svadd"); await p.tap(".sw-pill"); await O.checkout(p); await O.customer(p); await O.place(p); await p.say("Send to Marathon PE"); await p.sees(`placed for ${name}`); },
+    new: async (p) => { await p.tap(`.nx-wall__b[aria-label="${SHOE}"]`); await p.tap('.nx-sz[data-size="7"]'); await p.tap(".nx-alt"); await p.tap("[data-testid=add-to-cart]"); await N.checkout(p); await N.customer(p); await N.place(p); await p.say("Send to Marathon PE"); await p.sees(`placed for ${name}`); } },
+  { ...wide, name: "wide: the cross is pressed while the order is being placed",
+    old: async (p) => { await O.add(p, SHOE, "8"); await O.add(p, SHOE2, "9"); await O.checkout(p); await O.customer(p); await closeWhilePlacing(p, "[data-testid=confirm-order] .ad-svadd", "[data-testid=confirm-order]", ".ad-svclose"); await p.sees(`placed for ${name}`); },
+    new: async (p) => { await N.add(p, SHOE, "8"); await N.add(p, SHOE2, "9"); await N.checkout(p); await N.customer(p); await closeWhilePlacing(p, "[data-testid=place-order]", ".nx-sheet", ".nx-x"); await p.sees(`placed for ${name}`); } },
+  // One click in the old app, two in the new: the second click must add nothing, whatever lies behind the window.
+  { ...wide, name: "wide: a double click on Add adds what one click adds",
+    old: async (p) => { await O.open(p, SHOE); await p.say("8", { in: ".ad-svsz" }); await p.tap(".ad-svadd"); await finish(p, O); },
+    new: async (p) => { await N.open(p, SHOE); await p.tap('.nx-sz[data-size="8"]'); await twice(p, "[data-testid=add-to-cart]"); await finish(p, N); } },
+  { ...wide, name: "wide: a double click on Place places once",
+    old: async (p) => { await O.add(p, SHOE, "8"); await O.checkout(p); await O.customer(p); await O.place(p); await p.sees(`placed for ${name}`); },
+    new: async (p) => { await N.add(p, SHOE, "8"); await N.checkout(p); await N.customer(p); await twice(p, "[data-testid=place-order]"); await p.sees(`placed for ${name}`); } },
   { as: "warehouse", role: "warehouse", size: "iphone", store: { warehouseHub: "hub1", "tabState:warehouse": "queue" }, name: "settings: silence alerts, from This Device",
     old: async (p) => { await p.say("Switch View"); await p.say("Silence alerts on all my devices"); },
     new: async (p) => { await p.tap(".nx-tab[data-tab=you]"); await p.tap("[data-to='you.device']"); await p.say("Silence Alerts on All My Devices"); } },
