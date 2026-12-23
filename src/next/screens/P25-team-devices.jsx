@@ -31,8 +31,6 @@ export function DeviceCodes() {
     <Page title="Device Codes" trail={refresh} footer={make}>
       <Group>
         {!deviceGatesOn() && <div className="nx-row" data-testid="device-codes-paused"><Warn text="Device codes are paused. No phone is asked for a code, so codes made or revoked here change nothing until the feature is switched back on." /></div>}
-        {list.email && <Row data-email-status="" title="Emails to the Owner" value={`Last sent ${when(list.email.lastSentAtMs, now)}`}
-          sub={list.email.queued ? `${list.email.queued} waiting. They go out together, at most every 31 minutes.` : undefined} />}
       </Group>
 
       {/* ── Make a code ── */}
@@ -79,6 +77,12 @@ export function DeviceCodes() {
           </Group>
         </>
       )}
+
+      {/* The owner's email status comes with the list, so it sits under it: arriving late, it pushes nothing down. */}
+      <Group>
+        {list.email && <Row data-email-status="" title="Emails to the Owner" value={`Last sent ${when(list.email.lastSentAtMs, now)}`}
+          sub={list.email.queued ? `${list.email.queued} waiting. They go out together, at most every 31 minutes.` : undefined} />}
+      </Group>
 
       {/* The new code: shown once, over the screen, until Done. Only Done (or ✕) closes it, so it is not lost by a stray tap. */}
       <Sheet open={!!C.made} onClose={() => C.setMade(null)} sticky title={C.made ? `Code for ${C.made.name}` : " "} detent="content"
