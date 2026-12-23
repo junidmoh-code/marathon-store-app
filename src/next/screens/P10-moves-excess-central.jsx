@@ -50,7 +50,7 @@ export function ExcessCentralScreen() {
   return (
     <Page title="Excess to Central" under={hubs} stick={hubs ? 1 : 0}>
       <Group footer="Send fewer than the excess if you like, never more: the shop's Keep number is protected.">
-        <Row title={`${E.hubLabel(E.hub)} → ${E.DEST_LABEL}`} value={`${E.cards.length} product${E.cards.length === 1 ? "" : "s"} · ${E.unitTotal} unit${E.unitTotal === 1 ? "" : "s"}`} />
+        <Row title={`${E.hubLabel(E.hub)} → ${E.DEST_LABEL}`} sub={`${E.cards.length} product${E.cards.length === 1 ? "" : "s"} · ${E.unitTotal} unit${E.unitTotal === 1 ? "" : "s"}`} />
       </Group>
       {!E.cards.length ? <State icon="check" title="Nothing Over Target" text={`${E.hubLabel(E.hub)} holds nothing above target.`} />
         : <>{E.cards.slice(0, n).map((c) => <Card key={c.key} E={E} c={c} products={E.productsById} />)}{end}</>}
