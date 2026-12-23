@@ -44,6 +44,11 @@ export const jobs = [
   { name: "hub count: refresh after a confirm", ...hubJob("super", "Hub 1",
     async (p) => { await filter(p); await p.say(SHOE); await p.say("Confirm"); await p.say("↻ Refresh"); },
     async (p) => { await filter(p); await p.say(SHOE); await p.tap("[data-act=confirm]"); await p.tap("[data-act=refresh]"); }) },
+  // C099: Apply a flagged correction. Seed (S145M-MERGE seed.js buildHubCount): session qa-count-hub2 at Hub 2 with one
+  // counted record, action "flag", actual = expected - 1. Admin only; the History list shows it with Apply.
+  { name: "hub count: admin applies a flagged correction", ...hubJob("super", "Hub 2",
+    async (p) => { await p.say("History"); await p.say("Apply"); },
+    async (p) => { await p.say("History"); await p.tap("[data-act=apply]"); }) },
   // C019 / C036: the two switches, admins only.
   { name: "hub count: Hub 3 counting mode on", ...hubJob("super", "Hub 3",
     (p) => p.tap("[data-testid=count-mode-toggle] button"), (p) => p.tap("[data-testid=count-mode-toggle] [role=switch]")) },
