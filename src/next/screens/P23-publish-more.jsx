@@ -16,9 +16,9 @@ export function MediaBadges({ item, index, line }) {
   const video = item?.type === "video";
   return (
     <>
-      {index === 0 && <span className="nx-mtag nx-mtag--bl nx-green" data-testid="badge-primary" aria-hidden="true">PRIMARY</span>}
-      {video && <span className="nx-mtag nx-mtag--tl" data-testid="badge-video" aria-hidden="true">{`▶ VIDEO${item.durationMs ? ` ${fmtDuration(item.durationMs)}` : ""}`}</span>}
-      {line?.tooBig && <span className="nx-mtag nx-mtag--br nx-amber" data-testid="badge-too-big" aria-hidden="true">NOT ON SHOPIFY</span>}
+      {index === 0 && <span className="nx-mtag nx-mtag--fit nx-mtag--bl nx-green" data-testid="badge-primary" aria-hidden="true">PRIMARY</span>}
+      {video && <span className="nx-mtag nx-mtag--fit nx-mtag--tl" data-testid="badge-video" aria-hidden="true">{`▶ VIDEO${item.durationMs ? ` ${fmtDuration(item.durationMs)}` : ""}`}</span>}
+      {line?.tooBig && <span className="nx-mtag nx-mtag--fit nx-mtag--wrap nx-mtag--br nx-amber" data-testid="badge-too-big" aria-hidden="true" title="Not on Shopify">NOT ON SHOPIFY</span>}
     </>
   );
 }

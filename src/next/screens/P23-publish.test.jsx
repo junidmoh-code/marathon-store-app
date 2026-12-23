@@ -237,6 +237,13 @@ describe("Online Product (C323-C326, C331)", () => {
     expect(S.paid).toEqual([]);
     expect(S.old).toEqual([]);
   });
+
+  it("a video Shopify refuses: the tile's accessible name says the full words, Not on Shopify", async () => {
+    S.bodies.p1 = AWAIT("Runner Grey Sneaker", { media: [{ id: "m1", type: "photo", url: "https://example.test/a.jpg" }, { id: "m2", type: "video", url: "https://example.test/v.mp4", bytes: 2_000_000_000 }] });
+    const t = await render(<App><PublishDetail pid="p1" /></App>);
+    const tile = find(t, (p) => p["data-thumb"] === "m2")[0];
+    expect(tile.props["aria-label"]).toMatch(/not on Shopify/i);
+  });
 });
 
 describe("the same-writes gate", () => {
