@@ -90,13 +90,19 @@ export function onValue(r, cb, err, opts) {
   later(() => s.has(fn) && fn(snap(r.path, filtered(r))), 30);
   return () => { if (s.delete(fn)) log({ k: "unlisten", path: r.path + spec(r) }); };
 }
-export const onChildAdded = () => () => {}; export const onChildChanged = onChildAdded; export const onChildRemoved = onChildAdded; export const off = () => {};
+// These three never fire here. window.__childListens keeps what was asked for (newapp/writes.mjs reads it; __log is unchanged).
+const childListen = (op) => (r) => { (W.__childListens = W.__childListens || []).push({ op, path: r.path + spec(r) }); return () => {}; };
+export const onChildAdded = childListen("added"); export const onChildChanged = childListen("changed"); export const onChildRemoved = childListen("removed"); export const off = () => {};
 export const get = (r) => {
   seen(r); log({ k: "get", path: r.path + spec(r) });
   return new Promise((res, rej) => later(() => (online || listeners.get(r.path)?.size ? res(snap(r.path, filtered(r))) : rej(new Error("Error: Client is offline."))), 40));
 };
 // A write echoes to listeners after LATENCY. Offline, it echoes locally and the promise waits for the connection.
+// window.__lost: values the real database refuses (undefined, NaN, functions) but the JSON copy in the log cannot show.
+const lost = (v, at, out = []) => { if (v === undefined || typeof v === "function" || (typeof v === "number" && !Number.isFinite(v))) out.push(`${at} = ${String(v).slice(0, 20)}`); else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) lost(x, `${at}/${k}`, out); return out; };
+const noteLost = (path, v) => { const l = lost(v, path); if (l.length) (W.__lost = W.__lost || []).push(...l); };
 const write = (op, path, patch, value) => {
+  noteLost(path, patch);
   const entry = { k: "write", op, path, value: clone(value) };
   log(entry); W.__writes.push({ path, patch: clone(patch) });
   const apply = () => {
@@ -126,6 +132,7 @@ export const runTransaction = (r, fn) => new Promise((res, rej) => {
   const run = () => later(() => {
     const cur = clone(at(r.path)); let next;
     try { next = fn(cur); } catch (e) { log({ k: "tx", path: r.path, threw: String(e.message || e) }); rej(e); return; }
+    if (next !== undefined) noteLost(r.path, next);
     log({ k: "tx", path: r.path, committed: next !== undefined, value: clone(next) });
     W.__writes.push({ path: r.path, tx: true });
     if (next !== undefined) { put(r.path, clone(resolve(next, cur))); notify([r.path]); }
