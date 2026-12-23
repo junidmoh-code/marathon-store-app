@@ -38,14 +38,14 @@ describe("proposeName", () => {
 describe("isClear: the list alone may decide", () => {
   it.each(["Golf t-shirt lacoster brown", "Cap Lacoste hh604l green", "Kelvin Klein bag black #C0610", "White Nike Air Force 1", "Paper bag LOUIS VUITTON orange large", "Pants  G STAR RAW 5238", "Empori arman tracksuits blue H-1029", "Cap hugo boss blue"])("yes: %s", (n) => { expect(proposeName(n)).not.toBe(null); expect(isClear(n)).toBe(true); });
   it.each(["T shirt hu 4013t boss black red", "YN new era fitted cap", "Purple-bland jean", "Cap karl black", "Essentially bag brown", "Loro pain at shirt  LP 7435#", "Nile blue shirt", "Cap Hugo 6075074 boss baseball blue",
-    "Bag lv style Gucci", "Socks for Nike", "Tracksuit nike + adidas", "Shirt Supreme Louis Vuitton", "Hugo lacoste shirt", "Cap casa blanca", "Lacoste golf", "Dupe Gucci belt", "Watch Gucci copies", "Golf & Nike shorts", "Belt and Gucci buckle", "Laces to fit Nike", "Fred Perry Nike", "Dr Martens Gucci", "Sacai Nike waffle", "Tee Gucci Mane", "Plain shirt", "", null])("no: %s", (n) => expect(isClear(n)).toBe(false));
+    "Bag lv style Gucci", "Socks for Nike", "Tracksuit nike + adidas", "Shirt Supreme Louis Vuitton", "Hugo lacoste shirt", "Cap casa blanca", "Lacoste golf", "Dupe Gucci belt", "Golf shirt Nike Sacai", "Golf shirt Nike Fred Perry", "Kids - Nike tee", "Watch Gucci copies", "Golf & Nike shorts", "Belt and Gucci buckle", "Laces to fit Nike", "Fred Perry Nike", "Dr Martens Gucci", "Sacai Nike waffle", "Tee Gucci Mane", "Plain shirt", "", null])("no: %s", (n) => expect(isClear(n)).toBe(false));
 });
 describe("holdsFor", () => {
   const P = { a: { name: "Guccl bag" }, b: { name: "Guccie bag" }, c: { name: "Lacoster white" }, d: { name: " lacoste  WHITE " }, e: { name: "Jean amiri N03" } };
   const rows = [["a", "Guccl bag", "Gucci bag"], ["b", "Guccie bag", "Gucci bag"], ["c", "Lacoster white", "Lacoste white"], ["e", "Jean amiri N03", "Amiri jean N03"]].map(([k, from, t]) => ({ k, from, to: t }));
   it("two proposals that end up equal, and a name another product has, are both held", () => { const h = holdsFor(rows, P); expect([...h.keys()].sort()).toEqual(["a", "b", "c"]); });
   it("a misspelt brand with a digit is not a lost code", () => expect(holdsFor([{ k: "z", from: "Dsqured2 jean 8811", to: "Dsquared2 jean 8811" }], { z: { name: "Dsqured2 jean 8811" } }).size).toBe(0));
-  it.each(["Tracksuit (Nike)", "Shirt - Lacoste", "Tee (black Nike)", "Tee \"Nike\"", "Tee *Nike*", "Tee: Nike", "Tee #Nike", "Golf shirt, Lacosta, navy"])("loose punctuation is held: %s", (n) => expect(holdsFor([{ k: "z", from: n, to: to(n) }], { z: { name: n } }).get("z")).toMatch(/punctuation/));
+  it.each(["Tracksuit (Nike)", "Shirt - Lacoste", "Golf shirt Lacoste/white", "Golf shirt Nike: white", "Tee (black Nike)", "Tee \"Nike\"", "Tee *Nike*", "Tee: Nike", "Tee #Nike", "Golf shirt, Lacosta, navy"])("loose punctuation is held: %s", (n) => expect(holdsFor([{ k: "z", from: n, to: to(n) }], { z: { name: n } }).get("z")).toMatch(/punctuation/));
   it("a lost code is held", () => expect(holdsFor([{ k: "e", from: "Jean amiri N03", to: "Amiri jean" }], P).get("e")).toMatch(/code/));
 });
 describe("new products", () => {
@@ -70,7 +70,7 @@ describe("new products", () => {
     expect((await room({ fetchFn: async () => { throw new Error("off"); }, free: async () => 90 })).ok).toBe(false);
   });
   it("keeps the unload time as it was, and does not start when the model is about to unload or the time is unknown", async () => {
-    expect((await ask(200, 40)).keepS).toBe(300); expect((await ask(30, 40)).ok).toBe(false); expect((await ask(NaN, 40).catch(() => ({ ok: false }))).ok).toBe(false);
+    expect((await ask(200, 40)).keepS).toBe(300); expect((await ask(30, 40)).ok).toBe(false); expect(await room({ fetchFn: async () => ({ json: async () => ({ models: [{ name: MODEL }] }) }), free: async () => 40 })).toMatchObject({ ok: false, why: "unload time unknown" });
     let body; await readBrand("x", { keepS: 300, fetchFn: async (u, o) => { body = JSON.parse(o.body); return { ok: true, json: async () => ({ message: { content: '{"brand":"","written":""}' } }) }; } }); expect(body.keep_alive).toBe("300s");
   });
   it("backs off while Jamie is using it", async () => {

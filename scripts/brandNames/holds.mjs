@@ -8,7 +8,7 @@ const { kindOf } = require("../../functions/blackFriday/na.cjs");
 export { nameKey };
 const PAPER_BAG = /paper\s*-?\s*bag/i;
 // What is left when a brand is taken out of "(Nike)", "Shirt - Lacoste" or "shirt, Lacoste, navy".
-const LEFTOVER = /[([]\s*[)\]]|([-–,/&+])\s*\1|[-–,/&+(:#|]\s*$|["'*]\s+["'*]|\(\s|\s[)\]]/;
+const LEFTOVER = /[([]\s*[)\]]|([-–,/&+])\s*\1|[-–,/&+(:#|]\s*$|["'*]\s+["'*]|\(\s|\s[)\]]|\s[/:;]/;
 const words = (s) => nameKey(s).split(/[\s,]+/).filter(Boolean);
 
 /** names: Map(nameKey → Set(pid)) over EVERY product, switched-off and merged ones too. */
