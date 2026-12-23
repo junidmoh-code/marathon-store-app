@@ -30,11 +30,11 @@ const N = {
   approve: (p) => p.tap("[data-act=approve]"),
   useCurrent: (p) => p.tap("[data-act=use-current]"),
   skip: (p) => p.tap("[data-act=skip]"),
-  undo: (p) => p.say("Undo"),
-  reject: async (p, why) => { await p.tap("[data-act=not-right]"); await p.say(why); },
-  method: (p, label) => p.say(label),
+  undo: (p) => p.say("Undo", { in: ".nx-toast" }),   // the toast's Undo (onUndo), as the old undo-toast
+  reject: async (p, why) => { await p.tap("[data-act=not-right]"); await p.say(why, { in: "[data-act=reject]" }); },
+  method: (p, label) => p.say(label, { in: "[data-act=method]" }),
   stockPrice: async (p, v) => { await p.type("[data-act=stock-price] input", v); await p.tap("[data-act=save-prices]"); },
-  tab: (p, label) => p.say(label, { in: "[role=radiogroup], [role=tablist]" }),
+  tab: (p, label) => p.say(label, { in: '.nx-seg[role=group][aria-label="Which list"]' }),   // kit Segmented (role=group)
   unapprove: (p) => p.tap("[data-act=unapprove]"),
   pause: (p, which) => p.tap(`[data-act=pause-${which}]`),
   preview: (p) => p.tap("[data-act=post-preview]"),

@@ -224,7 +224,7 @@ function RegenerateBody({ row, E, product }) {
 }
 
 /** The photo stages sheet (StageAsk): drawn here from the request the old hook made; its logic is StageAsk.engine.jsx. */
-function StageSheet({ req }) {
+export function StageSheet({ req }) {
   return (
     <Sheet open={!!req} onClose={() => req?.props.onDone(null)} title="Photo Stages" detent="content" label="Photo stages">
       {req && <StageBody key={req.key} {...req.props} />}
