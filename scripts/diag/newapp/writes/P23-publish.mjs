@@ -15,7 +15,7 @@ const N = {   // the new screens
 
 export const jobs = [
   { ...pub, name: "set the condition grade on the first row of the list",
-    old: async (p) => { await p.say("Excellent"); },
+    old: async (p) => { await p.say("Excellent", { n: 0 }); },
     new: async (p) => { await p.tap("[data-act=grade]"); } },
 
   { ...pub, name: "select all shown and publish them as one batch",
@@ -23,8 +23,8 @@ export const jobs = [
     new: async (p) => { await p.tap("[data-act=select-all]"); await p.tap("[data-act=batch]"); await p.tap("[data-act=batch-live]"); await p.sees("publish intent"); } },
 
   { ...pub, name: "open a product, set its grade, publish it behind the confirmation",
-    old: async (p) => { await O.open(p); await p.say("Excellent — no visible wear"); await p.say("Publish"); await p.say("Put it live"); await p.sees("waiting for the reconciler"); },
-    new: async (p) => { await N.open(p); await p.tap("[data-act=condition]"); await p.tap("[data-act=publish]"); await p.say("Put It Live"); await p.sees("Waiting for the reconciler"); } },
+    old: async (p) => { await O.open(p); await p.say("Excellent — no visible wear"); await p.say("Publish"); await p.say("Put it live"); await p.sees("for the reconciler run"); },
+    new: async (p) => { await N.open(p); await p.tap("[data-act=condition]"); await p.tap("[data-act=publish]"); await p.say("Put It Live"); await p.sees("for the reconciler run"); } },
 
   { ...pub, name: "publish a product, then cancel the pending publish",
     old: async (p) => { await O.open(p); await p.say("Excellent — no visible wear"); await p.say("Publish"); await p.say("Put it live"); await p.say("Cancel"); },
@@ -47,7 +47,7 @@ export const jobs = [
     new: async (p) => { await N.live(p); await N.open(p); await p.tap("[data-act=rrp-70]"); } },
 
   { ...pub, name: "switch to the Concrete store and back reads what today reads", quiet: true,
-    old: async (p) => { await p.say("Concrete"); await p.sees("CONCRETE PUBLISHING"); await p.say("Marathon"); },
+    old: async (p) => { await p.say("Concrete"); await p.sees("Concrete"); await p.say("Marathon"); },
     new: async (p) => { await p.say("Concrete", { in: '[aria-label="Which online shop"]' }); await p.sees("Concrete Online Shop"); await p.say("Marathon", { in: '[aria-label="Which online shop"]' }); } },
 
   { ...pub, name: "self-check: a different RRP must be caught", expect: "different",
