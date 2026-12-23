@@ -37,7 +37,9 @@ export function IntroduceProducts() {
     );
   }
 
-  if (loading) return <Page title={title}><div role="status" aria-label="Loading live stock and targets"><SkeletonRows n={6} photo={56} /></div></Page>;
+  // also until the network has answered: shop and hub names, and the runs worked out from them, change when it does
+  // (press on c5/9852da64: the text jumped 18 px about 3.7 s after opening)
+  if (loading || network?.settled === false) return <Page title={title}><div role="status" aria-label="Loading live stock and targets"><SkeletonRows n={6} photo={56} /></div></Page>;
 
   if (!items.length) {
     return (
