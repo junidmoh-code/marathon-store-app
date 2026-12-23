@@ -16,7 +16,7 @@
 // Use ONE of the two ways: a screen sets `view`, and Missing's own Covers open on that same `view`.
 // Every button that writes is off with "Not tested yet" until its same-writes test and review pass: the one switch, src/next/writes.js (S145-ANSWERS answer 1).
 import React, { useEffect } from "react";
-import { Group, Menu, Page, Row, Search, SkeletonRows, State, Warn } from "../kit";
+import { Group, Page, Row, Search, SkeletonRows, State, Warn } from "../kit";
 import { ProductPic } from "./shared";
 import { useMissing } from "../hosts/P16-missing.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P16-missing.js";
@@ -48,9 +48,14 @@ export function HiddenProducts({ B }) {
   return (
     <div data-hidden>
       {banner}
+      {/* The reason filter, one tap as today (HiddenProducts.jsx chip row): a wrapping row of capsules. */}
+      <div role="group" aria-label="Reason" data-act="reason" style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "4px var(--m-side) 12px" }}>
+        {filters.map(([k, label]) => (
+          <button key={k} type="button" className={H.reasonFilter === k ? "nx-cap nx-cap--tint" : "nx-cap nx-cap--grey"} aria-pressed={H.reasonFilter === k}
+            data-reason={k} onClick={() => H.setReasonFilter(k)} style={{ minWidth: 0 }}>{label}</button>
+        ))}
+      </div>
       <Group>
-        <Row title="Reason" value={filters.find(([k]) => k === H.reasonFilter)?.[1]} data-act="reason"
-          right={<Menu label="Reason" icon="sliders" items={filters.map(([k, label]) => ({ text: label, icon: H.reasonFilter === k ? "check" : undefined, onClick: () => H.setReasonFilter(k) }))} />} />
         <Row title="Order" value={H.sort === "newest" ? "Newest First" : "Oldest First"} button data-act="sort" onClick={() => H.setSort(H.sort === "newest" ? "oldest" : "newest")} />
       </Group>
       {H.shown.map((r) => {

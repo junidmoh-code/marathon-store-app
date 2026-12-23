@@ -133,7 +133,8 @@ export function Missing() {
           options={divisions.map((sec) => { const n = B.countOf(sec); return [sec, sectionName(network, sec), n == null ? undefined : n]; })} />
       )}
       <Segmented label="Kind" value={B.kind} onChange={(k) => { B.setKind(k); B.setView("list"); }} options={KINDS.map(([k, name]) => [k, name])} />
-      <Search value={B.query} onChange={B.setQuery} placeholder="Search" inputRef={B.searchRef} />
+      <Search value={B.query} onChange={B.setQuery} placeholder="Search" inputRef={B.searchRef}
+        onKeyDown={(e) => { if (e.key === "Escape") B.setQuery(""); else if (e.key === "Enter") e.currentTarget.blur(); }} />{/* MissingProductsScreen.jsx 1117 (original): Escape clears, Enter closes the keyboard */}
       {B.barShown && (
         <button type="button" className="nx-cap" data-act="show-new" data-new-count={B.queuedN} onClick={() => B.act.current.barTap()}
           style={{ position: "absolute", top: "calc(100% + 14px)", left: "50%", transform: "translateX(-50%)" }}>
@@ -211,7 +212,7 @@ function SolveBody({ B, d }) {
         <div className="nx-t-sub nx-l2">{E.armed ? <span className="nx-amber">Tap again to move to {C.divisionLabel}</span> : stockLine(row)}</div>
       </div>
       {live && B.canAct && (
-        <Group header="Send To" footer={row.kind === "clothing" ? "One shop per product." : undefined}>
+        <Group header="Send To">
           {row.dests.map((x) => (
             <Row key={x.id} title={x.name} sub={`${plural(x.units, unit)} · ${x.sizes.map((s) => formatSize(s)).join(", ")}`} check={C.selected.includes(x.id)}
               onClick={() => C.pick(x.id)} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} />

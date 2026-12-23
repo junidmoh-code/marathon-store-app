@@ -30,7 +30,7 @@ const body = createHost(({ props, onHeld }) => {
     const allowed = () => (t.key && label == null ? ["undoSolve", "undoDivision", "undoHide"].every(mayWrite) : mayWrite(undoJob(label)));
     const undoOn = !!t.undo && allowed();
     showToast({
-      text: `${t.text}${t.undo && !undoOn ? ` (Undo: ${NOT_TESTED})` : ""}`, bad: !t.ok, icon: "check",
+      text: `${t.text}${t.undo && !undoOn ? ` (Undo: ${NOT_TESTED})` : ""}`, bad: !t.ok, icon: t.ok ? "check" : "warning",
       action: undoOn ? { text: "Undo", onClick: () => { if (!allowed()) return; const L = latest.current; if (t.key && L.done[t.key]?.busy) return; L.runUndo(t.key, t.undo); } } : undefined,
     }, 0);
   }, [t]);
