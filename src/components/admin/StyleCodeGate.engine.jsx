@@ -3,12 +3,15 @@
 // Made by the lifter: do not edit. The old screen and the new app both run THIS code. The text
 // between "@lift" and "@end" is the original; src/engine/lift.test.js proves nothing changed.
 // useStyleCodeGateEngine: the style code gate: read or type the code, look it up, and decide add stock or a new product
+// makeConfirmBypass: adding without a code: the intake with the exemption recorded
+// makeNewColourway: a new colourway of a claimed code: the intake with its sibling
 import { useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { normaliseStyleCode, formatStyleCodeForDisplay, isKnownStyleCodeFormat } from "../../utils/styleCode";
 import { STYLE_CODE_LOOKUP_ENABLED } from "../../config/styleCode";
 import { serverNowMs } from "../../utils/serverTime";
+import { auth } from "../../firebase";
 import { classifyLookupOutcome, labelPhotoEvidence } from "./styleCodeGateLogic";
 import { buildLinkSuggestions } from "../../utils/linkSuggestions";
 
@@ -353,4 +356,26 @@ export function useStyleCodeGateEngine({ onCancel, onProceed, onAddStock, produc
     normalised, canSubmit, evidencePhoto, photoMatchesCode, selectedProductId, setSelectedProductId, clearLabelEvidence, takeLabelExtras, takeLabelRead,
     takeLabelTokens, addServerOwners, lookup, provenance, confirmFetched, rejectFetched, productById, existing, claimedProduct,
   };
+}
+
+export function makeConfirmBypass({ onProceed }) {
+  return /*@lift makeConfirmBypass*/({ name, reason }) => onProceed({
+                styleCode: "", styleCodeNormalised: "", styleCodeSource: "manual",
+                styleCodeFetchedAt: serverNowMs(), labelPhoto: null,
+                // The exemption, recorded so the bypass rate is countable.
+                exempt: { reason, by: auth.currentUser?.uid ?? null, at: serverNowMs() },
+                suggestedName: name, suggestedBrand: null, suggestedImageUrl: null, model: null,
+              })/*@end makeConfirmBypass*/;
+}
+
+export function makeNewColourway({ onProceed, provenance, result, labelExtras, photoMatchesCode }) {
+  return /*@lift makeNewColourway*/() => onProceed({
+                  ...provenance("manual"),
+                  sibling: { primaryId: result.claim.productId },
+                  suggestedName: [
+                    (labelExtras && photoMatchesCode && labelExtras.modelName) || "",
+                    (labelExtras && photoMatchesCode && labelExtras.colorway) || "",
+                  ].filter(Boolean).join(" ").trim(),
+                  suggestedBrand: null, suggestedImageUrl: null, model: null,
+                })/*@end makeNewColourway*/;
 }
