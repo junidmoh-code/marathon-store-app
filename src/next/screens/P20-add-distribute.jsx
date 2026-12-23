@@ -24,15 +24,15 @@ import { useNav } from "../nav";
 import { useAdmin, useProductDetail } from "../hosts/P19-catalogue.jsx";
 import { useDistribution, productIdOf } from "../hosts/P20-add-distribute.jsx";
 import { ProductPic } from "./shared";
+import { writeSwitch } from "../writes";
 
-/** Buttons that create transfers stay off until their same-writes test and review have passed (Junid, 22:55).
- *  TESTED becomes true only with the run and the review that proved it named in the commit. Decided at build
- *  time (Junid's order): on also in the made-up-data build (version "qa.0", only the fake firebase), so the
- *  same-writes test can press them; the preview and the real app have a real version and keep them off. */
-const TESTED = false;
-const QA = typeof __BUILD_VERSION__ === "string" && __BUILD_VERSION__ === "qa.0";
-export const TRANSFERS_TESTED = TESTED || QA;
+/** Buttons that create transfers stay off until their same-writes test (writes/P20-add-distribute.mjs) AND
+ *  review have passed: the one switch, src/next/writes.js. A job goes in PASSED only with both named in the commit. */
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 const NOT_TESTED = "Not tested yet";
+/** Each button's job, and the same check at the start of what it does (Enter or a double tap cannot get round it). */
+const guarded = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn(...a); };
 
 const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
 
@@ -46,10 +46,11 @@ function useClose({ from, productId }) {
     const { A: a, D: d } = ctx.current;
     if (from === "add" && a) {
       a.setDistribProduct(null);
-      if (!a.distribUsesPrintedBarcode) a.setPrintOpen(true);
+      // The print step reserves barcodes as it opens: it is a write, gated as one ("print.open").
+      if (!a.distribUsesPrintedBarcode && mayWrite("print.open")) a.setPrintOpen(true);
     } else if (from === "detail" && d && d.product?.id === productId) {
       d.setDistribOpen(false);
-      if (!labelIsRedundant(d.printedCode, d.indexCheck)) d.setPrintOpen(true);
+      if (!labelIsRedundant(d.printedCode, d.indexCheck) && mayWrite("print.open")) d.setPrintOpen(true);
     }
   };
   // Back arrow, edge swipe or the phone's back: the screen goes, and closing happens as with ✕ today.
@@ -87,14 +88,14 @@ function Head({ product }) {
 function Steps({ V, leave, title }) {
   const { product, network, step, busy } = V;
   const foot = (...kids) => <div className="nx-foot">{kids}</div>;
-  const untested = !TRANSFERS_TESTED && <div className="nx-t-fn nx-l2" data-testid="not-tested" style={{ textAlign: "center" }}>{NOT_TESTED}</div>;
+  const untested = (job) => !mayWrite(job) && <div className="nx-t-fn nx-l2" data-testid="not-tested" style={{ textAlign: "center" }}>{NOT_TESTED}</div>;
 
   if (step === "resume") {
     const d = V.draft, units = d.pending.reduce((n, l) => n + l.qty, 0);
     return (
       <Page title={title} large={false} footer={foot(
-        <Button key="r" data-act="resume" busy={busy} disabled={!TRANSFERS_TESTED} onClick={() => V.runTransfers(d.pending, d.moved || 0)}>{busy ? "Resuming…" : "Resume Distribution"}</Button>,
-        <React.Fragment key="n">{untested}</React.Fragment>,
+        <Button key="r" data-act="resume" busy={busy} disabled={!mayWrite("distribute.resume")} onClick={guarded("distribute.resume", () => V.runTransfers(d.pending, d.moved || 0))}>{busy ? "Resuming…" : "Resume Distribution"}</Button>,
+        <React.Fragment key="n">{untested("distribute.resume")}</React.Fragment>,
         <Button key="d" kind="grey" data-act="discard" disabled={busy} onClick={() => { clearDistDraft(product.id); leave(); }}>Discard Distribution</Button>,
       )}>
         <Head product={product} />
@@ -126,8 +127,8 @@ function Steps({ V, leave, title }) {
     const off = busy || overAllocated.length > 0 || n === 0;
     return (
       <Page title={title} large={false} footer={foot(
-        <Button key="c" kind="fill" data-act="create" busy={busy} disabled={off || !TRANSFERS_TESTED} onClick={() => V.runTransfers(enabledLines)}>{busy ? "Creating transfers…" : `Create ${n} Transfer ${plural(n, "Line")}`}</Button>,
-        <React.Fragment key="n">{untested}</React.Fragment>,
+        <Button key="c" kind="fill" data-act="create" busy={busy} disabled={off || !mayWrite("distribute.create")} onClick={guarded("distribute.create", () => V.runTransfers(enabledLines))}>{busy ? "Creating transfers…" : `Create ${n} Transfer ${plural(n, "Line")}`}</Button>,
+        <React.Fragment key="n">{untested("distribute.create")}</React.Fragment>,
         <Button key="x" kind="plain" data-act="cancel" disabled={busy} onClick={leave}>Cancel</Button>,
       )}>
         <Head product={product} />
@@ -167,8 +168,8 @@ function Steps({ V, leave, title }) {
     }
     return (
       <Page title={title} large={false} footer={foot(
-        <Button key="r" data-act="retry" busy={busy} disabled={busy || retryLines.length === 0 || !TRANSFERS_TESTED} onClick={() => V.runTransfers(retryLines, result.moved)}>{busy ? "Retrying…" : "Retry Failed Lines"}</Button>,
-        <React.Fragment key="n">{untested}</React.Fragment>,
+        <Button key="r" data-act="retry" busy={busy} disabled={busy || retryLines.length === 0 || !mayWrite("distribute.retry")} onClick={guarded("distribute.retry", () => V.runTransfers(retryLines, result.moved))}>{busy ? "Retrying…" : "Retry Failed Lines"}</Button>,
+        <React.Fragment key="n">{untested("distribute.retry")}</React.Fragment>,
         <Button key="k" kind="grey" data-act="keep" disabled={busy} onClick={() => !busy && leave()}>Close (Keep for Later)</Button>,
       )}>
         <Head product={product} />
