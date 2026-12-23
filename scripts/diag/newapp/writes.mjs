@@ -320,6 +320,7 @@ async function main() {
       if (!b.doubles?.length || a.stopped || job.expect === "different") return;
       const c = await run(B, S.url, "new", { ...job, single: "to find out what the second tap does" }, a.age), ag = job.expected;
       const left = c.stopped ? [c.stopped] : [...compareWrites(a.writes, c.writes), ...deep(a.kept, c.kept).map((d) => `DEVICE  ${d}`)].filter((d) => !ag?.differences?.test(d)).concat([...c.reads.keys()].filter((k) => !a.reads.has(k) && !allow.has(k) && !home.has(k) && !(ag?.reads || []).includes(k)));
+      if (!left.length && ag && !c.stopped && !deep(a.kept, c.kept).length && !compareWrites(a.writes, c.writes).length && ![...c.reads.keys()].some((k) => !a.reads.has(k) && !allow.has(k) && !home.has(k))) { console.log("    not the double tap: tapped once, the agreed difference is gone too"); return; }
       console.log(left.length ? `    not the double tap: tapped once it is red too (${String(left[0]).trim().slice(0, 200)})` : "    DOUBLE TAP: only the second tap makes this red; tapped once, the new app does what today's does");
     };
     const agreed = job.expected, beyond = agreed ? [...diff.filter((d) => !agreed.differences?.test(d)), ...more.filter(([k]) => !(agreed.reads || []).includes(k)).map(([k]) => `EXTRA READ ${k}`)] : [];

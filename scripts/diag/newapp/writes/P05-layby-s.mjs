@@ -12,13 +12,16 @@ const inside = (p, n) => p.tap(`[data-layby="qa-pull-${n}"] [data-act=layby-item
 /** Both sizes stand beside their photos (testid layby-item-size, the same in both apps). */
 const sizes = async (p) => { await p.sees(TWO); await p.sees(THREE); const got = (await p.text("[data-testid=layby-item-size]")).split("\n"); for (const s of ["5.5", "11"]) if (!got.includes(s)) throw new Error(`size ${s} is not shown (${got.join(", ")})`); };
 
+/** Lay-bys stand below the orders, and both queues draw only the rows near the screen: scroll down as a person does. */
+const down = async (p, text) => { await p.mouse.move(190, 420); for (let i = 0; i < 40; i++) { if (await p.evaluate((t) => document.body.innerText.includes(t), text)) return; await p.mouse.wheel({ deltaY: 400 }); await p.wait(200); } throw new Error(`"${text}" is not in the queue, scrolled to its end`); };
+
 export const jobs = [
   { ...parcels, name: "layby parcel: one item, its photo opened and closed",
-    old: async (p) => { await p.sees("L-00091"); await show(p, ONE); await shut.old(p); },
-    new: async (p) => { await p.sees("L-00091"); await inside(p, "one"); await shut.new(p); } },
+    old: async (p) => { await down(p, "L-00091"); await show(p, ONE); await shut.old(p); },
+    new: async (p) => { await down(p, "L-00091"); await inside(p, "one"); await shut.new(p); } },
   { ...parcels, name: "layby parcel: two items with their sizes, one photo opened and closed",
-    old: async (p) => { await p.sees("L-00092"); await sizes(p); await show(p, THREE); await shut.old(p); },
-    new: async (p) => { await p.sees("L-00092"); await inside(p, "two"); await sizes(p); await show(p, THREE); await shut.new(p); } },
+    old: async (p) => { await down(p, "L-00092"); await sizes(p); await show(p, THREE); await shut.old(p); },
+    new: async (p) => { await down(p, "L-00092"); await inside(p, "two"); await sizes(p); await show(p, THREE); await shut.new(p); } },
   { ...hub2, name: "concrete at Hub 2: send the oldest ask", ...both(async (p, A) => { await A.card(p); await A.send(p); await p.wait(1000); }) },
   { ...hub2, name: "concrete at Hub 2: one fewer than asked, then send", ...both(async (p, A) => { await A.card(p); await A.fewer(p); await A.send(p); await p.wait(1000); }) },
   { ...hub2, name: "self-check: another Hub 2 ask sent is caught", expect: "different", old: async (p) => { await O.card(p); await O.send(p); await p.wait(1000); }, new: async (p) => { await N.card(p, 1); await N.send(p); await p.wait(1000); } },
