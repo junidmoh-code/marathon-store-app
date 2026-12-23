@@ -17,6 +17,7 @@ import { Field } from "../parts";
 import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
 import { holdTarget } from "../../components/shopify/publishTarget.js";
 import { NOT_TESTED, gate as guard, mayWrite } from "./P23-publish.jsx";
+import { AdminLinkRow, MediaBadges, ShopifyLineRow } from "./P23-publish-more.jsx";
 
 const untested = (k) => (mayWrite(k) ? undefined : NOT_TESTED);
 
@@ -92,7 +93,7 @@ function Product({ V, p, node, onBack }) {
             const video = m.type === "video", src = video ? (m.posterUrl || node?.mediaShopify?.[m.id]?.previewUrl || null) : m.url, tooBig = video && shopifyLine(m, node).tooBig;
             return { key: m.id, label: `${video ? "Video" : "Photo"} ${k + 1}${k === 0 ? ", primary" : ""}${tooBig ? ", not on Shopify" : ""}${M.sel === k ? ", selected" : ""}`,
               onClick: () => M.setSel(M.sel === k ? null : k),
-              node: <span style={{ display: "block", opacity: M.sel !== null && M.sel !== k ? 0.45 : 1 }}><Photo src={src} size={84} icon={video ? "camera" : "photos"} /></span> };
+              node: <span style={{ display: "block", opacity: M.sel !== null && M.sel !== k ? 0.45 : 1 }}><Photo src={src} size={84} icon={video ? "camera" : "photos"}><MediaBadges item={m} index={k} line={video ? shopifyLine(m, node) : null} /></Photo></span> };
           })} /></div>}
           <Row icon="photos" title="Add From Gallery" button disabled={M.busy || !mayWrite("media")} sub={untested("media")} data-act="gallery" onClick={guard("media", () => M.galleryRef.current?.click())} />
           <Row icon="camera" title="Take Photo" button disabled={M.busy || !mayWrite("media")} sub={untested("media")} onClick={guard("media", () => M.photoCamRef.current?.click())} />
@@ -111,9 +112,10 @@ function Product({ V, p, node, onBack }) {
 
         {sel && (
           <Group header={`${isVideo ? "Video" : "Photo"} ${i + 1} of ${M.items.length}${i === 0 ? ", the Primary Photo" : ""}`}
-            footer={[i === 0 ? "The grid tile and the app photo." : "", M.line ? `Shopify: ${M.line.text}.` : "", !M.rem && M.photoCount <= 1 && !isVideo ? "This is the only photo: add another before removing it. A product always has a photo first." : ""].filter(Boolean).join(" ")}>
+            footer={[i === 0 ? "The grid tile and the app photo." : "", !M.rem && M.photoCount <= 1 && !isVideo ? "This is the only photo: add another before removing it. A product always has a photo first." : ""].filter(Boolean).join(" ")}>
             {isVideo && <video key={sel.id} className="nx-hero" src={sel.url} poster={sel.posterUrl || node?.mediaShopify?.[sel.id]?.previewUrl || undefined} preload="none" controls playsInline />}
             {isVideo && (sel.bytes || sel.width || sel.durationMs) ? <Row title="Video" value={[sel.bytes ? fmtBytes(sel.bytes) : "", sel.width ? `${sel.width}×${sel.height}` : "", sel.durationMs ? fmtDuration(sel.durationMs) : ""].filter(Boolean).join(" · ")} /> : null}
+            <ShopifyLineRow line={M.line} />
             <Row title="Move Left" button data-act="move-left" sub={untested("media")} disabled={M.busy || !M.back || !mayWrite("media")} onClick={guard("media", () => write(M.back, () => M.setSel(i - 1)))} />
             <Row title="Move Right" button data-act="move-right" sub={untested("media")} disabled={M.busy || !M.fwd || !mayWrite("media")} onClick={guard("media", () => write(M.fwd, () => M.setSel(i + 1)))} />
             {!isVideo && <Row title="Make Primary" button data-act="primary" sub={untested("media")} disabled={M.busy || !M.prim || !mayWrite("media")} onClick={guard("media", () => write(M.prim, () => M.setSel(0)))} />}
@@ -167,7 +169,7 @@ function Product({ V, p, node, onBack }) {
           {P.isLive && <SwitchRow title="On the Online Shop" sub={P.pending ? "Saved. Waiting for the reconciler run to update Shopify." : untested(P.on ? "switch-off" : "switch-on")} on={P.on} disabled={P.busy || P.pending || !mayWrite(P.on ? "switch-off" : "switch-on")}
             onChange={(v) => (!mayWrite(v ? "switch-on" : "switch-off") ? undefined : v ? go(P.requestSwitchOn)() : run(() => setDesiredState(p.id, node, "off", { reasonCode: "switched_off", detail: "switched off with the On/Off control on the product page" }), done))} />}
           {!P.isLive && <Row title="State" value={P.pending ? "Publishing…" : P.state === "blocked" ? "Blocked" : P.state === "approved" ? "Approved" : "Awaiting Review"} />}
-          {node?.adminUrl && <Row title="Shopify Admin" icon="open" chevron onClick={() => window.open(node.adminUrl, "_blank", "noreferrer")} />}
+          <AdminLinkRow live={P.isLive} url={node?.adminUrl} />
         </Group>
       </Page>
 

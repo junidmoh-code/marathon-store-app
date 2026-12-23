@@ -7,8 +7,8 @@ import { fmtDuration } from "../../components/shopify/MediaStrip.engine.jsx";
 import { RECONCILE_MAX_APPLY } from "../../components/shopify/publishShared";
 import { Row } from "../kit";
 
-// Today's MediaStrip Thumb puts three small words on the picture. Drawn inside the kit Photo (position: relative).
-const tag = (pos) => ({ position: "absolute", ...pos, font: "700 .625rem/.875rem var(--m-font)", background: "var(--m-bg)", borderRadius: 5, padding: "1px 4px", pointerEvents: "none", whiteSpace: "nowrap" });
+// Today's MediaStrip Thumb puts three small words on the picture. Drawn inside the kit Photo (position: relative),
+// with the kit's .nx-mtag (next.css) and a corner: --tl, --bl, --br.
 
 /** C323: PRIMARY on the first item, VIDEO (with its length) on a video, NOT ON SHOPIFY on a video Shopify refuses.
  *  line: shopifyLine(item, node) for a video, else null (today's call). Children of the kit Photo. */
@@ -16,9 +16,9 @@ export function MediaBadges({ item, index, line }) {
   const video = item?.type === "video";
   return (
     <>
-      {index === 0 && <span className="nx-green" data-testid="badge-primary" aria-hidden="true" style={tag({ left: 3, bottom: 3 })}>PRIMARY</span>}
-      {video && <span data-testid="badge-video" aria-hidden="true" style={{ ...tag({ left: 3, top: 3 }), color: "var(--m-l1)" }}>{`▶ VIDEO${item.durationMs ? ` ${fmtDuration(item.durationMs)}` : ""}`}</span>}
-      {line?.tooBig && <span className="nx-amber" data-testid="badge-too-big" aria-hidden="true" style={tag({ right: 3, bottom: 3 })}>NOT ON SHOPIFY</span>}
+      {index === 0 && <span className="nx-mtag nx-mtag--bl nx-green" data-testid="badge-primary" aria-hidden="true">PRIMARY</span>}
+      {video && <span className="nx-mtag nx-mtag--tl" data-testid="badge-video" aria-hidden="true">{`▶ VIDEO${item.durationMs ? ` ${fmtDuration(item.durationMs)}` : ""}`}</span>}
+      {line?.tooBig && <span className="nx-mtag nx-mtag--br nx-amber" data-testid="badge-too-big" aria-hidden="true">NOT ON SHOPIFY</span>}
     </>
   );
 }
@@ -30,7 +30,7 @@ export const toneOf = (color) => TONE[color] || "nx-l2";
 /** C323: where the selected item is with Shopify, in today's colour (green on Shopify, red failed, amber refused or on its way). */
 export function ShopifyLineRow({ line }) {
   if (!line?.text) return null;
-  return <Row title="Shopify" data-testid="shopify-line" sub={<span className={toneOf(line.color)} style={{ fontWeight: 600 }}>{line.text}</span>} />;
+  return <Row title="Shopify" data-testid="shopify-line" sub={<span className={`${toneOf(line.color)} nx-t-h`}>{line.text}</span>} />;
 }
 
 /** C329: today's checkbox tooltip. The blocker, or the cap once the batch is full. */

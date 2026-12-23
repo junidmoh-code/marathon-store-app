@@ -49,7 +49,7 @@ vi.mock("../engine", async () => {
     let value = null; const subs = new Set(); const set = (v) => { value = v; subs.forEach((f) => f()); };
     return { Host: (props) => { const v = useEngine(props); R.useLayoutEffect(() => { set(v); }); R.useLayoutEffect(() => () => set(null), []); return null; },
       use: () => R.useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => value) };
-  } };
+  }, useRoot: () => null };
 });
 vi.mock("../nav", () => ({ useNav: () => ({ push: (k, p) => S.nav.push(["push", k, p]), pop: () => S.nav.push(["pop"]) }) }));
 vi.mock("../registry", () => ({ SCREENS: {}, openOldApp: (k, h) => S.old.push([k, h]) }));
