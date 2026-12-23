@@ -27,6 +27,7 @@
 //     warning on the shop-floor board is worse than the bug it reports.
 import { useEffect, useMemo, useState } from "react";
 import { onServerTimeOffsetChange, serverNowMs } from "../utils/serverTime";
+import { T, SHADOW } from "../theme/tokens";
 
 // 5 minutes. Comfortably above ordinary phone/tablet drift and network jitter,
 // far below the one-day error that caused the incident. The offset is measured
@@ -122,11 +123,14 @@ export default function ClockWarningBanner() {
         gap: 10,
         flexWrap: "wrap",
         padding: "10px 16px",
-        background: "#B91C1C",
-        color: "#fff",
+        // Clear of an iPhone's status bar, which is drawn over the top of the page.
+        paddingTop: "calc(10px + env(safe-area-inset-top, 0px))",
+        background: "rgba(150,20,16,.97)",
+        borderBottom: `1px solid ${T.red}`,
+        color: T.label,
         font: "700 14px/1.35 -apple-system, 'Segoe UI', Roboto, sans-serif",
         textAlign: "center",
-        boxShadow: "0 2px 12px rgba(0,0,0,0.35)",
+        boxShadow: SHADOW.float,
       }}
     >
       <span aria-hidden="true" style={{ fontSize: 16 }}>⚠</span>

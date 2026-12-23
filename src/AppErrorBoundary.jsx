@@ -1,4 +1,5 @@
 import { Component } from "react";
+import { T, TYPE, R, SHADOW, sg } from "./theme/tokens";
 
 // Global crash guard. Without this, a render error in ANY view unmounts the whole
 // React tree and leaves a blank white screen with no clue what happened (that's the
@@ -83,45 +84,45 @@ export default class AppErrorBoundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children;
-    const btn = { borderRadius: 10, padding: "11px 20px", fontSize: 14, fontWeight: 700, cursor: "pointer" };
+    const btn = { borderRadius: 12, minHeight: 44, padding: "0 18px", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" };
     return (
-      <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
-        <div style={{ maxWidth: 420, width: "100%" }}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>⚠️</div>
-          <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>This screen hit an error</div>
-          <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.6)", lineHeight: 1.5, marginBottom: 6, wordBreak: "break-word" }}>
+      <div className="sg-screen" style={{ minHeight: "100vh", background: "transparent", color: T.label, fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, boxSizing: "border-box", textAlign: "center" }}>
+        <div style={{ ...sg.card, borderRadius: R.xl, boxShadow: SHADOW.float, maxWidth: 420, width: "100%", boxSizing: "border-box", padding: "28px 20px 8px" }}>
+          <div style={{ fontSize: 34, width: 64, height: 64, borderRadius: R.md, background: T.fill2, display: "grid", placeItems: "center", margin: "0 auto 16px" }}>⚠️</div>
+          <div style={{ ...TYPE.title2, marginBottom: 8 }}>This screen hit an error</div>
+          <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.5, marginBottom: 6, wordBreak: "break-word" }}>
             {String(this.state.error?.message || this.state.error)}
           </div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,.622)", fontFamily: MONO, marginBottom: 16, wordBreak: "break-all" }}>
+          <div style={{ fontSize: 11, color: T.label3, fontFamily: MONO, marginBottom: 20, wordBreak: "break-all" }}>
             {this.route()}
           </div>
 
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             <button
               onClick={() => { this.setState({ error: null, stack: null, open: false }); try { window.location.hash = ""; } catch { /* ignore */ } }}
-              style={{ ...btn, background: "#E8730A", color: "#160A00", border: "none" }}
+              style={{ ...btn, ...sg.primary }}
             >Go back</button>
             <button
               onClick={() => window.location.reload()}
-              style={{ ...btn, background: "rgba(255,255,255,.08)", color: "#fff", border: "1px solid rgba(255,255,255,.2)" }}
+              style={{ ...btn, ...sg.quiet }}
             >Reload</button>
             <button
               onClick={this.copy}
-              style={{ ...btn, background: "rgba(255,255,255,.08)", color: "#fff", border: "1px solid rgba(255,255,255,.2)" }}
+              style={{ ...btn, ...sg.quiet, minWidth: 132 }}
             >{this.state.copied ? "Copied ✓" : "Copy details"}</button>
           </div>
 
           <div
             onClick={() => this.setState((s) => ({ open: !s.open }))}
-            style={{ marginTop: 18, fontSize: 11.5, color: "rgba(255,255,255,.634)", cursor: "pointer" }}
+            className="sg-press"
+            style={{ marginTop: 8, padding: "14px 0", fontSize: 13, fontWeight: 600, color: T.label3, cursor: "pointer" }}
           >{this.state.open ? "Hide details" : "Show details"}</div>
 
           {this.state.open && (
             <pre style={{
-              textAlign: "left", marginTop: 10, padding: 12, maxHeight: "38vh", overflow: "auto",
-              background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.12)",
-              borderRadius: 12, fontFamily: MONO, fontSize: 10.5, lineHeight: 1.5,
-              color: "rgba(255,255,255,.72)", whiteSpace: "pre-wrap", wordBreak: "break-word",
+              ...sg.well, textAlign: "left", marginTop: 0, marginBottom: 12, padding: 11, maxHeight: "38vh", overflow: "auto",
+              fontFamily: MONO, fontSize: 11, lineHeight: 1.5,
+              color: T.label2, whiteSpace: "pre-wrap", wordBreak: "break-word",
             }}>{this.report()}</pre>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { btHandoff } from "./handoff.js";
+import { sg } from "../theme/tokens";
 
 // Says something ONLY when the Bluetooth hand-off to Till 1 keeps failing. A
 // healthy hand-off is invisible: staff never think about it. Renders nothing
@@ -22,12 +23,12 @@ export default function BtHandoffStatus() {
       : `${s.pending} order${s.pending === 1 ? "" : "s"} not yet on ${s.till} — still trying (${s.lastError || "no answer"}). Online sales are not affected.`;
 
   return (
-    <div role="status" style={{ margin: "8px 12px", padding: "10px 12px", borderRadius: 10, background: "rgba(255,170,0,.12)", border: "1px solid rgba(255,170,0,.35)", color: "#FFC24A", fontSize: 13, lineHeight: 1.4 }}>
+    <div role="status" style={{ ...sg.warn, fontWeight: 600, margin: "8px 16px", padding: "12px 14px", borderRadius: 14, fontSize: 13, lineHeight: 1.4 }}>
       {text}
       {s.needsGesture && !s.needsRepair && (
         <button
           onClick={() => btHandoff().prepareFromGesture()}
-          style={{ display: "block", marginTop: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid rgba(255,170,0,.5)", background: "transparent", color: "#FFC24A", fontWeight: 700, cursor: "pointer" }}>
+          style={{ ...sg.warn, display: "block", marginTop: 8, minHeight: 44, padding: "0 16px", borderRadius: 12, fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}>
           Connect to {s.till}
         </button>
       )}

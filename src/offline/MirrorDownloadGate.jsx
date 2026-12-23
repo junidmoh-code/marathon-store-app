@@ -36,6 +36,7 @@
 
 import { useCallback } from "react";
 import { MIRROR_LEGS } from "./nodes";
+import { T, TYPE, R, sg } from "../theme/tokens";
 
 // Measured bytes per leg, 2026-09-19. Shares of the whole, used only to weight
 // the bar — see the header.
@@ -184,15 +185,15 @@ const S = {
   wrap: {
     position: "fixed", inset: 0, zIndex: 2147483000, display: "flex",
     alignItems: "center", justifyContent: "center", padding: 16,
-    background: "#0b0b0c", color: "#F0F2F7",
+    background: T.bg, color: T.label,
     font: "14px/1.55 -apple-system,system-ui,'Segoe UI',sans-serif",
   },
-  card: { width: "100%", maxWidth: 420 },
-  title: { fontSize: 20, fontWeight: 650, letterSpacing: "-0.01em", marginBottom: 8 },
-  sub: { color: "#A7AFBD", marginBottom: 22 },
-  note: { marginTop: 14, color: "#A7AFBD", fontSize: 12.5 },
+  card: { ...sg.sheet, borderRadius: R.xl, padding: "28px 20px 20px", boxSizing: "border-box", width: "100%", maxWidth: 420 },
+  title: { ...TYPE.title1, marginBottom: 10 },
+  sub: { color: T.label2, marginBottom: 24 },
+  note: { marginTop: 16, color: T.label3, fontSize: 12.5 },
   button: {
-    width: "100%", padding: "11px 14px", borderRadius: 10, border: 0,
-    background: "#F0F2F7", color: "#18181b", fontSize: 14, fontWeight: 600, cursor: "pointer",
+    ...sg.primary, width: "100%", minHeight: 52, padding: "0 16px", borderRadius: 14,
+    fontSize: 16, fontFamily: "inherit", cursor: "pointer",
   },
 };
