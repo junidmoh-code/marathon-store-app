@@ -15,6 +15,7 @@ import { Group, Row, Search, SkeletonRows, State, Warn } from "../kit";
 import { ProductPic } from "./shared";
 import { NOT_TESTED, mayWrite } from "../packages/P16-missing.js";
 import { useNotListedRowEngine } from "../../components/stock/NotListed.engine.jsx";
+import { useLeave } from "./lead-exits";
 import { fmtAt, useHiddenProductsEngine } from "../../components/stock/HiddenProducts.engine.jsx";
 import { useAutoSolveHistoryEngine, when } from "../../components/stock/AutoSolveHistory.engine.jsx";
 import { HIDE_REASONS, reasonLabel } from "../../components/stock/hiddenProductsCore";
@@ -145,6 +146,7 @@ export function NotListed({ B }) {
 function NotListedRow({ B, r }) {
     // NotListed.jsx Row, lifted (NotListed.engine.jsx useNotListedRowEngine): which action, and whether this viewer may do it.
     const { act, allowed } = useNotListedRowEngine({ row: r, can: B.nlCan });
+    const { held } = useLeave();   // Engine Policy may open today's app: not while a cart is held (lead-exits)
     const job = act && ACTION_JOB[act];
     const busy = !!B.nlBusy[r.pid];
     const untested = !!job && !mayWrite(job);
@@ -161,7 +163,7 @@ function NotListedRow({ B, r }) {
         </span>
         {allowed && (
           <button type="button" className="nx-cap nx-cap--tint" data-act={`not-listed-${act}`} aria-label={ACTION_LABEL[act]} aria-busy={busy || undefined}
-            disabled={busy || untested} onClick={() => { if (job && !mayWrite(job)) return; B.onNotListed(act, r); }}>{busy ? "…" : ACTION_LABEL[act]}</button>
+            disabled={busy || untested || (act === "policy" && held)} onClick={() => { if (job && !mayWrite(job)) return; B.onNotListed(act, r); }}>{busy ? "…" : ACTION_LABEL[act]}</button>
         )}
       </div>
   );

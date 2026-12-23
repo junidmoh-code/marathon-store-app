@@ -10,14 +10,29 @@ const hubOld = (hub) => async (p) => { await p.say("Hub count & displays"); awai
 // Today the Count tab of Hub Clean-up opens (or resumes) the session before the full list does it again
 // (HubCleanup.jsx 323-330, then HubSneakerCount). The new app takes the same road: Stock > Hub Clean-up (P13) > the hub >
 // Count > Full List & Variance (stock.count), then the same hub on Hub Count.
-const hubNew = (hub) => async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.cleanup']"); await p.say(hub); await p.say("Count"); await p.tap("[data-to='stock.count']"); await p.say(hub); };
+const needsP13 = async (p) => { if (!(await p.evaluate(() => !!document.querySelector("[data-to='stock.cleanup']")))) throw new Error("needs P13 joined: no Hub Clean-up (stock.cleanup) row on Duplicates"); };
+// S145T's route (their P12/P13 jobs): a device last in Hub Clean-up opens there by itself.
+const toCleanup = async (p) => { if (p.at && (await p.at("Hub Clean-up"))) return; await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.wait(800); await needsP13(p); await p.tap("[data-to='stock.cleanup']"); };
+// A hub counter (warehouse, stockRole "warehouse": no stock_admin, so no Duplicates). No stored key opens Hub Clean-up
+// in the new app: role "hub_sneaker_count" opens its first screen without a tab, stock.count (links.js screenForRole),
+// and stock.cleanup has no tab and no hash. Hub Count carries a "Hub Clean-up" row (P12-count.jsx, only when P13 is
+// in and the person may open it): Hub Count > Hub Clean-up.
+const has = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].some((e) => e.getClientRects().length), sel);
+const toCleanupCounter = async (p) => {
+  if (p.at && (await p.at("Hub Clean-up"))) return;
+  await p.wait(800);
+  if (!(await has(p, "[data-to='stock.cleanup']"))) throw new Error("needs P13 joined: no Hub Clean-up (stock.cleanup) row on Hub Count");
+  await p.tap("[data-to='stock.cleanup']");
+};
+const hubNewCounter = (hub) => async (p) => { await toCleanupCounter(p); await p.say(hub); await p.say("Count"); await p.tap("[data-to='stock.count']"); await p.say(hub); };
+const hubNew = (hub) => async (p) => { await toCleanup(p); await p.say(hub); await p.say("Count"); await p.tap("[data-to='stock.count']"); await p.say(hub); };
 const count = { size: "iphone", role: "hub_sneaker_count" };
 const NUM = "input[inputmode=numeric]";   // the first size of the open product, in both apps
 const filter = (p) => p.type('input[placeholder^="Filter this hub"]', HUB_SHOE);
 // Type into a box that may hold a number already: the same keys in both apps.
 const retype = async (p, sel, text) => { await p.tap(sel); await p.keyboard.press("End"); for (let i = 0; i < 6; i++) await p.keyboard.press("Backspace"); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
 const both = (old, neu) => ({ old, new: neu });
-const hubJob = (as, hub, oldSteps, newSteps) => ({ ...count, as, ...both(async (p) => { await hubOld(hub)(p); await oldSteps(p); }, async (p) => { await hubNew(hub)(p); await newSteps(p); }) });
+const hubJob = (as, hub, oldSteps, newSteps) => ({ ...count, as, ...both(async (p) => { await hubOld(hub)(p); await oldSteps(p); }, async (p) => { await (as === "warehouse" ? hubNewCounter : hubNew)(hub)(p); await newSteps(p); }) });
 
 // ── Stock console tabs, admin only. ──
 const console_ = (tab) => ({ as: "super", size: "iphone", role: "stock", store: { "tabState:stock": tab, countedLoc: "marathon-pe" } });
