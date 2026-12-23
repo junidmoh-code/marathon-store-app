@@ -27,7 +27,7 @@ import { searchProducts } from "../../utils/productSearch";
 import { isFootwearProduct } from "./missingFootwearCore";
 import { labelFor } from "./locations";
 import { Card, Empty, Toast } from "./widgets";
-import { FONT, BG, CARD, BORDER, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, bGray, bBlue, bGhost, input, tabOn, tabOff } from "./ui";
+import { FONT, BG, CARD, BORDER, GREEN, RED, AMBER, BLUE_L, bGreen, bGray, bBlue, bGhost, input, tabOn, tabOff } from "./ui";
 import {
   HUB_COUNT_PAGE_SIZE,
   canAdjustHubCount,
@@ -45,6 +45,7 @@ import { CountModeToggle } from "./CountModeToggle.jsx";
 import { EnginePauseToggle } from "./EnginePauseToggle.jsx";
 import { loadOffShelfSources, offShelfForCell, expectedOnShelf } from "./offShelf";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { T, R, sg } from "../../theme/tokens";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 
 function Thumb({ product, onOpen, size = 44 }) {
@@ -59,10 +60,10 @@ function Thumb({ product, onOpen, size = 44 }) {
         onClick={onOpen ? (e) => { e.stopPropagation(); onOpen(url); } : undefined}
         onError={(e) => { e.currentTarget.style.display = "none"; }}
         style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0,
-                 cursor: onOpen ? "zoom-in" : "default", border: "1px solid rgba(255,255,255,.08)" }} />
+                 cursor: onOpen ? "zoom-in" : "default", background: T.elev3, border: `1px solid ${T.separator}` }} />
     );
   }
-  return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👟</div>;
+  return <div style={{ width: size, height: size, borderRadius: 10, background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👟</div>;
 }
 
 // Full-screen photo view. Tap anywhere to close — a counter holding a shoe in
@@ -84,9 +85,9 @@ function PhotoLightbox({ url, onClose }) {
 function SizeBox({ label }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 62,
-                   padding: "7px 10px", borderRadius: 9, background: "rgba(232,115,10,.13)",
-                   border: "1px solid rgba(232,115,10,.4)", color: "#F0F2F7",
-                   fontSize: 12, fontWeight: 800, flexShrink: 0, whiteSpace: "nowrap" }}>
+                   padding: "7px 10px", borderRadius: 9, background: T.fill,
+                   border: `1px solid ${T.cardRim}`, color: T.label,
+                   fontSize: 13, fontWeight: 800, flexShrink: 0, whiteSpace: "nowrap" }}>
       Size {label}
     </span>
   );
@@ -422,17 +423,17 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
   return (
     <div style={{ minHeight: "100vh", background: "transparent", fontFamily: FONT, padding: "14px 12px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-        <button onClick={onExit} style={{ ...bGray, padding: "7px 12px" }}>← Back</button>
+        <button onClick={onExit} style={{ ...bGray, background: T.card, minHeight: 44, borderRadius: R.sm, padding: "7px 14px" }}>← Back</button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>{countsAllCategories(hub) ? "Hub Count — every category" : "Hub Sneaker Count"}</div>
-          <div style={{ fontSize: 11, color: GRAY }}>Temporary stock-take · counts are recorded, corrections are ledgered</div>
+          <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.25, color: T.label }}>{countsAllCategories(hub) ? "Hub Count — every category" : "Hub Sneaker Count"}</div>
+          <div style={{ fontSize: 12, color: T.label2 }}>Temporary stock-take · counts are recorded, corrections are ledgered</div>
         </div>
       </div>
 
-      <Card>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+      <Card style={{ ...sg.card, padding: 13 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {hubs.map((h) => (
-            <button key={h.id} onClick={() => setHub(h.id)} style={hub === h.id ? tabOn : tabOff}>{h.label}</button>
+            <button key={h.id} onClick={() => setHub(h.id)} style={{ ...(hub === h.id ? tabOn : tabOff), minHeight: 44 }}>{h.label}</button>
           ))}
         </div>
         {hub && (
@@ -441,7 +442,7 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
               {progress.done} of {progress.total}
             </strong>{" "}
             size cells counted at {labelFor(hub, registry)}
-            {session?.sessionId && <span style={{ color: GRAY }}> · session {session.sessionId.slice(-6)}</span>}
+            {session?.sessionId && <span style={{ color: T.label3 }}> · session {session.sessionId.slice(-6)}</span>}
           </div>
         )}
         {COUNT_MODE_HUBS.includes(hub) && canAdjust && (
@@ -454,7 +455,7 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
       {/* For non-admin counters this is a supported flow, not a failure — say
           what their taps do, in their language, once, at the door. */}
       {!canAdjust && (
-        <div style={{ background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 11, padding: "9px 11px", margin: "10px 0", fontSize: 12, color: BLUE_L, lineHeight: 1.5 }}>
+        <div style={{ background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: R.md, padding: "11px 13px", margin: "10px 0", fontSize: 13, color: T.label2, lineHeight: 1.5 }}>
           <strong>Count freely — nothing you enter here moves stock.</strong> Where your count matches, tap
           Confirm. Where it differs, type what is really on the shelf and tap Record — an admin applies the
           correction afterwards.
@@ -472,17 +473,17 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
       ) : (
         <>
           <div style={{ display: "flex", gap: 7, margin: "12px 0", alignItems: "center" }}>
-            <button onClick={() => setTab("count")} style={tab === "count" ? tabOn : tabOff}>Count</button>
-            <button onClick={() => setTab("history")} style={tab === "history" ? tabOn : tabOff}>
+            <button onClick={() => setTab("count")} style={{ ...(tab === "count" ? tabOn : tabOff), minHeight: 44 }}>Count</button>
+            <button onClick={() => setTab("history")} style={{ ...(tab === "history" ? tabOn : tabOff), minHeight: 44 }}>
               History{history.length ? ` (${history.length})` : ""}{pendingApply && canAdjust ? ` · ${pendingApply} to apply` : ""}
             </button>
-            <button onClick={refreshRecorded} style={{ ...tabOff, marginLeft: "auto" }}
+            <button onClick={refreshRecorded} style={{ ...tabOff, minHeight: 44, marginLeft: "auto", whiteSpace: "nowrap" }}
               title="Re-read what every counter has recorded (one-shot, no live subscription)">↻ Refresh</button>
           </div>
 
           {writesBlocked && (
-            <div style={{ background: "rgba(248,113,113,.08)", border: "1px solid rgba(248,113,113,.4)", borderRadius: 11,
-                          padding: "10px 12px", margin: "0 0 10px", fontSize: 12, color: "#FFC9C9", lineHeight: 1.5 }}>
+            <div style={{ background: `linear-gradient(${T.redSoft}, ${T.redSoft}), ${T.card}`, border: "1px solid rgba(255,69,58,.45)", borderRadius: R.sm,
+                          padding: "10px 12px", margin: "0 0 10px", fontSize: 12.5, color: T.redText, lineHeight: 1.5 }}>
               The off-shelf picture (displays at shops, waiting orders) could not load
               {offError ? ` (${offError})` : ""} — counting is paused so nothing gets recorded against bare
               booked totals. Tap ↻ Refresh to retry.
@@ -517,30 +518,30 @@ function CountList({
 }) {
   return (
     <>
-      <Card>
+      <Card style={{ ...sg.card, padding: 13 }}>
         <input value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }}
           placeholder="Filter this hub's list — name or code…"
-          style={{ ...input, width: "100%", boxSizing: "border-box" }} />
+          style={{ ...input, width: "100%", boxSizing: "border-box", minHeight: 46 }} />
 
-        <div style={{ marginTop: 10, fontSize: 11, color: GRAY, textTransform: "uppercase", letterSpacing: ".04em" }}>
+        <div style={{ ...sg.groupLabel, marginTop: 14 }}>
           On the shelf but not on the list?
         </div>
         <input value={addQuery} onChange={(e) => setAddQuery(e.target.value)}
           placeholder="Search any sneaker to add it from zero…"
-          style={{ ...input, width: "100%", boxSizing: "border-box", marginTop: 5 }} />
+          style={{ ...input, width: "100%", boxSizing: "border-box", marginTop: 6, minHeight: 46 }} />
         {addQuery.trim() && (
           <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 5, maxHeight: 220, overflowY: "auto" }}>
             {addMatches.length === 0 ? (
-              <div style={{ fontSize: 12, color: GRAY, padding: "5px 2px" }}>
+              <div style={{ fontSize: 12, color: T.label3, padding: "5px 2px" }}>
                 No sneaker matches “{addQuery.trim()}” that isn’t already listed.
               </div>
             ) : addMatches.map((p) => (
               <button key={p.id} onClick={() => onAdd(p)}
-                style={{ display: "flex", alignItems: "center", gap: 9, textAlign: "left", background: CARD, border: BORDER, borderRadius: 9, padding: "6px 9px", cursor: "pointer" }}>
+                style={{ display: "flex", alignItems: "center", gap: 9, textAlign: "left", background: T.fill2, border: `1px solid ${T.separator}`, borderRadius: R.sm, padding: "6px 9px", cursor: "pointer" }}>
                 <Thumb product={p} onOpen={onOpenPhoto} size={38} />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: 12.5, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
-                  <div style={{ fontSize: 10, color: GRAY }}>no stock cell at this hub — seeds from 0</div>
+                  <div style={{ fontSize: 11, color: T.label3 }}>no stock cell at this hub — seeds from 0</div>
                 </div>
               </button>
             ))}
@@ -570,9 +571,9 @@ function CountList({
 
       {pageCount > 1 && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 14 }}>
-          <button disabled={page === 0} onClick={() => setPage(page - 1)} style={{ ...bGray, opacity: page === 0 ? 0.4 : 1 }}>← Prev</button>
-          <div style={{ fontSize: 12, color: GRAY }}>Page {page + 1} of {pageCount} · {totalRows} products</div>
-          <button disabled={page >= pageCount - 1} onClick={() => setPage(page + 1)} style={{ ...bGray, opacity: page >= pageCount - 1 ? 0.4 : 1 }}>Next →</button>
+          <button disabled={page === 0} onClick={() => setPage(page - 1)} style={{ ...bGray, background: T.card, minHeight: 44, opacity: page === 0 ? 0.4 : 1 }}>← Prev</button>
+          <div style={{ fontSize: 12, color: T.label2, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>Page {page + 1} of {pageCount} · {totalRows} products</div>
+          <button disabled={page >= pageCount - 1} onClick={() => setPage(page + 1)} style={{ ...bGray, background: T.card, minHeight: 44, opacity: page >= pageCount - 1 ? 0.4 : 1 }}>Next →</button>
         </div>
       )}
     </>
@@ -586,7 +587,7 @@ function ProductRow({ row, counted, open, onToggle, inputs, setInputs, busyCell,
   const staleCount = row.sizes.filter((s) => { const r = counted[cellKey(row.id, s.sizeKey)]; return r && r.staleAt; }).length;
 
   return (
-    <div style={{ background: CARD, border: settled ? "1px solid rgba(74,222,128,.3)" : BORDER, borderRadius: 11, opacity: settled && !open ? 0.55 : 1 }}>
+    <div style={{ background: T.card, border: settled ? "1px solid rgba(48,209,88,.45)" : `1px solid ${T.cardRim}`, borderRadius: R.md, opacity: settled && !open ? 0.55 : 1 }}>
       <button onClick={onToggle}
         style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "9px 10px", cursor: "pointer" }}>
         <Thumb product={row} onOpen={onOpenPhoto} />
@@ -594,7 +595,7 @@ function ProductRow({ row, counted, open, onToggle, inputs, setInputs, busyCell,
           <div style={{ fontSize: 13, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {settled && <span style={{ color: GREEN, marginRight: 5 }}>✓</span>}{row.name}
           </div>
-          <div style={{ fontSize: 10.5, color: GRAY }}>
+          <div style={{ fontSize: 11.5, color: T.label3 }}>
             {row.code ? `${row.code} · ` : ""}{row.sizes.length} size{row.sizes.length === 1 ? "" : "s"}
             {row.seeded && <span style={{ color: AMBER }}> · added from zero</span>}
             {doneCount > 0 && !settled && <span style={{ color: BLUE_L }}> · {doneCount} done</span>}
@@ -603,13 +604,13 @@ function ProductRow({ row, counted, open, onToggle, inputs, setInputs, busyCell,
         </div>
         <div style={{ textAlign: "right", flexShrink: 0 }}>
           {/* displayTotal: below-zero cells count as 0 here — no negatives on screen. */}
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>{row.displayTotal}</div>
-          <div style={{ fontSize: 9.5, color: GRAY }}>on hand</div>
+          <div style={{ fontSize: 17, fontWeight: 800, color: T.label, fontVariantNumeric: "tabular-nums" }}>{row.displayTotal}</div>
+          <div style={{ fontSize: 11, color: T.label3 }}>on hand</div>
         </div>
       </button>
 
       {open && (
-        <div style={{ borderTop: BORDER, padding: "8px 10px 10px", display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ borderTop: `1px solid ${T.separator}`, padding: "8px 8px 10px", display: "flex", flexDirection: "column", gap: 6 }}>
           {row.sizes.map((size) => (
             <SizeRow key={size.sizeKey} row={row} size={size}
               record={counted[cellKey(row.id, size.sizeKey)]}
@@ -668,13 +669,13 @@ function SizeRow({ size, record, recounting, canAdjust, off = { total: 0, parts:
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 3, padding: "7px 8px", borderRadius: 10,
-                  background: done ? "transparent" : "rgba(255,255,255,.025)", opacity: done ? 0.55 : 1 }}>
+                  background: done ? "transparent" : T.fill2, opacity: done ? 0.55 : 1 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
       <SizeBox label={size.label} />
-      <div style={{ width: 64, textAlign: "center", flexShrink: 0, background: "rgba(255,255,255,.04)",
-                    border: BORDER, borderRadius: 9, padding: "4px 6px" }}>
-        <div style={{ fontSize: 14.5, fontWeight: 700, color: "#fff" }}>{expDisp}</div>
-        <div style={{ fontSize: 8.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".06em" }}>on shelf</div>
+      <div style={{ width: 64, textAlign: "center", flexShrink: 0, background: T.fill2,
+                    border: `1px solid ${T.separator}`, borderRadius: 9, padding: "4px 2px" }}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: T.label, fontVariantNumeric: "tabular-nums" }}>{expDisp}</div>
+        <div style={{ fontSize: 11, color: T.label3, whiteSpace: "nowrap" }}>on shelf</div>
       </div>
 
       {done ? (
@@ -683,11 +684,11 @@ function SizeRow({ size, record, recounting, canAdjust, off = { total: 0, parts:
             {record.settled === false ? "⚠ re-check shelf —" : pendingFlag ? "✎ counted" : "✓ counted"} {record.actual}
             {Number(record.offShelf) > 0 && ` (+${record.offShelf} off-shelf)`}
             {recDelta !== 0 && ` (${recDelta > 0 ? "+" : ""}${recDelta})`}
-            {pendingFlag && <div style={{ fontSize: 10, color: AMBER }}>waiting for an admin to apply</div>}
-            {record.settled === false && <div style={{ fontSize: 10, color: RED }}>cell now reads {record.live}</div>}
+            {pendingFlag && <div style={{ fontSize: 11, color: AMBER }}>waiting for an admin to apply</div>}
+            {record.settled === false && <div style={{ fontSize: 11, color: RED }}>cell now reads {record.live}</div>}
           </div>
           <button onClick={onRecount} disabled={busy}
-            style={{ ...bGhost, padding: "6px 10px", fontSize: "0.7rem", flexShrink: 0, opacity: busy ? 0.5 : 1 }}>
+            style={{ ...bGhost, minHeight: 44, minWidth: 82, padding: "6px 10px", fontSize: "0.75rem", flexShrink: 0, opacity: busy ? 0.5 : 1 }}>
             {busy ? "…" : "Recount"}
           </button>
         </>
@@ -695,13 +696,13 @@ function SizeRow({ size, record, recounting, canAdjust, off = { total: 0, parts:
         <>
           <input value={value} onChange={(e) => onChange(e.target.value)} inputMode="numeric"
             placeholder={stale ? "recount this shelf" : "on shelf"} autoFocus={recounting}
-            style={{ ...input, flex: 1, minWidth: 0, padding: "8px 10px", fontSize: "0.85rem" }} />
+            style={{ ...input, flex: 1, minWidth: 0, minHeight: 44, boxSizing: "border-box", padding: "8px 10px", fontSize: "0.85rem" }} />
           {/* One button, three faces: Confirm (matches) / Adjust (admin writes
               stock) / Record (staff — saves the difference for an admin). */}
           <button disabled={busy || (typed !== "" && parsed == null) || (negative && parsed == null)}
             title={negative && parsed == null ? "Type what is on the shelf (0 counts) — this cell needs a real count" : ""}
             onClick={() => (isMismatch ? (canAdjust ? onAdjust(parsed) : onFlag(parsed)) : onConfirm())}
-            style={{ ...(isMismatch ? bBlue : bGreen), padding: "8px 13px", flexShrink: 0,
+            style={{ ...(isMismatch ? bBlue : bGreen), minHeight: 44, minWidth: 82, padding: "8px 10px", flexShrink: 0,
                      opacity: busy || (negative && parsed == null) ? 0.45 : 1 }}>
             {busy ? "…" : isMismatch ? (canAdjust ? "Adjust" : "Record") : "Confirm"}
           </button>
@@ -711,7 +712,7 @@ function SizeRow({ size, record, recounting, canAdjust, off = { total: 0, parts:
       {/* What changed since this cell was counted, and when — the reopened row
           says WHY it is asking again. */}
       {stale && !done && (
-        <div style={{ fontSize: 10.5, color: AMBER, lineHeight: 1.5, paddingLeft: 2 }}>
+        <div style={{ fontSize: 11.5, color: AMBER, lineHeight: 1.5, paddingLeft: 2 }}>
           Counted {record.actual} on {String(record.at || "").slice(0, 10)}, then{" "}
           <strong>+{Number(record.staleDelta) || 0} landed from a released shipment</strong>
           {record.staleAt ? ` on ${String(record.staleAt).slice(0, 10)}` : ""} — count this shelf again.
@@ -720,7 +721,7 @@ function SizeRow({ size, record, recounting, canAdjust, off = { total: 0, parts:
       {/* The breakdown, in plain warehouse language — only when something IS
           off the shelf, so an ordinary cell renders exactly as before. */}
       {!done && off.total > 0 && (
-        <div style={{ fontSize: 10.5, color: BLUE_L, lineHeight: 1.45, paddingLeft: 2 }}>
+        <div style={{ fontSize: 11.5, color: BLUE_L, lineHeight: 1.45, paddingLeft: 2 }}>
           {Math.max(0, Number(size.expected))} booked{off.parts.map((p, i) => (
             <span key={i}> · {p.qty} {p.label}</span>
           ))} · expect {expDisp} here
@@ -753,8 +754,8 @@ function HistoryList({ rows, canAdjust, onApply, busyKey }) {
   const pending = rows.filter((r) => r.pending).length;
   const unsettled = rows.filter((r) => r.unsettled).length;
   return (
-    <Card>
-      <div style={{ fontSize: 11, color: GRAY, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 8 }}>
+    <Card style={{ ...sg.card, padding: 13 }}>
+      <div style={{ ...sg.groupLabel, marginBottom: 8 }}>
         {rows.length} recorded
         {pending > 0 && <span style={{ color: AMBER }}> · {pending} awaiting apply</span>}
       </div>
@@ -773,14 +774,14 @@ function HistoryList({ rows, canAdjust, onApply, busyKey }) {
           // off-shelf confirm is delta 0 and must not render as a change.
           const changed = r.delta !== 0;
           return (
-            <div key={r.key} style={{ display: "flex", alignItems: "center", gap: 9, padding: "7px 0", borderBottom: "1px solid rgba(255,255,255,.04)" }}>
+            <div key={r.key} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 44, padding: "7px 0", borderBottom: `1px solid ${T.separator}` }}>
               <span style={{ fontSize: 13, flexShrink: 0, width: 18, textAlign: "center",
                              color: r.unsettled ? RED : r.pending ? AMBER : GREEN }}>
                 {r.unsettled ? "⚠" : r.pending ? "✎" : "✓"}
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12.5, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
-                <div style={{ fontSize: 10, color: GRAY }}>
+                <div style={{ fontSize: 11, color: T.label3 }}>
                   Size {r.sizeLabel} · {changed ? `${expDisp} → ${r.actual + r.offShelf}` : `counted ${r.actual}`}
                   {r.offShelf > 0 && <span style={{ color: BLUE_L }}> · {r.offShelfNote || `${r.offShelf} off-shelf`} stays booked</span>}
                   {wasNegative && " · was under 0"}
@@ -796,7 +797,7 @@ function HistoryList({ rows, canAdjust, onApply, busyKey }) {
               )}
               {r.pending && canAdjust && (
                 <button onClick={() => onApply(r)} disabled={busyKey === r.key}
-                  style={{ ...bBlue, padding: "7px 12px", fontSize: "0.72rem", flexShrink: 0, opacity: busyKey === r.key ? 0.5 : 1 }}>
+                  style={{ ...bBlue, minHeight: 44, minWidth: 68, padding: "7px 12px", fontSize: "0.75rem", flexShrink: 0, opacity: busyKey === r.key ? 0.5 : 1 }}>
                   {busyKey === r.key ? "…" : "Apply"}
                 </button>
               )}
