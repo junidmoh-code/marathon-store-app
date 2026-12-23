@@ -11,7 +11,7 @@ export const PROFILES = {
   warehouse: { uid: "qa-warehouse", email: "sipho@example.invalid" },
   tv: { uid: "qa-tv", email: null, anonymous: true },
   // One per kind of account in the tab check (scripts/diag/newapp/tabs.mjs): the PIN presets, then the same with every condition met.
-  ...Object.fromEntries(["admin", "admin-plus", "hubstaff", "hubstaff-plus", "shopstaff", "shopstaff-plus", "grants"].map((k) => [k, { uid: `qa-${k}`, email: `${k}@example.invalid` }])),
+  ...Object.fromEntries(["admin", "admin-plus", "hubstaff", "hubstaff-plus", "shopstaff", "shopstaff-plus", "grants", "checksonly"].map((k) => [k, { uid: `qa-${k}`, email: `${k}@example.invalid` }])),
   none: null,
 };
 
@@ -244,6 +244,8 @@ const USERS = {
   "qa-hubstaff": preset("hubstaff", "warehouse"), "qa-hubstaff-plus": preset("hubstaff-plus", "admin"),
   "qa-shopstaff": preset("shopstaff", null), "qa-shopstaff-plus": preset("shopstaff-plus", "admin"),
   "qa-grants": { displayName: "Extra Grants", email: "grants@example.invalid", username: "grants", destShop: "marathon-pe", permissions: GRANTS, permFlags: permFlagsFor(GRANTS), cardSlipTills: { "marathon-pe": { "till-1": true } } },
+  // Only the display checks, nothing else (P02).
+  "qa-checksonly": { displayName: "Checks Only", email: "checksonly@example.invalid", username: "checksonly", destShop: "marathon-pe", permissions: ["display_checks"], permFlags: permFlagsFor(["display_checks"]) },
   "qa-super": { displayName: "Owner", email: JUNID_EMAIL, username: "owner", stockRole: "admin", permissions: [] },
   "qa-assistant": { displayName: "Thandi M.", email: "thandi@example.invalid", username: "thandi", destShop: "marathon-pe", permissions: ["store_assistant", "place_orders"] },
   "qa-warehouse": { displayName: "Sipho K.", email: "sipho@example.invalid", username: "sipho", stockRole: "warehouse", permissions: ["warehouse", "source"] },
@@ -417,7 +419,25 @@ function census() {
   });
   return { ok: true, destinations: DEST, cap: 75, history: [{ at: NOW - 2 * DAY, by: "Owner", categoryKey: "sneakers" }], groups: {}, groupEntries: [], categories };
 }
+// Which card slip has gone out since the page opened, so "today's slip is in" can be seen.
+let slipAt = null;
+const NEEDS_OVERRIDE = "qa-dc-3";
 export const CALLABLES = {
+  // Card Slip (P03): one till for the person with a till, "Sent" with a receipt. Everything else answers as before.
+  cardBatchCapture: (d) => {
+    if (d?.action === "slipTills") return { ok: true, dayYmd: saDate(NOW), tills: [{ tid: "67000001", storeId: "marathon-pe", tillId: "till-1", label: "Till 1", typed: false, photoFirst: false, portal: false, sent: slipAt ? { at: slipAt } : null }] };
+    if (d?.action === "slip") { slipAt = Date.now(); return { ok: true, received: true, receipt: { at: slipAt, dayYmd: saDate(slipAt) } }; }
+    return { ok: true };
+  },
+  // Display Checks (P02): one check (qa-dc-3) says stock is still counted, until the person insists.
+  completeDisplayCheck: (d) => (d?.result === "no_stock" && d.checkId === NEEDS_OVERRIDE && d.override !== true ? { ok: false, needsOverride: true, stockQty: 2 } : { ok: true }),
+  // Card Terminals (P29): the shops and tills to choose from.
+  cardTerminalAdmin: (d) => (d?.action === "options" ? { ok: true, unassigned: {}, stores: [["marathon-pe", "Marathon PE", 2, 3], ["trophy", "Trophy", 2, 2], ["marathon-pine", "Pine", 1, 1]].map(([storeId, label, section, n]) => ({ storeId, label, section, tills: Array.from({ length: n }, (_, i) => ({ tillId: `till-${i + 1}`, name: `Till ${i + 1}` })) })) } : { ok: true }),
+  // Device Codes (P25): two people, a shop device, one device revoked. No real code.
+  deviceEnrolmentAdmin: (d) => (d?.action === "list" ? { ok: true, email: "mc@example.invalid",
+    people: [["qa-p1", "Thandi M.", "person", 2, 1, 2], ["qa-p2", "Hub tablet", "shared", 1, 1, 1]].map(([personId, name, kind, section, devices, maxDevices]) => ({ personId, name, kind, section, devices, maxDevices, status: "active", canManageCodes: false, createdAtMs: NOW - 9 * DAY, createdBy: "Owner" })),
+    devices: [["qa-d1", "Thandi M.", "person", 2, "iPhone", "active"], ["qa-d2", "Hub tablet", "shared", 1, "iPad", "active"], ["qa-d3", "Thandi M.", "person", 2, "Android phone", "revoked"]].map(([deviceId, personName, kind, section, deviceType, status], i) => ({ deviceId, personName, kind, section, deviceType, status, enrolledAtMs: NOW - (8 - i) * DAY, lastSeenAtMs: NOW - (i + 1) * HOUR, rejectCount: 0, ...(status === "revoked" ? { revokedAtMs: NOW - DAY } : {}) })) }
+    : d?.action === "createCode" ? { ok: true, code: "00000000", person: { personId: "qa-p3", name: d.name, kind: d.kind || "person", section: d.section ?? 2, status: "active", devices: 0, maxDevices: d.kind === "shared" ? 1 : 2, canManageCodes: false, createdAtMs: NOW, createdBy: "Owner" } } : { ok: true }),
   setCategoryPolicy: (d) => (d?.action === "census" ? census() : { ok: true, preview: { create: 4, close: 1, rows: [] } }),
   getBroadcastGroups: { groups: ["VIP customers", "Sneaker drop list", "Staff announcements", "Pine locals and regulars with a very long group name"].map((name, i) => ({ id: `g${i}`, name, participantCount: 180 * (i + 1), isAdmin: true })) },
   houseStyles: () => ({ ok: true, groups: ["clothing", "bags", "caps", "accessories", "footwear"], styles: Object.fromEntries(["marathon", "concrete"].map((h, k) => [h, Object.fromEntries(["clothing", "bags", "caps", "accessories", "footwear"].map((g, i) => [g, { refs: i < 3 ? REFS(k * 5 + i * 3) : [], note: i ? "" : "Soft window light, plain plinth." }]))])) }),
@@ -428,13 +448,32 @@ export const CALLABLES = {
   newArrivalsList: (d) => { const tab = d?.tab || "new"; const items = POOL().slice(0, tab === "new" ? 6 : 4).map((p, i) => arrival(p, i, tab === "approved" ? "approved" : tab === "done" ? "approved" : i < 4 ? "ready" : "new")); return { ok: true, items, total: items.length, nextCursor: null, tabCounts: { new: 6, approved: 4, done: 4 }, groupCounts: { sneakers: 6, clothing: 3 }, pause: { generate: false, post: false }, canPause: true }; },
 };
 
+// Hub 1's register of pairs out on display (one row on a size the wall no longer shows, so there is something to retire: P14),
+// and a count under way at Hub 2 with one correction that waits for an admin (P12).
+function buildHubCount(stock, slots) {
+  const register = {}, at = iso(NOW - 30 * HOUR);
+  Object.values(slots["marathon-pe"]).slice(0, 6).forEach((s, i) => {
+    const p = PRODUCTS.find((x) => x.id === s.productId), k = i === 0 ? enc(p.sizes.find((z) => enc(z) !== s.sizeKey)) : s.sizeKey;
+    register[`${p.id}__${k}`] = { productId: p.id, sizeKey: k, qty: 1, bumps: 1, at, by: "qa-warehouse" };
+  });
+  const out = { register: { hub1: register } };
+  for (const p of SHOES) { const hit = Object.entries(stock.hub2?.[p.id] || {}).find(([, c]) => Number.isInteger(c?.qty) && c.qty > 1); if (!hit) continue;
+    const [sizeKey, { qty }] = hit;
+    out.sessions = { hub2: { sessionId: "qa-count-hub2", hub: "hub2", openedAt: at, openedBy: "qa-warehouse", doneCells: 1 } };
+    out.counted = { hub2: { "qa-count-hub2": { [`${p.id}::${sizeKey}`]: { productId: p.id, sizeKey, expected: qty, actual: qty - 1, action: "flag", offShelf: 0, offShelfNote: null, at, by: "qa-warehouse", movementId: null, live: qty, settled: true } } } };
+    break; }
+  return out;
+}
+
 export function buildSeed() {
   const insights_log = {}, returns_log = {}, restock_log = {};
   const orders = buildOrders(insights_log, returns_log, restock_log);
   const refill_requests = buildRefills();
   const stock = buildStock(refill_requests);
+  const extras = buildExtras(orders, insights_log, stock);
+  extras.settings.hubSneakerCount = buildHubCount(stock, extras.settings.displaySlots);
   return {
-    ...buildExtras(orders, insights_log, stock),
+    ...extras,
     users: USERS,
     products: Object.fromEntries(PRODUCTS.map((p) => [p.id, p])),
     products_meta: { lastSku: 1048, lastBarcode: 20047 },
