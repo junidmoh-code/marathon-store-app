@@ -26,6 +26,10 @@ export const jobs = [
   { ...dc, name: "self-check: no stock instead of confirmed is caught", expect: "different",
     old: async (p) => { await p.say("Check Display"); await p.say("Display Confirmed"); },
     new: async (p) => { await N.check(p); await p.tap("[data-act=no-stock]"); } },
+  // Ordinary shop staff with the display_checks grant (seed.js "grants", home shop Marathon PE), not the owner.
+  { ...dc, as: "grants", name: "shop staff confirm a display",
+    old: async (p) => { await p.say("Check Display"); await p.say("Display Confirmed"); },
+    new: async (p) => { await N.check(p); await p.tap("[data-act=confirmed]"); } },
   { ...dc, name: "add a style code in the check sheet",
     old: async (p) => { await p.say("Check Display"); await p.say("+ ADD STYLE CODE"); await p.type('input[placeholder="CT8527-016"]', "CT8527-016"); await p.say("Save style code"); },
     new: async (p) => { await N.check(p); await p.tap("[data-act=add-style-code]"); await p.type("[data-testid=style-code]", "CT8527-016"); await p.tap("[data-act=save-style-code]"); } },
