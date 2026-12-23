@@ -99,6 +99,26 @@ describe("New Arrivals: with a job passed it makes today's call", () => {
     expect(api.restore.mock.calls[0][0]).toEqual(["pa2"]);
   });
 
+  it("the heart on an earlier photo only (un)loves it: the tap never reaches its row, so no newArrivalsHow", async () => {
+    S.passed = new Set(["arrivals.open", "arrivals.love"]);
+    const gens = { "qa-gen-1a": { url: "https://example.test/a.jpg", at: NOW - 2000, code: "A1", loved: true }, "qa-gen-1b": { url: "https://example.test/b.jpg", at: NOW - 1000, code: "B1" } };
+    const api = fakeApi([ITEM({ generations: gens, currentGenId: "qa-gen-1b", generatedUrl: "https://example.test/b.jpg" })]);
+    await draw(<NewArrivals api={api} storage={null} />);
+    const heart = byAct("love").find((x) => x.props["aria-pressed"] === true);
+    expect(heart).toBeTruthy();
+    // As a browser would: the click goes from the heart up through every element with an onClick, unless one stops it.
+    let stopped = false;
+    const e = { stopPropagation: () => { stopped = true; }, preventDefault() {} };
+    await act(async () => {
+      for (let n = heart; n && !stopped; n = n.parent) if (typeof n.type === "string" && n.props.onClick) await n.props.onClick(e);
+    });
+    await settle();
+    expect(stopped).toBe(true);
+    expect(api.love).toHaveBeenCalledTimes(1);
+    expect(api.love.mock.calls[0]).toContain("qa-gen-1a");
+    expect(api.how).not.toHaveBeenCalled();
+  });
+
   it("prices: only the field changed is sent", async () => {
     S.passed = new Set(["arrivals.open", "arrivals.prices"]);
     const api = fakeApi();

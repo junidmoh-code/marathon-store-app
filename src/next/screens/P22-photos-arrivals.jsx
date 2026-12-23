@@ -220,7 +220,9 @@ function Card({ item, row, tab, live, h, stats, onView, undo }) {
   const draft = live ? live.drafts[live.drafts.length - 1] || null : null;
   const settled = row.done || (row.gone ? "Moved on" : null);
   const love = (g) => h.onLove && canLove(tab, g) && (
-    <IconButton icon="heart" label={isLoved(g) ? "Unlove" : "Love"} aria-pressed={isLoved(g)} data-act="love" disabled={working || !mayWrite("arrivals.love")} onClick={guard("arrivals.love", () => h.onLove(item, g.genId, !isLoved(g)))} />
+    <IconButton icon="heart" label={isLoved(g) ? "Unlove" : "Love"} aria-pressed={isLoved(g)} data-act="love" disabled={working || !mayWrite("arrivals.love")}
+      // The heart sits on the "how it was made" row: its tap stops here, so it never opens that row (which loads newArrivalsHow), as today.
+      onClick={(e) => { e?.stopPropagation?.(); guard("arrivals.love", () => h.onLove(item, g.genId, !isLoved(g)))(); }} />
   );
   const photos = [
     { key: "orig", label: "Original", url: sourceUrlOf(item), open: () => onView({ photos: [{ url: sourceUrlOf(item), label: "Original" }], start: 0, title: null }) },
