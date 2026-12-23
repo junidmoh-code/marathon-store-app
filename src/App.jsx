@@ -19562,7 +19562,7 @@ function InsightsDatePicker({ mode, setMode, dateStr, setDateStr }) {
               value={dateStr}
               onChange={e => e.target.value && setDateStr(e.target.value)}
               style={{
-                ...sg.field, flex:1, minWidth:0,
+                ...sg.field, boxSizing:"border-box", flex:1, minWidth:0,
                 fontSize:"0.95rem", padding:"0.5rem 0.75rem",
                 minHeight:"44px", outline:"none", colorScheme:"dark",
               }}
