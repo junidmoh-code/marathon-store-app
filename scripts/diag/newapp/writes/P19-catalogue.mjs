@@ -82,16 +82,21 @@ const O = {
 };
 /* ── the new screens ── */
 const N = {
-  open: async (p, name = SHOE) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.list']"); await p.tap(`[data-act=open-product][aria-label="${name}"]`); },
+  // find: type the name into the list's search first (a product further down the list is not drawn until scrolled to).
+  open: async (p, name = SHOE, find = false) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.list']");
+    if (find) await p.type('input[placeholder="Search name, code or photo number…"]', name);
+    await p.tap(`[data-act=open-product][aria-label="${name}"]`); },
   price: (id) => `input[data-testid=${id}], [data-testid=${id}] input`,
-  names: async (p) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.list']"); await p.say("Other product lists"); await p.say("Name Clean-up"); },
+  // Through AI Studio, as today's job (role ai_studio, AiStudioView): not through the list, which starts AdminView's
+  // engine (marathon_admin_section, shopify_publish_concrete) that today's AI Studio never runs.
+  names: async (p) => { await p.tap(".nx-tab[data-tab=products]"); if (!(await p.$("[data-to='products.names']"))) await p.tap("[data-to='products.photos']"); await p.tap("[data-to='products.names']"); },
 };
 
 export const jobs = [
   /* ── photo ── */
   { ...admin, name: "photo: give a product without a photo its first photo",
     old: async (p) => { await O.open(p, NOPIC); await giveFile(p, () => p.say("Replace photo"), O.photoIn, 0); },
-    new: async (p) => { await N.open(p, NOPIC); await giveFile(p, () => p.tap("[data-act=replace-photo]"), "[data-testid=photo-file]"); } },
+    new: async (p) => { await N.open(p, NOPIC, true); await giveFile(p, () => p.tap("[data-act=replace-photo]"), "[data-testid=photo-file]"); } },
   { ...admin, name: "photo: replace a product's photo",
     old: async (p) => { await O.open(p); await giveFile(p, () => p.say("Replace photo"), O.photoIn, 0); },
     new: async (p) => { await N.open(p); await giveFile(p, () => p.tap("[data-act=replace-photo]"), "[data-testid=photo-file]"); } },
@@ -131,7 +136,8 @@ export const jobs = [
     old: async (p) => { await O.open(p); await p.say("Add re-order quantities"); await mark(p, select, "select", "— location —"); await p.select("[data-qa-pick]", "central"); await p.settle();
       await p.type('input[type=number][placeholder="0"]', "2"); await p.say("Receive into "); },
     new: async (p) => { await N.open(p); await p.tap(".nx-day[aria-expanded=false]"); await p.say("Receive Into"); await p.say("Central", { in: "[role=dialog]" });
-      await p.type(".nx-fld--n input", "2"); await p.tap("[data-act=receive]"); } },
+      await p.type(".nx-fld--n input", "2"); await p.tap("[data-act=receive]");
+      await p.tap("[data-act=print-labels]"); } },   // today opens the label sheet by itself after a receive
 
   /* ── prices, shoebox ── */
   { ...admin, name: "price: change the stock price",
@@ -153,7 +159,7 @@ export const jobs = [
     old: async (p) => { await O.open(p); await O.sec(p, "Hubs", ":scope > div > div:first-child", 1); },
     new: async (p) => { await N.open(p); await p.tap("[data-hub]", 1); } },
   { ...admin, name: "delete the product (after the confirmation)",
-    old: async (p) => { await O.open(p); await p.say("Delete Product"); },
+    old: async (p) => { await O.open(p); await p.say("Delete product"); },   // today's words (App.jsx:4482)
     new: async (p) => { await N.open(p); await p.tap("[data-act=delete-product]"); } },
 
   /* ── name clean-up (Generate Suggestions is never pressed: paid) ── */
