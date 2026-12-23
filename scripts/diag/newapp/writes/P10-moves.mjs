@@ -159,6 +159,6 @@ export const jobs = [
     old: async (p) => { await excessSetUp(p); await p.settle(); await p.say("→ Central"); await p.say("Transfer ", { in: "body" }); },
     new: async (p) => { await excessSetUp(p); await p.settle(); await p.say("To Central"); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); } },
   { as: "super", size: "iphone", role: "stock_hold", name: "self-check: holding switched instead of released", expect: "different",
-    old: (p) => p.say("📦 Box arrived — release"),
-    new: (p) => p.tap('[role=switch][aria-label="Holding"]') },
+    old: async (p) => { await heldSetUp(p); await p.say("📦 Box arrived — release"); },
+    new: async (p) => { await heldSetUp(p); await p.tap('[role=switch][aria-label="Holding"]'); } },
 ];
