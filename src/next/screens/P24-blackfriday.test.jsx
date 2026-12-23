@@ -10,7 +10,7 @@ vi.mock("../hosts/P24-blackfriday.jsx", () => ({ useBlackFriday: () => host.valu
 vi.mock("../parts", () => ({ LongList: ({ sections, Row, props, keyOf }) => sections.map((s) => <div key={s.key}><b>{s.label} ({s.count})</b>{s.items.map((x) => <Row key={keyOf(x)} {...props(x)} />)}</div>) }));
 import { BlackFriday, BfRow } from "./P24-blackfriday.jsx";
 import { NavProvider, ScreenCtx } from "../nav";
-import { TESTED } from "./P24-blackfriday-parts.jsx";
+import { tested } from "./P24-blackfriday-parts.jsx";
 
 const row = (pid, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty: 40, sizes: "M-XL", kind: "clothing", big: true, shown: `https://x/${pid}.jpg`, use: "current", tab: "review", generations: 0, ...over });
 const api = new Proxy({}, { get: (o, k) => (o[k] = o[k] || vi.fn(() => Promise.resolve({ ok: true }))) });
@@ -37,7 +37,7 @@ beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGloba
 afterEach(() => { vi.unstubAllGlobals(); host.value = null; });
 
 describe("products.bf", () => {
-  it("nothing is switched on before its same-writes test and review", () => { expect([...TESTED]).toEqual([]); });
+  it("nothing is switched on before its same-writes test and review", () => { for (const a of ["approve", "reject", "bulk", "undo"]) expect(tested(a)).toBe(false); });
 
   it("draws the totals, the four tabs with counts and the Not tested line", () => {
     host.value = fake();

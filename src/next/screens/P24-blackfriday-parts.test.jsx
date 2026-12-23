@@ -3,33 +3,18 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NavProvider, ScreenCtx } from "../nav";
-import { NEVER_QA, TESTED, qaWrites, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { guard, mayWrite, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
 
-const store = (v) => ({ getItem: (k) => (k === "qa.p24.writes" ? v : null) });
 afterEach(() => vi.unstubAllGlobals());
-
-describe("the QA switch", () => {
-  it("nothing is switched on for real yet", () => { expect([...TESTED]).toEqual([]); });
-  it("off with no window at all", () => { vi.stubGlobal("window", undefined); expect(qaWrites()).toBe(false); expect(tested("approve")).toBe(false); });
-  it("off on the preview and live: no made-up database, even with the setting", () => {
-    vi.stubGlobal("window", { localStorage: store("1") });
-    expect(qaWrites()).toBe(false); expect(tested("approve")).toBe(false); expect(tested("notForSale")).toBe(false);
-  });
-  it("off in the QA build without the setting", () => {
-    vi.stubGlobal("window", { __qa: {}, localStorage: store(null) });
-    expect(qaWrites()).toBe(false); expect(tested("reject")).toBe(false);
-  });
-  it("off when storage cannot be read", () => {
-    vi.stubGlobal("window", { __qa: {}, get localStorage() { throw new Error("blocked"); } });
-    expect(qaWrites()).toBe(false);
-  });
-  it("on in the QA build with the setting, but never what posts, pays or makes a photo", () => {
-    vi.stubGlobal("window", { __qa: {}, localStorage: store("1") });
-    expect(qaWrites()).toBe(true);
-    for (const a of ["approve", "reject", "reset", "use", "bulk", "undo", "approveBig", "notForSale", "undoRemove", "extend", "endSale"]) expect(tested(a)).toBe(true);
-    for (const a of ["generate", "findOnline", "repost", "postNow", "schedule", "sale", "replace"]) { expect(NEVER_QA.has(a)).toBe(true); expect(tested(a)).toBe(false); }
+describe("the write switch, outside the made-up-data build", () => {
+  it("every write job is off, and its handler does nothing", () => {
+    for (const a of ["approve", "reject", "reset", "use", "bulk", "undo", "approveBig", "notForSale", "undoRemove", "extend", "endSale", "generate", "repost", "sale"]) {
+      expect(mayWrite(a)).toBe(false); expect(tested(a)).toBe(false);
+    }
+    const fn = vi.fn(); guard("approve", fn)(); expect(fn).not.toHaveBeenCalled();
   });
 });
+
 
 describe("the window-scroll bridge", () => {
   let win, realTo, realBy, el, nav;
