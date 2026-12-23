@@ -25,6 +25,11 @@ import {
   LAYBY_STATUS, PULL_STATUS, storageHubOf, DISPOSITION, dispositionOf, pullStatusOf, isPullResolved,
   formatLaybyMoney, isLaybyException, isPullExpired, ageLabel, parseLaybyScan, normalizeInvoiceNo,
 } from "./contract";
+/*@engine*/
+import {
+  hubOf, useLaybyTabEngine,
+} from "./LaybyTab.engine.jsx";
+/*@engine end*/
 
 // Palette — mirrors the warehouse view constants in App.jsx.
 const CARD   = "rgba(4,5,10,1)";
@@ -33,8 +38,7 @@ const RED    = "#FF6B6B";
 const GREEN  = "#4ACA7A";
 const AMBER  = "#F59E0B";
 const MUTED  = "rgba(255,255,255,.4)";
-
-const hubOf = (x) => storageHubOf(x);
+/*@lifted core1: hubOf (LaybyTab.engine.jsx)*/
 const invOf = (x) => x?.invoiceNo || "—";
 
 // ── Exceptions banner — rendered by WarehouseView above the tabs on every tab ──
@@ -282,53 +286,10 @@ function ExceptionRow({ layby, nowMs }) {
 }
 
 // ── Main tab ───────────────────────────────────────────────────────────────────
-export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, initialSub }) {
-  // Pull Requests now live in the MAIN order queue (one queue). This tab keeps the
-  // two flows that don't belong in that queue: Receiving (scan parcels in) and
-  // Exceptions (missing-in-transit).
-  const [sub, setSub] = useState(initialSub || "receiving");
-  const [scanning, setScanning] = useState(false);
-  const [manual, setManual] = useState("");
-  const [flash, setFlash] = useState(null); // { ok, text }
-  const [busy, setBusy] = useState(false);
-
-  const receiving = useMemo(
-    () => laybys.filter(l => hubOf(l) === selectedHub && (l.status || LAYBY_STATUS.IN_TRANSIT) === LAYBY_STATUS.IN_TRANSIT)
-                .sort((a, b) => Number(isLaybyException(b, nowMs)) - Number(isLaybyException(a, nowMs))),
-    [laybys, selectedHub, nowMs]
-  );
-  const exceptions = useMemo(
-    () => laybys.filter(l => hubOf(l) === selectedHub && isLaybyException(l, nowMs)),
-    [laybys, selectedHub, nowMs]
-  );
-
-  // Resolve a scan ({laybyId, invoiceNo}) against ALL laybys (a parcel may be
-  // misrouted yet physically arrive here) — laybyId first, then invoiceNo — and
-  // receive it.
-  const tryReceive = async (scan) => {
-    const { laybyId, invoiceNo } = scan || {};
-    if (!laybyId && !invoiceNo) { setFlash({ ok:false, text:"Nothing scanned." }); return; }
-    const match = laybys.find(l =>
-      (laybyId && (l.laybyId || l.key) === laybyId) ||
-      (invoiceNo && normalizeInvoiceNo(l.invoiceNo) === invoiceNo)
-    );
-    const shown = invoiceNo || laybyId;
-    if (!match) { setFlash({ ok:false, text:`${shown} — not an expected layby.` }); return; }
-    const inv = match.invoiceNo || shown;
-    if (match.status === LAYBY_STATUS.STORED) { setFlash({ ok:true, text:`${inv} already received.` }); return; }
-    if (match.status === LAYBY_STATUS.SENT)   { setFlash({ ok:false, text:`${inv} already sent to a store.` }); return; }
-    setBusy(true);
-    try {
-      await receiveLayby(match, selectedHub);
-      setFlash({ ok:true, text:`${inv} received into ${selectedHub}.` });
-    } catch (e) {
-      console.warn("receiveLayby failed:", e);
-      setFlash({ ok:false, text:`Could not receive ${inv}.` });
-    } finally { setBusy(false); }
-  };
-
-  const onScan = (raw) => { setScanning(false); tryReceive(parseLaybyScan(raw)); };
-  const onManual = () => { if (!manual.trim()) return; tryReceive(parseLaybyScan(manual)); setManual(""); };
+export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, initialSub }) {/*@lifted useLaybyTabEngine (LaybyTab.engine.jsx)*/
+  const {
+    sub, setSub, scanning, setScanning, manual, setManual, flash, setFlash, busy, receiving, exceptions, tryReceive, onScan, onManual,
+  } = useLaybyTabEngine({ selectedHub, laybys, pulls, nowMs, initialSub });/*@back*/
 
   return (
     <div style={{ padding:"0 13px 16px" }}>

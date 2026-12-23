@@ -1,14 +1,13 @@
-// The app's own keyboard for screens without one: tills and wall tablets (S145-REDESIGN).
+// The app's own keyboard, for a screen that has none (S145-REDESIGN).
 // The keys are src/components/OnScreenKeyboard.jsx, as on the sign-in screen. It is made for
 // user names, so the space bar and the decimal point are added under it here.
-// On: a touch-only device of tablet size. localStorage "nx.osk" = "1" or "0" decides for one device.
+// Off, on iPads too: the device's own keyboard comes up. localStorage "nx.osk" = "1" turns this one on for one device.
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import OnScreenKeyboard, { isTouchOnlyDevice } from "../../components/OnScreenKeyboard";
+import OnScreenKeyboard from "../../components/OnScreenKeyboard";
 
 export function oskWanted() {
-  try { const v = localStorage.getItem("nx.osk"); if (v === "1") return true; if (v === "0") return false; } catch { /* not set */ }
-  return isTouchOnlyDevice() && Math.min(window.innerWidth, window.innerHeight) >= 600;
+  try { return localStorage.getItem("nx.osk") === "1"; } catch { return false; }
 }
 /** Put text where the caret is, as the phone's keyboard does, so the field's own onChange sees it. */
 function typeInto(el, text) {
