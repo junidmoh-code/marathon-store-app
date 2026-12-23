@@ -202,11 +202,14 @@ export const historyFor = (census, c) => /*@part components/stock/EnginePolicyCa
 
 // ── The two effects that stay behind in the old ArmingTab after its lifted part (ArmingTab.jsx:254 and 262-264 as it was written; tests read it whole, src/engine/testSetup.js): a new
 // tab or search starts the list from the top, and an open row that leaves the list lets go. Same names as there.
+// VIEW STATE ONLY (paging reset, closing a row): no read, no write, no number. ArmingTab.jsx is not guarded, but the
+// lifter cannot move these: they come after its last name ("page", LIFTING.md table, no later "last" offered), so
+// they are copied word for word here and the copy test proves it (review r2, point 2).
 export function useArmingListEffects({ tab, query, rows, openPid, setOpenPid, setShown }) {
-/*@copy components/stock/ArmingTab.jsx:254-254 (not lifted, it stays after the lifted part: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
+/*@copy components/stock/ArmingTab.jsx:254-254 (view state, the lifter cannot move it: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
   useEffect(() => { setShown(PAGE); setOpenPid(""); }, [tab, query]);
 /*@end components/stock/ArmingTab.jsx:254-254*/
-/*@copy components/stock/ArmingTab.jsx:262-264 (not lifted, it stays after the lifted part: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
+/*@copy components/stock/ArmingTab.jsx:262-264 (view state, the lifter cannot move it: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
   useEffect(() => {
     if (openPid && !rows.some((r) => r.pid === openPid)) setOpenPid("");
   }, [rows, openPid]);
