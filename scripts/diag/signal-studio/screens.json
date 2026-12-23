@@ -693,7 +693,7 @@
 "click": [
 "Tap to add",
 "8",
-"Add to"
+"Add Size 8"
 ]
 },
 {
@@ -1023,13 +1023,6 @@
 "role": "stock_hold",
 "click": [
 "Check the lines"
-]
-},
-{
-"name": "card_recon-settings",
-"role": "card_recon",
-"click": [
-"\u2699"
 ]
 },
 {

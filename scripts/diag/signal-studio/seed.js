@@ -309,12 +309,12 @@ function buildExtras(orders, log, stock) {
     awaitingSupplier: ex(6, () => ({ wanted: 4 })), awaitingUpstream: ex(4, () => ({ upstream: "central", upHas: 7, wanted: 3 })), failedRefills: ex(2, () => ({ error: "source cell empty" })),
     stuckRefills: ex(3, () => ({ ageHours: 52 })), recountNeeded: ex(5, () => ({ have: 0, hubHas: 2 })), shortfalls: ex(4, (i) => ({ uncovered: 1, sold: 3, events: 2, lastTs: iso(NOW - i * HOUR) })),
     noTarget: ex(17, () => ({ units: 6 })), unarmedFootwear: ex(3, () => ({ units: 8 })), unorderableFootwear: { count: 2, items: [{ pid: P(2).id, byLoc: { central: 14 } }, { pid: P(11).id, byLoc: { trophy: 3 } }] },
-    footwearPolicyDrift: ex(1, () => ({ keep: 2 })), shortNotRequested: ex(7, () => ({ have: 0, keep: 2 })), divisionPolicy: ex(2, () => ({ keep: 1 })), unintroduced: ex(11, () => ({ units: 9 })),
+    footwearPolicyDrift: ex(1, () => ({ keep: 2 })), shortNotRequested: ex(7, (i) => ({ have: 0, keep: 2, hub: i % 2 ? "hub2" : "hub1", hubHas: 3 + i, upstream: "central", upHas: 12, reason: ["recount", "cooldown", "throttled", "awaiting_upstream"][i % 4] })), divisionPolicy: ex(2, () => ({ keep: 1 })), unintroduced: ex(11, () => ({ units: 9 })),
   }, strandedTransit: { at: iso(NOW - HOUR), count: 1, items: [{ transferId: "qa-transfer-3", from: "central", to: "hub3", ageHours: 25, units: 24 }] } };
   const runs = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [pushId(NOW - i * HOUR), { startedAt: iso(NOW - i * HOUR), finishedAt: iso(NOW - i * HOUR + 40000), counts: { intents: i === 3 ? 0 : 14 - i, shadow: 0, closes: 5 + i }, ...(i === 3 ? { error: "scan timed out reading stock" } : {}) }]));
   const open = {};
   Object.values(log).length;
-  const refill_engine = { runs, open, retryState: { x1: { attempts: 3, lastError: "source empty", loc: "hub2", pid: P(4).id, size: "M" } },
+  const refill_engine = { runs, open, retryState: Object.fromEntries(["marathon-pe", "trophy", "hub2"].map((dest, d) => [dest, Object.fromEntries(SHOES.slice(d * 3, d * 3 + 3).map((p, i) => [p.id, { [enc(size(p, i))]: { retryCount: 1 + i, nextRetryAt: NOW + (i + 2) * HOUR, source: dest === "hub2" ? "central" : "hub2" } }]))])),
     refusalWriteoffs: {}, refusalWriteoffDigestStatus: { status: "sent", at: NOW - 5 * HOUR, sentAt: iso(NOW - 5 * HOUR), date: yd },
     hub3Pull: { open: byPid(9, (i, p) => ({ pid: p.id, productId: p.id, size: size(p, i), qty: 1 + (i % 3), from: i % 2 ? "hub2" : "hub1", requestingLocation: i % 2 ? "hub2" : "hub1", status: "open", source: "hub3", createdAt: iso(today(90 + i)) })) },
     pineDesigner: { open: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`qa-pd-${i}`, { productId: SHOES[i + 2].id, size: size(SHOES[i + 2], i), qty: 1 + (i % 2), source: "hub1", hub: "hub1", requestingLocation: "hub3", status: "open", createdAt: iso(today(120 + i)) }])) } };
@@ -347,7 +347,7 @@ function buildExtras(orders, log, stock) {
   });
 
   // insights rollup popular list, specials, attention lists, TV settings
-  const specials = byPid(6, (i, p) => ({ wasPrice: p.retailPrice || 999, price: Math.round((p.retailPrice || 999) * 0.8), startedAt: iso(NOW - (i + 1) * DAY), plannedEndAt: iso(NOW + 5 * DAY) }));
+  const specials = byPid(6, (i, p) => ({ name: p.name, photoUrl: p.photoUrl, startedByEmail: "owner@example.invalid", wasPrice: p.retailPrice || 999, price: Math.round((p.retailPrice || 999) * 0.8), startedAt: iso(NOW - (i + 1) * DAY), plannedEndAt: iso(NOW + 5 * DAY) }));
   const attention_lists = { marketing: { items: Object.fromEntries(PRODUCTS.slice(0, 9).map((p, i) => [p.id, { addedAt: NOW - i * HOUR, addedBy: "qa-super" }])) }, display: { items: Object.fromEntries(PRODUCTS.slice(20, 27).map((p, i) => [p.id, { addedAt: NOW - i * HOUR, addedBy: "qa-super" }])) } };
   const promoPhotos = Object.fromEntries([1, 2, 3].map((i) => [`ph${i}`, { url: PRODUCTS[i * 5].photoUrl, enabled: i !== 3, path: "qa", addedAt: NOW - i * DAY }]));
 
@@ -368,6 +368,8 @@ function buildExtras(orders, log, stock) {
     laybys, laybyPulls, stock_movements, stock_exceptions, refill_engine, restock_requests, card_batch_intake: intake,
     pos: { paymentEvents }, broadcastHistory, broadcasts, aiAssistant: { nameProposals, photoProposals }, insights: { reorderPlan }, social_posts,
     shopify_publish, shopify_publish_concrete: byPid(8, (i) => ({ state: i % 2 ? "live" : "awaiting", cleanName: P(i).name })),
+    social_library: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`qa-post-lib-${i}`, { postId: `qa-post-lib-${i}`, kind: ["single", "flatlay", "outfit"][i % 3], media: [{ url: PRODUCTS[i * 4].photoUrl, type: "image" }], products: [{ pid: PRODUCTS[i * 4].id }], createdAt: NOW - i * DAY }])),
+    social_style_refs: Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`qa-ref-${i}`, { type: "image", url: PRODUCTS[i * 5 + 1].photoUrl, note: i % 2 ? "" : "Warm light, plain backdrop", tags: ["studio", i % 2 ? "dark" : "light"], enabled: i !== 4, addedAt: NOW - i * DAY }])),
     network: JSON.parse(JSON.stringify(SEED_REGISTRY)), specials, attention_lists, push_assignments, push_tokens, cost_watch, mirror_devices, online_orders, online_escalations,
     displayChecks: { "marathon-pe": { [sd]: dcDay } }, displayChecks_active: { "marathon-pe": dcActive }, displayChecks_settings: dcSettings,
     insights_rollup: { popularSneakers: { items: SHOES.slice(0, 20).map((p, i) => ({ id: p.id, n: 60 - i })) } },
