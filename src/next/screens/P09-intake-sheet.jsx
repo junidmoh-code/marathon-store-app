@@ -13,7 +13,7 @@
 //     function) are read from that returned drawing and shown with the kit's parts; nothing is copied.
 //   - the "nothing to move" notice: drawn here; its OK is makeAckNotice (lifted by S145L-LIFT from
 //     IntakeRefillSheet.jsx, the same noticeAck write as today).
-import React, { Children, isValidElement, useEffect, useState } from "react";
+import React, { Children, isValidElement, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { canCancelStep } from "../../components/stock/IntakeRefillSheet.jsx";
 import { HUB_NAME, HUBS, SHOPS, needsBatch, noticeWaiting, sizesDone, useIntakeEngine, makeAckNotice } from "../../components/stock/IntakeRefillSheet.engine.jsx";
@@ -44,16 +44,44 @@ function Inner({ title, lead, trail, footer, children }) {
 }
 
 /** A full-screen cover with no Close, in the covers layer, made from the kit's classes. */
+// Keys stay in the pop-up, as with the kit's own covers: the page under it takes no taps or keys (inert, the kit's
+// BEHIND list), the focus starts on its first control, Tab and Shift-Tab go round inside it (the kit's question
+// over it keeps its own keys), and when it goes the focus returns to where it was.
+const BEHIND = ".nx-stage, .nx-tabbar, .nx-side";
+const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex=\"-1\"])";
+const shut = (on) => document.querySelectorAll?.(BEHIND).forEach((e) => e.toggleAttribute("inert", on));
+function useTrap(box) {
+  useEffect(() => { shut(true); });   // again after each drawing: a kit question closing over it lets the page go
+  useEffect(() => {
+    const from = document.activeElement;
+    const all = () => [...(box.current?.querySelectorAll?.(FOCUSABLE) || [])].filter((e) => !e.closest("[inert]"));
+    const a = requestAnimationFrame(() => { const f = all()[0]; if (f) f.focus({ preventScroll: true }); else box.current?.focus?.({ preventScroll: true }); });
+    const key = (e) => {
+      if (e.key !== "Tab" || !box.current || document.getElementById("nx-alerts")?.contains(document.activeElement)) return;
+      const list = all(); if (!list.length) { e.preventDefault(); return; }
+      const i = list.indexOf(document.activeElement), last = list.length - 1;
+      if (i === -1 || (!e.shiftKey && i === last) || (e.shiftKey && i === 0)) { e.preventDefault(); list[e.shiftKey ? last : 0].focus(); }
+    };
+    document.addEventListener?.("keydown", key, true);
+    return () => {
+      cancelAnimationFrame(a); document.removeEventListener?.("keydown", key, true);
+      if (!document.querySelector?.(".nx-hold[data-open]:not([data-intake-sheet])")) shut(false);
+      if (from && from !== document.body && from.isConnected) from.focus?.({ preventScroll: true });
+    };
+  }, [box]);
+}
+
 function Fixed({ title, lead, trail, children, footer }) {
   const [live, setLive] = useState(false);
   useEffect(() => { const a = requestAnimationFrame(() => setLive(true)); return () => cancelAnimationFrame(a); }, []);
   useOverlay(true, () => {});   // the phone's Back does not close it, as today
+  const box = useRef(null); useTrap(box);
   const inner = <Inner title={title} lead={lead} trail={trail} footer={footer}>{children}</Inner>;
   const layer = document.getElementById("nx-covers");
   // Today's pop-up shows on every page. Without the frame's covers layer (the owner's sign-in page) it goes on the page itself.
-  if (!layer) return createPortal(<div role="dialog" aria-modal="true" aria-label={title} data-intake-sheet="" style={{ position: "fixed", inset: 0 }}><div className="nx-cover" style={{ transform: "none" }}>{inner}</div></div>, document.body);
+  if (!layer) return createPortal(<div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} data-intake-sheet="" style={{ position: "fixed", inset: 0 }}><div className="nx-cover" style={{ transform: "none" }}>{inner}</div></div>, document.body);
   return createPortal(
-    <div className="nx-hold" data-open={live ? "" : undefined} role="dialog" aria-modal="true" aria-label={title} data-intake-sheet="">
+    <div ref={box} tabIndex={-1} className="nx-hold" data-open={live ? "" : undefined} role="dialog" aria-modal="true" aria-label={title} data-intake-sheet="">
       <div className="nx-cover">{inner}</div>
     </div>,
     layer,
