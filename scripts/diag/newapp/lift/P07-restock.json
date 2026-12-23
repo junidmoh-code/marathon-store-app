@@ -1,0 +1,9 @@
+[
+ {
+  "component": "SourceView",
+  "hook": "useSourceEngine",
+  "file": "source.jsx",
+  "last": "tab",
+  "what": "which refill lists of Source this person sees, and which one is open (stops before the sale log, which the junid-approved guard watches)"
+ }
+]
