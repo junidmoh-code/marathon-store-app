@@ -23,7 +23,8 @@ export function StockTransfer() {
   useEffect(() => { showToast(toast ? { text: toast.text, bad: toast.kind !== "ok", icon: toast.kind === "ok" ? "check" : undefined } : null, 0); }, [toast]);
   useEffect(() => () => showToast(null), []);
   const [n, end] = useGrow(E?.shown?.length || 0, `${E?.search}|${E?.cat}|${E?.from}`);
-  if (!E) return <Page title="Transfer"><SkeletonRows n={6} photo={44} /></Page>;
+  // While the engine starts: the same first rows as the screen it becomes, so nothing moves when it arrives (press, c5).
+  if (!E) return <Page title="Transfer"><CurrentAppRow screen="stock.transfer" may={["transfer-confirm", "transfer-retry"].map(mayWrite)} /><Group header="Transfer From" footer="Pick a source location to start a transfer."><SkeletonRows n={6} /></Group></Page>;
   const { from, to, registry, lines, totalUnits, overCount, busy } = E;
   const where = (id) => labelFor(id, registry);
   const actorRole = stockWho(app).actorRole;
@@ -46,7 +47,7 @@ export function StockTransfer() {
       {E.draftToRestore && <Restore E={E} where={where} />}
       {!from ? (
         <Group header="Transfer From" footer="Pick a source location to start a transfer.">
-          {E.locations.map((l) => <Row key={l.id} title={where(l.id)} chevron onClick={() => E.pickSource(l.id)} data-src={l.id} />)}
+          {E.locations.length ? E.locations.map((l) => <Row key={l.id} title={where(l.id)} chevron onClick={() => E.pickSource(l.id)} data-src={l.id} />) : <SkeletonRows n={6} />}
         </Group>
       ) : (
         <>
@@ -58,13 +59,13 @@ export function StockTransfer() {
           </Group>
           {E.failedLines.length > 0 && !busy && <Failed E={E} where={where} actorRole={actorRole} />}
           {E.cartGroups.length > 0 && <Cart E={E} />}
-          {E.categories.length > 1 && (
-            <Group><PickerRow label="Category" value={E.cat} onChange={E.setCat} options={[{ value: "all", label: "All" }, ...E.categories.map((c) => ({ value: c, label: c }))]} /></Group>
-          )}
+          {/* Its row is kept from the start, so Search does not jump when the source's categories arrive (press, c5); it can be
+              used once there is more than one, which is when today's screen draws it. */}
+          <Group><PickerRow label="Category" disabled={E.categories.length < 2} value={E.cat} onChange={E.setCat} options={[{ value: "all", label: "All" }, ...E.categories.map((c) => ({ value: c, label: c }))]} /></Group>
           <Search value={E.search} onChange={E.setSearch} placeholder={`Search in ${where(from)}`} />
           {E.shown.length === 0
             ? <State icon="search" title={E.search.trim() ? "No Results" : "Search or Scan"} text={E.search.trim() ? "No products match." : "Search above or scan to add items to the transfer."} />
-            : <div>{E.shown.slice(0, n).map((p) => <Found key={p.id} E={E} p={p} />)}{end}</div>}
+            : <div data-testid="found-list">{E.shown.slice(0, n).map((p) => <Found key={p.id} E={E} p={p} />)}{end}</div>}
         </>
       )}
       <SizePrompt E={E} />
@@ -124,7 +125,7 @@ function Cart({ E }) {
             return (
               <NumberField key={s.size} label={sizeText(s.size, productsById[g.productId])} value={s.qty} onChange={(v) => E.setLineQty(k, v)} data-line={k}
                 hint={failed || s.over ? undefined : note} error={failed || s.over ? note : undefined}
-                suffix={<IconButton icon="close" size={16} label={`Remove size ${sizeText(s.size, productsById[g.productId])}`} onClick={() => E.removeLine(k)} />} />
+                suffix={<IconButton icon="close" size={16} label={`Remove size ${sizeText(s.size, productsById[g.productId])}`} onClick={() => E.removeLine(k)} style={{ minHeight: 44 }} />} />
             );
           })}
         </Group>
