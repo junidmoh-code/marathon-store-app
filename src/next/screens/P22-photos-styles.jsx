@@ -16,6 +16,7 @@ import { STATUS, MODELS, DEFAULT_MODEL, DEFAULT_PROMPT, estimateUsd, money, subj
 import { isConcreteProduct } from "../../utils/concreteListing";
 import { enterConcrete } from "./P22-photos-target";
 import { NOT_TESTED, live } from "./P22-photos-live";
+import { PLATES_INTRO, modelOptions, ORIGINAL_KEPT, GENERATED } from "./P22-photos-more";
 
 // Words only: the old page's "for later" note, which is not exported.
 
@@ -96,7 +97,7 @@ export function Plates({ off, only, reloadKey, onRefsChanged, note }) {
   const P = useConcretePlatesEngine({ reloadKey, only, onRefsChanged });
   return (
     <>
-      <Group header="Concrete Plates" footer={note || P.msg || "The background is never generated: every Concrete photo is the approved plate, unchanged, with only the product changed. Every Generate asks Marathon or Concrete."}>
+      <Group header="Concrete Plates" footer={note || P.msg || PLATES_INTRO}>
         {!P.plates && !P.msg && <SkeletonRows n={1} photo={0} />}
       </Group>
       {P.keys.map((w) => <PlateCard key={w} which={w} p={P.plates[w]} busy={P.busy || (off && "off")} onAct={P.act} />)}
@@ -217,7 +218,7 @@ function HouseStyleOpen({ all, off, onClose }) {
       <Group header="House-Style Prompt">
         <TextArea label="Prompt" value={draft ?? cfg?.prompt ?? DEFAULT_PROMPT} onChange={setDraft} rows={6} maxRows={14} disabled={off} />
         <div style={{ padding: "8px var(--m-side)" }}>
-          <Segmented label="Model" options={Object.entries(MODELS).map(([k, m]) => [k, `${m.label} · ${money(m.estimateUsd)}`])} value={chosen} onChange={setModel} />
+          <Segmented label="Model" options={modelOptions(MODELS, money)} value={chosen} onChange={setModel} />
         </div>
         <Row title="Save" button disabled={no || (draft === null && model === null)} data-act="save-house-style" onClick={save} />
       </Group>
@@ -238,8 +239,8 @@ function HouseStyleOpen({ all, off, onClose }) {
         return (
           <Group key={p.id} header={`${p.name} · ${money(j.costUsd)} · ${j.model}`}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: "10px var(--m-side)" }}>
-              <span><span className="nx-ph" style={square}><img src={j.subjectUrl || p.photoUrl} alt="original" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span><span className="nx-t-fn nx-l2">Original</span></span>
-              <span><span className="nx-ph" style={square}><img src={j.url} alt="generated" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span><span className="nx-t-fn nx-l2">House style</span></span>
+              <span><span className="nx-ph" style={square}><img src={j.subjectUrl || p.photoUrl} alt="original" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span><span className="nx-t-fn nx-l2">{ORIGINAL_KEPT}</span></span>
+              <span><span className="nx-ph" style={square}><img src={j.url} alt="generated" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span><span className="nx-t-fn nx-l2">{GENERATED}</span></span>
             </div>
             <Row title="Approve" button disabled={no || !!targetBusy} data-act="house-style-approve" onClick={() => act(approveImage, p.id, j, p)} />
             <Row title="Regenerate" button disabled={no} data-act="house-style-regenerate" onClick={() => setConfirm({ pids: [p.id] })} />

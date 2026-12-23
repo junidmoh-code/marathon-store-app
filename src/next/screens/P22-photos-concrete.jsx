@@ -15,6 +15,7 @@ import { Alert, Button, Group, Icon, Page, Row, Search, Segmented, Sheet, Skelet
 import { ProductPic } from "./shared";
 import { useConcrete, useConcreteAll } from "../hosts/P22-photos.jsx";
 import { NOT_TESTED, live } from "./P22-photos-live";
+import { CONCRETE_SHOW, REMOVE_CONCRETE } from "./P22-photos-more";
 const offNote = (what) => <div style={{ padding: "0 var(--m-side) 10px" }}><Warn text={`${NOT_TESTED}. ${what} stays off here until this screen's same-writes test passes.`} /></div>;
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -88,7 +89,7 @@ export function ConcreteAllProducts() {
         </span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        <Button kind="grey" data-act="remove-concrete" disabled={E.busy || !live("products.concrete.all")} onClick={() => E.setConfirm({ on: false, ids: [...E.selected] })}>Remove</Button>
+        <Button kind="grey" data-act="remove-concrete" disabled={E.busy || !live("products.concrete.all")} onClick={() => E.setConfirm({ on: false, ids: [...E.selected] })}>{REMOVE_CONCRETE}</Button>
         <Button data-act="add-concrete" disabled={E.busy || !live("products.concrete.all")} onClick={() => E.setConfirm({ on: true, ids: [...E.selected] })}>Add to Concrete</Button>
       </div>
     </div>
@@ -96,7 +97,7 @@ export function ConcreteAllProducts() {
   const under = (
     <>
       <Search value={E.q} onChange={(v) => { E.setQ(v); E.setShown(PAGE); }} placeholder="Search name, code, barcode" />
-      <Segmented label="Show" options={[["all", "Everything"], ["on", "Concrete"], ["off", "Marathon"]]} value={E.concrete} onChange={(v) => { E.setConcrete(v); E.setShown(PAGE); }} />
+      <Segmented label="Show" options={CONCRETE_SHOW} value={E.concrete} onChange={(v) => { E.setConcrete(v); E.setShown(PAGE); }} />
     </>
   );
   return (
