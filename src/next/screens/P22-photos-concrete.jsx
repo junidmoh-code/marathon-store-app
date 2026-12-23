@@ -2,13 +2,16 @@
 // products.concrete: today #concrete-products (ConcreteProductsCard), for whoever may verify Concrete (owner, stockRole admin).
 // products.concrete.all: today Product Admin > All products (AllProductsList): every product admin may look, only canVerify may change.
 // Lists, filters, saves and Undo are the old screens' (their .engine.jsx); this file only draws them.
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { useRoot } from "../engine";
+import { useNav } from "../nav";
+import { Plates } from "./P22-photos-styles";
 import { topCategory } from "../../utils/productCategory";
 import { isConcreteProduct, isOnConcrete, needsBrandCheck } from "../../utils/concreteListing";
 import { subcategoryOf, CARD_PAGE } from "../../components/concrete/ConcreteProductsCard.engine.jsx";
 import { PAGE } from "../../components/concrete/AllProductsList.engine.jsx";
-import { PickerRow } from "../parts";
-import { Alert, Button, Group, Icon, Page, Search, Segmented, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
+import { Chips } from "./P22-photos-chips";
+import { Alert, Button, Group, Icon, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
 import { ProductPic } from "./shared";
 import { useConcrete, useConcreteAll } from "../hosts/P22-photos.jsx";
 import { NOT_TESTED, live } from "./P22-photos-live";
@@ -17,6 +20,8 @@ const offNote = (what) => <div style={{ padding: "0 var(--m-side) 10px" }}><Warn
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 export function ConcreteProducts() {
+  // The Concrete plates (C299/C300) live here (homes.tsv), shown only to the owner, as on House Styles today.
+  const app = useRoot(), front = useNav().tab === "products", [plates, setPlates] = useState(false);
   const E = useConcrete();
   // The old card's Undo bar (6 s), as the app's one message at the top.
   const t = E?.toast;
@@ -34,11 +39,15 @@ export function ConcreteProducts() {
   return (
     <Page title="Concrete Products" under={under} context={<div className="nx-t-sub nx-l2">Switch on = Concrete-only (sold on the Concrete website only) · {E.onCount} on</div>}>
       {!live("products.concrete") && offNote("The Concrete switch")}
+      {app?.isSuperAdmin === true && <Group><Row title="Concrete Plates" sub="The fixed backgrounds every Concrete photo uses" icon="photos" chevron data-act="open-plates" onClick={() => setPlates(true)} /></Group>}
+      <Sheet open={plates && front && app?.isSuperAdmin === true} onClose={() => setPlates(false)} title="Concrete Plates" detent="large">
+        {plates && front && app?.isSuperAdmin === true && <Plates off={!live("products.concrete")} />}
+      </Sheet>
       <Group footer={E.err ? <Warn text={E.err} /> : `${plural(E.list.length, "product")}`}>
-        <PickerRow label="Category" value={E.category} onChange={(v) => { E.setCategory(v); E.setSub("all"); E.resetPage(); }}
-          options={E.cats.map((c) => ({ value: c, label: c === "all" ? "Every category" : c }))} />
-        <PickerRow label="Subcategory" value={E.sub} onChange={(v) => { E.setSub(v); E.resetPage(); }}
-          options={E.subs.map((s) => ({ value: s, label: s === "all" ? "Every subcategory" : s }))} />
+        <Chips label="Category" value={E.category} onChange={(v) => { E.setCategory(v); E.setSub("all"); E.resetPage(); }}
+          options={E.cats.map((c) => [c, c === "all" ? "Every category" : c])} />
+        <Chips label="Subcategory" value={E.sub} onChange={(v) => { E.setSub(v); E.resetPage(); }}
+          options={E.subs.map((s) => [s, s === "all" ? "Every subcategory" : s])} />
       </Group>
       {!E.list.length ? <State icon="search" title="Nothing Matches" text="Try another search or filter." />
         : <div>
@@ -94,7 +103,7 @@ export function ConcreteAllProducts() {
     <Page title="All Products" under={under} footer={bar}>
       {E.canVerify && !live("products.concrete.all") && offNote("Adding to or removing from Concrete")}
       <Group footer={!E.canVerify ? "Only the owner or a stock admin can change which products are Concrete-only." : E.msg ? (E.msg.ok ? E.msg.text : <Warn text={E.msg.text} />) : `${plural(E.list.length, "product")}`}>
-        <PickerRow label="Category" value={E.category} onChange={(v) => { E.setCategory(v); E.setShown(PAGE); }} options={E.cats.map((x) => ({ value: x, label: x === "all" ? "All" : x }))} />
+        <Chips label="Category" value={E.category} onChange={(v) => { E.setCategory(v); E.setShown(PAGE); }} options={E.cats.map((x) => [x, x === "all" ? "All" : x])} />
       </Group>
       {!E.list.length ? <State icon="search" title="No Results" text="Nothing matches this search and filter." />
         : <div>

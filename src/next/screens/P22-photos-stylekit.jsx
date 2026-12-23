@@ -8,6 +8,7 @@ import { useRoot } from "../engine";
 import { PickerRow, TextArea } from "../parts";
 import { Button, Group, IconButton, Page, Photo, Row, Search, SkeletonRows, State, Switch, SwitchRow, Warn } from "../kit";
 import { ProductPic } from "./shared";
+import { Chips } from "./P22-photos-chips";
 import { useStyleKit } from "../hosts/P22-photos.jsx";
 import { NOT_TESTED, live } from "./P22-photos-live";
 
@@ -48,7 +49,7 @@ export function StyleKit() {
         footer={K.enabled.length === 0
           ? <Warn text={skBaseKits.includes(sel) ? "No enabled references. House-style runs for this kit will fail until you add some." : `No photos yet. Its products use ${K.fallbackFor(sel)} until you add some.`} />
           : `${K.enabled.length} enabled · first ${Math.min(K.enabled.length, STYLE_KIT_MAX_SENT)} sent per generation.${K.msg ? ` ${K.msg}` : ""}`}>
-        {sel === "clothing" && <PickerRow label="Label Uploads As" title="Label Uploads As" value={K.uploadKind} onChange={K.setUploadKind} options={STYLE_KIT_KINDS.map((k) => ({ value: k, label: k }))} hint="Labels only organise the photos; the generator uses all enabled clothing references." />}
+        {sel === "clothing" && <Chips label="Label uploads as" value={K.uploadKind} onChange={K.setUploadKind} options={STYLE_KIT_KINDS.map((k) => [k, k])} />}
         <Row title={K.uploading ? "Uploading…" : "Add Reference Photos"} button disabled={K.uploading || off} data-act="add-refs" onClick={() => K.fileRef.current?.click()} />
         <input ref={K.fileRef} type="file" accept="image/*" multiple hidden onChange={K.handleFiles} />
       </Group>
