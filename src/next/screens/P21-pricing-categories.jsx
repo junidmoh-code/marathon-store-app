@@ -12,6 +12,7 @@ import { ChoiceList, PickerRow } from "../parts";
 import { useCategoriesEngines } from "../hosts/P21-pricing.jsx";
 import { ProductPic, useGrow } from "./shared";
 import { NOT_TESTED, Note, Picked, ProductRow, Tick, gate, mayWrite, plural } from "./P21-pricing-shared.jsx";
+import { ASSIGN_HINT, NO_REGISTRY } from "./P21-pricing-more.jsx";
 
 const n0 = (n) => Number(n || 0).toLocaleString();
 
@@ -62,7 +63,7 @@ function AssignBody({ A, registry, catOptions }) {
     <>
       {A.baseline > 0 && <Group footer={`Assigned ${n0(A.done)} of ${n0(A.baseline)} · ${A.pct}%`}><Row title={<SplitBar thin parts={[[A.done, "amber", "assigned"], [A.remaining, null, "to go"]]} />} /></Group>}
       {(A.msg || A.undo) && <Note action={A.undo ? { text: `Undo ${n0(A.undo.items.length)}`, act: "undo", job: "categories.assign", disabled: A.busy, onClick: A.doUndo } : undefined}>{A.msg}</Note>}
-      {A.cats.length === 0 && <Note tone="warn">No categories in the registry yet.</Note>}
+      {A.cats.length === 0 && <Note tone="warn">{NO_REGISTRY}</Note>}
       {A.unstampedSneakers.length > 0 && (
         <Group footer="Already treated as Sneakers and hidden from this list. Stamping makes it real data.">
           <Row button title="Auto-Assign to Sneakers" sub={`${n0(A.unstampedSneakers.length)} legacy sneakers ready to stamp`} data-act="stamp" disabled={A.busy} onClick={() => A.setConfirm({ kind: "sneakers", items: A.unstampedSneakers, key: "sneakers" })} />
@@ -71,7 +72,7 @@ function AssignBody({ A, registry, catOptions }) {
       <Group header={`${n0(A.remaining)} remaining`} footer="Writes the new category field only. The current category, product type, refills and display checks stay as they are.">
         <PickerRow label="Current Category" title="Current Category" empty="All Current Categories" value={A.legacyFilter || null} onChange={(v) => A.setLegacyFilter(v || "")} options={legacy} />
         <PickerRow label="Brand" title="Brand" empty="All Brands" value={A.brandFilter || null} onChange={(v) => A.setBrandFilter(v || "")} options={brands} />
-        <Row button title={`Select All ${n0(A.list.length)} Shown`} data-act="select-all" disabled={!A.list.length || A.busy} onClick={A.selectAllMatching} />
+        <Row button title={`Select All ${n0(A.list.length)} Shown`} sub={A.sel.size ? undefined : ASSIGN_HINT} data-act="select-all" disabled={!A.list.length || A.busy} onClick={A.selectAllMatching} />
       </Group>
 
       {A.remaining === 0 ? <State icon="check" title="Every Product Has a Category" text="New products get one when they are made, so this list stays empty." />
