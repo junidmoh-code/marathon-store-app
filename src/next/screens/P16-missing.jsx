@@ -1,6 +1,6 @@
 // ─── P16-missing: Missing Products and Send to Shops (S145-REDESIGN) ─────────
 // Drawing only. Everything this screen reads, works out and writes is today's own code, lifted word for word:
-//   MissingProductsScreen.engine.jsx  the reads, the rows, the frozen order, the choices, Solve (with its solve
+//   hosts/P16-missing-engine.jsx      the reads, the rows, the frozen order, the choices, Solve (with its solve
 //                                     claim), Hide, the division mark, Not Listed, every Undo, the toast's clock;
 //   MissingRow.engine.jsx              the two-tap division button of a card;
 //   HiddenProducts.engine.jsx          the hidden list, its filter and sort, Unhide;
@@ -15,7 +15,7 @@ import { Photos, ProductPic } from "./shared";
 import { useMissing } from "../hosts/P16-missing.jsx";
 import { AutoSolveHistory, HiddenProducts, NotListed } from "./P16-missing-more.jsx";
 import { NOT_TESTED, mayWrite, undoJob } from "../packages/P16-missing.js";
-import { KINDS, NO_PICK, PAGE } from "../../components/stock/MissingProductsScreen.engine.jsx";
+import { KINDS, NO_PICK, PAGE } from "../hosts/P16-missing-engine.jsx";
 import { useMissingRowEngine } from "../../components/stock/MissingRow.engine.jsx";
 import { sectionName } from "../../utils/networkRegistry";
 import { formatSize } from "../../utils/sizeLabel";
@@ -45,12 +45,22 @@ function useCard(B, d) {
   });
   const busy = !!B.busy[d.key], selected = live ? B.chosen(row) : NO_PICK, divisionLabel = B.divisionLabelFor(row);
   const onHide = B.canAct && row.restock ? B.onHide : null, onUndo = d.undo ? B.onCardUndo : null;
+  // The old drawing's four tap handlers sit inline in its JSX, where the lifter cannot reach them. They are kept
+  // here in the very same characters, under the same names (armed, disarm, ready, busy, onPick, onSolve, onHide,
+  // onUndo, undoBusy, row, d); P16-missing.test.js finds each one unchanged in MissingRow.jsx.
+  const { armed, disarm, ready } = E, onPick = B.onPick, onSolve = B.onSolve, undoBusy = d.undoBusy;
+  const old = {
+    hide: () => { if (armed) disarm(); if (!busy) onHide(row); },             // MissingRow.jsx 195
+    pick: (d) => () => { if (armed) disarm(); if (!busy) onPick?.(row, d.id); }, // MissingRow.jsx 221 (d: the shop chip)
+    solve: () => { if (armed) disarm(); if (ready) onSolve?.(row); },          // MissingRow.jsx 229
+    undo: () => { if (!undoBusy) onUndo(row); },                                // MissingRow.jsx 245
+  };
   return {
     E, row, product, busy, selected, divisionLabel, onHide, onUndo,
-    pick: (id) => { if (E.armed) E.disarm(); if (!busy) B.onPick(row, id); },                       // MissingRow.jsx 221 (original, inline JSX)
-    solve: () => { if (!mayWrite("solve")) return; if (E.armed) E.disarm(); if (E.ready) B.onSolve(row); },        // MissingRow.jsx 229 (original; inline in its JSX, so the lifter cannot move it)
-    hide: () => { if (!mayWrite("hide")) return; if (E.armed) E.disarm(); if (!busy) onHide(row); },              // MissingRow.jsx 195 (original, inline JSX)
-    undo: () => { if (!mayWrite(undoJob(d.label))) return; if (!d.undoBusy) onUndo(row); },                       // MissingRow.jsx 245 (original, inline JSX)
+    pick: (x) => old.pick(x)(),
+    solve: () => { if (!mayWrite("solve")) return; old.solve(); },
+    hide: () => { if (!mayWrite("hide")) return; old.hide(); },
+    undo: () => { if (!mayWrite(undoJob(d.label))) return; old.undo(); },
     // the division button: its first tap only arms (no write); the guard keeps the second from marking
     division: () => { if (!mayWrite("division")) return; E.tapDivision(); },
   };
@@ -101,7 +111,7 @@ function Card({ B, d, nav }) {
           <>
             {(chips || row.dests).map((x) => (x.off
               ? <button key={x.id} type="button" className="nx-cap nx-cap--grey" data-dest-off={x.id} disabled aria-label={`${x.name} (not offered now)`} style={{ flex: "1 1 0", minWidth: 0, padding: "0 8px", opacity: 0.35, overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</button>
-              : <button key={x.id} type="button" className={C.selected.includes(x.id) ? "nx-cap nx-cap--tint" : "nx-cap nx-cap--grey"} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} onClick={() => C.pick(x.id)}
+              : <button key={x.id} type="button" className={C.selected.includes(x.id) ? "nx-cap nx-cap--tint" : "nx-cap nx-cap--grey"} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} onClick={() => C.pick(x)}
                 style={{ flex: "1 1 0", minWidth: 0, padding: "0 8px", overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</button>))}
             <button type="button" className={E.ready ? "nx-cap" : "nx-cap nx-cap--grey"} data-act="solve" aria-disabled={!E.ready} aria-busy={C.busy || undefined}
               disabled={!mayWrite("solve")} onClick={C.solve} style={{ opacity: E.ready || C.busy ? 1 : 0.5 }}>Solve</button>
@@ -215,7 +225,7 @@ function SolveBody({ B, d }) {
         <Group header="Send To">
           {row.dests.map((x) => (
             <Row key={x.id} title={x.name} sub={`${plural(x.units, unit)} · ${x.sizes.map((s) => formatSize(s)).join(", ")}`} check={C.selected.includes(x.id)}
-              onClick={() => C.pick(x.id)} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} />
+              onClick={() => C.pick(x)} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} />
           ))}
         </Group>
       )}

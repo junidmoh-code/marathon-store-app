@@ -3,28 +3,21 @@
 // Drawing only. What they read, work out and write is today's own code:
 //   HiddenProducts.engine.jsx       the hidden list, its reason filter and sort, Unhide (lifted word for word);
 //   AutoSolveHistory.engine.jsx     the solve history, Show older and its Undo (lifted word for word);
-//   MissingProductsScreen.engine.jsx  the Not Listed rows, who may do what (nlCan), their busy marks and the
+//   hosts/P16-missing-engine.jsx      the Not Listed rows, who may do what (nlCan), their busy marks and the
 //                                   one action function (act.current.notListed), reached through useMissing();
 //   NotListed.engine.jsx            useNotListedRowEngine (Row, lifted): which button a reason gets, and who may.
 // Each view comes two ways:
 //   HiddenProducts / AutoSolveHistory / NotListed   the body alone, for a Cover inside Missing (as today's
 //                                                   screen swaps its list for them);
-//   MissingHidden / MissingHistory / MissingNotListed  a whole screen (stock.missing.hidden …), which, while it is
-//                                                   open, puts the engine's `view` where today's screen has it
-//                                                   ("hidden" / "history" / "notlisted"), and back to "list" on
-//                                                   leaving, so the list underneath stops and starts as today.
-// Use ONE of the two ways: a screen sets `view`, and Missing's own Covers open on that same `view`.
 // Every button that writes is off with "Not tested yet" until its same-writes test and review pass: the one switch, src/next/writes.js (S145-ANSWERS answer 1).
-import React, { useEffect } from "react";
-import { Group, Page, Row, Search, SkeletonRows, State, Warn } from "../kit";
+import React from "react";
+import { Group, Row, Search, SkeletonRows, State, Warn } from "../kit";
 import { ProductPic } from "./shared";
-import { useMissing } from "../hosts/P16-missing.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P16-missing.js";
 import { useNotListedRowEngine } from "../../components/stock/NotListed.engine.jsx";
 import { fmtAt, useHiddenProductsEngine } from "../../components/stock/HiddenProducts.engine.jsx";
 import { useAutoSolveHistoryEngine, when } from "../../components/stock/AutoSolveHistory.engine.jsx";
 import { HIDE_REASONS, reasonLabel } from "../../components/stock/hiddenProductsCore";
-import { sectionName } from "../../utils/networkRegistry";
 
 
 // The words on the Not Listed buttons (NotListed.jsx line 45, ACTION_LABEL; a constant, not exported).
@@ -167,35 +160,4 @@ export function NotListed({ B }) {
       </div>
     </>
   );
-}
-
-// ── The same three as whole screens ──
-// While open, the engine's `view` is what today's screen has for this view; leaving puts "list" back
-// (today: ← Back on a side view is setView("list"), MissingProductsScreen.jsx line 140).
-function useView(B, v) {
-  const setView = B?.setView;
-  useEffect(() => {
-    if (!setView) return undefined;
-    setView(v);
-    return () => setView("list");
-  }, [setView, v]);
-}
-const titleNotListed = (B) => `Not Listed${B.section != null ? ` · ${sectionName(B.network, B.section)}` : ""}${B.notListed ? ` (${B.notListed.length})` : ""}`;
-
-export function MissingHidden() {
-  const B = useMissing();
-  useView(B, "hidden");
-  if (!B) return <Page title="Hidden" large={false}><SkeletonRows n={6} photo={56} /></Page>;
-  return <Page title={`Hidden (${B.hiddenCount})`} large={false}><HiddenProducts B={B} /></Page>;
-}
-export function MissingHistory() {
-  const B = useMissing();
-  useView(B, "history");
-  return <Page title="History" large={false}>{B ? <AutoSolveHistory /> : <SkeletonRows n={5} photo={44} />}</Page>;
-}
-export function MissingNotListed() {
-  const B = useMissing();
-  useView(B, "notlisted");
-  if (!B) return <Page title="Not Listed" large={false}><SkeletonRows n={6} photo={44} /></Page>;
-  return <Page title={titleNotListed(B)} large={false}><NotListed B={B} /></Page>;
 }

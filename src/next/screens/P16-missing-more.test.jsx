@@ -40,7 +40,7 @@ vi.mock("../../components/stock/AutoSolveHistory.engine.jsx", () => ({
   }),
 }));
 
-const { HiddenProducts, AutoSolveHistory, NotListed, MissingHidden, MissingNotListed } = await import("./P16-missing-more.jsx");
+const { HiddenProducts, AutoSolveHistory, NotListed } = await import("./P16-missing-more.jsx");
 
 const makeB = () => ({
   products: [], hiddenCards: [], hiddenMap: {}, hiddenCount: 1, section: "s1", network: {}, terms: [], query: "", setQuery: vi.fn(),
@@ -99,18 +99,7 @@ describe("on the made-up-data build (the one switch on) the buttons reach the en
   });
 });
 
-describe("the screens set today's view while open and put back the list on leaving", () => {
-  it("hidden", async () => {
-    let r; await act(async () => { r = create(<MissingHidden />); });
-    expect(B.setView).toHaveBeenLastCalledWith("hidden");
-    await act(async () => { r.unmount(); });
-    expect(B.setView).toHaveBeenLastCalledWith("list");
-  });
-  it("notlisted, with today's title", async () => {
-    let r; await act(async () => { r = create(<MissingNotListed />); });
-    expect(B.setView).toHaveBeenLastCalledWith("notlisted");
-    expect(r.root.findByProps({ "data-title": "Not Listed · Ss1 (3)" })).toBeTruthy();
-  });
+describe("Not Listed paging", () => {
   it("More on Not Listed adds 200, as today", async () => {
     B.nlLimit = 2;
     let r; await act(async () => { r = create(<NotListed B={B} />); });

@@ -1,41 +1,44 @@
-// ─── ENGINE of MissingProductsScreen.jsx ───
-// Moved out of MissingProductsScreen.jsx word for word by scripts/diag/newapp/lift.mjs (S145-REDESIGN).
-// Made by the lifter: do not edit. The old screen and the new app both run THIS code. The text
-// between "@lift" and "@end" is the original; src/engine/lift.test.js proves nothing changed.
-// useMissingProductsReads: what Missing Products reads and works out, per division
-// useMissingProductsBody: the Missing Products list: rows, choices, Solve, Hide, division marks, Undo, toast
+// ─── P16-missing: the logic locked inside MissingProductsScreen.jsx, copied word for word (S145-REDESIGN) ───
+// BUILDING.md "Guarded files", way 2: MissingProductsScreen.jsx is not touched. Its exports (claimSolve,
+// releaseSolveClaim, readLiveProduct) are imported. What it does not export (Engine, the screen's reads, the Body's
+// rows/choices/Solve/Hide/division/Undo/toast) is copied here EXACTLY. Every block between "// @copy
+// MissingProductsScreen.jsx a-b" and "// @end copy" is lines a-b of that file unchanged;
+// P16-missing-engine.copy.test.js proves it. Lines outside those blocks are only the hook wrappers and their
+// return lists. Not one rule, claim moment, number or condition differs.
+// useMissingProductsReads: what Missing Products reads and works out, per division (MissingProductsScreen body)
+// useMissingProductsBody: the list: rows, choices, Solve, Hide, division marks, Undo, toast (Body)
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { FONT } from "./ui";
-import { useStockCells, useStockTargetsState, useHiddenMissingProducts, usePathState, useRefillRequestsState, useStockHeld, useEngineConfigState } from "./useStock";
+import { FONT } from "../../components/stock/ui";
+import { useStockCells, useStockTargetsState, useHiddenMissingProducts, usePathState, useRefillRequestsState, useStockHeld, useEngineConfigState } from "../../components/stock/useStock";
 import { useMySections } from "../../utils/useMySections";
-import { hubIds, storeIds, centralId, nameOf } from "./sectionRouting";
-import { computeMissingProducts, concreteSection } from "./missingProductsCore";
-import { computeMissingFootwear } from "./missingFootwearCore";
-import { partitionQueued } from "./missingScreenCore";
-import { openingOrder, openRequestsByProduct, openLocationsByProduct, isSeat, decideProductRow, decideSneakerRow, createFrozenOrder, freezeOrder, pendingOf, mergePending, tapProblem, shopOwners, pickNext } from "./missingListCore";
-import { strandedAtCentral, openRequestPids, notListedRows } from "./notListedCore";
-import { useSlicedRows } from "./useSlicedRows";
-import { useProductSolve } from "./NetworkTransfer";
-import { useSneakerRequest } from "./MissingFootwear";
-import { shopDestinations, shopsAreExclusive, destinationProblem } from "./divisionDestinations";
-import { otherMarathonHub, marathonHubSeated, marathonSolveRefusal, SEATS_PATH, DIVISION_SHOPS } from "./concreteDivision";
-import { undoSneakerRequest, shopOwnersNow, hideProduct, unhideProduct } from "./missingActions";
-import { useRestocks } from "./useRestocks";
-import { restockFirst, isHiddenRow, restockLine } from "./restockCore";
-import { withDivisionMarks, listedForDivision, divisionTargetOf, divisionAllowed, markDivision, undoDivision, clearDivision, restoreMarks, liveMarksOf, CONCRETE_INDEX_PATH, MARATHON_INDEX_PATH } from "./divisionMark";
+import { hubIds, storeIds, centralId, nameOf } from "../../components/stock/sectionRouting";
+import { computeMissingProducts, concreteSection } from "../../components/stock/missingProductsCore";
+import { computeMissingFootwear } from "../../components/stock/missingFootwearCore";
+import { partitionQueued } from "../../components/stock/missingScreenCore";
+import { openingOrder, openRequestsByProduct, openLocationsByProduct, isSeat, decideProductRow, decideSneakerRow, createFrozenOrder, freezeOrder, pendingOf, mergePending, tapProblem, shopOwners, pickNext } from "../../components/stock/missingListCore";
+import { strandedAtCentral, openRequestPids, notListedRows } from "../../components/stock/notListedCore";
+import { useSlicedRows } from "../../components/stock/useSlicedRows";
+import { useProductSolve } from "../../components/stock/NetworkTransfer";
+import { useSneakerRequest } from "../../components/stock/MissingFootwear";
+import { shopDestinations, shopsAreExclusive, destinationProblem } from "../../components/stock/divisionDestinations";
+import { otherMarathonHub, marathonHubSeated, marathonSolveRefusal, SEATS_PATH, DIVISION_SHOPS } from "../../components/stock/concreteDivision";
+import { undoSneakerRequest, shopOwnersNow, hideProduct, unhideProduct } from "../../components/stock/missingActions";
+import { useRestocks } from "../../components/stock/useRestocks";
+import { restockFirst, isHiddenRow, restockLine } from "../../components/stock/restockCore";
+import { withDivisionMarks, listedForDivision, divisionTargetOf, divisionAllowed, markDivision, undoDivision, clearDivision, restoreMarks, liveMarksOf, CONCRETE_INDEX_PATH, MARATHON_INDEX_PATH } from "../../components/stock/divisionMark";
 import { ref, update, get, query, orderByChild, equalTo, runTransaction } from "firebase/database";
 import { database, auth } from "../../firebase";
-import { unhideUpdate } from "./hiddenProductsCore";
-import { usePermissions } from "../PermissionsContext";
-import { searchTerms, matchesSearch } from "./missingSearch";
+import { unhideUpdate } from "../../components/stock/hiddenProductsCore";
+import { usePermissions } from "../../components/PermissionsContext";
+import { searchTerms, matchesSearch } from "../../components/stock/missingSearch";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { stockSizeKey } from "../../utils/sizeKey";
 import { setUpdateBusy } from "../../update/updateChecker";
-import { owedBySize, figureChanged, productAtCentral, owedIndex } from "./missingFigures";
+import { owedBySize, figureChanged, productAtCentral, owedIndex } from "../../components/stock/missingFigures";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { serverNowMs } from "../../utils/serverTime";
-
-/*@lift core1*/
+import { claimSolve, releaseSolveClaim, readLiveProduct } from "../../components/stock/MissingProductsScreen";
+// @copy MissingProductsScreen.jsx 97-146
 
 // The division shown first, and the order of the switch: Marathon, Concrete.
 const DIVISION_ORDER = [2, 1];
@@ -86,33 +89,8 @@ const sigOf = (cells, owed) => JSON.stringify([Object.entries(cells || {}).filte
 function feedSigOf(stock, requests, pid, routes) { return sigOf(stock?.central?.[pid], owedBySize(requests, pid, { routes })); }
 function liveSigOf(fix, pid, routes) { return sigOf(fix.cells, owedBySize(fix.reqs, pid, { routes })); }
 
-export const SOLVE_CLAIMS_PATH = "settings/missingSolveClaims";
-export const CLAIM_MS = 30000;
-export async function claimSolve(pid, token) {
-  const now = serverNowMs();
-  const r = await runTransaction(ref(database, `${SOLVE_CLAIMS_PATH}/${pid}`), (cur) => {
-    if (cur && cur.token !== token && Number(cur.at) > now - CLAIM_MS) return undefined;   // someone else holds it
-    return { token, at: now, by: auth.currentUser?.uid || null };
-  });
-  return !!(r && r.committed && r.snapshot?.val()?.token === token);
-}
-export async function releaseSolveClaim(pid, token) {
-  await runTransaction(ref(database, `${SOLVE_CLAIMS_PATH}/${pid}`), (cur) => (cur && cur.token === token ? null : undefined));
-}
-// One product, live: its cells at `source` (decoded, as the screen holds them)
-// and every request record for it (the productId index — never a whole node).
-export async function readLiveProduct(source, pid) {
-  const [cellsSnap, reqSnap] = await Promise.all([
-    get(ref(database, `stock/${source}/${pid}`)),
-    get(query(ref(database, "refill_requests"), orderByChild("productId"), equalTo(pid))),
-  ]);
-  const cells = {};
-  for (const [k, c] of Object.entries(cellsSnap.val() || {})) cells[decodeSizeKey(k)] = c;
-  const reqs = Object.entries(reqSnap.val() || {}).map(([id, r]) => ({ id, ...r }));
-  return { cells, reqs };
-}/*@end core1*/
-/*@lift core2*/
-
+// @end copy
+// @copy MissingProductsScreen.jsx 316-335
 // ONE PAIR OF SOLVE HOOKS PER DIVISION. Each list solves into its own division
 // only, and the hooks keep what is in flight per division — so they are
 // mounted once for each, for as long as the screen is open, and the screen
@@ -131,14 +109,16 @@ function Engine({ section, shared, box, report }) {
   useEffect(() => { report(section, { ready, canAct }); }, [report, section, ready, canAct]);
   useEffect(() => () => { delete box.current[section]; }, [box, section]);
   return null;
-}/*@end core2*/
+}
 
+// @end copy
 export {
   DIVISION_ORDER, KINDS, PAGE, PRODUCTS_WAIT_MS, TOAST_MS, RESTORE_MS, BAR_ARM_MS, NONE, NO_PICK, NOOP, SHORT, bucketId, slotEls, slotEl,
   topCardOnScreen, listKindOf, sigOf, feedSigOf, liveSigOf, Engine,
 };
 
-export function useMissingProductsReads({ products: rawProducts = [], onExit, onOpenEnginePolicy = null }) {/*@lift useMissingProductsReads*/
+export function useMissingProductsReads({ products: rawProducts = [], onExit, onOpenEnginePolicy = null }) {
+// @copy MissingProductsScreen.jsx 174-302
   const { registry: network, sections: mySections } = useMySections();
   // WHICH DIVISION A PRODUCT BELONGS TO (Junid, 23 Nov 2026): the two small
   // index nodes, live on every device, laid over the product records so a
@@ -267,7 +247,8 @@ export function useMissingProductsReads({ products: rawProducts = [], onExit, on
   const apisBox = useRef({});
   // What Body must re-render for when only an Engine's own state moved.
   const [flags, setFlags] = useState({});   // section → { ready, canAct }
-  const report = useCallback((sec, f) => setFlags((m) => (m[sec] && m[sec].ready === f.ready && m[sec].canAct === f.canAct ? m : { ...m, [sec]: f })), []);/*@end useMissingProductsReads*/
+  const report = useCallback((sec, f) => setFlags((m) => (m[sec] && m[sec].ready === f.ready && m[sec].canAct === f.canAct ? m : { ...m, [sec]: f })), []);
+// @end copy
   return {
     network, mySections, concreteIdx, marathonIdx, marksSettled, marksError, products, allStockLive, targetsState, hiddenMap, restocks, reqState,
     heldLines, cfgState, cfg, CENTRAL, divisions, needSeats, seatsA, seatsB, seats, seatsSettled, seatsError, requestsLive, liveFix, setLiveFix,
@@ -276,7 +257,8 @@ export function useMissingProductsReads({ products: rawProducts = [], onExit, on
   };
 }
 
-export function useMissingProductsBody({ apis, flags, divisions, network, products, allStock, targets, hiddenMap, restocks = { map: new Map(), settled: true }, requests, requestsSettled, requestsError, seats, cfg, cfgSettled, heldLines, stockReady, walked, cards, central, onExit, onOpenEnginePolicy, liveFix = NONE, setLiveFix = NOOP, allStockFeed = null, requestsFeed = null, productsReady = true }) {/*@lift useMissingProductsBody*/
+export function useMissingProductsBody({ apis, flags, divisions, network, products, allStock, targets, hiddenMap, restocks = { map: new Map(), settled: true }, requests, requestsSettled, requestsError, seats, cfg, cfgSettled, heldLines, stockReady, walked, cards, central, onExit, onOpenEnginePolicy, liveFix = NONE, setLiveFix = NOOP, allStockFeed = null, requestsFeed = null, productsReady = true }) {
+// @copy MissingProductsScreen.jsx 337-1059
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const [pick, setPick] = useState(null);
   // THE DIVISION THIS PERSON OPENS ON (Junid, 24 Nov 2026): their own
@@ -999,7 +981,8 @@ export function useMissingProductsBody({ apis, flags, divisions, network, produc
     height: h, borderRadius: 11, cursor: "pointer", fontFamily: FONT, textAlign: "center", padding: 0, WebkitTapHighlightColor: "transparent", touchAction: "manipulation",
     border: on ? "1px solid rgba(60,110,255,.75)" : "1px solid rgba(255,255,255,.12)",
     background: on ? "rgba(60,110,255,.22)" : "rgba(255,255,255,.03)", color: on ? "#fff" : "rgba(255,255,255,.55)",
-  });/*@end useMissingProductsBody*/
+  });
+// @end copy
   return {
     byId, pick, setPick, permRecord, isSuperAdmin, homeDivision, section, kind, setKind, view, setView, lightbox, setLightbox, query, setQuery,
     searchRef, active, canAct, canMark, label, reqByPid, owedAll, apisRef, whyRef, noteWhy, ctx, openAt, markRestock, buckets, enginesReady,

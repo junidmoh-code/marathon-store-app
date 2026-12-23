@@ -2,7 +2,7 @@
 // Today MissingProductsScreen draws, in one pass: one <Engine> per division (the two guarded solve hooks,
 // useProductSolve and useSneakerRequest, reached only through their `api`), then <Body>. This host does the
 // same, in the same order, with the same props (MissingProductsScreen.jsx lines 303-312 before the lift; the
-// pieces themselves are lifted word for word into MissingProductsScreen.engine.jsx). So the same reads start and
+// pieces themselves are copied word for word into P16-missing-engine.jsx, MissingProductsScreen.jsx untouched). So the same reads start and
 // stop with the job, the solve claim is taken and given back inside the same act.current.solve, and every
 // write goes through the very same functions.
 import { useCallback, useEffect, useRef } from "react";
@@ -12,7 +12,7 @@ import { NOT_TESTED, mayWrite, undoJob } from "../packages/P16-missing.js";
 import { useNav } from "../nav";
 import { SCREENS, openOldApp } from "../registry";
 import { enginePolicyVisibleForViewer } from "../../config/enginePolicy";
-import { Engine, useMissingProductsBody, useMissingProductsReads } from "../../components/stock/MissingProductsScreen.engine.jsx";
+import { Engine, useMissingProductsBody, useMissingProductsReads } from "./P16-missing-engine.jsx";
 
 const body = createHost(({ props, onHeld }) => {
   const v = useMissingProductsBody(props);
