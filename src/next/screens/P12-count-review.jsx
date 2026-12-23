@@ -17,7 +17,7 @@ import { NOT_TESTED, mayWrite } from "../packages/P12-count.js";
 // Filters: each Menu in a box of flex "1 1 160px" (two side by side from a 328 px row, stacked below). The kit button
 // (.nx-btn, width 100%) fills its box; the words cut with an ellipsis. The width follows the row, never the words,
 // so a count landing moves nothing.
-const FILTER_BOX = { flex: "1 1 160px", minWidth: 0 };
+const FILTER_BOX = { flex: "1 1 185px", minWidth: 0 };
 // The words fill the button (their box never changes size); centred inside it, as the kit draws a button.
 const FILTER_TEXT = { flex: "1 1 0", minWidth: 0, textAlign: "center" };
 const COUNTED_JOBS = ["countedSave", "countedMove", "countedClear", "countedUndo"];
