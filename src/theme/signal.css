@@ -25,19 +25,22 @@
 /* ── The backdrop: mountain at the top, stones at the foot, black between.
    Fixed behind everything, painted once, never scrolled or animated. The dark
    wash on each plate keeps text readable where a screen has no card. */
-#root::before, #root::after {
+#root::before, #root::after, .sg-cover::before, .sg-cover::after {
   content: ""; position: fixed; left: 0; right: 0; z-index: -1; pointer-events: none;
   background-repeat: no-repeat; background-size: cover;
 }
-#root::before {
+#root::before, .sg-cover::before {
   top: 0; height: min(46vh, 420px); background-position: top center;
   background-image: linear-gradient(180deg, rgba(0,0,0,.66) 0%, rgba(0,0,0,.72) 58%, #000 100%), url("./img/bg-night-top.webp");
 }
-#root::after {
+#root::after, .sg-cover::after {
   bottom: 0; height: min(30vh, 280px); background-position: bottom center;
   background-image: linear-gradient(0deg, rgba(0,0,0,.66) 0%, rgba(0,0,0,.72) 50%, #000 100%), url("./img/bg-night-bottom.webp");
 }
-@media print { #root::before, #root::after { display: none !important; } }
+/* A full-screen layer over another page: solid black, with the same two plates
+   behind its content. Only for an element with position: fixed and a z-index. */
+.sg-cover { background: #000; }
+@media print { #root::before, #root::after, .sg-cover::before, .sg-cover::after { display: none !important; } }
 
 /* ── Type rendering ── */
 /* index.html paints the body near-black before this file loads; from here the
