@@ -14,7 +14,9 @@ import { useCountedReview } from "../hosts/P12-count.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P12-count.js";
 
 // Both filters keep one width whatever they say (nothing moves when a count lands), and two fit side by side at 320.
-const FILTER_W = "min(calc(50vw - 56px), 11em)";
+// Below 360 px the two stack, each the full width ((360px - 100vw) * 9999 is huge there and at most 0 above); from 360 up
+// they sit side by side as before. Either way one fixed width, so a count landing moves nothing.
+const FILTER_W = "max(min(calc(50vw - 56px), 11em), min(calc(100vw - 72px), calc((360px - 100vw) * 9999)))";
 const COUNTED_JOBS = ["countedSave", "countedMove", "countedClear", "countedUndo"];
 import { Photos, ProductPic } from "./shared";
 
@@ -26,7 +28,7 @@ export function CountedReviewScreen() {
   const nonZero = (g) => g.sizes.filter((s) => s.qty !== 0).length;
   const locText = E.locFilter === "all" ? `All (${E.totalCells})` : `${labelFor(E.locFilter, E.registry)} (${E.countByLoc(E.locFilter)})`;
   const filters = (
-    <div style={{ display: "flex", gap: 8 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       <Menu label="Location" className="nx-btn nx-btn--grey" items={[["all", `All (${E.totalCells})`], ...E.locsWithCounts.map((l) => [l, `${labelFor(l, E.registry)} (${E.countByLoc(l)})`])]
         .map(([v, text]) => ({ key: v, text, icon: E.locFilter === v ? "check" : undefined, onClick: () => { E.setLocFilter(v); E.cancelEdit(); } }))}>
         <span className="nx-clip nx-num" data-testid="loc-filter" style={{ display: "inline-block", width: FILTER_W, textAlign: "left" }}>{locText}</span></Menu>
