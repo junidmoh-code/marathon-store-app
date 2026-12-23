@@ -29,6 +29,19 @@ export const jobs = [
     old: async (p) => { await p.say("Fulfil"); await p.say("Central"); await p.say("Transfer & Fulfil"); await p.wait(4000); },
     new: async (p) => { await openRestock(p); await p.tap("[data-act=from-central]"); await p.tap("[data-act=transfer]"); await p.wait(4000); } },
 
+  // Sale rows (Hub 2, from the sale log). The answer "available" is a real write (SourceView's handleResponse).
+  // "Available" shows where the person may not transfer (canAct false): a shop login with no stock role. The harness
+  // has no login with stockRole "store" (seed.js PROFILES), so shopstaff stands for the shop side here.
+  { ...src, as: "shopstaff", role: "source", name: "Available on a sale row (shop login, no transfer)",
+    old: async (p) => { await p.say("Hub 2 Refill"); await p.tap("[data-origin=sale] button"); await p.wait(3000); },
+    new: async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock']"); await p.tap("[aria-label='Choose a list']"); await p.say("Hub 2 Refill", { in: ".nx-menu" }); await p.tap("[data-origin=sale] [data-act=fulfil]"); await p.wait(3000); } },
+  { ...src, name: "Complete Without Stock Transfer on a sale row (warehouse)",
+    old: async (p) => { await p.say("Hub 2 Refill"); await p.tap("[data-origin=sale] button"); await p.say("Complete without stock transfer"); await p.wait(3000); },
+    new: async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock']"); await p.tap("[aria-label='Choose a list']"); await p.say("Hub 2 Refill", { in: ".nx-menu" }); await p.tap("[data-origin=sale] [data-act=fulfil]"); await p.tap("[data-act=without-transfer]"); await p.wait(3000); } },
+  { ...src, name: "Out of Stock on a sale row (warehouse)",
+    old: async (p) => { await p.say("Hub 2 Refill"); await p.tap("[data-origin=sale] button", 1); await p.wait(3000); },
+    new: async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock']"); await p.tap("[aria-label='Choose a list']"); await p.say("Hub 2 Refill", { in: ".nx-menu" }); await p.tap("[data-origin=sale] [data-act=out]"); await p.wait(3000); } },
+
   { ...src, name: "Out of Stock on a request",
     old: async (p) => { await p.say("Out of Stock"); await p.wait(3000); },
     new: async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock']"); await lineNew("out")(p); await p.wait(3000); } },

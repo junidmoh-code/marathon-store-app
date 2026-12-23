@@ -90,6 +90,9 @@ describe("Restock screen", () => {
     const r = draw();
     expect(act_(r, "out").props.disabled).toBe(true);
     expect(act_(r, "fulfil").props.disabled).toBe(false); // only opens the sheet
+    line.canAct = false; // "Available" on a sale row answers at once: a write
+    const r2 = draw();
+    expect(act_(r2, "fulfil").props.disabled).toBe(true);
     expect(text(r)).toContain("not tested yet");
   });
 

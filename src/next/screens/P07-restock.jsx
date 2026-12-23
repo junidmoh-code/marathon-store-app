@@ -107,7 +107,7 @@ function Line({ Q, row, gone }) {
           {[L.sent > 0 && `${L.sent} sent`, row.policyCap && `keeps ${row.policyCap.keep}`, row.webRef && `Website ${row.webRef}`].filter(Boolean).join(" · ") || " "}
         </span>
       </span>
-      <button type="button" className="nx-cap nx-cap--tint nx-live" disabled={L.busy} onClick={L.onToggleFulfil} data-act="fulfil">{L.canAct ? "Fulfil" : "Available"}</button>
+      <button type="button" className="nx-cap nx-cap--tint nx-live" disabled={L.busy || (!L.canAct && !writesOn())} onClick={L.onToggleFulfil} data-act="fulfil">{L.canAct ? "Fulfil" : "Available"}</button>
       <button type="button" className="nx-cap nx-cap--grey nx-live" disabled={L.busy || !writesOn()} onClick={L.onOutOfStock} data-act="out">Out of Stock</button>
       <span className={`nx-t-fn ${isProblemMsg(msg) ? "nx-red" : msg === SENDING_MSG ? "nx-l2" : "nx-green"}`} data-line-msg style={{ flexBasis: "100%", minHeight: 18 }}>{msg || (writesOn() ? null : "Out of Stock and Transfer: not tested yet")}</span>
     </div>
