@@ -15,6 +15,7 @@
 // browsers never raise one. A physical keyboard's digits work too.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { T, R } from "../theme/tokens";
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 const BLUE = "#E8730A";
@@ -114,17 +115,17 @@ export default function EnrolmentGate({ enrol, signIn }) {
     <div data-enrolment-gate="" style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT,
       display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
       padding: "24px 16px", boxSizing: "border-box" }}>
-      <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, textAlign: "center", lineHeight: 1.25, maxWidth: 360 }}>
+      <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em", textAlign: "center", lineHeight: 1.25, maxWidth: 360 }}>
         {GATE_TITLE}
       </h1>
 
       <div aria-label="Code" role="group" style={{ display: "flex", gap: 12, marginTop: 28 }}>
         {[0, 1, 2, 3].map((i) => (
           <div key={i} data-code-box="" style={{
-            width: 56, height: 64, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center",
+            width: 56, height: 64, borderRadius: R.md, display: "flex", alignItems: "center", justifyContent: "center",
             fontSize: 30, fontWeight: 700,
-            border: `2px solid ${i === code.length && !busy && !done ? BLUE : "rgba(255,255,255,.18)"}`,
-            background: "rgba(255,255,255,.04)",
+            border: `2px solid ${i === code.length && !busy && !done ? BLUE : T.cardRim}`,
+            background: T.card,
           }}>
             {code[i] ? "•" : ""}
           </div>
@@ -132,7 +133,7 @@ export default function EnrolmentGate({ enrol, signIn }) {
       </div>
 
       <div role="status" aria-live="polite" style={{ minHeight: 44, marginTop: 14, maxWidth: 340, textAlign: "center",
-        fontSize: 15, lineHeight: 1.4, color: error ? "#F87171" : "#A7AFBD" }}>
+        fontSize: 15, lineHeight: 1.4, color: error ? T.redText : T.label2 }}>
         {done ? "Opening…" : busy ? "Checking…" : error || ""}
       </div>
 
@@ -140,8 +141,8 @@ export default function EnrolmentGate({ enrol, signIn }) {
         {KEYS.map((k, i) => (k === "" ? <div key={i} /> : (
           <button key={i} type="button" onClick={() => press(k)} disabled={busy || done}
             aria-label={k === "⌫" ? "Delete" : k}
-            style={{ height: 64, borderRadius: 14, border: "1px solid rgba(255,255,255,.12)",
-              background: "rgba(255,255,255,.06)", color: "#fff", fontSize: 26, fontWeight: 600,
+            style={{ height: 64, borderRadius: R.lg, border: `1px solid ${T.cardRim}`,
+              background: T.card, color: "#fff", fontSize: 26, fontWeight: 600, fontVariantNumeric: "tabular-nums",
               fontFamily: FONT, cursor: "pointer", opacity: busy || done ? 0.5 : 1, touchAction: "manipulation" }}>
             {k}
           </button>
