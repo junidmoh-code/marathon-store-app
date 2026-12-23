@@ -38,7 +38,8 @@
 // EVERY TAP IN THE NEW APP IS A DOUBLE TAP where that is dangerous: when another window or screen lies under the finger 150 ms after
 // p.tap or p.say, the same point is tapped once more, as a hurried person does. Today's app is tapped once. So a second tap that goes
 // through a closing window, or presses one that just opened, and writes there is a difference (src/next/doubletap.js must stop it).
-// The job's line tells how many were sent. single: "why" on a job switches this off for that job, and the reason is printed.
+// The job's line tells how many were sent. A job that is red then is run once more with single taps, and says "DOUBLE TAP" or "not the
+// double tap": red either way. single: "why" on a job switches this off for that job, and the reason is printed.
 // A job with printer: true (phone sizes) gets a made-up Bluetooth label printer: every label it is sent is compared.
 //
 // WHAT IS MADE EQUAL BEFORE COMPARING, and why. Nothing else is.
@@ -311,13 +312,19 @@ async function main() {
     if (a.stopped) say.push(`STOPPED in the old app: ${a.stopped}`); if (b.stopped) say.push(`STOPPED in the new app: ${b.stopped}`);
     const diff = [...compareWrites(a.writes, b.writes), ...deep(a.kept, b.kept).map((d) => `DEVICE  ${d}`)];
     const allow = new Set(job.allowReads || []), extraOnes = [...b.reads].filter(([k]) => !a.reads.has(k) && !allow.has(k)), more = extraOnes.filter(([k]) => !home.has(k)), byHome = extraOnes.filter(([k]) => home.has(k)), often = [...b.reads].filter(([k, n]) => a.reads.has(k) && n > a.reads.get(k));
+    const tapWhy = async () => {
+      if (!b.doubles?.length || a.stopped || job.expect === "different") return;
+      const c = await run(B, S.url, "new", { ...job, single: "to find out what the second tap does" }, a.age), ag = job.expected;
+      const left = c.stopped ? [c.stopped] : [...compareWrites(a.writes, c.writes), ...deep(a.kept, c.kept).map((d) => `DEVICE  ${d}`)].filter((d) => !ag?.differences?.test(d)).concat([...c.reads.keys()].filter((k) => !a.reads.has(k) && !allow.has(k) && !home.has(k) && !(ag?.reads || []).includes(k)));
+      console.log(left.length ? `    not the double tap: tapped once it is red too (${String(left[0]).trim().slice(0, 200)})` : "    DOUBLE TAP: only the second tap makes this red; tapped once, the new app does what today's does");
+    };
     const agreed = job.expected, beyond = agreed ? [...diff.filter((d) => !agreed.differences?.test(d)), ...more.filter(([k]) => !(agreed.reads || []).includes(k)).map(([k]) => `EXTRA READ ${k}`)] : [];
     if (agreed && !a.stopped && !b.stopped) {
       const nothing = !a.writes.length && !b.writes.length && !job.quiet;   // an agreed difference does not excuse a job that does nothing
       const gone = !diff.length && !more.length, good = !gone && !beyond.length && !nothing; if (!good) bad++;
       console.log(`${good ? "EXPECTED " : "DIFFERENT"} ${job.id}  (${a.writes.length} writes old, ${b.writes.length} new, ${more.length} extra reads)`);
       console.log(`    agreed difference: ${agreed.why}`); if (gone) console.log("    the agreed difference is no longer there: take `expected` away"); if (nothing) console.log("    NOTHING WRITTEN by either app: this proves nothing"); for (const x of beyond) console.log(`    BEYOND WHAT WAS AGREED ${x}`);
-      keysOf(); continue;
+      if (!good) await tapWhy(); keysOf(); continue;
     }
     for (const [k] of more) extra.set(k, [...(extra.get(k) || []), job.id]);
     if (byHome.length) say.push(`note: ${byHome.length} reads that today's home screen makes for this same person (a job started past the home there): ${byHome.map(([k]) => k).join(", ").slice(0, 400)}`);
@@ -331,7 +338,7 @@ async function main() {
     for (const [who, r] of [["old", a], ["new", b]]) if (r.errors.length) say.push(`note: page errors in the ${who} app: ${r.errors.slice(0, 3).join(" / ")}`);
     if (!ok) bad++;
     console.log(`${ok ? "SAME     " : a.stopped || b.stopped ? "STOPPED  " : diff.length ? "DIFFERENT" : empty ? "EMPTY    " : job.expect ? "FAILED   " : "READS    "} ${job.id}  (${a.writes.length} writes old, ${b.writes.length} new)`.replace(/^SAME     /, job.expect === "different" ? "CAUGHT   " : "SAME     "));
-    for (const s of say) console.log(`    ${s}`); keysOf();
+    for (const s of say) console.log(`    ${s}`); if (!ok) await tapWhy(); keysOf();
     if (show) for (const [who, r] of [["old", a], ["new", b]]) { console.log(`    ── ${who} app`); for (const e of r.writes) console.log(`    ${nameOf(e)}  ${cut(e.value, 1500)}`); console.log(`    device ${cut(r.kept, 1500)}`); }
   }
   await B.close(); S.close(); if (O !== S) O.close();
