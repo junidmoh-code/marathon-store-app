@@ -279,7 +279,7 @@ function CategoryDetail({ E, c }) {
           <Row title="On Hand" value={String(c.units)} />
           <Row title="Products" value={String(c.products)} />
           <Row title="Locations" value={String(carriedCount(c))} />
-          <Row title="Old Rows" value={String(c.ownRowCells || 0)} chevron={c.ownRowCells > 0} onClick={c.ownRowCells > 0 ? () => E.openRows(c.key, null) : undefined} />
+          <Row title="Old Rows" data-act="old-rows" value={String(c.ownRowCells || 0)} chevron={c.ownRowCells > 0} onClick={c.ownRowCells > 0 ? () => E.openRows(c.key, null) : undefined} />
         </Group>
 
         <LocationBoxes E={E} c={c} rows={locRows} linkedTo={linkedTo} />
@@ -469,7 +469,7 @@ function PreviewPanel({ preview, keyNow, cap, busy, errors, onRun }) {
   if (!preview || stale) {
     return <Group header="Next Scan"><Row title={stale ? "Numbers changed. Preview again before saving." : busy === "preview" ? "Working it out…" : "Preview before saving."} />{run}</Group>;
   }
-  const m = preview.model;
+  const m = preview.model || {};   // a preview with no model is drawn empty, not as a crash
   const stat = (label, value, of, warn) => <Row key={label} title={label} sub={of || undefined} value={<span className={warn ? "nx-yellow" : undefined}>{value}</span>} />;
   if (m?.ifArmed) {
     return (

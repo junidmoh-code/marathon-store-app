@@ -166,7 +166,7 @@ export function TargetEditor({ seat, ctx, label, onDone, onFail, canWrite = fals
           <Row title="These are the numbers already on the rows." />
         ) : (
           <Row title={`${plural(preview.model.changedSizes, "size changes", "sizes change")}${preview.model.retracts > 0 ? ` · ${preview.model.retracts} open ${preview.model.retracts === 1 ? "refill retracts" : "refills retract"}` : ""} · ${plural(preview.model.unitsWanted, "unit")} short after`}
-            sub={preview.model.sizes.filter((s) => s.changed).map((s) => `${s.sizeKey === "_" ? "One size" : s.sizeKey.replace("_", ".")} ${s.before === null ? "—" : s.before} → ${s.after === null ? "—" : s.after}`).join("   ")} />
+            sub={(preview.model.sizes || []).filter((s) => s.changed).map((s) => `${s.sizeKey === "_" ? "One size" : s.sizeKey.replace("_", ".")} ${s.before === null ? "—" : s.before} → ${s.after === null ? "—" : s.after}`).join("   ")} />
         )}
         <Row title={busy === "preview" ? "Working…" : preview && !stale ? "Preview Again" : "Preview"} button data-act="targets-preview" disabled={!!busy || anyErr || !plan.dirty} onClick={E.runPreview} />
         <Row title={busy === "save" ? "Saving…" : "Save Targets"} button data-act="targets-save" disabled={!saveable || !tOn} onClick={E.save} />
