@@ -22,14 +22,31 @@ const TONE = { [STATUS.INCOMING]: "nx-amber", [STATUS.READY]: "nx-green", [STATU
 const StatusDot = ({ status }) => { const c = STATUS_CONFIG[status]; return c ? <span className={`nx-dot nx-t-fn ${TONE[status] || "nx-l2"}`}>{c.label}</span> : null; };
 const STEP_ICON = { done: "check", current: "clock", error: "warning", pending: "minus" };
 
-// The two inputs of today's screen, as they are (the drawing part of CustomerView, not lifted):
-// the phone's box keeps a store's letters and up to three digits; the keypad is digits unless a store's own sequence is in use.
-const phoneInput = (v) => v.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/^([A-Z]{0,3})(.*)$/, (_m, p, rest) => p + rest.replace(/[^0-9]/g, ""));
-const phoneKeys = (held) => (held.some((o) => /^[A-QS-Z]/.test(String(o?.id ?? ""))) ? "text" : "numeric");
+// ── WORD FOR WORD FROM CustomerView's DRAWING PART (App.jsx), which cannot be lifted ──
+// P06-track.copy.test.js finds each of these texts unchanged in App.jsx and checks the answers.
+// The phone's box keeps a store's letters and up to three digits; the keypad is digits unless a store's own sequence is in use.
+export const phoneInput = (e) => e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/^([A-Z]{0,3})(.*)$/, (_m, p, rest) => p + rest.replace(/[^0-9]/g, ""));
+export const phoneKeys = (heldOrders) => (heldOrders.some(o => /^[A-QS-Z]/.test(String(o?.id ?? ""))) ? "text" : "numeric");
 // The desktop list: a number lists the orders with that number (this shop first, open first, newest first); anything else, by customer.
-function railOf(T, shop) {
-  const q = T.orderId.trim().toLowerCase();
-  return (q ? (parseTypedOrderNumber(q) ? rankOrdersForNumber(T.heldOrders, q, { shop, nowMs: serverNowMs() }) : T.heldOrders.filter((o) => String(o.id).toLowerCase() === q || (o.customerName || "").toLowerCase().includes(q))) : T.heldOrders).slice(0, 60);
+export function railOf({ orderId, heldOrders }, shop) {
+    const q = orderId.trim().toLowerCase();
+    // A number lists only customer orders with that number (this shop first,
+    // open first, newest first) — a substring of the key used to pull in every
+    // refill line "R007-…" from other days. Anything else searches by name.
+    const railList = (q
+      ? (parseTypedOrderNumber(q) ? rankOrdersForNumber(heldOrders, q, { shop, nowMs: serverNowMs() }) : heldOrders.filter(o => String(o.id).toLowerCase() === q || (o.customerName || "").toLowerCase().includes(q)))
+      : heldOrders).slice(0, 60);
+  return railList;
+}
+// The time beside the status, the size sent instead, and the flags of an order (desktop pane).
+export function paneOf(found) {
+    const statusAt = found ? ({ [STATUS.INCOMING]: found.createdAt, [STATUS.READY]: found.readyAt, [STATUS.OUT_OF_STOCK]: found.outOfStockAt, [STATUS.COMING_TOMORROW]: found.comingTomorrowAt, [STATUS.COLLECTED]: found.collectedAt }[found.status] || found.updatedAt) : null;
+    const subbed = found && found.sentSize && found.sentSize !== found.size ? found.sentSize : null;
+    const tags = [];
+    if (found?.isLayby) tags.push("Layby");
+    if (found?.requestDisplayPartner) tags.push("Display Partner");
+    else if (found?.requestDisplay) tags.push("Display");
+  return { statusAt, subbed, tags };
 }
 
 /** One order in a list: the whole row opens it. */
@@ -64,9 +81,7 @@ function Picker({ T }) {
 /** The order: photo, number and status, the note when it is not today's, the timeline, the details. */
 function Detail({ T }) {
   const f = T.found, cfg = T.cfg;
-  const statusAt = { [STATUS.INCOMING]: f.createdAt, [STATUS.READY]: f.readyAt, [STATUS.OUT_OF_STOCK]: f.outOfStockAt, [STATUS.COMING_TOMORROW]: f.comingTomorrowAt, [STATUS.COLLECTED]: f.collectedAt }[f.status] || f.updatedAt;
-  const subbed = f.sentSize && f.sentSize !== f.size ? f.sentSize : null;
-  const tags = [f.isLayby && "Layby", f.requestDisplayPartner ? "Display Partner" : f.requestDisplay && "Display"].filter(Boolean);
+  const { statusAt, subbed, tags } = paneOf(f);
   const note = T.foundReplaced ? `#${f.id} now belongs to a newer order. This one was placed ${orderWhenLabel(f)}. Track another order to see the new one.`
     : T.foundEarlier ? (f.createdAt ? `Not today's order. Placed ${orderWhenLabel(f)}.` : "Not today's order. Date unknown.") : null;
   return (
@@ -104,7 +119,7 @@ export function TrackOrder() {
 /** Below 1024px: today's phone screen. */
 function Narrow({ T }) {
   const found = T.found && T.cfg;
-  const search = <Search value={T.orderId} onChange={(v) => T.setOrderId(phoneInput(v))} placeholder="Order Number" maxLength={4} inputMode={phoneKeys(T.heldOrders)}
+  const search = <Search value={T.orderId} onChange={(v) => T.setOrderId(phoneInput({ target: { value: v } }))} placeholder="Order Number" maxLength={4} inputMode={phoneKeys(T.heldOrders)}
     onKeyDown={(e) => { if (e.key === "Enter") T.doSearch(); }} data-testid="track-input" />;
   const footer = <div className="nx-foot">{found
     ? <Button kind="grey" data-act="again" onClick={T.reset}>Track Another Order</Button>
@@ -112,6 +127,7 @@ function Narrow({ T }) {
   return (
     <Page title={TITLE} under={found ? null : search} footer={footer}>
       {found ? <Detail T={T} /> : <>
+        <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 12px" }}>Enter your order number to see live status.</p>
         <Picker T={T} />
         {T.searched && !T.found && !T.picks && (T.checking
           ? <p role="status" className="nx-t-sub nx-l2" style={{ margin: "12px var(--m-side)" }}>Checking…</p>
