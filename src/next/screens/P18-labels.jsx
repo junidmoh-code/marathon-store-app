@@ -52,7 +52,7 @@ function PrinterGroup({ E }) {
       <Group header="Printer">
         <PrinterRow value={E.transport} onPick={(t) => pickPrinter(E, t)} />
         {E.transport === "phomemo" && <Row button icon="tools" title="Test Print" sub={mayWrite("barcodesTestPrint") ? undefined : NOT_TESTED} disabled={!mayWrite("barcodesTestPrint") || E.busy} onClick={() => testPrint(E)} data-act="test-print" />}
-        {E.transport === "xprinter" && <PrinterStatusRows />}
+        {E.transport === "xprinter" && (mayWrite("barcodesPrint") ? <PrinterStatusRows /> : <Row title="Printer" value={NOT_TESTED} />)}
       </Group>
       {E.diagText && (
         <Group header="Printer Check">
@@ -227,7 +227,7 @@ function PrintSheetOpen({ product, items, onClose }) {
         <div className="nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 12px" }}>One permanent barcode per size, reused on every reprint. Copies start at the units you just added.</div>
         <Group header="Printer">
           <PrinterRow value={P.transport} onPick={(t) => pickPrinter(P, t)} />
-          {P.transport === "xprinter" && <PrinterStatusRows />}
+          {P.transport === "xprinter" && (mayWrite("printSheetPrint") ? <PrinterStatusRows /> : <Row title="Printer" value={NOT_TESTED} />)}
         </Group>
         {P.err ? <State icon="warning" title="Barcodes Not Reserved" text={`Could not reserve barcodes: ${P.err}`} />
           : !P.codes ? <div role="status"><div className="nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 6px" }}>Reserving barcodes…</div><SkeletonRows n={Math.min(items.length, 4) || 1} photo={44} /></div>
