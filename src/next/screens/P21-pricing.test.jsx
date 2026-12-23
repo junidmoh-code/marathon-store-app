@@ -346,14 +346,15 @@ describe("price writes stay off until their same-writes job has passed (the real
   });
 });
 
-describe("copied, not lifted: BulkPricingTab's last hook", () => {
-  it("BulkPricingHost repeats the old effect word for word", () => {
-    const old = fs.readFileSync(path.resolve(__dirname, "../../components/admin/BulkPricingTab.jsx"), "utf8");
-    const host = fs.readFileSync(path.resolve(__dirname, "../hosts/P21-pricing.jsx"), "utf8");
-    for (const line of [
-      "if (previewOpen && plan && !plan.ok) {",
-      "setPreviewOpen(false);",
-      "setNotice({ kind: \"err\", text: \"The selection changed and the plan is no longer valid: \" + plan.error });",
-    ]) { expect(old).toContain(line); expect(host).toContain(line); }
+describe("BulkPricingTab's invalid-plan effect runs once (lifted into the engine, ba0ba908)", () => {
+  it("is in the old screen's whole text once (its engine piece put back), and the host does not repeat it", () => {
+    // src/engine/testSetup.js answers a read of BulkPricingTab.jsx with its whole text, engine pieces in place.
+    const read = (p) => fs.readFileSync(path.resolve(__dirname, p), "utf8");
+    const whole = read("../../components/admin/BulkPricingTab.jsx");
+    const host = read("../hosts/P21-pricing.jsx");
+    const line = "if (previewOpen && plan && !plan.ok) {";
+    expect(whole.split(line).length - 1).toBe(1);
+    expect(host).not.toContain(line);
+    expect(host).toContain("useBulkPricingEngine({ products: app.products || [] })");
   });
 });
