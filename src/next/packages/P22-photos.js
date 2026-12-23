@@ -1,6 +1,6 @@
 // Package P22-photos (S145-REDESIGN): AI Studio photos, Style Kit, AI Spend, Photo Replacement,
 // Concrete Products and its All Products list, House Styles with the Concrete plates.
-// New Arrivals (products.arrivals) is not drawn here: its old screen cannot be lifted (see the hand-in).
+// New Arrivals (products.arrivals): drawn over the lifted useNewArrivalsEngine; opens in the current app until its writes pass.
 import { screen } from "../lazy";
 
 const host = (name) => screen(() => import("../hosts/P22-photos.jsx"), name);
@@ -14,6 +14,7 @@ export default {
     "products.concrete": screen(() => import("../screens/P22-photos-concrete.jsx"), "ConcreteProducts"),
     "products.concrete.all": screen(() => import("../screens/P22-photos-concrete.jsx"), "ConcreteAllProducts"),
     "products.settings.styles": screen(() => import("../screens/P22-photos-styles.jsx"), "HouseStyles"),
+    "products.arrivals": screen(() => import("../screens/P22-photos-arrivals.jsx"), "NewArrivals"),
   },
   more: {
     "products.concrete.all": { title: "All Products", job: "See which products are Concrete's.", card: "admin", role: "admin" },

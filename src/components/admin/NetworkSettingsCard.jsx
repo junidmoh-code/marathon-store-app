@@ -36,15 +36,18 @@ import {
   sectionNameUpdate, SECTION_NAME_MAX,
   POS_FLAGS, posSwitchState, posFlagUpdate, recyclerTillUpdate,
 } from "./networkSettingsCore";
-
-const page = { minHeight: "100vh", background: "#000", color: "#f2f2f7", padding: 16, maxWidth: 760, margin: "0 auto", fontFamily: "-apple-system, system-ui, sans-serif" };
+/*@engine*/
+import {
+  page, btn, defaultWrite, useNetworkSettingsEngine,
+} from "./NetworkSettingsCard.engine.jsx";
+/*@engine end*/
+/*@lifted core1: page (NetworkSettingsCard.engine.jsx)*/
 const box = { border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e", marginTop: 16 };
 const label = { fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 };
-const btn = { background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" };
+/*@lifted core2: btn (NetworkSettingsCard.engine.jsx)*/
 const on = { ...btn, background: "#123a1e", color: "#30d158" };
 const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: "1px solid #2c2c2e" };
-
-const defaultWrite = (updates) => update(ref(database), updates);
+/*@lifted core3: defaultWrite (NetworkSettingsCard.engine.jsx)*/
 
 // The one plain question asked before a switch moves.
 export function switchQuestion({ name, kind, to }) {
@@ -75,48 +78,12 @@ function Choice({ value, options, onPick, busy }) {
   );
 }
 
-export default function NetworkSettingsCard({ authUser, products = [], onExit, write = defaultWrite, now = serverNowMs }) {
-  const isOwner = !!authUser && isSuperAdminEmail(authUser.email);
-  const { registry, settled, error, raw } = useNetwork(isOwner);
-  const stockLocs = usePathState("locations", isOwner);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(null);
-  // A switch change awaiting confirmation: { id, name, kind: "solve"|"autoRefill", to } or null.
-  const [confirmSwitch, setConfirmSwitch] = useState(null);
-  // The division whose name is being edited: { section, text } or null.
-  const [naming, setNaming] = useState(null);
-
-
-  if (!isOwner) {
-    return (
-      <div style={page}>
-        <p>This screen is for Junid only.</p>
-        <button type="button" style={btn} onClick={onExit}>Back</button>
-      </div>
-    );
-  }
-
-  const send = async (built, done) => {
-    if (!built.ok) { setMsg({ bad: true, text: built.error }); return; }
-    if (built.nothingToDo) { setMsg({ text: "Already set up." }); return; }
-    setBusy(true);
-    try {
-      await write(built.updates);
-      setMsg({ text: done });
-    } catch (e) {
-      setMsg({ bad: true, text: `Not saved: ${String(e?.message || e)}` });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const uid = authUser.uid;
-  // Offered whenever ANYTHING the rules or the apps need is missing — not only
-  // when /network is absent (a live flip made first creates the node without
-  // its sections).
-  const needsSeed = settled && !error && stockLocs.settled && !stockLocs.error
-    && !seedUpdate(raw, stockLocs.value, 0, uid).nothingToDo;
-
-  const pos = posSwitchState(registry, raw);
+export default function NetworkSettingsCard({ authUser, products = [], onExit, write = defaultWrite, now = serverNowMs }) {/*@lifted useNetworkSettingsEngine (NetworkSettingsCard.engine.jsx)*/
+  const engine_ = useNetworkSettingsEngine({ authUser, products, onExit, write, now });
+  if (engine_?.engineReady !== true) return engine_;   // the piece drew something itself and stopped, as it did here
+  const {
+    registry, error, raw, stockLocs, busy, msg, confirmSwitch, setConfirmSwitch, naming, setNaming, send, uid, needsSeed, pos,
+  } = engine_;/*@back*/
 
   return (
     <div style={page}>

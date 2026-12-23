@@ -5,7 +5,7 @@
 import React, { useState } from "react";
 import { needsCost, needsRetail, createdAt, updatedAt } from "../../utils/missingPrices";
 import { ActionSheet, Button, Group, IconButton, Menu, Page, Row, Search, Sheet, SkeletonRows, State } from "../kit";
-import { Field } from "../parts";
+import { CurrentAppRow, Field } from "../parts";
 import { useMissingPrices } from "../hosts/P21-pricing.jsx";
 import { NamedPhoto, batchTag } from "./P21-pricing-more.jsx";
 import { Note, Pager, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, gate, mayWrite, plural } from "./P21-pricing-shared.jsx";
@@ -37,6 +37,7 @@ export function MissingPrices() {
 
   return (
     <Page title="Missing Prices" trail={sort} under={search} stick={64} footer={foot}>
+      <CurrentAppRow screen="products.prices" may={["prices.save", "prices.fill", "prices.undo"].map(mayWrite)} />
       {M.lastBatch && (
         <Note testid="undo-note" onClose={() => M.setLastBatch(null)} action={{ text: M.bulkBusy ? "Undoing…" : "Undo", act: "undo", job: "prices.undo", disabled: M.bulkBusy, onClick: M.undoLastBatch }}>
           Prices applied to {plural(M.lastBatch.count, "product")}{batchTag(M.lastBatch)}.

@@ -36,6 +36,7 @@ describe("a button that writes", () => {
     expect(shop).toContain(`nav.push("shop.label")`); expect(shop).not.toContain("setLabelFinderOpen(true)");
     const label = fs.readFileSync("src/next/screens/P01-shop.jsx", "utf8");
     expect(label).toContain("const PASSED = {};"); expect(label.match(/<TongueLabelReader/g)).toHaveLength(1); expect(label).toContain(`{mayWrite("labelRead") ? <TongueLabelReader`);
+    expect(shop).not.toContain("LabelFinder");   // the finder is the shop.label screen now (P01-shop.jsx)
     expect(shop.match(/S\.placeRefillRequests\(\)/g)).toHaveLength(2);
     expect(shop.match(/if \(mayWrite\("refillRequest"\)\) S\.placeRefillRequests\(\)/g)).toHaveLength(2);
     expect(shop).toContain(`!d.outSize && !mayWrite("displayPairSell")`);

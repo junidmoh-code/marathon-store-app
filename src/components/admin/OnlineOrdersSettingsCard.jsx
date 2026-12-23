@@ -30,130 +30,27 @@ import { serverNowMs } from "../../utils/serverTime";
 import { ONLINE_ORDERS_PATH, ONLINE_ORDERS_CONFIG_PATH } from "../../utils/onlineOrders";
 import { escalationRows, overrideUpdates } from "../onlineOrders/escalations";
 import { attentionRows, resolveAttentionUpdates, resolveLabel, OPEN_STATUSES, openOrderRows, rungByHandUpdates } from "../onlineOrders/attention";
-
-const page = { minHeight: "100vh", background: "#000", color: "#f2f2f7", padding: 16, maxWidth: 760, margin: "0 auto", fontFamily: "-apple-system, system-ui, sans-serif", boxSizing: "border-box" };
+/*@engine*/
+import {
+  page, btn, KIND_WORDS, defaultWrite, saWhen, useOnlineOrdersSettingsEngine,
+} from "./OnlineOrdersSettingsCard.engine.jsx";
+export {
+  switchUpdate,
+} from "./OnlineOrdersSettingsCard.engine.jsx";
+/*@engine end*/
+/*@lifted core1: page (OnlineOrdersSettingsCard.engine.jsx)*/
 const box = { border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e", marginTop: 16 };
 const label = { fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 };
-const btn = { background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" };
+/*@lifted core2: btn (OnlineOrdersSettingsCard.engine.jsx)*/
 const row = { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, padding: "12px 0", borderTop: "1px solid #2c2c2e" };
+/*@lifted core3: KIND_WORDS, switchUpdate, defaultWrite, saWhen (OnlineOrdersSettingsCard.engine.jsx)*/
 
-const KIND_WORDS = {
-  unresolved: "Not in the Shopify sync",
-  no_stock: "No stock anywhere",
-  not_found: "Not found on the floor",
-  walkin_override: "Sold to a walk-in",
-  cancelled_after_pack: "Cancelled after packing",
-  fulfil_failed: "Packed, Shopify not updated",
-  courier_failed: "Packed, courier not booked",
-};
-
-// The switch's one write, the /config/transit shape.
-export function switchUpdate(enabled, uid, nowMs) {
-  return { [ONLINE_ORDERS_CONFIG_PATH]: { enabled: enabled === true, updatedAt: nowMs, updatedBy: uid || null } };
-}
-
-const defaultWrite = (updates) => update(ref(database), updates);
-
-// "21 Oct 14:05", SA time — the device clock never enters.
-function saWhen(ms) {
-  if (!Number.isFinite(ms)) return "";
-  return new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Johannesburg" });
-}
-
-export default function OnlineOrdersSettingsCard({ authUser, onExit, write = defaultWrite, now = serverNowMs }) {
-  const isOwner = !!authUser && isSuperAdminEmail(authUser.email);
-  const [cfg, setCfg] = useState({ settled: false, enabled: false, error: false });
-  const [att, setAtt] = useState({ settled: false, rows: [], error: false });
-  const [esc, setEsc] = useState({ settled: false, rows: [], error: false });
-  const [confirmEsc, setConfirmEsc] = useState(null); // `${key}|${kind}`
-  useEffect(() => {
-    if (!isOwner) return undefined;
-    return onValue(ref(database, "online_escalations"),
-      (snap) => setEsc({ settled: true, rows: escalationRows(snap.val()), error: false }),
-      () => setEsc({ settled: true, rows: [], error: true }));
-  }, [isOwner]);
-  const escHatch = async (r, kind) => {
-    // One override per line at a time: the other button is locked while it saves.
-    if (typeof busy === "string" && busy.startsWith(`${r.key}|`)) return;
-    const k = `${r.key}|${kind}`;
-    if (confirmEsc !== k) { setConfirmEsc(k); return; }
-    setConfirmEsc(null); setBusy(k); setMsg(null);
-    try {
-      await write(overrideUpdates(r, kind, authUser?.uid, now()));
-      setMsg({ text: `${r.ref} line ${r.lineIndex + 1}: ${kind === "unavailable" ? "marked unavailable" : "resolved by hand"} — the Mac mini applies it on its next run.` });
-    } catch (e) { setMsg({ bad: true, text: `${r.ref} not saved: ${String(e?.message || e)}` }); }
-    setBusy(null);
-  };
-  const [open, setOpen] = useState({});
-  const [releasing, setReleasing] = useState(null);
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(null);
-  const [msg, setMsg] = useState(null);
-
-  useEffect(() => {
-    if (!isOwner) return undefined;
-    return onValue(ref(database, `${ONLINE_ORDERS_CONFIG_PATH}/enabled`),
-      (s) => setCfg({ settled: true, enabled: s.val() === true, error: false }),
-      () => setCfg({ settled: true, enabled: false, error: true }));
-  }, [isOwner]);
-  useEffect(() => {
-    if (!isOwner) return undefined;
-    const q = query(ref(database, ONLINE_ORDERS_PATH), orderByChild("attentionOpen"), equalTo(true));
-    return onValue(q,
-      (s) => setAtt({ settled: true, rows: attentionRows(s.val()), error: false }),
-      () => setAtt({ settled: true, rows: [], error: true }));
-  }, [isOwner]);
-
-  // Every open order — one indexed query per open status.
-  useEffect(() => {
-    if (!isOwner) return undefined;
-    const offs = OPEN_STATUSES.map((st) => onValue(
-      query(ref(database, ONLINE_ORDERS_PATH), orderByChild("status"), equalTo(st)),
-      (s) => setOpen((prev) => ({ ...prev, [st]: s.val() })),
-      () => setOpen((prev) => ({ ...prev, [st]: null })),
-    ));
-    return () => offs.forEach((off) => off());
-  }, [isOwner]);
-
-  if (!isOwner) {
-    return (
-      <div style={page}>
-        <p>This screen is for Junid only.</p>
-        <button type="button" style={btn} onClick={onExit}>Back</button>
-      </div>
-    );
-  }
-
-  const flip = async () => {
-    setBusy("switch"); setMsg(null);
-    const to = !cfg.enabled;
-    try {
-      await write(switchUpdate(to, authUser.uid, now()));
-      setMsg({ text: to ? "Online orders ON — hubs and shops now see website picks." : "Online orders OFF — orders still come in and hold stock; staff see nothing." });
-    } catch (e) {
-      setMsg({ bad: true, text: `Not saved: ${String(e?.message || e)}` });
-    }
-    setConfirming(false); setBusy(null);
-  };
-
-  const resolve = async (r) => {
-    const updates = resolveAttentionUpdates(r.orderId, r.order);
-    if (!updates) { setMsg({ bad: true, text: `${r.ref}: "${r.kind}" has no resolve here.` }); return; }
-    setBusy(r.orderId); setMsg(null);
-    try { await write(updates); setMsg({ text: `${r.ref} resolved.` }); }
-    catch (e) { setMsg({ bad: true, text: `${r.ref} not saved: ${String(e?.message || e)}` }); }
-    setBusy(null);
-  };
-
-  const release = async (r) => {
-    const updates = rungByHandUpdates(r.orderId, { by: authUser.uid, at: now() });
-    if (!updates) return;
-    setBusy(r.orderId); setMsg(null);
-    try { await write(updates); setMsg({ text: `${r.ref} released — the Mac mini closes its picks and holds on its next run.` }); }
-    catch (e) { setMsg({ bad: true, text: `${r.ref} not saved: ${String(e?.message || e)}` }); }
-    setReleasing(null); setBusy(null);
-  };
-  const openRows = openOrderRows(open);
+export default function OnlineOrdersSettingsCard({ authUser, onExit, write = defaultWrite, now = serverNowMs }) {/*@lifted useOnlineOrdersSettingsEngine (OnlineOrdersSettingsCard.engine.jsx)*/
+  const engine_ = useOnlineOrdersSettingsEngine({ authUser, onExit, write, now });
+  if (engine_?.engineReady !== true) return engine_;   // the piece drew something itself and stopped, as it did here
+  const {
+    cfg, att, esc, confirmEsc, escHatch, releasing, setReleasing, confirming, setConfirming, busy, msg, flip, resolve, release, openRows,
+  } = engine_;/*@back*/
 
   return (
     <div style={page}>

@@ -19,7 +19,7 @@ import { captureMode, isPhotoPrimary, isPortalRecordTerminal, isRetiredTerminal,
 import { tillNow } from "../../components/cardrecon/slipScope";
 import { NotTested, mayWrite, useCards, useTerminals } from "../hosts/P29-cards.jsx";
 import { Alert, Button, Group, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
-import { DateField, Field, PickerRow } from "../parts";
+import { CurrentAppRow, DateField, Field, PickerRow } from "../parts";
 
 const PAD = { padding: "0 var(--m-side)" };
 const SEG = { padding: "8px 12px" };
@@ -147,6 +147,7 @@ export function CardTerminals() {
 
   return (
     <Page title="Card Terminals">
+      <CurrentAppRow screen="you.cards" may={["terminal-add", "assign", "terminal-edit", "replace-tid", "move", "retire", "reinstate"].map(mayWrite)} />
       {loadErr && <div style={{ ...PAD, marginBottom: 16 }} role="alert"><Warn text={`The POS till list could not be loaded, so terminals cannot be changed right now. ${loadErr}`} /></div>}
       {!loadErr && stores === null && <SkeletonRows n={5} photo={29} />}
       {msg && (msg.ok

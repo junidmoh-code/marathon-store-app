@@ -38,6 +38,7 @@ vi.mock("../parts", async () => {
   const R = await import("react");
   const h = (R.default || R).createElement;
   return {
+    CurrentAppRow: () => null,
     Field: ({ label, value, onChange, onEnter, prefix, suffix, clear, error, hint, inputMode, ...p }) => h("input", { ...p, "data-label": label, "data-enter": onEnter ? "on" : "off", value: value ?? "", onChange: (e) => onChange(e.target.value) }),
     PickerRow: ({ label, value, onChange }) => h("button", { "data-picker": label, "data-value": value ?? "", onClick: () => onChange("picked") }),
     ChoiceList: ({ options, onChange }) => h("div", { "data-choices": "" }, options.map((o) => h("button", { key: String(o.value), "data-choice": o.value, disabled: !!o.disabled, onClick: () => onChange(o.value) }, o.label))),
