@@ -69,7 +69,7 @@ function LaybyList({ H, E }) {
 function Receiving({ l, H, E, off }) {
   const late = isLaybyException(l, H.nowTick);
   return (
-    <div className="nx-item" style={{ "--nx-ph": "0px", minHeight: 64 }} data-layby={l.key}>
+    <div className="nx-item" style={{ "--nx-ph": "0px", minHeight: 64 }} data-layby={l.key} data-glide={l.key}>
       <span className="nx-row__t">
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}><b className="nx-t-h nx-num">{l.invoiceNo || "—"}</b>{late && <span className="nx-t-c1 nx-red" style={{ fontWeight: 700 }}>OVERDUE</span>}</span>
         <span className="nx-t-fn nx-l2 nx-clip2">{l.customerName || "—"} · {items(l.itemCount)} · from {labelFor(l.originStore)}</span>
@@ -134,11 +134,11 @@ function PullList({ H, E, tab, title, intro, only: where, testId, sendKey }) {
         <HubLists here={tab} />
         {tab === "marathon" ? <CurrentAppRow screen="orders.pulls" may={[mayWrite(sendKey)]} /> : <CurrentAppRow screen="orders.concrete" may={[mayWrite(sendKey)]} />}
         <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 10px" }}>{intro}</p>
-        <Group>{E.notes.map((x, i) => <Row key={`${i}${x.text}`} title={<span className={x.tone === "err" ? "nx-red" : "nx-green"} style={{ whiteSpace: "normal" }}>{x.text}</span>} right={<Icon name="close" size={14} className="nx-l3" />} aria-label={`Dismiss: ${x.text}`} onClick={() => E.setNotes((all) => all.filter((_, j) => j !== i))} />)}</Group>
+        <Group>{E.notes.map((x, i) => <Row key={`${i}${x.text}`} data-glide={`${x.tone}:${x.text}`} title={<span className={x.tone === "err" ? "nx-red" : "nx-green"} style={{ whiteSpace: "normal" }}>{x.text}</span>} right={<Icon name="close" size={14} className="nx-l3" />} aria-label={`Dismiss: ${x.text}`} onClick={() => E.setNotes((all) => all.filter((_, j) => j !== i))} />)}</Group>
         {!E.settled ? <SkeletonRows n={5} photo={56} /> : E.error ? <State icon="warning" title="This List Did Not Load" text="Check the connection. It comes back by itself." />
           : !E.cards.length ? <State icon="check" title="Nothing Asked" text={<span className="nx-num">{E.sub ? `Nothing asked of ${E.fromLabel} for ${DEST_LABEL[E.sub]} right now.` : `Nothing asked of ${E.fromLabel} right now.`}</span>} />
           : <div data-testid={`${testId}-list`}>{E.cards.slice(0, n).map((c) => (
-            <div key={c.key} className="nx-item" style={{ "--nx-ph": "56px", minHeight: 72 }} data-card={c.key}>
+            <div key={c.key} className="nx-item" style={{ "--nx-ph": "56px", minHeight: 72 }} data-card={c.key} data-glide={c.key}>
               <button type="button" className="nx-item__tap" aria-label={`${E.nameOf(c.productId)} to ${DEST_LABEL[c.dest]}`} data-act="open-card" onClick={() => E.open(c)} />
               <ProductPic product={H.whProductsById?.[c.productId]} size={56} />
               <span className="nx-row__t">
@@ -157,7 +157,7 @@ function PullList({ H, E, tab, title, intro, only: where, testId, sendKey }) {
 function SendSheet({ H, E, sendKey }) {
   const c = E.openCard; const total = c ? sendLines(c, E.choice).reduce((t, x) => t + x.send, 0) : 0; const to = c ? DEST_LABEL[c.dest] : "";
   return (
-    <Sheet open={!!c} onClose={E.close} detent="content" title={c ? E.nameOf(c.productId) : " "} label="Send"
+    <Sheet open={!!c} onClose={E.close} detent="content" title={c ? <span className="nx-clip2" style={{ whiteSpace: "normal" }}>{E.nameOf(c.productId)}</span> : " "} label="Send"
       lead={c ? <ProductPic product={H.whProductsById?.[c.productId]} size={44} /> : null}
       footer={c && <>{!mayWrite(sendKey) && <p className="nx-t-fn nx-yellow" style={{ margin: "0 0 8px" }}>{NOT_YET}</p>}<Button kind={total > 0 ? "fill" : "red"} data-act="send" disabled={!mayWrite(sendKey)} onClick={() => { if (!mayWrite(sendKey)) return; E.send(c); }}>{total > 0 ? `Send ${total} to ${to}` : "Reject All"}</Button></>}>
       {c && <>
@@ -165,17 +165,17 @@ function SendSheet({ H, E, sendKey }) {
         <Group>{c.lines.map((l) => {
           const v = Number.isFinite(E.choice[l.requestId]) ? E.choice[l.requestId] : l.qty, has = E.has(c.productId, l.size), rejected = v === 0, top = Math.min(l.qty, has);
           return (
-            <div key={l.requestId} className="nx-row nx-row--2" data-line={l.requestId} style={{ display: "grid", gap: 6, padding: "10px 16px" }}>
-              <span style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-                <b className="nx-t-h">{l.size || "One size"}</b><span className="nx-t-fn nx-l2">asked {l.qty}</span>
-                <span className={`nx-t-fn ${has < v ? "nx-yellow" : "nx-l2"}`} style={{ marginLeft: "auto" }}>{E.countLabel}: {has}</span>
+            <div key={l.requestId} className="nx-row nx-row--2" data-line={l.requestId} style={{ flexDirection: "column", alignItems: "stretch", gap: 8, padding: "10px 16px" }}>
+              {/* .nx-row is flex !important: the facts are one line of their own, the stepper, number and Reject the line below (fits 248px at 320). */}
+              <span style={{ display: "flex", alignItems: "baseline", gap: "2px 10px", flexWrap: "wrap", width: "100%" }}>
+                <b className="nx-t-h" style={{ whiteSpace: "nowrap" }}>{l.size || "One size"}</b><span className="nx-t-fn nx-l2" style={{ whiteSpace: "nowrap" }}>asked {l.qty}</span>
+                <span className={`nx-t-fn ${has < v ? "nx-yellow" : "nx-l2"}`} style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>{E.countLabel}: {has}</span>
               </span>
-              <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
                 <Stepper label={`size ${l.size || "one size"}`} minusOff={v <= 0} plusOff={v >= top}
                   onMinus={() => E.setChoice((x) => stepChoice(x, l, -1))} onPlus={() => E.setChoice((x) => stepChoice(x, l, +1, has))} />
-                <b className={`nx-num nx-t-h ${rejected ? "nx-red" : "nx-green"}`} style={{ width: 64, height: 22, lineHeight: "22px", textAlign: "center", flex: "none" }} aria-live="polite">{rejected ? "Reject" : v}</b>
-                <span style={{ flex: 1 }} />
-                <button type="button" className={`nx-cap ${rejected ? "nx-cap--grey" : "nx-cap--tint"}`} style={{ minWidth: 80 }} data-act={rejected ? "undo" : "reject-size"}
+                <b className={`nx-num nx-t-h ${rejected ? "nx-red" : "nx-green"}`} style={{ width: 56, height: 22, lineHeight: "22px", textAlign: "center", flex: "none" }} aria-live="polite">{rejected ? "Reject" : v}</b>
+                <button type="button" className={`nx-cap ${rejected ? "nx-cap--grey" : "nx-cap--tint"}`} style={{ minWidth: 80, marginLeft: "auto" }} data-act={rejected ? "undo" : "reject-size"}
                   onClick={() => E.setChoice((x) => ({ ...x, [l.requestId]: rejected ? Math.max(0, Math.min(l.qty, has)) : 0 }))}>{rejected ? "Undo" : "Reject"}</button>
               </span>
             </div>
