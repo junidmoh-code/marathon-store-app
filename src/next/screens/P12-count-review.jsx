@@ -14,9 +14,12 @@ import { useCountedReview } from "../hosts/P12-count.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P12-count.js";
 
 // Both filters keep one width whatever they say (nothing moves when a count lands), and two fit side by side at 320.
-// Below 360 px the two stack, each the full width ((360px - 100vw) * 9999 is huge there and at most 0 above); from 360 up
-// they sit side by side as before. Either way one fixed width, so a count landing moves nothing.
-const FILTER_W = "max(min(calc(50vw - 56px), 11em), min(calc(100vw - 72px), calc((360px - 100vw) * 9999)))";
+// Filters: each Menu in a box of flex "1 1 160px" (two side by side from a 328 px row, stacked below). The kit button
+// (.nx-btn, width 100%) fills its box; the words cut with an ellipsis. The width follows the row, never the words,
+// so a count landing moves nothing.
+const FILTER_BOX = { flex: "1 1 160px", minWidth: 0 };
+// The words fill the button (their box never changes size); centred inside it, as the kit draws a button.
+const FILTER_TEXT = { flex: "1 1 0", minWidth: 0, textAlign: "center" };
 const COUNTED_JOBS = ["countedSave", "countedMove", "countedClear", "countedUndo"];
 import { Photos, ProductPic } from "./shared";
 
@@ -29,11 +32,11 @@ export function CountedReviewScreen() {
   const locText = E.locFilter === "all" ? `All (${E.totalCells})` : `${labelFor(E.locFilter, E.registry)} (${E.countByLoc(E.locFilter)})`;
   const filters = (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-      <Menu label="Location" className="nx-btn nx-btn--grey" items={[["all", `All (${E.totalCells})`], ...E.locsWithCounts.map((l) => [l, `${labelFor(l, E.registry)} (${E.countByLoc(l)})`])]
+      <div style={FILTER_BOX}><Menu label="Location" className="nx-btn nx-btn--grey" items={[["all", `All (${E.totalCells})`], ...E.locsWithCounts.map((l) => [l, `${labelFor(l, E.registry)} (${E.countByLoc(l)})`])]
         .map(([v, text]) => ({ key: v, text, icon: E.locFilter === v ? "check" : undefined, onClick: () => { E.setLocFilter(v); E.cancelEdit(); } }))}>
-        <span className="nx-clip nx-num" data-testid="loc-filter" style={{ display: "inline-block", width: FILTER_W, textAlign: "left" }}>{locText}</span></Menu>
-      <Menu label="Category" className="nx-btn nx-btn--grey" items={E.TYPE_CHIPS.map((v) => ({ key: v, text: v === "all" ? "All" : v, icon: E.typeFilter === v ? "check" : undefined, onClick: () => { E.setTypeFilter(v); E.cancelEdit(); } }))}>
-        <span className="nx-clip" style={{ display: "inline-block", width: FILTER_W, textAlign: "left" }}>{E.typeFilter === "all" ? "All Categories" : E.typeFilter}</span></Menu>
+        <span className="nx-clip nx-num" data-testid="loc-filter" style={FILTER_TEXT}>{locText}</span></Menu></div>
+      <div style={FILTER_BOX}><Menu label="Category" className="nx-btn nx-btn--grey" items={E.TYPE_CHIPS.map((v) => ({ key: v, text: v === "all" ? "All" : v, icon: E.typeFilter === v ? "check" : undefined, onClick: () => { E.setTypeFilter(v); E.cancelEdit(); } }))}>
+        <span className="nx-clip" style={FILTER_TEXT}>{E.typeFilter === "all" ? "All Categories" : E.typeFilter}</span></Menu></div>
     </div>
   );
   const clearN = E.confirmClear ? nonZero(E.confirmClear) : 0;
