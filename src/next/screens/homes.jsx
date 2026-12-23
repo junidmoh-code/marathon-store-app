@@ -19,7 +19,7 @@ function Rows({ header, footer, rows }) {
   const app = useRoot(), badges = useBadges();
   const list = rows.filter(([k]) => app?.access.canOpen(k));
   if (!list.length) return null;
-  return <Group header={header} footer={footer} inset={58}>{list.map(([k, icon, title]) => <NavRow key={k} to={k} icon={icon} title={title} {...{ [k === "stock.health" ? "badge" : "count"]: badges[SCREENS[k].card] }} />)}</Group>;
+  return <Group header={header} footer={footer} inset={58}>{list.map(([k, icon, title]) => <NavRow key={k} to={k} icon={icon} title={title} {...{ [k === "stock.health" ? "badge" : "count"]: k === "stock.restock.history" ? undefined : badges[SCREENS[k].card] }} />)}</Group>;
 }
 
 /** For someone who takes no orders but has a job in the shop. */

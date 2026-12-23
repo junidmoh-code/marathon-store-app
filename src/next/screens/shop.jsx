@@ -231,7 +231,7 @@ function SizeNote({ S, p }) {
   }
   if (!note && !S.pendingDisplayPartner && S.unavailableIds.has(p.id)) text = S.unavailableHintFor(p);
   if (!text) return null;
-  return <div style={{ minWidth: 0, paddingBottom: 4 }}><div className="nx-t-sub nx-yellow" data-testid="size-note" role="status">{text}</div>{extra}</div>;
+  return <div className="nx-outnote" style={{ minWidth: 0 }}><div className="nx-t-fn nx-yellow" role="status" style={{ display: "flex", gap: 6 }}><Icon name="warning" size={14} style={{ flex: "none", marginTop: 2 }} /><span data-testid="size-note">{text}</span></div>{extra}</div>;
 }
 
 function Alternatives({ S, p, size, alt }) {
@@ -241,10 +241,10 @@ function Alternatives({ S, p, size, alt }) {
   if (!rows.length) return <div className="nx-t-fn nx-l2" style={{ paddingTop: 6 }}>Nothing in size {formatSize(size)} is available anywhere right now</div>;
   return (
     <>
-      <div className="nx-t-fn nx-l2" style={{ padding: "14px 0 6px" }}>AVAILABLE NOW INSTEAD</div>
-      <div style={{ display: "flex", gap: 12, overflowX: "auto", margin: "0 -20px", padding: "0 20px 4px", scrollbarWidth: "none" }}>
+      <div className="nx-t-fn nx-l2" style={{ padding: "8px 0 6px" }}>AVAILABLE NOW INSTEAD</div>
+      <div style={{ display: "flex", gap: 8, overflowX: "auto", margin: "0 -20px", padding: "0 20px 2px", scrollbarWidth: "none" }}>
         {rows.map((r) => <button type="button" key={r.product.id} className="nx-alt" onClick={() => { S.logAlternativePicked("sheet", p, size, r); S.pickAlternative(r); }}>
-          <ProductPic product={r.product} size={112} /><span className="nx-t-fn nx-clip2" style={{ height: 36 }}>{r.product.name}</span><span className="nx-t-fn nx-num nx-l2">{retailPriceOf(r.product) !== null ? money(retailPriceOf(r.product)) : ""}</span></button>)}
+          <ProductPic product={r.product} size={72} /><span className="nx-clip">{r.product.name}</span><span className="nx-num">{retailPriceOf(r.product) !== null ? money(retailPriceOf(r.product)) : ""}</span></button>)}
       </div>
     </>
   );
