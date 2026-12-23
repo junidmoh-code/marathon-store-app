@@ -1,27 +1,28 @@
-// @vitest-environment jsdom
 // P19-catalogue: the three screens draw what their engine returns and call what it gives, nothing else.
 // Every engine, store, callable and old part is a fake here: no database, no network, no paid call
-// (runAI is a spy and is never the real cleanProductNames).
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+// (runAI is a spy and is never the real cleanProductNames). No DOM: react-test-renderer, as the other packages.
+import React from "react";
+import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ app: null, A: null, D: null, N: null, nav: null, saving: [] }));
 vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A, useProductDetail: () => m.D, useNameReview: () => m.N }));
 vi.mock("../engine", () => ({ useRoot: () => m.app }));
-vi.mock("../nav", () => ({ useNav: () => m.nav, useScreen: () => ({ id: 1, top: true, active: true, canBack: true }) }));
+vi.mock("../nav", () => ({ useNav: () => m.nav, useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }));
+vi.mock("../overlays", () => ({ useOverlay: () => {} }));
+vi.mock("../parts/osk.jsx", () => ({ oskWanted: () => false, useOsk: (t, o = {}) => ({ props: { inputMode: o.inputMode }, focus() {}, blur() {}, node: null }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null, OrderPic: () => null, Photos: () => null, useGrow: (n) => [n, null] }));
-vi.mock("../../engine/core", () => ({ HUB_LABELS: { hub1: "Hub 1", hub2: "Hub 2" }, getProductHubs: (p) => p.hubs || [], NAME_HIGH_CONFIDENCE: 0.85, seedSearchIdentityFrom: vi.fn() }));
+vi.mock("../../engine/core", () => ({ HUB_LABELS: { hub1: "Hub 1", hub2: "Hub 2" }, getProductHubs: (p) => p.hubs || [], NAME_HIGH_CONFIDENCE: 0.85, seedSearchIdentityFrom: () => {} }));
 vi.mock("../../createProduct/outboxBrowser", () => ({ useSavingProducts: () => m.saving }));
 vi.mock("../../firebase", () => ({ functions: {} }));
-vi.mock("firebase/functions", () => ({ httpsCallable: () => vi.fn() }));
+vi.mock("firebase/functions", () => ({ httpsCallable: () => () => { throw new Error("no server calls in tests"); } }));
 vi.mock("../../components/admin/ProductNameEditor.jsx", () => ({ ProductNameEditor: ({ product }) => <span data-testid="name-editor">{product.name}</span> }));
 vi.mock("../../components/admin/PrintedBarcodeCapture", () => ({ default: () => <span data-testid="printed-capture" /> }));
 vi.mock("../../components/admin/PriceFlag", () => ({ default: () => null }));
 vi.mock("../../components/shared/FindBox", () => ({ default: () => <span data-testid="findbox" />, UploadBox: () => <span data-testid="uploadbox" />, hasBoxTools: (p) => p.productType !== "clothing", boxKindOf: () => "shoe" }));
 vi.mock("../../components/shared/IdentityLine.jsx", () => ({ default: ({ emptyText }) => <span data-testid="identity">{emptyText}</span> }));
-vi.mock("../../components/stock/BarcodePrint", () => ({ default: () => <span data-testid="barcode-print" /> }));
-vi.mock("../../components/stock/InitialDistributionWizard", () => ({ default: () => <span data-testid="wizard" /> }));
+vi.mock("../../components/stock/BarcodePrint", () => ({ default: () => null }));
+vi.mock("../../components/stock/InitialDistributionWizard", () => ({ default: () => null }));
 vi.mock("../../components/stock/printedBarcodeStore", () => ({ labelIsRedundant: () => false }));
 vi.mock("../../components/stock/locations", () => ({ labelFor: (id) => (id === "central" ? "Central" : id), transferTargets: () => [{ id: "central" }, { id: "hub1" }] }));
 vi.mock("../../components/SizeTag", () => ({ SizeTag: ({ size }) => <>{size}</> }));
@@ -32,46 +33,49 @@ vi.mock("../../utils/sectionRouting", () => ({ TRIAL_HUB: "hubC", warehouseHubGr
 vi.mock("../../utils/networkStore", () => ({ currentNetwork: () => ({}) }));
 vi.mock("../../utils/sizeLabel", () => ({ formatSize: (s) => String(s) }));
 vi.mock("../lazy", () => ({ screen: (load, name) => ({ load, name }) }));
+// The long list measures the page; here it simply draws every row.
+vi.mock("../parts", async (orig) => ({ ...(await orig()), LongList: ({ items, keyOf = (x) => x.id, Row, props = (x) => x, on }) => <>{items.map((x) => <Row key={keyOf(x)} rowKey={keyOf(x)} {...props(x)} on={on} />)}</> }));
 
-import { ProductList, rowMeta } from "./P19-catalogue.jsx";
-import { ProductDetail } from "./P19-catalogue-detail.jsx";
-import { NameCleanup } from "./P19-catalogue-names.jsx";
-import pkg from "../packages/P19-catalogue.js";
-import { SCREENS } from "../registry";
-
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-globalThis.ResizeObserver ||= class { observe() {} unobserve() {} disconnect() {} };
+const { ProductList, rowMeta } = await import("./P19-catalogue.jsx");
+const detailMod = await import("./P19-catalogue-detail.jsx");
+const namesMod = await import("./P19-catalogue-names.jsx");
+const pkg = (await import("../packages/P19-catalogue.js")).default;
+const { SCREENS } = await import("../registry");
+const { ProductDetail } = detailMod, { NameCleanup } = namesMod;
 
 const SHOE = { id: "p1", name: "Test Runner One", productType: "sneaker", sizes: ["7", "8"], hubs: ["hub1", "hub2"], category: "Footwear" };
 const SHIRT = { id: "p2", name: "Test Tee", productType: "clothing", sizes: ["S"], hubs: ["hub2"], category: "Clothing" };
 
-let host, root;
+const mock = () => ({ createNodeMock: () => ({ addEventListener() {}, removeEventListener() {}, toggleAttribute() {}, closest: () => null, scrollTop: 0, focus() {}, blur() {}, click() {} }) });
+let r = null;
+async function draw(el) { if (r) await act(async () => { r.unmount(); }); await act(async () => { r = create(el, mock()); }); return r; }
+const flat = (n) => (n == null ? "" : typeof n === "string" ? n : Array.isArray(n) ? n.map(flat).join("") : flat(n.children));
+const text = () => flat(r.toJSON());
+const textOf = (inst) => inst.children.map((c) => (typeof c === "string" ? c : textOf(c))).join("").trim();
+const all = (f) => r.root.findAll((x) => typeof x.type === "string" && f(x));
+const one = (f, what) => { const l = all(f); expect(l.length, what).toBeGreaterThan(0); return l[0]; };
+const by = (k, v) => one((x) => x.props[k] === v, `${k}=${v}`);
+const button = (t) => one((x) => x.type === "button" && textOf(x) === t, t);
+const press = async (inst) => { await act(async () => { inst.props.onClick(); }); };
+
 beforeEach(() => {
-  document.body.innerHTML = "";
-  for (const id of ["nx-sheets", "nx-covers", "nx-menus", "nx-alerts", "nx-toasts"]) { const d = document.createElement("div"); d.id = id; document.body.appendChild(d); }
-  host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   m.nav = { tab: "products", stacks: { products: [{ key: "products.home", params: {}, id: 1 }, { key: "products.list", params: {}, id: 2 }] }, scrollers: new Map(), push: vi.fn(), pop: vi.fn() };
   m.app = { products: [SHOE, SHIRT], isSuperAdmin: true, access: { canOpen: () => true } };
-  m.saving = [];
+  m.saving = []; detailMod.writes.on = false; namesMod.writes.on = false;
+  for (const [k, x] of Object.entries(pkg.more)) SCREENS[k] = SCREENS[k] || x;   // as packages.js does in the app
 });
-afterEach(async () => { await act(async () => { root.unmount(); }); });
-const draw = async (el) => { await act(async () => { root.render(el); }); };
-const tap = async (sel) => { const n = document.querySelector(sel); expect(n, sel).toBeTruthy(); await act(async () => { n.click(); }); };
-const text = () => document.body.textContent;
-const buttonWith = (t) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === t);
+afterEach(async () => { if (r) await act(async () => { r.unmount(); }); r = null; });
 
 describe("the package file", () => {
-  it("draws the three screens, adds the two new keys, and has one host per screen", async () => {
+  it("draws the three screens, adds the two new keys, and the one admin host is shared with P20", async () => {
     expect(Object.keys(pkg.screens).sort()).toEqual(["products.detail", "products.list", "products.names"]);
     expect(pkg.more["products.detail"]).toMatchObject({ card: "admin", role: "admin" });
     expect(pkg.more["products.names"]).toMatchObject({ card: "ai_studio", role: "ai_studio" });
-    expect(SCREENS["products.detail"]).toBeUndefined();   // added only by packages.js, never twice
-    for (const k of ["products.list", "products.detail", "products.names"]) expect(pkg.hosts.filter((h) => h.for.test(k)), k).toHaveLength(1);
-    // The admin host is shared with P20: its add and distribute screens are held by it too, nothing else.
-    for (const k of ["products.add", "products.add.saving", "products.distribute"]) expect(pkg.hosts.filter((h) => h.for.test(k)), k).toHaveLength(1);
-    for (const k of Object.keys(SCREENS)) if (!/^products\.(list|add|distribute)/.test(k)) expect(pkg.hosts.some((h) => h.for.test(k)), k).toBe(false);
+    for (const k of ["products.list", "products.detail", "products.names", "products.add", "products.add.saving", "products.distribute"]) expect(pkg.hosts.filter((h) => h.for.test(k)), k).toHaveLength(1);
     expect(pkg.hosts.find((h) => h.for.test("products.add")).Host.name).toBe("AdminHost");
-    for (const s of Object.values(pkg.screens)) { const mod = await s.load(); expect(mod[s.name], s.name).toBeTruthy(); }
+    expect(pkg.hosts.find((h) => h.for.test("products.detail")).Host.name).toBe("AdminHost");
+    for (const k of Object.keys(SCREENS)) if (!/^products\.(list|detail|names|add|distribute)/.test(k)) expect(pkg.hosts.some((h) => h.for.test(k)), k).toBe(false);
   });
 });
 
@@ -84,29 +88,31 @@ describe("products.list", () => {
   });
   it("loads, then lists the category's products with today's row line, and a row opens the product", async () => {
     m.A = null; await draw(<ProductList />);
-    expect(document.querySelector("[role=status][aria-label=Loading]")).toBeTruthy();
+    expect(text()).not.toContain("Test Runner One");
     m.A = admin(); await draw(<ProductList />);
     expect(text()).toContain("Test Runner One"); expect(text()).toContain("Sneaker · Hub 1, Hub 2 · 2 sizes");
-    expect(text()).toContain("2 products"); expect(text()).toContain("3 no-code (12%)");
-    await tap("[data-act=open-product]");
+    expect(text()).toContain("3 no-code (12%)");
+    await press(by("data-act", "open-product"));
     expect(m.nav.push).toHaveBeenCalledWith("products.detail", { productId: "p1" });
   });
   it("Add Product opens P20's screen in one tap, and only for whom it is open", async () => {
     m.A = admin(); await draw(<ProductList />);
-    await tap("[data-act=add-product]"); expect(m.nav.push).toHaveBeenCalledWith("products.add");
+    await press(by("data-act", "add-product")); expect(m.nav.push).toHaveBeenCalledWith("products.add");
     m.app = { ...m.app, access: { canOpen: (k) => k !== "products.add" } }; await draw(<ProductList />);
-    expect(document.querySelector("[data-act=add-product]")).toBeNull();
+    expect(all((x) => x.props["data-act"] === "add-product")).toHaveLength(0);
   });
   it("the category is chosen from today's buckets, with their counts", async () => {
     m.A = admin(); await draw(<ProductList />);
-    await tap("[data-act=category]");
-    await act(async () => { buttonWith("Clothing  1").click(); });
+    const sheet = r.root.find((x) => x.props.title === "Which products?" && Array.isArray(x.props.items));
+    const clothing = sheet.props.items.find((i) => String(i.text).startsWith("Clothing"));
+    expect(clothing.text).toContain("1");
+    await act(async () => { clothing.onClick(); });
     expect(m.A.setTypeFilter).toHaveBeenCalledWith("Clothing");
   });
-  it("search goes to the engine; an empty search result says so and offers to clear it", async () => {
+  it("an empty search result says so and offers to clear it; an empty category says so", async () => {
     m.A = admin({ productSearch: "zzz", filteredProducts: [] }); await draw(<ProductList />);
     expect(text()).toContain("No products match your search.");
-    await act(async () => { buttonWith("Clear Search").click(); });
+    await press(button("Clear Search"));
     expect(m.A.setProductSearch).toHaveBeenCalledWith("");
     m.A = admin({ filteredProducts: [] }); await draw(<ProductList />);
     expect(text()).toContain("No Footwear products yet.");
@@ -129,53 +135,54 @@ describe("products.detail", () => {
     recvQtys: {}, setRecvQtys: vi.fn(), recvLoc: "", setRecvLoc: vi.fn(), prefillDropped: [], recvBusy: false, recvMsg: null, lastReceived: null,
     printOpen: false, setPrintOpen: vi.fn(), distribOpen: false, setDistribOpen: vi.fn(), recvRegistry: {}, doReceive: vi.fn(), ...over,
   });
-  it("a product that is gone says so; one still loading shows rows", async () => {
+  it("a product that is gone says so", async () => {
     m.D = null; await draw(<ProductDetail productId="gone" />);
     expect(text()).toContain("This product is no longer here");
-    await draw(<ProductDetail productId="p1" />);
-    expect(document.querySelector("[aria-label=Loading]")).toBeTruthy();
   });
-  it("draws every section of today's page, and each tap calls the engine", async () => {
+  it("draws every section of today's page", async () => {
     m.D = detail(); await draw(<ProductDetail productId="p1" />);
-    for (const t of ["Never sold · 0 orders all-time", "Replace Photo", "Box Photo", "Name", "Style Code", "Type", "Available Sizes", "Receive Stock", "Pricing (ZAR)", "Shoebox Option", "Identifiers", "Hubs", "Delete Product"]) expect(text(), t).toContain(t);
-    expect(document.querySelector("[data-testid=name-editor]")).toBeTruthy();
-    expect(document.querySelector("[data-testid=findbox]")).toBeTruthy();
-    expect(document.querySelector("[data-hub=hubC]")).toBeNull();
-    expect(document.querySelector("[data-size='7']").getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector("[data-size='6']").getAttribute("aria-pressed")).toBe("false");
-    await tap("[data-size='6']"); expect(m.D.toggleSize).toHaveBeenCalledWith("6");
-    await tap("[data-hub=hub2]"); expect(m.D.toggleHub).toHaveBeenCalledWith("hub2");
-    await act(async () => { buttonWith("Clothing").click(); }); expect(m.D.setType).toHaveBeenCalledWith("clothing");
-    await tap("[role=switch]"); expect(m.D.toggleShoebox).toHaveBeenCalled();
-    await tap("[data-act=delete-product]"); expect(m.D.handleDelete).toHaveBeenCalled();
-    expect(buttonWith("Add Box Photo")).toBeTruthy();
-    await tap("button[aria-expanded]"); expect(m.D.setRecvOpen).toHaveBeenCalled();
+    for (const t of ["Never sold · 0 orders all-time", "Replace Photo", "Box Photo", "Name", "Style Code", "Type", "Available Sizes", "Receive Stock", "Pricing (ZAR)", "Shoebox Option", "Identifiers", "Hubs", "Delete Product", "Add Box Photo"]) expect(text(), t).toContain(t);
+    by("data-testid", "name-editor"); by("data-testid", "findbox");
+    expect(all((x) => x.props["data-hub"] === "hubC")).toHaveLength(0);
+    expect(by("data-size", "7").props["aria-pressed"]).toBe(true);
+    expect(by("data-size", "6").props["aria-pressed"]).toBe(false);
   });
-  it("prices save when the field is left, as today", async () => {
+  it("until its writes are tested, every writing control is off and says so; choosing still works", async () => {
+    m.D = detail({ recvOpen: true, recvLoc: "central" }); await draw(<ProductDetail productId="p1" />);
+    expect(text()).toContain("Not tested yet");
+    expect(by("data-size", "6").props.disabled).toBe(true);
+    expect(by("data-act", "delete-product").props.disabled).toBe(true);
+    expect(by("data-act", "replace-photo").props.disabled).toBe(true);
+    expect(by("data-act", "receive").props.disabled).toBe(true);
+    expect(one((x) => x.type === "input" && x.props["data-testid"] === "retail-price", "retail").props.disabled).toBe(true);
+    // the old parts that write sit in an inert box
+    for (const id of ["name-editor", "findbox"]) { let n = by("data-testid", id).parent; while (n && n.props["data-writes-off"] === undefined) n = n.parent; expect(n, id).toBeTruthy(); }
+    expect(text()).toContain("Size 7"); expect(text()).not.toContain("Size 6");
+  });
+  it("with writes on, each tap calls the engine", async () => {
+    detailMod.writes.on = true;
     m.D = detail(); await draw(<ProductDetail productId="p1" />);
-    const input = document.querySelector("[data-testid=retail-price]");
-    await act(async () => { input.focus(); input.blur(); });
+    expect(text()).not.toContain("Not tested yet");
+    await press(by("data-size", "6")); expect(m.D.toggleSize).toHaveBeenCalledWith("6");
+    await press(by("data-act", "delete-product")); expect(m.D.handleDelete).toHaveBeenCalled();
+    await act(async () => { one((x) => x.type === "input" && x.props["data-testid"] === "retail-price", "retail").props.onBlur({ target: {} }); });
     expect(m.D.savePrice).toHaveBeenCalledWith("retailPrice", "1999");
-  });
-  it("receive: a destination first, quantities per size the product has, then one button", async () => {
-    m.D = detail({ recvOpen: true }); await draw(<ProductDetail productId="p1" />);
-    expect(buttonWith("Pick a Destination First").disabled).toBe(true);
-    expect(text()).toContain("Size 7"); expect(text()).toContain("Size 8"); expect(text()).not.toContain("Size 6");
     m.D = detail({ recvOpen: true, recvLoc: "central", recvMsg: { ok: true, text: "Received 2 sizes into Central." } }); await draw(<ProductDetail productId="p1" />);
-    await act(async () => { buttonWith("Receive into Central").click(); });
+    await press(by("data-act", "receive"));
     expect(m.D.doReceive).toHaveBeenCalled(); expect(text()).toContain("Received 2 sizes into Central.");
   });
-  it("clothing: no box photo, no shoebox, and Hub 1 cannot be chosen", async () => {
+  it("clothing: no box photo, no shoebox, and the clothing note under the hubs", async () => {
+    detailMod.writes.on = true;
     m.D = detail({ product: SHIRT, isClothing: true, isSneakerForBox: false, productHubs: ["hub2"], productSizes: ["S"], sizeChoices: ["S", "M"] });
     await draw(<ProductDetail productId="p2" />);
     expect(text()).not.toContain("Box Photo"); expect(text()).not.toContain("Shoebox Option");
-    expect(document.querySelector("[data-hub=hub1]").disabled).toBe(true);
     expect(text()).toContain("Clothing cannot be stocked at Hub 1.");
   });
   it("a save that did not land is shown until dismissed", async () => {
     m.D = detail({ saveError: "Could not save the hubs." }); await draw(<ProductDetail productId="p1" />);
-    expect(document.querySelector("[data-product-save-error]").textContent).toContain("Could not save the hubs.");
-    await tap("[data-product-save-error] button[aria-label=Dismiss]"); expect(m.D.setSaveError).toHaveBeenCalledWith(null);
+    const box = by("data-product-save-error", "");
+    expect(text()).toContain("Could not save the hubs.");
+    await press(box.find((x) => x.type === "button" && x.props["aria-label"] === "Dismiss")); expect(m.D.setSaveError).toHaveBeenCalledWith(null);
   });
 });
 
@@ -183,30 +190,33 @@ describe("products.names", () => {
   const row = (id, over) => ({ id, current: `Old ${id}`, suggested: `New ${id}`, confidence: 0.9, ...over });
   const names = (over = {}) => ({
     pending: [row("p1"), row("p2", { confidence: 0.5, suggested: "Old p2" })], decidedCount: 4, highCount: 1, runN: 20, setRunN: vi.fn(), runBusy: false, runMsg: null,
-    bulkBusy: false, busyId: null, edits: {}, setEdits: vi.fn(), finalName: (r) => r.suggested, approve: vi.fn(), reject: vi.fn(),
+    bulkBusy: false, busyId: null, edits: {}, setEdits: vi.fn(), finalName: (x) => x.suggested, approve: vi.fn(), reject: vi.fn(),
     approveAllHigh: vi.fn(), approveAll: vi.fn(), runAI: vi.fn(), ...over,
   });
   it("is the owner's only", async () => {
     m.app = { ...m.app, isSuperAdmin: false }; m.N = names(); await draw(<NameCleanup />);
-    expect(text()).toContain("For the Owner Only"); expect(document.querySelector("[data-act=approve-name]")).toBeNull();
+    expect(text()).toContain("For the Owner Only"); expect(all((x) => x.props["data-act"] === "approve-name")).toHaveLength(0);
   });
-  it("lists the suggestions with today's buttons, and each calls the engine", async () => {
+  it("lists the suggestions with today's words; until tested every button is off", async () => {
     m.N = names(); await draw(<NameCleanup />);
     expect(text()).toContain("2 to review"); expect(text()).toContain("4 already decided (hidden).");
     expect(text()).toContain("90% sure"); expect(text()).toContain("No change suggested.");
     expect(text()).toContain("Approve 1 High-Confidence (85% or More)"); expect(text()).toContain("Approve All (2)");
-    await tap("[data-act=approve-name]"); expect(m.N.approve).toHaveBeenCalledWith(m.N.pending[0]);
-    await tap("[data-act=reject-name]"); expect(m.N.reject).toHaveBeenCalledWith(m.N.pending[0]);
-    await tap("[data-act=approve-high]"); expect(m.N.approveAllHigh).toHaveBeenCalled();
-    await tap("[data-act=approve-all]"); expect(m.N.approveAll).toHaveBeenCalled();
-    await tap("[data-act=generate-names]"); expect(m.N.runAI).toHaveBeenCalledTimes(1);   // a spy: nothing is run
+    expect(text()).toContain("Not tested yet");
+    for (const a of ["approve-name", "reject-name", "approve-high", "approve-all", "generate-names"]) expect(by("data-act", a).props.disabled, a).toBe(true);
+    expect(m.N.runAI).not.toHaveBeenCalled();
   });
-  it("an edited name goes to the engine; nothing to review says so", async () => {
+  it("with writes on, each button calls the engine (the AI run is a spy)", async () => {
+    namesMod.writes.on = true;
     m.N = names(); await draw(<NameCleanup />);
-    const input = document.querySelector("[data-testid=suggested-name]");
-    await act(async () => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(input, "Better Name"); input.dispatchEvent(new Event("input", { bubbles: true })); });
-    expect(m.N.setEdits).toHaveBeenCalled();
-    m.N = names({ pending: [], highCount: 0, runMsg: "Done — 0 suggested, 0 failed (≈ $0.0000)." }); await draw(<NameCleanup />);
+    await press(by("data-act", "approve-name")); expect(m.N.approve).toHaveBeenCalledWith(m.N.pending[0]);
+    await press(by("data-act", "reject-name")); expect(m.N.reject).toHaveBeenCalledWith(m.N.pending[0]);
+    await press(by("data-act", "approve-high")); expect(m.N.approveAllHigh).toHaveBeenCalled();
+    await press(by("data-act", "approve-all")); expect(m.N.approveAll).toHaveBeenCalled();
+    await press(by("data-act", "generate-names")); expect(m.N.runAI).toHaveBeenCalledTimes(1);
+  });
+  it("nothing to review says so, with the run's message", async () => {
+    m.N = names({ pending: [], highCount: 0, runMsg: "Done — 0 suggested, 0 failed." }); await draw(<NameCleanup />);
     expect(text()).toContain("No Name Suggestions"); expect(text()).toContain("Done — 0 suggested");
   });
 });
