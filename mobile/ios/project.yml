@@ -1,0 +1,42 @@
+# Marathon Store for iOS: a thin native shell round https://marathon-club.web.app
+# The Xcode project is generated from this file:  cd mobile/ios && xcodegen
+name: MarathonStore
+options:
+  bundleIdPrefix: com.marathonclub
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    # PROPOSAL, not registered with Apple. No DEVELOPMENT_TEAM on purpose: signing is set only once Junid has approved it.
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"          # iPhone only (it still runs on an iPad in iPhone mode)
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  MarathonStore:
+    type: application
+    platform: iOS
+    sources:
+      - path: MarathonStore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marathonclub.store
+        TARGETED_DEVICE_FAMILY: "1"      # XcodeGen's target preset is "1,2"
+        PRODUCT_NAME: Marathon Store
+        PRODUCT_MODULE_NAME: MarathonStore
+        INFOPLIST_FILE: MarathonStore/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+schemes:
+  MarathonStore:
+    build:
+      targets:
+        MarathonStore: all
+    run:
+      config: Debug
+    archive:
+      config: Release
