@@ -8,6 +8,8 @@ const host = { value: null };
 vi.mock("../hosts/P24-blackfriday.jsx", () => ({ useBlackFriday: () => host.value }));
 // LongList measures the page (a browser's layout): here every row of every section is simply drawn.
 vi.mock("../parts", () => ({ LongList: ({ sections, Row, props, keyOf }) => sections.map((s) => <div key={s.key}><b>{s.label} ({s.count})</b>{s.items.map((x) => <Row key={keyOf(x)} {...props(x)} />)}</div>) }));
+// The kit's Cover draws into the page's overlay layer (a browser's document): here it simply draws its children.
+vi.mock("../kit", async (real) => ({ ...(await real()), Cover: ({ open, children }) => (open ? <div data-testid="cover">{children}</div> : null) }));
 import { BlackFriday, BfRow, SlotRow } from "./P24-blackfriday.jsx";
 import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
 import { BfMaxPerWindow, maxDraftOk } from "./P24-blackfriday-more.jsx";
@@ -96,6 +98,18 @@ describe("products.bf", () => {
     const r = draw(<BfRow r={row("a")} gen={null} picked={false} />);
     act(() => { byId(r, "sel-a").props.onClick(); });
     expect(E.on.toggle).not.toHaveBeenCalled(); expect(calls()).toBe(0);
+  });
+
+  it("the opened photo fills its box and is fitted inside it (contain), so it shows at any width", () => {
+    const a = row("a");
+    host.value = fake({ api: { photos: null, thumb: null }, viewer: { pid: "a" }, viewerRow: a, viewerIx: 0, viewerList: [a], viewerAt: { current: null }, savePlace: vi.fn(), setViewer: vi.fn(), stepViewer: vi.fn(), approveInViewer: vi.fn(), useFromViewer: vi.fn(), regenerateInViewer: vi.fn(), setZoom: vi.fn(), note: null });
+    const r = draw(<BlackFriday />);
+    const imgs = r.root.findAll((n) => n.type === "img" && n.props["data-testid"] === "viewer-img");
+    expect(imgs.length).toBeGreaterThan(0);
+    for (const img of imgs) {
+      expect(img.props.style).toMatchObject({ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" });
+      expect(img.parent.parent.type).toBe("button"); expect(img.parent.parent.props.className).toMatch(/\bnx-ph\b/);   // .nx-ph is position: relative
+    }
   });
 
   it("a decided row shows only its result and Undo, as today: no Find Box / Upload Box", () => {
