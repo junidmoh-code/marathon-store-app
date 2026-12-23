@@ -37,7 +37,8 @@ import { writeSwitch } from "../writes";
 
 // What this screen can do that no same-writes test covers yet. Off on live data; the rest of order taking is tested
 // (scripts/diag/newapp/writes/slice.mjs).
-const PASSED = {};
+// Tests: slice-off.mjs (n11 and J-8eae8cb8, 24 Dec); review a0b2, 24 Dec.
+const PASSED = { displayPairSell: true };
 export const mayWrite = writeSwitch(PASSED);   // shop-wide.jsx asks it too: "orderWide" is the whole wide screen
 
 const isClothing = (p) => (p?.productType || "sneaker") === "clothing";

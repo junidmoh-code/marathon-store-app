@@ -32,7 +32,8 @@ import { writeSwitch } from "../writes";
 
 // What the queue can do that no same-writes test covers yet. Off on live data; Sent, Out, another size, display pairs
 // from the row, the label from the row and the layby buttons are tested (scripts/diag/newapp/writes/slice.mjs).
-const PASSED = {};
+// Tests: slice-off.mjs (n11 and J-8eae8cb8, 24 Dec); review a0b2, 24 Dec.
+const PASSED = { sendFromOrder: true, sendNoSize: true, reprintFromOrder: true, retry: true };
 const mayWrite = writeSwitch(PASSED);
 export const HUB_LISTS = { queue: ["orders.queue", "tray"], clothing: ["orders.refills", "shirt"], refills: ["orders.display", "swap"], layby: ["orders.layby", "parcel"], marathon: ["orders.pulls", "send"], concrete: ["orders.concrete", "building"] };
 const hubName = (h) => HUB_LABELS[h] || labelFor(h) || h || "Hub";
@@ -136,7 +137,7 @@ function Day({ d, open, want = -1, onToggle, render }) {
 function HubToast({ H }) {
   const p = H.printToast, s = H.sentBanner;
   const words = p && (p.retry && !mayWrite("retry") ? p.text.replace("tap Retry", "tap the button again") : p.text);   // no Retry here yet: do not name it
-  return <ToastView t={p ? { bad: p.kind !== "ok", text: words, action: p.retry && mayWrite("retry") ? { text: "Retry", onClick: p.retry } : null } : s ? { text: s.text } : null} onClose={() => { H.setPrintToast(null); H.setSentBanner(null); }} />;
+  return <ToastView t={p ? { bad: p.kind !== "ok", text: words, action: p.retry && mayWrite("retry") ? { text: "Retry", onClick: once(p.retry) } : null } : s ? { text: s.text } : null} onClose={() => { H.setPrintToast(null); H.setSentBanner(null); }} />;
 }
 
 const Flags = ({ o }) => <>
