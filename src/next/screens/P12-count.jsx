@@ -62,10 +62,13 @@ function Head({ H }) {
   return (
     <>
       <Group>
-        {H.hub && <Row icon="count" title={<span className="nx-num"><span className={p.done === p.total && p.total > 0 ? "nx-green" : "nx-amber"}>{p.done} of {p.total}</span> size cells counted</span>}
-          sub={`${labelFor(H.hub, H.registry)}${all ? ", every category" : ", sneakers"}${H.session?.sessionId ? ` · Session ${H.session.sessionId.slice(-6)}` : ""}`} />}
-        {H.hub && COUNT_MODE_HUBS.includes(H.hub) && H.canAdjust && <CountMode hub={H.hub} />}
+        {/* Drawn from the first frame, the same two lines with or without a hub, so nothing below it moves when one is picked.
+            The Pine switch comes before the Hub 3 one: changing hubs adds or drops that row only below it. */}
+        {H.hub ? <Row icon="count" title={<span className="nx-num"><span className={p.done === p.total && p.total > 0 ? "nx-green" : "nx-amber"}>{p.done} of {p.total}</span> size cells counted</span>}
+          sub={`${labelFor(H.hub, H.registry)}${all ? ", every category" : ", sneakers"}${H.session?.sessionId ? ` · Session ${H.session.sessionId.slice(-6)}` : ""}`} />
+          : <Row icon="count" title="No hub chosen" sub="Pick a hub above" />}
         {H.canAdjust && <EnginePause loc="marathon-pine" label="Pine shop" />}
+        {H.hub && COUNT_MODE_HUBS.includes(H.hub) && H.canAdjust && <CountMode hub={H.hub} />}
       </Group>
       {/* For a counter who is not an admin this is how it works, not a failure: said once, at the door, as today. */}
       {!H.canAdjust && <div className="nx-note nx-t-fn nx-l2" data-testid="counter-note" style={{ padding: "0 var(--m-side) 12px" }}>Count freely: nothing you enter here moves stock. Where your count matches, tap Confirm. Where it differs, type what is really on the shelf and tap Record. An admin applies the correction afterwards.</div>}
