@@ -92,6 +92,20 @@ async function tellErrors() {
   writeFileSync(stamp, new Date().toISOString());
 }
 
+/** A WhatsApp order Jamie refused before any payment (Jamie's blockedPhone.js): one email for each noted day. */
+async function tellRefusals() {
+  const d = join(DIR, "refusals");
+  if (!existsSync(d)) return;
+  for (const f of readdirSync(d).filter((x) => x.endsWith(".json"))) {
+    await send({
+      to: JUNID_TO,
+      subject: "[S134-BLOCKLIST] a blocked customer tried to order on WhatsApp",
+      body: `On ${f.replace(".json", "")} a WhatsApp order from a blocked customer was refused (matched on phone). Nothing was reserved and nothing was paid, so there is nothing to cancel or refund.`,
+    });
+    renameSync(join(d, f), join(d, `${f}.told`));
+  }
+}
+
 async function main() {
   mkdirSync(hitsDir, { recursive: true, mode: 0o700 });
   const records = readdirSync(hitsDir).filter((f) => f.endsWith(".json")).map((f) => {
@@ -104,6 +118,7 @@ async function main() {
     return;
   }
   if (IS_MARATHON) await tellErrors().catch((e) => console.error(`✗ could not email the check failure: ${String(e?.message || e)}`));
+  if (IS_MARATHON) await tellRefusals().catch((e) => console.error(`✗ could not email a refused WhatsApp order: ${String(e?.message || e)}`));
   const others = new Set();
   for (const { path, rec } of records) {
     if (rec.done) continue;
