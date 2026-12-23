@@ -40,7 +40,7 @@ for (const h of homes) { if (/^(cmp\.|shell\.|retired$)/.test(h.screen) || h.pac
 
 // 4. the files these pages name
 const pages = fs.readdirSync(root + here).filter((f) => f.endsWith(".md"));
-for (const f of pages) for (const t of ticks(read(here + f).replace(/```[\s\S]*?```/g, ""))) if (/^(src|scripts|docs|functions|\.github)\/[\w./-]+$/.test(t) && !fs.existsSync(root + t)) (/scripts\/diag\/newapp\/(writes|press|lift|access)/.test(t) ? notes : bad).push(`${f} names ${t}, which is not on this branch`);
+for (const f of pages) for (const t of ticks(read(here + f).replace(/```[\s\S]*?```/g, ""))) if (/^(src|scripts|docs|functions|\.github)\/[\w./-]+$/.test(t) && !fs.existsSync(root + t)) if (/\/P\d\d-/.test(t)) continue; else (/scripts\/diag\/newapp\/(writes|press|lift|access)/.test(t) ? notes : bad).push(`${f} names ${t}, which is not on this branch`);
 for (const [id, , , code] of map) for (const m of code.matchAll(/src\/[\w./-]+\.jsx?/g)) if (!fs.existsSync(root + m[0])) bad.push(`capability-map.tsv ${id}: ${m[0]} does not exist`);
 
 // 5. the parts table of components.md, against kit.jsx

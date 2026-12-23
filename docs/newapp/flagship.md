@@ -8,7 +8,7 @@ These exist and work. Open them, read their code, and make yours feel the same. 
 - **Search** under the title, always there, with a filter button that opens brand, size and price in place.
 - **Segments:** Sneakers, Clothing.
 - **Rows:** photo 76, name (two lines at most), price, sizes. No border, no button. The whole row opens the size sheet.
-- **Size sheet:** photo, name, price, a grid of sizes. Choosing a size only changes its colour. One amber button at the bottom: "Add Size 8 to Cart".
+- **Size sheet:** photo, name, price, a grid of sizes. Choosing a size only changes its colour. One amber button at the bottom: "Add Size 8".
 - **Cart bar:** floats above the tabs, only with something in the cart. It covers nothing: the list ends higher.
 - **Checkout sheet:** lines, name, phone, one button. While something is missing the button is off and says what.
 - **Taps:** product, size, Add, Checkout, name and phone, Place. The same number as today. That is the rule for every screen.
