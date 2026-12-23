@@ -89,9 +89,9 @@ export function partShipBlockers(id, order) {
 /** The one sentence the packer and Junid read. PURE. */
 export const partShipReason = (blockers) => `part-shipping is blocked: ${blockers.map((b) => `${b.title}${b.size != null && b.size !== "_" ? ` ${b.size}` : ""} (${b.status.replace(/_/g, " ")})`).join(", ")} ${blockers.length === 1 ? "is" : "are"} not in the parcel and nothing has settled ${blockers.length === 1 ? "it" : "them"}. One order ships as one parcel: add the item, or wait until it is settled (Jamie's 24 hour rule), then press Retry`;
 
-export async function fulfilParcel(ctx, id, order, { trackingNumber = null, trackingCompany = null } = {}) {
+export async function fulfilParcel(ctx, id, order, { trackingNumber = null, trackingCompany = null, notify = true } = {}) {
   const packed = packedLineItems(order);
-  if (!packed) return fulfilOnShopify(ctx.graphql, { orderGid: order.shopifyGid, trackingNumber, ...(trackingCompany ? { trackingCompany } : {}) });
+  if (!packed) return fulfilOnShopify(ctx.graphql, { orderGid: order.shopifyGid, trackingNumber, ...(trackingCompany ? { trackingCompany } : {}), ...(notify ? {} : { notifyCustomer: false }) });
   if (!Object.keys(packed).length) return { ok: true, fulfillmentIds: [], alreadyDone: true };
   let stored = order.fulfil?.baseline;
   if (!stored) {
@@ -108,5 +108,5 @@ export async function fulfilParcel(ctx, id, order, { trackingNumber = null, trac
   // Shopify line: Shopify's shipping email would name the wrong product, so it
   // is not sent (the customer agent already confirmed the swap by email).
   const swapped = linesOf(order).some((l, i) => l?.swappedFrom && (order.followUpOf || order.packedLines?.[i]));
-  return fulfilLinesOnShopify(ctx.graphql, { orderGid: order.shopifyGid, packed, baseline, trackingNumber, trackingCompany, notifyCustomer: !swapped });
+  return fulfilLinesOnShopify(ctx.graphql, { orderGid: order.shopifyGid, packed, baseline, trackingNumber, trackingCompany, notifyCustomer: notify && !swapped });
 }
