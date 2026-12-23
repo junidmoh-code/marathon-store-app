@@ -14,7 +14,7 @@ const SURE = new Set(["Lacoste", "Nike", "Nike Air", "Nike Air Jordan", "Air Jor
 // Misspellings that are, or are one letter from, some other word or name.
 const UNSURE_FORMS = new Set(["nile", "nile air", "nke", "nkie", "nyke", "enike", "hames", "hames paris", "plada", "planda", "pranda", "armai", "lay ban", "ray ben"]);
 // "Nike style", "for Nike", "Nike x …": the brand may not be the maker.
-const OTHER_MAKER = /\b(style|type|look|like|inspired|copy|replica|fake|for|fits|not|no|non|x|vs|or|with|dupe|imitation|compatible|fit|fitting|replicas|lookalike|mane|hugo(?![\s-]*boss))\b/i;
+const OTHER_MAKER = /\b(style|type|look|like|inspired|copy|replica|fake|for|fits|not|no|non|x|vs|or|with|dupe|dupes|copies|imitation|compatible|fit|fitting|replicas|lookalike|mane|hugo(?![\s-]*boss))\b/i;
 
 // Words that may stand before the brand. Any other word there may be a second maker ("Fred Perry Nike", "Sacai Nike waffle").
 const PLAIN = new Set(`t tee tees shirt shirts tshirt tshirts golf golfer polo tracksuit tracksuits track suit set top tops vest jersey sweater sweatshirt hoodie hoodies hoody jacket
@@ -28,6 +28,7 @@ export function isClear(name, plan = proposeName(name)) {
   if (!plan) return false;
   const found = brandsIn(name); // read in the name AS TYPED: a rewritten opening ("Essentially", "Loro pain at shirt") finds none, or another brand
   if (found.length !== 1 || found[0].brand !== plan.brand || !SURE.has(plan.brand)) return false;
+  if (/(&|\+|\/|\band)\s*$/i.test(name.slice(0, found[0].at))) return false; // "Golf & Nike shorts"
   const before = name.slice(0, found[0].at).toLowerCase().split(/[\s,.\-/&]+/).filter(Boolean);
   if (!before.every((w) => /\d/.test(w) || PLAIN.has(w))) return false;
   const form = found[0].text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
