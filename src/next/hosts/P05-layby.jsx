@@ -8,7 +8,7 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { useLaybyTabEngine } from "../../components/layby/LaybyTab.engine.jsx";
 import { useHub3PullViewEngine } from "../../components/stock/Hub3PullTab.engine.jsx";
-import { useStockCells } from "../../components/stock/useStock";
+import { usePathState, useStockCells } from "../../components/stock/useStock";
 import { concreteMirror, PINE_DESTS } from "../../components/stock/pineDesignerCore";
 import { DEST_LABEL } from "../../components/stock/hub3PullCore";
 import { stockSizeKey } from "../../utils/sizeKey";
@@ -26,11 +26,13 @@ export const useLayby = layby.use;
 // A size's count at the sending hub: the same lookup as Hub3PullTab / PineDesignerTab make on their stock cells.
 const hasOf = (cells) => (pid, size) => { const c = cells?.[pid]?.[stockSizeKey(size)] ?? cells?.[pid]?.[size]; return c && typeof c.qty === "number" ? c.qty : 0; };
 
-// ── Marathon (Hub 3): the open mirror is the hub engine's own read at Hub 3 (H.hub3PullOpen), the cells are Hub 3's.
+// ── Marathon (Hub 3): the same two reads as Hub3PullTab, the open mirror and Hub 3's cells. The mirror is one shared
+// listener (sharedLiveRead.js) with the hub engine's own read of it, as in the old app: asked here for its settled/error.
 const pulls = createHost(({ H }) => {
+  const { value: mirror, settled, error } = usePathState("refill_engine/hub3Pull/open");
   const has = hasOf(useStockCells("hub3"));
-  const E = useHub3PullViewEngine({ mirror: H.hub3PullOpen, settled: true, hub3Has: has, productsById: H.whProductsById, callSend: (lines) => httpsCallable(functions, "hub3PullSend")({ lines }) });
-  return { ...E, has, subTabs: ["hub1", "hub2"], fromLabel: "Hub 3", countLabel: "Hub 3 count" };
+  const E = useHub3PullViewEngine({ mirror, settled, hub3Has: has, productsById: H.whProductsById, callSend: (lines) => httpsCallable(functions, "hub3PullSend")({ lines }) });
+  return { ...E, has, settled, error, subTabs: ["hub1", "hub2"], fromLabel: "Hub 3", countLabel: "Hub 3 count" };
 });
 export function PullsHost() {
   const H = useHub();
@@ -38,14 +40,15 @@ export function PullsHost() {
 }
 export const usePulls = pulls.use;
 
-// ── Concrete (Hub 1 / Hub 2): this hub's rows of the open mirror (H.pineDesignerOpen), the cells are this hub's.
+// ── Concrete (Hub 1 / Hub 2): the same two reads as PineDesignerTab, this hub's rows of the open mirror and its cells.
 const concrete = createHost(({ H, hub }) => {
+  const { value: mirror, settled, error } = usePathState("refill_engine/pineDesigner/open");
   const has = hasOf(useStockCells(hub));
-  const mine = useMemo(() => concreteMirror(H.pineDesignerOpen || {}, hub), [H.pineDesignerOpen, hub]);
+  const mine = useMemo(() => concreteMirror(mirror || {}, hub), [mirror, hub]);
   const label = DEST_LABEL[hub] || hub;
-  const E = useHub3PullViewEngine({ mirror: mine, settled: true, hub3Has: has, productsById: H.whProductsById, callSend: (lines) => httpsCallable(functions, "pineDesignerSend")({ lines }),
+  const E = useHub3PullViewEngine({ mirror: mine, settled, hub3Has: has, productsById: H.whProductsById, callSend: (lines) => httpsCallable(functions, "pineDesignerSend")({ lines }),
     subTabs: null, dests: PINE_DESTS, fromLabel: label, countLabel: `${label} count` });
-  return { ...E, has, subTabs: null, fromLabel: label, countLabel: `${label} count` };
+  return { ...E, has, settled, error, subTabs: null, fromLabel: label, countLabel: `${label} count` };
 });
 export function ConcreteHost() {
   const H = useHub(), hub = H?.selectedHub;

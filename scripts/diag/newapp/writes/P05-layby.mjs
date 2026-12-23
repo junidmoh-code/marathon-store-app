@@ -3,6 +3,9 @@
 const at = (hub, tab) => ({ as: "warehouse", role: "warehouse", size: "iphone", store: { warehouseHub: hub, "tabState:warehouse": tab } });
 const layby = at("hub1", "layby"), concrete = at("hub1", "concrete");
 // The old Concrete cards are plain divs that open on a tap; the first one is the oldest ask, as in the new list.
+const hub3 = at("hub3", "marathon"), MIRROR = "refill_engine/hub3Pull/open";
+const asks = (p) => p.evaluate((path) => { const m = window.__qa.get(path) || {}; for (const k of Object.keys(m)) m[k] = { ...m[k], dest: m[k].from }; window.__qa.set(path, m); }, MIRROR).then(() => p.wait(600));
+const oldHub3Card = '[data-testid=hub3-pull] [role=tabpanel] > div[style*="cursor: pointer"]';
 const oldCard = '[data-testid=pine-designer] [style*="cursor: pointer"]';
 
 export const jobs = [
@@ -31,9 +34,13 @@ export const jobs = [
   { ...concrete, name: "concrete: open a product and close it sends nothing", quiet: true,
     old: async (p) => { await p.tap(oldCard); await p.say("×"); }, new: async (p) => { await p.tap("[data-act=open-card]"); await p.tap(".nx-sheet .nx-x"); } },
 
-  // Marathon (Hub 3): the list and its two hub segments read the same. (The made-up open asks have no `dest`, so no
-  // card shows in either app: the send itself is proved through Concrete, which runs the same lifted engine.)
-  { ...at("hub3", "marathon"), name: "marathon: the list, Hub 1 and Hub 2", quiet: true,
+  // Marathon (Hub 3). The made-up open asks carry `from` but not the `dest` the list groups by, so the sending jobs give
+  // each its `dest` (= from) in the page first, the same in both apps.
+  { ...hub3, name: "marathon: send a product to the hub that asked", old: async (p) => { await asks(p); await p.tap(oldHub3Card); await p.say("Send"); },
+    new: async (p) => { await asks(p); await p.tap("[data-act=open-card]"); await p.tap("[data-act=send]"); } },
+  { ...hub3, name: "marathon: Hub 2's asks, reject a size, then send", old: async (p) => { await asks(p); await p.tap("[data-testid=hub3-sub-hub2]"); await p.tap(oldHub3Card); await p.say("Reject"); await p.say("Send"); },
+    new: async (p) => { await asks(p); await p.say("Hub 2"); await p.tap("[data-act=open-card]"); await p.tap("[data-act=reject-size]"); await p.tap("[data-act=send]"); } },
+  { ...hub3, name: "marathon: the list, Hub 1 and Hub 2", quiet: true,
     old: async (p) => { await p.tap("[data-testid=hub3-sub-hub2]"); await p.sees("Nothing asked of Hub 3 for Hub 2"); },
     new: async (p) => { await p.say("Hub 2"); await p.sees("Nothing asked of Hub 3 for Hub 2"); } },
 ];
