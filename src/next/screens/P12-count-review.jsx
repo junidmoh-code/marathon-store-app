@@ -85,7 +85,7 @@ function SizeLine({ E, g, s }) {
   const k = E.keyOf(g.loc, g.pid, s.size), busy = E.busyKey === k, label = `Size ${formatSize(s.size, g.product || g)}`;
   if (E.editKey === k) {
     return <Field label={label} value={E.editVal} onChange={E.setEditVal} inputMode="numeric" clear={false} autoFocus data-size={s.size} hint={s.barcode || undefined}
-      onEnter={() => E.saveEdit(g, s)} onKeyDown={(e) => { if (e.key === "Escape") E.cancelEdit(); }}
+      onEnter={() => { if (!mayWrite("countedSave")) return; E.saveEdit(g, s); }} onKeyDown={(e) => { if (e.key === "Escape") E.cancelEdit(); }}
       suffix={<span style={{ display: "flex", gap: 6 }}><button type="button" className="nx-cap" data-act="save" disabled={busy || !mayWrite("countedSave")} onClick={() => { if (!mayWrite("countedSave")) return; E.saveEdit(g, s); }}>Save</button><button type="button" className="nx-cap nx-cap--grey" data-act="cancel" onClick={E.cancelEdit}>Cancel</button></span>} />;
   }
   return <Row title={label} sub={s.barcode || (s.qty === 0 ? "Not counted, tap to add" : undefined)} data-size={s.size} data-act="edit" disabled={!!E.busyKey}
