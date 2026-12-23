@@ -1,5 +1,5 @@
 [
-  { "source": "components/cardrecon/CardSlipScreen.jsx", "component": "CardSlipScreen", "hook": "useCardSlipEngine", "last": "stale", "what": "which tills this account sends the card slip for, and whether today's is in" },
+  { "source": "components/cardrecon/CardSlipScreen.jsx", "component": "CardSlipScreen", "hook": "useCardSlipEngine", "last": "stale", "effects": 1, "what": "which tills this account sends the card slip for, and whether today's is in" },
   { "source": "components/cardrecon/CardSlipScreen.jsx", "component": "TillSlip", "hook": "useTillSlipEngine", "last": "submit", "what": "one till's slip: photos, total and the send" },
   { "source": "components/cardrecon/CardSlipScreen.jsx", "helpers": ["dayLabel", "clockOf"] }
 ]

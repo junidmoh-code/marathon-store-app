@@ -1,0 +1,9 @@
+{
+ "components/admin/BulkPricingTab.jsx": "d4665934e82b4c98f2b6ee3cff673f331a58c7fc4ef4d06349a59b7192993992",
+ "components/admin/SpecialsTab.jsx": "68a19cc1dee958d46178fe72d8c17d3348ec7d7856dac9de6afc6f1a5a28029a",
+ "components/admin/AssignCategoriesTab.jsx": "8aa325bfb89d44fb5725173f562f94d9663d55b827ee6c0d8dde03c28b616ce3",
+ "components/stock/MarketingView.jsx": "2ac2bdfc8b392fee90e8948b03f752c46c60e6542d362639e3f374bd2f3e242c",
+ "components/admin/TaxonomyTab.jsx": "980ca0e99b4c692e4ace9e51da4e72515524390a4cc796ac9895b306a9ed16b6",
+ "components/admin/TaxonomyCategoriesPanel.jsx": "47605465548027dbc69cdaf5fd087a6167f50c708e116a9d8400b2d18ba871fe",
+ "components/admin/PriceFlag.jsx": "fef6eeb7c77780832fefa243bd196e5c6bf15894a3f087d289d14156731a2a36"
+}
