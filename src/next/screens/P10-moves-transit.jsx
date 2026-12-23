@@ -10,6 +10,7 @@ import { STALE_TRANSIT_HOURS } from "../../components/stock/transitLanes";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { serverNowMs } from "../../utils/serverTime";
 import { Button, Group, Page, Row, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { NumberField } from "../parts/fields";
 import { writeSwitch } from "../writes";
 import { useTransit } from "../hosts/P10-moves.jsx";
@@ -78,6 +79,7 @@ export function InTransitScreen() {
   const admin = E.actorRole === "admin";
   return (
     <Page title="In Transit">
+      {(admin || E.open.length > 0) && <CurrentAppRow screen="stock.transit" may={["receive", "finalize", ...(admin ? ["close-short", "switch"] : [])].map((j) => mayWrite(j))} />}
       {admin && (
         <Group footer={E.transitOn ? "Cross-building sends from Central travel in transit until received." : "Paused. Cross-building sends move at once, as before. Anything already in transit below still needs receiving."}>
           <Row title="Transit Lanes" sub={<NotTested k="switch" />} right={<Switch on={E.transitOn} onChange={() => { if (!mayWrite("switch")) return; E.flipTransit(); }} disabled={E.switching || !mayWrite("switch")} label="Transit Lanes" />} />

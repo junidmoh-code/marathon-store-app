@@ -15,6 +15,7 @@ import { useRoot } from "../engine";
 import { writeSwitch } from "../writes";
 import { fmtTs, groupByProduct, locLabel, useHealth } from "../hosts/P15-health.jsx";
 import { Group, Menu, Icon, NavRow, Page, Row, SkeletonRows, State, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { SCREENS, openOldApp } from "../registry";
 import { ProductPic, useGrow } from "./shared";
 import { DIVISION_REASON, SNR_REASON, UNARMED_REASON, autoRefillRoute, decodeSizeKey, retryCountOf, retryRowsOf, useAutoRefillRows, useNegativeFix, useRecount } from "./P15-health-copied.jsx";
@@ -310,8 +311,12 @@ export function HealthDetail({ check }) {
     }
     default: body = null;
   }
+  // The two checks with a button of their own, and only for the people who have it (NegativeLine, RecountLine).
+  const job = check === "negative" && actorRole === "admin" && H.liveNegatives?.length ? "fix0"
+    : check === "recountNeeded" && (actorRole === "admin" || actorRole === "warehouse") && items(check).length ? "recounted" : null;
   return (
     <Page title={c.title} large={false}>
+      {job && <CurrentAppRow screen="stock.health" may={[mayWrite(job)]} />}
       <About text={about} />
       {body}
     </Page>

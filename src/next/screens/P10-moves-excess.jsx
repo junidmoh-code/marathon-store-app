@@ -9,6 +9,7 @@ import { useRoot } from "../engine";
 import { accessFor } from "../access";
 import { writeSwitch } from "../writes";
 import { Group, Menu, NavRow, Page, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { NumberField } from "../parts/fields";
 import { stockActorRole, useExcess } from "../hosts/P10-moves.jsx";
 import { ProductPic, useGrow } from "./shared";
@@ -80,6 +81,7 @@ export function ExcessScreen() {
   const r = E.lastResult;
   return (
     <Page title="Excess Stock" trail={trail} stick={56 + 52} under={<>{view}<Search value={E.search} onChange={E.setSearch} placeholder="Search products" /></>}>
+      <CurrentAppRow screen="stock.excess" may={[mayWrite("move-excess"), mayPrint]} />
       {accessFor(app).canOpen("stock.excess.central") && (
         <Group header="Hubs" footer="Hub stock over target, back to Central. Also under Inventory Health.">
           <NavRow to="stock.excess.central" icon="parcel" />

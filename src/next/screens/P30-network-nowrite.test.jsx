@@ -17,7 +17,7 @@ vi.mock("../../utils/tvBackgroundOps", async (orig) => {
   return { ...(await orig()), backfillThumbs: async (...a) => { log.push(["backfillThumbs", a[1]?.length]); } };
 });
 vi.mock("../engine", async (orig) => ({ ...(await orig()), useRoot: () => ({ authUser: { uid: "u1", email: "owner@example.com" } }) }));
-vi.mock("../nav", () => ({ useNav: () => ({ pop: () => {}, push: () => {} }), useScreen: () => ({ canBack: true }) }));
+vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => ({ pop: () => {}, push: () => {} }), useScreen: () => ({ canBack: true }) }));
 vi.mock("../kit", async () => {
   const R = await import("react");
   const box = (name) => ({ children, title, sub, value, header, footer, text, right, button, icon, check, red, busy, kind, ...p }) =>

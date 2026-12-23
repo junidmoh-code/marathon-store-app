@@ -22,7 +22,7 @@ import { useRoot } from "../engine";
 import { openOldApp } from "../registry";
 import { useBarcodes } from "../hosts/P18-labels.jsx";
 import { Button, Group, Icon, IconButton, Page, Row, Search, Sheet, SkeletonRows, State, showToast } from "../kit";
-import { CheckRow, NumberField, PickerRow } from "../parts";
+import { CheckRow, CurrentAppRow, NumberField, PickerRow } from "../parts";
 import { NOT_TESTED, clearChosen, pickPrinter, previewChosen, printChosen, removeChosen, printSheet, printSheetArgs, setCopies, setSheetCopies, tapSize, testPrint, tickSize, mayWrite, printSheetMayOpen } from "./P18-labels-act.jsx";
 import { PrinterRow, PrinterStatusRows, PrintersMenu } from "./P18-labels-printers.jsx";
 import { Photos, ProductPic, useGrow } from "./shared";
@@ -179,6 +179,7 @@ export function Barcodes() {
             </div>
           </div>
         )}>
+        <CurrentAppRow screen="stock.barcodes" may={[mayWrite("barcodesPrint"), mayWrite("barcodesTestPrint")]} />
         <Group footer={canMint ? undefined : "Re-print existing labels. New barcodes are created by warehouse and admin users."}>
           <PickerRow icon="pin" label="Location" value={E.loc} onChange={E.setLoc}
             options={[{ value: "all", label: "All locations" }, ...E.locations.map((l) => ({ value: l.id, label: labelFor(l.id, E.registry) }))]} />

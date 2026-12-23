@@ -45,7 +45,7 @@ vi.mock("../../components/shopify/mediaUpload", () => ({ prepareMediaItem: async
 vi.mock("../../components/shopify/appPhoto", () => ({ browserPrimaryPhotoDeps: {} }));
 vi.mock("../engine", async () => {
   const R = await import("react");
-  return { createHost: (useEngine) => {
+  return { useShop: () => null, shopNow: () => null, createHost: (useEngine) => {
     let value = null; const subs = new Set(); const set = (v) => { value = v; subs.forEach((f) => f()); };
     return { Host: (props) => { const v = useEngine(props); R.useLayoutEffect(() => { set(v); }); R.useLayoutEffect(() => () => set(null), []); return null; },
       use: () => R.useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => value) };
@@ -57,7 +57,7 @@ vi.mock("./shared", async () => { const R = await import("react"); return { Prod
 vi.mock("../parts/parts.css", () => ({}));
 vi.mock("../parts", async () => {
   const R = await import("react");
-  return { Field: ({ onChange, onEnter, error, ...p }) => R.createElement("input", { ...p, "data-error": error || "", onChange: (e) => onChange(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") onEnter?.(e.target.value); } }) };
+  return { CurrentAppRow: (await vi.importActual("../parts/currentapp")).CurrentAppRow, Field: ({ onChange, onEnter, error, ...p }) => R.createElement("input", { ...p, "data-error": error || "", onChange: (e) => onChange(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") onEnter?.(e.target.value); } }) };
 });
 vi.mock("../kit", async () => {
   const R = await import("react");

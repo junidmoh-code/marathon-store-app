@@ -16,7 +16,7 @@ import { listLocations, sectionName, sectionsInOrder } from "../../utils/network
 import { serverNowMs } from "../../utils/serverTime";
 import { useNetworkSettings } from "../hosts/P30-network.jsx";
 import { Alert, Button, Group, Page, Row, Segmented, Sheet, SwitchRow, Warn } from "../kit";
-import { Field } from "../parts";
+import { CurrentAppRow, Field } from "../parts";
 import { mayWrite, only, Stopped, useMsgToast, withNote, writeGate } from "./P30-network-bits.jsx";
 
 const TITLE = "Network";
@@ -44,6 +44,7 @@ export function NetworkSettings() {
 
   return (
     <Page title={TITLE}>
+      <CurrentAppRow screen="you.network" may={["rename", "solve", "autoRefill", "pos", "recycler", "credit", ...(needsSeed ? ["seed"] : [])].map((j) => mayWrite(`network.${j}`))} />
       {E.error && <Group footer={<Warn text="The network settings could not be read. Nothing here can be changed until the database rule for /network is in place." />}><Row title="Not Read" /></Group>}
 
       {needsSeed && (

@@ -8,6 +8,7 @@ import { formatSize } from "../../utils/sizeLabel";
 import { formatDuration } from "../../utils/duration";
 import { useRoot } from "../engine";
 import { Button, Group, IconButton, Page, Row, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { hubLabelOf, useShipmentReleaseEngine } from "../hosts/P10-moves-shipment.jsx";
 import { writeSwitch } from "../writes";
 
@@ -63,6 +64,7 @@ export function ShipmentScreen() {
   if (!E.allowed) return page(<State icon="person" title="Owner Only" text="Releasing shipments is the owner's action, or a named delegate's. This account is neither." />);
   const r = E.result;
   return page(<>
+    {(E.isOwner || E.shipments.length > 0) && <CurrentAppRow screen="stock.shipment" may={["shipment-release", ...(E.isOwner ? ["holding", "delegate"] : [])].map((j) => mayWrite(j))} />}
     {E.oldestMs > 0 && (
       <Group footer={<Warn text={`The oldest pending shipment is ${formatDuration(E.oldestMs)} past its window. While it waits, its hub's counts are too low and sales there can run the books negative. If you are away, name a delegate below.`} />}>
         <Row icon="clock" title="Waiting Past Its Window" value={formatDuration(E.oldestMs)} red={E.oldestMs > DAY} />

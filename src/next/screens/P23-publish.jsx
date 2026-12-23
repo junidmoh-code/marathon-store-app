@@ -11,6 +11,7 @@ import { RECONCILE_MAX_APPLY } from "../../components/shopify/publishShared";
 import { PAGE_SIZE, chipFor, useProductListRowEngine } from "../../components/shopify/ShopifyPublishView.engine.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { Button, Group, Icon, IconButton, Page, Photo, Row, Search, Segmented, Sheet, SkeletonRows, State } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { useNav } from "../nav";
 import { writeSwitch } from "../writes";
 import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
@@ -167,6 +168,7 @@ export function PublishList() {
   return (
     <>
       <Page title={T.tab === "concrete" ? "Concrete Online Shop" : "Online Shop"} under={under} footer={footer}>
+        <CurrentAppRow screen="products.publish" may={[mayWrite("grade"), mayWrite("batch")]} />
         {chips}
         {!mayWrite("grade") && <Note icon="info" testid="not-tested">{NOT_TESTED}: the condition grade and publishing are off on this screen until they are proven to save exactly what today's screen saves.</Note>}
         {awaiting && V.hiddenInReview > 0 && <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 8px" }}>{V.hiddenInReview === 1 ? "1 product with no stock online is hidden. It comes back when stock arrives." : `${V.hiddenInReview} products with no stock online are hidden. They come back when stock arrives.`}</p>}
