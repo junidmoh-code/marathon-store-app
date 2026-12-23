@@ -3,6 +3,7 @@
 // Made by the lifter: do not edit. The old screen and the new app both run THIS code. The text
 // between "@lift" and "@end" is the original; src/engine/lift.test.js proves nothing changed.
 // useDisplayWallEngine: registering what is on the wall
+// makeRequestedOnWall: a requested shoe that is on the wall after all
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { unregisteredAcrossHubs, hubForSize, filterCandidates, zeroStockSearchCandidates, registeredDisplays, rowSizeText, openRowIndex } from "./displayRowCore";
 import { registerDisplayRow, closeDisplayRow } from "./displayRowStore";
@@ -24,6 +25,7 @@ import { sectionOf } from "../../utils/networkRegistry";
 import { isDeactivated } from "../../utils/deactivation";
 import { labelFor } from "./locations";
 import { formatSize } from "../../utils/sizeLabel";
+import { stockSizeKey } from "../../utils/sizeKey";
 import { SizePicker } from "./displayRowUi";
 import { startLabelPrint } from "./productLabel";
 import { enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, onOutboxSent, myOutboxEntries, setOutboxUidSource, currentOutboxUid, kickOutbox } from "./displayOutbox";
@@ -449,4 +451,9 @@ export function useDisplayWallEngine({ products = [], orders = [], ordersScope =
     canRequest, networkRef, wallKeyOf, rowsRef, pendingKeys, setPendingKeys, uidNow, setUidNow, onWall, firePrint, printNow, confirmAndPrint,
     printPicker, notOnWall, closeRow,
   };
+}
+
+export function makeRequestedOnWall({ onWall, r, p, candidates, sizesOf }) {
+  return /*@lift makeRequestedOnWall*/(sz) => onWall({ productId: r.productId, productName: p?.name || r.order?.productName || "", product: p, sizes: candidates.find((c) => c.productId === r.productId)?.sizes
+                              || (r.order?.displayRefillHub ? sizesOf(p).map((x) => ({ sizeKey: stockSizeKey(x), hub: r.order.displayRefillHub })) : []) }, sz)/*@end makeRequestedOnWall*/;
 }
