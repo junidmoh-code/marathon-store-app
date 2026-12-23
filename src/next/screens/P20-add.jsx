@@ -47,7 +47,7 @@ import { Button, Cover, Group, Icon, NavRow, Page, Photo, Row, Sheet, SkeletonRo
 import { CheckRow, Field, NumberField, PickerRow } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { ProductPic } from "./shared";
-import { CandidateRows, Lead, Note, NotTested, PrintStep, WRITES_TESTED, useDistributeWhenAsked, useOpenProduct } from "./P20-add-parts.jsx";
+import { CandidateRows, Lead, Note, NotTested, PrintStep, mayWrite, useDistributeWhenAsked, useOpenProduct } from "./P20-add-parts.jsx";
 
 const Step = ({ children }) => <span className="nx-t-fn nx-l2">{children}</span>;
 const Foot = ({ children }) => <div className="nx-foot">{children}</div>;
@@ -300,7 +300,7 @@ function FormStep({ H, app, onPicked }) {
   const headwear = F.catOk && headwearCategoryKeyFor(form.name, form.categoryKey);
   return (
     <Page title="New Product" context={intake.styleCode ? <Step>Step 2 of 2</Step> : null}
-      footer={<Foot><Button data-act="save" busy={H.saving} disabled={!F.canSave || !WRITES_TESTED} onClick={WRITES_TESTED ? H.addProduct : undefined}>Save Product</Button><NotTested /></Foot>}>
+      footer={<Foot><Button data-act="save" busy={H.saving} disabled={!F.canSave || !mayWrite("product.save")} onClick={() => { if (!mayWrite("product.save")) return; H.addProduct(); }}>Save Product</Button><NotTested job="product.save" /></Foot>}>
       {intake.styleCode && <Group><Row title="Style Code" sub={<span className="nx-num">{intake.styleCode}</span>} icon={intake.suggestedImageUrl ? undefined : "barcode"}
         right={<>{intake.suggestedImageUrl && <Photo src={intake.suggestedImageUrl} size={44} />}<button type="button" className="nx-cap nx-cap--grey" data-act="change-code" onClick={() => H.setIntake(null)}>Change</button></>} /></Group>}
       {H.taxonomySource === "fallback" && <Fallback long />}

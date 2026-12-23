@@ -96,11 +96,12 @@ beforeEach(() => {
 afterEach(async () => { if (root) await act(async () => { root.unmount(); }); root = null; });
 
 describe("package", () => {
-  it("draws its three keys, adds the two from PACKAGES.md word for word, and has no host of its own (P19's runs AdminView's engine)", () => {
+  it("draws its three keys, adds the two from PACKAGES.md word for word, and only Share Out has a host of its own (P19's runs AdminView's engine)", () => {
     expect(Object.keys(pkg.screens).sort()).toEqual(["products.add", "products.add.saving", "products.distribute"]);
     expect(pkg.more["products.add.saving"]).toEqual({ title: "Still Saving", job: "New products on their way, and any that need you.", card: "admin", role: "admin" });
     expect(pkg.more["products.distribute"]).toEqual({ title: "Share Out", job: "Send the first stock to the shops and hubs.", card: "admin", role: "admin" });
-    expect(pkg.hosts).toEqual([]);
+    expect(pkg.hosts.map((h) => h.for.test("products.distribute"))).toEqual([true]);
+    expect(pkg.hosts.some((h) => ["products.add", "products.add.saving", "products.list"].some((k) => h.for.test(k)))).toBe(false);
     expect(SCREENS["products.add"]).toBeTruthy();
   });
 });
@@ -205,5 +206,40 @@ describe("Add Product · the form", () => {
     H = { ...H, printOpen: false, distribProduct: { id: "p1", name: "Made Up One" } }; await draw(<AddProduct />);
     expect(NAV.replace).toHaveBeenCalledWith("products.distribute");
     await press("Add Another Product"); expect(H.setShowAdd).toHaveBeenCalledWith(true);
+  });
+});
+
+// The one switch, src/next/writes.js. Above it is the real one: nothing has passed, so Save Product and Print Labels
+// are off and say so. Here it is switched on, as in the made-up-data build: the same buttons call the same handlers.
+describe("writing buttons, through src/next/writes.js", () => {
+  const perfume = () => makeH({ categoryChosen: true, intake: { styleCode: "" }, selectedCat: TAXONOMY_SEED.cats.perfumes, formSizes: ["_"], formOneSize: true, formIsPerfume: true,
+    form: form({ name: "Made Up Scent", categoryKey: "perfumes", printedBarcode: "6291106065114" }), recvQtys: { _: "1" } });
+  const printing = () => makeH({ showAdd: false, printOpen: true, lastReceived: { productId: "p1", productName: "Made Up One", items: [{ size: "_", added: 1 }] } });
+  it("off without a passed test: no save, no print sheet", async () => {
+    const parts = await import("./P20-add-parts.jsx");
+    for (const job of ["product.save", "print.open"]) expect(parts.mayWrite(job), job).toBe(false);
+    H = perfume(); await draw(<AddProduct />);
+    await act(async () => { btn("Save Product").click(); }); expect(H.addProduct).not.toHaveBeenCalled();
+  });
+  it("on in the made-up-data build: Save Product calls the same addProduct, Print Labels opens the print step", async () => {
+    vi.resetModules();
+    vi.doMock("../writes", () => ({ MADE_UP: true, writeSwitch: () => () => true }));
+    const { AddProduct: On } = await import("./P20-add.jsx");
+    H = perfume(); await draw(<On />);
+    expect(text()).not.toContain("Not tested yet");
+    expect(btn("Save Product").disabled).toBe(false);
+    await press("Save Product"); expect(H.addProduct).toHaveBeenCalledTimes(1);
+    await act(async () => { root.unmount(); }); root = null;
+    const { PrintStep } = await import("./P20-add-parts.jsx");
+    H = printing(); await draw(<PrintStep H={H} app={APP} />);
+    await press("Print Labels"); expect(H.setPrintOpen).toHaveBeenCalledWith(false); expect(NAV.push).toHaveBeenCalledWith("stock.barcodes", { productId: "p1", items: H.lastReceived.items });
+    vi.doUnmock("../writes");
+  });
+  it("Print Labels is off with “Not tested yet” while print.open has not passed", async () => {
+    vi.resetModules();
+    const { PrintStep } = await import("./P20-add-parts.jsx");
+    H = printing(); await draw(<PrintStep H={H} app={APP} />);
+    expect(btn("Print Labels").disabled).toBe(true); expect(text()).toContain("Not tested yet");
+    await act(async () => { btn("Print Labels").click(); }); expect(H.setPrintOpen).not.toHaveBeenCalled();
   });
 });
