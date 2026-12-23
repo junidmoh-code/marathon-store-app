@@ -98,6 +98,18 @@ describe("products.bf", () => {
     expect(E.on.toggle).not.toHaveBeenCalled(); expect(calls()).toBe(0);
   });
 
+  it("a decided row shows only its result and Undo, as today: no Find Box / Upload Box", () => {
+    const E = host.value = fake();
+    E.on.boxApi = { boxFind: vi.fn(), boxUpload: vi.fn() };
+    const shoe = (over) => row("s", { kind: "sneakers", category: "Footwear", ...over });
+    const boxes = (r) => r.root.findAll((n) => typeof n.type === "string" && n.props["data-testid"] === "box-s").length;
+    expect(boxes(draw(<BfRow r={shoe()} gen={null} picked={false} />))).toBe(1);   // undecided: the boxes, as today
+    const r = draw(<BfRow r={shoe({ _settled: { label: "Approved ✓", undo: vi.fn() } })} gen={null} picked={false} />);
+    expect(boxes(r)).toBe(0);
+    expect(text(r)).toContain("Approved ✓"); expect(byId(r, "settled-undo-s")).toBeTruthy();
+    expect(boxes(draw(<BfRow r={shoe({ _gone: true })} gen={null} picked={false} />))).toBe(0);
+  });
+
   it("each row carries data-row-pid, which today's cardState.js reads to remember the product you were at", () => {
     host.value = fake();
     const r = draw(<BlackFriday />);
