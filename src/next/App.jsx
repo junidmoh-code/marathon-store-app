@@ -3,36 +3,33 @@
 // every permission are today's own: AuthGate and useAppEngine() are the same code
 // the old app runs. `role` is kept in step with the open screen, because the
 // engine decides from it which orders to download, exactly as today.
-import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense,useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./next.css";
-import AppErrorBoundary from "../AppErrorBoundary";
 import AuthGate from "../components/AuthGate";
 import { usePermissions } from "../components/PermissionsContext";
-import UpdateBanner from "../update/UpdateBanner";
 import { ResumeUpdatingMarker } from "../offline/ResumeUpdatingMarker.jsx";
 import { REACTIVATED_EVENT } from "../utils/deactivation";
 import PhotoQueuePill from "../createProduct/PhotoQueuePill.jsx";
 import IntakeRefillSheet from "../components/stock/IntakeRefillSheet.jsx";
-import PushBanner from "../push/PushBanner";
-import ClockWarningBanner from "../components/ClockWarningBanner";
 import { InsightsLogProvider } from "../insights/InsightsLogProvider";
 import { useAppEngine } from "../engine/root";
 import { ROLES, STATUS, resolveProductById } from "../engine/core";
 import { accessFor, useHoldAccess } from "./access";
-import { Boundary } from "./boundary";
+import { Boundary, FrameBoundary } from "./boundary";
 import { screenForHash, screenForRole } from "./links";
 import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./engine";
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
 import { LeaveAlert } from "./parts/leaveguard";
 import { SCREENS, areaOf, oldAppPath, tabKey } from "./registry";
+import { ClockWarningBanner, PushBanner, StoreNotes, UpdateBanner } from "./screens/lead-frame-banners";
+import { PrivacyPage } from "./screens/lead-frame-notes";
 import { NotBuilt } from "./screens/notbuilt";
 import { OwnerSignIn, SignIn } from "./screens/signin";
 import { SCREEN_COMPONENTS, SCREEN_HOSTS } from "./screens";
 
 const PLACE = "nx.place";
 const isHub = (key) => SCREENS[key]?.card === "warehouse";   // the screens the hub's engine runs
-const OldApp = lazy(() => import("../App.jsx"));
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // Shop TVs stay as they are: the customer screens belong to today's app.
@@ -219,17 +216,17 @@ function Gate({ children }) {
 }
 
 export default function App() {
-  if (window.location.pathname === "/privacy") return <Suspense fallback={null}><OldApp /></Suspense>;
+  if (window.location.pathname === "/privacy") return <PrivacyPage />;
   return (
     <>
       <UpdateBanner />
       <ResumeUpdatingMarker />
       <AuthGate renderTv={() => <ToTv />} LoginScreen={SignIn}>
-        <AppErrorBoundary>
-          <Gate><Frame><Shell /><Notices /></Frame></Gate>
+        <FrameBoundary name="The app">
+          <Gate><Frame><Shell /><Notices /><StoreNotes /></Frame></Gate>
           <PhotoQueuePill />
           <IntakeRefillSheet />
-        </AppErrorBoundary>
+        </FrameBoundary>
       </AuthGate>
     </>
   );

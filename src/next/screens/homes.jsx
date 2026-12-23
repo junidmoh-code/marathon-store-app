@@ -3,6 +3,7 @@
 // person has that card today; its count is the one beside that card today.
 import React, { useMemo } from "react";
 import { STATUS, getSADateString } from "../../engine/core";
+import { EmptyListText } from "../../offline/EmptyListText.jsx";
 import { useMySections } from "../../utils/useMySections";
 import { orderIsAtHub, warehouseHubGroups } from "../../utils/sectionRouting";
 import { useHome, useRoot } from "../engine";
@@ -11,6 +12,8 @@ import { useNav } from "../nav";
 import { SCREENS, openOldApp } from "../registry";
 import { SignOutRow } from "./settings";
 import { useFind } from "./find";
+import { InstallNotes } from "./lead-frame-notes";
+import { AdjustRow, ShipmentRow, SyncLine } from "./lead-frame-stock";
 import { Avatar, ProductPic, clock, initials, personName } from "./shared";
 
 /** card key → the count beside that card on today's home. */
@@ -19,7 +22,7 @@ function Rows({ header, footer, rows }) {
   const app = useRoot(), badges = useBadges();
   const list = rows.filter(([k]) => app?.access.canOpen(k));
   if (!list.length) return null;
-  return <Group header={header} footer={footer} inset={58}>{list.map(([k, icon, title]) => <NavRow key={k} to={k} icon={icon} title={title} {...{ [k === "stock.health" ? "badge" : "count"]: k === "stock.restock.history" ? undefined : badges[SCREENS[k].card] }} />)}</Group>;
+  return <Group header={header} footer={footer} inset={58}>{list.map(([k, icon, title, Own]) => Own ? <Own key={Own.name} /> : <NavRow key={k} to={k} icon={icon} title={title} {...{ [k === "stock.health" ? "badge" : "count"]: k === "stock.restock.history" ? undefined : badges[SCREENS[k].card] }} />)}</Group>;
 }
 
 /** For someone who takes no orders but has a job in the shop. */
@@ -41,7 +44,7 @@ export function OrdersHome() {
     <Page title="Orders" trail={<Avatar />} under={find.field}>
       {find.sheets}
       {queue && <Group>
-        <div className="nx-sum"><span className="nx-num" style={{ font: "700 1.75rem/2.125rem var(--m-font)", letterSpacing: ".36px" }}>{waiting.length ? `${waiting.length} waiting` : "All sent"}</span><SplitBar parts={[[waiting.length, "amber", "waiting"], [count(sent), null, "sent today"], [count(out), "red", "out of stock"]]} /></div>
+        <div className="nx-sum"><span className="nx-num" style={{ font: "700 1.75rem/2.125rem var(--m-font)", letterSpacing: ".36px" }}>{waiting.length ? `${waiting.length} waiting` : <EmptyListText loading={!app.ordersHeld && all?.settled === false} failed={all?.error === true}>All sent</EmptyListText>}</span><SplitBar parts={[[waiting.length, "amber", "waiting"], [count(sent), null, "sent today"], [count(out), "red", "out of stock"]]} /></div>
         {oldest && <Row title="Oldest Waiting" value={[oldest.id, saDay(oldest.createdAt) === today ? clock(oldest.createdAt) : "before today", hubOf(oldest)?.label].filter(Boolean).join(", ")} chevron={!!hubOf(oldest)} onClick={hubOf(oldest) ? () => openHub(hubOf(oldest)) : undefined} />}
       </Group>}
       {hubs.map((g) => <Group key={g.section} header={hubs.length > 1 ? g.name : "Hubs"} inset={58}>{g.items.map((h) => {
@@ -70,11 +73,12 @@ const StockJobs = () => (
   <>
     <Rows header="Find" rows={[["stock.locator", "search"], ["stock.totals", "sum"], ["stock.movements", "clock"]]} />
     <Rows header="Send" rows={[["stock.restock", "restock"], ["stock.restock.history", "clock"], ["stock.transfer", "swap"], ["stock.transit", "truck"], ["stock.excess", "parcel"]]} />
-    <Rows header="Receive" rows={[["stock.shipment", "truck"]]} />
-    <Rows header="Count" rows={[["stock.count", "count"], ["stock.count.session", "count"], ["stock.count.review", "check"], ["stock.audit", "check"], ["stock.setqty", "plus"], ["stock.displays", "shoe"], ["stock.displays.records", "shoe"], ["stock.duplicates", "photos"]]} />
+    <Rows header="Receive" rows={[["stock.shipment", "truck", null, ShipmentRow]]} />
+    <Rows header="Count" rows={[["stock.count", "count"], ["stock.count.session", "count"], ["stock.count.review", "check"], ["stock.audit", "check"], ["stock.setqty", "plus"], ["stock.count.session", "swap", "Adjust", AdjustRow],["stock.displays", "shoe"], ["stock.displays.records", "shoe"], ["stock.duplicates", "photos"]]} />
     <Rows header="Labels" rows={[["stock.barcodes", "barcode"], ["stock.labels", "tag"]]} />
     <Rows header="Watch" rows={[["stock.health", "pulse"], ["stock.missing", "question"], ["stock.attention", "warning"]]} />
     <Rows rows={[["stock.settings", "gear"]]} />
+    <SyncLine />
   </>
 );
 const ProductJobs = () => (
@@ -96,6 +100,7 @@ export function YouHome() {
       <Rows header="Organisation" rows={[["you.team", "people"], ["you.devices", "phone"], ["you.alerts", "bell"], ["you.network", "network"], ["you.shipping", "truck"], ["you.mirror", "copy"]]} />
       <Group footer="The app staff use today. Same sign-in, same data."><Row icon="open" title="Open the Current App" chevron onClick={() => openOldApp("")} /></Group>
       <Group><SignOutRow /></Group>
+      <InstallNotes />
     </Page>
   );
 }
