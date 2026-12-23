@@ -195,10 +195,14 @@ function Outcome({ E, P, loser, survivor }) {
           <div key={row.loc} style={{ padding: "10px var(--m-side)", borderTop: "1px solid var(--m-sep)" }} data-testid="plan-row">
             <b>{label}</b>
             {outcomeLines(row, label).map((line) => <span key={line.kind} className={`nx-t-fn ${line.kind === "remove" ? "nx-red" : "nx-green"}`} style={{ display: "block", marginTop: 4 }}>{line.kind === "remove" ? "✕ " : "→ "}{line.text}</span>)}
-            <span className="nx-t-c1 nx-l2 nx-num" style={{ display: "block", marginTop: 6 }}>{rowLabel(survivor)} at {label} now: {before}</span>{/* today also shows "before → after" and the loser's total → 0: sums in the old drawing, not copied (see hand-in) */}
+            <span className="nx-t-c1 nx-l2 nx-num" style={{ display: "block", marginTop: 6 }}>{rowLabel(survivor)} at {label} now: {before}</span>
           </div>
         );
       })}
+      {/* Today each location also shows "<survivor> at X: before → after · <loser>: n → 0". Those two sums sit inside
+          the old drawing (MergeProducts.jsx 149-163); the lifter cannot cut there and a sum may not be copied, so the
+          numbers stay one tap away in the current app (never remove an existing option). */}
+      {E.plan.length > 0 && <Row icon="count" title="Before → After Numbers" sub="Open in the Current App" chevron data-act="before-after" onClick={() => openOldApp("stock.duplicates.merge")} />}
     </Group>
   );
 }

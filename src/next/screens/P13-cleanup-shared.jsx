@@ -2,7 +2,8 @@
 // Drawing only, and one hand-over. No read, no write, no sum: every number on
 // these rows comes from the old code (hubCleanupCore.locationsHolding, the lifted
 // engines), exactly as today.
-import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { copyText } from "../../components/shared/IdentityLine.engine.jsx";
 import { labelFor } from "../../components/stock/locations";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useNav, useScreen } from "../nav";
@@ -64,11 +65,39 @@ export function StockChips({ locs, registry, sizes, empty }) {
   );
 }
 
-/** The codes and aliases a product answers to (today's IdentityLine, as text). */
+/** One code or wording, copied in one tap, as today's IdentityLine chip: "✓ copied" or "copy failed" for 1.4 s.
+ *  The copy itself is today's copyText (lifted from IdentityLine.jsx); this only draws. */
+function CopyChip({ text, label, plain }) {
+  const [state, setState] = useState(null);
+  const timer = useRef(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  return (
+    <button type="button" className={`nx-cap ${plain ? "nx-cap--grey" : "nx-cap--tint"}`} data-act="copy" title={`Tap to copy ${text}`}
+      style={{ pointerEvents: "auto", position: "relative", zIndex: 1, minHeight: 44, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+      onClick={async (e) => {
+        e.stopPropagation();
+        const ok = await copyText(text);
+        setState(ok ? "copied" : "failed");
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => { timer.current = null; setState(null); }, 1400);
+      }}>
+      {state === "copied" ? "✓ copied" : state === "failed" ? "copy failed" : (label || text)}
+    </button>
+  );
+}
+
+/** The codes and label wordings a product answers to, each copyable in one tap (today's IdentityLine). */
 export function IdentityText({ codes = [], aliases = [], empty }) {
-  const c = (codes || []).map((x) => formatStyleCodeForDisplay(x) || x).filter(Boolean);
+  const c = (codes || []).filter(Boolean);
   if (!c.length && !(aliases || []).length) return <span className="nx-t-fn nx-l3">{empty}</span>;
-  return <span className="nx-t-fn nx-l2" style={{ overflowWrap: "anywhere" }}>{c.length ? `Code ${c.join(" · ")}` : ""}{aliases && aliases.length ? `${c.length ? " · " : ""}Label ${aliases.slice(0, 3).join(", ")}` : ""}</span>;
+  return (
+    <span style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+      {c.length > 0 && <span className="nx-t-c1 nx-l2">Code</span>}
+      {c.map((x) => <CopyChip key={`c_${x}`} text={x} label={formatStyleCodeForDisplay(x) || x} />)}
+      {(aliases || []).length > 0 && <span className="nx-t-c1 nx-l2">Label Says</span>}
+      {(aliases || []).map((t, i) => { const words = Array.isArray(t) ? t.join(" ") : String(t); return <CopyChip key={`a_${i}`} text={words} plain />; })}
+    </span>
+  );
 }
 
 /** Today's CandidateCards: photo, name, the number that matched, why. The whole row picks. */

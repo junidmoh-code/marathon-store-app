@@ -102,7 +102,7 @@ export function HubCleanupScreen() {
           {E.tab === "leftovers" && (E.leftoversUnknown ? "Checking which products carry a code, a claim or a label alias…" : `${E.leftovers.length} products hold stock here and carry no style code, claim or label alias`)}
         </Note>
         {/* Today the Hub 3 count mode switch sits here (CountModeToggle.jsx, P12's file): it is on Hub Count. */}
-        {E.hub === "hub3" && E.canAdjust && SCREENS["stock.count"] && <Group><NavRow to="stock.count" icon="pulse" title="Hub 3 Counting Switch" sub="On Hub Count" /></Group>}
+        {E.hub === "hub3" && E.canAdjust && <Group>{SCREENS["stock.count"] ? <NavRow to="stock.count" icon="pulse" title="Hub 3 Counting Switch" sub="On Hub Count" /> : <Row icon="pulse" title="Hub 3 Counting Switch" sub="Open in the Current App" chevron onClick={toCurrent} />}</Group>}
         {/* As today: the error is said above the pass, and the pass is still drawn. */}
         {E.loadError && <Group footer={<Warn text={`Could not load. ${E.loadError}`} />}><div /></Group>}
         {E.loading ? <SkeletonRows n={5} photo={52} />
@@ -195,7 +195,7 @@ function CountTab({ E }) {
       <Hits E={E} onPick={(x) => { E.setPanel(countPanelFor(x)); E.setQuery(""); }} sub={(x) => `${realSizes(x).length} sizes`} />
       <Shortcut E={E} writes />
       {/* Today: "Full list & variance" opens HubSneakerCount over this screen. Here that is Hub Count (stock.count). */}
-      {SCREENS["stock.count"] && <Group><NavRow to="stock.count" icon="count" title="Full List & Variance" sub="Browse every cell" /></Group>}
+      <Group>{SCREENS["stock.count"] ? <NavRow to="stock.count" icon="count" title="Full List & Variance" sub="Browse every cell" /> : <Row icon="count" title="Full List & Variance" sub="Open in the Current App" chevron onClick={toCurrent} />}</Group>
       {Object.keys(E.unresolved).length > 0 && (
         <Group header="Scans Nothing Owns — Never Registered">
           {Object.entries(E.unresolved).map(([k, row]) => <Row key={k} icon="question" title={<span style={{ overflowWrap: "anywhere" }}>{row?.code || k}</span>} value={row?.context || ""} />)}
