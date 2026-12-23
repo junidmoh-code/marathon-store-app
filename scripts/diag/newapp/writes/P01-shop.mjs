@@ -8,6 +8,13 @@ const SHOE = "Velo Airstride 90 Sail Orange";
 
 const O = { open: async (p) => { await p.tap("[data-testid=filter-button]"); await p.tap("[data-testid=split-camera]"); }, search: 'input[placeholder="…or search by name"]' };
 const N = { open: async (p) => { await p.tap('.nx-nav [aria-label="Find by the tongue label"]'); await p.tap("[data-testid=label-reader] input"); }, search: "[data-testid=label-name-search]" };
+/** Waits for the slip's print() (fired after the slip's images load), and stops the job if there is none. */
+const printed = async (p) => {
+  for (let i = 0; i < 20; i++) { if (await p.evaluate(() => (window.__log || []).some((e) => e.k === "print"))) return; await p.wait(250); }
+  throw new Error("no slip print was recorded after placing: writes.mjs cannot see this print (it is not a pass)");
+};
+/** An alert's link tapped while the app is open: the address changes under the open page. */
+const alert = async (p, hash) => { await p.settle(); await p.evaluate((h) => { window.location.hash = h; }, hash); await p.wait(1200); await p.settle(); };
 const typed = async (p, A, code) => { await A.open(p); await p.type(TYPED, code); await p.say("Set"); await p.wait(1500); };
 
 export const jobs = [
@@ -19,13 +26,37 @@ export const jobs = [
   { ...shop, name: "find by label: show me everything",
     old: async (p) => { await typed(p, O, "QA1000-100"); await p.say("It's not one of these"); },
     new: async (p) => { await typed(p, N, "QA1000-100"); await p.tap("[data-act=show-all]"); } },
-  { ...shop, name: "re-tag list: opened by the alert for a shop, then another shop", hash: "#bf-sale-list/marathon-pe",
-    old: async (p) => { await p.sees("re-tag list"); await p.say("Trophy"); },
-    new: async (p) => { await p.sees("Sale Re-tag List"); await p.say("Trophy", { in: ".nx-seg" }); } },
-  { ...shop, name: "re-tag list: its address with no shop", hash: "#bf-sale-list",
-    old: (p) => p.sees("re-tag list"), new: (p) => p.sees("Sale Re-tag List") },
+  // A shop assistant gets the alert while the app is open on the order screen (both apps then run the order screen's
+  // own engine, as at the till). Opened cold from the address, the new app also starts the order engine, because every
+  // screen of the Shop tab does (src/next/App.jsx, inShop): that is the frame's, named in the hand-in, not this list's.
+  { ...shop, name: "re-tag list: the alert for a shop, tapped on the order screen, then another shop",
+    old: async (p) => { await alert(p, "#bf-sale-list/marathon-pe"); await p.sees("re-tag list"); await p.say("Trophy"); },
+    new: async (p) => { await alert(p, "#bf-sale-list/marathon-pe"); await p.sees("Sale Re-tag List"); await p.say("Trophy", { in: ".nx-seg" }); } },
+  { ...shop, name: "re-tag list: its address with no shop, tapped on the order screen",
+    old: async (p) => { await alert(p, "#bf-sale-list"); await p.sees("re-tag list"); },
+    new: async (p) => { await alert(p, "#bf-sale-list"); await p.sees("Sale Re-tag List"); } },
   { as: "warehouse", size: "iphone", quiet: true, name: "re-tag list: someone with no Shop area", hash: "#bf-sale-list",
     old: (p) => p.sees("re-tag list"), new: (p) => p.sees("Sale Re-tag List") },
+
+  // Slice gap M1: at 1024 px and wider both apps print the order slip by themselves after placing
+  // (engine/assistant.jsx, `isDesktop && placed.length` → printOrderSlips → print() inside a hidden frame).
+  // The test page records print() as { k: "print" } and writes.mjs compares it with the writes. Each side also
+  // STOPS if no print was recorded, so the job can never pass by comparing two empty print lists.
+  { as: "assistant", role: "assistant", size: "desktop", name: "order one sneaker, desktop, slip prints",
+    old: async (p) => {   // today's desk layout: the card opens its quick view; size; add; Place order; the confirm box
+      await p.say(SHOE, { in: ".ad-card" }); await p.say("8", { in: ".ad-sv" }); await p.say("Add 1 × 8 to order");
+      await p.say("Place order", { in: ".ad-drawer" });
+      await p.type('[data-testid=confirm-order] input[placeholder="e.g. Ahmed"]', "Testing Person");
+      await p.type('[data-testid=confirm-order] input[placeholder="0712345678"]', "0712345678");
+      await p.say("Place 1 order", { in: "[data-testid=confirm-order]" }); await printed(p);
+    },
+    new: async (p) => {   // shop.browse at the same width: product, size, Add, Checkout, name and phone, Place (as writes/slice.mjs)
+      await p.say(SHOE); await p.tap('.nx-sz[data-size="8"]'); await p.tap("[data-testid=add-to-cart]");
+      await p.tap("[data-testid=cart-bar]");
+      await p.type("[data-testid=customer-name]", "Testing Person"); await p.say("Add new customer");
+      await p.type("[data-testid=customer-phone]", "0712345678");
+      await p.tap("[data-testid=place-order]"); await printed(p);
+    } },
 
   // Self-check: another style number is looked up, so the reads differ and the comparison must say so.
   { ...shop, name: "self-check: another style number", expect: "different",

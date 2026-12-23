@@ -46,17 +46,7 @@ export function Avatar() {
 }
 
 /** Photos full screen; swipe sideways between them. */
-export function Photos({ photos, onClose }) {
-  const last = useRef([]); if (photos?.length) last.current = photos;
-  const list = last.current;
-  return (
-    <Cover open={!!photos?.length} onClose={onClose} title={list.length > 1 ? `${list.length} Photos` : "Photo"}>
-      <div style={{ display: "flex", height: "100%", overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none" }}>
-        {list.map((u) => <div key={u} style={{ flex: "0 0 100%", height: "100%", scrollSnapAlign: "center", display: "grid", placeItems: "center", padding: "0 0 24px" }}><img src={u} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", minHeight: 0 }} /></div>)}
-      </div>
-    </Cover>
-  );
-}
+export { Photos } from "./lead-settings-photos";
 
 /** Draw a long list a screenful at a time: the first rows at once, more just before they are needed. */
 /** atLeast: a row that must be drawn (the order an alert is about). */

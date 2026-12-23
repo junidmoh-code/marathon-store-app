@@ -6,26 +6,16 @@
 import React, { useEffect, useState } from "react";
 import { BORDER, GRAY, RED, AMBER, bGreen, bGray } from "./ui";
 import { loadEnginePause, setEnginePause } from "./hubCountStore";
+/*@engine*/
+import {
+  useEnginePauseEngine,
+} from "./EnginePauseToggle.engine.jsx";
+/*@engine end*/
 
-export function EnginePauseToggle({ loc = "marathon-pine", label = "Pine shop" }) {
-  const [state, setState] = useState(null);   // { paused } | null while loading
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  useEffect(() => {
-    let live = true;
-    loadEnginePause(loc).then((s) => { if (live) setState(s); }).catch((e) => { if (live) setMsg(String(e?.message || e)); });
-    return () => { live = false; };
-  }, [loc]);
-  const on = !!state && state.paused;
-  const flip = async () => {
-    if (busy || !state) return;
-    setBusy(true); setMsg("");
-    const r = await setEnginePause(loc, !on);
-    if (r.state) setState(r.state);
-    else if (r.ok) setState({ paused: !on });
-    if (!r.ok) setMsg(r.message || "Could not switch.");
-    setBusy(false);
-  };
+export function EnginePauseToggle({ loc = "marathon-pine", label = "Pine shop" }) {/*@lifted useEnginePauseEngine (EnginePauseToggle.engine.jsx)*/
+  const {
+    state, busy, msg, on, flip,
+  } = useEnginePauseEngine({ loc, label });/*@back*/
   return (
     <div data-testid="engine-pause-toggle" style={{ marginTop: 10, padding: "10px 11px", borderRadius: 11,
       border: on ? "1px solid rgba(251,191,36,.5)" : BORDER, background: on ? "rgba(251,191,36,.08)" : "transparent" }}>

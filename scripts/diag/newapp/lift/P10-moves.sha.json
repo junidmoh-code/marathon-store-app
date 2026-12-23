@@ -1,0 +1,6 @@
+{
+ "components/stock/InTransit.jsx": "8343c79b06f56355d5fcea28daf29e3e629ca63aea0ecff2bf8de72e0fc71694",
+ "components/stock/MoveExcess.jsx": "c2c441d50d8b994442361c037bf23503e1cc1790543f72a63d0eebec01391c4e",
+ "components/stock/MovementHistory.jsx": "20b63ea0f2084159d0a28bbc7cf7463014e16d495c221dacb71a17a6936338df",
+ "components/online/ShelfChecksPanel.jsx": "60dfb2022e19262f2c5f2b44d653d50594283daec20ad0b6643a4132b38bf5f9"
+}

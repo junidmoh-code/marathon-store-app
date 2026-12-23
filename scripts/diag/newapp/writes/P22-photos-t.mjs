@@ -73,7 +73,15 @@ const concreteHouse = { old: (p) => p.tap("[data-testid=house-concrete]"), new: 
 // The Concrete House Style panel: today inside Publishing > Concrete, in the new app on House Styles.
 const publish = { ...owner, role: "shopify_publish" };
 const panel = {
-  old: async (p) => { await p.say("Concrete ·"); await p.say("House Style — Concrete"); await p.wait(500); },
+  // The same way in both apps: the new app's panel lives on House Styles, and opening House Styles' Concrete side reads
+  // houseStyles {get} and concretePlates {get} in BOTH apps. So the old side opens it too (as a person would look
+  // at the plates first), then goes back to Publishing > Concrete for the panel. Reads only; the writes compared are
+  // the panel's.
+  old: async (p) => {
+    await p.evaluate(() => { window.location.hash = "#house-styles"; }); await p.settle(700); await concreteHouse.old(p); await p.wait(800);
+    await p.evaluate(() => { window.location.hash = ""; }); await p.settle(700);
+    await p.say("Concrete ·"); await p.say("House Style — Concrete"); await p.wait(500);
+  },
   new: async (p) => { await p.evaluate(() => { window.location.hash = "#house-styles"; }); await p.settle(700); await concreteHouse.new(p); await p.tap("[data-act=open-house-style]"); await p.wait(500); },
 };
 

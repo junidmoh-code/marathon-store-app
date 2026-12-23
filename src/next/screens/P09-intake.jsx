@@ -7,6 +7,7 @@ import React from "react";
 import { nameOf } from "../../components/stock/sectionRouting";
 import { useIntroduce } from "../hosts/P09-intake-introduce.jsx";
 import { Button, Group, Page, Row, SkeletonRows, State, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { mayWrite } from "./P09-intake-tested";
 import { ProductPic } from "./shared";
 
@@ -64,6 +65,7 @@ export function IntroduceProducts() {
   const bufferName = nameOf(bufferLoc, network);
   return (
     <Page title={title} footer={footer}>
+      {isAdmin && migratable.length > 0 && <CurrentAppRow screen="stock.health" may={[on]} />}
       <Group header={`${plural(migratable.length, "existing product", "existing products")} ready for the engine`}
         footer={<>
           <span style={{ display: "block", marginBottom: 8 }}>
@@ -71,8 +73,9 @@ export function IntroduceProducts() {
           </span>
           <Warn text={`Expect busy warehouse queues while the backlog drains. Before tapping, set maxIntentsPerRun to the pace the warehouse can absorb per scan: the scan runs 13 times a day (07:00 to 19:00), so the daily ceiling is 13 times that number.${numericNote ? ` ${numericNote}` : ""}`} />
         </>}>
-        <Row title="Shops" value={runText(run)} />
-        <Row title={`${bufferName} Buffer`} value={runText(hubRun)} />
+        {/* the whole run, on as many lines as it needs (a value on the right would be cut at 390) */}
+        <Row title="Shops" sub={runText(run)} data-run="shops" />
+        <Row title={`${bufferName} Buffer`} sub={runText(hubRun)} data-run="buffer" />
         <Row title="Target Cells" value={cellEstimate.toLocaleString()} />
       </Group>
       <div className="nx-group__h nx-t-fn" style={{ paddingInline: "var(--m-side)" }}>Awaiting Engine</div>
