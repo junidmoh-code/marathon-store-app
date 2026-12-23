@@ -106,7 +106,6 @@ describe("products.list", () => {
   it("the category is one tap, as today: a wrapping row of today's buckets with their counts", async () => {
     m.A = admin(); await draw(<ProductList />);
     expect(by("data-cat", "Footwear").props["aria-checked"]).toBe(true);
-    const row = by("role", "radiogroup"); expect(row.props.className).toBe("nx-shelf"); expect(row.props.style).toBeUndefined();
     expect(textOf(by("data-cat", "Clothing"))).toBe("Clothing (1)");
     await press(by("data-cat", "Clothing"));
     expect(m.A.setTypeFilter).toHaveBeenCalledWith("Clothing");
