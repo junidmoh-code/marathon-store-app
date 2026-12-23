@@ -63,7 +63,7 @@ export const jobs = [
     new: async (p) => { await open(p, "products.prices"); await p.tap("[data-act=edit]", 2); await p.type(PRICE, "650"); await p.sees("above the R500 limit for this category"); } },
   { ...missing, name: "missing prices: one stock price on two products, Apply, then Undo",
     old: async (p) => { await O.row(p, 1); await O.row(p, 3); await p.type('input[placeholder="Stock price (R)"]', "90"); await O.go(p); await p.say("Undo"); },
-    new: async (p) => { await open(p, "products.prices"); await N.tick(p, SKYLINE); await N.tick(p, BELT); await p.type('input[placeholder="Stock price"]', "90"); await N.go(p); await p.tap("[data-act=undo]"); } },
+    new: async (p) => { await open(p, "products.prices"); await N.tick(p, BELT); await N.tick(p, SKYLINE); /* Belt first: once one is ticked, the bar at the bottom covers the lowest row */ await p.type('input[placeholder="Stock price"]', "90"); await N.go(p); await p.tap("[data-act=undo]"); } },
   { ...missing, name: "missing prices: overwrite a stock price that is already there",
     old: async (p) => { await O.row(p, 1); await O.row(p, 2); await p.type('input[placeholder="Stock price (R)"]', "120"); await p.say("Preview…"); await p.say("Overwrite existing prices"); await p.say("Apply · 2"); },
     new: async (p) => { await open(p, "products.prices"); await N.tick(p, SKYLINE); await N.tick(p, TEE); await p.type('input[placeholder="Stock price"]', "120"); await p.tap("[data-act=preview]"); await p.tap('[role=switch][aria-label="Overwrite Existing Prices"]'); await p.say("Apply · 2"); } },
