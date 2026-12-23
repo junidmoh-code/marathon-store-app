@@ -1,6 +1,8 @@
 // MADE-UP DATA for the redesign QA build and its screenshots. No real customer, phone, PIN or staff member.
 import { JUNID_EMAIL } from "../../../src/config/superAdmins.js";
 import { photo } from "./photos.js";
+import { TAXONOMY_SEED } from "../../../src/utils/productTaxonomy.js";
+import { SEED_REGISTRY } from "../../../src/utils/networkRegistry.js";
 
 export const PROFILES = {
   super: { uid: "qa-super", email: JUNID_EMAIL, displayName: "Owner" },
@@ -112,6 +114,10 @@ function buildStock(requests) {
       stock[loc][p.id] = cells;
     }
   });
+  // in Central only (Missing Products) and nearly gone everywhere (Attention)
+  for (const i of [4, 17, 24, 36]) for (const loc of LOCS) if (loc !== "central") delete stock[loc][PRODUCTS[i].id];
+  for (const i of [21, 27, 41]) for (const loc of LOCS) for (const c of Object.values(stock[loc][PRODUCTS[i].id] || {})) c.qty = 0;
+  [21, 27, 41].forEach((i, n) => { const c = Object.values(stock["marathon-pe"][PRODUCTS[i].id] || {})[0]; if (c) c.qty = n + 1; });
   // open asks are work only while the asking shelf is short
   for (const r of Object.values(requests)) if (r.status === "open") { const c = stock[r.requestingLocation]?.[r.productId]?.[enc(r.size)]; if (c) c.qty = 0; const src = stock[r.source]?.[r.productId]?.[enc(r.size)]; if (src && src.qty < r.qty) src.qty = r.qty + 6; }
   return stock;
@@ -155,6 +161,7 @@ function buildOrders(log, returns, restock) {
   // customer collects 2+ items, and a long note-worthy name
   add("090", PRODUCTS[11], 11, "incoming", today(18), { customerName: "Nomvula-Khumalo-Vandermerwe J.", requestDisplayPartner: true });
   add("091", PRODUCTS[11], 12, "ready", today(25), { customerName: "Thandi M." });
+  for (let i = 0; i < 4; i++) add(String(40 + i + 80).padStart(3, "0"), SHOES[i + 3], i, "ready", today(14 + i), { readyAt: iso(NOW - (1 + i) * MIN * 0.5) });
   // clothing shop refills (CR)
   for (let i = 0; i < 16; i++) {
     const p = CLOTHES[(i * 3) % CLOTHES.length]; const st = i < 9 ? "incoming" : i < 13 ? "ready" : "out_of_stock";
@@ -228,14 +235,14 @@ function buildTransfers() {
 
 // ── people ──
 const USERS = {
-  "qa-super": { displayName: "Owner", email: JUNID_EMAIL, stockRole: "admin", permissions: [] },
-  "qa-assistant": { displayName: "Thandi M.", email: "thandi@example.invalid", destShop: "marathon-pe", permissions: ["store_assistant", "place_orders"] },
-  "qa-warehouse": { displayName: "Sipho K.", email: "sipho@example.invalid", stockRole: "warehouse", permissions: ["warehouse", "source"] },
-  "qa-u4": { displayName: "Lerato N.", email: "lerato@example.invalid", destShop: "trophy", permissions: ["store_assistant", "place_orders", "display_checks"] },
-  "qa-u5": { displayName: "Bongani D.", email: "bongani@example.invalid", stockRole: "store", destShop: "marathon-pine", permissions: ["store_assistant", "stock_management", "barcode"] },
-  "qa-u6": { displayName: "Aisha P.", email: "aisha@example.invalid", stockRole: "admin", permissions: ["product_admin", "insights", "shopify_publish", "card_recon", "customer_data", "broadcast"] },
-  "qa-u7": { displayName: "Kagiso Vandermerwe-Dlamini (weekend relief)", email: "kagiso.weekend.relief.counter@example.invalid", permissions: [] },
-  "qa-u8": { displayName: "Naledi R.", email: "naledi@example.invalid", stockRole: "warehouse", permissions: ["warehouse", "source", "stock_management", "stock_add"], sections: { 2: true } },
+  "qa-super": { displayName: "Owner", email: JUNID_EMAIL, username: "owner", stockRole: "admin", permissions: [] },
+  "qa-assistant": { displayName: "Thandi M.", email: "thandi@example.invalid", username: "thandi", destShop: "marathon-pe", permissions: ["store_assistant", "place_orders"] },
+  "qa-warehouse": { displayName: "Sipho K.", email: "sipho@example.invalid", username: "sipho", stockRole: "warehouse", permissions: ["warehouse", "source"] },
+  "qa-u4": { displayName: "Lerato N.", email: "lerato@example.invalid", username: "lerato", destShop: "trophy", permissions: ["store_assistant", "place_orders", "display_checks"] },
+  "qa-u5": { displayName: "Bongani D.", email: "bongani@example.invalid", username: "bongani", stockRole: "store", destShop: "marathon-pine", permissions: ["store_assistant", "stock_management", "barcode"] },
+  "qa-u6": { displayName: "Aisha P.", email: "aisha@example.invalid", username: "aisha", stockRole: "admin", permissions: ["product_admin", "insights", "shopify_publish", "card_recon", "customer_data", "broadcast"] },
+  "qa-u7": { displayName: "Kagiso Vandermerwe-Dlamini (weekend relief)", email: "kagiso.weekend.relief.counter@example.invalid", username: "kagiso_weekend_relief_counter", permissions: [] },
+  "qa-u8": { displayName: "Naledi R.", email: "naledi@example.invalid", username: "naledi", stockRole: "warehouse", permissions: ["warehouse", "source", "stock_management", "stock_add"], sections: { 2: true } },
 };
 function buildCustomers() {
   const c = {};
@@ -347,11 +354,11 @@ function buildExtras(orders, log, stock) {
   // admin cards
   const push_assignments = { hub1: { "qa-warehouse": true }, hub2: { "qa-u8": true }, hub3: {}, central: { "qa-super": true } };
   const push_tokens = { "qa-warehouse": { d1: { token: "qa", updatedAt: NOW - HOUR, platform: "android", userAgent: "QA tablet" } }, "qa-super": { d2: { token: "qa", updatedAt: NOW - DAY, platform: "ios", userAgent: "QA phone" } } };
-  const costDay = (d, usd) => ({ date: d, usd, coverage: d === sd ? 0.6 : 1, hoursMissing: [], bytes: usd * 9e8, byPath: [], lines: [{ id: "rtdb", label: "Database downloads", usd: usd * 0.7 }, { id: "fn", label: "Cloud functions", usd: usd * 0.3 }], rows: [{ key: "orders", label: "Orders", usd: usd * 0.4, bytes: 4e8 }, { key: "stock", label: "Stock", usd: usd * 0.3, bytes: 3e8 }, { key: "products", label: "Products", usd: usd * 0.2, bytes: 2e8 }], unattributed: { usd: usd * 0.1, share: 0.1 }, total: usd });
-  const cost_watch = { latest: costDay(yd, 2.84), daily: { [sd]: costDay(sd, 1.12), [yd]: costDay(yd, 2.84) }, suggestions: { generatedAt: NOW - DAY, items: [{ id: "s1", title: "Orders read in full by one screen", detail: "Scope the read to the hub.", usdPerMonth: 14 }, { id: "s2", title: "Photos fetched at full size in lists", detail: "Use the thumbnail.", usdPerMonth: 6 }] } };
+  const costDay = (d, usd) => ({ date: d, usd, coverage: d === sd ? 0.6 : 1, hoursMissing: [], bytes: usd * 9e8, byPath: [], lines: [{ id: "rtdb", label: "Database downloads", usd: usd * 0.7 }, { id: "fn", label: "Cloud functions", usd: usd * 0.3 }], rows: [{ key: "orders", label: "Orders", usd: usd * 0.4, bytes: 4e8 }, { key: "stock", label: "Stock", usd: usd * 0.3, bytes: 3e8 }, { key: "products", label: "Products", usd: usd * 0.2, bytes: 2e8 }], unattributed: { usd: usd * 0.1, share: 0.1 }, unattributedUsd: usd * 0.1, unattributedShare: 0.1, total: usd, byCause: [{ key: "Orders screens", usd: usd * 0.4 }, { key: "Stock screens", usd: usd * 0.3 }, { key: "Product catalogue", usd: usd * 0.2 }], byDevice: [{ key: "Hub 1 tablet", usd: usd * 0.5 }, { key: "Till 2", usd: usd * 0.2 }] });
+  const cost_watch = { latest: costDay(yd, 2.84), daily: { [sd]: costDay(sd, 1.12), [yd]: costDay(yd, 2.84) }, suggestions: { generatedAt: NOW - DAY, items: [{ id: "s1", title: "Orders read in full by one screen", detail: "Scope the read to the hub.", costNowUsdPerDay: 0.9, savingUsdPerDay: 0.6, savingUsdPerMonth: 18, risk: "Low", prompt: "Example prompt." }, { id: "s2", title: "Photos fetched at full size in lists", detail: "Use the thumbnail.", costNowUsdPerDay: 0.4, savingUsdPerDay: 0.2, savingUsdPerMonth: 6, risk: "None", prompt: "Example prompt." }] } };
   const mirror_devices = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`qa-dev-${i}`, { deviceId: `qa-dev-${i}`, label: ["Hub 1 tablet", "Hub 2 tablet", "Till 1", "Till 2", "Central scanner", "Assistant phone", "Pine counter"][i], at: NOW - (i === 4 ? 3 * DAY : i * 4 * MIN), lastSyncAt: NOW - i * 6 * MIN, bytesToday: (i + 1) * 1.7e6, rows: 42000 + i * 13, photos: 900 + i, switchOn: i !== 5, complete: i !== 3, downloading: i === 3, pending: i === 1 ? 2 : 0, build: "qa.0", email: "staff@example.invalid", storage: { persisted: true, wipesToday: i === 6 ? 2 : 0, lastWipeAt: i === 6 ? NOW - HOUR : null }, ...(i === 2 ? { guard: { leg: "orders", reason: "too_many_reads" } } : {}) }]));
   const online = byPid(0, () => null);
-  const online_orders = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`WEB${1001 + i}`, { ref: `WEB${1001 + i}`, orderRef: `#${1001 + i}`, status: ["new", "picking", "ready", "needs_attention", "new", "packed"][i], attentionOpen: i === 3, createdAt: NOW - i * HOUR, customerName: PEOPLE[i], total: 1299 + i * 100, lines: { l1: { name: P(i).name, productId: P(i).id, size: size(P(i), i), qty: 1, source: { status: i === 3 ? "no_stock" : "picking", loc: "marathon-pe" } } } }]));
+  const online_orders = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`WEB${1001 + i}`, { ref: `WEB${1001 + i}`, orderRef: `#${1001 + i}`, status: ["new", "picking", "ready", "needs_attention", "new", "packed"][i], attentionOpen: i === 3, createdAt: NOW - i * HOUR, customerName: PEOPLE[i], customer: { name: PEOPLE[i], phone: phone(i + 1), address: "1 Example Street" }, total: 1299 + i * 100, ...(i === 3 ? { attention: { kind: "no_stock", reason: "Size not found on the shelf", at: NOW - 2 * HOUR } } : {}), lines: { l1: { name: P(i).name, productId: P(i).id, size: size(P(i), i), qty: 1, source: { status: i === 3 ? "no_stock" : "picking", loc: "marathon-pe" } } } }]));
   const online_escalations = { e1: { orderRef: "#1004", ref: "WEB1004", status: "needs_attention", reason: "Size not found on the shelf", raisedAt: NOW - 2 * HOUR, at: NOW - 2 * HOUR, level: "owner", productName: P(3).name } };
 
   // missing products & counts
@@ -361,15 +368,18 @@ function buildExtras(orders, log, stock) {
     laybys, laybyPulls, stock_movements, stock_exceptions, refill_engine, restock_requests, card_batch_intake: intake,
     pos: { paymentEvents }, broadcastHistory, broadcasts, aiAssistant: { nameProposals, photoProposals }, insights: { reorderPlan }, social_posts,
     shopify_publish, shopify_publish_concrete: byPid(8, (i) => ({ state: i % 2 ? "live" : "awaiting", cleanName: P(i).name })),
-    specials, attention_lists, push_assignments, push_tokens, cost_watch, mirror_devices, online_orders, online_escalations,
+    network: JSON.parse(JSON.stringify(SEED_REGISTRY)), specials, attention_lists, push_assignments, push_tokens, cost_watch, mirror_devices, online_orders, online_escalations,
     displayChecks: { "marathon-pe": { [sd]: dcDay } }, displayChecks_active: { "marathon-pe": dcActive }, displayChecks_settings: dcSettings,
     insights_rollup: { popularSneakers: { items: SHOES.slice(0, 20).map((p, i) => ({ id: p.id, n: 60 - i })) } },
     config: {
       assistantView: {}, cardTerminals, duplicates: { ready: true, stats: { pairs: 6, open: 4, updatedAt: NOW - HOUR } }, onlineOrders: { enabled: true, handoverText: "Hand to the packer at the back counter." },
-      refillEngine: { enabled: true, mode: "live", routes: { hub1: "central", hub2: "central", hub3: "central", "marathon-pe": "hub2", trophy: "hub2", "marathon-pine": "hub3", concrete: "hub3" } },
+      refillEngine: { enabled: true, mode: { hub1: "live", hub2: "live", "marathon-pe": "live", trophy: "live" }, routes: { hub1: "central", hub2: "central", hub3: "central", "marathon-pe": "hub2", trophy: "hub2", "marathon-pine": "hub3", concrete: "hub3" } },
       shipping: { enabled: true, flatRate: 99, freeOver: 1500, provider: "courier" }, transit: { enabled: true },
     },
     settings: {
+      productTaxonomy: TAXONOMY_SEED,
+      stockAudit: { hub: Object.fromEntries(["hub1", "hub2"].map((h) => [h, { latest: { saDate: sd, at: today(400), oos: { total: 9, rows: SHOES.slice(0, 9).map((p, i) => ({ k: `${p.id}_${i}`, p: p.id, n: p.name, s: size(p, i), r: "no_stock", q: i % 3, w: h, c: 1 + (i % 2) })) } } }])),
+        ...Object.fromEntries(["marathon-pe", "trophy"].map((st) => [st, { latest: { saDate: sd, at: today(400), rotation: { walked: 12, rows: SHOES.slice(4, 14).map((p, i) => ({ p: p.id, n: p.name, z: [{ s: size(p, i), q: 2 }, { s: size(p, i + 1), q: 1 }] })) } } }])) },
       displaySlots: slots, displayRows: rows, displaySent: { marathon: sent }, restockWindowDays: 40, missingProductsHidden: missingHidden,
       stockHold: { config: { enabled: true, delegates: { "qa-u8": true } }, held: { hub1: Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`h${i}`, { productId: SHOES[i].id, productName: SHOES[i].name, size: size(SHOES[i], i), qty: 2 + i, from: "central", to: "hub1", heldAt: NOW - (5 + i) * HOUR, releaseMs: NOW + (i - 1) * HOUR, shipmentId: "ship-am" }])) } },
       tvAd: { enabled: false, mediaUrl: PRODUCTS[2].photoUrl, mediaType: "image", intervalSeconds: 300, durationSeconds: 15, updatedAt: NOW - DAY },
@@ -379,7 +389,33 @@ function buildExtras(orders, log, stock) {
   };
 }
 
-export const CALLABLES = {};
+const POOL = () => PRODUCTS.filter((p) => p.photoUrl);
+const bfRow = (p, i, tab) => ({ pid: p.id, name: p.name, price: Math.round((p.retailPrice || 799) * 0.7), qty: 60 - i * 6, sizes: p.sizes.length > 1 ? `${p.sizes[0]}-${p.sizes[p.sizes.length - 1]}` : "One size", kind: p.category === "Footwear" ? "footwear" : "clothing", big: 60 - i * 6 >= 30, na: false, photo: p.photoUrl, shown: p.photoUrl, use: "current", genId: null, generatedUrl: null, generations: 0, generating: false, styleApproved: true, tab, changedSinceApproval: false, posted: null });
+const arrival = (p, i, status) => ({ pid: p.id, status, enqueuedAt: NOW - i * HOUR, statusAt: NOW - i * HOUR, name: p.name, originalUrl: p.photoUrl, generatedUrl: status === "new" ? null : p.photoUrl, suggestedName: p.name.replace(/^\S+ /, ""), ...(status === "new" ? {} : { verdict: { pass: true, failed: [], label: "✓ passed" } }), product: { name: p.name, stockPrice: p.stockPrice, retailPrice: p.retailPrice, sizes: p.sizes } });
+const REFS = (n) => POOL().slice(n, n + 3).map((p, i) => ({ id: `r${n}${i}`, url: p.photoUrl, path: "qa" }));
+function census() {
+  const counts = {}; for (const p of PRODUCTS) counts[p.categoryKey] = (counts[p.categoryKey] || 0) + 1;
+  const DEST = ["hub1", "hub2", "marathon-pe", "trophy"];
+  const categories = Object.entries(counts).map(([key, n], i) => {
+    const sizes = CAT[key][3], one = sizes.length === 1, armed = i % 4 !== 3;
+    const hubs = CAT[key][5][0] === "hub1" ? ["hub1", "marathon-pe", "trophy"] : ["hub2", "marathon-pe", "trophy"];
+    const entry = armed ? Object.fromEntries(hubs.map((l) => [l, { carriedOnly: true, target: l.startsWith("hub") ? 6 : 3, minQty: 2 }])) : null;
+    return { key, label: TAXONOMY_SEED.cats[key]?.label || key, products: n, units: n * 34, ownRowCells: i === 2 ? 6 : 0, ownRowProducts: i === 2 ? 1 : 0, entry, effectiveEntry: entry, armed: armed ? hubs : [], armedEffective: armed ? hubs : [], policySource: armed ? "category" : null, groupKey: null, memberOfGroup: null, inTaxonomy: true,
+      sizeRun: one ? [] : [...sizes], sizeRunExtra: [], sizeRunEmpty: one, sizeRunOneSize: one, imageUrl: PRODUCTS.find((p) => p.categoryKey === key && p.photoUrl)?.photoUrl || null,
+      carriage: Object.fromEntries(DEST.map((d) => [d, { carries: hubs.includes(d), products: hubs.includes(d) ? n : 0, units: hubs.includes(d) ? n * 9 : 0 }])) };
+  });
+  return { ok: true, destinations: DEST, cap: 75, history: [{ at: NOW - 2 * DAY, by: "Owner", categoryKey: "sneakers" }], groups: {}, groupEntries: [], categories };
+}
+export const CALLABLES = {
+  setCategoryPolicy: (d) => (d?.action === "census" ? census() : { ok: true, preview: { create: 4, close: 1, rows: [] } }),
+  getBroadcastGroups: { groups: ["VIP customers", "Sneaker drop list", "Staff announcements", "Pine locals and regulars with a very long group name"].map((name, i) => ({ id: `g${i}`, name, participantCount: 180 * (i + 1), isAdmin: true })) },
+  houseStyles: () => ({ ok: true, groups: ["clothing", "bags", "caps", "accessories", "footwear"], styles: Object.fromEntries(["marathon", "concrete"].map((h, k) => [h, Object.fromEntries(["clothing", "bags", "caps", "accessories", "footwear"].map((g, i) => [g, { refs: i < 3 ? REFS(k * 5 + i * 3) : [], note: i ? "" : "Soft window light, plain plinth." }]))])) }),
+  bfCampaignList: () => ({ section: "main", newArrivals: [], review: POOL().slice(0, 7).map((p, i) => bfRow(p, i, "review")), approved: POOL().slice(7, 10).map((p, i) => bfRow(p, i, "approved")), posted: [], rejected: [], totals: { review: 7, approved: 3, rejected: 0, spentZar: 12.5 }, styles: {}, schedule: null, plan: [], postingPaused: false, meta: { main: 10, big: 5, under: 22 } }),
+  bfSaleList: (d) => { const rows = POOL().slice(22, 34).map((p, i) => ({ pid: p.id, name: p.name, tab: d?.tab || "clothing", qty: 40 - i * 2, arrivedOn: "10 Jul 2026", received: 40, sold: i, stockPrice: p.stockPrice || 200, retailPrice: p.retailPrice || 350, locs: { "marathon-pe": 30 - i, central: 10 }, photo: p.photoUrl, ownPhoto: p.photoUrl, sale: i < 3 ? { price: 199, until: "Mon 30 Nov", endDay: saDate(NOW + 7 * DAY) } : null, posted: null })); return { rows, counts: { clothing: 12, sneakers: 8, onSale: 3, removed: 1 }, total: 12, more: false, cutoff: "july", cutoffs: ["may", "june", "july", "august"].map((k) => ({ key: k, label: k[0].toUpperCase() + k.slice(1) })), saleEnds: null, defaultEndDay: saDate(NOW + 7 * DAY), defaultUntil: "Mon 30 Nov", today: saDate(NOW), locNames: { "marathon-pe": "Marathon PE", central: "Central" }, meta: { builtAt: NOW - HOUR } }; },
+  bfSaleStoreList: { ok: true, stores: [{ loc: "marathon-pe", name: "Marathon PE", items: POOL().slice(22, 28).map((p, i) => ({ pid: p.id, name: p.name, photo: p.photoUrl, qty: 9 - i, until: "Mon 30 Nov", price: 199 })), back: [] }, { loc: "trophy", name: "Trophy", items: [], back: [] }] },
+  bfSaleSet: (d) => (d?.action === "removed" ? { ok: true, removed: [{ pid: "z", name: "Old Tee" }] } : { ok: true, done: d?.pids || [] }),
+  newArrivalsList: (d) => { const tab = d?.tab || "new"; const items = POOL().slice(0, tab === "new" ? 6 : 4).map((p, i) => arrival(p, i, tab === "approved" ? "approved" : tab === "done" ? "approved" : i < 4 ? "ready" : "new")); return { ok: true, items, total: items.length, nextCursor: null, tabCounts: { new: 6, approved: 4, done: 4 }, groupCounts: { sneakers: 6, clothing: 3 }, pause: { generate: false, post: false }, canPause: true }; },
+};
 
 export function buildSeed() {
   const insights_log = {}, returns_log = {}, restock_log = {};
