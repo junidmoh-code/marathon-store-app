@@ -10,7 +10,8 @@ import { createHost } from "../engine";
 import { showToast } from "../kit";
 import { NOT_TESTED, mayWrite, undoJob } from "../packages/P16-missing.js";
 import { useNav } from "../nav";
-import { SCREENS, openOldApp } from "../registry";
+import { SCREENS } from "../registry";
+import { useLeave } from "../screens/lead-exits";
 import { enginePolicyVisibleForViewer } from "../../config/enginePolicy";
 import { Engine, useMissingProductsBody, useMissingProductsReads } from "./P16-missing-engine.jsx";
 
@@ -41,13 +42,13 @@ const body = createHost(({ props, onHeld }) => {
 export const useMissing = body.use;
 
 export function MissingHost({ app, onExit, onHeld }) {
-  const nav = useNav();
+  const nav = useNav(), { leave } = useLeave();
   // Today's App.jsx: onOpenEnginePolicy is given only to the people who may open Engine Policy.
   const policyOk = enginePolicyVisibleForViewer({ email: app?.authUser?.email, permFlags: app?.permRecord?.permFlags });
   const openPolicy = useCallback(() => {
     if (SCREENS["stock.settings.engine"] && app?.access?.canOpen?.("stock.settings.engine")) nav.push("stock.settings.engine");
-    else openOldApp("stock.settings.engine");
-  }, [nav, app?.access]);
+    else leave("stock.settings.engine");   // through lead-exits: never while a cart is held
+  }, [nav, app?.access, leave]);
   const onOpenEnginePolicy = policyOk ? openPolicy : null;
   const rawProducts = app?.products || [];
   const R = useMissingProductsReads({ products: rawProducts, onExit, onOpenEnginePolicy });

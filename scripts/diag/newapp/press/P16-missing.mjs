@@ -1,5 +1,5 @@
 // P16-missing: Missing Products and Send to Shops. Nothing may move under a finger.
-const open = { as: "super", role: "missing_products" };
+const open = { as: "super", role: "missing_products", store: { "qa.more": "missing-policy" } };
 const LIVE = "[data-slot-state=live]";
 // Hidden is reached as today: a finger held on the unlabelled strip above the title (HoldSpot, 600 ms).
 const hidden = async (p) => {

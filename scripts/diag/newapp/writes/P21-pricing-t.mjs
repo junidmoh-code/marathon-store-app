@@ -41,6 +41,9 @@ const editMid = (retail, side) => async (p) => {
   await open(p, "products.marketing"); await p.tap("[data-act=edit-price]"); await over(p, "[data-testid=stock-price]", "600"); await over(p, "[data-testid=retail-price]", retail); await p.tap("[data-act=save-price]");
 };
 
+/** Today's admin menu has a "Categories" of its own; the panel's button is the one beside "Size runs". */
+const oldPanel = async (p, words) => { const n = await p.evaluate((w) => [...document.querySelectorAll("button")].filter((e) => e.getClientRects().length && !e.closest("[inert]")).findIndex((e) => e.textContent.trim() === w && e.previousElementSibling?.textContent.trim() === "Size runs"), words); if (n < 0) throw new Error(`no panel button ${words}`); await p.tap("button", n); };
+
 export const jobs = [
   /* ── Missing Prices ── */
   { ...missing, name: "missing prices: a stock price, Save and Next, then the next one's retail price",
@@ -110,10 +113,10 @@ export const jobs = [
     old: async (p) => { await p.type('input[placeholder="Add size (e.g. 5XL)"]', "5XL"); await p.say("Add size"); },
     new: async (p) => { await openTaxonomy(p); await p.type("[data-testid=add-size-apparel]", "5XL"); await p.tap("[data-act=add-size]"); } },
   { ...taxonomy, name: "categories: create one, one size, no refill, no display checks",
-    old: async (p) => { await p.say("Categories"); await p.type('input[placeholder="e.g. Scarves"]', "Made Up Scarves"); await p.say("One size"); await p.say("No refill"); await p.say("No"); await p.say("Create category"); },
+    old: async (p) => { await oldPanel(p, "Categories"); await p.type('input[placeholder="e.g. Scarves"]', "Made Up Scarves"); await p.say("One size"); await p.say("No refill"); await p.say("No"); await p.say("Create category"); },
     new: async (p) => { await openTaxonomy(p); await p.say("Categories", { in: '[aria-label="Panel"]' }); await p.type("[data-testid=new-category-name]", "Made Up Scarves"); await p.say("SizesApparel (letters)"); await p.say("One Size"); await p.say("No Refill", { in: '[aria-label="Refill lane"]' }); await p.say("No", { in: '[aria-label="Display checks"]' }); await p.tap("[data-act=create-category]"); } },
   { ...taxonomy, name: "categories: rename the first one and give it a size run",
-    old: async (p) => { await p.say("Categories"); await p.say("Edit"); await over(p, "input:not([placeholder]):not([type])", "Trainers"); await p.select('select:has(option[value="footwear"])', "footwear"); await p.settle(); await p.say("Save"); },
+    old: async (p) => { await oldPanel(p, "Categories"); await p.say("Edit"); await over(p, "input:not([placeholder]):not([type])", "Trainers"); await p.select('select:has(option[value="footwear"])', "footwear"); await p.settle(); await p.say("Save"); },
     new: async (p) => { await openTaxonomy(p); await p.say("Categories", { in: '[aria-label="Panel"]' }); await p.tap("[data-act=edit-category]"); await over(p, "[data-testid=category-label]", "Trainers"); await p.say("Size RunCustom sizes"); await p.say("Footwear (UK)"); await p.tap("[data-act=save-category]"); } },
 
   /* ── Categories: the made-up data has no product without one, so only the empty screens can be shown ── */

@@ -33,7 +33,7 @@ describe("Hub Clean-up writes", () => {
   });
   it("the old-JSX glue is not copied: those buttons open the current app", () => {
     for (const w of ["addLabelAlias(", "recordLabelCodes(", "recordUnresolvedScan(", "answerStyleCodeSibling("]) expect(src, w).not.toContain(w);
-    expect(src).toContain("const toCurrent = () => openOldApp(\"stock.cleanup\");");
+    expect(src).toContain("const useToCurrent = () => { const { held, leave } = useLeave(); return { held, toCurrent: () => leave(\"stock.cleanup\") }; };");
     for (const s of ["const yes = toCurrent, no = toCurrent;", "const onPick = toCurrent, onNone = toCurrent, onMerge = toCurrent", "const different = toCurrent, same = toCurrent;", "const go = toCurrent;"]) expect(src, s).toContain(s);
   });
   it("entering Count (which opens a count session today) asks the switch", () => {
