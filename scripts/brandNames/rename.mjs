@@ -11,7 +11,6 @@ import { inAlternativesScope, needsVision } from "../../functions/lib/alt-enrich
 const require = createRequire(import.meta.url);
 const { planRename, renameUpdate, NAME_PROPOSALS_ROOT } = require("../../functions/lib/product-rename.cjs");
 
-const CLOSED = ["fulfilled", "cancelled", "closed", "resolved", "out_of_stock"];
 /** Must be byte-identical before and after a rename. */
 export const FROZEN = ["id", "sku", "barcode", "barcodes", "styleCode", "styleCodeNormalised", "retailPrice", "stockPrice", "category", "categoryKey",
   "subcategory", "productType", "sizes", "hubs", "brand", "photo", "photoUrl", "photoUrlOriginal", "studioPhotoUrl", "mergedInto", "deactivated"];
@@ -50,7 +49,7 @@ export async function guard(db, k, p) {
 }
 
 /**
- * Rename one product. row: { k, from, to }. → { ok, why?, openRefillRequests? }. Never throws for a refused rename.
+ * Rename one product. row: { k, from, to }. → { ok, why?, wait?, readBack? }. Never throws for a refused rename.
  */
 export async function renameOne(db, row, { by, uid, store, now = Date.now, newId = randomUUID }) {
   const ref = db.ref(`products/${row.k}`);
@@ -61,26 +60,25 @@ export async function renameOne(db, row, { by, uid, store, now = Date.now, newId
   if (!plan.ok) return { ok: false, why: p.name !== row.from ? "name changed since it was proposed" : plan.message };
   if (plan.noop) return { ok: false, why: "already has this name" };
   const stop = await guard(db, row.k, p); if (stop) return { ok: false, wait: true, why: stop };
-  const [proposal, reqs] = await Promise.all([
-    db.ref(`${NAME_PROPOSALS_ROOT}/${row.k}`).once("value").then((s) => s.val()),
-    db.ref("refill_requests").orderByChild("productId").equalTo(row.k).once("value").then((s) => s.val()),
-  ]);
-  const open = Object.values(reqs || {}).filter((r) => r && !r.resolvedAt && !CLOSED.includes(r.status)).length;
+  const proposal = (await db.ref(`${NAME_PROPOSALS_ROOT}/${row.k}`).once("value")).val();
   store.before(row.k, p); store.applied({ k: row.k, from: row.from, to: row.to, at: now() }); // on disk BEFORE anything is written
   let clash = false;
   const txn = await db.ref(`products/${row.k}/name`).transaction((c) => { if (c === null) return null; if (c !== row.from) { clash = true; return undefined; } clash = false; return row.to; });
   if (!txn.committed || clash || txn.snapshot.val() !== row.to) return { ok: false, why: "name changed at the moment of writing" };
   const at = now();
   try {
-    await db.ref().update(renameUpdate({ pid: row.k, plan: { ...plan, extras: {} }, now: at, key: `${at}_${newId().slice(0, 8)}`, by: { personName: by, deviceId: null, deviceVerified: false }, uid, manager: true, proposal, openRequests: open }));
+    const upd = renameUpdate({ pid: row.k, plan: { ...plan, extras: {} }, now: at, key: `${at}_${newId().slice(0, 8)}`, by: { personName: by, deviceId: null, deviceVerified: false }, uid, manager: true, proposal });
+    // This job does not look at open requests (they hang on the product id), so it does not claim a count of them.
+    for (const [k, v] of Object.entries(upd)) if (k.startsWith("product_name_log/")) delete v.openRefillRequests;
+    await db.ref().update(upd);
   } catch (e) {
     await db.ref(`products/${row.k}/name`).transaction((c) => (c === null ? null : c === row.to ? row.from : undefined));
     return { ok: false, why: `write failed, old name put back: ${e.message}` };
   }
   const after = (await ref.once("value")).val();
   const moved = changedFrozen(p, after);
-  if (after?.name !== row.to || !(after.previousNames || []).includes(row.from) || moved.length) return { ok: true, readBack: false, why: `read-back differs: ${moved.join(", ") || "name / old name"}`, openRefillRequests: open };
-  return { ok: true, readBack: true, openRefillRequests: open };
+  if (after?.name !== row.to || !(after.previousNames || []).includes(row.from) || moved.length) return { ok: true, readBack: false, why: `read-back differs: ${moved.join(", ") || "name / old name"}` };
+  return { ok: true, readBack: true };
 }
 
 /** Put one product's name back, only while it still has the name this job gave it. Logged like any rename. */
@@ -91,7 +89,7 @@ export async function undoOne(db, row, before, { by, uid, now = Date.now, newId 
   const at = now();
   await db.ref().update({
     [`products/${row.k}/name`]: before.name, [`products/${row.k}/nameChangedAt`]: before.nameChangedAt, [`products/${row.k}/previousNames`]: before.previousNames,
-    [`product_name_log/${row.k}/${at}_${newId().slice(0, 8)}`]: { from: row.to, to: before.name, atMs: at, personName: by, deviceId: null, deviceVerified: false, uid, manager: true, openRefillRequests: 0 },
+    [`product_name_log/${row.k}/${at}_${newId().slice(0, 8)}`]: { from: row.to, to: before.name, atMs: at, personName: by, deviceId: null, deviceVerified: false, uid, manager: true },
   });
   return { ok: true };
 }

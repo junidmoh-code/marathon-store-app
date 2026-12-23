@@ -74,7 +74,7 @@ describe("renameOne / undoOne", () => {
   const root = () => ({ products: { p1: { id: "p1", name: "Golf lacoster", retailPrice: 350, barcodes: { L: "1" }, styleCodeNormalised: "X1" } }, refill_requests: { r1: { productId: "p1", status: "open" } } });
   it("renames, keeps the old name, touches nothing else, and undoes exactly", async () => {
     const r = root(), before = structuredClone(r.products.p1), store = makeUndoStore(mkdtempSync(join(tmpdir(), "bn-"))); const db = fakeDb(r);
-    expect(await renameOne(db, row, { ...W, store })).toEqual({ ok: true, readBack: true, openRefillRequests: 1 });
+    expect(await renameOne(db, row, { ...W, store })).toEqual({ ok: true, readBack: true });
     expect(r.products.p1).toMatchObject({ name: "Lacoste golf", previousNames: ["Golf lacoster"] }); expect(changedFrozen(before, r.products.p1)).toEqual([]);
     expect(Object.values(r.product_name_log.p1)[0]).toMatchObject({ from: "Golf lacoster", to: "Lacoste golf" }); expect(r.refill_requests.r1).toEqual({ productId: "p1", status: "open" });
     expect((await undoOne(db, row, { name: before.name, nameChangedAt: null, previousNames: null }, W)).ok).toBe(true); expect(r.products.p1).toEqual(before);
