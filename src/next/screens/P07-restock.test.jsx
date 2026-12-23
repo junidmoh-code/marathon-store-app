@@ -86,6 +86,16 @@ describe("Restock screen", () => {
     expect(h.S.setTab).toHaveBeenCalledWith("hub1refill");
   });
 
+  it("keeps the Sneakers / Clothing row's space on a list without it, so switching list moves nothing", () => {
+    h.Q = makeQ({ tab: "clothing", mode: null });
+    const r = draw();
+    expect(r.root.findAll((n) => n.props["data-seg"] === "Line").length).toBe(0);
+    expect(r.root.findAll((n) => n.props["data-lines-room"] !== undefined).length).toBe(1);
+    h.Q = makeQ();   // a list with the row: the row itself, no spare space
+    const r2 = draw();
+    expect(r2.root.findAll((n) => n.props["data-lines-room"] !== undefined).length).toBe(0);
+  });
+
   it("uses a wrapping row of one-tap chips for more than four lists", () => {
     h.S.sourceTabs = [...h.S.sourceTabs, { key: "loc:hub3", label: "Hub 3" }, { key: "loc:marathon-pine", label: "Pine" }];
     const r = draw();

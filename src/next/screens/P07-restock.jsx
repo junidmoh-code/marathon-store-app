@@ -66,7 +66,9 @@ function ListBar({ S }) {
     <div role="group" aria-label="List" style={{ display: "flex", flexWrap: "wrap", gap: 8 }} data-chips="">
       {tabs.map((t) => (
         <button key={t.key} type="button" aria-pressed={t.key === S.tab} onClick={() => pick(t.key)} data-tab-key={t.key}
-          className={`nx-cap nx-live ${t.key === S.tab ? "nx-cap--tint" : "nx-cap--grey"}`}>{short(t)}{count(t) ? <small className="nx-num" style={{ marginLeft: 5 }}>{count(t)}</small> : null}</button>
+          // 44 px to tap (press, 24 Dec); the count has its room from the first draw, so a badge arriving moves nothing.
+          className={`nx-cap nx-live ${t.key === S.tab ? "nx-cap--tint" : "nx-cap--grey"}`} style={{ height: 44, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+          {short(t)}{t.key !== HISTORY && <small className="nx-num" style={{ marginLeft: 5, display: "inline-block", minWidth: "2ch", textAlign: "left", fontVariantNumeric: "tabular-nums" }}>{count(t) || ""}</small>}</button>
       ))}
     </div>
   );
@@ -227,10 +229,16 @@ export function Restock() {
       options={[["sneakers", "Sneakers", S.hubLineCounts[h]?.sneakers || undefined], ["clothing", "Clothing", S.hubLineCounts[h]?.clothing || undefined]]}
       onChange={(val) => chooseLine(S, h, val)} />
   ) : null;
+  // The Sneakers / Clothing row keeps its space whenever one of this person's lists can show it (Hub 2, Hub 3), so
+  // switching list never moves the list below (press, 24 Dec). The space is exactly a Segmented's: 32 px + 6 px above and below (.nx-seg).
+  const canLines = S.sourceTabs.some((t) => t.key === "clothing" || S.sectionTabLoc[t.key] === "hub3");
+  const linesRoom = lines || (canLines ? (
+    <div aria-hidden="true" style={{ height: 44 }} data-lines-room="" />
+  ) : null);
   const bar = <ListBar S={S} />, many = S.sourceTabs.length > 4;
-  const under = S.sourceTabs.length >= 2 || lines ? <>{bar}{lines}</> : null;
+  const under = S.sourceTabs.length >= 2 || linesRoom ? <>{bar}{linesRoom}</> : null;
   return (
-    <Page title="Restock" under={under} stick={(many ? Math.ceil(S.sourceTabs.length / 3) * 52 : S.sourceTabs.length >= 2 ? 56 : 0) + (lines ? 56 : 0)}>
+    <Page title="Restock" under={under} stick={(many ? Math.ceil(S.sourceTabs.length / 3) * 52 : S.sourceTabs.length >= 2 ? 56 : 0) + (linesRoom ? 56 : 0)}>
       <ShelfChecksRow />
       {!history && S.canTransfer && <CurrentAppRow screen="stock.restock" may={jobsFor(S).map((j) => mayWrite(j))} />}
       {history ? (
