@@ -12,25 +12,25 @@ const hold = async (p) => {
 const viewer = async (p) => { await bf(REVIEW)(p); await p.tap("[data-testid^=thumb-]"); };
 
 export const screens = [
-  { name: "bf-review", as: "super", go: bf(REVIEW), steps: [
+  { name: "bf-review-t", as: "super", go: bf(REVIEW), steps: [
     { name: "select is switched on", do: (p) => p.tap("[data-testid=select-toggle]"), may: ROWS },
     { name: "a row is ticked: the bar appears", do: async (p) => { await p.tap("[data-testid=select-toggle]"); await p.tap("[data-testid^=sel-]"); }, may: ROWS },
     { name: "the ones under 13 join", do: (p) => p.tap("[role=switch][aria-label^='Show under 13']"), may: ROWS },
     { name: "the first photo opens", do: (p) => p.tap("[data-testid^=thumb-]") },
   ] },
-  { name: "bf-select", as: "super", go: async (p) => { await bf(REVIEW)(p); await p.tap("[data-testid=select-toggle]"); await p.tap("[data-testid^=sel-]", 0); await p.tap("[data-testid^=sel-]", 1); } },
-  { name: "bf-quick", as: "super", go: async (p) => { await bf(REVIEW)(p); await hold(p); } },
-  { name: "bf-viewer", as: "super", go: viewer, steps: [
+  { name: "bf-select-t", as: "super", go: async (p) => { await bf(REVIEW)(p); await p.tap("[data-testid=select-toggle]"); await p.tap("[data-testid^=sel-]", 0); await p.tap("[data-testid^=sel-]", 1); } },
+  { name: "bf-quick-t", as: "super", go: async (p) => { await bf(REVIEW)(p); await hold(p); } },
+  { name: "bf-viewer-t", as: "super", go: viewer, steps: [
     { name: "the next product", do: (p) => p.tap("[data-testid=viewer-next-product]") },
     { name: "the photo opens large", do: (p) => p.tap("[aria-label=Zoom]") },
   ] },
-  { name: "bf-zoom", as: "super", go: async (p) => { await viewer(p); await p.tap("[aria-label=Zoom]"); } },
-  { name: "bf-approved", as: "super", go: bf(APPROVED), steps: [
+  { name: "bf-zoom-t", as: "super", go: async (p) => { await viewer(p); await p.tap("[aria-label=Zoom]"); } },
+  { name: "bf-approved-t", as: "super", go: bf(APPROVED), steps: [
     { name: "scheduling opens", do: (p) => p.tap("[data-testid=scheduling-open]"), may: ROWS },
   ] },
-  { name: "bf-scheduling", as: "super", go: async (p) => { await bf(APPROVED)(p); await p.tap("[data-testid=scheduling-open]"); } },
-  { name: "bf-posted", as: "super", go: bf(POSTED) },
-  { name: "bf-new-arrivals", as: "super", go: bf(NEW) },
+  { name: "bf-scheduling-t", as: "super", go: async (p) => { await bf(APPROVED)(p); await p.tap("[data-testid=scheduling-open]"); } },
+  { name: "bf-posted-t", as: "super", go: bf(POSTED) },
+  { name: "bf-new-arrivals-t", as: "super", go: bf(NEW) },
 
   { name: "candidates", as: "super", go: candidates, steps: [
     { name: "the on sale list", do: (p) => p.tap(".nx-seg__b", 2), may: "[data-pid],.nx-group" },
