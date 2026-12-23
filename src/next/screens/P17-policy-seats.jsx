@@ -57,14 +57,16 @@ function SeatingPane({ segs, app, viewer }) {
             {matches.map((p) => (
               <div key={p.id} className="nx-item" style={{ "--nx-ph": "56px" }}>
                 <button type="button" className="nx-live" aria-label={`Photo of ${p.name}`} disabled={!p.photoUrl} onClick={() => setPhoto([p.photoUrl])}><ProductPic product={p} size={56} /></button>
-                <button type="button" className="nx-item__tap nx-row__t" onClick={() => pick(p)} data-pick={p.id}>
-                  <span className="nx-clip2">{p.name}</span>
+                <button type="button" className="nx-item__tap nx-row__t" onClick={() => pick(p)} data-pick={p.id} aria-current={p.id === E.pid ? "true" : undefined}>
+                  {/* SeatingTab.jsx:130: the product already open reads bolder in the list. */}
+                  <span className="nx-clip2" style={p.id === E.pid ? { fontWeight: 800 } : undefined}>{p.name}</span>
                 </button>
               </div>
             ))}
           </div>
         )}
-        {product && !query.trim() && (
+        {/* SeatingTab.jsx:140: the open product stays drawn under the results while a new search is typed. */}
+        {product && (
           <>
             <div style={{ display: "flex", gap: 14, alignItems: "center", padding: "12px var(--m-side) 16px" }}>
               <button type="button" className="nx-live" aria-label="View full photo" disabled={!product.photoUrl} onClick={() => setPhoto([product.photoUrl])}><ProductPic product={product} size={76} /></button>
@@ -112,7 +114,7 @@ function ArmingPane({ segs, app, viewer }) {
     <div style={{ display: "grid", gap: 8 }}>{segs}
       {pairSections.length > 1 && <Segmented label="Section" options={pairSections.map((s) => [s, sectionName(network, s)])} value={section}
         onChange={(s) => { E.setSectionPick(s); E.setCtx(null); setOpenPid(""); }} />}
-      <Segmented label="List" options={BUCKET_ORDER.map((b) => [b, titles[b] || BUCKET_TITLE[b], index ? index.counts[b] : undefined])} value={tab} onChange={setTab} />
+      <Segmented label="List" options={BUCKET_ORDER.map((b) => [b, titles[b] || BUCKET_TITLE[b], index ? index.counts[b] : "…"])} value={tab} onChange={setTab} />
       <Search value={query} onChange={setQuery} placeholder="Search this list" aria-label="Search armed products" />
     </div>
   );
