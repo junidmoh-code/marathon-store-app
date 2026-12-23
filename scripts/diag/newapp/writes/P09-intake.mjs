@@ -32,10 +32,13 @@ const PID = `p${T0 - 5 * MIN}`;
 const give = (rec) => async (p) => { const v = typeof rec === "function" ? rec(await p.evaluate(() => Date.now())) : rec; await p.evaluate((path, x) => window.__qa.set(path, x), `${ROOT}/${PID}`, v); await p.settle(); };
 // The new side must be P09's pop-up (data-intake-next, which today's does not carry): without the App.jsx swap in the
 // build, both sides would draw today's pop-up and SAME would prove nothing, so the job stops instead.
-const ours = async (p) => { if (!(await p.$("[data-intake-next]"))) throw new Error("not P09's pop-up: this build still draws today's IntakeRefillSheet (src/next/App.jsx swap missing)"); };
+const noOld = async (p) => { const n = await p.evaluate(() => document.querySelectorAll("[data-intake-sheet]:not([data-intake-next])").length); if (n) throw new Error(`today's IntakeRefillSheet is drawn (${n}): a half-done or missing App.jsx swap`); };
+const ours = async (p) => { await noOld(p); if (!(await p.$("[data-intake-next]"))) throw new Error("not P09's pop-up: this build still draws today's IntakeRefillSheet (src/next/App.jsx swap missing)"); };
+// where P09's pop-up must draw nothing: it must still be the one mounted (its hidden mark), and today's must be absent
+const oursEmpty = async (p) => { await noOld(p); if (!(await p.$("[data-intake-next-mounted]"))) throw new Error("P09's pop-up is not mounted: this build still has today's IntakeRefillSheet (src/next/App.jsx swap missing)"); };
 const giveNew = (rec) => async (p) => { await give(rec)(p); await ours(p); };
 const both = (rec, f) => ({ old: async (p) => { await give(rec)(p); await f(p, "old"); }, new: async (p) => { await giveNew(rec)(p); await f(p, "new"); } });
-const bothNone = (rec, f) => ({ old: async (p) => { await give(rec)(p); await f(p, "old"); }, new: async (p) => { await giveNew(rec)(p); await f(p, "new"); } });   // where no pop-up may show
+const bothNone = (rec, f) => ({ old: async (p) => { await give(rec)(p); await f(p, "old"); }, new: async (p) => { await give(rec)(p); await oursEmpty(p); await f(p, "new"); } });   // where no pop-up may show
 const owner = { as: "super", size: "iphone" };
 
 // Introduce Products: the screen waits for /stock_targets to answer with something, as today (IntroduceExisting.jsx line 30).

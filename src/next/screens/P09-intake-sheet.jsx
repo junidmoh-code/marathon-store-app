@@ -129,7 +129,13 @@ function Head({ rec, title, text, notice }) {
   );
 }
 
+/** Always leaves a hidden mark that P09's pop-up is the one mounted (data-intake-next-mounted), also when it draws
+ *  nothing, so a test can tell it from today's IntakeRefillSheet. */
 export function IntakeSheet() {
+  return <><i hidden data-intake-next-mounted="" /><Sheet /></>;
+}
+
+function Sheet() {
   const E = useIntakeEngine();
   if (E == null) return null;   // nothing waiting on this device
   if (E.engineReady !== true) return <PutBack drawing={E} />;   // the put-back notice (see the top)
