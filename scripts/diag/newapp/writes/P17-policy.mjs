@@ -13,8 +13,8 @@
 //   { preview: { create, close, rows } } and no `after`, so the old card's PreviewPanel throws on `m.totalRequests`
 //   and the old app cannot reach "Save policy". The four "policy:" jobs stop in the old app until the fake answers a
 //   dry run with { preview: { before, after: { totalRequests, totalUnits, centralOnHand, legs: [] } }, changes: [] }.
-// Not covered, because the made-up data has none: groups (Arm This Group, add/take out a member), Pine follows Trophy,
-// central-fed clothing, history revert (the seeded entry records no after-state), Old Rows save (the fake has no rows).
+// Jobs now exist (731b0eaa) for groups (arm, add, take out a member), Pine follows Trophy, central-fed clothing, history
+// revert, Old Rows save and reactivate, but NONE HAS RUN: they need made-up data the fake lacks (see their block). Keys stay out of PASSED.
 
 const SHOE = { name: "Velo Airstride 90 Sail Orange", id: "p1700000041906", q: "Airstride 90 Sail" };   // stock at Marathon PE, Trophy, hubs
 const CENTRAL_ONLY = { name: "Kairo Dune Low Sand Olive", id: "p1700000040084", q: "Dune Low Sand" };   // only Central holds it
