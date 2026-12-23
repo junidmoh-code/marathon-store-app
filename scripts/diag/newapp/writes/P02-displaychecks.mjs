@@ -37,7 +37,9 @@ const refill = async (p, css, text) => {
 const OWNER_SHOP_REPAIR = {
   why: "agreed by S145-REDESIGN: owner's ShopHost display-slot repair, see slice.mjs",
   differences: /^ADDED +tx settings\/displaySlots\/marathon-pe\/p\d+ /,
-  reads: ["locations", "stock/hub1", "stock/hub2", "settings/displaySlots", "settings/displaySent", "customers"],
+  // The agreed set, exactly as slice.mjs names it (12 paths).
+  reads: ["locations", "stock/hub1", "stock/hub2", "stock/__off__", "settings/displaySlots", "settings/displaySent", "customers", "config/assistantView",
+    "settings/displayRows_meta/openRequests/marathon-pe", "settings/displayRows_meta/openRequests/division_2", "settings/displaySellDaily/2026-12-23", "insights_rollup/popularSneakers/items"],
 };
 
 export const jobs = [
