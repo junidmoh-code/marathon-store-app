@@ -11,7 +11,7 @@
 import React from "react";
 import { Button, Cover, Group, IconButton, Page, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
 import { useNav } from "../nav";
-import { openOldApp } from "../registry";
+import { useLeave } from "./lead-exits";
 import { Photos, ProductPic } from "./shared";
 import { useMissing } from "../hosts/P16-missing.jsx";
 import { AutoSolveHistory, HiddenProducts, NotListed } from "./P16-missing-more.jsx";
@@ -28,7 +28,7 @@ const ROW_H = 132;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // While a card's writes are off (the one switch), it offers today's app instead, so Missing Products stays usable.
 const cardOn = () => ["solve", "hide"].every((k) => mayWrite(k));
-const openCurrent = () => openOldApp("stock.missing");
+
 // The words on the Not Listed buttons (NotListed.jsx ACTION_LABEL).
 const ACTION_LABEL = { unhide: "Unhide", unmark: "Unmark", policy: "Engine Policy" };
 const ACTION_JOB = { unhide: "unhide", unmark: "unmark", policy: null };
@@ -80,7 +80,8 @@ function useCard(B, d) {
 const stockLine = (row) => (row.restock ? <span className="nx-amber">{row.restockText || "Restock"}</span> : `${row.sourceName} ${row.stock}`);
 
 function Card({ B, d, nav }) {
-  const C = useCard(B, d), { E, row } = C;
+  const C = useCard(B, d), { E, row } = C, { held, leave } = useLeave();
+  const openCurrent = () => leave("stock.missing");   // through lead-exits: never while a cart is held
   const live = d.state === "live", settled = !!d.label;
   const chips = live ? B.chipsFor(row) : null;
   const dim = settled || d.state === "off" ? { opacity: 0.38 } : undefined;
@@ -119,7 +120,7 @@ function Card({ B, d, nav }) {
         ) : d.state === "off" ? (
           <span className="nx-t-sub nx-l3" style={{ flex: 1 }}>Off the list</span>
         ) : B.canAct && !cardOn() ? (
-          <button type="button" className="nx-cap nx-cap--grey" data-act="open-current-app" onClick={openCurrent}
+          <button type="button" className="nx-cap nx-cap--grey" data-act="open-current-app" disabled={held} onClick={openCurrent}
             aria-label={`Open in the Current App (${NOT_TESTED})`} style={{ flex: 1, minWidth: 0 }}>Open in the Current App</button>
         ) : B.canAct ? (
           <>
@@ -208,7 +209,8 @@ export function MissingSolve({ rowKey }) {
   return <SolveBody B={B} d={d} />;
 }
 function SolveBody({ B, d }) {
-  const C = useCard(B, d), { E, row } = C;
+  const C = useCard(B, d), { E, row } = C, { held, leave } = useLeave();
+  const openCurrent = () => leave("stock.missing");   // through lead-exits: never while a cart is held
   const live = d.state === "live", settled = !!d.label;
   const unit = row.kind === "sneakers" ? "pair" : "unit";
   const footer = (
@@ -221,7 +223,7 @@ function SolveBody({ B, d }) {
       ) : d.state === "off" ? <span className="nx-t-sub nx-l2">Off the list</span> : B.canAct && !cardOn() ? (
         <>
           <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>
-          <Button kind="tint" onClick={openCurrent} data-act="open-current-app">Open in the Current App</Button>
+          <Button kind="tint" disabled={held} onClick={openCurrent} data-act="open-current-app">Open in the Current App</Button>
         </>
       ) : B.canAct ? (
         <>
