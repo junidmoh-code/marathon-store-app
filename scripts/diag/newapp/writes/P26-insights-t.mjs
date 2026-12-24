@@ -14,7 +14,7 @@ const setDate = async (p, css, v) => {
   await p.settle();
 };
 const job = (name, oldDo, newDo, extra = {}) => ({ ...base, name, old: oldDo, new: newDo, ...extra });
-const OOS = "Kairo Dune Low Triple Black", SOLD = "Velo Airstride 90 Midnight Navy";   // both are in today's made-up log (seed.js)
+const OOS = "Velo Skyline Mesh Ice Blue", SOLD = "Velo Airstride 90 Midnight Navy";   // OOS: the first row of Out of Stock in both apps (cloud run 51515343743); SOLD: in the made-up log (seed.js)
 
 export const jobs = [
   job("insights: one day back and on again", async (p) => { await p.say("◀"); await p.say("▶"); }, async (p) => { await open(p); await p.tap("[data-act=period-back]"); await p.tap("[data-act=period-next]"); }),
