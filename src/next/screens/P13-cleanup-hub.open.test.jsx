@@ -133,8 +133,17 @@ describe("Hub Clean-up opens, with every write off", () => {
     expect(scanner.subscribeBarcode).not.toHaveBeenCalled();
     act(() => r.unmount());
   });
-  it("with scanner on, nothing is given: the engine keeps today's scanner", async () => {
-    S.on = new Set(["scanner"]);
+  it("with scanner on but link off, a scan still reaches nothing (its write is a link write)", async () => {
+    S.on = new Set(["scanner", "countSession"]);
+    expect(scannerFor()).not.toBeUndefined();
+    const r = await open();
+    expect(S.scannerArg).toBe(scannerFor());
+    expect(scanner.installBarcodeListener).not.toHaveBeenCalled();
+    expect(scanner.subscribeBarcode).not.toHaveBeenCalled();
+    act(() => r.unmount());
+  });
+  it("with scanner and link on, nothing is given: the engine keeps today's scanner", async () => {
+    S.on = new Set(["scanner", "link"]);
     expect(scannerFor()).toBeUndefined();
     const r = await open();
     expect(S.scannerArg).toBeUndefined();

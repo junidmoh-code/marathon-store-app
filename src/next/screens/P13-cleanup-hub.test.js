@@ -53,7 +53,7 @@ describe("Hub Clean-up writes", () => {
     const host = readFileSync(new URL("../hosts/P13-cleanup.jsx", import.meta.url), "utf8");
     // the engine installs the scanner listener: while "scanner" is off it is given one that hears nothing
     expect(host).toContain("const NO_SCANNER = Object.freeze({ installBarcodeListener: () => () => {}, subscribeBarcode: () => () => {} });");
-    expect(host).toContain("export const scannerFor = () => (mayWrite(\"scanner\") ? undefined : NO_SCANNER);");
+    expect(host).toContain("export const scannerFor = () => (mayWrite(\"scanner\") && mayWrite(\"link\") ? undefined : NO_SCANNER);");
     expect(host).toMatch(/useHubCleanupEngine\(\{[\s\S]*?\}, scannerFor\(\)\);/);
     expect(host).toContain("export const CleanupHost = cleanup.Host;");
     const readers = src.split("<TongueLabelReader").slice(1);

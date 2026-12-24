@@ -36,9 +36,10 @@ export const RecordsHost = records.Host, useRecords = records.use;
 // The engine installs the hardware barcode listener the moment it starts, and a scan can write (handleCode: an
 // unknown code on the Count tab writes recordUnresolvedScan). While the "scanner" job has not passed, the engine is
 // given a listener that listens to nothing (S145L's lift: the scanner functions are its second argument), so a
-// hardware scan reaches nothing. Once "scanner" has passed, nothing is given and the engine keeps today's scanner.
+// hardware scan reaches nothing. Once "scanner" AND "link" have passed (a scan's own write, recordUnresolvedScan, is
+// a link write, as the camera's onScan already checks), nothing is given and the engine keeps today's scanner.
 const NO_SCANNER = Object.freeze({ installBarcodeListener: () => () => {}, subscribeBarcode: () => () => {} });
-export const scannerFor = () => (mayWrite("scanner") ? undefined : NO_SCANNER);
+export const scannerFor = () => (mayWrite("scanner") && mayWrite("link") ? undefined : NO_SCANNER);
 const cleanup = createHost(({ app, onExit, onHeld }) => {
   useState(() => { if (!mayWrite("countSession") && countsAllCategories(rememberedHub())) rememberHub(""); return null; });
   const v = useHubCleanupEngine({
