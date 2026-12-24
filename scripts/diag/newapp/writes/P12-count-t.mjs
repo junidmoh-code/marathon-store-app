@@ -5,8 +5,8 @@ const NUM = "input[inputmode=numeric]";
 const retype = async (p, sel, text, n = 0) => { await p.tap(sel, n); await p.keyboard.press("End"); for (let i = 0; i < 6; i++) await p.keyboard.press("Backspace"); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
 
 // ── Hub count: today through Hub Count > "Hub count & displays" > the hub > Count > "Full list & variance" ──
-/** A device last in Hub Count opens on Hub Clean-up by itself; if not, it is reached through Duplicates (the Stock home has no row for it yet). */
-const cleanup = async (p) => { if (await p.at("Hub Clean-up")) return; await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.tap("[data-to='stock.cleanup']"); };
+/** A device last in Hub Count opens on Hub Clean-up by itself; if not, by its own row on the Stock home. */
+const cleanup = async (p) => { if (await p.at("Hub Clean-up")) return; await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.cleanup']"); };
 const hubJob = (hub, oldSteps, newSteps, more) => ({ as: "super", size: "iphone", role: "hub_sneaker_count", ...more,
   old: async (p) => { await p.say("Hub count & displays"); await p.say(hub); await p.say("Count"); await p.say("Full list & variance"); await oldSteps(p); },
   new: async (p) => { await cleanup(p); await p.say(hub); await p.say("Count"); await p.tap("[data-to='stock.count']"); await p.say(hub); await newSteps(p); } });   // the same road as today: the Count tab of Hub Clean-up opens the session (S145D, 0eb63659)

@@ -10,9 +10,9 @@ const hubOld = (hub) => async (p) => { await p.say("Hub count & displays"); awai
 // Today the Count tab of Hub Clean-up opens (or resumes) the session before the full list does it again
 // (HubCleanup.jsx 323-330, then HubSneakerCount). The new app takes the same road: Stock > Hub Clean-up (P13) > the hub >
 // Count > Full List & Variance (stock.count), then the same hub on Hub Count.
-const needsP13 = async (p) => { if (!(await p.evaluate(() => !!document.querySelector("[data-to='stock.cleanup']")))) throw new Error("needs P13 joined: no Hub Clean-up (stock.cleanup) row on Duplicates"); };
+const needsP13 = async (p) => { if (!(await p.evaluate(() => !!document.querySelector("[data-to='stock.cleanup']")))) throw new Error("needs P13 joined: no Hub Clean-up (stock.cleanup) row on the Stock home"); };
 // S145T's route (their P12/P13 jobs): a device last in Hub Clean-up opens there by itself.
-const toCleanup = async (p) => { if (p.at && (await p.at("Hub Clean-up"))) return; await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.wait(800); await needsP13(p); await p.tap("[data-to='stock.cleanup']"); };
+const toCleanup = async (p) => { if (p.at && (await p.at("Hub Clean-up"))) return; await p.tap(".nx-tab[data-tab=stock]"); await p.wait(800); await needsP13(p); await p.tap("[data-to='stock.cleanup']"); };
 // A hub counter (warehouse, stockRole "warehouse": no stock_admin, so no Duplicates). No stored key opens Hub Clean-up
 // in the new app: role "hub_sneaker_count" opens its first screen without a tab, stock.count (links.js screenForRole),
 // and stock.cleanup has no tab and no hash. Hub Count carries a "Hub Clean-up" row (P12-count.jsx, only when P13 is
