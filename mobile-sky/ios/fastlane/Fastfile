@@ -1,0 +1,38 @@
+# Marathon Sky for iPhone (app two): register the app id, build and sign. There is no upload and no submission here.
+# Signs in with the App Store Connect key that is already on this Mac (~/.env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH).
+# Nothing from that file is printed or kept in this repository.
+require "json"
+default_platform(:ios)
+APP_ID = "com.marathonclub.sky"
+TEAM = ENV["SKY_TEAM"] || UI.user_error!("Set SKY_TEAM to the Apple team id")
+
+def key
+  e = File.readlines(File.expand_path("~/.env")).each_with_object({}) { |l, h| m = l.match(/^\s*(?:export\s+)?(ASC_[A-Z_]+)\s*=\s*["']?(.*?)["']?\s*$/); h[m[1]] = m[2] if m }
+  id = e["ASC_KEY_ID"]; path = e["ASC_KEY_PATH"].to_s
+  { id: id, issuer: e["ASC_ISSUER_ID"], path: File.expand_path(path.empty? ? "~/.appstoreconnect/private_keys/AuthKey_#{id}.p8" : path.sub(/\A\$HOME/, "~")) }
+end
+
+platform :ios do
+  before_all { app_store_connect_api_key(key_id: key[:id], issuer_id: key[:issuer], key_filepath: key[:path], in_house: false) }
+
+  desc "Register the app id, no extra capabilities (safe to run again): fastlane ios register id:... name:..."
+  lane :register do |o|
+    id = o[:id] || APP_ID
+    b = Spaceship::ConnectAPI::BundleId.find(id)
+    UI.important(b ? "#{id}: already registered" : "#{id}: registering")
+    b ||= Spaceship::ConnectAPI::BundleId.create(name: o[:name] || "Marathon Sky", platform: "IOS", identifier: id)
+    UI.success("#{id}: registered")
+    app = Spaceship::ConnectAPI::App.find(id)
+    UI.message(app ? "Store record: exists" : "Store record: none (Junid makes it by hand, see docs/app-store-checklist.md)")
+  end
+
+  desc "Build and sign for the App Store and TestFlight. Stops at the file: nothing is sent."
+  lane :build do
+    sh("cd .. && xcodegen")
+    sign = "-allowProvisioningUpdates -authenticationKeyPath '#{key[:path]}' -authenticationKeyID '#{key[:id]}' -authenticationKeyIssuerID '#{key[:issuer]}'"
+    build_app(project: "MarathonSky.xcodeproj", scheme: "MarathonSky", configuration: "Release", clean: true, silent: true, suppress_xcode_output: true,
+      export_method: "app-store", output_directory: ENV["SKY_OUT"] || "build", output_name: "MarathonSky.ipa",
+      xcargs: "DEVELOPMENT_TEAM=#{TEAM} #{sign}", export_xcargs: sign,
+      export_options: { signingStyle: "automatic", teamID: TEAM, destination: "export", uploadSymbols: false, manageAppVersionAndBuildNumber: false })
+  end
+end

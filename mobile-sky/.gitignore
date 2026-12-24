@@ -11,3 +11,5 @@ local.properties
 *.ipa
 *.aab
 *.apk
+ios/fastlane/report.xml
+ios/fastlane/README.md
