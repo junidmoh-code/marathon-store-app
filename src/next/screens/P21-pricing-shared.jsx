@@ -17,7 +17,18 @@ export const useFront = () => useNav().tab === "products";
 // ── The one write switch (src/next/writes.js): a button that writes stays off, with "Not tested yet", until its
 // same-writes job (scripts/diag/newapp/writes/P21-pricing.mjs) and its review have passed. Then, and only then, its
 // key goes in PASSED as `"prices.save": true`. One key per write job. The made-up-data build turns all on by itself. ──
-const PASSED = {};
+const PASSED = {
+  "categories.sort": true, // P21-pricing-s/uncategorised: move one, then Undo; P21-pricing-s/uncategorised: two ticked, reviewed, then assigned | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+  "marketing.apply": true, // P21-pricing-t/marketing: -10% on two products, Apply, then Undo; P21-pricing-t/marketing: set one price on a product | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+  "marketing.remove": true, // P21-pricing-t/marketing: take a product off the Marketing list; P21-pricing-t/marketing: take a product off the Display list | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+  "marketing.save": true, // P21-pricing-t/marketing: change one product's stock and retail price | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+  "marketing.undo": true, // P21-pricing-t/marketing: -10% on two products, Apply, then Undo | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+  "prices.undo": true, // P21-pricing-t/missing prices: one stock price on two products, Apply, then Undo | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+  "pricing.apply": true, // P21-pricing/bulk pricing: -10% on one product, preview then Apply; P21-pricing-t/bulk pricing: set a stock and a retail price on two products; P21-pricing-t/bulk pricing: -20% on retail and stock; P21-pricing-t/bulk pricing: -20% as a special that ends with new stock; P21-pricing-t/bulk pricing: apply a change, then restore it from the history | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+  "pricing.restore": true, // P21-pricing-t/bulk pricing: apply a change, then restore it from the history | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+  "specials.start": true, // P21-pricing-t/specials: start one at 20% off with a planned end; P21-pricing-t/specials: start one at a sale price, no planned end | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+  "specials.end": true, // P21-pricing/specials: end one running special | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+};
 export const mayWrite = writeSwitch(PASSED);
 /** A handler that writes: does nothing while its job may not write, so Enter or a double tap cannot get round it. */
 export const gate = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn?.(...a); };
