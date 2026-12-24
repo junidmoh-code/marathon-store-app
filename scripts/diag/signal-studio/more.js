@@ -15,6 +15,31 @@ const product = (r, d, id, n, rec, stock = {}) => {
   for (const [loc, qty] of Object.entries(stock)) (r.stock[loc] ||= {})[id] = Object.fromEntries(r.products[id].sizes.map((s) => [d.enc(s), { qty }]));
 };
 
+/** New Arrivals (P22, "arrivals-cards"): five made-up tees as the list callable gives them (functions/newArrivals
+    newArrivals.js listLive: the item joined with its product). On New, under Clothing: qa-arrival-1 ready with two photos
+    (qa-gen-1b shown, qa-gen-1a earlier: "Use this one" and ❤ on both), qa-arrival-2 with no photo and NO stock price
+    (its price field is empty), qa-arrival-3 ready with one photo. On Approved: qa-arrival-4 and qa-arrival-5. Clothing on
+    purpose: clothing has no Find box / Upload box (functions/lib/box-kinds.mjs), so no box work is started. Fixed values. */
+const arrivalPhoto = (d, n) => d.CLOTHES[n % d.CLOTHES.length].photoUrl;
+export function arrivalItems(d) {
+  const at = (h) => d.NOW - h * d.HOUR;
+  const gen = (n, h) => ({ url: arrivalPhoto(d, n), at: at(h), method: "full", provider: "gemini", costZar: 2.38, costEstimated: false });
+  const one = (n, status, more = {}, price = {}) => {
+    const name = `Made Up Arrival Tee ${n}`, photo = arrivalPhoto(d, n);
+    return { pid: `qa-arrival-${n}`, status, enqueuedAt: at(48 + n), statusAt: at(n), uploadedAt: at(48 + n), name, suggestedName: name, categoryKey: "t-shirts", sourceUrl: photo, generatedUrl: null,
+      product: { name, stockPrice: 140, retailPrice: 299, sizes: ["S", "M", "L"], photoUrl: photo, category: "Clothing", categoryKey: "t-shirts", ...price }, ...more };
+  };
+  const ready = { verdict: { pass: true, failed: [], label: "✓ passed" } };
+  return {
+    new: [
+      one(1, "ready", { ...ready, generatedUrl: arrivalPhoto(d, 11), currentGen: "qa-gen-1b", generations: { "qa-gen-1a": gen(10, 3), "qa-gen-1b": gen(11, 1) } }),
+      one(2, "new", {}, { stockPrice: null }),
+      one(3, "ready", { ...ready, generatedUrl: arrivalPhoto(d, 13), currentGen: "qa-gen-3a", generations: { "qa-gen-3a": gen(13, 2) } }),
+    ],
+    approved: [4, 5].map((n) => one(n, "approved", { generatedUrl: arrivalPhoto(d, 10 + n), currentGen: `qa-gen-${n}a`, approvedAt: at(n), generations: { [`qa-gen-${n}a`]: gen(10 + n, 6 + n) } })),
+  };
+}
+
 export const DATA = {
   // Categories (P21) and Share Out (P20): one product with no category at all, two with none of the new ones, one legacy
   // sneaker without a key. qa-loose-1 has stock at Central only, enough for every shop.
@@ -27,6 +52,19 @@ export const DATA = {
   // Concrete (P05): two asks to Hub 2, for shoes it holds.
   "hub2-concrete": (r, d) => Object.assign(r.refill_engine.pineDesigner.open, Object.fromEntries([[0, "4", 2], [6, "5", 1]].map(([i, size, qty], n) => [`qa-pd2-${n}`,
     { productId: d.SHOES[i].id, size, qty, source: "hub2", hub: "hub2", requestingLocation: "hub3", status: "open", createdAt: new Date(d.NOW - (3 - n) * d.HOUR).toISOString() }]))),
+  // New Arrivals (P22): the five tees as products (Central holds 6 of each size), and as queued items under the server's
+  // root (functions/newArrivals/core.cjs ROOT "new_arrivals", ITEMS "new_arrivals/items", index by_status/{status}/{pid}).
+  // The app never reads that root (newArrivalsApi goes through the callables only); it is here so the made-up database
+  // holds what the list answer below says.
+  "arrivals-cards": (r, d) => {
+    const L = arrivalItems(d), root = (r.new_arrivals ||= {}), items = (root.items ||= {}), index = (root.by_status ||= {});
+    for (const it of [...L.new, ...L.approved]) {
+      const { product: p, ...item } = it;
+      product(r, d, it.pid, 20 + Number(it.pid.slice(-1)), { name: p.name, category: p.category, categoryKey: p.categoryKey, subcategory: "T-Shirts", productType: "clothing", sizes: p.sizes, photoUrl: p.photoUrl, stockPrice: p.stockPrice, retailPrice: p.retailPrice, hubs: ["hub2"] }, { central: 6 });
+      items[it.pid] = item;
+      (index[it.status] ||= {})[it.pid] = it.enqueuedAt;
+    }
+  },
 };
 
 // resolveStyleCode, every field the real one returns (functions/styleCode/resolveStyleCode.js runResolve).
@@ -69,6 +107,30 @@ export const ANSWERS = {
   // Card Terminals (P29): one SimplyBLU machine nobody has assigned.
   "card-unassigned": {
     cardTerminalAdmin: (x, d) => (x?.action === "options" ? { ...d.usual(x), unassigned: { QA000009: { tid: "QA000009", merchantNo: "000000000000009", business: "QA Shop", firstSeenAt: d.NOW - 3 * d.DAY, lastSeenAt: d.NOW - d.HOUR, days: { "2026-12-22": { cents: 129900, txns: 3 } } } } } : undefined),
+  },
+  // New Arrivals (P22): the list (arrivalItems above; New answers under Clothing only, as the server groups tees) and
+  // every write callable in the shape functions/newArrivals/newArrivals.js returns it, so Skip lands (Undo then restores)
+  // and Approve / Use current photo are taken. "Post all approved" for real (dryRun false) is REFUSED here: nothing is
+  // ever posted from a test. newArrivalsStudio (Generate) is not a callable but a fetch to cloudfunctions.net, which the
+  // test browser never lets out (writes.mjs aborts every request off the test server).
+  "arrivals-cards": {
+    newArrivalsList: (x, d) => {
+      const L = arrivalItems(d), tab = x?.tab || "new";
+      const items = tab === "new" ? (x?.group === "sneakers" ? [] : L.new) : tab === "approved" ? L.approved : [];
+      return { ok: true, items, total: items.length, nextCursor: null, tabCounts: { new: L.new.length, approved: L.approved.length, done: 0 }, groupCounts: { sneakers: 0, clothing: L.new.length },
+        pause: { generation: false, posting: false }, canPause: true, defaultMethod: "full", stats: { totalSpentZar: 9.52 }, windowDays: 20 };
+    },
+    newArrivalsApprove: (x) => ({ approved: x?.pids || [], skipped: [] }),
+    newArrivalsUseCurrent: (x) => ({ approved: [x?.pid], skipped: [] }),
+    newArrivalsUnapprove: () => ({ ok: true, status: "new", shopifyNote: null }),
+    newArrivalsSkip: (x) => ({ skippedPids: x?.pids || [], skipped: [] }),
+    newArrivalsRestore: (x) => ({ restored: x?.pids || [], skipped: [] }),
+    newArrivalsPause: (x) => ({ ok: true, which: x?.which, paused: x?.paused === true, pause: { generation: x?.which === "generation" && x?.paused === true, posting: x?.which === "posting" && x?.paused === true } }),
+    newArrivalsPostAll: (x) => {
+      if (x?.dryRun === false) throw refuse("failed-precondition", "Made-up data: nothing is ever posted from a test.");
+      return { dryRun: true, posts: [{ division: "clothing", price: 140, count: 2, part: 1, of: 1 }], photos: 2, skipped: [] };
+    },
+    newArrivalsHow: () => ({ none: true }),
   },
 };
 
