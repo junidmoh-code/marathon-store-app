@@ -44,7 +44,12 @@ export const notify = (n) => { if (n) showToast({ bad: n.kind === "err", icon: "
 // add-refs (an upload: no job yet), policy-save.
 // The one switch of the new app (src/next/writes.js). One key per write job; a key goes in PASSED
 // only with a named passed same-writes test AND review.
-const PASSED = {};
+const PASSED = {
+  "save-caption": true,   // job P28-social/social: edit and save a caption; run 51461979195 (batch 3) + batch 4; review S145F KEYS-0115 PASS
+  "unapprove": true,      // job P28-social/social: un-approve an approved post; run 51461979195 (batch 3) + batch 4; review S145F KEYS-0115 PASS
+  "style-on": true,       // jobs P28-social/social: switch a style reference off, P28-social-t/...back on; run 51461979195 (batch 3) + batch 4; review S145F KEYS-0115 PASS
+  "style-save": true,     // jobs P28-social/social: edit a style reference's note and save it, P28-social-t/...note and tags, saved; run 51461979195 (batch 3) + batch 4; review S145F KEYS-0115 PASS
+};
 const mayWrite = writeSwitch(PASSED);
 /** Every writing handler goes through this: it starts with the switch, so Enter or a double tap cannot get round it. */
 const gate = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn(...a); };
