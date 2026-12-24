@@ -47,7 +47,7 @@ import { CandidateRows, IdentityText, MoreButton, ReaderOff, StockChips, Unteste
 //   link          recordLabelCodes / addLabelAlias / recordUnresolvedScan / answerStyleCodeSibling / recordColourwayAnswer
 //   deactivate    deactivateProduct / reactivateProduct
 //   scanner       the hardware barcode listener the engine installs on start (each scan runs handleCode, which can
-//                 write): the engine is not started at all until this passes (hosts/P13-cleanup.jsx)
+//                 write): until this passes the host gives the engine a listener that hears nothing (hosts/P13-cleanup.jsx)
 //   labelRead     the PAID tongue-label reader (readStyleCodeLabel, learnLabelLayout) behind every TongueLabelReader
 // ONE PASSED for all of P13 (P13-cleanup-shared.jsx), so one switch covers a key wherever it is used (labelRead on
 // Hub Clean-up and Merge alike). Re-exported for the host.
@@ -72,7 +72,8 @@ export function HubCleanupScreen() {
     initialLoser: E.merge.loser, initialSurvivor: E.merge.other, products, allStock: E.allStock, registry: E.registry,
     onEnsureStock: E.ensureAllStock, onScanLookup: lookupBarcode, onClose: () => E.setMerge(null), onMerged: E.refreshAfterMerge,
   } : null, "Hub Clean-up");
-  if (!mayWrite("scanner") || !mayWrite("link")) return <Page title="Hub Clean-up"><State icon="warning" title="Not Tested Yet" text={`Hub Clean-up listens for the barcode scanner as soon as it opens, and a scan can save. Until that is tested, use it in the current app.${held ? ` ${CART_FIRST}` : ""}`} action={held ? undefined : { text: "Open in the Current App", onClick: toCurrent }} /></Page>;
+  // The screen opens for everyone who may open it today. While "scanner" is off the host gives the engine a listener
+  // that hears nothing (hosts/P13-cleanup.jsx), and each write below stays behind its own key.
   if (!E) return <Page title="Hub Clean-up"><SkeletonRows n={4} photo={52} /></Page>;
   const toast = scr.active && E.toast ? { bad: E.toast.kind === "err", icon: E.toast.kind === "warn" ? "warning" : "check", text: E.toast.text } : null;
 
@@ -101,6 +102,7 @@ export function HubCleanupScreen() {
       <Page title="Hub Clean-up" under={tabs} stick={56}
         context={<button type="button" className="nx-context" data-act="hubs" onClick={() => E.setHub("")} aria-label={`${hubName}. Choose another hub`}>{hubName}<Icon name="down" size={15} /></button>}>
         <Note>
+          {!mayWrite("scanner") && <span className="nx-t-c1 nx-yellow" data-testid="scanner-untested" style={{ display: "block" }}>Scanner: not tested yet</span>}
           {E.tab === "register" && <span className="nx-num">Scanned <b className={p.seen >= p.expected && p.expected > 0 ? "nx-green" : "nx-amber"}>{p.seen}</b> of {p.expected} products holding stock here · {p.units} display units added</span>}
           {!mayWrite("countSession") && E.tab !== "count" && <span className="nx-t-c1 nx-yellow" data-testid="untested" style={{ display: "block" }}>Count: not tested yet (entering it opens a count session)</span>}
           {E.tab === "count" && <span className="nx-num">Counted <b className={E.countDone >= E.countTotal && E.countTotal > 0 ? "nx-green" : "nx-amber"}>{E.countDone}</b> of {Math.max(E.countTotal, E.countDone)} size cells</span>}
