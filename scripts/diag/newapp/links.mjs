@@ -54,9 +54,9 @@ if (want("links")) {
 }
 if (want("links")) await run();
 if (want("roles")) {
-  // A phone that was left on this screen of today's app. The owner has no till, and Returns has no card any more.
+  // A phone that was left on this screen of today's app. The owner has no till. Returns has no card any more: it opens only from its saved role (src/next/screens/P06-returns-gate.js).
   const seen = new Set(); for (const [key, x] of Object.entries(SCREENS)) { if (!x.role || seen.has(x.role)) continue; seen.add(x.role);
-    const first = { warehouse: "orders.queue", admin: "products.list", stock: "stock.transfer", card_slip: null, returns: null }; const to = x.role in first ? first[x.role] : key; link(`owner, left on ${x.role}`, { as: "super", role: x.role, store: x.role === "warehouse" ? { warehouseHub: "hub1" } : {}, key: to }); }
+    const first = { warehouse: "orders.queue", admin: "products.list", stock: "stock.transfer", card_slip: null }; const to = x.role in first ? first[x.role] : key; link(`owner, left on ${x.role}`, { as: "super", role: x.role, store: x.role === "warehouse" ? { warehouseHub: "hub1" } : {}, key: to }); }
 }
 if (want("roles")) await run();
 if (want("signin")) {

@@ -16,4 +16,11 @@ export const screens = [
     { name: "one of the two is picked", do: (p) => p.tap("[data-act=pick]", 0), may: "[data-testid=track-detail],.nx-group,.nx-under" },
   ] },
   { name: "track-none", as: "super", go: look("999") },
+  // Returns: only a device whose saved role is "returns" opens it (no card), so the run starts there.
+  { name: "returns", as: "super", role: "returns", go: async (p) => { await p.waitForSelector("[data-act=ret-search]", { timeout: 15000 }); }, steps: [
+    { name: "typing in search", do: (p) => p.type("[data-act=ret-search]", "a") },
+    { name: "filter To return", do: (p) => p.tap(".nx-seg__b", 1) },
+    { name: "filter All", do: (p) => p.tap(".nx-seg__b", 0) },
+    { name: "a card opens", do: (p) => p.tap("[data-act=ret-card]", 0) },
+  ] },
 ];
