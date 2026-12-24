@@ -1,0 +1,79 @@
+# App two (S161, Junid 24 Dec 2026): test and picture every push of skyapp/** away from the shop's Mac.
+# Made-up data only: every firebase entry point in this build is a fake.
+# This workflow must never gain a deploy step, a secret or a live address.
+#   always      the whole npm test in six parts
+#   [pics]      in the commit message: every screen, day and night, phone size ([pics ipad desktop] adds those sizes)
+name: skyapp
+on:
+  push:
+    branches: ["skyapp/**"]
+permissions:
+  contents: read
+concurrency:
+  group: skyapp-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FIREBASE_DATABASE_EMULATOR_HOST: 127.0.0.1:9   # a dead port, never the live project
+  TZ: Africa/Johannesburg
+  PUPPETEER_SKIP_DOWNLOAD: "true"
+defaults:
+  run:
+    shell: bash
+jobs:
+  test:
+    name: npm-test-${{ matrix.part }}of6
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: functions
+      - env:
+          PART: ${{ matrix.part }}
+        run: npx vitest run --shard="$PART/6" --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/out/suite-$PART.json" > "$RUNNER_TEMP/suite.log" 2>&1 || { grep -E 'FAIL|Tests |Test Files' "$RUNNER_TEMP/suite.log" | sort -u | tail -80; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-${{ matrix.part }}
+          path: ${{ runner.temp }}/out
+          retention-days: 5
+  pics:
+    if: contains(github.event.head_commit.message, '[pics')
+    name: pictures-${{ matrix.skin }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        skin: [day, night]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx puppeteer browsers install chrome-headless-shell
+      - run: npx vite build --config scripts/diag/signal-studio/vite.config.mjs
+        env:
+          QA_OUT: ${{ runner.temp }}/skin
+      - env:
+          SKIN: ${{ matrix.skin }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          S=iphone; case "$MESSAGE" in *"[pics ipad"*) S=iphone,ipad,desktop;; esac
+          node scripts/diag/signal-studio/shots.mjs "$RUNNER_TEMP/skin" "$RUNNER_TEMP/pics" "$S" '' "$SKIN"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: pics-${{ matrix.skin }}
+          path: ${{ runner.temp }}/pics
+          retention-days: 5
+          compression-level: 0
