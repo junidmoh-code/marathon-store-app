@@ -24,7 +24,7 @@ import { locationName } from "../../utils/networkRegistry";
 import { currentNetwork } from "../../utils/networkStore";
 import { labelFor, transferTargets } from "../../components/stock/locations.js";
 import { cachedTotals, totalsFailed } from "../../components/stock/networkTotalsStore.js";
-import { LabelCamera, TongueLabelReader } from "../../components/stock/TongueLabelReader";
+import { LabelCamera } from "../../components/stock/TongueLabelReader";
 import {
   BLOCK_CLAIM_UNAVAILABLE, BLOCK_PRODUCT_UNAVAILABLE, BYPASS_NEEDS_DUPLICATE_CHECK, BYPASS_NEEDS_NAME, BYPASS_NEEDS_REASON,
   TARGET_CHOOSE, TARGET_READY, orderCandidatesByColourway, resolveAddStockTarget,
@@ -47,7 +47,7 @@ import { stepFilled } from "../../components/admin/photoGuides.js";
 import { useRoot } from "../engine";
 import { useAdmin as useAddEngine } from "../hosts/P19-catalogue.jsx";   // the one AdminView engine, P19's host
 import { Button, Cover, Group, Icon, NavRow, Page, Photo, Row, Sheet, SkeletonRows, SwitchRow, cx } from "../kit";
-import { CheckRow, Field, NumberField, PickerRow } from "../parts";
+import { CameraCover, CheckRow, Field, NumberField, PickerRow } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { ProductPic } from "./shared";
 import { CandidateRows, Lead, Note, NOT_TESTED, NotTested, PrintStep, mayWrite, useDistributeWhenAsked, useOpenProduct } from "./P20-add-parts.jsx";
@@ -137,6 +137,7 @@ function GateStep({ H, products, onCancel, onAddStock }) {
   // AdminView's own onProceed (lifted, engine/adminGateProceed.jsx): the code goes to the form; a fetched name fills the name.
   const onProceed = makeGateProceed({ setIntake: H.setIntake, setForm: H.setForm });
   const G = useStyleCodeGateEngine({ onCancel, onProceed, onAddStock, products });
+  const [labelCam, setLabelCam] = useState(false);   // the tongue-label camera, full screen (parts/camera.jsx)
   const code = G.result?.displayCode || formatStyleCodeForDisplay(G.normalised);
   const page = (footer, body) => <Page title="Add Sneaker" context={<Step>Step 1 of 2 · Style code</Step>} footer={<Foot>{footer}</Foot>}>{body}</Page>;
   const back = (text, fn) => <Button kind="plain" data-act="back" onClick={fn}>{text}</Button>;
@@ -197,7 +198,13 @@ function GateStep({ H, products, onCancel, onAddStock }) {
       </>, <>
         <Note>Sneakers arrive without boxes, so there's no barcode. Use the style code on the inside-tongue label — it's how we tell one colourway from another.{!STYLE_CODE_LOOKUP_ENABLED && " The code is saved with the product. We're not looking it up against the catalogue yet, so you go straight to the details."}</Note>
         <Group header="Photograph the Tongue Label">
-          {mayWrite("add.readlabel") ? <div style={{ padding: 12 }}><TongueLabelReader busy={!!G.busy} typed={false} onCode={(...a) => { if (mayWrite("add.readlabel")) G.takeLabelRead(...a); }} onTokens={(...a) => { if (mayWrite("add.readlabel")) G.takeLabelTokens(...a); }} /></div>
+          {/* Switched on: this app's button and its full-screen camera (parts/camera.jsx), which runs today's
+              TongueLabelReader as it is, with the same onCode / onTokens. Off: the reader is not mounted at all. */}
+          {mayWrite("add.readlabel") ? <>
+            <Row button icon="camera" title="Photograph the Tongue Label" disabled={!!G.busy} data-act="read-label" onClick={() => setLabelCam(true)} />
+            <CameraCover open={labelCam} reader="label" title="Tongue Label" onClose={() => setLabelCam(false)}
+              onRead={(...a) => { setLabelCam(false); if (mayWrite("add.readlabel")) G.takeLabelRead(...a); }} onTokens={(...a) => { setLabelCam(false); if (mayWrite("add.readlabel")) G.takeLabelTokens(...a); }} />
+          </>
             : <Row icon="camera" title={<span className="nx-l2">Photograph the Tongue Label</span>} sub={NOT_TESTED} data-act="read-label" />}
           {G.labelPhoto && <Row title={G.photoMatchesCode ? "Label photo kept with the code" : "Label photo not kept"} sub={G.photoMatchesCode ? null : "The code was changed after this photo, so it is no longer kept as evidence for it. Retake it to attach a label photo."}
             right={G.labelPhoto.dataUrl ? <Photo src={G.labelPhoto.dataUrl} size={56} style={{ opacity: G.photoMatchesCode ? 1 : 0.4 }} /> : null} />}

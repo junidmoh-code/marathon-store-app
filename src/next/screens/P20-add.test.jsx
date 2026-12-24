@@ -158,6 +158,17 @@ describe("Add Product · the style code gate", () => {
     expect(callables.resolveStyleCode).toHaveBeenCalled();
     expect(calls.every((n) => n in callables)).toBe(true);
   });
+  it("the tongue label: this app's button with the kit camera icon, no emoji, data-act read-label, on or off", async () => {
+    ON = true; H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
+    const on = byData("data-act", "read-label");
+    expect(on.type).toBe("button"); expect(on.props.disabled).toBeFalsy();
+    expect(textOf(on)).toBe("Photograph the Tongue Label");
+    expect(text()).not.toMatch(/📷|\u{1F4F7}/u);
+    expect(on.findAll((n) => n.props && n.props.name === "camera").length).toBeGreaterThan(0);   // kit Icon
+    ON = false; root.unmount(); root = null; await draw(<AddProduct />);
+    const off = byData("data-act", "read-label");
+    expect(textOf(off)).toContain("Not tested yet"); expect(text()).not.toMatch(/📷/u);
+  });
   it("no style code: the name must be searched and a reason chosen; the exemption is recorded as StyleCodeGate records it", async () => {
     ON = true; H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
     await press("This shoe has no style code");
