@@ -10,7 +10,7 @@ import { LongList } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBlackFriday } from "../hosts/P24-blackfriday.jsx";
-import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { Act, NOT_TESTED, NotOpened, NotTestedNote, WHOLE, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
 import { BfBoxTools } from "./P24-blackfriday-box.jsx";
 import { BfStageSheet } from "./P24-blackfriday-generate.jsx";
 import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
@@ -143,10 +143,11 @@ export function BfRow({ r, gen: working, picked }) {
   const badge = r.use === "generated" ? [SOURCE_BADGE[r.shownFrom] || "AI", r.houseStyle ? LOOK_LABEL[r.houseStyle] || r.houseStyle : null, r.blurred ? "Blurred bottom" : null].filter(Boolean).join(" · ") : null;
   const n = (r.gallery || []).length;
   return (
+    <>
     <div role="listitem" className="nx-item nx-order" data-testid={`row-${r.pid}`} data-row-pid={r.pid} data-settled={done ? "1" : undefined} data-focus={sm && picked ? "" : undefined} style={{ "--nx-ph": "72px" }} {...(still ? {} : press)}>
       {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={tested("bf.select") ? r.name : `${r.name}, ${NOT_TESTED}`} data-testid={`sel-${r.pid}`} disabled={!tested("bf.select")} onClick={guard("bf.select", () => { if (!wasLong()) E.on.toggle(r); })} />}
       <button type="button" className="nx-ph" style={{ width: 72, height: 96, padding: 0 }} data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} disabled={!!still || sm} onClick={() => E.on.gallery(r)}>
-        {r.shown && <img src={E.on.thumb ? E.on.thumb(r.shown) : r.shown} alt="" loading="lazy" decoding="async" draggable={false} onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }} />}
+        {r.shown && <img src={E.on.thumb ? E.on.thumb(r.shown) : r.shown} alt="" loading="lazy" decoding="async" style={WHOLE} data-testid={`thumb-img-${r.pid}`} draggable={false} onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }} />}
       </button>
       <div className="nx-order__t">
         <span className={cx("nx-clip nx-t-h", still && "nx-l3")}>{r.name}</span>
@@ -185,12 +186,13 @@ export function BfRow({ r, gen: working, picked }) {
             {(a.generate || a.regenerate) && <Act act="generate" kind={a.generate ? "tint" : "grey"} disabled={!!gen || r.generating} onClick={() => E.on.generate(r)} data-testid={`generate-${r.pid}`}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</Act>}
             {a.replace && <Act act="replace" disabled={!!gen} onClick={() => E.on.replace(r)} data-testid={`replace-${r.pid}`}>Replace photo</Act>}
             {a.findOnline && <Act act="findOnline" disabled={!!gen} onClick={() => E.on.findOnline(r)} data-testid={`find-${r.pid}`}>Find online</Act>}
-            {WRITES.some((w) => !tested(w)) && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
           </div>
         )}
-        {!still && !sm && <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />}
       </div>
     </div>
+    {/* The box cards under the row, on the page's own card grid (like Show under 13), not inside the text column. */}
+    {!still && !sm && <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />}
+    </>
   );
 }
 

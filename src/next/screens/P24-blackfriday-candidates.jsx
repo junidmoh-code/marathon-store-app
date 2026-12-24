@@ -11,7 +11,7 @@ import { DateField, PickerRow, useNewRowsTap } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBfCandidates } from "../hosts/P24-blackfriday.jsx";
-import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { Act, NOT_TESTED, NotOpened, NotTestedNote, WHOLE, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
 import { CandBoxTools } from "./P24-blackfriday-more.jsx";
 import { price, TAB_LABEL, CUTOFFS, MAX_PICK, useBfCandidateRowEngine, useBfExtendEngine } from "../../components/bfCandidates/BfCandidatesScreen.engine.jsx";
 
@@ -88,9 +88,10 @@ export function CandRow({ r, lr, C }) {
   const label = lr.done || (lr.gone ? "Off this list" : null);
   const ticked = C.ticks.has(r.pid);
   return (
+    <>
     <div role="listitem" className="nx-item nx-order" data-stable-key={lr.key} data-stable-done={label ? (lr.done ? "done" : "gone") : undefined} data-focus={C.selecting && ticked ? "" : undefined} style={{ "--nx-ph": "76px" }} data-pid={r.pid}>
       {C.selecting && !label && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={ticked} aria-label={`Select ${r.name}`} onClick={() => C.tick(r.pid)} />}
-      <span className="nx-ph" style={{ width: 76, height: 76 }}>{r.photo ? <img src={C.api.thumb(r.photo)} alt="" loading="lazy" /> : <span className="nx-t-fn" style={{ padding: 6 }}>No photo: it won't post</span>}</span>
+      <span className="nx-ph" style={{ width: 76, height: 76 }}>{r.photo ? <img src={C.api.thumb(r.photo)} alt="" loading="lazy" style={WHOLE} data-testid={`cand-thumb-${r.pid}`} /> : <span className="nx-t-fn" style={{ padding: 6 }}>No photo: it won't post</span>}</span>
       <div className="nx-order__t">
         <span className={cx("nx-clip2 nx-t-h", label && "nx-l3")}>{r.name}</span>
         <span className="nx-t-fn nx-num">{r.qty === null ? "Not on the candidates list any more" : <><b>{r.qty}</b> on hand</>}{r.arrivedOn ? (r.lastReceivedOn ? ` · in since ${r.arrivedOn} · sold ${r.sold} of ${r.received}` : ` · arrived ${r.arrivedOn} · received ${r.received} · sold ${r.sold}`) : null}</span>
@@ -130,13 +131,14 @@ export function CandRow({ r, lr, C }) {
                   {R.chosen && <span className="nx-t-fn nx-l2">{r.posted ? "Already posted; this photo goes with the next post" : "Posting with the photo shown"}</span>}
                 </>
               )}
-              {WRITES.some((w) => !tested(w)) && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
             </div>
-            {!making && !failed && <CandBoxTools r={r} C={C} />}
           </>
         )}
       </div>
     </div>
+    {/* The box cards under the row, on the page's own card grid, not inside the text column. */}
+    {!label && !C.selecting && !making && !failed && <CandBoxTools r={r} C={C} />}
+    </>
   );
 }
 
