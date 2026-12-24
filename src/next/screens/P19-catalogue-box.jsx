@@ -38,7 +38,7 @@ export function UploadBoxPanel({ pid, brand = null, kind = "shoe", api, onDone =
     <>
       <Row icon="photos" title="Upload Box" sub={off || undefined} button data-act="box-upload" disabled={disabled || U.busy || !!off}
         onClick={() => { if (!off && U.fileRef.current) U.fileRef.current.click(); }} />
-      <input ref={U.fileRef} type="file" accept="image/*" data-testid={`uploadbox-file-${pid}`} onChange={U.pick} hidden />
+      {!off && <input ref={U.fileRef} type="file" accept="image/*" data-testid={`uploadbox-file-${pid}`} onChange={U.pick} hidden />}
       {U.file && (
         <>
           {U.preview && <Row title="Box Photo" right={<Photo src={U.preview} size={56} icon="photos" />} />}
