@@ -585,8 +585,10 @@ export default function Transfer({ products, registry, actorRole }) {
       })()}
 
       {/* Source (pick first — the grid + scan act on this location). */}
-      <FilterPicker label="Transfer from" value={from} onChange={pickSource} placeholder="Choose source…" defaultOpen={!from}
-        options={locations.map((l) => ({ id: l.id, label: labelFor(l.id, registry) }))} />
+      <div className="id-row sky-stock-pick">
+        <FilterPicker chip prefix="From" label="Transfer from" value={from} onChange={pickSource} placeholder="Choose source…" defaultOpen={!from}
+          options={locations.map((l) => ({ id: l.id, label: labelFor(l.id, registry) }))} />
+      </div>
 
       {!from ? (
         <Empty>Pick a source location above to start a transfer.</Empty>
@@ -675,8 +677,10 @@ export default function Transfer({ products, registry, actorRole }) {
       )}
 
       {categories.length > 1 && (
-        <FilterPicker label="Category" value={cat} onChange={setCat}
-          options={[{ id: "all", label: "All" }, ...categories.map((c) => ({ id: c, label: c }))]} />
+        <div className="id-row sky-stock-pick">
+          <FilterPicker chip prefix="Category" label="Category" value={cat} onChange={setCat}
+            options={[{ id: "all", label: "All" }, ...categories.map((c) => ({ id: c, label: c }))]} />
+        </div>
       )}
 
       {/* Search */}

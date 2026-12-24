@@ -5,14 +5,13 @@
 //
 // Layout (Junid 12 Nov, Stock redesign): ONE layout at every width. The shell
 // header's pill already says STOCK and its grid button goes back, so there is
-// no in-page Exit, title or wordmark. The tools are ONE horizontally scrolling
-// row of single-line pills — the selected one solid navy, scrolled into view —
-// and the open tool renders below it. Presentation only: the tab set, its
+// no in-page Exit, title or wordmark. The tools are one row of chips plus "More"
+// (S161), and the open tool renders below it. Presentation only: the tab set, its
 // admin gate and every tool are exactly as before.
 
 import React from "react";
 import { usePersistedTab } from "./hooks";
-import { useScrollRow } from "./useScrollRow";
+import ChipTabs from "../shared/ChipTabs.jsx";
 import { usePermissions } from "../PermissionsContext";
 import { useLocations } from "./useStock";
 import { useSyncStatus } from "./offlineQueue";
@@ -104,20 +103,15 @@ export default function StockView({ products = [] }) {
   );
 }
 
-// The tool row: a tablist of compact pills that never wrap. The selected tab
-// is brought into view on mount and on every change — a persisted tab far to
-// the right would otherwise open off-screen. Only the row scrolls (the page
-// never does: inline "nearest" with the row as the only overflow box).
+// The tool row: the app's one section row (ChipTabs) — the first tools are chips,
+// the rest sit behind "More" (which takes the open tool's name), so nothing is
+// cut off on a phone; from 700px up every tool is a chip.
+const SHORT = { excess: "Excess", displayrecs: "Records" };
 function StockTabRow({ tabs, tab, onPick }) {
-  const rowRef = useScrollRow(tab);
+  const items = tabs.map(([k, label]) => ({ id: k, label: SHORT[k] || label, name: label }));
   return (
     <div className="sky-stock__tabs-wrap">
-      <div ref={rowRef} className="sky-stock__tabs sky-row1" role="tablist" aria-label="Stock tools" data-chip-row="">
-        {tabs.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`stock-tab-${k}`}
-                  className="sky-stock__tab" onClick={() => onPick(k)}>{label}</button>
-        ))}
-      </div>
+      <ChipTabs items={items} value={tab} onChange={onPick} label="Stock tools" />
     </div>
   );
 }

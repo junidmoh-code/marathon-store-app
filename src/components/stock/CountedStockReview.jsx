@@ -11,6 +11,7 @@
 // Originally a temporary recount tool; made a PERMANENT standing feature (owner
 // decision 2026-07-16) — do not remove.
 
+import ChipTabs from "../shared/ChipTabs.jsx";
 import React, { useState, useMemo, useEffect } from "react";
 import { applyMovement } from "./applyMovement";
 import { useStockCells } from "./useStock";
@@ -19,7 +20,6 @@ import { barcodeSizeKey } from "./barcode";
 import { TOP_CATEGORIES, UNCATEGORIZED_TOP, topCategory } from "../../utils/productCategory";
 import { Toast, Empty } from "./widgets";
 import SkyOverlay from "../sky/SkyOverlay.jsx";
-import { useScrollRow } from "./useScrollRow";
 import { GRAY, GREEN, RED, BLUE_L, BORDER, bGreen, bGhost, input } from "./ui";
 import { productMatchesQuery } from "../../utils/productSearch";
 import { formatSize } from "../../utils/sizeLabel";
@@ -46,15 +46,6 @@ const IcMove = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const IcClear = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" /></svg>;
 const IcChevron = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>;
 const IcInfo = () => <svg className="sky-stock-info__ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5h.01" /></svg>;
-
-// A chip whose count sits inside it in a lighter weight: "Hub 1 3".
-function CountChip({ on, label, n, onClick }) {
-  return (
-    <button type="button" className="sky-stock-chip" aria-pressed={on} onClick={onClick}>
-      {label}{typeof n === "number" ? <span className="sky-stock-chip__n">{n}</span> : null}
-    </button>
-  );
-}
 
 export default function CountedStockReview({ products = [], registry, actorRole }) {
   const cells = useStockCells();          // { loc: { pid: { size: cell } } } — ALL locations
@@ -83,8 +74,6 @@ export default function CountedStockReview({ products = [], registry, actorRole 
   const [toast, setToast] = useState(null);
   const [infoOpen, setInfoOpen] = useState(false);  // the explanatory line, collapsed to one line
   // Each chip row: one scrolling line, its selected chip kept in view.
-  const locRowRef = useScrollRow(locFilter);
-  const typeRowRef = useScrollRow(typeFilter);
   const toggleExpand = (key) => setExpanded(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
 
   // The undo offer lasts 30 seconds, then disappears.
@@ -257,34 +246,33 @@ export default function CountedStockReview({ products = [], registry, actorRole 
 
   return (
     <div>
-      {/* What this screen is — one line; tap the info icon to read it all. */}
-      <button type="button" className="sky-stock-info" aria-expanded={infoOpen} onClick={() => setInfoOpen((o) => !o)}
-              aria-label={infoOpen ? "Hide the explanation" : "Show the explanation"}>
-        <IcInfo />
-        <span className="sky-stock-info__t">
-          Every cell that currently holds a quantity. <b>Clear</b> zeroes a cell (a reversible
-          adjustment) and marks it <b>uncounted</b> so it's clearly waiting to be re-counted.
-          Touches quantities only — never the product or its barcode.
-        </span>
-      </button>
-
       {/* Location quick-switch — tap "All" to see everything, or a location to focus it. */}
-      <div ref={locRowRef} className="sky-stock-chips sky-row1" data-chip-row="" role="group" aria-label="Location">
-        {[["all", "All", totalCells], ...locsWithCounts.map(loc => [loc, labelFor(loc, registry), countByLoc(loc)])].map(([val, lbl, n]) => (
-          <CountChip key={val} on={locFilter === val} label={lbl} n={n} onClick={() => { setLocFilter(val); cancelEdit(); }} />
-        ))}
-      </div>
+      <ChipTabs label="Location" max={2} value={locFilter} className="sky-stock-filter"
+        items={[["all", "All", totalCells], ...locsWithCounts.map(loc => [loc, labelFor(loc, registry), countByLoc(loc)])].map(([id, label, count]) => ({ id, label, count }))}
+        onChange={(val) => { setLocFilter(val); cancelEdit(); }} />
 
       {/* Category chips — display filter only (one per real top-level category,
           + All / Uncategorized). Does NOT change the audited movement `type`. */}
-      <div ref={typeRowRef} className="sky-stock-chips sky-row1" data-chip-row="" role="group" aria-label="Category">
-        {TYPE_CHIPS.map((val) => [val, val === "all" ? "All" : val]).map(([val, lbl]) => (
-          <CountChip key={val} on={typeFilter === val} label={lbl} onClick={() => { setTypeFilter(val); cancelEdit(); }} />
-        ))}
-      </div>
+      <ChipTabs label="Category" value={typeFilter} className="sky-stock-filter"
+        items={TYPE_CHIPS.map((val) => ({ id: val, label: val === "all" ? "All" : val }))}
+        onChange={(val) => { setTypeFilter(val); cancelEdit(); }} />
 
-      <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search product or barcode…"
-        className="sky-stock-search" aria-label="Search product or barcode" />
+      <div className="id-row sky-stock-find">
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search product or barcode…"
+          className="sky-stock-search" aria-label="Search product or barcode" />
+        {/* What this screen is — tap the info chip to read it all. */}
+        <button type="button" className="id-chip id-chip--icon" aria-expanded={infoOpen} onClick={() => setInfoOpen((o) => !o)}
+                aria-label={infoOpen ? "Hide the explanation" : "Show the explanation"}>
+          <IcInfo />
+        </button>
+      </div>
+      {infoOpen && (
+        <p className="sky-stock-info">
+          Every cell that currently holds a quantity. <b>Clear</b> zeroes a cell (a reversible
+          adjustment) and marks it <b>uncounted</b> so it's clearly waiting to be re-counted.
+          Touches quantities only — never the product or its barcode.
+        </p>
+      )}
 
       {/* Undo a clear — available for 30 seconds. */}
       {undo && (

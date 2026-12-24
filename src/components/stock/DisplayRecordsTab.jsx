@@ -351,10 +351,13 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
       {registerLoaded && slotsLoaded && actionableCount > 0 && (
         <div style={{ ...card, borderColor: "rgba(251,191,36,.4)" }}>
           {!bulk ? (
-            <button onClick={() => setBulk(true)} disabled={!!busy}
-              style={{ ...bRed, width: "100%", opacity: busy ? 0.5 : 1 }}>
-              Retire all {allActionable.length} contradicted record{allActionable.length === 1 ? "" : "s"} at {labelFor(hub)}
-            </button>
+            <div className="sky-stock-retire">
+              <button onClick={() => setBulk(true)} disabled={!!busy}
+                style={{ ...bRed, opacity: busy ? 0.5 : 1 }}>
+                Retire all {allActionable.length}<span className="id-sr"> contradicted record{allActionable.length === 1 ? "" : "s"} at {labelFor(hub)}</span>
+              </button>
+              <span className="id-quiet" aria-hidden="true">contradicted record{allActionable.length === 1 ? "" : "s"} at {labelFor(hub)}</span>
+            </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ fontSize: 13, color: "#fff", fontWeight: 700 }}>
@@ -385,7 +388,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
         return (
           <div key={cls} style={card}>
             <button onClick={() => toggle(cls)} aria-expanded={isOpen} aria-controls={`disprec-${cls}`}
-              style={{ ...bGray, width: "100%", display: "flex", alignItems: "center", gap: 10, background: "transparent", border: "none", padding: 0, cursor: "pointer" }}>
+              style={{ width: "100%", textAlign: "left", display: "flex", alignItems: "center", gap: 10, background: "transparent", border: "none", padding: 0, cursor: "pointer", fontFamily: FONT }}>
               <span style={{ width: 9, height: 9, borderRadius: "50%", background: meta.tone, flexShrink: 0 }} />
               <span style={{ fontWeight: 800, fontSize: 15, color: "#fff" }}>{meta.title}</span>
               <span style={{ fontWeight: 800, fontSize: 15, color: meta.tone }}>{rows.length}</span>
