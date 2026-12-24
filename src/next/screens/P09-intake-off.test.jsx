@@ -26,6 +26,10 @@ vi.mock("./shared", () => ({ ProductPic: () => null }));
 vi.mock("../parts", () => ({ CurrentAppRow: () => null }));   // its own test: parts/currentapp.test.jsx
 vi.mock("../engine", () => ({ createHost: (f) => ({ Host: () => null, use: () => f({ app: { products: [{ id: "c1", name: "Tee", productType: "clothing", sizes: ["M"] }] }, onHeld: () => {} }) }) }));
 
+// The keys are on in P09-intake-tested.js now; this file keeps showing the off path, through the real switch with nothing
+// passed (not a mock of ../writes), so the buttons and handlers still prove they hold while a key is off.
+vi.mock("./P09-intake-tested", async () => { const { writeSwitch } = await import("../writes"); return { PASSED: {}, mayWrite: writeSwitch({}) }; });
+
 fakePage();
 const { MADE_UP } = await import("../writes");
 const { mayWrite } = await import("./P09-intake-tested");
@@ -33,7 +37,13 @@ const { IntroduceProducts } = await import("./P09-intake.jsx");
 const { IntakeSheet } = await import("./P09-intake-sheet.jsx");
 const NOW = Date.now(), by = { uid: "u1" };
 
-describe("before their tests and review, every P09 write job is off", () => {
+describe("while a key is off, every P09 write job holds (off path, nothing passed)", () => {
+  it("the keys passed, and nothing else", async () => {
+    const real = await vi.importActual("./P09-intake-tested");
+    expect(Object.keys(real.PASSED)).toEqual(["introduce"]);
+    for (const k of ["choose", "confirm", "cancel", "leave", "putback-ok", "notice-ok"]) expect(real.mayWrite(k), k).toBe(false);
+    expect(real.mayWrite("anything else")).toBe(false);
+  });
   it("the switch itself", () => {
     expect(MADE_UP).toBe(false);
     for (const k of ["introduce", "choose", "confirm", "cancel", "leave", "putback-ok", "notice-ok"]) expect(mayWrite(k), k).toBe(false);
