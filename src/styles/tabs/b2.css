@@ -112,3 +112,7 @@ html[data-sky="on"] #root .pl-pick[aria-pressed="true"] { background: var(--sky-
 html[data-sky="on"] #root .ep-tab[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
 html[data-sky="on"] #root .ar-chips.ar-chips.ar-chips.ar-chips { flex-wrap: wrap !important; overflow: visible !important; margin-inline: 0 !important; padding-inline: 0 !important; }
 html[data-sky="on"] #root .mp-head button[data-action="history"][aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+
+/* Amber words straight on the day sky measure 2.6:1: ink by day, amber at night. */
+html[data-sky="on"]:not([data-theme="night"]) #root :is(.mkt-price-none, [data-not-listed-row] [data-reason-text]) { color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .b2 .mp-pills button[aria-pressed="true"] span[data-division-count] { color: var(--sky-on-fill) !important; }
