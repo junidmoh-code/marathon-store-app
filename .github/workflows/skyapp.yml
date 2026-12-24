@@ -106,9 +106,9 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: shell-iphone, path: "${{ runner.temp }}/out", retention-days: 5 }
   android:
-    if: contains(github.event.head_commit.message, '[shells]')
+    if: contains(github.event.head_commit.message, '[shells')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -119,18 +119,18 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: bash mobile-sky/scripts/build-web.sh kit
       - run: |
-          set -euo pipefail; mkdir -p "$RUNNER_TEMP/out"; export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          set -euo pipefail; mkdir -p "$RUNNER_TEMP/out"; export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"; export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           (cd mobile-sky/android && chmod +x gradlew && ./gradlew -q assembleDebug bundleRelease > "$RUNNER_TEMP/out/gradle.log" 2>&1) || { tail -40 "$RUNNER_TEMP/out/gradle.log"; exit 1; }
           ls -la $(find mobile-sky/android/app/build/outputs -name '*.apk' -o -name '*.aab')
           (yes || true) | sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
           echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_7
           (emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 > "$RUNNER_TEMP/out/emulator.log" 2>&1 &)
-          adb wait-for-device; for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
-          adb install -r "$(find mobile-sky/android/app/build/outputs/apk/debug -name '*.apk')"
-          for look in no yes; do
+          timeout 240 adb wait-for-device || { tail -40 "$RUNNER_TEMP/out/emulator.log"; exit 1; }; for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+          echo booted; timeout 300 adb install -r "$(find mobile-sky/android/app/build/outputs/apk/debug -name '*.apk')"
+          for look in no yes; do echo "look $look"
             adb shell cmd uimode night $look; adb shell am force-stop com.marathonclub.sky; adb logcat -c
-            adb shell am start -W -n com.marathonclub.sky/.MainActivity; sleep 40
+            timeout 120 adb shell am start -W -n com.marathonclub.sky/.MainActivity; sleep 40
             adb exec-out screencap -p > "$RUNNER_TEMP/out/android-night-$look.png"; adb logcat -d | grep -iE 'chromium|AndroidRuntime|marathonclub' | tail -30 > "$RUNNER_TEMP/out/log-$look.txt"
           done
       - uses: actions/upload-artifact@v4
