@@ -119,6 +119,9 @@ const claimOf = (d, ...ps) => ({ claim: { productId: ps[0].id, claimedAt: d.NOW 
 // createProduct's answer (src/createProduct/createProductCore.js normaliseResult; functions/createProduct returns the same).
 const created = (x, more) => ({ ok: true, productId: x?.productId ?? null, name: x?.form?.name ?? "", sku: "1049", barcode: "00020048", sizes: ["_"], recvLoc: x?.recvLoc ?? null, received: [], seeded: [], printedBarcode: null, barcodes: null, styleCodeNormalised: null, styleCode: null, warnings: [], createdAt: "2026-12-23T08:00:00.000Z", ...more });
 let saves = 0;
+// readStyleCodeLabel, every field the real one returns (functions/styleCode/readStyleCodeLabel.js runLabelRead). No picture is read here.
+const dash = (c) => `${c.slice(0, -3)}-${c.slice(-3)}`;
+const label = (candidates, more) => ({ candidates, displayCandidates: candidates.map(dash), autoPick: null, autoPickDisplay: null, layoutKey: null, preferred: null, preferredDisplay: null, tokens: ["AIRSTRIDE", "ORANGE", "SAIL", "VELO"], colorway: null, upc: null, modelName: null, source: "vision", fromCache: false, brand: null, size: null, confidence: null, tier2Used: false, errors: [], ...more });
 const said = new Set(), answered = new Set();
 const once = (key, code, words) => { if (!said.has(key)) { said.add(key); throw refuse(code, words); } };
 const madePhoto = (at, url, code, more) => ({ code, url, path: `new_arrivals/${code}.jpg`, at, model: "made-up-model", promptVersion: "qa", method: "full", provider: "gemini", houseStyle: "marathon", layers: {}, how: { code, draftCount: 0 }, plate: "junid-shoe", kind: "shoe", costUsd: 0.1, costZar: 1.9, costEstimated: false, usdZar: 19, ...more });
@@ -209,6 +212,10 @@ export const ANSWERS = {
   "code-two": { resolveStyleCode: (x, d) => resolved(x, claimOf(d, d.SHOES[0], d.SHOES[1])) },
   "code-found": { resolveStyleCode: (x) => resolved(x, { found: true, source: "api", tier: 2, cached: true, model: { styleCode: String(x?.code || "").toUpperCase(), brand: "Velo", model: "Testing Court", name: "Velo Testing Court Plain Amber", colorwayName: "Plain Amber", productType: "sneakers", imageUrl: null, gtin: null, source: "api", fetchedAt: 1798000000000, raw: null } }) },
   "code-broken": { resolveStyleCode: (x) => resolved(x, { errors: [{ provider: "kicksdb", message: "kicksdb answered HTTP 503" }] }) },
+  // Find by Label (P01): the photo shows one style number; two of them, the first one preferred; or only words.
+  "label-one": { readStyleCodeLabel: () => label(["QA1000100"]) },
+  "label-two": { readStyleCodeLabel: () => label(["QA1000100", "QA1001101"], { preferred: "QA1000100", preferredDisplay: "QA1000-100", source: "gemini", tier2Used: true }) },
+  "label-words": { readStyleCodeLabel: () => label([], { tier2Used: true }) },
   // Still Saving (P20): the server is out of reach three times; refuses once; or keeps it with units received.
   "save-waits": { createProduct: (x) => { saves += 1; if (saves <= 3) throw refuse("unavailable", "This product is being saved right now. It will finish by itself."); return created(x); } },
   "save-refused": { createProduct: (x) => { saves += 1; if (saves === 1) throw refuse("failed-precondition", "That category is no longer available. Pick a category again."); return created(x); } },

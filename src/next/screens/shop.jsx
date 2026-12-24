@@ -30,7 +30,7 @@ import { useNav, useScreen } from "../nav";
 import { canTogglePreview, setWallPreview } from "../../components/assistant/orderViewPreview";
 import { openOldApp } from "../registry";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
-import { OrderSide, PhotoWall, ShopChoice, WideList, altPlace, isWide, onWall, useWideKeys, viewList } from "./shop-wide";
+import { OrderSide, PhotoWall, ShopChoice, WideList, altPlace, isWide, onWall, useActionsProduct, useWideKeys, viewList } from "./shop-wide";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
 import { mayPair } from "../till";
 import { writeSwitch } from "../writes";
@@ -66,6 +66,8 @@ function Browse({ S }) {
   const open = S.split?.open, splitOn = open || isSplitActive(S.split);
   // Which of the open photos is the product's own: the viewer then says Studio or Original, as today's pair does.
   const original = useMemo(() => S.fullPhoto?.find((u) => (app?.products || []).some((p) => p.photoUrl === u)) || null, [S.fullPhoto]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // What Merge may offer, as today: on a computer only what this wall can show (App.jsx, AssistantDesktop products={browse}), on a phone everything.
+  const mergeList = (S.isDesktop ? S.browse : app?.products) || [];
   const wide = isWide(S), searchBox = useRef(null); useWideKeys(wide && scr.active, searchBox);
   return (
     <>
@@ -107,11 +109,11 @@ function Browse({ S }) {
             : <State icon="search" title={<EmptyNote S={S} app={app} />} action={S.search || splitOn ? { text: "Clear Search", onClick: () => { S.setSearch(""); S.setSplit(emptySplit()); } } : null} />)
           : !answered ? <SkeletonRows n={8} photo={76} />
           : onWall(S) ? <><PhotoWall S={S} list={list.slice(0, n)} />{end}</>
-          : wide ? <><WideList S={S} list={list.slice(0, n)} products={app?.products || []} />{end}</>
+          : wide ? <><WideList S={S} list={list.slice(0, n)} products={mergeList} />{end}</>
           : <div role="list">{list.slice(0, n).map((p) => <ProductRow key={p.id} p={p} S={S} />)}{end}</div>}
       </Page>
       <ActionSheet open={shops} onClose={() => setShops(false)} title="Which shop is this order for?" items={S.availableShops.map((s) => ({ key: s.id, text: labelFor(s.id, S.shopRegistry), check: s.id === S.effectiveShop, onClick: () => S.requestShopSwitch(s.id) }))} />
-      <SizeSheet S={S} products={app?.products || []} />
+      <SizeSheet S={S} products={mergeList} />
       <Checkout S={S} />
       <ShopAlerts S={S} />
       <Photos photos={S.fullPhoto} original={original} onClose={() => S.setFullPhoto(null)} />
@@ -189,7 +191,8 @@ export function sizeState(S, p, s) {
 }
 
 function SizeSheet({ S, products }) {
-  const p = S.selected; const canRetire = useCanRetireProducts(); const [admin, setAdmin] = useState(null);
+  const p = S.selected; const canRetire = useCanRetireProducts();
+  const [admin, setAdmin] = useActionsProduct(S, S.resetSheet);   // gone from the wall: the sizes under it close too, or a retired shoe could still be added
   return (
     <>
       <Sheet open={!!p} onClose={S.resetSheet} scrimCloses={false} detent="content" label={p?.name} title=" " footer={p && <SizeFooter S={S} p={p} />}
@@ -197,7 +200,7 @@ function SizeSheet({ S, products }) {
           <span style={{ flex: "1 1 60%", minWidth: 0, display: "grid", gap: 1 }}><span className="nx-t-h nx-clip2">{p.name}</span><span className="nx-t-sub nx-l2 nx-num">{[retailPriceOf(p) !== null ? money(retailPriceOf(p)) : "No price set", isDeactivated(p) ? "Deactivated" : p.category].filter(Boolean).join(" · ")}</span></span></>}>
         {p && <SizeBody S={S} p={p} admin={canRetire ? () => setAdmin(p) : null} />}
       </Sheet>
-      {admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
+      {canRetire && admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
     </>
   );
 }
