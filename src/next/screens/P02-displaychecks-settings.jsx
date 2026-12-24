@@ -19,7 +19,10 @@ import { NotTested, ShopContext, shopsUnder } from "./P02-displaychecks.jsx";
 // The one app-wide switch (../writes) decides; a job goes in PASSED as true only with a named passed test
 // and review. Each handler checks again. Jobs: switch (On/Off), scope (What Goes on the Check),
 // config (Check Engine Save), roster (Save Roster).
-const PASSED = {};
+const PASSED = {
+  // switch and scope (a shop's checks on or off, what goes on them): held for Junid (S145T-TEST, 24 Dec).
+  "roster": true, // jobs: P02-displaychecks/settings: lock and save the roster | P02-displaychecks/settings: a person for Monday, roster saved; run 51461979195; review S145A review-keys.md PASS 76b1423b
+};
 export const mayWrite = writeSwitch(PASSED);
 
 const TITLE = "Display Check Settings";

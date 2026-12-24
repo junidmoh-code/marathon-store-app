@@ -35,7 +35,9 @@ function PickRow({ icon, title, act, inputProps, disabled }) {
 // One key per write job. A job goes in PASSED only with its same-writes test AND its review passed, both named beside it.
 // The button is off while mayWrite(job) is false, and the handler asks again (only), so Enter, a scan or a double tap cannot get round it.
 // Here there is one: "slip", Submit (cardBatchCapture "slip").
-const PASSED = {};
+const PASSED = {
+  slip: true, // jobs: P03-cardslip-s/card slip: sent, and today's slip is in | P03-cardslip-s/card slip: sent, then Send It Again with another photo | P03-cardslip-t/card slip: not kept, then submitted again | P03-cardslip-t/card slip: typed-total till, the photo alone | P03-cardslip/card slip: photo only, then submit | P03-cardslip/card slip: choose from the library, retake, then submit (the second photo is sent) | P03-cardslip/card slip: typed-total till, photo and total | P03-cardslip/card slip: Standard Bank report in two photos, total 0 | P03-cardslip/card slip: Standard Bank report, start again from the library | P03-cardslip/card slip: SimplyBLU till, optional backup slip with a total; run 51461979195; review S145A review-keys.md PASS 00961aee
+};
 const mayWrite = writeSwitch(PASSED);
 const only = (job, fn) => (...a) => (mayWrite(job) ? fn(...a) : undefined);
 

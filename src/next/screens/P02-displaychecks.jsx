@@ -32,7 +32,14 @@ import { ProductPic, useGlide, useGrow } from "./shared";
 // a scan or a double tap cannot get round a switched-off button.
 // Jobs: check (Display Confirmed), nostock (No Stock Available), override (Still Not There, Record No Stock),
 // web-handed, web-notfound, web-putback (website lines, strip and sheet), stylecode (Save Style Code).
-const PASSED = {};
+const PASSED = {
+  "check": true, // jobs: P02-displaychecks-s/check: no stock, the system says 2, Check Again, then confirmed | P02-displaychecks/confirm a display; run 51461979195; review S145A review-keys.md PASS 76b1423b
+  "nostock": true, // jobs: P02-displaychecks-s/check: no stock, the system says 2, Still Not There | P02-displaychecks-s/check: no stock, the system says 2, Check Again, then confirmed | P02-displaychecks/record no stock; run 51461979195; review S145A review-keys.md PASS 76b1423b
+  "override": true, // jobs: P02-displaychecks-s/check: no stock, the system says 2, Still Not There; run 51461979195; review S145A review-keys.md PASS 76b1423b
+  "web-handed": true, // jobs: P02-displaychecks/website line handed over; run 51461979195; review S145A review-keys.md PASS 76b1423b
+  "web-notfound": true, // jobs: P02-displaychecks/website line not found, two taps; run 51461979195; review S145A review-keys.md PASS 76b1423b
+  "web-putback": true, // jobs: P02-displaychecks/website return put back; run 51461979195; review S145A review-keys.md PASS 76b1423b
+};
 export const mayWrite = writeSwitch(PASSED);
 export const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;
 const JOBS = ["check", "nostock", "override", "web-handed", "web-notfound", "web-putback", "stylecode"];

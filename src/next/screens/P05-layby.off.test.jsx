@@ -24,12 +24,21 @@ const draw = async () => { const { Layby } = await import("./P05-layby.jsx"); re
 const tag = (html, act) => html.match(new RegExp(`<button[^>]*data-act="${act}"[^>]*>`, "g")) || [];
 
 describe("Layby's writing buttons", () => {
-  it("are off on the preview, with Not tested yet beside them", async () => {
+  it("are off on the preview, with Not tested yet beside them, whenever their key is not passed", async () => {
     vi.resetModules(); mockAll();
+    // the real switch over an empty PASSED, as on the preview before any key is passed
+    vi.doMock("../writes", async () => { const real = await vi.importActual("../writes"); return { MADE_UP: false, writeSwitch: () => real.writeSwitch({}, false) }; });
     const html = await draw();
     expect(tag(html, "receive")).toHaveLength(2);
     for (const b of [...tag(html, "receive"), ...tag(html, "receive-typed"), ...tag(html, "scan")]) expect(b).toContain("disabled");
     expect(html).toContain("Not tested yet");
+  });
+  it("the file's PASSED holds exactly hub3Send, receive and scan", async () => {
+    vi.resetModules(); mockAll();
+    let seen = null;
+    vi.doMock("../writes", () => ({ MADE_UP: false, writeSwitch: (p) => { seen = p; return () => false; } }));
+    await import("./P05-layby.jsx");
+    expect(seen).toEqual({ hub3Send: true, receive: true, scan: true });
   });
   it("answer in the made-up-data build", async () => {
     vi.resetModules(); mockAll();

@@ -17,7 +17,10 @@ export const useFront = () => useNav().tab === "products";
 // ── The one write switch (src/next/writes.js): a button that writes stays off, with "Not tested yet", until its
 // same-writes job (scripts/diag/newapp/writes/P21-pricing.mjs) and its review have passed. Then, and only then, its
 // key goes in PASSED as `"prices.save": true`. One key per write job. The made-up-data build turns all on by itself. ──
-const PASSED = {};
+const PASSED = {
+  // Changing in-store prices is Junid's decision: prices.*, pricing.*, specials.*, marketing.apply/save/undo stay off until he says yes; categories.sort is held for him too (S145T-TEST, 24 Dec).
+  "marketing.remove": true, // P21-pricing-t/marketing: take a product off the Marketing list; P21-pricing-t/marketing: take a product off the Display list | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P21.tsv)
+};
 export const mayWrite = writeSwitch(PASSED);
 /** A handler that writes: does nothing while its job may not write, so Enter or a double tap cannot get round it. */
 export const gate = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn?.(...a); };

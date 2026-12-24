@@ -38,7 +38,7 @@ import { writeSwitch } from "../writes";
 // What this screen can do that is switched on for live data one by one: a key is true only with a passed same-writes
 // test AND a review. Not in the list = off: productActions, slipAgain, refillRequest, orderWide.
 // displayPairSell: slice-off.mjs, 24 Dec; review a0b2, 24 Dec.
-const PASSED = {};
+const PASSED = { displayPairSell: true };
 export const mayWrite = writeSwitch(PASSED);   // shop-wide.jsx asks it too: "orderWide" is the whole wide screen
 
 const isClothing = (p) => (p?.productType || "sneaker") === "clothing";
