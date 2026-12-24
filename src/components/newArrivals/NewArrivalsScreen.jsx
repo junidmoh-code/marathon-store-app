@@ -81,7 +81,7 @@ function GenCode({ gen, small = false }) {
 
 function Tile({ url, label, children = null, testid = null, onOpen = null }) {
   return (
-    <figure data-testid={testid} style={{ margin: 0, flex: 1, minWidth: 0 }}>
+    <figure data-testid={testid} data-photo-pair="" style={{ margin: 0, flex: 1, minWidth: 0 }}>
       <div style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", borderRadius: 14, overflow: "hidden", background: "#0b0d12" }}>
         {url
           ? <a href={url} target="_blank" rel="noreferrer" onClick={onOpen ? (e) => { e.preventDefault(); onOpen(); } : undefined}><img src={url} alt={label} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></a>

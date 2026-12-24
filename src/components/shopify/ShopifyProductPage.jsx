@@ -334,7 +334,7 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
             page that owns every editing action (reviewer finding,
             2026-08-14). Styled to match the other full-page views' back
             control exactly — same tokens, no new values. */}
-        <button onClick={onBack} type="button"
+        <button onClick={onBack} type="button" className="b2-dup"
           style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontFamily: FONT }}>
           <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Publishing</span>
         </button>

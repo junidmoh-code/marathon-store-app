@@ -311,3 +311,21 @@ html[data-sky="on"] #root .mx-routes > button:disabled { order: 1; }   /* routes
 }
 html[data-sky="on"] .bcsp__printer { display: flex; } html[data-sky="on"] .bcsp__printer > button { flex: 1 1 0; min-width: 0; padding-inline: 8px; font-size: 13px; }
 html[data-sky="on"] #root#root#root .sp-tag { background: rgba(4,12,40,.82) !important; color: #fff !important; font-weight: 500 !important; }
+/* A list inside Missing Products: its close button is a cross at the right, so only one round back arrow stands on the screen. */
+html[data-sky="on"] #root .mp-head.mp-head button[data-action="exit"] { order: 3; margin-left: 0; }
+html[data-sky="on"] #root .mp-head.mp-head button[data-action="exit"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
+html[data-sky="on"] #root .mp-head.mp-head:has(> button[data-action="exit"]:not(.b2-dup)) > button[data-action="refresh"] { display: none; }
+html[data-sky="on"] #root .mp-head.mp-head [data-title] { white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; font-size: 18px !important; }
+html[data-sky="on"] #root .mp-page.mp-page [style*="text-overflow: ellipsis"] { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+html[data-sky="on"][data-sky-admin="on"] #root#root .sky-lirow--card .sky-li__sub { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+html[data-sky="on"] #root .sp-count { margin-bottom: 12px !important; }
+html[data-sky="on"] #root#root [data-photo-pair] img { object-fit: contain !important; }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root#root :is([data-testid^="strip-"], .bf-strip) > button { min-height: 36px !important; height: 36px !important; padding: 0 9px !important; font-size: 12px !important; }
+}
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root#root .bf-strip.bf-strip > button { padding: 0 7px !important; font-size: 11.5px !important; }
+  html[data-sky="on"] #root .mp-head.mp-head [data-title] { font-size: 16px !important; letter-spacing: -.01em; }
+}

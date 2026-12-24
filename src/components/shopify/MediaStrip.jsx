@@ -264,10 +264,10 @@ export default function MediaStrip({ product, node, onChanged }) {
           ＋ From gallery
         </button>
         <button type="button" disabled={busy} onClick={() => photoCamRef.current?.click()} style={{ ...bGray, padding: "8px 12px", fontSize: "0.74rem" }}>
-          📷 Take photo
+          Take photo
         </button>
         <button type="button" disabled={busy} onClick={() => videoCamRef.current?.click()} style={{ ...bGray, padding: "8px 12px", fontSize: "0.74rem" }}>
-          🎥 Record video
+          Record video
         </button>
       </div>
 

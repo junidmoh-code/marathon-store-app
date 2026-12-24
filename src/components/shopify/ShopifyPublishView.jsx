@@ -1272,7 +1272,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
             <div style={{ fontSize: 12, color: GRAY, padding: "12px 2px" }}>Loading…</div>
           ) : (
             <>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 2px 2px" }}>
+              <div className="sp-count" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 2px 2px" }}>
                 <div style={{ flex: 1, fontSize: 11.5, color: GRAY }}>
                   {/* The count is the WHOLE list, not the window — "60" under a
                       Show more button would read as the answer to "how many
