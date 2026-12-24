@@ -23,7 +23,7 @@ const callHS = (data) => httpsCallable(functions, "houseStyles", { timeout: 1200
 
 const BG = "#0B0D12";
 const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
-const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.85)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
+const btn = (primary) => ({ background: primary ? "var(--sky-fill)" : "rgba(255,255,255,.06)", color: primary ? "var(--sky-on-fill)" : "rgba(255,255,255,.85)", border: "1px solid " + (primary ? "var(--sky-fill)" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
 
 function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
   const fileRef = useRef(null);
@@ -121,9 +121,9 @@ export default function HouseStylesPage({ onExit }) {
   };
   const groups = data?.groups || ["clothing", "bags", "caps", "accessories", "footwear"];
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: "Inter, system-ui, sans-serif", padding: "14px 14px calc(40px + env(safe-area-inset-bottom))" }}>
+    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: "Inter, system-ui, sans-serif", padding: "4px 18px calc(40px + env(safe-area-inset-bottom))" }}>
       <div style={{ maxWidth: 680, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div className="b2-dup" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button onClick={onExit} style={{ ...btn(false), minHeight: 40 }} aria-label="Back">←</button>
           <div style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>House Styles</div>
         </div>

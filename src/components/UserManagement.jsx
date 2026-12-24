@@ -887,7 +887,7 @@ function UserDetailView({ user, onBack }) {
 
 function TopBar({ title, onBack }) {
   return (
-    <div style={{ padding: "4px 0 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+    <div style={{ padding: "4px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
       <button type="button" className="id-btn" onClick={onBack}>
         <ChevronLeft /> Staff
       </button>

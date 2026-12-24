@@ -100,9 +100,9 @@ export default function Login() {
                   display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
                   padding:"1rem", boxSizing:"border-box", gap:12 }}>
       <form onSubmit={submit}
-            style={{ width:"100%", maxWidth:360,
+            style={{ width:"100%", maxWidth:360, boxSizing:"border-box",
                      background:"rgba(4,5,10,1)", border:"1px solid rgba(60,110,255,.12)",
-                     borderRadius:14, padding:"2rem 1.5rem",
+                     borderRadius:26, padding:"2rem 1.5rem",
                      boxShadow:"0 0 12px rgba(60,110,255,.15)" }}>
         <h1 style={{ margin:0, marginBottom:"0.4rem", fontSize:"1.4rem", fontWeight:700, letterSpacing:"0.02em" }}>
           Marathon staff sign-in

@@ -376,7 +376,7 @@ export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, 
         exceptions.length === 0
           ? emptyBox("No exceptions — every dispatched parcel is accounted for.")
           : <div style={{ display:"flex", flexDirection:"column", gap:9 }}>
-              <div style={{ fontSize:12, color:"#FF9B9B", marginBottom:2 }}>
+              <div className="id-wash" style={{ fontSize:12, color:"#FF9B9B", marginBottom:2 }}>
                 Dispatched but never scanned in past the deadline. Find {exceptions.length > 1 ? "these" : "this"} today.
               </div>
               {exceptions.map(l => <ExceptionRow key={l.key} layby={l} nowMs={nowMs}/>)}

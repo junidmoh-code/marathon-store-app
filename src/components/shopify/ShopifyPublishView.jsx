@@ -52,6 +52,7 @@
 // treatment (RoleCard in App.jsx), and every colour/spacing value comes from
 // stock/ui.js. Writes go ONLY to /shopify_publish, through the store.
 import { isConcreteProduct } from "../../utils/concreteListing";
+import ChipTabs from "../shared/ChipTabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FONT, GRAY, GREEN, RED, BLUE_L, GLASS_SOLID, tabOn, tabOff, input as inputStyle, bGray, bGreen } from "../stock/ui";
 import {
@@ -104,7 +105,7 @@ const STATE_BADGE = {
   approved:   { label: "approved",        color: "#dfe7ff", border: "rgba(255,255,255,.3)" },
   publishing: { label: "publishing…",     color: BLUE_L,  border: "rgba(74,127,255,.5)" },
   switching:  { label: "switching…",      color: BLUE_L,  border: "rgba(74,127,255,.5)" },
-  on:         { label: "ON — LIVE",       color: GREEN,   border: "rgba(74,222,128,.8)" },
+  on:         { label: "On, live",       color: GREEN,   border: "rgba(74,222,128,.8)" },
   off:        { label: "off",             color: GRAY,    border: "rgba(255,255,255,.18)" },
   blocked:    { label: "blocked",         color: RED,     border: "rgba(248,113,113,.55)" },
 };
@@ -133,7 +134,7 @@ function StateChip({ chip }) {
     <span data-status={chip === "on" ? "live" : chip === "blocked" ? "blocked" : "awaiting"}
           style={{ fontSize: 9.5, fontWeight: 800, color: b.color, border: `1px solid ${b.border}`,
                    borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
-      {b.label.toUpperCase()}
+      {b.label}
     </span>
   );
 }
@@ -1193,7 +1194,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
       {/* STICKY HEADER (Junid, 6 Nov): Live / Awaiting review as ONE
           segmented toggle, then ONE scrolling department row (with counts),
           then the search. Rows never wrap; nothing overlaps. */}
-      <div style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "10px 14px 12px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "6px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
         <div className="sky-seg" role="group" aria-label="Publishing state">
           {STATE_FILTERS.map(({ key, label }) => (
             <button key={key} onClick={() => setFilter(key)} aria-pressed={filter === key} data-testid={`shopify-tab-${key}`}
@@ -1207,36 +1208,14 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
             is, and where "show me just the sneakers" was asked for. */}
         {filter === "awaiting" && catalogueTops && catalogueTops.length > 0 && (
           <>
-            <div className="sky-row1" style={{ display: "flex", gap: 6, marginTop: 10, overflowX: "auto",
-                          WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
-              <button onClick={() => pickTop("all")}
-                style={{ ...(catTop === "all" ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.72rem", flexShrink: 0 }}>
-                All departments
-              </button>
-              {catalogueTops.map(([top, n]) => (
-                <button key={top} onClick={() => pickTop(top)}
-                  style={{ ...(catTop === top ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.72rem",
-                           flexShrink: 0, display: "flex", alignItems: "center", gap: 6 }}>
-                  {top}
-                  <span style={{ fontSize: 10, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>
-                </button>
-              ))}
+            <div style={{ marginTop: 10 }}>
+              <ChipTabs label="Departments" max={2} value={catTop} onChange={pickTop}
+                items={[{ id: "all", label: "All departments" }, ...catalogueTops.map(([top, n]) => ({ id: top, label: top, count: n }))]} />
             </div>
             {catalogueSubs && catalogueSubs.length > 1 && (
-              <div className="sky-row1" style={{ display: "flex", gap: 6, marginTop: 8, overflowX: "auto",
-                            WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
-                <button onClick={() => setCatSub("all")}
-                  style={{ ...(catSub === "all" ? tabOn : tabOff), padding: "5px 11px", fontSize: "0.7rem", flexShrink: 0 }}>
-                  All {catTop.toLowerCase()}
-                </button>
-                {catalogueSubs.map(([sub, n]) => (
-                  <button key={sub} onClick={() => setCatSub(sub)}
-                    style={{ ...(catSub === sub ? tabOn : tabOff), padding: "5px 11px", fontSize: "0.7rem",
-                             flexShrink: 0, display: "flex", alignItems: "center", gap: 6 }}>
-                    {sub}
-                    <span style={{ fontSize: 10, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>
-                  </button>
-                ))}
+              <div style={{ marginTop: 8 }}>
+                <ChipTabs label="Shelves" max={2} value={catSub} onChange={setCatSub}
+                  items={[{ id: "all", label: `All ${catTop.toLowerCase()}` }, ...catalogueSubs.map(([sub, n]) => ({ id: sub, label: sub, count: n }))]} />
               </div>
             )}
           </>

@@ -17,7 +17,7 @@ import { resetPlateStatus } from "../../utils/concretePlateStatus";
 const call = (data) => httpsCallable(functions, "concretePlates", { timeout: 540000 })(data).then((r) => r.data);
 const callHS = (data) => httpsCallable(functions, "houseStyles", { timeout: 120000 })(data).then((r) => r.data);
 const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
-const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.8)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
+const btn = (primary) => ({ background: primary ? "var(--sky-fill)" : "rgba(255,255,255,.06)", color: primary ? "var(--sky-on-fill)" : "rgba(255,255,255,.8)", border: "1px solid " + (primary ? "var(--sky-fill)" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
 const PLATE_COST = "about R4 (one Gemini call)";
 const zar = (v) => (Number.isFinite(Number(v)) && v !== null ? `R${Number(v).toFixed(2)}` : null);
 

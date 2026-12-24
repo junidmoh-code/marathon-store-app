@@ -522,7 +522,7 @@ export default function CardReconScreen({ onExit }) {
 
   return (
     <div style={T.page}>
-      <button onClick={onExit} style={T.back}>← Home</button>
+      <button className="b2-dup" onClick={onExit} style={T.back}>← Home</button>
       <div style={T.titleRow}>
         <h1 style={T.h1}>Card machines</h1>
         {isOwner && !settingsOpen && (

@@ -43,7 +43,7 @@ html[data-sky="on"] #root :is(div, section, article, li)[style*="border-radius"]
 
 /* Buttons: a pill as wide as its label. */
 html[data-sky="on"] #root button:not([role="switch"]):not([role="checkbox"]):not(:has(img, div, p, h3)):not([class*="id-"])[style*="border-radius"] { border-radius: 999px !important; font-weight: 500 !important; transition: transform .13s ease-out, opacity .13s ease-out; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-html[data-sky="on"] #root button:not([role="switch"]):not([role="checkbox"]):not(:has(img, div, p, h3)):not([class*="id-"])[style*="width: 100%"]:not([style*="justify-content: space-between"]):not([style*="text-align: left"]) { width: fit-content !important; min-width: min(48vw, 240px); max-width: 100%; margin-inline: auto !important; padding-inline: 24px !important; }
+html[data-sky="on"] #root button:not([role="switch"]):not([role="checkbox"]):not(:has(img, div, p, h3)):not([class*="id-"])[style*="width: 100%"]:not([style*="justify-content: space-between"]):not([style*="text-align: left"]) { width: fit-content !important; min-width: min(48vw, 240px, 100%); max-width: 100%; margin-inline: auto !important; padding-inline: 24px !important; }
 html[data-sky="on"] #root button:not([role="switch"]):not([role="checkbox"]):not(:has(img, div, p, h3)):not([class*="id-"])[style*="width: 100%"][style*="display: flex"]:not([style*="justify-content: space-between"]):not([style*="text-align: left"]) { display: flex !important; }
 html[data-sky="on"] #root button:not([role="switch"]):not([role="checkbox"]):not(:has(img, div, p, h3)):not([class*="id-"])[style*="width: 100%"]:not([style*="display"]):not([style*="justify-content: space-between"]):not([style*="text-align: left"]) { display: block; }
 html[data-sky="on"] #root button:active:not(:disabled) { transform: scale(.97); opacity: .84; }
@@ -127,5 +127,22 @@ html[data-sky="on"] #root button:not([role="switch"]):not([role="checkbox"]):not
 html[data-sky="on"] #root [style*="background: rgb(51, 51, 51)"] { background: var(--id-ctl-bg) !important; }
 
 /* A bare text button (Cancel, Clear, a cross) has no box. */
-html[data-sky="on"] #root button[style*="background: none"]:not([class*="id-"]) { background: none !important; border-color: transparent !important; }
+html[data-sky="on"] #root#root#root button[style*="background: none"]:not([class*="id-"]) { background: none !important; border-color: transparent !important; }
 html[data-sky="on"] #root button[style*="background: none"]:not([class*="id-"])[style*="width: 100%"] { min-height: 40px; }
+
+/* A whole page is never a slab: the sky (or the mountain) shows through. */
+html[data-sky="on"] #root#root [style*="min-height: 100vh"][style*="background"], html[data-sky="on"] #root#root [style*="min-height: 100dvh"][style*="background"] { background: transparent !important; }
+
+/* Older switches: on = filled, off = quiet. */
+html[data-sky="on"] #root#root#root button[role="switch"][aria-checked="true"]:not(.id-switch) { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root#root#root button[role="switch"][aria-checked="false"][style*="width:"]:not(.id-switch) { background: var(--id-switch-off) !important; }
+/* A row that opens and shuts is not a box. */
+html[data-sky="on"] #root#root#root button[style*="background: transparent"][style*="border: none"][style*="text-align: left"] { background: transparent !important; min-height: 40px; }
+/* Dashed stays for "not now", but thin and quiet. */
+html[data-sky="on"] #root#root#root button:disabled { border-width: 1px !important; }
+/* A label that works as a button (file pickers) is a pill too. */
+html[data-sky="on"] #root label[style*="background"][style*="cursor: pointer"][style*="border-radius"] { border-radius: 999px !important; font-weight: 500 !important; min-height: 40px; display: inline-flex !important; align-items: center; justify-content: center; }
+
+html[data-sky="on"] #root#root#root#root button.id-bare { background: none !important; border: 0 !important; box-shadow: none !important; min-height: 40px; }
+html[data-sky="on"] #root textarea { padding: 12px 16px !important; }
+html[data-sky="on"] #root a[href^="#"][style*="border-radius"] { border-radius: 999px !important; }

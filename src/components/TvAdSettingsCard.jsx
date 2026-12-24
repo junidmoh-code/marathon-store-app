@@ -109,8 +109,8 @@ export default function TvAdSettingsCard({ onExit }) {
   const loaded = !!settings;
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0B0F1A", color: "#fff", fontFamily: FONT, padding: "24px 20px 60px" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+    <div style={{ minHeight: "100vh", background: "#0B0F1A", color: "#fff", fontFamily: FONT, padding: "8px 18px 60px" }}>
+      <div className="b2-dup" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>TV Ad</h1>
         {onExit && (
           <button type="button" onClick={onExit} style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 8, padding: "8px 14px", cursor: "pointer" }}>

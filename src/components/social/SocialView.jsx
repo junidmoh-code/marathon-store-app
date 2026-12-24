@@ -28,6 +28,7 @@
 // reference shows its captured poster frame, never a <video src>. See
 // socialStore.js for the read contract this screen is built to.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ChipTabs from "../shared/ChipTabs.jsx";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, input as inputStyle, bBlue, bGray, bGreen, bRed } from "../stock/ui";
 import {
   PLATFORMS, PLATFORM_KEYS, QUEUE_FILTERS, CAPTION_MAX,
@@ -183,7 +184,7 @@ function StatusChip({ status }) {
   return (
     <span data-status={kind} style={{ fontSize: 9.5, fontWeight: 800, color: b.color, border: `1px solid ${b.border}`,
                    borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
-      {b.label.toUpperCase()}
+      {b.label}
     </span>
   );
 }
@@ -553,14 +554,9 @@ function Queue({ notice, onNotice }) {
   const onChanged = useCallback(async () => { await load(); }, [load]);
 
   return (
-    <div style={{ padding: "6px 14px 0" }}>
-      <div className="sky-row1" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-        {QUEUE_FILTERS.map(({ key, label }) => (
-          <button key={key} onClick={() => setFilter(key)} aria-pressed={filter === key} data-testid={`social-filter-${key}`}
-                  style={{ ...(filter === key ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.74rem" }}>
-            {label}
-          </button>
-        ))}
+    <div style={{ padding: "6px var(--id-edge) 0" }}>
+      <div style={{ marginBottom: 12 }}>
+        <ChipTabs label="Posts" testPrefix="social-filter-" value={filter} onChange={setFilter} items={QUEUE_FILTERS.map(({ key, label }) => ({ id: key, label }))} />
       </div>
 
       {notice && (
@@ -626,18 +622,11 @@ export default function SocialView({ products = [], onExit }) {
         <div style={{ width: 92 }} />
       </div>
 
-      <div style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "10px 14px 12px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
-        <div className="sky-row1" role="tablist" data-chip-row="" style={{ display: "flex", gap: 6, flexWrap: "nowrap" }}>
-          {TABS.map(({ key, label }) => (
-            <button key={key} onClick={() => setTab(key)} aria-pressed={tab === key} data-testid={`social-tab-${key}`}
-                    style={{ ...(tab === key ? tabOn : tabOff), padding: "7px 14px", fontSize: "0.78rem" }}>
-              {label}
-            </button>
-          ))}
-        </div>
+      <div style={{ padding: "4px var(--id-edge) 6px" }}>
+        <ChipTabs label="Social sections" testPrefix="social-tab-" value={tab} onChange={setTab} items={TABS.map(({ key, label }) => ({ id: key, label }))} />
       </div>
 
-      <div style={{ padding: "10px 14px 0" }}><PublisherStrip /></div>
+      <div style={{ padding: "8px var(--id-edge) 0" }}><PublisherStrip /></div>
 
       {tab === "queue" && <Queue notice={notice} onNotice={onNotice} />}
       {tab === "album" && <AlbumCard products={products} onNotice={onNotice} />}

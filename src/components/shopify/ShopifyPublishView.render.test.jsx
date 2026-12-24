@@ -360,7 +360,7 @@ test("Awaiting filter keeps a condition-only node visible", async () => {
   // A node holding only a condition has NOT been name-approved, so it is still
   // awaiting — and it is a row, not a section that has to be opened first.
   expect(texts(tree)).toContain("Plain tee black");
-  expect(texts(tree)).toContain("AWAITING REVIEW");
+  expect(texts(tree)).toContain("awaiting review");
 });
 
 test("tapping a row opens the product page; back restores the list, its open section and its scroll", async () => {
@@ -966,7 +966,7 @@ test("a pending row reflects the reconciler's confirmation with no user action a
     expect(texts(tree)).not.toContain("Plain tee black");
     // …and it is on the Live tab, from the same state, with no further read.
     await setFilter(tree, "Live");
-    expect(texts(tree)).toContain("ON — LIVE");
+    expect(texts(tree)).toContain("On, live");
   });
 });
 
@@ -1039,7 +1039,7 @@ test("batch → pending → confirmed: the selection empties and STAYS empty as 
     expect(button(tree, "Publish selected…")).toBeUndefined();
     expect(button(tree, "Select all shown")).toBeUndefined();
     await setFilter(tree, "Live");
-    expect(texts(tree)).toContain("ON — LIVE");
+    expect(texts(tree)).toContain("On, live");
   });
 });
 
@@ -1251,7 +1251,7 @@ test("two overlapping reads, IN order: the fresher answer sticks", async () => {
 
     expect(texts(tree)).not.toContain("PUBLISHING…");
     await setFilter(tree, "Live");
-    expect(texts(tree)).toContain("ON — LIVE");
+    expect(texts(tree)).toContain("On, live");
   });
 });
 
@@ -1284,7 +1284,7 @@ test("two overlapping reads landing OUT of order: the older answer never overwri
     // And the older answer does NOT drag it back onto Awaiting.
     expect(texts(tree)).not.toContain("PUBLISHING…");
     await setFilter(tree, "Live");
-    expect(texts(tree)).toContain("ON — LIVE");
+    expect(texts(tree)).toContain("On, live");
   });
 });
 

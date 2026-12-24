@@ -35,17 +35,13 @@ export default function ShopifyPublishTabs({ products = [], onExit }) {
     setTab(t);
   };
   const btn = (t, label, count) => (
-    <button key={t} type="button" onClick={() => choose(t)}
-      style={{ flex: 1, padding: "10px 8px", borderRadius: 10, fontWeight: 800, fontSize: 13, cursor: "pointer",
-               background: tab === t ? (t === "concrete" ? "#E5E5E5" : "#4A7FFF") : "rgba(255,255,255,.05)",
-               color: tab === t ? (t === "concrete" ? "#000" : "#fff") : "rgba(255,255,255,.6)",
-               border: "1px solid " + (tab === t ? "transparent" : "rgba(255,255,255,.1)") }}>
+    <button key={t} type="button" aria-pressed={tab === t} onClick={() => choose(t)}>
       {label}{count != null ? ` · ${count}` : ""}
     </button>
   );
   const tabs = (
     <div>
-      <div style={{ display: "flex", gap: 8, padding: "0 14px 10px" }}>
+      <div className="id-join" role="group" aria-label="Shop" style={{ margin: "2px 18px 10px" }}>
         {btn("marathon", "Marathon")}
         {btn("concrete", "Concrete", concreteProducts.length)}
       </div>

@@ -4124,7 +4124,8 @@ const SKY_SCREEN_TAGS = {
 };
 const SKY_HASH_TAGS = { "#admin/users": "Users", "#admin/notifications": "Order alerts", "#admin/cost": "Cost watch",
   "#admin/mirror": "Mirror fleet", "#admin/network": "Network", "#admin/online-orders": "Online orders",
-  "#admin/shipping": "Shipping", "#admin/devices": "Device codes", "#new-arrivals": "New arrivals", "#admin": "Admin" };
+  "#admin/shipping": "Shipping", "#admin/devices": "Device codes", "#new-arrivals": "New arrivals", "#black-friday": "Black Friday", "#bf-candidates": "BF candidates", "#bf-sale-list": "Sale list", "#house-styles": "House styles",
+  "#photo-replacement": "Photo replacement", "#concrete-products": "Concrete products", "#admin": "Admin" };
 function skyScreenTag(role, hash) {
   if (role && SKY_SCREEN_TAGS[role]) return SKY_SCREEN_TAGS[role];
   const h = String(hash || "").replace(/\/$/, "");
@@ -6535,22 +6536,8 @@ function AiStudioView({ products, onExit }) {
   );
 
   const chips = (
-    <div style={{ display:"flex", gap:8, flexWrap:"wrap", margin:"16px 0 0" }}>
-      {tools.map(t => {
-        const on = activeId === t.id;
-        const badge = badgeOf(t.id);
-        return (
-          <button key={t.id} onClick={() => setTool(t.id)}
-                  style={{ display:"flex", alignItems:"center", gap:7,
-                           background: on ? "var(--sky-fill)" : "rgba(255,255,255,.05)",
-                           color: on ? "#9DBCFF" : "rgba(255,255,255,.55)",
-                           border:"1px solid " + (on ? "rgba(74,127,255,.55)" : "rgba(255,255,255,.12)"),
-                           borderRadius:999, padding:"8px 15px", fontSize:12.5, fontWeight:700, cursor:"pointer" }}>
-            {AI_TOOL_ICON[t.id]}{t.label}
-            {badge > 0 && <span style={{ background:"rgba(74,127,255,.3)", color:"#BDD2FF", fontSize:10.5, fontWeight:800, borderRadius:999, padding:"0 7px" }}>{badge}</span>}
-          </button>
-        );
-      })}
+    <div style={{ marginTop:14 }}>
+      <ChipTabs label="AI tools" max={2} value={activeId} onChange={setTool} items={tools.map((t) => ({ id:t.id, label:t.label, count: badgeOf(t.id) > 0 ? badgeOf(t.id) : undefined }))} />
     </div>
   );
 
@@ -6569,10 +6556,10 @@ function AiStudioView({ products, onExit }) {
     <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT, display:"flex" }}>
       {!narrow && sidebar}
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ maxWidth:1160, margin:"0 auto", padding: narrow ? "26px 16px 50px" : "30px 30px 60px", boxSizing:"border-box" }}>
+        <div style={{ maxWidth:1160, margin:"0 auto", padding: narrow ? "4px var(--id-edge) 50px" : "30px 30px 60px", boxSizing:"border-box" }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
             <div>
-              <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+              <div className="b2-dup" style={{ display:"flex", alignItems:"center", gap:10 }}>
                 <span style={{ color:"#4A7FFF" }}>{RoleIcons.ai_studio}</span>
                 <span style={{ fontSize:25, fontWeight:800, letterSpacing:-.5 }}>AI Studio</span>
               </div>
@@ -6583,7 +6570,7 @@ function AiStudioView({ products, onExit }) {
 
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(175px, 1fr))", gap:12, marginTop:20 }}>
             <AiStatCard label="Photos to review" value={pendingPhotos} sub="awaiting approve / reject" tint="#4A7FFF" icon={AI_TOOL_ICON.photos}/>
-            <AiStatCard label="Names to review"  value={pendingNames}  sub="awaiting approve / reject" tint="#A78BFA" icon={AI_TOOL_ICON.names}/>
+            <AiStatCard label="Names to review"  value={pendingNames}  sub="awaiting approve / reject" tint="#4A7FFF" icon={AI_TOOL_ICON.names}/>
             <AiStatCard label="Reorder plan"     value={reorderValue}  sub={reorderStatus?.state === "running" ? "analysis in progress" : "last analysis run"} tint="#4ACA7A" icon={AI_TOOL_ICON.reorder}/>
           </div>
 
@@ -16761,7 +16748,7 @@ function CustomerView({ orders, shop = null, onExit }) {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: isWide ? 1120 : 480, margin: "0 auto", padding: isWide ? "40px 40px 64px" : "34px 18px 48px", boxSizing: "border-box" }}>
+    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: isWide ? 1120 : 480, margin: "0 auto", padding: isWide ? "40px 40px 64px" : "6px 18px 48px", boxSizing: "border-box" }}>
       <style>{`@keyframes otPulse{0%,100%{box-shadow:0 0 0 0 rgba(74,127,255,.5)}50%{box-shadow:0 0 0 6px rgba(74,127,255,0)}}
         .ot-press{transition:transform .1s ease, filter .12s ease}.ot-press:active{transform:scale(.98)}.ot-press:hover{filter:brightness(1.08)}`}</style>
 
@@ -16771,10 +16758,10 @@ function CustomerView({ orders, shop = null, onExit }) {
           <span style={{ fontSize: 20, fontWeight: 800, fontStyle: "italic", letterSpacing: "-0.6px" }}>marathon</span>
           <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 5, color: "#4A7FFF" }}>CLUB</span>
         </div>
-        {onExit && <button onClick={onExit} className="ot-press" style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", color: "rgba(233,238,255,.6)", borderRadius: 9, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: FONT }}>← Back</button>}
+        {onExit && <button onClick={onExit} className="ot-press b2-dup" style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", color: "rgba(233,238,255,.6)", borderRadius: 9, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: FONT }}>← Back</button>}
       </div>
 
-      <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.5px", marginBottom: 4 }}>Order Tracking</h1>
+      <h1 className="b2-dup" style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.5px", marginBottom: 4 }}>Order Tracking</h1>
       <div style={{ fontSize: 13, color: "rgba(233,238,255,.5)", marginBottom: 22 }}>Enter your order number to see live status.</div>
 
       {/* Search */}
@@ -16788,7 +16775,7 @@ function CustomerView({ orders, shop = null, onExit }) {
                  inputMode={heldOrders.some(o => /^[A-QS-Z]/.test(String(o?.id ?? ""))) ? "text" : "numeric"}
                  style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 16, padding: "18px", color: "#fff", fontSize: 34, fontWeight: 800, textAlign: "center", letterSpacing: "12px", outline: "none", marginBottom: 10, fontVariantNumeric: "tabular-nums" }} />
           <button onClick={() => doSearch()} className="ot-press"
-                  style={{ width: "100%", background: "linear-gradient(180deg, #5A8BFF, #4A7FFF)", color: "#fff", border: "none", borderRadius: 13, padding: 15, fontSize: 14.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT, boxShadow: "0 10px 24px -10px rgba(74,127,255,.8)" }}>
+                  style={{ width: "100%", background: "#4A7FFF", color: "#fff", border: "none", borderRadius: 13, padding: 15, fontSize: 14.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT, boxShadow: "0 10px 24px -10px rgba(74,127,255,.8)" }}>
             Track order →
           </button>
         </div>
@@ -16898,7 +16885,7 @@ function CustomerView({ orders, shop = null, onExit }) {
       {!found && !searched && heldOrders.length > 0 && (
         <div style={{ marginTop: 26 }}>
           <div style={{ fontSize: 11, color: "rgba(233,238,255,.4)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 10 }}>Recent orders</div>
-          <div style={{ display: "grid", gridTemplateColumns: isWide ? "repeat(auto-fill, minmax(320px, 1fr))" : "1fr", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: isWide ? "repeat(auto-fill, minmax(320px, 1fr))" : "minmax(0, 1fr)", gap: 10 }}>
             {heldOrders.slice(0, isWide ? 12 : 5).map(o => {
               const c = STATUS_CONFIG[o.status];
               return (
@@ -21703,13 +21690,13 @@ function BroadcastGroupsView({ authUser, onExit }) {
 
 function BroadcastTopBar({ onExit, onRefresh, refreshing }) {
   return (
-    <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:10, background:"rgba(0,0,0,.85)", backdropFilter:"blur(10px)", borderBottom:BORDER, padding:"0.75rem 1rem", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-      <button onClick={onExit} style={{ background:"transparent", border:"none", color:BLUE, cursor:"pointer", fontSize:"0.9rem", fontWeight:600, padding:"4px 8px", display:"flex", alignItems:"center", gap:6 }}>
+    <div style={{ position:"relative", zIndex:10, background:"transparent", padding:"0 18px 10px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+      <button className="b2-dup" onClick={onExit} style={{ background:"transparent", border:"none", color:BLUE, cursor:"pointer", fontSize:"0.9rem", fontWeight:600, padding:"4px 8px", display:"flex", alignItems:"center", gap:6 }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         Exit
       </button>
-      <div style={{ fontSize:"0.95rem", fontWeight:600, color:"#fff" }}>Group Broadcast</div>
-      <button onClick={onRefresh} disabled={refreshing} style={{ background:"transparent", border:"none", color:BLUE, cursor: refreshing ? "default" : "pointer", padding:"4px 8px", opacity: refreshing ? 0.4 : 1 }}>
+      <div className="b2-dup" style={{ fontSize:"0.95rem", fontWeight:600, color:"#fff" }}>Group Broadcast</div>
+      <button className="id-chip id-chip--icon" aria-label="Refresh groups" onClick={onRefresh} disabled={refreshing} style={{ marginLeft:"auto", cursor: refreshing ? "default" : "pointer", opacity: refreshing ? 0.4 : 1 }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ animation: refreshing ? "bcastSpin 1s linear infinite" : "none" }}>
           <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
         </svg>

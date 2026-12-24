@@ -183,9 +183,9 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "12px 14px 48px" }}>
       <div style={{ maxWidth: 620, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button type="button" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
+          <button type="button" className="b2-dup" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: "1.1rem" }}>📷 Photo Replacement</div>
+            <div className="b2-dup" style={{ fontWeight: 800, fontSize: "1.1rem" }}>📷 Photo Replacement</div>
             <div data-testid="pr-counts" style={{ color: GRAY, fontSize: "0.8rem" }}>
               {queue.length} to go · {totalDone} done · you today {mineToday}
             </div>

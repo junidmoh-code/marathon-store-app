@@ -10,7 +10,7 @@ const QUERY = "(min-width: 700px)";
 const roomy = () => (typeof window === "undefined" || !window.matchMedia ? true : window.matchMedia(QUERY).matches);
 
 /** @param items [{ id, label, name?, count? }] — name is the full spoken name */
-export default function ChipTabs({ items, value, onChange, max = 3, label, className = "" }) {
+export default function ChipTabs({ items, value, onChange, max = 3, label, className = "", testPrefix = null }) {
   const [wide, setWide] = useState(roomy);
   const [open, setOpen] = useState(false);
   const moreRef = useRef(null);
@@ -21,15 +21,20 @@ export default function ChipTabs({ items, value, onChange, max = 3, label, class
     return () => q.removeEventListener?.("change", on);
   }, []);
   const all = wide || items.length <= max + 1;
-  const row = all ? items : items.slice(0, max);
-  const rest = all ? [] : items.slice(max);
+  // A long name on the "More" chip takes the room of one section, which then
+  // waits in the same sheet: nothing is cut and nothing is lost.
+  const chosen = all ? null : items.slice(max).find((t) => t.id === value);
+  const long = !!chosen && [...items.slice(0, max), chosen].reduce((sum, t) => sum + String(t.label).length, 0) > 32;
+  const n = long && max > 1 ? max - 1 : max;
+  const row = all ? items : items.slice(0, n);
+  const rest = all ? [] : items.slice(n);
   const active = rest.find((t) => t.id === value);
   const hasCount = (t) => t.count !== undefined && t.count !== null && t.count !== "";
   const spoken = (t) => (hasCount(t) ? `${t.name || t.label}, ${t.count}` : t.name || t.label);
   return (
     <div className={`id-row id-row--scroll id-row--tight ${className}`} role="tablist" aria-label={label}>
       {row.map((t) => (
-        <button key={t.id} type="button" role="tab" className="id-chip" aria-selected={value === t.id} aria-label={spoken(t)} onClick={() => onChange(t.id)}>
+        <button key={t.id} type="button" role="tab" className="id-chip" data-testid={testPrefix ? `${testPrefix}${t.id}` : undefined} aria-selected={value === t.id} aria-label={spoken(t)} onClick={() => onChange(t.id)}>
           {t.label}{hasCount(t) && <small>{t.count}</small>}
         </button>
       ))}
@@ -43,7 +48,7 @@ export default function ChipTabs({ items, value, onChange, max = 3, label, class
       <SkyOverlay open={open && rest.length > 0} onClose={() => setOpen(false)} variant="sheet" anchorRef={moreRef} label={label || "More"} role="dialog" className="id-sheet">
         <div role="radiogroup" aria-label={label || "More"}>
           {rest.map((t) => (
-            <button key={t.id} type="button" role="radio" aria-checked={value === t.id} className="sky-ovl-card sky-pop__i" onClick={() => { setOpen(false); onChange(t.id); }}>
+            <button key={t.id} type="button" role="radio" aria-checked={value === t.id} data-testid={testPrefix ? `${testPrefix}${t.id}` : undefined} className="sky-ovl-card sky-pop__i" onClick={() => { setOpen(false); onChange(t.id); }}>
               <span>{t.name || t.label}{hasCount(t) ? ` · ${t.count}` : ""}</span>
             </button>
           ))}

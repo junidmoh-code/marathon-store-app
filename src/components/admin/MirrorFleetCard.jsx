@@ -224,9 +224,9 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
       )}
       {rejectsReady === true && (() => {
         const w = rejectWords(rejects, now);
-        return <div data-testid="device-rejects" style={{ fontSize: 13, color: w.tone, marginTop: 3, fontWeight: 600 }}>{w.text}</div>;
+        return <div data-testid="device-rejects" className="id-wash" style={{ fontSize: 13, color: w.tone, marginTop: 3, fontWeight: 600 }}>{w.text}</div>;
       })()}
-      <div style={{ fontSize: 12.5, color: s.tone, marginTop: 3 }}>{s.text}</div>
+      <div className="id-wash" style={{ fontSize: 12.5, color: s.tone, marginTop: 3 }}>{s.text}</div>
       {storage && <div style={{ fontSize: 12, color: isEvicting(d, now) ? "#ff453a" : "#8e8e93", marginTop: 3 }}>{storage}</div>}
       <div style={{ fontSize: 12, color: "#8e8e93", marginTop: 3 }}>
         {(d.rows || 0).toLocaleString()} records
@@ -256,7 +256,7 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
         <button
           onClick={() => onQuarantine(d.deviceId, !quarantined)}
           disabled={qBusy}
-          style={{ ...btn, marginTop: 8, padding: "6px 12px", fontSize: 13, background: quarantined ? "#30d158" : "#3a3a3c", color: "#fff" }}
+          style={{ ...btn, marginTop: 8, padding: "6px 12px", fontSize: 13, ...(quarantined ? { background: "#30d158", color: "#04140a" } : null) }}
         >
           {qBusy ? "…" : (quarantined ? "Release this device" : "Quarantine this device")}
         </button>
@@ -422,7 +422,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
     return (
       <div style={{ padding: 24, color: "#8e8e93", background: "#000", minHeight: "100vh" }}>
         This screen is for the account owner only.
-        <div><button onClick={onExit} style={btn}>Back</button></div>
+        <div><button className="b2-dup" onClick={onExit} style={btn}>Back</button></div>
       </div>
     );
   }
@@ -447,12 +447,12 @@ export default function MirrorFleetCard({ authUser, onExit }) {
   });
 
   return (
-    <div style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "16px 16px 60px" }}>
+    <div style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "4px 18px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Mirror Fleet</h1>
+        <h1 className="b2-dup" style={{ fontSize: 20, margin: 0 }}>Mirror Fleet</h1>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={load} style={btn}>Refresh</button>
-          <button onClick={onExit} style={btn}>Back</button>
+          <button className="b2-dup" onClick={onExit} style={btn}>Back</button>
         </div>
       </div>
       <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>

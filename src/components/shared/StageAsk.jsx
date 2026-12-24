@@ -180,7 +180,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                       return (
                         <button key={l} type="button" data-testid={`stage-style-${l}`} aria-pressed={picked} disabled={blocked} onClick={() => setStyle(l)}
                           style={{ border: picked ? "none" : "1px solid rgba(255,255,255,.16)", borderRadius: 8, height: 30, fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: blocked ? "default" : "pointer",
-                            background: picked ? (l === "concrete" ? "#E5E5E5" : BLUE) : "transparent", color: blocked ? "rgba(255,255,255,.3)" : picked ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
+                            background: picked ? (l === "concrete" ? "var(--sky-fill)" : BLUE) : "transparent", color: blocked ? "rgba(255,255,255,.3)" : picked ? (l === "concrete" ? "var(--sky-on-fill)" : "#fff") : "#fff" }}>
                           {LOOK_LABEL[l]}
                         </button>
                       );

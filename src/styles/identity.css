@@ -320,3 +320,13 @@ html[data-sky="on"] #root .sky-primary.sky-primary:disabled { opacity: 1 !import
 /* The older permission switches: on = filled, off = quiet, never alike. */
 html[data-sky="on"] #root#root#root button.id-sw { background: var(--id-switch-off) !important; border: 0 !important; }
 html[data-sky="on"] #root#root#root button.id-sw[aria-checked="true"] { background: var(--sky-fill) !important; }
+
+/* Text whose colour means something, straight on the photo: a pale strip behind it by day, a dark one by night. */
+.id-wash { display: inline-block; width: fit-content; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-radius: 12px; background: rgba(255,255,255,.86); }
+html[data-theme="night"] .id-wash { background: rgba(10,11,14,.62); }
+
+/* A long screen name steps down a size before it is ever cut. */
+.id-head__title[data-long] > span { font-size: 23px; }
+
+/* A heading row that opens and shuts: no box, a full 40px to tap. */
+.id-bare.id-bare { background: none !important; border: 0 !important; box-shadow: none !important; min-height: 40px; }

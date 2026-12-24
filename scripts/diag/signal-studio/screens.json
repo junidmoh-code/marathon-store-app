@@ -855,15 +855,13 @@
 {
 "name": "social-generate",
 "role": "social",
-"click": [
-"Generate"
+"click": ["More", "Generate"
 ]
 },
 {
 "name": "social-policy",
 "role": "social",
-"click": [
-"Policy"
+"click": ["More", "Policy"
 ]
 },
 {

@@ -387,7 +387,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
         if (!rows.length && !counts[cls]) return null;
         return (
           <div key={cls} style={card}>
-            <button onClick={() => toggle(cls)} aria-expanded={isOpen} aria-controls={`disprec-${cls}`}
+            <button className="id-bare" onClick={() => toggle(cls)} aria-expanded={isOpen} aria-controls={`disprec-${cls}`}
               style={{ width: "100%", textAlign: "left", display: "flex", alignItems: "center", gap: 10, background: "transparent", border: "none", padding: 0, cursor: "pointer", fontFamily: FONT }}>
               <span style={{ width: 9, height: 9, borderRadius: "50%", background: meta.tone, flexShrink: 0 }} />
               <span style={{ fontWeight: 800, fontSize: 15, color: "#fff" }}>{meta.title}</span>

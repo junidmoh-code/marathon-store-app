@@ -42,8 +42,8 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
                 onClick={() => onPick(l)}
                 style={{ flex: 1, minHeight: 64, borderRadius: 12, cursor: blocked ? "default" : "pointer", fontWeight: 800, fontSize: 16,
                   border: on ? "2px solid #4A7FFF" : "1px solid rgba(255,255,255,.18)",
-                  background: blocked ? "rgba(255,255,255,.03)" : on ? (l === "concrete" ? "#E5E5E5" : "#4A7FFF") : "rgba(255,255,255,.06)",
-                  color: blocked ? "rgba(255,255,255,.35)" : on ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
+                  background: blocked ? "rgba(255,255,255,.03)" : on ? (l === "concrete" ? "var(--sky-fill)" : "#4A7FFF") : "rgba(255,255,255,.06)",
+                  color: blocked ? "rgba(255,255,255,.35)" : on ? (l === "concrete" ? "var(--sky-on-fill)" : "#fff") : "#fff" }}>
                 {LOOK_LABEL[l]}
                 <span style={{ display: "block", fontSize: 10.5, fontWeight: 600, opacity: 0.75 }}>{checking ? "Checking the plates…" : blocked ? (needBlock && need === "footwear" ? "No footwear plate" : needBlock ? `${PLATE_LABEL[need]} not approved yet` : "Upload Concrete references first") : LOOK_HINT[l]}</span>
               </button>

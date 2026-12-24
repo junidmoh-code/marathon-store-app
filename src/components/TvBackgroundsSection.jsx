@@ -95,7 +95,7 @@ export default function TvBackgroundsSection() {
               letterSpacing: d === "concrete" ? 2 : 0.3,
               border: division === d ? "1px solid rgba(255,255,255,0.7)" : "1px solid rgba(255,255,255,0.15)",
               background: division === d ? (d === "concrete" ? "#0B0B0C" : "#4A7FFF") : "rgba(0,0,0,0.3)", color: "#fff",
-            }}>{d === "concrete" ? "CONCRETE" : "Marathon"}</button>
+            }}>{d === "concrete" ? "Concrete" : "Marathon"}</button>
         ))}
       </div>
       {/* key: a switch remounts the list, so nothing (a pending "Sure?", a day

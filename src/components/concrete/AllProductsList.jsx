@@ -91,7 +91,7 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
       {selected.size > 0 && canVerify && (
         <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 3, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 12, padding: 10 }}>
           <b style={{ fontSize: 13 }}>{selected.size} selected</b>
-          <button disabled={busy} onClick={() => setConfirm({ on: true, ids: [...selected] })} style={{ ...chip(true), background: "#E5E5E5", color: "#000", borderColor: "#E5E5E5" }}>Add to Concrete</button>
+          <button disabled={busy} onClick={() => setConfirm({ on: true, ids: [...selected] })} style={{ ...chip(true), background: "var(--sky-fill)", color: "var(--sky-on-fill)", borderColor: "var(--sky-fill)" }}>Add to Concrete</button>
           <button disabled={busy} onClick={() => setConfirm({ on: false, ids: [...selected] })} style={chip(false)}>Remove from Concrete</button>
           <button onClick={() => setSelected(new Set(page.map((p) => p.id)))} style={chip(false)}>Select shown</button>
           <button onClick={() => setSelected(new Set())} style={chip(false)}>Clear</button>
@@ -135,7 +135,7 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
             </div>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
               <button disabled={busy} onClick={() => setConfirm(null)} style={chip(false)}>Cancel</button>
-              <button disabled={busy} onClick={() => run(confirm.ids, confirm.on)} style={{ ...chip(true), background: "#E5E5E5", color: "#000", borderColor: "#E5E5E5" }}>
+              <button disabled={busy} onClick={() => run(confirm.ids, confirm.on)} style={{ ...chip(true), background: "var(--sky-fill)", color: "var(--sky-on-fill)", borderColor: "var(--sky-fill)" }}>
                 {busy ? "Saving…" : `Yes, ${confirm.on ? "add" : "remove"} ${confirm.ids.length}`}
               </button>
             </div>

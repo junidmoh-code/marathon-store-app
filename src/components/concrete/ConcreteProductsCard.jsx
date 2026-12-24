@@ -67,8 +67,8 @@ export function cardList(products, { q = "", category = "all", sub = "all", mode
 }
 
 const chip = (sel) => ({
-  background: sel ? "#E5E5E5" : "rgba(255,255,255,.05)", color: sel ? "#000" : "rgba(255,255,255,.65)",
-  border: "1px solid " + (sel ? "#E5E5E5" : "rgba(255,255,255,.1)"), borderRadius: 999, padding: "6px 12px",
+  background: sel ? "var(--sky-fill)" : "rgba(255,255,255,.05)", color: sel ? "var(--sky-on-fill)" : "rgba(255,255,255,.65)",
+  border: "1px solid " + (sel ? "transparent" : "rgba(255,255,255,.1)"), borderRadius: 999, padding: "6px 12px",
   fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap",
 });
 
@@ -149,9 +149,9 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
     <div style={{ minHeight: "100vh", background: "#0B0B0B", color: "#fff", paddingBottom: 90 }}>
       <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: "#0B0B0B", padding: "14px 14px 8px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {onExit && <button onClick={onExit} style={{ ...chip(false), padding: "6px 10px" }}>← Home</button>}
+          {onExit && <button className="b2-dup" onClick={onExit} style={{ ...chip(false), padding: "6px 10px" }}>← Home</button>}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: ".04em" }}>CONCRETE PRODUCTS</div>
+            <div className="b2-dup" style={{ fontSize: 16, fontWeight: 800 }}>Concrete products</div>
             <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.45)" }}>Temporary · switch ON = Concrete-only (sold on the Concrete website only)</div>
           </div>
           <span style={{ fontSize: 12, color: "rgba(255,255,255,.55)", whiteSpace: "nowrap" }}>{onCount} on</span>
