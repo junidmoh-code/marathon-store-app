@@ -2,6 +2,8 @@
 // key → its name, the job in one sentence, and where that job is in the app
 // staff use today. `card` is the key of today's home card: the SAME permission
 // check decides both (engine/home.jsx). `role` / `hash` open it in the old app.
+// `answers`: an address inside the old screen (not one of its own) that also brings
+// the person here; never used to open the old app, whose card opens it by role alone.
 // A key with no screen yet shows the "not built yet" page with that link.
 const s = (title, job, card, where) => ({ title, job, card, ...where });
 const A = { role: "assistant" }, W = { role: "warehouse" }, WT = (tab) => ({ role: "warehouse", tab }), SRC = { role: "source" }, ST = { role: "stock" }, AD = { role: "admin" };
@@ -65,7 +67,7 @@ export const SCREENS = {
   "products.photos": s("AI Studio", "Make and approve product photos and names.", "ai_studio", { role: "ai_studio" }),
   "products.photos.replace": s("Photo Replacement", "Re-photograph new products.", "photo_replacement", { hash: "#photo-replacement" }),
   "products.arrivals": s("New Arrivals", "New uploads waiting for approval.", "new_arrivals", { hash: "#new-arrivals" }),
-  "products.publish": s("Online Shop", "Clean names, set condition, publish.", "shopify_publish", { role: "shopify_publish", hash: "#shopify" }),
+  "products.publish": s("Online Shop", "Clean names, set condition, publish.", "shopify_publish", { role: "shopify_publish", answers: "#shopify" }),
   "products.concrete": s("Concrete Products", "Mark clothing that belongs to Concrete only.", "concrete_products", { hash: "#concrete-products" }),
   "products.bf": s("Black Friday", "Price groups, approval and WhatsApp.", "black_friday", { hash: "#black-friday" }),
   "products.bf.candidates": s("Sale Candidates", "Slow stock that could go on sale.", "bf_candidates", { hash: "#bf-candidates" }),

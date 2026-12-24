@@ -6,8 +6,9 @@ import { SCREENS } from "../registry";
 import { screenForHash } from "../links";
 
 describe("#shopify/<pid> opens the Online Shop", () => {
-  it("the registry entry carries hash #shopify", () => {
-    expect(SCREENS["products.publish"].hash).toBe("#shopify");
+  it("the registry entry answers #shopify, but opens today's screen by its role alone, as today's card does", () => {
+    expect(SCREENS["products.publish"].answers).toBe("#shopify");
+    expect([SCREENS["products.publish"].role, SCREENS["products.publish"].hash]).toEqual(["shopify_publish", undefined]);
     expect(screenForHash("#shopify/p9")).toBe("products.publish");
     expect(screenForHash("#shopify")).toBe("products.publish");
     expect(screenForHash("#shopifyx")).toBe(null);

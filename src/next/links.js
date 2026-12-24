@@ -8,7 +8,8 @@ import { SCREENS } from "./registry";
 export function screenForHash(hash, may = () => true) {
   if (!hash || hash === "#" || hash === "#admin" || hash === "#tv") return null;
   if (isMissingProductsHash(hash)) return may("stock.missing") ? "stock.missing" : null;
-  return Object.keys(SCREENS).find((k) => SCREENS[k].hash && (hash === SCREENS[k].hash || hash.startsWith(`${SCREENS[k].hash}/`)) && may(k)) || null;
+  const at = (k) => SCREENS[k].hash || SCREENS[k].answers;   // answers: see registry.js
+  return Object.keys(SCREENS).find((k) => at(k) && (hash === at(k) || hash.startsWith(`${at(k)}/`)) && may(k)) || null;
 }
 /** tab: the old screen's remembered tab, when it had one. also: a second old tab that the same screen now holds. */
 export function screenForRole(role, tab) {
