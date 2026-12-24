@@ -24,7 +24,12 @@ const rotationDetail = (r) => { const sizes = (r.z || []).map((z) => `${formatSi
 // its same-writes test and its review have passed. One key per write job:
 //   fixedHub       markHubRowFixed       (writes/P11-locator.mjs "audit: out of stock line fixed, ...")
 //   fixedRotation  markRotationRowFixed  (writes/P11-locator.mjs "audit: audit line fixed, ...")
-const PASSED = {};
+const PASSED = {
+  // jobs "P11-locator/audit: out of stock line fixed, hub 1" and "... hub 2"; run 51461979195 (batch 3, provisional; must pass again on batch 4 version B); review R1 keys-P11-P16.md PASS
+  fixedHub: true,
+  // jobs "P11-locator/audit: audit line fixed, first shop", "... Trophy" and "one-shop viewer, audit line fixed"; run 51461979195 (batch 3, provisional; must pass again on batch 4 version B); review R1 keys-P11-P16.md PASS
+  fixedRotation: true,
+};
 const mayWrite = writeSwitch(PASSED);
 const RedLine = ({ text, testid }) => <div className="nx-note" role="alert" data-testid={testid}><Icon name="warning" size={20} className="nx-red" /><div className="nx-t-sub nx-red" style={{ flex: 1, minWidth: 0 }}>{text}</div></div>;
 
