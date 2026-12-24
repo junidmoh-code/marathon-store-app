@@ -31,32 +31,16 @@ const shortSetUp = (p, ids = ["qa-transfer-1"]) => p.evaluate((ids) => {
 const oldClose = { n: 0 }; // the old list is newest first: qa-transfer-1 (45 min) above qa-transfer-2 (130 min)
 const CLOSE_OLD = "Adjustment booked — close record (admin)";
 
-// Central's website rows, longest waiting first: two pulls, then two returns.
-const MIN = 60000, AT = Date.parse("2026-12-23T08:00:00Z");
-const WEB_ROWS = [
-  { key: "qa-web-1", checkId: "qa-check-1", kind: "online_pick", orderNumber: 1768, ref: "#1768", productId: "qa-web-p1", productName: "Made-up Tee", size: "M", qty: 1, createdAt: AT - 90 * MIN },
-  { key: "qa-web-2", checkId: "qa-check-2", kind: "online_pick", orderNumber: 1771, ref: "#1771", productId: "qa-web-p2", productName: "Made-up Hoodie", size: "L", qty: 2, createdAt: AT - 60 * MIN },
-  { key: "qa-web-3", checkId: "qa-check-3", kind: "online_return", orderNumber: 1702, ref: "#1702", productId: "qa-web-p3", productName: "Made-up Shorts", size: "S", qty: 1, createdAt: AT - 30 * MIN },
-  { key: "qa-web-4", checkId: "qa-check-4", kind: "online_return", orderNumber: 1705, ref: "#1705", productId: "qa-web-p4", productName: "Made-up Cap", size: "_", qty: 1, createdAt: AT - 20 * MIN },
-];
-const shelfSetUp = async (p) => {
-  await p.evaluateOnNewDocument((rows) => {
-    Object.defineProperty(Object.prototype, "webShelfList", {
-      configurable: true, enumerable: false, writable: true,
-      value: () => {
-        const done = new Set((window.__calls || []).filter((c) => c.name === "completeDisplayCheck").map((c) => c.data?.key));
-        return { ok: true, on: true, checks: [], today: {}, webRows: rows.filter((r) => !done.has(r.key)) };
-      },
-    });
-  }, WEB_ROWS);
-  await p.reload({ waitUntil: "load" });
-  await p.settle(700, 15000);
-};
-const source = { size: "iphone", role: "source" };
+// Central's website rows: the seed's own made-up answer ("qa.more": "web-shelf", scripts/diag/signal-studio/more.js):
+// qa-web-1 and qa-web-2 to pull, qa-web-3 to put back, the longest waiting first; an answered one is gone from the
+// next list. Set before the page loads, the same on both sides. (A page-side answer planted on Object.prototype and a
+// reload, used before, left the new app with no website row at all: c5 and dc0ce160 runs.)
+const source = { size: "iphone", role: "source", store: { "qa.more": "web-shelf" } };
+const shelfSetUp = (p) => p.settle(700, 15000);
 const OLD_STRIP = "[data-testid=web-strip]";
 const oldShelf = async (p) => { await shelfSetUp(p); await p.waitForSelector(OLD_STRIP, { timeout: 5000 }); };
 // The new app opens Source's role on Restock; the strip's row there (ShelfChecksRow) leads to Shelf Checks.
-const newShelf = async (p) => { await shelfSetUp(p); if (await p.$("[data-to='stock.shelfchecks']")) await p.tap("[data-to='stock.shelfchecks']"); await p.waitForSelector("[data-web-row]", { timeout: 5000 }); };
+const newShelf = async (p) => { await shelfSetUp(p); await p.waitForSelector(".nx-tabpane[data-on] [data-to='stock.shelfchecks']", { visible: true, timeout: 8000 }); await p.tap("[data-to='stock.shelfchecks']"); await p.waitForSelector("[data-web-row]", { timeout: 8000 }); };
 const row = (key, act) => `[data-web-row='${key}'] [data-act=${act}]`;
 
 export const jobs = [
@@ -106,7 +90,8 @@ export const jobs = [
   { ...source, as: "super", name: "self-check c: found where the old said not found", expect: "different",
     old: async (p) => { await oldShelf(p); await p.tap(`${OLD_STRIP} [data-testid=web-notfound]`, 0); await p.tap(`${OLD_STRIP} [data-testid=web-notfound]`, 0); },
     new: async (p) => { await newShelf(p); await p.tap(row("qa-web-1", "found")); } },
-  { ...source, as: "super", name: "self-check c: another returned piece is put back", expect: "different",
+  // The made-up list has one piece to put back: the planted difference is a pull answered along with it.
+  { ...source, as: "super", name: "self-check c: a pull answered along with the put-back", expect: "different",
     old: async (p) => { await oldShelf(p); await p.tap(`${OLD_STRIP} [data-testid=web-put-back]`, 0); },
-    new: async (p) => { await newShelf(p); await p.tap(row("qa-web-4", "put-back")); } },
+    new: async (p) => { await newShelf(p); await p.tap(row("qa-web-3", "put-back")); await p.settle(); await p.tap(row("qa-web-1", "found")); } },
 ];

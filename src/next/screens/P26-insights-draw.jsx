@@ -345,18 +345,21 @@ export function ReorderView({ R, ui }) {
 
 // ── Order Audit (A124): the same sections as the old pop-up, as grouped rows ──
 const fmt = (s) => (s ? String(s).slice(0, 19).replace("T", " ") : "—");
-const statusText = (o) => (o.status === undefined ? "(undefined)" : (o.status || "(empty)"));
+/** A stored status in plain words: "out_of_stock" reads "Out of Stock". Only the words shown change. */
+const SMALL = new Set(["of", "and", "or"]);
+const plainStatus = (s) => (s === "(undefined)" ? "(no status at all)" : s === "(empty)" ? "(empty status)" : String(s).split(/[_\s]+/).filter(Boolean).map((w, i) => { const l = w.toLowerCase(); return i > 0 && SMALL.has(l) ? l : l.charAt(0).toUpperCase() + l.slice(1); }).join(" "));
+const statusText = (o) => (o.status === undefined ? "(no status at all)" : (o.status ? plainStatus(o.status) : "(empty status)"));
 function Orders({ orders }) {
   if (!orders.length) return <Row title={<span className="nx-l2">None.</span>} />;
   return orders.map((o) => {
-    const flags = [o.deleted && "deleted", o.removed && "removed", o.archived && "archived"].filter(Boolean).join(",") || "—";
+    const flags = [o.deleted && "deleted", o.removed && "removed", o.archived && "archived"].filter(Boolean).join(", ") || "—";
     return (
       <div key={o.id} className="nx-row nx-row--2" style={{ alignItems: "start", paddingBlock: 8 }} data-audit-order={o.id}>
         <span className="nx-row__t" style={{ minWidth: 0 }}>
           <span><b className="nx-num nx-amber">{o.id}</b> <span className={o.status ? undefined : "nx-red"}>{statusText(o)}</span></span>
-          <span className="nx-t-fn">{o.customerName || "—"} · {(o.productName || "—") + (o.size ? ` Sz${formatSize(o.size, o)}` : "")}</span>
-          <span className="nx-t-fn nx-l2 nx-num" style={{ whiteSpace: "normal" }}>created {fmt(o.createdAt)} · readyAt {fmt(o.readyAt)} · collectedAt {fmt(o.collectedAt)} · oosAt {fmt(o.outOfStockAt)} · tomorrowAt {fmt(o.comingTomorrowAt)}</span>
-          <span className={cx("nx-t-fn", flags !== "—" ? "nx-red" : "nx-l2")}>flags {flags}</span>
+          <span className="nx-t-fn">{o.customerName || "—"} · {(o.productName || "—") + (o.size ? ` · Size ${formatSize(o.size, o)}` : "")}</span>
+          <span className="nx-t-fn nx-l2 nx-num" style={{ whiteSpace: "normal" }}>Placed {fmt(o.createdAt)} · Ready {fmt(o.readyAt)} · Collected {fmt(o.collectedAt)} · Out of stock {fmt(o.outOfStockAt)} · Coming tomorrow {fmt(o.comingTomorrowAt)}</span>
+          <span className={cx("nx-t-fn", flags !== "—" ? "nx-red" : "nx-l2")}>Marked {flags}</span>
         </span>
       </div>
     );
@@ -366,7 +369,7 @@ function Orders({ orders }) {
 function Statuses({ by }) {
   const list = Object.entries(by || {}).sort((x, y) => y[1] - x[1]);
   if (!list.length) return <Row title={<span className="nx-l2">None.</span>} />;
-  return list.map(([s, c]) => <Row key={s} title={s} value={<Num v={c} />} />);
+  return list.map(([s, c]) => <Row key={s} title={plainStatus(s)} value={<Num v={c} />} />);
 }
 const Num = ({ v, red }) => <span className={cx("nx-num", red && "nx-red")}>{v}</span>;
 const Sec = ({ title, count, danger, children, footer }) => <Group header={<span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className={danger ? "nx-red" : undefined}>{title}</span>{count != null && <span className={cx("nx-num", danger && "nx-red")}>{count}</span>}</span>} footer={footer}>{children}</Group>;
@@ -375,17 +378,17 @@ export function AuditView({ audit: a }) {
   return (
     <>
       <Sec title="Reconciliation (today)" danger={a.diff !== 0} count={a.diff !== 0 ? `Δ ${a.diff}` : "OK"}>
-        <Row title="Total orders in Firebase (all dates)" value={<Num v={a.totalAll} />} />
-        <Row title="Orders created today (createdAt)" value={<Num v={a.totalToday} />} />
-        <Row title="READY" value={<Num v={a.ready} />} />
-        <Row title="COLLECTED" value={<Num v={a.collected} />} />
-        <Row title="OUT_OF_STOCK" value={<Num v={a.oos} />} />
-        <Row title="COMING_TOMORROW" value={<Num v={a.tomorrow} />} />
-        <Row title="INCOMING" value={<Num v={a.incoming} />} />
-        <Row title="Sum of all 5 statuses" value={<Num v={a.sumByStatus} />} />
-        <Row title="Diff (unaccounted)" value={<Num v={a.diff} red={a.diff !== 0} />} />
+        <Row title="All orders on record (any date)" value={<Num v={a.totalAll} />} />
+        <Row title="Orders placed today" value={<Num v={a.totalToday} />} />
+        <Row title="Ready" value={<Num v={a.ready} />} />
+        <Row title="Collected" value={<Num v={a.collected} />} />
+        <Row title="Out of Stock" value={<Num v={a.oos} />} />
+        <Row title="Coming Tomorrow" value={<Num v={a.tomorrow} />} />
+        <Row title="Incoming" value={<Num v={a.incoming} />} />
+        <Row title="The 5 statuses added up" value={<Num v={a.sumByStatus} />} />
+        <Row title="Difference (not accounted for)" value={<Num v={a.diff} red={a.diff !== 0} />} />
         <Row title="Returns logged today" value={<Num v={a.returnsToday} />} />
-        <Row title="Net Sales (READY+COLLECTED − returns)" value={<Num v={a.netSales} />} />
+        <Row title="Net Sales (Ready + Collected − returns)" value={<Num v={a.netSales} />} />
       </Sec>
       <Sec title="Status distribution — today" count={a.totalToday}><Statuses by={a.byStatusToday} /></Sec>
       <Sec title="Status distribution — all orders" count={a.totalAll}><Statuses by={a.byStatusAll} /></Sec>
@@ -398,11 +401,11 @@ export function AuditView({ audit: a }) {
       <Sec title="Duplicate order numbers" count={a.dups.length} danger={a.dups.length > 0}>
         {a.dups.length === 0 ? <Row title={<span className="nx-l2">None.</span>} /> : a.dups.map((d) => <Row key={d.orderNumber} title={`#${d.orderNumber}`} value={<Num v={`${d.count}×`} red />} />)}
       </Sec>
-      <Sec title="Orders with NO status" count={a.ordersNoStatus.length} danger={a.ordersNoStatus.length > 0}><Orders orders={a.ordersNoStatus} /></Sec>
-      <Sec title="Orders with UNKNOWN/legacy status" count={a.ordersUnknownStatus.length} danger={a.ordersUnknownStatus.length > 0}><Orders orders={a.ordersUnknownStatus} /></Sec>
-      <Sec title="Soft-deleted orders" count={a.softDeleted.length} danger={a.softDeleted.length > 0}><Orders orders={a.softDeleted} /></Sec>
-      <Sec title="Multi-timestamp orders (changed mind)" count={a.multiStamp.length}><Orders orders={a.multiStamp} /></Sec>
-      <Sec title="UNACCOUNTED orders (the ghosts)" count={a.unaccounted.length} danger={a.unaccounted.length > 0}>
+      <Sec title="Orders with no status" count={a.ordersNoStatus.length} danger={a.ordersNoStatus.length > 0}><Orders orders={a.ordersNoStatus} /></Sec>
+      <Sec title="Orders with an unknown or old status" count={a.ordersUnknownStatus.length} danger={a.ordersUnknownStatus.length > 0}><Orders orders={a.ordersUnknownStatus} /></Sec>
+      <Sec title="Orders marked deleted but kept" count={a.softDeleted.length} danger={a.softDeleted.length > 0}><Orders orders={a.softDeleted} /></Sec>
+      <Sec title="Orders stamped with more than one status (changed mind)" count={a.multiStamp.length}><Orders orders={a.multiStamp} /></Sec>
+      <Sec title="Orders not accounted for" count={a.unaccounted.length} danger={a.unaccounted.length > 0}>
         {a.unaccounted.length === 0 ? <Row title={<span className="nx-green">All today's orders fall into a known status.</span>} /> : <Orders orders={a.unaccounted} />}
       </Sec>
       <p className="nx-t-fn nx-l3" style={{ textAlign: "center", padding: "4px var(--m-side) 24px", margin: 0 }}>Back to close · screenshot to share</p>

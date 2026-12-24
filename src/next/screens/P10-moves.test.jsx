@@ -7,11 +7,12 @@ import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const S = vi.hoisted(() => ({ app: null, transit: null, excess: null, central: null, shelf: null, movements: null, reads: [], db: {}, updates: [], call: null }));
-vi.mock("../kit", async () => {
+// The real kit, with only what these tests look into replaced; every other part (Icon, …) is the real one.
+vi.mock("../kit", async (real) => {
   const h = (await import("react")).createElement;
   const Row = ({ icon, title, sub, value, count, badge, chevron, check, red, button, onClick, right, disabled, ...p }) =>
     (onClick || button ? h("button", { type: "button", onClick, disabled, ...p }, title, sub, value, right) : h("div", p, title, sub, value, right));
-  return {
+  return { ...(await real()),
     Page: ({ title, trail, under, children }) => h("div", null, title, trail, under, children),
     Group: ({ header, footer, children }) => h("div", null, header, children, footer),
     Row, NavRow: ({ to, title }) => h("button", { type: "button", "data-to": to }, title || to),
@@ -49,7 +50,7 @@ vi.mock("../../components/online/WebOrderBadge", async () => {
 });
 vi.mock("../hosts/P10-moves.jsx", () => ({
   useTransit: () => S.transit, useExcess: () => S.excess, useShelf: () => S.shelf, useMovementsEngine: () => S.movements, useExcessCentral: () => S.central,
-  stockActorRole: (app) => (app?.isSuperAdmin ? "admin" : (app?.permRecord?.stockRole || null)), SHELF_PROPS: { loc: "central", stripOnly: true }, mayOpenShelf: () => !S.untested?.includes("shelfChecksOpen"),
+  stockActorRole: (app) => (app?.isSuperAdmin ? "admin" : (app?.permRecord?.stockRole || null)), SHELF_PROPS: { loc: "central", stripOnly: true }, SHELF_TRIO: /^stock\.(restock|restock\.history|shelfchecks)$/, ShelfEngine: () => null, mayOpenShelf: () => !S.untested?.includes("shelfChecksOpen"),
 }));
 vi.mock("../engine", () => ({ useShop: () => null, shopNow: () => null, useRoot: () => S.app }));
 // The one write switch (src/next/writes.js) is on here, as in the made-up-data build, so each call can be checked;

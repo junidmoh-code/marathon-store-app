@@ -3,7 +3,7 @@
 import { useLayoutEffect, useState } from "react";
 import { useNav } from "../nav";
 
-const FEET = ".nx-tabpane[data-on] .nx-screen[data-pos=top] .nx-foot, #nx-float .nx-cart";
+const FEET = ".nx-tabpane[data-on] .nx-screen[data-pos=top] .nx-foot, .nx-tabpane[data-on] .nx-screen[data-pos=top] .nx-footslot, #nx-float .nx-cart";
 /** The height to stand on, in pixels. overMessage: also above a Message. */
 export function useLift(on, overMessage) {
   const nav = useNav(); const [y, setY] = useState(0);

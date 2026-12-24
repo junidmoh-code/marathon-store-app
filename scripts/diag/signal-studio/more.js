@@ -32,7 +32,15 @@ export const DATA = {
   "missing-policy": (r, d) => { const c = r.config.refillEngine, run = {};
     for (const p of d.SHOES) for (const s of p.sizes || []) run[d.enc(s)] = 2;
     c.footwearRunByLocation = { hub1: run, hub2: { ...run } }; c.categoryPolicy = {};
-    for (const p of d.CLOTHES) if (p.categoryKey) c.categoryPolicy[p.categoryKey] = { hub2: { target: 6, minQty: 2, reorderPoint: 2 }, "marathon-pe": { target: 3, minQty: 1, reorderPoint: 1 }, trophy: { target: 3, minQty: 1, reorderPoint: 1 } }; },
+    // Garments: a category with sizes needs perSize, or its numbers speak for "one size" only (seatingCore.js, solvePlan.js categoryRun); Concrete is kept straight from
+    // Central (missingRestock.render.test.jsx CONFIG). Two garments that only Central holds and nobody has asked for: they are the clothing cards.
+    c.centralFedClothing = { concrete: 4 };
+    product(r, d, "qa-missing-1", 15, { name: "Made Up Central Tee Plain", category: "Clothing", subcategory: "T-Shirts", categoryKey: "t-shirts", productType: "clothing" }, { central: 24 });
+    product(r, d, "qa-missing-2", 16, { name: "Made Up Central Hoodie Plain", category: "Clothing", subcategory: "Hoodies & Sweatshirts", categoryKey: "hoodies", productType: "clothing" }, { central: 24 });
+    for (const p of d.CLOTHES) if (p.categoryKey) c.categoryPolicy[p.categoryKey] = { ...((p.sizes || []).some((s) => s !== "_") ? { perSize: true } : {}), hub2: { target: 6, minQty: 2, reorderPoint: 2 }, "marathon-pe": { target: 3, minQty: 1, reorderPoint: 1 }, trophy: { target: 3, minQty: 1, reorderPoint: 1 } }; },
+  // …and one of its sneakers received again yesterday (restockCore.js: settings/restocks/t{firstAt}_{pid}): only such a card has a Hide.
+  "missing-restock": (r, d) => { const at = d.NOW - d.DAY, pid = d.SHOES[4].id, key = `t${String(at).padStart(13, "0")}_${pid}`;
+    r.settings.restocks = { [key]: { pid, firstAt: at, at, seenAt: at, restock: true, units: 6, sizes: { 8: { size: "8", qty: 6 } }, rev: 1, key } }; },
   // Photo Replacement (P22): three products added this month by the owner, whose own photo with its master is on them, so "Use this one"
   // is offered (src/utils/photoReplacement.js: createdBy.at after 29 Nov 2026 09:20, photoMaster.forUrl the current photo, photoMaster.by the person).
   "photo-queue": (r, d) => { ["Tee", "Cap", "Hoodie"].forEach((w, i) => { const id = `qa-photo-${i + 1}`, at = d.NOW - (6 - i) * d.DAY;
@@ -111,6 +119,9 @@ const claimOf = (d, ...ps) => ({ claim: { productId: ps[0].id, claimedAt: d.NOW 
 // createProduct's answer (src/createProduct/createProductCore.js normaliseResult; functions/createProduct returns the same).
 const created = (x, more) => ({ ok: true, productId: x?.productId ?? null, name: x?.form?.name ?? "", sku: "1049", barcode: "00020048", sizes: ["_"], recvLoc: x?.recvLoc ?? null, received: [], seeded: [], printedBarcode: null, barcodes: null, styleCodeNormalised: null, styleCode: null, warnings: [], createdAt: "2026-12-23T08:00:00.000Z", ...more });
 let saves = 0;
+// readStyleCodeLabel, every field the real one returns (functions/styleCode/readStyleCodeLabel.js runLabelRead). No picture is read here.
+const dash = (c) => `${c.slice(0, -3)}-${c.slice(-3)}`;
+const label = (candidates, more) => ({ candidates, displayCandidates: candidates.map(dash), autoPick: null, autoPickDisplay: null, layoutKey: null, preferred: null, preferredDisplay: null, tokens: ["AIRSTRIDE", "ORANGE", "SAIL", "VELO"], colorway: null, upc: null, modelName: null, source: "vision", fromCache: false, brand: null, size: null, confidence: null, tier2Used: false, errors: [], ...more });
 const said = new Set(), answered = new Set();
 const once = (key, code, words) => { if (!said.has(key)) { said.add(key); throw refuse(code, words); } };
 const madePhoto = (at, url, code, more) => ({ code, url, path: `new_arrivals/${code}.jpg`, at, model: "made-up-model", promptVersion: "qa", method: "full", provider: "gemini", houseStyle: "marathon", layers: {}, how: { code, draftCount: 0 }, plate: "junid-shoe", kind: "shoe", costUsd: 0.1, costZar: 1.9, costEstimated: false, usdZar: 19, ...more });
@@ -201,6 +212,10 @@ export const ANSWERS = {
   "code-two": { resolveStyleCode: (x, d) => resolved(x, claimOf(d, d.SHOES[0], d.SHOES[1])) },
   "code-found": { resolveStyleCode: (x) => resolved(x, { found: true, source: "api", tier: 2, cached: true, model: { styleCode: String(x?.code || "").toUpperCase(), brand: "Velo", model: "Testing Court", name: "Velo Testing Court Plain Amber", colorwayName: "Plain Amber", productType: "sneakers", imageUrl: null, gtin: null, source: "api", fetchedAt: 1798000000000, raw: null } }) },
   "code-broken": { resolveStyleCode: (x) => resolved(x, { errors: [{ provider: "kicksdb", message: "kicksdb answered HTTP 503" }] }) },
+  // Find by Label (P01): the photo shows one style number; two of them, the first one preferred; or only words.
+  "label-one": { readStyleCodeLabel: () => label(["QA1000100"]) },
+  "label-two": { readStyleCodeLabel: () => label(["QA1000100", "QA1001101"], { preferred: "QA1000100", preferredDisplay: "QA1000-100", source: "gemini", tier2Used: true }) },
+  "label-words": { readStyleCodeLabel: () => label([], { tier2Used: true }) },
   // Still Saving (P20): the server is out of reach three times; refuses once; or keeps it with units received.
   "save-waits": { createProduct: (x) => { saves += 1; if (saves <= 3) throw refuse("unavailable", "This product is being saved right now. It will finish by itself."); return created(x); } },
   "save-refused": { createProduct: (x) => { saves += 1; if (saves === 1) throw refuse("failed-precondition", "That category is no longer available. Pick a category again."); return created(x); } },

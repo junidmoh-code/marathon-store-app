@@ -64,9 +64,12 @@ export function useIntroduceExisting({ products = [] }) {
     setProgress(null);
   };
 /*@end copy*/
+  // Outside the copy: whether /network has answered (useNetwork is usePathState over sharedLiveRead, one shared
+  // listener per path, so this joins the copy's own read and adds none). The screen waits for it: names and runs change.
+  const { settled: networkSettled } = useNetwork();
   return {
     allStock, allTargetsRaw, config, network, isAdmin, loading, busy, progress, result, dests, byId, items, migratable, numeric,
-    cellEstimate, shopLoc, bufferLoc, run, hubRun, apply,
+    cellEstimate, shopLoc, bufferLoc, run, hubRun, apply, networkSettled,
   };
 }
 

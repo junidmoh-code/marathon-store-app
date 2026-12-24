@@ -75,7 +75,7 @@ export const jobs = [{
 ```
 node scripts/diag/newapp/press.mjs /tmp/newapp-build-1 iphone "locator|audit"
 ```
-Build, size, part of a screen's name. It holds every control, taps segments and switches, opens the steps you name, types with the keyboard up, and fails with the element and the numbers if anything moves. It also checks sideways scrolling, cut words, 44px targets, and that a tap answers within 100 ms. Run it at `small`, `iphone` and `iphoneMax`, then once at `tablet` and `desktop`. `--only=press,select` runs only those checks.
+Build, size, part of a screen's name. It holds every control, taps segments and switches, opens the steps you name, types with the keyboard up, and fails with the element and the numbers if anything moves. It also checks sideways scrolling, cut words, 44px targets, and that a tap answers within 100 ms. Run it at `small`, `iphone` and `iphoneMax`, then once at `tablet` and `desktop`. `--only=press,select` runs only those checks. With the keyboard up the tab bar, cart and Message must step aside; the bar with the screen's own button (`.nx-foot`: Save, Send) stays right above the keyboard, never gone, never under it, never over the field, with at least 100 px of the page in sight above it.
 
 Your screens go in `scripts/diag/newapp/press/<package>.mjs`:
 ```js

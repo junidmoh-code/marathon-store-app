@@ -10,7 +10,7 @@ import { LongList } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBlackFriday } from "../hosts/P24-blackfriday.jsx";
-import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { Act, NOT_TESTED, NotOpened, NotTestedNote, WHOLE, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
 import { BfBoxTools } from "./P24-blackfriday-box.jsx";
 import { BfStageSheet } from "./P24-blackfriday-generate.jsx";
 import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
@@ -143,10 +143,11 @@ export function BfRow({ r, gen: working, picked }) {
   const badge = r.use === "generated" ? [SOURCE_BADGE[r.shownFrom] || "AI", r.houseStyle ? LOOK_LABEL[r.houseStyle] || r.houseStyle : null, r.blurred ? "Blurred bottom" : null].filter(Boolean).join(" · ") : null;
   const n = (r.gallery || []).length;
   return (
+    <>
     <div role="listitem" className="nx-item nx-order" data-testid={`row-${r.pid}`} data-row-pid={r.pid} data-settled={done ? "1" : undefined} data-focus={sm && picked ? "" : undefined} style={{ "--nx-ph": "72px" }} {...(still ? {} : press)}>
       {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={tested("bf.select") ? r.name : `${r.name}, ${NOT_TESTED}`} data-testid={`sel-${r.pid}`} disabled={!tested("bf.select")} onClick={guard("bf.select", () => { if (!wasLong()) E.on.toggle(r); })} />}
       <button type="button" className="nx-ph" style={{ width: 72, height: 96, padding: 0 }} data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} disabled={!!still || sm} onClick={() => E.on.gallery(r)}>
-        {r.shown && <img src={E.on.thumb ? E.on.thumb(r.shown) : r.shown} alt="" loading="lazy" decoding="async" draggable={false} onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }} />}
+        {r.shown && <img src={E.on.thumb ? E.on.thumb(r.shown) : r.shown} alt="" loading="lazy" decoding="async" style={WHOLE} data-testid={`thumb-img-${r.pid}`} draggable={false} onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }} />}
       </button>
       <div className="nx-order__t">
         <span className={cx("nx-clip nx-t-h", still && "nx-l3")}>{r.name}</span>
@@ -185,12 +186,13 @@ export function BfRow({ r, gen: working, picked }) {
             {(a.generate || a.regenerate) && <Act act="generate" kind={a.generate ? "tint" : "grey"} disabled={!!gen || r.generating} onClick={() => E.on.generate(r)} data-testid={`generate-${r.pid}`}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</Act>}
             {a.replace && <Act act="replace" disabled={!!gen} onClick={() => E.on.replace(r)} data-testid={`replace-${r.pid}`}>Replace photo</Act>}
             {a.findOnline && <Act act="findOnline" disabled={!!gen} onClick={() => E.on.findOnline(r)} data-testid={`find-${r.pid}`}>Find online</Act>}
-            {WRITES.some((w) => !tested(w)) && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
           </div>
         )}
-        {!still && !sm && <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />}
       </div>
     </div>
+    {/* The box cards under the row, on the page's own card grid (like Show under 13), not inside the text column. */}
+    {!still && !sm && <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />}
+    </>
   );
 }
 
@@ -280,11 +282,14 @@ function Quick({ E }) {
 }
 
 /** One opened photo, from the phone's copy when it has one. */
-function ViewImg({ url, photos, thumb, alt, style }) {
+function ViewImg({ url, photos, thumb, alt, style, "data-testid": testid }) {
   const { ready } = useBfViewImgEngine({ url, photos, thumb, alt, style });
-  return <img src={ready || (thumb ? thumb(url) : url)} alt={alt} draggable={false} decoding="async" style={style} onError={(e) => { if (e.currentTarget.src !== url) e.currentTarget.src = url; }} />;
+  return <img src={ready || (thumb ? thumb(url) : url)} alt={alt} draggable={false} decoding="async" style={style} data-testid={testid} onError={(e) => { if (e.currentTarget.src !== url) e.currentTarget.src = url; }} />;
 }
 const FIT = { maxWidth: "100%", maxHeight: "100%", objectFit: "contain", display: "block" };
+// The opened photo fills its whole box and is fitted inside it (contain), whatever the box's width: on a wide screen
+// max-height alone left it unsized in the grid box (an empty box under a lit Approve). The box is .nx-ph (relative).
+export const VIEW_FIT = { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", display: "block" };
 
 /** A photo of a product, opened: swipe for the next product, ‹ › for its other photos, tap to zoom. */
 function Viewer({ E }) {
@@ -307,10 +312,10 @@ function Viewer({ E }) {
             {g && (original && g.id !== "app"
               ? [{ u: original.url, t: "Original" }, { u: g.url, t: g.label || "Generated" }].map((c, n) => (
                 <button type="button" key={`${n}-${c.u}`} className="nx-ph" style={{ flex: "1 1 50%", height: "100%", padding: 0 }} aria-label={`Zoom ${c.t}`} data-testid={`viewer-tap-${n}`} onClick={() => V.setZoom({ url: c.u, alt: c.t })}>
-                  <ViewImg key={c.u} url={c.u} photos={api.photos || null} thumb={api.thumb || null} alt={c.t} style={FIT} />
+                  <ViewImg key={c.u} url={c.u} photos={api.photos || null} thumb={api.thumb || null} alt={c.t} style={VIEW_FIT} data-testid="viewer-img" />
                 </button>))
               : <button type="button" className="nx-ph" style={{ width: "100%", height: "100%", padding: 0 }} aria-label="Zoom" onClick={() => V.setZoom({ url: g.url, alt: g.label })}>
-                  <ViewImg key={g.url} url={g.url} photos={api.photos || null} thumb={api.thumb || null} alt={g.label || ""} style={FIT} />
+                  <ViewImg key={g.url} url={g.url} photos={api.photos || null} thumb={api.thumb || null} alt={g.label || ""} style={VIEW_FIT} data-testid="viewer-img" />
                 </button>)}
           </div>
           {original && g && g.id !== "app" && <p className="nx-t-fn nx-l2" style={{ display: "flex", justifyContent: "space-around", margin: "4px 0 0" }}><span data-testid="compare-original">Original</span><span data-testid="compare-generated">{g.label || "Generated"}</span></p>}

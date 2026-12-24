@@ -11,9 +11,18 @@ export const cx = (...a) => a.filter(Boolean).join(" ");
 const layer = (id) => document.getElementById(id);
 
 // ── A screen: bar, large title, scrolling content ──
-/** title; context: node over the large title; trail: bar buttons; under: search / segments that stay under the bar; large=false for a detail. */
-export function Page({ title, back, context, trail, under, stick = 0, large = true, footer, children, ...rest }) {
-  const nav = useNav(), scr = useScreen(); const box = useRef(null), bar = useRef(null);
+/** title; context: node over the large title; trail: bar buttons; under: search / segments that stay under the bar; large=false for a detail.
+ *  footer: the buttons fixed at the bottom. side: a panel that places itself beside the content (a computer). */
+export function Page({ title, back, context, trail, under, stick = 0, large = true, footer, side, children, ...rest }) {
+  const nav = useNav(), scr = useScreen(); const box = useRef(null), bar = useRef(null), foot = useRef(null);
+  // The list keeps free what the bottom bar really takes, however tall it is.
+  const hasFoot = !!footer;
+  useLayoutEffect(() => {
+    const f = foot.current, b = box.current; if (!f || !b) return undefined;
+    const fit = () => b.style?.setProperty?.("--nx-foot", `${f.offsetHeight}px`); fit();
+    const o = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit); o?.observe(f);
+    return () => { o?.disconnect(); b.style?.removeProperty?.("--nx-foot"); };
+  }, [hasFoot]);
   const list = nav.stacks[nav.tab] || [], prev = list[list.length - 2];
   const longTitle = back || prev?.params?.title || SCREENS[prev?.key]?.title || "Back";
   const backTitle = longTitle.length > 10 && window.innerWidth < 360 ? "Back" : longTitle;   // as an iPhone does when it does not fit
@@ -30,7 +39,8 @@ export function Page({ title, back, context, trail, under, stick = 0, large = tr
         {under && <div className={stick ? "nx-stickybar" : undefined}><div className="nx-under">{under}</div></div>}
         {children}
       </div>
-      {footer}
+      {footer && <div className="nx-footslot" ref={foot}>{footer}</div>}
+      {side}
     </>
   );
 }
@@ -41,9 +51,10 @@ export function Group({ header, footer, inset, children }) {
   if (!React.Children.toArray(children).length) return null;
   return <section className="nx-group">{header && <div className="nx-group__h nx-t-fn">{header}</div>}<div className="nx-group__b" style={inset ? { "--nx-inset": `${inset}px` } : undefined}>{children}</div>{footer && <div className="nx-group__f nx-t-fn">{footer}</div>}</section>;
 }
-/** count: a plain number. badge: a red capsule, only for something that went wrong. */
+/** count: a plain number. badge: a red capsule, only for something that went wrong. check: true or false for a row that can be
+ *  chosen (its place is kept, so nothing moves); leave it out for any other row. */
 export function Row({ icon, title, sub, value, count, badge, chevron, check, red, button, onClick, right, disabled, ...p }) {
-  const inner = <>{icon && <span className="nx-row__ic"><Icon name={icon} size={18} /></span>}<span className="nx-row__t"><span>{title}</span>{sub && <span className="nx-t-fn nx-l2">{sub}</span>}</span>{value != null && value !== "" && <span className="nx-row__v nx-clip">{value}</span>}{count ? <span className="nx-l2 nx-num">{count}</span> : null}{badge ? <span className="nx-badge">{badge}</span> : null}{right}{check && <Icon name="check" size={20} className="nx-amber" />}{chevron && <Icon name="chevron" size={15} className="nx-row__c" />}</>;
+  const inner = <>{icon && <span className="nx-row__ic"><Icon name={icon} size={18} /></span>}<span className="nx-row__t"><span>{title}</span>{sub && <span className="nx-t-fn nx-l2">{sub}</span>}</span>{value != null && value !== "" && <span className="nx-row__v nx-clip">{value}</span>}{count ? <span className="nx-l2 nx-num">{count}</span> : null}{badge ? <span className="nx-badge">{badge}</span> : null}{right}{check != null && <Icon name="check" size={20} className="nx-amber" style={{ visibility: check ? undefined : "hidden" }} />}{chevron && <Icon name="chevron" size={15} className="nx-row__c" />}</>;
   const cls = cx("nx-row", sub && "nx-row--2", red && "nx-row--red", button && "nx-row--button");
   return onClick ? <button type="button" className={cls} onClick={onClick} disabled={disabled} {...p}>{inner}</button> : <div className={cls} {...p}>{inner}</div>;
 }
@@ -92,9 +103,14 @@ function useFocusIn(box, on) {
     return () => { cover(-1); if (from && from !== document.body && from.isConnected && !/^(INPUT|TEXTAREA)$/.test(from.tagName)) from.focus({ preventScroll: true }); };
   }, [box, on]);
 }
+// While it slides away it still shows its last buttons, and those know nothing of what the first tap began: inert keeps a second
+// Enter from pressing them (next.css already keeps the finger and the mouse away). That Enter placed an order twice.
+// deaf: the same, whatever the browser does with the focus meanwhile. Only for its own buttons: a window opened from inside this
+// one hangs under it in React, not on the page, and must stay alive.
+const deaf = (e) => { if (e.currentTarget.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } };
 function Over({ id, open, onScrim, scrim = true, ms = 480, role = "dialog", label, children }) {
   const [mounted, live] = useHeld(open, ms); const kids = useLast(open, children); const box = useRef(null); useFocusIn(box, open && live && role !== "status"); if (!mounted || !layer(id)) return null;
-  return createPortal(<div ref={box} tabIndex={role === "status" ? undefined : -1} className="nx-hold" data-open={live ? "" : undefined} role={role} aria-modal={role === "status" ? undefined : "true"} aria-label={label}>{scrim && <div className="nx-scrim" onClick={onScrim} />}{kids}</div>, layer(id));
+  return createPortal(<div ref={box} tabIndex={role === "status" ? undefined : -1} className="nx-hold" data-open={live ? "" : undefined} inert={open ? undefined : ""} onClickCapture={open ? undefined : deaf} role={role} aria-modal={role === "status" ? undefined : "true"} aria-label={label}>{scrim && <div className="nx-scrim" onClick={onScrim} />}{kids}</div>, layer(id));
 }
 /** detent: "medium" | "tall" | "large" | "fit" (as tall as its content) | "content" (the same, at least half the screen, and it
  *  keeps the height it opened with plus 48px of room, so a line that appears later never moves what is under a finger). scrimCloses=false where today a tap outside does nothing. */

@@ -10,6 +10,7 @@ describe("the new app and the till", () => {
     const w = page("#bt-pair=abc&shop=marathon-pe"), storage = { setItem: vi.fn(), getItem: () => null };
     expect(mayPair()).toBe(false); expect(refusePairing(w)).toBe(true);
     expect(w.history.replaceState).toHaveBeenCalledWith(null, "", "/?a=1"); expect(w.alert).toHaveBeenCalledTimes(1);
+    expect(w.alert.mock.calls[0][0]).toContain("Nothing was changed on this tablet");   // true for a tablet that is already paired too
     expect(consumePairingHash(w.location, w.history, storage)).toBe(null); expect(storage.setItem).not.toHaveBeenCalled();
   });
   it("other links are left alone, and so is pairing once it has passed", () => {
@@ -22,5 +23,9 @@ describe("the new app and the till", () => {
     expect(first).toBe('import "./till.js";');
     const shop = read("./screens/shop.jsx");
     expect(shop).toContain('{mayPair() && <BtHandoffStatus />}'); expect(shop.match(/<BtHandoffStatus/g)).toHaveLength(1);
+  });
+  it("a tablet paired in today's app is still told that an order did not arrive: one note, never two", () => {
+    const app = read("./App.jsx");
+    expect(app.match(/<BtHandoffStatus/g)).toHaveLength(1); expect(app).toMatch(/\{!mayPair\(\) && [^{}]*<BtHandoffStatus \/>\}/);
   });
 });

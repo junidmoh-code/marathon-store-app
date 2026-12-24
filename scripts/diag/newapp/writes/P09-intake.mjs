@@ -67,7 +67,9 @@ const HUB_HOME_READS = {   // the hub staff account's home under the pop-up
   "pos/sales/qa-layby-5/lineItems": "hub queue: lay-by lines", "pos/sales/qa-layby-4/lineItems": "hub queue: lay-by lines",
 };
 const agreed = (map) => ({ why: `reads by the home the job comes through, agreed path by path: ${[...new Set(Object.values(map))].join("; ")}`, reads: Object.keys(map) });
-const STOCK_HOME = { expected: agreed(STOCK_HOME_READS) }, HUB_HOME = { expected: agreed(HUB_HOME_READS) };
+const HUB_HOME = { expected: agreed(HUB_HOME_READS) };
+// The Stock home reads (STOCK_HOME_READS) were agreed too, but writes.mjs now counts them as the home's own (cloud run
+// 51460261361: "the agreed difference is no longer there"), so the Introduce jobs carry no `expected`.
 
 // The people: the pop-up shows to whoever made the record (by.uid), so each account is the maker of its own.
 const warehouse = { as: "warehouse", size: "iphone", role: "warehouse", store: { warehouseHub: "hub1" } };
@@ -134,19 +136,25 @@ export const jobs = [
     ...bothNone(REC.take, async (p) => { if (await p.$("[data-confirm]")) throw new Error("another person's pop-up is shown"); }) },
 
   // ── introduce (C064, C112) ──
-  { ...owner, role: "health", name: "introduce: open the list", quiet: true, ...STOCK_HOME, old: openOld, new: openNew },
-  { ...owner, role: "health", name: "introduce: apply the standard targets", ...STOCK_HOME,
+  { ...owner, role: "health", name: "introduce: open the list", quiet: true, old: openOld, new: openNew },
+  { ...owner, role: "health", name: "introduce: apply the standard targets",
     old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },
     new: async (p) => { await openNew(p); await p.tap("[data-act=introduce]"); await p.sees("products introduced"); } },
-  { ...admin, role: "health", name: "introduce, stock admin: apply the standard targets", ...STOCK_HOME,
+  { ...admin, role: "health", name: "introduce, stock admin: apply the standard targets",
     old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },
     new: async (p) => { await openNew(p); await p.tap("[data-act=introduce]"); await p.sees("products introduced"); } },
-  { ...warehouse, role: "health", ...STOCK_HOME, name: "introduce, warehouse: admin only, nothing sent", quiet: true,
+  { ...warehouse, role: "health", name: "introduce, warehouse: admin only, nothing sent", quiet: true,
     old: async (p) => { await openOld(p); await p.sees("Admin only"); }, new: async (p) => { await openNew(p); await p.sees("Admin only"); } },
   { ...owner, role: "health", name: "introduce: self-check, not applied", expect: "different",
     old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },
     new: openNew },
 
-  // leave ("Can't finish, leave it for the owner") needs a refusal from the server; the fake callables always say
-  // yes, so it is proved only in src/next/screens/P09-intake-sheet.test.jsx, and its key stays off.
+  // ── leave (C110): "Can't finish, leave it for the owner", offered when the server refuses outright. The refusal comes
+  // from scripts/diag/signal-studio/more.js ANSWERS["intake-refuse"] (S145T-TEST's file: intakeAutoSolveConfirm throws
+  // refuse("permission-denied")), asked for by store: { "qa.more": "intake-refuse" }. Until that entry exists these stop.
+  { ...owner, store: { "qa.more": "intake-refuse" }, name: "intake: leave it for the owner, after a refusal",
+    ...both(REC.take, async (p, side) => { await p.tap('[data-confirm="8"]'); if (side === "old") await p.say("Can't finish — leave it for"); else await p.say("Can't Finish, Leave It for the Owner"); }) },
+  { ...owner, store: { "qa.more": "intake-refuse" }, name: "intake: self-check, refused and not left", expect: "different",
+    old: async (p) => { await give(REC.take)(p); await p.tap('[data-confirm="8"]'); await p.say("Can't finish — leave it for"); },
+    new: async (p) => { await giveNew(REC.take)(p); await p.tap('[data-confirm="8"]'); await p.sees("Leave It for the Owner"); } },
 ];

@@ -15,7 +15,7 @@ const h = vi.hoisted(() => {
 vi.mock("react-dom", async (real) => ({ ...(await real()), createPortal: (n) => n }));
 vi.mock("../../update/updateChecker.js", () => ({ applyUpdate: () => { h.st.apply++; }, isTvScreen: () => h.st.tv, isUpdateBannerHosted: () => h.st.hosted, onUpdateAvailable: h.up.sub, onUpdateBannerHosted: h.host.sub }));
 vi.mock("../../utils/serverTime", () => ({ onServerTimeOffsetChange: h.clock.sub, serverNowMs: () => Date.now() + h.st.offset, saDateString: () => "2026-12-23" }));
-vi.mock("../../btHandoff/handoff.js", () => ({ btHandoff: () => ({ subscribe: h.bt.sub, flush: async () => { h.st.flush++; }, prepareFromGesture: () => { h.st.connect++; } }) }));
+vi.mock("../../btHandoff/handoff.js", () => ({ FAIL_AFTER_MS: 45000, readPairing: () => ({ shop: "trophy" }), btHandoff: () => ({ subscribe: h.bt.sub, status: () => { h.st.looks = (h.st.looks || 0) + 1; return h.st.bt; },flush: async () => { h.st.flush++; }, prepareFromGesture: () => { h.st.connect++; } }) }));
 vi.mock("../kit", () => ({ Icon: () => null, IconButton: ({ label, onClick }) => <button aria-label={label} onClick={onClick} />, Button: ({ children, kind, ...p }) => <button {...p}>{children}</button>,
   Sheet: ({ open, title, children, footer, onClose }) => (open ? <section data-sheet={title} onClose={onClose}>{title}{children}{footer}</section> : null) }));
 vi.mock("../nav", () => ({ useScreen: () => ({ active: h.st.front !== false }) }));
@@ -127,7 +127,21 @@ describe("orders not yet on the till (C256, A069)", () => {
   });
   it("on live data, until tested: says what waits, sends nothing by opening or by a tap", () => {
     h.st.bt = s({ needsGesture: true }); draw(<off.StoreNotes />); const t = draw(<off.BtHandoffStatus />);
-    expect(words(t)).toContain("2 orders not yet on Till 1"); expect(words(t)).toContain("Not tested yet"); const b = act1(t, "bt-connect"); expect(b.props.disabled).toBe(true);
+    expect(words(t)).toContain("2 orders not yet on Till 1"); expect(words(t)).toContain("Not tested yet"); expect(words(t)).not.toContain("Tap Connect"); const b = act1(t, "bt-connect"); expect(b.props.disabled).toBe(true);
     tap(b); expect([h.st.flush, h.st.connect]).toEqual([0, 0]);
+  });
+  it("switched off, it never says that anything is being tried, and says what the person can do", () => {
+    h.st.bt = s({ lastError: "connect timed out" }); draw(<off.StoreNotes />); const t = words(draw(<off.BtHandoffStatus />));
+    expect(t).toBe("2 orders not yet on Till 1. Not tested yet here. To send them, open Store Assistant in the current app.".replace(". Not", ".Not"));
+    h.st.bt = s({ needsRepair: true }); expect(words(draw(<off.BtHandoffStatus />))).toContain("Scan the pairing QR on the till again, in the current app.");
+  });
+  it("switched off, an order that was young at the start is found by looking every 15 seconds; that sends nothing and ends with the note", () => {
+    h.st.bt = s({ failing: false, pending: 1 }); h.st.looks = 0; draw(<off.StoreNotes />); const t = draw(<off.BtHandoffStatus />); expect(words(t)).toBe("");
+    h.st.bt = s({ pending: 1 }); later(14000); expect(words(t)).toBe(""); later(1500); expect(words(t)).toContain("1 order not yet on Till 1.");
+    expect([h.st.looks, h.st.flush, h.st.connect]).toEqual([1, 0, 0]);
+    act(() => t.unmount()); open.splice(open.indexOf(t), 1); later(60000); expect(h.st.looks).toBe(1);
+  });
+  it("switched on it does not look by itself: the sending tells it", () => {
+    h.st.bt = s(); h.st.looks = 0; draw(<N.StoreNotes />); draw(<N.BtHandoffStatus />); later(60000); expect(h.st.looks).toBe(0);
   });
 });

@@ -41,7 +41,7 @@ export const jobs = [
   // Somebody whose own shop is Marathon PE is asked first, and goes back home without a question.
   { ...dc, as: "grants", name: "another shop, asked first, then back to the own shop",
     old: async (p) => { await p.tap("[data-testid=dc-store-trophy]"); await p.tap("[data-testid=store-switch-confirm]"); await p.tap("[data-testid=dc-store-marathon-pe]"); },
-    new: async (p) => { await N.shop(p, "Trophy"); await p.tap("[data-testid=store-switch-confirm]"); await N.shop(p, "Marathon PE"); } },
+    new: async (p) => { await N.shop(p, "Trophy"); await p.say("Yes, switch to "); await N.shop(p, "Marathon PE"); } },
 
   { ...dc, name: "settings: repeat window and close time, saved", old: (p) => engineOld(p, "90"), new: (p) => engineNew(p, "90") },
   { ...dc, name: "add a style code with a photo of the label",

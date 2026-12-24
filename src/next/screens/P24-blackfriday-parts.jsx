@@ -23,6 +23,8 @@ export const tested = (job) => !KEEP_OFF.has(job) && mayWrite(keyOf(job));
 /** The handler, only when its job may write: `if (!tested(job)) return;` first, always. */
 export const guard = (job, fn) => (...a) => { if (!tested(job)) return undefined; return fn(...a); };
 export const NOT_TESTED = "Not tested yet";
+// A row's photo, whole: fitted inside its frame (contain), never cut by it, as the opened photo is.
+export const WHOLE = Object.freeze({ objectFit: "contain" });
 
 /** The card saves things just by opening, and that is not tested yet: nothing runs here, today's app opens instead. */
 export function NotOpened({ title, screenKey }) {
@@ -40,7 +42,7 @@ export const NotTestedNote = ({ actions }) => (actions.every(tested) ? null
 /** A button that saves: off until tested, and then the old card's own tap. */
 export function Act({ act, kind = "grey", red, disabled, onClick, children, ...p }) {
   const ok = tested(act);
-  return <button type="button" className={cx("nx-cap", kind === "grey" && "nx-cap--grey", kind === "tint" && "nx-cap--tint", red && "nx-red")} disabled={!ok || disabled} onClick={ok && onClick ? guard(act, onClick) : undefined} data-act={act} {...p}>{children}</button>;
+  return <button type="button" className={cx("nx-cap", kind === "grey" && "nx-cap--grey", kind === "tint" && "nx-cap--tint", red && "nx-red")} disabled={!ok || disabled} onClick={ok && onClick ? guard(act, onClick) : undefined} data-act={act} {...p} title={ok ? p.title : NOT_TESTED}>{children}</button>;
 }
 
 /**
