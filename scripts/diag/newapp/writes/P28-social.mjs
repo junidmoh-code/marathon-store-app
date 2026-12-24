@@ -49,9 +49,9 @@ export const jobs = [
     old: async (p) => { await p.say("Style library"); await p.say("Delete"); },
     new: async (p) => { await social(p); await p.say("Styles", { in: ".nx-seg" }); await p.tap("[data-act=ref-open]"); await p.tap("[data-act=ref-delete]"); } },
   // The same keys go into the same browser's date box in both apps, so the written time is the same.
-  { ...base, name: "social: reschedule a draft",
-    old: async (p) => { await openOld(p); await p.type("input[type=datetime-local]", "01062027"); await p.keyboard.press("Enter"); },
-    new: async (p) => { await social(p); await openNew(p); await p.type(".nx-sheet input[type=datetime-local]", "01062027"); await p.keyboard.press("Enter"); } },
+  { ...base, name: "social: reschedule a draft",   // a whole date AND time (1 Jun 2027 10:30): a date alone is half a value; today's app then stores a wrong date, the new one saves nothing (S145T, 02:05)
+    old: async (p) => { await openOld(p); await p.type("input[type=datetime-local]", "010620271030A"); await p.keyboard.press("Enter"); },
+    new: async (p) => { await social(p); await openNew(p); await p.type(".nx-sheet input[type=datetime-local]", "010620271030A"); await p.keyboard.press("Enter"); } },
   { ...base, name: "social: edit a style reference's note and save it",
     old: async (p) => { await p.say("Style library"); await p.type("textarea[placeholder='Note (optional)']", " warm"); await p.say("Save"); },
     new: async (p) => { await social(p); await p.say("Styles", { in: ".nx-seg" }); await p.tap("[data-act=ref-open]"); await p.type(".nx-sheet textarea", " warm"); await p.tap("[data-act=ref-save]"); } },
