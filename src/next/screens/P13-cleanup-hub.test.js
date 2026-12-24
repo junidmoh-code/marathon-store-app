@@ -46,10 +46,16 @@ describe("Hub Clean-up writes", () => {
     expect(src).toMatch(/onChange=\{\(t\) => \{ if \(!tabAllowed\(t\)\) return; E\.setTab\(t\); \}\}/);
   });
   it("the scanner listener and the paid label reader are behind the switch", () => {
-    expect(src).toContain("if (!mayWrite(\"scanner\") || !mayWrite(\"link\")) return <Page title=\"Hub Clean-up\">");
+    // The screen opens: no "Not Tested Yet" page in place of it, one plain note where the scanning is shown.
+    expect(src).not.toContain("title=\"Not Tested Yet\"");
+    expect(src.split("Scanner: not tested yet").length - 1).toBe(1);
+    expect(src).toContain("{!mayWrite(\"scanner\") && <span");
     const host = readFileSync(new URL("../hosts/P13-cleanup.jsx", import.meta.url), "utf8");
-    // the engine installs the scanner listener, and an unknown code writes recordUnresolvedScan (link): both keys
-    expect(host).toContain("export const CleanupHost = (props) => (mayWrite(\"scanner\") && mayWrite(\"link\") ? <cleanup.Host {...props} /> : null);");
+    // the engine installs the scanner listener: while "scanner" is off it is given one that hears nothing
+    expect(host).toContain("const NO_SCANNER = Object.freeze({ installBarcodeListener: () => () => {}, subscribeBarcode: () => () => {} });");
+    expect(host).toContain("export const scannerFor = () => (mayWrite(\"scanner\") && mayWrite(\"link\") ? undefined : NO_SCANNER);");
+    expect(host).toMatch(/useHubCleanupEngine\(\{[\s\S]*?\}, scannerFor\(\)\);/);
+    expect(host).toContain("export const CleanupHost = cleanup.Host;");
     const readers = src.split("<TongueLabelReader").slice(1);
     expect(readers.length).toBe(3);
     for (const r of readers) expect(r.slice(0, 300)).toContain("!mayWrite(\"labelRead\")");

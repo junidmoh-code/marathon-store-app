@@ -63,7 +63,8 @@ export {
   qtyOf, shopCodesOf, countCardHubs, isCountCardHub,
 };
 
-export function useHubCleanupEngine({ products = [], actorRole, viewer, onExit }) {/*@lift useHubCleanupEngine*/
+const today_useHubCleanupEngine = { get installBarcodeListener() { return installBarcodeListener; }, get subscribeBarcode() { return subscribeBarcode; } };
+export function useHubCleanupEngine({ products = [], actorRole, viewer, onExit }, { installBarcodeListener = today_useHubCleanupEngine.installBarcodeListener, subscribeBarcode = today_useHubCleanupEngine.subscribeBarcode } = {}) {/*@lift useHubCleanupEngine*/
   const registry = useLocationRegistryOnce();
   const [hub, setHubRaw] = useState(() => {
     const h = rememberedHub();

@@ -31,18 +31,24 @@ export const RecordsHost = records.Host, useRecords = records.use;
 // The engine opens a count session as soon as it starts on a remembered hub that counts everything (its tab starts
 // on Count). That is a write (countSession, P13-cleanup-hub.jsx): while it is switched off, the remembered hub is
 // forgotten before the engine's first render, so it starts on the hub list and nothing is opened. Only this
-// device's own "last hub" note (sessionStorage) changes; no data is written.
+// device's own "last hub" note (sessionStorage) changes; no data is written. Choosing a hub (the engine's setHub)
+// writes that same device note and nothing else.
+// The engine installs the hardware barcode listener the moment it starts, and a scan can write (handleCode: an
+// unknown code on the Count tab writes recordUnresolvedScan). While the "scanner" job has not passed, the engine is
+// given a listener that listens to nothing (S145L's lift: the scanner functions are its second argument), so a
+// hardware scan reaches nothing. Once "scanner" AND "link" have passed (a scan's own write, recordUnresolvedScan, is
+// a link write, as the camera's onScan already checks), nothing is given and the engine keeps today's scanner.
+const NO_SCANNER = Object.freeze({ installBarcodeListener: () => () => {}, subscribeBarcode: () => () => {} });
+export const scannerFor = () => (mayWrite("scanner") && mayWrite("link") ? undefined : NO_SCANNER);
 const cleanup = createHost(({ app, onExit, onHeld }) => {
   useState(() => { if (!mayWrite("countSession") && countsAllCategories(rememberedHub())) rememberHub(""); return null; });
   const v = useHubCleanupEngine({
     products: app.products || [], actorRole: app.stockRole,
     viewer: { email: app.authUser?.email, stockRole: app.permRecord?.stockRole || null }, onExit,
-  });
+  }, scannerFor());
   useEffect(() => { onHeld(!!v.busy); }, [v.busy, onHeld]);
   return v;
 });
-// The engine installs the hardware barcode listener the moment it starts, and a scan can write (handleCode): it is
-// not started at all until the "scanner" job has passed, and "link" too: an unknown code on the Count tab writes
-// recordUnresolvedScan from inside the engine (the screen then says so and offers the current app).
-export const CleanupHost = (props) => (mayWrite("scanner") && mayWrite("link") ? <cleanup.Host {...props} /> : null);
+// The screen opens for everyone who may open it today; every write on it stays behind its own key.
+export const CleanupHost = cleanup.Host;
 export const useCleanup = cleanup.use;
