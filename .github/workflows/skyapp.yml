@@ -131,7 +131,7 @@ jobs:
           for look in no yes; do echo "look $look"
             adb shell cmd uimode night $look; adb shell am force-stop com.marathonclub.sky; adb logcat -c
             timeout 120 adb shell am start -W -n com.marathonclub.sky/.MainActivity; sleep 40
-            adb exec-out screencap -p > "$RUNNER_TEMP/out/android-night-$look.png"; adb logcat -d | grep -iE 'chromium|AndroidRuntime|marathonclub' | tail -30 > "$RUNNER_TEMP/out/log-$look.txt"
+            adb exec-out screencap -p > "$RUNNER_TEMP/out/android-night-$look.png"; [ $look = no ] && { adb shell cmd uimode night yes; sleep 6; adb exec-out screencap -p > "$RUNNER_TEMP/out/android-flip-to-night.png"; adb shell cmd uimode night no; sleep 6; adb exec-out screencap -p > "$RUNNER_TEMP/out/android-flip-back.png"; } || true; adb logcat -d | grep -iE 'chromium|AndroidRuntime|marathonclub' | tail -30 > "$RUNNER_TEMP/out/log-$look.txt"
           done
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
