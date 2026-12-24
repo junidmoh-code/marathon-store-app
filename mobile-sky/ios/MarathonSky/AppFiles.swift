@@ -2,11 +2,11 @@ import Foundation
 import UniformTypeIdentifiers
 import WebKit
 
-/// Hands the page its files out of the app itself, at marathonsky://app/. A path that is not a file is a screen of the
+/// Hands the page its files out of the app itself, at marathonsky://localhost/. A path that is not a file is a screen of the
 /// app and gets index.html, the same rule the website's hosting has.
 final class AppFiles: NSObject, WKURLSchemeHandler {
     static let scheme = "marathonsky"
-    static let home = URL(string: "marathonsky://app/")!
+    static let home = URL(string: "marathonsky://localhost/")!
     private let root = Bundle.main.bundleURL.appendingPathComponent("web", isDirectory: true).standardizedFileURL
     private static let types = ["js": "text/javascript", "mjs": "text/javascript", "css": "text/css", "html": "text/html",
                                 "json": "application/json", "woff2": "font/woff2", "webp": "image/webp", "svg": "image/svg+xml",

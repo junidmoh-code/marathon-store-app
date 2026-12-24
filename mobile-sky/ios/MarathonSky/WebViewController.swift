@@ -41,10 +41,10 @@ final class WebViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .black
+        view.backgroundColor = UIColor(named: "LaunchBackground") ?? .black
         fill(webView)
 
-        cover.backgroundColor = .black
+        cover.backgroundColor = UIColor(named: "LaunchBackground") ?? .black
         let mark = UIImageView(image: UIImage(named: "Mark"))
         mark.translatesAutoresizingMaskIntoConstraints = false
         cover.addSubview(mark)
@@ -102,6 +102,12 @@ extension WebViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         UIView.animate(withDuration: 0.25) { self.cover.alpha = 0 }
+        #if DEBUG
+        webView.evaluateJavaScript("""
+            JSON.stringify({secure: isSecureContext, camera: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), storage: !!window.localStorage, \
+            files: !!window.indexedDB, crypto: !!(crypto && crypto.subtle), skin: document.documentElement.dataset.theme || "day", text: document.body.innerText.length})
+            """) { value, error in print("PROBE", value ?? error?.localizedDescription ?? "nothing") }
+        #endif
     }
 
 
