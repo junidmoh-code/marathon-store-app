@@ -6,6 +6,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
+import fs from "node:fs";
+import path from "node:path";
 
 const S = vi.hoisted(() => ({ calls: [], keys: [], pipeline: {}, bodies: {}, hidden: new Set(), perms: new Set(), nav: [], old: [], paid: [] }));
 // The one write switch: on here, so the buttons can be pressed (as in the made-up-data build). The same-writes gate
@@ -263,28 +265,52 @@ describe("Online Product (C323-C326, C331)", () => {
   });
 });
 
+// The keys in PASSED, read from the switch file itself, so the gate test follows PASSED without being edited:
+// every key NOT in it must stay off and write nothing, exactly as strictly as before.
+const PASSED_KEYS = (() => {
+  const src = fs.readFileSync(path.resolve(__dirname, "./P23-publish.jsx"), "utf8");
+  const block = src.match(/\nconst PASSED = \{([\s\S]*?)\};\n/);
+  if (!block) throw new Error("PASSED not found in P23-publish.jsx");
+  return [...block[1].matchAll(/^\s*"([^"]+)":\s*true,/gm)].map((m) => m[1]);
+})();
+const isOff = (k) => !PASSED_KEYS.includes(k);
+
 describe("the same-writes gate", () => {
-  it("with nothing passed (the real switch), every button that writes is shown, off, and says Not tested yet; Enter or a press saves nothing", async () => {
+  it("every key not in PASSED (the real switch) is off: its button is shown, off, and says Not tested yet; Enter or a press saves nothing", async () => {
     W.real = true;
-    expect(ALL.filter((k) => mayWrite(k))).toEqual([]);
+    expect(PASSED_KEYS.filter((k) => !ALL.includes(k))).toEqual([]);   // PASSED names only real P23 jobs
+    expect(ALL.filter(isOff).filter((k) => mayWrite(k))).toEqual([]);
+    expect(PASSED_KEYS.filter((k) => !mayWrite(k))).toEqual([]);
     expect((await vi.importActual("../writes")).MADE_UP).toBe(false);
     const list = await render(<App><PublishList /></App>);
-    expect(byAct(list, "grade").every((b) => b.props.disabled === true)).toBe(true);
-    await press(byAct(list, "grade")[0]);
+    if (isOff("grade")) {
+      expect(byAct(list, "grade").every((b) => b.props.disabled === true)).toBe(true);
+      await press(byAct(list, "grade")[0]);
+    }
     await press(byAct(list, "select-all")[0]);
-    expect(byAct(list, "batch")[0].props.disabled).toBe(true); expect(all(list)).toMatch(/Not tested yet/);
-    await press(byAct(list, "batch")[0]);
-    expect(byAct(list, "batch-live")).toHaveLength(0);
+    if (isOff("batch")) {
+      expect(byAct(list, "batch")[0].props.disabled).toBe(true); expect(all(list)).toMatch(/Not tested yet/);
+      await press(byAct(list, "batch")[0]);
+      expect(byAct(list, "batch-live")).toHaveLength(0);
+    }
     const t = await render(<App><PublishDetail pid="p1" /></App>);
-    for (const a of ["publish", "condition", "rrp-65", "rrp-70", "gallery"]) expect(byAct(t, a)[0].props.disabled, a).toBe(true);
-    for (const a of ["publish", "condition", "rrp-70"]) await press(byAct(t, a)[0]);
-    const input = find(t, (p) => p["data-testid"] === "listing-name")[0];
-    await act(async () => { input.props.onChange({ target: { value: "Runner Grey Trainer" } }); });
-    expect(byAct(t, "save-name")[0].props.disabled).toBe(true);
-    await press(byAct(t, "save-name")[0]);
-    await act(async () => { find(t, (p) => p["data-testid"] === "listing-name")[0].props.onKeyDown({ key: "Enter", target: { value: "Runner Grey Trainer" } }); });
-    await settle();
+    const DETAIL = [["publish", "publish"], ["condition", "condition"], ["rrp-65", "rrp"], ["rrp-70", "rrp"], ["gallery", "media"]];
+    for (const [a, k] of DETAIL) if (isOff(k)) expect(byAct(t, a)[0].props.disabled, a).toBe(true);
+    for (const [a, k] of [["publish", "publish"], ["condition", "condition"], ["rrp-70", "rrp"]]) if (isOff(k)) await press(byAct(t, a)[0]);
+    if (isOff("save-name")) {
+      const input = find(t, (p) => p["data-testid"] === "listing-name")[0];
+      await act(async () => { input.props.onChange({ target: { value: "Runner Grey Trainer" } }); });
+      expect(byAct(t, "save-name")[0].props.disabled).toBe(true);
+      await press(byAct(t, "save-name")[0]);
+      await act(async () => { find(t, (p) => p["data-testid"] === "listing-name")[0].props.onKeyDown({ key: "Enter", target: { value: "Runner Grey Trainer" } }); });
+      await settle();
+    }
     expect(S.calls.filter((c) => !c[0].startsWith("load"))).toEqual([]);
+  });
+
+  it("the keys that must stay off tonight (no batch-3 YES, or review FAIL, or paid) are not in PASSED", () => {
+    const STAY_OFF = ["media", "studio.use", "studio.generate", "batch", "condition"];
+    expect(STAY_OFF.filter((k) => PASSED_KEYS.includes(k))).toEqual([]);
   });
 });
 
