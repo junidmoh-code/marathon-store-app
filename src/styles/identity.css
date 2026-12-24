@@ -26,14 +26,14 @@
   --id-ctl-bg: rgba(255, 255, 255, .5);
   --id-line: rgba(255, 255, 255, .62);
   --id-shadow: 0 8px 24px -14px rgba(10, 50, 130, .35);
-  --id-quiet: #0d2a52; --id-sheet-foot: #dfeafb; --id-amber: #7a4400; --id-age-bg: rgba(255, 255, 255, .55); --id-switch-off: rgba(6, 36, 92, .34); --id-switch-knob: #fff;
+  --id-quiet: #0d2a52; --id-sheet-foot: #dfeafb; --id-amber: #7a4400; --id-age-bg: rgba(255, 255, 255, .55); --id-switch-off: rgba(6, 36, 92, .34); --id-switch-knob: #fff; --id-pop: #e6f0ff; --id-scrim: rgba(4, 30, 84, .46);
 }
 html[data-theme="night"] {
   --id-card: linear-gradient(160deg, rgba(28, 33, 43, .94), rgba(13, 16, 23, .94));
   --id-ctl-bg: rgba(46, 53, 67, .9);
   --id-line: rgba(255, 255, 255, .11);
   --id-shadow: 0 8px 24px -14px rgba(0, 0, 0, .7);
-  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffb340; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa;
+  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffb340; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-pop: #10151e; --id-scrim: rgba(0, 0, 0, .62);
 }
 
 /* ── Page ── */
@@ -185,7 +185,7 @@ html #root#root .id-rq__msg[data-bad] { color: var(--sky-bad) !important; } .id-
 .id-hist__sz { flex: 0 0 auto; }
 /* In the open panel one thing is filled: the main action. */
 html #root .id-rq__acts .id-btn[aria-expanded="true"], html #root .id-rq__src .id-chip[aria-pressed="true"] { background: var(--id-ctl-bg); color: var(--sky-ink-deep); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--sky-fill); }
-.id-rq__panel { margin-top: 0; padding-bottom: 4px; animation: idIn .16s ease-out; }
+.id-rq__panel { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--id-line); padding-bottom: 4px; animation: idIn .16s ease-out; }
 .id-rq__note { flex: 1 1 170px; min-height: 34px; font-size: 12.5px; line-height: 17px; }
 .id-rq__panel > .id-row + div { margin-top: 12px; }
 html #root .id-rq__sz > b[data-word] { font-size: 18px; font-weight: 400; }
@@ -242,3 +242,7 @@ h1.id-head__title { margin: 0; cursor: default !important; }
 /* Home: who is signed in is a quiet word under the wordmark, not a second button. */
 html[data-sky="on"] #root .sky-home .sky-tag { min-width: 0; height: auto; padding: 0; background: none !important; border: 0; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; font: 500 15px/1.2 var(--sky-font); letter-spacing: 0; text-transform: none; color: var(--sky-ink-deep); }
 html[data-theme="night"] #root .sky-home .sky-tile svg { color: var(--sky-fill); stroke: var(--sky-fill); }
+
+/* Pick a hub: two soft tiles (Warehouse, before a hub is chosen). */
+.wh-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--id-gap); }
+html #root .id-hubpick { min-height: 132px; padding: 18px; border-radius: var(--id-r-card); background: var(--id-card); border: 1px solid var(--id-line); text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; transition: transform .13s ease-out, opacity .13s ease-out; }

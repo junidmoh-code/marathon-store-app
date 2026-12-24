@@ -86,7 +86,7 @@ export default function BarcodePrint({ product, items, onClose }) {
             return (
               <button key={t.id} onClick={() => supported && setTransport(t.id)} disabled={!supported}
                 style={{ padding: "8px 12px", borderRadius: 10, cursor: supported ? "pointer" : "not-allowed", fontSize: 12, fontWeight: 600,
-                         background: on ? "rgba(60,110,255,.2)" : "rgba(255,255,255,.04)",
+                         background: on ? "var(--sky-fill)" : "rgba(255,255,255,.04)",
                          border: on ? "1px solid rgba(60,110,255,.6)" : "1px solid rgba(60,110,255,.15)",
                          color: supported ? (on ? "#fff" : GRAY) : "rgba(255,255,255,.25)" }}>
                 {t.label}{!supported && <span style={{ color: GRAY, marginLeft: 6 }}>· n/a</span>}

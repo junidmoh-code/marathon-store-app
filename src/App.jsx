@@ -3001,7 +3001,7 @@ function CustomersView({ onExit }) {
       return (
         <button key={key} onClick={() => setTab(key)}
           style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", textAlign: "left", cursor: "pointer", fontFamily: FONT, fontSize: 13, fontWeight: 600, borderRadius: 10, padding: "9px 11px",
-                   background: on ? "rgba(74,127,255,.13)" : "transparent", border: on ? "1px solid rgba(74,127,255,.42)" : "1px solid transparent",
+                   background: on ? "var(--sky-fill)" : "transparent", border: on ? "1px solid rgba(74,127,255,.42)" : "1px solid transparent",
                    color: on ? "#9DBCFF" : "rgba(233,238,255,.55)", transition: "background .14s, color .14s" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: .9 }}>{NAV_ICON[key]}</svg>
           <span style={{ flex: 1 }}>{label}</span>
@@ -3141,7 +3141,7 @@ function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt 
       <div style={{ display: "inline-flex", background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 12, padding: 3, alignSelf: "flex-start" }}>
         {[["all", "All time"], ["month", "This month"]].map(([k, l]) => {
           const on = period === k;
-          return <button key={k} onClick={() => setPeriod(k)} style={{ padding: "7px 16px", borderRadius: 10, border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: 700, fontFamily: FONT, background: on ? "rgba(74,127,255,.22)" : "transparent", color: on ? "#cfe0ff" : "rgba(233,238,255,.5)" }}>{l}</button>;
+          return <button key={k} onClick={() => setPeriod(k)} style={{ padding: "7px 16px", borderRadius: 10, border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: 700, fontFamily: FONT, background: on ? "var(--sky-fill)" : "transparent", color: on ? "#cfe0ff" : "rgba(233,238,255,.5)" }}>{l}</button>;
         })}
       </div>
 
@@ -4637,7 +4637,7 @@ function AdminReviewPhotosTab({ products = [] }) {
               const active = (pickFilter === "recent") === (val === "recent");
               return (
                 <button key={val || "browse"} onClick={() => setPickFilter(val)}
-                        style={{ background: active ? "rgba(74,127,255,.22)" : "rgba(255,255,255,.05)",
+                        style={{ background: active ? "var(--sky-fill)" : "rgba(255,255,255,.05)",
                                  color: active ? "#9DBCFF" : "rgba(255,255,255,.55)",
                                  border:"1px solid " + (active ? "rgba(74,127,255,.55)" : "rgba(255,255,255,.12)"),
                                  borderRadius:999, padding:"7px 14px", fontSize:12, fontWeight:700, cursor:"pointer",
@@ -4955,7 +4955,7 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
             return (
               <button key={label} type="button" onClick={() => toggle(instr)} disabled={!fits}
                       title={fits ? undefined : `No room left — the instruction is capped at ${NOTE_MAX} characters.`}
-                      style={{ background: on ? "rgba(74,127,255,.25)" : "rgba(255,255,255,.05)", color: on ? "#cdddff" : "rgba(255,255,255,.7)",
+                      style={{ background: on ? "var(--sky-fill)" : "rgba(255,255,255,.05)", color: on ? "#cdddff" : "rgba(255,255,255,.7)",
                                border:"1px solid "+(on ? "rgba(74,127,255,.6)" : "rgba(255,255,255,.13)"), borderRadius:999, padding:"6px 12px", fontSize:11.5, fontWeight:700,
                                cursor: fits ? "pointer" : "not-allowed", opacity: fits ? 1 : .4 }}>
                 {on ? "✓ " : ""}{label}
@@ -5973,7 +5973,7 @@ function MissingPricesTab({ products = [] }) {
       <div className="sky-row1" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         {CATEGORY_FILTERS.map(([k, l]) => (
           <button key={k} onClick={() => { setFilter(k); setPage(1); }} aria-pressed={filter === k}
-            style={{ background: filter === k ? "rgba(74,127,255,.2)" : "rgba(255,255,255,.04)", border: filter === k ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.1)", borderRadius: 8, color: filter === k ? "#9DBCFF" : "rgba(255,255,255,.6)", padding: "6px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
+            style={{ background: filter === k ? "var(--sky-fill)" : "rgba(255,255,255,.04)", border: filter === k ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.1)", borderRadius: 8, color: filter === k ? "#9DBCFF" : "rgba(255,255,255,.6)", padding: "6px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
             {l} <span style={{ color: filter === k ? "#fff" : "#FBBF24", fontWeight: 800 }}>{summary[k] ?? 0}</span>
           </button>
         ))}
@@ -6505,7 +6505,7 @@ function AiStudioView({ products, onExit }) {
     return (
       <button key={t.id} onClick={() => setTool(t.id)}
               style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", boxSizing:"border-box",
-                       background: on ? "rgba(74,127,255,.12)" : "transparent",
+                       background: on ? "var(--sky-fill)" : "transparent",
                        border:"1px solid " + (on ? "rgba(74,127,255,.45)" : "transparent"),
                        color: on ? "#9DBCFF" : "rgba(255,255,255,.6)",
                        borderRadius:11, padding:"11px 13px", fontSize:13.5, fontWeight:600, cursor:"pointer",
@@ -6556,7 +6556,7 @@ function AiStudioView({ products, onExit }) {
         return (
           <button key={t.id} onClick={() => setTool(t.id)}
                   style={{ display:"flex", alignItems:"center", gap:7,
-                           background: on ? "rgba(74,127,255,.22)" : "rgba(255,255,255,.05)",
+                           background: on ? "var(--sky-fill)" : "rgba(255,255,255,.05)",
                            color: on ? "#9DBCFF" : "rgba(255,255,255,.55)",
                            border:"1px solid " + (on ? "rgba(74,127,255,.55)" : "rgba(255,255,255,.12)"),
                            borderRadius:999, padding:"8px 15px", fontSize:12.5, fontWeight:700, cursor:"pointer" }}>
@@ -7836,7 +7836,7 @@ export function AdminView({ products, orders, onExit }) {
           return (
             <button key={val} onClick={() => setTypeFilter(val)} aria-pressed={on}
               style={{ flex:"1 1 78px", minWidth:78, padding:"8px 6px", borderRadius:9, border:"none", cursor:"pointer", fontSize:13, fontWeight:700,
-                       background: on ? "rgba(60,110,255,.25)" : "transparent",
+                       background: on ? "var(--sky-fill)" : "transparent",
                        color: on ? "#fff" : "rgba(255,255,255,.5)",
                        boxShadow: on ? "0 0 6px rgba(60,110,255,.35)" : "none" }}>
               {label} <span style={{ opacity:.7, fontWeight:600 }}>({count})</span>
@@ -7914,7 +7914,7 @@ export function AdminView({ products, orders, onExit }) {
       return (
         <button key={key} onClick={() => setAdminSection(key)} aria-pressed={on}
           style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13, fontWeight:600, borderRadius:10, padding:"9px 11px",
-                   background: on ? "rgba(74,127,255,.13)" : "transparent", border: on ? "1px solid rgba(74,127,255,.42)" : "1px solid transparent",
+                   background: on ? "var(--sky-fill)" : "transparent", border: on ? "1px solid rgba(74,127,255,.42)" : "1px solid transparent",
                    color: on ? "#9DBCFF" : "rgba(233,238,255,.55)", transition:"background .14s, color .14s" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0, opacity:.9 }}>
             {key === "products"
@@ -7931,7 +7931,7 @@ export function AdminView({ products, orders, onExit }) {
           </svg>
           <span style={{ flex:1 }}>{label}</span>
           {count > 0 && (
-            <span style={{ background: on ? "rgba(74,127,255,.3)" : key === "missing-prices" ? "rgba(251,191,36,.15)" : "rgba(255,255,255,.06)", color: on ? "#fff" : key === "missing-prices" ? "#FBBF24" : "rgba(233,238,255,.5)", fontSize:11, fontWeight:800, minWidth:20, textAlign:"center", borderRadius:999, padding:"1px 6px", fontVariantNumeric:"tabular-nums" }}>{count}</span>
+            <span style={{ background: on ? "transparent" : key === "missing-prices" ? "rgba(251,191,36,.15)" : "rgba(255,255,255,.06)", color: on ? "#fff" : key === "missing-prices" ? "#FBBF24" : "rgba(233,238,255,.5)", fontSize:11, fontWeight:800, minWidth:20, textAlign:"center", borderRadius:999, padding:"1px 6px", fontVariantNumeric:"tabular-nums" }}>{count}</span>
           )}
         </button>
       );
@@ -8730,7 +8730,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
             return (
               <button key={val} onClick={() => setType(val)} disabled={typeBusy}
                       style={{ flex:1, padding:"10px 0", borderRadius:10, border:"none", cursor: typeBusy ? "default" : "pointer", fontSize:14, fontWeight:600, opacity: typeBusy ? 0.6 : 1,
-                               background: on ? "rgba(60,110,255,.18)" : "transparent",
+                               background: on ? "var(--sky-fill)" : "transparent",
                                color: on ? "#4A7FFF" : "rgba(255,255,255,.55)" }}>
                 {label}
               </button>
@@ -8753,7 +8753,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
             const on = productSizes.includes(s);
             return (
               <button aria-pressed={on} key={s} onClick={() => toggleSize(s)}
-                      style={{ padding:"7px 14px", borderRadius:8, border:`1px solid ${on ? "#4A7FFF" : "rgba(255,255,255,.1)"}`, background: on ? "rgba(60,110,255,.18)" : "rgba(255,255,255,.03)", color: on ? "#4A7FFF" : "rgba(255,255,255,.7)", cursor:"pointer", fontSize:13, fontWeight:600 }}><SizeTag size={s} item={product} /></button>
+                      style={{ padding:"7px 14px", borderRadius:8, border:`1px solid ${on ? "#4A7FFF" : "rgba(255,255,255,.1)"}`, background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)", color: on ? "#4A7FFF" : "rgba(255,255,255,.7)", cursor:"pointer", fontSize:13, fontWeight:600 }}><SizeTag size={s} item={product} /></button>
             );
           })}
         </div>
@@ -9253,7 +9253,7 @@ function ShopStockPanel({ products }) {
                 return (
                   <button key={s.id} onClick={() => setShopId(s.id)}
                     style={{ padding:"6px 16px", borderRadius:9, border:"none", cursor:"pointer", fontSize:11.5, fontWeight:700,
-                             background: on ? "rgba(60,110,255,.25)" : "transparent",
+                             background: on ? "var(--sky-fill)" : "transparent",
                              color: on ? "#fff" : "rgba(255,255,255,.5)" }}>
                     {labelFor(s.id, registry)}
                   </button>
@@ -13985,22 +13985,19 @@ function WarehouseView({ products = [], onExit }) {
   // Hub selector screen — shown until staff pick a hub
   if (!selectedHub) {
     return (
-      <div style={{ minHeight:"100vh", background:BG, color:"#fff", fontFamily:FONT, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"2rem" }}>
-        <div style={{ fontWeight:"800", fontSize:"1.5rem", letterSpacing:"0.06em", marginBottom:"0.5rem", color:"#fff" }}>WAREHOUSE</div>
-        <p style={{ color:"#555", marginBottom:"2.5rem", fontSize:"0.9rem" }}>Select your hub to continue</p>
+      <div style={{ minHeight:"100vh", background:BG, color:"#fff", fontFamily:FONT, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", padding:"18px var(--id-edge)" }}>
+        <h2 style={{ width:"100%", maxWidth:520, margin:"0 0 20px", font:"400 26px/1.2 var(--sky-font)", color:"var(--sky-ink-deep)" }}>Select your hub to continue</h2>
         {/* Sections: the hubs come from the network registry, grouped by section
             and limited to the sections this viewer may work in. */}
         {warehouseHubGroups(whNet, canSeeHub).map((group, gi, groups) => (
         <div key={group.section} style={{ width:"100%", maxWidth:"520px", marginBottom:"1.25rem" }}>
-        {groups.length > 1 && <div style={{ color:"#555", fontSize:"0.8rem", fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:"0.5rem" }}>{group.name}</div>}
-        <div style={{ display:"flex", gap:"1rem", width:"100%", maxWidth:"520px" }}>
+        {groups.length > 1 && <div style={{ font:"500 15px/1.2 var(--sky-font)", color:"var(--sky-ink-deep)", margin:"0 2px 9px" }}>{group.name}</div>}
+        <div className="wh-pick">
           {group.items.map(({ id: val, label }) => (
-            <button key={val} onClick={() => selectHub(val)}
-              style={{ flex:1, background:CARD, border:BORDER, borderRadius:RADIUS, padding:"2.2rem 0.75rem", cursor:"pointer", color:"#fff", textAlign:"center", boxShadow:GLOW, transition:"border-color 0.15s" }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor=`rgba(60,110,255,.5)`; }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor=`rgba(60,110,255,.12)`; }}>
-              <div style={{ fontWeight:"800", fontSize:"2rem", color:BLUE, marginBottom:"0.3rem" }}>{label}</div>
-              <div style={{ color:"#555", fontSize:"0.85rem" }}>Tap to select</div>
+            <button key={val} type="button" className="id-hubpick" onClick={() => selectHub(val)}
+              >
+              <span style={{ font:"300 30px/1.1 var(--sky-font)", color:"var(--sky-ink-deep)" }}>{label}</span>
+              <span className="id-quiet">Tap to select</span>
             </button>
           ))}
         </div>
@@ -15150,7 +15147,7 @@ function WarehouseView({ products = [], onExit }) {
               return (
                 <div key={t.key} onClick={() => setFilter(t.key)} className="wh-chip" data-on={on ? "" : undefined}
                      style={{ padding:"6px 14px", borderRadius:20, fontSize:12, fontWeight:600, whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:5,
-                              background: on ? "rgba(60,110,255,.12)" : "rgba(6,9,20,1)",
+                              background: on ? "var(--sky-fill)" : "rgba(6,9,20,1)",
                               border:"1px solid " + (on ? "rgba(60,110,255,.4)" : "rgba(255,255,255,.07)"),
                               color: on ? "#4A7FFF" : "rgba(255,255,255,.35)" }}>
                   {t.label}
@@ -15164,7 +15161,7 @@ function WarehouseView({ products = [], onExit }) {
 
           {laybyPhoto && <GalleryLightbox photos={laybyPhoto} onClose={() => setLaybyPhoto(null)}/>}
           {/* ORDER CARDS — grouped by day, last 3 days only (Phase 10) */}
-          <div style={{ padding:"0 13px" }}>
+          <div style={{ padding:"0 var(--id-edge)" }}>
             {/* This hub's daily shelf checks (Junid, 24 Nov 2026). Website picks still to be pulled are NOT
                 repeated in a box of their own (Junid, 24 Nov 2026 evening): they are in the list below, in the
                 Today group whatever day they came in, bold, with their three-letter code and waiting time. */}
@@ -15515,21 +15512,21 @@ function WarehouseView({ products = [], onExit }) {
       )}
 
       {mainTab === "marathon" && (
-        <div style={{ padding:"0 13px" }}>
+        <div style={{ padding:"0 var(--id-edge)" }}>
           <Hub3PullTab productsById={whProductsById}
             renderPhoto={(pid, size) => <ProductPhoto productId={pid} product={whProductsById[pid]} size={size} radius={8}/>} />
         </div>
       )}
 
       {mainTab === "concrete" && (selectedHub === "hub1" || selectedHub === "hub2") && (
-        <div style={{ padding:"0 13px" }}>
+        <div style={{ padding:"0 var(--id-edge)" }}>
           <PineDesignerTab hub={selectedHub} productsById={whProductsById}
             renderPhoto={(pid, size) => <ProductPhoto productId={pid} product={whProductsById[pid]} size={size} radius={8}/>} />
         </div>
       )}
 
       {mainTab === "clothing" && (
-        <div style={{ padding:"0 13px" }}>
+        <div style={{ padding:"0 var(--id-edge)" }}>
           <ClothingRefillsTab
             shops={shopsOfHub(whNet, selectedHub)}
             activeBatches={clothingActiveBatches}
@@ -15549,7 +15546,7 @@ function WarehouseView({ products = [], onExit }) {
       {crPhoto && <GalleryLightbox photos={crPhoto} onClose={() => setCrPhoto(null)} />}
 
       {mainTab === "refills" && (
-        <div style={{ padding:"0 13px" }}>
+        <div style={{ padding:"0 var(--id-edge)" }}>
           <DisplayRefillsTab
             dueRefills={dueWithRevived}
             completedRefills={completedSansRevived}
@@ -15596,7 +15593,7 @@ function WarehouseView({ products = [], onExit }) {
       return (
         <button key={key} onClick={() => setMainTab(key)}
           style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13, fontWeight:600, borderRadius:10, padding:"9px 11px",
-                   background: on ? "rgba(74,127,255,.13)" : "transparent", border: on ? "1px solid rgba(74,127,255,.42)" : "1px solid transparent",
+                   background: on ? "var(--sky-fill)" : "transparent", border: on ? "1px solid rgba(74,127,255,.42)" : "1px solid transparent",
                    color: on ? "#9DBCFF" : "rgba(233,238,255,.55)", transition:"background .14s, color .14s" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0, opacity:.9 }}>{WH_TAB_ICON[key]}</svg>
           <span style={{ flex:1 }}>{label}</span>
@@ -15903,13 +15900,13 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
           includeOlder={true}
           emptyMessage="No display refills due."
           renderItem={(order) => (
-            <div style={{ background:CARD, border:"1px solid rgba(245,158,11,.4)", borderLeft:"3px solid #F59E0B", borderRadius:RADIUS, padding:14, boxShadow:"0 0 12px rgba(245,158,11,.1)" }}>
-              <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:10 }}>
+            <div className="wh-card">
+              <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:12 }}>
                 <ProductPhoto productId={order.productId} url={order.productPhotoUrl} photo={order.productPhoto} size={48} radius={10}/>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:2 }}>
                     <span style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:800, fontSize:"1.1rem", color:BLUE_L, lineHeight:1 }}>#{order.id}</span>
-                    <span style={{ background:"rgba(245,158,11,.15)", color:"#F59E0B", border:"1px solid rgba(245,158,11,.35)", borderRadius:999, padding:"1px 8px", fontSize:9, fontWeight:700, textTransform:"uppercase", letterSpacing:".5px" }}>Partner</span>
+                    <span className="wh-tag">Partner</span>
                     {/* A wall-walk "Not on the wall" request has no customer behind
                         it — say whose wall it is for, since that is the whole job. */}
                     {order.wallWalk === true && (
@@ -15920,7 +15917,7 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
                         {displayRequestBadge(order, labelFor)}
                       </span>
                     )}
-                    <span style={{ marginLeft:"auto", background:"rgba(255,255,255,.04)", color:"rgba(255,255,255,.55)", border:"1px solid rgba(255,255,255,.08)", borderRadius:999, padding:"1px 8px", fontSize:10, fontWeight:600 }}>
+                    <span className="wh-tag" style={{ marginLeft:"auto" }}>
                       waiting {fmtWaiting(order.displayRefillScheduledAt)}
                     </span>
                   </div>
@@ -15941,8 +15938,8 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
                   The display this refill replaces is on {labelFor(order.displayPairStore)}'s floor — the new pair goes there.
                 </div>
               )}
-              <div style={{ display:"flex", gap:8 }}>
-                <button onClick={() => {
+              <div className="wh-actgrid">
+                <button className="wh-act--sent" onClick={() => {
                           const sz = refillSizeChoices(order);
                           // Footwear ALWAYS opens the sheet, with NOTHING picked
                           // (the absolute rule above). Clothing and one-size
@@ -15955,7 +15952,7 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
                   Refilled
                 </button>
-                <button onClick={() => onSetStatus(order, "stockDepleted")}
+                <button className="wh-act--oos" onClick={() => onSetStatus(order, "stockDepleted")}
                         style={{ flex:1, padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, background:"rgba(150,20,20,.15)", border:"1px solid rgba(180,40,40,.4)", color:"#F87171" }}>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   Stock Depleted
@@ -16162,11 +16159,11 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
       {/* Compact header row — always visible; tap to expand/collapse. */}
       <div onClick={onToggle} role="button" tabIndex={0} aria-expanded={open}
            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
-           style={{ display:"flex", alignItems:"center", gap:10, padding:"9px 11px", cursor:"pointer" }}>
+           style={{ display:"flex", alignItems:"center", gap:10, padding:"13px 14px", cursor:"pointer" }}>
         <div onClick={hasPhotos ? (e) => { e.stopPropagation(); onViewPhoto(photos); } : undefined}
              title={hasPhotos ? "Tap to enlarge" : undefined}
              style={{ position:"relative", flexShrink:0, cursor: hasPhotos ? "zoom-in" : "default", borderRadius:8 }}>
-          <ProductPhoto productId={batch.productId} product={product} url={batch.productPhotoUrl} photo={batch.productPhoto} size={38} radius={8}/>
+          <ProductPhoto productId={batch.productId} product={product} url={batch.productPhotoUrl} photo={batch.productPhoto} size={52} radius={15}/>
           {hasPhotos && (
             <div style={{ position:"absolute", right:-3, bottom:-3, width:14, height:14, borderRadius:7, background:"rgba(4,5,10,.9)", border:"1px solid rgba(60,110,255,.5)", display:"flex", alignItems:"center", justifyContent:"center" }}>
               <svg width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="#6A9FFF" strokeWidth="3" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -16174,8 +16171,8 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
           )}
         </div>
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontWeight:700, color:"#fff", fontSize:13, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{batch.productName}</div>
-          <div style={{ color:"rgba(255,255,255,.45)", fontSize:10, marginTop:1 }}>
+          <div style={{ fontWeight:700, color:"#fff", fontSize:15.5, lineHeight:1.25, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden" }}>{batch.productName}</div>
+          <div style={{ color:"rgba(255,255,255,.45)", fontSize:13, marginTop:3 }}>
             {batch.destShop ? `${labelFor(batch.destShop)} · ` : ""}{relativeTimeFromIso(batch.createdAt) || fmtTime(batch.createdAt)}
             {batch.autoRefill && (
               <span style={{ marginLeft:6, fontSize:9, fontWeight:700, color:"#FBBF24", border:"1px solid rgba(251,191,36,.4)", borderRadius:5, padding:"1px 5px", verticalAlign:"middle" }}>
@@ -16189,7 +16186,7 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
             ))}
           </div>
         </div>
-        <span style={{ flexShrink:0, fontSize:10.5, fontWeight:700, color:BLUE_L, background:"rgba(60,110,255,.1)", border:"1px solid rgba(60,110,255,.3)", borderRadius:999, padding:"3px 9px", whiteSpace:"nowrap" }}>
+        <span style={{ flexShrink:0, fontSize:13, color:"var(--id-quiet)", whiteSpace:"nowrap", textAlign:"right" }}>
           {pending.length} size{pending.length === 1 ? "" : "s"} · {pendingUnits(pending)} unit{pendingUnits(pending) === 1 ? "" : "s"}
           {resolved.length > 0 ? ` · ${resolved.length} done` : ""}
         </span>
@@ -16198,7 +16195,7 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
 
       {open && batch.shadow && (
         // Shadow preview: exactly what Live Mode will create, but read-only.
-        <div style={{ padding:"2px 11px 11px", borderTop:"1px solid rgba(251,191,36,.2)" }}>
+        <div style={{ padding:"4px 14px 14px", borderTop:"1px solid rgba(251,191,36,.2)" }}>
           <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginTop:10 }}>
             {pending.map(it => (
               <span key={it.orderId} style={{ border:"1px solid rgba(251,191,36,.35)", background:"rgba(251,191,36,.07)", borderRadius:10, padding:"6px 11px", fontSize:12.5 }}>
@@ -16214,7 +16211,7 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
       )}
 
       {open && !batch.shadow && (
-        <div style={{ padding:"2px 11px 11px", borderTop:"1px solid rgba(60,110,255,.12)" }}>
+        <div style={{ padding:"4px 14px 14px", borderTop:"1px solid rgba(60,110,255,.12)" }}>
           {resolved.length > 0 && <SizeStatusChips items={resolved} />}
 
           {/* Per-size stepper GRID — verbatim the Transfer screen's size boxes
@@ -16232,9 +16229,9 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
                        border: rejected ? "1px solid rgba(248,113,113,.5)" : q ? "1px solid rgba(74,222,128,.4)" : "1px solid rgba(60,110,255,.12)" }}>
                   {/* Corner ✕ — reject this size (tap again to undo). */}
                   <button onClick={() => toggleReject(it.orderId)} title={rejected ? "Undo reject" : "Reject this size"}
-                          style={{ position:"absolute", top:-7, right:-7, width:20, height:20, borderRadius:10, fontSize:10, fontWeight:700, cursor:"pointer", lineHeight:1, display:"flex", alignItems:"center", justifyContent:"center", padding:0,
+                          style={{ position:"absolute", top:-9, right:-9, width:32, height:32, borderRadius:16, fontSize:13, fontWeight:700, cursor:"pointer", lineHeight:1, display:"flex", alignItems:"center", justifyContent:"center", padding:0,
                                    border: rejected ? "1px solid rgba(248,113,113,.7)" : "1px solid rgba(180,40,40,.45)",
-                                   background: rejected ? "rgba(248,113,113,.3)" : "rgba(15,6,6,.95)", color:"#F87171" }}>
+                                   background: "var(--id-pop)", color:"var(--sky-bad)" }}>
                     ✕
                   </button>
                   <div style={{ display:"flex", alignItems:"baseline", justifyContent:"space-between", marginBottom:5 }}>
@@ -16356,23 +16353,23 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
   const pill = (on) => ({
     padding:"7px 16px", borderRadius:999, fontSize:12, fontWeight:700, cursor:"pointer",
     border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)",
-    background: on ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.03)",
+    background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
     color: on ? BLUE_L : "rgba(255,255,255,.45)",
   });
 
   return (
-    <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+    <div style={{ display:"flex", flexDirection:"column", gap:12, paddingTop:12 }}>
       {/* Open / History pills (+ Refresh: the Open list as it is now — greyed cards go, waiting ones join) */}
-      <div style={{ display:"flex", gap:6 }}>
-        <button onClick={() => setView("open")} style={pill(view === "open")}>Open{shownActive.length ? ` (${shownActive.length})` : ""}</button>
-        <button onClick={() => setView("history")} style={pill(view === "history")}>History{shownCompleted.length ? ` (${shownCompleted.length})` : ""}</button>
-        {view === "open" && <button onClick={crList.refresh} style={{ ...pill(false), marginLeft:"auto" }}>Refresh</button>}
+      <div className="id-row">
+        <button onClick={() => setView("open")} className="id-chip" aria-pressed={view === "open"}>Open{shownActive.length ? ` (${shownActive.length})` : ""}</button>
+        <button onClick={() => setView("history")} className="id-chip" aria-pressed={view === "history"}>History{shownCompleted.length ? ` (${shownCompleted.length})` : ""}</button>
+        {view === "open" && <button onClick={crList.refresh} className="id-chip" style={{ marginLeft:"auto" }}>Refresh</button>}
       </div>
       {view === "open" && <NewRowsBar count={crList.newCount} onShow={crList.showNew} style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 90px)" }} />}
       {/* Store pills — Marathon PE / Trophy refills never mix */}
-      <div style={{ display:"flex", gap:6 }}>
+      <div className="id-row">
         {[["all", "All stores"], ...shops.map((s) => [s, SHOP_LABELS[s] || s])].map(([val, label]) => (
-          <button key={val} onClick={() => setStoreFilter(val)} style={pill(storeFilter === val)}>
+          <button key={val} onClick={() => setStoreFilter(val)} className="id-chip" aria-pressed={storeFilter === val}>
             {label}{val !== "all" && storeCount(activeBatches, val) ? ` (${storeCount(activeBatches, val)})` : ""}
           </button>
         ))}
@@ -16713,7 +16710,7 @@ function CustomerView({ orders, shop = null, onExit }) {
               return (
                 <button key={`${o.id}:${o.createdAt || ""}`} className="ot-row" onClick={() => pickOrder(o)}
                   style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, cursor: "pointer", textAlign: "left", fontFamily: FONT,
-                           background: on ? "rgba(74,127,255,.14)" : "transparent", border: on ? "1px solid rgba(74,127,255,.45)" : "1px solid transparent" }}>
+                           background: on ? "var(--sky-fill)" : "transparent", border: on ? "1px solid rgba(74,127,255,.45)" : "1px solid transparent" }}>
                   <ProductPhoto productId={o.productId} url={o.productPhotoUrl} photo={o.productPhoto} size={40} radius={9} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>#{o.id} · {o.productName}</div>
@@ -17400,7 +17397,7 @@ function CompletedTogglePill({ on, count, onClick }) {
         padding:"7px 11px",
         borderRadius:999,
         border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)",
-        background: on ? "rgba(60,110,255,.12)" : "rgba(255,255,255,.03)",
+        background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
         color: on ? BLUE_L : "rgba(255,255,255,.55)",
         fontWeight:600, fontSize:12, cursor:"pointer",
         marginBottom:12,
@@ -18006,7 +18003,7 @@ function ClothingSoldView({ products }) {
                       padding:"10px 12px",
                       borderRadius:14,
                       border: active ? "1px solid rgba(60,110,255,.6)" : "1px solid rgba(255,255,255,.08)",
-                      background: active ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.02)",
+                      background: active ? "var(--sky-fill)" : "rgba(255,255,255,.02)",
                       color: active ? BLUE_L : (backlog ? "rgba(255,255,255,.4)" : "rgba(255,255,255,.55)"),
                       fontWeight:700, fontSize:13, cursor:"pointer",
                       display:"flex", alignItems:"center", justifyContent:"center", gap:8, whiteSpace:"nowrap",
@@ -18015,7 +18012,7 @@ function ClothingSoldView({ products }) {
                     }}>
               <span>{label}</span>
               <span style={{
-                background: active ? "rgba(60,110,255,.25)" : "rgba(255,255,255,.06)",
+                background: active ? "transparent" : "rgba(255,255,255,.06)",
                 color: active ? "#fff" : "rgba(255,255,255,.5)",
                 borderRadius:999, padding:"1px 8px", fontSize:11, fontWeight:700, minWidth:22, textAlign:"center",
               }}>{badge}</span>
@@ -18036,7 +18033,7 @@ function ClothingSoldView({ products }) {
                 <button key={o.id} onClick={() => setRefillFrom(o.id)}
                         style={{ padding:"7px 12px", borderRadius:999, cursor:"pointer", fontSize:12, fontWeight:700,
                                  border: on ? "1px solid #4A7FFF" : "1px solid rgba(60,110,255,.22)",
-                                 background: on ? "rgba(60,110,255,.2)" : "rgba(255,255,255,.03)", color: on ? "#fff" : "rgba(255,255,255,.55)" }}>
+                                 background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)", color: on ? "#fff" : "rgba(255,255,255,.55)" }}>
                   {o.label}
                 </button>
               );
@@ -18984,12 +18981,12 @@ function ReturnsView({ orders, products = [], onExit }) {
         return (
           <button key={key} onClick={() => setRetFilter(key)}
             style={{ display:"inline-flex", alignItems:"center", gap:7, padding:"7px 13px", borderRadius:999, fontSize:12.5, fontWeight:700, cursor:"pointer",
-                     background: on ? "rgba(74,127,255,.16)" : "rgba(255,255,255,.03)",
+                     background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
                      border: "1px solid " + (on ? "rgba(74,127,255,.45)" : "rgba(255,255,255,.1)"),
                      color: on ? "#9DBCFF" : "rgba(233,238,255,.55)" }}>
             {label}
             <span style={{ fontSize:11, fontWeight:800, minWidth:18, textAlign:"center", borderRadius:999, padding:"1px 6px", fontVariantNumeric:"tabular-nums",
-                           background: on ? "rgba(74,127,255,.3)" : "rgba(255,255,255,.06)", color: on ? "#fff" : "rgba(233,238,255,.5)" }}>{n}</span>
+                           background: on ? "transparent" : "rgba(255,255,255,.06)", color: on ? "#fff" : "rgba(233,238,255,.5)" }}>{n}</span>
           </button>
         );
       })}
@@ -19789,7 +19786,7 @@ function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, ca
           const on = catFilter === cat;
           return (
             <button key={cat} onClick={() => setCat(cat)}
-                    style={{ padding:"6px 14px", borderRadius:999, border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)", background: on ? "rgba(60,110,255,.15)" : "rgba(255,255,255,.04)", color: on ? "#4A7FFF" : "rgba(255,255,255,.5)", cursor:"pointer", fontWeight:600, fontSize:12, textTransform:"capitalize" }}>
+                    style={{ padding:"6px 14px", borderRadius:999, border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)", background: on ? "var(--sky-fill)" : "rgba(255,255,255,.04)", color: on ? "#4A7FFF" : "rgba(255,255,255,.5)", cursor:"pointer", fontWeight:600, fontSize:12, textTransform:"capitalize" }}>
               {cat}
             </button>
           );
@@ -20200,7 +20197,7 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
           return (
             <button key={val} onClick={() => setHubFilter(val)}
                     style={{ padding:"7px 14px", borderRadius:999, fontSize:12, fontWeight:600, cursor:"pointer",
-                             background: on ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.03)",
+                             background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
                              border: "1px solid " + (on ? "rgba(60,110,255,.5)" : "rgba(255,255,255,.08)"),
                              color: on ? BLUE_L : "rgba(255,255,255,.55)" }}>
               {label}
@@ -21090,7 +21087,7 @@ function InsightsView({ onExit, ordersHeld = false }) {
         const on = val === v;
         return (
           <button key={v} onClick={() => setVal(v)}
-            style={{ border: 0, background: on ? "rgba(74,127,255,.22)" : "transparent", color: on ? "#fff" : "rgba(233,238,255,.5)",
+            style={{ border: 0, background: on ? "var(--sky-fill)" : "transparent", color: on ? "#fff" : "rgba(233,238,255,.5)",
                      fontSize: 12, fontWeight: 700, padding: "7px 14px", borderRadius: 9, cursor: "pointer", fontFamily: FONT,
                      boxShadow: on ? "0 0 8px rgba(60,110,255,.3)" : "none", whiteSpace: "nowrap" }}>{l}</button>
         );
@@ -21126,7 +21123,7 @@ function InsightsView({ onExit, ordersHeld = false }) {
             return (
               <button key={t.key} onClick={() => setTab(t.key)}
                 style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13, fontWeight:600, borderRadius:10, padding:"9px 11px",
-                         background: on ? "rgba(74,127,255,.13)" : "transparent", border: on ? "1px solid rgba(74,127,255,.42)" : "1px solid transparent",
+                         background: on ? "var(--sky-fill)" : "transparent", border: on ? "1px solid rgba(74,127,255,.42)" : "1px solid transparent",
                          color: on ? "#9DBCFF" : "rgba(233,238,255,.55)" }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ flexShrink:0, opacity:.9 }}>{INSIGHT_TAB_ICON[t.key] || <path d="M4 20V10M10 20V4M16 20v-7" />}</svg>
                 <span style={{ flex:1 }}>{t.label}</span>
@@ -21184,7 +21181,7 @@ function InsightsView({ onExit, ordersHeld = false }) {
           return (
             <button key={val} onClick={() => setStoreFilter(val)}
               style={{ flexShrink:0, padding:"7px 12px", borderRadius:999, fontSize:11.5, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap",
-                       background: on ? "rgba(60,110,255,.22)" : "rgba(255,255,255,.03)",
+                       background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
                        border: "1px solid " + (on ? "rgba(60,110,255,.55)" : "rgba(255,255,255,.08)"),
                        color: on ? "#fff" : "rgba(255,255,255,.5)",
                        boxShadow: on ? "0 0 6px rgba(60,110,255,.35)" : "none" }}>

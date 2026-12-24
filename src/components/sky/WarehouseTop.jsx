@@ -33,21 +33,19 @@ export default function WarehouseTop({ hubLabel, tabs = [], tab, onTab, onSwitch
   const { cols, spans } = tabGrid(tabs.length);
   return (
     <div className="wht">
-      <div className="wht-row wht-row--hub">
-        <button type="button" className="wht-hub" onClick={onSwitchHub} aria-label={`${hubLabel} — switch hub`}>
-          <span>{hubLabel}</span><i aria-hidden="true" />{I.chev}
+      {/* The hub name and Switch Hub were two buttons for one action: one pill now, both words in it. */}
+      <div className="wht-row">
+        <button type="button" className="id-chip wht-hub" onClick={onSwitchHub} aria-label={`${hubLabel} — switch hub`}>
+          <span>{hubLabel}</span>{I.swap}
         </button>
-        <button type="button" className="wht-pill wht-pill--sm" onClick={onSwitchHub}>{I.swap}<span>Switch Hub</span></button>
+        <span className="wht-live"><i aria-hidden="true" />Update order status in real time.</span>
       </div>
-
-      <div className="wht-live" data-contrast-exempt=""><i aria-hidden="true" />Update order status in real time.</div>
 
       <div className="wht-tiles" role="tablist" data-testid="warehouse-tab-row" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {tabs.map(([key, label, badge], i) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className="wht-tile" data-testid={`wh-tab-${key}`} style={spans[i] > 1 ? { gridColumn: `span ${spans[i]}` } : undefined} onClick={() => onTab(key)}>
-            {I[key] || I.queue}
+            <span className="wht-top">{I[key] || I.queue}{badge != null && badge > 0 && <span className="wht-badge">{badge}</span>}</span>
             <span className="wht-tlab">{label}</span>
-            {badge != null && badge > 0 && <span className="wht-badge">{badge}</span>}
           </button>
         ))}
       </div>
@@ -55,58 +53,59 @@ export default function WarehouseTop({ hubLabel, tabs = [], tab, onTab, onSwitch
   );
 }
 
-// ONE GLASS LEVEL PER NESTING (Junid, 6 Nov — "too white"): the hub pill,
-// Switch Hub, the tiles, the chips and the Today group are standard glass
-// (0.40) with navy ink; the order cards INSIDE the Today group are not another
-// glass layer — a 1px rim on the same surface, 12px apart. Mark as Sent is
-// solid navy, Mark as Out of Stock a soft red glass with navy text, the rest
-// navy outlines with no fill. The selected chip is solid navy.
+// THE IDENTITY (Junid, 24 Dec 2026): soft tiles with the count beside the icon,
+// chips, cards on the room itself (the day is a quiet heading, not a box round
+// the cards), a big light number, and pills as wide as their words.
+const W = 'html[data-sky="on"] #root .wh-sky';
 export const WAREHOUSE_SKY_CSS = `
 .wh-sky{background:transparent!important;color:var(--sky-ink);padding-left:var(--sky-sal);padding-right:var(--sky-sar)}
 .wht{padding:2px 0 4px}
-.wht-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:0 14px}
-.wht-row--hub .wht-pill--sm{grid-column:3}
-.wht-glass,.wht-hub,.wht-pill,.wht-tile{background:var(--sky-glass);border:1px solid var(--sky-rim);box-shadow:var(--sky-highlight),0 6px 16px -10px rgba(0,40,120,.35);
-  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);color:var(--sky-ink)}
-.wht-hub{display:inline-flex;align-items:center;gap:11px;height:36px;padding:0 13px 0 17px;border-radius:999px;cursor:pointer;font:800 14px/1 var(--sky-font)}
-.wht-hub i{width:1px;height:16px;background:rgb(var(--sky-i) / .25)}
-.wht-pill{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;cursor:pointer;font:700 12px/1 var(--sky-font);white-space:nowrap}
-.wht-pill svg,.wht-hub svg{flex:0 0 auto;color:var(--sky-navy)}
-.wht-live{display:flex;align-items:center;gap:10px;padding:0 19px;margin-top:15px;font:500 12px/1.2 var(--sky-font);color:#fff;text-shadow:0 1px 4px rgba(0,30,90,.35)}
-.wht-live i{width:8px;height:8px;border-radius:50%;background:#33d17a;box-shadow:0 0 8px rgba(51,209,122,.8)}
-.wht-tiles{display:grid;gap:10px;padding:0 15px;margin-top:15px}
-.wht-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:62px;padding:8px 6px;border-radius:18px;cursor:pointer;
-  font:700 11.5px/1.15 var(--sky-font);text-align:center}
-.wht-tile svg{width:22px;height:22px;color:var(--sky-navy)}
-.wht-tile[aria-selected="true"]{border:1.5px solid var(--sky-navy)}
-.wht-tlab{max-width:90%}
-.wht-badge{position:absolute;top:7px;right:9px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:var(--sky-fill);color:var(--sky-on-fill);font:800 11px/1 var(--sky-font)}
-/* The tab row (Incoming · Ready · Out of Stock · All). */
-.wh-sky .wh-chips{display:flex;gap:8px;padding:14px 15px 12px!important;overflow-x:auto;scrollbar-width:none}
-html[data-sky="on"] #root .wh-sky .wh-chip{height:30px;padding:0 6px 0 13px!important;border-radius:999px!important;font:700 12px/1 var(--sky-font)!important;color:var(--sky-ink)!important;
-  background:var(--sky-glass)!important;border:1px solid var(--sky-rim)!important;box-shadow:var(--sky-highlight)}
-html[data-sky="on"] #root .wh-sky .wh-chip > span{min-width:22px;width:auto!important;height:20px!important;padding:0 6px;border-radius:999px!important;background:rgb(var(--sky-i) / .1)!important;color:var(--sky-ink)!important;font-size:10.5px!important}
-html[data-sky="on"] #root .wh-sky .wh-chip[data-on]{background:var(--sky-fill)!important;color:var(--sky-on-fill)!important;border-color:var(--sky-fill)!important}
-html[data-sky="on"] #root .wh-sky .wh-chip[data-on] > span{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .22))!important;color:#fff!important}
-/* The Today group: standard glass, the ONE glass level. */
-html[data-sky="on"] #root .wh-sky [data-day-section]{background:var(--sky-glass)!important;border:1px solid var(--sky-rim)!important;border-radius:20px!important;box-shadow:var(--sky-highlight),0 10px 24px -16px rgba(0,40,120,.4)!important;
-  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
-html[data-sky="on"] #root .wh-sky [data-day-head]{border-bottom:1px solid rgb(var(--sky-i) / .12)}
-html[data-sky="on"] #root .wh-sky [data-day-head] > div:first-child > div:first-child{font-size:16px!important;font-weight:800!important;color:var(--sky-ink)!important}
-html[data-sky="on"] #root .wh-sky [data-day-head] > div:first-child > div:nth-child(2){background:rgb(var(--sky-i) / .08)!important;border-color:rgb(var(--sky-i) / .2)!important;color:var(--sky-ink)!important}
-html[data-sky="on"] #root .wh-sky [data-day-head] svg{color:var(--sky-ink)!important;stroke:var(--sky-ink)!important}
-/* Order cards: NOT another glass layer — a 1px rim on the group's surface. */
-html[data-sky="on"] #root .wh-sky [data-order-card]{background:transparent!important;border:1px solid rgb(var(--sky-i) / .16)!important;border-radius:16px!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:first-child{display:none}
-html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:first-child{background:transparent!important;box-shadow:none!important;border:0!important}
-html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:nth-child(2) > div:not(:first-child),
-html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:nth-child(2) > div:first-child > div:first-child,
-html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:nth-child(2) > div:first-child > div:last-child{color:var(--sky-ink)!important}
-html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:nth-child(2) svg{color:var(--sky-ink)}
-html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button{min-height:36px;padding:0 6px!important;white-space:nowrap;border-radius:999px!important;font-size:11.5px!important;font-weight:700!important;letter-spacing:-.01em;
-  color:var(--sky-navy)!important;background:transparent!important;border:1.5px solid var(--sky-navy)!important;box-shadow:none!important}
-html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button *{color:inherit!important}
-html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button.wh-act--sent{background:var(--sky-fill)!important;border-color:var(--sky-fill)!important;color:var(--sky-on-fill)!important}
-html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button.wh-act--oos{background:var(--sky-bad-bg)!important;border:1px solid var(--sky-bad-rim-2)!important;color:var(--sky-ink)!important}
-html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button:disabled{opacity:.5}
+.wht-row{display:flex;align-items:center;gap:12px;padding:0 var(--id-edge)}
+.wht-hub svg{width:16px;height:16px}
+.wht-live{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;font:400 13px/1.25 var(--sky-font);color:var(--sky-ink-deep)}
+.wht-live i{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:#33d17a}
+.wht-tiles{display:grid;gap:8px;padding:0 var(--id-edge);margin-top:12px}
+html[data-sky="on"] #root .wht-tile{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:10px;min-height:84px;padding:12px 11px;border-radius:22px;cursor:pointer;text-align:left;
+  background:var(--id-card);border:1px solid var(--id-line);box-shadow:none;color:var(--sky-ink-deep);font:500 13px/1.18 var(--sky-font)}
+.wht-top{display:flex;align-items:center;justify-content:space-between;min-height:24px}
+.wht-tile svg{width:21px;height:21px;color:currentColor}
+html[data-sky="on"] #root .wht-tile[aria-selected="true"]{background:var(--sky-fill);border-color:transparent;color:var(--sky-on-fill)}
+.wht-badge{font:300 21px/1 var(--sky-font);font-variant-numeric:tabular-nums}
+${W} .wh-chips{display:flex;gap:6px!important;padding:14px 18px 12px!important;overflow-x:auto;scrollbar-width:none}
+${W} .wh-chips--in{padding-left:0!important;padding-right:0!important}
+${W} .wh-chip{flex:0 0 auto;height:var(--id-ctl);padding:0 11px!important;gap:5px!important;border-radius:999px!important;font:500 14px/1 var(--sky-font)!important;color:var(--sky-ink-deep)!important;background:var(--id-ctl-bg)!important;border:1px solid var(--id-line)!important;box-shadow:none}
+${W} .wh-chip > span{width:auto!important;height:auto!important;background:none!important;color:inherit!important;opacity:.78;font:400 13px/1 var(--sky-font)!important}
+${W} .wh-chip[data-on]{background:var(--sky-fill)!important;color:var(--sky-on-fill)!important;border-color:transparent!important}
+/* A day: a heading over its cards. */
+${W} [data-day-section]{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
+${W} [data-day-head]{padding:8px 2px 10px!important;min-height:44px}
+${W} [data-day-head] > div:first-child > div:first-child{font:500 18px/1.2 var(--sky-font)!important;color:var(--sky-ink-deep)!important}
+${W} [data-day-head] > div:first-child > div:nth-child(2){background:none!important;border:0!important;padding:0!important;color:var(--id-quiet)!important;font:400 15px/1 var(--sky-font)!important}
+${W} [data-day-head] svg{stroke:var(--sky-ink-deep)!important}
+${W} [data-day-head] + div{border-top:0!important;padding:0 0 12px!important;gap:12px!important}
+/* Cards. */
+${W} :is([data-order-card],.wh-card){background:var(--id-card)!important;border:1px solid var(--id-line)!important;border-radius:var(--id-r-card)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+${W} .wh-card{padding:15px!important}
+${W} [data-order-card]:not([data-cr-card]) > div:first-child{display:none}
+${W} [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:first-child{background:transparent!important;box-shadow:none!important;border:0!important}
+${W} [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:nth-child(2) > div:not(:first-child),
+${W} [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:nth-child(2) > div:first-child > div:first-child,
+${W} [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:nth-child(2) > div:first-child > div:last-child{color:var(--sky-ink-deep)!important}
+${W} [data-order-card]:not([data-cr-card]) > div:nth-child(2) svg{color:var(--sky-ink-deep)}
+/* Actions: the two decisions side by side, the swap under them. */
+.wh-sky .wh-actgrid{display:flex!important;flex-wrap:wrap;gap:8px!important}
+${W} .wh-actgrid > button{flex:0 1 auto;min-height:44px;padding:0 17px!important;gap:7px!important;white-space:nowrap;border-radius:999px!important;font:500 14px/1 var(--sky-font)!important;
+  color:var(--sky-ink-deep)!important;background:var(--id-ctl-bg)!important;border:1px solid var(--id-line)!important;box-shadow:none!important}
+${W} .wh-actgrid > button *{color:inherit!important}
+${W} .wh-actgrid > button.wh-act--sent{background:var(--sky-fill)!important;border-color:transparent!important;color:var(--sky-on-fill)!important}
+${W} .wh-actgrid > button.wh-act--oos svg{color:var(--sky-bad)!important}
+${W} .wh-actgrid > button:disabled{opacity:.5!important}
+/* Quiet words that were loud tags. */
+${W} .wh-tag{background:none!important;border:0!important;padding:0!important;font:400 13px/1.2 var(--sky-font)!important;color:var(--id-quiet)!important}
+${W} .wh-tag[data-bad]{color:var(--sky-bad)!important}
+${W} .wh-inv{font:300 31px/1.1 var(--sky-font)!important;color:var(--sky-ink-deep)!important;letter-spacing:-.01em!important}
+${W} .wh-alert{margin:12px var(--id-edge) 4px!important;padding:13px 15px!important;border-radius:22px!important;background:var(--id-card)!important;border:1px solid var(--sky-bad-rim)!important}
+${W} .wh-alert div{font-weight:400!important}
+${W} .wh-alert b,${W} .wh-alert svg{font-weight:500;color:var(--sky-bad)!important;stroke:var(--sky-bad)}
+@media (min-width:768px){.wht-tiles,.wht-row,.wh-sky .wh-chips{padding-left:22px!important;padding-right:22px!important}}
 `;

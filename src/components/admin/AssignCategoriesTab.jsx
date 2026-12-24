@@ -86,7 +86,7 @@ const AssignRow = memo(function AssignRow({ p, on, saving, busy, onToggle, onPho
       display: "flex", alignItems: "center", gap: 12, padding: "11px 13px",
       // Flat translucent fill. Visually near-identical to the old blurred card,
       // minus the per-row compositing layer that froze phones.
-      background: on ? "rgba(74,127,255,.11)" : "rgba(14,18,32,.72)",
+      background: on ? "var(--sky-fill)" : "rgba(14,18,32,.72)",
       border: `1px solid ${on ? "rgba(74,127,255,.45)" : "rgba(120,150,255,.14)"}`,
       borderRadius: 14,
     }}>

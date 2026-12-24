@@ -762,7 +762,7 @@ function StaffRow({ row, last, busy, saved, locked, groups, registry, onToggle }
                     opacity: off ? 0.45 : 1,
                     fontFamily: "inherit", fontSize: 12.5, fontWeight: 700,
                     color: on ? "#fff" : "rgba(233,238,255,.45)",
-                    background: on ? "rgba(74,127,255,.3)" : "rgba(255,255,255,.045)",
+                    background: on ? "var(--sky-fill)" : "rgba(255,255,255,.045)",
                     border: `1px solid ${on ? "rgba(74,127,255,.62)" : "rgba(255,255,255,.1)"}`,
                     transition: "background .15s, border-color .15s, color .15s",
                   }}>

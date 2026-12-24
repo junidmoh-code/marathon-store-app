@@ -115,7 +115,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
               }}
               style={{ flex: 1, minWidth: 0, padding: "9px 6px", borderRadius: 999, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, cursor: "pointer",
                 display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
-                background: on ? "rgba(60,110,255,.16)" : "rgba(255,255,255,.03)",
+                background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
                 border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.08)",
                 color: on ? "#9DBCFF" : "rgba(255,255,255,.45)" }}>
               {DEST_LABEL[d]}

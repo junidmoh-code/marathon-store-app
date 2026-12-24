@@ -35,7 +35,7 @@ const textField = {
   width: "100%", boxSizing: "border-box",
 };
 const choiceBtn = (on) => ({
-  background: on ? "rgba(74,127,255,.16)" : "rgba(255,255,255,.04)",
+  background: on ? "var(--sky-fill)" : "rgba(255,255,255,.04)",
   border: on ? "2px solid rgba(74,127,255,.7)" : "1px solid rgba(255,255,255,.14)",
   color: on ? "#9DBCFF" : "rgba(233,238,255,.6)",
   borderRadius: 10, padding: "9px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer",

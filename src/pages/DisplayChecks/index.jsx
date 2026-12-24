@@ -213,7 +213,7 @@ export default function DisplayChecks({ onExit, products }) {
         return (
           <button key={s.id} type="button" onClick={() => requestSwitch(s.id)} data-testid={`dc-store-${s.id}`}
                   style={{ ...META, letterSpacing: "0.08em", cursor: "pointer", padding: "6px 12px", borderRadius: 999,
-                           background: on ? "rgba(74,127,255,.18)" : GLASS_BG, border: on ? `1px solid ${BLUE}` : GLASS_BORDER,
+                           background: on ? "var(--sky-fill)" : GLASS_BG, border: on ? `1px solid ${BLUE}` : GLASS_BORDER,
                            color: on ? BLUE_SOFT : "rgba(233,238,255,.5)" }}>
             {s.label}
           </button>
@@ -268,7 +268,7 @@ export default function DisplayChecks({ onExit, products }) {
               <button key={t.key} type="button" onClick={() => switchTab(t.key)}
                       style={{ display: "flex", alignItems: "center", width: "100%", textAlign: "left", boxSizing: "border-box",
                                fontFamily: FONT, fontSize: 14, fontWeight: 650, cursor: "pointer",
-                               background: on ? "rgba(74,127,255,.12)" : "transparent", border: "1px solid " + (on ? BLUE : "transparent"),
+                               background: on ? "var(--sky-fill)" : "transparent", border: "1px solid " + (on ? BLUE : "transparent"),
                                color: on ? BLUE_SOFT : "rgba(233,238,255,.55)", borderRadius: 10, padding: "10px 13px" }}>
                 {t.label}
               </button>

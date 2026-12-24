@@ -106,7 +106,7 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
         return (
           <div key={p.id} onClick={() => toggleSel(p.id)}
             style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, cursor: "pointer",
-                     background: sel ? "rgba(74,127,255,.12)" : "rgba(255,255,255,.025)", border: "1px solid " + (sel ? "rgba(74,127,255,.5)" : "rgba(255,255,255,.06)") }}>
+                     background: sel ? "var(--sky-fill)" : "rgba(255,255,255,.025)", border: "1px solid " + (sel ? "rgba(74,127,255,.5)" : "rgba(255,255,255,.06)") }}>
             <input type="checkbox" readOnly checked={sel} style={{ width: 18, height: 18 }} />
             {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={48} /> : null}
             <div style={{ flex: 1, minWidth: 0 }}>

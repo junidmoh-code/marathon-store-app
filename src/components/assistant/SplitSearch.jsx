@@ -12,7 +12,7 @@ export function SplitButton({ split, onToggle, style }) {
   return (
     <button type="button" data-testid="filter-button" aria-pressed={open} onClick={onToggle}
       title="Search by size and price" aria-label={open ? "Hide the brand, size and price search" : "Show the brand, size and price search"}
-      style={{ background: on ? "rgba(74,127,255,.3)" : "rgba(74,127,255,.12)", border: "1px solid rgba(74,127,255,.45)", color: on ? "#fff" : BLUE,
+      style={{ background: on ? "var(--sky-fill)" : "rgba(74,127,255,.12)", border: "1px solid rgba(74,127,255,.45)", color: on ? "#fff" : BLUE,
                borderRadius: 12, minWidth: 40, minHeight: 34, fontSize: 13, display: "inline-flex", alignItems: "center", fontWeight: 700, cursor: "pointer", flexShrink: 0, position: "relative", padding: "0 10px", ...style }}>
       {/* S105: a sliders (adjust) icon + a short label, so staff see it is a size and price search */}
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
