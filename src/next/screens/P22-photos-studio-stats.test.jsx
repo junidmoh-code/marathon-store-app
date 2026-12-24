@@ -28,7 +28,7 @@ describe("P22-photos-studio-stats copy", () => {
   });
   it("reads one path only, with onValue, and writes nothing", () => {
     expect(mine.match(/ref\(database, "([^"]+)"\)/g)).toEqual(['ref(database, "insights/reorderPlan/status")']);
-    expect(mine).not.toMatch(/(?<!nav\.)\b(set|update|push|remove|httpsCallable)\(/);   // nav.push opens a screen, it writes nothing
+    expect(mine.replace(/\bnav\.push\(/g, "nav.open(")).not.toMatch(/\b(set|update|push|remove|httpsCallable)\(/);   // nav.push opens a screen, it writes nothing
   });
 });
 
