@@ -18,7 +18,18 @@ import { writeSwitch } from "../writes";
  *  printSheetOpen: OPENING the print sheet (ensureBarcodes reserves every size's code on open).
  *  printSheetPrint: Print Selected on the print sheet.
  *  priceLabelsPrint: Print on Price Labels (no database write, but it prints real labels: every print goes through the switch). */
-export const PASSED = {};
+// Keys on, from ~/brain/reports/S145-KEYS.tsv (P18 rows): run 51461979195 (batch 3, ef850cbc; PROVISIONAL, the same jobs must
+// pass again on batch 4 version B), review K2 keys-P17-P18.md PASS. Each print reaches a printer only on the person's own tap.
+//   barcodesPrint: "P18-labels-t/barcodes: two sizes, copies typed over (2 and 1)"; "P18-labels-t/barcodes: Hub 1 and Footwear
+//     chosen, copies start at what Hub 1 holds"; "P18-labels/barcodes: print one size, warehouse (reserves its code)";
+//     "P18-labels/barcodes: print two sizes of one product, warehouse"; "P18-labels/barcodes: reprint only, store assistant
+//     without canMint (no code yet: nothing reserved)".
+//   barcodesTestPrint: "P18-labels/barcodes: Test Print on the Bluetooth printer (cancelled: nothing written)".
+//   priceLabelsPrint: "P18-labels-t/price labels: two lines, the second not ticked, three copies"; "P18-labels/price labels:
+//     print one line (nothing in the database; the lines kept on the device)".
+// Still OFF: printerWatch (it claims the USB printer when a screen OPENS: a write on opening, whatever the jobs say), and
+// printSheetOpen / printSheetPrint.
+export const PASSED = { barcodesPrint: true, barcodesTestPrint: true, priceLabelsPrint: true };
 export const mayWrite = writeSwitch(PASSED);
 /** For P08 / P20: open BarcodePrintSheet only when this is true (opening it is a write). */
 export const printSheetMayOpen = () => mayWrite("printSheetOpen");

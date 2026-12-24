@@ -12,21 +12,25 @@ vi.mock("../../components/stock/printers", async (orig) => ({ ...(await orig()),
 vi.mock("../kit", async (orig) => ({ ...(await orig()), Page: ({ children }) => children }));
 
 const A = await import("./P18-labels-act.jsx");
-const JOBS = ["barcodesPrint", "barcodesTestPrint", "printSheetOpen", "printSheetPrint", "priceLabelsPrint", "printerWatch"];
+// KEYS ONLY: barcodesPrint, barcodesTestPrint and priceLabelsPrint are on (S145-KEYS.tsv, run 51461979195, review K2); the rest stay off.
+const ON = ["barcodesPrint", "barcodesTestPrint", "priceLabelsPrint"];
+const JOBS = ["printSheetOpen", "printSheetPrint", "printerWatch"];
 
 describe("P18 write switch, as on the preview", () => {
-  it("every P18 print job is off", () => {
+  it("exactly the three passed keys are on; the print sheet and the USB watch stay off", () => {
+    for (const job of ON) expect(A.mayWrite(job)).toBe(true);
+    expect(Object.keys(A.PASSED).sort()).toEqual([...ON].sort());
     for (const job of JOBS) expect(A.mayWrite(job)).toBe(false);
     expect(A.printSheetMayOpen()).toBe(false);
     expect(A.printerWatchMayStart()).toBe(false);
   });
-  it("the handlers themselves print nothing (Enter or a double tap cannot get round the disabled button)", () => {
+  it("the print sheet handler prints nothing; the three passed ones go through to today's print", () => {
     const E = { doPrint: vi.fn(), doTest: vi.fn() }, P = { doPrint: vi.fn() }, L = { print: vi.fn() };
     A.printChosen(E); A.testPrint(E); A.printSheet(P); A.printPrices(L);
-    expect(E.doPrint).not.toHaveBeenCalled();
-    expect(E.doTest).not.toHaveBeenCalled();
+    expect(E.doPrint).toHaveBeenCalledTimes(1);
+    expect(E.doTest).toHaveBeenCalledTimes(1);
     expect(P.doPrint).not.toHaveBeenCalled();
-    expect(L.print).not.toHaveBeenCalled();
+    expect(L.print).toHaveBeenCalledTimes(1);
   });
 });
 
