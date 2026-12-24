@@ -5,12 +5,20 @@
 // Two write jobs, both OFF with "Not tested yet", and every handler that reaches them is guarded:
 //   studio.generate  PAID (generateProductPhotos): on the NEVER_ON list, so it stays off in every build.
 //   studio.use       uploads the result and hands it to onReplace / onAdd.
-// Not drawn here, an off row instead: the Find box / Upload box (P19's FindBoxPanel is not on P23) and the
-// Marathon/Concrete look sheet (it is only ever asked for by Generate, which is off).
+// Find Box / Upload Box (C322): today's card draws FindBox and UploadBox for a product that has box tools
+// (hasBoxTools), with the boxFind callable. Here they are P19's panels (P19-catalogue-box.jsx) with P19's own
+// keys, box.find, box.generate (PAID), box.use, box.upload: off with "Not tested yet" until P19's PASSED names
+// them. The callable is engine/core's productBoxApi: the same boxFind call, same timeout, as today's card's boxApi.
+// Marathon or Concrete (C322): today the engine's look sheet (lookSheet) opens at the Regenerate tap and is drawn
+// under the button. It is drawn the same way here, with P22's StageSheet; its Generate is the paid
+// studio.generate (NEVER_ON), so the sheet can only open once Generate does: until then an off row says so.
 import React from "react";
 import { PHOTO_PRESETS, PHOTO_ENGINES, FIX_PRESETS, NOTE_MAX, toggleFix, fixFits, sanitiseNote } from "../../components/shopify/aiStudioCore";
 import { LOOK_LABEL } from "../../utils/genLook";
 import { useAiStudioCardEngine } from "../../components/shopify/AiStudioCard.engine.jsx";
+import { productBoxApi } from "../../engine/core";
+import { FindBoxPanel, UploadBoxPanel, hasBoxTools, boxKindOf } from "./P19-catalogue-box.jsx";
+import { StageSheet } from "./P22-photos.jsx";
 import { Group, Photo, Row, Warn } from "../kit";
 import { TextArea } from "../parts";
 import { NOT_TESTED, mayWrite } from "./P23-publish.jsx";
@@ -41,9 +49,12 @@ export function StudioCard(props) {
       <Group header="Preset" footer={presetLine}>
         {PHOTO_PRESETS.map((x) => <Row key={x.key} title={x.label} check={S.style === x.key} disabled={off} onClick={() => S.setStyle(x.key)} />)}
       </Group>
-      <Group header="Box Photo">
-        <Row icon="box" title="Find or Upload the Box" sub="Not on this page yet: use Find Box in the catalogue" disabled />
-      </Group>
+      {props.product?.id && hasBoxTools(props.product) && (
+        <>
+          <FindBoxPanel key={`fb-${props.product.id}`} r={{ pid: props.product.id, name: props.product.name }} kind={boxKindOf(props.product)} api={productBoxApi} disabled={S.generating || S.saving} header="Box Photo" />
+          <Group><UploadBoxPanel key={`ub-${props.product.id}`} pid={props.product.id} kind={boxKindOf(props.product)} api={productBoxApi} disabled={S.generating || S.saving} /></Group>
+        </>
+      )}
       {!S.house && (
         <Group header="Which AI">
           {PHOTO_ENGINES.map(([v, label, hint]) => <Row key={v} title={label} sub={hint} check={S.engine === v} disabled={off} onClick={() => S.setEngine(v)} />)}
@@ -70,6 +81,7 @@ export function StudioCard(props) {
           title={S.generating ? `Generating${S.lastLook ? `: ${LOOK_LABEL[S.lastLook]}` : ""}… (this takes a while)` : `Regenerate: Marathon ${p.label.toLowerCase()} (${price}) or Concrete`}
           sub={untested("studio.generate")} />
       </Group>
+      <StageSheet req={S.lookSheet} job="studio.generate" />
       {c && (
         <Group header="Compare" footer="Check the product itself, not the background: the item a customer receives has to be the item in this picture. If a logo, a colour, a shape or a design detail has changed, throw it away. Wear is part of the item, not a fault in the photo: if a scuff, scratch or worn edge has been tidied away, that is a reason to reject it too, on either preset, and whatever the grade says.">
           <Row icon={null} title="The photo now" right={<Photo src={c.sourceUrl} size={120} icon="photos" />} />

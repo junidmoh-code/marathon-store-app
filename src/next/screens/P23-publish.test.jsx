@@ -62,12 +62,12 @@ vi.mock("../parts", async () => {
   return { CurrentAppRow: (await vi.importActual("../parts/currentapp")).CurrentAppRow, TextArea: ({ label, value, onChange, max, rows, disabled, placeholder }) => R.createElement("textarea", { "aria-label": label, value, disabled, placeholder, onChange: (e) => onChange(e.target.value) }),
     Field: ({ onChange, onEnter, error, ...p }) => R.createElement("input", { ...p, "data-error": error || "", onChange: (e) => onChange(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") onEnter?.(e.target.value); } }) };
 });
-vi.mock("../kit", async () => {
+vi.mock("../kit", async (real) => {
   const R = await import("react");
   const box = (name) => ({ children, title, sub, value, header, footer, context, text, button, icon, right, check, busy, kind, red, chevron, large, back, trail, under, stick, label, detent, lead, scrimCloses, ...p }) =>
     R.createElement(p.onClick ? "button" : "div", { ...p, "data-part": name, "data-check": check ? "" : undefined, "data-busy": busy ? "" : undefined },
       header, under, title, sub, value, text, right, children, footer);
-  return {
+  return { ...(await real()),
     Page: box("Page"), Group: box("Group"), Row: box("Row"), Button: box("Button"), State: ({ title, text, action }) => R.createElement("div", { "data-part": "State" }, title, " ", text, action && R.createElement("button", { onClick: action.onClick, "data-act": "state-action" }, action.text)),
     SkeletonRows: () => R.createElement("div", { "data-part": "Skeleton" }), Icon: () => null, IconButton: ({ label, onClick }) => R.createElement("button", { onClick, "aria-label": label }),
     Photo: ({ src }) => R.createElement("img", { src }),

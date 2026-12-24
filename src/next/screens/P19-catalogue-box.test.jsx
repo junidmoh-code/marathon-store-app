@@ -76,6 +76,7 @@ describe("Upload box (C314)", () => {
     await draw(<UploadBoxPanel pid="p1" brand="Testbrand" api={api} encode={async () => "BASE64"} />);
     expect(act$("box-upload")[0].props.disabled).toBe(true);
     expect(text()).toContain("Not tested yet");
+    expect(r.root.findAll((x) => x.type === "input" && x.props.type === "file")).toHaveLength(0);   // no file picker while off
     await act(async () => { r.unmount(); });
     PASSED["box.upload"] = true;
     await draw(<UploadBoxPanel pid="p1" brand="Testbrand" api={api} encode={async () => "BASE64"} />);
