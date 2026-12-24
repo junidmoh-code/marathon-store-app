@@ -941,7 +941,7 @@ for (const [done, { pid, want }] of capped.entries()) {
     // Storage-host guards to it, and preflight still 404-fails loudly.
     let mediaPlan = [];
     if (!relistAsIs) {
-      try { mediaPlan = buildMediaPlan(product, title, normalizePhotoList(fresh.photos), { studio: IS_MARATHON }); }
+      try { mediaPlan = buildMediaPlan(product, title, normalizePhotoList(fresh.photos), { studio: IS_MARATHON, keepOriginal: fresh.keepOriginalPhoto === true }); }
       catch (e) { await refuse(pid, String(e?.message || e)); continue; }
     }
 
@@ -1506,7 +1506,7 @@ for (const [done, { pid, want }] of capped.entries()) {
       // The media list's own signature: any change to what Shopify should hold.
       lastPlanFp = hasMediaModel(lastCheck) && pushSigFor(lastCheck, product) === pushSigFor(fresh, product) ? planFp : null;
     } else {
-      try { lastPlanFp = mediaFingerprint(buildMediaPlan(product, title, normalizePhotoList(lastCheck?.photos), { studio: IS_MARATHON })); } catch { /* unbuildable ⇒ changed */ }
+      try { lastPlanFp = mediaFingerprint(buildMediaPlan(product, title, normalizePhotoList(lastCheck?.photos), { studio: IS_MARATHON, keepOriginal: lastCheck?.keepOriginalPhoto === true })); } catch { /* unbuildable ⇒ changed */ }
     }
     if (lastPlanFp !== planFp) {
       results.push({ pid, ok: true, note: "photo set changed mid-run — left for the next run to apply the new set" });

@@ -48,6 +48,7 @@ import https from "node:https";
 import {
   resolveMediaList, normalizeMediaItems, shopifyVideoProblem, mediaPushSig, APP_STORAGE_PREFIX,
 } from "../../src/components/shopify/publishShared.js";
+import { dropOriginals } from "./media.mjs";
 
 export const MEDIA_PRODUCTS_PER_TICK = 25;
 export const MAX_ATTEMPTS = 3;
@@ -64,8 +65,16 @@ export function hasMediaModel(node) {
 /** The items Shopify should hold, in order: every photo, and every video Shopify can take. */
 // A Concrete listing never takes Marathon's studio photo (resolveMediaList lists studioPhotoUrl alone, aiPhoto.js).
 const forStore = (product) => (IS_MARATHON || !product ? product : { ...product, studioPhotoUrl: null });
+// The list as this store may send it: for Marathon, the intake photo is left out
+// beside a studio photo (media.mjs dropOriginals). Videos are untouched.
+function sendableItems(node, product) {
+  const items = resolveMediaList(node, forStore(product)).items;
+  if (!IS_MARATHON) return items;
+  const photos = new Set(dropOriginals(items.filter((m) => m.type === "photo").map((m) => m.url), product, node?.keepOriginalPhoto === true));
+  return items.filter((m) => m.type !== "photo" || photos.has(m.url));
+}
 export function desiredPushItems(node, product) {
-  return resolveMediaList(node, forStore(product)).items
+  return sendableItems(node, product)
     .filter((m) => m.type === "photo" || !shopifyVideoProblem(m))
     .filter((m) => typeof m.url === "string" && m.url.startsWith(APP_STORAGE_PREFIX));
 }
@@ -427,7 +436,7 @@ export async function syncProductMedia({ graphql, db, pid, gid, node, product, t
                                          log = () => {}, pollMs = 2000, pollTries = 15, firstPhotoSource = null, photoSource = null }) {
   const alt = String(title ?? "").trim();
   if (!alt) return { ok: false, retryable: false, error: "media alt text requires the validated listing name", pending: false, notes: [], writes: 0 };
-  const listed = resolveMediaList(node, forStore(product)).items;
+  const listed = sendableItems(node, product);
   const desired = desiredPushItems(node, product);
   if (!desired.length || desired[0].type !== "photo" || desired[0].id !== listed[0]?.id) {
     return { ok: false, retryable: false, error: "the list's first photo cannot be pushed (no photo first, or not this app's own Storage file) — an imageless or wrong-primary product is never pushed", pending: false, notes: [], writes: 0 };
