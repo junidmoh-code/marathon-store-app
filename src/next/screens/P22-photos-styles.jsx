@@ -63,7 +63,7 @@ export function HouseStyles({ house: asked }) {
 }
 
 /** One group of one house: its photos, upload, scene note. */
-function Slot(props) {
+export function Slot(props) {
   const S = useHouseSlotEngine(props);
   const { house, group, slot, busy } = props;
   const later = isLater(house, group) && !slot.refs.length ? (house === "concrete" && (group === "caps" || group === "accessories") ? " · uses PLATE-BAG until its own" : " · for later") : "";
@@ -75,7 +75,7 @@ function Slot(props) {
         <div style={thumbs}>
           {slot.refs.map((r, i) => (
             <button key={r.id} type="button" className="nx-ph nx-live" aria-label={`Open ${GROUP_LABEL[group]} reference ${i + 1}`} onClick={() => S.setView(r)} style={{ width: "100%", height: "auto", aspectRatio: "3 / 4", borderRadius: 8 }}>
-              <img src={r.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              <img src={r.url} alt="" loading="lazy" data-ref-photo="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
             </button>
           ))}
         </div>
@@ -219,7 +219,7 @@ function HouseStyleOpen({ all, onClose }) {
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { if (no("housestyle.refs-add")) return; upload(e.target.files); e.target.value = ""; }} />
         {refs.length > 0 && <div style={thumbs}>{refs.map(([id, r]) => (
           <span key={id} style={{ display: "grid", gap: 2, justifyItems: "center" }}>
-            <span className="nx-ph" style={square}><img src={r.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></span>
+            <span className="nx-ph" style={square}><img src={r.url} alt="" loading="lazy" data-ref-photo="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span>
             <IconButton icon="close" label="Delete reference" disabled={off("housestyle.ref-delete")} onClick={gate("housestyle.ref-delete", () => act(deleteRef, id, r))} /><Untested job="housestyle.ref-delete" />
           </span>
         ))}</div>}
