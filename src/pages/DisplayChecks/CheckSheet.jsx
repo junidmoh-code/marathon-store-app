@@ -146,20 +146,20 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
           <div style={{ width: 72, height: 72, flexShrink: 0, borderRadius: 12, overflow: "hidden",
                         background: "rgba(255,255,255,.05)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <PrimaryPhoto product={product} productId={check.productId} snapshot={check.photoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              fallback={<span style={{ ...META, fontSize: 9 }}>NO IMAGE</span>} />
+              fallback={<span style={{ ...META, fontSize: 13 }}>No image</span>} />
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontFamily: FONT, fontSize: 17, fontWeight: 720, color: INK, lineHeight: 1.2 }}>{name}</div>
-            <div style={{ ...META, fontSize: 11, marginTop: 4, display: "flex", gap: 10 }}>
+            <div style={{ ...META, fontSize: 13, marginTop: 4, display: "flex", gap: 10 }}>
               {size && <span style={{ fontFamily: MONO }}>{size}</span>}
-              {!online && soldAt && <span>SOLD {soldAt}</span>}
+              {!online && soldAt && <span>Sold {soldAt}</span>}
             </div>
             {online && <div style={{ marginTop: 8 }}><OnlineBadge record={check} /></div>}
           </div>
         </div>
 
         {error && (
-          <div style={{ ...META, color: AMBER, fontSize: 11, letterSpacing: "0.08em" }}>{String(error).toUpperCase()}</div>
+          <div style={{ ...META, color: AMBER, fontSize: 11, letterSpacing: "0.08em" }}>{String(error)}</div>
         )}
 
         {/* ── OPTIONAL STYLE-CODE CAPTURE ────────────────────────────────────
@@ -197,8 +197,8 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
               Not found
             </button>
             <button type="button" disabled={busy} onClick={onClose}
-                    style={{ ...META, fontSize: 11, background: "none", border: "none",
-                             color: "rgba(233,238,255,.4)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
+                    style={{ ...META, fontSize: 13, background: "none", border: "none",
+                             color: "var(--id-quiet)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
               Cancel
             </button>
           </div>
@@ -207,7 +207,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div style={{ border: `1px solid ${AMBER}`, borderRadius: 14, padding: "16px 16px",
                           background: "rgba(232,165,74,.08)" }}>
-              <div style={{ ...META, color: AMBER, fontSize: 12, letterSpacing: "0.1em" }}>INVENTORY SHOWS {override.stockQty} × {size || "—"}</div>
+              <div style={{ ...META, color: AMBER, fontSize: 12, letterSpacing: "0.1em" }}>Inventory shows {override.stockQty} × {size || "—"}</div>
               <div style={{ fontFamily: FONT, fontSize: 15, color: INK, marginTop: 6 }}>Check the shelf again.</div>
             </div>
             <button type="button" disabled={busy} onClick={() => setOverride(null)} style={btn(BLUE, "#04102e")}>
@@ -215,7 +215,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
             </button>
             <button type="button" disabled={busy} onClick={() => complete("no_stock", true)}
                     style={{ ...META, fontSize: 12, letterSpacing: "0.1em", background: "none",
-                             border: "none", color: "rgba(233,238,255,.5)", cursor: busy ? "default" : "pointer",
+                             border: "none", color: "var(--id-quiet)", cursor: busy ? "default" : "pointer",
                              padding: "6px", textDecoration: "underline" }}>
               Still not there — record no stock
             </button>
@@ -231,8 +231,8 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
               No Stock Available
             </button>
             <button type="button" disabled={busy} onClick={onClose}
-                    style={{ ...META, fontSize: 11, background: "none", border: "none",
-                             color: "rgba(233,238,255,.4)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
+                    style={{ ...META, fontSize: 13, background: "none", border: "none",
+                             color: "var(--id-quiet)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
               Cancel
             </button>
           </div>

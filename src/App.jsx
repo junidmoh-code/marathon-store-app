@@ -3048,23 +3048,13 @@ function CustomersView({ onExit }) {
 
   return (
     <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT, maxWidth: isWide ? 1120 : 430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding: isWide ? "34px 24px 10px" : "50px 14px 10px" }}>
-        <div onClick={handleExit} style={{ color:"#4A7FFF", fontSize:13, fontWeight:500, cursor:"pointer" }}>← Exit</div>
-        <div style={{ display:"flex", alignItems:"center", gap:5 }}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4A7FFF" strokeWidth="2" strokeLinecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
-          <div style={{ fontSize:13, fontWeight:600, color:"#fff" }}>CUSTOMERS</div>
-        </div>
-        <div style={{ fontSize:10, color:"rgba(255,255,255,.4)" }}>{customerList.length} · {optedInList.length} opt-in</div>
-      </div>
-      <div style={{ borderBottom:"1px solid rgba(60,110,255,.08)", padding: isWide ? "0 24px" : "0 1.5rem", display:"flex" }}>
-        {[["insights","Insights"],["list","Customer List"],["broadcast","Broadcast"]].map(([k,l]) => (
-          <button key={k} onClick={() => setTab(k)} style={{ ...(tab===k ? ulTabOn : ulTabOff) }}>
-            {l}
-          </button>
-        ))}
+      {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
+      <div style={{ padding: isWide ? "14px 24px 0" : "8px var(--id-edge) 0" }}>
+        <ChipTabs label="Customer sections" value={tab} onChange={setTab} items={[{ id:"insights", label:"Insights" }, { id:"list", label:"List", name:"Customer List" }, { id:"broadcast", label:"Broadcast" }]} />
+        <div className="id-quiet" style={{ margin:"10px 2px 0" }}>{customerList.length} customers · {optedInList.length} opt-in</div>
       </div>
 
-      <div style={{ padding: isWide ? "1.5rem 24px" : "1.5rem" }}>
+      <div style={{ padding: isWide ? "1rem 24px 1.5rem" : "12px var(--id-edge) 24px" }}>
 
         {content}
       </div>
@@ -15141,22 +15131,8 @@ function WarehouseView({ products = [], onExit }) {
       {mainTab === "queue" && (
         <>
           {/* PILLS */}
-          <div className="wh-chips" style={{ display:"flex", gap:7, padding:"0 13px 12px", overflowX:"auto", scrollbarWidth:"none" }}>
-            {queueFilters.map(t => {
-              const on = filter === t.key;
-              return (
-                <div key={t.key} onClick={() => setFilter(t.key)} className="wh-chip" data-on={on ? "" : undefined}
-                     style={{ padding:"6px 14px", borderRadius:20, fontSize:12, fontWeight:600, whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:5,
-                              background: on ? "var(--sky-fill)" : "rgba(6,9,20,1)",
-                              border:"1px solid " + (on ? "rgba(60,110,255,.4)" : "rgba(255,255,255,.07)"),
-                              color: on ? "#4A7FFF" : "rgba(255,255,255,.35)" }}>
-                  {t.label}
-                  {t.count > 0 && (
-                    <span style={{ background: on ? "#4A7FFF" : "rgba(255,255,255,.15)", color: on ? "#000" : "#fff", fontSize:10, fontWeight:on?800:700, width:18, height:18, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center" }}>{t.count}</span>
-                  )}
-                </div>
-              );
-            })}
+          <div className="wh-qtabs">
+            <ChipTabs label="Order status" value={filter} onChange={setFilter} items={queueFilters.map((t) => ({ id:t.key, label:t.label, count: t.count > 0 ? t.count : undefined }))} max={3} />
           </div>
 
           {laybyPhoto && <GalleryLightbox photos={laybyPhoto} onClose={() => setLaybyPhoto(null)}/>}
@@ -18975,21 +18951,8 @@ function ReturnsView({ orders, products = [], onExit }) {
 
   // Filter chips with live counts.
   const filterEl = (
-    <div style={{ display:"flex", gap:7, marginBottom:16, flexWrap:"wrap" }}>
-      {[["all","All",filtered.length],["toreturn","To return",toReturnCount],["returned","Returned",returnedCount]].map(([key,label,n]) => {
-        const on = retFilter === key;
-        return (
-          <button key={key} onClick={() => setRetFilter(key)}
-            style={{ display:"inline-flex", alignItems:"center", gap:7, padding:"7px 13px", borderRadius:999, fontSize:12.5, fontWeight:700, cursor:"pointer",
-                     background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
-                     border: "1px solid " + (on ? "rgba(74,127,255,.45)" : "rgba(255,255,255,.1)"),
-                     color: on ? "#9DBCFF" : "rgba(233,238,255,.55)" }}>
-            {label}
-            <span style={{ fontSize:11, fontWeight:800, minWidth:18, textAlign:"center", borderRadius:999, padding:"1px 6px", fontVariantNumeric:"tabular-nums",
-                           background: on ? "transparent" : "rgba(255,255,255,.06)", color: on ? "#fff" : "rgba(233,238,255,.5)" }}>{n}</span>
-          </button>
-        );
-      })}
+    <div style={{ marginBottom:14 }}>
+      <ChipTabs label="Show" value={retFilter} onChange={setRetFilter} items={[{ id:"all", label:"All", count:filtered.length }, { id:"toreturn", label:"To return", count:toReturnCount }, { id:"returned", label:"Returned", count:returnedCount }]} />
     </div>
   );
 
@@ -19132,18 +19095,10 @@ function ReturnsView({ orders, products = [], onExit }) {
 
   return (
     <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
-      {/* TOP BAR */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 10px" }}>
-        <div onClick={onExit} style={{ color:"#4A7FFF", fontSize:13, fontWeight:500, cursor:"pointer" }}>← Exit</div>
-        <div style={{ display:"flex", alignItems:"center", gap:5 }}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4A7FFF" strokeWidth="2" strokeLinecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
-          <div style={{ fontSize:13, fontWeight:600, color:"#fff" }}>RETURNS</div>
-        </div>
-        <div style={{ fontSize:10, color:"rgba(255,255,255,.4)" }}>{last3DaysOrders.length} done</div>
-      </div>
-
-      <div style={{ padding:"1.25rem" }}>
-        <div style={{ marginBottom:14 }}>{searchEl}</div>
+      {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
+      <div style={{ padding:"8px var(--id-edge) 24px" }}>
+        <div style={{ marginBottom:12 }}>{searchEl}</div>
+        <div className="id-quiet" style={{ margin:"0 2px 10px" }}>{last3DaysOrders.length} done in the last 3 days</div>
         {body}
       </div>
     </div>
@@ -19246,52 +19201,28 @@ function InsightsDatePicker({ mode, setMode, dateStr, setDateStr }) {
     displayLabel = `${base.getFullYear()}`;
   }
 
-  const modeBtn = (key) => ({
-    ...(mode===key ? tabOn : tabOff),
-    padding:"0.45rem 1rem", minHeight:"44px",
-  });
-  const navBtn = {
-    background:CARD, border:BORDER, borderRadius:"8px",
-    color:"#888", cursor:"pointer", fontSize:"1rem",
-    padding:"0.4rem 0.75rem", minHeight:"44px", minWidth:"44px",
-    display:"flex", alignItems:"center", justifyContent:"center",
-  };
-
   return (
-    <div style={{ background:BG, borderBottom:"1px solid rgba(60,110,255,.08)", padding:"0.75rem 1.5rem" }}>
+    <div style={{ padding:"10px var(--id-edge) 12px" }}>
       {/* Mode toggle */}
-      <div style={{ display:"flex", gap:"0.4rem", marginBottom:"0.65rem", flexWrap:"wrap" }}>
+      <div className="id-row" role="group" aria-label="Period" style={{ marginBottom:10, flexWrap:"wrap" }}>
         {[["day","Day"],["week","Week"],["month","Month"],["year","Year"],["all","All Time"]].map(([k, label]) => (
-          <button key={k} onClick={() => setMode(k)} style={modeBtn(k)}>
+          <button key={k} type="button" className="id-chip id-chip--sm" aria-pressed={mode === k} onClick={() => setMode(k)}>
             {label}
           </button>
         ))}
       </div>
       {/* Navigator — hidden in All Time mode (no period to advance/anchor). */}
       {mode === "all" ? (
-        <div style={{ textAlign:"center", color:"#fff", fontWeight:"600", fontSize:"0.95rem", padding:"0.5rem 0", letterSpacing:"0.04em" }}>
-          All Time
-        </div>
+        <div className="id-quiet" style={{ textAlign:"center", minHeight:46, display:"grid", placeItems:"center" }}>All Time</div>
       ) : (
-        <div style={{ display:"flex", alignItems:"center", gap:"0.5rem" }}>
-          <button onClick={() => navigate(-1)} style={navBtn}>◀</button>
+        <div className="id-join id-datejoin">
+          <button type="button" className="id-join__end" aria-label="Earlier" onClick={() => navigate(-1)}>‹</button>
           {mode === "day" ? (
-            <input
-              type="date"
-              value={dateStr}
-              onChange={e => e.target.value && setDateStr(e.target.value)}
-              style={{
-                flex:1, background:"#1a1a1a", border:"1px solid #333", borderRadius:"8px",
-                color:"#fff", fontSize:"0.95rem", padding:"0.5rem 0.75rem",
-                minHeight:"44px", outline:"none", colorScheme:"dark",
-              }}
-            />
+            <input type="date" aria-label="Day" value={dateStr} onChange={e => e.target.value && setDateStr(e.target.value)} />
           ) : (
-            <div style={{ flex:1, textAlign:"center", color:"#fff", fontWeight:"600", fontSize:"0.95rem", padding:"0.5rem 0" }}>
-              {displayLabel}
-            </div>
+            <span className="id-join__v">{displayLabel}</span>
           )}
-          <button onClick={() => navigate(1)} style={navBtn}>▶</button>
+          <button type="button" className="id-join__end" aria-label="Later" onClick={() => navigate(1)}>›</button>
         </div>
       )}
     </div>
@@ -21162,45 +21093,13 @@ function InsightsView({ onExit, ordersHeld = false }) {
 
   return (
     <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
-      {/* TOP BAR */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 0" }}>
-        <div onClick={handleExit} style={{ color:"#4A7FFF", fontSize:13, fontWeight:500, cursor:"pointer" }}>← Exit</div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7FFF" strokeWidth="2" strokeLinecap="round" style={{ filter:"drop-shadow(0 0 4px rgba(60,110,255,.5))" }}>
-            <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
-          </svg>
-          <div style={{ fontSize:12, fontWeight:700, color:"#fff", letterSpacing:"0.5px" }}>INTERNAL INSIGHTS</div>
+      {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
+      <div style={{ padding:"8px var(--id-edge) 0" }}>
+        <ChipTabs label="Insights sections" value={tab} onChange={setTab} items={TABS.map((t) => ({ id:t.key, name:t.label, label:t.label.replace(/ Summary$/, "").replace(/^Product Search$/, "Search") }))} />
+        {/* Store filter. Hidden on the AI Reorder tab (global analysis, not store-sliced). */}
+        <div className="id-row" role="group" aria-label="Store" style={{ marginTop:8, flexWrap:"wrap", visibility: tab === "reorder" ? "hidden" : "visible" }}>
+          {STORE_OPTS.map(([val, label]) => <button key={val} type="button" className="id-chip id-chip--sm" aria-pressed={storeFilter === val} onClick={() => setStoreFilter(val)}>{label}</button>)}
         </div>
-        <div style={{ fontSize:10, color:"#4A7FFF", fontWeight:500 }}>{allTimeEventCount} entries</div>
-      </div>
-      {/* Store filter — All / Marathon PE / Trophy / Pine. Hidden on the AI
-          Reorder tab (global analysis, not store-sliced). */}
-      <div style={{ padding:"10px 14px 0", display:"flex", gap:6, overflowX:"auto", visibility: tab === "reorder" ? "hidden" : "visible" }}>
-        {STORE_OPTS.map(([val, label]) => {
-          const on = storeFilter === val;
-          return (
-            <button key={val} onClick={() => setStoreFilter(val)}
-              style={{ flexShrink:0, padding:"7px 12px", borderRadius:999, fontSize:11.5, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap",
-                       background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
-                       border: "1px solid " + (on ? "rgba(60,110,255,.55)" : "rgba(255,255,255,.08)"),
-                       color: on ? "#fff" : "rgba(255,255,255,.5)",
-                       boxShadow: on ? "0 0 6px rgba(60,110,255,.35)" : "none" }}>
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      {/* TAB BAR */}
-      <div style={{ display:"flex", overflowX:"auto", scrollbarWidth:"none", padding:"10px 14px 0", gap:0, borderBottom:"1px solid rgba(255,255,255,.06)", marginBottom:12 }}>
-        {TABS.map(t => {
-          const on = tab === t.key;
-          return (
-            <div key={t.key} onClick={() => setTab(t.key)}
-                 style={{ padding:"8px 14px", fontSize:12, fontWeight: on ? 600 : 500, color: on ? "#4A7FFF" : "rgba(255,255,255,.3)", borderBottom: on ? "2px solid #4A7FFF" : "2px solid transparent", whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:5 }}>
-              {t.icon ? <span style={{ fontSize:13 }}>{t.icon}</span> : null} {t.label}
-            </div>
-          );
-        })}
       </div>
       {/* Date picker is hidden on the reorder tab — InsightReorderTab does not
           consume filterMode/filterDate, so showing it would imply a filter that
@@ -21210,23 +21109,16 @@ function InsightsView({ onExit, ordersHeld = false }) {
       )}
 
       {/* Order Audit button — admin-protected (Insights password gate already passed) */}
-      <div style={{ padding:"0 14px 12px" }}>
-        <button onClick={() => setAuditOpen(true)}
-                style={{
-                  width:"100%",
-                  background: audit.diff !== 0 ? "rgba(248,113,113,.12)" : "rgba(60,110,255,.08)",
-                  border: audit.diff !== 0 ? "1px solid rgba(248,113,113,.4)" : "1px solid rgba(60,110,255,.3)",
-                  color: audit.diff !== 0 ? "#F87171" : "#4A7FFF",
-                  borderRadius:10, padding:"10px 14px", fontSize:13, fontWeight:600, cursor:"pointer",
-                  display:"flex", alignItems:"center", justifyContent:"center", gap:8,
-                }}>
+      <div style={{ padding:"0 var(--id-edge) 12px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
+        <span className="id-quiet">{allTimeEventCount} entries</span>
+        <button type="button" className="id-btn" onClick={() => setAuditOpen(true)} style={{ display:"inline-flex", alignItems:"center", gap:8, color: audit.diff !== 0 ? "var(--sky-bad)" : undefined }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 9v2m0 4h.01M5 19h14a2 2 0 002-2v-1a8 8 0 10-16 0v1a2 2 0 002 2z"/></svg>
           Run Order Audit
           {audit.diff !== 0 && <span style={{ marginLeft:4, fontSize:11, fontWeight:700 }}>· {audit.diff} unaccounted</span>}
         </button>
       </div>
 
-      <div style={{ padding:"0 14px 16px" }}
+      <div style={{ padding:"0 var(--id-edge) 16px" }}
         onTouchStart={e => { touchStartX.current = e.touches[0].clientX; }}
         onTouchEnd={handleSwipe}>
         {content}

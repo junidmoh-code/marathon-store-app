@@ -25,6 +25,7 @@
 //
 // STYLING: Marathon Glass — pitch-black ground, frosted panels, electric blue.
 
+import ChipTabs from "../../components/shared/ChipTabs.jsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePermissions } from "../../components/PermissionsContext";
 import { SHOP_LABELS, shopLabelOf } from "../../utils/stores";
@@ -75,10 +76,10 @@ function OnDutyStrip({ name }) {
   const now = useTick();
   const clock = now.toLocaleTimeString("en-GB", { hour12: false });
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, ...META, color: "rgba(233,238,255,.6)" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, ...META, color: "var(--id-quiet)" }}>
       <style>{`@keyframes dcPulse{0%,100%{opacity:1}50%{opacity:.35}}`}</style>
       <span style={{ width: 7, height: 7, borderRadius: "50%", background: BLUE, boxShadow: `0 0 8px ${BLUE}`, display: "inline-block", animation: "dcPulse 2.6s ease-in-out infinite" }} />
-      <span style={{ fontVariantNumeric: "tabular-nums" }}>ON DUTY · {(name || "—").toUpperCase()} · {clock}</span>
+      <span style={{ fontVariantNumeric: "tabular-nums" }}>On duty · {name || "—"} · {clock}</span>
     </div>
   );
 }
@@ -86,7 +87,7 @@ function OnDutyStrip({ name }) {
 function OnDutyLine() {
   const now = useTick();
   return (
-    <span style={{ display: "block", ...META, fontSize: 9.5, color: "rgba(233,238,255,.45)", marginTop: 1, fontVariantNumeric: "tabular-nums" }}>
+    <span style={{ display: "block", ...META, fontSize: 13.5, color: "var(--id-quiet)", marginTop: 1, fontVariantNumeric: "tabular-nums" }}>
       ON DUTY · {now.toLocaleTimeString("en-GB", { hour12: false })}
     </span>
   );
@@ -211,10 +212,7 @@ export default function DisplayChecks({ onExit, products }) {
     ? PICKER_STORES.map((s) => {
         const on = s.id === store;
         return (
-          <button key={s.id} type="button" onClick={() => requestSwitch(s.id)} data-testid={`dc-store-${s.id}`}
-                  style={{ ...META, letterSpacing: "0.08em", cursor: "pointer", padding: "6px 12px", borderRadius: 999,
-                           background: on ? "var(--sky-fill)" : GLASS_BG, border: on ? `1px solid ${BLUE}` : GLASS_BORDER,
-                           color: on ? BLUE_SOFT : "rgba(233,238,255,.5)" }}>
+          <button key={s.id} type="button" onClick={() => requestSwitch(s.id)} data-testid={`dc-store-${s.id}`} className="id-chip id-chip--sm" aria-pressed={on}>
             {s.label}
           </button>
         );
@@ -258,7 +256,7 @@ export default function DisplayChecks({ onExit, products }) {
       <aside style={{ display: wide ? "flex" : "none", zIndex: 1, width: 246, flexShrink: 0, boxSizing: "border-box",
                       position: "sticky", top: "env(safe-area-inset-top, 0px)", alignSelf: "flex-start", height: "100vh", flexDirection: "column", padding: "22px 14px 16px",
                       background: "rgba(255,255,255,.02)", borderRight: GLASS_BORDER, overflowY: "auto" }}>
-        <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "rgba(233,238,255,.45)", padding: "2px 10px", textAlign: "left", alignSelf: "flex-start" }}>‹ BACK</button>
+        <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "var(--id-quiet)", padding: "2px 10px", textAlign: "left", alignSelf: "flex-start" }}>‹ Back</button>
         <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.01em", padding: "12px 10px 14px" }}>Display Checks</div>
         {storeToggle && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "0 6px 14px" }}>{storeToggle}</div>}
         <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -269,7 +267,7 @@ export default function DisplayChecks({ onExit, products }) {
                       style={{ display: "flex", alignItems: "center", width: "100%", textAlign: "left", boxSizing: "border-box",
                                fontFamily: FONT, fontSize: 14, fontWeight: 650, cursor: "pointer",
                                background: on ? "var(--sky-fill)" : "transparent", border: "1px solid " + (on ? BLUE : "transparent"),
-                               color: on ? BLUE_SOFT : "rgba(233,238,255,.55)", borderRadius: 10, padding: "10px 13px" }}>
+                               color: on ? BLUE_SOFT : "var(--id-quiet)", borderRadius: 10, padding: "10px 13px" }}>
                 {t.label}
               </button>
             );
@@ -287,35 +285,22 @@ export default function DisplayChecks({ onExit, products }) {
 
       {/* CONTENT COLUMN — always present; window scrolls, sidebar stays sticky. */}
       <div style={{ flex: 1, minWidth: 0, position: "relative" }}>
-        <div style={{ maxWidth: wide ? 1080 : 640, margin: "0 auto", padding: wide ? "28px 34px 52px" : "20px 16px 40px" }}>
+        <div style={{ maxWidth: wide ? 1080 : 640, margin: "0 auto", padding: wide ? "28px 34px 52px" : "8px var(--id-edge) 40px" }}>
           {/* MOBILE chrome — header, store toggle, horizontal tabs. Hidden when wide. */}
           <div style={{ display: wide ? "none" : "block" }}>
-            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "rgba(233,238,255,.45)", padding: "6px 12px 6px 0", margin: "-6px 0", textAlign: "left" }}>‹ BACK</button>
-                <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.01em" }}>Display Checks</div>
-                <OnDutyStrip name={displayName} />
-              </div>
-              <div style={{ ...META, textAlign: "right", paddingTop: 22 }}><div>{storeLabel.toUpperCase()}</div></div>
-            </div>
-            {storeToggle && <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>{storeToggle}</div>}
-            <div style={{ display: "flex", gap: 4, marginBottom: 18, borderBottom: "1px solid rgba(255,255,255,.06)", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-              {visibleTabs.map((t) => {
-                const on = t.key === tab;
-                return (
-                  <button key={t.key} type="button" onClick={() => switchTab(t.key)}
-                          style={{ fontFamily: FONT, fontSize: 14, fontWeight: 650, cursor: "pointer", background: "none", border: "none", padding: "10px 14px", flexShrink: 0, whiteSpace: "nowrap", color: on ? INK : "rgba(233,238,255,.4)", borderBottom: on ? `2px solid ${BLUE}` : "2px solid transparent", marginBottom: -1 }}>
-                    {t.label}
-                  </button>
-                );
-              })}
+            {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
+            <OnDutyStrip name={displayName} />
+            {storeToggle && <div className="id-row" style={{ margin: "12px 0 8px", flexWrap: "wrap" }}>{storeToggle}</div>}
+            {!storeToggle && <div className="id-quiet" style={{ margin: "4px 0 10px" }}>{storeLabel}</div>}
+            <div style={{ marginBottom: 14 }}>
+              <ChipTabs label="Display check sections" value={tab} onChange={switchTab} items={visibleTabs.map((t) => ({ id: t.key, label: t.label }))} />
             </div>
           </div>
 
           {/* DESKTOP content header — active tab + store. Hidden when narrow. */}
           <div style={{ display: wide ? "flex" : "none", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 22 }}>
             <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.01em" }}>{activeLabel}</div>
-            <div style={{ ...META, color: "rgba(233,238,255,.5)" }}>{storeLabel.toUpperCase()}</div>
+            <div style={{ ...META, color: "var(--id-quiet)" }}>{storeLabel}</div>
           </div>
 
           {bodies}

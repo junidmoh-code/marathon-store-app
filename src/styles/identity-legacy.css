@@ -105,3 +105,6 @@ html[data-sky="on"] #root [style^="color: rgba(255, 120, 120"], html[data-sky="o
 /* The chosen one of a set, drawn inline as background: var(--sky-fill): its words follow, and it is a pill. */
 html[data-sky="on"] #root#root [style*="background: var(--sky-fill)"], html[data-sky="on"] #root#root [style*="background: var(--sky-fill)"] * { color: var(--sky-on-fill) !important; }
 html[data-sky="on"] #root#root button[style*="background: var(--sky-fill)"] { border-color: transparent !important; border-radius: 999px !important; }
+
+/* A glow drawn behind a page for the old black app: nothing over the photo. */
+html[data-sky="on"] #root#root [style*="pointer-events: none"][style*="background: radial-gradient"] { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

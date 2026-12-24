@@ -246,3 +246,8 @@ html[data-theme="night"] #root .sky-home .sky-tile svg { color: var(--sky-fill);
 /* Pick a hub: two soft tiles (Warehouse, before a hub is chosen). */
 .wh-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--id-gap); }
 html #root .id-hubpick { min-height: 132px; padding: 18px; border-radius: var(--id-r-card); background: var(--id-card); border: 1px solid var(--id-line); text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; transition: transform .13s ease-out, opacity .13s ease-out; }
+
+/* A date between two arrows. */
+html #root .id-datejoin { display: flex; } .id-datejoin .id-join__v { flex: 1 1 auto; text-align: center; font-size: 16px; }
+html[data-sky="on"] #root .id-datejoin input[type="date"] { flex: 1 1 auto; min-width: 0; height: 44px; background: none !important; border: 0 !important; box-shadow: none; text-align: center; font: 400 16px/1 var(--sky-font) !important; color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .id-datejoin input[type="date"]::-webkit-date-and-time-value { text-align: center; }

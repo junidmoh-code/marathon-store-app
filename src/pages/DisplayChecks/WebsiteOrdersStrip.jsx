@@ -99,7 +99,7 @@ function Row({ store, row, handover, now, central = false, onDone = null }) {
     {/* The headline spans the whole row, so a long code never wraps or is cut beside the photo and buttons. */}
     <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
       <WebOrderCode code={code} size={26} />
-      {note && <span data-testid="web-code-note" style={{ fontFamily: FONT, fontSize: 12, fontWeight: 700, color: "rgba(233,238,255,.75)", whiteSpace: "nowrap" }}>{note}</span>}
+      {note && <span data-testid="web-code-note" style={{ fontFamily: FONT, fontSize: 12, fontWeight: 700, color: "var(--id-quiet)", whiteSpace: "nowrap" }}>{note}</span>}
       {!isReturn && <WebWaitChip since={row.createdAt || row.activatedAt} now={now} />}
     </div>
     <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
@@ -108,7 +108,7 @@ function Row({ store, row, handover, now, central = false, onDone = null }) {
         : <div style={{ width: 56, height: 56, borderRadius: 10, background: "rgba(255,255,255,.05)", flex: "0 0 56px" }} />}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: FONT, fontSize: 17, fontWeight: 800, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.productName || "Item"}</div>
-        <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: "rgba(233,238,255,.85)", marginTop: 3 }}>
+        <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: "var(--id-quiet)", marginTop: 3 }}>
           {size ? `SIZE ${size} · ` : ""}QTY {row.qty || 1}
         </div>
         {/* Moved here by the system from another place (Junid, 26 Nov 2026). */}
@@ -133,7 +133,7 @@ function Row({ store, row, handover, now, central = false, onDone = null }) {
         </button>
         <button type="button" disabled={busy} data-testid="web-notfound"
                 onClick={() => (confirmNotFound ? complete("not_found") : setConfirmNotFound(true))}
-                style={{ ...btn, background: "rgba(255,255,255,.06)", color: confirmNotFound ? RED : "rgba(233,238,255,.7)", fontSize: 12, padding: "6px 10px" }}>
+                style={{ ...btn, background: "rgba(255,255,255,.06)", color: confirmNotFound ? RED : "var(--id-quiet)", fontSize: 12, padding: "6px 10px" }}>
           {confirmNotFound ? "Tap again: not found" : "Not found"}
         </button>
       </div>

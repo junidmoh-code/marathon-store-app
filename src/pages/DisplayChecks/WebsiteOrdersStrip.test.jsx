@@ -99,7 +99,7 @@ describe("TodayView: the strip sits on top and website rows leave the grid", () 
     expect(t.indexOf("Website orders")).toBeGreaterThan(-1);
     expect(t.indexOf("Website orders")).toBeLessThan(t.indexOf("Completion"));
     expect(byTestId(tree, "web-row")).toHaveLength(1);
-    expect(t).toContain("OUTSTANDING");
+    expect(t).toContain("Outstanding");
     expect(t).toMatch(/"\(","1",""\)"|\(1\)|"1"/); // the grid counts 1 (the display check), not 2
   });
 });

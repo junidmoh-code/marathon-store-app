@@ -361,24 +361,12 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
   // dedicated large-title row below the bar.
   return (
     <>
-      <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 10, background: "rgba(0,0,0,.85)", backdropFilter: "blur(10px)",
-                    borderBottom: `1px solid ${DIVIDER}`, padding: "12px 16px",
-                    display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <button onClick={onExit} style={{ ...linkBtn, display: "flex", alignItems: "center", gap: 4 }}>
-          <ChevronLeft /> Exit
-        </button>
-        <div style={{ fontSize: 17, fontWeight: 600 }}>Staff</div>
-        <div style={{ width: 50 }} aria-hidden />
-      </div>
-
-      <div style={{ maxWidth: 600, margin: "0 auto", padding: "20px 16px" }}>
+      {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
+      <div style={{ maxWidth: 600, margin: "0 auto", padding: "8px var(--id-edge) 24px" }}>
         {/* Large-title row: matches iOS "large title with primary action" pattern. */}
-        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between",
-                      gap: 12, padding: "6px 4px 14px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between",
+                      gap: 12, padding: "2px 2px 12px" }}>
           <div>
-            <div style={{ fontSize: 28, fontWeight: 700, color: "#fff", letterSpacing: "-0.01em", lineHeight: 1.1 }}>
-              Staff
-            </div>
             <div style={{ fontSize: 12, color: TEXT_2, marginTop: 4 }}>
               {loading ? "Loading…" : `${users.length} ${users.length === 1 ? "member" : "members"}`}
             </div>

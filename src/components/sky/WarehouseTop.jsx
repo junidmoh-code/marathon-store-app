@@ -76,6 +76,7 @@ ${W} .wh-chips--in{padding-left:0!important;padding-right:0!important}
 ${W} .wh-chip{flex:0 0 auto;height:var(--id-ctl);padding:0 11px!important;gap:5px!important;border-radius:999px!important;font:500 14px/1 var(--sky-font)!important;color:var(--sky-ink-deep)!important;background:var(--id-ctl-bg)!important;border:1px solid var(--id-line)!important;box-shadow:none}
 ${W} .wh-chip > span{width:auto!important;height:auto!important;background:none!important;color:inherit!important;opacity:.78;font:400 13px/1 var(--sky-font)!important}
 ${W} .wh-chip[data-on]{background:var(--sky-fill)!important;color:var(--sky-on-fill)!important;border-color:transparent!important}
+.wh-qtabs{padding:14px var(--id-edge) 10px}
 /* A day: a heading over its cards. */
 ${W} [data-day-section]{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
 ${W} [data-day-head]{padding:8px 2px 10px!important;min-height:44px}

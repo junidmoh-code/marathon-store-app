@@ -137,10 +137,10 @@ function SizeTable({ product, sizes }) {
     return [...set].sort(sortSizes);
   }, [product, sizes]);
 
-  if (sizes === "loading") return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "10px 0" }}>READING STOCK…</div>;
+  if (sizes === "loading") return <div style={{ ...META, color: "var(--id-quiet)", padding: "10px 0" }}>Reading stock…</div>;
   // A failed read must NOT masquerade as all-zeros — say so plainly (Kimi P1).
-  if (sizes === "error") return <div style={{ ...META, color: ZERO_RED, padding: "10px 0" }}>COULDN'T READ STOCK — TRY AGAIN</div>;
-  if (!keys.length) return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "10px 0" }}>NO SIZES ON RECORD</div>;
+  if (sizes === "error") return <div style={{ ...META, color: ZERO_RED, padding: "10px 0" }}>Couldn't read stock — try again</div>;
+  if (!keys.length) return <div style={{ ...META, color: "var(--id-quiet)", padding: "10px 0" }}>No sizes on record</div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
@@ -193,23 +193,23 @@ function ResultCard({ product, storeId, big }) {
         <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 14, overflow: "hidden", background: "rgba(255,255,255,.04)", border: GLASS_BORDER, display: "flex", alignItems: "center", justifyContent: "center" }}>
           {img
             ? <img src={img} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-            : <span style={{ ...META, color: "rgba(233,238,255,.3)" }}>NO IMAGE</span>}
+            : <span style={{ ...META, color: "var(--id-quiet)" }}>No image</span>}
         </div>
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: big ? 20 : 17, fontWeight: 750, color: INK, letterSpacing: "-0.01em", lineHeight: 1.25 }}>{product.name}</div>
-        <div style={{ ...META, color: BLUE_SOFT, marginTop: 6, marginBottom: 8 }}>{SHOP_LABELS[storeId]?.toUpperCase() || "—"} · FLOOR</div>
+        <div style={{ ...META, color: BLUE_SOFT, marginTop: 6, marginBottom: 8 }}>{SHOP_LABELS[storeId] || "—"} · floor</div>
         <SizeTable product={product} sizes={sizes} />
 
         {others === null ? (
-          <button onClick={loadOthers} style={{ ...META, marginTop: 14, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 10, padding: "8px 12px", color: "rgba(233,238,255,.7)", letterSpacing: ".08em" }}>▸ OTHER STORES</button>
+          <button onClick={loadOthers} style={{ ...META, marginTop: 14, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 10, padding: "8px 12px", color: "var(--id-quiet)", letterSpacing: ".08em" }}>▸ Other stores</button>
         ) : others === "loading" ? (
-          <div style={{ ...META, marginTop: 14, color: "rgba(233,238,255,.4)" }}>READING OTHER STORES…</div>
+          <div style={{ ...META, marginTop: 14, color: "var(--id-quiet)" }}>Reading other stores…</div>
         ) : (
           <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 12 }}>
             {otherStoreIds.map((s) => (
               <div key={s}>
-                <div style={{ ...META, color: "rgba(233,238,255,.55)", marginBottom: 4 }}>{SHOP_LABELS[s]?.toUpperCase() || s}</div>
+                <div style={{ ...META, color: "var(--id-quiet)", marginBottom: 4 }}>{SHOP_LABELS[s] || s}</div>
                 <SizeTable product={product} sizes={others[s]} />
               </div>
             ))}
@@ -340,15 +340,15 @@ export default function AvailabilityView({ store, products, wide, active }) {
         </div>
       )}
       {trimmed && !looksBarcode && results.length === 0 && (
-        <div style={{ ...META, color: "rgba(233,238,255,.4)" }}>NO MATCHES "{trimmed.toUpperCase()}"</div>
+        <div style={{ ...META, color: "var(--id-quiet)" }}>No matches "{trimmed}"</div>
       )}
 
       {recent.length > 0 && (
         <div>
-          <div style={{ ...META, color: "rgba(233,238,255,.35)", marginBottom: 8 }}>RECENT</div>
+          <div style={{ ...META, color: "var(--id-quiet)", marginBottom: 8 }}>Recent</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
             {recent.map((p) => (
-              <button key={p.id} onClick={() => pick(p)} style={{ ...META, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 999, padding: "6px 11px", color: "rgba(233,238,255,.7)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</button>
+              <button key={p.id} onClick={() => pick(p)} style={{ ...META, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 999, padding: "6px 11px", color: "var(--id-quiet)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</button>
             ))}
           </div>
         </div>
@@ -358,15 +358,15 @@ export default function AvailabilityView({ store, products, wide, active }) {
 
   const resultPanel = notFound ? (
     <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center" }}>
-      <div style={{ ...META, color: ZERO_RED }}>NO MATCH</div>
+      <div style={{ ...META, color: ZERO_RED }}>No match</div>
       <div style={{ fontFamily: FONT, fontSize: 15, color: INK, marginTop: 10 }}>Nothing matched <b>{notFound}</b>.</div>
-      <div style={{ fontFamily: FONT, fontSize: 13, color: "rgba(233,238,255,.5)", marginTop: 6 }}>Check the code, or type the product name instead.</div>
+      <div style={{ fontFamily: FONT, fontSize: 13, color: "var(--id-quiet)", marginTop: 6 }}>Check the code, or type the product name instead.</div>
     </div>
   ) : selected ? (
     <ResultCard product={selected} storeId={store} big={wide} />
   ) : (
-    <div style={{ ...PANEL, padding: "48px 24px", textAlign: "center", color: "rgba(233,238,255,.4)" }}>
-      <div style={{ ...META, color: BLUE_SOFT }}>READY</div>
+    <div style={{ ...PANEL, padding: "48px 24px", textAlign: "center", color: "var(--id-quiet)" }}>
+      <div style={{ ...META, color: BLUE_SOFT }}>Ready</div>
       <div style={{ fontFamily: FONT, fontSize: 14.5, color: INK, marginTop: 10 }}>Search, key a barcode, or scan to see live stock.</div>
     </div>
   );

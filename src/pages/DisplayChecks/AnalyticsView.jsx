@@ -28,9 +28,9 @@ function humanDuration(ms) {
 function Kpi({ label, value, tint, sub }) {
   return (
     <div style={{ ...PANEL, padding: "15px 16px" }}>
-      <div style={{ ...META, color: "rgba(233,238,255,.4)" }}>{label}</div>
+      <div style={{ ...META, color: "var(--id-quiet)" }}>{label}</div>
       <div style={{ fontFamily: MONO, fontSize: 26, fontWeight: 700, color: tint || INK, fontVariantNumeric: "tabular-nums", marginTop: 6 }}>{value}</div>
-      {sub != null && <div style={{ ...META, color: "rgba(233,238,255,.35)", marginTop: 3 }}>{sub}</div>}
+      {sub != null && <div style={{ ...META, color: "var(--id-quiet)", marginTop: 3 }}>{sub}</div>}
     </div>
   );
 }
@@ -84,51 +84,51 @@ export default function AnalyticsView({ store, wide, activeItems, completedItems
     return Object.entries(by).sort((a, b) => b[1] - a[1]);
   }, [waiting]);
 
-  if (!ready) return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "20px 0" }}>READING TODAY…</div>;
+  if (!ready) return <div style={{ ...META, color: "var(--id-quiet)", padding: "20px 0" }}>Reading today…</div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={{ ...META, color: "rgba(233,238,255,.5)" }}>TODAY · {SHOP_LABELS[store]?.toUpperCase() || "—"}</div>
+      <div style={{ ...META, color: "var(--id-quiet)" }}>Today · {SHOP_LABELS[store] || "—"}</div>
 
       <div style={{ display: "grid", gridTemplateColumns: wide ? "repeat(5,1fr)" : "repeat(2,1fr)", gap: 12 }}>
-        <Kpi label="ASSIGNED" value={stats.assigned} />
-        <Kpi label="COMPLETED" value={stats.done} tint="#4ADE80" sub={`${stats.completionPct}%`} />
-        <Kpi label="OUTSTANDING" value={stats.outstanding} tint={stats.outstanding > 0 ? AMBER : INK} />
-        <Kpi label="HELD" value={stats.waiting} sub="waiting on stock" />
-        <Kpi label="AVG TIME" value={humanDuration(avgMs)} sub="open → done" />
+        <Kpi label="Assigned" value={stats.assigned} />
+        <Kpi label="Completed" value={stats.done} tint="var(--sky-good)" sub={`${stats.completionPct}%`} />
+        <Kpi label="Outstanding" value={stats.outstanding} tint={stats.outstanding > 0 ? AMBER : INK} />
+        <Kpi label="Held" value={stats.waiting} sub="waiting on stock" />
+        <Kpi label="Avg time" value={humanDuration(avgMs)} sub="open → done" />
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: wide ? "1fr 1fr" : "1fr", gap: 16 }}>
-        <Section title="RESULTS">
+        <Section title="Results">
           <div style={{ display: "flex" }}>
             <div style={{ flex: 1, padding: "16px", borderRight: "1px solid rgba(255,255,255,.06)" }}>
-              <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: "#4ADE80", fontVariantNumeric: "tabular-nums" }}>{stats.confirmed}</div>
-              <div style={{ ...META, color: "rgba(233,238,255,.5)", marginTop: 4 }}>DISPLAY CONFIRMED</div>
+              <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: "var(--sky-good)", fontVariantNumeric: "tabular-nums" }}>{stats.confirmed}</div>
+              <div style={{ ...META, color: "var(--id-quiet)", marginTop: 4 }}>Display confirmed</div>
             </div>
             <div style={{ flex: 1, padding: "16px" }}>
-              <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: stats.noStock > 0 ? "rgba(255,120,120,.9)" : INK, fontVariantNumeric: "tabular-nums" }}>{stats.noStock}</div>
-              <div style={{ ...META, color: "rgba(233,238,255,.5)", marginTop: 4 }}>NO STOCK</div>
+              <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: stats.noStock > 0 ? "var(--sky-bad)" : INK, fontVariantNumeric: "tabular-nums" }}>{stats.noStock}</div>
+              <div style={{ ...META, color: "var(--id-quiet)", marginTop: 4 }}>No stock</div>
             </div>
           </div>
         </Section>
 
-        <Section title="BY STAFF">
+        <Section title="By staff">
           {staff.length === 0 ? (
-            <div style={{ ...META, color: "rgba(233,238,255,.35)", padding: "18px 16px", textAlign: "center" }}>NO COMPLETIONS YET TODAY</div>
+            <div style={{ ...META, color: "var(--id-quiet)", padding: "18px 16px", textAlign: "center" }}>No completions yet today</div>
           ) : staff.map(([who, s], i) => (
             <div key={who} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "11px 16px", borderTop: i > 0 ? "1px solid rgba(255,255,255,.05)" : "none" }}>
               <span style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 600, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{who}</span>
-              <span style={{ fontFamily: MONO, fontSize: 13, color: "rgba(233,238,255,.7)", fontVariantNumeric: "tabular-nums" }}>
-                {s.done}{s.noStock > 0 && <span style={{ color: "rgba(255,120,120,.8)" }}> · {s.noStock} no-stock</span>}
+              <span style={{ fontFamily: MONO, fontSize: 13, color: "var(--id-quiet)", fontVariantNumeric: "tabular-nums" }}>
+                {s.done}{s.noStock > 0 && <span style={{ color: "var(--sky-bad)" }}> · {s.noStock} no-stock</span>}
               </span>
             </div>
           ))}
         </Section>
       </div>
 
-      <Section title="WAITING ON STOCK · BUYING SIGNAL">
+      <Section title="Waiting on stock · buying signal">
         {heldProducts.length === 0 ? (
-          <div style={{ ...META, color: "rgba(233,238,255,.35)", padding: "18px 16px", textAlign: "center" }}>NOTHING HELD — EVERY SOLD SIZE HAD STOCK TO RESTOCK FROM</div>
+          <div style={{ ...META, color: "var(--id-quiet)", padding: "18px 16px", textAlign: "center" }}>Nothing held — every sold size had stock to restock from</div>
         ) : heldProducts.map(([name, n], i) => (
           <div key={name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "11px 16px", borderTop: i > 0 ? "1px solid rgba(255,255,255,.05)" : "none" }}>
             <span style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 600, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
@@ -137,8 +137,8 @@ export default function AnalyticsView({ store, wide, activeItems, completedItems
         ))}
       </Section>
 
-      <div style={{ ...META, color: "rgba(233,238,255,.28)", textAlign: "center", marginTop: 4 }}>
-        TODAY ONLY · MONTH-OVER-MONTH TRENDS ARRIVE WITH THE STATS FUNCTION
+      <div style={{ ...META, color: "var(--id-quiet)", textAlign: "center", marginTop: 4 }}>
+        Today only · month-over-month trends arrive with the stats function
       </div>
     </div>
   );
