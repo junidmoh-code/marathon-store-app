@@ -12,10 +12,11 @@
 import React, { useEffect } from "react";
 import { dayLabel } from "../../components/cardrecon/CardReconScreen.engine.jsx";
 import { captureableCards, takesPhoto, typesTotal } from "../../components/cardrecon/terminalRegistry";
+import { locationOf } from "../../utils/networkRegistry.js";
 import { NotTested, mayWrite, useCards } from "../hosts/P29-cards.jsx";
 import { Button, Group, Icon, IconButton, Page, Row, Sheet, SkeletonRows, State, Warn } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { Field } from "../parts";
+import { CurrentAppRow, Field } from "../parts";
 
 // A phone browser opens a file input only when its label can see it: the input
 // stays drawn (as today), just not visible.
@@ -36,7 +37,12 @@ export function PickRow({ icon, title, act, inputProps, disabled }) {
 /** The pick is the send: the engine's own onPick, behind the write switch. */
 const pick = (C, tid) => (e) => { if (!mayWrite("capture-photo")) return; return C.onPick(tid)(e); };
 
-const nameOf = (t) => t.label || `${t.storeId} · ${t.tillId}`;
+/** A till with its shop, so two shops' "Till 1" never read the same. The shop is the registry's own name for the till's store; a label that already names it is kept as it is. */
+const nameOf = (t, registry) => {
+  const shop = locationOf(registry, t.storeId)?.name;
+  const till = t.label || (shop ? t.tillId : `${t.storeId} · ${t.tillId}`);
+  return shop && !String(till).toLowerCase().includes(shop.toLowerCase()) ? `${shop} · ${till}` : till;
+};
 
 /** The lines under a till, as today: no card sales, Received, the refusal, the mailbox's refusal. */
 function statusOf(C, t) {
@@ -75,7 +81,7 @@ function TillRow({ C, t }) {
     : camera ? <span className="nx-l3"><Icon name="camera" size={22} /></span>
     : typedOnly ? <span className="nx-l3 nx-t-fn" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>{C.isOwner ? "Type total" : "Junid enters this"}</span> : null;
   const sub = statusOf(C, t);
-  const common = { title: nameOf(t), sub, right, "data-tid": t.tid };
+  const common = { title: nameOf(t, C.registry), sub, right, "data-tid": t.tid };
   if (camera) {
     return <Row {...common} disabled={busy} aria-expanded={C.chooserFor === t.tid} data-act="till"
       onClick={() => { C.setTyped(null); C.setChooserFor(C.chooserFor === t.tid ? null : t.tid); }} />;
@@ -93,7 +99,7 @@ function Chooser({ C }) {
   const busy = t ? (C.work[t.tid] || {}).phase === "busy" : false;
   const open = !!t && takesPhoto(t) && !busy;
   return (
-    <Sheet open={open} onClose={() => C.setChooserFor(null)} title={t ? nameOf(t) : " "} detent="fit" label="Capture">
+    <Sheet open={open} onClose={() => C.setChooserFor(null)} title={t ? nameOf(t, C.registry) : " "} detent="fit" label="Capture">
       {t && (
         <div data-testid="capture-chooser">
           {/* The pick IS the send, so these two are off until tested ("capture-photo" in the host file). */}
@@ -187,7 +193,7 @@ function TypedSheet({ C }) {
   // Cancel is off while it sends, as today.
   const close = () => { if (!busy) C.setTyped(null); };
   return (
-    <Sheet open={open} onClose={close} title={t ? nameOf(t) : " "} detent="content" scrimCloses={!busy} label="Type the Total">
+    <Sheet open={open} onClose={close} title={t ? nameOf(t, C.registry) : " "} detent="content" scrimCloses={!busy} label="Type the Total">
       {open && (camera ? <TypedTotalSheet C={C} t={t} /> : <TypedOnlySheet C={C} t={t} />)}
     </Sheet>
   );
@@ -214,7 +220,7 @@ export function CardMachines() {
   if (!C || C.terminals === null) body = <SkeletonRows n={4} photo={29} />;
   else if (C.terminalList.length === 0) {
     body = captureableCards(C.terminals).length === 0
-      ? <State icon="card" title="No Card Machines Yet" text="No card machines are registered yet. An admin maps each machine to its till under /config/cardTerminals before slips can be captured." />
+      ? <State icon="card" title="No Card Machines Yet" text="No card machines are registered yet. An admin links each machine to its till in Card Machines settings before slips can be captured." />
       // Machines exist, none in this viewer's section: a different sentence, as today.
       : <State icon="card" title="None in Your Section" text="There are no card machines in your section yet. Junid adds them in Card machines → settings." />;
   } else {
@@ -227,6 +233,7 @@ export function CardMachines() {
 
   return (
     <Page title="Card Machines" context={day} trail={gear}>
+      <CurrentAppRow screen="you.cards" may={["capture-photo", "replace-capture", "capture-typed", "typed-only", "replace-typed"].map(mayWrite)} />
       {C && C.summary.line && (
         <div className={`nx-t-sub ${C.summary.waiting === 0 ? "nx-green" : "nx-l2"}`} aria-live="polite" style={{ ...PAD, fontWeight: 600, margin: "0 0 12px" }} data-testid="card-summary">{C.summary.line}</div>
       )}

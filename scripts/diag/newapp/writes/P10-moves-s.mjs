@@ -9,10 +9,26 @@ const landed = async (p, short = 0) => { await p.evaluate((short) => { const at 
 const hubNeed = async (p, need = 40) => { const ok = await p.evaluate((need) => {
   const st = window.__qa.get("stock/marathon-pe") || {}, hub = window.__qa.get("stock/hub2") || {}, prods = window.__qa.get("products") || {};
   for (const pid of Object.keys(st).sort()) { if (prods[pid]?.productType !== "clothing") continue;
-    for (const k of Object.keys(st[pid]).sort()) if ((st[pid][k]?.qty || 0) >= 4) { window.__qa.set(`stock_targets/marathon-pe/${pid}/${k}`, { target: 1 }); window.__qa.set(`stock_targets/hub2/${pid}/${k}`, { target: Math.max(hub[pid]?.[k]?.qty || 0, 0) + need }); return true; } }
-  return false; }, need); if (!ok) throw new Error("no clothing size with 4 units at Marathon PE"); await p.wait(700); };
+    for (const k of Object.keys(st[pid]).sort()) if ((st[pid][k]?.qty || 0) >= 3) { window.__qa.set(`stock_targets/marathon-pe/${pid}/${k}`, { target: 1 }); window.__qa.set(`stock_targets/hub2/${pid}/${k}`, { target: Math.max(hub[pid]?.[k]?.qty || 0, 0) + need }); return true; } }
+  return false; }, need); if (!ok) throw new Error("no clothing size with 3 units at Marathon PE"); await p.wait(700); };
+
+// Central's website orders ("qa.more": "web-shelf", three rows, the longest waiting first; the third is one to put back). The new
+// app answers them on its Shelf Checks screen, reached from Restock's row.
+const web = { as: "super", size: "iphone", role: "source", store: { "qa.more": "web-shelf" } };
+// The new app answers on its own Shelf Checks screen (screens/P10-moves.jsx WebRow: found, not-found, put-back).
+const webNew = async (p) => { await p.wait(1500); await p.tap("[data-to='stock.shelfchecks']"); await p.waitForSelector("[data-web-row]", { timeout: 8000 }); await p.wait(1200); };
+const answerNew = async (p, key, act, taps = 1) => { await webNew(p); for (let i = 0; i < taps; i++) await p.tap(`[data-web-row='${key}'] [data-act=${act}]`); await p.wait(1500); };
+const answered = async (p, id, n, taps = 1) => { await p.wait(1500); for (let i = 0; i < taps; i++) await p.tap(`[data-testid=${id}]`, n); await p.wait(1500); };
 
 export const jobs = [
+  { ...web, name: "website orders: Central's list with three rows is read", quiet: true,
+    old: async (p) => { await p.sees("Website orders"); }, new: async (p) => { await webNew(p); for (const k of ["qa-web-1", "qa-web-2", "qa-web-3"]) if (!(await p.$(`[data-web-row='${k}']`))) throw new Error(`${k} is not on the screen`); } },
+  { ...web, name: "website orders: the longest waiting one Found",
+    old: (p) => answered(p, "web-handed", 0), new: (p) => answerNew(p, "qa-web-1", "found") },
+  { ...web, name: "website orders: the second one Not Found (two taps)",
+    old: (p) => answered(p, "web-notfound", 1, 2), new: (p) => answerNew(p, "qa-web-2", "not-found", 2) },
+  { ...web, name: "website orders: a returned piece Put Back",
+    old: (p) => answered(p, "web-put-back", 0), new: (p) => answerNew(p, "qa-web-3", "put-back") },
   { ...transit, name: "transit: everything landed, Finalize Record",
     old: async (p) => { await landed(p); await p.say("Finalize record"); await p.wait(1000); },
     new: async (p) => { await landed(p); await p.tap(`${T1} [data-act=finalize]`); await p.wait(1000); } },

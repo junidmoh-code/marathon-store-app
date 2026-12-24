@@ -6,13 +6,13 @@
 // The one old part still shown as it is: PrintedBarcodeCapture, a camera reader (allowed by BUILDING.md).
 // After a receive, today's two follow-ups are other packages' screens: the first distribution (P20,
 // products.distribute) and the barcode labels (P18, stock.barcodes).
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import * as core from "../../engine/core";
 import { useProductNameEditorEngine } from "../../components/admin/ProductNameEditor.engine.jsx";
 import { copyText, useIdentityChipEngine } from "../../components/shared/IdentityLine.engine.jsx";
 import { usePriceFlagEngine } from "../../components/admin/PriceFlag.engine.jsx";
 import PrintedBarcodeCapture from "../../components/admin/PrintedBarcodeCapture";
-import { hasBoxTools } from "../../components/shared/FindBox";
+import { FindBoxPanel, UploadBoxPanel, boxKindOf, hasBoxTools } from "./P19-catalogue-box.jsx";
 import { labelIsRedundant } from "../../components/stock/printedBarcodeStore";
 import { labelFor, transferTargets } from "../../components/stock/locations";
 import { SizeTag } from "../../components/SizeTag";
@@ -26,11 +26,12 @@ import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { DayHeader, Group, Page, Photo, Row, Shelf, SkeletonRows, State, SwitchRow, Warn } from "../kit";
 import { CheckRow, Field, NumberField, PickerRow } from "../parts";
-import { useNav } from "../nav";
+import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useProductDetail } from "../hosts/P19-catalogue.jsx";
 import { NOT_READY, NOT_TESTED, guard, tested } from "./P19-catalogue.jsx";
 import { OrderPic, Photos } from "./shared";
+import { NAME_FIELD, Summary } from "./P19-catalogue-more.jsx";
 
 // Today's callable for a rename (App.jsx: setProductNameCall), asked of the lead as a shared helper in engine/core
 // (with productBoxApi, for Find Box / Upload Box). Until that lift lands it is undefined: "Not ready yet".
@@ -43,6 +44,14 @@ const can = (k) => tested(k);
 export function ProductDetail({ productId }) {
   const app = useRoot(), D = useProductDetail(), nav = useNav();
   const listed = (app?.products || []).find((p) => p.id === productId);
+  // As today (AdminView): when the open product disappears (deleted, merged), go back by itself, once. Only when it
+  // was there first, and only while this screen is on top, so a screen above it is never closed instead.
+  const top = useScreen().top, seen = useRef(false), left = useRef(false);
+  if (listed) seen.current = true;
+  useEffect(() => {
+    if (listed || !seen.current || left.current || !top) return;
+    left.current = true; nav.pop();
+  }, [listed, top]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!app?.products?.length) return <Page title="Product" large={false}><SkeletonRows n={6} photo={56} /></Page>;
   if (!listed) return <Page title="Product" large={false}><State icon="tag" title="This Product Is No Longer Here" text="It was deleted, or merged into another product." action={{ text: "Back to All Products", onClick: () => nav.pop() }} /></Page>;
   if (!D || D.product?.id !== productId) return <Page title={listed.name} large={false}><SkeletonRows n={6} photo={56} /></Page>;
@@ -74,6 +83,7 @@ function Detail({ D, app, nav }) {
         </button>
         <Group footer={<span data-testid="activity">{D.activity}</span>}>
           <Row title={<span className="nx-t-h">{p.name}</span>} />
+          <Summary type={p.productType} sizes={D.productSizes.length} hubs={D.productHubs.length} />
         </Group>
         {D.saveError && <Group><Row icon="warning" red title={D.saveError} sub="Tap to dismiss" role="alert" data-product-save-error="" onClick={() => D.setSaveError(null)} /></Group>}
 
@@ -97,10 +107,12 @@ function Detail({ D, app, nav }) {
             {p.photoBoxUrl && <Row red title="Remove Box Photo" sub={why("box-photo")} disabled={!can("box-photo") || D.boxUploading} onClick={guard("box-photo", D.removeBoxPhoto)} data-act="remove-box-photo" />}
           </Group>
         </>}
-        {hasBoxTools(p) && <Group header="Find the Box" footer="Find the brand's box online or upload a photo of it, for the house-style photos.">
-          <Row button title="Find Box" sub={NOT_READY} disabled data-act="find-box" />
-          <Row button title="Upload Box" sub={NOT_READY} disabled data-act="upload-box" />
-        </Group>}
+        {/* FIND BOX / UPLOAD BOX (C313/C314): drawn by P19-catalogue-box.jsx on the lifted engines; "Not ready yet" until
+            productBoxApi is a shared helper in engine/core. */}
+        {hasBoxTools(p) && <>
+          <FindBoxPanel r={{ pid: p.id, name: p.name }} kind={boxKindOf(p)} api={core.productBoxApi} header="Find the Box" />
+          <Group><UploadBoxPanel pid={p.id} kind={boxKindOf(p)} api={core.productBoxApi} /></Group>
+        </>}
 
         {/* NAME, STYLE CODE */}
         {nameCall() ? <NameSection p={p} allProducts={allProducts} D={D} /> : <Group header="Name" footer={NOT_READY}><Row title={p.name} data-testid="name-text" /></Group>}
@@ -159,14 +171,14 @@ function Detail({ D, app, nav }) {
 /** Today's ProductNameEditor, its logic lifted word for word (useProductNameEditorEngine). */
 function NameSection({ p, allProducts, D }) {
   const E = useProductNameEditorEngine({ product: p, allProducts, call: nameCall(), deviceId: getDeviceId(), buildExtras: D.nameExtras, beforeSave: () => core.seedSearchIdentityFrom(p) });
-  const off = !can("name");
+  const off = !can("name.save");
   const foot = <>{E.message && <span role={E.bad ? "alert" : "status"} data-testid="name-status" className={E.bad ? "nx-red" : E.status?.kind === "saved" ? "nx-green" : undefined}>{E.message} </span>}
-    {why("name") || "A product with stock or sales can only be renamed by the owners. Every rename is logged."}</>;
-  if (!E.editing) return <Group header="Name" footer={foot}><Row title={p.name} data-testid="name-text" value="Edit" chevron disabled={off} onClick={guard("name", E.start)} data-act="name-edit" /></Group>;
+    {why("name.save") || "A product with stock or sales can only be renamed by the owners. Every rename is logged."}</>;
+  if (!E.editing) return <Group header="Name" footer={foot}><Row title={p.name} data-testid="name-text" value="Edit" chevron disabled={off} onClick={guard("name.save", E.start)} data-act="name-edit" /></Group>;
   return (
     <Group header="Name" footer={foot}>
-      <Field label="Name" value={E.draft} disabled={E.saving} data-testid="name-input" onChange={(t) => { E.setDraft(t); if (E.status?.kind === "error") E.setStatus(null); }} onKeyDown={(e) => { if (e.key === "Escape") E.cancel(); }} onEnter={guard("name", E.save)} />
-      <Row button title={E.saving ? "Saving…" : "Save Name"} disabled={off || !E.canSave} onClick={guard("name", E.save)} data-act="name-save" />
+      <Field label="Name" {...NAME_FIELD} value={E.draft} disabled={E.saving} data-testid="name-input" onChange={(t) => { E.setDraft(t); if (E.status?.kind === "error") E.setStatus(null); }} onKeyDown={(e) => { if (e.key === "Escape") E.cancel(); }} onEnter={guard("name.save", E.save)} />
+      <Row button title={E.saving ? "Saving…" : "Save Name"} disabled={off || !E.canSave} onClick={guard("name.save", E.save)} data-act="name-save" />
       <Row button title="Cancel" disabled={E.saving} onClick={E.cancel} data-act="name-cancel" />
     </Group>
   );

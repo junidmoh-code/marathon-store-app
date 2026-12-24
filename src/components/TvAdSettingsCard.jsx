@@ -12,101 +12,20 @@ import { database, storage, auth } from "../firebase";
 import { useTvAdSettings } from "../utils/tvAdSettings";
 import TvBackgroundsSection from "./TvBackgroundsSection";
 import TvPromoSection from "./TvPromoSection";
+/*@engine*/
+import {
+  useTvAdEngine,
+} from "./TvAdSettingsCard.engine.jsx";
+/*@engine end*/
 
 const FONT = "-apple-system, BlinkMacSystemFont, sans-serif";
+/*@lifted core1: uploadTvAd, fieldStamp (TvAdSettingsCard.engine.jsx)*/
 
-async function uploadTvAd(file) {
-  const isVideo = file.type.startsWith("video/");
-  const mediaType = isVideo ? "video" : "image";
-  const ext = isVideo ? "mp4" : "jpg";
-  const sRef = storageRef(storage, `tv_ads/current.${ext}`);
-  await uploadBytes(sRef, file, { contentType: file.type, cacheControl: "public, max-age=604800" });
-  const mediaUrl = await getDownloadURL(sRef);
-  return { mediaUrl, mediaType };
-}
-
-function fieldStamp() {
-  return { updatedAt: Date.now(), updatedBy: auth.currentUser?.email || auth.currentUser?.uid || "unknown" };
-}
-
-export default function TvAdSettingsCard({ onExit }) {
-  const settings = useTvAdSettings();
-  const [uploading, setUploading] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const [error, setError] = useState("");
-  const [intervalMinInput, setIntervalMinInput] = useState("");
-  const [intervalSecInput, setIntervalSecInput] = useState("");
-  const [durationMinInput, setDurationMinInput] = useState("");
-  const [durationSecInput, setDurationSecInput] = useState("");
-
-  useEffect(() => {
-    if (!settings) return;
-    setIntervalMinInput(String(Math.floor(settings.intervalSeconds / 60)));
-    setIntervalSecInput(String(settings.intervalSeconds % 60));
-    setDurationMinInput(String(Math.floor(settings.durationSeconds / 60)));
-    setDurationSecInput(String(settings.durationSeconds % 60));
-  }, [settings?.intervalSeconds, settings?.durationSeconds]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const onFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setError("");
-    setConfirmRemove(false);
-    setUploading(true);
-    try {
-      const { mediaUrl, mediaType } = await uploadTvAd(file);
-      await update(ref(database, "settings/tvAd"), { mediaUrl, mediaType, ...fieldStamp() });
-    } catch (err) {
-      setError(err?.message || "Upload failed.");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const removeAd = async () => {
-    if (!settings?.mediaUrl) return;
-    if (!confirmRemove) { setConfirmRemove(true); return; }
-    setConfirmRemove(false);
-    setError("");
-    setRemoving(true);
-    try {
-      const ext = settings.mediaType === "video" ? "mp4" : "jpg";
-      try { await deleteObject(storageRef(storage, `tv_ads/current.${ext}`)); }
-      catch { /* already gone or never existed at this ext — fine, RTDB is the source of truth for what's live */ }
-      await update(ref(database, "settings/tvAd"), { mediaUrl: "", mediaType: "image", enabled: false, ...fieldStamp() });
-    } catch (err) {
-      setError(err?.message || "Remove failed.");
-    } finally {
-      setRemoving(false);
-    }
-  };
-
-  const toggleEnabled = async () => {
-    if (!settings) return;
-    await update(ref(database, "settings/tvAd"), { enabled: !settings.enabled, ...fieldStamp() });
-  };
-
-  const commitInterval = async () => {
-    const min = Math.max(0, Math.round(Number(intervalMinInput) || 0));
-    const sec = Math.max(0, Math.min(59, Math.round(Number(intervalSecInput) || 0)));
-    const totalSeconds = Math.max(1, min * 60 + sec);
-    setIntervalMinInput(String(Math.floor(totalSeconds / 60)));
-    setIntervalSecInput(String(totalSeconds % 60));
-    await update(ref(database, "settings/tvAd"), { intervalSeconds: totalSeconds, ...fieldStamp() });
-  };
-
-  const commitDuration = async () => {
-    const min = Math.max(0, Math.round(Number(durationMinInput) || 0));
-    const sec = Math.max(0, Math.min(59, Math.round(Number(durationSecInput) || 0)));
-    const totalSeconds = Math.max(1, min * 60 + sec);
-    setDurationMinInput(String(Math.floor(totalSeconds / 60)));
-    setDurationSecInput(String(totalSeconds % 60));
-    await update(ref(database, "settings/tvAd"), { durationSeconds: totalSeconds, ...fieldStamp() });
-  };
-
-  const loaded = !!settings;
+export default function TvAdSettingsCard({ onExit }) {/*@lifted useTvAdEngine (TvAdSettingsCard.engine.jsx)*/
+  const {
+    settings, uploading, removing, confirmRemove, error, intervalMinInput, setIntervalMinInput, intervalSecInput, setIntervalSecInput, durationMinInput,
+    setDurationMinInput, durationSecInput, setDurationSecInput, onFile, removeAd, toggleEnabled, commitInterval, commitDuration, loaded,
+  } = useTvAdEngine({ onExit });/*@back*/
 
   return (
     <div style={{ minHeight: "100vh", background: "#0B0F1A", color: "#fff", fontFamily: FONT, padding: "24px 20px 60px" }}>

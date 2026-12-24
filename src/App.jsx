@@ -331,7 +331,7 @@ import {
   resolveProductById, seedSearchIdentityFrom, HUB_LABELS, SHOP_LABELS, getSADateString, dateStrToLocal, useRestockLogRaw, tsMs, useReturnsLog,
   setCustomerOptIn, matchCustomers, holdHub2Ready, RoleIcons, RECENT_DAYS, RECENT_CAP, saDay, STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT,
   NAME_HIGH_CONFIDENCE, useIsNarrow, setProductNameCall, orderShopLabel, relTime, absTime, getSAPastDateString, INSIGHT_ACTION, _MONTHS, MAX_PHOTOS,
-  MAX_VIDEOS, bcastRelTime, useNameProposals, usePhotoProposals,
+  MAX_VIDEOS, bcastRelTime,
 } from "./engine/core";
 import { useHomeEngine } from "./engine/home";
 import { useAssistantEngine } from "./engine/assistant";
@@ -347,6 +347,10 @@ import { useSourceEngine } from "./engine/source";
 import { useAdminEngine } from "./engine/admin";
 import { useProductDetailEngine } from "./engine/productDetail";
 import { useNameReviewEngine } from "./engine/names";
+import { makeAddStockInstead } from "./engine/adminAddStockInstead";
+import { makePickExisting } from "./engine/adminPickExisting";
+import { makeCaptureBoxBarcode } from "./engine/adminCaptureBoxBarcode";
+import { makeClearBoxBarcode } from "./engine/adminClearBoxBarcode";
 import { useMissingPricesEngine } from "./engine/missingPrices";
 import { useCategoryReviewEngine } from "./engine/categoryReview";
 import { useReviewPhotosEngine } from "./engine/aiPhotos";
@@ -367,6 +371,7 @@ import { useInsightReorderEngine } from "./engine/insightsReorder";
 import { useCustomersEngine } from "./engine/customers";
 import { useCustomerDrillEngine } from "./engine/customerDrill";
 import { useBroadcastGroupsEngine } from "./engine/broadcastGroups";
+import { useAiStudioEngine } from "./engine/aiStudio";
 export {
   useBroadcastHistory, useNameProposals, usePhotoProposals,
 } from "./engine/core";
@@ -3447,21 +3452,7 @@ const AI_TOOL_ICON = {
     </svg>
   ),
 };
-// `photoPerm: true` = a tool a `photo_generation` holder may also see. Exactly
-// one tool carries it. Everything else is super-admin only, so granting photo
-// generation opens the Photo Studio and nothing beside it — including Spend,
-// which is the owner's own view of the bill and not a staff surface.
-const AI_TOOLS = [
-  { id: "photos",   label: "Photo Studio", desc: "White-bg + house-style shots", photoPerm: true },
-  { id: "stylekit", label: "Style Kit",    desc: "House-style references" },
-  { id: "names",    label: "Name Cleanup", desc: "Tidy product names" },
-  { id: "reorder",  label: "Reorder",      desc: "Plan + slow movers" },
-  { id: "spend",    label: "Spend",        desc: "What AI is costing, and who spent it" },
-];
-/*@lifted core24: useIsNarrow (engine/core.jsx)*/
-
-// Tolerant epoch-ms parse for status timestamps that may be ISO strings or ms.
-const aiTsMs = (v) => (typeof v === "number" ? v : Date.parse(v) || 0);
+/*@lifted core24: AI_TOOLS, useIsNarrow, aiTsMs (engine/core.jsx)*/
 
 function AiStatCard({ label, value, sub, tint, icon }) {
   return (
@@ -3476,53 +3467,10 @@ function AiStatCard({ label, value, sub, tint, icon }) {
   );
 }
 
-function AiStudioView({ products, onExit }) {
-  const { user, isSuperAdmin } = usePermissions();
-  const [tool, setTool] = usePersistedTab("aistudio", "photos");
-  // The tool list this viewer may use. A `photo_generation` holder gets the one
-  // tool their permission buys; the super-admin gets all of them.
-  const tools = useMemo(() => (isSuperAdmin ? AI_TOOLS : AI_TOOLS.filter((t) => t.photoPerm)), [isSuperAdmin]);
-  // usePersistedTab restores whatever was last open — including, for an account
-  // that used to be super-admin or that simply has a stale localStorage entry, a
-  // tool this viewer is no longer allowed. Fall back to the first tool they DO
-  // have rather than rendering a body the gate above already refused.
-  const activeId = tools.some((t) => t.id === tool) ? tool : tools[0].id;
-  const narrow = useIsNarrow(980);
-
-  // Stat-row data — live, same sources the tools themselves use.
-  const nameProposals  = useNameProposals();
-  const photoProposals = usePhotoProposals();
-  const pendingPhotos = useMemo(() => Object.values(photoProposals || {}).filter(v => v && v.status !== "approved" && v.status !== "rejected").length, [photoProposals]);
-  const pendingNames  = useMemo(() => Object.values(nameProposals  || {}).filter(v => v && v.status !== "approved" && v.status !== "rejected").length, [nameProposals]);
-  const [reorderStatus, setReorderStatus] = useState(null);
-  useEffect(() => {
-    const unsub = onValue(ref(database, "insights/reorderPlan/status"),
-      snap => setReorderStatus(snap.val()),
-      err  => console.warn("reorderPlan/status read error:", err.message));
-    return () => unsub();
-  }, []);
-  const reorderValue = useMemo(() => {
-    if (reorderStatus?.state === "running") return "Running…";
-    const t = aiTsMs(reorderStatus?.finishedAt) || aiTsMs(reorderStatus?.startedAt);
-    return t ? new Date(t).toLocaleDateString("en-ZA", { day:"numeric", month:"short" }) : "Never run";
-  }, [reorderStatus]);
-
-  // Same name → photo lookup InsightsView builds for InsightReorderTab.
-  const productPhotoMap = useMemo(() => {
-    const normKey = s => s.trim().replace(/\s+/g, ' ').toLowerCase().replace(/\s*-\s*/g, '-');
-    const map = {}, byId = {};
-    (products || []).forEach(p => {
-      if (!p.name) return;
-      const entry = { id: p.id, photoUrl: p.photoUrl || null, photo: p.photo || "", photoUpdatedAt: p.photoUpdatedAt, thumbAt: p.thumbAt };
-      map[p.name] = entry;
-      map[normKey(p.name)] = entry;
-      if (p.id) byId[p.id] = entry;
-    });
-    map[PHOTO_MAP_BY_ID] = byId;
-    return map;
-  }, [products]);
-
-  const badgeOf = (id) => id === "photos" ? pendingPhotos : id === "names" ? pendingNames : 0;
+function AiStudioView({ products, onExit }) {/*@lifted useAiStudioEngine (engine/aiStudio.jsx)*/
+  const {
+    user, isSuperAdmin, setTool, tools, activeId, narrow, pendingPhotos, pendingNames, reorderStatus, reorderValue, productPhotoMap, badgeOf,
+  } = useAiStudioEngine({ products, onExit });/*@back*/
 
   const navItem = (t) => {
     const on = activeId === t.id;
@@ -3788,10 +3736,7 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
         <StyleCodeGate
           products={products}
           onCancel={() => { setShowAdd(false); setCategoryChosen(false); }}
-          onAddStock={(productId) => {
-            setShowAdd(false); setIntake(null); setCategoryChosen(false);
-            if (productId) window.location.hash = "product/" + productId;
-          }}
+          onAddStock={/*@lifted makeAddStockInstead (engine/adminAddStockInstead.jsx)*/makeAddStockInstead({ setShowAdd, setIntake, setCategoryChosen })/*@back*/}
           onProceed={/*@lifted makeGateProceed (engine/adminGateProceed.jsx)*/makeGateProceed({ setIntake, setForm })/*@back*/}
         />
       )}
@@ -3816,20 +3761,12 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
               typed={form.name}
               products={products}
               locationIds={dupLocationIds}
-              onPick={(p) => {
-                if (!p?.id) return;
-                // Everything already typed travels with them. Sizes are filtered
-                // against the TARGET product on arrival (splitPrefillSizes), and
-                // anything it cannot hold is named on screen rather than dropped.
-                setReceivePrefill({ productId: p.id, loc: recvLoc, qtys: recvQtys, at: serverNowMs() });
-                setShowAdd(false); setIntake(null); setCategoryChosen(false);
-                window.location.hash = "product/" + p.id;
-              }}
+              onPick={/*@lifted makePickExisting (engine/adminPickExisting.jsx)*/makePickExisting({ setReceivePrefill, recvLoc, recvQtys, setShowAdd, setIntake, setCategoryChosen })/*@back*/}
 
             />
           }
-          onCapturePrintedBarcode={(code) => setForm((f) => ({ ...f, printedBarcode: code, printedBarcodeAuto: false }))}
-          onClearPrintedBarcode={() => setForm((f) => ({ ...f, printedBarcode: null }))}
+          onCapturePrintedBarcode={/*@lifted makeCaptureBoxBarcode (engine/adminCaptureBoxBarcode.jsx)*/makeCaptureBoxBarcode({ setForm })/*@back*/}
+          onClearPrintedBarcode={/*@lifted makeClearBoxBarcode (engine/adminClearBoxBarcode.jsx)*/makeClearBoxBarcode({ setForm })/*@back*/}
           onUseAutoBarcode={useAutoBarcode}
           saving={saving} saveAttempted={saveAttempted} onSave={addProduct}
         />

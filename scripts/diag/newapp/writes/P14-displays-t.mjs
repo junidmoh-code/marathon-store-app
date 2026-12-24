@@ -23,14 +23,10 @@ export const jobs = [
   { ...wall, name: "displays: the Concrete wall, register a size",
     old: async (p) => { await concreteOld(p); await findOld(p, MISSING); await p.say("On the wall"); await p.say("9"); await p.say("Register — size 9"); await p.sees("No stock moved"); },
     new: async (p) => { await concreteNew(p); await typeNew(p, MISSING); await p.tap("[data-wall-row] [data-act=on-wall]"); await p.tap('.nx-sz[data-size="9"]'); await p.tap("[data-act=confirm]"); await p.sees("No stock moved"); } },
-  { ...wall, name: "displays: the Concrete wall, raise a display request",
-    old: async (p) => { await concreteOld(p); await findOld(p, MISSING); await p.say("Not on the wall"); await p.sees("display requested"); },
-    new: async (p) => { await concreteNew(p); await typeNew(p, MISSING); await p.tap("[data-wall-row] [data-act=not-on-wall]"); await p.sees("display requested"); } },
-  { ...wall, name: "displays: a hub account raises a display request", as: "warehouse",
-    old: async (p) => { await findOld(p, MISSING); await p.say("Not on the wall"); await p.sees("display requested"); },
-    new: async (p) => { await findNew(p, MISSING); await p.tap("[data-wall-row] [data-act=not-on-wall]"); await p.sees("display requested"); } },
+  // NOT BUILT, so no job: "Not on the wall" (raise a display request). In the new app that button opens today's app, which
+  // raises the request (P14-displays.jsx, MissingRow); it writes nothing itself, so there is nothing to compare and no key.
   { ...wall, name: "displays: a record at both shops, close the first",
-    old: async (p) => { await findOld(p, TWICE); await p.say("Not there — size"); await p.sees("No stock moved"); },
+    old: async (p) => { await findOld(p, TWICE); await p.say("(Marathon PE)"); await p.sees("No stock moved"); },
     new: async (p) => { await findNew(p, TWICE); await p.tap("[data-wall-record] [data-act=close-row]"); await p.sees("No stock moved"); } },
   { ...wall, name: "displays: cancel the size, open it again and register",
     old: async (p) => { await findOld(p, MISSING); await p.say("On the wall"); await p.say("8"); await p.say("Cancel"); await p.say("On the wall"); await p.say("10"); await p.say("Register — size 10"); await p.sees("No stock moved"); },
@@ -52,6 +48,6 @@ export const jobs = [
 
   // Planted: the new app closes the record of the other shop.
   { ...wall, name: "self-check: the other shop's record is closed", expect: "different",
-    old: async (p) => { await findOld(p, TWICE); await p.say("Not there — size"); await p.sees("No stock moved"); },
+    old: async (p) => { await findOld(p, TWICE); await p.say("(Marathon PE)"); await p.sees("No stock moved"); },
     new: async (p) => { await findNew(p, TWICE); await p.tap("[data-wall-record] [data-act=close-row]", 1); await p.sees("No stock moved"); } },
 ];

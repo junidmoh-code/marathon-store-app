@@ -9,9 +9,14 @@
 import { memo, useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../firebase";
+/*@engine*/
+import {
+  useSaveIssuesEngine,
+} from "./SaveIssuesList.engine.jsx";
+/*@engine end*/
 
 const FONT = "'Inter', -apple-system, sans-serif";
-const REFRESH_MS = 10 * 60 * 1000;
+/*@lifted core1: REFRESH_MS (SaveIssuesList.engine.jsx)*/
 
 export function issueText(missing) {
   const parts = [];
@@ -22,21 +27,10 @@ export function issueText(missing) {
 
 const hhmm = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
 
-function SaveIssuesList({ onOpen = null }) {
-  const [issues, setIssues] = useState([]);
-  useEffect(() => {
-    let alive = true, call = null;
-    const load = async () => {
-      try {
-        if (!call) call = httpsCallable(functions, "productSaveIssues", { timeout: 20000 });
-        const res = await call({});
-        if (alive) setIssues(Array.isArray(res?.data?.issues) ? res.data.issues : []);
-      } catch { /* not deployed yet, no signal, no permission: show nothing, try again later */ }
-    };
-    load();
-    const t = setInterval(() => { if (typeof document === "undefined" || !document.hidden) load(); }, REFRESH_MS);
-    return () => { alive = false; clearInterval(t); };
-  }, []);
+function SaveIssuesList({ onOpen = null }) {/*@lifted useSaveIssuesEngine (SaveIssuesList.engine.jsx)*/
+  const {
+    issues,
+  } = useSaveIssuesEngine({ onOpen });/*@back*/
   if (!issues.length) return null;
   return (
     <div data-save-issues={issues.length} style={{ marginBottom: 14 }}>

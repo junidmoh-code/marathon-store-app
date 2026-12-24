@@ -13,12 +13,13 @@ const D = vi.hoisted(() => ({
   stock: { "marathon-pe": { c1: { M: { qty: 2 } }, c2: { 30: { qty: 1 } }, s1: { 8: { qty: 1 } } }, hub2: { c1: { L: { qty: 1 } } } },
   targets: { hub1: { other: { M: { target: 1 } } } },
   config: { maxIntentsPerRun: 50 },
+  networkSettled: true,
   perm: { isSuperAdmin: false, permRecord: { stockRole: "admin" } },
   calls: [],
 }));
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, auth: { currentUser: null } }));
 vi.mock("../../components/stock/useStock", () => ({ useStockCells: () => D.stock, useStockTargets: () => D.targets, useEngineConfig: () => D.config }));
-vi.mock("../../utils/useNetwork", () => ({ useNetwork: () => ({ registry: undefined }) }));
+vi.mock("../../utils/useNetwork", () => ({ useNetwork: () => ({ registry: undefined, settled: D.networkSettled }) }));
 vi.mock("../../components/PermissionsContext", () => ({ usePermissions: () => D.perm }));
 vi.mock("../../components/stock/introduceExistingCore", async (orig) => ({
   ...(await orig()),
@@ -26,6 +27,7 @@ vi.mock("../../components/stock/introduceExistingCore", async (orig) => ({
 }));
 vi.mock("../nav", () => ({ useNav: () => ({ stacks: {}, tab: "stock", scrollers: new Map(), pop() {} }), useScreen: () => ({ id: "t", canBack: false, active: true }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null }));
+vi.mock("../parts", () => ({ CurrentAppRow: () => null }));   // its own test: parts/currentapp.test.jsx
 // The host runs inside the screen here: the same hook, given today's products.
 vi.mock("../engine", () => ({ createHost: (f) => ({ Host: () => null, use: () => f({ app: { products: D.products }, onHeld: () => {} }) }) }));
 
@@ -80,6 +82,13 @@ describe("Introduce Products", () => {
     await draw(<IntroduceProducts />);
     expect(act_("introduce")).toBeNull();
     expect(S.text()).toContain("Admin only");
+  });
+  it("waits while the network has not answered (names and runs would change under it)", async () => {
+    D.networkSettled = false;
+    await draw(<IntroduceProducts />);
+    expect(S.find((p) => p.role === "status")).toBeTruthy();
+    expect(act_("introduce")).toBeNull();
+    D.networkSettled = true;
   });
   it("waits while the targets have not answered", async () => {
     const keep = D.targets; D.targets = null;

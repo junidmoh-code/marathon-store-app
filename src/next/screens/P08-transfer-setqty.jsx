@@ -11,7 +11,7 @@ import BarcodePrint from "../../components/stock/BarcodePrint";                 
 import InitialDistributionWizard from "../../components/stock/InitialDistributionWizard"; // bridge until P20
 import { useRoot } from "../engine";
 import { Button, Group, Page, Row, Search, Segmented, SkeletonRows, State, showToast } from "../kit";
-import { Field, NumberField, PickerRow } from "../parts";
+import { CurrentAppRow, Field, NumberField, PickerRow } from "../parts";
 import { ProductPic } from "./shared";
 import { setStockMode, useAdjust, useSetQty, useStockMode } from "../hosts/P08-transfer.jsx";
 import { NOT_TESTED, mayWrite, stockWho } from "../packages/P08-transfer.js";
@@ -55,10 +55,22 @@ function ProductPart({ E, onPick, onChange }) {
 const asNumber = (raw) => (raw == null || String(raw).trim() === "" || !/^-?\d+$/.test(String(raw).trim()) ? null : parseInt(raw, 10));
 const asText = (v) => (v == null ? "" : String(v));
 
+/** While the engine starts: the same Location row and search field as the screen it becomes, so nothing above the
+ *  fold moves when it arrives (press, c5: Location jumped -190/+358/-67 px a few seconds after opening). */
+function Waiting({ adjust }) {
+  return (
+    <>
+      <Group><PickerRow label="Location" value={null} onChange={() => {}} options={[]} placeholder="Choose" disabled /></Group>
+      <Search value="" onChange={() => {}} placeholder="Search product or barcode" disabled />
+      {adjust ? <SkeletonRows n={4} /> : <State icon="plus" title="Pick a Product" text="Then a location, to set the count per size there. Each location keeps its own count." />}
+    </>
+  );
+}
+
 function useSetQtyPart() {
   const E = useSetQty();
   useEngineToast(E?.toast, 3600);
-  if (!E) return { body: <SkeletonRows n={4} />, footer: null };
+  if (!E) return { body: <Waiting />, footer: null };
   const { product, loc, sizes, intent, registry, pendingChanges, busy } = E;
   const locs = transferTargets(registry).map((l) => ({ value: l.id, label: labelFor(l.id, registry) }));
   const pick = (p) => { E.setProductId(p.id); E.setTargets({}); E.setLastSaved(null); E.setQ(""); };            // as the old result row
@@ -67,8 +79,8 @@ function useSetQtyPart() {
   const saved = E.lastSaved && product && E.lastSaved.productId === product.id ? E.lastSaved : null;
   const body = (
     <>
-      <ProductPart E={E} onPick={pick} onChange={change} />
       <Group><PickerRow label="Location" value={loc || null} onChange={(v) => { E.setLoc(v || ""); E.setTargets({}); }} options={locs} placeholder="Choose" /></Group>
+      <ProductPart E={E} onPick={pick} onChange={change} />
       {!product || !loc ? (!E.q.trim() && <State icon="plus" title="Pick a Product" text="Then a location, to set the count per size there. Each location keeps its own count." />)
         : !sizes.length ? <State icon="warning" title="No Sizes" text="This product has no sizes. Add sizes to the product first." />
         : (
@@ -110,10 +122,10 @@ function useSetQtyPart() {
       )}
     </>
   );
-  const footer = ready ? (<>{!mayWrite("setqty-save") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}
+  const footer = ready ? (<div className="nx-foot">{!mayWrite("setqty-save") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}
     <Button busy={busy} disabled={!pendingChanges.length || !mayWrite("setqty-save")} onClick={() => { if (!mayWrite("setqty-save")) return; E.commit(); }} data-act="commit">
       {pendingChanges.length ? `${intent.label}, ${plural(pendingChanges.length, "size")}` : "Enter a New Count"}
-    </Button></>
+    </Button></div>
   ) : null;
   return { body, footer };
 }
@@ -121,7 +133,7 @@ function useSetQtyPart() {
 function useAdjustPart() {
   const E = useAdjust();
   useEngineToast(E?.toast, 2600);
-  if (!E) return { body: <SkeletonRows n={4} />, footer: null };
+  if (!E) return { body: <Waiting adjust />, footer: null };
   const { product, loc, size, registry, curQty, deltaN, busy } = E;
   const locs = activeLocations(registry).map((l) => ({ value: l.id, label: labelFor(l.id, registry) }));
   const sizes = (product && Array.isArray(product.sizes) ? product.sizes : []).map((s) => ({ value: s, label: formatSize(s) }));
@@ -134,13 +146,13 @@ function useAdjustPart() {
       <Group footer="Recorded as a signed adjustment movement with your reason.">
         <PickerRow label="Size" value={size || null} onChange={(v) => E.setSize(v || "")} options={sizes} placeholder="Choose" disabled={!product} />
         {curQty != null && <Row title={`On hand at ${labelFor(loc, registry)}, size ${size}`} value={<span className={curQty < 0 ? "nx-red" : "nx-green"}>{curQty}</span>} />}
-        <NumberField label="Adjustment" value={asNumber(E.delta)} onChange={(v) => E.setDelta(asText(v))} min={-1e9} stepper={false} placeholder="-2 or 3" data-act="delta"
+        <NumberField label="Adjustment (+ or −)" value={asNumber(E.delta)} onChange={(v) => E.setDelta(asText(v))} min={-1e9} stepper={false} placeholder="-2 or 3" data-act="delta"
           hint={preview || "Minus takes away, plus adds."} error={after != null && after < 0 ? `${preview}. Can't go below 0` : null} />
         <Field label="Reason" value={E.reason} onChange={E.setReason} placeholder="Miscount, damaged, found" data-act="reason" />
       </Group>
     </>
   );
-  const footer = <>{!mayWrite("adjust-apply") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<Button busy={busy} disabled={!mayWrite("adjust-apply")} onClick={() => { if (!mayWrite("adjust-apply")) return; E.submit(); }} data-act="adjust">Apply Adjustment</Button></>;
+  const footer = <div className="nx-foot">{!mayWrite("adjust-apply") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<Button busy={busy} disabled={!mayWrite("adjust-apply")} onClick={() => { if (!mayWrite("adjust-apply")) return; E.submit(); }} data-act="adjust">Apply Adjustment</Button></div>;
   return { body, footer };
 }
 
@@ -154,5 +166,5 @@ export function StockSetQty() {
     return <Page title="Set Quantity"><State icon="warning" title="Needs a Stock Role" text="Setting on-hand quantity needs a stock role (warehouse or admin)." /></Page>;
   }
   const { body, footer } = mode === "adjust" ? adj : sq;
-  return <Page title="Set Quantity" under={under} footer={footer}>{body}</Page>;
+  return <Page title="Set Quantity" under={under} footer={footer}><CurrentAppRow screen="stock.setqty" may={(mode === "adjust" ? ["adjust-apply"] : ["setqty-save", "print-barcodes"]).map(mayWrite)} />{body}</Page>;
 }

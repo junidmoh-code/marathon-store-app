@@ -18,19 +18,24 @@ import { PACKER_INSTRUCTION } from "../../utils/onlineOrders";
 import { SHOP_LABELS } from "../../utils/stores";
 import { formatStyleCodeForDisplay, isKnownStyleCodeFormat } from "../../utils/styleCode";
 import { useRoot } from "../engine";
+import { writeSwitch } from "../writes";
 import { useDisplayChecks } from "../hosts/P02-displaychecks.jsx";
 import { ActionSheet, Button, Cover, DayHeader, Group, Icon, IconButton, Page, Row, Search, Segmented, Sheet, SkeletonRows, SplitBar, State, Warn, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { writeSwitch } from "../writes";
+import { CurrentAppRow } from "../parts";
 import { ProductPic, useGlide, useGrow } from "./shared";
 
-// ── Buttons that write: src/next/writes.js, the one switch for the whole new app ──
-// One key per write job. A job goes in PASSED only with its same-writes test AND its review passed, both named beside it.
-// The button is off while mayWrite(job) is false, and the handler asks again (only), so Enter, a scan or a double tap cannot get round it.
+// ── Buttons that write (Junid, 23 Dec 22:55) ──
+// The preview runs on the shop's live data, so every button that writes ships switched off, with "Not tested yet"
+// beside it, until its same-writes test and its review have passed. The one app-wide switch (../writes) decides;
+// a job goes in PASSED as true only with a named passed test and review. Each handler checks again, so a key,
+// a scan or a double tap cannot get round a switched-off button.
+// Jobs: check (Display Confirmed), nostock (No Stock Available), override (Still Not There, Record No Stock),
+// web-handed, web-notfound, web-putback (website lines, strip and sheet), stylecode (Save Style Code).
 const PASSED = {};
-const mayWrite = writeSwitch(PASSED);
-const only = (job, fn) => (...a) => (mayWrite(job) ? fn(...a) : undefined);
-const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;
+export const mayWrite = writeSwitch(PASSED);
+export const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;
+const JOBS = ["check", "nostock", "override", "web-handed", "web-notfound", "web-putback", "stylecode"];
 
 const sizeOf = (c) => (c?.size && c.size !== "_" ? String(c.size) : null);
 const shopName = (id) => SHOP_LABELS[id] || id || "—";
@@ -38,12 +43,22 @@ const shopName = (id) => SHOP_LABELS[id] || id || "—";
 const picOf = (c) => ({ id: c.productId, photoUrl: c.photoUrl || null, productType: "clothing" });
 const Head = ({ children }) => <div className="nx-t-fn nx-l2" style={{ padding: "18px var(--m-side) 6px", textTransform: "uppercase" }}>{children}</div>;
 
-/** The shop over the large title: pressing it lists every shop, as today's chips did. */
+/** Two to four shops: one tap, as today's shop buttons, under the title; the confirmation that follows is the same
+ *  app-wide one. A long name goes onto two lines rather than being cut ("Marathon PE", "Concrete (off)" at 320). */
+const segmentedShops = (E) => E.PICKER_STORES.length >= 2 && E.PICKER_STORES.length <= 4;
+const twoLines = { display: "block", whiteSpace: "normal", lineHeight: 1.05, overflowWrap: "anywhere" };
+export function ShopSegments({ E }) {
+  if (!segmentedShops(E)) return null;
+  return <div data-testid="dc-shops"><Segmented label="Shop" options={E.PICKER_STORES.map((s) => [s.id, <span key={s.id} style={twoLines}>{s.label}</span>])} value={E.store} onChange={(id) => requestSwitch(id)} /></div>;
+}
+/** For a Page's `under`: the shop switch, or nothing at all (so no empty bar is drawn). */
+export const shopsUnder = (E) => (segmentedShops(E) ? <ShopSegments E={E} /> : undefined);
+
+/** The shop over the large title when there is one shop, or more than four: pressing it lists every shop. */
 export function ShopContext({ E }) {
   const [open, setOpen] = useState(false);
   if (E.PICKER_STORES.length < 2) return <span className="nx-context" style={{ color: "var(--m-l2)" }}>{E.storeLabel}</span>;
-  // Two to four shops: one tap, as today's shop buttons; the confirmation that follows is the same app-wide one.
-  if (E.PICKER_STORES.length <= 4) return <div data-testid="dc-shops" style={{ paddingBottom: 6 }}><Segmented label="Shop" options={E.PICKER_STORES.map((s) => [s.id, s.label])} value={E.store} onChange={(id) => requestSwitch(id)} /></div>;
+  if (segmentedShops(E)) return null;   // drawn under the title instead (ShopSegments)
   return (
     <>
       <button type="button" className="nx-context" data-testid="dc-shop" aria-label={`Display checks for ${E.storeLabel}. Change shop`} onClick={() => setOpen(true)}>{E.storeLabel}<Icon name="down" size={15} /></button>
@@ -68,8 +83,9 @@ export function DisplayChecks() {
   return (
     <Page title="Display Checks" stick={1} context={<ShopContext E={E} />}
       trail={E.canManage && <IconButton icon="gear" label="Display Check Settings" data-to="shop.checks.settings" onClick={() => nav.push("shop.checks.settings")} />}
-      under={<Segmented label="Display checks" options={segs.map((t) => [t.key, t.label])} value={tab} onChange={E.switchTab} />}>
+      under={<><ShopSegments E={E} /><Segmented label="Display checks" options={segs.map((t) => [t.key, t.label])} value={tab} onChange={E.switchTab} /></>}>
       <OnDuty name={E.displayName} />
+      {tab === "today" && <CurrentAppRow screen="shop.checks" may={JOBS.map(mayWrite)} />}
       {/* All segments stay mounted, only the open one shown: as today, a switch never drops a listener or a search. */}
       <div hidden={tab !== "today"}><Today E={E} products={products} active={scr.active && tab === "today"} /></div>
       <div hidden={tab !== "availability"}><Availability store={E.store} products={products} active={scr.active && tab === "availability"} /></div>
@@ -189,13 +205,13 @@ function WebRow({ store, row, handover, now }) {
         </span>
         {R.error && <span className="nx-t-fn nx-red" role="alert">{R.error}</span>}
         <span className="nx-order__f nx-live">
-          {(R.isReturn ? mayWrite("webPutBack") : mayWrite("webNotFound") && mayWrite("webHanded")) ? <span style={{ flex: 1 }} /> : <span style={{ flex: 1 }}><NotTested /></span>}
+          {(R.isReturn ? mayWrite("web-putback") : mayWrite("web-notfound") && mayWrite("web-handed")) ? <span style={{ flex: 1 }} /> : <span style={{ flex: 1 }}><NotTested /></span>}
           {R.isReturn
-            ? <button type="button" className="nx-cap" data-act="put-back" disabled={R.busy || !mayWrite("webPutBack")} onClick={only("webPutBack", () => R.complete("put_back"))}>Put Back</button>
+            ? <button type="button" className="nx-cap" data-act="put-back" disabled={R.busy || !mayWrite("web-putback")} onClick={() => { if (!mayWrite("web-putback")) return; R.complete("put_back"); }}>Put Back</button>
             : <>
-              <button type="button" className={cx("nx-cap nx-cap--grey", R.confirmNotFound && "nx-red")} data-act="notfound" disabled={R.busy || !mayWrite("webNotFound")}
-                onClick={only("webNotFound", () => (R.confirmNotFound ? R.complete("not_found") : R.setConfirmNotFound(true)))}>{R.confirmNotFound ? "Tap Again: Not Found" : "Not Found"}</button>
-              <button type="button" className="nx-cap" data-act="handed" disabled={R.busy || !mayWrite("webHanded")} onClick={only("webHanded", () => R.complete("handed"))}>Handed Over</button>
+              <button type="button" className={cx("nx-cap nx-cap--grey", R.confirmNotFound && "nx-red")} data-act="notfound" disabled={R.busy || !mayWrite("web-notfound")}
+                onClick={() => { if (!mayWrite("web-notfound")) return; if (R.confirmNotFound) R.complete("not_found"); else R.setConfirmNotFound(true); }}>{R.confirmNotFound ? "Tap Again: Not Found" : "Not Found"}</button>
+              <button type="button" className="nx-cap" data-act="handed" disabled={R.busy || !mayWrite("web-handed")} onClick={() => { if (!mayWrite("web-handed")) return; R.complete("handed"); }}>Handed Over</button>
             </>}
         </span>
       </span>
@@ -216,19 +232,21 @@ function CheckSheetSlot({ E, check, onClose, progress, products }) {
 function CheckSheet({ open, store, check, onClose, progress, product }) {
   const C = useCheckSheetEngine({ store, check, onClose, styleCodeProgress: progress, product });
   const close = () => { if (!C.busy) onClose(); };
-  const jobs = C.online ? ["webHanded", "webNotFound"] : C.override ? ["noStockAnyway"] : ["confirmed", "noStock"];
+  // Each button its own job; the handler checks again, so nothing gets round a switched-off one.
+  const jobs = C.online ? ["web-handed", "web-notfound"] : C.override ? ["override"] : ["check", "nostock"];
+  const go = (job, ...args) => () => { if (!mayWrite(job)) return; C.complete(...args); };
   const footer = <>
-    {!jobs.every(mayWrite) && <NotTested />}
+    {!jobs.every((j) => mayWrite(j)) && <NotTested />}
     {C.online ? <>
-      <Button data-act="handed" busy={C.busy} disabled={!mayWrite("webHanded")} onClick={only("webHanded", () => C.complete("handed"))}>Handed to Packer</Button>
-      <Button kind="grey" data-act="not-found" disabled={C.busy || !mayWrite("webNotFound")} onClick={only("webNotFound", () => C.complete("not_found"))}>Not Found</Button>
+      <Button data-act="handed" busy={C.busy} disabled={!mayWrite("web-handed")} onClick={go("web-handed", "handed")}>Handed to Packer</Button>
+      <Button kind="grey" data-act="not-found" disabled={C.busy || !mayWrite("web-notfound")} onClick={go("web-notfound", "not_found")}>Not Found</Button>
       <Button kind="plain" disabled={C.busy} onClick={onClose}>Cancel</Button>
     </> : C.override ? <>
       <Button data-act="check-again" disabled={C.busy} onClick={() => C.setOverride(null)}>Check Again</Button>
-      <Button kind="plain" data-act="record-no-stock" busy={C.busy} disabled={!mayWrite("noStockAnyway")} onClick={only("noStockAnyway", () => C.complete("no_stock", true))}>Still Not There, Record No Stock</Button>
+      <Button kind="plain" data-act="record-no-stock" busy={C.busy} disabled={!mayWrite("override")} onClick={go("override", "no_stock", true)}>Still Not There, Record No Stock</Button>
     </> : <>
-      <Button data-act="confirmed" busy={C.busy} disabled={!mayWrite("confirmed")} onClick={only("confirmed", () => C.complete("confirmed"))}>Display Confirmed</Button>
-      <Button kind="grey" data-act="no-stock" disabled={C.busy || !mayWrite("noStock")} onClick={only("noStock", () => C.complete("no_stock"))}>No Stock Available</Button>
+      <Button data-act="confirmed" busy={C.busy} disabled={!mayWrite("check")} onClick={go("check", "confirmed")}>Display Confirmed</Button>
+      <Button kind="grey" data-act="no-stock" disabled={C.busy || !mayWrite("nostock")} onClick={go("nostock", "no_stock")}>No Stock Available</Button>
       <Button kind="plain" disabled={C.busy} onClick={onClose}>Cancel</Button>
     </>}
   </>;
@@ -266,10 +284,10 @@ function StyleCode({ productId, productName, existingCode, progress }) {
       <input ref={S.fileRef} type="file" accept="image/*" capture="environment" onChange={S.takePhoto} hidden />
       <Row button icon="camera" title={S.photo ? "Label Photo Added, Retake" : "Photo of the Label (Optional)"} right={S.photo ? <img src={S.photo.dataUrl} alt="Label" width={36} height={36} style={{ objectFit: "cover", borderRadius: 6 }} /> : null} onClick={() => S.fileRef.current && S.fileRef.current.click()} />
       <div style={{ display: "flex", gap: 8, padding: "8px 16px" }}>
-        <Button kind="tint" data-act="save-style-code" disabled={!S.canSave || !mayWrite("styleCode")} busy={S.busy} onClick={only("styleCode", () => S.save())}>Save Style Code</Button>
+        <Button kind="tint" data-act="save-style-code" disabled={!S.canSave || !mayWrite("stylecode")} busy={S.busy} onClick={() => { if (!mayWrite("stylecode")) return; S.save(); }}>Save Style Code</Button>
         <Button kind="plain" disabled={S.busy} onClick={() => { S.setOpen(false); S.setError(null); }}>Cancel</Button>
       </div>
-      {!mayWrite("styleCode") && <div style={{ padding: "0 16px 10px" }}><NotTested /></div>}
+      {!mayWrite("stylecode") && <div style={{ padding: "0 16px 10px" }}><NotTested /></div>}
     </Group>
   );
 }

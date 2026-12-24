@@ -12,10 +12,12 @@ import { formatSize } from "../../utils/sizeLabel";
 import { useAudit } from "../hosts/P11-locator.jsx";
 import { writeSwitch } from "../writes";
 import { Icon, Page, Segmented, SkeletonRows, State } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { ProductPic, useGlide } from "./shared";
 
 // Today's short words for a hub's answer, and today's one line per row (StockAuditView.jsx 87, 256-268): text from values.
-const ANSWER = { out_of_stock: "Sold out", coming_tomorrow: "Tomorrow" };
+// "no_stock" has no word today (the raw code shows); here it reads "No stock", the same answer in plain words.
+const ANSWER = { out_of_stock: "Sold out", coming_tomorrow: "Tomorrow", no_stock: "No stock" };
 const hubDetail = (r) => [`${ANSWER[r.r] || r.r} · ${formatSize(r.s)}`, `${locationLabel(r.w)} says ${r.q}`, ...(r.c > 1 ? [`${r.c} customers`] : [])].join(" · ");
 const rotationDetail = (r) => { const sizes = (r.z || []).map((z) => `${formatSize(z.s)} ${z.q}`).join(", "); return r.slow ? `${sizes} · slow` : sizes; };
 // THE ONE WRITE SWITCH (src/next/writes.js): each "Fixed" stays off, with "Not tested yet" beside it, until
@@ -52,7 +54,7 @@ export function StockAudit() {
     return (
       <div key={key} role="listitem" className="nx-item" data-glide={key} data-row={key} style={{ "--nx-ph": "56px", minHeight: 72 }}>
         <ProductPic product={{ id: r.p, photoUrl: A.photoById.get(r.p) }} size={56} />
-        <span className="nx-row__t"><span className="nx-clip">{r.n}</span><span className="nx-t-fn nx-l2 nx-clip2">{onHubs ? hubDetail(r) : rotationDetail(r)}</span></span>
+        <span className="nx-row__t"><span className="nx-clip2">{r.n}</span><span className="nx-t-fn nx-l2 nx-clip2">{onHubs ? hubDetail(r) : rotationDetail(r)}</span></span>
         {!on && <span className="nx-t-c1 nx-l3" data-testid="not-tested">Not tested yet</span>}
         <button type="button" className="nx-cap nx-cap--tint" data-act="fixed" disabled={!on || busy === key || !resultsKnown}
           onClick={() => { if (!mayWrite(job)) return; A.act(key, () => (onHubs ? markHubRowFixed({ hub, row: r }) : markRotationRowFixed({ store, row: r }))); }}>Fixed</button>
@@ -62,6 +64,7 @@ export function StockAudit() {
 
   return (
     <Page title="Stock Audit" under={under}>
+      <CurrentAppRow screen="stock.audit" may={["fixedHub", "fixedRotation"].map(mayWrite)} />
       {/* The list rides on the nightly scan, which can stand down: a list days old says so. */}
       {stale && <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 8px" }} data-testid="audit-stale">Built {data.saDate}</p>}
       {results.settled && results.error && <RedLine text="Cannot read today’s checks. This list may show work already done." />}

@@ -25,17 +25,25 @@ describe("a button that writes", () => {
     expect(app).toContain(`{mayWrite("intakePopup") && <IntakeRefillSheet />}`);
     expect(app.match(/<PhotoQueuePill|<IntakeRefillSheet/g)).toHaveLength(2);
     expect(app).toContain("const PASSED = {};");
-    const own = files("src/next").filter((f) => /startProductOutbox|setOutboxSender|kickOutbox/.test(fs.readFileSync(`src/next/${f}`, "utf8")));
-    expect(own).toEqual([]);
+    // The one text allowed is the option that switches it OFF; notes do not count.
+    const code = (f) => fs.readFileSync(`src/next/${f}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1").replaceAll("{ startProductOutbox: () => {} }", "OFF");
+    const all = files("src/next").filter((f) => !/\.test\.jsx?$/.test(f));
+    expect(all.filter((f) => /startProductOutbox|setOutboxSender|kickOutbox/.test(code(f)))).toEqual([]);
+    // Today's Products engine starts the outbox when it opens: whoever starts it asks the switch.
+    for (const f of all.filter((x) => /\buseAdminEngine\(/.test(code(x)))) expect(code(f), f).toMatch(/mayWrite\("productOutbox"\) \? (\{\}|undefined) : (OFF|NO_OUTBOX)/);
   });
   it("the slice's untested actions ask the switch where they act, not only on the button", () => {
     const shop = fs.readFileSync("src/next/screens/shop.jsx", "utf8"), hub = fs.readFileSync("src/next/screens/hub.jsx", "utf8");
-    for (const s of [shop, hub]) expect(s).toContain("const PASSED = {};");
-    expect(shop).toContain(`{admin && mayWrite("productActions") && createPortal(<ProductActionSheet`);
+    // Only these have a passed test and review (slice-off.mjs, 24 Dec); a new name here needs both.
+    expect(shop).toContain("const PASSED = {};"); expect(hub).toContain("const PASSED = {};");
+    expect(hub).toContain("onClick: once(p.retry)");
+    for (const s of [shop, fs.readFileSync("src/next/screens/shop-wide.jsx", "utf8")]) expect(s).toContain(`{canRetire && admin && mayWrite("productActions") && createPortal(<ProductActionSheet`);
+    expect(shop).toContain("const mergeList = (S.isDesktop ? S.browse : app?.products) || [];"); expect(shop.match(/products=\{mergeList\}/g)).toHaveLength(2);
     // Find by Label is its own screen (P01): the photo reader is mounted only when "labelRead" may write.
     expect(shop).toContain(`nav.push("shop.label")`); expect(shop).not.toContain("setLabelFinderOpen(true)");
     const label = fs.readFileSync("src/next/screens/P01-shop.jsx", "utf8");
     expect(label).toContain("const PASSED = {};"); expect(label.match(/<TongueLabelReader/g)).toHaveLength(1); expect(label).toContain(`{mayWrite("labelRead") ? <TongueLabelReader`);
+    expect(shop).not.toContain("LabelFinder");   // the finder is the shop.label screen now (P01-shop.jsx)
     expect(shop.match(/S\.placeRefillRequests\(\)/g)).toHaveLength(2);
     expect(shop.match(/if \(mayWrite\("refillRequest"\)\) S\.placeRefillRequests\(\)/g)).toHaveLength(2);
     expect(shop).toContain(`!d.outSize && !mayWrite("displayPairSell")`);

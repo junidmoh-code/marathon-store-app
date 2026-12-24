@@ -5,7 +5,7 @@
 // its size sheet, exactly as the old finder does (close, resetSheet, setSelected).
 // Sale Re-tag List (shop.retag, you.retag): today's BfSaleStoreList (#bf-sale-list[/<shop>]). Its one read,
 // the bfSaleStoreList callable, is the old list's own code (BfSaleStoreList.engine.jsx). Read only.
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLabelFinderEngine } from "../../components/assistant/AssistantLabelFinder.engine.jsx";
 import { TongueLabelReader } from "../../components/stock/TongueLabelReader";
 import { price, useBfSaleStoreListEngine } from "../../components/bfCandidates/BfSaleStoreList.engine.jsx";
@@ -13,7 +13,7 @@ import { bfCandidatesApi } from "../../components/bfCandidates/bfCandidatesApi";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useShop } from "../engine";
 import { Button, Group, Icon, Page, Photo, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
-import { useNav } from "../nav";
+import { useNav, useScreen } from "../nav";
 import { writeSwitch } from "../writes";
 import { ProductPic } from "./shared";
 
@@ -35,11 +35,13 @@ export function ShopLabel() {
 }
 
 function LabelFinder({ S }) {
-  const nav = useNav();
+  const nav = useNav(), { active } = useScreen(); const front = useRef(active);
   // The old finder's onFound: it closes, and the product opens on the order with its sizes.
   const done = useRef(false);   // once: a second tap (or a tap while the label opens the shoe by itself) must not go back twice
-  const found = (p) => { if (done.current) return; done.current = true; nav.pop(); S.resetSheet(); S.setSelected(p); };
-  const E = useLabelFinderEngine({ products: S.base, onFound: found, onClose: () => nav.pop() });
+  const found = (p) => { if (done.current) return; done.current = true; if (front.current) nav.pop(); S.resetSheet(); S.setSelected(p); };
+  // A label can be answered late. Only this screen may be closed, never whatever is in front by then: if another tab is, this one closes on coming back.
+  useEffect(() => { front.current = active; if (active && done.current) nav.pop(); return () => { front.current = false; }; }, [active]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const E = useLabelFinderEngine({ products: S.base, onFound: found, onClose: () => { if (front.current) nav.pop(); } });
   const { busy, note, query, setQuery, showAll, setShowAll, allLimit, setAllLimit, finish, offerable, handleCode, handleTokens, searchRows } = E;
   // "Show me everything": every other product the finder may offer, under the rows already shown (the old drawing's own list).
   const shownIds = note ? new Set(note.rows.map((r) => r.product.id)) : null;
@@ -71,7 +73,7 @@ function LabelFinder({ S }) {
       )}
       {/* Name search sits under the label's suggestions, as today: the escape, not the design. */}
       <div style={{ marginTop: 16 }}>
-        <Search value={query} onChange={setQuery} placeholder="Or search by name" data-testid="label-name-search" />
+        <div style={{ padding: "0 var(--m-side)" }}><Search value={query} onChange={setQuery} placeholder="Or search by name" data-testid="label-name-search" /></div>
         {searchRows.length > 0 && <div role="list">{searchRows.map((r) => <Candidate key={r.product.id} r={r} size={56} onPick={finish} />)}</div>}
       </div>
       <div style={{ height: 40 }} />
@@ -93,10 +95,10 @@ function TypedLabel({ busy, onCode }) {
   };
   return (
     <div style={{ display: "grid", gap: 10 }}>
-      <Button kind="grey" disabled data-act="label-photo">Photograph the Tongue Label</Button>
+      <Button kind="grey" disabled data-act="label-photo"><Icon name="camera" size={20} />Photograph the Tongue Label</Button>
       <Warn text="Not tested yet. Type the style number instead." />
       <form onSubmit={(e) => { e.preventDefault(); apply(); }} style={{ display: "grid", gap: 10 }}>
-        <label className="nx-field"><span>Code</span><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="CT8527-016" data-testid="label-typed" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="search" /></label>
+        <label className="nx-field"><span>Code</span><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Style number" data-testid="label-typed" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="search" /></label>
         {bad && <Warn text={bad} />}
         <Button disabled={!typed.trim() || busy} onClick={apply} data-act="label-set">Find</Button>
       </form>
@@ -136,7 +138,7 @@ export function SaleRetag({ hash }) {
     ? <Segmented label="Shop" value={shown?.loc} onChange={setAt} options={stores.map((s) => [s.loc, s.name, counts(s)])} />
     : null;
   return (
-    <Page title="Sale Re-tag List" under={pick} context={shown ? <span className="nx-context nx-l2" data-testid="retag-shop" style={{ color: "var(--m-l2)" }}>{label(shown)}</span> : null}>
+    <Page title="Sale Re-tag List" under={pick} context={<span className="nx-context nx-l2" data-testid="retag-shop" style={{ color: "var(--m-l2)" }}>{shown ? label(shown) : "\u00a0"}</span>}>
       <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 8px" }}>One sale price for every customer. In-store only.</p>
       {stores.length > 3 && (
         <Group header="Shop">

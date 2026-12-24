@@ -16,36 +16,18 @@ import { loadHoldConfig, loadHeld } from "./stockHoldStore";
 import { groupShipments, oldestPendingMs } from "./stockHoldCore";
 import { serverNowMs } from "../../utils/serverTime";
 import { formatDuration } from "../../utils/duration";
+/*@engine*/
+import {
+  useStockHoldCardEngine,
+} from "./StockHoldCard.engine.jsx";
+/*@engine end*/
 
-export default function StockHoldCard({ viewer, onOpen }) {
-  const [state, setState] = useState(null);   // { allowed, enabled, shipments, oldestMs }
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const config = await loadHoldConfig();
-        if (!canReleaseStockHold(viewer, config)) { if (!cancelled) setState({ allowed: false }); return; }
-        const held = await loadHeld();
-        if (cancelled) return;
-        const now = serverNowMs();
-        const shipments = groupShipments(held, now);
-        setState({ allowed: true, enabled: config?.enabled === true, shipments, oldestMs: oldestPendingMs(shipments, now) });
-      } catch {
-        if (!cancelled) setState({ allowed: false });
-      }
-    })();
-    return () => { cancelled = true; };
-    // viewer is a fresh object each render; its identity fields are what matter.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewer?.email, viewer?.uid]);
-
-  if (!state || !state.allowed) return null;
-
-  const n = state.shipments.length;
-  const units = state.shipments.reduce((t, s) => t + s.units, 0);
-  const overdue = state.oldestMs > 0;
-  const veryLate = state.oldestMs > 24 * 3600e3;
+export default function StockHoldCard({ viewer, onOpen }) {/*@lifted useStockHoldCardEngine (StockHoldCard.engine.jsx)*/
+  const engine_ = useStockHoldCardEngine({ viewer, onOpen });
+  if (engine_?.engineReady !== true) return engine_;   // the piece drew something itself and stopped, as it did here
+  const {
+    state, n, units, overdue, veryLate,
+  } = engine_;/*@back*/
 
   return (
     <div style={{ background: CARD, border: veryLate ? "1px solid rgba(248,113,113,.55)" : BORDER, borderRadius: 14, padding: "12px 13px", marginBottom: 12 }}>

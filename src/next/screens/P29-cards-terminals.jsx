@@ -19,7 +19,7 @@ import { captureMode, isPhotoPrimary, isPortalRecordTerminal, isRetiredTerminal,
 import { tillNow } from "../../components/cardrecon/slipScope";
 import { NotTested, mayWrite, useCards, useTerminals } from "../hosts/P29-cards.jsx";
 import { Alert, Button, Group, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
-import { DateField, Field, PickerRow } from "../parts";
+import { CurrentAppRow, DateField, Field, PickerRow } from "../parts";
 
 const PAD = { padding: "0 var(--m-side)" };
 const SEG = { padding: "8px 12px" };
@@ -72,7 +72,7 @@ function TerminalForm({ mode, base, prefill, stores, groups, today, busy, onSubm
         <div style={SEG}><Segmented label="Capture" options={["email", "photo", "typed", "both"].map((m) => [m, CAPTURE_LABEL[m]])} value={F.capture} onChange={F.setCapture} /></div>
       </Group>
       <div style={{ ...PAD, marginBottom: 24 }}>
-        <Button type="submit" busy={busy} disabled={!mayWrite(job) || !F.ready} data-act="ts-submit">{mode === "add" ? "Add Terminal" : mode === "edit" ? "Save" : "Replace TID"}</Button>
+        <Button type="submit" busy={busy} disabled={!mayWrite(job) || !F.ready} data-act="ts-submit">{mode === "add" ? "Add Terminal" : mode === "edit" ? "Save" : "Replace the Machine"}</Button>
         {!mayWrite(job) && <NotTested />}
         {busy && <span className="nx-sr" role="status">Saving…</span>}
       </div>
@@ -147,6 +147,7 @@ export function CardTerminals() {
 
   return (
     <Page title="Card Terminals">
+      <CurrentAppRow screen="you.cards" may={["terminal-add", "assign", "terminal-edit", "replace-tid", "move", "retire", "reinstate"].map(mayWrite)} />
       {loadErr && <div style={{ ...PAD, marginBottom: 16 }} role="alert"><Warn text={`The POS till list could not be loaded, so terminals cannot be changed right now. ${loadErr}`} /></div>}
       {!loadErr && stores === null && <SkeletonRows n={5} photo={29} />}
       {msg && (msg.ok
@@ -181,7 +182,7 @@ export function CardTerminals() {
             {!form && !retired && <>
               <Row button title="Edit" disabled={busy} data-act="ts-edit" onClick={() => { setMsg(null); setForm({ mode: "edit", tid: r.tid }); }} />
               <Row button title="Moved" disabled={busy} data-act="ts-moved" onClick={() => { setMsg(null); setForm({ mode: "move", tid: r.tid }); }} />
-              <Row button title="Replace TID" disabled={busy} data-act="ts-replace" onClick={() => { setMsg(null); setForm({ mode: "replace", tid: r.tid }); }} />
+              <Row button title="Replace the Machine (new TID)" disabled={busy} data-act="ts-replace" onClick={() => { setMsg(null); setForm({ mode: "replace", tid: r.tid }); }} />
               <Row red title="Retire" disabled={busy} data-act="ts-retire" onClick={() => setConfirmRetire(r.tid)} />
             </>}
             {!form && retired && !r.replacedBy && (

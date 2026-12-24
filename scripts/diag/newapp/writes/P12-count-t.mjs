@@ -5,10 +5,12 @@ const NUM = "input[inputmode=numeric]";
 const retype = async (p, sel, text, n = 0) => { await p.tap(sel, n); await p.keyboard.press("End"); for (let i = 0; i < 6; i++) await p.keyboard.press("Backspace"); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
 
 // ── Hub count: today through Hub Count > "Hub count & displays" > the hub > Count > "Full list & variance" ──
+/** A device last in Hub Count opens on Hub Clean-up by itself; if not, by its own row on the Stock home. */
+const cleanup = async (p) => { if (await p.at("Hub Clean-up")) return; await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.cleanup']"); };
 const hubJob = (hub, oldSteps, newSteps, more) => ({ as: "super", size: "iphone", role: "hub_sneaker_count", ...more,
   old: async (p) => { await p.say("Hub count & displays"); await p.say(hub); await p.say("Count"); await p.say("Full list & variance"); await oldSteps(p); },
-  new: async (p) => { await p.say(hub); await newSteps(p); } });
-const filter = (p) => p.type('input[placeholder^="Filter this hub"]', SHOE);
+  new: async (p) => { await cleanup(p); await p.say(hub); await p.say("Count"); await p.tap("[data-to='stock.count']"); await p.say(hub); await newSteps(p); } });   // the same road as today: the Count tab of Hub Clean-up opens the session (S145D, 0eb63659)
+const filter = (p) => p.type('input[placeholder^="Filter this hub"]', SHOE2);
 const OLD_PHOTO = 'img[style*="zoom-in"]', OLD_VIEWER = 'img[style*="max-height: 100%"]', NEW_CLOSE = "#nx-covers .nx-back";   // today a tap anywhere on the viewer closes it
 
 // ── Stock console tabs, admins only ──
@@ -20,16 +22,16 @@ const find = (p) => p.type(search, "Court Classic White");
 export const jobs = [
   // C099
   { name: "hub count: confirm a size, then look at History", ...hubJob("Hub 1",
-    async (p) => { await filter(p); await p.say(SHOE); await p.say("Confirm"); await p.say("History"); await p.sees("1 recorded"); },
-    async (p) => { await filter(p); await p.say(SHOE); await p.tap("[data-act=confirm]"); await p.say("History", { in: ".nx-seg" }); await p.sees("1 recorded"); }) },
+    async (p) => { await filter(p); await p.say(SHOE2); await p.say("Confirm"); await p.say("History"); await p.sees("1 recorded"); },
+    async (p) => { await filter(p); await p.say(SHOE2); await p.tap("[data-act=confirm]"); await p.say("History", { in: ".nx-seg" }); await p.sees("1 recorded"); }) },
   // C097: 50 products to a page
   { name: "hub count: next page, confirm there, previous page", ...hubJob("Hub 1",
     async (p) => { await p.say("Next →"); await p.sees("Page 2 of"); await p.say("on hand"); await p.say("Confirm"); await p.say("← Prev"); await p.sees("Page 1 of"); },
     async (p) => { await p.say("Next"); await p.sees("Page 2 of"); await p.tap("[data-act=row]"); await p.tap("[data-act=confirm]"); await p.say("Previous"); await p.sees("Page 1 of"); }, { store: { "qa.long": "1" } }) },
   // C100
   { name: "hub count: look at the photo, close it, confirm a size", ...hubJob("Hub 1",
-    async (p) => { await filter(p); await p.tap(OLD_PHOTO); await p.tap(OLD_VIEWER); await p.say(SHOE); await p.say("Confirm"); },
-    async (p) => { await filter(p); await p.say(`Photo of ${SHOE}`); await p.tap(NEW_CLOSE); await p.tap("[data-act=row]"); await p.tap("[data-act=confirm]"); }) },
+    async (p) => { await filter(p); await p.tap(OLD_PHOTO); await p.tap(OLD_VIEWER); await p.say(SHOE2); await p.say("Confirm"); },
+    async (p) => { await filter(p); await p.say(`Photo of ${SHOE2}`); await p.tap(NEW_CLOSE); await p.tap("[data-act=row]"); await p.tap("[data-act=confirm]"); }) },
   // C019, C036
   { name: "hub count: Hub 3 counting mode on, then off", ...hubJob("Hub 3",
     async (p) => { await p.tap("[data-testid=count-mode-toggle] button"); await p.tap("[data-testid=count-mode-toggle] button"); },
