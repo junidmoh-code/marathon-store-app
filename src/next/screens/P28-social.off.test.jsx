@@ -1,7 +1,8 @@
-// P28-social with the REAL write switch (src/next/writes.js, no mock): no job has passed, so every
-// control that writes is shown, switched off, with "Not tested yet", and its handler writes nothing
-// even when it is called directly (Enter, a scan, a double tap). Made-up data; the store and the paid
-// generateSocialPosts are mocks.
+// P28-social with the REAL write switch (src/next/writes.js, no mock): four jobs have passed
+// (save-caption, unapprove, style-on, style-save). Those four controls are on and each writes only its
+// own store call; every other control that writes is shown, switched off, with "Not tested yet", and its
+// handler writes nothing even when it is called directly (Enter, a scan, a double tap). A fifth key
+// going on fails this test. Made-up data; the store and the paid generateSocialPosts are mocks.
 import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -68,46 +69,77 @@ beforeEach(() => {
 });
 afterEach(async () => { if (root) await act(async () => { root.unmount(); }); root = null; vi.unstubAllGlobals(); });
 
+// The four keys in PASSED, and the ONE store write each may make. Any other key found on is a failure.
+const ON = { "save-caption": "editCaption", "unapprove": "unapprovePost", "style-on": "editStyleRef", "style-save": "editStyleRef" };
+// Off controls drawn as a Row/SwitchRow carry "Not tested yet" in their own text (the Buttons rely on the screen's note).
+const SAYS_NOT_TESTED = ["revive", "yes-posted", "not-posted", "add-refs"];
+
 const press = async (node) => { await act(async () => { await node.props.onClick(); }); await flush(); };
 const marked = () => root.root.findAll((n) => typeof n.type === "string" && n.props["data-write"]);
-/** Every marked control is off, and calling its handler anyway writes nothing. */
-const allOff = async (seen) => {
-  for (const n of marked()) {
+const text = (n) => n.children.map((c) => (typeof c === "string" ? c : text(c))).join("");
+const noWrites = () => { for (const f of WRITES) expect(store[f], f).not.toHaveBeenCalled(); expect(M.generate).not.toHaveBeenCalled(); };
+const clearWrites = () => { for (const f of WRITES) store[f].mockClear(); M.generate.mockClear(); };
+/**
+ * Every marked control: an ON key is enabled, says nothing about being untested, and its handler calls
+ * only its own store write; every other key is off and its handler writes nothing, even called directly.
+ */
+const check = async (seen, wrote) => {
+  noWrites();                                   // drawing / opening the screen wrote nothing
+  const nodes = marked(), taken = [];
+  for (const n of nodes) {                      // the states, read before any handler runs
+    taken.push(n.props);                        // kept: a write can redraw the screen and drop the node
     const job = n.props["data-write"]; seen.add(job);
-    if (n.type === "button") expect(n.props.disabled, job).toBe(true);
-    else expect(n.props["data-off"], job).toBe("");
-    const fake = { key: "Enter", target: { blur() {} }, currentTarget: { contains: () => false, blur() {} }, relatedTarget: null };
-    await act(async () => { for (const h of ["onClick", "onChange", "onBlur", "onKeyDown"]) if (typeof n.props[h] === "function") await n.props[h](fake); });
+    if (ON[job]) {
+      expect(n.type, job).toBe("button");
+      expect(n.props.disabled, job).toBeFalsy();
+      expect(text(n), job).not.toContain("Not tested yet");
+    } else {
+      if (n.type === "button") expect(n.props.disabled, job).toBe(true);
+      else expect(n.props["data-off"], job).toBe("");
+      if (SAYS_NOT_TESTED.includes(job)) expect(text(n), job).toContain("Not tested yet");
+    }
   }
-  await flush();
-  for (const f of WRITES) expect(store[f], f).not.toHaveBeenCalled();
-  expect(M.generate).not.toHaveBeenCalled();
+  for (const props of taken) {
+    const job = props["data-write"];
+    clearWrites();
+    const fake = { key: "Enter", target: { blur() {} }, currentTarget: { contains: () => false, blur() {} }, relatedTarget: null };
+    await act(async () => { for (const h of ["onClick", "onChange", "onBlur", "onKeyDown"]) if (typeof props[h] === "function") await props[h](fake); });
+    await flush();
+    for (const f of WRITES) if (f !== ON[job]) expect(store[f], `${job} -> ${f}`).not.toHaveBeenCalled();
+    expect(M.generate, job).not.toHaveBeenCalled();
+    if (ON[job]) { expect(store[ON[job]], job).toHaveBeenCalled(); wrote.add(job); }
+  }
+  clearWrites();
 };
 
-it("with no passed job, every control that writes is off, says Not tested yet, and writes nothing when called", async () => {
-  const seen = new Set();
+it("with four passed jobs, only those four controls are on and write only their own store call; every other one is off, says Not tested yet, and writes nothing", async () => {
+  const seen = new Set(), wrote = new Set();
   await act(async () => { root = create(<SocialScreen />); }); await flush();
+  noWrites();
   for (const row of root.root.findAll((n) => n.type === "button" && n.props["data-act"] === "open-post")) await press(row);
   // a changed date and caption, so that the schedule box and Save Caption are drawn with something to write
   for (const f of root.root.findAll((n) => n.type === "input" && n.props["aria-label"] === "Date and Time")) await act(async () => { f.props.onChange({ target: { value: "2027-01-06T10:00" } }); });
   for (const f of root.root.findAll((n) => n.type === "textarea" && n.props["aria-label"] === "Caption")) await act(async () => { f.props.onChange({ target: { value: "A changed made-up caption" } }); });
   expect(root.root.findAll((n) => n.props["data-testid"] === "not-tested").length).toBeGreaterThan(0);
-  await allOff(seen);
+  await check(seen, wrote);
 
   await press(root.root.find((n) => n.props["data-seg"] === "generate"));
-  await allOff(seen);
+  await check(seen, wrote);
 
   await press(root.root.find((n) => n.props["data-seg"] === "styles"));
   await press(root.root.find((n) => n.props["data-act"] === "ref-open"));
   for (const f of root.root.findAll((n) => n.type === "textarea" && n.props["aria-label"] === "Note")) await act(async () => { f.props.onChange({ target: { value: "changed" } }); });
-  await allOff(seen);
-  expect(root.root.findAll((n) => n.type === "input" && n.props.type === "file")).toHaveLength(0);   // the upload box is not drawn while off
+  expect(root.root.findAll((n) => n.type === "input" && n.props.type === "file")).toHaveLength(0);   // add-refs is still off: the upload box is not drawn
+  await check(seen, wrote);
+  expect(root.root.findAll((n) => n.type === "input" && n.props.type === "file")).toHaveLength(0);
   await act(async () => { root.unmount(); });
 
   await act(async () => { root = create(<SocialSettings />); }); await flush();
-  await allOff(seen);
+  await check(seen, wrote);
 
-  // Every job of the screens, found and found off. (discard-broken / delete-broken only show on a row that
+  // Every job of the screens was found. (discard-broken / delete-broken only show on a row that
   // could not be drawn; they use the same switch, in RowCatch.)
   expect([...seen].sort()).toEqual(["add-refs", "approve", "generate", "not-posted", "platforms", "policy-save", "post-now", "put-back", "revive", "save-caption", "schedule", "style-delete", "style-on", "style-save", "throw-away", "unapprove", "yes-posted"]);
+  // Each of the four on keys was pressed for real and made its own write.
+  expect([...wrote].sort()).toEqual(Object.keys(ON).sort());
 });
