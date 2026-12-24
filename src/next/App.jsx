@@ -32,6 +32,7 @@ import { measureOver, useOver } from "./screens/lead-frame-over";
 import { NotBuilt } from "./screens/notbuilt";
 import { OwnerSignIn, SignIn } from "./screens/signin";
 import { SCREEN_COMPONENTS, SCREEN_HOSTS } from "./screens";
+import { returnsOpen, withReturns } from "./screens/P06-returns-gate";
 
 // These two act without a new tap or with buttons nobody has tested in here: a product draft left unsent on this device
 // goes out as soon as the first one starts, and the intake pop-up writes a plan. Off on live data until each has passed;
@@ -54,8 +55,9 @@ function ToTv() {
 /** Take the address away without leaving the page, so Back does not open the link again. */
 const dropHash = () => window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
 
-/** Where to open: the job this device was last in (a push alert sets the same value), else the person's own first screen. */
-function startPlace(access) {
+/** Where to open: the job this device was last in (a push alert sets the same value), else the person's own first screen.
+ *  returns: may this device open Returns (P06-returns-gate.js), which has no card and opens only from its saved role. */
+function startPlace(access, returns = false) {
   const has = (a) => access.areas.some((x) => x.key === a);
   const over = (key, params) => { const a = access.areas.find((x) => x.key === areaOf(key)); return { tab: a.key, keys: a.root === key ? [] : [key], params }; };
   const hash = window.location.hash, linked = screenForHash(hash, access.canOpen);
@@ -68,7 +70,7 @@ function startPlace(access) {
   if (role === ROLES.ASSISTANT && access.canOpen("shop.browse")) { const job = savedShopJob(); return { tab: "shop", keys: job && access.canOpen(job) ? [job] : [] }; }
   // Any other job this device was last in, or that an alert saved.
   const saved = screenForRole(role, tabFor(role, read(tabKey(role)), access.canOpen("stock.count.session")));
-  if (saved && access.canOpen(saved)) return over(saved);
+  if (saved && withReturns(access.canOpen, returns && has("orders"))(saved)) return over(saved);
   const last = read(PLACE);
   if (last && has(last)) return { tab: last, keys: [] };
   if (access.canOpen("shop.browse") && !access.canOpen("orders.queue")) return { tab: "shop", keys: [] };
@@ -86,7 +88,8 @@ function Shell() {
   const access = accessFor(app);
   const areaKeys = access.areas.map((a) => a.root).join(",");
   const areas = useMemo(() => access.areas, [areaKeys]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const [start] = useState(() => startPlace(access));
+  const [savedRole] = useState(() => read("marathon_role")), returns = returnsOpen(savedRole, app);   // as the app opened: the role is ours from then on
+  const [start] = useState(() => startPlace(access, returns));
   const nav = useNavState(areas, start);
   useEffect(() => { if (nav.tab === "stock") setStockSeen(true); }, [nav.tab]);
   const holdDue = useRef(atHold);
@@ -97,7 +100,7 @@ function Shell() {
 
   // A permission taken away closes its screens at once.
   const cardKeys = [...access.cards].sort().join(",");
-  useLayoutEffect(() => { nav.prune(access.canOpen); }, [cardKeys, areas]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { nav.prune(withReturns(access.canOpen, returns)); }, [cardKeys, areas, returns]);   // eslint-disable-line react-hooks/exhaustive-deps
   // An address tapped while the app is open (an alert, an email).
   const may = useRef(access.canOpen); may.current = access.canOpen;
   useEffect(() => { const on = () => { const h = window.location.hash, key = screenForHash(h, may.current); if (!key) return; dropHash(); nav.open(key, { hash: h }); }; window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, [nav]);
