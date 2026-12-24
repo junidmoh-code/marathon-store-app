@@ -34,8 +34,8 @@ describe("a button that writes", () => {
   });
   it("the slice's untested actions ask the switch where they act, not only on the button", () => {
     const shop = fs.readFileSync("src/next/screens/shop.jsx", "utf8"), hub = fs.readFileSync("src/next/screens/hub.jsx", "utf8");
-    // Only these have a passed test and review (slice-off.mjs, 24 Dec); a new name here needs both.
-    expect(shop).toContain("const PASSED = { displayPairSell: true };"); expect(hub).toContain("const PASSED = { sendFromOrder: true, sendNoSize: true, reprintFromOrder: true };");
+    // Only these have a passed test and review (slice-off.mjs; productActions: t-slicekeys.mjs; 24 Dec); a new name here needs both.
+    expect(shop).toContain("const PASSED = { displayPairSell: true, productActions: true };"); expect(hub).toContain("const PASSED = { sendFromOrder: true, sendNoSize: true, reprintFromOrder: true };");
     expect(hub).toContain("onClick: once(p.retry)");
     for (const s of [shop, fs.readFileSync("src/next/screens/shop-wide.jsx", "utf8")]) expect(s).toContain(`{canRetire && admin && mayWrite("productActions") && createPortal(<ProductActionSheet`);
     expect(shop).toContain("const mergeList = (S.isDesktop ? S.browse : app?.products) || [];"); expect(shop.match(/products=\{mergeList\}/g)).toHaveLength(2);
