@@ -17,7 +17,7 @@ database, so **pressing an action in it is real.**
 | # | Item | Status | Detail |
 |---|---|---|---|
 | 1 | Package name | **DONE** in the build | `com.marathonclub.sky`. Fixed for ever at the first upload. Not checked with Play. |
-| 2 | Signed build | **DONE** | `~/brain/workers/S161-SKYAPP/out/android/marathon-sky-1.0.0.aab` for Play and the `.apk` beside it for a direct install. Version 1.0.0 (code 1), Android 16 (level 36). Built and opened on an Android 15 test phone in the cloud with made-up data, day and night, switching by itself. Not run on a real phone. |
+| 2 | Signed build | **DONE** | `~/brain/jobs/S161-SKYAPP/files/marathon-sky-1.0.0.aab` for Play and the `.apk` beside it for a direct install. Version 1.0.0 (code 1), Android 16 (level 36). Built and opened on an Android 15 test phone in the cloud with made-up data, day and night, switching by itself. Not run on a real phone. |
 | 3 | Upload key | **DONE**, backup **NEEDS JUNID** | `~/.marathon-sky-app/release/` on this Mac, with its password in a file beside it. **There is no backup.** Copy the folder somewhere safe. If it is lost, Google can reset it [3]. |
 | 4 | Company account | **DONE** (from Signal Studio's records) | Junid Trading (Pty) Ltd was verified on 17 November 2026. The public developer name says "Signal Studio". |
 | 5 | App in Play Console | **NEEDS JUNID** | Steps below. |

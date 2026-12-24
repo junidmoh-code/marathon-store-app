@@ -25,7 +25,7 @@ database, so **pressing an action in it is real.**
 | # | Item | Status | Detail |
 |---|---|---|---|
 | 1 | App ID | **DONE** | `com.marathonclub.sky` was registered on 24 December 2026 in the account already on this Mac. It can never change after release. |
-| 2 | Signed build | **DONE** | `~/brain/workers/S161-SKYAPP/out/ios/MarathonSky.ipa`, version 1.0.0 (build 1), signed for App Store Connect. The same screens opened on an iPhone simulator with made-up data, day and night. Not run on a real iPhone. |
+| 2 | Signed build | **DONE** | `~/brain/jobs/S161-SKYAPP/files/MarathonSky.ipa`, version 1.0.0 (build 1), signed for App Store Connect. The same screens opened on an iPhone simulator with made-up data, day and night. Not run on a real iPhone. |
 | 3 | App record in App Store Connect | **NEEDS JUNID** | Apple has no key access for making a record. Steps below. |
 | 4 | Seller name | **NEEDS JUNID** | The account (team 737VJ3GMAP) shows a person's name, not JUNID TRADING (PTY) LTD. Apple changes that only on request [4]. |
 | 5 | Icon and launch screen | **DONE** | Own icon, sky blue launch screen, black at night. |
