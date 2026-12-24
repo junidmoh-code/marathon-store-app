@@ -28,7 +28,12 @@ const textAfter = (p, words) => p.evaluate((w) => {
 const sayAfter = async (p, words) => { const t = await textAfter(p, words); if (!t) throw new Error(`nothing after "${words}"`); await p.say(t); };
 const oldCleanup = async (p) => { await p.say("Hub count & displays"); await p.sees("Choose hub"); await sayAfter(p, "Choose hub"); await p.wait(1200); };
 const newCleanup = async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.cleanup']"); await p.tap("[data-act=hub]"); await p.wait(1200); };
+// DEBUG (S145A, to be removed): what each app shows after opening Hub Clean-up.
+const dump = async (p, tag) => { const t = await p.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 1200)); throw new Error(`${tag} TEXT: ${t}`); };
 export const jobs = [
+  { ...base, name: "DEBUG old hub screen text", quiet: true,
+    old: async (p) => { await p.wait(1500); const a = await p.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 600)); await p.say("Hub count & displays"); await p.wait(2500); const t = await p.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 900)); throw new Error(`BEFORE: ${a} || AFTER: ${t}`); },
+    new: async (p) => { await p.wait(1500); await dump(p, "NEW-START"); } },
   { ...base, name: "hub clean-up: register the first not-yet-registered shoe, label unreadable",
     old: async (p) => { await oldCleanup(p); await p.say("Register →"); await p.say("This shoe has no readable style number"); await p.say("Label is there but unreadable");
       await sayAfter(p, "2 · WHICH SIZE IS ON DISPLAY?"); await sayAfter(p, "3 · WHICH SHOP IS THIS DISPLAY AT?"); await p.say("✓ REGISTER"); },
