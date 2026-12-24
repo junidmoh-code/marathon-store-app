@@ -102,4 +102,38 @@ export const LOCATOR_CSS = `
   .sl-title span{font-size:11.5px;padding:0 48px;white-space:normal;text-wrap:balance}
   .sl-pill{padding:0 14px}
 }
+/* S161: the sky's day and night. Under the app header, colour from the skin tokens only. */
+html[data-sky="on"] .sl-page{background:transparent;color:var(--sky-ink-deep)}
+html[data-sky="on"] .sl-wave{display:none}
+html[data-sky="on"] .sl-fit{box-sizing:border-box;padding-top:var(--sky-shell-h,0px)}
+html[data-sky="on"] .sl-header{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:4px 18px 10px}
+html[data-sky="on"] .sl-page:not(.sl-fit) .sl-header{top:var(--sky-shell-h,0px);background:var(--sky-panel)}
+html[data-sky="on"] .sl-body{padding-inline:18px}
+html[data-sky="on"] .sl-inner>.sl-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin-bottom:8px}
+html[data-sky="on"] .sl-slot{position:static}
+html[data-sky="on"] .sl-title{order:0;flex:1;min-width:0;text-align:left}
+html[data-sky="on"] .sl-title b{padding:0;font-size:19px;font-weight:600}
+html[data-sky="on"] .sl-title span{display:none}
+@media (max-width:699px){
+  html[data-sky="on"] .sl-fit .sl-slot:not(.r){display:none}
+  html[data-sky="on"] #root:has([data-testid="screen-pill"]:not([aria-label^="Marathon "])) .sl-name-own{display:none}
+}
+html[data-sky="on"] :is(.sl-glass,.sl-card,.sl-total,.sl-row,.sl-chip,.sl-pill){background:var(--id-card);border-color:var(--id-line);color:var(--sky-ink-deep);box-shadow:none}
+html[data-sky="on"] .sl-card:before{display:none}
+html[data-sky="on"] :is(.sl-hit,.sl-btn,.sl-back){color:var(--sky-ink-deep)}
+html[data-sky="on"] #root .sl-input{color:var(--sky-ink-deep);background:var(--id-ctl-bg);height:50px}
+html[data-sky="on"] #root .sl-input::placeholder{color:var(--id-quiet)}
+html[data-sky="on"] :is(.sl-search .ic,.sl-hint,.sl-h,.sl-title span,.sl-brand,.sl-meta,.sl-total .a,.sl-total .b,.sl-locsub,.sl-none,.sl-hit .sl-rmeta,.sl-chip small,.sl-zero .sl-qty,.sl-zero .sl-ico,.sl-ico){color:var(--id-quiet)}
+html[data-sky="on"] :is(.sl-total .b.warn,.sl-warn,.sl-note,.sl-banner){color:var(--id-amber)}
+html[data-sky="on"] :is(.sl-note,.sl-banner){background:var(--id-card);border-color:var(--id-line)}
+html[data-sky="on"] .sl-live{color:var(--sky-good);background:var(--id-ctl-bg);border-color:var(--sky-good-rim);box-shadow:none}
+html[data-sky="on"] .sl-live.off{color:var(--id-amber);border-color:var(--id-line)}
+html[data-sky="on"] :is(.sl-name,.sl-locname,.sl-total b,.sl-qty){font-weight:500}
+html[data-sky="on"] .sl-total b,html[data-sky="on"] .sl-qty{font-weight:300}
+html[data-sky="on"] .sl-pill.on{background:var(--sky-fill);border-color:transparent;color:var(--sky-on-fill);box-shadow:none}
+html[data-sky="on"] .sl-row.sl-top{border-color:var(--sky-fill);box-shadow:none;background:var(--id-card)}
+html[data-sky="on"] .sl-chip.hi{border-color:var(--sky-fill);border-width:2px}
+html[data-sky="on"] .sl-div{background:var(--id-line)}
+html[data-sky="on"] .sl-skel{background:var(--id-ctl-bg)}
+html[data-sky="on"] :is(.sl-photo,.sl-thumb){background:var(--id-ctl-bg)}
 `;

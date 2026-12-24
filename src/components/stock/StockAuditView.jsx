@@ -24,6 +24,7 @@
 // an actioned row does not come back. Photos come from the products list App
 // already streams, so a picture costs the snapshot nothing.
 
+import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useState } from "react";
 import { FONT } from "./ui";
 import { usePathState } from "./useStock";
@@ -55,31 +56,8 @@ const shell = {
   WebkitFontSmoothing: "antialiased",
 };
 
-const seg = (on) => ({
-  flex: 1, padding: "9px 0", borderRadius: 8, border: "none", cursor: "pointer",
-  fontFamily: "inherit", fontSize: 13.5, fontWeight: on ? 700 : 500,
-  letterSpacing: "-.01em",
-  background: on ? "rgba(255,255,255,.10)" : "transparent",
-  color: on ? INK : DIM,
-  transition: "background .15s ease, color .15s ease",
-});
 
-const chip = (on) => ({
-  padding: "6px 13px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit",
-  fontSize: 12.5, fontWeight: on ? 700 : 500, letterSpacing: "-.01em",
-  border: `1px solid ${on ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.09)"}`,
-  background: on ? "rgba(255,255,255,.08)" : "transparent",
-  color: on ? INK : DIM,
-});
 
-const fixBtn = (busy) => ({
-  padding: "7px 15px", borderRadius: 999, cursor: busy ? "default" : "pointer",
-  fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, letterSpacing: "-.01em",
-  border: `1px solid ${busy ? "rgba(255,255,255,.12)" : "rgba(74,127,255,.42)"}`,
-  background: busy ? "transparent" : "rgba(74,127,255,.13)",
-  color: busy ? FAINT : ACCENT_SOFT,
-  whiteSpace: "nowrap",
-});
 
 // ── the two answers a hub can give ───────────────────────────────────────────
 // Short words. Staff need the shelf and the number, not a description of the
@@ -177,8 +155,8 @@ export default function StockAuditView({ onExit, products = [], myShop = null })
   const stale = data && data.saDate && data.saDate !== saDate;
 
   return (
-    <div style={shell}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+    <div className="b2 sa-page" style={shell}>
+      <div className="b2-dup" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
         <div style={{ fontSize: 21, fontWeight: 700, letterSpacing: "-.02em" }}>Stock Audit</div>
         <button onClick={onExit}
           style={{ background: "transparent", border: "none", color: DIM, fontSize: 14, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>
@@ -188,14 +166,14 @@ export default function StockAuditView({ onExit, products = [], myShop = null })
 
       {/* One segmented control, full width — the iOS shape, not a row of pills
           competing with the chips below it. */}
-      <div style={{ display: "flex", gap: 2, padding: 2, borderRadius: 10, background: "rgba(255,255,255,.045)", marginBottom: 16 }}>
-        <button onClick={() => setTab("oos")} style={seg(onHubs)}>Out of Stock</button>
-        <button onClick={() => setTab("rot")} style={seg(!onHubs)}>Audit</button>
+      <div className="id-join sa-seg">
+        <button type="button" aria-pressed={onHubs} onClick={() => setTab("oos")}>Out of Stock</button>
+        <button type="button" aria-pressed={!onHubs} onClick={() => setTab("rot")}>Audit</button>
       </div>
 
       <div style={{ display: "flex", gap: 7, marginBottom: 18 }}>
         {chips.map((x) => (
-          <button key={x.id} onClick={() => (onHubs ? setHub(x.id) : setStore(x.id))} style={chip(scope === x.id)}>
+          <button type="button" className="id-chip id-chip--sm" aria-pressed={scope === x.id} key={x.id} onClick={() => (onHubs ? setHub(x.id) : setStore(x.id))}>
             {x.label}
           </button>
         ))}
@@ -277,7 +255,7 @@ function Row({ photo, productId, name, detail, busy, onFix }) {
         <div style={{ fontSize: 12.5, color: DIM, marginTop: 3,
                       overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{detail}</div>
       </div>
-      <button onClick={onFix} disabled={busy} style={fixBtn(busy)}>Fixed</button>
+      <button type="button" className="id-btn" onClick={onFix} disabled={busy}>Fixed</button>
     </div>
   );
 }

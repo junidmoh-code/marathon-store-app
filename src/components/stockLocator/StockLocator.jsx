@@ -256,7 +256,7 @@ export default function StockLocator({ products = [], onExit }) {
               <button type="button" aria-label="Back" className="sl-back sl-glass" onClick={goBack}><ChevronLeft /></button>
             </div>
             <div className="sl-title">
-              <b>{STOCK_LOCATOR_NAME}</b>
+              <b className="sl-name-own">{STOCK_LOCATOR_NAME}</b>
               <span>Find and track stock across all locations</span>
             </div>
             <div className="sl-slot r">

@@ -1,0 +1,114 @@
+/* S161 B2: the identity on Attention, Marketing, Health, Engine policy, Stock
+   audit, Shipment release, Total stock, Displays, Missing Products, Price
+   labels. Colour from the skin tokens only. Shape and colour; the only things
+   hidden are a phone's repeats of the app header (.b2-dup / .b2-own). */
+
+/* The header already goes back and names the screen. */
+@media (max-width: 699px) {
+  html[data-sky="on"] #root .b2-dup { display: none !important; }
+  /* …and where the header still says only "Marathon", the screen keeps its own name. */
+  html[data-sky="on"] #root:has([data-testid="screen-pill"]:not([aria-label^="Marathon "])) .b2-own { display: none !important; }
+}
+
+/* No heavy bold; the old dark-app colours in their day and night values. */
+html[data-sky="on"] #root .b2 :is([style*="font-weight: 700"], [style*="font-weight: 800"], b, strong, h1) { font-weight: 600 !important; }
+html[data-sky="on"] #root .b2 [style*="text-transform: uppercase"] { font-weight: 500 !important; }
+html[data-sky="on"] #root .b2 :is([style^="color: rgb(156, 163, 175)"], [style*="; color: rgb(156, 163, 175)"], [style*="color: rgb(107, 114, 128)"]) { color: var(--id-quiet) !important; }
+html[data-sky="on"] #root .b2 :is([style^="color: rgb(74, 222, 128)"], [style*="; color: rgb(74, 222, 128)"]) { color: var(--sky-good) !important; }
+html[data-sky="on"] #root .b2 :is([style^="color: rgb(248, 113, 113)"], [style*="; color: rgb(248, 113, 113)"]) { color: var(--sky-bad) !important; }
+html[data-sky="on"] #root .b2 :is([style^="color: rgb(251, 191, 36)"], [style*="; color: rgb(251, 191, 36)"], [style*="color: rgb(253, 233, 176)"]) { color: var(--id-amber) !important; }
+html[data-sky="on"] #root .b2 :is([style^="color: rgb(157, 188, 255)"], [style*="; color: rgb(157, 188, 255)"], [style*="color: rgb(219, 230, 255)"], [style*="color: rgba(233, 238, 255"]) { color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .b2 button.id-tile:disabled { opacity: 1; cursor: default; }
+html[data-sky="on"] #root .b2 .id-tile__n { font-weight: 300 !important; }
+html[data-sky="on"] #root .b2 [data-pill] { background: var(--id-age-bg) !important; border-color: currentColor !important; }
+
+/* A search field on its own row. */
+html[data-sky="on"] #root .b2-find { margin-bottom: 10px; }
+
+/* ── Attention ── */
+html[data-sky="on"] #root .atn-bar { position: relative; flex-wrap: wrap; overflow: visible; gap: 8px; }
+html[data-sky="on"] #root .atn-bar > div { position: static !important; }
+html[data-sky="on"] #root .atn-bar button[aria-expanded], html[data-sky="on"] #root .atn-bar > button { min-height: 40px; padding: 0 14px !important; border-radius: 999px !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; }
+html[data-sky="on"] #root .atn-bar > div > button span { font-size: 13.5px !important; text-transform: none !important; letter-spacing: 0 !important; font-weight: 500 !important; color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .atn-bar > div > button span:first-child { color: var(--id-quiet) !important; }
+html[data-sky="on"] #root .atn-bar > div > div { background: var(--sky-panel) !important; max-height: 320px; overflow-y: auto; }
+html[data-sky="on"] #root .atn-bar > button[aria-pressed="true"] { background: var(--sky-fill) !important; color: var(--sky-on-fill) !important; border-color: transparent !important; }
+html[data-sky="on"] #root .atn-badge { background: var(--sky-glass-solid) !important; color: var(--sky-ink-deep); }
+html[data-sky="on"] #root .atn-badge span { color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .atn-badge[data-low] .atn-badge-n { color: var(--sky-bad) !important; }
+@media (max-width: 639px) {
+  html[data-sky="on"] #root .atn-wrap { padding: 6px var(--id-edge) 40px; }
+  html[data-sky="on"] #root .atn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--id-gap); }
+  html[data-sky="on"] #root .atn-body { padding: 10px 11px 12px; }
+  html[data-sky="on"] #root .atn-name { font-size: 14px; }
+  html[data-sky="on"] #root .atn-meta { font-size: 12px; }
+  html[data-sky="on"] #root .atn-badge-n { font-size: 15px; }
+  html[data-sky="on"] #root .atn-badge-u { font-size: 11px; }
+}
+
+/* ── Marketing ── */
+html[data-sky="on"] #root .mkt-tabs button { min-width: 0 !important; border-radius: 999px !important; padding: 9px 18px !important; }
+html[data-sky="on"] #root .mkt-tabs button > div:last-child { display: none; }
+html[data-sky="on"] #root .mkt-tabs button[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; }
+html[data-sky="on"] #root .mkt-tabs button[aria-pressed="true"] :is(div, span) { color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root .mkt-edit { display: flex; margin: 8px auto 0; height: 40px; }
+html[data-sky="on"] #root .mkt-modal { background: var(--sky-panel) !important; border-radius: 26px !important; }
+
+/* ── Health ── */
+html[data-sky="on"] #root .hv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: var(--id-gap); }
+html[data-sky="on"] #root .hv-modes span { background: var(--id-age-bg); }
+
+/* ── Engine policy ── */
+html[data-sky="on"] #root .ep-nums input { box-sizing: border-box; height: 46px; border-radius: 16px !important; }
+html[data-sky="on"] #root .ep-box { border-color: var(--id-line); border-radius: 24px; background: var(--id-card); }
+html[data-sky="on"] #root .ep-err { color: var(--sky-bad); }
+
+/* ── Stock audit ── */
+html[data-sky="on"] #root .sa-seg { display: flex !important; margin-bottom: 12px; }
+html[data-sky="on"] #root .sa-seg > button { flex: 1; }
+html[data-sky="on"] #root .sa-page :is([style*="color: rgba(245, 246, 248"], [style*="color: rgba(235, 238, 245"]) { color: var(--id-quiet) !important; }
+
+/* ── Displays ── */
+html[data-sky="on"] #root .dr-page [style*="color: rgba(245, 246, 248"] { color: var(--id-quiet) !important; }
+html[data-sky="on"] #root .dr-card { display: grid !important; grid-template-columns: 46px minmax(0, 1fr); column-gap: 13px; align-content: start; border-radius: var(--id-r-card) !important; }
+html[data-sky="on"] #root .dr-card > :first-child { grid-row: span 2; }
+html[data-sky="on"] #root .dr-card > div:last-child { display: contents; }
+html[data-sky="on"] #root .dr-card > div:last-child > * { grid-column: 1 / -1; min-width: 0; }
+html[data-sky="on"] #root .dr-card > div:last-child > :nth-child(-n + 2) { grid-column: 2; }
+html[data-sky="on"] #root .dr-head > div:last-child { margin-left: auto; }
+html[data-sky="on"] #root .pl-printers.pl-printers.pl-printers.pl-printers { flex-wrap: wrap !important; overflow: visible !important; margin-inline: 0 !important; padding-inline: 0 !important; -webkit-mask-image: none !important; mask-image: none !important; }
+html[data-sky="on"] #root .dr-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-sky="on"] #root .dr-acts .id-btn { padding: 0 13px; font-size: 14px; }
+html[data-sky="on"] #root .dr-pick { width: fit-content !important; max-width: 100%; min-height: 40px; border-radius: 999px !important; background: var(--id-ctl-bg) !important; border-color: var(--id-line) !important; }
+
+/* ── Total stock ── */
+html[data-sky="on"] #root .ts-row { border-radius: 24px !important; }
+html[data-sky="on"] #root .ts-n { font-weight: 300 !important; font-size: 30px !important; }
+html[data-sky="on"] #root .ts-sort[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+
+/* ── Missing Products: one calm row each, nothing wider than the phone ── */
+html[data-sky="on"] #root .mp-head { height: auto !important; min-height: 44px; gap: 8px !important; margin-bottom: 8px !important; }
+html[data-sky="on"] #root .mp-head [data-title] { white-space: normal !important; min-width: 0; line-height: 1.2; }
+html[data-sky="on"] #root .mp-page { padding-inline: var(--id-edge) !important; }
+html[data-sky="on"] #root .mp-head button { border-radius: 999px !important; }
+html[data-sky="on"] #root .mp-pills { display: flex !important; flex-wrap: wrap; justify-content: flex-start; gap: 8px !important; margin-bottom: 8px !important; }
+html[data-sky="on"] #root .mp-pills button { padding: 0 18px !important; border-radius: 999px !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .mp-pills button span { color: inherit !important; }
+html[data-sky="on"] #root .mp-pills button span[data-division-count] { min-width: 0 !important; }
+html[data-sky="on"] #root .mp-pills button[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root [data-search] { height: 44px !important; margin-top: 0 !important; }
+html[data-sky="on"] #root [data-search] > input { height: 44px !important; padding-left: 40px !important; }
+html[data-sky="on"] #root [data-search] > svg { left: 15px !important; top: 15px !important; stroke: var(--id-quiet); z-index: 1; }
+html[data-sky="on"] #root [data-not-listed-row] { height: 72px !important; border-bottom-color: var(--id-line) !important; }
+html[data-sky="on"] #root [data-not-listed-row] > div:nth-child(2) > div:last-child { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+html[data-sky="on"] #root [data-not-listed-row] [data-central-free] { color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root [data-not-listed-line] { color: var(--sky-ink-deep) !important; }
+
+/* ── Price labels ── */
+html[data-sky="on"] #root .pl-line { border-color: var(--id-line) !important; border-radius: var(--id-r-card) !important; background: var(--id-card); box-shadow: var(--id-shadow); padding: 14px !important; }
+html[data-sky="on"] #root .pl-add { display: flex; margin: 0 auto 18px; }
+html[data-sky="on"] #root .pl-print { display: flex; margin: 0 auto; }
+html[data-sky="on"] #root .pl-pick[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root .ep-tab[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root .ar-chips.ar-chips.ar-chips.ar-chips { flex-wrap: wrap !important; overflow: visible !important; margin-inline: 0 !important; padding-inline: 0 !important; }
+html[data-sky="on"] #root .mp-head button[data-action="history"][aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
