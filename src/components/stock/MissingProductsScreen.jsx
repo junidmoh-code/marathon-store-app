@@ -58,6 +58,7 @@
 //
 // READS: the nodes the screen always subscribed to, through the same shared,
 // mirror-backed hooks (one listener per path for the whole app). Nothing new.
+import "../../styles/tabs/b2.css";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BG, FONT, GRAY, GREEN, RED, AMBER, BLUE_L } from "./ui";
 import { useStockCells, useStockTargetsState, useHiddenMissingProducts, usePathState, useRefillRequestsState, useStockHeld, useEngineConfigState } from "./useStock";
@@ -1059,19 +1060,19 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   });
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+    <div className="b2" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
       {/* COMPACT (Junid, 23 Nov 2026): every row 40 px, 4 px apart — six whole
           cards on an iPhone where three and a half fitted. */}
-      <div style={{ maxWidth: 720, margin: "0 auto", padding: "4px 8px 120px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, height: 40, marginBottom: 4 }}>
-          <button data-action="exit" onClick={() => (view !== "list" ? setView("list") : onExit?.())}
+      <div className="mp-page" style={{ maxWidth: 720, margin: "0 auto", padding: "4px 8px 120px" }}>
+        <div className="mp-head" style={{ display: "flex", alignItems: "center", gap: 10, height: 40, marginBottom: 4 }}>
+          <button data-action="exit" className={view === "list" ? "b2-dup" : undefined} onClick={() => (view !== "list" ? setView("list") : onExit?.())}
             style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "0 12px", height: 40, fontWeight: 700, fontSize: 13.5, cursor: "pointer", fontFamily: FONT, flexShrink: 0 }}>← Back</button>
-          <div data-title style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap" }}>{view === "hidden" ? `Hidden (${hiddenCount})` : view === "history" ? "History" : view === "notlisted" ? `Not listed · ${section != null ? sectionName(network, section) : ""}${notListed ? ` (${notListed.length})` : ""}` : "Missing Products"}</div>
+          <div data-title className={view === "list" ? "b2-own" : undefined} style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap" }}>{view === "hidden" ? `Hidden (${hiddenCount})` : view === "history" ? "History" : view === "notlisted" ? `Not listed · ${section != null ? sectionName(network, section) : ""}${notListed ? ` (${notListed.length})` : ""}` : "Missing Products"}</div>
           {/* The hidden tab's entrance: the unlabelled press-and-hold spot
               (HiddenProducts.jsx HoldSpot — discretion, not access control). */}
           <HoldSpot onTrigger={() => setView("hidden")} />
           {/* HISTORY (S66, Junid 10 Dec 2026): every auto-solve with its reason, Undo. */}
-          <button type="button" data-action="history" onClick={() => setView(view === "history" ? "list" : "history")}
+          <button type="button" data-action="history" aria-pressed={view === "history"} onClick={() => setView(view === "history" ? "list" : "history")}
             style={{ flexShrink: 0, height: 40, padding: "0 10px", borderRadius: 10, cursor: "pointer", fontFamily: FONT, background: view === "history" ? "rgba(61,220,132,.18)" : "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: view === "history" ? "#3ddc84" : BLUE_L, fontSize: 13, fontWeight: 800 }}>History</button>
           {/* REFRESH (Junid, 6 Dec 2026): the same as a tap on the "N new" bar —
               new rows in, rows that left and settled cards out. Always drawn
@@ -1085,7 +1086,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         {/* Sticks just below the iPhone status bar in the installed app (the
             inset is 0 in a browser tab). */}
         <div ref={stickyRef} style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: BG, paddingBottom: 4 }}>
-          <div aria-label="Division" style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(divisions.length, 1)}, 1fr)`, gap: 6, marginBottom: 4 }}>
+          <div aria-label="Division" className="mp-pills" style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(divisions.length, 1)}, 1fr)`, gap: 6, marginBottom: 4 }}>
             {divisions.map((sec) => {
               const on = sec === section && view === "list";
               const n = countOf(sec);
@@ -1099,7 +1100,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
               );
             })}
           </div>
-          <div aria-label="Kind" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+          <div aria-label="Kind" className="mp-pills" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
             {KINDS.map(([k, name]) => (
               <button key={k} aria-pressed={kind === k && view === "list"} data-kind={k} onClick={() => { setKind(k); setView("list"); }}
                 style={{ ...box(kind === k && view === "list", 40), fontSize: 14.5, fontWeight: 800 }}>{name}</button>

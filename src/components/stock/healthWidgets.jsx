@@ -17,20 +17,15 @@ import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 
 export function StatCard({ label, value, sub, tone = BLUE_L, onClick, wide }) {
   return (
-    <button
+    <button type="button" className={`id-tile${wide ? " id-tile--wide" : ""}`}
       onClick={onClick}
       disabled={!onClick}
-      style={{
-        ...GLASS, fontFamily: FONT, textAlign: "left", cursor: onClick ? "pointer" : "default",
-        padding: "14px 15px", display: "flex", flexDirection: "column", gap: 4,
-        gridColumn: wide ? "1 / -1" : undefined, color: "#fff",
-        transition: "border-color 120ms ease",
-      }}
+      style={{ cursor: onClick ? "pointer" : "default" }}
     >
-      <div style={{ fontSize: 26, fontWeight: 800, color: tone, lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: 12, fontWeight: 700, color: "#fff" }}>{label}</div>
-      {sub && <div style={{ fontSize: 10.5, color: GRAY, lineHeight: 1.35 }}>{sub}</div>}
-      {onClick && <div style={{ fontSize: 10, color: BLUE_L, marginTop: 2 }}>View →</div>}
+      <div className="id-tile__l">{label}</div>
+      <div className="id-tile__n" style={{ color: tone }}>{value}</div>
+      {sub && <div className="id-tile__s">{sub}</div>}
+      {onClick && <div className="id-tile__s">View →</div>}
     </button>
   );
 }
@@ -39,9 +34,9 @@ export function DetailShell({ title, count, onBack, children, sub }) {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "2px 0 12px" }}>
-        <button onClick={onBack} style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "8px 12px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
+        <button type="button" className="id-btn" onClick={onBack}>← Back</button>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 15, fontWeight: 800 }}>{title}</div>
+          <div style={{ fontSize: 16.5, fontWeight: 700 }}>{title}</div>
           {sub && <div style={{ fontSize: 11, color: GRAY, marginTop: 1 }}>{sub}</div>}
         </div>
         {count != null && (

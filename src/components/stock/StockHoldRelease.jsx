@@ -15,10 +15,11 @@
 // controls: the KILL SWITCH (/settings/stockHold/config/enabled) and the
 // delegate list — both config, no deploy.
 
+import "../../styles/tabs/b2.css";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ref, child, get } from "firebase/database";
 import { database } from "../../firebase";
-import { FONT, BG, CARD, BORDER, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, bGray, bGhost, tabOn, tabOff } from "./ui";
+import { FONT, BG, CARD, BORDER, GRAY, GREEN, RED, AMBER, BLUE_L, bGray, bGhost, tabOn, tabOff } from "./ui";
 import { Toast } from "./widgets";
 import { SizeTag } from "../SizeTag.jsx";
 import { canReleaseStockHold, isStockHoldSuperAdmin } from "../../config/stockHold";
@@ -137,15 +138,15 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "14px 12px 60px" }}>
+    <div className="b2" style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "8px 18px 60px" }}>
       <div style={{ maxWidth: 640, margin: "0 auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, paddingTop: 36 }}>
-          <button onClick={onExit} style={{ ...bGray, padding: "8px 13px" }}>← Back</button>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <button className="b2-dup" onClick={onExit} style={{ ...bGray, padding: "8px 13px" }}>← Back</button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15.5, fontWeight: 800 }}>Shipment Release</div>
+            <div className="b2-dup" style={{ fontSize: 15.5, fontWeight: 800 }}>Shipment Release</div>
             <div style={{ fontSize: 11, color: GRAY }}>The box arrived → one tap lands its stock at the hub</div>
           </div>
-          <button onClick={reload} style={{ ...bGhost, padding: "8px 12px", fontSize: 12 }}>↻</button>
+          <button type="button" className="id-chip id-chip--icon" aria-label="Refresh" onClick={reload}>↻</button>
         </div>
 
         {loading && <div style={{ color: GRAY, fontSize: 13 }}>Loading…</div>}
@@ -192,14 +193,13 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
                   </div>
 
                   {/* ONE action. Releasing never requires opening the list. */}
-                  <button disabled={!!busyKey || releasable === 0} onClick={() => doRelease(ship)}
-                    style={{ ...bGreen, width: "100%", minHeight: 54, borderRadius: 12, fontSize: 15.5, fontWeight: 800,
-                             opacity: busyKey === ship.key ? 0.6 : releasable === 0 ? 0.4 : 1 }}>
+                  <button className="id-main" aria-busy={busyKey === ship.key || undefined} disabled={!!busyKey || releasable === 0} onClick={() => doRelease(ship)}
+                    style={{ display: "flex", margin: "0 auto" }}>
                     {busyKey === ship.key ? "Releasing…" : `📦 Box arrived — release${skip.size ? ` ${releasable} of ${ship.lines.length} lines` : ""}`}
                   </button>
 
-                  <button onClick={() => setOpen(isOpen ? "" : ship.key)}
-                    style={{ ...bGhost, width: "100%", marginTop: 8, minHeight: 38, fontSize: 12, borderRadius: 10 }}>
+                  <button className="id-btn" onClick={() => setOpen(isOpen ? "" : ship.key)}
+                    style={{ display: "flex", margin: "10px auto 0", maxWidth: "100%", whiteSpace: "normal", height: "auto", minHeight: 42, fontSize: 14 }}>
                     {isOpen ? "Hide the lines" : `Check the lines (only if something is missing) ↓`}
                   </button>
 

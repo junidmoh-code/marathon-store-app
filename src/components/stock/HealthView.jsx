@@ -16,6 +16,7 @@
 // /refill_engine/shadow, /stock_confidence. All styling comes from ui.js tokens
 // + healthWidgets.jsx — the existing design language, no new system.
 
+import "../../styles/tabs/b2.css";
 import React, { useMemo, useState, useEffect } from "react";
 import { ref, set } from "firebase/database";
 import { database } from "../../firebase";
@@ -850,8 +851,8 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
   })();
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
-      <div style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+    <div className="b2" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+      <div className="b2-dup" style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <button onClick={screen ? () => setScreen(null) : onExit}
                 style={{ background: "none", border: "none", padding: 0, color: BLUE_L, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: FONT }}>
           {screen ? "← Dashboard" : "← Exit"}
@@ -860,7 +861,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
         <div style={{ minWidth: 40 }} />
       </div>
 
-      <div style={{ padding: "4px 12px 40px" }}>
+      <div style={{ padding: "6px 18px 40px" }}>
         {detail || (
           <>
             {/* Only when something is actually held: the automatic per-product hold for stock just received into Central. */}
@@ -877,7 +878,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
                 <div style={{ fontSize: 9.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".07em", marginTop: 4 }}>Inventory Health</div>
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+                <div className="hv-modes" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
                   {Object.entries(config?.mode || {}).map(([loc, mode]) => (
                     <span key={loc} style={{ fontSize: 10.5, padding: "3px 8px", borderRadius: 8, border: `1px solid ${MODE_COLOR[mode] || GRAY}`, color: MODE_COLOR[mode] || GRAY }}>
                       {locLabel(loc)} · {mode}
@@ -892,7 +893,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
             </div>
 
             {/* Stat card grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(158px, 1fr))", gap: 10 }}>
+            <div className="hv-grid">
               <StatCard label="Auto Refill Status" value={modeSummary} tone={modeTone}
                         sub={lastRun?.counts ? `${lastRun.counts.intents || 0} created · ${lastRun.counts.shadow || 0} planned last scan` : undefined}
                         onClick={() => setScreen("activity")} />

@@ -27,6 +27,7 @@
 //     card — clicking a location floats them in a PORTAL, outside the grid
 //     entirely, so opening one can never reflow the layout.
 
+import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { get, orderByChild, query, ref, startAt } from "firebase/database";
@@ -198,14 +199,14 @@ export default function AttentionView({ products, onExit }) {
   const activeView = VIEWS.find((v) => v.id === view);
 
   return (
-    <div className="atn-wrap" style={{ fontFamily: FONT, color: "#fff", maxWidth: 1640, margin: "0 auto" }}>
+    <div className="atn-wrap b2" style={{ fontFamily: FONT, color: "#fff", maxWidth: 1640, margin: "0 auto" }}>
       <style>{CSS}</style>
 
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <button onClick={onExit} style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
+        <button className="b2-dup" onClick={onExit} style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-.01em" }}>Attention</div>
+          <div className="b2-dup" style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-.01em" }}>Attention</div>
           <div style={{ fontSize: 12.5, color: GRAY, marginTop: 2 }}>{activeView?.blurb}</div>
         </div>
         <button
@@ -230,6 +231,19 @@ export default function AttentionView({ products, onExit }) {
             {v.label}
           </button>
         ))}
+      </div>
+
+      {/* Search: its own full row. */}
+      <div className="id-search b2-find">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        <input
+          className="atn-search id-search__in"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search…"
+          aria-label="Search products"
+        />
       </div>
 
       {/* Filters — one line. Each shows its current value and opens on click; the
@@ -282,21 +296,12 @@ export default function AttentionView({ products, onExit }) {
           </button>
         )}
 
-        <input
-          className="atn-search"
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search…"
-          aria-label="Search products"
-          style={{ ...input, padding: "7px 11px", fontSize: 12.5, borderRadius: 10, maxWidth: 320, minWidth: 0 }}
-        />
       </div>
 
       {/* Headline numbers for the current filter */}
       <div className="atn-kpis">
-        <Kpi label="Styles" value={busy ? "…" : count(stats.styles)} tone={BLUE_L} />
-        <Kpi label="Units" value={busy ? "…" : count(stats.units)} tone="#fff" />
+        <Kpi label="Styles" value={busy ? "…" : count(stats.styles)} />
+        <Kpi label="Units" value={busy ? "…" : count(stats.units)} />
       </div>
 
       {/* Results */}
@@ -406,12 +411,12 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
   );
 }
 
-function Kpi({ label, value, sub, tone }) {
+function Kpi({ label, value, sub }) {
   return (
-    <div style={{ ...GLASS, padding: "12px 15px" }}>
-      <div style={{ fontSize: 10.5, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: ".06em" }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 800, color: tone, marginTop: 5, lineHeight: 1 }}>{value}</div>
-      {sub && <div style={{ fontSize: 10.5, color: GRAY, marginTop: 5 }}>{sub}</div>}
+    <div className="id-tile">
+      <div className="id-tile__l">{label}</div>
+      <div className="id-tile__n">{value}</div>
+      {sub && <div className="id-tile__s">{sub}</div>}
     </div>
   );
 }
@@ -449,7 +454,7 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
           </div>
         )}
 
-        <div style={{ position: "absolute", top: 6, left: 6, background: "rgba(0,0,0,.74)", border: `1px solid ${tone}66`, borderRadius: 9, padding: "3px 7px" }}>
+        <div className="atn-badge" data-low={view === VIEW_LOW ? "" : undefined} style={{ position: "absolute", top: 6, left: 6, background: "rgba(0,0,0,.74)", border: `1px solid ${tone}66`, borderRadius: 9, padding: "3px 7px" }}>
           <span className="atn-badge-n" style={{ fontWeight: 800, color: tone }}>{count(row.total)}</span>
           <span className="atn-badge-u" style={{ color: GRAY, marginLeft: 3 }}>{row.total === 1 ? "unit" : "units"}</span>
         </div>
