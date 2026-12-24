@@ -48,12 +48,12 @@ export function OrderAlerts() {
         : !rows.length ? <State icon="search" title="No Results" text="No staff accounts match that." />
         : (<>
           <p className="nx-group__f nx-t-fn" data-testid="alert-counts">{counts}</p>
-          <Group header={mayWrite("alert-hub") ? "Staff" : `Staff · Switches: ${NOT_TESTED}`} footer={<>
+          <Group header="Staff" footer={<>
             Choose who is alerted when a shop places an order, and for which hub, and under Website Picks which shop staff are nudged about a website pick waiting on their floor. Nobody is alerted unless you switch a hub on here. Someone on more than one hub hears about each of them.
             <br /><br />"No device" means that person's browser has never been allowed to show alerts, so nothing reaches them until they open the app and switch New Order Alerts on. "Muted" means their device works and they switched those alerts off themselves; only they can switch them back on.
           </>}>
             {rows.slice(0, n).map((row, i) => (
-              <AlertRow key={row.uid} row={row} last={i === rows.length - 1} busy={!!P.saving[row.uid]} locked={!!P.assignError || !mayWrite("alert-hub")}
+              <AlertRow key={row.uid} row={row} last={i === rows.length - 1} busy={!!P.saving[row.uid]} locked={!!P.assignError || !mayWrite("alert-hub")} untested={!mayWrite("alert-hub")}
                 saved={P.savedAt[row.uid] && Date.now() - P.savedAt[row.uid] < 2200} groups={P.groups} registry={P.registry} onToggle={(hub) => { if (!mayWrite("alert-hub")) return; P.toggleHub(row.uid, hub); }} />
             ))}
             {end}
@@ -65,7 +65,7 @@ export function OrderAlerts() {
 
 /** One person: name, the line that tells them apart, and a capsule per hub, as today. */
 function AlertRow(props) {
-  const { row, busy, saved, locked, groups, registry, onToggle } = props;
+  const { row, busy, saved, locked, untested, groups, registry, onToggle } = props;
   const { bits, sections, scopeText } = useAlertRowEngine(props);
   const device = row.devices === null ? "device unknown" : row.devices > 0 ? `${row.devices} device${row.devices > 1 ? "s" : ""}` : "no device";
   const deviceTone = row.devices === null ? "nx-l2" : row.devices > 0 ? "nx-green" : row.hubs.length ? "nx-amber" : "nx-l2";
@@ -100,6 +100,7 @@ function AlertRow(props) {
           })}
         </span>
       ))}
+      {untested && <span className="nx-t-c1 nx-l2" data-testid="not-tested" style={{ flexBasis: "100%" }}>{NOT_TESTED}</span>}
     </div>
   );
 }

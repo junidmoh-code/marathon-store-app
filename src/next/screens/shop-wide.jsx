@@ -10,7 +10,7 @@ import { productPhotos } from "../../engine/core";
 import { TilePhoto } from "../../components/assistant/SneakerWall.jsx";
 import { withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
 import { wallPhotoList } from "../../components/assistant/wallTiles.js";
-import { groupOrderLines, quickAddSizeState, sizesOf } from "../../components/assistant/assistantOrderModel";
+import { groupOrderLines, orderLinesTotal, quickAddSizeState, sizesOf } from "../../components/assistant/assistantOrderModel";
 import { ProductActionSheet, useCanRetireProducts } from "../../components/stock/ProductActions.jsx";
 import { labelFor } from "../../components/stock/locations";
 import { isDeactivated } from "../../utils/deactivation";
@@ -37,9 +37,14 @@ export const altPlace = (S) => (onWall(S) ? ["wall", 18] : isWide(S) ? ["quickvi
 export const SETTLE = 400;
 export function useAfterWindow() {
   const n = useOverlayCount(), was = useRef(n), until = useRef(0);
-  useLayoutEffect(() => { if (n < was.current) until.current = Date.now() + SETTLE; was.current = n; }, [n]);
-  return (e) => { if (Date.now() < until.current) { e.preventDefault(); e.stopPropagation(); } };
+  // performance.now: a tablet whose clock is set back must not leave the list and the order dead until then.
+  useLayoutEffect(() => { if (n < was.current) until.current = performance.now() + SETTLE; was.current = n; }, [n]);
+  return (e) => { if (performance.now() < until.current) { e.preventDefault(); e.stopPropagation(); } };
 }
+const spent = new WeakSet();
+/** A closing window still shows its last button, with what it knew when it was open. The browser moves the focus off it only at the next frame,
+ *  so a second Enter can come through although the window is inert. One state of the order (S) answers such a button once. */
+export const once = (S, f) => { if (spent.has(S)) return; spent.add(S); f(); };
 
 export const sizeGate = (S) => ({ clothingOrder: S.mode === "clothing", hubQty: S.hubQty, sneakerOut: S.sneakerOut, sneakerOutWhy: S.sneakerOutWhy, sneakerDisplayInfo: S.sneakerDisplayInfo, deadForOrder: S.deadForOrder, hubLabelFor: S.clothingHubLabelOf, sneakerLoading: S.sneakerLoading });
 const openWhy = (S, p, note) => { S.resetSheet(); S.setSelected(p); S.setNaNote(note); };
@@ -55,6 +60,18 @@ export function tapToAdd(S, p, size, st) {
   const added = S.quickAdd(p, size, 1);
   if (!added && S.mode === "clothing") showToast({ icon: "info", text: `The order already has every size ${formatSize(size, p)} that ${S.clothingHubLabelOf(p.id)} holds.` });
   return added;
+}
+/** Add in the product's own window, as today's window does it (App.jsx doAdd): clothing adds what the hub still has and stays open to say
+ *  so when that is less than asked; a size that ran out meanwhile does not close the window as if it was added. The line takes the
+ *  product as the catalogue has it now, with today's price. */
+export function addFromWindow(S, products) {
+  const p = S.selected, size = S.pendingSize, clothing = S.mode === "clothing"; if (!p || S.submitting || spent.has(S)) return;
+  const close = () => { spent.add(S); S.resetSheet(); };
+  if (!clothing && S.pendingDisplayPartner) { S.addDisplayPartner(p, size || null); close(); return; }
+  if (!size) return;
+  const added = S.quickAdd(products.find((x) => x && x.id === p.id) || p, size, S.pendingQty);
+  if (clothing && added < S.pendingQty) { S.setNaNote({ size, left: 0 }); return; }
+  if (added) close();
 }
 /** product|size → pairs in the order. */
 export function inOrder(cart) { const m = new Map(); for (const g of groupOrderLines(cart)) if (!g.dp && !g.pull) { const k = `${g.product?.id}|${g.size}`; m.set(k, (m.get(k) || 0) + g.qty); } return m; }
@@ -124,7 +141,7 @@ export const viewList = (S, p) => (onWall(S) ? wallPhotoList(p, productPhotos(p)
 export const PhotoWall = ({ S, list }) => (
   <div className="nx-wall" onClickCapture={useAfterWindow()}>{list.map((p) => (
     <button type="button" key={p.id} className="nx-wall__b" data-product={p.id} aria-label={p.name} onClick={() => { S.resetSheet(); S.setSelected(p); }}>
-      <TilePhoto p={p} />
+      <TilePhoto key={p.photoUrl || ""} p={p} />
     </button>))}</div>
 );
 
@@ -136,15 +153,15 @@ export function keepLines(was, live, busy) {
 }
 export const REST = 2000;
 export function OrderSide({ S }) {
-  const [busy, setBusy] = useState(false); const timer = useRef(0), held = useRef([]);
+  const [busy, setBusy] = useState(false); const timer = useRef(0), held = useRef([]), settle = useAfterWindow();   // under 1212px a window lies over this panel
   useEffect(() => () => clearTimeout(timer.current), []);
   const lines = useMemo(() => { held.current = keepLines(held.current, groupOrderLines(S.cart), busy); return held.current; }, [S.cart, busy]);
   const touch = (f) => () => { clearTimeout(timer.current); setBusy(true); timer.current = setTimeout(() => setBusy(false), REST); f(); };
   const units = lines.reduce((n, g) => n + g.qty, 0), kinds = lines.filter((g) => g.qty).length;
   const more = (g) => { if (g.dp) S.addDisplayPartner(g.product, g.size); else if (!S.quickAdd(g.product, g.size, 1) && g.product?.productType === "clothing") showToast({ icon: "info", text: `${S.clothingHubLabelOf(g.product.id)} has no more of this size.` }); };
   return (
-    <aside className="nx-oside" aria-label="Order" data-testid="order-side">
-      <div className="nx-oside__h"><span className="nx-t-t3">Order</span><span className="nx-l2 nx-num" data-testid="order-count">{units}</span></div>
+    <aside className="nx-oside" aria-label="Order" data-testid="order-side" onClickCapture={settle}>
+      <div className="nx-oside__h"><span className="nx-t-t3">Order</span><span className="nx-l2 nx-num" data-testid="order-count">{units}</span>{onWall(S) && <span className="nx-num nx-l2" data-testid="order-total" style={{ marginLeft: "auto" }}>{money(orderLinesTotal(lines))}</span>}</div>
       <div className="nx-oside__b">
         {!lines.length && <div className="nx-oside__e"><Icon name="bag" size={40} /><span className="nx-t-h">Order Is Empty</span><span className="nx-t-fn nx-l2">{onWall(S) ? "Tap a photo to pick a size." : "Tap a size to add it."}</span></div>}
         {lines.map((g) => {
@@ -164,7 +181,7 @@ export function OrderSide({ S }) {
         })}
       </div>
       <div className="nx-oside__f">
-        {/* An ordering system, not a till: no total in money, as today. */}
+        {/* An ordering system, not a till: no total in money, as today. Only today's photo wall shows one (on its order button), so it stands at the top there. */}
         <div className="nx-t-fn nx-l2 nx-num" style={{ display: "flex", justifyContent: "space-between" }}><span>{plural(units, "item")}</span><span>{plural(kinds, "line")}</span></div>
         <Button data-testid="wide-checkout" disabled={!units || S.submitting} onClick={S.openCheckout}>{S.submitting ? "Placing orders…" : "Place Order"}</Button>
       </div>

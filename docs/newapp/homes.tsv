@@ -178,7 +178,7 @@ C014	P18-labels	stock	stock.barcodes	Barcode catalogue (narrow)
 C015	P18-labels	components	cmp.lightbox	Photo lightbox (barcode catalogue)
 C016	P18-labels	stock	stock.barcodes.print	sheet
 C017	P18-labels	stock	stock.barcodes	shared piece: barcode drawing
-C018	P13-cleanup	stock	stock.scan	cover
+C018	P13-cleanup	stock	stock.duplicates.merge	cover
 C019	P12-count	stock	stock.count	a switch on the count screen, shown to those who may adjust
 C020	P12-count	stock	stock.count.session	cover
 C021	P12-count	stock	stock.count.review	edit inline, move as sheet, clear as destructive alert
@@ -279,7 +279,7 @@ C115	P21-pricing	products	products.price.edit	Edit price dialog
 C116	P13-cleanup	stock	stock.duplicates.merge	Merge products: pick the real product
 C117	P13-cleanup	stock	stock.duplicates.merge	Merge products: confirm outcome
 C118	P13-cleanup	stock	stock.duplicates.merge	Merge done
-C119	P13-cleanup	stock	stock.scan	Camera scan inside merge
+C119	P13-cleanup	stock	stock.duplicates.merge	Camera scan inside merge
 C120	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
 C121	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
 C122	P16-missing	stock	stock.missing	Missing Products
@@ -404,14 +404,14 @@ C240	P30-network	orders	orders.online	Shelf checks progress table
 C241	slice	orders	orders.queue	row accessories for website orders
 C242	P02-displaychecks	shop	shop.checks	segment
 C243	P02-displaychecks	shop	shop.checks	segment
-C244	P02-displaychecks	shop	shop.checks.scan	Availability barcode camera
+C244	P02-displaychecks	shop	shop.checks	Availability barcode camera
 C245	P02-displaychecks	shop	shop.checks	Availability result card and size table
 C246	P02-displaychecks	shop	shop.checks	Display check card
-C247	P02-displaychecks	shop	shop.checks.sheet	Check sheet: display
-C248	P02-displaychecks	shop	shop.checks.sheet	Check sheet: website order
-C249	P02-displaychecks	shop	shop.checks.sheet	Check sheet: stock override
+C247	P02-displaychecks	shop	shop.checks	Check sheet: display
+C248	P02-displaychecks	shop	shop.checks	Check sheet: website order
+C249	P02-displaychecks	shop	shop.checks	Check sheet: stock override
 C250	P02-displaychecks	shop	shop.checks.settings	Display checks group
-C251	P02-displaychecks	shop	shop.checks.sheet	Capture style code in check sheet
+C251	P02-displaychecks	shop	shop.checks	Capture style code in check sheet
 C252	P02-displaychecks	shop	shop.checks	Display Checks: Today
 C253	P02-displaychecks	shop	shop.checks	Website orders strip
 C254	P02-displaychecks	shop	shop.checks	Display Checks shell
@@ -548,7 +548,7 @@ C384	slice	components	cmp.print	engine piece kept as is, called by label and bar
 C385	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
 C386	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
 C387	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
-C388	slice	you	you.about	dev only row
+C388	slice	you	retired	dev only row
 C389	P20-add	products	products.add	guided photo camera
 C390	slice	shell	shell.tv	stays as it is
 C391	slice	shell	shell.tv	stays as it is

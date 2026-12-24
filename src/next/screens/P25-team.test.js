@@ -55,6 +55,8 @@ describe("P25-team package", () => {
     expect(devices).toContain('if (!mayWrite("make-code")) return;'); expect(devices).toContain('if (!mayWrite("revoke")) return;');
     expect(devices).not.toMatch(/C\.create\(\)\}|=> C\.revoke/);
     expect(alerts).toContain('if (!mayWrite("alert-hub")) return; P.toggleHub');
+    // Off: the words sit beside every row's hub buttons, not only in the heading (S145P preview check).
+    expect(alerts).toContain('untested={!mayWrite("alert-hub")}'); expect(alerts).toMatch(/\{untested && <span[^>]*data-testid="not-tested"[^>]*>\{NOT_TESTED\}<\/span>\}/);
     // No TESTED except as NOT_TESTED: blank out each NOT_TESTED first (no lookbehind, which old Safari cannot parse).
     expect((team + devices + alerts).replace(/NOT_TESTED\b/g, " ")).not.toMatch(/__qa|writesOn|TESTED\b/);
   });

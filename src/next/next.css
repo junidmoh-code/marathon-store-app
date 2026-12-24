@@ -263,3 +263,7 @@ body:has([data-nx-own~="back"]) [data-testid="store-away-banner"], body:has([dat
 @media (min-width: 1100px) { .nx-away { left: 232px; } }
 .nx-emptylist { min-height: 46vh; display: grid; align-items: center; justify-items: center; text-align: center; color: var(--m-l2); }
 .nx-oops .nx-btn + .nx-btn { margin-top: 0 !important; } .nx-oops__d { width: 100%; max-width: 420px; max-height: 38vh; overflow: auto; margin: 8px 0 0; padding: 12px; border-radius: 10px; background: var(--m-s1); color: var(--m-l2); text-align: left; font: 400 .75rem/1.125rem ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+/* ── newapp/lead-wide: brand and sort beside the search, and the way back on the photo wall ── */
+.nx-wtools { display: flex; align-items: center; gap: 8px; } .nx-wtools > .nx-search { flex: 1; }
+.nx-wpick { flex: none; max-width: 180px; height: 44px; margin: -4px 0 !important; padding: 0 12px !important; border: 0 solid transparent !important; border-width: 4px 0 !important; border-radius: 10px / 14px !important; background: var(--m-f2) padding-box !important; display: flex !important; align-items: center; gap: 6px; } .nx-wpick > svg { flex: none; color: var(--m-l2); }
+.nx-wback { width: 100%; min-height: 44px; padding: 0 !important; display: flex !important; align-items: center; gap: 6px; color: var(--m-accent-text); } .nx-wback > svg { flex: none; }
