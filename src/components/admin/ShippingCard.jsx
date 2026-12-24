@@ -272,12 +272,12 @@ export default function ShippingCard({ authUser, products = null, onExit }) {
     <div style={S.page}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <h1 className="b2-dup" style={{ fontSize: 20, margin: 0 }}>Shipping</h1>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
           <button onClick={save} style={S.primary} disabled={saveState === "saving"}>Save</button>
           <button className="b2-dup" onClick={onExit} style={S.btn}>Back</button>
         </div>
       </div>
-      <div style={{ ...S.muted, marginTop: 4 }}>
+      <div style={{ ...S.muted, marginTop: 10 }}>
         Courier Guy parcels are worked out from these numbers — nobody types a size or a weight.
         {unmeasuredCount > 0 && <> <span style={{ color: "#ff9f0a" }}>{unmeasuredCount} still unmeasured.</span></>}
       </div>

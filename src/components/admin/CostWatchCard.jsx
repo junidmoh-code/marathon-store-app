@@ -253,12 +253,12 @@ export default function CostWatchCard({ authUser, onExit }) {
     <div style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "4px 18px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <h1 className="b2-dup" style={{ fontSize: 20, margin: 0 }}>Cost Watch</h1>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
           <button onClick={() => load()} style={{ background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}>Refresh</button>
           <button className="b2-dup" onClick={onExit} style={{ background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>
+      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 10 }}>
         Firebase Realtime Database download, measured continuously on the Mac mini.
       </div>
 

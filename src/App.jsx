@@ -3115,8 +3115,8 @@ function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt 
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height={150} style={{ display: "block" }}>
           <defs><linearGradient id="ctGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--id-spark)" stopOpacity=".38" /><stop offset="1" stopColor="var(--id-spark)" stopOpacity="0" /></linearGradient></defs>
           <path d={area} fill="url(#ctGrad)" />
-          <path d={line} fill="none" stroke="#6A9FFF" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-          {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={2.6} fill="#9DBCFF" />)}
+          <path d={line} fill="none" stroke="var(--id-spark)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+          {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={2.6} fill="var(--id-spark)" />)}
         </svg>
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
           {data.map((d, i) => <div key={i} style={{ flex: 1, textAlign: "center", fontSize: 9.5, color: "rgba(233,238,255,.4)", overflow: "hidden" }}>{data.length <= 12 || i % 3 === 0 ? d.label : ""}</div>)}
@@ -9281,7 +9281,7 @@ function RefillTrackingProductCard({ group, onViewPhoto }) {
           <ProductPhoto productId={group.productId} url={group.photoUrl} photo={group.photo} size={48} radius={10}/>
           {hasPhotos && (
             <div style={{ position:"absolute", right:-4, bottom:-4, width:18, height:18, borderRadius:9, background:"rgba(4,5,10,.9)", border:"1px solid rgba(60,110,255,.5)", display:"flex", alignItems:"center", justifyContent:"center" }}>
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#6A9FFF" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="var(--id-spark)" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             </div>
           )}
         </div>
@@ -19368,7 +19368,7 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
           <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.5)" }}>{netSales.length} sold{topHour ? ` · peak ${topHour.label.toUpperCase()}` : ""}</div>
         </div>
         <InsightTrendChart labels={series.labels} series={[
-          { name: "Net sales", color: "#4A7FFF", data: series.sales, fill: true },
+          { name: "Net sales", color: "var(--id-spark)", data: series.sales, fill: true },
           { name: "Out of stock", color: "#F87171", data: series.oos },
         ]} />
       </div>

@@ -334,8 +334,8 @@
 "warehouseHub": "hub1",
 "tabState:warehouse": "queue"
 },
-"click": [
-"Out of Stock"
+"tap": [
+"[aria-label=\"Order status\"] button:nth-of-type(3)"
 ]
 },
 {
@@ -986,8 +986,8 @@
 {
 "name": "returns-returned",
 "role": "returns",
-"click": [
-"Returned"
+"tap": [
+"[aria-label=\"Show\"] button:nth-of-type(3)"
 ]
 },
 {

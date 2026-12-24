@@ -450,12 +450,12 @@ export default function MirrorFleetCard({ authUser, onExit }) {
     <div style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "4px 18px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <h1 className="b2-dup" style={{ fontSize: 20, margin: 0 }}>Mirror Fleet</h1>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
           <button onClick={load} style={btn}>Refresh</button>
           <button className="b2-dup" onClick={onExit} style={btn}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>
+      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 10 }}>
         Each device reports its own health. Nothing here is a live subscription
         except the switch below.
       </div>
