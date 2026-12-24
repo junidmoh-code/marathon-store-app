@@ -348,28 +348,52 @@ describe("products.settings.taxonomy", () => {
   });
 });
 
+// The keys in PASSED, read from the switch file itself, so these checks follow PASSED without being edited:
+// every key NOT in it must stay off, exactly as strictly as before.
+const PASSED_KEYS = (() => {
+  const src = fs.readFileSync(path.resolve(__dirname, "./P21-pricing-shared.jsx"), "utf8");
+  const block = src.match(/\nconst PASSED = \{([\s\S]*?)\};\n/);
+  if (!block) throw new Error("PASSED not found in P21-pricing-shared.jsx");
+  return [...block[1].matchAll(/^\s*"([^"]+)":\s*true,/gm)].map((m) => m[1]);
+})();
+const isOff = (k) => !PASSED_KEYS.includes(k);
+// Missing Prices: its three writing buttons, their job and the engine call each would make.
+const MISSING_ACTS = [["confirm", "prices.fill", "applyBulkFill"], ["save-next", "prices.save", "savePrice"], ["undo", "prices.undo", "undoLastBatch"]];
+
 describe("price writes stay off until their same-writes job has passed (the real switch, src/next/writes.js)", () => {
   beforeEach(() => { W.real = true; });
   afterEach(() => { W.real = false; });
-  it("nothing has passed yet, and the preview is not the made-up-data build", async () => {
+  it("every key not in PASSED is off, every key in it is on, and the preview is not the made-up-data build", async () => {
     const jobs = ["prices.save", "prices.fill", "prices.undo", "pricing.apply", "pricing.restore", "specials.start", "specials.end", "marketing.apply", "marketing.save", "marketing.remove", "marketing.undo", "categories.assign", "categories.sort", "taxonomy.size", "taxonomy.create", "taxonomy.edit"];
-    expect(jobs.filter((j) => mayWrite(j))).toEqual([]);
+    expect(PASSED_KEYS.filter((k) => !jobs.includes(k))).toEqual([]);   // PASSED names only real P21 jobs
+    expect(jobs.filter(isOff).filter((j) => mayWrite(j))).toEqual([]);
+    expect(PASSED_KEYS.filter((j) => !mayWrite(j))).toEqual([]);
     expect((await vi.importActual("../writes")).MADE_UP).toBe(false);
   });
-  it("every price-writing button is off and says Not tested yet; Enter is off too", async () => {
+  it("every price-writing button whose key is not in PASSED is off and says Not tested yet; Enter is off too", async () => {
     E.current.missing = { ...missingBase(), bulkPreviewOpen: true, editProduct: P2, lastBatch: { count: 1 } };
     const r = await draw(<MissingPrices />);
-    for (const a of ["confirm", "save-next", "undo"]) expect(byAct(r, a)[0].props.disabled).toBe(true);
-    expect(r.root.findAll((n) => n.props["data-untested"]).map((n) => n.props["data-untested"]).sort()).toEqual(["prices.fill", "prices.save", "prices.undo"]);
-    const inputs = r.root.findAll((n) => n.type === "input");
-    expect(inputs.length).toBeGreaterThan(0);
-    expect(inputs.filter((n) => n.props["data-enter"] === "on")).toHaveLength(0);
+    const off = MISSING_ACTS.filter(([, job]) => isOff(job));
+    expect(off.length).toBeGreaterThan(0);
+    for (const [a] of off) expect(byAct(r, a)[0].props.disabled).toBe(true);
+    expect(r.root.findAll((n) => n.props["data-untested"]).map((n) => n.props["data-untested"]).sort()).toEqual(off.map(([, job]) => job).sort());
+    if (isOff("prices.save")) {
+      const inputs = r.root.findAll((n) => n.type === "input");
+      expect(inputs.length).toBeGreaterThan(0);
+      expect(inputs.filter((n) => n.props["data-enter"] === "on")).toHaveLength(0);
+    }
   });
-  it("a press that gets past the disabled button (Enter, a double tap) still writes nothing", async () => {
+  it("a press that gets past the disabled button (Enter, a double tap) still writes nothing, for every key not in PASSED", async () => {
     const M = { ...missingBase(), bulkPreviewOpen: true, editProduct: P2, lastBatch: { count: 1 } }; E.current.missing = M;
     const r = await draw(<MissingPrices />);
-    for (const a of ["confirm", "save-next", "undo"]) await press(byAct(r, a)[0]);
-    expect(M.applyBulkFill).not.toHaveBeenCalled(); expect(M.savePrice).not.toHaveBeenCalled(); expect(M.undoLastBatch).not.toHaveBeenCalled();
+    const off = MISSING_ACTS.filter(([, job]) => isOff(job));
+    expect(off.length).toBeGreaterThan(0);
+    for (const [a] of off) await press(byAct(r, a)[0]);
+    for (const [, , fn] of off) expect(M[fn]).not.toHaveBeenCalled();
+  });
+  it("the keys that must stay off tonight (no batch-3 YES) are not in PASSED", () => {
+    const STAY_OFF = ["prices.save", "prices.fill", "categories.assign", "taxonomy.size", "taxonomy.create", "taxonomy.edit"];
+    expect(STAY_OFF.filter((k) => PASSED_KEYS.includes(k))).toEqual([]);
   });
   it("the Assign question's button is off and writes nothing", async () => {
     const A = { ...categoriesAssign(), confirm: { kind: "bulk", items: [P2], key: "shirts" } };
