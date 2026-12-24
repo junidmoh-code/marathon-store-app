@@ -360,3 +360,5 @@ html[data-sky="on"] #root [style*="overflow-y: auto"] > .id-chip--icon.b2-dup { 
   html[data-sky="on"] #root#root .sky-home__grid.sky-home__grid { width: min(1040px, 90vw); max-width: none; margin-inline: auto; gap: 16px; }
   html[data-sky="on"] #root#root .sky-home__grid .sky-tile { min-height: 190px; padding: 22px; }
 }
+/* Barcodes on a phone: the five chips end inside the margin. */
+@media (max-width: 400px) { html[data-sky="on"] #root#root .id-row--tight:has(> .id-chip--icon:nth-child(5)) { gap: 5px; } html[data-sky="on"] #root#root .id-row--tight:has(> .id-chip--icon:nth-child(5)) > .id-chip:not(.id-chip--icon) { padding-inline: 11px; } }

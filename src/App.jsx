@@ -21130,7 +21130,7 @@ function InsightsView({ onExit, ordersHeld = false }) {
       <div style={{ padding:"8px var(--id-edge) 0" }}>
         <ChipTabs label="Insights sections" value={tab} onChange={setTab} items={TABS.map((t) => ({ id:t.key, name:t.label, label:t.label.replace(/ Summary$/, "").replace(/^Product Search$/, "Search") }))} />
         {/* Store filter. Hidden on the AI Reorder tab (global analysis, not store-sliced). */}
-        <div className="id-join id-join--fill" role="group" aria-label="Store" style={{ marginTop:8, visibility: tab === "reorder" ? "hidden" : "visible" }}>
+        <div className="id-join id-join--fill" role="group" aria-label="Store" style={{ marginTop:8, display: tab === "reorder" ? "none" : undefined }}>
           {STORE_OPTS.map(([val, label]) => <button key={val} type="button" aria-pressed={storeFilter === val} onClick={() => setStoreFilter(val)}>{label}</button>)}
         </div>
       </div>
@@ -21142,7 +21142,7 @@ function InsightsView({ onExit, ordersHeld = false }) {
       )}
 
       {/* Order Audit button — admin-protected (Insights password gate already passed) */}
-      <div style={{ padding:"0 var(--id-edge) 12px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
+      <div style={{ padding:`${tab === "reorder" ? 12 : 0}px var(--id-edge) 12px`, display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
         <span className="id-quiet">{allTimeEventCount} entries</span>
         <button type="button" className="id-btn" onClick={() => setAuditOpen(true)} style={{ display:"inline-flex", alignItems:"center", gap:8, color: audit.diff !== 0 ? "var(--sky-bad)" : undefined }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 9v2m0 4h.01M5 19h14a2 2 0 002-2v-1a8 8 0 10-16 0v1a2 2 0 002 2z"/></svg>
