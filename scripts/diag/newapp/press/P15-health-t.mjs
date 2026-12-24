@@ -1,7 +1,9 @@
 // P15-health, second file (S145T-TEST). In press.mjs p.say takes (selector, words); every check is opened by its row.
 const stock = (p) => p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]");
 const health = async (p) => { await stock(p); await p.tap("[data-to='stock.health']"); };
-const check = (title) => async (p) => { await health(p); await p.say("[data-to='stock.health.detail']", title); };
+// Two rows get a new name (S145-EYES 34): the one that is there is tapped.
+const NEW = { "Unarmed Footwear": "Shoes the Engine Never Restocks", "Footwear Policy Drift": "Shoes Off the Shared Rules" };
+const check = (title) => async (p) => { await health(p); const now = NEW[title] && await p.evaluate((t) => document.body.textContent.includes(t), NEW[title]) ? NEW[title] : title; await p.say("[data-to='stock.health.detail']", now); };
 const decisions = async (p) => { await health(p); await p.tap("[data-to='stock.decisions']"); };
 const attention = async (p) => { await stock(p); await p.tap("[data-to='stock.attention']"); };
 const decide = (p) => p.say("[data-act=open]", "Decide");

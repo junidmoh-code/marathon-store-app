@@ -27,7 +27,7 @@ export const jobs = [
     old: (p) => p.settle(), new: async (p) => { await openWall(p); await p.settle(); } },
   // As S145T's P14-displays-t.mjs (SAME in the cloud): add through the product's own words, choose the USB printer, then print.
   { ...wall, name: "display labels: queue two labels and print them", wait: 3000,
-    old: async (p) => { await p.say("Labels"); await p.type('input[placeholder="Search a product by name…"]', "Airstride 90"); await p.say(`Velo ${ONREC}`); await p.say(`Velo ${ONREC}`); await p.say("USB label printer (Xprinter)"); await p.say("Print 2 labels"); },
+    old: async (p) => { await p.say("Labels"); await p.type('input[placeholder="Search a product by name…"]', "Airstride 90"); await p.say(`Velo ${ONREC}`); await p.tap("[aria-label=Increase]"); await p.say("USB label printer (Xprinter)"); await p.say("Print 2 labels"); },
     new: async (p) => { await openWall(p); await p.tap("[data-act=labels]"); await p.type("[data-testid=labels-search]", "Airstride 90"); await p.say(`Add Velo ${ONREC} to the print queue`); await p.say(`Add Velo ${ONREC} to the print queue`); await p.tap("[data-act=printer-xprinter]"); await p.tap("[data-act=print-batch]"); } },
   // Display Records: both apps open straight on the Stock tab "displayrecs" (as P10-moves.mjs does with "intransit").
   { ...recs, name: "display records: open, reads only", quiet: true,

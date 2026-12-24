@@ -69,7 +69,7 @@ export const jobs = [
     },
     new: async (p) => {   // shop.browse at the same width: product, size, Add, Checkout, name and phone, Place (as writes/slice.mjs)
       await p.say(SHOE); await p.tap('.nx-sz[data-size="8"]'); await p.tap("[data-testid=add-to-cart]");
-      await p.tap("[data-testid=cart-bar]");
+      await p.tap(await p.$("[data-testid=wide-checkout]") ? "[data-testid=wide-checkout]" : "[data-testid=cart-bar]");   // the wide order screen has its own button (as slice-off.mjs)
       await p.type("[data-testid=customer-name]", "Testing Person"); await p.say("Add new customer");
       await p.type("[data-testid=customer-phone]", "0712345678");
       await p.tap("[data-testid=place-order]"); await printed(p);

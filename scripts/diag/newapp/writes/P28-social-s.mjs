@@ -1,7 +1,7 @@
 // P28-social-s: a send nobody confirmed, a reel with its story, a post that cannot be drawn, more style references than one page
 // (qa.more social-unsure, social-twins, social-broken, styles-many). Made-up queue only: nothing posts. NOT RUN by the writer.
 const base = (more) => ({ as: "super", size: "iphone", role: "social", store: { "qa.more": more } });
-const social = async (p) => { await p.tap(".nx-tab[data-tab=you],.nx-side__i[data-tab=you]"); await p.tap("[data-to='you.social']"); };
+const social = async (p) => { if (await p.at("Social")) return; await p.tap(".nx-tab[data-tab=you],.nx-side__i[data-tab=you]"); await p.tap("[data-to='you.social']"); };
 const show = async (p, label) => { await p.tap("button[aria-label=Show]"); await p.say(label, { in: ".nx-menu" }); };
 const UNSURE = "Made-up unsure post", REEL = "Made-up reel";
 const unsure = { old: async (p) => { await p.say("Discarded"); await p.say(UNSURE); }, new: async (p) => { await social(p); await show(p, "Discarded"); await p.sees(UNSURE); await p.tap("[data-act=open-post]", 0); } };

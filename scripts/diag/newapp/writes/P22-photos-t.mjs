@@ -188,7 +188,7 @@ export const jobs = [
     new: async (p) => { await clothingKit.new(p); await attach(p, PHOTOS.b, REFS); await pick(p, "Label", "jacket"); } },
   { ...studio, name: "style kit: put a product in this kit, then take it out",
     old: async (p) => { await kit.old(p); await p.type(PRODUCT, "Everyday Backpack"); await p.say("Put in Sneakers"); await p.wait(700); await p.tap("[aria-label=Unassign]"); await p.wait(700); },
-    new: async (p) => { await kit.new(p); await p.type(PRODUCT, "Everyday Backpack"); await p.say("Put In"); await p.wait(700); await p.tap("[aria-label^='Unassign ']"); await p.wait(700); } },
+    new: async (p) => { await kit.new(p); await p.type(PRODUCT, "Everyday Backpack"); await p.say("Put in Sneakers"); await p.wait(700); await p.tap("[aria-label^='Unassign ']"); await p.wait(700); } },
   { ...studio, name: "style kit: add a line to the prompt, Save, then Reset to default",
     old: async (p) => { await kit.old(p); await addTo(p, "textarea", " Soft shadow."); await p.say("Save prompt"); await p.wait(900); await p.say("Reset to default"); await p.wait(900); },
     new: async (p) => { await kit.new(p); await addTo(p, "textarea", " Soft shadow."); await p.tap("[data-act=save-prompt]"); await p.wait(900); await p.say("Reset to Default"); await p.wait(900); } },
