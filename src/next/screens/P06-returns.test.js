@@ -27,7 +27,8 @@ describe("Returns list", () => {
   it("a number uses the one lookup rule", () => {
     expect(searchReturns(lastThreeDays(O, DAYS), "2").map((o) => o.id)).toEqual(["002"]);
   });
-  it("the Returned split waits for the lifted pieces (no copy of App.jsx)", () => {
-    expect(lift.returnedCompositeKeySet).toBeNull(); expect(lift.orderSaleDate).toBeNull();
+  it("the Returned split uses the lifted pieces from the engine core (no copy of App.jsx)", async () => {
+    const core = await import("../../engine/core");
+    expect(lift.returnedCompositeKeySet).toBe(core.returnedCompositeKeySet); expect(lift.orderSaleDate).toBe(core.orderSaleDate);
   });
 });
