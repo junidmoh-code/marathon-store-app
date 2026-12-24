@@ -63,6 +63,12 @@ beforeEach(() => {
 afterEach(() => { delete globalThis.window; });
 
 describe("Card Slip, the new screen", () => {
+  it("today's status: unknown (no answer, an error, another day) says nothing, as today's screen; known says in or not", () => {
+    const unknown = all(render(engine([ABSA])));
+    expect(unknown).not.toMatch(/Checking|Today's slip is in|No slip sent yet today/);
+    expect(all(render(engine([ABSA], { sentByTid: { 67000001: null } })))).toMatch(/No slip sent yet today/);
+  });
+
   it("on live data Submit is switched off, with Not tested yet beside it", async () => {
     made.up = false;
     const t = render(engine([ABSA]));
