@@ -122,3 +122,6 @@ html[data-sky="on"] #root#root [style*="position: fixed"][style*="background: rg
 html[data-sky="on"] #root#root .sky-stock-cover [style*="padding: 9px 15px"][style*="border-radius: 10px"] { display: inline-flex; align-items: center; min-height: 40px; border-radius: 999px !important; background: var(--id-ctl-bg) !important; border-color: var(--id-line) !important; color: var(--sky-ink-deep) !important; }
 /* In Transit's lane switch: the same look, a finger-sized hit area. */
 html[data-sky="on"] #root .sky-stock button[aria-label="Toggle transit lanes"]::after { content: ""; position: absolute; inset: -9px; }
+/* A counted size's quantity button stays inside its own small cell. */
+html[data-sky="on"] #root#root .sky-stock-row button[style*="width: 100%"]:not([class]) { width: 100% !important; min-width: 0 !important; min-height: 40px; padding-inline: 4px !important; }
+html[data-sky="on"] #root#root#root .sky-stock .id-chip[aria-selected="true"] > small { color: var(--sky-on-fill) !important; -webkit-text-fill-color: var(--sky-on-fill) !important; opacity: 1; }
