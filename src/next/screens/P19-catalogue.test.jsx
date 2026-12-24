@@ -12,7 +12,7 @@ vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => m.nav, use
 vi.mock("../overlays", () => ({ useOverlay: () => {} }));
 vi.mock("../parts/osk.jsx", () => ({ oskWanted: () => false, useOsk: (t, o = {}) => ({ props: { inputMode: o.inputMode }, focus() {}, blur() {}, node: null }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null, OrderPic: () => null, Photos: () => null, useGrow: (n) => [n, null] }));
-vi.mock("../../engine/core", () => ({ HUB_LABELS: { hub1: "Hub 1", hub2: "Hub 2" }, getProductHubs: (p) => p.hubs || [], NAME_HIGH_CONFIDENCE: 0.85, seedSearchIdentityFrom: () => {}, get setProductNameCall() { return m.nameCall; }, get productBoxApi() { return m.boxApi; } }));
+vi.mock("../../engine/core", () => ({ HUB_LABELS: { hub1: "Hub 1", hub2: "Hub 2" }, getProductHubs: (p) => p.hubs || [], NAME_HIGH_CONFIDENCE: 0.85, usePersistedTab: (k, d) => [d, (v) => { m.remembered = [k, v]; }], seedSearchIdentityFrom: () => {}, get setProductNameCall() { return m.nameCall; }, get productBoxApi() { return m.boxApi; } }));
 vi.mock("../../createProduct/outboxBrowser", () => ({ useSavingProducts: () => m.saving }));
 vi.mock("../../firebase", () => ({ functions: {} }));
 vi.mock("firebase/functions", () => ({ httpsCallable: () => () => { throw new Error("no server calls in tests"); } }));
@@ -77,7 +77,7 @@ describe("the package file", () => {
     for (const k of ["products.list", "products.detail", "products.names", "products.add", "products.add.saving", "products.distribute"]) expect(pkg.hosts.filter((h) => h.for.test(k)), k).toHaveLength(1);
     expect(pkg.hosts.find((h) => h.for.test("products.add")).Host.name).toBe("AdminHost");
     expect(pkg.hosts.find((h) => h.for.test("products.detail")).Host.name).toBe("AdminHost");
-    for (const k of Object.keys(SCREENS)) if (!/^products\.(list|detail|names|add|distribute)/.test(k)) expect(pkg.hosts.some((h) => h.for.test(k)), k).toBe(false);
+    for (const k of Object.keys(SCREENS)) if (!/^products\.(home|list|detail|names|add|distribute)/.test(k))   /* home: the host mounts there but starts nothing (P20-add-tabtap.test.jsx) */ expect(pkg.hosts.some((h) => h.for.test(k)), k).toBe(false);
   });
 });
 
@@ -270,6 +270,12 @@ describe("products.names", () => {
     bulkBusy: false, busyId: null, edits: {}, setEdits: vi.fn(), finalName: (x) => x.suggested, approve: vi.fn(), reject: vi.fn(),
     approveAllHigh: vi.fn(), approveAll: vi.fn(), runAI: vi.fn(), ...over,
   });
+  it("opened by the owner, it is remembered on the phone as today's AI Studio does (tabState:aistudio = names, same helper); not for others", async () => {
+    m.remembered = null; m.N = names(); await draw(<NameCleanup />);
+    expect(m.remembered).toEqual(["aistudio", "names"]);
+    m.remembered = null; m.app = { ...m.app, isSuperAdmin: false }; await draw(<NameCleanup />);
+    expect(m.remembered).toBe(null);
+  });
   it("is the owner's only", async () => {
     m.app = { ...m.app, isSuperAdmin: false }; m.N = names(); await draw(<NameCleanup />);
     expect(text()).toContain("For the Owner Only"); expect(all((x) => x.props["data-act"] === "approve-name")).toHaveLength(0);
@@ -295,5 +301,12 @@ describe("products.names", () => {
   it("nothing to review says so, with the run's message", async () => {
     m.N = names({ pending: [], highCount: 0, runMsg: "Done — 0 suggested, 0 failed." }); await draw(<NameCleanup />);
     expect(text()).toContain("No Name Suggestions"); expect(text()).toContain("Done — 0 suggested");
+  });
+  it("a long new name is shown whole (wrapping), exactly as Approve saves it, not only in the one-line field", async () => {
+    const long = "Northpeak Court (Made-up Long Colourway Name, Size Run 3–12)";
+    m.N = names({ pending: [row("p1", { suggested: long })], edits: { p1: `  ${long} II ` }, finalName: (x) => ({ p1: `${long} II` })[x.id] }); await draw(<NameCleanup />);
+    const whole = by("data-testid", "new-name-whole");
+    expect(textOf(whole)).toBe(`Approve saves: “${long} II”`);
+    expect(whole.props.className).not.toMatch(/nx-clip/); expect(whole.props.style).toEqual({ overflowWrap: "anywhere", minWidth: 0 });
   });
 });

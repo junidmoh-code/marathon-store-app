@@ -5,34 +5,47 @@
 // segment is chosen, and only while this screen is in the tab in front (the app mounts this host then).
 // The engines are the old screens' own code (SetQuantity.engine.jsx, Adjust.engine.jsx, lifted word for
 // word). `locations` is read once, as StockView reads it for both tabs.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { createHost } from "../engine";
 import { useLocations } from "../../components/stock/useStock";
 import { useSetQuantityEngine } from "../../components/stock/SetQuantity.engine.jsx";
 import { useAdjustEngine } from "../../components/stock/Adjust.engine.jsx";
 import { stockWho } from "../packages/P08-transfer.js";
+import { useNav } from "../nav";
 
-// Which segment is open: "setqty" or "adjust". Today's Stock screen keeps its tab in localStorage "tabState:stock"
-// (components/stock/hooks.js usePersistedTab): read each time the screen mounts, written on every tab tap. The new
-// frame saves that key when any other Stock screen opens and leaves Set Quantity to this package, so here:
-//   - each time Set Quantity opens, the key is read again (the frame may have changed it since) and the tool that
-//     opens is saved at once, so a device that went Transfer, then Set Quantity, comes back to Set Quantity;
-//   - "adjust" only for an admin (Adjust is an admin-only tab today); anyone else opens on, and saves, "setqty";
-//   - every tap on the other tool is saved, as today's tab tap is.
+// Which half is open: "setqty" or "adjust". The rule (S145M's review finding, 24 Dec): a way in called Set Quantity
+// always opens the Set Qty half; the Adjust half opens only from the Adjust row, which says so in the screen's own
+// params: nav.push("stock.setqty", { half: "adjust" }) (lead-frame-stock.jsx openAdjust). No params, Set Qty: the Set
+// Quantity row, a search result, an address link, and a restart, even of a device left on Adjust (a deliberate
+// difference from today, S145-REDESIGN 24 Dec). Nothing here reads the device on opening.
+// The half belongs to that opened screen (its nav entry), so it is kept while the person looks at another tab and
+// comes back (the host closes and opens again for the same entry), and a tap on the other half changes it for that
+// screen only. A request that never opened a screen leaves nothing behind. Adjust is for an admin only; anyone else
+// opens on, and saves, "setqty". The half shown is saved in "tabState:stock", and every tap on the other half is
+// saved, as today's tab tap is (components/stock/hooks.js usePersistedTab); the frame saves that key for every other
+// Stock screen.
 const TAB_KEY = "tabState:stock";
 const save = (m) => { try { localStorage.setItem(TAB_KEY, m); } catch { /* ignored, as today */ } };
-let mode = "setqty"; const subs = new Set();
+const halves = new Map();   // nav entry id of an opened Set Quantity → its half
+let mode = "setqty", openId = null; const subs = new Set();
 const tell = () => subs.forEach((f) => f());
-/** Set Quantity opens: read the device, choose the tool, save it. Returns the tool. */
-export function openStockMode(isAdmin) {
-  let was = null; try { was = localStorage.getItem(TAB_KEY); } catch { was = null; }
-  mode = isAdmin && was === "adjust" ? "adjust" : "setqty";
-  save(mode);
-  return mode;
+/** The Set Quantity screen with nav entry `id` opens (or opens again), asked for `half` in its params. Returns the half. */
+export function openStockMode(id, half, isAdmin) {
+  if (id == null) return mode;
+  if (id === openId) return mode;   // already open (React may ask twice for one opening)
+  let m = halves.get(id) ?? (half === "adjust" ? "adjust" : "setqty");
+  if (!isAdmin) m = "setqty";
+  halves.set(id, m); openId = id; mode = m; save(m);   // told after the draw, by the host (not while drawing)
+  return m;
 }
-// Saved first, always: the frame may have saved another Stock screen since this module last chose (Adjust > Back >
-// Transfer > Back > Adjust), so "already adjust here" does not mean "adjust on the device".
-export function setStockMode(m) { save(m); if (m === mode) return; mode = m; tell(); }
+/** That screen's host closes (another tab, or the screen left). Its half stays with its entry. */
+export function closeStockMode() { openId = null; }
+/** A tap on the other half: saved on the device, and kept with the open screen. */
+export function setStockMode(m) { save(m); if (openId != null) halves.set(openId, m); if (m === mode) return; mode = m; tell(); }
+/** For tests: as after a page load. */
+export function pageLoadForTests() { halves.clear(); mode = "setqty"; openId = null; }
+/** The newest Set Quantity entry on the tab in front (the one this host is mounted for), or null. */
+export const setQtyEntry = (nav) => [...(nav?.stacks?.[nav?.tab] || [])].reverse().find((e) => e.key === "stock.setqty") || null;
 export const useStockMode = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => mode);
 
 
@@ -52,9 +65,12 @@ export const useSetQty = setqty.use, useAdjust = adjust.use;
 
 export function SetQtyHost({ app, onHeld }) {
   const registry = useLocations();
-  const who = stockWho(app);
-  useState(() => openStockMode(who.isAdmin));   // once per opening, before the first draw (today: usePersistedTab's initial read)
-  useEffect(() => { tell(); }, []);             // the screen may have drawn before this host: let it see the tool chosen
+  const who = stockWho(app), entry = setQtyEntry(useNav()), id = entry?.id ?? null, half = entry?.params?.half;
+  // Opened for this screen's entry before the first draw; again only if another Set Quantity entry comes in front.
+  useMemo(() => openStockMode(id, half, who.isAdmin), [id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // The screen may have drawn before this host: let it see the half chosen. Closed when the host goes.
+  useEffect(() => { tell(); }, [id]);
+  useEffect(() => closeStockMode, []);
   const raw = useStockMode(), m = who.isAdmin ? raw : "setqty";
   // StockView draws Set Qty only for canStock, and Adjust is in the tab list only for an admin.
   return (

@@ -73,7 +73,7 @@ function LabelFinder({ S }) {
       )}
       {/* Name search sits under the label's suggestions, as today: the escape, not the design. */}
       <div style={{ marginTop: 16 }}>
-        <Search value={query} onChange={setQuery} placeholder="Or search by name" data-testid="label-name-search" />
+        <div style={{ padding: "0 var(--m-side)" }}><Search value={query} onChange={setQuery} placeholder="Or search by name" data-testid="label-name-search" /></div>
         {searchRows.length > 0 && <div role="list">{searchRows.map((r) => <Candidate key={r.product.id} r={r} size={56} onPick={finish} />)}</div>}
       </div>
       <div style={{ height: 40 }} />
@@ -95,10 +95,10 @@ function TypedLabel({ busy, onCode }) {
   };
   return (
     <div style={{ display: "grid", gap: 10 }}>
-      <Button kind="grey" disabled data-act="label-photo">Photograph the Tongue Label</Button>
+      <Button kind="grey" disabled data-act="label-photo"><Icon name="camera" size={20} />Photograph the Tongue Label</Button>
       <Warn text="Not tested yet. Type the style number instead." />
       <form onSubmit={(e) => { e.preventDefault(); apply(); }} style={{ display: "grid", gap: 10 }}>
-        <label className="nx-field"><span>Code</span><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="CT8527-016" data-testid="label-typed" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="search" /></label>
+        <label className="nx-field"><span>Code</span><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Style number" data-testid="label-typed" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="search" /></label>
         {bad && <Warn text={bad} />}
         <Button disabled={!typed.trim() || busy} onClick={apply} data-act="label-set">Find</Button>
       </form>
@@ -138,7 +138,7 @@ export function SaleRetag({ hash }) {
     ? <Segmented label="Shop" value={shown?.loc} onChange={setAt} options={stores.map((s) => [s.loc, s.name, counts(s)])} />
     : null;
   return (
-    <Page title="Sale Re-tag List" under={pick} context={shown ? <span className="nx-context nx-l2" data-testid="retag-shop" style={{ color: "var(--m-l2)" }}>{label(shown)}</span> : null}>
+    <Page title="Sale Re-tag List" under={pick} context={<span className="nx-context nx-l2" data-testid="retag-shop" style={{ color: "var(--m-l2)" }}>{shown ? label(shown) : "\u00a0"}</span>}>
       <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 8px" }}>One sale price for every customer. In-store only.</p>
       {stores.length > 3 && (
         <Group header="Shop">

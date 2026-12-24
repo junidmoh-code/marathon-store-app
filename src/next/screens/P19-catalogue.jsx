@@ -59,14 +59,14 @@ const hhmm = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: 
 /** Today's NEEDS A PERSON block (SaveIssuesList, drawn on the list by AdminView): products saved with the instant
  *  Save whose background steps are still missing 30 minutes later, in today's words. The list is read once, by the
  *  host (useSaveIssues). No "Open": AdminView gives the old list no onOpen, so today shows none. */
-export function NeedsPerson({ issues }) {
+export function NeedsPerson({ issues, findIt }) {
   const list = Array.isArray(issues) ? issues : [];
   if (!list.length) return null;
   return (
     <Group header={`Needs a Person · ${list.length}`}>
       {list.map((x) => (
         <Row key={x.productId} data-save-issue={x.productId} title={<span className="nx-clip">{x.name}</span>}
-          sub={<>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}<br /><span className="nx-yellow">Saved, but {issueText(x.missing)}.</span></>} />
+          sub={<>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}<br /><span className="nx-yellow">Saved, but {findIt ? issueText(x.missing).replace("search for it below", findIt) : issueText(x.missing)}.</span></>} />
       ))}
     </Group>
   );

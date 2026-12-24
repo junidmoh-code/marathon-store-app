@@ -3,8 +3,8 @@
 // sums and saves in src/engine/ (lifted word for word). Here each runs ONCE, only
 // while one of its screens is open in the Products tab, and hands what it returns to
 // the screens. Nothing here reads or writes by itself.
-import React, { useEffect, useState } from "react";
-import { createHost } from "../engine";
+import React, { useEffect, useRef, useState } from "react";
+import { createHost, useRoot } from "../engine";
 import { writeSwitch } from "../writes";
 import { useNav } from "../nav";
 import { useAdminEngine } from "../../engine/admin";
@@ -74,12 +74,40 @@ export function AdminHost({ app, onExit, onHeld }) {
   const [busyA, setBusyA] = useState(false), [busyD, setBusyD] = useState(false);
   useEffect(() => { onHeld(busyA || busyD); }, [busyA, busyD, onHeld]);
   useEffect(() => { if (!product) setBusyD(false); }, [product]);
+  // The host answers for the Products home too (packages/P19-catalogue.js), so tapping the Products tab while in
+  // Products does not restart the engine. But the home is under every Products screen, and today nothing starts
+  // until Admin opens on its list. So the engines (and their reads and saves) START only with the list, a product,
+  // Add Product (Still Saving included) or Share Out on top, for a person who may open the list. Engines already
+  // up are KEPT while such a screen is anywhere in the stack (Missing Prices, Assign Categories … opened from the
+  // list, then Back: search and category are still there, as in today's AdminView), and on the home, while
+  // Products is the open tab. Never started under AI Studio, Marketing or Photo Replacement, nor by the home.
+  // Work in flight (busy) keeps a running engine, but never starts one. Another person: a fresh start (key = uid
+  // only, so a permission change does not empty a half-typed product; losing the list stops it unless busy).
+  const MAIN = /^products\.(list|detail|add|distribute)/;
+  const top = stack[stack.length - 1]?.key || "";
+  const uid = app.authUser?.uid || "";
+  // Access comes from the root (useRoot, as the screens read it): App.jsx hands hosts the app engine without it.
+  // The root is set after this draw (a layout effect), so for one draw after a sign-in or permission change it is
+  // still the old one: only a root for THIS person as now (uid, role, owner, permissions) is trusted, to start
+  // or to stop; a stale root neither starts nor stops anything.
+  const whoOf = (a) => `${a?.authUser?.uid || ""}|${a?.permRecord?.stockRole || ""}|${a?.isSuperAdmin ? 1 : 0}|${JSON.stringify(a?.permRecord?.permissions || null)}`;
+  const root = useRoot();
+  const fresh = whoOf(root) === whoOf(app);
+  const may = fresh && !!root?.access?.canOpen("products.list"), lost = fresh && !may;
+  const here = stack === nav.stacks[nav.tab] && (top === "products.home" || stack.some((s) => MAIN.test(s.key)));
+  const up = useRef(false), seen = useRef(uid);
+  if (seen.current !== uid) { seen.current = uid; up.current = false; }
+  up.current = (MAIN.test(top) && may) || (up.current && ((here && !lost) || busyA || busyD));
+  const on = up.current;
+  // A stopped engine reports nothing more, so its last "busy" is cleared here (else the tab stays held).
+  useEffect(() => { if (!on) { setBusyA(false); setBusyD(false); } }, [on]);
+  if (!on) return null;
   return (
-    <>
+    <React.Fragment key={uid}>
       <admin.Host app={app} onExit={onExit} onBusy={setBusyA} />
       <saveIssues.Host />
       {product && <detail.Host key={product.id} app={app} product={product} onBack={() => nav.pop()} onBusy={setBusyD} />}
-    </>
+    </React.Fragment>
   );
 }
 

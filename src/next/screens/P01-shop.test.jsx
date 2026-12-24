@@ -50,7 +50,10 @@ it("Find by Label on the preview: no photo reader at all; a typed style number s
     finder = { busy: false, note: null, query: "", setQuery: vi.fn(), showAll: false, setShowAll: vi.fn(), allLimit: 40, setAllLimit: vi.fn(), finish: vi.fn(), offerable: () => true, handleCode: vi.fn(), handleTokens: vi.fn(), searchRows: [] };
     const r = draw(<ShopLabel />);
     expect(r.root.findAllByType(TongueLabelReader).length).toBe(0); expect(text(r)).toContain("Not tested yet");
-    expect(r.root.find((n) => n.type === "button" && n.props["data-act"] === "label-photo").props.disabled).toBe(true);
+    const photo = r.root.find((n) => n.type === "button" && n.props["data-act"] === "label-photo");
+    expect(photo.props.disabled).toBe(true); expect(photo.props.className).toContain("nx-btn");
+    expect(JSON.stringify(photo.children.map((c) => (typeof c === "string" ? c : "")))).not.toContain("📷");
+    expect(r.root.find((n) => n.type === "input" && n.props["data-testid"] === "label-typed").props.placeholder).toBe("Style number");
     const field = () => r.root.find((n) => n.type === "input" && n.props["data-testid"] === "label-typed"), send = () => act(() => r.root.findByType("form").props.onSubmit({ preventDefault() {} }));
     act(() => field().props.onChange({ target: { value: "ct8527-016" } })); send();
     expect(finder.handleCode).toHaveBeenCalledTimes(1); expect(finder.handleCode).toHaveBeenCalledWith("CT8527-016", { source: "manual", labelPhoto: null });
@@ -100,4 +103,15 @@ it("Sale Re-tag List: a failed read is said, never shown as an empty list", () =
   list = { data: null, error: "internal", setAt: vi.fn(), stores: [], shown: null };
   const r = draw(<SaleRetag hash="#bf-sale-list" />);
   expect(text(r)).toContain("This List Did Not Load");
+});
+
+it("Sale Re-tag List: the line over the title is there while loading, so the title does not move when the shop name arrives", () => {
+  list = { data: null, error: null, setAt: vi.fn(), stores: [], shown: null };
+  const r = draw(<SaleRetag hash="#bf-sale-list/trophy" />);
+  const line = () => r.root.find((n) => n.type === "span" && n.props["data-testid"] === "retag-shop");
+  expect(line().children.join("")).toBe("\u00a0");
+  list = { data: {}, error: null, setAt: vi.fn(), stores: [{ loc: "trophy", name: "Trophy", items: [], back: [] }] };
+  list.shown = list.stores[0];
+  act(() => r.update(<SaleRetag hash="#bf-sale-list/trophy" />));
+  expect(line().children.join("")).toBe("Trophy (0)");
 });

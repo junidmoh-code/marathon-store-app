@@ -2,7 +2,7 @@
 // Product, size, Add, Checkout, name and phone, Place: the same taps as today.
 // Every rule and every write is the engine's (engine/assistant.jsx); this file
 // only draws it and calls the same functions the old screen calls.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { matchCustomers, productPhotos } from "../../engine/core";
 import { DISPLAY_SELL_TARGET } from "../../components/stock/displaySellCore";
@@ -28,17 +28,18 @@ import { useRoot, useShop } from "../engine";
 import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Stepper, Switch, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { canTogglePreview, isWallPreviewFromUrl, setWallPreview } from "../../components/assistant/orderViewPreview";
-import { useWallManifest, wallPhotoList } from "../../components/assistant/wallTiles.js";
+import { useWallManifest } from "../../components/assistant/wallTiles.js";
 import { alternativeSelection } from "../../components/stock/alternativesCore";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
-import { OrderSide, PhotoWall, ShopChoice, WideList, addFromWindow, altPlace, isWide, onWall, once, useWideKeys } from "./shop-wide";
+import { OrderSide, PhotoWall, ShopChoice, WideList, addFromWindow, altPlace, isWide, onWall, once, useActionsProduct, useWideKeys, viewList } from "./shop-wide";
 import { BrandAndSort, useWideList } from "./shop-wide-list";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
 import { mayPair } from "../till";
 import { writeSwitch } from "../writes";
 
-// What this screen can do that no same-writes test covers yet. Off on live data; the rest of order taking is tested
-// (scripts/diag/newapp/writes/slice.mjs).
+// What this screen can do that is switched on for live data one by one: a key is true only with a passed same-writes
+// test AND a review. Not in the list = off: productActions, slipAgain, refillRequest, orderWide.
+// displayPairSell: slice-off.mjs, 24 Dec; review a0b2, 24 Dec.
 const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);   // shop-wide.jsx asks it too: "orderWide" is the whole wide screen
 
@@ -65,6 +66,10 @@ function Browse({ S }) {
   const top = useRef(null);
   useEffect(() => { top.current?.closest(".nx-scroll")?.scrollTo(0, 0); }, [S.deferredSearch, S.mode, S.lastOrders, w.brand, w.sort]);
   const open = S.split?.open, splitOn = open || isSplitActive(S.split);
+  // Which of the open photos is the product's own: the viewer then says Studio or Original, as today's pair does.
+  const original = useMemo(() => S.fullPhoto?.find((u) => (app?.products || []).some((p) => p.photoUrl === u)) || null, [S.fullPhoto]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // What Merge may offer, as today: on a computer only what this wall can show (App.jsx, AssistantDesktop products={browse}), on a phone everything.
+  const mergeList = (S.isDesktop ? S.browse : app?.products) || [];
   const wide = isWide(S), wall = onWall(S), searchBox = useRef(null); useWideKeys(wide && scr.active, searchBox);
   // The photo wall has no brand, size and price search: one left open on the list is not carried onto it unseen, as today.
   useEffect(() => { if (wall && splitOn) S.setSplit(emptySplit()); }, [wall, splitOn]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -110,14 +115,14 @@ function Browse({ S }) {
           : !answered ? <SkeletonRows n={8} photo={76} />
           : !list.length ? <State icon="search" title="No products match." action={{ text: "Show All Brands", onClick: () => w.setBrand("All") }} />
           : wall ? <><PhotoWall S={S} list={list.slice(0, n)} />{end}</>
-          : wide ? <><WideList S={S} list={list.slice(0, n)} products={app?.products || []} />{end}</>
+          : wide ? <><WideList S={S} list={list.slice(0, n)} products={mergeList} />{end}</>
           : <div role="list">{list.slice(0, n).map((p) => <ProductRow key={p.id} p={p} S={S} />)}{end}</div>}
       </Page>
       <ActionSheet open={shops} onClose={() => setShops(false)} title="Which shop is this order for?" items={S.availableShops.map((s) => ({ key: s.id, text: labelFor(s.id, S.shopRegistry), check: s.id === S.effectiveShop, onClick: () => S.requestShopSwitch(s.id) }))} />
-      <SizeSheet S={S} products={app?.products || []} />
+      <SizeSheet S={S} products={mergeList} catalogue={app?.products || []} />
       <Checkout S={S} />
       <ShopAlerts S={S} />
-      <Photos photos={S.fullPhoto} onClose={() => S.setFullPhoto(null)} />
+      <Photos photos={S.fullPhoto} original={original} onClose={() => S.setFullPhoto(null)} />
       {scr.active && !(wide && !S.refillCount) && <CartBar S={S} shopName={shopName} />}
     </>
   );
@@ -191,21 +196,22 @@ export function sizeState(S, p, s) {
   return { clothing, sizeLoading, snkOut, out, dispInfo };
 }
 
-function SizeSheet({ S, products }) {
-  const p = S.selected; const canRetire = useCanRetireProducts(); const [admin, setAdmin] = useState(null);
-  // The photo wall: its own photos, and the way back to the shoe an alternative was picked from.
-  const wall = onWall(S), tiles = useWallManifest(wall), [from, setFrom] = useState(null); useEffect(() => { if (!p) setFrom(null); }, [p]);
-  const photos = p ? (wall ? wallPhotoList(p, productPhotos(p), tiles) : withStudioFirst(p, productPhotos(p))) : [];
+function SizeSheet({ S, products, catalogue }) {
+  const p = S.selected; const canRetire = useCanRetireProducts();
+  const [admin, setAdmin] = useActionsProduct(S, S.resetSheet);   // gone from the wall: the sizes under it close too, or a retired shoe could still be added
+  // The photo wall: its own photos (viewList; useWallManifest draws again when they arrive), and the way back to the shoe an alternative was picked from.
+  const wall = onWall(S), [from, setFrom] = useState(null); useWallManifest(wall); useEffect(() => { if (!p) setFrom(null); }, [p]);
+  const photos = p ? viewList(S, p) : [];
   const goBack = () => { S.resetSheet(); S.setSelected(from.p); S.setNaNote({ size: from.size, left: 0, snk: true }); setFrom(null); };
   return (
     <>
-      <Sheet open={!!p} onClose={S.resetSheet} scrimCloses={false} detent="content" label={p?.name} title=" " footer={p && <SizeFooter S={S} p={p} products={products} onSwap={(size) => { if (wall) setFrom({ p, size }); }} />}
+      <Sheet open={!!p} onClose={S.resetSheet} scrimCloses={false} detent="content" label={p?.name} title=" " footer={p && <SizeFooter S={S} p={p} products={catalogue} onSwap={(size) => { if (wall) setFrom({ p, size }); }} />}
         lead={p && <><button type="button" className="nx-ph" style={{ width: 64, height: 64, padding: 0, border: 0 }} aria-label="View full photo" disabled={!photos.length} onClick={() => S.setFullPhoto(photos)}><ProductPic product={p} size={64} /></button>
           <span style={{ flex: "1 1 60%", minWidth: 0, display: "grid", gap: 1 }}><span className="nx-t-h nx-clip2">{p.name}</span><span className="nx-t-sub nx-l2 nx-num">{[retailPriceOf(p) !== null ? money(retailPriceOf(p)) : "No price set", isDeactivated(p) ? "Deactivated" : p.category].filter(Boolean).join(" · ")}</span></span></>}>
         {p && wall && from && <button type="button" className="nx-wback" data-testid="wall-back" onClick={goBack}><Icon name="back" size={18} /><span className="nx-clip">Back to {from.p.name}</span></button>}
         {p && <SizeBody S={S} p={p} admin={canRetire ? () => setAdmin(p) : null} />}
       </Sheet>
-      {admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
+      {canRetire && admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
     </>
   );
 }

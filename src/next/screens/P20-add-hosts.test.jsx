@@ -21,6 +21,7 @@ vi.mock("../engine", () => {
   const useHost = (st, value) => { useLayoutEffect(() => { st.set(value); }); useLayoutEffect(() => () => st.set(null), [st]); };
   let n = 0;
   return {
+    useRoot: () => ({ access: { canOpen: () => true } }),   // the root, as App.jsx sets it: an admin who may open the list
     createHost: (useEngine) => {
       const st = store(); if (n++ === 0) S.adminStore = st;   // P19's file makes the admin host first
       return { Host: (props) => { useHost(st, useEngine(props)); return null; }, use: () => useSyncExternalStore(st.sub, st.get) };

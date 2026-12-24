@@ -27,6 +27,10 @@ vi.mock("../../utils/serverTime", async (orig) => ({ ...(await orig()), serverNo
 const { AdminHost, useAdmin, useProductDetail, useSaveIssues } = await import("../hosts/P19-catalogue.jsx");
 
 const app = { products: [{ id: "p1", name: "Test Runner One" }], orders: [] };
+// As App.jsx: hosts get the app engine without access; access is in the root (useRootHost), where AdminHost reads it.
+const { useRootHost } = await import("../engine");
+const ROOT = { access: { canOpen: () => true } };   // an admin: may open the list
+function Rooted(props) { useRootHost(ROOT); return <AdminHost {...props} />; }
 let r = null, seen = null;
 function Reader() { const A = useAdmin(), D = useProductDetail(); seen = { A, D }; return null; }
 
@@ -40,21 +44,21 @@ afterEach(async () => { if (r) await act(async () => { r.unmount(); }); r = null
 describe("AdminHost", () => {
   it("draws the admin and the detail engine a few times, not in a loop, and screens read both", async () => {
     const onHeld = vi.fn();
-    await act(async () => { r = create(<><AdminHost app={app} onExit={() => {}} onHeld={onHeld} /><Reader /></>); });
+    await act(async () => { r = create(<><Rooted app={app} onExit={() => {}} onHeld={onHeld} /><Reader /></>); });
     expect(m.adminCalls).toBeLessThan(6); expect(m.detailCalls).toBeLessThan(10);
     expect(seen.A).toBeTruthy(); expect(seen.D.product.id).toBe("p1");
     expect(onHeld).toHaveBeenLastCalledWith(false);
   });
   it("the activity line's sales: the admin engine's all-time log (useInsightsWindow, not the provider) reaches the product's engine", async () => {
     m.log = [{ action: "collected", productId: "p1", timestamp: "2026-12-22T10:00:00Z" }];
-    await act(async () => { r = create(<AdminHost app={app} onExit={() => {}} onHeld={() => {}} />); });
+    await act(async () => { r = create(<Rooted app={app} onExit={() => {}} onHeld={() => {}} />); });
     expect(m.detailArgs.insightsLog).toBe(m.log);
     expect(m.detailArgs.allProducts).toBe(app.products);
     m.log = [];
   });
   it("holds the tab while P20's add form is busy", async () => {
     m.adminBusy = true; const onHeld = vi.fn();
-    await act(async () => { r = create(<AdminHost app={app} onExit={() => {}} onHeld={onHeld} />); });
+    await act(async () => { r = create(<Rooted app={app} onExit={() => {}} onHeld={onHeld} />); });
     expect(onHeld).toHaveBeenLastCalledWith(true);
     expect(m.adminCalls).toBeLessThan(6);
   });
@@ -64,7 +68,7 @@ describe("the product outbox", () => {
   it("opening Products does not start sending this device's unsent products while its write is off", async () => {
     const { startProductOutbox } = await import("../../createProduct/outboxBrowser");
     startProductOutbox.mockClear();
-    await act(async () => { r = create(<AdminHost app={app} onExit={() => {}} onHeld={() => {}} />); });
+    await act(async () => { r = create(<Rooted app={app} onExit={() => {}} onHeld={() => {}} />); });
     expect(m.adminCalls).toBeGreaterThan(0);
     expect(startProductOutbox).not.toHaveBeenCalled();
   });
@@ -77,10 +81,10 @@ describe("Needs a Person (productSaveIssues)", () => {
     let a = null, b = null;
     function ListReader() { a = useSaveIssues(); return null; }
     function OtherReader() { b = useSaveIssues(); return null; }
-    await act(async () => { r = create(<><AdminHost app={app} onExit={() => {}} onHeld={() => {}} /><ListReader /><OtherReader /></>); });
+    await act(async () => { r = create(<><Rooted app={app} onExit={() => {}} onHeld={() => {}} /><ListReader /><OtherReader /></>); });
     expect(m.calls).toEqual([{ name: "productSaveIssues", opts: { timeout: 20000 }, data: {} }]);
     expect(a).toEqual(m.issues); expect(b).toBe(a);
-    await act(async () => { r.update(<><AdminHost app={app} onExit={() => {}} onHeld={() => {}} /><ListReader /><OtherReader /></>); });
+    await act(async () => { r.update(<><Rooted app={app} onExit={() => {}} onHeld={() => {}} /><ListReader /><OtherReader /></>); });
     expect(m.calls).toHaveLength(1);
   });
 });

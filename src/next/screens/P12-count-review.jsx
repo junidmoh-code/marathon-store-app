@@ -13,6 +13,13 @@ import { useScreen } from "../nav";
 import { useCountedReview } from "../hosts/P12-count.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P12-count.js";
 
+// Both filters keep one width whatever they say (nothing moves when a count lands), and two fit side by side at 320.
+// Filters: each Menu in a box of flex "1 1 160px" (two side by side from a 328 px row, stacked below). The kit button
+// (.nx-btn, width 100%) fills its box; the words cut with an ellipsis. The width follows the row, never the words,
+// so a count landing moves nothing.
+const FILTER_BOX = { flex: "1 1 185px", minWidth: 0 };
+// The words fill the button (their box never changes size); centred inside it, as the kit draws a button.
+const FILTER_TEXT = { flex: "1 1 0", minWidth: 0, textAlign: "center" };
 const COUNTED_JOBS = ["countedSave", "countedMove", "countedClear", "countedUndo"];
 import { Photos, ProductPic } from "./shared";
 
@@ -24,12 +31,12 @@ export function CountedReviewScreen() {
   const nonZero = (g) => g.sizes.filter((s) => s.qty !== 0).length;
   const locText = E.locFilter === "all" ? `All (${E.totalCells})` : `${labelFor(E.locFilter, E.registry)} (${E.countByLoc(E.locFilter)})`;
   const filters = (
-    <div style={{ display: "flex", gap: 8 }}>
-      <Menu label="Location" className="nx-btn nx-btn--grey" items={[["all", `All (${E.totalCells})`], ...E.locsWithCounts.map((l) => [l, `${labelFor(l, E.registry)} (${E.countByLoc(l)})`])]
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      <div style={FILTER_BOX}><Menu label="Location" className="nx-btn nx-btn--grey" items={[["all", `All (${E.totalCells})`], ...E.locsWithCounts.map((l) => [l, `${labelFor(l, E.registry)} (${E.countByLoc(l)})`])]
         .map(([v, text]) => ({ key: v, text, icon: E.locFilter === v ? "check" : undefined, onClick: () => { E.setLocFilter(v); E.cancelEdit(); } }))}>
-        <span className="nx-clip nx-num" data-testid="loc-filter" style={{ display: "inline-block", width: "10em", textAlign: "left" }}>{locText}</span></Menu>
-      <Menu label="Category" className="nx-btn nx-btn--grey" items={E.TYPE_CHIPS.map((v) => ({ key: v, text: v === "all" ? "All" : v, icon: E.typeFilter === v ? "check" : undefined, onClick: () => { E.setTypeFilter(v); E.cancelEdit(); } }))}>
-        <span className="nx-clip">{E.typeFilter === "all" ? "All Categories" : E.typeFilter}</span></Menu>
+        <span className="nx-clip nx-num" data-testid="loc-filter" style={FILTER_TEXT}>{locText}</span></Menu></div>
+      <div style={FILTER_BOX}><Menu label="Category" className="nx-btn nx-btn--grey" items={E.TYPE_CHIPS.map((v) => ({ key: v, text: v === "all" ? "All" : v, icon: E.typeFilter === v ? "check" : undefined, onClick: () => { E.setTypeFilter(v); E.cancelEdit(); } }))}>
+        <span className="nx-clip" style={FILTER_TEXT}>{E.typeFilter === "all" ? "All Categories" : E.typeFilter}</span></Menu></div>
     </div>
   );
   const clearN = E.confirmClear ? nonZero(E.confirmClear) : 0;
@@ -69,11 +76,12 @@ function Product({ E, g, counted }) {
       <div className="nx-item" style={{ "--nx-ph": "56px" }} data-group={gk}>
         <button type="button" className="nx-item__tap" aria-expanded={open} aria-label={g.name} data-act="expand" onClick={() => E.toggleExpand(gk)} />
         {g.photoUrl ? <button type="button" className="nx-live" aria-label={`Photo of ${g.name}`} onClick={() => E.setLightbox(g.photoUrl)}><ProductPic product={g.product} size={56} /></button> : <ProductPic product={g.product} size={56} />}
-        <span className="nx-row__t"><span className="nx-clip2">{g.name}</span><span className="nx-t-fn nx-l2"><span className="nx-amber">{labelFor(g.loc, E.registry)}</span> · {counted} counted · {units} units</span></span>
-        <span className="nx-live" style={{ display: "flex", gap: 8, flex: "none" }}>
+        {/* The name has the full width; Move and Clear sit on their own line under it (fits at 320). */}
+        <span className="nx-row__t"><span className="nx-clip2">{g.name}</span><span className="nx-t-fn nx-l2"><span className="nx-amber">{labelFor(g.loc, E.registry)}</span> · {counted} counted · {units} units</span>
+        <span className="nx-live" style={{ display: "flex", gap: 8, marginTop: 6 }}>
           <button type="button" className="nx-cap nx-cap--grey" data-act="move" disabled={!!E.busyKey || !mayWrite("countedMove")} onClick={() => { if (!mayWrite("countedMove")) return; E.setMoveGroup(g); E.setMoveLoc(""); }}>{E.busyKey === `move:${gk}` ? "Moving…" : "Move"}</button>
           <button type="button" className="nx-cap nx-cap--grey nx-red" data-act="clear" disabled={!!E.busyKey || !mayWrite("countedClear")} onClick={() => { if (!mayWrite("countedClear")) return; E.setConfirmClear(g); }}>{E.busyKey === `prod:${gk}` ? "Clearing…" : "Clear"}</button>
-        </span>
+        </span></span>
         <Icon name="chevron" size={15} className="nx-row__c" style={{ transform: open ? "rotate(90deg)" : "none" }} />
       </div>
       {open && <Group>{g.sizes.map((s) => <SizeLine key={s.size} E={E} g={g} s={s} />)}</Group>}

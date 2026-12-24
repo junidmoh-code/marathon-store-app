@@ -49,17 +49,19 @@ export function paneOf(found) {
   return { statusAt, subbed, tags };
 }
 
-/** One order in a list: the whole row opens it. */
+/** One order in a list: the whole row opens it. The status has its own line, so name, shop and customer get the full width. */
 function OrderLine({ o, on, onPick, sub, first }) {
   return (
     <div className="nx-item" style={{ "--nx-ph": "44px" }} data-order={`${o.id}:${o.createdAt || ""}`} aria-current={on || undefined}>
       <button type="button" className="nx-item__tap" data-act="pick" aria-label={`Order ${o.id}, ${o.productName}`} onClick={() => onPick(o)} />
       <OrderPic order={o} size={44} />
       <span className="nx-row__t" style={{ minWidth: 0 }}>
-        <span className="nx-clip" style={on ? { fontWeight: 600 } : undefined}>{first || <><b className="nx-num">#{o.id}</b> · {o.productName}</>}</span>
+        {/* The order number is always whole: only the product name is cut. */}
+        {first ? <span className="nx-clip">{first}</span>
+          : <span style={{ display: "flex", gap: 6, minWidth: 0, fontWeight: on ? 600 : undefined }}><b className="nx-num" style={{ flex: "none", whiteSpace: "nowrap" }}>#{o.id}</b><span className="nx-clip" style={{ minWidth: 0 }}>{o.productName}</span></span>}
         <span className="nx-t-fn nx-l2 nx-clip">{sub}</span>
+        <StatusDot status={o.status} />
       </span>
-      <StatusDot status={o.status} />
     </div>
   );
 }

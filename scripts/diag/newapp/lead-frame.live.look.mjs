@@ -8,6 +8,8 @@ if (!dir || !out || fs.existsSync(out)) { console.error("lead-frame.live.look.mj
 fs.mkdirSync(out, { recursive: true });
 const S = await serve(dir), B = await launch(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const press = async (p, sel, text) => { const ok = await p.evaluate((sel, text) => { const e = [...document.querySelectorAll(sel)].find((x) => x.getBoundingClientRect().width && !x.closest("[inert]") && (!text || x.textContent.includes(text))); e?.click(); return !!e; }, sel, text); if (!ok) console.log("   NOT FOUND", sel, text || ""); await wait(800); };
+// A real tap at the middle of the button, on whatever lies on top there; says whether that was the button and whether it answered.
+const tap = async (p, sel) => { const at = await p.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((x) => x.getBoundingClientRect().width && !x.closest("[inert]")); if (!e) return null; const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, h = document.elementFromPoint(x, y); window.__tapped = false; e.addEventListener("click", () => { window.__tapped = true; }, { once: true, capture: true }); return { x, y, size: `${Math.round(r.width)}x${Math.round(r.height)}`, free: !!h && e.contains(h) }; }, sel); if (!at) { console.log("   NOT FOUND", sel); return; } await p.mouse.click(at.x, at.y); await wait(800); console.log(`   real tap on ${sel} (${at.size}): ${at.free ? "nothing on top" : "COVERED"}, ${await p.evaluate(() => window.__tapped) ? "it answered" : "NO ANSWER"}`); };
 const add = async (p, where, html) => { await p.evaluate((w, h) => { document.querySelector(w).insertAdjacentHTML("beforeend", h); window.visualViewport.dispatchEvent(new Event("resize")); }, where, html); await wait(600); };
 const PUSH = '<div class="nx-push"><button type="button" class="nx-push__b"><span class="nx-push__t"><b class="nx-clip">New order at Hub 1</b><span class="nx-t-sub nx-clip2">Testing shoe, size 8, for Trophy</span><small class="nx-l2">Tap to open</small></span></button></div>';
 const CLOCK = `<div class="nx-clock" data-nx-clock=""><span><b>This device's date/time is wrong — set it to automatic. It is about 24 hours behind.</b> <span class="nx-l2">Today is Wednesday, 23 December 2026.</span></span></div>`;
@@ -17,7 +19,7 @@ for (const size of ["iphone", "small"]) {
   const pic = async (n) => { await p.screenshot({ path: path.join(out, `${size}-${n}.png`) }); console.log(size, n, "|", await where(p)); };
   try {
     await pic("1-home"); await press(p, "button.nx-context"); await press(p, ".nx-as__i,.nx-row", "Trophy"); await pic("2-todays-question"); await press(p, "[data-testid=store-switch-confirm]"); await pic("3-away");
-    await press(p, ".nx-tab[data-tab=you]"); await press(p, "[data-to='you.device']"); await pic("4-away-back-button"); await press(p, ".nx-back"); await press(p, ".nx-tab[data-tab=shop]");
+    await press(p, ".nx-tab[data-tab=you]"); await press(p, "[data-to='you.device']"); await pic("4-away-back-button"); await tap(p, ".nx-back"); await press(p, ".nx-tab[data-tab=shop]");
     await add(p, ".nx-app", PUSH); await pic("5-away-alert"); await add(p, "body", CLOCK); await pic("6-away-alert-clock");
     // The keyboard: headless Chrome has none, so its 253 px are taken off the visible glass and drawn as a grey block.
     await p.evaluate(() => document.querySelector(".nx-push").remove());
@@ -26,7 +28,7 @@ for (const size of ["iphone", "small"]) {
     await kb(true); await wait(500); await pic("7-away-clock-keyboard");
     console.log("   ", await p.evaluate((tall) => { const app = document.querySelector(".nx-app").offsetHeight, c = document.querySelector(".nx-clock").offsetHeight; const i = document.activeElement.getBoundingClientRect(), a = document.querySelector(".nx-app").getBoundingClientRect(); return `left for the app ${app} px with the clock on one line (${c} px); ${app + c - tall} px with all of it (${tall} px). Field ${Math.round(i.top)}-${Math.round(i.bottom)}, app ${Math.round(a.top)}-${Math.round(a.bottom)}`; }, clockTall));
     await kb(false); await wait(600); await press(p, ".nx-prow .nx-item__tap"); await pic("8-away-clock-sheet");
-    await p.reload({ waitUntil: "load" }); await wait(1900); await pic("9-away-after-reload"); await press(p, "[data-testid=store-back-home]"); await pic("10-home-again");
+    await p.reload({ waitUntil: "load" }); await wait(1900); await pic("9-away-after-reload"); await tap(p, "[data-testid=store-back-home]"); await pic("10-home-again");
   } catch (e) { console.log("   STOPPED", e.message); }
   if (p.errors.length) console.log("   ERRORS", [...new Set(p.errors)].slice(0, 5).join("\n     "));
   await p.done();

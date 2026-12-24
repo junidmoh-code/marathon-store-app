@@ -7,11 +7,11 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { Button, Group, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn, cx } from "../kit";
-import { DateField, PickerRow } from "../parts";
+import { DateField, PickerRow, useNewRowsTap } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBfCandidates } from "../hosts/P24-blackfriday.jsx";
-import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { Act, NOT_TESTED, NotOpened, NotTestedNote, WHOLE, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
 import { CandBoxTools } from "./P24-blackfriday-more.jsx";
 import { price, TAB_LABEL, CUTOFFS, MAX_PICK, useBfCandidateRowEngine, useBfExtendEngine } from "../../components/bfCandidates/BfCandidatesScreen.engine.jsx";
 
@@ -88,9 +88,10 @@ export function CandRow({ r, lr, C }) {
   const label = lr.done || (lr.gone ? "Off this list" : null);
   const ticked = C.ticks.has(r.pid);
   return (
+    <>
     <div role="listitem" className="nx-item nx-order" data-stable-key={lr.key} data-stable-done={label ? (lr.done ? "done" : "gone") : undefined} data-focus={C.selecting && ticked ? "" : undefined} style={{ "--nx-ph": "76px" }} data-pid={r.pid}>
       {C.selecting && !label && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={ticked} aria-label={`Select ${r.name}`} onClick={() => C.tick(r.pid)} />}
-      <span className="nx-ph" style={{ width: 76, height: 76 }}>{r.photo ? <img src={C.api.thumb(r.photo)} alt="" loading="lazy" /> : <span className="nx-t-fn" style={{ padding: 6 }}>No photo: it won't post</span>}</span>
+      <span className="nx-ph" style={{ width: 76, height: 76 }}>{r.photo ? <img src={C.api.thumb(r.photo)} alt="" loading="lazy" style={WHOLE} data-testid={`cand-thumb-${r.pid}`} /> : <span className="nx-t-fn" style={{ padding: 6 }}>No photo: it won't post</span>}</span>
       <div className="nx-order__t">
         <span className={cx("nx-clip2 nx-t-h", label && "nx-l3")}>{r.name}</span>
         <span className="nx-t-fn nx-num">{r.qty === null ? "Not on the candidates list any more" : <><b>{r.qty}</b> on hand</>}{r.arrivedOn ? (r.lastReceivedOn ? ` · in since ${r.arrivedOn} · sold ${r.sold} of ${r.received}` : ` · arrived ${r.arrivedOn} · received ${r.received} · sold ${r.sold}`) : null}</span>
@@ -130,13 +131,14 @@ export function CandRow({ r, lr, C }) {
                   {R.chosen && <span className="nx-t-fn nx-l2">{r.posted ? "Already posted; this photo goes with the next post" : "Posting with the photo shown"}</span>}
                 </>
               )}
-              {WRITES.some((w) => !tested(w)) && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
             </div>
-            {!making && !failed && <CandBoxTools r={r} C={C} />}
           </>
         )}
       </div>
     </div>
+    {/* The box cards under the row, on the page's own card grid, not inside the text column. */}
+    {!label && !C.selecting && !making && !failed && <CandBoxTools r={r} C={C} />}
+    </>
   );
 }
 
@@ -146,6 +148,7 @@ function SelectBar({ C }) {
   const onSale = picked.filter((r) => r.sale);
   return (
     <div className="nx-foot" data-testid="cand-select-bar">
+      <FloatItems C={C} />
       <div className="nx-t-sub" style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span className="nx-t-h" style={{ flex: 1 }}>{picked.length} selected</span>
         <button type="button" className="nx-cap nx-cap--grey" onClick={() => C.setTicks(new Set(rows.slice(0, MAX_PICK).map((r) => r.pid)))}>Select all {Math.min(rows.length, MAX_PICK)}</button>
@@ -208,17 +211,35 @@ function Removed({ C }) {
   );
 }
 
-/** Over the list at the bottom: new rows held back, the error, "showing the last list", the message. */
+/** Anything to say at the bottom: new rows held back, "showing the last list", the error, the message. Pure. */
+export function hasFloat(C) {
+  const stale = C.stale && C.loading && C.rows.length > 0, err = C.error && C.rows.length > 0;
+  return !!(C.list.newCount > 0 || stale || err || C.toast);
+}
+
+/**
+ * Over the list at the bottom: new rows held back, the error, "showing the last list", the message. Shown in Select
+ * mode too, as today: there it is drawn inside the Select bar, above its buttons (FloatItems in SelectBar), so it
+ * never lies over Put on sale / Extend / Not for sale.
+ */
 function Float({ C }) {
   const scr = useScreen();
   const el = typeof document !== "undefined" ? document.getElementById("nx-float") : null;
+  if (!el || !scr.active || C.selecting || !hasFloat(C)) return null;
+  return createPortal(<div className="nx-float"><FloatItems C={C} /></div>, el);
+}
+
+/** The bottom messages themselves, for the float layer or the Select bar. */
+export function FloatItems({ C }) {
+  const showNew = useNewRowsTap(C.list.newCount, C.list.showNew);
   const stale = C.stale && C.loading && C.rows.length > 0, err = C.error && C.rows.length > 0;
-  if (!el || !scr.active || !(C.list.newCount > 0 || stale || err || C.toast)) return null;   // shown in Select mode too, as today
-  return createPortal(
-    <div className="nx-float" style={{ display: "grid", gap: 6 }}>
-      {C.list.newCount > 0 && <Button kind="tint" onClick={C.list.showNew} data-testid="new-rows-bar">{C.list.newCount} new, tap to show</Button>}
+  if (!hasFloat(C)) return null;
+  return (
+    <div style={{ display: "grid", gap: 6 }} data-testid="cand-float">
+      {C.list.newCount > 0 && <Button kind="tint" onClick={showNew} data-testid="new-rows-bar">{C.list.newCount} new, tap to show</Button>}
       {stale && <p className="nx-note nx-t-fn nx-l2" role="status" style={{ margin: 0 }}>Showing the last list; checking for changes…</p>}
       {err && <div className="nx-note" role="alert" style={{ margin: 0 }}><span className="nx-t-sub nx-red" style={{ flex: 1 }}>{C.error}</span><button type="button" className="nx-cap nx-cap--grey" onClick={() => C.load()}>Try again</button></div>}
       {C.toast && <p className="nx-note nx-t-sub" role="status" style={{ margin: 0 }}>{C.toast}</p>}
-    </div>, el);
+    </div>
+  );
 }

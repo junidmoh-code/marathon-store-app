@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const host = { value: null };
 vi.mock("../hosts/P24-blackfriday.jsx", () => ({ useBfCandidates: () => host.value }));
+// The float layer is a portal into #nx-float (a browser's document): here it is drawn in place, marked.
+vi.mock("react-dom", async (real) => ({ ...(await real()), createPortal: (node) => <div data-testid="float-layer">{node}</div> }));
+// S145M's 700 ms new-rows guard (useNewRowsTap, ../parts) comes with the join: here a plain pass-through.
+vi.mock("../parts", async (real) => ({ ...(await real()), useNewRowsTap: (n, fn) => fn }));
 import { BfCandidates, CandRow } from "./P24-blackfriday-candidates.jsx";
 import { NavProvider, ScreenCtx } from "../nav";
 
@@ -55,6 +59,42 @@ describe("products.bf.candidates", () => {
     act(() => { r.root.find((n) => n.props["data-testid"] === "cand-select" && n.type === "button").props.onClick(); });
     expect(C.setSelecting).toHaveBeenCalled(); expect(C.setTicks).toHaveBeenCalled();
     for (const k of WRITE_FNS) expect(C[k]).not.toHaveBeenCalled();
+  });
+
+  it("the bottom messages: over the list normally; in Select mode inside the Select bar, above its buttons, never over them", () => {
+    vi.stubGlobal("document", { getElementById: (id) => (id === "nx-float" ? { id } : null) });
+    const say = { toast: "Saved", error: "Could not save", list: { rows: [], newCount: 2, showNew: vi.fn() } };
+    // Normally: in the float layer (#nx-float), not in a bar
+    host.value = fake(say);
+    let r = draw(<BfCandidates />);
+    expect(r.root.findAll((n) => n.props["data-testid"] === "float-layer").length).toBe(1);
+    // Select mode: no float layer at all; the messages are the first thing inside the Select bar, before every button
+    host.value = fake({ ...say, selecting: true });
+    r = draw(<BfCandidates />);
+    expect(r.root.findAll((n) => n.props["data-testid"] === "float-layer").length).toBe(0);
+    const bar = r.root.find((n) => n.props["data-testid"] === "cand-select-bar" && typeof n.type === "string");
+    const kids = bar.children.filter((k) => typeof k !== "string");
+    const at = kids.findIndex((k) => k.findAll((n) => n.props["data-testid"] === "cand-float").length > 0);
+    const firstButton = kids.findIndex((k) => k.findAll((n) => n.type === "button").length > 0 && k.findAll((n) => n.props["data-testid"] === "cand-float").length === 0);
+    expect(at).toBe(0); expect(firstButton).toBeGreaterThan(at);
+    const float = bar.findAll((n) => n.props["data-testid"] === "cand-float" && typeof n.type === "string")[0];
+    expect(float.findAll((n) => n.props["data-testid"] === "new-rows-bar").length).toBeGreaterThan(0);   // "2 new, tap to show"
+    expect(float.findAll((n) => n.props.role === "alert" && typeof n.type === "string").length).toBe(1);   // the error too, in the bar
+  });
+
+  it("Not tested yet is said once, at the top; every off button on a row stays off, its title saying so; photos whole", () => {
+    host.value = fake();
+    const r = draw(<BfCandidates />);
+    const words = (node) => node.findAll((n) => true).flatMap((n) => n.children.filter((c) => typeof c === "string")).join(" ");
+    for (const pid of ["a", "b"]) {
+      const row = r.root.find((n) => n.props["data-pid"] === pid && typeof n.type === "string");
+      expect(words(row)).not.toContain("Not tested yet");
+      const off = row.findAll((n) => n.type === "button" && n.props["data-act"] && n.props.disabled);
+      expect(off.length).toBeGreaterThan(0);
+      for (const b of off) expect(b.props.title).toBe("Not tested yet");
+      expect(r.root.find((n) => n.props["data-testid"] === `cand-thumb-${pid}`).props.style).toMatchObject({ objectFit: "contain" });
+    }
+    expect(words(r.root).match(/Not tested yet/g)).toHaveLength(1);
   });
 
   it("a row in Select mode ticks it", () => {

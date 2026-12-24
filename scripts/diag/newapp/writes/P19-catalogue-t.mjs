@@ -37,7 +37,8 @@ const over = async (p, css, text, n = 0) => { await p.tap(css, n); await p.evalu
 
 // Receive `qty` of the first size the product has into a place. Label: the place's name on screen.
 const oldReceive = async (p, id, label, qty) => { await p.say("Add re-order quantities"); await p.select("select", id); await p.type('input[type=number][placeholder="0"]', qty); await p.say(`Receive into ${label}`); await p.sees("Received 1 size"); };
-const newReceive = async (p, label, qty) => { await p.say("Receive Stock"); await p.say("Receive Into"); await p.say(label, { in: ".nx-sheet__b" }); await p.type(".nx-fld--n input", qty); await p.tap("[data-act=receive]"); await p.sees("Received 1 size"); };
+// Today's app opens the label sheet by itself after a receipt (it makes the barcodes); the new app offers it as a button, tapped here.
+const newReceive = async (p, label, qty) => { await p.say("Receive Stock"); await p.say("Receive Into"); await p.say(label, { in: ".nx-sheet__b" }); await p.type(".nx-fld--n input", qty); await p.tap("[data-act=receive]"); await p.sees("Received 1 size"); await p.tap("[data-act=print-labels]"); await p.wait(1500); };
 
 // The name clean-up is a tool of AI Studio in both apps.
 const studio = { as: "super", role: "ai_studio", size: "iphone", wait: 2500 };

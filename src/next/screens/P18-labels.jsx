@@ -128,10 +128,12 @@ function SizesSheet({ E, p, canMint, onClose, onPhoto }) {
   const picked = p ? p.sizes.filter((s) => E.sel[`${p.id}|${s}`]) : [];
   const n = E.selList.length;
   return (
-    <Sheet open={!!p} onClose={onClose} title={p?.name || " "} detent="tall" label={p?.name}
+    <Sheet open={!!p} onClose={onClose} title={p ? "Sizes" : " "} detent="tall" label={p?.name}
       lead={p && <button type="button" className="nx-ib" aria-label={p.photoUrl ? "View full photo" : p.name} disabled={!p.photoUrl} onClick={onPhoto} style={{ marginRight: 4 }}><ProductPic product={p} size={36} radius={8} /></button>}
       footer={p && <Button busy={E.busy} disabled={!mayWrite("barcodesPrint") || !n} onClick={() => printChosen(E)} data-act="print">{!mayWrite("barcodesPrint") ? `Print Barcodes, ${NOT_TESTED}` : n ? `Print Barcodes, ${plural(n, "Size")}` : "Choose a Size"}</Button>}>
       {p && <>
+        {/* The full name, wrapping (S145-EYES 24: at 320 the title cut it to "Northpeak Co…") */}
+        <div className="nx-t-t3" style={{ padding: "0 var(--m-side) 8px", overflowWrap: "anywhere" }} data-testid="sizes-name">{p.name}</div>
         <div className="nx-sizes" style={{ padding: "4px var(--m-side) 16px" }} role="group" aria-label="Sizes">
           {p.sizes.map((s) => {
             const k = `${p.id}|${s}`, on = !!E.sel[k], oh = E.onHand(p.id, s);

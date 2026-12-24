@@ -1,7 +1,7 @@
 // ─── P05-layby: Layby (Receiving, Exceptions, the parcel scanner), Marathon Pulls, Concrete Requests ───
 // Drawing only. What is read, matched and written is the old code, run by the hosts in
 // src/next/hosts/P05-layby.jsx (the lifted LaybyTab and Hub3PullView engines).
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import QrScanner from "../../components/layby/QrScanner";
 import { ageLabel, isLaybyException, normalizeInvoiceNo } from "../../components/layby/contract";
 import { DEST_LABEL, sendLines, stepChoice } from "../../components/stock/hub3PullCore";
@@ -23,6 +23,8 @@ const PASSED = {};   // job: true only with a named passed same-writes test and 
 const mayWrite = writeSwitch(PASSED);
 const NOT_YET = "Not tested yet. This button is switched off here until it is tested; use the current app for now.";
 const LAYBY_AT = "Layby parcels are kept at the hubs that store them.";
+// "Type the Number" on the scanner: Layby Receiving opens with its invoice field focused. Nothing is received by it.
+const typeNext = { now: false };
 const items = (n) => (typeof n === "number" ? `${n} item${n === 1 ? "" : "s"}` : "—");
 
 // ── Layby ──────────────────────────────────────────────────────────────────────
@@ -36,6 +38,8 @@ function LaybyList({ H, E }) {
   const nav = useNav(), scr = useScreen();
   const seg = <Segmented label="Which parcels" value={E.sub} onChange={E.setSub} options={[["receiving", "Receiving", E.receiving.length || null], ["exceptions", "Exceptions", E.exceptions.length || null]]} />;
   const scan = () => { if (!mayWrite("scan")) return; E.setFlash(null); E.setScanning(true); nav.push("orders.layby.scan"); };
+  const field = useRef(null);
+  useEffect(() => { if (scr.active && typeNext.now && E.sub === "receiving" && field.current) { typeNext.now = false; field.current.focus(); } }, [scr.active, E.sub]);
   const [n, end] = useGrow(E.receiving.length, E.sub); const off = !mayWrite("receive"), noScan = !mayWrite("scan"); const typed = () => { if (!mayWrite("receive")) return; E.onManual(); };
   return (
     <>
@@ -49,7 +53,7 @@ function LaybyList({ H, E }) {
           </Group>
           <div className="nx-form" style={{ margin: "0 var(--m-side) 22px", maxWidth: 680 }}>
             <div className="nx-field">
-              <input aria-label="Invoice number" placeholder="Invoice number, e.g. L-00045" value={E.manual} autoCapitalize="characters" autoComplete="off" enterKeyHint="go"
+              <input ref={field} aria-label="Invoice number" placeholder="Invoice number, e.g. L-00045" value={E.manual} autoCapitalize="characters" autoComplete="off" enterKeyHint="go"
                 onChange={(e) => E.setManual(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") typed(); }} data-testid="layby-manual" />
               <button type="button" className="nx-cap nx-cap--tint" data-act="receive-typed" disabled={!E.manual.trim() || E.busy || off} onClick={typed}>Receive</button>
             </div>
@@ -69,7 +73,7 @@ function LaybyList({ H, E }) {
 function Receiving({ l, H, E, off }) {
   const late = isLaybyException(l, H.nowTick);
   return (
-    <div className="nx-item" style={{ "--nx-ph": "0px", minHeight: 64 }} data-layby={l.key}>
+    <div className="nx-item" style={{ "--nx-ph": "0px", minHeight: 64 }} data-layby={l.key} data-glide={l.key}>
       <span className="nx-row__t">
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}><b className="nx-t-h nx-num">{l.invoiceNo || "—"}</b>{late && <span className="nx-t-c1 nx-red" style={{ fontWeight: 700 }}>OVERDUE</span>}</span>
         <span className="nx-t-fn nx-l2 nx-clip2">{l.customerName || "—"} · {items(l.itemCount)} · from {labelFor(l.originStore)}</span>
@@ -104,11 +108,23 @@ export function LaybyScan() {
   // The reader restarts when onScan changes, so it is given one that never does.
   const onScan = useCallback((raw) => done.current(raw), []);
   const close = () => { E?.setScanning(false); if (scr.top) nav.pop(); };
+  // Back to Layby Receiving with the invoice field focused: only moves and focuses, writes nothing.
+  const typeIt = () => {
+    typeNext.now = true; E?.setScanning(false); E?.setSub("receiving"); if (!scr.top) return;
+    const st = nav.stacks?.[nav.tab] || []; if (st[st.length - 2]?.key === "orders.layby") nav.pop(); else nav.replace("orders.layby");
+  };
   if (gate) return gate;
   return (
     <>
       <Page title="Scan a Parcel" large={false}>{!mayWrite("scan") ? <><State icon="warning" title="Not Tested Yet" text={NOT_YET} /><CurrentAppRow screen="orders.layby" may={[mayWrite("scan")]} /></> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
-      <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}>{/* the old reader's Close, given a 44px reach */}<style>{"[data-testid=layby-scanner] button{min-width:44px;min-height:44px}"}</style><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
+      <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}>
+        {/* The old reader draws its own title and Close over the whole screen: the Cover's header is hidden under it (one title, one Close).
+            The old reader's Close is given a 44px reach. */}
+        <style>{".nx-cover:has([data-testid=layby-scanner]) > .nx-nav{visibility:hidden}[data-testid=layby-scanner] button{min-width:44px;min-height:44px}"}</style>
+        <QrScanner onScan={onScan} onClose={close} />
+        <div style={{ position: "fixed", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)", zIndex: 1001, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+          <Button kind="tint" data-act="type-number" style={{ pointerEvents: "auto", width: "auto", minWidth: 200 }} onClick={typeIt}>Type the Number</Button>
+        </div></div>}</Cover>
     </>
   );
 }
@@ -134,11 +150,11 @@ function PullList({ H, E, tab, title, intro, only: where, testId, sendKey }) {
         <HubLists here={tab} />
         {tab === "marathon" ? <CurrentAppRow screen="orders.pulls" may={[mayWrite(sendKey)]} /> : <CurrentAppRow screen="orders.concrete" may={[mayWrite(sendKey)]} />}
         <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 10px" }}>{intro}</p>
-        <Group>{E.notes.map((x, i) => <Row key={`${i}${x.text}`} title={<span className={x.tone === "err" ? "nx-red" : "nx-green"} style={{ whiteSpace: "normal" }}>{x.text}</span>} right={<Icon name="close" size={14} className="nx-l3" />} aria-label={`Dismiss: ${x.text}`} onClick={() => E.setNotes((all) => all.filter((_, j) => j !== i))} />)}</Group>
+        <Group>{E.notes.map((x, i) => <Row key={`${i}${x.text}`} data-glide={`${x.tone}:${x.text}`} title={<span className={x.tone === "err" ? "nx-red" : "nx-green"} style={{ whiteSpace: "normal" }}>{x.text}</span>} right={<Icon name="close" size={14} className="nx-l3" />} aria-label={`Dismiss: ${x.text}`} onClick={() => E.setNotes((all) => all.filter((_, j) => j !== i))} />)}</Group>
         {!E.settled ? <SkeletonRows n={5} photo={56} /> : E.error ? <State icon="warning" title="This List Did Not Load" text="Check the connection. It comes back by itself." />
           : !E.cards.length ? <State icon="check" title="Nothing Asked" text={<span className="nx-num">{E.sub ? `Nothing asked of ${E.fromLabel} for ${DEST_LABEL[E.sub]} right now.` : `Nothing asked of ${E.fromLabel} right now.`}</span>} />
           : <div data-testid={`${testId}-list`}>{E.cards.slice(0, n).map((c) => (
-            <div key={c.key} className="nx-item" style={{ "--nx-ph": "56px", minHeight: 72 }} data-card={c.key}>
+            <div key={c.key} className="nx-item" style={{ "--nx-ph": "56px", minHeight: 72 }} data-card={c.key} data-glide={c.key}>
               <button type="button" className="nx-item__tap" aria-label={`${E.nameOf(c.productId)} to ${DEST_LABEL[c.dest]}`} data-act="open-card" onClick={() => E.open(c)} />
               <ProductPic product={H.whProductsById?.[c.productId]} size={56} />
               <span className="nx-row__t">
@@ -157,7 +173,7 @@ function PullList({ H, E, tab, title, intro, only: where, testId, sendKey }) {
 function SendSheet({ H, E, sendKey }) {
   const c = E.openCard; const total = c ? sendLines(c, E.choice).reduce((t, x) => t + x.send, 0) : 0; const to = c ? DEST_LABEL[c.dest] : "";
   return (
-    <Sheet open={!!c} onClose={E.close} detent="content" title={c ? E.nameOf(c.productId) : " "} label="Send"
+    <Sheet open={!!c} onClose={E.close} detent="content" title={c ? <span className="nx-clip2" style={{ whiteSpace: "normal" }}>{E.nameOf(c.productId)}</span> : " "} label="Send"
       lead={c ? <ProductPic product={H.whProductsById?.[c.productId]} size={44} /> : null}
       footer={c && <>{!mayWrite(sendKey) && <p className="nx-t-fn nx-yellow" style={{ margin: "0 0 8px" }}>{NOT_YET}</p>}<Button kind={total > 0 ? "fill" : "red"} data-act="send" disabled={!mayWrite(sendKey)} onClick={() => { if (!mayWrite(sendKey)) return; E.send(c); }}>{total > 0 ? `Send ${total} to ${to}` : "Reject All"}</Button></>}>
       {c && <>
@@ -165,17 +181,17 @@ function SendSheet({ H, E, sendKey }) {
         <Group>{c.lines.map((l) => {
           const v = Number.isFinite(E.choice[l.requestId]) ? E.choice[l.requestId] : l.qty, has = E.has(c.productId, l.size), rejected = v === 0, top = Math.min(l.qty, has);
           return (
-            <div key={l.requestId} className="nx-row nx-row--2" data-line={l.requestId} style={{ display: "grid", gap: 6, padding: "10px 16px" }}>
-              <span style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-                <b className="nx-t-h">{l.size || "One size"}</b><span className="nx-t-fn nx-l2">asked {l.qty}</span>
-                <span className={`nx-t-fn ${has < v ? "nx-yellow" : "nx-l2"}`} style={{ marginLeft: "auto" }}>{E.countLabel}: {has}</span>
+            <div key={l.requestId} className="nx-row nx-row--2" data-line={l.requestId} style={{ flexDirection: "column", alignItems: "stretch", gap: 8, padding: "10px 16px" }}>
+              {/* .nx-row is flex !important: the facts are one line of their own, the stepper, number and Reject the line below (fits 248px at 320). */}
+              <span style={{ display: "flex", alignItems: "baseline", gap: "2px 10px", flexWrap: "wrap", width: "100%" }}>
+                <b className="nx-t-h" style={{ whiteSpace: "nowrap" }}>{l.size || "One size"}</b><span className="nx-t-fn nx-l2" style={{ whiteSpace: "nowrap" }}>asked {l.qty}</span>
+                <span className={`nx-t-fn ${has < v ? "nx-yellow" : "nx-l2"}`} style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>{E.countLabel}: {has}</span>
               </span>
-              <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
                 <Stepper label={`size ${l.size || "one size"}`} minusOff={v <= 0} plusOff={v >= top}
                   onMinus={() => E.setChoice((x) => stepChoice(x, l, -1))} onPlus={() => E.setChoice((x) => stepChoice(x, l, +1, has))} />
-                <b className={`nx-num nx-t-h ${rejected ? "nx-red" : "nx-green"}`} style={{ width: 64, height: 22, lineHeight: "22px", textAlign: "center", flex: "none" }} aria-live="polite">{rejected ? "Reject" : v}</b>
-                <span style={{ flex: 1 }} />
-                <button type="button" className={`nx-cap ${rejected ? "nx-cap--grey" : "nx-cap--tint"}`} style={{ minWidth: 80 }} data-act={rejected ? "undo" : "reject-size"}
+                <b className={`nx-num nx-t-h ${rejected ? "nx-red" : "nx-green"}`} style={{ width: 56, height: 22, lineHeight: "22px", textAlign: "center", flex: "none" }} aria-live="polite">{rejected ? "Reject" : v}</b>
+                <button type="button" className={`nx-cap ${rejected ? "nx-cap--grey" : "nx-cap--tint"}`} style={{ minWidth: 80, marginLeft: "auto" }} data-act={rejected ? "undo" : "reject-size"}
                   onClick={() => E.setChoice((x) => ({ ...x, [l.requestId]: rejected ? Math.max(0, Math.min(l.qty, has)) : 0 }))}>{rejected ? "Undo" : "Reject"}</button>
               </span>
             </div>

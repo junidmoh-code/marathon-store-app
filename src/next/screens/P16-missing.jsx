@@ -154,8 +154,9 @@ export function Missing() {
   if (!B) return <Loading />;
   const { divisions, network, section, view } = B;
   const toList = () => B.setView("list");
-  // the empty strip above the large title: hold a finger there for Hidden
-  const hold = <div data-hold style={{ display: "flex", minHeight: 30 }}><HoldSpot onTrigger={() => B.setView("hidden")} /></div>;
+  // Hidden's entrance, as today: hold a finger on the large title. The spot lies over the title and takes no room of its
+  // own, so there is no empty strip above it (looks check 28).
+  const hold = <div data-hold style={{ position: "relative", height: 0 }}><div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 52, zIndex: 1, display: "flex" }}><HoldSpot onTrigger={() => B.setView("hidden")} /></div></div>;
   const trail = (
     <>
       <button type="button" className="nx-ib" data-act="refresh" aria-label={refreshing ? "Refreshing the list" : "Refresh the list"}
@@ -187,7 +188,8 @@ export function Missing() {
   if (!divisions.length) body = <State icon="question" title="No Division" text="No division is open to this account." />;
   else if (B.requestsError) body = <State icon="warning" title="Couldn't Read the Refill Queue" text="Nothing is listed while the queue cannot be read." action={{ text: "Retry", onClick: () => window.location.reload() }} />;
   else if (!B.sliced.complete[B.active]) body = <SkeletonRows n={6} photo={60} />;
-  else if (!B.display.length) body = <State icon="check" title="Nothing to Send" />;
+  // Today says only "Nothing to send"; the line under it says why, in plain words (looks check 28).
+  else if (!B.display.length) body = <State icon="check" title="Nothing to Send" text="No product at Central is missing from a shop right now." />;
   else if (!B.shown.length) body = <State icon="search" title="Nothing Found" action={B.otherFound > 0 ? { text: `${B.otherFound} under ${B.otherKindName}`, onClick: () => B.setKind(B.otherKind) } : undefined} />;
   else body = (
     <div data-list={B.active} style={{ overflowAnchor: "none" }}>
@@ -251,7 +253,8 @@ function SolveBody({ B, d }) {
   );
   return (
     <Page title="Send to Shops" large={false} footer={footer}>
-      <button type="button" className="nx-hero" aria-label="Look at the photo" onClick={() => B.onPhoto(E.live)} style={{ display: "grid", placeItems: "center" }}><ProductPic product={E.live} size={240} /></button>
+      {/* A shorter photo, so the shops to send to are on the first screen (looks check 18). */}
+      <button type="button" className="nx-hero" aria-label="Look at the photo" onClick={() => B.onPhoto(E.live)} style={{ display: "grid", placeItems: "center", height: 168 }}><ProductPic product={E.live} size={148} /></button>
       <div style={{ padding: "12px var(--m-side) 4px" }}>
         <div className="nx-t-t2">{String(row.name).replace(/\u00a0/g, " ")}</div>
         <div className="nx-t-sub nx-l2">{E.armed ? <span className="nx-amber">Tap again to move to {C.divisionLabel}</span> : stockLine(row)}</div>

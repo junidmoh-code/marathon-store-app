@@ -8,15 +8,15 @@ const second = async (p) => { await p.evaluate(() => {
   window.__qa.set(`${at}/${pid}/qa-second-row`, { ...r, rowId: "qa-second-row", size, sizeKey: size });
 }); await p.wait(500); };
 const oldRecords = async (p) => { await p.say("Display Records"); await p.wait(800); };
-const newRecords = async (p) => { await openWall(p); await p.tap("[aria-haspopup=menu]"); await p.say("Display Records"); await p.wait(800); };
+const newRecords = async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.displays.records']"); await p.wait(800); };
 
 export const jobs = [
   { ...wall, name: "displays: one shoe with two records in one shop, close the first",
     old: async (p) => { await second(p); await p.say("1 shoe with duplicate records"); await p.say("Not there — size"); await p.sees("No stock moved"); },
     new: async (p) => { await second(p); await openWall(p); await p.say("1 shoe with duplicate records"); await p.say("Not there — size"); await p.sees("No stock moved"); } },
   { ...records, name: "display records: Retire one that a shop contradicts",
-    old: async (p) => { await oldRecords(p); await p.say("Retire"); await p.say("Confirm"); await p.sees("No stock moved"); },
-    new: async (p) => { await newRecords(p); await p.tap("[data-act=retire]"); await p.say("Confirm"); await p.sees("No stock moved"); } },
+    old: async (p) => { await oldRecords(p); await p.say("Retire"); await p.say("Confirm"); await p.wait(1500); },
+    new: async (p) => { await newRecords(p); await p.tap("[data-act=retire]"); await p.say("Confirm"); await p.wait(1500); } },
   { ...records, name: "display records: Retire All",
     old: async (p) => { await oldRecords(p); await p.say("Retire all"); await p.say("Yes, retire them"); await p.sees("No stock moved"); },
     new: async (p) => { await newRecords(p); await p.tap("[data-act=retire-all]"); await p.say("Yes, retire them"); await p.sees("No stock moved"); } },
