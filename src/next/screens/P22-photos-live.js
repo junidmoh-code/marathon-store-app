@@ -5,7 +5,12 @@
 import { createElement } from "react";
 import { writeSwitch } from "../writes";
 
-const PASSED = {};
+const PASSED = {
+  "photos.approve": true,   // P22-photos/photo studio: approve the first photo | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P22.tsv)
+  "photos.keep-angle": true,   // P22-photos/photo studio: keep the first photo as an extra angle | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P22.tsv)
+  "photos.reject": true,   // P22-photos/photo studio: reject the first photo | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P22.tsv)
+  "replace.keep": true,   // P22-photos/photo replacement: use the current photo | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P22.tsv)
+};
 export const mayWrite = writeSwitch(PASSED);
 export const NOT_TESTED = "Not tested yet";
 /** A handler that writes: does nothing while its job may not write, so Enter or a double tap cannot get round it. */
