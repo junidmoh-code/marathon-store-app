@@ -36,6 +36,8 @@ export function BlackFriday() {
   const E = useBlackFriday();
   const nav = useNav();
   useWindowIsPage(!!(E && E.d));
+  useSavePlaceAfterDraw(E);
+  const [barH, setBarH] = React.useState(0);   // the Select bar's height: the float stack is lifted above it
   if (E && E.off) return <NotOpened title="Black Friday" screenKey="products.bf" />;
   if (!E || !E.d) {
     return (
@@ -61,7 +63,7 @@ export function BlackFriday() {
           <Segmented label="Black Friday lists" value={tab} onChange={E.goTab}
             options={[["newArrivals", "New", E.nNew], ["review", "To review", E.nReview], ["approved", "Approved", E.nApproved], ["posted", "Posted", E.nPosted]]} />
         </>}
-        footer={E.selectMode && E.selected.size > 0 ? <SelectBar E={E} /> : null}>
+        footer={E.selectMode && E.selected.size > 0 ? <SelectBar E={E} onHeight={setBarH} /> : null}>
         <NotTestedNote actions={WRITES} />
         <TabTop E={E} />
         <Lists E={E} />
@@ -73,11 +75,36 @@ export function BlackFriday() {
       {E.viewer && E.viewerRow && <Viewer key={E.viewer.pid} E={E} />}
       <FindOnline E={E} />
       <BfStageSheet req={E.lookSheet || null} />
-      <Float E={E} />
+      <Float E={E} barH={barH} />
     </>
   );
 }
 
+
+/**
+ * THE SAVED PLACE AFTER THE ROWS ARE DRAWN (X1). Today's engine saves bf.card.ui (anchor = the first [data-row-pid] whose
+ * bottom is below the top of the screen, cardState.js visibleAnchor) in its own effect when the tab, Select, the ticks,
+ * Show under 13, only-these, the opened photo or Find online change (BlackFridayScreen.engine.jsx:776). In today's card
+ * that effect runs after the card has drawn the change. Here the engine runs in the host (hosts/P24-blackfriday.jsx), and
+ * its value reaches this screen only through the host's store after the host's own commit (engine.jsx createHost /
+ * useHost): React runs the engine's effect first, so it read the rows still drawn from BEFORE the change (after a change
+ * to Approved, To review's first row). Here the same save runs once more when one of those changes has been drawn,
+ * two frames on (LongList has laid out its rows). Never on the first draw: that saves nothing in today's card either.
+ */
+export function useSavePlaceAfterDraw(E) {
+  const on = !!(E && E.d && typeof E.savePlace === "function");
+  const keys = on ? [E.tab, E.selectMode, E.showUnder, E.onlySel, E.selLabel, E.viewer, E.find, E.selected] : null;
+  const last = React.useRef(null), save = React.useRef(null), frame = React.useRef(0);
+  save.current = on ? E.savePlace : null;
+  React.useEffect(() => () => { if (frame.current && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame.current); }, []);
+  React.useEffect(() => {
+    const was = last.current; last.current = keys;
+    if (!keys || !was || keys.every((k, i) => Object.is(k, was[i]))) return;
+    if (typeof requestAnimationFrame !== "function") { save.current?.(); return; }
+    if (frame.current) cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => { frame.current = requestAnimationFrame(() => { frame.current = 0; save.current?.(); }); });
+  });
+}
 
 /** What sits above the lists on each tab: the recovered ticks, Approved's posting controls, the empty and not-loaded words. */
 function TabTop({ E }) {
@@ -390,31 +417,52 @@ function FindOnline({ E }) {
 }
 
 /** What comes and goes, over the list at the bottom: new photos to review, the queue, the held changes, the update,
- *  the error, the note and the Undo toast (the old card's float stack, in the app's float layer). */
-function Float({ E }) {
+ *  the error, the note and the Undo toast (the old card's float stack, in the app's float layer).
+ *  With something ticked in Select the stack is lifted above the Select bar, as today's card lifts it (BlackFridayScreen.jsx
+ *  :556, bottom BAR_H + 16): the float layer sits at the same bottom as the bar, so unlifted its note's close button lay
+ *  over Clear. barH is the bar's measured height (SelectBar). Only the note leaves the stack then: it sits in the bar. */
+export const BAR_FALLBACK = 150;   // the room next.css keeps under a screen with a .nx-foot, until the bar is measured
+export function Float({ E, barH = 0 }) {
   const scr = useScreen();
   const el = typeof document !== "undefined" ? document.getElementById("nx-float") : null;
-  const any = E.bar || E.updateReady || E.error || E.note || E.toast || E.queue.review.length > 0 || E.queue.queued.length > 0;
   const lift = E.selectMode && E.selected.size > 0;
-  if (!el || !scr.active || !any || lift && !E.note) return null;
+  const any = E.bar || E.updateReady || E.error || (E.note && !lift) || E.toast || E.queue.review.length > 0 || E.queue.queued.length > 0;
+  if (!el || !scr.active || !any) return null;
   return createPortal(
-    <div className="nx-float" data-testid="float-stack" style={{ display: "grid", gap: 6 }}>
+    <div className="nx-float" data-testid="float-stack" data-lift={lift ? "" : undefined} style={{ display: "grid", gap: 6, ...(lift ? { marginBottom: (barH > 0 ? barH : BAR_FALLBACK) + 10 } : null) }}>
       {E.queue.review.length > 0 && <Button kind="fill" onClick={E.openReview} data-testid="review-new">Review new photos ({E.queue.review.length})</Button>}
       {E.queue.queued.length > 0 && <p className="nx-note nx-t-fn nx-l2" style={{ margin: 0 }} data-testid="queue-count">{E.queue.queued.length} being made — you can close the app</p>}
       {E.bar && <Button kind="tint" onClick={E.showHeld} data-testid="new-bar">↑ {E.bar}</Button>}
       {E.updateReady && <Button kind="grey" onClick={E.refreshForUpdate} data-testid="update-ready">Update ready, tap to refresh — you come back to this exact spot</Button>}
       {E.error && <div className="nx-note" role="alert" style={{ margin: 0 }} data-testid="error"><span className="nx-t-sub nx-red" style={{ flex: 1 }}>{E.error}</span><button type="button" className="nx-cap nx-cap--grey" onClick={() => E.load({ force: true })}>Retry</button></div>}
-      {E.note && <div className="nx-note" role="status" style={{ margin: 0 }} data-testid={lift ? "bulk-note" : "note-box"}><span className="nx-t-sub nx-yellow" style={{ flex: 1, maxHeight: 96, overflowY: "auto" }} data-testid="note">{E.note}</span><IconButton icon="close" size={16} label="Close" onClick={() => E.setNote(null)} data-testid="note-close" /></div>}
+      {!lift && <Note E={E} testid="note-box" />}
       {E.toast && <div className="nx-note" role="status" style={{ margin: 0, alignItems: "center" }} data-testid="toast"><span className="nx-t-sub nx-clip" style={{ flex: 1 }}>{E.toast.text}</span><Act act="undo" kind="tint" onClick={E.toast.undo} data-testid="toast-undo">Undo</Act></div>}
     </div>, el);
 }
 
-/** The ticked products' bar: what can be done to all of them at once. */
-function SelectBar({ E }) {
+/** The engine's note and its close button: in the float layer, or (with something ticked) inside the Select bar. */
+function Note({ E, testid }) {
+  if (!E.note) return null;
+  return <div className="nx-note" role="status" style={{ margin: 0 }} data-testid={testid}><span className="nx-t-sub nx-yellow" style={{ flex: 1, maxHeight: 96, overflowY: "auto" }} data-testid="note">{E.note}</span><IconButton icon="close" size={16} label="Close" onClick={() => E.setNote(null)} data-testid="note-close" /></div>;
+}
+
+/** The ticked products' bar: what can be done to all of them at once. Its note sits in the bar, above its buttons.
+ *  It tells its height (onHeight), so the float stack is lifted just above it. */
+function SelectBar({ E, onHeight }) {
   const { tab, busy } = E;
   const ok = tested("bulk");
+  const box = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const el = box.current;
+    const tell = () => { const h = el && typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect().height : 0; if (h > 0) onHeight(Math.round(h)); };
+    tell();
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(tell); ro.observe(el);
+    return () => ro.disconnect();
+  }, [onHeight]);
   return (
-    <div className="nx-foot" data-testid="select-bar">
+    <div ref={box} className="nx-foot" data-testid="select-bar">
+      <Note E={E} testid="bulk-note" />
       <div className="nx-t-sub" style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span className="nx-t-h" style={{ flex: 1 }} data-testid="select-count">{E.progress || `${E.selected.size} selected`}{!E.progress && !E.selSaved && <span className="nx-t-fn nx-l2" data-testid="sel-saving"> · saving…</span>}</span>
         {!ok && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}

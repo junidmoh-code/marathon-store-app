@@ -10,12 +10,15 @@ vi.mock("../hosts/P24-blackfriday.jsx", () => ({ useBlackFriday: () => host.valu
 vi.mock("../parts", () => ({ LongList: ({ sections, Row, props, keyOf }) => sections.map((s) => <div key={s.key}><b>{s.label} ({s.count})</b>{s.items.map((x) => <Row key={keyOf(x)} {...props(x)} />)}</div>) }));
 // The kit's Cover draws into the page's overlay layer (a browser's document): here it simply draws its children.
 vi.mock("../kit", async (real) => ({ ...(await real()), Cover: ({ open, children }) => (open ? <div data-testid="cover">{children}</div> : null) }));
-import { BlackFriday, BfRow, SlotRow } from "./P24-blackfriday.jsx";
+// The float layer is a portal into the page (a browser's document): here it is drawn in place.
+vi.mock("react-dom", async (real) => ({ ...(await real()), createPortal: (el) => el }));
+import { BlackFriday, BfRow, Float, SlotRow } from "./P24-blackfriday.jsx";
 import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
 import { BfMaxPerWindow, maxDraftOk } from "./P24-blackfriday-more.jsx";
 import { makeApproveBig, makeSaveAlbumMax } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
 import { NavProvider, ScreenCtx } from "../nav";
 import { tested } from "./P24-blackfriday-parts.jsx";
+import { visibleAnchor } from "../../components/blackFriday/cardState.js";
 
 const row = (pid, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty: 40, sizes: "M-XL", kind: "clothing", big: true, shown: `https://x/${pid}.jpg`, use: "current", tab: "review", generations: 0, ...over });
 const api = new Proxy({}, { get: (o, k) => (o[k] = o[k] || vi.fn(() => Promise.resolve({ ok: true }))) });
@@ -146,6 +149,88 @@ describe("products.bf", () => {
     host.value = fake();
     const r = draw(<BlackFriday />);
     expect(byId(r, "row-a").props["data-row-pid"]).toBe("a"); expect(byId(r, "row-b").props["data-row-pid"]).toBe("b");
+  });
+
+  it("Select with something ticked: the note sits inside the Select bar above Clear, and nothing is drawn over the bar", () => {
+    const note = "2 selected — your selection was kept";
+    const E = host.value = fake({ selectMode: true, selected: new Map([["a", 1], ["b", 1]]), note, setNote: vi.fn(), toast: { text: "Approved", undo: vi.fn() }, bar: "3 new" });
+    const r = draw(<BlackFriday />);
+    const bar = byId(r, "select-bar");
+    const inBar = bar.findAll((n) => typeof n.type === "string" && n.props["data-testid"]).map((n) => n.props["data-testid"]).filter((t) => t !== "select-bar");
+    expect(inBar).toContain("bulk-note"); expect(inBar).toContain("note-close");
+    expect(inBar.indexOf("bulk-note")).toBeLessThan(inBar.indexOf("bulk-clear"));   // above the bar's own row, never over it
+    expect(inBar[0]).toBe("bulk-note");   // the bar's first thing
+    act(() => { byId(r, "note-close").props.onClick(); });
+    expect(E.setNote).toHaveBeenCalledWith(null);
+    // the float layer sits at the same bottom as the bar: while something is ticked its stack is kept (the Undo toast,
+    // the error, the new-rows bar) but lifted above the bar's measured height, and the note is not in it (it is in the bar)
+    vi.stubGlobal("document", { getElementById: (id) => (id === "nx-float" ? {} : null) });
+    const withErr = { ...E, error: "Could not save" };
+    const up = draw(<Float E={withErr} barH={132} />);
+    const stack = byId(up, "float-stack");
+    expect(stack.props.style.marginBottom).toBeGreaterThanOrEqual(132);   // its bottom is above the bar's top: Clear is not covered
+    for (const t of ["toast", "toast-undo", "error", "new-bar"]) expect(byId(up, t)).toBeTruthy();
+    expect(up.root.findAll((n) => typeof n.type === "string" && ["note", "note-box", "bulk-note", "note-close"].includes(n.props["data-testid"]))).toHaveLength(0);
+    // before the bar is measured: lifted by the room next.css keeps for a bar
+    expect(byId(draw(<Float E={withErr} />), "float-stack").props.style.marginBottom).toBeGreaterThanOrEqual(150);
+    // only the note while ticked: it is in the bar, so the float layer draws nothing
+    expect(draw(<Float E={{ ...E, toast: null, bar: null }} barH={132} />).toJSON()).toBeNull();
+    // the screen hands the bar's measured height to the float stack
+    let measured;
+    act(() => { measured = create(<NavProvider nav={nav}><ScreenCtx.Provider value={{ id: 1, top: true, active: true }}><BlackFriday /></ScreenCtx.Provider></NavProvider>,
+      { createNodeMock: (el) => ({ ...mock(), getBoundingClientRect: () => ({ height: el.props["data-testid"] === "select-bar" ? 171 : 0 }) }) }); });
+    expect(byId(measured, "float-stack").props.style.marginBottom).toBe(181);
+    act(() => { measured.unmount(); });
+    // with nothing ticked the float stack is back, the note in it
+    const f = draw(<Float E={{ ...E, selected: new Map() }} />);
+    expect(byId(f, "float-stack")).toBeTruthy(); expect(byId(f, "float-stack").props.style.marginBottom).toBeUndefined(); expect(byId(f, "note-box")).toBeTruthy(); expect(byId(f, "toast")).toBeTruthy();
+    // and Select off: no Select bar, the note in the float layer only
+    const off = draw(<Float E={{ ...E, selectMode: false }} />);
+    expect(byId(off, "note-box")).toBeTruthy();
+  });
+
+  it("X1: the saved place (bf.card.ui anchor) is taken again once the screen has drawn a tab change, Select or Show under 13", () => {
+    // The engine's own save runs before this screen draws the change (the host's store): it saw the old rows. The screen
+    // saves again two frames after drawing it; with today's visibleAnchor read off the rows actually drawn.
+    const q = [];
+    vi.stubGlobal("requestAnimationFrame", (f) => { q.push(f); return q.length; });
+    vi.stubGlobal("cancelAnimationFrame", (n) => { q[n - 1] = null; });
+    const flush = () => { while (q.some(Boolean)) { const f = q.find(Boolean); q[q.indexOf(f)] = null; f(); } };
+    let r = null; const saved = [];
+    const doc = { querySelectorAll: () => r.root.findAll((n) => typeof n.type === "string" && n.props["data-row-pid"] != null)
+      .map((n, i) => ({ getAttribute: () => n.props["data-row-pid"], getBoundingClientRect: () => ({ top: 120 + i * 150, bottom: 270 + i * 150 }) })) };
+    const savePlace = vi.fn(() => saved.push(visibleAnchor(doc)));
+    const review = [row("r1"), row("r2")], appr = [row("a1", { tab: "approved" }), row("a2", { tab: "approved" })];
+    const own = new Proxy({}, { get: (o, k) => (o[k] = o[k] || vi.fn(() => Promise.resolve({ ok: true }))) });   // Approved's Done approving reads its own
+    const onReview = fake({ api: own, savePlace, mainRows: review, big: review });
+    const onApproved = { ...onReview, tab: "approved", mainRows: appr, big: [], apprNormal: appr };
+    const wrap = () => <NavProvider nav={nav}><ScreenCtx.Provider value={{ id: 1, top: true, active: true }}><BlackFriday /></ScreenCtx.Provider></NavProvider>;
+    host.value = onReview;
+    act(() => { r = create(wrap(), { createNodeMock: mock }); });
+    flush();
+    expect(savePlace).not.toHaveBeenCalled();                     // the first draw saves nothing (nor does today's card)
+    // what the engine's own save would read at its moment: the rows still drawn, To review's
+    expect(visibleAnchor(doc).pid).toBe("r1");
+    host.value = onApproved;
+    act(() => { r.update(wrap()); });
+    expect(savePlace).not.toHaveBeenCalled();                     // not before the rows are laid out
+    flush();
+    expect(saved).toEqual([{ pid: "a1", top: 120 }]);             // Approved's first row, as today's card saves it
+    // a redraw that changes none of them (a new list, a count): nothing more is saved
+    host.value = { ...onApproved, t: { ...onApproved.t, approved: 9 } };
+    act(() => { r.update(wrap()); }); flush();
+    expect(savePlace).toHaveBeenCalledTimes(1);
+    // Show under 13 and Select each save again after the draw
+    host.value = { ...onReview, showUnder: true, under: { review: [] } };
+    act(() => { r.update(wrap()); }); flush();
+    host.value = { ...host.value, selectMode: true };
+    act(() => { r.update(wrap()); }); flush();
+    expect(saved.map((a) => a.pid)).toEqual(["a1", "r1", "r1"]);
+    // the screen taken away before the frames come: nothing saved after it
+    host.value = onApproved;
+    act(() => { r.update(wrap()); });
+    act(() => { r.unmount(); }); flush();
+    expect(savePlace).toHaveBeenCalledTimes(3);
   });
 
   it("S145L's lifts are wired but off: Approve all 30+, a posting time and the album size reach no api", async () => {
