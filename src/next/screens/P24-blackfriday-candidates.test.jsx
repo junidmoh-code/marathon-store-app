@@ -8,6 +8,8 @@ const host = { value: null };
 vi.mock("../hosts/P24-blackfriday.jsx", () => ({ useBfCandidates: () => host.value }));
 // The float layer is a portal into #nx-float (a browser's document): here it is drawn in place, marked.
 vi.mock("react-dom", async (real) => ({ ...(await real()), createPortal: (node) => <div data-testid="float-layer">{node}</div> }));
+// S145M's 700 ms new-rows guard (useNewRowsTap, ../parts) comes with the join: here a plain pass-through.
+vi.mock("../parts", async (real) => ({ ...(await real()), useNewRowsTap: (n, fn) => fn }));
 import { BfCandidates, CandRow } from "./P24-blackfriday-candidates.jsx";
 import { NavProvider, ScreenCtx } from "../nav";
 
@@ -78,6 +80,21 @@ describe("products.bf.candidates", () => {
     const float = bar.findAll((n) => n.props["data-testid"] === "cand-float" && typeof n.type === "string")[0];
     expect(float.findAll((n) => n.props["data-testid"] === "new-rows-bar").length).toBeGreaterThan(0);   // "2 new, tap to show"
     expect(float.findAll((n) => n.props.role === "alert" && typeof n.type === "string").length).toBe(1);   // the error too, in the bar
+  });
+
+  it("Not tested yet is said once, at the top; every off button on a row stays off, its title saying so; photos whole", () => {
+    host.value = fake();
+    const r = draw(<BfCandidates />);
+    const words = (node) => node.findAll((n) => true).flatMap((n) => n.children.filter((c) => typeof c === "string")).join(" ");
+    for (const pid of ["a", "b"]) {
+      const row = r.root.find((n) => n.props["data-pid"] === pid && typeof n.type === "string");
+      expect(words(row)).not.toContain("Not tested yet");
+      const off = row.findAll((n) => n.type === "button" && n.props["data-act"] && n.props.disabled);
+      expect(off.length).toBeGreaterThan(0);
+      for (const b of off) expect(b.props.title).toBe("Not tested yet");
+      expect(r.root.find((n) => n.props["data-testid"] === `cand-thumb-${pid}`).props.style).toMatchObject({ objectFit: "contain" });
+    }
+    expect(words(r.root).match(/Not tested yet/g)).toHaveLength(1);
   });
 
   it("a row in Select mode ticks it", () => {

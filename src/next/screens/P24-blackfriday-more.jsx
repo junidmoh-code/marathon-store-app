@@ -23,9 +23,9 @@ export function BfFailedLine({ r, gen, still, onRetry }) {
   if (!r || !r.failed || r.tab === "approved" || gen || r.generating) return null;
   const ok = tested("generate");
   return (
-    <button type="button" className="nx-t-fn nx-red nx-clip" data-testid={`failed-${r.pid}`} data-act="generate" title={r.failed.reason}
+    <button type="button" className="nx-t-fn nx-red nx-clip" data-testid={`failed-${r.pid}`} data-act="generate" title={ok ? r.failed.reason : `${NOT_TESTED} · ${r.failed.reason}`}
       disabled={!ok || !!still} onClick={guard("generate", () => onRetry && onRetry(r))}>
-      {failedText(r.failed)}{ok ? "" : ` (${NOT_TESTED})`}
+      {failedText(r.failed)}
     </button>
   );
 }

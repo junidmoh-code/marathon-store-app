@@ -35,7 +35,8 @@ describe("P24-blackfriday-more", () => {
     const row = { pid: "p1", tab: "review", failed: { aiRejected: true } };
     await draw(<BfFailedLine r={row} gen={null} still={false} onRetry={retry} />);
     expect(text()).toContain("tap to retry");
-    expect(text()).toContain("Not tested yet");
+    expect(text()).not.toContain("Not tested yet");   // said once at the top of the list, not on each row
+    expect(btn("failed-p1").props.title).toMatch(/^Not tested yet/);
     expect(btn("failed-p1").props.disabled).toBe(true);
     btn("failed-p1").props.onClick();
     expect(retry).not.toHaveBeenCalled();
