@@ -9,6 +9,7 @@ import { hubInSections, useAlertRowEngine } from "../../push/PushAssignmentsCard
 import { useRoot } from "../engine";
 import { NOT_TESTED, mayWrite, ownerByEmail, useOrderAlerts } from "../hosts/P25-team.jsx";
 import { Group, Page, Search, SkeletonRows, State, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { useGrow } from "./shared";
 
 export function OrderAlerts() {
@@ -39,6 +40,7 @@ export function OrderAlerts() {
 
   return (
     <Page title="Order Alerts" under={search}>
+      <CurrentAppRow screen="you.alerts" may={["alert-hub"].map(mayWrite)} />
       {warnings.map((w) => <div key={w.slice(0, 40)} className="nx-note" role="alert"><Warn text={w} /></div>)}
       {failed ? (
         <State icon="warning" title="The Staff List Did Not Load" text="There is nothing to show here. This is not an empty roster." action={{ text: "Try Again", onClick: () => { if (!P.loading) P.load(); } }} />

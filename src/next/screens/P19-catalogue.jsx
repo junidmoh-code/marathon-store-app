@@ -9,17 +9,20 @@ import React, { useMemo, useState } from "react";
 import { HUB_LABELS, getProductHubs } from "../../engine/core";
 import { useSavingProducts } from "../../createProduct/outboxBrowser";
 import { useRoot } from "../engine";
-import { ActionSheet, Alert, Icon, IconButton, Menu, NavRow, Group, Page, Row, Search, SkeletonRows, State } from "../kit";
+import { Alert, Icon, IconButton, Menu, NavRow, Group, Page, Row, Search, SkeletonRows, State } from "../kit";
 import { LongList } from "../parts";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
 import { writeSwitch } from "../writes";
-import { useAdmin } from "../hosts/P19-catalogue.jsx";
+import { useAdmin, useSaveIssues } from "../hosts/P19-catalogue.jsx";
+import { issueText } from "../../createProduct/SaveIssuesList.jsx";
 import { ProductPic } from "./shared";
+import { Chips } from "./P19-catalogue-chips.jsx";
+import { LIST_SEARCH, ListContext } from "./P19-catalogue-more.jsx";
 
 // SAME-WRITES GATE (Junid, 23 Dec 22:55): on the preview (live data) a control that writes stays off and says
 // "Not tested yet" until its same-writes job (scripts/diag/newapp/writes/P19-catalogue.mjs) AND its review have
-// passed; then its key goes in here. Keys: photo, box-photo, name, type, sizes, receive, prices, shoebox,
+// passed; then its key goes in here. Keys: photo, box-photo, name.save, type, sizes, receive, prices, shoebox,
 // printed-barcode, hubs, delete, names-decide, names-bulk, names-run.
 export const PASSED = {};   // "delete": true only with a named passed same-writes job AND review
 export const tested = writeSwitch(PASSED);   // the one switch (../writes.js): on in the made-up-data build only
@@ -50,15 +53,34 @@ function ProductRow({ product, meta, rowKey, on }) {
   );
 }
 
+// Same as SaveIssuesList.jsx (not exported there).
+const hhmm = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+
+/** Today's NEEDS A PERSON block (SaveIssuesList, drawn on the list by AdminView): products saved with the instant
+ *  Save whose background steps are still missing 30 minutes later, in today's words. The list is read once, by the
+ *  host (useSaveIssues). No "Open": AdminView gives the old list no onOpen, so today shows none. */
+export function NeedsPerson({ issues }) {
+  const list = Array.isArray(issues) ? issues : [];
+  if (!list.length) return null;
+  return (
+    <Group header={`Needs a Person · ${list.length}`}>
+      {list.map((x) => (
+        <Row key={x.productId} data-save-issue={x.productId} title={<span className="nx-clip">{x.name}</span>}
+          sub={<>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}<br /><span className="nx-yellow">Saved, but {issueText(x.missing)}.</span></>} />
+      ))}
+    </Group>
+  );
+}
+
 const plural = (n, w) => `${n.toLocaleString("en-ZA")} ${w}${n === 1 ? "" : "s"}`;
 
 export function ProductList() {
   const app = useRoot(), nav = useNav(), A = useAdmin();
-  const [pick, setPick] = useState(false), [why, setWhy] = useState(false);
+  const [why, setWhy] = useState(false);
   const saving = useSavingProducts();
+  const issues = useSaveIssues();
   const can = (k) => !!SCREENS[k] && !!app?.access.canOpen(k);
   const tabs = A?.categoryTabs || [];
-  const current = tabs.find(([v]) => v === A?.typeFilter);
 
   // The other Admin sections of today (A030-A032), each now a screen of its own package. Counts as on today's desktop rail.
   const more = useMemo(() => {
@@ -69,6 +91,8 @@ export function ProductList() {
       go("products.concrete.all"),
       A.showBrandCheck && go("products.concrete", A.brandCheckCount),
       go("products.categories", A.pendingCategoryCount),
+      // Today's "Assign" section (the new-category backlog) is P21's same screen; the same people (product_admin).
+      can("products.categories") && { key: "assign", text: `Assign Categories${n(A.assignCategoryCount)}`, onClick: () => nav.push("products.categories") },
       go("products.prices", A.missingPriceCount),
       go("products.pricing"),
       go("products.specials"),
@@ -81,26 +105,27 @@ export function ProductList() {
     {can("products.add") && <IconButton icon="plus" label="Add Product" data-act="add-product" onClick={() => nav.push("products.add")} />}
     <Menu label="Other product lists" items={more} />
   </>;
-  const context = A && current
-    ? <button type="button" className="nx-context" data-act="category" onClick={() => setPick(true)} aria-label={`Showing ${current[1]}. Change category`}>{current[1]}<Icon name="down" size={15} /></button>
-    : null;
-  const under = <Search value={A?.productSearch || ""} onChange={(t) => A?.setProductSearch(t)} placeholder="Name, code or photo number" />;
+  // The category, one tap as today (the old pills with their counts), wrapping at 320 px.
+  const under = <>
+    <Search value={A?.productSearch || ""} onChange={(t) => A?.setProductSearch(t)} placeholder={LIST_SEARCH} />
+    {A && tabs.length > 0 && <Chips label="Which products" value={A.typeFilter} onChange={A.setTypeFilter} options={tabs.map(([v, label, count]) => [v, `${label} (${count.toLocaleString("en-ZA")})`])} />}
+  </>;
 
-  if (!A) return <Page title="All Products" trail={trail} under={under}><SkeletonRows n={8} photo={56} /></Page>;
+  if (!A) return <Page title="All Products" context={<ListContext />} trail={trail} under={under}><SkeletonRows n={8} photo={56} /></Page>;
   const list = A.filteredProducts, stats = A.styleCodeStats, total = (app?.products || []).length;
   const reasons = Object.entries(stats.exemptByReason || {}).map(([r, k]) => `${r}: ${k}`).join("\n");
   return (
     <>
-      <Page title="All Products" context={context} trail={trail} under={under}>
+      <Page title="All Products" context={<ListContext />} trail={trail} under={under}>
         <Group>
           <Row title="Products" value={<span className="nx-num" data-testid="product-count">{plural(total, "product")}</span>} />
           {stats.exempt > 0 && <Row title="No Style Code" data-act="no-code" onClick={() => setWhy(true)} chevron
             value={<span className={stats.exemptPct >= 10 ? "nx-yellow nx-num" : "nx-num"}>{stats.exempt} no-code ({stats.exemptPct}%)</span>} />}
-          {/* Today the list shows the products on their way (SavingProductsList) and the saved ones that need a person
-              (SaveIssuesList, asked from the server when the screen opens). Both live on P20's screen; the link is always
-              there, so the "needs a person" items are one tap away even when nothing is on its way. */}
-          {can("products.add.saving") && <NavRow to="products.add.saving" icon="clock" count={saving.length || undefined} sub="On the way, and saved products that need a person" />}
+          {/* Today the list shows the products on their way (SavingProductsList, nothing when none): here a link to
+              P20's Still Saving, shown only while one is on its way. */}
+          {saving.length > 0 && can("products.add.saving") && <NavRow to="products.add.saving" icon="clock" count={saving.length} sub="On the way" />}
         </Group>
+        <NeedsPerson issues={issues} />
         {list.length === 0
           ? <State icon={A.productSearch.trim() ? "search" : "tag"} title={A.productSearch.trim() ? "No Results" : "No Products Here Yet"}
             text={A.productSearch.trim() ? "No products match your search." : `No ${A.typeFilter} products yet.`}
@@ -108,8 +133,6 @@ export function ProductList() {
           : <LongList id="products.list" label="Products" items={list} keyOf={(p) => p.id} estimate={84} reset={`${A.typeFilter}|${A.productSearch}`}
             Row={ProductRow} props={(p) => ({ product: p, meta: rowMeta(p) })} on={{ open: (id) => nav.push("products.detail", { productId: id }) }} />}
       </Page>
-      <ActionSheet open={pick} onClose={() => setPick(false)} title="Which products?"
-        items={tabs.map(([v, label, count]) => ({ key: v, text: `${label}  ${count.toLocaleString("en-ZA")}`, check: v === A.typeFilter, onClick: () => A.setTypeFilter(v) }))} />
       <Alert open={why} title={`${stats.exempt} products have no style code`} message={reasons || undefined} buttons={[{ text: "OK", bold: true, onClick: () => setWhy(false) }]} />
     </>
   );

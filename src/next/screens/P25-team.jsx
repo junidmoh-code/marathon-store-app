@@ -18,7 +18,7 @@ const guard = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; ret
 const offNote = (job) => (mayWrite(job) ? undefined : NOT_TESTED);
 import { Alert, Button, Group, Icon, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Switch, showToast } from "../kit";
 import { useNav } from "../nav";
-import { Field } from "../parts";
+import { CurrentAppRow, Field } from "../parts";
 import { initials, useGrow } from "./shared";
 
 const roleLabel = (role) => ROLES.find((r) => r.key === role)?.label || role || "—";
@@ -62,6 +62,7 @@ export function Team({ hash }) {
   const add = <IconButton icon="plus" label="Add Staff" data-act="add-staff" disabled={!T} onClick={() => { setAddKey((k) => k + 1); T.setShowAdd(true); }} />;
   return (
     <Page title="Team" trail={add}>
+      <CurrentAppRow screen="you.team" may={["grant-admin", "create-staff"].map(mayWrite)} />
       {T?.selfNeedsStock && (
         <Group footer="You have no stock role, so receiving and transfers are refused for your account.">
           <Row button title={T.granting ? "Granting…" : "Grant Yourself Admin Stock Access"} value={offNote("grant-admin")} disabled={T.granting || !mayWrite("grant-admin")} data-act="grant-self" onClick={guard("grant-admin", T.grantSelfStock)} />
@@ -173,6 +174,7 @@ function PersonDetail({ user }) {
 
   return (
     <Page title={<BarTitle text={name || "(no name)"} />} large={false}>
+      <CurrentAppRow screen="you.team" may={PERSON_JOBS.map(mayWrite)} />
       {anyOff && <div className="nx-note" data-testid="not-tested"><span className="nx-t-fn nx-l2">{NOT_TESTED}: a change marked so is switched off until its same-writes test and review have passed.</span></div>}
       <Group header={<Head text="Name" saving={D.savingKey === "displayName"} saved={saved("displayName")} />} footer={mayWrite("name") ? `Signs in as @${user.username || "?"}` : `Signs in as @${user.username || "?"}. Name: ${NOT_TESTED}.`}>
         <NameField value={name} onSave={guard("name", D.setDisplayName)} disabled={!mayWrite("name")} />

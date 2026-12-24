@@ -1,0 +1,12 @@
+[
+ { "component": "AiStudioView", "hook": "useAiStudioEngine", "file": "aiStudio.jsx", "last": "badgeOf", "what": "AI Studio: its tools, which one is open, and what waits in each" },
+ { "source": "components/shopify/AiStudioCard.jsx", "component": "AiStudioCard", "hook": "useAiStudioCardEngine", "last": "useIt", "what": "making, checking and using one AI photo of a product" },
+ { "source": "components/stock/TongueLabelReader.jsx", "component": "LabelCamera", "hook": "useLabelCameraEngine", "last": "shoot", "what": "the label camera: the stream and three quick frames" },
+ { "source": "components/stock/TongueLabelReader.jsx", "component": "TongueLabelReader", "hook": "useTongueLabelEngine", "last": "applyTyped", "what": "reading the code off the label inside the tongue, or typing it" },
+ { "source": "components/admin/GuidedPhotoCamera.jsx", "component": "GuidedPhotoCamera", "hook": "useGuidedCameraEngine", "last": "frameH", "what": "the guided product photo camera" },
+ { "source": "components/admin/GuidedPhotoCamera.jsx", "component": "GuidedPhotoStep", "hook": "useGuidedStepEngine", "last": "borderColor", "what": "one step of the guided photos" },
+ { "source": "components/stock/CameraScanner.jsx", "component": "CameraScanner", "hook": "useCameraScannerEngine", "last": "onScanRef", "effects": 2, "what": "the barcode camera" },
+ { "source": "createProduct/PhotoQueuePill.jsx", "component": "PhotoQueuePill", "hook": "usePhotoQueuePillEngine", "last": "label", "what": "how many photos still wait to be sent" },
+ { "source": "components/stock/StockHoldCard.jsx", "component": "StockHoldCard", "hook": "useStockHoldCardEngine", "last": "veryLate", "what": "the Shipment Release card: how many wait, and how late" },
+ { "source": "components/stock/HubCleanupCard.jsx", "component": "HubCleanupCard", "hook": "useHubCleanupCardEngine", "last": "complete", "what": "the hub count card: how far it is" }
+]

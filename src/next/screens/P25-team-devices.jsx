@@ -9,7 +9,7 @@ import { deviceGatesOn } from "../../device/deviceGatesSwitch";
 import { useRoot } from "../engine";
 import { NOT_TESTED, NotTested, mayMakeCodes, mayWrite, useDeviceCodes } from "../hosts/P25-team.jsx";
 import { Button, Group, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
-import { CheckRow, Field } from "../parts";
+import { CheckRow, CurrentAppRow, Field } from "../parts";
 
 const s = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** A switch row fills the row's width, so each choice has room and its words stay clear of its edges. */
@@ -31,6 +31,7 @@ export function DeviceCodes() {
   const none = (text) => <Row title={<span className="nx-l2">{text}</span>} />;
   return (
     <Page title="Device Codes" trail={refresh} footer={make}>
+      <CurrentAppRow screen="you.devices" may={[on, onRevoke]} />
       <Group>
         {!deviceGatesOn() && <div className="nx-row" data-testid="device-codes-paused"><Warn text="Device codes are paused. No phone is asked for a code, so codes made or revoked here change nothing until the feature is switched back on." /></div>}
       </Group>

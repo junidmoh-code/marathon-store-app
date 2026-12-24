@@ -12,6 +12,7 @@ import { formatSize } from "../../utils/sizeLabel";
 import { useAudit } from "../hosts/P11-locator.jsx";
 import { writeSwitch } from "../writes";
 import { Icon, Page, Segmented, SkeletonRows, State } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { ProductPic, useGlide } from "./shared";
 
 // Today's short words for a hub's answer, and today's one line per row (StockAuditView.jsx 87, 256-268): text from values.
@@ -62,6 +63,7 @@ export function StockAudit() {
 
   return (
     <Page title="Stock Audit" under={under}>
+      <CurrentAppRow screen="stock.audit" may={["fixedHub", "fixedRotation"].map(mayWrite)} />
       {/* The list rides on the nightly scan, which can stand down: a list days old says so. */}
       {stale && <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 8px" }} data-testid="audit-stale">Built {data.saDate}</p>}
       {results.settled && results.error && <RedLine text="Cannot read today’s checks. This list may show work already done." />}
