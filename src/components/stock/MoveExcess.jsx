@@ -13,6 +13,7 @@
 // one ledger batch id per confirm). Live stock retires cards instantly;
 // re-opening recomputes, so double-moves are structurally impossible.
 
+import ChipTabs from "../shared/ChipTabs.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { ref, get } from "firebase/database";
 import { database } from "../../firebase";
@@ -249,13 +250,6 @@ export default function MoveExcess({ products = [], actorRole }) {
     setBusy(false);
   };
 
-  const pill = (on) => ({
-    padding: "7px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-    border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)",
-    background: on ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.03)",
-    color: on ? BLUE_L : "rgba(255,255,255,.45)",
-  });
-
   return (
     <div>
       {/* Summary strip */}
@@ -279,30 +273,23 @@ export default function MoveExcess({ products = [], actorRole }) {
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {routes.map((r) => (
             <button key={`${r.from}>${r.to}`} onClick={() => printRoute(r)} disabled={!r.units}
-                    style={{ ...pill(false), opacity: r.units ? 1 : 0.4 }}>
+                    className="id-chip id-chip--sm">
               🖨 {label(r.from)} → {label(r.to)} ({r.units})
             </button>
           ))}
         </div>
       </div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-        <button onClick={() => setDestView("hub")}
-                style={{ ...pill(destView === "hub"), flex: 1, padding: "12px", textAlign: "center", fontSize: 13 }}>
+      <div className="id-join sky-stock-dest" role="group" aria-label="Destination">
+        <button type="button" aria-pressed={destView === "hub"} onClick={() => setDestView("hub")}>
           → {hubViewLabel} · {destTotals.hub} units
         </button>
-        <button onClick={() => setDestView("central")}
-                style={{ ...pill(destView === "central"), flex: 1, padding: "12px", textAlign: "center", fontSize: 13 }}>
+        <button type="button" aria-pressed={destView === "central"} onClick={() => setDestView("central")}>
           → Central · {destTotals.central} units
         </button>
       </div>
-      <div style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
-        <button onClick={() => setLocFilter("all")} style={pill(locFilter === "all")}>All ({shown.length})</button>
-        {sources.map((l) => (
-          <button key={l} onClick={() => setLocFilter(l)} style={pill(locFilter === l)}>
-            {label(l)} ({locCount(l)})
-          </button>
-        ))}
-      </div>
+      <ChipTabs label="Location" max={2} value={locFilter} className="sky-stock-filter"
+        items={[{ id: "all", label: "All", count: shown.length }, ...sources.map((l) => ({ id: l, label: label(l), count: locCount(l) }))]}
+        onChange={setLocFilter} />
       <input
         value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products…"
         style={{ width: "100%", boxSizing: "border-box", marginBottom: 12, padding: "11px 14px", borderRadius: 12,

@@ -1323,15 +1323,13 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
     return (
       <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
         {header}
-        <div style={{ maxWidth: 560, margin: "0 auto", padding: "20px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="id-bento" style={{ maxWidth: 560, margin: "0 auto", padding: "16px 16px 20px" }}>
           {countCardHubs().map((h) => (
-            <button key={h} type="button" onClick={() => setHub(h)}
-              style={{ minHeight: 96, borderRadius: 18, fontSize: 26, fontWeight: 900, fontFamily: FONT, cursor: "pointer",
-                       background: "rgba(74,127,255,.14)", border: "2px solid rgba(74,127,255,.5)", color: "#D7E3FF" }}>
-              {cleanupHubLabel(h)}
+            <button key={h} type="button" className="id-tile sky-stock-hub" onClick={() => setHub(h)}>
+              <span className="id-tile__n">{cleanupHubLabel(h)}</span>
             </button>
           ))}
-          <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.55, padding: "4px 2px" }}>
+          <div className="id-quiet" style={{ gridColumn: "1 / -1", padding: "4px 2px" }}>
             Displays on the shop floor ARE hub stock. Register them here, then count the hub.
           </div>
         </div>

@@ -484,6 +484,9 @@
 "store": {
 "tabState:stock": "transfer"
 },
+"tap": [
+".sky-stock-pick button"
+],
 "click": [
 "Central"
 ]
@@ -1005,7 +1008,7 @@
 "name": "hub_sneaker_count-count",
 "role": "hub_sneaker_count",
 "click": [
-"Hub count"
+"Hub count &"
 ]
 },
 {

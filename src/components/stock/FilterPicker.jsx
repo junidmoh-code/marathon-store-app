@@ -15,7 +15,7 @@ import React, { useRef, useState } from "react";
 import SkyOverlay from "../sky/SkyOverlay.jsx";
 
 // eslint-disable-next-line no-unused-vars
-export default function FilterPicker({ label, value, options, onChange, placeholder, defaultOpen = false, chip = false, restLabel = null }) {
+export default function FilterPicker({ label, value, options, onChange, placeholder, defaultOpen = false, chip = false, restLabel = null, prefix = null }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null);
   const match = options.find((o) => o.id === value)?.label;
@@ -30,6 +30,7 @@ export default function FilterPicker({ label, value, options, onChange, placehol
       {chip ? (
         <button ref={btnRef} type="button" className="id-chip" aria-haspopup="dialog" aria-expanded={open} data-active={restLabel && value !== options[0]?.id ? "" : undefined}
                 aria-label={`${label}: ${current}`} onClick={() => setOpen(true)}>
+          {prefix && <small>{prefix}</small>}
           <span>{restLabel && value === options[0]?.id ? restLabel : current}</span>
           <svg className="id-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
         </button>
