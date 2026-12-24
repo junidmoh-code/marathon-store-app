@@ -27,7 +27,7 @@ export const HOME_TILE_KEYS = Object.freeze(["assistant", "warehouse", "display_
 function Tile({ tile }) {
   const Icon = TILE_ICON[tile.key] || IconBox;
   return (
-    <button type="button" className="sky-tile sky-sheen" onClick={tile.onClick} data-testid={`home-tile-${tile.key}`}>
+    <button type="button" className="sky-tile" onClick={tile.onClick} data-testid={`home-tile-${tile.key}`}>
       <Icon className="sky-tile__ic" />
       <span className="sky-tile__nm">{tile.name}</span>
       {typeof tile.badge === "number" ? (
@@ -168,7 +168,7 @@ const HOME_CSS = `
   background:linear-gradient(180deg,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .07)),rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .12)) 70%,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .2)));
   border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .62));
   box-shadow:inset 0 0 16px 1px rgb(var(--sky-r) / calc(var(--sky-r1) * .42)),inset 0 -16px 22px -10px rgb(var(--sky-r) / calc(var(--sky-r1) * .7)),var(--sky-shadow);
-  -webkit-backdrop-filter:blur(10px) saturate(130%);backdrop-filter:blur(10px) saturate(130%);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s}
 .sky-tile:hover{transform:translateY(-4px)}
 .sky-tile__ic{width:58px;height:58px;stroke-width:1.5;filter:drop-shadow(0 2px 10px rgba(0,40,110,.45))}
@@ -202,11 +202,11 @@ const HOME_CSS = `
 .sky-hub__live{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:22px}
 .sky-hub__grp{margin-bottom:22px}
 .sky-hub__lab{display:inline-block;margin:0 4px 10px;padding:7px 12px;border-radius:999px;font:800 11.5px/1 var(--sky-font);letter-spacing:.18em;text-transform:uppercase;color:var(--sky-ink);
-  background:var(--sky-glass);border:1px solid var(--sky-rim);box-shadow:var(--sky-highlight);-webkit-backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);backdrop-filter:blur(28px) saturate(1.6) brightness(1.05)}
+  background:var(--sky-glass);border:1px solid var(--sky-rim);box-shadow:var(--sky-highlight);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px)}
 /* ONE layer of glass (Junid 5 Nov, "too much white"): the live card draws its
    own glass box; the cell around it is bare, not a second glass frame. */
 .sky-hub__livecard{display:flex}
-.sky-hub__livecard>*{flex:1;margin-bottom:0 !important;border-radius:20px !important;padding:16px 18px !important;box-shadow:var(--sky-highlight),var(--sky-shadow);-webkit-backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);backdrop-filter:blur(28px) saturate(1.6) brightness(1.05)}
+.sky-hub__livecard>*{flex:1;margin-bottom:0 !important;border-radius:20px !important;padding:16px 18px !important;box-shadow:var(--sky-highlight),var(--sky-shadow);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px)}
 /* Its buttons are a light rim on the card's glass, not a second white slab. */
 html[data-sky="on"] #root .sky-hub__livecard button[style]{background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .2)) !important;border-color:rgb(var(--sky-r) / calc(var(--sky-r1) * .8)) !important}
 html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgb(var(--sky-h) / calc(var(--sky-h1) * .4)) !important}
@@ -216,7 +216,7 @@ html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgb(
   background:linear-gradient(180deg,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .07)),rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .12)) 70%,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .2)));
   border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .62));
   box-shadow:inset 0 0 16px 1px rgb(var(--sky-r) / calc(var(--sky-r1) * .42)),inset 0 -16px 22px -10px rgb(var(--sky-r) / calc(var(--sky-r1) * .7)),var(--sky-shadow);
-  -webkit-backdrop-filter:blur(10px) saturate(130%);backdrop-filter:blur(10px) saturate(130%);transition:transform .18s,background .18s}
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform .18s,background .18s}
 .sky-mini:hover{transform:translateY(-3px);background:linear-gradient(180deg,rgb(var(--sky-h) / calc(var(--sky-h1) * .12)),rgb(var(--sky-h) / calc(var(--sky-h1) * .18)) 70%,rgb(var(--sky-h) / calc(var(--sky-h1) * .28)))}
 .sky-mini:focus-visible{outline:2px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));outline-offset:3px}
 .sky-mini__ic{width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center}
@@ -269,7 +269,8 @@ html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgb(
 .sky-home .sky-tile{border-radius:28px;align-items:flex-start;justify-content:space-between;padding:20px 18px 18px}
 .sky-home .sky-tile .sky-tile__ic{width:44px;height:44px;stroke-width:1.4;filter:none}
 .sky-home .sky-tile .sky-tile__nm{margin:0;font-size:18px;font-weight:500;letter-spacing:-.01em;white-space:normal;text-align:left;line-height:1.15}
-.sky-home__grid{gap:12px}
+.sky-home__grid{gap:12px;max-width:440px}
+@media (max-width:899px){.sky-home__band{padding:0 18px;margin-top:max(20px,calc(28dvh - 150px))}}
 .sky-mini{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:12px;min-height:108px;padding:15px 16px;border-radius:26px;-webkit-backdrop-filter:none;backdrop-filter:none}
 .sky-mini__ic svg{width:26px !important;height:26px !important;filter:none !important;stroke-width:1.5}
 .sky-mini__ic{width:26px;height:26px}

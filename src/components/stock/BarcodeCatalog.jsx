@@ -64,7 +64,7 @@ function Thumb({ product, size = 40, onOpen }) {
 export const BCS_CSS = `
 .bcs2{border-radius:22px;color:var(--sky-ink);font-family:var(--sky-font);overflow:hidden;
   background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .42));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .9)),0 10px 26px rgba(10,60,140,.16);
-  -webkit-backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);transition:box-shadow .18s,background .18s}
+  -webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);transition:box-shadow .18s,background .18s}
 .bcs2:hover{background:rgb(var(--sky-h) / calc(var(--sky-h1) * .52))}
 .bcs2[data-open="1"]{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .6));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * 1)),0 16px 36px rgba(10,60,140,.22)}
 .bcs2[data-picked="1"]{box-shadow:inset 0 0 0 2px var(--sky-navy),0 10px 26px rgba(10,60,140,.16)}
@@ -108,7 +108,7 @@ export const BCS_PAGE_CSS = `
 html,body{overflow:hidden!important;overscroll-behavior:none}
 .bcsp{position:relative;height:calc(100vh - var(--bcsp-top,140px));height:calc(100dvh - var(--bcsp-top,140px));display:grid;grid-template-columns:212px minmax(0,1fr) 296px;grid-template-rows:minmax(0,1fr);gap:0 26px;padding:8px 30px 0;color:#fff;font-family:var(--sky-font);box-sizing:border-box;overflow:hidden}
 .bcsp *{box-sizing:border-box}
-.bcsp__glass{border-radius:var(--id-r-card);background:var(--id-card);border:1px solid var(--id-line);box-shadow:var(--id-shadow);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4)}
+.bcsp__glass{border-radius:var(--id-r-card);background:var(--id-card);border:1px solid var(--id-line);box-shadow:var(--id-shadow);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 .bcsp__w{text-shadow:var(--sky-text-shadow)}
 .bcsp__side{align-self:stretch;margin-bottom:24px;overflow-y:auto;scrollbar-width:none;padding:24px 16px 18px;display:flex;flex-direction:column}
 .bcsp__side::-webkit-scrollbar{display:none}
@@ -136,7 +136,7 @@ html[data-sky="on"] #root .bcsp .bcsp__x{background:none!important;border:0!impo
 .bcsp__srch{position:relative;margin:14px 0 18px}
 .bcsp__srch svg{position:absolute;z-index:1;left:18px;top:50%;transform:translateY(-50%);color:#fff;pointer-events:none}
 html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]){width:100%;height:42px;padding:0 18px 0 50px;border-radius:999px;background:rgba(0,92,212,.5)!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .75))!important;color:#fff!important;caret-color:#fff;font:600 17px/1 var(--sky-font);outline:none;text-shadow:0 1px 6px rgba(0,40,110,.35);
-  -webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])::placeholder{color:rgba(255,255,255,.92)!important}
 .bcsp__n{margin:34px 4px 16px;font-size:17px;font-weight:800;color:#fff;text-shadow:var(--sky-text-shadow);font-variant-numeric:tabular-nums}
 .bcsp__list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px 4px 48px;margin:0 -4px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px);mask-image:linear-gradient(to bottom,transparent 0,#000 12px)}

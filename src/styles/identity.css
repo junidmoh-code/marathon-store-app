@@ -55,7 +55,7 @@ html .id-head .sky-round.sky-backgrid.sky-backgrid--back, html .id-head .sky-rou
 .id-head .sky-backgrid > svg:not(.sky-backgrid__chev) { display: none; }
 html .id-head .sky-round svg.sky-backgrid__chev { width: 20px; height: 20px; stroke-width: 2.1; color: var(--sky-ink-deep); margin-left: -2px; }
 .id-head .id-head__act svg { width: 21px; height: 21px; stroke-width: 1.7; }
-html #root .id-head__title { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
+html #root .id-head__title { flex: 0 1 auto; margin-right: auto; min-width: 0; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
   font: 500 27px/1.15 var(--sky-font); letter-spacing: -.015em; color: var(--sky-ink-deep); }
 .id-head__title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .id-head__title > svg { flex: 0 0 auto; width: 16px; height: 16px; opacity: .8; margin-top: 4px; }
@@ -106,7 +106,7 @@ html #root .id-join > button:is([aria-pressed="true"], [aria-checked="true"]) { 
 .id-card { padding: 14px; border-radius: var(--id-r-card); border: 1px solid var(--id-line); background: var(--id-card); box-shadow: var(--id-shadow); color: var(--sky-ink-deep); font-family: var(--sky-font); }
 .id-quiet { font: 400 13.5px/1.45 var(--sky-font); color: var(--id-quiet); }
 /* Blur only on the few fixed pieces, never on tiles in a long list (slow phones). */
-.id-dock__in { -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); }
+.id-dock__in { -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
 
 /* ── The one main action: bottom, centred, about half the screen ── */
 .id-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: flex; justify-content: center; padding: 0 var(--id-edge) calc(16px + env(safe-area-inset-bottom, 0px)); pointer-events: none; font-family: var(--sky-font); animation: idIn .18s ease-out; }
@@ -184,7 +184,7 @@ html #root#root .id-rq__msg[data-bad] { color: var(--sky-bad) !important; } .id-
 .id-hist__sz { flex: 0 0 auto; }
 /* In the open panel one thing is filled: the main action. */
 html #root .id-rq__acts .id-btn[aria-expanded="true"], html #root .id-rq__src .id-chip[aria-pressed="true"] { background: var(--id-ctl-bg); color: var(--sky-ink-deep); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--sky-fill); }
-.id-rq__panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--id-line); animation: idIn .16s ease-out; }
+.id-rq__panel { margin-top: 4px; animation: idIn .16s ease-out; }
 .id-rq__go { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
 html #root .id-rq__go .id-main { min-width: 0; flex: 0 1 auto; }
 .id-src__tabs { margin-bottom: 14px; } .id-src__line { margin-bottom: 14px; display: flex; }
@@ -206,7 +206,12 @@ html #root .id-set__row { position: relative; display: flex; align-items: center
 html #root button.id-set__row { cursor: pointer; transition: opacity .13s ease-out; -webkit-tap-highlight-color: transparent; }
 html #root button.id-set__row:active { opacity: .6; }
 .id-set__row + .id-set__row::before { content: ""; position: absolute; top: 0; left: 38px; right: 0; height: 1px; background: var(--id-line); }
-html #root .id-set__row:has(.id-set__sub) { align-items: flex-start; padding: 14px 0; }
+/* A switch with an explanation: name and switch on one line, the words under them, full width. */
+html #root .id-set__row--note { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 14px; padding: 12px 0 14px; }
+.id-set__row--note .id-set__tx { display: contents; }
+.id-set__row--note .id-set__sub { grid-column: 1 / -1; margin-top: 9px; }
+.id-set__row--note .id-switch { grid-column: 3; grid-row: 1; }
+html #root .id-set__link { grid-column: 1 / -1; justify-self: start; margin-top: 11px; }
 .id-set__ic { flex: 0 0 24px; width: 24px; height: 24px; display: grid; place-items: center; }
 .id-set__ic svg { width: 23px !important; height: 23px !important; filter: none !important; stroke-width: 1.6; }
 .id-set__ic svg, .id-set__ic svg [stroke]:not([stroke="none"]) { stroke: currentColor !important; }
@@ -214,9 +219,6 @@ html #root .id-set__row:has(.id-set__sub) { align-items: flex-start; padding: 14
 .id-set__tx { flex: 1; min-width: 0; }
 .id-set__nm { display: block; font: 500 16.5px/1.25 var(--sky-font); }
 .id-set__sub { display: block; margin-top: 3px; font: 400 13.5px/1.4 var(--sky-font); color: var(--id-quiet); }
-html #root#root .id-set__sub[data-warn] { color: var(--id-amber) !important; }
-html #root .id-set__link { min-height: 40px; padding: 0; border: 0; background: none; color: var(--sky-ink-deep); font: 500 14px/1 var(--sky-font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.id-set__link:disabled { opacity: .5; cursor: not-allowed; }
 .id-set__go { flex: 0 0 auto; width: 16px; height: 16px; opacity: .5; }
 html #root .id-set__row--out { color: var(--sky-bad); }
 .id-set__look { padding: 12px 0; } .id-set__look .id-quiet { margin: 9px 2px 0; }

@@ -403,7 +403,7 @@ html[data-sky="on"] #root .ap-root .ap-card{position:relative;display:flex;flex-
   background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .07)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .12)) 70%,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .2)))!important;
   border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .62))!important;
   box-shadow:inset 0 0 16px 1px rgb(var(--sky-r) / calc(var(--sky-r1) * .42)),inset 0 -16px 22px -10px rgb(var(--sky-r) / calc(var(--sky-r1) * .7)),var(--sky-shadow)!important;
-  -webkit-backdrop-filter:blur(10px) saturate(130%);backdrop-filter:blur(10px) saturate(130%)}
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .ap-card[aria-current="true"]{outline:2px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));outline-offset:-1px}
 /* Windowed grid (ApGrid): never skip a card's insides. */
 .ap-root .ap-card{content-visibility:visible}

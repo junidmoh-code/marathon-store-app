@@ -8,6 +8,7 @@ import "./styles/sky-theme.css";
 import "./styles/sky-admin.css";
 import "./styles/sky-stock.css";
 import "./styles/sky-chips.css";
+import "./styles/identity-legacy.css";
 import "./styles/identity.css";
 import "./styles/skin-night.css";
 import { startSkin } from "./theme/skin.js";

@@ -169,7 +169,7 @@ export default function NotificationSettingsRow({ push, mute }) {
   const showSilenceLink = known && !muted && !!trouble && !error;
 
   return (
-    <div className="id-set__row">
+    <div className="id-set__row id-set__row--note">
       <span className="id-set__ic">
         {/* A struck-through bell while muted: the state is legible from
             across the room, before anybody reads the sub-line. */}
@@ -188,7 +188,7 @@ export default function NotificationSettingsRow({ push, mute }) {
             <button
               onClick={() => { if (!busy) setMuted(true); }}
               disabled={busy}
-              className="id-set__link">
+              className="id-btn id-set__link">
               Silence alerts on all my devices
             </button>
           )}

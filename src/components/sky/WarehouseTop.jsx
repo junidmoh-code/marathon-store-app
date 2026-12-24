@@ -67,7 +67,7 @@ export const WAREHOUSE_SKY_CSS = `
 .wht-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:0 14px}
 .wht-row--hub .wht-pill--sm{grid-column:3}
 .wht-glass,.wht-hub,.wht-pill,.wht-tile{background:var(--sky-glass);border:1px solid var(--sky-rim);box-shadow:var(--sky-highlight),0 6px 16px -10px rgba(0,40,120,.35);
-  -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);color:var(--sky-ink)}
+  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);color:var(--sky-ink)}
 .wht-hub{display:inline-flex;align-items:center;gap:11px;height:36px;padding:0 13px 0 17px;border-radius:999px;cursor:pointer;font:800 14px/1 var(--sky-font)}
 .wht-hub i{width:1px;height:16px;background:rgb(var(--sky-i) / .25)}
 .wht-pill{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;cursor:pointer;font:700 12px/1 var(--sky-font);white-space:nowrap}
@@ -90,7 +90,7 @@ html[data-sky="on"] #root .wh-sky .wh-chip[data-on]{background:var(--sky-fill)!i
 html[data-sky="on"] #root .wh-sky .wh-chip[data-on] > span{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .22))!important;color:#fff!important}
 /* The Today group: standard glass, the ONE glass level. */
 html[data-sky="on"] #root .wh-sky [data-day-section]{background:var(--sky-glass)!important;border:1px solid var(--sky-rim)!important;border-radius:20px!important;box-shadow:var(--sky-highlight),0 10px 24px -16px rgba(0,40,120,.4)!important;
-  -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5)}
+  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 html[data-sky="on"] #root .wh-sky [data-day-head]{border-bottom:1px solid rgb(var(--sky-i) / .12)}
 html[data-sky="on"] #root .wh-sky [data-day-head] > div:first-child > div:first-child{font-size:16px!important;font-weight:800!important;color:var(--sky-ink)!important}
 html[data-sky="on"] #root .wh-sky [data-day-head] > div:first-child > div:nth-child(2){background:rgb(var(--sky-i) / .08)!important;border-color:rgb(var(--sky-i) / .2)!important;color:var(--sky-ink)!important}

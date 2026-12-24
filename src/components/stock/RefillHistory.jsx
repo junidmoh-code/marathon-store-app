@@ -218,8 +218,8 @@ export default function RefillHistory({ products = [] }) {
       <ChipTabs label="Status" value={tab} onChange={setTab}
                 items={TAB_KEYS.map((k) => ({ id: k, label: KIND_LABEL[k] || STATUS_LABEL[k], count: loading ? "…" : (counts[k] || 0) }))} />
 
-      <div style={{ fontSize: 11.5, color: GRAY, margin: "0 2px", lineHeight: 1.5 }}>
-        {STATUS_EXPLAIN[tab] || ""}
+      <div className="id-quiet" style={{ margin: "-2px 2px 0", color: "var(--sky-ink-deep)" }}>
+        {String(STATUS_EXPLAIN[tab] || "").replace(/^./, (c) => c.toUpperCase())}
         {(tab === "requested" || tab === "queued") && !/any raise date/.test(STATUS_EXPLAIN[tab] || "") && " · shown whatever the raise date"}
         {!REQUESTS_INDEXED && (
           <span style={{ color: AMBER }}>

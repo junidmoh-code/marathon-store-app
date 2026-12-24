@@ -10278,7 +10278,7 @@ const AD_SKY_CSS = `
 .ad-price.no{font-size:12px;font-weight:700;color:var(--sky-ink-2)}
 .ad-deact{margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .75));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink);vertical-align:middle}
 .ad-zoom{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:1px solid var(--sky-rim);background:var(--sky-glass);color:var(--sky-ink);
-  -webkit-backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);box-shadow:var(--sky-highlight);display:grid;place-items:center;cursor:pointer;z-index:2}
+  -webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);box-shadow:var(--sky-highlight);display:grid;place-items:center;cursor:pointer;z-index:2}
 .ad-zoom:hover{background:var(--sky-glass-solid)}
 /* Hover quick-add: a glass strip that slides over the name row. */
 .ad-quick{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;border-radius:16px;padding:9px 10px 10px;
@@ -10348,7 +10348,7 @@ const AD_SKY_CSS = `
 /* The popup */
 .ad-stage{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:26px}
 .ad-sv{width:min(880px,100%);max-height:88vh;overflow:auto;border-radius:30px;display:grid;grid-template-columns:1fr 1fr;position:relative;color:var(--sky-ink);
-  background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .62)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .84)))!important;-webkit-backdrop-filter:blur(36px) saturate(150%)!important;backdrop-filter:blur(36px) saturate(150%)!important;box-shadow:var(--sky-highlight),var(--sky-shadow-lg)!important}
+  background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .62)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .84)))!important;-webkit-backdrop-filter:blur(36px)!important;backdrop-filter:blur(36px)!important;box-shadow:var(--sky-highlight),var(--sky-shadow-lg)!important}
 @media(max-width:760px){.ad-sv{grid-template-columns:1fr}}
 .ad-svimg{position:relative;min-height:340px;margin:16px 0 16px 16px;border-radius:24px;background:linear-gradient(180deg,var(--sky-img-bg),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .5)));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));overflow:hidden}
 .ad-svimg .sky-stage{height:100%;min-height:340px}
@@ -10453,7 +10453,7 @@ html[data-sky="on"] #root .ad-root .ad-chips .sky-chip[aria-pressed="true"]{back
 html[data-sky="on"] #root .ad-root .ad-card,.ad-root .ad-card{display:grid;grid-template-columns:7.76vw minmax(0,1fr);align-items:stretch;height:11.1vw;min-height:140px;padding:1.45vw 0 1.39vw 1.2vw;border-radius:1.39vw;color:#fff;
   background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .2)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .12)))!important;border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .6))!important;
   box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .45)),inset 0 0 24px rgb(var(--sky-r) / calc(var(--sky-r1) * .08)),0 10px 26px -14px rgba(0,40,120,.45)!important;
-  -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .ad-root .ad-card .sky-stage{height:100%!important;padding:0;border-radius:0;overflow:visible;background:none!important}
 .ad-root .ad-card .sky-frame{inset:0;border-radius:0;background:none!important;border:0!important;box-shadow:none!important;display:flex;align-items:center;justify-content:center}
 .ad-root .ad-card .sky-frame img{max-width:100%;max-height:100%;object-fit:contain;border-radius:.88vw}
@@ -12766,7 +12766,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // bright rim, the blur inside the sheet — nothing over the photo outside it.
   const sheetStyle = {
     background:"var(--sky-glass-strong)", border:"1px solid var(--sky-rim)",
-    WebkitBackdropFilter:"blur(28px) saturate(1.6) brightness(1.05)", backdropFilter:"blur(28px) saturate(1.6) brightness(1.05)",
+    WebkitBackdropFilter:"blur(28px)", backdropFilter:"blur(28px)",
     borderTopLeftRadius:28, borderTopRightRadius:28, color:"var(--sky-ink)", fontFamily:"var(--sky-font)",
     padding:"1.6rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom, 0px))", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.9), 0 -20px 50px -20px rgba(0,52,150,.45)",
@@ -18174,7 +18174,7 @@ const SOURCE_SKY_CSS = `
 .srcsky{display:grid;grid-template-columns:264px minmax(0,1fr);gap:0 54px;align-items:start;padding:22px 48px 48px;font-family:var(--sky-font);color:var(--sky-ink-deep);box-sizing:border-box}
 .srcsky *{box-sizing:border-box}
 .srcsky__glass{border-radius:26px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .34));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .9)),0 14px 34px rgba(10,60,140,.16);
-  -webkit-backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);backdrop-filter:blur(28px) saturate(1.6) brightness(1.05)}
+  -webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px)}
 .srcsky__side{position:sticky;top:16px;display:flex;flex-direction:column;gap:40px}
 .srcsky__rail{padding:18px 16px 22px;display:flex;flex-direction:column;gap:4px}
 html[data-sky="on"] #root .srcsky button.srcsky__exit{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 18px;margin-bottom:14px;border:0!important;border-bottom:1px solid rgb(var(--sky-i) / .18)!important;border-radius:0;background:none!important;color:var(--sky-ink-deep)!important;font:500 17px/1 var(--sky-font);cursor:pointer}
