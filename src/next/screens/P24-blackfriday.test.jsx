@@ -162,12 +162,28 @@ describe("products.bf", () => {
     expect(inBar[0]).toBe("bulk-note");   // the bar's first thing
     act(() => { byId(r, "note-close").props.onClick(); });
     expect(E.setNote).toHaveBeenCalledWith(null);
-    // the float layer (the same bottom as the bar) draws nothing while something is ticked, the note included
+    // the float layer sits at the same bottom as the bar: while something is ticked its stack is kept (the Undo toast,
+    // the error, the new-rows bar) but lifted above the bar's measured height, and the note is not in it (it is in the bar)
     vi.stubGlobal("document", { getElementById: (id) => (id === "nx-float" ? {} : null) });
-    expect(draw(<Float E={E} />).toJSON()).toBeNull();
+    const withErr = { ...E, error: "Could not save" };
+    const up = draw(<Float E={withErr} barH={132} />);
+    const stack = byId(up, "float-stack");
+    expect(stack.props.style.marginBottom).toBeGreaterThanOrEqual(132);   // its bottom is above the bar's top: Clear is not covered
+    for (const t of ["toast", "toast-undo", "error", "new-bar"]) expect(byId(up, t)).toBeTruthy();
+    expect(up.root.findAll((n) => typeof n.type === "string" && ["note", "note-box", "bulk-note", "note-close"].includes(n.props["data-testid"]))).toHaveLength(0);
+    // before the bar is measured: lifted by the room next.css keeps for a bar
+    expect(byId(draw(<Float E={withErr} />), "float-stack").props.style.marginBottom).toBeGreaterThanOrEqual(150);
+    // only the note while ticked: it is in the bar, so the float layer draws nothing
+    expect(draw(<Float E={{ ...E, toast: null, bar: null }} barH={132} />).toJSON()).toBeNull();
+    // the screen hands the bar's measured height to the float stack
+    let measured;
+    act(() => { measured = create(<NavProvider nav={nav}><ScreenCtx.Provider value={{ id: 1, top: true, active: true }}><BlackFriday /></ScreenCtx.Provider></NavProvider>,
+      { createNodeMock: (el) => ({ ...mock(), getBoundingClientRect: () => ({ height: el.props["data-testid"] === "select-bar" ? 171 : 0 }) }) }); });
+    expect(byId(measured, "float-stack").props.style.marginBottom).toBe(181);
+    act(() => { measured.unmount(); });
     // with nothing ticked the float stack is back, the note in it
     const f = draw(<Float E={{ ...E, selected: new Map() }} />);
-    expect(byId(f, "float-stack")).toBeTruthy(); expect(byId(f, "note-box")).toBeTruthy(); expect(byId(f, "toast")).toBeTruthy();
+    expect(byId(f, "float-stack")).toBeTruthy(); expect(byId(f, "float-stack").props.style.marginBottom).toBeUndefined(); expect(byId(f, "note-box")).toBeTruthy(); expect(byId(f, "toast")).toBeTruthy();
     // and Select off: no Select bar, the note in the float layer only
     const off = draw(<Float E={{ ...E, selectMode: false }} />);
     expect(byId(off, "note-box")).toBeTruthy();
