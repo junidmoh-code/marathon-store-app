@@ -26,20 +26,27 @@
   --id-ctl-bg: rgba(255, 255, 255, .42);
   --id-line: rgba(255, 255, 255, .5);
   --id-shadow: 0 8px 24px -14px rgba(10, 50, 130, .35);
-  --id-quiet: #0d2a52; --id-sheet-foot: #dfeafb;
+  --id-quiet: #0d2a52; --id-sheet-foot: #dfeafb; --id-amber: #7a4400;
 }
 html[data-theme="night"] {
   --id-card: linear-gradient(160deg, rgba(27, 32, 42, .82), rgba(9, 12, 18, .82));
   --id-ctl-bg: rgba(36, 42, 54, .82);
   --id-line: rgba(255, 255, 255, .11);
   --id-shadow: 0 8px 24px -14px rgba(0, 0, 0, .7);
-  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118;
+  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffb340;
 }
 
 /* ── Page ── */
 .id-page { box-sizing: border-box; padding: 6px var(--id-edge) calc(40px + env(safe-area-inset-bottom, 0px)); max-width: 620px; margin: 0 auto; color: var(--sky-ink-deep); font-family: var(--sky-font); }
 .id-page[data-dock] { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
 .id-page *, .id-dock *, .id-sheet * { box-sizing: border-box; }
+
+/* iPad: use the width, three tiles or two cards across. */
+@media (min-width: 700px) {
+  .id-page { max-width: 780px; }
+  .id-page > .id-bento { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .id-page .id-rq__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
 
 /* ── Header ── */
 html .sky-shellbar > .id-head.id-head { display: flex; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 14px) var(--id-edge) 12px; }
@@ -157,8 +164,7 @@ html .id-sheet .id-bc__stp input { flex: 1; min-width: 0; width: 100%; height: 3
 .id-rq__nm { font: 500 16.5px/1.25 var(--sky-font); color: var(--sky-ink-deep); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .id-rq__age { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font: 500 13px/1.2 var(--sky-font); color: var(--id-quiet); font-variant-numeric: tabular-nums; }
 .id-rq__age i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
-.id-rq__age[data-tone="red"] { color: var(--sky-bad); } .id-rq__age[data-tone="amber"] { color: var(--id-age-amber, #7a4400); }
-html[data-theme="night"] .id-rq__age[data-tone="amber"] { color: var(--sky-warn); }
+.id-rq__age[data-tone="red"] { color: var(--sky-bad); } .id-rq__age[data-tone="amber"] { color: var(--id-amber); }
 .id-rq__line { margin-top: 10px; padding: 8px 0 0; border-top: 1px solid var(--id-line); }
 .id-rq__acts { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .id-rq__sz { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: baseline; gap: 9px; overflow: hidden; white-space: nowrap; }

@@ -108,14 +108,7 @@ export const BCS_PAGE_CSS = `
 html,body{overflow:hidden!important;overscroll-behavior:none}
 .bcsp{position:relative;height:calc(100vh - var(--bcsp-top,140px));height:calc(100dvh - var(--bcsp-top,140px));display:grid;grid-template-columns:212px minmax(0,1fr) 296px;grid-template-rows:minmax(0,1fr);gap:0 26px;padding:8px 30px 0;color:#fff;font-family:var(--sky-font);box-sizing:border-box;overflow:hidden}
 .bcsp *{box-sizing:border-box}
-/* Junid 12 Nov (design/barcode-studio.png): the three panels are SATURATED
-   BLUE glass, one flat tone — no fade to white at the bottom (the old 22%
-   white glass picked up the pale lower sky and read cyan→white). White text
-   sits on them, so the blue is deep enough for 4.5:1 even over a white cloud:
-   88% of #005cd4 over pure white composites to ~#1f6fd9 = 4.8:1 with white.
-   No brightness() in the backdrop filter — it would lift that floor. */
-.bcsp__glass{border-radius:26px;background:rgba(0,92,212,.88);border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .6));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .55)),0 14px 34px rgba(10,60,140,.22);
-  -webkit-backdrop-filter:blur(28px) saturate(1.4);backdrop-filter:blur(28px) saturate(1.4)}
+.bcsp__glass{border-radius:var(--id-r-card);background:var(--id-card);border:1px solid var(--id-line);box-shadow:var(--id-shadow);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4)}
 .bcsp__w{text-shadow:var(--sky-text-shadow)}
 .bcsp__side{align-self:stretch;margin-bottom:24px;overflow-y:auto;scrollbar-width:none;padding:24px 16px 18px;display:flex;flex-direction:column}
 .bcsp__side::-webkit-scrollbar{display:none}
@@ -200,6 +193,30 @@ html[data-sky="on"] #root .bcsp select.bcsp__sel{height:54px;font-size:19px;bord
   .bcsp .bcs2__head{min-height:78px;gap:13px;padding:9px 14px 9px 11px}.bcsp .bcs2__ph{width:58px;height:58px}
   .bcsp .bcs2__nm{font-size:17px}.bcsp .bcs2__meta{font-size:15px}.bcsp__h1{font-size:40px}}
 @media (max-width:1279px){.bcsp{grid-template-columns:196px minmax(0,1fr) 264px;gap:0 18px;padding:8px 18px 0}.bcsp__grid{grid-template-columns:minmax(0,1fr)}.bcsp__h1{font-size:34px}}
+/* THE IDENTITY (S161, Junid 24 Dec): white glass and navy by day, dark glass by
+   night; light type; compact pills. Skin tokens only. */
+.bcsp,.bcsp__h1,.bcsp__sub,.bcsp__lab,.bcsp__th h2,.bcsp__lp h2,.bcsp__empty,.bcsp__empty svg,.bcsp__lpe,.bcsp__srch svg{color:var(--sky-ink-deep);text-shadow:none;filter:none}
+.bcsp__h1{font-weight:500;font-size:36px;letter-spacing:-.02em}
+.bcsp__th h2,.bcsp__lp h2{font-size:20px;font-weight:500;letter-spacing:-.01em}
+.bcsp__th{border-bottom-color:var(--id-line)}
+.bcsp__lab{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--id-quiet);padding:18px 10px 7px}
+html[data-sky="on"] #root .bcsp :is(.bcsp__home,select.bcsp__sel){height:44px;font:500 15.5px/1 var(--sky-font);border-radius:999px;background:var(--id-ctl-bg)!important;border:1px solid var(--id-line)!important;box-shadow:none}
+html[data-sky="on"] #root .bcsp .bcsp__home{width:auto;align-self:flex-start}
+html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]){height:46px;font:400 16.5px/1 var(--sky-font);background:var(--id-ctl-bg)!important;border:1px solid var(--id-line)!important;color:var(--sky-ink-deep)!important;caret-color:currentColor;text-shadow:none}
+html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])::placeholder{color:var(--id-quiet)!important}
+.bcsp .bcs2,.bcsp .bcs2:hover,.bcsp .bcs2[data-open="1"]{border-radius:22px;background:var(--id-card);border-color:var(--id-line);box-shadow:var(--id-shadow)}
+.bcsp .bcs2__nm{font-size:16px;font-weight:500;letter-spacing:0}.bcsp .bcs2__meta{font-size:13.5px;font-weight:400;color:var(--id-quiet)}
+.bcsp .bcs2__ph{border-radius:16px}
+.bcsp__empty,.bcsp__lpe{font-size:15px;font-weight:400}
+.bcsp__badge{min-width:32px;height:28px;font-size:14px;font-weight:500;background:var(--id-ctl-bg);border-color:var(--id-line)}
+.bcsp__queued,.bcsp__it{background:var(--id-ctl-bg);border-color:var(--id-line)}
+.bcsp__queued b{font-size:32px;font-weight:300}.bcsp__itn{font-weight:500}.bcsp__its{font-weight:400;color:var(--id-quiet)}
+.bcsp__it[data-last="1"]{background:var(--id-ctl-bg);box-shadow:inset 0 0 0 1.5px var(--sky-fill)}
+.bcsp__lpi{background:var(--id-ctl-bg);border-color:var(--id-line);box-shadow:none}
+.bcsp__foot{display:flex;justify-content:center;padding:8px 14px 18px}
+html[data-sky="on"] #root .bcsp .bcsp__print{width:auto;min-width:200px;height:46px;padding:0 24px;font-weight:500;box-shadow:none;transition:transform .13s ease-out,opacity .13s ease-out}
+html[data-sky="on"] #root .bcsp .bcsp__print:active:not(:disabled){transform:scale(.96);opacity:.85}
+html[data-sky="on"] #root .bcsp .bcsp__clear{background:var(--id-ctl-bg)!important;border-color:var(--id-line)!important;font-weight:500;padding:8px 14px}
 @media (prefers-reduced-motion:reduce){.bcsp *{transition:none!important}}
 `;
 
@@ -368,7 +385,7 @@ export function BarcodeStudioDesktop(v) {
 }
 
 // On-hand ink that reads on glass (the old red/amber/green were for black).
-const ohInk = (n) => (n === 0 ? "#a4161a" : n <= 2 ? "#7a4b00" : "#0a6a35");
+const ohInk = (n) => (n === 0 ? "var(--sky-bad)" : n <= 2 ? "var(--id-amber)" : "var(--sky-good)");
 
 export function BcsCard({ p, expanded, sel, onToggleOpen, onPick, onCount, onHand, onPhoto }) {
   const selCount = p.sizes.filter((s) => sel[keyOf(p.id, s)]).length;

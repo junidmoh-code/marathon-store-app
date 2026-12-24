@@ -60,8 +60,13 @@ html[data-theme="night"][data-sky="on"] .sky-bg::before { top: 0; aspect-ratio: 
   -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent); mask-image: linear-gradient(180deg, #000 78%, transparent); }
 html[data-theme="night"][data-sky="on"] .sky-bg::after { bottom: 0; aspect-ratio: 851 / 407; max-height: 40vh; background-image: url("/assets/night-bottom.webp"); background-position: bottom center;
   -webkit-mask-image: linear-gradient(0deg, #000 70%, transparent); mask-image: linear-gradient(0deg, #000 70%, transparent); }
+/* Wider than the picture: it stays its own size in the middle and every side
+   melts into the black, so no edge shows. */
 @media (min-width: 700px) {
-  html[data-theme="night"][data-sky="on"] .sky-bg::before, html[data-theme="night"][data-sky="on"] .sky-bg::after { left: 50%; right: auto; width: 700px; translate: -50% 0; }
+  html[data-theme="night"][data-sky="on"] .sky-bg::before, html[data-theme="night"][data-sky="on"] .sky-bg::after { left: 50%; right: auto; width: min(100%, 1180px); translate: -50% 0;
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
+  html[data-theme="night"][data-sky="on"] .sky-bg::before { -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent), linear-gradient(90deg, transparent, #000 26%, #000 74%, transparent); mask-image: linear-gradient(180deg, #000 62%, transparent), linear-gradient(90deg, transparent, #000 26%, #000 74%, transparent); }
+  html[data-theme="night"][data-sky="on"] .sky-bg::after { -webkit-mask-image: linear-gradient(0deg, #000 60%, transparent), linear-gradient(90deg, transparent, #000 26%, #000 74%, transparent); mask-image: linear-gradient(0deg, #000 60%, transparent), linear-gradient(90deg, transparent, #000 26%, #000 74%, transparent); }
 }
 
 /* ── The gold light along the lower edge, in place of the sky's white sheen. ── */

@@ -18177,7 +18177,6 @@ const SOURCE_SKY_FALLBACK_ICON = (label) => /pine/i.test(label)
   : /concrete/i.test(label)
     ? <><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></>
     : <><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-4h4v4"/></>;
-const SRC_ROW = 'html[data-sky="on"] #root .srcsky__list div:has(> [data-row])';
 const SOURCE_SKY_CSS = `
 .srcsky{display:grid;grid-template-columns:264px minmax(0,1fr);gap:0 54px;align-items:start;padding:22px 48px 48px;font-family:var(--sky-font);color:var(--sky-ink-deep);box-sizing:border-box}
 .srcsky *{box-sizing:border-box}
@@ -18198,34 +18197,19 @@ html[data-sky="on"] #root .srcsky button.srcsky__nav[data-on="1"]{background:rgb
 .srcsky__main{min-width:0;padding-top:6px}
 .srcsky__h1{margin:0;font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1.1;color:#fff;text-shadow:var(--sky-text-shadow)}
 .srcsky__sub{margin-top:6px;font-size:19px;font-weight:500;color:#fff;text-shadow:var(--sky-text-shadow)}
-.srcsky__list{margin-top:30px;display:flex;flex-direction:column;gap:16px}
-html[data-sky="on"] #root .srcsky__list > div > button:not([aria-pressed]),
-html[data-sky="on"] #root .srcsky__list > div > div > button:first-child:not([aria-pressed]){color:#fff!important;text-shadow:var(--sky-text-shadow);font-size:14px!important;font-weight:600!important}
-html[data-sky="on"] #root .srcsky__list button[aria-pressed]{background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .3))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8))!important;color:var(--sky-ink-deep)!important;border-radius:16px!important}
-html[data-sky="on"] #root .srcsky__list button[aria-pressed="true"]{background:rgb(var(--sky-p) / calc(var(--sky-p1) * .86))!important;font-weight:800!important}
-${SRC_ROW}{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:22px;row-gap:8px;
-  padding:13px 26px 13px 28px!important;border-radius:24px!important;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .34))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8))!important;
-  box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .9)),0 12px 30px rgba(10,60,140,.14)!important;
-  -webkit-backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);backdrop-filter:blur(28px) saturate(1.6) brightness(1.05)}
-${SRC_ROW} > div:first-child{grid-column:1;gap:24px!important;min-width:0}
-${SRC_ROW} > div:first-child > img,
-${SRC_ROW} > div:first-child > span:first-child{width:70px!important;height:70px!important;border-radius:12px!important;background:var(--sky-solid)!important;box-shadow:0 4px 12px rgba(10,60,140,.16)}
-${SRC_ROW} > div:first-child > div > div:first-child{color:var(--sky-ink-deep)!important;font-size:17.5px!important;font-weight:700!important}
-${SRC_ROW} > div:first-child > div > div + div{color:var(--sky-ink)!important;font-size:15px!important;margin-top:4px!important}
-${SRC_ROW} > div:first-child > div + span{font-size:14px!important;font-weight:600!important;padding:6px 14px!important;gap:9px!important;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .75))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1))!important;color:var(--sky-ink-deep)!important}
-${SRC_ROW} > div:first-child > div + span[style*="248, 113, 113"]{background:rgba(255,226,230,.92)!important;color:var(--sky-bad)!important}
-${SRC_ROW} > div:first-child > div + span[style*="251, 191, 36"]{background:rgba(255,240,205,.92)!important;color:#7a4b00!important}
-html[data-sky="on"] #root .srcsky__list [data-row]{grid-column:2;border-top:0!important;margin-top:0!important;padding-top:0!important}
-html[data-sky="on"] #root .srcsky__list [data-row]:has(> :nth-child(2)){grid-column:1 / -1;border-top:1px solid rgb(var(--sky-i) / .1)!important;padding-top:12px!important}
-html[data-sky="on"] #root .srcsky__list [data-line-actions]{gap:18px!important;justify-content:flex-end}
-html[data-sky="on"] #root .srcsky__list [data-line-actions] > span:first-child{flex:0 1 auto!important}
-html[data-sky="on"] #root .srcsky__list [data-line-actions] > span:first-child,
-html[data-sky="on"] #root .srcsky__list [data-line-actions] > span:first-child *{color:var(--sky-ink-deep)!important}
-html[data-sky="on"] #root .srcsky__list.srcsky__list.srcsky__list [data-line-actions] > button[style]{min-height:52px!important;padding:0 26px!important;border-radius:16px!important;background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .45))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .9))!important;color:var(--sky-ink-deep)!important;font:500 16px/1 var(--sky-font)!important;box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * 1)),0 6px 16px rgba(10,60,140,.1)}
-html[data-sky="on"] #root .srcsky__list.srcsky__list.srcsky__list [data-line-actions] > button[style]:hover{background:rgb(var(--sky-h) / calc(var(--sky-h1) * .7))!important}
-@media (max-width:1279px){.srcsky{grid-template-columns:236px minmax(0,1fr);gap:0 28px;padding:18px 24px 40px}.srcsky__h1{font-size:36px}
-  ${SRC_ROW}{grid-template-columns:minmax(0,1fr)}
-  html[data-sky="on"] #root .srcsky__list [data-row]{grid-column:1}}
+/* The rows are the shared identity cards (identity.css); here only their grid. */
+.srcsky__list{margin-top:22px;max-width:1080px}
+.srcsky__list .id-bento{max-width:460px}
+.srcsky__list .id-rq__list{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));align-items:start}
+.srcsky__glass{background:var(--id-card);border-color:var(--id-line);box-shadow:var(--id-shadow);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.srcsky__lab{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--id-quiet)}
+.srcsky__h1{font-size:36px;font-weight:500;color:var(--sky-ink-deep);text-shadow:none}
+.srcsky__sub{font-size:15px;font-weight:400;color:var(--id-quiet);text-shadow:none}
+.srcsky__bd{min-width:32px;height:26px;font-size:13.5px;font-weight:500;background:var(--id-ctl-bg);border-color:var(--id-line)}
+.srcsky__tot b{font-size:34px;font-weight:300}.srcsky__tot span{font-weight:400;text-transform:none;letter-spacing:0;color:var(--id-quiet)}
+html[data-sky="on"] #root .srcsky button.srcsky__nav{border-radius:999px;font-weight:500}
+html[data-sky="on"] #root .srcsky button.srcsky__nav[data-on="1"]{background:var(--sky-fill)!important;color:var(--sky-on-fill)!important;border-color:transparent!important;font-weight:500}
+@media (max-width:1279px){.srcsky{grid-template-columns:236px minmax(0,1fr);gap:0 28px;padding:18px 24px 40px}}
 @media (prefers-reduced-motion:reduce){.srcsky *{transition:none!important}}
 `;
 
