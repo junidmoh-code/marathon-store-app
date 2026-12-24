@@ -39,6 +39,7 @@
   "STUDIO_GROUND",
   "isStudioTile",
   "matchCustomers",
-  "getSAPastDateString"
+  "getSAPastDateString",
+  "returnedCompositeKeySet"
  ]
 }
