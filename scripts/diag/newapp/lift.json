@@ -40,6 +40,7 @@
   "isStudioTile",
   "matchCustomers",
   "getSAPastDateString",
-  "returnedCompositeKeySet"
+  "returnedCompositeKeySet",
+  "orderSaleDate"
  ]
 }

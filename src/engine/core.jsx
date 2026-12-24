@@ -1116,6 +1116,14 @@ function tsMs(v) {
   if (v == null || v === "") return 0;
   const n = typeof v === "number" ? v : new Date(v).getTime();
   return Number.isNaN(n) ? 0 : n;
+}
+
+function orderSaleDate(order) {
+  const r = order.readyAt     ? new Date(order.readyAt).getTime()     : null;
+  const c = order.collectedAt ? new Date(order.collectedAt).getTime() : null;
+  const ts = (r && c) ? Math.min(r, c) : (r || c);
+  if (!ts) return null;
+  return new Date(ts + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }/*@end core15*/
 /*@lift core16*/
 
@@ -2060,7 +2068,7 @@ export {
   isWaistSizeSet, KIDS_SIZES, isKidsSizeSet, HUB_LABELS, SHOP_LABELS, CR_HUB_BY_UNIVERSE, NO_UNAVAILABLE, NO_LAST_PAIR, crHubsNow, getProductHubs,
   useOrders, useHubOrders, writeOrder, updateOrder, logInsight, ALL_TIME_START, ALL_TIME_END, useSaDayTick, getSADateString, dateStrToLocal,
   CLOTHING_CR_REASON, CLOTHING_CR_UNDO_REASON, CLOTHING_CR_UNCOUNTED_REASON, CLOTHING_CR_UNCOUNTED_UNDO_REASON, fireCRRefill, reverseCRRefill,
-  fireCRUncounted, reverseCRUncounted, ORDER_SETTLE_MS, settleOrderWrite, runCRLeg, useRestockLogRaw, EMPTY_RESTOCK_ROWS, tsMs,
+  fireCRUncounted, reverseCRUncounted, ORDER_SETTLE_MS, settleOrderWrite, runCRLeg, useRestockLogRaw, EMPTY_RESTOCK_ROWS, tsMs, orderSaleDate,
   returnedCompositeKeySet, useReturnsLog, phoneToKey, setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers, saveBroadcast,
   useGroupBroadcastHistory, HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS, holdHub2Ready, RoleIcons, SNEAKER_SIZES, parseProductHash, RECENT_DAYS,
   RECENT_CAP, uploadTs, saDay, STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT, NAME_HIGH_CONFIDENCE, MISSING_PRICE_FILTERS, AI_TOOLS, useIsNarrow, aiTsMs,

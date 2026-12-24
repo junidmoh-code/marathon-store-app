@@ -328,7 +328,7 @@ import { isValidElement as isDrawing } from "react";
 import {
   productBoxApi, ProductIcon, _normPhotoKey, PHOTO_MAP_BY_ID, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION,
   STATUS, subSizeOptions, sourceDisplaySize, FONT, BG, CARD, BLUE, BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab, useAuthReady,
-  resolveProductById, seedSearchIdentityFrom, HUB_LABELS, SHOP_LABELS, getSADateString, dateStrToLocal, useRestockLogRaw, tsMs,
+  resolveProductById, seedSearchIdentityFrom, HUB_LABELS, SHOP_LABELS, getSADateString, dateStrToLocal, useRestockLogRaw, tsMs, orderSaleDate,
   returnedCompositeKeySet, useReturnsLog, setCustomerOptIn, matchCustomers, holdHub2Ready, RoleIcons, RECENT_DAYS, RECENT_CAP, saDay, STYLE_KIT_KINDS,
   STYLE_KIT_MAX_SENT, NAME_HIGH_CONFIDENCE, useIsNarrow, setProductNameCall, orderShopLabel, relTime, absTime, getSAPastDateString, INSIGHT_ACTION,
   _MONTHS, MAX_PHOTOS, MAX_VIDEOS, bcastRelTime,
@@ -1305,15 +1305,7 @@ function orderReadyDate(order) {
   if (!order.readyAt) return null;
   return new Date(new Date(order.readyAt).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
-/*@lifted core15: tsMs (engine/core.jsx)*/
-
-function orderSaleDate(order) {
-  const r = order.readyAt     ? new Date(order.readyAt).getTime()     : null;
-  const c = order.collectedAt ? new Date(order.collectedAt).getTime() : null;
-  const ts = (r && c) ? Math.min(r, c) : (r || c);
-  if (!ts) return null;
-  return new Date(ts + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
+/*@lifted core15: tsMs, orderSaleDate (engine/core.jsx)*/
 
 // (orderOOSDate removed — its only callers were the live-orders "today" OOS
 // branches in the Overview card + OOS Tracker, now replaced by oosEventsForPeriod
