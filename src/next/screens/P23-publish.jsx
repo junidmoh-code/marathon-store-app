@@ -23,7 +23,18 @@ import { tickTitle } from "./P23-publish-more.jsx";
 // THE ONE WRITE SWITCH (src/next/writes.js): a button that writes stays off and says "Not tested yet" until its
 // same-writes job (scripts/diag/newapp/writes/P23-publish.mjs) AND its review have passed. Only then does its key go
 // in PASSED, as `grade: true`. One key per write job. The made-up-data build turns all on by itself.
-const PASSED = {};
+const PASSED = {
+  "publish": true, // P23-publish/open a product, set its grade, publish it behind the confirmation; P23-publish/publish a product, then cancel the pending publish | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P23.tsv)
+  "cancel-publish": true, // P23-publish/publish a product, then cancel the pending publish | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P23.tsv)
+  "grade": true, // P23-publish-t/choose a department and a shelf, then grade the first product there; P23-publish-t/search by the original name, then grade what is found; P23-publish/set the condition grade on the first row of the list | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P23.tsv)
+  "keep-name": true, // P23-publish-s/suggested name: keep the old one | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P23.tsv)
+  "off-to-rename": true, // P23-publish/a live product: take it off the shop to rename it | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P23.tsv)
+  "rrp": true, // P23-publish-t/a live product: choose the 65% RRP; P23-publish/a live product: choose the 70% RRP | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P23.tsv)
+  "save-name": true, // P23-publish/save an edited listing name | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P23.tsv)
+  "switch-off": true, // P23-publish/a live product: switch it off | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P23.tsv)
+  "switch-on": true, // P23-publish-s/switched off before: put it on the shop again | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P23.tsv)
+  "use-name": true, // P23-publish-s/suggested name: use it | run 51461979195 (batch 3, provisional; batch-4 run id goes here) | review: S145E per-key code review PASS (keyreview/P23.tsv)
+};
 export const mayWrite = writeSwitch(PASSED);
 /** A handler that writes: does nothing while its job may not write, so Enter or a double tap cannot get round it. */
 export const gate = (k, fn) => (...a) => { if (!mayWrite(k)) return undefined; return fn(...a); };
