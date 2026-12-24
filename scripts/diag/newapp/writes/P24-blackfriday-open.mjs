@@ -86,7 +86,9 @@ const ui = (p, step) => p.evaluate((step, fields, uid) => {
 }, step, UI_FIELDS, UID);
 const open = async (p, key) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap(`[data-to='${key}']`); };
 const SEG = { newArrivals: 0, review: 1, approved: 2, posted: 3 };
-const oldBf = async (p, tab = "review") => { await ui(p, "before opening"); await p.say("Black Friday"); await p.tap(`[data-testid=tab-${tab}]`); await p.wait(600); await ui(p, `opened on ${tab}`); };
+// Today's card names its New Arrivals button "tab-new" (BlackFridayScreen.jsx:485); the others by their tab.
+const OLD_TAB = (tab) => (tab === "newArrivals" ? "new" : tab);
+const oldBf = async (p, tab = "review") => { await ui(p, "before opening"); await p.say("Black Friday"); await p.tap(`[data-testid=tab-${OLD_TAB(tab)}]`); await p.wait(600); await ui(p, `opened on ${tab}`); };
 const newBf = async (p, tab = "review") => { await ui(p, "before opening"); await open(p, "products.bf"); await p.tap(".nx-seg__b", SEG[tab]); await p.wait(600); await ui(p, `opened on ${tab}`); };
 const oldCand = async (p) => { await ui(p, "before opening"); await p.say("BF Candidates"); await p.wait(2000); await ui(p, "opened"); };
 const newCand = async (p) => { await ui(p, "before opening"); await open(p, "products.bf.candidates"); await p.wait(2000); await ui(p, "opened"); };
@@ -163,7 +165,7 @@ const newSneakers = (p) => p.say("Sneakers", { in: "[aria-label='Candidate lists
 
 export const jobs = [
   // ── Starting states: open, wait, LEAVE, compare (writes, calls and the device keys) ──
-  { ...owner, expected: BFX, name: "bf state: ticks saved on the device, a kept photo job, footwear rows without a box: open, wait, leave", store: ALL_STATES,
+  { ...owner, name: "bf state: ticks saved on the device, a kept photo job, footwear rows without a box: open, wait, leave", store: ALL_STATES,
     old: async (p) => { await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(4000); await ui(p, "opened"); await oldBfLeave(p); },
     new: async (p) => { await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await ui(p, "opened"); await newLeave(p); } },
   { ...owner, name: "bfc state: a kept photo job, ticks saved for Black Friday on the device: open, wait, leave", store: ALL_STATES,
@@ -249,11 +251,11 @@ export const jobs = [
     old: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(3000); await ui(p, "opened"); await oldTick(p, 1); await settled(p, "after the save"); await oldBfLeave(p); },
     new: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(3000); await ui(p, "opened"); await newTick(p, 1); await settled(p, "after the save"); await newLeave(p); } },
   // The server's copy NEWER than the device's: the server's wins, nothing is sent up.
-  { ...owner, expected: BFX, name: "bf server ticks newer than the device's: open, wait, leave (the server's win)", store: DEVICE_TICKS,
+  { ...owner, name: "bf server ticks newer than the device's: open, wait, leave (the server's win)", store: DEVICE_TICKS,
     old: async (p) => { await serverSel(p, SRV_NEWER); await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(4000); await ui(p, "opened"); await oldBfLeave(p); },
     new: async (p) => { await serverSel(p, SRV_NEWER); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await ui(p, "opened"); await newLeave(p); } },
   // The server's copy OLDER than the device's: the device's ticks go up on opening, over the server's.
-  { ...owner, expected: BFX, name: "bf server ticks older than the device's: open, wait, leave (the device's go up)", store: DEVICE_TICKS,
+  { ...owner, name: "bf server ticks older than the device's: open, wait, leave (the device's go up)", store: DEVICE_TICKS,
     old: async (p) => { await serverSel(p, SRV_OLDER); await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(4000); await ui(p, "opened"); await oldBfLeave(p); },
     new: async (p) => { await serverSel(p, SRV_OLDER); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await ui(p, "opened"); await newLeave(p); } },
   // Self-check J1: the server's ticks (newer than the device's) only in the new app; the old app has the device's
