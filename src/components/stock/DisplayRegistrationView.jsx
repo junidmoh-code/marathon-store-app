@@ -52,6 +52,7 @@
 // comes from a human tapping it, and the picker opens with nothing chosen.
 // Pinned by displaySizeNeverPreselected.test.js.
 
+import "../../styles/tabs/b2.css";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   unregisteredAcrossHubs, hubForSize, filterCandidates, zeroStockSearchCandidates, registeredDisplays, rowSizeText, openRowIndex,
@@ -641,15 +642,15 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
             ) : acting === `print-${g.productId}` && g.product ? (
               printPicker(g.product, g.productId)
             ) : (
-              <div style={sheet.row}>
-                <button style={sheet.btn()} disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)} onClick={() => setActing(`fix-${g.productId}`)}>Different size</button>
+              <div className="dr-acts" style={sheet.row}>
+                <button className="id-btn" disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)} onClick={() => setActing(`fix-${g.productId}`)}>Different size</button>
                 {g.rows.map((r) => (
-                  <button key={r.rowId} style={sheet.btn()} disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)}
+                  <button key={r.rowId} className="id-btn" disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)}
                           onClick={() => closeRow(r, "returned")}>
                     {g.rows.length > 1 ? `Not there — size ${formatSize(rowSizeText(r))}${new Set(g.rows.map((x) => x.store)).size > 1 ? ` (${labelFor(r.store)})` : ""}` : "Not on the wall any more"}
                   </button>
                 ))}
-                <button style={sheet.btn()} disabled={!!busy || !g.product}
+                <button className="id-btn" disabled={!!busy || !g.product}
                         onClick={() => setActing(`print-${g.productId}`)}>Print label</button>
                 <HistoryToggle row={g.rows[0]} />
               </div>
@@ -659,20 +660,20 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   );
 
   return (
-    <div style={sheet.page}>
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-        <div>
+    <div className="b2 dr-page" style={sheet.page}>
+      <div className="dr-head" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+        <div className="b2-dup">
           <h1 style={sheet.h1}>Display Registration</h1>
           <div style={sheet.sub}>What is standing on the wall, and what is not.</div>
         </div>
         <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-          <button onClick={onOpenLabels} style={{ ...sheet.btn(), padding: "8px 14px" }}>Labels</button>
-          <button onClick={onExit} style={{ ...sheet.btn(), padding: "8px 14px", color: DIM }}>Exit</button>
+          <button type="button" className="id-btn" onClick={onOpenLabels}>Labels</button>
+          <button type="button" className="id-btn b2-dup" onClick={onExit}>Exit</button>
         </div>
       </div>
 
       <div style={{ marginTop: 16 }}>
-        <button type="button" style={sheet.bar} aria-expanded={storeMenu}
+        <button type="button" className="dr-pick" style={sheet.bar} aria-expanded={storeMenu}
                 onClick={() => STORES.length > 1 && setStoreMenu((o) => !o)}>
           <span>{division.label}{pendingN > 0 && (
             <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 500, color: DIM }}>
@@ -703,7 +704,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
 
       {/* ── REQUESTED — in flight to this wall, and sent in the last day ───── */}
       {ready && requestList.length > 0 && (
-        <button type="button" style={sheet.bar} aria-expanded={reqOpen || !!q.trim()} onClick={() => setReqOpen((o) => !o)}>
+        <button type="button" className="dr-pick" style={sheet.bar} aria-expanded={reqOpen || !!q.trim()} onClick={() => setReqOpen((o) => !o)}>
           <span>{`Requested for ${division.label} · ${requestList.length}`}</span>
           <span style={{ color: DIM }}>{reqOpen || q.trim() ? "▾" : "▸"}</span>
         </button>
@@ -711,7 +712,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       {ready && (reqOpen || !!q.trim()) && requestList.map((r) => {
         const p = productsById.get(r.productId);
         return (
-          <div key={`q-${r.productId}`} style={sheet.card}>
+          <div key={`q-${r.productId}`} className="dr-card" style={sheet.card}>
             <Thumb p={p} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={sheet.name}>{p?.name || r.order?.productName || r.productId}</div>
@@ -734,8 +735,8 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
                               || (r.order?.displayRefillHub ? sizesOf(p).map((x) => ({ sizeKey: stockSizeKey(x), hub: r.order.displayRefillHub })) : []) }, sz)}
                             onCancel={() => setActing(null)} />
               ) : (
-                <div style={sheet.row}>
-                  <button style={sheet.btn("primary")} disabled={!!busy || pendingKeys.has(`${store}::${r.productId}`)} onClick={() => setActing(`req-${r.productId}`)}>On the wall</button>
+                <div className="dr-acts" style={sheet.row}>
+                  <button className="id-btn id-btn--go" disabled={!!busy || pendingKeys.has(`${store}::${r.productId}`)} onClick={() => setActing(`req-${r.productId}`)}>On the wall</button>
                 </div>
               ))}
             </div>
@@ -748,7 +749,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
 
       {/* ── NOT ON THE RECORD — the walk ──────────────────────────────────── */}
       {ready && shown.map((c) => (
-        <div key={c.productId} style={sheet.card}>
+        <div key={c.productId} className="dr-card" style={sheet.card}>
           <Thumb p={c.product} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={sheet.name}>{c.productName}</div>
@@ -771,15 +772,15 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
             ) : acting === `print-${c.productId}` && c.product ? (
               printPicker(c.product, c.productId)
             ) : (
-              <div style={sheet.row}>
-                <button style={sheet.btn("primary")} disabled={!!busy} onClick={() => setActing(c.productId)}>On the wall</button>
+              <div className="dr-acts" style={sheet.row}>
+                <button className="id-btn id-btn--go" disabled={!!busy} onClick={() => setActing(c.productId)}>On the wall</button>
                 {/* A designer-shoes line can be registered but not requested: raising display requests stays on the refill engine's own shoe test (20 Dec 2026). */}
-                <button style={sheet.btn()} disabled={!!busy || !canRequest || noneAnywhere(c) || !!c.zeroStock || (!!c.product && !productIsFootwear(c.product))}
+                <button className="id-btn" disabled={!!busy || !canRequest || noneAnywhere(c) || !!c.zeroStock || (!!c.product && !productIsFootwear(c.product))}
                         title={canRequest ? "" : requestable
                           ? `Switch to ${division.label} on that device to request for this wall.`
                           : `Display requests are not switched on for ${division.label}.`}
                         onClick={() => notOnWall(c)}>Not on the wall</button>
-                <button style={sheet.btn()} disabled={!!busy || !c.product}
+                <button className="id-btn" disabled={!!busy || !c.product}
                         onClick={() => setActing(`print-${c.productId}`)}>Print label</button>
               </div>
             )}
@@ -788,7 +789,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       ))}
 
       {ready && found.length > shown.length && (
-        <button style={{ ...sheet.btn(), width: "100%", marginTop: 12 }} onClick={() => setPage((p) => p + 1)}>
+        <button className="id-btn" style={{ display: "flex", margin: "12px auto 0" }} onClick={() => setPage((p) => p + 1)}>
           Show {Math.min(PAGE, found.length - shown.length)} more
         </button>
       )}

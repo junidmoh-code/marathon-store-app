@@ -65,6 +65,7 @@
 // any stockRole 'admin' account (four live). The console rule printed by
 // scripts/print-engine-policy-rule.mjs narrows them to one; it is not live.
 
+import "../../styles/tabs/b2.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
@@ -882,7 +883,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
   const oldRows = (census?.categories || []).reduce((n, c) => n + (c.ownRowCells || 0), 0);
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "1rem 1rem 4rem" }}>
+    <div className="b2" style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "1rem 18px 4rem" }}>
       <style>{CSS}</style>
       <div style={{ maxWidth: 900, margin: "0 auto" }}>
 
@@ -898,13 +899,13 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
             unsaved draft with no warning. */}
         {!open && (
           <div style={{ display: "flex", gap: 8, marginBottom: "1rem" }}>
-            <button onClick={() => setTab("categories")} style={tab === "categories" ? tabOn : tabOff}>Categories</button>
-            <button onClick={() => setTab("seating")} style={tab === "seating" ? tabOn : tabOff}>Seating</button>
+            <button className="ep-tab" aria-pressed={tab === "categories"} onClick={() => setTab("categories")} style={tab === "categories" ? tabOn : tabOff}>Categories</button>
+            <button className="ep-tab" aria-pressed={tab === "seating"} onClick={() => setTab("seating")} style={tab === "seating" ? tabOn : tabOff}>Seating</button>
             {/* ARMING — the same policy question asked of the whole catalogue at
                 once: which products is each hub holding, where do the two
                 answers overlap when they must not, and what is armed nowhere.
                 It edits through the Seating tab's own rows, inline. */}
-            <button onClick={() => setTab("arming")} style={tab === "arming" ? tabOn : tabOff}>Arming</button>
+            <button className="ep-tab" aria-pressed={tab === "arming"} onClick={() => setTab("arming")} style={tab === "arming" ? tabOn : tabOff}>Arming</button>
           </div>
         )}
 
@@ -921,7 +922,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
                   <h1 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Seating</h1>
                   <div style={{ marginTop: 6, color: "#6b7280", fontSize: ".8rem" }}>Where a product sits</div>
                 </div>
-                <button onClick={onExit} style={bGhost}>Back</button>
+                <button className="b2-dup" onClick={onExit} style={bGhost}>Back</button>
               </div>
               <SeatingTab products={products} viewer={viewer} flash={flash} />
             </>
@@ -939,7 +940,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
                   <h1 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Arming</h1>
                   <div style={{ marginTop: 6, color: "#6b7280", fontSize: ".8rem" }}>What each hub is holding</div>
                 </div>
-                <button onClick={onExit} style={bGhost}>Back</button>
+                <button className="b2-dup" onClick={onExit} style={bGhost}>Back</button>
               </div>
               <ArmingTab products={products} viewer={viewer} flash={flash} />
             </>
@@ -961,7 +962,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
           <>
             <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: "1rem" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <h1 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Engine Policy</h1>
+                <h1 className="b2-dup" style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Engine Policy</h1>
                 <div style={{ marginTop: 6, color: "#6b7280", fontSize: ".8rem" }}>
                   {stamp ? `Last changed ${fmtWhen(stamp.at)}` : "No changes recorded yet"}
                 </div>
@@ -970,7 +971,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
                 <button onClick={() => load(true)} disabled={loading} style={{ ...bGhost, opacity: loading ? .5 : 1 }}>
                   {loading ? "…" : "Refresh"}
                 </button>
-                <button onClick={onExit} style={bGhost}>Back</button>
+                <button className="b2-dup" onClick={onExit} style={bGhost}>Back</button>
               </div>
             </div>
 

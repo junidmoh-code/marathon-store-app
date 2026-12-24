@@ -277,7 +277,7 @@ export default function ArmingTab({ products, viewer, flash }) {
         </div>
       )}
       {/* ── FOUR CHIPS ── */}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: ".8rem" }}>
+      <div className="ar-chips" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: ".8rem" }}>
         {BUCKET_ORDER.map((b) => (
           <button
             key={b}

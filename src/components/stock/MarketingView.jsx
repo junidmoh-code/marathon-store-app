@@ -19,6 +19,7 @@
 // columns are min(196px, 42vw) wide, images square (aspect-ratio, not a fixed
 // height), paddings tightened. Desktop keeps the familiar ~196px tiles.
 
+import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useState } from "react";
 import { onValue, ref } from "firebase/database";
 import { database } from "../../firebase";
@@ -163,21 +164,21 @@ export default function MarketingView({ products, onExit }) {
   };
 
   return (
-    <div style={{ fontFamily: FONT, color: "#fff", padding: "18px 14px 44px", maxWidth: 1640, margin: "0 auto" }}>
+    <div className="b2" style={{ fontFamily: FONT, color: "#fff", padding: "6px 18px 44px", maxWidth: 1640, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <button onClick={onExit}
+        <button className="b2-dup" onClick={onExit}
           style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>
           ← Back
         </button>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-.01em" }}>Marketing</div>
+          <div className="b2-dup" style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-.01em" }}>Marketing</div>
           <div style={{ fontSize: 12.5, color: GRAY, marginTop: 2 }}>{open?.blurb} · picked from Attention · tick to reprice</div>
         </div>
       </div>
 
       {/* Both tabs are always present, whether or not anything is in them —
           they're fixed destinations, not folders that come and go. */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+      <div className="mkt-tabs" style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
         {lists.map((l) => {
           const on = l.id === open?.id;
           return (
@@ -297,8 +298,7 @@ export default function MarketingView({ products, onExit }) {
                           </span>
                           <span style={{ fontSize: 10.5, color: GRAY }}>stock {fmt(stock)}</span>
                         </div>
-                        <button onClick={() => setEditTarget(c.product)}
-                          style={{ marginTop: 7, width: "100%", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.13)", borderRadius: 8, color: "rgba(255,255,255,.8)", padding: "6px 0", fontSize: 11.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
+                        <button className="id-btn mkt-edit" onClick={() => setEditTarget(c.product)}>
                           ✎ Edit price
                         </button>
                       </>
@@ -391,7 +391,7 @@ function PriceEditModal({ product, getCurrent, onSpecial, onClose, onSaved }) {
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 16 }}
       onClick={saving ? undefined : onClose}
       onKeyDown={(e) => { if (e.key === "Escape" && !saving) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={`Edit price — ${product.name || product.id}`}
+      <div className="mkt-modal" role="dialog" aria-modal="true" aria-label={`Edit price — ${product.name || product.id}`}
         style={{ background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 14, padding: 18, maxWidth: 360, width: "100%", fontFamily: FONT }}
         onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
