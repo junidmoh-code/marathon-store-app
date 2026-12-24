@@ -12,7 +12,7 @@ vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => m.nav, use
 vi.mock("../overlays", () => ({ useOverlay: () => {} }));
 vi.mock("../parts/osk.jsx", () => ({ oskWanted: () => false, useOsk: (t, o = {}) => ({ props: { inputMode: o.inputMode }, focus() {}, blur() {}, node: null }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null, OrderPic: () => null, Photos: () => null, useGrow: (n) => [n, null] }));
-vi.mock("../../engine/core", () => ({ HUB_LABELS: { hub1: "Hub 1", hub2: "Hub 2" }, getProductHubs: (p) => p.hubs || [], NAME_HIGH_CONFIDENCE: 0.85, seedSearchIdentityFrom: () => {}, get setProductNameCall() { return m.nameCall; }, get productBoxApi() { return m.boxApi; } }));
+vi.mock("../../engine/core", () => ({ HUB_LABELS: { hub1: "Hub 1", hub2: "Hub 2" }, getProductHubs: (p) => p.hubs || [], NAME_HIGH_CONFIDENCE: 0.85, usePersistedTab: (k, d) => [d, (v) => { m.remembered = [k, v]; }], seedSearchIdentityFrom: () => {}, get setProductNameCall() { return m.nameCall; }, get productBoxApi() { return m.boxApi; } }));
 vi.mock("../../createProduct/outboxBrowser", () => ({ useSavingProducts: () => m.saving }));
 vi.mock("../../firebase", () => ({ functions: {} }));
 vi.mock("firebase/functions", () => ({ httpsCallable: () => () => { throw new Error("no server calls in tests"); } }));
@@ -269,6 +269,12 @@ describe("products.names", () => {
     pending: [row("p1"), row("p2", { confidence: 0.5, suggested: "Old p2" })], decidedCount: 4, highCount: 1, runN: 20, setRunN: vi.fn(), runBusy: false, runMsg: null,
     bulkBusy: false, busyId: null, edits: {}, setEdits: vi.fn(), finalName: (x) => x.suggested, approve: vi.fn(), reject: vi.fn(),
     approveAllHigh: vi.fn(), approveAll: vi.fn(), runAI: vi.fn(), ...over,
+  });
+  it("opened by the owner, it is remembered on the phone as today's AI Studio does (tabState:aistudio = names, same helper); not for others", async () => {
+    m.remembered = null; m.N = names(); await draw(<NameCleanup />);
+    expect(m.remembered).toEqual(["aistudio", "names"]);
+    m.remembered = null; m.app = { ...m.app, isSuperAdmin: false }; await draw(<NameCleanup />);
+    expect(m.remembered).toBe(null);
   });
   it("is the owner's only", async () => {
     m.app = { ...m.app, isSuperAdmin: false }; m.N = names(); await draw(<NameCleanup />);
