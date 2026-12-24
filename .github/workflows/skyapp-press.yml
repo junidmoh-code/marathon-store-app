@@ -33,7 +33,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm ci --no-audit --no-fund
         working-directory: today
-      - run: npx puppeteer browsers install chrome-headless-shell --install-deps
+      - run: npx puppeteer browsers install chrome-headless-shell
       - run: |
           QA_OUT="$RUNNER_TEMP/new" npx vite build --config scripts/diag/signal-studio/vite.config.mjs
           QA_SRC="$PWD/today" QA_OUT="$RUNNER_TEMP/live" npx vite build --config scripts/diag/signal-studio/vite.config.mjs
