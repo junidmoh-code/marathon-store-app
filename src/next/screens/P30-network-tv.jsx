@@ -8,7 +8,8 @@
 // (useTvAdEngine, useDivisionBackgroundsEngine, useTvPromoEngine, run by the host). The two-tap
 // removes ask first, as today, with the same number of taps.
 import React from "react";
-import { WEEK_DAYS, photoShowsOn, photosForDay } from "../../utils/tvBackgrounds";
+import { WEEK_DAYS, photoShowsOn, photosForDay, pickTvBackground, useTvBackgrounds as useTvBackgroundsRead } from "../../utils/tvBackgrounds";
+import { serverNowMs } from "../../utils/serverTime";
 import { useTvAd, useTvBackgrounds, useTvChoice, useTvPromo } from "../hosts/P30-network.jsx";
 import { Alert, Group, Page, Row, Segmented, SkeletonRows, SwitchRow, Warn, showToast } from "../kit";
 import { Lines, mayWrite, NOT_TESTED, only, PickRow, useAllAnswered, withNote, writeGate } from "./P30-network-bits.jsx";
@@ -63,6 +64,27 @@ function Ad() {
   );
 }
 
+// Map C269 while "tv-backgrounds" is off: the photos of the TV chosen, read only. The same read as today's
+// card (utils/tvBackgrounds useTvBackgrounds, one division's node, as the TV itself reads it), but without
+// the engine, so nothing is saved: no thumbnails made, no button that writes.
+function BackgroundsLook({ division }) {
+  const cfg = useTvBackgroundsRead(division);
+  if (!cfg) return <Group><Row title="Loading backgrounds…" /></Group>;
+  if (cfg.readFailed) return <Group><Warn text="The backgrounds could not be read." /></Group>;
+  if (cfg.photos.length === 0) return <Group footer={`No photos yet: the ${DIVISION_LABEL[division]} TV shows ${BUILT_IN[division]}.`} />;
+  const onScreen = pickTvBackground(cfg, serverNowMs()), def = cfg.photos.find((x) => x.id === cfg.defaultId) || cfg.photos[0];
+  return (
+    <Group header={`${cfg.photos.length} Photo${cfg.photos.length === 1 ? "" : "s"} · ${cfg.mode === "rotate" && cfg.photos.length > 1 ? "Rotate" : "Default Photo"}`}>
+      {cfg.photos.map((p) => (
+        <div key={p.id} className="nx-row" style={{ display: "grid", gap: 6, paddingBlock: 10 }}>
+          <img src={p.thumbUrl || p.url} alt={p.name || "TV background"} loading="lazy" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", display: "block", borderRadius: 8 }} />
+          <span className="nx-t-sub">{[onScreen?.id === p.id && "On TV Now", def?.id === p.id && "Default", WEEK_DAYS.filter((d) => photoShowsOn(p, d.day)).length === 7 ? "Every day" : WEEK_DAYS.filter((d) => photoShowsOn(p, d.day)).map((d) => d.label.slice(0, 3)).join(" ")].filter(Boolean).join(" · ")}</span>
+        </div>
+      ))}
+    </Group>
+  );
+}
+
 function Backgrounds() {
   const C = useTvChoice(), B = useTvBackgrounds(), G = { up: writeGate("tv.bg.upload"), day: writeGate("tv.bg.days"), move: writeGate("tv.bg.move"), def: writeGate("tv.bg.default"), rm: writeGate("tv.bg.remove"), mode: writeGate("tv.bg.mode"), rot: writeGate("tv.bg.rotate") };   // one switch per write
   if (!C) return null;
@@ -71,10 +93,14 @@ function Backgrounds() {
   const which = <Segmented label="Which TV" options={[["marathon", "Marathon"], ["concrete", "Concrete"]]} value={division} onChange={pick} />;
   // Opening today's backgrounds saves missing thumbnails with no tap, so it is not opened here until its job may write.
   if (!mayWrite("tv-backgrounds")) return (
-    <Group header="TV Background" footer="Opening the backgrounds makes and saves the small pictures they are missing, so this part waits for its same-writes test.">
-      <Row title="Backgrounds" value={NOT_TESTED} data-testid="not-tested" />
-      <Row button title="Open in the Current App" data-act="open-current-app" onClick={() => openOldApp("you.screens")} />
-    </Group>
+    <>
+      <Group header="TV Background" footer="Opening the backgrounds makes and saves the small pictures they are missing, so changing them waits for its same-writes test. Here the photos are only shown.">
+        <div className="nx-row">{which}</div>
+        <Row title="Change Backgrounds" value={NOT_TESTED} data-testid="not-tested" />
+        <Row button title="Open in the Current App" data-act="open-current-app" onClick={() => openOldApp("you.screens")} />
+      </Group>
+      <BackgroundsLook key={division} division={division} />
+    </>
   );
   if (B?.engineReady !== true) return <Group header="TV Background"><div className="nx-row">{which}</div><Row title="Loading backgrounds…" /></Group>;
   const { cfg, shown, dayFilter, today, onScreen, defaultPhoto, confirmId, uploading, dayLabel, dayTagged } = B;

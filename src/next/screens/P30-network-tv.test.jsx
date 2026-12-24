@@ -13,6 +13,14 @@ vi.mock("../hosts/P30-network.jsx", () => ({ useTvAd: () => h.ad, useTvChoice: (
 vi.mock("../engine", () => ({ useRoot: () => ({}) }));
 vi.mock("../nav", () => ({ useNav: () => ({ pop: () => {} }) }));
 vi.mock("../writes", () => ({ MADE_UP: false, writeSwitch: () => () => !gate.off }));   // the one switch, turned by the test
+// The off view reads one division's backgrounds as today's card does (utils/tvBackgrounds): the read is fed
+// made-up photos here, and every database write fails the test.
+const db = vi.hoisted(() => ({ reads: [], val: null, writes: [] }));
+vi.mock("firebase/database", () => {
+  const w = (name) => (...a) => { db.writes.push(name); throw new Error(`write ${name} while off`); };
+  return { ref: (_d, path) => ({ path }), onValue: (r, cb) => { db.reads.push(r.path); cb({ val: () => db.val }); return () => {}; },
+    set: w("set"), update: w("update"), remove: w("remove"), push: w("push"), runTransaction: w("runTransaction") };
+});
 vi.mock("../kit", async () => {
   const R = await import("react");
   const box = (name) => ({ children, title, sub, value, header, footer, text, right, button, icon, check, red, ...p }) =>
@@ -83,6 +91,21 @@ describe("TV Ads, the new screen", () => {
     act(() => { t.root.find((n) => n.props?.["data-v"] === "photo").props.onClick(); });
     expect(B.save).not.toHaveBeenCalled(); expect(Pr.save).not.toHaveBeenCalled();
     has(t, "Not tested yet");
+  });
+
+  it("while backgrounds are off, the photos of the TV chosen are shown, read only: one read of that TV's own node, no write", () => {
+    db.reads.length = 0; db.writes.length = 0;
+    db.val = { mode: "rotate", defaultId: "a", rotateSeconds: 300, photos: { a: { url: "https://example.com/a.jpg", thumbUrl: "https://example.com/at.jpg", name: "Made-up wall", order: 1 }, b: { url: "https://example.com/b.jpg", name: "Made-up two", days: [1, 2], order: 2 } } };
+    const setDivision = fn();
+    const t = render({ ad: ad(), choice: { division: "concrete", setDivision, busy: false }, bg: null, promo: promo() });
+    expect(db.reads).toEqual(["settings/tvBackgroundsConcrete"]);
+    const imgs = t.root.findAll((n) => n.type === "img").map((n) => n.props.src);
+    expect(imgs).toEqual(expect.arrayContaining(["https://example.com/at.jpg", "https://example.com/b.jpg"]));
+    has(t, "2 Photos · Rotate"); has(t, "Default"); has(t, "Mon Tue");
+    for (const a of ["photo-day", "move-later", "make-default", "remove-photo", "add-backgrounds"]) expect(byAct(t, a)).toHaveLength(0);
+    act(() => { t.root.find((n) => n.props?.["data-v"] === "marathon").props.onClick(); }); expect(setDivision).toHaveBeenCalledWith("marathon");
+    expect(db.writes).toEqual([]);
+    db.val = null;
   });
 
   it("once tested, each control calls today's action", () => {
