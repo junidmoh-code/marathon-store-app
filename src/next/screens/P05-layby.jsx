@@ -19,7 +19,11 @@ import { ProductPic, useGrow } from "./shared";
 
 // A button that writes stays off, with "Not tested yet" beside it, until its same-writes test AND its review have passed
 // (src/next/writes.js, the one switch). Jobs: receive (row, typed, Enter), scan (receive through the camera), hub3Send, pineSend.
-const PASSED = {};   // job: true only with a named passed same-writes test and review
+const PASSED = {   // job: true only with a named passed same-writes test and review
+  hub3Send: true,   // marathon: send to the hub that asked; Hub 2's asks, reject a size, then send; -t: fewer for Hub 2, then send; -t: Hub 2's ask rejected in full. Run 51461979195 ef850cbc (batch 3, provisional). Review: S145B review-keys.md PASS
+  receive: true,    // layby: receive from its row; by typed invoice number; typing with Enter; a typed number not expected writes nothing; -t: a parcel received before writes nothing. Run 51461979195 ef850cbc (batch 3, provisional). Review: S145B review-keys.md PASS
+  scan: true,       // -t: layby: receive a parcel with the scanner. Run 51461979195 ef850cbc (batch 3, provisional). Review: S145B review-keys.md PASS
+};
 const mayWrite = writeSwitch(PASSED);
 const NOT_YET = "Not tested yet. This button is switched off here until it is tested; use the current app for now.";
 const LAYBY_AT = "Layby parcels are kept at the hubs that store them.";
