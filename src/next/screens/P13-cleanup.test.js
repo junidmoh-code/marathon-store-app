@@ -52,7 +52,10 @@ describe("P13-cleanup", () => {
   });
   it("no button that writes is switched on before its same-writes test", () => {
     const shared = readFileSync(new URL("./P13-cleanup-shared.jsx", import.meta.url), "utf8");
-    expect(shared).toContain("export const PASSED = {};");
+    // Only keys whose job passed (with run and review named beside it) are on: notThisOne so far, never labelRead or merge.
+    const passed = (shared.match(/export const PASSED = \{([\s\S]*?)\};/) || [])[1];
+    expect(passed, "PASSED").toBeDefined();
+    expect([...passed.replace(/\/\/.*$/gm, "").matchAll(/(\w+)\s*:\s*true/g)].map((m) => m[1])).toEqual(["notThisOne"]);
     expect(shared).toContain("export const mayWrite = writeSwitch(PASSED);");
     for (const f of ["./P13-cleanup-duplicates.jsx", "./P13-cleanup-merge.jsx"]) {
       const src = readFileSync(new URL(f, import.meta.url), "utf8");

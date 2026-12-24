@@ -7,13 +7,16 @@ const src = readFileSync(new URL("./P13-cleanup-hub.jsx", import.meta.url), "utf
 const JOBS = ["register", "count", "countSession", "link", "deactivate"];
 
 describe("Hub Clean-up writes", () => {
-  it("uses the one switch, with nothing passed yet", () => {
+  it("uses the one switch, with none of its keys passed yet", () => {
     // ONE PASSED for all of P13: Hub Clean-up takes it from P13-cleanup-shared.jsx, and has none of its own.
     expect(src).toContain("import { PASSED, mayWrite } from \"./P13-cleanup-shared\";");
     expect(src).not.toMatch(/writeSwitch\(/);
     expect(src).not.toMatch(/const PASSED = /);
     const shared = readFileSync(new URL("./P13-cleanup-shared.jsx", import.meta.url), "utf8");
-    expect(shared.split("export const PASSED = {};").length - 1).toBe(1);
+    expect(shared.split("export const PASSED = {").length - 1).toBe(1);
+    // Only Possible Duplicates' notThisOne is on; every Hub Clean-up key stays off.
+    const passed = (shared.match(/export const PASSED = \{([\s\S]*?)\};/) || [])[1];
+    expect([...passed.replace(/\/\/.*$/gm, "").matchAll(/(\w+)\s*:\s*true/g)].map((m) => m[1])).toEqual(["notThisOne"]);
     expect(shared).toContain("export const mayWrite = writeSwitch(PASSED);");
     expect(src).not.toMatch(/__qa|TESTED|LIVE_OK|WRITES_ON|WRITES_READY|qaWrites/);
   });

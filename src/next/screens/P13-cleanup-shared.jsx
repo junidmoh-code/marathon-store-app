@@ -46,7 +46,11 @@ export function useOfferMerge(props, backTitle, key = "stock.duplicates.merge") 
 //   notThisOne  duplicatesResolve "exclude" (DuplicatesReview)
 //   labelRead   the PAID tongue-label reader (readStyleCodeLabel, learnLabelLayout) on Merge's "which product is it really?"
 // Hub Clean-up (P13-cleanup-hub.jsx) uses the same switch with its own keys, one per write job.
-export const PASSED = {};
+export const PASSED = {
+  // notThisOne: job "P13-cleanup-s/possible duplicates: three in a group, Not This One"; run 51461979195 (batch 3,
+  // LOOK, provisional: must pass again on batch 4 version B); review R1 keys-P12-P13 / keys-P11-P16 PASS.
+  notThisOne: true,
+};
 export const mayWrite = writeSwitch(PASSED);
 /** Beside a switched-off button. */
 export const Untested = () => <span className="nx-t-c1 nx-yellow" data-testid="untested" style={{ display: "block", textAlign: "center", marginTop: 4 }}>Not tested yet</span>;
