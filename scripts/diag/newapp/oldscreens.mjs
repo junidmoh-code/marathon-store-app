@@ -55,6 +55,8 @@ const MORE = [
   // A product that is in publishing (another one refuses a new photo), its photo strip: a photo chosen, the AI card open, and what the strip hands to that card called as the card does.
   ...[["photo"], ["ai", {}], ["ai-replace", { call: "onReplace" }], ["ai-add", { call: "onAdd" }]].map(([n, c]) => ({ name: `shopify_publish-strip-${n}`, role: "shopify_publish", ...(c?.call === "onAdd" ? { quiet: true, data: { "shopify_publish/p1700000043728": LIVE } } : {}), steps: ["Live", "Northpeak Court Classic White", { label: "Photo 1" },
     ...(c ? [{ press: "✦ AI Studio", tag: "button" }] : []), ...(c?.call ? [{ call: c.call, card: "Close AI Studio" }] : [])] })),
+  // Hub Clean-up opens inside Duplicates, from its second segment.
+  { name: "stock-duplicates-hub", role: "hub_sneaker_count", steps: [{ press: "Hub count & displays", tag: "button" }] },
   { name: "admin-add-open", role: "admin", steps: [{ press: "Add Product", tag: "button" }] },
   { name: "ai-studio-regenerate", role: "ai_studio", steps: [{ label: "Open regenerate options" }] },
   { name: "customers-one", role: "customers_db", store: { "tabState:customers": "insights" }, steps: [{ after: "Most orders" }] },
