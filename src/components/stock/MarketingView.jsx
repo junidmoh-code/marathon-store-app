@@ -293,7 +293,7 @@ export default function MarketingView({ products, onExit }) {
                     : (
                       <>
                         <div style={{ display: "flex", alignItems: "baseline", gap: 7, marginTop: 5 }}>
-                          <span style={{ fontSize: 14, fontWeight: 800, color: retail !== null ? "#fff" : AMBER }}>
+                          <span className={retail !== null ? undefined : "mkt-price-none"} style={{ fontSize: 14, fontWeight: 800, color: retail !== null ? "#fff" : AMBER }}>
                             {retail !== null ? fmt(retail) : "No price"}
                           </span>
                           <span style={{ fontSize: 10.5, color: GRAY }}>stock {fmt(stock)}</span>
