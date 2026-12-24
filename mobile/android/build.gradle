@@ -1,0 +1,9 @@
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:8.9.1' }
+}
+allprojects { repositories { google(); mavenCentral() } }
+
+// Build output goes outside the checkout: MC_ANDROID_BUILD_DIR=/some/folder ./gradlew ...
+def outside = System.getenv("MC_ANDROID_BUILD_DIR")
+if (outside) allprojects { p -> p.layout.buildDirectory.set(new File(outside, p == rootProject ? "root" : p.name)) }

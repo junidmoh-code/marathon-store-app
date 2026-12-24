@@ -1,0 +1,15 @@
+ios/*.xcodeproj/
+web/
+build/
+.gradle/
+local.properties
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.ipa
+*.aab
+*.apk
+ios/fastlane/report.xml
+ios/fastlane/README.md

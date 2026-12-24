@@ -1,0 +1,1 @@
+-keepclassmembers class com.marathonclub.store.MainActivity$Skin { @android.webkit.JavascriptInterface <methods>; }
