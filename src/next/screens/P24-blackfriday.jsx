@@ -390,13 +390,15 @@ function FindOnline({ E }) {
 }
 
 /** What comes and goes, over the list at the bottom: new photos to review, the queue, the held changes, the update,
- *  the error, the note and the Undo toast (the old card's float stack, in the app's float layer). */
-function Float({ E }) {
+ *  the error, the note and the Undo toast (the old card's float stack, in the app's float layer).
+ *  With something ticked in Select, nothing is drawn here: the float layer sits at the same bottom as the Select bar,
+ *  and the note's close button lay over Clear. The note is drawn inside the bar instead, above its buttons (Note). */
+export function Float({ E }) {
   const scr = useScreen();
   const el = typeof document !== "undefined" ? document.getElementById("nx-float") : null;
   const any = E.bar || E.updateReady || E.error || E.note || E.toast || E.queue.review.length > 0 || E.queue.queued.length > 0;
   const lift = E.selectMode && E.selected.size > 0;
-  if (!el || !scr.active || !any || lift && !E.note) return null;
+  if (!el || !scr.active || !any || lift) return null;
   return createPortal(
     <div className="nx-float" data-testid="float-stack" style={{ display: "grid", gap: 6 }}>
       {E.queue.review.length > 0 && <Button kind="fill" onClick={E.openReview} data-testid="review-new">Review new photos ({E.queue.review.length})</Button>}
@@ -404,17 +406,24 @@ function Float({ E }) {
       {E.bar && <Button kind="tint" onClick={E.showHeld} data-testid="new-bar">↑ {E.bar}</Button>}
       {E.updateReady && <Button kind="grey" onClick={E.refreshForUpdate} data-testid="update-ready">Update ready, tap to refresh — you come back to this exact spot</Button>}
       {E.error && <div className="nx-note" role="alert" style={{ margin: 0 }} data-testid="error"><span className="nx-t-sub nx-red" style={{ flex: 1 }}>{E.error}</span><button type="button" className="nx-cap nx-cap--grey" onClick={() => E.load({ force: true })}>Retry</button></div>}
-      {E.note && <div className="nx-note" role="status" style={{ margin: 0 }} data-testid={lift ? "bulk-note" : "note-box"}><span className="nx-t-sub nx-yellow" style={{ flex: 1, maxHeight: 96, overflowY: "auto" }} data-testid="note">{E.note}</span><IconButton icon="close" size={16} label="Close" onClick={() => E.setNote(null)} data-testid="note-close" /></div>}
+      <Note E={E} testid="note-box" />
       {E.toast && <div className="nx-note" role="status" style={{ margin: 0, alignItems: "center" }} data-testid="toast"><span className="nx-t-sub nx-clip" style={{ flex: 1 }}>{E.toast.text}</span><Act act="undo" kind="tint" onClick={E.toast.undo} data-testid="toast-undo">Undo</Act></div>}
     </div>, el);
 }
 
-/** The ticked products' bar: what can be done to all of them at once. */
+/** The engine's note and its close button: in the float layer, or (with something ticked) inside the Select bar. */
+function Note({ E, testid }) {
+  if (!E.note) return null;
+  return <div className="nx-note" role="status" style={{ margin: 0 }} data-testid={testid}><span className="nx-t-sub nx-yellow" style={{ flex: 1, maxHeight: 96, overflowY: "auto" }} data-testid="note">{E.note}</span><IconButton icon="close" size={16} label="Close" onClick={() => E.setNote(null)} data-testid="note-close" /></div>;
+}
+
+/** The ticked products' bar: what can be done to all of them at once. Its note sits in the bar, above its buttons. */
 function SelectBar({ E }) {
   const { tab, busy } = E;
   const ok = tested("bulk");
   return (
     <div className="nx-foot" data-testid="select-bar">
+      <Note E={E} testid="bulk-note" />
       <div className="nx-t-sub" style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span className="nx-t-h" style={{ flex: 1 }} data-testid="select-count">{E.progress || `${E.selected.size} selected`}{!E.progress && !E.selSaved && <span className="nx-t-fn nx-l2" data-testid="sel-saving"> · saving…</span>}</span>
         {!ok && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}

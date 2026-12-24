@@ -10,7 +10,9 @@ vi.mock("../hosts/P24-blackfriday.jsx", () => ({ useBlackFriday: () => host.valu
 vi.mock("../parts", () => ({ LongList: ({ sections, Row, props, keyOf }) => sections.map((s) => <div key={s.key}><b>{s.label} ({s.count})</b>{s.items.map((x) => <Row key={keyOf(x)} {...props(x)} />)}</div>) }));
 // The kit's Cover draws into the page's overlay layer (a browser's document): here it simply draws its children.
 vi.mock("../kit", async (real) => ({ ...(await real()), Cover: ({ open, children }) => (open ? <div data-testid="cover">{children}</div> : null) }));
-import { BlackFriday, BfRow, SlotRow } from "./P24-blackfriday.jsx";
+// The float layer is a portal into the page (a browser's document): here it is drawn in place.
+vi.mock("react-dom", async (real) => ({ ...(await real()), createPortal: (el) => el }));
+import { BlackFriday, BfRow, Float, SlotRow } from "./P24-blackfriday.jsx";
 import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
 import { BfMaxPerWindow, maxDraftOk } from "./P24-blackfriday-more.jsx";
 import { makeApproveBig, makeSaveAlbumMax } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
@@ -146,6 +148,28 @@ describe("products.bf", () => {
     host.value = fake();
     const r = draw(<BlackFriday />);
     expect(byId(r, "row-a").props["data-row-pid"]).toBe("a"); expect(byId(r, "row-b").props["data-row-pid"]).toBe("b");
+  });
+
+  it("Select with something ticked: the note sits inside the Select bar above Clear, and nothing is drawn over the bar", () => {
+    const note = "2 selected — your selection was kept";
+    const E = host.value = fake({ selectMode: true, selected: new Map([["a", 1], ["b", 1]]), note, setNote: vi.fn(), toast: { text: "Approved", undo: vi.fn() }, bar: "3 new" });
+    const r = draw(<BlackFriday />);
+    const bar = byId(r, "select-bar");
+    const inBar = bar.findAll((n) => typeof n.type === "string" && n.props["data-testid"]).map((n) => n.props["data-testid"]).filter((t) => t !== "select-bar");
+    expect(inBar).toContain("bulk-note"); expect(inBar).toContain("note-close");
+    expect(inBar.indexOf("bulk-note")).toBeLessThan(inBar.indexOf("bulk-clear"));   // above the bar's own row, never over it
+    expect(inBar[0]).toBe("bulk-note");   // the bar's first thing
+    act(() => { byId(r, "note-close").props.onClick(); });
+    expect(E.setNote).toHaveBeenCalledWith(null);
+    // the float layer (the same bottom as the bar) draws nothing while something is ticked, the note included
+    vi.stubGlobal("document", { getElementById: (id) => (id === "nx-float" ? {} : null) });
+    expect(draw(<Float E={E} />).toJSON()).toBeNull();
+    // with nothing ticked the float stack is back, the note in it
+    const f = draw(<Float E={{ ...E, selected: new Map() }} />);
+    expect(byId(f, "float-stack")).toBeTruthy(); expect(byId(f, "note-box")).toBeTruthy(); expect(byId(f, "toast")).toBeTruthy();
+    // and Select off: no Select bar, the note in the float layer only
+    const off = draw(<Float E={{ ...E, selectMode: false }} />);
+    expect(byId(off, "note-box")).toBeTruthy();
   });
 
   it("S145L's lifts are wired but off: Approve all 30+, a posting time and the album size reach no api", async () => {
