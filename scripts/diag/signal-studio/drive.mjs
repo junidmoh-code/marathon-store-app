@@ -2,7 +2,7 @@
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import puppeteer from "puppeteer";
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".mp4": "video/mp4", ".mp3": "audio/mpeg" };
 export const SIZES = {
-  small: [320, 568], iphone: [390, 844], iphoneMax: [440, 956], android: [360, 800], androidMax: [412, 915], tablet: [820, 1180], desktop: [1440, 900],
+  small: [320, 568], iphone: [390, 844], iphoneMax: [440, 956], android: [360, 800], androidMax: [412, 915], play: [360, 720], tablet: [820, 1180], desktop: [1440, 900],
 };
 export async function serve(dir) {
   const s = http.createServer((q, r) => { const p = path.join(dir, path.normalize("/" + decodeURIComponent(q.url.split("?")[0]))); const f = fs.existsSync(p) && fs.statSync(p).isFile() ? p : path.extname(p) ? null : path.join(dir, "index.html"); if (!f) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": MIME[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
@@ -13,7 +13,7 @@ export const launch = () => puppeteer.launch({ headless: "shell", args: ["--no-s
 export async function open(browser, base, { size = "iphone", as = "super", role = null, hash = "", store = {}, wait = 900, reducedMotion = false, path: at = "/" } = {}) {
   const [width, height] = SIZES[size]; const phone = size !== "desktop";
   const ctx = await browser.createBrowserContext(); const page = await ctx.newPage();
-  await page.setViewport({ width, height, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone });
+  await page.setViewport({ width, height, deviceScaleFactor: Number(process.env.QA_SCALE) || (phone ? 2 : 1), isMobile: phone, hasTouch: phone });
   if (phone) await page.setUserAgent("Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36", { platform: "Android", platformVersion: "14", architecture: "", model: "K", mobile: true, brands: [{ brand: "Chromium", version: "140" }] });
   if (reducedMotion) await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   page.errors = []; page.on("pageerror", (e) => page.errors.push(String(e.message || e))); page.on("console", (m) => m.type() === "error" && !/ERR_FAILED|404/.test(m.text()) && page.errors.push("console: " + m.text().slice(0, 300)));
