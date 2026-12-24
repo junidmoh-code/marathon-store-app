@@ -167,7 +167,7 @@ describe("sale-raised requests OFF (Junid, 24 Oct) — the live setting", () => 
   });
   it("the sale cells are still SHOWN, as information, under the status line's detail", () => {
     const tree = renderQueue({ dest: "hub2" });
-    const status = tree.root.findAll((n) => n.type === "button" && /already covered/.test(textOf(n.props.children)))[0];
+    const status = tree.root.findAll((n) => n.type === "button" && /already covered/.test(textOf(n.children)))[0];
     expect(status).toBeTruthy();
     act(() => status.props.onClick());
     const covered = tree.root.findAll((n) => n.props && typeof n.props["data-policy-covered"] === "string");

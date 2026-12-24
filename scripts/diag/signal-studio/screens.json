@@ -935,7 +935,7 @@
 "name": "marketing-edit-price",
 "role": "marketing",
 "click": [
-"\u270e Edit price"
+"✎ Edit price"
 ]
 },
 {
@@ -1030,6 +1030,23 @@
 "role": "total_stock",
 "click": [
 "Northpeak Court Classic White"
+]
+},
+{
+"name": "barcodes-sizes",
+"role": "barcodes",
+"click": [
+"Northpeak Court Classic White"
+]
+},
+{
+"name": "barcodes-picked",
+"role": "barcodes",
+"click": [
+"Northpeak Court Classic White",
+"5",
+"6",
+"Done"
 ]
 }
 ]

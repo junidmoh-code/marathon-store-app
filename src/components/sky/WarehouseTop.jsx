@@ -97,12 +97,12 @@ html[data-sky="on"] #root .wh-sky [data-day-head] > div:first-child > div:nth-ch
 html[data-sky="on"] #root .wh-sky [data-day-head] svg{color:var(--sky-ink)!important;stroke:var(--sky-ink)!important}
 /* Order cards: NOT another glass layer — a 1px rim on the group's surface. */
 html[data-sky="on"] #root .wh-sky [data-order-card]{background:transparent!important;border:1px solid rgb(var(--sky-i) / .16)!important;border-radius:16px!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html[data-sky="on"] #root .wh-sky [data-order-card] > div:first-child{display:none}
-html[data-sky="on"] #root .wh-sky [data-order-card] > div:nth-child(2) > div:first-child{background:transparent!important;box-shadow:none!important;border:0!important}
-html[data-sky="on"] #root .wh-sky [data-order-card] > div:nth-child(2) > div:nth-child(2) > div:not(:first-child),
-html[data-sky="on"] #root .wh-sky [data-order-card] > div:nth-child(2) > div:nth-child(2) > div:first-child > div:first-child,
-html[data-sky="on"] #root .wh-sky [data-order-card] > div:nth-child(2) > div:nth-child(2) > div:first-child > div:last-child{color:var(--sky-ink)!important}
-html[data-sky="on"] #root .wh-sky [data-order-card] > div:nth-child(2) svg{color:var(--sky-ink)}
+html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:first-child{display:none}
+html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:first-child{background:transparent!important;box-shadow:none!important;border:0!important}
+html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:nth-child(2) > div:not(:first-child),
+html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:nth-child(2) > div:first-child > div:first-child,
+html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:nth-child(2) > div:nth-child(2) > div:first-child > div:last-child{color:var(--sky-ink)!important}
+html[data-sky="on"] #root .wh-sky [data-order-card]:not([data-cr-card]) > div:nth-child(2) svg{color:var(--sky-ink)}
 html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button{min-height:36px;padding:0 6px!important;white-space:nowrap;border-radius:999px!important;font-size:11.5px!important;font-weight:700!important;letter-spacing:-.01em;
   color:var(--sky-navy)!important;background:transparent!important;border:1.5px solid var(--sky-navy)!important;box-shadow:none!important}
 html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button *{color:inherit!important}

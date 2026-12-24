@@ -144,15 +144,17 @@ export function SkyShellHeader({ tag, onHome, onBack, backLabel, onSwitch, onUse
   return (
     <div ref={barRef} className="sky-shellbar" data-testid="sky-shellbar" data-sticky={sticky ? "true" : undefined} data-stuck={stuck ? "true" : undefined}>
       <div className="sky-shellbar__glass" aria-hidden="true" />
-      <SkyHeader left={<SkyBackGrid back onBack={onBack || onHome} onLongPress={onHome} label={backLabel ? `Back to ${backLabel}` : "Back"} />}
-                 onUser={onUser || onHome} userLabel="Account"
-                 tagNode={
-                   <button type="button" className="sky-tag sky-glass sky-shellpill" onClick={onSwitch || onHome}
-                           aria-label={`${tag} — switch view`} data-testid="screen-pill">
-                     <span>{tag}</span>
-                     <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-                   </button>
-                 } />
+      {/* S161 (Junid, 24 Dec): a round back button, the title beside it, one
+          round action on the right. Same three handlers as before: tap back =
+          up one level, hold = Home; the title opens the view switcher. */}
+      <header className="sky-header id-head">
+        <SkyBackGrid back onBack={onBack || onHome} onLongPress={onHome} label={backLabel ? `Back to ${backLabel}` : "Back"} />
+        <button type="button" className="id-head__title" onClick={onSwitch || onHome} aria-label={`${tag} — switch view`} data-testid="screen-pill">
+          <span>{tag}</span>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        <SkyRound label="Settings" onClick={onUser || onHome} className="id-head__act"><IconUser /></SkyRound>
+      </header>
     </div>
   );
 }

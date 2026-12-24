@@ -261,10 +261,11 @@ html[data-sky="on"] #root [style*="background: radial-gradient"] {
   -webkit-backdrop-filter: blur(28px) saturate(1.6) brightness(1.05); backdrop-filter: blur(28px) saturate(1.6) brightness(1.05);
   border-color: var(--sky-rim) !important;
 }
-/* Fades to black under old hero art. */
-html[data-sky="on"] #root [style*="linear-gradient(transparent, rgb(0, 0, 0))"],
-html[data-sky="on"] #root [style*="linear-gradient(rgb(0, 0, 0), transparent)"],
-html[data-sky="on"] #root [style*="linear-gradient(transparent, rgba(0, 0, 0"] {
+/* Fades to black under old hero art (empty layers only: a fade that carries
+   text, like the live status on a New Arrivals tile, stays). */
+html[data-sky="on"] #root [style*="linear-gradient(transparent, rgb(0, 0, 0))"]:empty,
+html[data-sky="on"] #root [style*="linear-gradient(rgb(0, 0, 0), transparent)"]:empty,
+html[data-sky="on"] #root [style*="linear-gradient(transparent, rgba(0, 0, 0"]:empty {
   display: none !important;
 }
 /* The old dark hero photos (public/hero/*): the room is the only background. */

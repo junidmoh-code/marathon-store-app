@@ -4133,10 +4133,10 @@ const SKY_HASH_TAGS = { "#admin/users": "Users", "#admin/notifications": "Order 
   "#admin/mirror": "Mirror fleet", "#admin/network": "Network", "#admin/online-orders": "Online orders",
   "#admin/shipping": "Shipping", "#admin/devices": "Device codes", "#new-arrivals": "New arrivals", "#admin": "Admin" };
 function skyScreenTag(role, hash) {
-  if (role && SKY_SCREEN_TAGS[role]) return SKY_SCREEN_TAGS[role].toUpperCase();
+  if (role && SKY_SCREEN_TAGS[role]) return SKY_SCREEN_TAGS[role];
   const h = String(hash || "").replace(/\/$/, "");
   const k = Object.keys(SKY_HASH_TAGS).find((p) => h === p || h.startsWith(p + "/"));
-  return (k ? SKY_HASH_TAGS[k] : "Marathon").toUpperCase();
+  return k ? SKY_HASH_TAGS[k] : "Marathon";
 }
 
 // THE one logout in the app (owner directive 2026-08-08): every top-right
@@ -16158,7 +16158,7 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
     .some((it) => orderCardKey(it.orderId, it.createdAt) === focusOrderKey);
 
   return (
-    <div data-order-card={focusKeys}
+    <div data-order-card={focusKeys} data-cr-card=""
          style={{ background:CARD,
                   border: focusedHere ? "1px solid rgba(74,127,255,.95)"
                         : open ? "1px solid rgba(60,110,255,.55)" : "1px solid rgba(60,110,255,.3)",
@@ -18702,19 +18702,14 @@ function SourceView({ onExit, orders, returnsLog, products }) {
     return (
       <>
         {mode && (
-          <div style={{ display: "flex", gap: 8, marginBottom: 6 }}>
-            {[["sneakers", "Sneakers"], ["clothing", "Clothing"]].map(([val, label]) => {
-              const active = mode === val;
-              return (
-                <button key={val} onClick={() => setLineOf(h)(val)} aria-pressed={active} data-hub-line={val}
-                        style={{ flex: 1, minHeight: 44, padding: "10px 12px", borderRadius: 14, cursor: "pointer",
-                                 border: active ? "1px solid rgba(60,110,255,.6)" : "1px solid rgba(255,255,255,.08)",
-                                 background: active ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.02)",
-                                 color: active ? BLUE_L : "rgba(255,255,255,.55)", fontWeight: 700, fontSize: 13 }}>
-                  {label}{hubLineCounts[h]?.[val] ? <span style={{ fontVariantNumeric: "tabular-nums" }}>{` · ${hubLineCounts[h][val]}`}</span> : null}
+          <div className="id-src__line">
+            <div className="id-join">
+              {[["sneakers", "Sneakers"], ["clothing", "Clothing"]].map(([val, label]) => (
+                <button key={val} type="button" onClick={() => setLineOf(h)(val)} aria-pressed={mode === val} data-hub-line={val}>
+                  {label}{hubLineCounts[h]?.[val] ? <small>{hubLineCounts[h][val]}</small> : null}
                 </button>
-              );
-            })}
+              ))}
+            </div>
           </div>
         )}
         <RefillQueue products={products} dest={h} lineFilter={lineFilter} listKey={mode || "all"}
@@ -18811,42 +18806,23 @@ function SourceView({ onExit, orders, returnsLog, products }) {
     );
   }
 
+  // Phone (S161, Junid 24 Dec): the header has the back button and the title, so
+  // the old "← Exit · SOURCE" bar is gone (hold back = Home, as Exit did).
+  // The chips come from viewTabs, the SAME list the desktop rail uses. Never
+  // re-inline this list (CodeRabbit, PR #291).
   return (
-    <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
-      {/* TOP BAR */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 10px", position:"relative" }}>
-        <div onClick={onExit} style={{ color:"#4A7FFF", fontSize:13, fontWeight:500, cursor:"pointer" }}>← Exit</div>
-        <div style={{ display:"flex", alignItems:"center", gap:5 }}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4A7FFF" strokeWidth="1.6" strokeLinecap="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
-          <div style={{ fontSize:13, fontWeight:600, color:"#fff" }}>SOURCE</div>
+    <div style={{ minHeight:"100vh", overflowX:"clip" }}>
+      <div className="id-page">
+        <div className="id-row id-row--scroll id-src__tabs" role="tablist" aria-label="Source sections">
+          {viewTabs.map(([key, label]) => {
+            const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
+            return (
+              <button key={key} type="button" role="tab" className="id-chip" aria-selected={tab === key} aria-label={badge > 0 ? `${label}, ${badge}` : label} onClick={() => setTab(key)}>
+                {key === "refillhistory" ? "History" : label.replace(/ Refill$/, "")}{badge > 0 && <small>{badge}</small>}
+              </button>
+            );
+          })}
         </div>
-        {/* Right side intentionally empty — the Held pill is gone: a hold is an
-            ordinary refill request in the hub queues now (owner spec 2026-08-08). */}
-        <div style={{ width:44 }} />
-      </div>
-      <div style={{ height:1, background:"linear-gradient(90deg,transparent,rgba(60,110,255,.25),transparent)", margin:"0 14px" }}/>
-      {/* TOP TABS — driven by viewTabs, the SAME list the desktop nav uses.
-          This was a hardcoded four-entry copy, so every tab added to the list
-          (Hub 1 Refill) existed on desktop and was unreachable on mobile — the
-          devices the shop floor actually uses. Never re-inline this list.
-          (CodeRabbit, PR #291 — Major.) */}
-      <div style={{ display:"flex", gap:0, padding:"0 13px 10px", borderBottom:"1px solid rgba(255,255,255,.05)", marginBottom:4, marginTop:8, overflowX:"auto" }}>
-        {/* flex:"0 0 auto" + nowrap, NOT flex:1. The container is overflowX:auto,
-            but a flex:1 item SHRINKS before its container ever scrolls — so with
-            six tabs the labels compress and "Refill History" wraps on a 430px
-            phone instead of the strip scrolling. Adding the sixth tab is what
-            made this reachable. (CodeRabbit, PR #332.) */}
-        {viewTabs.map(([key, label]) => {
-          const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
-          return (
-            <div key={key} onClick={() => setTab(key)}
-                 style={{ flex:"0 0 auto", whiteSpace:"nowrap", padding:"10px 11px", fontSize:12, fontWeight:600, textAlign:"center", cursor:"pointer", borderBottom:"2px solid " + (tab===key ? "#4A7FFF" : "transparent"), color: tab===key ? "#4A7FFF" : "rgba(255,255,255,.35)" }}>
-              {label}{badge > 0 && ` ${badge}`}
-            </div>
-          );
-        })}
-      </div>
-      <div style={{ padding:"1.5rem" }}>
         {content}
       </div>
     </div>
@@ -22879,6 +22855,7 @@ function AppInner() {
                               requestHomePanel(up.panel);
                               setRole(null); if (window.location.hash) window.location.hash = "";
                             }}
+                            onUser={() => { requestHomePanel("account"); setRole(null); if (window.location.hash) window.location.hash = ""; }}
                             onHome={() => { requestHomePanel(null); setRole(null); if (window.location.hash) window.location.hash = ""; }} />
           )}
           {view}

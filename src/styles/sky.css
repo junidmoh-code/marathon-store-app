@@ -17,8 +17,8 @@
  */
 
 :root {
-  /* Typography — Inter, matched by overlay against assistant-phone.png. */
-  --sky-font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  /* Typography: Urbanist (src/styles/fonts.css), Junid 24 Dec 2026. */
+  --sky-font: "App Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
 
   /* Ink — text on glass is NAVY, never white (Junid, 2026-11-02: white on
      thin glass read as white on clouds). White is for the wordmark and the
@@ -212,7 +212,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 }
 .sky-logo { display: flex; flex-direction: column; align-items: center; line-height: 1; color: #fff; user-select: none; text-shadow: var(--sky-text-shadow); }
 .sky-logo__m {
-  font-family: var(--sky-font);
+  font-family: "Marathon Mark", var(--sky-font);
   font-style: italic;
   font-weight: 900;
   font-size: 28px;
@@ -220,7 +220,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
   transform: skewX(-4deg);
 }
 .sky-logo__c {
-  font-family: var(--sky-font);
+  font-family: "Marathon Mark", var(--sky-font);
   font-style: italic;
   font-weight: 800;
   font-size: 9.5px;

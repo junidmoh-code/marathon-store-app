@@ -7,10 +7,9 @@
     <meta name="theme-color" content="#1d9bfb" />
     <!-- Day or night before the first paint (src/theme/skin.js holds the same rule). -->
     <script>(function(){var c="auto";try{c=localStorage.getItem("marathon_skin")||"auto"}catch(e){}var n=c==="night"||(c!=="day"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=n?"night":"day";if(n)document.querySelector('meta[name="theme-color"]').content="#000000"})();</script>
-    <!-- Sky DNA typography (src/styles/sky.css). Same loading path as the TV board's Archivo. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..900;1,14..32,700..900&display=swap" rel="stylesheet" />
+    <!-- The app's typeface is served from the app (src/styles/fonts.css). -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-500-normal.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-600-normal.woff2" crossorigin />
     <!-- The room is preloaded so the first paint is the photo, never black. -->
     <link rel="preload" as="image" href="/assets/sky-clear-wide.jpg" media="(min-width: 768px) and (orientation: landscape), (min-width: 1024px)" />
     <link rel="preload" as="image" href="/assets/sky-clear-phone.jpg" media="(max-width: 767px), (orientation: portrait) and (max-width: 1023px)" />

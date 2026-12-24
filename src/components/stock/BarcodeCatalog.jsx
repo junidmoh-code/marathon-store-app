@@ -16,12 +16,12 @@ import { database } from "../../firebase";
 import { useStockCells, useLocations } from "./useStock";
 import { transferTargets, labelFor } from "./locations";
 import FilterPicker from "./FilterPicker";
+import SkyOverlay from "../sky/SkyOverlay.jsx";
 import { ensureBarcode, getBarcode } from "./barcodeStore";
 import { code128Modules } from "./barcode";
 import { TRANSPORTS, printLabels, printTest, connectTransport, getXprinterDiag, defaultTransportId, rememberTransport } from "./printers";
 import PrinterStatus from "./PrinterStatus";
 import { Toast, Empty } from "./widgets";
-import { GLASS, CARD, GRAY, GREEN, BLUE_L, AMBER, BORDER, FONT, BG, bGreen, bGhost, input } from "./ui";
 import { searchProducts } from "../../utils/productSearch";
 import { isDeactivated } from "../../utils/deactivation";
 import { formatSize } from "../../utils/sizeLabel";
@@ -63,29 +63,29 @@ function Thumb({ product, size = 40, onOpen }) {
 // copies field write the same count, the photo opens the same lightbox.
 export const BCS_CSS = `
 .bcs2{border-radius:22px;color:var(--sky-ink);font-family:var(--sky-font);overflow:hidden;
-  background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 26px rgba(10,60,140,.16);
+  background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .42));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .9)),0 10px 26px rgba(10,60,140,.16);
   -webkit-backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);transition:box-shadow .18s,background .18s}
-.bcs2:hover{background:rgba(255,255,255,.52)}
-.bcs2[data-open="1"]{background:rgba(255,255,255,.6);box-shadow:inset 0 1px 0 #fff,0 16px 36px rgba(10,60,140,.22)}
+.bcs2:hover{background:rgb(var(--sky-h) / calc(var(--sky-h1) * .52))}
+.bcs2[data-open="1"]{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .6));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * 1)),0 16px 36px rgba(10,60,140,.22)}
 .bcs2[data-picked="1"]{box-shadow:inset 0 0 0 2px var(--sky-navy),0 10px 26px rgba(10,60,140,.16)}
 .bcs2__head{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:9px 16px 9px 10px;background:none;border:0;cursor:pointer;text-align:left;color:inherit;font:inherit}
-.bcs2__ph{flex:0 0 auto;width:54px;height:54px;border-radius:13px;overflow:hidden;background:#fff;box-shadow:0 3px 10px rgba(10,60,140,.16);display:grid;place-items:center;font-size:24px}
+.bcs2__ph{flex:0 0 auto;width:54px;height:54px;border-radius:13px;overflow:hidden;background:var(--sky-solid);box-shadow:0 3px 10px rgba(10,60,140,.16);display:grid;place-items:center;font-size:24px}
 .bcs2__ph img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
 .bcs2__tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .bcs2__nm{font-size:16px;font-weight:800;line-height:1.25;letter-spacing:-.01em;color:var(--sky-ink-deep);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bcs2__meta{margin-top:3px;font-size:14px;font-weight:600;color:var(--sky-ink)}
-.bcs2__sel{flex:0 0 auto;font-size:12px;font-weight:800;color:#fff;background:var(--sky-navy);border-radius:999px;padding:4px 10px;font-variant-numeric:tabular-nums}
+.bcs2__sel{flex:0 0 auto;font-size:12px;font-weight:800;color:var(--sky-on-fill);background:var(--sky-fill);border-radius:999px;padding:4px 10px;font-variant-numeric:tabular-nums}
 .bcs2__chev{flex:0 0 auto;width:22px;height:22px;display:grid;place-items:center;color:var(--sky-ink-deep);transition:transform .18s}
 .bcs2[data-open="1"] .bcs2__chev{transform:rotate(90deg)}
-.bcs2__sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;padding:12px 12px 14px;border-top:1px solid rgba(11,42,82,.08)}
-.bcs2__sz{display:flex;flex-direction:column;align-items:stretch;gap:6px;border-radius:14px;padding:9px 8px 8px;background:rgba(255,255,255,.66);border:1px solid #fff;color:var(--sky-ink)}
+.bcs2__sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;padding:12px 12px 14px;border-top:1px solid rgb(var(--sky-i) / .08)}
+.bcs2__sz{display:flex;flex-direction:column;align-items:stretch;gap:6px;border-radius:14px;padding:9px 8px 8px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .66));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink)}
 .bcs2__szb{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit}
 .bcs2__szv{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
 .bcs2__oh{font-size:11px;font-weight:700;color:var(--sky-ink-2)}
 .bcs2__oh b{font-weight:900}
-.bcs2__sz[data-picked="1"]{background:var(--sky-navy);border-color:var(--sky-navy);color:#fff;box-shadow:0 10px 22px -10px rgba(0,40,170,.9)}
+.bcs2__sz[data-picked="1"]{background:var(--sky-fill);border-color:var(--sky-fill);color:var(--sky-on-fill);box-shadow:0 10px 22px -10px rgba(0,40,170,.9)}
 .bcs2__sz[data-picked="1"] .bcs2__oh,.bcs2__sz[data-picked="1"] .bcs2__oh b{color:rgba(255,255,255,.92)}
-.bcs2__stp{display:flex;align-items:center;height:30px;border-radius:999px;background:#fff;overflow:hidden}
+.bcs2__stp{display:flex;align-items:center;height:30px;border-radius:999px;background:var(--sky-solid);overflow:hidden}
 .bcs2__stp button{flex:0 0 28px;height:30px;border:0;background:none;color:var(--sky-navy);font:800 16px/1 var(--sky-font);cursor:pointer}
 .bcs2__stp input{flex:1;min-width:0;width:100%;height:30px;border:0;background:none;text-align:center;color:var(--sky-ink);font:800 13px/1 var(--sky-font);outline:none;-moz-appearance:textfield}
 .bcs2__stp input::-webkit-outer-spin-button,.bcs2__stp input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
@@ -114,7 +114,7 @@ html,body{overflow:hidden!important;overscroll-behavior:none}
    sits on them, so the blue is deep enough for 4.5:1 even over a white cloud:
    88% of #005cd4 over pure white composites to ~#1f6fd9 = 4.8:1 with white.
    No brightness() in the backdrop filter — it would lift that floor. */
-.bcsp__glass{border-radius:26px;background:rgba(0,92,212,.88);border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 14px 34px rgba(10,60,140,.22);
+.bcsp__glass{border-radius:26px;background:rgba(0,92,212,.88);border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .6));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .55)),0 14px 34px rgba(10,60,140,.22);
   -webkit-backdrop-filter:blur(28px) saturate(1.4);backdrop-filter:blur(28px) saturate(1.4)}
 .bcsp__w{text-shadow:var(--sky-text-shadow)}
 .bcsp__side{align-self:stretch;margin-bottom:24px;overflow-y:auto;scrollbar-width:none;padding:24px 16px 18px;display:flex;flex-direction:column}
@@ -122,18 +122,18 @@ html,body{overflow:hidden!important;overscroll-behavior:none}
 .bcsp__mark{display:flex;align-items:baseline;gap:9px;padding:0 8px 22px;color:#fff;text-shadow:var(--sky-text-shadow)}
 .bcsp__mark b{font-size:25px;font-weight:900;font-style:italic;letter-spacing:-.04em}
 .bcsp__mark span{font-size:11px;font-weight:800;font-style:italic;letter-spacing:.5em}
-html[data-sky="on"] #root .bcsp .bcsp__home{display:flex;align-items:center;gap:8px;width:100%;height:46px;padding:0 16px;border-radius:15px;background:rgba(255,255,255,.88)!important;border:1px solid #fff!important;color:var(--sky-ink-deep)!important;font:700 16px/1 var(--sky-font);cursor:pointer;box-shadow:0 6px 16px rgba(10,60,140,.12)}
+html[data-sky="on"] #root .bcsp .bcsp__home{display:flex;align-items:center;gap:8px;width:100%;height:46px;padding:0 16px;border-radius:15px;background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .88))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1))!important;color:var(--sky-ink-deep)!important;font:700 16px/1 var(--sky-font);cursor:pointer;box-shadow:0 6px 16px rgba(10,60,140,.12)}
 .bcsp__lab{font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#fff;text-shadow:var(--sky-text-shadow);padding:26px 8px 10px}
 .bcsp__selw{position:relative}
 .bcsp__selw svg{position:absolute;right:15px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--sky-ink-deep)}
-html[data-sky="on"] #root .bcsp select.bcsp__sel{-webkit-appearance:none;appearance:none;width:100%;height:48px;padding:0 40px 0 16px;border-radius:15px;background:rgba(255,255,255,.88)!important;border:1px solid #fff!important;color:var(--sky-ink-deep)!important;font:700 16px/1 var(--sky-font);cursor:pointer}
-html[data-sky="on"] #root .bcsp .bcsp__pr{display:flex;align-items:center;gap:9px;width:100%;margin-bottom:6px;height:42px;padding:0 14px;border-radius:13px;text-align:left;font:600 14px/1 var(--sky-font);cursor:pointer;background:rgba(255,255,255,.4)!important;border:1px solid rgba(255,255,255,.75)!important;color:var(--sky-ink)!important}
-html[data-sky="on"] #root .bcsp .bcsp__pr[data-on="1"]{background:rgba(255,255,255,.86)!important;border-color:#fff!important;color:var(--sky-ink-deep)!important;font-weight:800}
+html[data-sky="on"] #root .bcsp select.bcsp__sel{-webkit-appearance:none;appearance:none;width:100%;height:48px;padding:0 40px 0 16px;border-radius:15px;background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .88))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1))!important;color:var(--sky-ink-deep)!important;font:700 16px/1 var(--sky-font);cursor:pointer}
+html[data-sky="on"] #root .bcsp .bcsp__pr{display:flex;align-items:center;gap:9px;width:100%;margin-bottom:6px;height:42px;padding:0 14px;border-radius:13px;text-align:left;font:600 14px/1 var(--sky-font);cursor:pointer;background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .4))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .75))!important;color:var(--sky-ink)!important}
+html[data-sky="on"] #root .bcsp .bcsp__pr[data-on="1"]{background:rgb(var(--sky-p) / calc(var(--sky-p1) * .86))!important;border-color:rgb(var(--sky-r) / calc(var(--sky-r1) * 1))!important;color:var(--sky-ink-deep)!important;font-weight:800}
 html[data-sky="on"] #root .bcsp .bcsp__pr:disabled{cursor:not-allowed;opacity:.55}
 .bcsp__dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:#0a6a35;box-shadow:0 0 0 3px rgba(10,106,53,.18)}
-.bcsp__diag{margin-top:8px;padding:10px 11px;border-radius:12px;background:rgba(255,255,255,.8);border:1px solid #fff;color:var(--sky-ink-deep);font:600 11px/1.4 ui-monospace,monospace;word-break:break-word;display:flex;gap:6px}
+.bcsp__diag{margin-top:8px;padding:10px 11px;border-radius:12px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .8));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink-deep);font:600 11px/1.4 ui-monospace,monospace;word-break:break-word;display:flex;gap:6px}
 html[data-sky="on"] #root .bcsp .bcsp__x{background:none!important;border:0!important;padding:0;color:var(--sky-ink)!important;cursor:pointer;font-size:13px}
-.bcsp__queued{margin-top:16px;padding:14px;border-radius:16px;background:rgba(255,255,255,.72);border:1px solid #fff;color:var(--sky-ink-deep)}
+.bcsp__queued{margin-top:16px;padding:14px;border-radius:16px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .72));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink-deep)}
 .bcsp__queued b{display:block;font-size:26px;font-weight:900;line-height:1;color:var(--sky-navy);font-variant-numeric:tabular-nums}
 .bcsp__queued span{display:block;margin-top:4px;font-size:12px;font-weight:600}
 .bcsp__main{min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;padding-top:8px}
@@ -142,7 +142,7 @@ html[data-sky="on"] #root .bcsp .bcsp__x{background:none!important;border:0!impo
 .bcsp__sub{margin-top:8px;font-size:18px;font-weight:500;color:#fff;text-shadow:var(--sky-text-shadow)}
 .bcsp__srch{position:relative;margin:14px 0 18px}
 .bcsp__srch svg{position:absolute;z-index:1;left:18px;top:50%;transform:translateY(-50%);color:#fff;pointer-events:none}
-html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]){width:100%;height:42px;padding:0 18px 0 50px;border-radius:999px;background:rgba(0,92,212,.5)!important;border:1px solid rgba(255,255,255,.75)!important;color:#fff!important;caret-color:#fff;font:600 17px/1 var(--sky-font);outline:none;text-shadow:0 1px 6px rgba(0,40,110,.35);
+html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]){width:100%;height:42px;padding:0 18px 0 50px;border-radius:999px;background:rgba(0,92,212,.5)!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .75))!important;color:#fff!important;caret-color:#fff;font:600 17px/1 var(--sky-font);outline:none;text-shadow:0 1px 6px rgba(0,40,110,.35);
   -webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}
 html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])::placeholder{color:rgba(255,255,255,.92)!important}
 .bcsp__n{margin:34px 4px 16px;font-size:17px;font-weight:800;color:#fff;text-shadow:var(--sky-text-shadow);font-variant-numeric:tabular-nums}
@@ -150,32 +150,32 @@ html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type=
 .bcsp__list::-webkit-scrollbar{display:none}
 .bcsp__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 20px;align-items:start}
 /* The reference's cards: light frosted glass, near white and translucent. */
-.bcsp .bcs2{background:rgba(255,255,255,.66);border-color:rgba(255,255,255,.9)}
-.bcsp .bcs2:hover{background:rgba(255,255,255,.74)}
-.bcsp .bcs2[data-open="1"]{background:rgba(255,255,255,.78)}
+.bcsp .bcs2{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .66));border-color:rgb(var(--sky-r) / calc(var(--sky-r1) * .9))}
+.bcsp .bcs2:hover{background:rgb(var(--sky-h) / calc(var(--sky-h1) * .74))}
+.bcsp .bcs2[data-open="1"]{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .78))}
 .bcsp__right{min-height:0;height:100%;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:26px;padding-bottom:24px}
 .bcsp__right::-webkit-scrollbar{display:none}
 .bcsp__tray{display:flex;flex-direction:column;min-height:240px;max-height:62%;flex:0 1 auto}
 .bcsp__lp{flex:0 0 auto}
-.bcsp__th{display:flex;align-items:center;gap:12px;padding:18px 18px 16px;border-bottom:1px solid rgba(255,255,255,.35)}
+.bcsp__th{display:flex;align-items:center;gap:12px;padding:18px 18px 16px;border-bottom:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .35))}
 .bcsp__th h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.015em;color:#fff;text-shadow:var(--sky-text-shadow)}
-.bcsp__badge{min-width:44px;height:30px;padding:0 12px;border-radius:999px;display:grid;place-items:center;background:rgba(255,255,255,.85);border:1px solid #fff;color:var(--sky-ink-deep);font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}
-html[data-sky="on"] #root .bcsp .bcsp__clear{margin-left:auto;background:rgba(255,255,255,.72)!important;border:1px solid #fff!important;color:var(--sky-ink-deep)!important;border-radius:999px;padding:6px 12px;font:700 13px/1 var(--sky-font);cursor:pointer}
+.bcsp__badge{min-width:44px;height:30px;padding:0 12px;border-radius:999px;display:grid;place-items:center;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .85));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink-deep);font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}
+html[data-sky="on"] #root .bcsp .bcsp__clear{margin-left:auto;background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .72))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1))!important;color:var(--sky-ink-deep)!important;border-radius:999px;padding:6px 12px;font:700 13px/1 var(--sky-font);cursor:pointer}
 .bcsp__empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:34px 16px;font-size:16px;font-weight:600;color:#fff;text-shadow:var(--sky-text-shadow);text-align:center}
 .bcsp__empty svg{color:#fff;filter:drop-shadow(0 2px 8px rgba(0,40,110,.4))}
 .bcsp__items{padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto;scrollbar-width:none}
 .bcsp__items::-webkit-scrollbar{display:none}
-.bcsp__it{display:flex;align-items:center;gap:10px;padding:9px 10px 9px 12px;border-radius:14px;background:rgba(255,255,255,.72);border:1px solid #fff;color:var(--sky-ink-deep);cursor:pointer}
-.bcsp__it[data-last="1"]{background:rgba(255,255,255,.92);box-shadow:inset 0 0 0 2px var(--sky-navy)}
+.bcsp__it{display:flex;align-items:center;gap:10px;padding:9px 10px 9px 12px;border-radius:14px;background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .72));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink-deep);cursor:pointer}
+.bcsp__it[data-last="1"]{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .92));box-shadow:inset 0 0 0 2px var(--sky-navy)}
 .bcsp__itn{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bcsp__its{font-size:12px;font-weight:600;color:var(--sky-ink-2)}
 .bcsp__foot{padding:4px 14px 16px}
-html[data-sky="on"] #root .bcsp .bcsp__print{width:100%;height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--sky-navy)!important;border:0!important;color:#fff!important;font:800 15px/1 var(--sky-font);cursor:pointer;box-shadow:0 12px 26px -10px rgba(0,38,194,.85)}
+html[data-sky="on"] #root .bcsp .bcsp__print{width:100%;height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--sky-fill)!important;border:0!important;color:var(--sky-on-fill)!important;font:800 15px/1 var(--sky-font);cursor:pointer;box-shadow:0 12px 26px -10px rgba(0,38,194,.85)}
 html[data-sky="on"] #root .bcsp .bcsp__print:disabled{cursor:not-allowed;opacity:.55;box-shadow:none}
 .bcsp__lp{padding:18px 18px 20px}
 .bcsp__lp h2{margin:0 0 6px;font-size:22px;font-weight:800;letter-spacing:-.015em;color:#fff;text-shadow:var(--sky-text-shadow)}
 .bcsp__lpe{display:flex;flex-direction:column;align-items:center;gap:16px;padding:22px 6px 6px;font-size:16px;font-weight:500;color:#fff;text-shadow:var(--sky-text-shadow);text-align:center}
-.bcsp__lpi{width:62px;height:62px;border-radius:16px;display:grid;place-items:center;background:rgba(255,255,255,.9);border:1px solid #fff;color:var(--sky-ink-deep);box-shadow:0 8px 20px rgba(10,60,140,.16)}
+.bcsp__lpi{width:62px;height:62px;border-radius:16px;display:grid;place-items:center;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .9));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink-deep);box-shadow:0 8px 20px rgba(10,60,140,.16)}
 .bcsp__label{margin-top:10px;background:#f7f7f2;color:#0a0a0a;border-radius:10px;padding:12px 14px 10px;box-shadow:0 12px 30px -12px rgba(0,30,90,.5);font-family:'SF Mono',ui-monospace,monospace}
 /* Scale of design/barcode-studio.png (Junid 12 Nov), measured by overlay at
    1440 wide: a wider side panel and tray column, the big title, taller cards
@@ -204,6 +204,7 @@ html[data-sky="on"] #root .bcsp select.bcsp__sel{height:54px;font-size:19px;bord
 `;
 
 const IcoChevDown = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>;
+const IcoClose = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
 const IcoPrinter = ({ s = 16 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2.5" /><rect x="7" y="14" width="10" height="7" rx="1" /></svg>;
 
 // Presentation of the desktop Barcode Studio. Every value and handler comes
@@ -608,85 +609,127 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
     );
   }
 
+  // ── PHONE / TABLET (S161, Junid 24 Dec: compact chips, tiles, one Print pill) ──
+  // The same state and handlers as before; only the arrangement is new. A tile
+  // opens its sizes in a sheet, so the list never moves under the finger.
+  const copies = selList.reduce((n, [, it]) => n + (parseInt(it.count, 10) || 0), 0);
+  const openP = openId ? (products || []).find((p) => p.id === openId) : null;
+  const printer = TRANSPORTS.find((t) => t.id === transport);
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
-      <style>{BCS_CSS}</style>
-      {/* Below 1024px the stacked layout stays; only the header holds still
-          (Junid 5 Nov), on a soft blur strip so cards pass under it cleanly. */}
-      <style>{`html[data-sky="on"] #root .sky-header{position:sticky;top:0;z-index:30;padding-bottom:8px;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);background:rgba(255,255,255,.1)}`}</style>
-      {/* No in-page "← Home" or "Barcodes" title (Junid 12 Nov): the header
-          pill already says BARCODES and its grid button goes back. */}
-      <div style={{ padding: "8px 14px 40px" }}>
-      {!canMint && <div style={{ fontSize: 11, color: GRAY, marginBottom: 8 }}>Re-print existing labels — new barcodes are created by warehouse/admin.</div>}
-      <div className="lpv" style={{ marginBottom: 10 }}>
-        <div className="lpv__srch">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" /></svg>
-          <input className="lpv__in" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products…" aria-label="Search products" />
+    <div style={{ minHeight: "100vh" }}>
+      <div className="id-page" data-dock={selList.length ? "" : undefined} data-testid="barcodes-phone">
+        <div className="id-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5" /><path d="M20.5 20.5l-4.2-4.2" /></svg>
+          <input className="id-search__in" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products" aria-label="Search products" />
         </div>
-      </div>
 
-      <FilterPicker label="Location" value={loc} onChange={setLoc}
-        options={[{ id: "all", label: "All locations" }, ...locations.map(l => ({ id: l.id, label: labelFor(l.id, registry) }))]} />
-      {categories.length > 1 && (
-        <FilterPicker label="Category" value={cat} onChange={setCat}
-          options={[{ id: "all", label: "All" }, ...categories.map(c => ({ id: c, label: c }))]} />
-      )}
-
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        {TRANSPORTS.map(t => {
-          const supported = t.supported(); const on = transport === t.id;
-          return (
-            <button key={t.id} onClick={() => supported && setTransport(t.id)} disabled={!supported}
-              style={{ padding: "7px 11px", borderRadius: 9, cursor: supported ? "pointer" : "not-allowed", fontSize: 11.5, fontWeight: 600,
-                       background: on ? "rgba(60,110,255,.2)" : "rgba(255,255,255,.04)", border: on ? "1px solid rgba(60,110,255,.6)" : BORDER,
-                       color: supported ? (on ? "#fff" : GRAY) : "rgba(255,255,255,.25)" }}>
-              {t.label}{!supported && <span style={{ color: GRAY, marginLeft: 5 }}>· n/a</span>}
+        <div className="id-row id-row--scroll id-row--tight" style={{ marginTop: 12 }}>
+          <FilterPicker chip label="Location" restLabel="Location" value={loc} onChange={setLoc}
+            options={[{ id: "all", label: "All locations" }, ...locations.map(l => ({ id: l.id, label: labelFor(l.id, registry) }))]} />
+          {categories.length > 1 && (
+            <FilterPicker chip label="Category" restLabel="Category" value={cat} onChange={setCat}
+              options={[{ id: "all", label: "All" }, ...categories.map(c => ({ id: c, label: c }))]} />
+          )}
+          {TRANSPORTS.map(t => {
+            const supported = t.supported();
+            return (
+              <button key={t.id} type="button" className="id-chip id-chip--icon" aria-pressed={transport === t.id} disabled={!supported} title={t.label}
+                      aria-label={`Printer: ${t.label}${supported ? "" : " (not available on this device)"}`} onClick={() => supported && setTransport(t.id)}>
+                {t.id === "phomemo"
+                  ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 7.5l10 9L12 21V3l5 4.5-10 9" /></svg>
+                  : <IcoPrinter s={19} />}
+              </button>
+            );
+          })}
+          {transport === "phomemo" && (
+            <button type="button" className="id-chip id-chip--icon" onClick={doTest} disabled={busy} aria-busy={busy || undefined} aria-label="Test print" title="Test print">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a1.8 1.8 0 0 0 0 2.6l.7.7a1.8 1.8 0 0 0 2.6 0l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.5-.5-.5-2.5z" /></svg>
             </button>
-          );
-        })}
-        {transport === "phomemo" && (
-          <button onClick={doTest} disabled={busy}
-            style={{ padding: "7px 11px", borderRadius: 9, cursor: busy ? "default" : "pointer", fontSize: 11.5, fontWeight: 600,
-                     background: "rgba(245,158,11,.14)", border: "1px solid rgba(245,158,11,.4)", color: AMBER }}>
-            🔧 Test print
-          </button>
+          )}
+        </div>
+
+        <div className="id-quiet" style={{ margin: "12px 2px 14px" }}>
+          {filtered.length} product{filtered.length === 1 ? "" : "s"}{printer ? ` · prints on ${printer.label}` : ""}
+          {!canMint && <div>Re-print existing labels. New barcodes are created by warehouse/admin.</div>}
+        </div>
+        {transport === "xprinter" && <PrinterStatus style={{ marginBottom: 14 }} />}
+
+        {diagText && (
+          <div className="id-card" style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 14 }}>
+            <span style={{ flex: 1, minWidth: 0, fontFamily: "monospace", fontSize: 12, wordBreak: "break-word" }}>{diagText}</span>
+            <button type="button" className="id-chip id-chip--icon id-chip--sm" aria-label="Close" onClick={() => setDiagText(null)}><IcoClose /></button>
+          </div>
+        )}
+
+        {filtered.length === 0 ? <Empty>No products match.</Empty> : (
+          <div className="id-bento">
+            {filtered.map(p => {
+              const url = primaryPhotoUrl(p); const picked = p.sizes.filter((s) => sel[keyOf(p.id, s)]).length;
+              return (
+                <button key={p.id} type="button" className="id-tile id-bc__tile" data-testid="bcs-card" aria-haspopup="dialog" aria-expanded={openId === p.id}
+                        onClick={() => setOpenId(openId === p.id ? null : p.id)}>
+                  <span className="id-bc__ph">
+                    {url && <PrimaryPhoto product={p} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+                    {picked > 0 && <span className="id-bc__pick" aria-label={`${picked} picked`}>{picked}</span>}
+                  </span>
+                  <span className="id-bc__tx">
+                    <span className="id-bc__nm">{p.name}</span>
+                    <span className="id-bc__mt">{p.sizes.length} size{p.sizes.length === 1 ? "" : "s"}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
-      {transport === "xprinter" && <PrinterStatus style={{ marginBottom: 12 }} />}
 
-      {diagText && (
-        <div style={{ marginBottom: 12, padding: "9px 11px", borderRadius: 9, background: "rgba(255,255,255,.06)", border: BORDER,
-                      fontSize: 11, color: "#fff", wordBreak: "break-word", display: "flex", gap: 8, alignItems: "flex-start" }}>
-          <span style={{ flex: 1, fontFamily: "monospace" }}>{diagText}</span>
-          <button onClick={() => setDiagText(null)} style={{ background: "none", border: "none", color: GRAY, cursor: "pointer", fontSize: 14, lineHeight: 1, padding: 0 }}>✕</button>
-        </div>
-      )}
-
-      {filtered.length === 0 ? <Empty>No products match.</Empty> : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingBottom: selList.length ? 84 : 8 }}>
-          {filtered.map(p => (
-            <BcsCard key={p.id} p={p} expanded={openId === p.id} sel={sel} onHand={onHand}
-                     onToggleOpen={() => setOpenId(openId === p.id ? null : p.id)}
-                     onPick={(sz) => toggle(p, sz)}
-                     onCount={(k, v) => setCount(k, v)}
-                     onPhoto={p.photoUrl ? () => setLightbox(p.photoUrl) : undefined} />
-          ))}
-        </div>
-      )}
+      <SkyOverlay open={!!openP} onClose={() => setOpenId(null)} variant="sheet" label={openP?.name || "Sizes"} role="dialog" className="id-sheet">
+        {openP && <>
+          <div className="id-bc__sheet">
+            <button type="button" className="id-bc__zoom" aria-label="Open the photo" disabled={!openP.photoUrl} onClick={() => setLightbox(openP.photoUrl)}>
+              {primaryPhotoUrl(openP) && <PrimaryPhoto product={openP} alt="" />}
+            </button>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ font: "500 19px/1.25 var(--sky-font)" }}>{openP.name}</div>
+              <div className="id-quiet" style={{ marginTop: 3 }}>Tap the sizes to print. Copies start at what is on hand.</div>
+            </div>
+          </div>
+          <div className="id-bc__sizes">
+            {openP.sizes.map((s) => {
+              const k = keyOf(openP.id, s); const picked = !!sel[k]; const oh = onHand(openP.id, s);
+              const cur = picked ? (parseInt(sel[k].count, 10) || 0) : 0;
+              return (
+                <div key={s} className="id-bc__sz" data-picked={picked ? "" : undefined}>
+                  <button type="button" role="checkbox" aria-checked={picked} aria-label={`Size ${formatSize(s, openP)}, ${oh} on hand`} onClick={() => toggle(openP, s)}>
+                    <b><SizeTag size={s} item={openP} /></b>
+                    <span className="id-bc__oh">{oh} on hand</span>
+                  </button>
+                  {picked && (
+                    <div className="id-bc__stp">
+                      <button type="button" aria-label="One fewer copy" onClick={() => setCount(k, String(Math.max(0, cur - 1)))}>−</button>
+                      <input type="number" inputMode="numeric" min="0" aria-label="Copies" value={sel[k].count} onChange={(e) => setCount(k, e.target.value)} />
+                      <button type="button" aria-label="One more copy" onClick={() => setCount(k, String(cur + 1))}>+</button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="id-sheet__foot"><button type="button" className="id-main" onClick={() => setOpenId(null)}>Done</button></div>
+        </>}
+      </SkyOverlay>
 
       {selList.length > 0 && (
-        <div style={{ position: "fixed", left: 12, right: 12, bottom: "calc(14px + env(safe-area-inset-bottom, 0px))", zIndex: 40, ...GLASS, padding: 10, display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>{selList.length} size{selList.length > 1 ? "s" : ""} selected</div>
-            <div style={{ fontSize: 11, color: GRAY }}>copies default to on-hand</div>
+        <div className="id-dock">
+          <div className="id-dock__in">
+            <span className="id-dock__v" title="Sizes picked" aria-label={`${selList.length} size${selList.length > 1 ? "s" : ""} selected`}>{selList.length}</span>
+            <button type="button" className="id-main" onClick={doPrint} disabled={busy} aria-busy={busy || undefined}>
+              {busy ? "Printing…" : `Print ${copies} label${copies === 1 ? "" : "s"}`}
+            </button>
+            <button type="button" className="id-chip id-chip--icon" style={{ borderRadius: 999 }} aria-label="Clear" title="Clear" onClick={() => setSel({})}><IcoClose /></button>
           </div>
-          <button onClick={() => setSel({})} style={{ ...bGhost, padding: "8px 12px", fontSize: 12 }}>Clear</button>
-          <button onClick={doPrint} disabled={busy} style={{ ...bGreen, padding: "10px 18px", opacity: busy ? 0.6 : 1 }}>
-            {busy ? "Printing…" : "Print barcodes"}
-          </button>
         </div>
       )}
-      </div>
       {lightbox && (
         <div onClick={() => setLightbox(null)}
           style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
