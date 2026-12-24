@@ -16,17 +16,19 @@ import { useAppEngine } from "../engine/root";
 import { ROLES, STATUS, resolveProductById } from "../engine/core";
 import { accessFor, useHoldAccess } from "./access";
 import { Boundary, FrameBoundary } from "./boundary";
+import { watchDoubleTap } from "./doubletap";
 import { screenForHash, screenForRole, stockTabOf, tabFor } from "./links";
 import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./engine";
-import { saveShopJob, savedShopJob, useOrderStart } from "./orderstart";
+import { jobOf, saveShopJob, savedShopJob, useOrderStart } from "./orderstart";
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
 import { LeaveAlert } from "./parts/leaveguard";
 import { JobPill } from "./parts/progress";
+import { mayPair } from "./till";
 import { writeSwitch } from "./writes";
 import { SCREENS, areaOf, oldAppPath, setExitGuard, tabKey } from "./registry";
 import { CART_FIRST, mayLeave } from "./screens/lead-exits";
-import { ClockWarningBanner, PushBanner, StoreNotes, UpdateBanner } from "./screens/lead-frame-banners";
+import { BtHandoffStatus, ClockWarningBanner, PushBanner, StoreNotes, UpdateBanner } from "./screens/lead-frame-banners";
 import { PrivacyPage } from "./screens/lead-frame-notes";
 import { measureOver, useOver } from "./screens/lead-frame-over";
 import { NotBuilt } from "./screens/notbuilt";
@@ -157,6 +159,7 @@ function Shell() {
       <JobPill />
       <PushBanner banner={app.foregroundPush.banner} onOpen={app.foregroundPush.open} onDismiss={app.foregroundPush.dismiss} />
       <ClockWarningBanner />
+      {!mayPair() && orderOn && inShop && !jobOf(top) && <BtHandoffStatus />}
     </NavProvider>
     </InsightsLogProvider>
   );
@@ -200,6 +203,7 @@ function Tabs({ areas, label, nav, incoming }) {
 function Frame({ children }) {
   const el = useRef(null), was = useRef(null), rest = useRef(0);
   useLayoutEffect(() => { document.documentElement.classList.add("nx"); }, []);
+  useEffect(watchDoubleTap, []);
   const fit = useCallback(() => {
     const vv = window.visualViewport;
     const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|file|button)$/.test(a.type); };

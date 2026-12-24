@@ -104,3 +104,6 @@
 .nx-msg__t { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
 .nx-msg .nx-ib { margin-left: -12px; }
 .nx-app.nx-app:has(.nx-msg) .nx-screen .nx-scroll { padding-bottom: calc(var(--m-tab) + var(--m-bot) + var(--nx-msg, 90px) + 24px); } .nx-app.nx-app:has(.nx-msg):has(.nx-job) .nx-screen .nx-scroll { padding-bottom: calc(var(--m-tab) + var(--m-bot) + var(--nx-msg, 90px) + 82px); }
+/* The photo wall draws today's TilePhoto: its light ground, and the name where there is no photo. */
+.nx-wall__b .sw-gen { position: absolute; inset: 0; background: radial-gradient(120% 100% at 50% 40%, #fff 0%, #eef0f3 70%, #e3e6eb 100%); }
+.nx-wall__b .sw-noimg { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; font: 400 .8125rem/1.125rem var(--m-font); color: var(--m-l2); }

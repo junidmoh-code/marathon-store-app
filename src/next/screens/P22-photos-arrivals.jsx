@@ -12,7 +12,7 @@
 // screen instead ("Open in the Current App"), as before.
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, Cover, Group, IconButton, Page, Photo, Row, Segmented, Shelf, SkeletonRows, State, ToastView } from "../kit";
-import { Field } from "../parts";
+import { Field, useNewRowsTap } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { openOldApp } from "../registry";
 import { writeSwitch } from "../writes";
@@ -71,6 +71,7 @@ function Arrivals({ api: raw, initialTab, storage }) {
   const api = useMemo(() => gatedApi(raw), [raw]);
   const E = useNewArrivalsEngine({ api, onExit: () => nav.pop(), initialTab, ...(storage !== undefined ? { storage } : {}) });
   const { tab, group, data, live, toasts, undo, list, lookSheet, onStepGroup, refreshing, refreshNow, loadingMore, loadMore, h, plan, planBusy, onPreview, onPostAll, onUndo, undoOne, pauseBusy, onPause, items, stats } = E;
+  const showNew = useNewRowsTap(list.newCount, list.showNew);
   const [viewer, setViewer] = useState(null);   // { photos: [{ url, label }], start, title }
 
   const under = (
@@ -88,7 +89,7 @@ function Arrivals({ api: raw, initialTab, storage }) {
   return (
     <>
       <Page title="New Arrivals" under={under} trail={<Button kind="plain" data-act="refresh" disabled={refreshing} onClick={refreshNow}>Refresh</Button>}
-        footer={list.newCount > 0 ? <div className="nx-foot"><Button kind="tint" data-act="show-new" onClick={list.showNew}>{list.newCount} New, Tap to Show</Button></div> : undefined}>
+        footer={list.newCount > 0 ? <div className="nx-foot"><Button kind="tint" data-act="show-new" onClick={showNew}>{list.newCount} New, Tap to Show</Button></div> : undefined}>
         <Group footer={spentText(stats) || undefined}>
           {data.pause && PAUSE_SWITCHES.map((sw) => {
             const paused = data.pause[sw.key] === true;

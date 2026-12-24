@@ -67,7 +67,9 @@ const HUB_HOME_READS = {   // the hub staff account's home under the pop-up
   "pos/sales/qa-layby-5/lineItems": "hub queue: lay-by lines", "pos/sales/qa-layby-4/lineItems": "hub queue: lay-by lines",
 };
 const agreed = (map) => ({ why: `reads by the home the job comes through, agreed path by path: ${[...new Set(Object.values(map))].join("; ")}`, reads: Object.keys(map) });
-const STOCK_HOME = { expected: agreed(STOCK_HOME_READS) }, HUB_HOME = { expected: agreed(HUB_HOME_READS) };
+const HUB_HOME = { expected: agreed(HUB_HOME_READS) };
+// The Stock home reads (STOCK_HOME_READS) were agreed too, but writes.mjs now counts them as the home's own (cloud run
+// 51460261361: "the agreed difference is no longer there"), so the Introduce jobs carry no `expected`.
 
 // The people: the pop-up shows to whoever made the record (by.uid), so each account is the maker of its own.
 const warehouse = { as: "warehouse", size: "iphone", role: "warehouse", store: { warehouseHub: "hub1" } };
@@ -134,14 +136,14 @@ export const jobs = [
     ...bothNone(REC.take, async (p) => { if (await p.$("[data-confirm]")) throw new Error("another person's pop-up is shown"); }) },
 
   // ── introduce (C064, C112) ──
-  { ...owner, role: "health", name: "introduce: open the list", quiet: true, ...STOCK_HOME, old: openOld, new: openNew },
-  { ...owner, role: "health", name: "introduce: apply the standard targets", ...STOCK_HOME,
+  { ...owner, role: "health", name: "introduce: open the list", quiet: true, old: openOld, new: openNew },
+  { ...owner, role: "health", name: "introduce: apply the standard targets",
     old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },
     new: async (p) => { await openNew(p); await p.tap("[data-act=introduce]"); await p.sees("products introduced"); } },
-  { ...admin, role: "health", name: "introduce, stock admin: apply the standard targets", ...STOCK_HOME,
+  { ...admin, role: "health", name: "introduce, stock admin: apply the standard targets",
     old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },
     new: async (p) => { await openNew(p); await p.tap("[data-act=introduce]"); await p.sees("products introduced"); } },
-  { ...warehouse, role: "health", ...STOCK_HOME, name: "introduce, warehouse: admin only, nothing sent", quiet: true,
+  { ...warehouse, role: "health", name: "introduce, warehouse: admin only, nothing sent", quiet: true,
     old: async (p) => { await openOld(p); await p.sees("Admin only"); }, new: async (p) => { await openNew(p); await p.sees("Admin only"); } },
   { ...owner, role: "health", name: "introduce: self-check, not applied", expect: "different",
     old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },

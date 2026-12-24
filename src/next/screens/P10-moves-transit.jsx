@@ -53,9 +53,15 @@ function TransferGroup({ E, t }) {
               right={<span className={`nx-t-sub nx-num ${short ? "nx-red" : "nx-green"}`}>{short ? `Got ${n} of ${r.qty}` : `Received ${n}`}</span>} />;
           }
           const want = Math.max(0, Math.min(Number(E.edits[t.id]?.[r.rowId] ?? r.qty), r.qty));
-          return <Row key={r.rowId} title={<span className="nx-clip2">{name}</span>} sub={`${sizeText(r.sizeKey)} · sent ${r.qty}`}
-            right={<NumberField label="Arrived" value={want} min={0} max={r.qty} disabled={busy} aria-label={`${name}, ${sizeText(r.sizeKey)}: arrived`}
-              onChange={(v) => E.setEdit(t.id, r.rowId, v, r.qty)} />} />;   // typed as today (the old number box), or stepped
+          // The kit's row, with room kept for the name (320 px, 24 Dec): never narrower than 112 px; with no room,
+          // the Arrived counter drops below it (as P07's refill lines do).
+          return (
+            <div key={r.rowId} className="nx-row nx-row--2" style={{ flexWrap: "wrap" }}>
+              <span className="nx-row__t" style={{ minWidth: 112, flex: "1 1 112px" }}><span className="nx-clip2">{name}</span><span className="nx-t-fn nx-l2">{`${sizeText(r.sizeKey)} · sent ${r.qty}`}</span></span>
+              <NumberField label="Arrived" value={want} min={0} max={r.qty} disabled={busy} aria-label={`${name}, ${sizeText(r.sizeKey)}: arrived`}
+                onChange={(v) => E.setEdit(t.id, r.rowId, v, r.qty)} />
+            </div>
+          );   // typed as today (the old number box), or stepped
         })}
       </Group>
       <div style={pad}>

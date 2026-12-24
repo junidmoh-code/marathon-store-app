@@ -5,6 +5,9 @@
 // no generation, no publishing, no message. Every save job has a planted-difference self-check (expect: "different").
 const IMG = new URL("../../../../public/apple-touch-icon.png", import.meta.url).pathname;   // a made-up product photo
 const admin = { as: "super", role: "admin", size: "iphone", wait: 3000 };
+// A picker's sheet with more than 12 choices draws only the rows near the top until something is typed in its
+// Search box (parts/fields.jsx ChoiceList, LongList): type the label there first, then tap it in the sheet.
+const pick = async (p, label) => { if (await p.$(".nx-sheet__b .nx-choice__q input")) await p.type(".nx-sheet__b .nx-choice__q input", label); await p.say(label, { in: ".nx-sheet__b" }); };
 const NAME_BOX = 'input[placeholder="e.g. Nike Air Force 1 Triple White"]';
 const CODE_BOX = 'input[placeholder="CT8527-016"]';
 const BARCODE_BOX = 'input[placeholder^="…or type the number"]';   // same placeholder in both apps
@@ -26,7 +29,7 @@ const O = {
   name: (p, t) => p.type(NAME_BOX, t),
 };
 const N = {
-  start: async (p, label) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']"); await p.tap("[data-act=category] button"); await p.say(label); await p.tap("[data-act=continue]"); },
+  start: async (p, label) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']"); await p.tap("[data-act=category] button"); await pick(p, label); await p.tap("[data-act=continue]"); },
   code: async (p, code) => { await p.type("[data-testid=style-code]", code); await p.tap("[data-act=lookup]"); await p.tap("[data-act=details]"); },
   bypass: async (p, name) => {
     await p.tap("[data-act=no-code]"); await p.type("[data-testid=bypass-name]", name);
@@ -34,7 +37,7 @@ const N = {
   },
   size: (p, s) => p.tap(`.nx-sz[data-size="${s}"]`),
   qty: (p, s, n) => p.type(`input[data-qty="${s}"]`, n),
-  receive: async (p, label) => { await p.tap("[data-act=receive-into] button"); await p.say(label); },
+  receive: async (p, label) => { await p.tap("[data-act=receive-into] button"); await pick(p, label); },
   name: (p, t) => p.type("[data-testid=product-name]", t),
   autoBarcode: (p) => p.tap("[data-act=barcode-auto]"),
   pickDuplicate: (p) => p.tap("[data-candidate] .nx-item__tap"),

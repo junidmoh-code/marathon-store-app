@@ -13,7 +13,7 @@ export default {
     // Hub Clean-up is the second segment of the Duplicates card today (DuplicatesHome.jsx, card hub_count).
     "stock.cleanup": { title: "Hub Clean-up", job: "Register displays, count, and clear leftovers.", card: "hub_count", role: "hub_sneaker_count" },
     // DuplicatesReview.jsx opens with the hub_count card today (the Duplicates card, DuplicatesHome.jsx).
-    "stock.duplicates.review": { title: "Possible Duplicates", job: "Products the Mac mini thinks are the same, to merge or dismiss.", card: "hub_count", role: "hub_sneaker_count" },
+    "stock.duplicates.review": { title: "Possible Duplicates", job: "Products the nightly check thinks are the same, to merge or dismiss.", card: "hub_count", role: "hub_sneaker_count" },
     "stock.duplicates.merge": { title: "Merge Products", job: "Join two records into one.", card: "hub_count", role: "hub_sneaker_count" },
     // The same Merge screen through today's other door: the Stock console's Duplicates tab, stock admins only.
     "stock.duplicates.admerge": { title: "Merge Products", job: "Join two duplicate records into one.", card: "stock_admin", role: "stock", tab: "duplicates" },

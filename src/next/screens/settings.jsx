@@ -79,7 +79,7 @@ export function YouAccount() {
       <Group header="Works At">
         {p.destShop && <Row title="Shop" value={labelFor(p.destShop)} />}
         {app.stockRole && <Row title="Stock Role" value={String(app.stockRole)} />}
-        <Row title="Areas You Can Open" value={app.areas.map((a) => a.label).join(", ")} />
+        <Row title="Areas You Can Open" sub={app.areas.map((a) => a.label).join(", ")} />
       </Group>
       <Group><SignOutRow /></Group>
     </Page>

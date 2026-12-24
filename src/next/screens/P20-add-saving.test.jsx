@@ -99,6 +99,9 @@ describe("products.add.saving", () => {
     m.drafts = [saved({ result: { ...saved().result, warnings: [{ kind: "barcodes_not_minted" }] } })];
     await draw();
     expect(text()).toContain("SKU SKU-1 · received 8×2");
+    m.drafts = [saved({ result: { ...saved().result, sku: undefined } })]; await draw();   // just saved, no SKU yet: never "SKU undefined"
+    expect(text()).not.toContain("undefined"); expect(text()).toContain("No SKU yet · received 8×2");
+    m.drafts = [saved({ result: { ...saved().result, warnings: [{ kind: "barcodes_not_minted" }] } })]; await draw();
     expect(text()).toContain("No shop barcode was made");
     expect(words(one("received").children)).toBe("Distribute / print labelsNot tested yet"); expect(one("received").props.disabled).toBe(true);
     await tap(one("received")); expect(m.A.onDraftReceived).not.toHaveBeenCalled();   // gated: print.open
@@ -129,7 +132,7 @@ describe("products.add.saving", () => {
     await draw();
     expect(m.issuesCall).not.toHaveBeenCalled();
     expect(text()).toContain("Needs a Person · 1"); expect(text()).toContain("SKU SKU-7 · saved");
-    expect(text()).toContain("Saved, but no photo arrived"); expect(text()).toContain("no barcode — open it from Stock → Barcodes and print a label.");
+    expect(text()).toContain("Saved, but no photo arrived — find it in All Products and add the photo"); expect(text()).not.toContain("search for it below"); expect(text()).toContain("no barcode — open it from Stock → Barcodes and print a label.");
     m.nav = { ...m.nav, tab: "stock" }; await draw();
     expect(text()).not.toContain("Needs a Person");
   });

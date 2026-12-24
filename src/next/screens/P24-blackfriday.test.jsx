@@ -8,6 +8,8 @@ const host = { value: null };
 vi.mock("../hosts/P24-blackfriday.jsx", () => ({ useBlackFriday: () => host.value }));
 // LongList measures the page (a browser's layout): here every row of every section is simply drawn.
 vi.mock("../parts", () => ({ LongList: ({ sections, Row, props, keyOf }) => sections.map((s) => <div key={s.key}><b>{s.label} ({s.count})</b>{s.items.map((x) => <Row key={keyOf(x)} {...props(x)} />)}</div>) }));
+// The kit's Cover draws into the page's overlay layer (a browser's document): here it simply draws its children.
+vi.mock("../kit", async (real) => ({ ...(await real()), Cover: ({ open, children }) => (open ? <div data-testid="cover">{children}</div> : null) }));
 import { BlackFriday, BfRow, SlotRow } from "./P24-blackfriday.jsx";
 import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
 import { BfMaxPerWindow, maxDraftOk } from "./P24-blackfriday-more.jsx";
@@ -96,6 +98,36 @@ describe("products.bf", () => {
     const r = draw(<BfRow r={row("a")} gen={null} picked={false} />);
     act(() => { byId(r, "sel-a").props.onClick(); });
     expect(E.on.toggle).not.toHaveBeenCalled(); expect(calls()).toBe(0);
+  });
+
+  it("Not tested yet is said once in the list, at the top; every off button on a row stays off, its title saying so; photos whole", () => {
+    host.value = fake();
+    const r = draw(<BlackFriday />);
+    const words = (node) => node.findAll((n) => true).flatMap((n) => n.children.filter((c) => typeof c === "string")).join(" ");
+    for (const pid of ["a", "b"]) {
+      const row = byId(r, `row-${pid}`);
+      expect(words(row)).not.toContain("Not tested yet");
+      const off = row.findAll((n) => n.type === "button" && n.props["data-act"] && n.props.disabled);
+      expect(off.length).toBeGreaterThan(0);
+      for (const b of off) expect(b.props.title).toBe("Not tested yet");
+      expect(byId(r, `thumb-img-${pid}`).props.style).toMatchObject({ objectFit: "contain" });
+    }
+    // once at the top of the list. Kept apart: Select's own note in the header, and Approve all 30+'s reason under it
+    // (S145F's control at the top, one line, not a row).
+    const list = words(r.root).replace(words(byId(r, "select-not-tested")), "").replace(words(byId(r, "approve-big")), "");
+    expect(list.match(/Not tested yet/g)).toHaveLength(1);
+  });
+
+  it("the opened photo fills its box and is fitted inside it (contain), so it shows at any width", () => {
+    const a = row("a");
+    host.value = fake({ api: { photos: null, thumb: null }, viewer: { pid: "a" }, viewerRow: a, viewerIx: 0, viewerList: [a], viewerAt: { current: null }, savePlace: vi.fn(), setViewer: vi.fn(), stepViewer: vi.fn(), approveInViewer: vi.fn(), useFromViewer: vi.fn(), regenerateInViewer: vi.fn(), setZoom: vi.fn(), note: null });
+    const r = draw(<BlackFriday />);
+    const imgs = r.root.findAll((n) => n.type === "img" && n.props["data-testid"] === "viewer-img");
+    expect(imgs.length).toBeGreaterThan(0);
+    for (const img of imgs) {
+      expect(img.props.style).toMatchObject({ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" });
+      expect(img.parent.parent.type).toBe("button"); expect(img.parent.parent.props.className).toMatch(/\bnx-ph\b/);   // .nx-ph is position: relative
+    }
   });
 
   it("a decided row shows only its result and Undo, as today: no Find Box / Upload Box", () => {

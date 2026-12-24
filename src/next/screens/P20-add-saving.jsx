@@ -47,7 +47,7 @@ const tryNow = (key) => { if (!mayWrite("saving.trynow")) return; outbox.retryNo
  *  The read is P19's shared one (hosts/P19-catalogue.jsx: useSaveIssues, run once with the AdminHost; null before
  *  the host is up), so the Products list and Still Saving never read it twice. No onOpen: AdminView gives none. */
 export function SaveIssues() {
-  return <NeedsPerson issues={useSaveIssues() || []} />;
+  return <NeedsPerson issues={useSaveIssues() || []} findIt="find it in All Products" />;   // no search on this screen
 }
 
 // The same callable the old list gives FindBox and UploadBox (SavingProductsList.jsx: boxApi). It is not exported there.
@@ -83,7 +83,7 @@ export function SavingItem({ d, onFix, onReceived }) {
     <>
     <Group>
       <Row data-saving-product={d.status} title={<span className="nx-clip">{d.name}</span>}
-        sub={res ? `SKU ${res.sku}${res.received && res.received.length ? ` · received ${res.received.map((r) => `${r.size}×${r.added}`).join(", ")}` : ""}` : undefined}
+        sub={res ? `${res.sku ? `SKU ${res.sku}` : "No SKU yet"}${res.received && res.received.length ? ` · received ${res.received.map((r) => `${r.size}×${r.added}`).join(", ")}` : ""}` : undefined}
         right={<span className={`nx-t-fn ${tone(d, rejected)}`} data-testid="status">{status[0]}</span>} />
       {d.unsaved && d.status !== DONE && <Row title={<span className="nx-yellow nx-t-sub">{unsavedText(d)}</span>} />}
       {waiting && <Row title={<span className="nx-l2 nx-t-sub">No connection to the server yet. It keeps trying by itself. Nothing is lost.</span>} />}

@@ -16,9 +16,18 @@ const oldReject = async (p, tid) => { const before = await p.evaluate((t) => [..
   const after = await p.evaluate((t) => [...document.querySelectorAll(`[data-testid=${t}] button`)].filter((b) => b.textContent.trim() === "Undo").length, tid);
   if (after !== before + 1) throw new Error(`the reject did not take (${before} -> ${after} Undo)`); await p.sees("Undo"); };
 
+/** Two clicks at one place with nothing between them, as a hurried hand does (as lead-settings.mjs). */
+const twice = async (p, sel) => {
+  const at = await p.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length && !x.closest("[inert]")); if (!e || e.disabled) return null; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+  if (!at) throw new Error(`double click ${sel}: not there or switched off`);
+  await p.mouse.click(...at); await p.mouse.click(...at); await p.settle();
+};
+
 export const jobs = [
   // Receiving: the first row is the overdue parcel in both (the engine's own order). The old typed-entry Receive comes first in its page.
   { ...layby, name: "layby: receive a parcel from its row", old: (p) => p.say("Receive", { n: 1 }), new: (p) => p.tap("[data-act=receive]") },
+  // The next parcel moves up under the finger: the second tap must not receive it (data-glide, the app-wide guard).
+  { ...layby, name: "layby: Receive tapped twice fast on a row", old: (p) => p.say("Receive", { n: 1 }), new: (p) => twice(p, "[data-act=receive]") },
   { ...layby, name: "layby: receive a parcel by its typed invoice number",
     old: async (p) => { await p.type('input[placeholder^="…or type invoice"]', "l-00054"); await p.say("Receive"); },
     new: async (p) => { await p.type("[data-testid=layby-manual]", "l-00054"); await p.tap("[data-act=receive-typed]"); } },

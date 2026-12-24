@@ -13,7 +13,9 @@ export default {
   },
   hosts: [
     // ONE admin engine for P19's and P20's screens (products.add, .add.saving, .distribute included).
-    { for: /^products\.(list|detail|add|distribute)/, Host: screen(() => import("../hosts/P19-catalogue.jsx"), "AdminHost") },
+    // home too: tapping the Products tab while in Products goes back to its home; the engine (and its reads:
+    // productSaveIssues, the insights log) stays up, as today's AdminView does while Admin is open.
+    { for: /^products\.(home|list|detail|add|distribute)/, Host: screen(() => import("../hosts/P19-catalogue.jsx"), "AdminHost") },
     { for: /^products\.names$/, Host: screen(() => import("../hosts/P19-catalogue.jsx"), "NamesHost") },
   ],
 };

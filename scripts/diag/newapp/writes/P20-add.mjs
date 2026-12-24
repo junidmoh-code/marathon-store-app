@@ -5,6 +5,9 @@
 // answer stands in for a box barcode (no camera in a test). One unit received into Central.
 const NAME = "Testing Scent Amber 100ml";
 const admin = { as: "super", role: "admin", size: "iphone", wait: 3000 };
+// A picker's sheet with more than 12 choices draws only the rows near the top until something is typed in its
+// Search box (parts/fields.jsx ChoiceList, LongList): type the label there first, then tap it in the sheet.
+const pick = async (p, label) => { if (await p.$(".nx-sheet__b .nx-choice__q input")) await p.type(".nx-sheet__b .nx-choice__q input", label); await p.say(label, { in: ".nx-sheet__b" }); };
 
 export const jobs = [
   { ...admin, name: "add a product with one unit received into Central",
@@ -24,12 +27,12 @@ export const jobs = [
       await p.tap(".nx-tab[data-tab=products]");
       await p.tap("[data-to='products.add']");
       await p.tap("[data-act=category] button");
-      await p.say("Perfumes");
+      await pick(p, "Perfumes");
       await p.say("Continue");
       await p.type("[data-testid=product-name]", NAME);
       await p.tap("[data-act=barcode-auto]");
       await p.tap("[data-act=receive-into] button");
-      await p.say("Central");
+      await pick(p, "Central");
       await p.type('input[data-qty="_"]', "1");
       await p.tap("[data-act=save]");
       await p.sees("Saved.");
@@ -42,7 +45,7 @@ export const jobs = [
     },
     new: async (p) => {
       await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']");
-      await p.tap("[data-act=category] button"); await p.say("Sneakers"); await p.say("Continue");
+      await p.tap("[data-act=category] button"); await pick(p, "Sneakers"); await p.say("Continue");
       await p.type("[data-testid=style-code]", "CT8527-016"); await p.tap("[data-act=lookup]");
     } },
   // add.exempt: a sneaker with no style code reaches the form; the exemption is only written with the save (photos needed).
@@ -57,7 +60,7 @@ export const jobs = [
     },
     new: async (p) => {
       await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']");
-      await p.tap("[data-act=category] button"); await p.say("Sneakers"); await p.say("Continue");
+      await p.tap("[data-act=category] button"); await pick(p, "Sneakers"); await p.say("Continue");
       await p.tap("[data-act=no-code]");
       await p.type("[data-testid=bypass-name]", "Testing Plain Runner");
       await p.tap("[data-act=dup-search]"); await p.say("This shoe has no style code at all");
@@ -76,10 +79,10 @@ export const jobs = [
     },
     new: async (p) => {
       await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']");
-      await p.tap("[data-act=category] button"); await p.say("Perfumes"); await p.say("Continue");
+      await p.tap("[data-act=category] button"); await pick(p, "Perfumes"); await p.say("Continue");
       await p.type('input[placeholder="e.g. Nike Air Force 1 Triple White"]', `${NAME} X`);
       await p.tap("[data-act=barcode-auto]");
-      await p.tap("[data-act=receive-into] button"); await p.say("Central");
+      await p.tap("[data-act=receive-into] button"); await pick(p, "Central");
       await p.type('input[data-qty="_"]', "1");
       await p.tap("[data-act=save]");
     } },

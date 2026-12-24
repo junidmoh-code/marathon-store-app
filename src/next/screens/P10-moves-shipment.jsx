@@ -78,7 +78,7 @@ export function ShipmentScreen() {
       </Group>
     )}
     {E.isOwner && <>
-      <Group header="Owner Controls" footer="Off means today's instant credit (the kill switch: settings/stockHold/config/enabled).">
+      <Group header="Owner Controls" footer="OFF = today's instant credit (the kill switch — key: settings/stockHold/config/enabled)">
         <Row title="Holding" sub={<NotTested k="holding" />} right={<><span className="nx-l2" style={{ display: "inline-block", minWidth: "3ch", textAlign: "right" }}>{E.config?.enabled === true ? "On" : "Off"}</span><Switch on={E.config?.enabled === true} onChange={() => { if (!mayWrite("holding")) return; E.flipEnabled(); }} disabled={E.busyCfg || !mayWrite("holding")} label="Holding" /></>} />
       </Group>
       <Group header="Delegates" footer="Delegates may release shipments while you travel. They see this screen too.">

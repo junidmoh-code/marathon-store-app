@@ -515,7 +515,7 @@ C351	slice	shell	shell.device	Enter device code
 C352	slice	shell	shell.banners	Printer pairing alert / DOM overlay
 C353	slice	components	cmp.states	Empty list text while mirror loads
 C354	slice	you	you.device	status row; a small dot on the nav avatar
-C355	slice	you	you.device.offline	sheet
+C355	slice	you	retired	no file draws it today (the copy downloads without asking since 21 Sep 2026): nothing to build
 C356	slice	shell	shell.root	Mirror gate (wrapper, hosts download gate)
 C357	slice	components	cmp.productcell	Mirrored image
 C358	slice	you	you.device	switch row, mirrored in shop.settings and orders.settings

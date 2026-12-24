@@ -68,8 +68,8 @@ export const screens = [
     { name: "a source is chosen", do: T.src },
     { name: "a barcode is typed", from: T.src, do: (p) => p.type("input[data-act=scan]", "0002") },
     { name: "a product is searched", from: T.src, do: (p) => p.type("input[type=search]", "Airstride"), may: "[data-found]" },
-    { name: "its sizes open", from: T.search, do: (p) => p.tap(`[data-found] .nx-item__tap[aria-label="${SHOE}"]`), may: "[data-found]" },
-    { name: "one is put in the cart", from: T.sizes, do: (p) => p.type("input[data-size='3']", "1"), may: "[data-found],[data-cart],[data-testid=cart-head],[data-testid=cart-bar]" },
+    { name: "its sizes open", from: T.search, do: (p) => p.tap(`[data-found] .nx-item__tap[aria-label="${SHOE}"]`), may: "[data-found],[data-testid=found-list] *" },   // meant: the sizes open in place, under their product, and the results below make room (today's ▸ row too)
+    { name: "one is put in the cart", from: T.sizes, do: (p) => p.type("input[data-size='3']", "1"), may: "[data-found],[data-cart],[data-testid=cart-head],[data-testid=cart-bar],.nx-search,.nx-group:has(+ .nx-search),[data-testid=found-list] *" },   // meant: the cart is drawn above Category and Search, as today's cart is, so they make room for its first line
     { name: "the destination sheet opens", from: async (p) => { await T.cart(p); await done(p); }, do: (p) => p.tap("[data-act=destination]") },
     { name: "a destination is chosen", from: T.sheet, do: (p) => p.tap("[data-dest=hub2]") },
   ] },
