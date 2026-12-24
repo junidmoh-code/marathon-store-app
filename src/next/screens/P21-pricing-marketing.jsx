@@ -58,7 +58,10 @@ export function Marketing() {
                   tick={can ? <Tick on={on} label={`Select ${c.name}`} onChange={() => M.toggleSelect(c.id)} /> : <Tick on={false} disabled label={`${c.name}: cannot be repriced here`} onChange={() => {}} />}
                   title={c.missing ? "Removed from catalogue" : c.name}
                   sub={c.missing ? <span className="nx-yellow">{c.id}</span> : <><b className={retail !== null ? undefined : "nx-yellow"}>{retail !== null ? fmt(retail) : "No price"}</b> · stock {fmt(stock)}{onSpecial && <b className="nx-green"> · On Special</b>}</>}
-                  right={<IconButton icon="close" size={18} label={mayWrite("marketing.remove") ? `Remove from ${open.label}` : `Remove from ${open.label}: ${NOT_TESTED}`} data-act="remove" data-job="marketing.remove" disabled={M.busy || !mayWrite("marketing.remove")} onClick={gate("marketing.remove", () => M.removeItem(c.id))} />} />
+                  right={<>
+                    {!mayWrite("marketing.remove") && <span className="nx-t-fn nx-l2" data-untested="marketing.remove">{NOT_TESTED}</span>}
+                    <IconButton icon="close" size={18} label={mayWrite("marketing.remove") ? `Remove from ${open.label}` : `Remove from ${open.label}: ${NOT_TESTED}`} data-act="remove" data-job="marketing.remove" disabled={M.busy || !mayWrite("marketing.remove")} onClick={gate("marketing.remove", () => M.removeItem(c.id))} />
+                  </>} />
               );
             })}
           </div>
