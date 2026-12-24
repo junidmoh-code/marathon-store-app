@@ -69,14 +69,14 @@ describe("Card Slip, the new screen", () => {
     expect(all(render(engine([ABSA], { sentByTid: { 67000001: null } })))).toMatch(/No slip sent yet today/);
   });
 
-  it("on live data Submit is switched off, with Not tested yet beside it", async () => {
+  it("on live data the real switch has exactly { slip: true }: Submit is on, no Not tested yet, and it sends", async () => {
     made.up = false;
     const t = render(engine([ABSA]));
     await pick(files(t)[0]);
-    expect(submit(t).props.disabled).toBe(true);
-    expect(all(t)).toMatch(/Not tested yet/);
-    await press(submit(t));   // the handler asks too: a press that gets past the button sends nothing
-    expect([...calls]).toEqual([]);
+    expect(submit(t).props.disabled).toBe(false);
+    expect(all(t)).not.toMatch(/Not tested yet/);
+    await press(submit(t));
+    expect(calls.length).toBe(1);
   });
 
   it("loads, then says when no till is set up", () => {
