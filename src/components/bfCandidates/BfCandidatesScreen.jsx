@@ -550,7 +550,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
           <span style={{ color: AMBER, fontWeight: 800, fontSize: "0.86rem" }}>{endsLine}</span>
           <button type="button" style={{ ...bBlue, padding: "6px 12px", fontSize: "0.8rem", opacity: counts.onSale > 0 ? 1 : 0.45 }} disabled={!(counts.onSale > 0)} onClick={() => setDialog({ type: "extend", pids: null, n: counts.onSale })}>Extend</button>
           <span style={{ color: GRAY, fontSize: "0.76rem" }}>{counts.onSale > 0 ? `${counts.onSale} on sale` : "nothing on sale yet"}</span>
-          <a href="#bf-sale-list" className="id-chip id-chip--sm" style={{ color: BLUE_L, fontSize: "0.78rem", fontWeight: 700, marginLeft: "auto" }}>Store re-tag lists</a>
+          <a href="#bf-sale-list" className="id-chip" style={{ textDecoration: "none", marginLeft: "auto" }}>Store re-tag lists</a>
         </div>
         {view && view.posting && view.posting.banner && (
           <div role="status" style={{ color: "#dfe7ff", fontSize: "0.8rem", marginTop: 8 }}>{view.posting.banner}</div>
@@ -563,7 +563,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
         )}
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
           {Object.keys(TAB_LABEL).map((t) => (
-            <button key={t} type="button" aria-pressed={tab === t} style={tab === t ? tabOn : tabOff} onClick={() => { setTab(t); setTicks(new Set()); }}>{TAB_LABEL[t]} ({(t === "onsale" ? counts.onSale : counts[t]) ?? 0})</button>
+            <button key={t} type="button" className="bf-tab" aria-pressed={tab === t} style={tab === t ? tabOn : tabOff} onClick={() => { setTab(t); setTicks(new Set()); }}>{TAB_LABEL[t]} ({(t === "onsale" ? counts.onSale : counts[t]) ?? 0})</button>
           ))}
           {tab !== "onsale" && (
             <label style={{ marginLeft: "auto", color: GRAY, fontSize: "0.78rem", display: "flex", alignItems: "center", gap: 6 }}>

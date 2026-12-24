@@ -15,6 +15,7 @@ async function one(size, sc) {
   const m = await p.evaluate(() => ({ overflowX: document.documentElement.scrollWidth - innerWidth, text: document.body.innerText.length, missing: Object.entries(window.__reads || {}).filter(([, v]) => !v).map(([k]) => k), writes: (window.__writes || []).length }));
   // pictures get shared: the signed-in account's own name is swapped for "owner"
   await p.evaluate((names) => { const re = new RegExp(`(${names.join("|")})(@[\\w.-]+)?`, "gi"); const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode()); ) if (re.test(t.data)) t.data = t.data.replace(re, "owner"); document.querySelectorAll("input,textarea").forEach((i) => { if (re.test(i.value)) i.value = "owner"; }); }, OWNERS);
+  await p.evaluate(() => document.activeElement?.blur?.());   // a script's click shows a focus ring that a finger does not
   await p.screenshot({ path: `${out}/${sc.name}.${size}.${skin}.png` }); rep.push({ name: sc.name, size, ...m, errors: p.errors }); await p.done();
 }
 await Promise.all([work(), work(), work(), work()]);

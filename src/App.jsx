@@ -3926,9 +3926,9 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // Hub Count = hubSneakerCountVisibleForViewer (owner email, or stockRole
       // admin|warehouse); Shipment Release = canReleaseStockHold (owner email,
       // or a named delegate uid). The routes re-check both.
+      (canAccessStock || isSuperAdmin) && { key:"display_registration", icon:RoleIcons.display_registration, name:"Display Registration", desc:"Register display units", onClick:()=>onSelect(ROLES.DISPLAY_REGISTRATION) },
       hubCountVisible && { key:"hub_sneaker_count", icon:RoleIcons.hub_count, name:"Hub Count", desc:"Count hub sneakers · displays · leftovers", onClick:()=>onSelect(ROLES.HUB_SNEAKER_COUNT) },
       stockHoldAllowed && { key:"stock_hold", icon:RoleIcons.stock_hold, name:"Shipment Release", desc:"Central→hub boxes land when you confirm them", onClick:()=>onSelect(ROLES.STOCK_HOLD) },
-      (canAccessStock || isSuperAdmin) && { key:"display_registration", icon:RoleIcons.display_registration, name:"Display Registration", desc:"Register display units", onClick:()=>onSelect(ROLES.DISPLAY_REGISTRATION) },
     ].filter(Boolean) },
     { label: "Administration", cards: [
       hasPermission(ROLE_TO_PERMISSION[ROLES.CUSTOMERS_DB])     && { key:"customers", icon:RoleIcons.customers_db, name:"Customers", desc:"Customer database", onClick:()=>onSelect(ROLES.CUSTOMERS_DB) },
@@ -5967,14 +5967,14 @@ function MissingPricesTab({ products = [] }) {
       </div>
 
       {/* Controls */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         <select value={sort} onChange={e => { setSort(e.target.value); setPage(1); }}
           style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12, cursor: "pointer" }}>
           <option value="newest">Newest First</option>
           <option value="oldest">Oldest First</option>
         </select>
-        <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search name, SKU, barcode…"
-          style={{ flex: 1, minWidth: 140, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 16 }} />
+        <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search" aria-label="Search name, SKU or barcode"
+          style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 16 }} />
         {list.length > 0 && (
           <button onClick={togglePage}
             style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "rgba(255,255,255,.75)", padding: "8px 10px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
@@ -6231,8 +6231,8 @@ function AdminReviewNamesTab({ products }) {
           {runBusy ? "Running…" : "Generate suggestions"}
         </button>
         {highCount > 0 && (
-          <button className="id-chip" onClick={approveAllHigh} disabled={bulkBusy}
-                  style={{ background:"rgba(74,202,122,.16)", color:"#4ACA7A", border:"1px solid rgba(74,202,122,.4)", borderRadius:9, padding:"8px 14px", fontSize:12.5, fontWeight:700, cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
+          <button className="id-chip id-chip--sm" onClick={approveAllHigh} disabled={bulkBusy}
+                  style={{ cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
             {bulkBusy ? "Approving…" : `Approve ${highCount} high-confidence (≥85%)`}
           </button>
         )}
@@ -20217,7 +20217,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
 
             return (
               <div key={name}
-                style={{ borderBottom: isLast ? "none" : "1px solid #1e1e1e", paddingTop: idx===0?"0":"0.85rem", paddingBottom:"0.85rem", cursor:"pointer" }}
+                style={{ borderBottom: isLast ? "none" : "1px solid var(--id-line, #1e1e1e)", paddingTop: idx===0?"0":"0.85rem", paddingBottom:"0.85rem", cursor:"pointer" }}
                 onClick={() => toggleCard(name)}>
 
                 {/* ── Card header row ── */}
@@ -20231,7 +20231,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
                   {/* Name + count + arrow */}
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"0.35rem" }}>
-                      <span style={{ fontWeight:"600", color:"#fff", fontSize:"0.9rem", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{name}</span>
+                      <span style={{ fontWeight:"500", color:"#fff", fontSize:"0.9rem", lineHeight:1.25, overflow:"hidden", display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical" }}>{name}</span>
                       <div style={{ display:"flex", alignItems:"center", gap:"0.45rem", flexShrink:0, marginLeft:"0.5rem" }}>
                         <span style={{ fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"1.15rem", color: idx===0 ? BLUE : "#ccc", letterSpacing:"0.03em" }}>
                           {net} sold

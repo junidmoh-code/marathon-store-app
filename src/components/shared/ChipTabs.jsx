@@ -24,7 +24,7 @@ export default function ChipTabs({ items, value, onChange, max = 3, label, class
   // A long name on the "More" chip takes the room of one section, which then
   // waits in the same sheet: nothing is cut and nothing is lost.
   const chosen = all ? null : items.slice(max).find((t) => t.id === value);
-  const long = !!chosen && [...items.slice(0, max), chosen].reduce((sum, t) => sum + String(t.label).length, 0) > 28;
+  const long = !!chosen && [...items.slice(0, max), chosen].reduce((sum, t) => sum + String(t.label).length + (t.count === undefined || t.count === null || t.count === "" ? 0 : String(t.count).length), 0) > 28;
   const n = long && max > 1 ? max - 1 : max;
   const row = all ? items : items.slice(0, n);
   const rest = all ? [] : items.slice(n);

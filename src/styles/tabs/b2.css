@@ -144,7 +144,7 @@ html[data-sky="on"] #root .ais-tile__n { font-weight: 300 !important; font-size:
   /* The tool sits straight on the page: no card around the cards. */
   html[data-sky="on"] #root .ais-tool { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
   html[data-sky="on"] #root .ais-tool__h { padding: 4px 0 0 !important; flex-wrap: wrap; }
-  html[data-sky="on"] #root .ais-tool > div:last-child > div { padding-inline: 0 !important; }
+  html[data-sky="on"] #root .ais-tool > div:last-child > div:not([style*="border:"]) { padding-inline: 0 !important; }
 }
 
 /* BF candidates: the price and the photo tools use the full width of the card. */
@@ -207,3 +207,57 @@ html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i:last-of-type { border-bottom
 html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i:only-of-type { border-radius: 22px; }
 html[data-sky="on"] .sky-ovl .sky-pop__lab { font: 500 13px/1.2 var(--sky-font); letter-spacing: 0; text-transform: none; color: var(--id-quiet); }
 html[data-sky="on"] .sky-ovl .sky-pop__who { font-weight: 500; }
+
+/* ═══ Round 2, second pass: the places where an older rule still won ═══ */
+html[data-sky="on"] #root#root#root .bf-tab { min-height: 40px !important; border-radius: 999px !important; font-weight: 500 !important; }
+html[data-sky="on"] #root#root#root .bf-tab[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root#root#root [data-testid="pause"] button[role="switch"]:not(.id-switch) { background: var(--id-ctl-bg) !important; border-color: var(--id-line) !important; color: var(--sky-ink-deep) !important; }
+html[data-sky="on"][data-sky-admin="on"] #root#root#root button:disabled { border-style: solid !important; opacity: .62 !important; }
+html[data-sky="on"] #root#root#root .ts-n, html[data-sky="on"] #root#root#root .ts-n * { font-weight: 300 !important; }
+html[data-sky="on"] #root#root#root .mf-acts ~ *, html[data-sky="on"] #root .id-bento ~ div[style*="font-size: 13px"] { font-weight: 400 !important; }
+html[data-sky="on"] #root#root#root .cr-day { display: flex; align-items: center; min-height: 40px; }
+html[data-sky="on"] #root#root#root .cr-date { font: 400 15px/1.3 var(--sky-font); color: var(--id-quiet) !important; margin: 0 !important; }
+html[data-sky="on"]:not([data-theme="night"]) #root .cr-day ~ * [style*="rgba(52, 199, 89, 0.07)"], html[data-sky="on"]:not([data-theme="night"]) #root [style*="background: rgba(52, 199, 89, 0.07)"] { background: var(--id-card) !important; }
+html[data-sky="on"] #root .sp-when { display: inline-block; }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root#root .wh-actgrid:has(.wh-act--sub) { display: grid !important; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) auto !important; }
+  html[data-sky="on"] #root#root#root .wh-actgrid:has(.wh-act--sub) > button { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 9px !important; }
+  html[data-sky="on"] #root#root#root .ais-tool { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html[data-sky="on"] #root#root#root .ar-chips.ar-chips > button { padding: 0 11px !important; font-size: 13.5px !important; }
+  html[data-sky="on"] #root#root#root .ar-chips.ar-chips { flex-wrap: nowrap !important; gap: 6px !important; }
+  html[data-sky="on"] #root .atn-bar.atn-bar > button, html[data-sky="on"] #root .atn-bar.atn-bar > div > button { padding: 0 11px !important; gap: 4px !important; }
+  html[data-sky="on"] #root .atn-bar.atn-bar { gap: 6px; }
+  html[data-sky="on"] #root .atn-bar.atn-bar > div > button span { font-size: 13px !important; }
+  /* Order alerts: the label stands left, every chip starts on the same line. */
+  html[data-sky="on"] #root#root .pa-group:has(> span:first-child) { display: flex !important; position: relative; padding-left: 92px; min-height: 40px; }
+  html[data-sky="on"] #root#root .pa-group > span:first-child { position: absolute; left: 0; top: 0; width: 84px; min-height: 40px; display: flex; align-items: center; }
+  html[data-sky="on"] #root#root .pa-group > button { flex: 0 0 auto; width: auto !important; }
+  /* Black Friday: the four photo tools use the row's whole width, so none is cut. */
+  html[data-sky="on"] #root .bf-strip { margin-left: -82px; gap: 6px !important; }
+  html[data-sky="on"] #root#root#root .bf-strip > button { padding: 0 10px !important; font-size: 12.5px !important; }
+  html[data-sky="on"] #root .bf-under > button { flex: 1 1 auto; }
+  html[data-sky="on"] #root .bf-under--tools > button { flex: 1 1 40%; }
+  /* A social post: its tags sit under the words, so the words keep the width. */
+  html[data-sky="on"] #root .so-post .sky-li { flex-wrap: wrap; }
+  html[data-sky="on"] #root .so-post .sky-li__body { flex: 1 1 calc(100% - 80px) !important; }
+  html[data-sky="on"] #root .so-post .sky-li__end { margin-left: 68px; }
+}
+/* Where the stock stands: quiet words, still tappable, not a wall of pills. */
+html[data-sky="on"] #root#root#root .atn-locs { gap: 2px 12px !important; }
+html[data-sky="on"] #root#root#root .atn-locs button { min-height: 30px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; font-size: 13px !important; font-weight: 400 !important; }
+/* Missing Products, inside a list: a round back button like everywhere else (its words stay for screen readers). */
+html[data-sky="on"] #root .mp-head button[data-action="exit"] { position: relative; flex: 0 0 40px; width: 40px; padding: 0 !important; font-size: 0 !important; }
+html[data-sky="on"] #root .mp-head button[data-action="exit"]::before { content: ""; position: absolute; inset: 0; background: var(--sky-ink-deep);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center/20px no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center/20px no-repeat; }
+html[data-sky="on"] #root .mp-head [data-title] { font-size: 19px !important; font-weight: 500 !important; }
+html[data-sky="on"] #root .hv-head { padding: 14px !important; border-radius: 24px; background: var(--id-card); border: 1px solid var(--id-line); }
+html[data-sky="on"] #root .mx-routes.mx-routes { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); }
+html[data-sky="on"] #root#root#root .mx-routes > button { padding: 0 8px !important; font-size: 12.5px !important; width: auto !important; }
+html[data-sky="on"] #root .sky-lirow__more:has(> .sp-when) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+html[data-sky="on"] #root .id-wash + .id-wash { margin-left: 6px; }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root#root .bf-strip { gap: 4px !important; }
+  html[data-sky="on"] #root#root#root .bf-strip > button { padding: 0 8px !important; font-size: 12px !important; }
+  html[data-sky="on"][data-sky-admin="on"] #root .sky-li .sky-li__title, html[data-sky="on"] #root .sky-lirow--card .sky-li__title { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500 !important; }
+}

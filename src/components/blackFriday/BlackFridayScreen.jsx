@@ -535,7 +535,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
               {a.useCurrent && <button data-testid={`use-current-${r.pid}`} disabled={busy} onClick={() => on.use(r, "current")} style={a.useCurrentPrimary ? btn({ ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 }) : sm}>Use current photo</button>}
               {a.useAi && <button data-testid={`use-ai-${r.pid}`} disabled={busy} onClick={() => on.use(r, "generated")} style={sm}>Use AI photo</button>}
             </div>
-            {tools && <div data-testid={`tools-${r.pid}`} style={{ ...STRIP, marginTop: 4 }}>
+            {tools && <div data-testid={`tools-${r.pid}`} className="bf-strip" style={{ ...STRIP, marginTop: 4 }}>
               {(a.generate || a.regenerate) && <button data-testid={`generate-${r.pid}`} disabled={!!gen || r.generating} onClick={() => on.generate(r)} style={a.generate ? btn({ ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 }) : sm}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</button>}
               {/* FIND BOX (Junid, 5 Dec 2026): the brand's box found online, 3 shown, the one he taps replaces the plain/brown box.
                   EVERY PRODUCT THAT IS NOT CLOTHING (Junid, 7 Dec 2026): watches, glasses, perfume, bags, caps, jewellery …
@@ -1933,10 +1933,10 @@ export default function BlackFridayScreen({ api, onExit }) {
               <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>
             </div>
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-              <button data-testid="tab-new" aria-pressed={tab === "newArrivals"} onClick={() => goTab("newArrivals")} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }} aria-label={`New Arrivals (${nNew})`}>New ({nNew})</button>
-              <button data-testid="tab-review" aria-pressed={tab === "review"} onClick={() => goTab("review")} style={{ ...(tab === "review" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>To review ({nReview})</button>
-              <button data-testid="tab-approved" aria-pressed={tab === "approved"} onClick={() => goTab("approved")} style={{ ...(tab === "approved" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Approved ({nApproved})</button>
-              <button data-testid="tab-posted" aria-pressed={tab === "posted"} onClick={() => goTab("posted")} style={{ ...(tab === "posted" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Posted ({nPosted})</button>
+              <button data-testid="tab-new" className="bf-tab" aria-pressed={tab === "newArrivals"} onClick={() => goTab("newArrivals")} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }} aria-label={`New Arrivals (${nNew})`}>New ({nNew})</button>
+              <button data-testid="tab-review" className="bf-tab" aria-pressed={tab === "review"} onClick={() => goTab("review")} style={{ ...(tab === "review" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>To review ({nReview})</button>
+              <button data-testid="tab-approved" className="bf-tab" aria-pressed={tab === "approved"} onClick={() => goTab("approved")} style={{ ...(tab === "approved" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Approved ({nApproved})</button>
+              <button data-testid="tab-posted" className="bf-tab" aria-pressed={tab === "posted"} onClick={() => goTab("posted")} style={{ ...(tab === "posted" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Posted ({nPosted})</button>
             </div>
             {selLabel && selected.size > 0 && (tab === "review" || tab === "newArrivals") && (
               <div data-testid="recovered" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, padding: "8px 10px", borderRadius: 10, background: "rgba(74,127,255,.14)", border: `1px solid ${BLUE_L}` }}>

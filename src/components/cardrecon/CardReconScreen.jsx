@@ -524,14 +524,13 @@ export default function CardReconScreen({ onExit }) {
     <div style={T.page}>
       <button className="b2-dup" onClick={onExit} style={T.back}>← Home</button>
       <div style={T.titleRow}>
-        <h1 className="cr-day" style={T.h1}><span className="b2-dup">Card machines</span></h1>
+        <h1 className="cr-day" style={T.h1}><span className="b2-dup">Card machines</span><span className="cr-date" style={T.day}>{dayLabel(nowMs)}</span></h1>
         {isOwner && !settingsOpen && (
           <button style={T.gear} aria-label="Terminal settings" onClick={() => setSettingsOpen(true)}>
             <GearGlyph />
           </button>
         )}
       </div>
-      <div style={T.day}>{dayLabel(nowMs)}</div>
       {!settingsOpen && summary.line && (
         <div style={{ ...T.summary, ...(summary.waiting === 0 ? T.summaryDone : null) }} aria-live="polite">{summary.line}</div>
       )}

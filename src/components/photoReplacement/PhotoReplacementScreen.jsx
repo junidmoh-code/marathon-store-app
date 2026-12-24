@@ -242,7 +242,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
               )}
               <button type="button" data-testid="pr-camera" disabled={!!busy} onClick={() => { targetRef.current = current.id; if (cameraRef.current) cameraRef.current.click(); }}
                 style={{ ...big, background: BLUE, border: "none", color: "#fff" }}>
-                📷 {canKeep ? "Replace" : current && reason === "no-photo" ? "Take photo" : "Take new photo"}
+                {canKeep ? "Replace" : current && reason === "no-photo" ? "Take photo" : "Take new photo"}
               </button>
               <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                 <button type="button" data-testid="pr-library" disabled={!!busy} onClick={() => { targetRef.current = current.id; if (libraryRef.current) libraryRef.current.click(); }}

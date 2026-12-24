@@ -43,7 +43,7 @@ export default function DuplicatesHome(props) {
         )
         : (
           <div style={{ flex: 1, overflowY: "auto", padding: "4px 18px 28px", minHeight: 0 }}>
-            <div className="id-chip sky-stock-back" role="button" tabIndex={0} aria-label="Back" onClick={() => props.onExit && props.onExit()} onKeyDown={(e) => { if (e.key === "Enter") props.onExit && props.onExit(); }} style={{ cursor: "pointer" }}><span aria-hidden="true">‹</span> Back</div>
+            <div className="id-chip id-chip--icon" role="button" tabIndex={0} aria-label="Back" onClick={() => props.onExit && props.onExit()} onKeyDown={(e) => { if (e.key === "Enter") props.onExit && props.onExit(); }} style={{ cursor: "pointer" }}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></div>
             <DuplicatesReview products={props.products} />
           </div>
         )}

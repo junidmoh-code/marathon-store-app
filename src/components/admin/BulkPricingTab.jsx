@@ -15,6 +15,7 @@
 
 import PriceFlag from "./PriceFlag";
 import { useEffect, useMemo, useState } from "react";
+import ChipTabs from "../shared/ChipTabs.jsx";
 import { applyPriceBatch, restorePriceBatch, previewRestore, loadRecentBatches, loadSpecials, startSpecials } from "./priceStore";
 import { buildBulkChangePlan } from "../../utils/bulkPricing";
 import { buildSpecialStartPlan } from "../../utils/specials";

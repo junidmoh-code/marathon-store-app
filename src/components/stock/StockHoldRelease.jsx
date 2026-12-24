@@ -271,8 +271,7 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
                       const on = !!(config?.delegates && config.delegates[uid]);
                       const name = u?.username || uid.slice(0, 6);
                       return (
-                        <button key={uid} className="id-chip id-chip--sm" aria-pressed={on} disabled={busyCfg} onClick={() => flipDelegate(uid, name, !on)}
-                          style={{ ...(on ? tabOn : tabOff), fontSize: 11.5, padding: "6px 11px", borderRadius: 9 }}>
+                        <button key={uid} className="id-chip id-chip--sm" aria-pressed={on} disabled={busyCfg} onClick={() => flipDelegate(uid, name, !on)}>
                           {name}
                         </button>
                       );

@@ -483,7 +483,7 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
             because sizes are a follow-up question, not something worth spending
             the grid's whole surface on. */}
         {locations.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 3, borderTop: "1px solid rgba(255,255,255,.07)", marginTop: 8, paddingTop: 8 }}>
+          <div className="atn-locs" style={{ display: "flex", flexWrap: "wrap", gap: 3, borderTop: "1px solid rgba(255,255,255,.07)", marginTop: 8, paddingTop: 8 }}>
             {locations.map((l) => (
               <LocChip key={l.loc} label={l.label} qty={l.qty} shop={l.shop} sizes={l.sizes} />
             ))}

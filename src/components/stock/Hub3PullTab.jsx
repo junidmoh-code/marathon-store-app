@@ -188,8 +188,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
               const total = sendLines(openCard, choice).reduce((t, x) => t + x.send, 0);
               return (
                 <button className="id-btn id-btn--go id-main" data-reject={total > 0 ? undefined : ""} onClick={() => send(openCard)}
-                  style={{ marginTop: 14, width: "100%", padding: "14px 0", borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: "pointer",
-                    background: total > 0 ? "rgba(74,222,128,.18)" : "rgba(248,113,113,.14)", border: `1px solid ${total > 0 ? "rgba(74,222,128,.5)" : "rgba(248,113,113,.4)"}`, color: total > 0 ? GREEN : RED }}>
+                  style={{ display: "flex", margin: "16px auto 0", cursor: "pointer", ...(total > 0 ? null : { background: "rgba(248,113,113,.14)", color: RED }) }}>
                   {total > 0 ? `Send ${total} to ${DEST_LABEL[openCard.dest]}` : "Reject all"}
                 </button>
               );

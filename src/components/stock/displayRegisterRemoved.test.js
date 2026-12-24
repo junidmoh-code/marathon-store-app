@@ -139,7 +139,7 @@ describe("the merge redirect wiring holds (review round pins)", () => {
     // The finder moved into its own module (2026-08-23) so it renders in a
     // test like every other label surface; App.jsx mounts it.
     expect(app).toMatch(/import AssistantLabelFinder from "\.\/components\/assistant\/AssistantLabelFinder"/);
-    expect((app.match(/setLabelFinderOpen\(true\)/g) || []).length).toBe(3);   // mobile refill camera + mobile filter panel (S100) + desktop (S100: opened from the filter panel)
+    expect((app.match(/setLabelFinderOpen\(true\)/g) || []).length).toBe(2);   // the phone's one search bar (order and refill share it on the sky home) + desktop (S100: opened from the filter panel)
     const finder = readFileSync(join(SRC, "components/assistant/AssistantLabelFinder.jsx"), "utf8");
     expect(finder).toMatch(/export default function AssistantLabelFinder/);
     expect(finder).toMatch(/Find by the tongue label/);

@@ -361,7 +361,7 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
             // back (docs/PUBLISH-AUTO-OFF.md). describeOff is the one builder
             // for that sentence; it degrades honestly for a node that went off
             // before the audit shipped.
-            <div style={{ fontSize: 10, color: GRAY, marginTop: 4 }}>
+            <div className="sp-when" style={{ fontSize: 12.5, color: GRAY, marginTop: 4 }}>
               {on
                 ? (node?.liveAt ? `Went live ${new Date(node.liveAt).toLocaleDateString()}` : "Live")
                 : (offStory?.text || "On Shopify, not published")}

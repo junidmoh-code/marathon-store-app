@@ -109,7 +109,7 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
             <input type="checkbox" readOnly checked={sel} style={{ width: 18, height: 18 }} />
             {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={48} /> : null}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name || p.id}</div>
+              <div style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.25, overflowWrap: "anywhere" }}>{p.name || p.id}</div>
               <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.45)" }}>{topCategory(p)}{p.brand ? ` · ${p.brand}` : ""}</div>
             </div>
             <ConcreteSwitch on={on} disabled={busy || !canVerify} onChange={(next) => run([p.id], next)} />

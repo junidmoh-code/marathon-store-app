@@ -101,9 +101,7 @@ export default function StyleCodeCapture({ productId, productName, existingCode,
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <button type="button" onClick={() => setOpen(true)}
-          style={{ ...META, fontSize: 13, background: "none", border: "1px dashed rgba(120,150,255,.28)",
-                   borderRadius: 10, color: "var(--id-quiet)", cursor: "pointer",
-                   padding: "10px 12px", minHeight: 40, letterSpacing: "0.08em" }}>
+          className="id-chip" style={{ alignSelf: "center" }}>
           + Add style code <span style={{ opacity: 0.6 }}>(optional)</span>
         </button>
         {progress && <ProgressLine progress={progress} />}

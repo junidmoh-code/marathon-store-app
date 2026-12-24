@@ -1047,7 +1047,7 @@ function Tile({ label, value }) {
   return (
     <div style={{ ...GLASS, padding: ".85rem .9rem", minWidth: 0 }}>
       <div style={{ color: GRAY, fontSize: ".7rem", textTransform: "uppercase", letterSpacing: ".04em" }}>{label}</div>
-      <div style={{ fontSize: "1.4rem", fontWeight: 700, marginTop: 4 }}>{value}</div>
+      <div style={{ fontSize: "1.6rem", fontWeight: 300, lineHeight: 1.15, marginTop: 4 }}>{value}</div>
     </div>
   );
 }
@@ -1710,7 +1710,7 @@ function PreviewPanel({ preview, keyNow, cap, busy, category, errors, onRun }) {
 function Stat({ label, value, of, warn }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: "1.35rem", fontWeight: 700, color: warn ? AMBER : "#fff" }}>{value}</div>
+      <div style={{ fontSize: "1.7rem", fontWeight: 300, lineHeight: 1.15, color: warn ? AMBER : "#fff" }}>{value}</div>
       <div style={{ color: GRAY, fontSize: ".74rem" }}>{label}</div>
       {of && <div style={{ color: "#4b5563", fontSize: ".7rem", lineHeight: 1.35 }}>{of}</div>}
     </div>

@@ -1305,10 +1305,9 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
 
   const header = (
     <div className="hc-head" style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px var(--id-edge, 16px)" }}>
-      <div className="id-chip" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") { if (hub) setHub(""); else if (onExit) onExit(); } }} onClick={() => (hub ? setHub("") : onExit && onExit())}
-           style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)",
-                    borderRadius: 10, padding: "9px 15px", fontSize: 13, color: "rgba(255,255,255,.7)", cursor: "pointer" }}>
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{hub ? "Hubs" : "Back"}
+      <div className="id-chip id-chip--icon" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") { if (hub) setHub(""); else if (onExit) onExit(); } }} onClick={() => (hub ? setHub("") : onExit && onExit())}
+           >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg><span className="id-sr">{hub ? "Hubs" : "Back"}</span>
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 12.5, color: "var(--id-quiet, rgba(255,255,255,.6))" }}>Hub Stock Cleanup</div>

@@ -148,7 +148,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
       {!deviceGatesOn() && (
         <div data-testid="device-codes-paused" style={{ fontSize: 13, color: "#ffd60a", marginTop: 8, lineHeight: 1.45 }}>
           Device codes are paused. No phone is asked for a code, so codes made or revoked here change nothing
-          until the feature is revived (src/device/deviceGatesSwitch.js).
+          until the feature is revived.
         </div>
       )}
       {list.email && (
