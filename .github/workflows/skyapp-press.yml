@@ -1,0 +1,50 @@
+# App two (S161): press every control on every screen of today's app (main) and of app two, side by side, and compare
+# what each press writes, reads and opens. Made-up data only: every firebase entry point in both builds is a fake.
+# This workflow must never gain a deploy step, a secret or a live address.
+name: skyapp-press
+on:
+  push:
+    branches: ["skyapp/press"]
+permissions:
+  contents: read
+concurrency:
+  group: skyapp-press
+  cancel-in-progress: true
+env:
+  FIREBASE_DATABASE_EMULATOR_HOST: 127.0.0.1:9
+  TZ: Africa/Johannesburg
+  PUPPETEER_SKIP_DOWNLOAD: "true"
+jobs:
+  press:
+    name: press-${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: today, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: today
+      - run: npx puppeteer browsers install chrome-headless-shell --install-deps
+      - run: |
+          QA_OUT="$RUNNER_TEMP/new" npx vite build --config scripts/diag/signal-studio/vite.config.mjs
+          QA_SRC="$PWD/today" QA_OUT="$RUNNER_TEMP/live" npx vite build --config scripts/diag/signal-studio/vite.config.mjs
+      - env:
+          PART: ${{ matrix.part }}
+        run: |
+          F=$(node -e 'const s=JSON.parse(require("fs").readFileSync("scripts/diag/signal-studio/screens.json"));console.log("^("+s.filter((_,i)=>i%14==process.env.PART).map(x=>x.name).join("|")+")$")')
+          node scripts/diag/signal-studio/press.mjs "$RUNNER_TEMP/live" "$RUNNER_TEMP/new" --out "$RUNNER_TEMP/press" --sizes iphone --jobs 4 --budget 3300 --filter "$F" || [ $? = 3 ]
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: press-${{ matrix.part }}
+          path: ${{ runner.temp }}/press
+          retention-days: 5
