@@ -93,7 +93,9 @@ describe("on the home screen of the phone (A128, A129)", () => {
   it("uses today's keys, event and tests", () => { for (const w of [`"${INSTALL_KEY}"`, `"${IOS_KEY}"`, "__pwaInstallPrompt", "pwa-install-available", "/iPad|iPhone|iPod/", "/^((?!chrome|android|crios|fxios).)*safari/i", "(display-mode: standalone)"]) expect(OLD).toContain(w); });
   it("Android: when the phone offers it, installs through the phone's own question, and stays away once closed", async () => {
     const t = await draw(<InstallNotes />); expect(t.toJSON()).toBeNull();
-    const prompt = vi.fn(); window.__pwaInstallPrompt = { prompt, userChoice: Promise.reject(new Error("closed")) }; await act(async () => h.fire("pwa-install-available"));
+    // Like the phone's own event: the answer settles only once the question was asked (here: closed without an answer), not before.
+    let close; const userChoice = new Promise((_, no) => { close = no; }); const prompt = vi.fn(() => close(new Error("closed")));
+    window.__pwaInstallPrompt = { prompt, userChoice }; await act(async () => h.fire("pwa-install-available"));
     await tap(button(t, "Install Marathon")); expect(prompt).toHaveBeenCalledTimes(1); expect(window.__pwaInstallPrompt).toBeNull(); expect(t.toJSON()).toBeNull(); expect(h.store.get(INSTALL_KEY)).toBeUndefined();
     window.__pwaInstallPrompt = { prompt, userChoice: Promise.resolve() }; const u = await draw(<InstallNotes />); await tap(button(u, "Not Now")); expect(u.toJSON()).toBeNull(); expect(h.store.get(INSTALL_KEY)).toBe("1");
     expect((await draw(<InstallNotes />)).toJSON()).toBeNull();
