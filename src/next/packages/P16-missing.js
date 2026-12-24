@@ -17,7 +17,13 @@ import { writeSwitch } from "../writes";
  *    unhide        Unhide, in Hidden and in Not Listed (the same update)
  *    unmark        Unmark, in Not Listed
  *    historyUndo   Undo of an auto-solve in History */
-const PASSED = {};
+const PASSED = {
+  // unhide: same-writes jobs "P16-missing/unhide from Hidden", "P16-missing/a warehouse account unhides",
+  // "P16-missing/unhide from Not Listed" and S145T's four -s/-t unhide jobs; run 51461979195 (batch 3, LOOK,
+  // provisional: must pass again on batch 4 version B); review R1 keys-P11-P16.md PASS. Writes only today's Unhide
+  // ({ settings/missingProductsHidden/<pid>: null }, hiddenProductsCore unhideUpdate). hide and undoHide stay off.
+  unhide: true,
+};
 export const mayWrite = writeSwitch(PASSED);
 export const NOT_TESTED = "Not tested yet";
 // Which Undo a settled card or a message carries, by today's own done label (MissingProductsScreen.jsx: settle()).
