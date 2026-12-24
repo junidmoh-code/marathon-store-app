@@ -32,8 +32,12 @@ const O = {   // today: Admin > Products > Add Product
   photo: async (p) => { await p.say("Choose from photos"); await give(p); },
   save: async (p, name) => { await p.say("Save Product"); await p.sees(name); },
 };
-/** A picker with more than 12 choices draws only the rows near the top until something is typed in its search box. */
+// A picker's sheet with more than 12 choices draws only the rows near the top until something is typed in its
+// Search box (parts/fields.jsx ChoiceList, LongList): type the label there first, then tap it in the sheet.
 const pick = async (p, label) => { if (await p.$(".nx-sheet__b .nx-choice__q input")) await p.type(".nx-sheet__b .nx-choice__q input", label); await p.say(label, { in: ".nx-sheet__b" }); };
+/** Waits (up to 10 s) until one of these words is on the screen; says which, or null. */
+const shown = (p, words) => p.evaluate((w) => document.body.innerText.includes(w), words);
+const until = async (p, ...words) => { for (let t = 0; t < 10000; t += 500) { for (const w of words) if (await shown(p, w)) return w; await p.wait(500); } return null; };
 const N = {   // new: Products > Add Product
   start: async (p, label) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']"); await p.say("Category"); await pick(p, label); await p.tap("[data-act=continue]"); },
   into: async (p, label) => { await p.say("Receive Into"); await pick(p, label); },
@@ -93,7 +97,7 @@ export const jobs = [
     old: async (p) => { await O.start(p, "perfumes"); await p.type(NAME, "Testing Scent Plain Teal 50ml"); await p.type('input[aria-label="Printed barcode number from the box"]', PRINTED); await p.say("Set"); await O.into(p, "hub2"); await O.qty(p, "Quantity", "2"); await O.save(p, "Testing Scent Plain Teal 50ml"); },
     new: async (p) => { await N.start(p, "Perfumes"); await p.type(NAME, "Testing Scent Plain Teal 50ml"); await p.type('input[placeholder="…or type the number"]', PRINTED); await p.say("Set"); await N.into(p, "Hub 2"); await N.qty(p, "_", "2"); await N.save(p); } },
   { ...admin, name: "still saving: add a cap, then hide its finished line",
-    old: async (p) => { await oldCap(p); await p.say("Hide"); },
+    old: async (p) => { await oldCap(p); await until(p, "Hide"); await p.say("Hide"); },   // the row says Hide once the server has it
     new: async (p) => { await newCap(p); await p.tap("[data-to='products.add.saving']"); await p.sees(CAP); await p.tap("[data-act=dismiss]"); } },
   // Today the product list itself asks the server for saves that need a person (productSaveIssues).
   { ...admin, quiet: true, name: "still saving: open the list, saves needing a person are asked for",
