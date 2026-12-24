@@ -352,7 +352,7 @@ export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, 
             <div style={{ display:"flex", gap:8, marginTop:10 }}>
               <input value={manual} onChange={e => setManual(e.target.value)}
                      onKeyDown={e => { if (e.key === "Enter") onManual(); }}
-                     placeholder="…or type invoice number (e.g. L-00045)"
+                     placeholder="Invoice number" aria-label="Type the invoice number, for example L-00045"
                      style={{ flex:1, boxSizing:"border-box", background:"rgba(0,0,0,.4)", border:"1px solid rgba(255,255,255,.14)", borderRadius:9, color:"#fff", padding:"10px 11px", fontSize:13 }}/>
               <button onClick={onManual} disabled={!manual.trim() || busy}
                       style={{ padding:"10px 16px", borderRadius:9, fontSize:13, fontWeight:700, cursor: (!manual.trim() || busy) ? "not-allowed" : "pointer", background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.14)", color:"#fff", opacity:(!manual.trim() || busy) ? .5 : 1 }}>

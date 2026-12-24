@@ -244,11 +244,11 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
                 style={{ ...big, background: BLUE, border: "none", color: "#fff" }}>
                 📷 {canKeep ? "Replace" : current && reason === "no-photo" ? "Take photo" : "Take new photo"}
               </button>
-              <div style={{ display: "flex", gap: 10 }}>
+              <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                 <button type="button" data-testid="pr-library" disabled={!!busy} onClick={() => { targetRef.current = current.id; if (libraryRef.current) libraryRef.current.click(); }}
-                  style={{ ...bGray, flex: 1, minHeight: 48 }}>Choose from library</button>
+                  style={{ ...bGray, minHeight: 42, padding: "0 16px" }}>Choose from library</button>
                 <button type="button" data-testid="pr-skip" disabled={!!busy || queue.length < 2} onClick={skip}
-                  style={{ ...bGray, flex: 1, minHeight: 48 }}>Skip for now</button>
+                  style={{ ...bGray, minHeight: 42, padding: "0 16px" }}>Skip for now</button>
               </div>
             </div>
             {/* capture="environment": the iPhone opens its REAR camera directly. */}

@@ -137,7 +137,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <h1 className="b2-dup" style={{ fontSize: 20, margin: 0 }}>Device codes</h1>
         <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" className="id-btn" onClick={load}>Refresh</button>
+          <button type="button" className="id-chip" onClick={load}>Refresh</button>
           <button type="button" className="id-btn b2-dup" onClick={onExit}>Back</button>
         </div>
       </div>

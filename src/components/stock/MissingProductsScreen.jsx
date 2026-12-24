@@ -1072,7 +1072,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
               (HiddenProducts.jsx HoldSpot — discretion, not access control). */}
           <HoldSpot onTrigger={() => setView("hidden")} />
           {/* HISTORY (S66, Junid 10 Dec 2026): every auto-solve with its reason, Undo. */}
-          <button type="button" data-action="history" aria-pressed={view === "history"} onClick={() => setView(view === "history" ? "list" : "history")}
+          <button type="button" data-action="history" className={view === "history" ? "b2-dup" : undefined} aria-pressed={view === "history"} onClick={() => setView(view === "history" ? "list" : "history")}
             style={{ flexShrink: 0, height: 40, padding: "0 10px", borderRadius: 10, cursor: "pointer", fontFamily: FONT, background: view === "history" ? "rgba(61,220,132,.18)" : "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: view === "history" ? "#3ddc84" : BLUE_L, fontSize: 13, fontWeight: 800 }}>History</button>
           {/* REFRESH (Junid, 6 Dec 2026): the same as a tap on the "N new" bar —
               new rows in, rows that left and settled cards out. Always drawn
@@ -1091,7 +1091,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
               const on = sec === section && view === "list";
               const n = countOf(sec);
               return (
-                <button key={sec} aria-pressed={on} data-division={sec} onClick={() => { setPick(sec); setView("list"); }}
+                <button key={sec} aria-pressed={on} data-division={sec} data-here={sec === section && view !== "hidden" ? "" : undefined} onClick={() => { setPick(sec); setView("list"); }}
                   style={{ ...box(on, 40), display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
                   <span style={{ fontSize: 15, fontWeight: 800, lineHeight: "18px" }}>{sectionName(network, sec)}</span>
                   {/* A fixed-width count box: the name never moves when the number arrives. */}

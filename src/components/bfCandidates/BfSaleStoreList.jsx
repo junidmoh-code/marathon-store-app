@@ -37,7 +37,7 @@ export default function BfSaleStoreList({ api, store = null, onExit }) {
         {!data && !error && <div style={{ color: GRAY }}>Loading…</div>}
         {data && !stores.length && <div style={{ color: GRAY }}>Nothing is on sale right now, and no sale ended in the last two days.</div>}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-          {stores.map((s) => <button key={s.loc} type="button" style={shown && shown.loc === s.loc ? tabOn : tabOff} onClick={() => setAt(s.loc)}>{s.name} ({s.items.length}{(s.back || []).length ? ` + ${s.back.length} back` : ""})</button>)}
+          {stores.map((s) => <button key={s.loc} type="button" aria-pressed={!!shown && shown.loc === s.loc} style={shown && shown.loc === s.loc ? tabOn : tabOff} onClick={() => setAt(s.loc)}>{s.name} ({s.items.length}{(s.back || []).length ? ` + ${s.back.length} back` : ""})</button>)}
         </div>
         {shown && shown.items.map((it) => (
           <div key={it.pid} style={{ ...GLASS, borderRadius: 14, padding: 12, marginBottom: 8, display: "flex", gap: 12, alignItems: "center" }}>

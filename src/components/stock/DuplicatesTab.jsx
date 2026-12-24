@@ -141,7 +141,7 @@ export default function DuplicatesTab({ products = [], registry }) {
   }
 
   if (groups === null) {
-    return <div style={{ padding: 24, color: GRAY, fontSize: 13, fontFamily: FONT }}>
+    return <div className="id-card id-wait" role="status">
       Reading stock and sales…{error && <div style={{ color: AMBER, marginTop: 8 }}>{error}</div>}
     </div>;
   }

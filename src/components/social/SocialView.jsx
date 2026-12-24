@@ -171,7 +171,7 @@ function FullSize({ media, large }) {
 // transaction owns.
 function SendingChip() {
   return (
-    <span style={{ fontSize: 9.5, fontWeight: 800, color: AMBER, border: `1px solid ${AMBER}55`,
+    <span style={{ fontSize: 11.5, fontWeight: 500, color: AMBER, border: `1px solid ${AMBER}55`,
                    borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
       going out…
     </span>
@@ -268,7 +268,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
   };
 
   return (
-    <div style={{ borderBottom: "1px solid rgba(255,255,255,.06)", padding: "12px 2px" }}>
+    <div className="so-post">
       <div onClick={() => setOpen((o) => !o)} className="sky-li"
            style={{ display: "flex", gap: 11, alignItems: "flex-start", cursor: "pointer" }}>
         <Cover media={post.media} />
@@ -293,7 +293,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
       </div>
 
       {open && (
-        <div style={{ paddingLeft: 67, paddingTop: 10 }}>
+        <div style={{ paddingTop: 14 }}>
           {/* ── The media strip. Read-only here: a generated frame is discarded
               by discarding the post, not by quietly editing its contents. ── */}
           {asList(post.media).length > 1 && (

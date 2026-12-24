@@ -174,7 +174,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
                   <div style={{ flex: 1, fontSize: 11, color: has < n ? AMBER : "rgba(255,255,255,.45)" }}>{countLabel}: {has}</div>
                   <button aria-label="fewer" onClick={() => setChoice((c) => stepChoice(c, l, -1))} disabled={n <= 0}
                     style={stepBtn(n <= 0)}>−</button>
-                  <div style={{ width: 54, textAlign: "center", fontWeight: 800, fontSize: rejected ? 12 : 18, color: rejected ? RED : GREEN }}>{rejected ? "Reject" : n}</div>
+                  <div style={{ width: 54, textAlign: "center", fontWeight: 800, fontSize: rejected ? 12 : 18, color: rejected ? RED : "var(--sky-ink-deep, #4ADE80)" }}>{rejected ? "Reject" : n}</div>
                   <button aria-label="more" onClick={() => setChoice((c) => stepChoice(c, l, +1, has))} disabled={n >= Math.min(l.qty, has)}
                     style={stepBtn(n >= Math.min(l.qty, has))}>+</button>
                   <button onClick={() => setChoice((c) => ({ ...c, [l.requestId]: rejected ? Math.max(0, Math.min(l.qty, has)) : 0 }))}
@@ -187,7 +187,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
             {(() => {
               const total = sendLines(openCard, choice).reduce((t, x) => t + x.send, 0);
               return (
-                <button onClick={() => send(openCard)}
+                <button className="id-btn id-btn--go id-main" data-reject={total > 0 ? undefined : ""} onClick={() => send(openCard)}
                   style={{ marginTop: 14, width: "100%", padding: "14px 0", borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: "pointer",
                     background: total > 0 ? "rgba(74,222,128,.18)" : "rgba(248,113,113,.14)", border: `1px solid ${total > 0 ? "rgba(74,222,128,.5)" : "rgba(248,113,113,.4)"}`, color: total > 0 ? GREEN : RED }}>
                   {total > 0 ? `Send ${total} to ${DEST_LABEL[openCard.dest]}` : "Reject all"}

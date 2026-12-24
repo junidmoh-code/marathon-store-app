@@ -195,7 +195,7 @@ function ProgressLine({ progress }) {
   if (!progress || !progress.total) return null;
   return (
     <span style={{ ...META, fontSize: 13, color: "var(--id-quiet)", letterSpacing: "0.08em" }}>
-      · {progress.confirmed}/{progress.total} sneakers coded ({progress.pct}%)
+      {progress.confirmed}/{progress.total} sneakers coded ({progress.pct}%)
       {progress.needsReview > 0 && ` · ${progress.needsReview} awaiting review`}
     </span>
   );

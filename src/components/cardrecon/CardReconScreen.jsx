@@ -181,7 +181,7 @@ const T = {
   // Words rather than a glyph: there is no icon for "type a number" that a
   // manager reads correctly at arm's length, and the quiet grey keeps it at the
   // same weight as the camera it stands in for — a prompt, never an alarm.
-  typedHint: { fontSize: 13, fontWeight: 600, color: "rgba(233,238,255,.4)", whiteSpace: "nowrap" },
+  typedHint: { fontSize: 13, fontWeight: 500, color: "var(--id-quiet)", whiteSpace: "nowrap" },
 };
 
 /**
@@ -524,7 +524,7 @@ export default function CardReconScreen({ onExit }) {
     <div style={T.page}>
       <button className="b2-dup" onClick={onExit} style={T.back}>← Home</button>
       <div style={T.titleRow}>
-        <h1 style={T.h1}>Card machines</h1>
+        <h1 className="cr-day" style={T.h1}><span className="b2-dup">Card machines</span></h1>
         {isOwner && !settingsOpen && (
           <button style={T.gear} aria-label="Terminal settings" onClick={() => setSettingsOpen(true)}>
             <GearGlyph />

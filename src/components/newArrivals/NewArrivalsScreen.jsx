@@ -278,7 +278,7 @@ function PriceFields({ item, onSavePrices, needNote }) {
           <input aria-label="Stock price (R)" inputMode="decimal" value={stock} onChange={(e) => setStock(e.target.value)} style={field} /></label>
         <label style={{ flex: 1, color: GRAY, fontSize: 11 }}>Retail price (R)
           <input aria-label="Retail price (R)" inputMode="decimal" value={retail} onChange={(e) => setRetail(e.target.value)} style={field} /></label>
-        <button disabled={!changed} onClick={() => onSavePrices(item, drafts)} style={{ ...bBlue, padding: "12px 16px", opacity: changed ? 1 : 0.4 }}>Save</button>
+        <button disabled={!changed} onClick={() => onSavePrices(item, drafts)} style={{ ...(changed ? bBlue : bGray), padding: "12px 16px", opacity: changed ? 1 : 0.6 }}>Save</button>
       </div>
       <div style={{ color: GRAY, fontSize: 10, marginTop: 4 }}>Stock price posts to the WhatsApp groups · retail is for the shops and the website</div>
       <PriceFlag pid={item.pid} categoryKey={p.categoryKey} stockPrice={stock} retailPrice={retail} />
@@ -429,7 +429,7 @@ function ItemCard({ item, tab, live, h, stats }) {
       {PRICE_TABS.includes(tab) && h.onSavePrices && <PriceFields item={item} onSavePrices={h.onSavePrices} needNote={false} />}
       {tab === "new" && acts.approveWhy && <div data-testid="approve-note" style={{ color: INK, fontSize: 12, marginTop: 8 }}>{acts.approveWhy}</div>}
       {tab === "new" && (
-        <div data-testid="actions" style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "stretch", flexWrap: "wrap", minHeight: 48 }}>
+        <div data-testid="actions" className="na-acts" style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "stretch", flexWrap: "wrap", minHeight: 48 }}>
           <button disabled={working || h.generationPaused} onClick={() => h.onGenerate(item)} style={{ ...bBlue, ...big, opacity: working || h.generationPaused ? 0.5 : 1 }}>{h.generationPaused ? "Generation paused" : working ? "Generating…" : hasPhotoNow ? "Regenerate" : "Generate"}</button>
           {hasPhotoNow && (
             <button disabled={!approveOn} onClick={() => h.onApprove(item)} style={{ ...bGreen, ...big, opacity: approveOn ? 1 : 0.4 }}>Approve</button>
@@ -1089,7 +1089,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
                   {data.canPause && (
                     <button role="switch" aria-checked={!paused} aria-label={`${sw.label}: ${paused ? "resume" : "pause"}`} disabled={pauseBusy === sw.key}
                       onClick={() => onPause(sw.key, !paused)}
-                      style={{ ...(paused ? bGray : bBlue), minHeight: 36, padding: "0 12px", borderRadius: 999, fontSize: 12, opacity: pauseBusy === sw.key ? 0.5 : 1 }}>
+                      style={{ ...bGray, minHeight: 40, padding: "0 16px", borderRadius: 999, fontSize: 13, opacity: pauseBusy === sw.key ? 0.5 : 1 }}>
                       {paused ? "Switch on" : "Pause"}
                     </button>
                   )}

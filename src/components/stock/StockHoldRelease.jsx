@@ -199,8 +199,8 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
                   </button>
 
                   <button className="id-btn" onClick={() => setOpen(isOpen ? "" : ship.key)}
-                    style={{ display: "flex", margin: "10px auto 0", maxWidth: 220, lineHeight: 1.3, padding: "8px 18px", whiteSpace: "normal", height: "auto", minHeight: 42, fontSize: 14 }}>
-                    {isOpen ? "Hide the lines" : `Check the lines (only if something is missing) ↓`}
+                    style={{ display: "flex", margin: "10px auto 0", padding: "0 16px", fontSize: 13.5 }}>
+                    {isOpen ? "Hide the lines" : "Something missing? Check the lines"}
                   </button>
 
                   {isOpen && (
@@ -271,9 +271,9 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
                       const on = !!(config?.delegates && config.delegates[uid]);
                       const name = u?.username || uid.slice(0, 6);
                       return (
-                        <button key={uid} disabled={busyCfg} onClick={() => flipDelegate(uid, name, !on)}
+                        <button key={uid} className="id-chip id-chip--sm" aria-pressed={on} disabled={busyCfg} onClick={() => flipDelegate(uid, name, !on)}
                           style={{ ...(on ? tabOn : tabOff), fontSize: 11.5, padding: "6px 11px", borderRadius: 9 }}>
-                          {on ? "✓ " : ""}{name}
+                          {name}
                         </button>
                       );
                     })}

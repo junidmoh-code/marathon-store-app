@@ -239,14 +239,15 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
         {d.build ? ` · build ${String(d.build).slice(0, 12)}` : " · build unknown"}
         {` · ${d.email || "no account"} · id ${d.deviceId}`}
       </div>
-      <div style={{ marginTop: 6 }}>
+      <div className="mf-acts" style={{ marginTop: 10 }}>
         <button
+          className="id-chip"
           onClick={() => onToggleOff(d.deviceId, !mirrorOff)}
           disabled={busy}
           style={{
             background: "transparent", border: `1px solid ${mirrorOff ? "#30d158" : "#3a3a3c"}`,
             color: mirrorOff ? "#30d158" : "#8e8e93", borderRadius: 7,
-            padding: "4px 10px", fontSize: 12, cursor: busy ? "wait" : "pointer",
+            padding: "0 14px", fontSize: 13.5, cursor: busy ? "wait" : "pointer",
           }}
         >
           {busy ? "saving…" : mirrorOff ? "Allow this device to mirror again" : "Stop this device mirroring"}
@@ -254,9 +255,10 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
       </div>
       {onQuarantine && (
         <button
+          className="id-chip"
           onClick={() => onQuarantine(d.deviceId, !quarantined)}
           disabled={qBusy}
-          style={{ ...btn, marginTop: 8, padding: "6px 12px", fontSize: 13, ...(quarantined ? { background: "#30d158", color: "#04140a" } : null) }}
+          style={{ ...btn, marginTop: 8, padding: "0 14px", fontSize: 13.5, ...(quarantined ? { background: "#30d158", color: "#04140a" } : null) }}
         >
           {qBusy ? "…" : (quarantined ? "Release this device" : "Quarantine this device")}
         </button>
@@ -506,7 +508,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
 
       {!deviceGatesOn() && (
         <div data-testid="quarantine-paused" style={{ marginTop: 12, color: "#ffd60a", fontSize: 13 }}>
-          Device quarantine is paused (src/device/deviceGatesSwitch.js). A flag set here is saved but does nothing until it is revived.
+          Device quarantine is paused. A flag set here is saved but does nothing until it is revived.
         </div>
       )}
       {flagsReady === false && <div style={{ marginTop: 12, color: "#ff453a", fontSize: 13 }}>Cannot read the quarantine list, so the quarantine buttons are hidden.</div>}
@@ -579,7 +581,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
 
       {everyDevice.length > 0 && (
         <>
-          <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
+          <div className="id-bento" style={{ marginTop: 20 }}>
             <Tile label="Devices" value={devices.length} />
             <Tile label="Serving locally" value={serving} tone={devices.length > 0 && serving === devices.length ? "#30d158" : "#ff9f0a"} />
             <Tile label="Bytes today" value={MB(bytes)} />
@@ -627,9 +629,9 @@ export default function MirrorFleetCard({ authUser, onExit }) {
 
 function Tile({ label, value, tone = "#f2f2f7" }) {
   return (
-    <div style={{ flex: 1, border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e" }}>
-      <div style={{ fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 700, marginTop: 4, color: tone }}>{value}</div>
+    <div className="id-tile" style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 13, color: "var(--id-quiet, #8e8e93)" }}>{label}</div>
+      <div style={{ fontSize: 28, fontWeight: 300, whiteSpace: "nowrap", marginTop: 4, color: tone === "#f2f2f7" ? "var(--sky-ink-deep, #f2f2f7)" : tone }}>{value}</div>
     </div>
   );
 }

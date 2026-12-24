@@ -325,7 +325,7 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
       <div style={card}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {HUBS.map((h) => (
-            <button key={h} onClick={() => { setHub(h); setConfirm(null); setBulk(false); setNote(null); }}
+            <button key={h} className="id-chip" aria-pressed={hub === h} onClick={() => { setHub(h); setConfirm(null); setBulk(false); setNote(null); }}
               style={{ ...bGray, ...(hub === h ? { borderColor: BLUE, color: BLUE_L, background: "rgba(74,127,255,.14)" } : null) }}>
               {labelFor(h)}
             </button>

@@ -34,10 +34,10 @@ export function DetailShell({ title, count, onBack, children, sub }) {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "2px 0 12px" }}>
-        <button type="button" className="id-btn" onClick={onBack}>← Back</button>
+        <button type="button" className="id-chip id-chip--icon id-back" aria-label="Back" onClick={onBack}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 16.5, fontWeight: 700 }}>{title}</div>
-          {sub && <div style={{ fontSize: 11, color: GRAY, marginTop: 1 }}>{sub}</div>}
+          <div style={{ fontSize: 19, fontWeight: 500, lineHeight: 1.2 }}>{title}</div>
+          {sub && <div style={{ fontSize: 12.5, lineHeight: 1.35, color: "var(--id-quiet, #9aa4c0)", marginTop: 3 }}>{sub}</div>}
         </div>
         {count != null && (
           <span style={{ fontSize: 11.5, fontWeight: 700, color: BLUE_L, background: "rgba(60,110,255,.1)", border: "1px solid rgba(60,110,255,.3)", borderRadius: 999, padding: "4px 11px" }}>{count}</span>
@@ -57,7 +57,7 @@ const TONE_BG = {
 
 export function Badge({ children, tone = BLUE_L }) {
   return (
-    <span style={{ fontSize: 10, fontWeight: 700, color: tone, background: TONE_BG[tone] || "rgba(60,110,255,.12)", border: `1px solid ${tone}55`, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>
+    <span style={{ fontSize: 11.5, fontWeight: 500, color: tone, background: TONE_BG[tone] || "rgba(60,110,255,.12)", border: `1px solid ${tone}55`, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>
       {children}
     </span>
   );

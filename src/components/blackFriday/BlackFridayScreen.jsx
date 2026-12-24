@@ -444,7 +444,7 @@ const NO_CALLOUT = { WebkitTouchCallout: "none", WebkitUserSelect: "none", userS
 // FIXED HEIGHTS (Junid, 6 Dec 2026): the buttons sit in two strips of one fixed height each — the main actions,
 // then the photo tools — that never wrap: what does not fit scrolls sideways. Nothing that arrives late (the Find
 // box offer, a new button after a photo lands) can make a row taller, and Select mode keeps the same room.
-export const STRIP_H = 30;
+export const STRIP_H = 40;
 const STRIP = { display: "flex", flexWrap: "nowrap", gap: 4, height: STRIP_H, alignItems: "center", overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" };
 /** Does this tab's row have the photo-tools strip? (Decided by the tab alone, so it never appears late.) Pure. */
 export const hasToolStrip = (tab) => tab !== "approved";
@@ -462,7 +462,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
   const gen = working || (r.queued ? "Queued…" : null);
   const a = rowActions(r);
   const web = webLabel(r);
-  const sm = { ...bGray, padding: "4px 8px", fontSize: 11, minHeight: 28, flex: "0 0 auto", whiteSpace: "nowrap" };
+  const sm = { ...bGray, padding: "4px 8px", fontSize: 12.5, minHeight: 38, flex: "0 0 auto", whiteSpace: "nowrap" };
   const lp = useLongPress(() => on.longPress(r));
   const { wasLong, ...press } = lp;
   const total = useTotal(on.totals, r.pid);

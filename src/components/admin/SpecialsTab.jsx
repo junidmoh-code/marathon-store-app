@@ -166,7 +166,7 @@ export default function SpecialsTab({ products = [] }) {
                   <div style={{ fontSize: 13, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</div>
                   <div style={{ fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
                     Started {e.startedAt ? new Date(e.startedAt).toLocaleDateString() : "—"}{e.startedByEmail ? ` by ${e.startedByEmail}` : ""}
-                    {e.plannedEndAt ? <> · planned end {String(e.plannedEndAt).slice(0, 10)}{overdue(e) && <b style={{ color: "#FBBF24" }}> · OVERDUE</b>}</> : null}
+                    {e.plannedEndAt ? <> · <span style={{ whiteSpace: "nowrap" }}>planned end {String(e.plannedEndAt).slice(0, 10)}</span>{overdue(e) && <b style={{ color: "#FBBF24" }}> · OVERDUE</b>}</> : null}
                   </div>
                 </div>
                 <div style={{ textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>

@@ -255,7 +255,7 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
   };
 
   return (
-    <div className="sky-lirow" style={{ display: "flex", gap: 11, padding: "12px 2px", borderBottom: "1px solid rgba(255,255,255,.04)" }}>
+    <div className="sky-lirow sky-lirow--card" style={{ display: "flex", gap: 11 }}>
       {selection && (
         <input type="checkbox"
           checked={selection.selected}
@@ -316,7 +316,7 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
 
         {/* Everything below sits OUTSIDE the navigable element, indented to
             the thumbnail's width so the column still reads as one row. */}
-        <div style={{ marginLeft: 67 }}>
+        <div className="sky-lirow__more" style={{ marginLeft: 67 }}>
           {!nameVerdict.ok && effective.name && (
             <div style={{ fontSize: 10, fontWeight: 700, color: RED, marginTop: 6 }}>
               {nameVerdict.problems.join(" · ")}

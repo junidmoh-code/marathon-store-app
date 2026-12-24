@@ -12,7 +12,7 @@ import ConcretePlates, { fileToJpegBase64, makeAndTest } from "../concrete/Concr
 
 export const HOUSE_LABEL = Object.freeze({ marathon: "Marathon", concrete: "Concrete" });
 export const GROUP_LABEL = Object.freeze({ clothing: "Clothing", bags: "Bags", caps: "Caps", accessories: "Accessories", footwear: "Footwear" });
-export const HOUSE_SHOPS = Object.freeze({ marathon: "Marathon PE, Trophy · Hub 1, Hub 2", concrete: "Concrete, Pine · Hub 3" });
+export const HOUSE_SHOPS = Object.freeze({ marathon: "PE, Trophy · Hubs 1, 2", concrete: "Concrete, Pine · Hub 3" });
 const LATER = new Set(["bags", "caps", "accessories", "footwear"]);
 // The Concrete groups with plates of their own, and those plates (caps and accessories stand on PLATE-BAG for now).
 const PLATES_OF = Object.freeze({ clothing: ["single", "set"], bags: ["bag"] });

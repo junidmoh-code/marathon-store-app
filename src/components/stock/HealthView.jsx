@@ -480,7 +480,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
           <DetailShell title="Rejected / Waiting Retry" sub="Refill requests rejected by the warehouse — the engine retries automatically every 24h while stock exists upstream" count={rows.length} onBack={back}>
             {grouped.map(([pid, prows]) => (
               <ProductCard key={pid} photo={byId.get(pid)?.photoUrl} name={nameOf(pid)}
-                badges={<Badge tone={AMBER}>RETRY</Badge>}>
+                badges={<Badge tone={AMBER}>Retry</Badge>}>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {prows.map((r) => (
                     <SizeFactChip key={`${r.dest}|${r.sizeKey}`}
@@ -636,7 +636,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
             )}
             {groupByProduct(items("shortNotRequested")).map(([pid, rows]) => (
               <ProductCard key={pid} photo={byId.get(pid)?.photoUrl} name={nameOf(pid)}
-                badges={<Badge tone={RED}>NOTHING ASKED</Badge>}>
+                badges={<Badge tone={RED}>Nothing asked</Badge>}>
                 <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)", lineHeight: 1.6 }}>
                   {rows.map((r) => (
                     <div key={`${r.loc}|${r.size}`} data-snr-row={`${r.loc}|${r.size}`} style={{ marginBottom: 6 }}>

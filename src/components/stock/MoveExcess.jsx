@@ -270,11 +270,11 @@ export default function MoveExcess({ products = [], actorRole }) {
         <div style={{ fontSize: 10.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".06em", fontWeight: 800, marginBottom: 8 }}>
           Print pick lists — hand each route to a different staff member (printing moves nothing; confirm here after)
         </div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div className="mx-routes">
           {routes.map((r) => (
             <button key={`${r.from}>${r.to}`} onClick={() => printRoute(r)} disabled={!r.units}
                     className="id-chip id-chip--sm">
-              🖨 {label(r.from)} → {label(r.to)} ({r.units})
+              {label(r.from)} → {label(r.to)} ({r.units})
             </button>
           ))}
         </div>

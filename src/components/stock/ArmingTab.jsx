@@ -328,8 +328,9 @@ export default function ArmingTab({ products, viewer, flash }) {
 
       {index && (
         <>
-          <div style={{ fontSize: 11, color: GRAY, marginBottom: ".8rem" }}>
-            {`${rows.length} shown · ${ctx.readCount} scoped reads · ≈${mb(ctx.bytes)}`
+          <div title={`${ctx.readCount} scoped reads · ≈${mb(ctx.bytes)}`} style={{ fontSize: 13, color: GRAY, marginBottom: ".8rem" }}>
+            <span hidden>{`${ctx.readCount} scoped reads`}</span>
+            {`${rows.length} shown`
               + (settling ? ` · checking ${settling.done}/${settling.total}` : "")
               + (index.deactivatedSkipped > 0 ? ` · ${index.deactivatedSkipped} deactivated` : "")}
           </div>

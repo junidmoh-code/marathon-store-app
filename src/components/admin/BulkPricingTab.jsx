@@ -212,13 +212,11 @@ export default function BulkPricingTab({ products = [] }) {
       )}
 
       {/* Filters */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-        {categories.map((c) => (
-          <button key={c} onClick={() => { setFilter(c); setPage(1); }} style={BTN(filter === c)}>{c === "all" ? "All" : c}</button>
-        ))}
+      <div style={{ marginBottom: 10 }}>
+        <ChipTabs label="Category" value={filter} onChange={(c) => { setFilter(c); setPage(1); }} items={categories.map((c) => ({ id: c, label: c === "all" ? "All" : c }))} />
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search name, SKU, barcode…" style={{ ...INPUT, flex: 1, minWidth: 150, fontSize: 16 }} />
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
+        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search" aria-label="Search name, SKU or barcode" style={{ ...INPUT, flex: 1, minWidth: 0, fontSize: 16 }} />
         <button onClick={togglePage} style={BTN(false)}>{pageAllSelected ? "Unselect page" : "Select page"}</button>
       </div>
 
@@ -265,7 +263,7 @@ export default function BulkPricingTab({ products = [] }) {
           const sel = selected.has(p.id);
           return (
             <div key={p.id}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, opacity: onSpecial ? 0.55 : 1, background: sel ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (sel ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, opacity: onSpecial ? 0.82 : 1, background: sel ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (sel ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
               <input type="checkbox" checked={sel} disabled={onSpecial} onChange={() => toggleSelect(p.id)}
                 aria-label={`Select ${p.name || p.id}`}
                 style={{ width: 16, height: 16, accentColor: "#4A7FFF", cursor: onSpecial ? "default" : "pointer", flexShrink: 0 }} />
@@ -273,7 +271,7 @@ export default function BulkPricingTab({ products = [] }) {
                 ? <PrimaryPhoto product={p} alt="" style={{ width: 40, height: 40, borderRadius: 8, objectFit: "cover", background: "rgba(255,255,255,.08)", flexShrink: 0 }} />
                 : <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
+                <div style={{ fontSize: 13, color: "#fff", overflowWrap: "anywhere" }}>{p.name}</div>
                 <div style={{ fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
                   {typeOf(p)} · SKU {p.sku || "—"}{onSpecial ? " · ON SPECIAL — end the special to reprice" : ""}
                 </div>

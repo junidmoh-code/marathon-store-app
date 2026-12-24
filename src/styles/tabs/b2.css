@@ -116,3 +116,73 @@ html[data-sky="on"] #root .mp-head button[data-action="history"][aria-pressed="t
 /* Amber words straight on the day sky measure 2.6:1: ink by day, amber at night. */
 html[data-sky="on"]:not([data-theme="night"]) #root :is(.mkt-price-none, [data-not-listed-row] [data-reason-text]) { color: var(--sky-ink-deep) !important; }
 html[data-sky="on"] #root .b2 .mp-pills button[aria-pressed="true"] span[data-division-count] { color: var(--sky-on-fill) !important; }
+
+/* ═══ Round 2 of the look review (24 Dec 2026): appearance only ═══ */
+/* Every section chip is 40 px high, even gap, and the chosen one is filled. */
+html[data-sky="on"] #root :is(.ep-tab, .ts-sort, .ar-chips > button) { min-height: 40px !important; padding: 0 16px !important; font-weight: 500 !important; font-size: 14px !important; }
+html[data-sky="on"] #root :is(.ar-chips > button, .atn-bar > button, .bf-tab)[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root .mp-pills.mp-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+html[data-sky="on"] #root .mp-pills.mp-pills > button { flex: 0 0 auto; }
+html[data-sky="on"] #root .b2 .mp-pills button[data-here]:not([aria-pressed="true"]) { border-color: var(--sky-fill) !important; box-shadow: inset 0 0 0 1px var(--sky-fill); }
+
+/* Rows with a name: the whole name, on two lines if it needs them. */
+html[data-sky="on"] #root .sky-li__title.sky-li__title--full { white-space: normal !important; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+html[data-sky="on"] #root .sky-li__end--stack button { min-height: 40px !important; padding: 0 14px !important; border-radius: 999px !important; }
+
+/* Publisher and social: each product is a soft card, no hard rules between. */
+html[data-sky="on"] #root .sky-lirow.sky-lirow--card,
+html[data-sky="on"] #root .so-post { padding: 14px !important; margin-bottom: var(--id-gap, 12px); border: 1px solid var(--id-line) !important; border-radius: 24px !important; background: var(--id-card) !important; }
+html[data-sky="on"] #root .so-post .sky-li__title { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500 !important; }
+html[data-sky="on"] #root .so-post .sky-li__sub { white-space: normal !important; }
+
+/* AI Studio: three even tiles, one large light figure each. */
+html[data-sky="on"] #root .ais-tile { border-radius: 24px !important; padding: 16px !important; background: var(--id-card) !important; border-color: var(--id-line) !important; }
+html[data-sky="on"] #root .ais-tile__n { font-weight: 300 !important; font-size: 34px !important; letter-spacing: -.02em !important; line-height: 1.1; }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root .ais-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-sky="on"] #root .ais-tiles > :last-child { grid-column: 1 / -1; }
+  /* The tool sits straight on the page: no card around the cards. */
+  html[data-sky="on"] #root .ais-tool { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
+  html[data-sky="on"] #root .ais-tool__h { padding: 4px 0 0 !important; flex-wrap: wrap; }
+  html[data-sky="on"] #root .ais-tool > div:last-child > div { padding-inline: 0 !important; }
+}
+
+/* BF candidates: the price and the photo tools use the full width of the card. */
+@media (max-width: 767px) {
+  html[data-sky="on"] #root [data-pid]:has(> div > .bf-under) { display: grid !important; grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px !important; row-gap: 0 !important; }
+  html[data-sky="on"] #root [data-pid] > div:has(> .bf-under) { display: contents; }
+  html[data-sky="on"] #root [data-pid] > div:has(> .bf-under) > * { grid-column: 2; }
+  html[data-sky="on"] #root [data-pid]:has(> div > .bf-under) > div:first-child { grid-row: 1 / span 5; }
+  html[data-sky="on"] #root [data-pid] > div > .bf-under.bf-under { grid-column: 1 / -1; margin-top: 12px !important; }
+}
+html[data-sky="on"] #root .bf-under button { min-height: 40px; padding: 0 14px !important; font-size: 13.5px !important; font-weight: 500 !important; }
+
+/* Print routes: small quiet chips with a drawn printer, not dashed boxes. */
+html[data-sky="on"] #root .mx-routes { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-sky="on"] #root .mx-routes > button { min-height: 40px !important; padding: 0 14px !important; border: 1px solid var(--id-line) !important; border-radius: 999px !important; background: var(--id-ctl-bg) !important; color: var(--sky-ink-deep) !important; font-weight: 500 !important; font-size: 13.5px !important; }
+.id-wait { text-align: center; color: var(--id-quiet); font-size: 14px; padding: 28px 18px; }
+
+/* Warehouse actions: three on one line; the third keeps its words on a second line only when it must. */
+html[data-sky="on"] #root .wh-act__t { white-space: nowrap; }
+
+/* Card machines: one title (the app header has it), every machine the same soft shape. */
+html[data-sky="on"] #root .cr-day { min-height: 0; }
+/* Health: text over the photo gets its own quiet plate. */
+html[data-sky="on"] #root .hc-head .id-chip { flex: 0 0 auto; }
+
+@media (max-width: 767px) {
+  /* Order alerts: wrapped shop chips line up under the first chip, not under the label. */
+  .pa-group { display: grid !important; grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
+  .pa-group > * { min-width: 0; }
+}
+
+/* New Arrivals: the actions share one tidy row, or a two by two when there are four. */
+@media (max-width: 767px) {
+  html[data-sky="on"] #root .na-acts { flex-wrap: nowrap !important; min-height: 44px !important; }
+  html[data-sky="on"] #root .na-acts > button { flex: 1 1 auto !important; min-height: 44px !important; margin: 0 !important; padding: 0 12px !important; font-size: 13.5px !important; font-weight: 500 !important; white-space: nowrap; }
+  html[data-sky="on"] #root .na-acts:has(> :nth-child(4)) { display: grid !important; grid-template-columns: 1fr 1fr; }
+}
+/* What a leg does is a quiet word, not a button shape. */
+html[data-sky="on"] #root .ep-scope { display: inline-flex; align-items: center; padding: 0 4px; font-size: 13px; color: var(--id-quiet); }
+/* Mirror: the two device actions side by side, same quiet shape. */
+html[data-sky="on"] #root .mf-acts { display: flex; flex-wrap: wrap; gap: 8px; }

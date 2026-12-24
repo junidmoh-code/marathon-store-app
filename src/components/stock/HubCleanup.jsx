@@ -1304,17 +1304,16 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
   }
 
   const header = (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 16px 10px" }}>
-      <div onClick={() => (hub ? setHub("") : onExit && onExit())}
+    <div className="hc-head" style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px var(--id-edge, 16px)" }}>
+      <div className="id-chip" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") { if (hub) setHub(""); else if (onExit) onExit(); } }} onClick={() => (hub ? setHub("") : onExit && onExit())}
            style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)",
                     borderRadius: 10, padding: "9px 15px", fontSize: 13, color: "rgba(255,255,255,.7)", cursor: "pointer" }}>
-        ← {hub ? "Hubs" : "Back"}
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>{hub ? "Hubs" : "Back"}
       </div>
-      <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", letterSpacing: ".5px" }}>Hub Stock Cleanup</div>
-        <div style={{ fontSize: 15, fontWeight: 800, color: BLUE_L }}>{hub ? cleanupHubLabel(hub) : "Choose hub"}</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 12.5, color: "var(--id-quiet, rgba(255,255,255,.6))" }}>Hub Stock Cleanup</div>
+        <div style={{ fontSize: 20, fontWeight: 500, lineHeight: 1.2, color: "var(--sky-ink-deep, #fff)" }}>{hub ? cleanupHubLabel(hub) : "Choose hub"}</div>
       </div>
-      <div style={{ width: 78 }} />
     </div>
   );
 

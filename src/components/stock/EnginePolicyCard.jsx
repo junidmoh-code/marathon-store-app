@@ -1474,7 +1474,7 @@ function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDro
           <div key={r.loc} className="ep-box" data-loc={r.loc}>
             <div className="ep-box-head">
               <div className="ep-loc-name">
-                <span aria-hidden="true" style={{ fontSize: "1rem" }}>{locIcon(r.loc)}</span>
+                <span className="b2-dup" aria-hidden="true" style={{ fontSize: "1rem" }}>{locIcon(r.loc)}</span>
                 <span style={{ fontWeight: 600, fontSize: ".93rem" }}>{locLabel(r.loc)}</span>
                 {/* Armed through the policy template: no numbers of its own,
                     so nothing here is saved for it and it keeps following. */}
@@ -1496,7 +1496,7 @@ function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDro
                     does. */}
                 {inDraft && r.armed && (
                   <span data-scope-fixed title="These numbers reach only the products this location already stocks. A new product gets them once it is Solved here."
-                    style={{ ...bGray, ...smallBtn, cursor: "default" }}>Carried only</span>
+                    className="ep-scope">Carried only</span>
                 )}
                 {inDraft && !r.armed && (
                   <span title={`Arming sets how many to keep, not where to keep it. These numbers reach the ${r.productsCarried} product${r.productsCarried === 1 ? "" : "s"} ${locLabel(r.loc)} already stocks in this category — including any that have sold out — and no others.`}
