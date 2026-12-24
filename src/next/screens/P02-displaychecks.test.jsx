@@ -17,19 +17,31 @@ import { mayWrite as mayWriteSettings } from "./P02-displaychecks-settings.jsx";
 
 const source = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
-// No mock of ../writes here: in a normal build every write job of the package is off.
+// The jobs switched on, each with its passed same-writes jobs and review named beside it in the screen.
+const ON = {
+  "./P02-displaychecks.jsx": ["check", "nostock", "override", "web-handed", "web-notfound", "web-putback"],
+  "./P02-displaychecks-settings.jsx": ["switch", "scope", "roster"],
+};
+const ALL = {
+  "./P02-displaychecks.jsx": ["check", "nostock", "override", "web-handed", "web-notfound", "web-putback", "stylecode"],
+  "./P02-displaychecks-settings.jsx": ["switch", "scope", "config", "roster"],
+};
+
+// No mock of ../writes here: in a normal build only the passed jobs are on.
 describe("Display Checks write switch", () => {
-  it("keeps every write job off until it has passed", () => {
-    // An unknown key is off too, so the lists below alone prove little: nothing may be switched on yet at all.
-    // Each screen's PASSED is written once, empty, and given no job anywhere else.
-    for (const f of ["./P02-displaychecks.jsx", "./P02-displaychecks-settings.jsx"]) {
-      const s = source(f).replace(/\/\/.*$/gm, "");   // code only, not the comments that name it
-      expect(s.match(/\bPASSED\b/g)).toHaveLength(2);   // "const PASSED = {};" and "writeSwitch(PASSED)"
-      expect(s).toMatch(/\bconst PASSED = \{\};/);
+  it("switches on exactly the passed jobs, and no other", () => {
+    // An unknown key is off too, so checking keys alone proves little: PASSED must hold exactly these keys, each true.
+    for (const f of Object.keys(ON)) {
+      const s = source(f).replace(/\/\/.*$/gm, "");   // code only, not the comments that name the jobs
+      expect(s.match(/\bPASSED\b/g)).toHaveLength(2);   // "const PASSED = {...};" and "writeSwitch(PASSED)"
       expect(s).toMatch(/\bwriteSwitch\(PASSED\)/);
+      const body = s.match(/\bconst PASSED = \{([\s\S]*?)\};/)[1];
+      const keys = [...body.matchAll(/"([\w-]+)": true,/g)].map((m) => m[1]);
+      expect(body.replace(/"([\w-]+)": true,/g, "").trim()).toBe("");   // nothing in it but those lines
+      expect(keys).toEqual(ON[f]);
     }
-    for (const job of ["check", "nostock", "override", "web-handed", "web-notfound", "web-putback", "stylecode"]) expect(mayWrite(job)).toBe(false);
-    for (const job of ["switch", "scope", "config", "roster"]) expect(mayWriteSettings(job)).toBe(false);
+    const may = { "./P02-displaychecks.jsx": mayWrite, "./P02-displaychecks-settings.jsx": mayWriteSettings };
+    for (const f of Object.keys(ALL)) for (const job of ALL[f]) expect(may[f](job)).toBe(ON[f].includes(job));
   });
 });
 
