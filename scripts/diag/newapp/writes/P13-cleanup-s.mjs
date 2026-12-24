@@ -34,7 +34,7 @@ const sayUnder = async (p, words) => {
     return h ? all.find((e) => e.tagName === "BUTTON" && !h.contains(e) && (h.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING))?.textContent.trim() : null; }, words);
   if (!t) throw new Error(`nothing under "${words}"`); await p.say(t); };
 const H = {
-  open: async (p, tab) => { await p.say("Hub count & displays"); await p.sees("Choose hub"); await sayUnder(p, "Choose hub"); await p.wait(1200); if (tab) { await p.say(tab); await p.wait(1500); } },
+  open: async (p, tab) => { await p.say("Possible duplicate products to merge"); await p.wait(800); await p.say("Hub count & displays"); await p.sees("Choose hub"); await sayUnder(p, "Choose hub"); await p.wait(1200); if (tab) { await p.say(tab); await p.wait(1500); } },
   find: async (p, name, tab) => { await p.type(tab === "Count" ? 'input[placeholder="…or search by name"]' : 'input[placeholder="Search the catalogue by name…"]', name); await p.say(name); await p.wait(800); },
   size: async (p) => { await sayUnder(p, "WHICH SIZE ARE YOU COUNTING?"); await p.sees("Expect on this shelf"); },
 };
