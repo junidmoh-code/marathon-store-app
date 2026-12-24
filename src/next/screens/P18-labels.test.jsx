@@ -261,13 +261,12 @@ describe("Price labels: the same lines, the same bytes, nothing written to the d
   });
 });
 
-// ── The switch itself, without the mock: KEYS ONLY turned on the three passed print keys; the rest stay off ──
+// ── The switch itself, without the mock: on the preview every P18 write job is off ──
 describe("Write switch: off until a passed same-writes test and review", () => {
-  it("on a build without made-up data, only barcodesPrint, barcodesTestPrint and priceLabelsPrint are on", async () => {
+  it("no P18 write job has passed yet, so on a build without made-up data each is off", async () => {
     const { writeSwitch } = await vi.importActual("../writes");
     const off = writeSwitch(A.PASSED, false);
-    for (const job of ["printSheetOpen", "printSheetPrint", "printerWatch"]) expect(off(job)).toBe(false);
-    for (const job of ["barcodesPrint", "barcodesTestPrint", "priceLabelsPrint"]) expect(off(job)).toBe(true);
-    expect(Object.keys(A.PASSED).filter((k) => A.PASSED[k] === true).sort()).toEqual(["barcodesPrint", "barcodesTestPrint", "priceLabelsPrint"]);
+    for (const job of ["barcodesPrint", "barcodesTestPrint", "printSheetOpen", "printSheetPrint", "priceLabelsPrint"]) expect(off(job)).toBe(false);
+    expect(Object.values(A.PASSED).filter((v) => v === true)).toEqual([]);
   });
 });
