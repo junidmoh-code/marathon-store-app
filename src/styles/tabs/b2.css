@@ -350,3 +350,13 @@ html[data-sky="on"] #root#root [data-not-listed-row] { height: auto !important; 
   html[data-sky="on"] #root#root#root .bf-strip.bf-strip { margin-top: 12px !important; }
 }
 html[data-sky="on"] #root [data-not-listed] { margin-top: 10px; }
+/* Wider screens */
+html[data-sky="on"] #root [style*="overflow-y: auto"] > .id-chip--icon.b2-dup { margin-bottom: 10px; }
+@media (min-width: 768px) {
+  html[data-sky="on"] #root .bcsp__printer.bcsp__printer { flex-direction: column; border-radius: 22px; height: auto !important; max-height: none; margin-bottom: 8px; }
+  html[data-sky="on"] #root .bcsp__printer.bcsp__printer > button { flex: 0 0 auto; width: 100%; min-height: 40px; white-space: nowrap; font-size: 12.5px; }
+}
+@media (min-width: 1024px) {
+  html[data-sky="on"] #root#root .sky-home__grid.sky-home__grid { width: min(1040px, 90vw); max-width: none; margin-inline: auto; gap: 16px; }
+  html[data-sky="on"] #root#root .sky-home__grid .sky-tile { min-height: 190px; padding: 22px; }
+}
