@@ -1116,8 +1116,39 @@ function tsMs(v) {
   if (v == null || v === "") return 0;
   const n = typeof v === "number" ? v : new Date(v).getTime();
   return Number.isNaN(n) ? 0 : n;
+}
+
+function orderSaleDate(order) {
+  const r = order.readyAt     ? new Date(order.readyAt).getTime()     : null;
+  const c = order.collectedAt ? new Date(order.collectedAt).getTime() : null;
+  const ts = (r && c) ? Math.min(r, c) : (r || c);
+  if (!ts) return null;
+  return new Date(ts + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }/*@end core15*/
 /*@lift core16*/
+
+// Composite "this exact order was SUCCESSFULLY returned" lookup —
+// `${SA-date}::${orderNumber}`. orderNumber is DAILY-SCOPED (it resets each day),
+// so a bare all-time set of returned numbers wrongly flags today's freshly-SOLD
+// #001 as returned just because some PAST day's #001 was returned. Keying by the
+// return's own SA-date (same basis as returnedOrderIdsOnSADate above) and matching
+// on the order side via orderSaleDate(o) confines each match to a single day.
+// Only rows that actually LEDGERED (ledgered === true — a reversed transfer, an
+// idempotent re-tap, or a clothing/accessory "stays at shop" that needs no move)
+// mark the card green. A failed reverse (write error) or an unresolved footwear
+// return stays actionable so it can be RETRIED — otherwise a silent failure would
+// read as "Returned" and could never be re-run (the original PE-negative bug).
+function returnedCompositeKeySet(returnsLog) {
+  const set = new Set();
+  (returnsLog || []).forEach(r => {
+    if (!r.orderNumber || !r.timestamp) return;
+    if (r.ledgered !== true) return;   // failures / unledgered stay actionable
+    const d = new Date(new Date(r.timestamp).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    set.add(`${d}::${r.orderNumber}`);
+  });
+  return set;
+}/*@end core16*/
+/*@lift core17*/
 
 function useReturnsLog() {
   const authReady = useAuthReady();
@@ -1245,8 +1276,8 @@ function matchCustomers(customers, query, mode) {
   // most recent first, missing dates last.
   hits.sort(byMostRecentOrder);
   return hits.slice(0, 5);
-}/*@end core16*/
-/*@lift core17*/
+}/*@end core17*/
+/*@lift core18*/
 
 export function useBroadcastHistory() {
   const authReady = useAuthReady();
@@ -1290,8 +1321,8 @@ function useGroupBroadcastHistory() {
     return () => unsub();
   }, [authReady]);
   return items;
-}/*@end core17*/
-/*@lift core18*/
+}/*@end core18*/
+/*@lift core19*/
 
 // ─── ORDER NUMBER COUNTER ─────────────────────────────────────────────────────
 // Cycles 001 → 999 → 001, resets at SA midnight. Uses a Firebase transaction so
@@ -1358,8 +1389,8 @@ function holdHub2Ready(o, nowMs) {
   if (isNaN(revealMs)) return o;                       // malformed → don't hold (fail open, customer still told)
   if (nowMs < revealMs) return { ...o, status: STATUS.INCOMING };
   return { ...o, readyAt: o.notifyReadyAt };
-}/*@end core18*/
-/*@lift core19*/
+}/*@end core19*/
+/*@lift core20*/
 
 // ─── ROLE SELECTOR ────────────────────────────────────────────────────────────
 // ── Role icon SVGs (match HTML design exactly) ─────────────────────────────
@@ -1709,8 +1740,8 @@ const RoleIcons = {
       <circle cx="7.8" cy="7.8" r="1.4"/>
     </svg>
   ),
-};/*@end core19*/
-/*@lift core20*/
+};/*@end core20*/
+/*@lift core21*/
 
 // ─── ADMIN VIEW ───────────────────────────────────────────────────────────────
 // Sneaker size options (clothing uses CLOTHING_SIZES). Hoisted to module
@@ -1784,8 +1815,8 @@ const uploadTs = (p) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 // SA-time (UTC+2, no DST) day bucket → header label "Today" / "Yesterday" / "3 Jul".
-const saDay = (ms) => new Date(ms + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);/*@end core20*/
-/*@lift core21*/
+const saDay = (ms) => new Date(ms + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);/*@end core21*/
+/*@lift core22*/
 
 // ─── STYLE KIT — HOUSE-STYLE REFERENCE MANAGER + CATALOGUE ────────────────────
 // Super-admin panel (inside AI Studio) for the reference images + locked prompts
@@ -1803,11 +1834,11 @@ const saDay = (ms) => new Date(ms + 2 * 60 * 60 * 1000).toISOString().slice(0, 1
 // spread across types is visible at a glance. The generator ignores them and
 // sends the first enabled clothing refs regardless of label.
 const STYLE_KIT_KINDS = ["cap", "tee", "jeans", "jacket", "tracksuit", "other"];
-const STYLE_KIT_MAX_SENT = SK_MAX_REFS_SENT;/*@end core21*/
-/*@lift core22*/
-
-const NAME_HIGH_CONFIDENCE = 0.85;/*@end core22*/
+const STYLE_KIT_MAX_SENT = SK_MAX_REFS_SENT;/*@end core22*/
 /*@lift core23*/
+
+const NAME_HIGH_CONFIDENCE = 0.85;/*@end core23*/
+/*@lift core24*/
 
 // Missing-Prices category chips: All + the real top-levels (so a new category
 // appears automatically) + an Uncategorized catch-all. Keys match typeOf()
@@ -1817,8 +1848,8 @@ const MISSING_PRICE_FILTERS = [
   ["all", "All"],
   ...TOP_CATEGORIES.map((c) => [c, c]),
   [UNCATEGORIZED_TOP, "Uncategorized"],
-];/*@end core23*/
-/*@lift core24*/
+];/*@end core24*/
+/*@lift core25*/
 // `photoPerm: true` = a tool a `photo_generation` holder may also see. Exactly
 // one tool carries it. Everything else is super-admin only, so granting photo
 // generation opens the Photo Studio and nothing beside it — including Spend,
@@ -1871,8 +1902,8 @@ function useIsNarrow(px = 980) {
 }
 
 // Tolerant epoch-ms parse for status timestamps that may be ISO strings or ms.
-const aiTsMs = (v) => (typeof v === "number" ? v : Date.parse(v) || 0);/*@end core24*/
-/*@lift core25*/
+const aiTsMs = (v) => (typeof v === "number" ? v : Date.parse(v) || 0);/*@end core25*/
+/*@lift core26*/
 
 // ─── ADMIN PRODUCT ROW ───────────────────────────────────────────────────────
 // Compact tappable card in the admin list. Single-line metadata combines
@@ -1913,8 +1944,8 @@ function AdminProductRow({ product }) {
 // preview step; consistent with the auto-save theme). Delete prompts for
 // confirmation then navigates back.
 const setProductTypeCall = httpsCallable(functions, "setProductType");
-const setProductNameCall = httpsCallable(functions, "setProductName");/*@end core25*/
-/*@lift core26*/
+const setProductNameCall = httpsCallable(functions, "setProductName");/*@end core26*/
+/*@lift core27*/
 // ONE REJECT BUTTON (Junid, 26 Nov 2026): when Central has none, this button
 // used to read "Out of stock" right beside the card's own "Out of stock" — two
 // buttons for one action. The card's button is the one (it runs the same
@@ -1923,8 +1954,8 @@ const setProductNameCall = httpsCallable(functions, "setProductName");/*@end cor
 // shows nothing (hideWhenOOS); with Central holding the size it is
 // "Schedule for Tomorrow".
 
-const SEND_CONFIRM_MS = 15000;/*@end core26*/
-/*@lift core27*/
+const SEND_CONFIRM_MS = 15000;/*@end core27*/
+/*@lift core28*/
 
 // ONE COMPACT card PER PRODUCT per destination shop (accordion) — the Open
 // queue arrives here already merged by mergeActiveCRBatches, so its size lines
@@ -1940,8 +1971,8 @@ const SEND_CONFIRM_MS = 15000;/*@end core26*/
 // waits for them (S25-FASTSAVE). Module-level, so collapsing the card or
 // leaving the tab mid-send still holds it.
 let crSendsInFlight = 0;
-const noteCrSend = (d) => { crSendsInFlight = Math.max(0, crSendsInFlight + d); setUpdateBusy("cr-send", crSendsInFlight > 0); };/*@end core27*/
-/*@lift core28*/
+const noteCrSend = (d) => { crSendsInFlight = Math.max(0, crSendsInFlight + d); setUpdateBusy("cr-send", crSendsInFlight > 0); };/*@end core28*/
+/*@lift core29*/
 
 // ─── CUSTOMER VIEW ────────────────────────────────────────────────────────────
 // Shop the order was placed for. destShop is the source of truth; fall back to
@@ -1968,14 +1999,14 @@ function relTime(iso) {
 function absTime(iso) {
   if (!iso) return null;
   return new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
-}/*@end core28*/
-/*@lift core29*/
+}/*@end core29*/
+/*@lift core30*/
 // Returns YYYY-MM-DD for `daysAgo` days before today in SA time.
 function getSAPastDateString(daysAgo) {
   const t = serverNowMs() + 2 * 60 * 60 * 1000 - daysAgo * 24 * 60 * 60 * 1000;
   return new Date(t).toISOString().slice(0, 10);
-}/*@end core29*/
-/*@lift core30*/
+}/*@end core30*/
+/*@lift core31*/
 
 function groupCount(arr, keyFn) {
   const map = {};
@@ -1988,15 +2019,15 @@ const INSIGHT_ACTION = {
   ready:        { label:"Ready",        color:"#4A7FFF", bg:"rgba(60,110,255,.15)" },
   out_of_stock: { label:"Out of Stock", color:"#F87171", bg:"rgba(248,113,113,.15)" },
   tomorrow:     { label:"Tomorrow",     color:BLUE_L,   bg:"rgba(74,130,255,.15)" },
-};/*@end core30*/
-/*@lift core31*/
+};/*@end core31*/
+/*@lift core32*/
 
 // ─── GLOBAL INSIGHTS DATE PICKER ─────────────────────────────────────────────
 // ─── INSIGHTS: GLOBAL DATE PICKER ────────────────────────────────────────────
 // Three modes: Day (date input + arrows), Week (Mon–Sun + arrows), Month (+ arrows).
 // Sits between the tab bar and tab content; state lives in InsightsView.
-const _MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];/*@end core31*/
-/*@lift core32*/
+const _MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];/*@end core32*/
+/*@lift core33*/
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Group Broadcast (Phase 3)
@@ -2016,8 +2047,8 @@ const _MONTHS = ["January","February","March","April","May","June","July","Augus
 //   5. Recent Broadcasts section reads /broadcastHistory (top 10).
 
 const MAX_PHOTOS = 50;
-const MAX_VIDEOS = 50;/*@end core32*/
-/*@lift core33*/
+const MAX_VIDEOS = 50;/*@end core33*/
+/*@lift core34*/
 
 function bcastRelTime(date) {
   const diff = Math.floor((serverNowMs() - date.getTime()) / 1000);
@@ -2026,7 +2057,7 @@ function bcastRelTime(date) {
   if (diff < 86400)  { const h = Math.floor(diff / 3600);  return `${h} hr${h === 1 ? "" : "s"} ago`; }
   if (diff < 604800) { const d = Math.floor(diff / 86400); return `${d} day${d === 1 ? "" : "s"} ago`; }
   return date.toLocaleDateString();
-}/*@end core33*/
+}/*@end core34*/
 
 export {
   sendWhatsAppTemplate, compressImageFile, uploadThumbObject, removeThumbObject, downloadByUrl, writeApprovedProposalThumb, productBoxApi,
@@ -2037,10 +2068,10 @@ export {
   isWaistSizeSet, KIDS_SIZES, isKidsSizeSet, HUB_LABELS, SHOP_LABELS, CR_HUB_BY_UNIVERSE, NO_UNAVAILABLE, NO_LAST_PAIR, crHubsNow, getProductHubs,
   useOrders, useHubOrders, writeOrder, updateOrder, logInsight, ALL_TIME_START, ALL_TIME_END, useSaDayTick, getSADateString, dateStrToLocal,
   CLOTHING_CR_REASON, CLOTHING_CR_UNDO_REASON, CLOTHING_CR_UNCOUNTED_REASON, CLOTHING_CR_UNCOUNTED_UNDO_REASON, fireCRRefill, reverseCRRefill,
-  fireCRUncounted, reverseCRUncounted, ORDER_SETTLE_MS, settleOrderWrite, runCRLeg, useRestockLogRaw, EMPTY_RESTOCK_ROWS, tsMs, useReturnsLog,
-  phoneToKey, setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers, saveBroadcast, useGroupBroadcastHistory, HUB2_DISPATCH_HOLD_MS,
-  HELD_DISPATCH_HUBS, holdHub2Ready, RoleIcons, SNEAKER_SIZES, parseProductHash, RECENT_DAYS, RECENT_CAP, uploadTs, saDay, STYLE_KIT_KINDS,
-  STYLE_KIT_MAX_SENT, NAME_HIGH_CONFIDENCE, MISSING_PRICE_FILTERS, AI_TOOLS, useIsNarrow, aiTsMs, AdminProductRow, setProductTypeCall,
-  setProductNameCall, SEND_CONFIRM_MS, crSendsInFlight, noteCrSend, orderShopLabel, relTime, absTime, getSAPastDateString, groupCount, INSIGHT_ACTION,
-  _MONTHS, MAX_PHOTOS, MAX_VIDEOS, bcastRelTime,
+  fireCRUncounted, reverseCRUncounted, ORDER_SETTLE_MS, settleOrderWrite, runCRLeg, useRestockLogRaw, EMPTY_RESTOCK_ROWS, tsMs, orderSaleDate,
+  returnedCompositeKeySet, useReturnsLog, phoneToKey, setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers, saveBroadcast,
+  useGroupBroadcastHistory, HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS, holdHub2Ready, RoleIcons, SNEAKER_SIZES, parseProductHash, RECENT_DAYS,
+  RECENT_CAP, uploadTs, saDay, STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT, NAME_HIGH_CONFIDENCE, MISSING_PRICE_FILTERS, AI_TOOLS, useIsNarrow, aiTsMs,
+  AdminProductRow, setProductTypeCall, setProductNameCall, SEND_CONFIRM_MS, crSendsInFlight, noteCrSend, orderShopLabel, relTime, absTime,
+  getSAPastDateString, groupCount, INSIGHT_ACTION, _MONTHS, MAX_PHOTOS, MAX_VIDEOS, bcastRelTime,
 };
