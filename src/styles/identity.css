@@ -26,7 +26,7 @@
   --id-ctl-bg: rgba(255, 255, 255, .5);
   --id-line: rgba(255, 255, 255, .62);
   --id-shadow: 0 8px 24px -14px rgba(10, 50, 130, .35);
-  --id-quiet: #0d2a52; --id-sheet-foot: #dfeafb; --id-amber: #7a4400; --id-age-bg: rgba(255, 255, 255, .55); --id-switch-off: rgba(6, 36, 92, .34); --id-switch-knob: #fff; --id-pop: #e6f0ff; --id-scrim: rgba(4, 30, 84, .46);
+  --id-quiet: #061a3c; --id-sheet-foot: #dfeafb; --id-amber: #7a4400; --id-age-bg: rgba(255, 255, 255, .55); --id-switch-off: rgba(6, 36, 92, .34); --id-switch-knob: #fff; --id-pop: #e6f0ff; --id-scrim: rgba(4, 30, 84, .46);
 }
 html[data-theme="night"] {
   --id-card: linear-gradient(160deg, rgba(28, 33, 43, .94), rgba(13, 16, 23, .94));

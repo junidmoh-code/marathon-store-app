@@ -119,7 +119,7 @@ function AutoRefillSummary({ shadow, openIndex, failedRefills, byId }) {
   const pill = (on) => ({
     padding: "7px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer",
     border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)",
-    background: on ? "rgba(60,110,255,.14)" : "rgba(255,255,255,.03)",
+    background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
     color: on ? BLUE_L : "rgba(255,255,255,.45)",
   });
 

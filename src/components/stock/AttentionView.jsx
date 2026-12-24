@@ -396,7 +396,7 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
                 onClick={() => { onPick(o.id); setOpen(false); }}
                 style={{
                   display: "block", width: "100%", textAlign: "left", fontFamily: FONT, cursor: "pointer",
-                  background: on ? "rgba(74,127,255,.16)" : "transparent",
+                  background: on ? "var(--sky-fill)" : "transparent",
                   border: "none", borderRadius: 8, padding: "9px 10px",
                   color: on ? "#fff" : "#cfd8ee", fontSize: 12.5, fontWeight: on ? 800 : 600,
                 }}

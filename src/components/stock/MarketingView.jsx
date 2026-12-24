@@ -189,7 +189,7 @@ export default function MarketingView({ products, onExit }) {
               style={{
                 ...GLASS, fontFamily: FONT, cursor: "pointer", textAlign: "left", padding: "11px 18px", minWidth: 148,
                 border: on ? "1px solid rgba(74,127,255,.55)" : "1px solid rgba(255,255,255,.08)",
-                background: on ? "rgba(74,127,255,.13)" : GLASS.background,
+                background: on ? "var(--sky-fill)" : GLASS.background,
               }}
             >
               <div style={{ fontSize: 14, fontWeight: 800, color: on ? "#fff" : "#cfd8ee" }}>

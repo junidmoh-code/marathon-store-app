@@ -4120,6 +4120,7 @@ const SKY_SCREEN_TAGS = {
   total_stock: "Total stock", attention: "Attention", marketing: "Marketing", shopify_publish: "Shopify",
   social: "Social", tv_ad: "TV ad", engine_policy: "Engine policy", card_recon: "Card recon", card_slip: "Card slip",
   barcodes: "Barcodes", label_print: "Labels", warehouse: "Warehouse", customer: "Track order", broadcast_groups: "Broadcast",
+  missing_products: "Missing products", price_labels: "Price labels", stock_locator: "Stock locator",
 };
 const SKY_HASH_TAGS = { "#admin/users": "Users", "#admin/notifications": "Order alerts", "#admin/cost": "Cost watch",
   "#admin/mirror": "Mirror fleet", "#admin/network": "Network", "#admin/online-orders": "Online orders",

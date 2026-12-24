@@ -112,3 +112,10 @@ html[data-sky="on"] #root#root [style*="pointer-events: none"][style*="backgroun
 /* Hairlines inside lists: soft, never dark lines. */
 html[data-sky="on"] #root [style*="border-bottom: 1px solid rgba(255, 255, 255"] { border-bottom-color: var(--id-line) !important; }
 html[data-sky="on"] #root [style*="border-top: 1px solid rgba(255, 255, 255"] { border-top-color: var(--id-line) !important; }
+
+/* The see-through panels of the dark app become the one card surface. Only
+   neutral ones (white hairline): red, amber and green boxes keep their meaning.
+   No blur: these sit in long lists. */
+html[data-sky="on"] #root :is(div, section, article, li)[style*="border-radius"][style*="border: 1px solid rgba(255, 255, 255"][style*="background: rgba(255, 255, 255, 0.0"],
+html[data-sky="on"] #root :is(div, section, article, li)[style*="border-radius"][style*="border: 1px solid rgba(255, 255, 255"][style*="background: linear-gradient(rgba(255, 255, 255, 0.0"] {
+  background: var(--id-card) !important; border-color: var(--id-line) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
