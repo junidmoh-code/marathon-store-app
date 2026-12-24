@@ -18,6 +18,7 @@ import { BfMaxPerWindow, maxDraftOk } from "./P24-blackfriday-more.jsx";
 import { makeApproveBig, makeSaveAlbumMax } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
 import { NavProvider, ScreenCtx } from "../nav";
 import { tested } from "./P24-blackfriday-parts.jsx";
+import { visibleAnchor } from "../../components/blackFriday/cardState.js";
 
 const row = (pid, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty: 40, sizes: "M-XL", kind: "clothing", big: true, shown: `https://x/${pid}.jpg`, use: "current", tab: "review", generations: 0, ...over });
 const api = new Proxy({}, { get: (o, k) => (o[k] = o[k] || vi.fn(() => Promise.resolve({ ok: true }))) });
@@ -170,6 +171,50 @@ describe("products.bf", () => {
     // and Select off: no Select bar, the note in the float layer only
     const off = draw(<Float E={{ ...E, selectMode: false }} />);
     expect(byId(off, "note-box")).toBeTruthy();
+  });
+
+  it("X1: the saved place (bf.card.ui anchor) is taken again once the screen has drawn a tab change, Select or Show under 13", () => {
+    // The engine's own save runs before this screen draws the change (the host's store): it saw the old rows. The screen
+    // saves again two frames after drawing it; with today's visibleAnchor read off the rows actually drawn.
+    const q = [];
+    vi.stubGlobal("requestAnimationFrame", (f) => { q.push(f); return q.length; });
+    vi.stubGlobal("cancelAnimationFrame", (n) => { q[n - 1] = null; });
+    const flush = () => { while (q.some(Boolean)) { const f = q.find(Boolean); q[q.indexOf(f)] = null; f(); } };
+    let r = null; const saved = [];
+    const doc = { querySelectorAll: () => r.root.findAll((n) => typeof n.type === "string" && n.props["data-row-pid"] != null)
+      .map((n, i) => ({ getAttribute: () => n.props["data-row-pid"], getBoundingClientRect: () => ({ top: 120 + i * 150, bottom: 270 + i * 150 }) })) };
+    const savePlace = vi.fn(() => saved.push(visibleAnchor(doc)));
+    const review = [row("r1"), row("r2")], appr = [row("a1", { tab: "approved" }), row("a2", { tab: "approved" })];
+    const own = new Proxy({}, { get: (o, k) => (o[k] = o[k] || vi.fn(() => Promise.resolve({ ok: true }))) });   // Approved's Done approving reads its own
+    const onReview = fake({ api: own, savePlace, mainRows: review, big: review });
+    const onApproved = { ...onReview, tab: "approved", mainRows: appr, big: [], apprNormal: appr };
+    const wrap = () => <NavProvider nav={nav}><ScreenCtx.Provider value={{ id: 1, top: true, active: true }}><BlackFriday /></ScreenCtx.Provider></NavProvider>;
+    host.value = onReview;
+    act(() => { r = create(wrap(), { createNodeMock: mock }); });
+    flush();
+    expect(savePlace).not.toHaveBeenCalled();                     // the first draw saves nothing (nor does today's card)
+    // what the engine's own save would read at its moment: the rows still drawn, To review's
+    expect(visibleAnchor(doc).pid).toBe("r1");
+    host.value = onApproved;
+    act(() => { r.update(wrap()); });
+    expect(savePlace).not.toHaveBeenCalled();                     // not before the rows are laid out
+    flush();
+    expect(saved).toEqual([{ pid: "a1", top: 120 }]);             // Approved's first row, as today's card saves it
+    // a redraw that changes none of them (a new list, a count): nothing more is saved
+    host.value = { ...onApproved, t: { ...onApproved.t, approved: 9 } };
+    act(() => { r.update(wrap()); }); flush();
+    expect(savePlace).toHaveBeenCalledTimes(1);
+    // Show under 13 and Select each save again after the draw
+    host.value = { ...onReview, showUnder: true, under: { review: [] } };
+    act(() => { r.update(wrap()); }); flush();
+    host.value = { ...host.value, selectMode: true };
+    act(() => { r.update(wrap()); }); flush();
+    expect(saved.map((a) => a.pid)).toEqual(["a1", "r1", "r1"]);
+    // the screen taken away before the frames come: nothing saved after it
+    host.value = onApproved;
+    act(() => { r.update(wrap()); });
+    act(() => { r.unmount(); }); flush();
+    expect(savePlace).toHaveBeenCalledTimes(3);
   });
 
   it("S145L's lifts are wired but off: Approve all 30+, a posting time and the album size reach no api", async () => {

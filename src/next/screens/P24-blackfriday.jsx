@@ -36,6 +36,7 @@ export function BlackFriday() {
   const E = useBlackFriday();
   const nav = useNav();
   useWindowIsPage(!!(E && E.d));
+  useSavePlaceAfterDraw(E);
   if (E && E.off) return <NotOpened title="Black Friday" screenKey="products.bf" />;
   if (!E || !E.d) {
     return (
@@ -78,6 +79,31 @@ export function BlackFriday() {
   );
 }
 
+
+/**
+ * THE SAVED PLACE AFTER THE ROWS ARE DRAWN (X1). Today's engine saves bf.card.ui (anchor = the first [data-row-pid] whose
+ * bottom is below the top of the screen, cardState.js visibleAnchor) in its own effect when the tab, Select, the ticks,
+ * Show under 13, only-these, the opened photo or Find online change (BlackFridayScreen.engine.jsx:776). In today's card
+ * that effect runs after the card has drawn the change. Here the engine runs in the host (hosts/P24-blackfriday.jsx), and
+ * its value reaches this screen only through the host's store after the host's own commit (engine.jsx createHost /
+ * useHost): React runs the engine's effect first, so it read the rows still drawn from BEFORE the change (after a change
+ * to Approved, To review's first row). Here the same save runs once more when one of those changes has been drawn,
+ * two frames on (LongList has laid out its rows). Never on the first draw: that saves nothing in today's card either.
+ */
+export function useSavePlaceAfterDraw(E) {
+  const on = !!(E && E.d && typeof E.savePlace === "function");
+  const keys = on ? [E.tab, E.selectMode, E.showUnder, E.onlySel, E.selLabel, E.viewer, E.find, E.selected] : null;
+  const last = React.useRef(null), save = React.useRef(null), frame = React.useRef(0);
+  save.current = on ? E.savePlace : null;
+  React.useEffect(() => () => { if (frame.current && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame.current); }, []);
+  React.useEffect(() => {
+    const was = last.current; last.current = keys;
+    if (!keys || !was || keys.every((k, i) => Object.is(k, was[i]))) return;
+    if (typeof requestAnimationFrame !== "function") { save.current?.(); return; }
+    if (frame.current) cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => { frame.current = requestAnimationFrame(() => { frame.current = 0; save.current?.(); }); });
+  });
+}
 
 /** What sits above the lists on each tab: the recovered ticks, Approved's posting controls, the empty and not-loaded words. */
 function TabTop({ E }) {
