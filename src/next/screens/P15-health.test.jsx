@@ -92,7 +92,7 @@ describe("package", () => {
     expect(pkg.hosts[0].for.test("stock.health.detail")).toBe(true); expect(pkg.hosts[0].for.test("stock.decisions")).toBe(false); expect(pkg.hosts[0].for.test("stock.attention")).toBe(false);
     expect(pkg.hosts[1].for.test("stock.attention")).toBe(true);
   });
-  it("every button that writes is off until tested and reviewed", () => { expect(PASSED).toEqual({}); });
+  it("only the writes whose test and review passed are on: dq-ignore and dq-later30", () => { expect(PASSED).toEqual({ "dq-ignore": true, "dq-later30": true }); });
 });
 
 describe("Inventory Health", () => {

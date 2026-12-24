@@ -25,7 +25,14 @@ import { DIVISION_REASON, SNR_REASON, UNARMED_REASON, autoRefillRoute, decodeSiz
 // test AND the review of that job have passed; then its key is set true here with the test named. One key per write
 // job: fix0, recounted, list-<list id> (Attention), dq-targets, dq-distribute, dq-exclude, dq-later30/60/90,
 // dq-ignore, dq-transfer (Decision Queue). On the made-up build every key is on, so writes.mjs can compare.
-export const PASSED = {};
+export const PASSED = {
+  // job "P15-health/decisions: ignore until stock moves"; run 51461979195 (batch 3, provisional: must pass again on batch 4
+  // version B); review R2 keys-P14-P15.md PASS.
+  "dq-ignore": true,
+  // job "P15-health/decisions: remind in 30 days"; run 51461979195 (batch 3, provisional: must pass again on batch 4
+  // version B); review R2 keys-P14-P15.md PASS. Its own button and guard; 60 and 90 days stay off.
+  "dq-later30": true,
+};
 export const mayWrite = writeSwitch(PASSED);
 export const NotTested = () => <span className="nx-t-fn nx-l3" data-not-tested="">Not tested yet</span>;
 
