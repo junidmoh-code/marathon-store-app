@@ -1,0 +1,73 @@
+/* ─── NIGHT — the second skin (Junid, 24 Dec 2026) ────────────────────────────
+ *
+ * "Night mode is black, same as the Signal Studio homepage": its mountain wall,
+ * dark glass cards and gold light along the lower edge. Values come from Signal
+ * Studio's own tokens.css (night). Only values change here: no size, place or
+ * order of anything, so both skins are the same app.
+ *
+ * Which skin is on: src/theme/skin.js (Day / Night / Automatic, per device),
+ * which index.html applies before the first paint.
+ */
+html[data-theme="night"] {
+  color-scheme: dark;
+  --sky-ink: #ffffff;
+  --sky-ink-2: #d3d8e2;
+  --sky-ink-deep: #ffffff;
+  --sky-ink-max: #ffffff;
+  --sky-navy: #ff9a3d;
+  --sky-navy-deep: #ffb36b;
+  --sky-text-shadow: 0 1px 10px rgba(0, 0, 0, .7);
+
+  --sky-glass: rgba(6, 8, 12, .72);
+  --sky-glass-soft: rgba(6, 8, 12, .72);
+  --sky-glass-strong: rgba(8, 10, 15, .88);
+  --sky-glass-bright: rgba(13, 16, 22, .86);
+  --sky-glass-solid: rgba(38, 44, 57, .94);
+  --sky-rim: rgba(255, 255, 255, .26);
+  --sky-rim-soft: rgba(255, 255, 255, .22);
+  --sky-highlight: inset 0 1px 0 rgba(255, 255, 255, .22);
+  --sky-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  --sky-shadow-lg: 0 12px 40px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .35);
+
+  --sky-g: 9 12 18; --sky-g0: .56; --sky-g1: .36;
+  --sky-b: 42 49 63; --sky-b0: .42; --sky-b1: .46;
+  --sky-r: 255 255 255; --sky-r1: .27;
+  --sky-h: 160 175 200; --sky-h1: .3;
+  --sky-p: 232 115 10; --sky-p1: .34;
+  --sky-i: 211 220 236;
+  --sky-n: 160 175 200;
+  --sky-ph: rgba(211, 220, 236, .55);
+  --sky-room: #000000;
+  --sky-solid: #1a1e27;
+  --sky-fill: #f08a24; --sky-fill-press: #ff9a3d; --sky-on-fill: #160a00;
+  --sky-pick: #f08a24; --sky-on-pick: #160a00;
+  --sky-warn: #ffb340;
+  --sky-bad: #ff8078; --sky-bad-2: #ff8078; --sky-bad-bg: rgba(255, 69, 58, .2); --sky-bad-rim: rgba(255, 105, 97, .6); --sky-bad-rim-2: rgba(255, 105, 97, .5);
+  --sky-good: #6fe08c; --sky-good-rim: rgba(48, 209, 88, .5);
+  --sky-podium-1: rgba(160, 175, 200, .1); --sky-podium-2: rgba(160, 175, 200, .2); --sky-podium-3: rgba(232, 115, 10, .16);
+  --sky-img-bg: rgba(26, 30, 39, .9);
+  --sky-panel: rgba(10, 13, 19, .94); --sky-panel-card: rgba(20, 24, 33, .94); --sky-panel-btn: rgba(26, 30, 39, .94);
+  --sky-sheet-1: #11151d; --sky-sheet-2: #0c0f15; --sky-sheet-3: #07090d;
+  --sky-bar-1: rgba(4, 6, 10, .94); --sky-bar-2: rgba(6, 8, 12, .88); --sky-bar-3: rgba(6, 8, 12, .92); --sky-bar-4: rgba(8, 10, 15, .88);
+}
+
+/* ── The wall: the mountain pinned to the top, the stones to the bottom, black
+   between them (Signal Studio, app.css .wall). ── */
+html[data-theme="night"][data-sky="on"] .sky-bg { background: linear-gradient(180deg, #05080f 0%, #000 34%, #000 70%, #04060a 100%); }
+html[data-theme="night"][data-sky="on"] .sky-bg::before,
+html[data-theme="night"][data-sky="on"] .sky-bg::after { content: ""; position: absolute; left: 0; right: 0; background-repeat: no-repeat; background-size: cover; filter: brightness(.82) contrast(1.06); }
+html[data-theme="night"][data-sky="on"] .sky-bg::before { top: 0; aspect-ratio: 851 / 554; max-height: 62vh; background-image: url("/assets/night-top.webp"); background-position: top center;
+  -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent); mask-image: linear-gradient(180deg, #000 78%, transparent); }
+html[data-theme="night"][data-sky="on"] .sky-bg::after { bottom: 0; aspect-ratio: 851 / 407; max-height: 40vh; background-image: url("/assets/night-bottom.webp"); background-position: bottom center;
+  -webkit-mask-image: linear-gradient(0deg, #000 70%, transparent); mask-image: linear-gradient(0deg, #000 70%, transparent); }
+@media (min-width: 700px) {
+  html[data-theme="night"][data-sky="on"] .sky-bg::before, html[data-theme="night"][data-sky="on"] .sky-bg::after { left: 50%; right: auto; width: 700px; translate: -50% 0; }
+}
+
+/* ── The gold light along the lower edge, in place of the sky's white sheen. ── */
+html[data-theme="night"] .sky-sheen::before { top: auto; bottom: -1px; left: 34%; right: 5%;
+  background: linear-gradient(90deg, transparent, #e8730a 45%, #f79a3a 62%, transparent); box-shadow: 0 0 16px 3px rgba(232, 115, 10, .5); }
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="night"] { --sky-glass: #0d1016; --sky-glass-soft: #0d1016; --sky-glass-strong: #0d1016; --sky-panel: #0d1016; --sky-g0: .96; --sky-g1: .04; }
+}

@@ -69,7 +69,7 @@ export const WAREHOUSE_SKY_CSS = `
 .wht-glass,.wht-hub,.wht-pill,.wht-tile{background:var(--sky-glass);border:1px solid var(--sky-rim);box-shadow:var(--sky-highlight),0 6px 16px -10px rgba(0,40,120,.35);
   -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);color:var(--sky-ink)}
 .wht-hub{display:inline-flex;align-items:center;gap:11px;height:36px;padding:0 13px 0 17px;border-radius:999px;cursor:pointer;font:800 14px/1 var(--sky-font)}
-.wht-hub i{width:1px;height:16px;background:rgba(11,42,82,.25)}
+.wht-hub i{width:1px;height:16px;background:rgb(var(--sky-i) / .25)}
 .wht-pill{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;cursor:pointer;font:700 12px/1 var(--sky-font);white-space:nowrap}
 .wht-pill svg,.wht-hub svg{flex:0 0 auto;color:var(--sky-navy)}
 .wht-live{display:flex;align-items:center;gap:10px;padding:0 19px;margin-top:15px;font:500 12px/1.2 var(--sky-font);color:#fff;text-shadow:0 1px 4px rgba(0,30,90,.35)}
@@ -80,23 +80,23 @@ export const WAREHOUSE_SKY_CSS = `
 .wht-tile svg{width:22px;height:22px;color:var(--sky-navy)}
 .wht-tile[aria-selected="true"]{border:1.5px solid var(--sky-navy)}
 .wht-tlab{max-width:90%}
-.wht-badge{position:absolute;top:7px;right:9px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:var(--sky-navy);color:#fff;font:800 11px/1 var(--sky-font)}
+.wht-badge{position:absolute;top:7px;right:9px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:var(--sky-fill);color:var(--sky-on-fill);font:800 11px/1 var(--sky-font)}
 /* The tab row (Incoming · Ready · Out of Stock · All). */
 .wh-sky .wh-chips{display:flex;gap:8px;padding:14px 15px 12px!important;overflow-x:auto;scrollbar-width:none}
 html[data-sky="on"] #root .wh-sky .wh-chip{height:30px;padding:0 6px 0 13px!important;border-radius:999px!important;font:700 12px/1 var(--sky-font)!important;color:var(--sky-ink)!important;
   background:var(--sky-glass)!important;border:1px solid var(--sky-rim)!important;box-shadow:var(--sky-highlight)}
-html[data-sky="on"] #root .wh-sky .wh-chip > span{min-width:22px;width:auto!important;height:20px!important;padding:0 6px;border-radius:999px!important;background:rgba(11,42,82,.1)!important;color:var(--sky-ink)!important;font-size:10.5px!important}
-html[data-sky="on"] #root .wh-sky .wh-chip[data-on]{background:var(--sky-navy)!important;color:#fff!important;border-color:var(--sky-navy)!important}
-html[data-sky="on"] #root .wh-sky .wh-chip[data-on] > span{background:rgba(255,255,255,.22)!important;color:#fff!important}
+html[data-sky="on"] #root .wh-sky .wh-chip > span{min-width:22px;width:auto!important;height:20px!important;padding:0 6px;border-radius:999px!important;background:rgb(var(--sky-i) / .1)!important;color:var(--sky-ink)!important;font-size:10.5px!important}
+html[data-sky="on"] #root .wh-sky .wh-chip[data-on]{background:var(--sky-fill)!important;color:var(--sky-on-fill)!important;border-color:var(--sky-fill)!important}
+html[data-sky="on"] #root .wh-sky .wh-chip[data-on] > span{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .22))!important;color:#fff!important}
 /* The Today group: standard glass, the ONE glass level. */
 html[data-sky="on"] #root .wh-sky [data-day-section]{background:var(--sky-glass)!important;border:1px solid var(--sky-rim)!important;border-radius:20px!important;box-shadow:var(--sky-highlight),0 10px 24px -16px rgba(0,40,120,.4)!important;
   -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5)}
-html[data-sky="on"] #root .wh-sky [data-day-head]{border-bottom:1px solid rgba(11,42,82,.12)}
+html[data-sky="on"] #root .wh-sky [data-day-head]{border-bottom:1px solid rgb(var(--sky-i) / .12)}
 html[data-sky="on"] #root .wh-sky [data-day-head] > div:first-child > div:first-child{font-size:16px!important;font-weight:800!important;color:var(--sky-ink)!important}
-html[data-sky="on"] #root .wh-sky [data-day-head] > div:first-child > div:nth-child(2){background:rgba(11,42,82,.08)!important;border-color:rgba(11,42,82,.2)!important;color:var(--sky-ink)!important}
+html[data-sky="on"] #root .wh-sky [data-day-head] > div:first-child > div:nth-child(2){background:rgb(var(--sky-i) / .08)!important;border-color:rgb(var(--sky-i) / .2)!important;color:var(--sky-ink)!important}
 html[data-sky="on"] #root .wh-sky [data-day-head] svg{color:var(--sky-ink)!important;stroke:var(--sky-ink)!important}
 /* Order cards: NOT another glass layer — a 1px rim on the group's surface. */
-html[data-sky="on"] #root .wh-sky [data-order-card]{background:transparent!important;border:1px solid rgba(11,42,82,.16)!important;border-radius:16px!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-sky="on"] #root .wh-sky [data-order-card]{background:transparent!important;border:1px solid rgb(var(--sky-i) / .16)!important;border-radius:16px!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-sky="on"] #root .wh-sky [data-order-card] > div:first-child{display:none}
 html[data-sky="on"] #root .wh-sky [data-order-card] > div:nth-child(2) > div:first-child{background:transparent!important;box-shadow:none!important;border:0!important}
 html[data-sky="on"] #root .wh-sky [data-order-card] > div:nth-child(2) > div:nth-child(2) > div:not(:first-child),
@@ -106,7 +106,7 @@ html[data-sky="on"] #root .wh-sky [data-order-card] > div:nth-child(2) svg{color
 html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button{min-height:36px;padding:0 6px!important;white-space:nowrap;border-radius:999px!important;font-size:11.5px!important;font-weight:700!important;letter-spacing:-.01em;
   color:var(--sky-navy)!important;background:transparent!important;border:1.5px solid var(--sky-navy)!important;box-shadow:none!important}
 html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button *{color:inherit!important}
-html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button.wh-act--sent{background:var(--sky-navy)!important;border-color:var(--sky-navy)!important;color:#fff!important}
-html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button.wh-act--oos{background:rgba(255,120,140,.24)!important;border:1px solid rgba(225,60,80,.45)!important;color:var(--sky-ink)!important}
+html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button.wh-act--sent{background:var(--sky-fill)!important;border-color:var(--sky-fill)!important;color:var(--sky-on-fill)!important}
+html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button.wh-act--oos{background:var(--sky-bad-bg)!important;border:1px solid var(--sky-bad-rim-2)!important;color:var(--sky-ink)!important}
 html[data-sky="on"] #root .wh-sky [data-order-card] .wh-actgrid > button:disabled{opacity:.5}
 `;

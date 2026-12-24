@@ -370,8 +370,8 @@ html[data-sky="on"] #root .ap-root .ap-store .sky-storepill{height:auto;min-widt
   color:#fff!important;font:600 12.2px/1.2 var(--sky-font);letter-spacing:.045em;text-shadow:0 1px 6px rgba(0,40,110,.35);gap:7px}
 .ap-store .sky-storepill__chev{width:11px;height:11px;stroke-width:2.6}
 .ap-search{padding:14px 18px 0;max-width:560px;margin:0 auto}
-html[data-sky="on"] #root .ap-root .ap-search .sky-search{height:36px;padding:0 4px 0 15px;gap:11px;background:rgba(255,255,255,.18)!important;border:1px solid rgba(255,255,255,.55)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px rgba(0,40,120,.1)!important}
+html[data-sky="on"] #root .ap-root .ap-search .sky-search{height:36px;padding:0 4px 0 15px;gap:11px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .18))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .55))!important;
+  box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .35)),0 6px 18px rgba(0,40,120,.1)!important}
 .ap-root .ap-search .sky-search > svg{width:15px;height:15px;color:#fff;filter:drop-shadow(0 1px 3px rgba(0,40,110,.3))}
 html[data-sky="on"] #root .ap-root .ap-search .sky-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]){color:#fff!important;caret-color:#fff;font:400 12.75px/1 var(--sky-font);background:transparent!important;border:0!important}
 html[data-sky="on"] #root .ap-root .ap-search .sky-search input::placeholder{color:rgba(255,255,255,.95)!important}
@@ -384,7 +384,7 @@ html[data-sky="on"] #root .ap-root .ap-search .sky-search input::placeholder{col
 .ap-brands{margin:0}
 .ap-root .sky-brandstrip{gap:8px;padding:0 24px 0;scroll-padding-inline:24px;align-items:center;height:32px}
 html[data-sky="on"] #root .ap-root .sky-brandchip{height:32px;min-width:57px;padding:0 15px;background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;color:#fff!important;filter:drop-shadow(0 1px 3px rgba(0,40,110,.3))}
-html[data-sky="on"] #root .ap-root .sky-brandchip[aria-pressed="true"]{background:#fff!important;color:var(--sky-navy)!important;filter:none;box-shadow:0 3px 10px rgba(0,40,120,.15)!important}
+html[data-sky="on"] #root .ap-root .sky-brandchip[aria-pressed="true"]{background:var(--sky-pick)!important;color:var(--sky-on-pick)!important;filter:none;box-shadow:0 3px 10px rgba(0,40,120,.15)!important}
 html[data-sky="on"] #root .ap-root .sky-brandchip--all{font:700 13.9px/1 var(--sky-font)}
 .ap-root .sky-brandchip svg{height:20px;max-width:33px;fill:currentColor}
 .ap-root .sky-brandchip .sky-chip__txt{font-size:11.7px;font-weight:700;letter-spacing:.04em}
@@ -400,11 +400,11 @@ html[data-sky="on"] #root .ap-root .sky-brandchip--all{font:700 13.9px/1 var(--s
    hairline (sky-sheen), clear-to-frosted gradient, bright rim, inner glow
    rising from the bottom edge, soft blue drop shadow. */
 html[data-sky="on"] #root .ap-root .ap-card{position:relative;display:flex;flex-direction:column;border-radius:24px;color:#fff;
-  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.12) 70%,rgba(255,255,255,.2))!important;
-  border:1.5px solid rgba(255,255,255,.62)!important;
-  box-shadow:inset 0 0 16px 1px rgba(255,255,255,.42),inset 0 -16px 22px -10px rgba(255,255,255,.7),var(--sky-shadow)!important;
+  background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .07)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .12)) 70%,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .2)))!important;
+  border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .62))!important;
+  box-shadow:inset 0 0 16px 1px rgb(var(--sky-r) / calc(var(--sky-r1) * .42)),inset 0 -16px 22px -10px rgb(var(--sky-r) / calc(var(--sky-r1) * .7)),var(--sky-shadow)!important;
   -webkit-backdrop-filter:blur(10px) saturate(130%);backdrop-filter:blur(10px) saturate(130%)}
-.ap-card[aria-current="true"]{outline:2px solid #fff;outline-offset:-1px}
+.ap-card[aria-current="true"]{outline:2px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));outline-offset:-1px}
 /* Windowed grid (ApGrid): never skip a card's insides. */
 .ap-root .ap-card{content-visibility:visible}
 .ap-root .ap-card .sky-stage{height:114px!important;padding:0;flex:0 0 auto}
@@ -417,10 +417,10 @@ html[data-sky="on"] #root .ap-root .ap-card{position:relative;display:flex;flex-
 .ap-root .tile{display:grid;justify-items:center;align-items:start;border-radius:9px;overflow:hidden}
 .ap-root .tile > *{grid-area:1/1}
 .ap-root .tile__full{transition:opacity .28s ease}
-.ap-root .ap-waiting{position:absolute;top:13px;left:50%;margin-left:-40px;width:80px;height:96px;border-radius:9px;background:rgba(255,255,255,.26)}
+.ap-root .ap-waiting{position:absolute;top:13px;left:50%;margin-left:-40px;width:80px;height:96px;border-radius:9px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .26))}
 .ap-root .tile__ph--blur{filter:blur(5px)}
-.ap-root .tile__shim{width:80px;height:96px;border-radius:9px;background:rgba(255,255,255,.26);animation:tile-shim 1.4s ease-in-out infinite}
-@keyframes tile-shim{50%{background:rgba(255,255,255,.4)}}
+.ap-root .tile__shim{width:80px;height:96px;border-radius:9px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .26));animation:tile-shim 1.4s ease-in-out infinite}
+@keyframes tile-shim{50%{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .4))}}
 @media (prefers-reduced-motion:reduce){.ap-root .tile__full{transition:none}.ap-root .tile__shim{animation:none}}
 .ap-root .ap-card .sky-podium{width:70%;bottom:2px}
 .ap-root .ap-card .sky-cutout{max-width:80%}
@@ -429,7 +429,7 @@ html[data-sky="on"] #root .ap-root .ap-card{position:relative;display:flex;flex-
 .ap-row{display:flex;align-items:center;justify-content:space-between;margin-top:auto}
 .ap-price{font-size:17.25px;font-weight:700;color:#fff;letter-spacing:-.005em;text-shadow:0 1px 4px rgba(0,40,110,.25)}
 .ap-dead,.ap-noprice{font-size:11.7px;font-weight:600;color:rgba(255,255,255,.92)}
-html[data-sky="on"] #root .ap-root .ap-card .sky-plus{width:25px;height:25px;background:rgba(255,255,255,.22)!important;border:1px solid rgba(255,255,255,.6)!important;box-shadow:none!important;color:#fff!important}
+html[data-sky="on"] #root .ap-root .ap-card .sky-plus{width:25px;height:25px;background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .22))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .6))!important;box-shadow:none!important;color:#fff!important}
 .ap-root .ap-card .sky-plus svg{width:13px;height:13px;stroke:#fff;stroke-width:1.8}
 .ap-zoom{position:absolute;top:15px;left:calc(50% - 40px);z-index:2;height:16px;min-width:16px;padding:0 4px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:3px;
   border:0;background:rgba(0,0,0,.42);color:#fff;font:700 9px/1 var(--sky-font);cursor:pointer}

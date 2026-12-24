@@ -138,9 +138,9 @@ const HOME_CSS = `
 .sky-home__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:13px;row-gap:15px;max-width:420px;margin:0 auto}
 .sky-tile{position:relative;aspect-ratio:183/180;border-radius:var(--sky-r-tile);cursor:pointer;color:#fff;text-shadow:var(--sky-text-shadow);font-family:var(--sky-font);
   display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;padding:26px 10px 0;
-  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.12) 70%,rgba(255,255,255,.2));
-  border:1.5px solid rgba(255,255,255,.62);
-  box-shadow:inset 0 0 16px 1px rgba(255,255,255,.42),inset 0 -16px 22px -10px rgba(255,255,255,.7),var(--sky-shadow);
+  background:linear-gradient(180deg,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .07)),rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .12)) 70%,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .2)));
+  border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .62));
+  box-shadow:inset 0 0 16px 1px rgb(var(--sky-r) / calc(var(--sky-r1) * .42)),inset 0 -16px 22px -10px rgb(var(--sky-r) / calc(var(--sky-r1) * .7)),var(--sky-shadow);
   -webkit-backdrop-filter:blur(10px) saturate(130%);backdrop-filter:blur(10px) saturate(130%);
   transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s}
 .sky-tile:hover{transform:translateY(-4px)}
@@ -148,7 +148,7 @@ const HOME_CSS = `
 .sky-tile__nm{margin-top:12px;font-size:17px;font-weight:700;letter-spacing:-.015em;white-space:nowrap}
 .sky-tile__ct{margin-top:14px;min-width:72px;height:35px;padding:0 15px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
   font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--sky-ink);text-shadow:none;
-  background:var(--sky-glass-solid);border:1px solid #fff;box-shadow:inset 0 1px 0 #fff}
+  background:var(--sky-glass-solid);border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * 1))}
 /* No count pills (Junid 12 Nov), so every tile centres icon + name the way
    Display Check and Admin always did. */
 .sky-home .sky-tile{padding-top:32px}
@@ -181,24 +181,24 @@ const HOME_CSS = `
 .sky-hub__livecard{display:flex}
 .sky-hub__livecard>*{flex:1;margin-bottom:0 !important;border-radius:20px !important;padding:16px 18px !important;box-shadow:var(--sky-highlight),var(--sky-shadow);-webkit-backdrop-filter:blur(28px) saturate(1.6) brightness(1.05);backdrop-filter:blur(28px) saturate(1.6) brightness(1.05)}
 /* Its buttons are a light rim on the card's glass, not a second white slab. */
-html[data-sky="on"] #root .sky-hub__livecard button[style]{background:rgba(255,255,255,.2) !important;border-color:rgba(255,255,255,.8) !important}
-html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgba(255,255,255,.4) !important}
+html[data-sky="on"] #root .sky-hub__livecard button[style]{background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .2)) !important;border-color:rgb(var(--sky-r) / calc(var(--sky-r1) * .8)) !important}
+html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgb(var(--sky-h) / calc(var(--sky-h1) * .4)) !important}
 .sky-hub__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .sky-mini{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:78px;text-align:left;cursor:pointer;color:#fff;text-shadow:var(--sky-text-shadow);font-family:var(--sky-font);
   padding:12px 14px;border-radius:22px;
-  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.12) 70%,rgba(255,255,255,.2));
-  border:1.5px solid rgba(255,255,255,.62);
-  box-shadow:inset 0 0 16px 1px rgba(255,255,255,.42),inset 0 -16px 22px -10px rgba(255,255,255,.7),var(--sky-shadow);
+  background:linear-gradient(180deg,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .07)),rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .12)) 70%,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .2)));
+  border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .62));
+  box-shadow:inset 0 0 16px 1px rgb(var(--sky-r) / calc(var(--sky-r1) * .42)),inset 0 -16px 22px -10px rgb(var(--sky-r) / calc(var(--sky-r1) * .7)),var(--sky-shadow);
   -webkit-backdrop-filter:blur(10px) saturate(130%);backdrop-filter:blur(10px) saturate(130%);transition:transform .18s,background .18s}
-.sky-mini:hover{transform:translateY(-3px);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.18) 70%,rgba(255,255,255,.28))}
-.sky-mini:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.sky-mini:hover{transform:translateY(-3px);background:linear-gradient(180deg,rgb(var(--sky-h) / calc(var(--sky-h1) * .12)),rgb(var(--sky-h) / calc(var(--sky-h1) * .18)) 70%,rgb(var(--sky-h) / calc(var(--sky-h1) * .28)))}
+.sky-mini:focus-visible{outline:2px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));outline-offset:3px}
 .sky-mini__ic{width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center}
 .sky-mini__ic svg{width:30px !important;height:30px !important;filter:drop-shadow(0 2px 8px rgba(0,40,110,.45)) !important;stroke-width:1.6}
 .sky-mini__ic svg,.sky-mini__ic svg [stroke]:not([stroke="none"]){stroke:#fff !important}
 .sky-mini__ic svg [fill]:not([fill="none"]){fill:#fff !important}
 .sky-mini__nm{min-width:0;flex:1;font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
 .sky-mini__bd{flex:0 0 auto;min-width:40px;height:28px;padding:0 10px;border-radius:999px;display:grid;place-items:center;font-size:14px;font-weight:800;color:var(--sky-ink-deep);text-shadow:none;
-  background:rgba(255,255,255,.95);border:1px solid #fff;font-variant-numeric:tabular-nums;box-shadow:0 4px 12px rgba(10,60,140,.18)}
+  background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .95));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));font-variant-numeric:tabular-nums;box-shadow:0 4px 12px rgba(10,60,140,.18)}
 /* Phone: the badge rides the tile's top-right corner so the name keeps its room. */
 @media (max-width:899px){.sky-mini__bd{position:absolute;top:8px;right:8px;min-width:34px;height:24px;padding:0 8px;font-size:12.5px}}
 /* DESKTOP ADMIN VIEW — a carbon copy of Junid's mock-up (5 Nov), measured at
@@ -236,11 +236,11 @@ html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgba
 
 .sky-acct-wrap{position:fixed;inset:0;z-index:80;display:flex;justify-content:flex-end;align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 74px) 14px 14px}
 .sky-acct{width:min(380px,100%);border-radius:24px;padding:18px 16px 16px;color:var(--sky-ink);background:var(--sky-glass-strong)}
-.sky-acct__x{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid #fff;background:rgba(255,255,255,.7);color:var(--sky-ink);display:grid;place-items:center;cursor:pointer}
+.sky-acct__x{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .7));color:var(--sky-ink);display:grid;place-items:center;cursor:pointer}
 .sky-acct__who{display:flex;align-items:center;gap:12px;margin-bottom:6px}
-.sky-acct__av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--sky-navy);color:#fff;font-weight:800;font-size:19px}
+.sky-acct__av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--sky-fill);color:var(--sky-on-fill);font-weight:800;font-size:19px}
 .sky-acct__nm{display:block;font-size:17px;font-weight:800}
-.sky-acct__tag{display:inline-block;margin-top:3px;font-size:10px;font-weight:800;letter-spacing:.06em;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.7);border:1px solid #fff}
+.sky-acct__tag{display:inline-block;margin-top:3px;font-size:10px;font-weight:800;letter-spacing:.06em;padding:3px 9px;border-radius:999px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .7));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1))}
 @media (prefers-reduced-motion:reduce){.sky-tile,.sky-mini{transition:none}.sky-tile:hover,.sky-mini:hover{transform:none}}
 
 /* Admin panel (Junid, 7 Nov): the back button is invisible but still there —

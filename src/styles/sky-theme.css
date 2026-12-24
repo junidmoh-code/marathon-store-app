@@ -32,7 +32,7 @@
 /* ── Type: navy ink is the default for everything in the app. Legacy screens
  * get the deeper navy: a title there may sit on the bare sky rather than on
  * glass, and #0b2a52 measured 4.36:1 on the sky's mid-blue. */
-html[data-sky="on"] #root { color: var(--sky-ink); --sky-legacy-ink: #04122b; }   /* deep ink: the brighter phone sky (5 Nov) put #071d3d at 4.43:1 */
+html[data-sky="on"] #root { color: var(--sky-ink); --sky-legacy-ink: var(--sky-ink-deep); }   /* deep ink: the brighter phone sky (5 Nov) put #071d3d at 4.43:1 */
 html[data-sky="on"] #root [style*="font-family: -apple-system"],
 html[data-sky="on"] #root [style*="font-family: system-ui"],
 html[data-sky="on"] #root [style*="SF Pro Display"] {
@@ -99,12 +99,12 @@ html[data-sky="on"] #root [style*="background: rgba(245, 166, 35"],
 html[data-sky="on"] #root [style*="background: rgba(245, 196, 81"],
 html[data-sky="on"] #root [style*="background: rgba(255, 170, 40"],
 html[data-sky="on"] #root [style*="background: rgba(255, 159, 10"] {
-  background: rgba(255, 255, 255, 0.40) !important;
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .4)) !important;
 }
 html[data-sky="on"] #root [style*="background: rgba(255, 255, 255, 0.0"][style*="border"],
 html[data-sky="on"] #root [style*="background: rgba(60, 110, 255"][style*="border"],
 html[data-sky="on"] #root [style*="background: rgba(74, 127, 255"][style*="border"] {
-  border-color: rgba(255, 255, 255, 0.75) !important;
+  border-color: rgb(var(--sky-r) / calc(var(--sky-r1) * .75)) !important;
 }
 
 /* ── Scrims → nothing over the photo ── */
@@ -117,7 +117,7 @@ html[data-sky="on"] #root [style*="background: rgba(0, 0, 0, 0."] {
    glass chip rather than vanishing. */
 html[data-sky="on"] #root button[style*="background: rgba(0, 0, 0, 0."],
 html[data-sky="on"] #root span[style*="background: rgba(0, 0, 0, 0."] {
-  background: rgba(255, 255, 255, 0.7) !important;
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .7)) !important;
   color: var(--sky-ink) !important;
 }
 
@@ -126,9 +126,9 @@ html[data-sky="on"] #root [style*="background: rgb(74, 127, 255)"],
 html[data-sky="on"] #root [style*="background: rgb(60, 110, 255)"],
 html[data-sky="on"] #root [style*="background: rgb(10, 132, 255)"],
 html[data-sky="on"] #root [style*="background: rgb(47, 111, 224)"] {
-  background: var(--sky-navy) !important;
-  color: #fff !important;
-  border-color: var(--sky-navy) !important;
+  background: var(--sky-fill) !important;
+  color: var(--sky-on-fill) !important;
+  border-color: var(--sky-fill) !important;
 }
 
 /* ── Borders in the old accent / hairline whites → the white rim ── */
@@ -141,7 +141,7 @@ html[data-sky="on"] #root [style*="solid rgb(74, 127, 255)"],
 html[data-sky="on"] #root [style*="solid rgba(251, 191, 36"],
 html[data-sky="on"] #root [style*="solid rgba(245, 196, 81"],
 html[data-sky="on"] #root [style*="solid rgba(255, 170, 40"] {
-  border-color: rgba(255, 255, 255, 0.75) !important;
+  border-color: rgb(var(--sky-r) / calc(var(--sky-r1) * .75)) !important;
 }
 
 /* ── Text: white, the old accent blue, the dim greys and the dim whites → white ──
@@ -184,7 +184,7 @@ html[data-sky="on"] #root [style^="color: rgb(245, 158, 11)"], html[data-sky="on
 html[data-sky="on"] #root [style^="color: rgb(255, 196, 107)"], html[data-sky="on"] #root [style*="; color: rgb(255, 196, 107)"],
 html[data-sky="on"] #root [style^="color: rgb(245, 196, 81)"], html[data-sky="on"] #root [style*="; color: rgb(245, 196, 81)"],
 html[data-sky="on"] #root [style^="color: rgb(255, 209, 102)"], html[data-sky="on"] #root [style*="; color: rgb(255, 209, 102)"] {
-  color: var(--sky-ink) !important;
+  color: var(--sky-warn) !important;
   font-weight: 700;
 }
 /* Red stays red — a refusal must still look like one — deepened and given a
@@ -192,24 +192,24 @@ html[data-sky="on"] #root [style^="color: rgb(255, 209, 102)"], html[data-sky="o
 html[data-sky="on"] #root [style*="; color: rgb(248, 113, 113)"], html[data-sky="on"] #root [style^="color: rgb(248, 113, 113)"],
 html[data-sky="on"] #root [style*="; color: rgb(255, 107, 107)"], html[data-sky="on"] #root [style^="color: rgb(255, 107, 107)"],
 html[data-sky="on"] #root [style*="; color: rgb(255, 69, 58)"], html[data-sky="on"] #root [style^="color: rgb(255, 69, 58)"] {
-  color: #b00020 !important;
+  color: var(--sky-bad-2) !important;
 }
 html[data-sky="on"] #root [style*="background: rgba(150, 20, 20"],
 html[data-sky="on"] #root [style*="background: rgba(248, 113, 113"],
 html[data-sky="on"] #root [style*="background: rgba(255, 80, 80"],
 html[data-sky="on"] #root [style*="background: rgba(255, 107, 107"] {
-  background: rgba(255, 255, 255, 0.72) !important;
-  border-color: rgba(200, 20, 30, 0.55) !important;
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .72)) !important;
+  border-color: var(--sky-bad-rim) !important;
 }
 html[data-sky="on"] #root [style*="background: rgba(0, 150, 70"],
 html[data-sky="on"] #root [style*="background: rgba(74, 222, 128"],
 html[data-sky="on"] #root [style*="background: rgba(74, 202, 122"] {
-  background: rgba(255, 255, 255, 0.72) !important;
-  border-color: rgba(10, 120, 60, 0.55) !important;
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .72)) !important;
+  border-color: var(--sky-good-rim) !important;
 }
 html[data-sky="on"] #root [style*="; color: rgb(74, 222, 128)"], html[data-sky="on"] #root [style^="color: rgb(74, 222, 128)"],
 html[data-sky="on"] #root [style*="; color: rgb(74, 202, 122)"], html[data-sky="on"] #root [style^="color: rgb(74, 202, 122)"] {
-  color: #0a6b34 !important;
+  color: var(--sky-good) !important;
 }
 
 /* ── SVG strokes in the old accent → white ── */
@@ -223,12 +223,12 @@ html[data-sky="on"] #root svg[stroke="rgba(255,255,255,.65)"], html[data-sky="on
 html[data-sky="on"] #root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
 html[data-sky="on"] #root textarea,
 html[data-sky="on"] #root select {
-  background: rgba(255, 255, 255, 0.92) !important;
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .92)) !important;
   color: var(--sky-ink) !important;
-  border-color: rgba(255, 255, 255, 0.95) !important;
+  border-color: rgb(var(--sky-r) / calc(var(--sky-r1) * .95)) !important;
   caret-color: var(--sky-navy);
 }
-html[data-sky="on"] #root input::placeholder, html[data-sky="on"] #root textarea::placeholder { color: rgba(0, 20, 49, 0.45) !important; }
+html[data-sky="on"] #root input::placeholder, html[data-sky="on"] #root textarea::placeholder { color: var(--sky-ph) !important; }
 html[data-sky="on"] #root div.sky-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) { background: transparent !important; color: var(--sky-ink) !important; border: 0 !important; }
 html[data-sky="on"] #root .sky-search input::placeholder { color: var(--sky-ink-2) !important; }
 html[data-sky="on"] #root input[type="checkbox"], html[data-sky="on"] #root input[type="radio"] { accent-color: var(--sky-navy); }
@@ -241,12 +241,14 @@ html[data-sky="on"] #root [style*="background: rgb(74, 127, 255)"], html[data-sk
 html[data-sky="on"] #root [style*="background: rgb(60, 110, 255)"], html[data-sky="on"] #root [style*="background: rgb(60, 110, 255)"] *,
 html[data-sky="on"] #root [style*="background: rgb(10, 132, 255)"], html[data-sky="on"] #root [style*="background: rgb(10, 132, 255)"] *,
 html[data-sky="on"] #root [style*="background: rgb(47, 111, 224)"], html[data-sky="on"] #root [style*="background: rgb(47, 111, 224)"] *,
+html[data-sky="on"] #root .sky-primary, html[data-sky="on"] #root .sky-primary *,
+html[data-sky="on"] #root .sky-szq[aria-pressed="true"], html[data-sky="on"] #root .sky-szq[aria-pressed="true"] * {
+  color: var(--sky-on-fill) !important;
+}
 html[data-sky="on"] #root [style*="background: rgb(224, 49, 49)"], html[data-sky="on"] #root [style*="background: rgb(224, 49, 49)"] *,
 html[data-sky="on"] #root [style*="background: rgba(230, 40, 40"], html[data-sky="on"] #root [style*="background: rgba(230, 40, 40"] *,
 html[data-sky="on"] #root [style*="background: rgba(225, 40, 40"], html[data-sky="on"] #root [style*="background: rgba(225, 40, 40"] *,
-html[data-sky="on"] #root [style*="background: rgba(200, 20, 20"], html[data-sky="on"] #root [style*="background: rgba(200, 20, 20"] *,
-html[data-sky="on"] #root .sky-primary, html[data-sky="on"] #root .sky-primary *,
-html[data-sky="on"] #root .sky-szq[aria-pressed="true"], html[data-sky="on"] #root .sky-szq[aria-pressed="true"] * {
+html[data-sky="on"] #root [style*="background: rgba(200, 20, 20"], html[data-sky="on"] #root [style*="background: rgba(200, 20, 20"] * {
   color: #fff !important;
 }
 
