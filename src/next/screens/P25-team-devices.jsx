@@ -20,7 +20,8 @@ export function DeviceCodes() {
   // A make or revoke that failed: today a red box until the next try; here a message that stays until it is closed.
   useEffect(() => { if (C?.err) showToast({ bad: true, text: C.err }, 0); }, [C?.err]);
   if (!app || (mayMakeCodes(app) && !C)) return <Page title="Device Codes"><SkeletonRows n={6} photo={29} /></Page>;
-  if (!mayMakeCodes(app)) return <Page title="Device Codes"><State icon="warning" title="Not Authorized" text="Only the owner, or a device whose person may make codes, can open this." action={{ text: "Owner: Sign In with Google", onClick: () => { window.location.hash = "#admin"; } }} />   {/* as today: #admin/devices shows the owner sign-in to someone who may not open it (AdminSignInScreen); the new app's sign-in lives at #admin */}</Page>;
+  // As today: #admin/devices shows the owner sign-in to someone who may not open it (AdminSignInScreen); the new app's sign-in lives at #admin.
+  if (!mayMakeCodes(app)) return <Page title="Device Codes"><State icon="warning" title="Not Authorized" text="Only the owner, or a device whose person may make codes, can open this." action={{ text: "Owner: Sign In with Google", onClick: () => { window.location.hash = "#admin"; } }} /></Page>;
 
   const { list, now } = C, busy = !!C.busy;
   const refresh = <IconButton icon="restock" label="Refresh" data-act="refresh" disabled={list.loading} onClick={C.load} />;
