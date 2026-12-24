@@ -199,11 +199,7 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
                   </button>
 
                   <button className="id-btn" onClick={() => setOpen(isOpen ? "" : ship.key)}
-<<<<<<< HEAD
-                    style={{ display: "flex", margin: "10px auto 0", maxWidth: "100%", whiteSpace: "normal", height: "auto", minHeight: 42, fontSize: 14 }}>
-=======
                     style={{ display: "flex", margin: "10px auto 0", maxWidth: 220, lineHeight: 1.3, padding: "8px 18px", whiteSpace: "normal", height: "auto", minHeight: 42, fontSize: 14 }}>
->>>>>>> skyapp/b2
                     {isOpen ? "Hide the lines" : `Check the lines (only if something is missing) ↓`}
                   </button>
 

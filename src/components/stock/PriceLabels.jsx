@@ -58,11 +58,7 @@ export default function PriceLabels({ onExit }) {
     <div className="b2" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
       <div style={{ padding: "14px 16px 8px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <button className="b2-dup" onClick={onExit} style={{ background: "none", border: "none", padding: 0, color: BLUE_L, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: FONT }}>← Home</button>
-<<<<<<< HEAD
-        <div className="b2-own" style={{ fontSize: 17, fontWeight: 700, marginRight: "auto" }}>Price Labels</div>
-=======
         <div className="b2-own" style={{ fontSize: 17, fontWeight: 700 }}>Price Labels</div>
->>>>>>> skyapp/b2
         <div style={{ minWidth: 48 }} />
       </div>
       <div style={{ maxWidth: 460, margin: "0 auto", padding: "8px 18px 40px" }}>
