@@ -101,7 +101,8 @@ describe("the phone order grid", () => {
         { createNodeMock: (el) => ({ getBoundingClientRect: () => ({ height: 120 }), dataset: { chunk: el.props?.["data-chunk"] }, querySelector: () => null, querySelectorAll: () => [],
           addEventListener() {}, removeEventListener() {}, scrollTop: 0, scrollHeight: 1e6, clientHeight: 700 }) });
     });
-    await act(async () => { await new Promise((res) => setTimeout(res, 1200)); });   // the list grows in slices
+    // The list grows in idle slices: wait for the rows this test scrolls to, however busy the machine is.
+    for (let t = 0; t < 80 && cards(r).length < 61 * 2 * CHUNK_ROWS; t++) await act(async () => { await new Promise((res) => setTimeout(res, 100)); });
     const io = observers[observers.length - 1];
     for (let c = 0; c < 60; c++) {
       await act(async () => { io.cb([{ target: { dataset: { chunk: String(c) } }, isIntersecting: true }]); await new Promise((res) => setTimeout(res, 0)); });
