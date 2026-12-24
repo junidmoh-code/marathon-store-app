@@ -70,7 +70,7 @@ const forStore = (product) => (IS_MARATHON || !product ? product : { ...product,
 function sendableItems(node, product) {
   const items = resolveMediaList(node, forStore(product)).items;
   if (!IS_MARATHON) return items;
-  const photos = new Set(dropOriginals(items.filter((m) => m.type === "photo").map((m) => m.url), product, node?.keepOriginalPhoto === true));
+  const photos = new Set(dropOriginals(items.filter((m) => m.type === "photo").map((m) => m.url), node?.keepOriginalPhoto === true));
   return items.filter((m) => m.type !== "photo" || photos.has(m.url));
 }
 export function desiredPushItems(node, product) {

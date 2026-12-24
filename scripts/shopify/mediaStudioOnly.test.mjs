@@ -16,20 +16,20 @@ describe("studio photo alone on Marathon's website", () => {
   it("leaves the intake photo out beside a generated, BF studio or uploaded studio photo", () => {
     for (const studio of [GEN, SRC, UP]) {
       expect(sent(node([studio, ORIG]))).toEqual([studio]);
-      expect(sent(node([ORIG, studio]))).toEqual([studio]);
+      if (studio !== UP) expect(sent(node([ORIG, studio]))).toEqual([studio]);
       expect(buildMediaPlan({}, "T", [studio, ORIG]).map((m) => m.originalSource)).toEqual([studio]);
     }
   });
   it("keeps a lone original, two studio shots, a photo_proposal pair and a held listing", () => {
     expect(sent(node([ORIG]))).toEqual([ORIG]);
+    expect(sent(node([ORIG, UP]))).toEqual([ORIG, UP]); // a later upload never knocks out the main photo
     expect(sent(node([UP, UP2]))).toEqual([UP, UP2]);
     expect(sent(node([ORIG, PROPOSAL]))).toEqual([ORIG, PROPOSAL]);
     expect(sent(node([GEN, ORIG], { keepOriginalPhoto: true }))).toEqual([GEN, ORIG]);
     expect(buildMediaPlan({}, "T", [GEN, ORIG], { keepOriginal: true })).toHaveLength(2);
   });
-  it("drops a re-shot original named by photoUrlOriginal, and keeps videos", () => {
-    const other = u("products/p1/intake/a.jpg");
-    expect(dropOriginals([GEN, other], { photoUrlOriginal: other })).toEqual([GEN]);
+  it("keeps videos", () => {
+    expect(dropOriginals([GEN, u("products/p1/photo_1790.jpg")])).toEqual([GEN]);
     const video = { id: "v", type: "video", url: u("products/p1/video.mp4"), mime: "video/mp4", bytes: 10, durationSec: 1, width: 10, height: 10 };
     const n = node([GEN, ORIG]);
     n.media.push(video);
