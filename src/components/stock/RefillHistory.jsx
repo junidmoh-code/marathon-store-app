@@ -262,7 +262,7 @@ export default function RefillHistory({ products = [] }) {
                       {r.raisedMs && r.resolvedMs && r.raisedMs !== r.ts ? ` · raised ${fmtTime(r.raisedMs)}` : ""}
                     </div>
                   </div>
-                  <span className="id-rq__sz id-hist__sz" aria-label={`size ${r.size || "unknown"}, ${qty}`}><b>{r.size || "—"}</b><span>×{qty}</span></span>
+                  <span className="id-rq__sz id-hist__sz"><span className="id-sr">size </span><b>{r.size || "—"}</b><span>×{qty}</span></span>
                 </div>
                 {/* WHY and WHO — a rejection with no reason and no name is the
                     thing this view exists to prevent. */}
