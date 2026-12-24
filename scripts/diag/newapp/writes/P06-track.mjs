@@ -17,4 +17,9 @@ export const jobs = [
   // Self-check: another number is read in the new app (orders/092), and the comparison has to catch it.
   { ...track, name: "self-check: another number is looked up", expect: "different", plantedRead: "orders/092",
     old: async (p) => { await p.type(O.input, "091"); await O.go(p); }, new: async (p) => { await p.type(N.input, "092"); await N.go(p); } },
+  // Returns (orders.returns): read-only, opened only on a device whose saved role is "returns", so both apps open on it.
+  // Opening it, searching (a number, then a name) and every filter write nothing. The self-check above proves reads are compared.
+  { as: "super", role: "returns", size: "iphone", quiet: true, name: "returns: opening, searching and filtering write nothing",
+    old: async (p) => { await p.sees("RETURNS"); await p.type('input[placeholder="Search order # or customer…"]', "091"); await p.say("To return"); await p.say("Returned"); await p.say("All"); await p.type('input[placeholder="Search order # or customer…"]', "a"); },
+    new: async (p) => { await p.sees("Returns"); await p.type("[data-act=ret-search]", "091"); await p.say("To return"); await p.say("Returned"); await p.say("All"); await p.type("[data-act=ret-search]", "a"); } },
 ];
