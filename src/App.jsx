@@ -20631,7 +20631,7 @@ function InsightReorderTab({ productPhotoMap }) {
             return (
               <div key={action} style={{ marginBottom:14 }}>
                 <div style={{ display:"flex", alignItems:"center", gap:8, padding:"4px 2px 8px" }}>
-                  <span style={{ background:style.bg, border:`1px solid ${style.border}`, color:style.color, padding:"3px 10px", borderRadius:999, fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.5px" }}>
+                  <span className="ai-pill" style={{ background:style.bg, border:`1px solid ${style.border}`, color:style.color, padding:"3px 10px", borderRadius:999, fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.5px" }}>
                     {style.label}
                   </span>
                   <span style={{ color:"rgba(255,255,255,.45)", fontSize:11, fontWeight:600 }}>{list.length}</span>
@@ -20659,7 +20659,7 @@ function InsightReorderTab({ productPhotoMap }) {
                             </div>
                           </div>
                           {action === "reorder" && rec.totalSuggested != null && (
-                            <div style={{ background:style.bg, color:style.color, border:`1px solid ${style.border}`, borderRadius:999, padding:"4px 12px", fontSize:13, fontWeight:700, flexShrink:0 }}>
+                            <div className="ai-pill" style={{ background:style.bg, color:style.color, border:`1px solid ${style.border}`, borderRadius:999, padding:"4px 12px", fontSize:13, fontWeight:700, flexShrink:0 }}>
                               ×{rec.totalSuggested}
                             </div>
                           )}
