@@ -7,7 +7,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { Button, Group, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn, cx } from "../kit";
-import { DateField, PickerRow } from "../parts";
+import { DateField, PickerRow, useNewRowsTap } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBfCandidates } from "../hosts/P24-blackfriday.jsx";
@@ -229,11 +229,12 @@ function Float({ C }) {
 
 /** The bottom messages themselves, for the float layer or the Select bar. */
 export function FloatItems({ C }) {
+  const showNew = useNewRowsTap(C.list.newCount, C.list.showNew);
   const stale = C.stale && C.loading && C.rows.length > 0, err = C.error && C.rows.length > 0;
   if (!hasFloat(C)) return null;
   return (
     <div style={{ display: "grid", gap: 6 }} data-testid="cand-float">
-      {C.list.newCount > 0 && <Button kind="tint" onClick={C.list.showNew} data-testid="new-rows-bar">{C.list.newCount} new, tap to show</Button>}
+      {C.list.newCount > 0 && <Button kind="tint" onClick={showNew} data-testid="new-rows-bar">{C.list.newCount} new, tap to show</Button>}
       {stale && <p className="nx-note nx-t-fn nx-l2" role="status" style={{ margin: 0 }}>Showing the last list; checking for changes…</p>}
       {err && <div className="nx-note" role="alert" style={{ margin: 0 }}><span className="nx-t-sub nx-red" style={{ flex: 1 }}>{C.error}</span><button type="button" className="nx-cap nx-cap--grey" onClick={() => C.load()}>Try again</button></div>}
       {C.toast && <p className="nx-note nx-t-sub" role="status" style={{ margin: 0 }}>{C.toast}</p>}
