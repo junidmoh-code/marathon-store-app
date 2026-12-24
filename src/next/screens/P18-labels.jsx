@@ -19,10 +19,10 @@ import { TRANSPORTS } from "../../components/stock/printers";
 import { SizeTag } from "../../components/SizeTag";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
-import { openOldApp } from "../registry";
+import { CART_FIRST, useLeave } from "./lead-exits";
 import { useBarcodes } from "../hosts/P18-labels.jsx";
 import { Button, Group, Icon, IconButton, Page, Row, Search, Sheet, SkeletonRows, State, showToast } from "../kit";
-import { CheckRow, NumberField, PickerRow } from "../parts";
+import { CheckRow, CurrentAppRow, NumberField, PickerRow } from "../parts";
 import { NOT_TESTED, clearChosen, pickPrinter, previewChosen, printChosen, removeChosen, printSheet, printSheetArgs, setCopies, setSheetCopies, tapSize, testPrint, tickSize, mayWrite, printSheetMayOpen } from "./P18-labels-act.jsx";
 import { PrinterRow, PrinterStatusRows, PrintersMenu } from "./P18-labels-printers.jsx";
 import { Photos, ProductPic, useGrow } from "./shared";
@@ -128,10 +128,12 @@ function SizesSheet({ E, p, canMint, onClose, onPhoto }) {
   const picked = p ? p.sizes.filter((s) => E.sel[`${p.id}|${s}`]) : [];
   const n = E.selList.length;
   return (
-    <Sheet open={!!p} onClose={onClose} title={p?.name || " "} detent="tall" label={p?.name}
+    <Sheet open={!!p} onClose={onClose} title={p ? "Sizes" : " "} detent="tall" label={p?.name}
       lead={p && <button type="button" className="nx-ib" aria-label={p.photoUrl ? "View full photo" : p.name} disabled={!p.photoUrl} onClick={onPhoto} style={{ marginRight: 4 }}><ProductPic product={p} size={36} radius={8} /></button>}
       footer={p && <Button busy={E.busy} disabled={!mayWrite("barcodesPrint") || !n} onClick={() => printChosen(E)} data-act="print">{!mayWrite("barcodesPrint") ? `Print Barcodes, ${NOT_TESTED}` : n ? `Print Barcodes, ${plural(n, "Size")}` : "Choose a Size"}</Button>}>
       {p && <>
+        {/* The full name, wrapping (S145-EYES 24: at 320 the title cut it to "Northpeak Co…") */}
+        <div className="nx-t-t3" style={{ padding: "0 var(--m-side) 8px", overflowWrap: "anywhere" }} data-testid="sizes-name">{p.name}</div>
         <div className="nx-sizes" style={{ padding: "4px var(--m-side) 16px" }} role="group" aria-label="Sizes">
           {p.sizes.map((s) => {
             const k = `${p.id}|${s}`, on = !!E.sel[k], oh = E.onHand(p.id, s);
@@ -156,13 +158,22 @@ export function Barcodes() {
   const list = E?.filtered || [];
   const [n, end] = useGrow(list.length, `${E?.search}|${E?.loc}|${E?.cat}`);
   useEffect(() => { if (E?.toast) showToast({ text: E.toast.text, bad: E.toast.kind === "err", icon: "printer" }, 3400); }, [E?.toast]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const canMint = !!app?.canMint;
+  const canMint = !!app?.canMint, { held, leave } = useLeave();
   const search = <Search value={E?.search || ""} onChange={(t) => E?.setSearch(t)} placeholder="Search products" />;
   if (!E || !app?.products) return <Page title="Barcodes" under={search}><SkeletonRows n={8} photo={56} /></Page>;
   // Today's Barcode Studio (>= 1024) shows "N labels queued" and turns Print off at 0 copies. That total is summed in the old
   // drawing, inside its `if (wide)` branch, which the lifter cannot reach and which may not be copied (review r3): so on a screen
   // this wide Barcodes opens today's app, as notbuilt.jsx does. The phone layout below is the whole of today's phone screen.
-  if (E.wide) return <Page title="Barcodes"><State icon="barcode" title="Barcode Studio" text="On a screen this wide, Barcodes opens as the Barcode Studio in the current app." action={{ kind: "fill", text: "Open in the Current App", onClick: () => openOldApp("stock.barcodes") }} /></Page>;
+  if (E.wide) return (
+    <Page title="Barcodes">
+      <div className="nx-state" data-testid="studio-current-app">
+        <Icon name="barcode" size={46} /><div className="nx-t-t3">Barcode Studio</div>
+        <div className="nx-t-sub nx-l2" style={{ maxWidth: 300 }}>On a screen this wide, Barcodes opens as the Barcode Studio in the current app.</div>
+        <Button disabled={held} data-act="current-app" onClick={() => leave("stock.barcodes")}>Open in the Current App</Button>
+        <div className="nx-t-fn nx-l2" role="status" style={{ minHeight: 18 }}>{held ? CART_FIRST : ""}</div>
+      </div>
+    </Page>
+  );
 
   const p = openId ? (app.products || []).find((x) => x.id === openId) : null;
   const filtered = E.loc !== "all" || E.cat !== "all" || !!E.search.trim();
@@ -179,6 +190,7 @@ export function Barcodes() {
             </div>
           </div>
         )}>
+        <CurrentAppRow screen="stock.barcodes" may={[mayWrite("barcodesPrint"), mayWrite("barcodesTestPrint")]} />
         <Group footer={canMint ? undefined : "Re-print existing labels. New barcodes are created by warehouse and admin users."}>
           <PickerRow icon="pin" label="Location" value={E.loc} onChange={E.setLoc}
             options={[{ value: "all", label: "All locations" }, ...E.locations.map((l) => ({ value: l.id, label: labelFor(l.id, E.registry) }))]} />

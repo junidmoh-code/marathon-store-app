@@ -19,7 +19,7 @@ export function IntroduceProducts() {
   const E = useIntroduce();
   const title = "Introduce Products";
   if (!E) return <Page title={title}><SkeletonRows n={6} photo={56} /></Page>;
-  const { isAdmin, loading, busy, progress, result, dests, byId, items, migratable, numeric, cellEstimate, bufferLoc, run, hubRun, config, network, apply } = E;
+  const { isAdmin, loading, busy, progress, result, dests, byId, items, migratable, numeric, cellEstimate, bufferLoc, run, hubRun, config, network, apply, networkSettled } = E;
   const numericNote = numeric.length > 0 ? `${plural(numeric.length, "numeric-size product", "numeric-size products")} still need sizes decided in the Decision Queue.` : null;
 
   if (result) {
@@ -37,7 +37,9 @@ export function IntroduceProducts() {
     );
   }
 
-  if (loading) return <Page title={title}><div role="status" aria-label="Loading live stock and targets"><SkeletonRows n={6} photo={56} /></div></Page>;
+  // also until the network has answered: shop and hub names, and the runs worked out from them, change when it does
+  // (press on c5/9852da64: the text jumped 18 px about 3.7 s after opening)
+  if (loading || networkSettled === false) return <Page title={title}><div role="status" aria-label="Loading live stock and targets"><SkeletonRows n={6} photo={56} /></div></Page>;
 
   if (!items.length) {
     return (
@@ -73,8 +75,9 @@ export function IntroduceProducts() {
           </span>
           <Warn text={`Expect busy warehouse queues while the backlog drains. Before tapping, set maxIntentsPerRun to the pace the warehouse can absorb per scan: the scan runs 13 times a day (07:00 to 19:00), so the daily ceiling is 13 times that number.${numericNote ? ` ${numericNote}` : ""}`} />
         </>}>
-        <Row title="Shops" value={runText(run)} />
-        <Row title={`${bufferName} Buffer`} value={runText(hubRun)} />
+        {/* the whole run, on as many lines as it needs (a value on the right would be cut at 390) */}
+        <Row title="Shops" sub={runText(run)} data-run="shops" />
+        <Row title={`${bufferName} Buffer`} sub={runText(hubRun)} data-run="buffer" />
         <Row title="Target Cells" value={cellEstimate.toLocaleString()} />
       </Group>
       <div className="nx-group__h nx-t-fn" style={{ paddingInline: "var(--m-side)" }}>Awaiting Engine</div>

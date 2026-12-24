@@ -87,14 +87,17 @@ export function Picked({ text, onClear, clearText = "Clear", disabled }) {
 }
 
 /** A product row: tick, photo, words, something on the right. The whole row is one tap (onOpen). */
-export function ProductRow({ product, photo, title, sub, foot, right, tick, onOpen, openLabel, act, dim, on, glide }) {
+// A wrapped name breaks even a long word with no spaces at 320 px (no kit class for this; next.css is shared).
+const WRAP = { overflowWrap: "anywhere", minWidth: 0 };
+/** wrap: the whole title shows, over as many lines as it needs (no two-line cut), where pricing the wrong product is the risk. */
+export function ProductRow({ product, photo, title, sub, foot, right, tick, onOpen, openLabel, act, dim, on, glide, wrap }) {
   return (
     <div className="nx-item" data-on={on ? "" : undefined} data-glide={glide} data-row={product?.id}>
       {onOpen && <button type="button" className="nx-item__tap" aria-label={openLabel} data-act={act} onClick={onOpen} />}
       {tick}
       {photo || <ProductPic product={product} size={56} dim={dim} />}
       <span className={dim ? "nx-row__t nx-l2" : "nx-row__t"}>
-        <span className="nx-clip2">{title}</span>
+        <span className={wrap ? undefined : "nx-clip2"} style={wrap ? WRAP : undefined}>{title}</span>
         {sub && <span className="nx-t-fn nx-l2 nx-clip2">{sub}</span>}
         {foot}
       </span>
@@ -108,12 +111,12 @@ function Delta({ label, from, to }) {
   if (to === undefined) return null;
   return <span className="nx-num"><span className="nx-l3">{label} </span><span className="nx-l2">{fmt(from)}</span><span className="nx-l3"> → </span><b className="nx-green">{fmt(to)}</b> </span>;
 }
-function PlanRow({ name, pid, photoUrl, badge, fromStock, toStock, fromRetail, toRetail }) {
+function PlanRow({ name, pid, photoUrl, badge, fromStock, toStock, fromRetail, toRetail, wrap }) {
   return (
     <div className="nx-row nx-row--2">
       <ProductPic product={{ id: pid, photoUrl }} size={36} />
       <span className="nx-row__t">
-        <span className="nx-clip">{name}{badge ? <span className="nx-yellow nx-t-fn"> {badge}</span> : null}</span>
+        <span className={wrap ? undefined : "nx-clip"} style={wrap ? WRAP : undefined}>{name}{badge ? <span className="nx-yellow nx-t-fn"> {badge}</span> : null}</span>
         <span className="nx-t-fn"><Delta label="Stock" from={fromStock} to={toStock} /><Delta label="Retail" from={fromRetail} to={toRetail} /></span>
       </span>
     </div>
@@ -121,11 +124,12 @@ function PlanRow({ name, pid, photoUrl, badge, fromStock, toStock, fromRetail, t
 }
 const some = (list, pick) => `${list.slice(0, 5).map(pick).join(", ")}${list.length > 5 ? ` +${list.length - 5} more` : ""}`;
 
-/** No plan, nothing shown (BulkPricePreview returns null). onCancel is not offered while it writes, as today. */
-export function PreviewSheet({ job, open, title, subtitle, plan, busy, overwrite = null, onOverwriteChange = null, confirmLabel = "Apply", onConfirm, onCancel }) {
+/** No plan, nothing shown (BulkPricePreview returns null). onCancel is not offered while it writes, as today.
+ *  wrap: each product's whole name shows, over as many lines as it needs (no one-line cut). */
+export function PreviewSheet({ job, open, title, subtitle, plan, busy, overwrite = null, onOverwriteChange = null, confirmLabel = "Apply", onConfirm, onCancel, wrap }) {
   const rows = plan?.rows || [], skipped = plan?.skippedAlready || [], missing = plan?.missingPrice || [], noop = plan?.noop || [], above = plan?.aboveRetail || [];
   const counts = [subtitle, `${plural(rows.length, "product")} will change`, skipped.length && `${skipped.length} kept as is`, missing.length && `${missing.length} missing a price`, noop.length && `${noop.length} already there`, above.length && `${above.length} would cost more`].filter(Boolean).join(" · ");
-  const items = rows.map((r) => ({ id: r.pid, name: r.name, pid: r.pid, photoUrl: r.photoUrl || null, badge: r.badge || (r.overwrites ? "overwrites" : ""), fromStock: r.fromStock, toStock: r.toStock, fromRetail: r.fromRetail, toRetail: r.toRetail }));
+  const items = rows.map((r) => ({ id: r.pid, name: r.name, pid: r.pid, photoUrl: r.photoUrl || null, badge: r.badge || (r.overwrites ? "overwrites" : ""), fromStock: r.fromStock, toStock: r.toStock, fromRetail: r.fromRetail, toRetail: r.toRetail, wrap: !!wrap }));
   const kept = `${plural(skipped.length, "selected product")} ${skipped.length === 1 ? "already has" : "already have"} a price and will be kept as is.`;
   return (
     <Sheet open={open && !!plan} onClose={() => { if (!busy) onCancel(); }} scrimCloses={!busy} title="Check Before Saving" detent="large" label={title}

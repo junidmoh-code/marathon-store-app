@@ -41,10 +41,10 @@ vi.mock("../parts", async () => {
     CurrentAppRow: () => null,
     Field: ({ label, value, onChange, onEnter, prefix, suffix, clear, error, hint, inputMode, ...p }) => h("input", { ...p, "data-label": label, "data-enter": onEnter ? "on" : "off", value: value ?? "", onChange: (e) => onChange(e.target.value) }),
     PickerRow: ({ label, value, onChange }) => h("button", { "data-picker": label, "data-value": value ?? "", onClick: () => onChange("picked") }),
-    ChoiceList: () => null,
+    ChoiceList: ({ options, onChange }) => h("div", { "data-choices": "" }, options.map((o) => h("button", { key: String(o.value), "data-choice": o.value, disabled: !!o.disabled, onClick: () => onChange(o.value) }, o.label))),
     CheckRow: ({ title, on, onChange }) => h("button", { "data-check": title, "aria-checked": !!on, onClick: () => onChange(!on) }),
     DateField: () => null,
-    LongList: ({ items }) => h("ul", null, items.map((i) => h("li", { key: i.id, "data-plan-row": i.id }, i.name))),
+    LongList: ({ items, Row }) => h("ul", null, items.map((i) => h("li", { key: i.id, "data-plan-row": i.id }, Row ? h(Row, i) : i.name))),
   };
 });
 // The one write switch: on here, so the buttons can be pressed (as in the made-up-data build). The "stay off" tests
@@ -53,6 +53,8 @@ const W = vi.hoisted(() => ({ real: false }));
 vi.mock("../writes", async () => { const real = await vi.importActual("../writes"); return { MADE_UP: true, writeSwitch: (passed) => (job) => (W.real ? real.writeSwitch(passed)(job) : true) }; });
 vi.mock("./shared", () => ({ ProductPic: () => null, Photos: () => null, useGrow: (n) => [n, null] }));
 vi.mock("../nav", () => ({ useNav: () => ({ tab: "products" }) }));
+// A category in the made-up registry here may be assigned; the real check (legacy fields) is the old file's, not tested here.
+vi.mock("../../utils/productTaxonomy.js", async (orig) => ({ ...(await orig()), isAssignable: (reg, key) => !!reg?.cats?.[key] }));
 vi.mock("../../components/admin/PriceFlag.engine.jsx", () => ({ usePriceFlagEngine: () => ({ why: null }) }));
 const priceEdit = { current: null };
 vi.mock("../../components/stock/MarketingView.engine.jsx", () => ({ useMarketingPriceEditEngine: (args) => { priceEdit.current.args = args; return priceEdit.current; } }));
@@ -129,6 +131,27 @@ describe("products.prices (Missing Prices)", () => {
     await act(async () => { r.update(<MissingPrices />); });
     await press(byAct(r, "save-next")[0]);
     expect(M.savePrice).toHaveBeenCalledTimes(1);
+  });
+  it("the whole name shows, in the list and in Set Price: nothing around it cuts it (looks check 12, 320 px)", async () => {
+    const LONG = "Test Runner Long Name Model 2 Extra Wide Made Up Colour Dusty Pink and Light Grey";
+    const P = { ...P2, id: "p-test-long", name: LONG };
+    const M = { ...base(), list: [P], pageItems: [P], liveSelected: new Set() }; E.current.missing = M;
+    const r = await draw(<MissingPrices />);
+    const cut = (n) => { for (let x = n; x; x = x.parent) if (/nx-clip/.test(String(x.props?.className || ""))) return true; return false; };
+    const holders = () => r.root.findAll((n) => n.type === "span" && n.children.includes(LONG));
+    expect(holders()).toHaveLength(1);
+    expect(holders().some(cut)).toBe(false);
+    E.current.missing = { ...M, editProduct: P };
+    await act(async () => { r.update(<MissingPrices />); });
+    expect(holders()).toHaveLength(2);
+    expect(holders().some(cut)).toBe(false);
+    // The Fill Missing Prices preview (Check Before Saving): the same whole name, no one-line cut.
+    const plan = { ok: true, count: 1, rows: [{ pid: P.id, name: LONG, fromStock: 0, toStock: 50, fromRetail: 0, toRetail: 120 }] };
+    E.current.missing = { ...M, bulkPreviewOpen: true, bulkPlan: plan };
+    await act(async () => { r.update(<MissingPrices />); });
+    const inPlan = holders().filter((n) => { for (let x = n; x; x = x.parent) if (x.props?.["data-plan-row"] === P.id) return true; return false; });
+    expect(inPlan).toHaveLength(1);
+    expect(inPlan.some(cut)).toBe(false);
   });
   it("Undo calls the engine's undo, once", async () => {
     const M = { ...base(), lastBatch: { batchId: "b1", count: 3 } }; E.current.missing = M;
@@ -288,6 +311,18 @@ describe("products.categories", () => {
     await press(yes[0]);
     expect(A.applyAssign).toHaveBeenCalledWith([P2], "shirts");
   });
+  it("the large photo lists the categories in the cover itself (no sheet under it); a choice assigns that product", async () => {
+    const pic = { ...P2, photoUrl: "https://example.test/t.jpg" };
+    const A = { ...assign(), photoView: pic }; E.current.categories = { assign: A, review: review(), registry: { cats: { shirts: { key: "shirts", label: "Shirts" } } }, source: "live" };
+    const r = await draw(<Categories />);
+    const cover = r.root.find((n) => n.props["data-cover"] === P2.name);
+    expect(cover.findAll((n) => n.props["data-picker"] === "Pick Category")).toHaveLength(0);
+    const shirts = cover.find((n) => n.type === "button" && n.props["data-choice"] === "shirts");
+    expect(shirts.props.disabled).toBe(false);
+    await press(shirts);
+    expect(A.setPhotoView).toHaveBeenCalledWith(null);
+    expect(A.assignOne).toHaveBeenCalledWith(pic, "shirts");
+  });
   it("Uncategorised: Review and Assign asks first, with before and after", async () => {
     const R = { ...review(), sel: new Set([P2.id]), selectedList: [P2], bulkSub: "Shirts", subToTop: { Shirts: "Clothing" }, remaining: 4, subCount: () => 7, list: [P2] };
     E.current.categories = { assign: assign(), review: R, registry: { cats: {} }, source: "live" };
@@ -313,28 +348,52 @@ describe("products.settings.taxonomy", () => {
   });
 });
 
+// The keys in PASSED, read from the switch file itself, so these checks follow PASSED without being edited:
+// every key NOT in it must stay off, exactly as strictly as before.
+const PASSED_KEYS = (() => {
+  const src = fs.readFileSync(path.resolve(__dirname, "./P21-pricing-shared.jsx"), "utf8");
+  const block = src.match(/\nconst PASSED = \{([\s\S]*?)\};\n/);
+  if (!block) throw new Error("PASSED not found in P21-pricing-shared.jsx");
+  return [...block[1].matchAll(/^\s*"([^"]+)":\s*true,/gm)].map((m) => m[1]);
+})();
+const isOff = (k) => !PASSED_KEYS.includes(k);
+// Missing Prices: its three writing buttons, their job and the engine call each would make.
+const MISSING_ACTS = [["confirm", "prices.fill", "applyBulkFill"], ["save-next", "prices.save", "savePrice"], ["undo", "prices.undo", "undoLastBatch"]];
+
 describe("price writes stay off until their same-writes job has passed (the real switch, src/next/writes.js)", () => {
   beforeEach(() => { W.real = true; });
   afterEach(() => { W.real = false; });
-  it("nothing has passed yet, and the preview is not the made-up-data build", async () => {
+  it("every key not in PASSED is off, every key in it is on, and the preview is not the made-up-data build", async () => {
     const jobs = ["prices.save", "prices.fill", "prices.undo", "pricing.apply", "pricing.restore", "specials.start", "specials.end", "marketing.apply", "marketing.save", "marketing.remove", "marketing.undo", "categories.assign", "categories.sort", "taxonomy.size", "taxonomy.create", "taxonomy.edit"];
-    expect(jobs.filter((j) => mayWrite(j))).toEqual([]);
+    expect(PASSED_KEYS.filter((k) => !jobs.includes(k))).toEqual([]);   // PASSED names only real P21 jobs
+    expect(jobs.filter(isOff).filter((j) => mayWrite(j))).toEqual([]);
+    expect(PASSED_KEYS.filter((j) => !mayWrite(j))).toEqual([]);
     expect((await vi.importActual("../writes")).MADE_UP).toBe(false);
   });
-  it("every price-writing button is off and says Not tested yet; Enter is off too", async () => {
+  it("every price-writing button whose key is not in PASSED is off and says Not tested yet; Enter is off too", async () => {
     E.current.missing = { ...missingBase(), bulkPreviewOpen: true, editProduct: P2, lastBatch: { count: 1 } };
     const r = await draw(<MissingPrices />);
-    for (const a of ["confirm", "save-next", "undo"]) expect(byAct(r, a)[0].props.disabled).toBe(true);
-    expect(r.root.findAll((n) => n.props["data-untested"]).map((n) => n.props["data-untested"]).sort()).toEqual(["prices.fill", "prices.save", "prices.undo"]);
-    const inputs = r.root.findAll((n) => n.type === "input");
-    expect(inputs.length).toBeGreaterThan(0);
-    expect(inputs.filter((n) => n.props["data-enter"] === "on")).toHaveLength(0);
+    const off = MISSING_ACTS.filter(([, job]) => isOff(job));
+    expect(off.length).toBeGreaterThan(0);
+    for (const [a] of off) expect(byAct(r, a)[0].props.disabled).toBe(true);
+    expect(r.root.findAll((n) => n.props["data-untested"]).map((n) => n.props["data-untested"]).sort()).toEqual(off.map(([, job]) => job).sort());
+    if (isOff("prices.save")) {
+      const inputs = r.root.findAll((n) => n.type === "input");
+      expect(inputs.length).toBeGreaterThan(0);
+      expect(inputs.filter((n) => n.props["data-enter"] === "on")).toHaveLength(0);
+    }
   });
-  it("a press that gets past the disabled button (Enter, a double tap) still writes nothing", async () => {
+  it("a press that gets past the disabled button (Enter, a double tap) still writes nothing, for every key not in PASSED", async () => {
     const M = { ...missingBase(), bulkPreviewOpen: true, editProduct: P2, lastBatch: { count: 1 } }; E.current.missing = M;
     const r = await draw(<MissingPrices />);
-    for (const a of ["confirm", "save-next", "undo"]) await press(byAct(r, a)[0]);
-    expect(M.applyBulkFill).not.toHaveBeenCalled(); expect(M.savePrice).not.toHaveBeenCalled(); expect(M.undoLastBatch).not.toHaveBeenCalled();
+    const off = MISSING_ACTS.filter(([, job]) => isOff(job));
+    expect(off.length).toBeGreaterThan(0);
+    for (const [a] of off) await press(byAct(r, a)[0]);
+    for (const [, , fn] of off) expect(M[fn]).not.toHaveBeenCalled();
+  });
+  it("the keys that must stay off tonight (no batch-3 YES) are not in PASSED", () => {
+    const STAY_OFF = ["prices.save", "prices.fill", "categories.assign", "taxonomy.size", "taxonomy.create", "taxonomy.edit"];
+    expect(STAY_OFF.filter((k) => PASSED_KEYS.includes(k))).toEqual([]);
   });
   it("the Assign question's button is off and writes nothing", async () => {
     const A = { ...categoriesAssign(), confirm: { kind: "bulk", items: [P2], key: "shirts" } };
@@ -347,14 +406,15 @@ describe("price writes stay off until their same-writes job has passed (the real
   });
 });
 
-describe("copied, not lifted: BulkPricingTab's last hook", () => {
-  it("BulkPricingHost repeats the old effect word for word", () => {
-    const old = fs.readFileSync(path.resolve(__dirname, "../../components/admin/BulkPricingTab.jsx"), "utf8");
-    const host = fs.readFileSync(path.resolve(__dirname, "../hosts/P21-pricing.jsx"), "utf8");
-    for (const line of [
-      "if (previewOpen && plan && !plan.ok) {",
-      "setPreviewOpen(false);",
-      "setNotice({ kind: \"err\", text: \"The selection changed and the plan is no longer valid: \" + plan.error });",
-    ]) { expect(old).toContain(line); expect(host).toContain(line); }
+describe("BulkPricingTab's invalid-plan effect runs once (lifted into the engine, ba0ba908)", () => {
+  it("is in the old screen's whole text once (its engine piece put back), and the host does not repeat it", () => {
+    // src/engine/testSetup.js answers a read of BulkPricingTab.jsx with its whole text, engine pieces in place.
+    const read = (p) => fs.readFileSync(path.resolve(__dirname, p), "utf8");
+    const whole = read("../../components/admin/BulkPricingTab.jsx");
+    const host = read("../hosts/P21-pricing.jsx");
+    const line = "if (previewOpen && plan && !plan.ok) {";
+    expect(whole.split(line).length - 1).toBe(1);
+    expect(host).not.toContain(line);
+    expect(host).toContain("useBulkPricingEngine({ products: app.products || [] })");
   });
 });

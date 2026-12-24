@@ -67,7 +67,7 @@ describe("Order Audit (A124)", () => {
     ordersUnknownStatus: [], softDeleted: [], multiStamp: [], unaccounted: [{ id: "003" }] };
   it("every section of the old pop-up, with the difference and the gap shown", () => {
     const t = text(draw(<D.AuditView audit={audit} />));
-    for (const w of ["Reconciliation (today)", "Δ 1", "Status distribution — today", "Status distribution — all orders", "Order number gaps (today)", "#002", "Duplicate order numbers", "None.", "Orders with NO status", "(undefined)", "UNKNOWN/legacy", "Soft-deleted orders", "Multi-timestamp", "UNACCOUNTED"]) expect(t).toContain(w);
+    for (const w of ["Reconciliation (today)", "Δ 1", "Status distribution — today", "Status distribution — all orders", "Order number gaps (today)", "#002", "Duplicate order numbers", "None.", "Orders with no status", "(no status at all)", "unknown or old status", "marked deleted", "more than one status", "not accounted for", "Out of Stock"]) expect(t).toContain(w);
   });
   it("says OK when every order is accounted for", () => {
     const t = text(draw(<D.AuditView audit={{ ...audit, diff: 0, unaccounted: [], gaps: [] }} />));

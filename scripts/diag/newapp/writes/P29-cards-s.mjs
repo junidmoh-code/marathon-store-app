@@ -10,7 +10,7 @@ const again = { ...owner, store: { "qa.more": "card-again" } };
 const CAMERA = "input[type=file][capture]";
 const settings = { old: async (p) => { await labels(p); await p.say("Terminal settings"); await p.wait(900); }, new: async (p) => { await open(p); await p.tap("[data-act=settings]"); await p.wait(900); } };
 /** Today's form: a field emptied, then typed. */
-const retype = async (p, css, text) => { const h = await p.$(css); if (!h) throw new Error(`no ${css} on the screen`); await h.click({ clickCount: 3 }); await p.keyboard.type(text); await p.settle(); };
+const retype = async (p, css, text) => { await p.refill(css, text); };
 /** The new form: a row that opens its choices in a sheet. */
 const pick = async (p, row, choice) => { await p.say(row, { in: "form" }); await p.say(choice, { in: "#nx-sheets" }); await p.wait(500); };
 

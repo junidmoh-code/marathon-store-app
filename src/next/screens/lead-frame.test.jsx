@@ -75,12 +75,19 @@ describe("Adjust and the sync line (C160, C161)", () => {
   });
   it("stays on with a cart once Set Quantity is drawn here: then nothing is left behind", async () => {
     h.screens["stock.setqty"] = () => null; h.drawnShop = h.shop = CART; const t = await draw(<AdjustRow />); expect(t.root.findByType("button").props.disabled).toBe(false); expect(words(t)).not.toContain("current app");
-    const push = vi.fn(); await openAdjust({ push }, { a: async () => ({ setStockMode() {} }) }); expect(push).toHaveBeenCalledWith("stock.setqty");
+    const push = vi.fn(); await openAdjust({ push }, { a: async () => ({ setStockMode() {} }) }); expect(push).toHaveBeenCalledWith("stock.setqty", { half: "adjust" });
   });
   it("then opens that screen on its Adjust half, also when its file has to be asked for again", async () => {
     h.screens["stock.setqty"] = () => null; const push = vi.fn(), setStockMode = vi.fn(); await openAdjust({ push }, { a: async () => ({ setStockMode }) });
-    expect(setStockMode).toHaveBeenCalledWith("adjust"); expect(push).toHaveBeenCalledWith("stock.setqty"); expect(window.location.assign).not.toHaveBeenCalled();
+    expect(setStockMode).not.toHaveBeenCalled(); expect(push).toHaveBeenCalledWith("stock.setqty", { half: "adjust" }); expect(window.location.assign).not.toHaveBeenCalled();
     await openAdjust({ push }, { a: async () => { throw new Error("no line"); } }); expect(push).toHaveBeenCalledTimes(2);
+  });
+  it("with no page (no document, as here) it still pushes; on a page, only while Stock home is the screen in front", async () => {
+    h.screens["stock.setqty"] = () => null; const push = vi.fn(), files = { a: async () => ({}) };
+    expect(typeof document).toBe("undefined"); await openAdjust({ push }, files); expect(push).toHaveBeenCalledWith("stock.setqty", { half: "adjust" });
+    const asked = []; globalThis.document = { querySelector: (s) => { asked.push(s); return null; } };   // another screen in front, or a second quick tap
+    try { await openAdjust({ push }, files); } finally { delete globalThis.document; }
+    expect(push).toHaveBeenCalledTimes(1); expect(asked).toEqual([".nx-tabpane[data-on] .nx-screen[data-pos=\"top\"] [data-act=adjust]"]);
   });
   it("says today's words, only to someone with today's Stock screen", async () => {
     expect(words(await draw(<SyncLine />))).toBe("All synced"); h.sync = { pending: 3, syncing: true }; expect(words(await draw(<SyncLine />))).toBe("Syncing 3…");
@@ -93,7 +100,8 @@ describe("on the home screen of the phone (A128, A129)", () => {
   it("uses today's keys, event and tests", () => { for (const w of [`"${INSTALL_KEY}"`, `"${IOS_KEY}"`, "__pwaInstallPrompt", "pwa-install-available", "/iPad|iPhone|iPod/", "/^((?!chrome|android|crios|fxios).)*safari/i", "(display-mode: standalone)"]) expect(OLD).toContain(w); });
   it("Android: when the phone offers it, installs through the phone's own question, and stays away once closed", async () => {
     const t = await draw(<InstallNotes />); expect(t.toJSON()).toBeNull();
-    const prompt = vi.fn(); window.__pwaInstallPrompt = { prompt, userChoice: Promise.reject(new Error("closed")) }; await act(async () => h.fire("pwa-install-available"));
+    const prompt = vi.fn(), closed = Promise.reject(new Error("closed")); closed.catch(() => {});   // made before anybody listens; the app's own waiting must still catch it
+    window.__pwaInstallPrompt = { prompt, userChoice: closed }; await act(async () => h.fire("pwa-install-available"));
     await tap(button(t, "Install Marathon")); expect(prompt).toHaveBeenCalledTimes(1); expect(window.__pwaInstallPrompt).toBeNull(); expect(t.toJSON()).toBeNull(); expect(h.store.get(INSTALL_KEY)).toBeUndefined();
     window.__pwaInstallPrompt = { prompt, userChoice: Promise.resolve() }; const u = await draw(<InstallNotes />); await tap(button(u, "Not Now")); expect(u.toJSON()).toBeNull(); expect(h.store.get(INSTALL_KEY)).toBe("1");
     expect((await draw(<InstallNotes />)).toJSON()).toBeNull();

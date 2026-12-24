@@ -7,8 +7,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { productPhotos } from "../../engine/core";
-import { HiResPhoto } from "../../components/assistant/HiResPhoto.jsx";
-import { StudioPhoto, withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
+import { TilePhoto } from "../../components/assistant/SneakerWall.jsx";
+import { withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
+import { wallPhotoList } from "../../components/assistant/wallTiles.js";
 import { groupOrderLines, quickAddSizeState, sizesOf } from "../../components/assistant/assistantOrderModel";
 import { ProductActionSheet, useCanRetireProducts } from "../../components/stock/ProductActions.jsx";
 import { labelFor } from "../../components/stock/locations";
@@ -74,13 +75,23 @@ export function useWideKeys(on, search) {
 /** Every shop one tap away, as today; the question before it changes is the phone's (ShopAlerts). */
 export const ShopChoice = ({ S }) => (S.singleShop ? null : <Segmented label="Order for" value={S.effectiveShop} onChange={(id) => S.requestShopSwitch(id)} options={S.availableShops.map((s) => [s.id, labelFor(s.id, S.shopRegistry)])} />);
 
+/** The product whose Product Actions are open: always the live one, never a copy from when it was opened, so after Deactivate the
+ *  sheet says Reactivate. S.base is all this store's wall can show; when the product leaves it (deactivated at a store that hides
+ *  those, or merged away) the sheet closes, as today's does together with its card. */
+export function useActionsProduct(S, onGone) {
+  const [id, setId] = useState(null);
+  const live = (id && S.base?.find((x) => x.id === id)) || null, gone = !!id && !live;
+  useEffect(() => { if (gone) { setId(null); onGone?.(); } }, [gone]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return [live, (p) => setId(p?.id ?? null)];
+}
+
 export function WideList({ S, list, products }) {
-  const [admin, setAdmin] = useState(null); const canRetire = useCanRetireProducts() && mayWrite("productActions"), settle = useAfterWindow();
+  const [admin, setAdmin] = useActionsProduct(S); const canRetire = useCanRetireProducts() && mayWrite("productActions"), settle = useAfterWindow();
   const cart = useMemo(() => inOrder(S.cart), [S.cart]), gate = sizeGate(S);
   return (
     <>
       <div role="list" onClickCapture={settle}>{list.map((p) => <WideRow key={p.id} p={p} S={S} gate={gate} cart={cart} onAdmin={canRetire ? () => setAdmin(p) : null} />)}</div>
-      {admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
+      {canRetire && admin && mayWrite("productActions") && createPortal(<ProductActionSheet product={admin} products={products} onClose={() => setAdmin(null)} />, document.body)}
     </>
   );
 }
@@ -107,11 +118,13 @@ function WideRow({ p, S, gate, cart, onAdmin }) {
     </div>
   );
 }
-/** Today's photo wall: the photo and nothing else; a tap opens the sizes. */
+/** What the viewer shows, the studio photo first: on the wall the wall's own tile, elsewhere the approved photo, as today. */
+export const viewList = (S, p) => (onWall(S) ? wallPhotoList(p, productPhotos(p)) : withStudioFirst(p, productPhotos(p)));
+/** Today's photo wall: the photo and nothing else (today's TilePhoto: studio tile, else the full photo, else the name); a tap opens the sizes. */
 export const PhotoWall = ({ S, list }) => (
   <div className="nx-wall" onClickCapture={useAfterWindow()}>{list.map((p) => (
     <button type="button" key={p.id} className="nx-wall__b" data-product={p.id} aria-label={p.name} onClick={() => { S.resetSheet(); S.setSelected(p); }}>
-      <StudioPhoto product={p} alt="" fallback={<HiResPhoto key={p.photoUrl || ""} p={p} fallback={<span className="nx-t-fn nx-l2">{p.name}</span>} />} />
+      <TilePhoto p={p} />
     </button>))}</div>
 );
 

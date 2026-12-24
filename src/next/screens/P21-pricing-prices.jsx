@@ -7,7 +7,7 @@ import { needsCost, needsRetail, createdAt, updatedAt } from "../../utils/missin
 import { ActionSheet, Button, Group, IconButton, Menu, Page, Row, Search, Sheet, SkeletonRows, State } from "../kit";
 import { CurrentAppRow, Field } from "../parts";
 import { useMissingPrices } from "../hosts/P21-pricing.jsx";
-import { Photos } from "./shared";
+import { NamedPhoto, batchTag } from "./P21-pricing-more.jsx";
 import { Note, Pager, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, gate, mayWrite, plural } from "./P21-pricing-shared.jsx";
 
 const missingWord = (p) => (needsCost(p) && needsRetail(p) ? "No Cost or Retail" : needsCost(p) ? "No Cost" : "No Retail");
@@ -40,7 +40,7 @@ export function MissingPrices() {
       <CurrentAppRow screen="products.prices" may={["prices.save", "prices.fill", "prices.undo"].map(mayWrite)} />
       {M.lastBatch && (
         <Note testid="undo-note" onClose={() => M.setLastBatch(null)} action={{ text: M.bulkBusy ? "Undoing…" : "Undo", act: "undo", job: "prices.undo", disabled: M.bulkBusy, onClick: M.undoLastBatch }}>
-          Prices applied to {plural(M.lastBatch.count, "product")}.
+          Prices applied to {plural(M.lastBatch.count, "product")}{batchTag(M.lastBatch)}.
         </Note>
       )}
       {M.empty === "loading" ? <SkeletonRows n={8} photo={56} />
@@ -57,7 +57,7 @@ export function MissingPrices() {
                 return (
                   <ProductRow key={p.id} product={p} on={on} act="edit" openLabel={`Set the price of ${p.name || p.id}`} onOpen={() => M.openEdit(p)}
                     tick={<Tick on={on} label={`Select ${p.name || p.id}`} onChange={() => M.toggleSelect(p.id)} />}
-                    title={p.name}
+                    title={p.name} wrap
                     sub={`${p.brand ? `${p.brand} · ` : ""}${p.category || "—"} · SKU ${p.sku || "—"}`}
                     foot={<span className="nx-t-c1 nx-l3">Created {M.fmtDate(createdAt(p))} · Updated {M.fmtDate(updatedAt(p))}</span>}
                     right={<span className="nx-tag nx-amber">{missingWord(p)}</span>} />
@@ -71,8 +71,8 @@ export function MissingPrices() {
       <ActionSheet open={filters} onClose={() => setFilters(false)} title="Show"
         items={M.CATEGORY_FILTERS.map(([k, l]) => ({ key: k, text: `${l} (${M.summary[k] ?? 0})`, check: M.filter === k, onClick: () => { M.setFilter(k); M.setPage(1); } }))} />
       <PriceSheet M={M} />
-      <Photos photos={M.photoView ? [M.photoView.url] : null} onClose={() => M.setPhotoView(null)} />
-      <PreviewSheet job="prices.fill" open={M.bulkPreviewOpen} title="Fill Missing Prices"
+      <NamedPhoto view={M.photoView} onClose={() => M.setPhotoView(null)} />
+      <PreviewSheet job="prices.fill" wrap open={M.bulkPreviewOpen} title="Fill Missing Prices"
         subtitle={[M.bulkStock.trim() && `Stock R${M.bulkStock.trim()}`, M.bulkRetail.trim() && `Retail R${M.bulkRetail.trim()}`].filter(Boolean).join(" · ")}
         plan={M.bulkPlan?.ok ? M.bulkPlan : null} overwrite={M.bulkOverwrite} onOverwriteChange={M.setBulkOverwrite} busy={M.bulkBusy}
         confirmLabel="Apply" onConfirm={M.applyBulkFill} onCancel={() => M.setBulkPreviewOpen(false)} />
@@ -88,7 +88,7 @@ function PriceSheet({ M }) {
       footer={<WriteButton job="prices.save" data-act="save-next" busy={M.saving} onClick={M.savePrice}>Save and Next</WriteButton>}>
       {p && (
         <>
-          <ProductRow product={p} title={<span className="nx-t-h">{p.name}</span>} sub={`${p.brand ? `${p.brand} · ` : ""}${p.category || "—"}`}
+          <ProductRow product={p} wrap title={<span className="nx-t-h">{p.name}</span>} sub={`${p.brand ? `${p.brand} · ` : ""}${p.category || "—"}`}
             act="photo" openLabel="Show the photo large" onOpen={p.photoUrl ? () => M.setPhotoView({ url: p.photoUrl, name: p.name }) : undefined} />
           <Group header="Pricing (ZAR)" footer={<PriceFlagLine pid={p.id} categoryKey={p.categoryKey} stockPrice={M.costDraft} retailPrice={M.retailDraft} />}>
             {needsCost(p) && <Field key={`c${p.id}`} label="Stock Price" prefix="R" inputMode="decimal" placeholder="0.00" value={M.costDraft} onChange={M.setCostDraft} onEnter={mayWrite("prices.save") ? gate("prices.save", M.savePrice) : undefined} autoFocus data-testid="cost" />}

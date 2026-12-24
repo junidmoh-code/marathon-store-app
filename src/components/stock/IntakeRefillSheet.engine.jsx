@@ -3,6 +3,7 @@
 // Made by the lifter: do not edit. The old screen and the new app both run THIS code. The text
 // between "@lift" and "@end" is the original; src/engine/lift.test.js proves nothing changed.
 // useIntakeEngine: the intake pop-up: its records, taps and answers
+// makeAckNotice: OK on "Nothing to move": the notice is marked as seen
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ref, onValue, query, orderByKey, limitToLast, update } from "firebase/database";
 import { httpsCallable } from "firebase/functions";
@@ -262,4 +263,10 @@ export function useIntakeEngine() {/*@lift useIntakeEngine*/
     cancelChain, acked, setAcked, uid, setUid, restockIds, setRestockIds, restockRecs, setRestockRecs, restockKey, allRecs, deviceId, pending, putBack,
     ackPutBack, pid, rec, steps, askHub, current, choose, chooseHub, confirm, doCancel, leave,
   };
+}
+
+export function makeAckNotice({ pid, uid }) {
+  return /*@lift makeAckNotice*/async () => {
+      try { await update(ref(database, `${INTAKE_ROOT}/${pid}`), { noticeAck: { at: serverNowMs(), by: uid || null } }); } catch { /* shown again until it saves */ }
+    }/*@end makeAckNotice*/;
 }

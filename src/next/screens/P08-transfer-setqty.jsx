@@ -55,10 +55,22 @@ function ProductPart({ E, onPick, onChange }) {
 const asNumber = (raw) => (raw == null || String(raw).trim() === "" || !/^-?\d+$/.test(String(raw).trim()) ? null : parseInt(raw, 10));
 const asText = (v) => (v == null ? "" : String(v));
 
+/** While the engine starts: the same Location row and search field as the screen it becomes, so nothing above the
+ *  fold moves when it arrives (press, c5: Location jumped -190/+358/-67 px a few seconds after opening). */
+function Waiting({ adjust }) {
+  return (
+    <>
+      <Group><PickerRow label="Location" value={null} onChange={() => {}} options={[]} placeholder="Choose" disabled /></Group>
+      <Search value="" onChange={() => {}} placeholder="Search product or barcode" disabled />
+      {adjust ? <SkeletonRows n={4} /> : <State icon="plus" title="Pick a Product" text="Then a location, to set the count per size there. Each location keeps its own count." />}
+    </>
+  );
+}
+
 function useSetQtyPart() {
   const E = useSetQty();
   useEngineToast(E?.toast, 3600);
-  if (!E) return { body: <SkeletonRows n={4} />, footer: null };
+  if (!E) return { body: <Waiting />, footer: null };
   const { product, loc, sizes, intent, registry, pendingChanges, busy } = E;
   const locs = transferTargets(registry).map((l) => ({ value: l.id, label: labelFor(l.id, registry) }));
   const pick = (p) => { E.setProductId(p.id); E.setTargets({}); E.setLastSaved(null); E.setQ(""); };            // as the old result row
@@ -67,8 +79,8 @@ function useSetQtyPart() {
   const saved = E.lastSaved && product && E.lastSaved.productId === product.id ? E.lastSaved : null;
   const body = (
     <>
-      <ProductPart E={E} onPick={pick} onChange={change} />
       <Group><PickerRow label="Location" value={loc || null} onChange={(v) => { E.setLoc(v || ""); E.setTargets({}); }} options={locs} placeholder="Choose" /></Group>
+      <ProductPart E={E} onPick={pick} onChange={change} />
       {!product || !loc ? (!E.q.trim() && <State icon="plus" title="Pick a Product" text="Then a location, to set the count per size there. Each location keeps its own count." />)
         : !sizes.length ? <State icon="warning" title="No Sizes" text="This product has no sizes. Add sizes to the product first." />
         : (
@@ -121,7 +133,7 @@ function useSetQtyPart() {
 function useAdjustPart() {
   const E = useAdjust();
   useEngineToast(E?.toast, 2600);
-  if (!E) return { body: <SkeletonRows n={4} />, footer: null };
+  if (!E) return { body: <Waiting adjust />, footer: null };
   const { product, loc, size, registry, curQty, deltaN, busy } = E;
   const locs = activeLocations(registry).map((l) => ({ value: l.id, label: labelFor(l.id, registry) }));
   const sizes = (product && Array.isArray(product.sizes) ? product.sizes : []).map((s) => ({ value: s, label: formatSize(s) }));
@@ -134,7 +146,7 @@ function useAdjustPart() {
       <Group footer="Recorded as a signed adjustment movement with your reason.">
         <PickerRow label="Size" value={size || null} onChange={(v) => E.setSize(v || "")} options={sizes} placeholder="Choose" disabled={!product} />
         {curQty != null && <Row title={`On hand at ${labelFor(loc, registry)}, size ${size}`} value={<span className={curQty < 0 ? "nx-red" : "nx-green"}>{curQty}</span>} />}
-        <NumberField label="Adjustment" value={asNumber(E.delta)} onChange={(v) => E.setDelta(asText(v))} min={-1e9} stepper={false} placeholder="-2 or 3" data-act="delta"
+        <NumberField label="Adjustment (+ or −)" value={asNumber(E.delta)} onChange={(v) => E.setDelta(asText(v))} min={-1e9} stepper={false} placeholder="-2 or 3" data-act="delta"
           hint={preview || "Minus takes away, plus adds."} error={after != null && after < 0 ? `${preview}. Can't go below 0` : null} />
         <Field label="Reason" value={E.reason} onChange={E.setReason} placeholder="Miscount, damaged, found" data-act="reason" />
       </Group>

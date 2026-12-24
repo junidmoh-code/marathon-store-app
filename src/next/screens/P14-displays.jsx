@@ -8,7 +8,6 @@ import { requestLine } from "../../components/stock/DisplayRegistrationView.jsx"
 import { PAGE } from "../../components/stock/DisplayRegistrationView.engine.jsx";
 import { rowSizeText, rowTimeline } from "../../components/stock/displayRowCore";
 import { labelFor } from "../../components/stock/locations";
-import { productIsFootwear } from "../../utils/footwearLine";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { useWall } from "../hosts/P14-displays.jsx";
@@ -74,6 +73,7 @@ export function DisplayWall() {
     <>
       <Page title="Display Registration" context={context} trail={trail} stick={56}
         under={<Search value={E.qInput} onChange={E.setQInput} placeholder="Search a shoe or barcode" data-testid="wall-search" />}>
+        <p className="nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px", margin: 0 }}>What is standing on the wall, and what is not.</p>
         {E.note && <Note tone={E.note.tone} onClose={() => E.setNote(null)}>{E.note.text}</Note>}
         {!E.canRequest && E.ready && <p className="nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px", margin: 0 }}>
           {E.requestable ? `Not on the wall: switch to ${E.division.label} on that device to request for this wall.` : `Display requests are not switched on for ${E.division.label}.`}
@@ -110,10 +110,10 @@ export function DisplayWall() {
 
 // ── a shoe with no record on this wall: the walk ──
 function MissingRow({ E, c }) {
+  const { held, leave } = useLeave();
   const busy = !!E.busy, none = E.noneAnywhere(c);
+  // DisplayRegistrationView.jsx lines 363-367: drawing only, no write (for a later lift, gaps/P14.md).
   const meta = c.zeroStock ? "none in the warehouse · no display record here" : none ? "none in any warehouse — nothing to send" : `${c.hubUnits} in the warehouse · no display record here`;
-  // A designer-shoes line can be registered but not requested (the old button's own test, line 777).
-  const noRequest = busy || !E.canRequest || none || !!c.zeroStock || (!!c.product && !productIsFootwear(c.product));
   return (
     <div className="nx-item nx-order" data-wall-row={c.productId} style={{ "--nx-ph": "60px" }}>
       <ProductPic product={c.product} size={60} />
@@ -122,9 +122,10 @@ function MissingRow({ E, c }) {
           <IconButton icon="printer" size={20} label={`Print label, ${c.productName}`} data-act="print" disabled={busy || !c.product} onClick={() => E.setActing(`print-${c.productId}`)} /></span>
         <span className="nx-t-fn nx-l2">{meta}</span>
         <span className="nx-order__f nx-live" style={caps}>
-          <Untested job="request" />
-          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" disabled={noRequest || !mayWrite("request")} aria-busy={E.busy === c.productId || undefined} onClick={() => { if (!mayWrite("request")) return; E.notOnWall(c); }}>Not on the wall</button>
+          {/* Its rule (DisplayRegistrationView.jsx line 384, in the old JSX) cannot be lifted, so the request is raised in today's app. */}
+          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" disabled={held} aria-label="Not on the wall: Open in the Current App" onClick={() => leave("stock.displays")}>Not on the wall</button>
           <button type="button" className="nx-cap" data-act="on-wall" disabled={busy} onClick={() => E.setActing(c.productId)}>On the wall</button>
+          <span className="nx-t-fn nx-l3" data-testid="leaves" style={{ flexBasis: "100%", textAlign: "right", whiteSpace: "normal" }}>Not on the wall opens in the Current App.</span>
         </span>
       </span>
     </div>
@@ -133,9 +134,11 @@ function MissingRow({ E, c }) {
 
 // ── a shoe that has a record here ──
 function RecordRow({ E, g, off }) {
+  const { held, leave } = useLeave();
   const [hist, setHist] = useState(false);
   const shops = new Set(g.rows.map((r) => r.store));
   const first = g.rows[0];
+  // DisplayRegistrationView.jsx lines 230-237: drawing only, no write (for a later lift, gaps/P14.md).
   const meta = g.rows.length > 1 && shops.size > 1 ? `registered at ${[...new Set(g.rows.map((r) => labelFor(r.store)))].join(" and ")} — close the one that is not there`
     : g.rows.length > 1 ? "more than one record — close the ones that are not there"
     : first.openedVia === "send" ? `on the record · sent${first.bookedHub ? ` from ${labelFor(first.bookedHub)}` : ""} at ${hhmm(first.openedAt)}`
@@ -153,10 +156,12 @@ function RecordRow({ E, g, off }) {
         <span className="nx-order__f nx-live" style={caps}>
           <button type="button" className="nx-cap nx-cap--grey" data-act="history" aria-expanded={hist} onClick={() => setHist((v) => !v)}>{hist ? "Hide History" : "History"}</button>
           <Untested job="close" />
-          <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" disabled={off} onClick={() => E.setActing(`fix-${g.productId}`)}>Different size</button>
+          {/* Its picker's argument (DisplayRegistrationView.jsx lines 245-246, in the old JSX) cannot be lifted: today's app does it. */}
+          <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" disabled={held} aria-label="Different size: Open in the Current App" onClick={() => leave("stock.displays")}>Different size</button>
           {g.rows.map((r) => <button key={r.rowId} type="button" className="nx-cap nx-cap--grey" data-act="close-row" disabled={off || !mayWrite("close")} onClick={() => { if (!mayWrite("close")) return; E.closeRow(r, "returned"); }}>
             {g.rows.length > 1 ? `Not there — size ${sz(r)}${shops.size > 1 ? ` (${labelFor(r.store)})` : ""}` : "Not on the wall any more"}
           </button>)}
+          <span className="nx-t-fn nx-l3" data-testid="leaves" style={{ flexBasis: "100%", textAlign: "right", whiteSpace: "normal" }}>Different size opens in the Current App.</span>
         </span>
         {hist && <span className="nx-live" data-testid="row-history" style={{ display: "grid", gap: 4, padding: "6px 0 4px" }}>
           {lines.length ? lines.map((l, i) => <span key={i} className={`nx-t-fn ${l.what === "closed" ? "nx-l3" : "nx-l2"}`}>
@@ -198,14 +203,6 @@ function SizeSheet({ E }) {
     const pid = a.slice(6);
     const product = E.productsById.get(pid) || E.shown.find((c) => c.productId === pid)?.product;
     if (product) s = { pid, product, title: "Which size is on the wall?", note: "Confirm the size, then the label prints. Nothing is recorded.", job: "print", label: "Print label", pick: () => E.printNow(product) };
-  } else if (typeof a === "string" && a.startsWith("fix-")) {
-    const pid = a.slice(4);
-    const g = E.onRecord.find((x) => x.productId === pid) || E.duplicates.find((x) => x.productId === pid);
-    if (g) {
-      const cand = { productId: g.productId, productName: g.productName, product: g.product, sizes: [] };
-      s = { pid, product: g.product, title: "Which size is actually on the wall?", note: `The record says ${g.rows.map(sz).join(", ")}. Picking replaces it. No stock moves.`,
-        label: "Register", pick: (x) => E.onWall(cand, x, g.rows[0]), alt: g.product ? (x) => E.confirmAndPrint(cand, x, g.rows[0]) : null };
-    }
   } else if (a != null) {
     const c = E.shown.find((x) => x.productId === a);
     if (c) s = { pid: a, product: c.product, title: "Which size is on the wall?", note: "Nothing is chosen for you — pick the size you are looking at. No stock moves.",

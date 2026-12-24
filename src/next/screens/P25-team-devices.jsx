@@ -12,6 +12,8 @@ import { Button, Group, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, S
 import { CheckRow, CurrentAppRow, Field } from "../parts";
 
 const s = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** A switch row fills the row's width, so each choice has room and its words stay clear of its edges. */
+const SEG_FILL = { flex: 1, minWidth: 0 };
 
 export function DeviceCodes() {
   const app = useRoot(), C = useDeviceCodes();
@@ -32,18 +34,16 @@ export function DeviceCodes() {
       <CurrentAppRow screen="you.devices" may={[on, onRevoke]} />
       <Group>
         {!deviceGatesOn() && <div className="nx-row" data-testid="device-codes-paused"><Warn text="Device codes are paused. No phone is asked for a code, so codes made or revoked here change nothing until the feature is switched back on." /></div>}
-        {list.email && <Row data-email-status="" title="Emails to the Owner" value={`Last sent ${when(list.email.lastSentAtMs, now)}`}
-          sub={list.email.queued ? `${list.email.queued} waiting. They go out together, at most every 31 minutes.` : undefined} />}
       </Group>
 
       {/* ── Make a code ── */}
       <Group header="Make a Code" footer="Every phone on the shared login needs its own code. A person's code works on up to 2 devices; a shop device's code on 1.">
-        <div className="nx-row"><Segmented label="Code for" options={[["person", "A Person"], ["shared", "A Shop Device"]]} value={C.kind} onChange={C.setKind} /></div>
+        <div className="nx-row"><div style={SEG_FILL}><Segmented label="Code for" options={[["person", "A Person"], ["shared", "A Shop Device"]]} value={C.kind} onChange={C.setKind} /></div></div>
         <Field label={shared ? "Device" : "Name"} value={C.name} onChange={C.setName} maxLength={40} placeholder={shared ? "e.g. Hub 2 tablet" : "Person's name"}
           aria-label={shared ? "Device name" : "Person's name"} onEnter={create} data-testid="code-name" />
       </Group>
       <Group header="Division This Device Works In">
-        <div className="nx-row" role="radiogroup" aria-label="Section"><Segmented label="Section" options={[1, 2].map((n) => [n, C.sectionLabel(n)])} value={C.section} onChange={C.setPickedSection} /></div>
+        <div className="nx-row" role="radiogroup" aria-label="Section"><div style={SEG_FILL}><Segmented label="Section" options={[1, 2].map((n) => [n, C.sectionLabel(n)])} value={C.section} onChange={C.setPickedSection} /></div></div>
         {app.isSuperAdmin && !shared && <CheckRow title="Can make and revoke codes" on={C.maker} onChange={C.setMaker} data-testid="code-maker" />}
       </Group>
 
@@ -80,6 +80,12 @@ export function DeviceCodes() {
           </Group>
         </>
       )}
+
+      {/* The owner's email status comes with the list, so it sits under it: arriving late, it pushes nothing down. */}
+      <Group>
+        {list.email && <Row data-email-status="" title="Emails to the Owner" value={`Last sent ${when(list.email.lastSentAtMs, now)}`}
+          sub={list.email.queued ? `${list.email.queued} waiting. They go out together, at most every 31 minutes.` : undefined} />}
+      </Group>
 
       {/* The new code: shown once, over the screen, until Done. Only Done (or ✕) closes it, so it is not lost by a stray tap. */}
       <Sheet open={!!C.made} onClose={() => C.setMade(null)} sticky title={C.made ? `Code for ${C.made.name}` : " "} detent="content"

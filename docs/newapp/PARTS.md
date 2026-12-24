@@ -22,6 +22,9 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 | `BarRows` | `{ items: [{ key, label, value, text, sub, pic, lit, onClick }], max, empty }` | `<Group header="Busiest Hours"><BarRows items={hours} empty="No sales yet" /></Group>` |
 | `PeriodControl` | `{ mode: "day", "week", "month", "year" or "all", onMode, text, onStep(-1 or 1), date, onDate, noNext, modes }` | `<Page title="Insights" under={<PeriodControl mode={m} onMode={setM} text={words} onStep={step} date={d} onDate={setD} />}>` |
 | `ChipRow` | `{ options: [[value, text, count]] or [{ value, label, count, disabled }], value, onChange, multiple, clearable, disabled, label }` | `<ChipRow label="Category" options={cats} value={cat} onChange={setCat} />` |
+| `GuideBoxes` | `{ boxes: [{ key, label, left, top, right, bottom, line }], children: the picture }` | `<GuideBoxes boxes={[{ ...spec.box, label: "Garment" }]}><img src={plate.url} alt="" /></GuideBoxes>` |
+| `Message` | `{ text, icon, bad, action: { text, onClick }, onClose }` | `<Message text={saved} onClose={() => setSaved(null)} />` |
+| `NewRows` | `{ count, onShow }`; `useNewRowsTap(count, onShow)` gives the tap alone | `<NewRows count={list.newCount} onShow={list.showNew} />` |
 | `Progress` | `{ done, total, label, unit, tone }` | `<Progress label="Checked" done={12} total={40} />` |
 | `Steps` | `{ steps: [{ key, title, state: "wait", "work", "done" or "fail", text }], onRetry(key) }` | `<Group inset={52}><Steps steps={steps} onRetry={again} /></Group>` |
 | `startJob` | `(id, { title, total, onOpen })` gives `{ step, set, done, fail, end }` | `const job = startJob("photos", { title: "Sending photos", total: 40 });` |
@@ -69,6 +72,16 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 - `multiple`: `value` is a list and `onChange` gives a new list.
 
 **Alert** (in `kit.jsx`). Escape does what its Cancel does: the button with the text "Cancel", or the one you mark `cancel: true` ("Keep It", "Back"). Without either, Escape does nothing. Mark only a button that changes nothing. The phone's back button still does the first button.
+
+**Segmented** (in `kit.jsx`) can have a choice that is off: put an object where the count stands, `["set", "Set", { disabled: true }]` or `{ count: 3, disabled: true }`. It is grey, a tap does nothing, a screen reader calls it unavailable, and the Tab key passes over it. The kit's Segmented has no arrow keys, so there is nothing for them to skip. All other options work as before.
+
+**Alert with a picture** (in `kit.jsx`). `<Alert picture={url} … />` shows it above the title, whole, in a place 120px high. The place is there before the picture is, and stays empty if it does not come, so the buttons never move. `picture=""` keeps the empty place; leaving it out keeps none. The picture is not read out: name the product in the title.
+
+**GuideBoxes** only draws: it catches no taps and is not read out, so say in words what the boxes mean. The positions are yours: the four edges as parts of the picture from 0 to 1, exactly as today's `plate.spec.box` and `plate.spec.items` hold them. For a bag add `line: true`: a solid bottom line where it stands. The picture must be the only child and as wide as the box; give the `<img>` its `width` and `height`, or the page moves when it loads.
+
+**Message** floats at the bottom of its own screen, while `text` is given. The order from below is fixed: the phone's edge, the tab bar, the screen's `nx-foot` or the cart, the Message, the job pill. None covers another, and lists make room. Clear `text` yourself; show one at a time, in few words. It hides while the phone's keyboard is up, so for something that must be seen while typing use `showToast`, which comes at the top and never meets the bar. Do not put your own message into `#nx-float`: it would lie behind the `nx-foot`.
+
+**NewRows** is today's "N new, tap to show" for a list made with `useStableList`. It floats above the tabs, pushes nothing, shows only while its screen is in front, and ignores taps in its first 700 ms. A screen with its own button takes `useNewRowsTap`; never give `showNew` to a button directly.
 
 **SplitView.** To opt in:
 1. Wrap the list where the package file names it: the screen of the list key returns `<SplitView list={…} detail={{ key: Component }} />`.

@@ -5,31 +5,19 @@
 import React, { useEffect, useState } from "react";
 import { BORDER, GRAY, RED, AMBER, bGreen, bGray } from "./ui";
 import { loadHubCountMode, setHubCountMode } from "./hubCountStore";
+/*@engine*/
+import {
+  useCountModeEngine,
+} from "./CountModeToggle.engine.jsx";
+/*@engine end*/
 
 // ON  → refill engine paused for Hub 3 AND uncounted Hub 3 sales not deducted.
 // OFF → both cleared, one tap. Reads both flags one-shot; shows "mixed" if a
 // console edit left them disagreeing, and the next tap sets both together.
-export function CountModeToggle({ hub }) {
-  const [state, setState] = useState(null);   // { paused, countMode, on } | null while loading
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  useEffect(() => {
-    let live = true;
-    loadHubCountMode(hub).then((s) => { if (live) setState(s); }).catch((e) => { if (live) setMsg(String(e?.message || e)); });
-    return () => { live = false; };
-  }, [hub]);
-  const mixed = !!state && state.paused !== state.countMode;
-  const on = !!state && state.on;
-  const flip = async () => {
-    if (busy || !state) return;
-    setBusy(true); setMsg("");
-    const want = mixed ? true : !on;
-    const r = await setHubCountMode(hub, want);
-    if (r.state) setState(r.state);
-    else if (r.ok) setState({ paused: want, countMode: want, on: want });
-    if (!r.ok) setMsg(r.message || "Could not switch.");
-    setBusy(false);
-  };
+export function CountModeToggle({ hub }) {/*@lifted useCountModeEngine (CountModeToggle.engine.jsx)*/
+  const {
+    state, busy, msg, mixed, on, flip,
+  } = useCountModeEngine({ hub });/*@back*/
   return (
     <div data-testid="count-mode-toggle" style={{ marginTop: 10, padding: "10px 11px", borderRadius: 11,
       border: on ? "1px solid rgba(251,191,36,.5)" : BORDER, background: on ? "rgba(251,191,36,.08)" : "transparent" }}>

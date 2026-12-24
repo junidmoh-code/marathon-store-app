@@ -8,9 +8,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { TRANSPORTS, chooseUsbPrinter, defaultTransportId, rememberTransport } from "../../components/stock/printers";
 import { usePrinterStatusEngine } from "../../components/stock/PrinterStatus.engine.jsx";
-import { Group, Menu, Page, Row } from "../kit";
+import { Group, Menu, Page, Row, Sheet } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { PickerRow } from "../parts";
+import { ChoiceList, CurrentAppRow } from "../parts";
 import { NOT_TESTED, printerWatchMayStart } from "./P18-labels-act.jsx";
 
 const mayWatch = printerWatchMayStart;
@@ -21,9 +21,20 @@ const chooseUsbAll = () => (mayWatch() ? chooseUsbPrinter({ showAll: true }) : u
 const TONE ={ usb: "nx-green", os: "nx-green", none: "nx-red", checking: "nx-yellow" };
 
 /** Today's printer buttons as one row with its choices. An unsupported printer is shown and cannot be chosen, as today ("· n/a"). */
+// The chosen printer's name goes on its own line under "Printer", in full (S145-EYES 25: at 320 a value beside the title
+// was glued to it and cut). The choices are PickerRow's own sheet and list.
 export function PrinterRow({ value, onPick }) {
+  const [open, setOpen] = useState(false);
   const options = TRANSPORTS.map((t) => ({ value: t.id, label: t.label, disabled: !t.supported(), sub: t.supported() ? undefined : "Not available on this device" }));
-  return <PickerRow icon="printer" label="Printer" title="Label Printer" value={value} options={options} onChange={(id) => onPick(TRANSPORTS.find((t) => t.id === id))} />;
+  const name = options.find((o) => o.value === value)?.label ?? (value == null ? "None" : String(value));
+  return (
+    <>
+      <Row icon="printer" title="Printer" sub={<span style={{ whiteSpace: "normal", overflowWrap: "anywhere" }} data-testid="printer-name">{name}</span>} chevron aria-haspopup="dialog" onClick={() => setOpen(true)} />
+      <Sheet open={open} onClose={() => setOpen(false)} title="Label Printer" detent="fit">
+        <ChoiceList options={options} value={value} onChange={(id) => onPick(TRANSPORTS.find((t) => t.id === id))} onPicked={() => setOpen(false)} />
+      </Sheet>
+    </>
+  );
 }
 
 /** Today's PrinterStatus strip, as rows. Mounting it starts the USB watch, as today. */
@@ -90,7 +101,8 @@ export function Printers() {
       <Group header="This Device" footer="Barcodes, Price Labels and the print sheet start with this printer. Choosing another one there changes it here too.">
         <PrinterRow value={transport} onPick={pick} />
       </Group>
-      {transport === "xprinter" && <Group header="USB Label Printer"><PrinterStatusRows /></Group>}
+      {/* Only the USB printer has something switched off. Below the choice, so choosing a printer moves nothing under the finger. */}
+      {transport === "xprinter" && <><CurrentAppRow screen="stock.barcodes" may={[mayWatch()]} /><Group header="USB Label Printer"><PrinterStatusRows /></Group></>}
     </Page>
   );
 }

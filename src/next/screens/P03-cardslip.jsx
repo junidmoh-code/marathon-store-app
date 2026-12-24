@@ -58,9 +58,12 @@ function TillSlip({ till, live, sent, onSent }) {
     );
   }
 
-  const today = !portal && phase !== "sent" && sent !== undefined && (
-    <Row icon={sent ? "check" : "clock"} title={sent ? <span className="nx-green">Today's slip is in</span> : "No slip sent yet today"} value={sent ? `Sent at ${clockOf(sent.at)}` : null}
-      role="status" data-testid="slip-today" />
+  // Today's status keeps its row from the start, so nothing below it moves. While it is not known (no answer yet, a
+  // failed ask, an answer for another day, or a till the answer leaves out) today's screen says nothing, and the
+  // answer may never come: so the row stays empty then, never a "Checking…" that can stay for ever.
+  const today = !portal && phase !== "sent" && (sent === undefined ? <Row title={<span aria-hidden="true">{"\u00a0"}</span>} data-testid="slip-today-unknown" />
+    : <Row icon={sent ? "check" : "clock"} title={sent ? <span className="nx-green">Today's slip is in</span> : "No slip sent yet today"}
+      value={sent ? `Sent at ${clockOf(sent.at)}` : null} role="status" data-testid="slip-today" />
   );
 
   if (phase === "sent" && receipt) {
@@ -88,20 +91,20 @@ function TillSlip({ till, live, sent, onSent }) {
     <section aria-label={`Card slip for ${till.label}`} data-testid="slip-form">
       <TillName>{till.label}</TillName>
       {today && <Group>{today}</Group>}
-      <Group header={step1}
-        footer={photoFirst && !photo && phase !== "attaching" ? "Print the machine's end-of-day report and photograph all of it. A long report can be several photos." : null}>
+      {/* Always three rows (what is attached, then two ways to pick) and the same footer, so attaching never moves Submit. */}
+      <Group header={step1} footer={photoFirst ? "Print the machine's end-of-day report and photograph all of it. A long report can be several photos." : null}>
+        {phase === "attaching" ? <Row title="Attaching…" right={<span className="nx-spin" aria-hidden="true" />} role="status" />
+          : photo ? <Row icon="check" title={photoFirst && photos.length > 1 ? `${photos.length} photos attached` : "Photo attached"} data-testid="slip-attached" />
+          : <Row title={<span className="nx-l2">No photo yet</span>} />}
         {photo && photoFirst ? <>
-          <Row icon="check" title={photos.length === 1 ? "Photo attached" : `${photos.length} photos attached`} data-testid="slip-attached" />
-          {photos.length < SB_MAX_PHOTOS && <PickRow icon="camera" title="Add Photo" act="add-photo" disabled={busy} inputProps={{ capture: "environment", onChange: (e) => T.onPhoto(e, { add: true }) }} />}
+          <PickRow icon="camera" title="Add Photo" act="add-photo" disabled={busy || photos.length >= SB_MAX_PHOTOS} inputProps={{ capture: "environment", onChange: (e) => T.onPhoto(e, { add: true }) }} />
           <PickRow icon="photos" title="Start Again" act="start-again" disabled={busy} inputProps={{ multiple: true, onChange: T.onPhoto }} />
         </> : photo ? <>
-          <Row icon="check" title="Photo attached" data-testid="slip-attached" />
-          <PickRow icon="camera" title="Retake" act="retake" disabled={busy} inputProps={{ onChange: T.onPhoto }} />
-        </> : phase === "attaching" ? (
-          <Row title="Attaching…" right={<span className="nx-spin" aria-hidden="true" />} role="status" />
-        ) : <>
-          <PickRow icon="camera" title="Take Photo" act="take-photo" inputProps={{ capture: "environment", onChange: T.onPhoto }} />
-          <PickRow icon="photos" title={photoFirst ? "Choose Photos" : "Choose Photo"} act="choose-photo" inputProps={{ multiple: photoFirst, onChange: T.onPhoto }} />
+          <PickRow icon="camera" title="Retake" act="retake" disabled={busy} inputProps={{ capture: "environment", onChange: T.onPhoto }} />
+          <PickRow icon="photos" title="Choose Another Photo" act="choose-another" disabled={busy} inputProps={{ onChange: T.onPhoto }} />
+        </> : <>
+          <PickRow icon="camera" title="Take Photo" act="take-photo" disabled={busy} inputProps={{ capture: "environment", onChange: T.onPhoto }} />
+          <PickRow icon="photos" title={photoFirst ? "Choose Photos" : "Choose Photo"} act="choose-photo" disabled={busy} inputProps={{ multiple: photoFirst, onChange: T.onPhoto }} />
         </>}
       </Group>
       {offersFigure && (

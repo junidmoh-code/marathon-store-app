@@ -35,6 +35,11 @@ import { DeactivatedChip, useCanRetireProducts } from "./ProductActions.jsx";
 import MergeProducts from "./MergeProducts.jsx";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { GRAY, GREEN, AMBER, BLUE_L, BORDER, FONT, bGray, bBlue } from "./ui";
+/*@engine*/
+import {
+  useDuplicatesTabEngine,
+} from "./DuplicatesTab.engine.jsx";
+/*@engine end*/
 
 function Photo({ product, size = 62 }) {
   const empty = <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.42, flexShrink: 0 }}>👟</div>;
@@ -91,44 +96,10 @@ function MemberRow({ m, registry, recommended, chosen, onChoose }) {
   );
 }
 
-export default function DuplicatesTab({ products = [], registry }) {
-  const identity = useLabelIdentity();
-  const canRetire = useCanRetireProducts();
-  const [allStock, setAllStock] = useState(null);
-  const [sales, setSales] = useState(null);
-  const [error, setError] = useState("");
-  const [picked, setPicked] = useState({});     // groupKey → chosen survivor id
-  const [merge, setMerge] = useState(null);     // { loser, survivor }
-  const [limit, setLimit] = useState(25);
-
-  const locs = useMemo(() => allLocationIds(registry), [registry]);
-
-  const load = useCallback(async () => {
-    setError("");
-    const [stock, byPid] = await Promise.all([
-      loadAllStock(locs).catch((e) => { setError(String(e?.message || e)); return null; }),
-      loadSalesByPid().catch(() => ({})),      // sales are evidence, never a blocker
-    ]);
-    setAllStock(stock);
-    setSales(byPid || {});
-  }, [locs]);
-
-  useEffect(() => { load(); }, [load]);
-
-  const groups = useMemo(() => {
-    if (!allStock || !identity.ready) return null;
-    return buildDuplicateGroups({ products, allStock, identityMap: identity.map, salesByPid: sales || {} });
-  }, [products, allStock, identity.map, identity.ready, sales]);
-
-  const openMerge = (group) => {
-    const survivorId = picked[group.key] || group.survivorId;
-    const survivor = group.members.find((m) => m.id === survivorId);
-    // The FIRST non-survivor is the loser this tap opens. A group of three is
-    // two merges — the screen comes back with the third still listed.
-    const loser = group.members.find((m) => m.id !== survivorId);
-    if (!survivor || !loser) return;
-    setMerge({ loser: loser.product, survivor: survivor.product });
-  };
+export default function DuplicatesTab({ products = [], registry }) {/*@lifted useDuplicatesTabEngine (DuplicatesTab.engine.jsx)*/
+  const {
+    canRetire, allStock, setAllStock, error, picked, setPicked, merge, setMerge, limit, setLimit, locs, load, groups, openMerge,
+  } = useDuplicatesTabEngine({ products, registry });/*@back*/
 
   if (merge) {
     return (
