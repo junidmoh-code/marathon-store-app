@@ -10,7 +10,7 @@ export const screens = [
   ] },
   { name: "track-detail", as: "super", go: look("091"), steps: [
     // Track Another Order takes the detail away, and with it its own footer: the layer that held that footer empties (138 to 0 high).
-    { name: "track another", do: (p) => p.tap("[data-act=again]"), may: "[data-testid=track-detail],.nx-group,.nx-under,.nx-layer" },
+    { name: "track another", do: (p) => p.tap("[data-act=again]"), may: "[data-testid=track-detail],.nx-group,.nx-under,#nx-float:empty" },
   ] },
   { name: "track-picker", as: "super", go: look("1"), steps: [
     { name: "one of the two is picked", do: (p) => p.tap("[data-act=pick]", 0), may: "[data-testid=track-detail],.nx-group,.nx-under" },
