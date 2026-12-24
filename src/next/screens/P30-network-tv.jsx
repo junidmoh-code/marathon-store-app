@@ -69,12 +69,16 @@ function Ad() {
 // the engine, so nothing is saved: no thumbnails made, no button that writes.
 function BackgroundsLook({ division }) {
   const cfg = useTvBackgroundsRead(division);
+  // "On TV Now" on the same server clock and tick as today's card: every 5 s while photos rotate, else every minute.
+  const [nowMs, setNowMs] = React.useState(() => serverNowMs());
+  const rotating = cfg?.mode === "rotate" && (cfg?.photos.length || 0) > 1;
+  React.useEffect(() => { const t = setInterval(() => setNowMs(serverNowMs()), rotating ? 5000 : 60_000); return () => clearInterval(t); }, [rotating]);
   if (!cfg) return <Group><Row title="Loading backgrounds…" /></Group>;
   if (cfg.readFailed) return <Group><Warn text="The backgrounds could not be read." /></Group>;
   if (cfg.photos.length === 0) return <Group footer={`No photos yet: the ${DIVISION_LABEL[division]} TV shows ${BUILT_IN[division]}.`} />;
-  const onScreen = pickTvBackground(cfg, serverNowMs()), def = cfg.photos.find((x) => x.id === cfg.defaultId) || cfg.photos[0];
+  const onScreen = pickTvBackground(cfg, nowMs), def = cfg.photos.find((x) => x.id === cfg.defaultId) || cfg.photos[0];
   return (
-    <Group header={`${cfg.photos.length} Photo${cfg.photos.length === 1 ? "" : "s"} · ${cfg.mode === "rotate" && cfg.photos.length > 1 ? "Rotate" : "Default Photo"}`}>
+    <Group header={`${cfg.photos.length} Photo${cfg.photos.length === 1 ? "" : "s"} · ${cfg.mode === "rotate" ? "Rotate Photos" : "Default Photo"}`}>
       {cfg.photos.map((p) => (
         <div key={p.id} className="nx-row" style={{ display: "grid", gap: 6, paddingBlock: 10 }}>
           <img src={p.thumbUrl || p.url} alt={p.name || "TV background"} loading="lazy" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", display: "block", borderRadius: 8 }} />

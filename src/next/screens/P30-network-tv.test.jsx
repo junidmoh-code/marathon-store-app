@@ -101,7 +101,7 @@ describe("TV Ads, the new screen", () => {
     expect(db.reads).toEqual(["settings/tvBackgroundsConcrete"]);
     const imgs = t.root.findAll((n) => n.type === "img").map((n) => n.props.src);
     expect(imgs).toEqual(expect.arrayContaining(["https://example.com/at.jpg", "https://example.com/b.jpg"]));
-    has(t, "2 Photos · Rotate"); has(t, "Default"); has(t, "Mon Tue");
+    has(t, "2 Photos · Rotate Photos"); has(t, "Default"); has(t, "Mon Tue");
     for (const a of ["photo-day", "move-later", "make-default", "remove-photo", "add-backgrounds"]) expect(byAct(t, a)).toHaveLength(0);
     act(() => { t.root.find((n) => n.props?.["data-v"] === "marathon").props.onClick(); }); expect(setDivision).toHaveBeenCalledWith("marathon");
     expect(db.writes).toEqual([]);
