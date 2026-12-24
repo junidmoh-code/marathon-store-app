@@ -395,6 +395,24 @@ describe("price writes stay off until their same-writes job has passed (the real
     const STAY_OFF = ["prices.save", "prices.fill", "categories.assign", "taxonomy.size", "taxonomy.create", "taxonomy.edit"];
     expect(STAY_OFF.filter((k) => PASSED_KEYS.includes(k))).toEqual([]);
   });
+  it("Marketing: the off Remove button has the visible words Not tested yet beside it, not only in its label", async () => {
+    const M = { lists: [{ id: "l1", label: "List One", count: 1 }], open: { id: "l1", label: "List One", blurb: "Test list" }, ready: true,
+      contents: [{ id: P1.id, name: P1.name, product: P1, missing: false }], specials: {}, liveSelected: new Set(), selected: new Set(), mode: "percent", percentDraft: "",
+      previewOpen: false, plan: null, lastBatch: null, editTarget: null, busy: false, selectable: () => true, removeItem: vi.fn(), setOpenListId: vi.fn(), setSelected: vi.fn() };
+    E.current.marketing = M;
+    const r = await draw(<Marketing />);
+    const words = r.root.findAll((n) => n.type === "span" && n.props["data-untested"] === "marketing.remove");
+    const remove = byAct(r, "remove")[0];
+    if (isOff("marketing.remove")) {
+      expect(words).toHaveLength(1);
+      expect(words[0].props.children).toBe("Not tested yet");
+      expect(remove.props.disabled).toBe(true);
+      await press(remove);
+      expect(M.removeItem).not.toHaveBeenCalled();
+    } else {
+      expect(words).toHaveLength(0);
+    }
+  });
   it("the Assign question's button is off and writes nothing", async () => {
     const A = { ...categoriesAssign(), confirm: { kind: "bulk", items: [P2], key: "shirts" } };
     E.current.categories = { assign: A, review: categoriesReview(), registry: { cats: { shirts: { key: "shirts", label: "Shirts" } } }, source: "live" };
