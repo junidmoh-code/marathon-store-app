@@ -1,4 +1,4 @@
-// P22-arrivals-s: planted differences the runner MUST catch (expect: "different"), on the same made-up New Arrivals as
+// P22-arrivals-c: planted differences the runner MUST catch (expect: "different"), on the same made-up New Arrivals as
 // P22-arrivals.mjs (more.js "arrivals-cards"). Each one does a real, allowed step in both apps, but not the same one: if
 // any of these comes out SAME, the New Arrivals jobs prove nothing. Nothing here generates, posts or pays. WRITTEN, NOT RUN.
 import { O, N } from "./P22-arrivals.mjs";
