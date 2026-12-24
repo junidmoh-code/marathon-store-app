@@ -173,7 +173,7 @@ function SendingChip() {
   return (
     <span style={{ fontSize: 9.5, fontWeight: 800, color: AMBER, border: `1px solid ${AMBER}55`,
                    borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
-      GOING OUT…
+      going out…
     </span>
   );
 }

@@ -3113,7 +3113,7 @@ function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt 
     return (
       <div>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height={150} style={{ display: "block" }}>
-          <defs><linearGradient id="ctGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4A7FFF" stopOpacity=".38" /><stop offset="1" stopColor="#4A7FFF" stopOpacity="0" /></linearGradient></defs>
+          <defs><linearGradient id="ctGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--id-spark)" stopOpacity=".38" /><stop offset="1" stopColor="var(--id-spark)" stopOpacity="0" /></linearGradient></defs>
           <path d={area} fill="url(#ctGrad)" />
           <path d={line} fill="none" stroke="#6A9FFF" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
           {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={2.6} fill="#9DBCFF" />)}
@@ -3166,7 +3166,7 @@ function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt 
             return (
               <div key={d} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: peak ? "#9DBCFF" : "rgba(233,238,255,.5)", marginBottom: 4 }}>{v || ""}</div>
-                <div style={{ width: "100%", height: `${h}%`, borderRadius: "6px 6px 0 0", background: peak ? "linear-gradient(180deg,#6A9FFF,#4A7FFF)" : "linear-gradient(180deg,rgba(74,127,255,.5),rgba(74,127,255,.14))", boxShadow: peak ? "0 0 14px rgba(74,127,255,.5)" : "none" }} />
+                <div style={{ width: "100%", height: `${h}%`, borderRadius: "6px 6px 0 0", background: peak ? "var(--id-bar-peak)" : "var(--id-bar)", boxShadow: peak ? "0 0 14px rgba(74,127,255,.5)" : "none" }} />
                 <div style={{ fontSize: 10.5, color: peak ? "#9DBCFF" : "rgba(233,238,255,.4)", marginTop: 6, fontWeight: peak ? 700 : 500 }}>{DOW[d]}</div>
               </div>
             );
@@ -4977,7 +4977,7 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
           <button type="button" onClick={onClose}
                   style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.14)", color:"rgba(255,255,255,.7)", borderRadius:11, padding:"11px 16px", fontSize:13, fontWeight:700, cursor:"pointer" }}>Cancel</button>
           <button type="button" onClick={() => onSubmit({ engine: house ? "auto" : engine, note, keepFirst })}
-                  style={{ flex:1, background: house ? "linear-gradient(180deg,#A78BFA,#7C5CE0)" : "linear-gradient(180deg,#5A8BFF,#3D6BFF)", border:"none", color:"#fff", borderRadius:11, padding:"11px 0", fontSize:13.5, fontWeight:800, cursor:"pointer", boxShadow: house ? "0 6px 18px rgba(124,92,224,.4)" : "0 6px 18px rgba(61,107,255,.4)" }}>
+                  style={{ flex:1, background: house ? "var(--sky-fill)" : "var(--sky-fill)", border:"none", color:"#fff", borderRadius:11, padding:"11px 0", fontSize:13.5, fontWeight:800, cursor:"pointer", boxShadow: house ? "0 6px 18px rgba(124,92,224,.4)" : "0 6px 18px rgba(61,107,255,.4)" }}>
             {house ? "⌗ Regenerate in house style" : `✦ Regenerate at ${quality}`}
           </button>
         </div>
@@ -5267,7 +5267,7 @@ function StyleKitPanel({ products = [] }) {
         <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
           <input ref={fileRef} type="file" accept="image/*" multiple onChange={handleFiles} style={{ display:"none" }}/>
           <button onClick={() => fileRef.current?.click()} disabled={uploading}
-                  style={{ background:"linear-gradient(180deg,#A78BFA,#7C5CE0)", color:"#fff", border:"none", borderRadius:9, padding:"9px 16px", fontSize:12.5, fontWeight:800, cursor: uploading ? "wait" : "pointer", opacity: uploading ? .6 : 1 }}>
+                  style={{ background:"var(--sky-fill)", color:"#fff", border:"none", borderRadius:9, padding:"9px 16px", fontSize:12.5, fontWeight:800, cursor: uploading ? "wait" : "pointer", opacity: uploading ? .6 : 1 }}>
             {uploading ? "Uploading…" : "＋ Add reference photos"}
           </button>
           <span style={{ fontSize:11, color:"rgba(255,255,255,.4)" }}>
@@ -5389,7 +5389,7 @@ function StyleKitPanel({ products = [] }) {
                          borderRadius:12, color:"rgba(255,255,255,.85)", padding:"12px 13px", fontSize:12, lineHeight:1.55, resize:"vertical", fontFamily:"inherit" }}/>
       <div style={{ display:"flex", gap:8, marginTop:8 }}>
         <button onClick={savePrompt} disabled={savingPrompt || !promptDirty}
-                style={{ background: promptDirty ? "linear-gradient(180deg,#A78BFA,#7C5CE0)" : "rgba(255,255,255,.06)", color: promptDirty ? "#fff" : "rgba(255,255,255,.4)",
+                style={{ background: promptDirty ? "var(--sky-fill)" : "rgba(255,255,255,.06)", color: promptDirty ? "#fff" : "rgba(255,255,255,.4)",
                          border: promptDirty ? "none" : "1px solid rgba(255,255,255,.12)", borderRadius:9, padding:"9px 18px", fontSize:12.5, fontWeight:800, cursor: (savingPrompt || !promptDirty) ? "default" : "pointer" }}>
           {savingPrompt ? "Saving…" : "Save prompt"}
         </button>
@@ -19122,7 +19122,7 @@ function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }
               <span style={{ fontWeight:800, color:"#fff", fontSize:12.5, flexShrink:0, fontVariantNumeric:"tabular-nums" }}>{value}</span>
             </div>
             <div style={{ background:"rgba(255,255,255,.05)", borderRadius:5, height:8 }}>
-              <div style={{ background:`linear-gradient(90deg, ${color}, ${color}cc)`, borderRadius:5, height:8, width:`${Math.max(3,(value/max)*100)}%`, transition:"width .5s cubic-bezier(.2,.7,.2,1)" }} />
+              <div style={{ background: color === BLUE ? "var(--id-bar-peak-x)" : `linear-gradient(90deg, ${color}, ${color}cc)`, borderRadius:5, height:8, width:`${Math.max(3,(value/max)*100)}%`, transition:"width .5s cubic-bezier(.2,.7,.2,1)" }} />
             </div>
           </div>
         );
@@ -19388,7 +19388,7 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
                 return (
                   <div key={i} title={`${h.label} · ${h.value}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0 }}>
                     <div style={{ fontSize: 9, color: peak ? "#9DBCFF" : "rgba(233,238,255,.35)", fontWeight: 700 }}>{h.value}</div>
-                    <div style={{ width: "100%", height: `${Math.max(4, (h.value / maxHour) * 92)}px`, borderRadius: "4px 4px 2px 2px", background: peak ? "linear-gradient(180deg,#6A9FFF,#4A7FFF)" : "rgba(74,127,255,.35)" }} />
+                    <div style={{ width: "100%", height: `${Math.max(4, (h.value / maxHour) * 92)}px`, borderRadius: "4px 4px 2px 2px", background: peak ? "var(--id-bar-peak)" : "rgba(74,127,255,.35)" }} />
                     <div style={{ fontSize: 8.5, color: "rgba(233,238,255,.3)", whiteSpace: "nowrap" }}>{h.label}</div>
                   </div>
                 );
@@ -19655,8 +19655,8 @@ function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, ca
                     width:`${Math.max(2, pct)}%`,
                     height:"100%",
                     background: isPeak
-                      ? "linear-gradient(90deg, rgba(60,110,255,.85), rgba(60,110,255,.3))"
-                      : "linear-gradient(90deg, rgba(60,110,255,.6), rgba(60,110,255,.2))",
+                      ? "var(--id-bar-peak-x)"
+                      : "var(--id-bar-x)",
                     boxShadow: isPeak ? "0 0 10px rgba(60,110,255,.5)" : "none",
                     borderRadius:6,
                     transition:"width 0.4s",
@@ -19675,16 +19675,8 @@ function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, ca
     <div>
       {/* productCategory free-text pills (existing) — orthogonal to the
           global productType toggle and cascade after it. */}
-      <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:14 }}>
-        {cats.map(cat => {
-          const on = catFilter === cat;
-          return (
-            <button key={cat} onClick={() => setCat(cat)}
-                    style={{ padding:"6px 14px", borderRadius:999, border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.1)", background: on ? "var(--sky-fill)" : "rgba(255,255,255,.04)", color: on ? "#4A7FFF" : "rgba(255,255,255,.5)", cursor:"pointer", fontWeight:600, fontSize:12, textTransform:"capitalize" }}>
-              {cat}
-            </button>
-          );
-        })}
+      <div style={{ marginBottom:14 }}>
+        <ChipTabs label="Category" value={catFilter} onChange={setCat} items={cats.map((cat) => ({ id:cat, label: cat === "all" ? "All" : cat }))} />
       </div>
 
       {/* No data in either group → single empty state. */}
@@ -19771,7 +19763,7 @@ function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, cate
                     <div style={{
                       width:"100%",
                       height:`${pct}%`,
-                      background: d.value === 0 ? "rgba(60,110,255,.04)" : isPeak ? "linear-gradient(180deg, rgba(60,110,255,1), rgba(60,110,255,.4))" : "linear-gradient(180deg, rgba(60,110,255,.55), rgba(60,110,255,.15))",
+                      background: d.value === 0 ? "rgba(60,110,255,.04)" : isPeak ? "var(--id-bar-peak)" : "var(--id-bar)",
                       borderRadius:"4px 4px 0 0",
                       boxShadow: isPeak ? "0 0 12px rgba(60,110,255,.6)" : "none",
                       transition:"height 0.4s",
@@ -19811,7 +19803,7 @@ function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, cate
                 <div style={{
                   width:"100%",
                   height:`${pct}%`,
-                  background: d.value === 0 ? "rgba(60,110,255,.04)" : isPeak ? "linear-gradient(180deg, rgba(60,110,255,1), rgba(60,110,255,.4))" : "linear-gradient(180deg, rgba(60,110,255,.55), rgba(60,110,255,.15))",
+                  background: d.value === 0 ? "rgba(60,110,255,.04)" : isPeak ? "var(--id-bar-peak)" : "var(--id-bar)",
                   borderRadius:"6px 6px 0 0",
                   boxShadow: isPeak ? "0 0 12px rgba(60,110,255,.6)" : "none",
                   transition:"height 0.4s",

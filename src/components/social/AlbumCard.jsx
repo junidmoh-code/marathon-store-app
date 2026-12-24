@@ -89,7 +89,7 @@ export default function AlbumCard({ products = [], onNotice }) {
 
   return (
     <RowBoundary>
-      <div style={{ font: FONT, color: "#fff" }}>
+      <div style={{ font: FONT, color: "#fff", padding: "12px 18px 0" }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
           {/* The filters are ONE scrolling row (Junid 12 Nov); the count stays beside it. */}
           <div data-chip-row="" style={{ display: "flex", gap: 8, flexWrap: "nowrap", overflowX: "auto", flex: "1 1 auto", minWidth: 0 }}>

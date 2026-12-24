@@ -158,8 +158,8 @@ export default function OnlineOrdersSettingsCard({ authUser, onExit, write = def
   return (
     <div style={page}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 style={{ margin: 0 }}>Online orders</h2>
-        <button type="button" style={btn} onClick={onExit}>Done</button>
+        <h2 className="b2-dup" style={{ margin: 0 }}>Online orders</h2>
+        <button type="button" className="b2-dup" style={btn} onClick={onExit}>Done</button>
       </div>
       {msg && <p role="status" style={{ color: msg.bad ? "#ff6961" : "#30d158" }}>{msg.text}</p>}
 
@@ -174,7 +174,7 @@ export default function OnlineOrdersSettingsCard({ authUser, onExit, write = def
             {cfg.error && <div style={{ fontSize: 13, color: "#ff6961", marginTop: 4 }}>The switch could not be read — the rule for /config/onlineOrders may be missing.</div>}
           </div>
           {!confirming ? (
-            <button type="button" aria-label="Toggle online orders" disabled={!cfg.settled || busy === "switch"}
+            <button type="button" data-switch={cfg.enabled ? "on" : "off"} aria-label="Toggle online orders" disabled={!cfg.settled || busy === "switch"}
               onClick={() => setConfirming(true)}
               style={{ width: 52, height: 30, borderRadius: 999, border: "none", cursor: "pointer", flexShrink: 0, position: "relative",
                        background: cfg.enabled ? "#30d158" : "rgba(255,255,255,.18)", opacity: !cfg.settled ? 0.5 : 1 }}>

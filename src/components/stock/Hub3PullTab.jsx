@@ -134,7 +134,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
       {!settled && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>Loading…</div>}
       {settled && !cards.length && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>{sub ? `Nothing asked of ${fromLabel} for ${DEST_LABEL[sub]} right now.` : `Nothing asked of ${fromLabel} right now.`}</div>}
       {cards.map((card) => (
-        <div key={card.key} onClick={() => open(card)}
+        <div key={card.key} className="pull-row" onClick={() => open(card)}
           style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 13px", cursor: "pointer",
             background: "rgba(60,110,255,.05)", borderTop: "1px solid rgba(60,110,255,.15)", borderBottom: "1px solid rgba(60,110,255,.15)", marginBottom: 6 }}>
           {renderPhoto ? renderPhoto(card.productId, 40) : null}

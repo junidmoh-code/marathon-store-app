@@ -152,23 +152,19 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
               ? `Not set — following the store's network setting (${isDisplayChecksStoreEnabled(store, undefined, {}) ? "on" : "off"}).`
               : `Set by you: ${sw.enabled ? "on" : "off"}.`}
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8 }}>
             {[[true, "On"], [false, "Off"]].map(([v, label]) => (
               <button key={label} type="button" disabled={savingSw} aria-pressed={sw.enabled === v}
                       onClick={() => saveSwitch({ enabled: v, scope: sw.scope })}
-                      style={{ ...META, cursor: "pointer", padding: "8px 14px", borderRadius: 999,
-                               background: sw.enabled === v ? "rgba(74,127,255,.18)" : GLASS_BG, border: sw.enabled === v ? `1px solid ${BLUE}` : GLASS_BORDER,
-                               color: sw.enabled === v ? BLUE_SOFT : "var(--id-quiet)" }}>{label}</button>
+                      className="id-chip">{label}</button>
             ))}
           </div>
           <Field label="What goes on the check" hint="Which sold items create a display check at this store.">
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="id-wrap">
               {DISPLAY_SCOPES.map((sc) => (
                 <button key={sc} type="button" disabled={savingSw} aria-pressed={sw.scope === sc}
                         onClick={() => saveSwitch({ enabled: sw.enabled === null ? isDisplayChecksStoreEnabled(store, undefined, {}) : sw.enabled, scope: sc })}
-                        style={{ ...META, cursor: "pointer", padding: "8px 14px", borderRadius: 999,
-                                 background: sw.scope === sc ? "rgba(74,127,255,.18)" : GLASS_BG, border: sw.scope === sc ? `1px solid ${BLUE}` : GLASS_BORDER,
-                                 color: sw.scope === sc ? BLUE_SOFT : "var(--id-quiet)" }}>{DISPLAY_SCOPE_LABELS[sc]}</button>
+                        className="id-chip">{DISPLAY_SCOPE_LABELS[sc]}</button>
               ))}
             </div>
           </Field>

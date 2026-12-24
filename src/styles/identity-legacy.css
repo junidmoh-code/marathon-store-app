@@ -144,5 +144,16 @@ html[data-sky="on"] #root#root#root button:disabled { border-width: 1px !importa
 html[data-sky="on"] #root label[style*="background"][style*="cursor: pointer"][style*="border-radius"] { border-radius: 999px !important; font-weight: 500 !important; min-height: 40px; display: inline-flex !important; align-items: center; justify-content: center; }
 
 html[data-sky="on"] #root#root#root#root button.id-bare { background: none !important; border: 0 !important; box-shadow: none !important; min-height: 40px; }
-html[data-sky="on"] #root textarea { padding: 12px 16px !important; }
+html[data-sky="on"] #root textarea { padding: 12px 16px !important; box-sizing: border-box; max-width: 100%; }
 html[data-sky="on"] #root a[href^="#"][style*="border-radius"] { border-radius: 999px !important; }
+
+/* Dark hairlines written for the old black cards. #1c1c1e, #2c2c2e, #3a3a3c. */
+html[data-sky="on"] #root [style*="solid rgb(28, 28, 30)"], html[data-sky="on"] #root [style*="solid rgb(44, 44, 46)"], html[data-sky="on"] #root [style*="solid rgb(58, 58, 60)"] { border-color: var(--id-line) !important; }
+/* A hand-drawn switch: on = the active fill, off = quiet. */
+html[data-sky="on"] #root#root#root button[data-switch="on"] { background: var(--sky-fill) !important; border-color: transparent !important; }
+html[data-sky="on"] #root#root#root button[data-switch="off"] { background: var(--id-switch-off) !important; }
+/* Shoes to send from this hub: soft cards inside the page margin. */
+html[data-sky="on"] #root#root .pull-row { margin: 0 var(--id-edge) 8px !important; padding: 10px 14px !important; border: 1px solid var(--id-line) !important; border-radius: 22px; background: var(--id-card) !important; }
+
+/* Ticks and small marks that carry their own dark ink keep it only on their own fill. */
+html[data-sky="on"] #root input[type="checkbox"], html[data-sky="on"] #root input[type="radio"], html[data-sky="on"] .sky-ovl input[type="checkbox"], html[data-sky="on"] input[type="checkbox"] { accent-color: var(--sky-fill) !important; }

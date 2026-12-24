@@ -23,6 +23,7 @@ export default function DuplicatesHome(props) {
   // segment bar and renders exactly as before, while the bar stays reachable.
   return (
     <div className="sky-stock-cover" style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", display: "flex", flexDirection: "column", fontFamily: FONT }}>
+      <div className="sky-bg" aria-hidden="true" style={{ position: "absolute" }} />
       <div style={{ display: "flex", justifyContent: "center", padding: "calc(env(safe-area-inset-top, 0px) + 14px) 16px 8px", flexShrink: 0 }}>
         <div className="id-join" role="group" aria-label="Section">
           {seg("duplicates", "Duplicates")}
@@ -41,7 +42,7 @@ export default function DuplicatesHome(props) {
           </div>
         )
         : (
-          <div style={{ flex: 1, overflowY: "auto", padding: "4px 12px 28px", minHeight: 0 }}>
+          <div style={{ flex: 1, overflowY: "auto", padding: "4px 18px 28px", minHeight: 0 }}>
             <div className="id-chip sky-stock-back" onClick={() => props.onExit && props.onExit()} style={{ cursor: "pointer" }}>← Back</div>
             <DuplicatesReview products={props.products} />
           </div>

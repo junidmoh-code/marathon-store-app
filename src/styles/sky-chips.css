@@ -37,7 +37,7 @@ html[data-sky="on"] :is(
   /* The edge fade is drawn ONLY on a side with more to scroll (data-fade,
      kept by src/utils/chipRowFade.js) — a row at rest that fits shows every
      chip whole and at full contrast. */
-  padding-inline: 10px;
+  padding-inline: 1px;
   min-width: 0;
   max-width: 100%;
 }

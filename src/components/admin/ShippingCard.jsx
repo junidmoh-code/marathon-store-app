@@ -271,10 +271,10 @@ export default function ShippingCard({ authUser, products = null, onExit }) {
   return (
     <div style={S.page}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Shipping</h1>
+        <h1 className="b2-dup" style={{ fontSize: 20, margin: 0 }}>Shipping</h1>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={save} style={S.primary} disabled={saveState === "saving"}>Save</button>
-          <button onClick={onExit} style={S.btn}>Back</button>
+          <button className="b2-dup" onClick={onExit} style={S.btn}>Back</button>
         </div>
       </div>
       <div style={{ ...S.muted, marginTop: 4 }}>

@@ -34,7 +34,7 @@ html[data-sky="on"] #root .sky-stock-retire { display: flex; align-items: center
 html[data-sky="on"] #root .sky-stock-retire > button { flex: 0 0 auto; }
 
 /* ── Duplicates card route: opaque, so the header underneath never shows through ── */
-html[data-sky="on"] #root#root .sky-stock-cover { background: linear-gradient(var(--sky-panel), var(--sky-panel)), var(--sky-room) !important; }
+html[data-sky="on"] #root#root .sky-stock-cover { background: var(--sky-base, #1b86ff) !important; }
 html[data-sky="on"] #root .sky-stock-hub { align-items: center; justify-content: center; min-height: 104px; cursor: pointer; }
 html[data-sky="on"] #root .sky-stock-hub .id-tile__n { margin: 0; font-size: 28px; }
 html[data-sky="on"] #root .sky-stock-back { width: fit-content; margin: 4px 0 8px; }

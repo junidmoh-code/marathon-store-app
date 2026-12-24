@@ -30,9 +30,10 @@ export default function ChipTabs({ items, value, onChange, max = 3, label, class
   const rest = all ? [] : items.slice(n);
   const active = rest.find((t) => t.id === value);
   const hasCount = (t) => t.count !== undefined && t.count !== null && t.count !== "";
+  const snug = row.reduce((sum, t) => sum + String(t.label).length + (hasCount(t) ? String(t.count).length + 1 : 0), 0) > 32;
   const spoken = (t) => (hasCount(t) ? `${t.name || t.label}, ${t.count}` : t.name || t.label);
   return (
-    <div className={`id-row id-row--scroll id-row--tight ${className}`} role="tablist" aria-label={label}>
+    <div className={`id-row id-row--scroll id-row--tight ${className}`} data-snug={snug ? "" : undefined} role="tablist" aria-label={label}>
       {row.map((t) => (
         <button key={t.id} type="button" role="tab" className="id-chip" data-testid={testPrefix ? `${testPrefix}${t.id}` : undefined} aria-selected={value === t.id} aria-label={spoken(t)} onClick={() => onChange(t.id)}>
           {t.label}{hasCount(t) && <small>{t.count}</small>}

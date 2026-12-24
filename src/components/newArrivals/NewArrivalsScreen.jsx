@@ -1068,12 +1068,12 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   return (
     // Room at the bottom for the messages: they never cover the last card's buttons. Always the same room, so a
     // message coming or going never changes the page's height (at the bottom that would move the cards).
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "14px 14px 230px" }}>
+    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "4px 18px 230px" }}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-          <button onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
-          <div style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>New Arrivals</div>
-          <div data-testid="spent" style={{ color: GRAY, fontSize: 11 }}>{spentText(stats)}</div>
+          <button className="b2-dup" onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
+          <div className="b2-dup" style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>New Arrivals</div>
+          <div data-testid="spent" style={{ color: GRAY, fontSize: 11, marginRight: "auto" }}>{spentText(stats)}</div>
           <button data-testid="refresh" onClick={refreshNow} disabled={refreshing} style={{ ...bGray, minHeight: 40, padding: "0 12px", fontSize: 13, opacity: refreshing ? 0.5 : 1 }}>Refresh</button>
         </div>
         {/* THE PAUSE SWITCHES (Junid only): New Arrivals generation and WhatsApp posting. Paused = this card's Generate is

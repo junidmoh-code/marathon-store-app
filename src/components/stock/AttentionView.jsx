@@ -554,7 +554,7 @@ function AddToList({ productId, lists, onAdd, onRemove }) {
           fontSize: 15, fontWeight: 800, lineHeight: 1,
           background: inAny ? "rgba(74,222,128,.9)" : "rgba(0,0,0,.72)",
           border: inAny ? `1px solid ${GREEN}` : "1px solid rgba(255,255,255,.28)",
-          color: inAny ? "#04140a" : "#fff",
+          color: inAny ? GREEN : "#fff",
           backdropFilter: "blur(6px)",
         }}
       >

@@ -536,11 +536,11 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
-      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "10px 14px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "4px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button type="button" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
+          <button type="button" className="b2-dup" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: "1.05rem" }}>BF Candidates</div>
+            <div className="b2-dup" style={{ fontWeight: 800, fontSize: "1.05rem" }}>BF Candidates</div>
             <div style={{ color: GRAY, fontSize: "0.74rem" }}>Old stock that isn't selling · in-store sale only</div>
           </div>
           <button type="button" style={{ ...bGray, opacity: refreshing ? 0.5 : 1 }} disabled={refreshing} onClick={refreshNow}>Refresh</button>
@@ -577,7 +577,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
       </div>
 
       <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, maxWidth: 760, margin: "0 auto" }}>
-        {error && <div role="alert" style={rows.length ? { position: "fixed", left: 14, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 12px)", zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "10px 14px", color: RED, fontSize: "0.86rem" } : { color: RED, fontSize: "0.86rem" }}>{error} <button type="button" style={{ ...bGray, padding: "4px 10px" }} onClick={() => load()}>Try again</button></div>}
+        {error && <div role="alert" style={rows.length ? { position: "fixed", left: 14, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 12px)", zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "4px 18px 10px", color: RED, fontSize: "0.86rem" } : { color: RED, fontSize: "0.86rem" }}>{error} <button type="button" style={{ ...bGray, padding: "4px 10px" }} onClick={() => load()}>Try again</button></div>}
         {loading && !list.rows.length && <div style={{ color: GRAY }}>Loading…</div>}
         {stale && loading && rows.length > 0 && <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: selecting ? 270 : 160, zIndex: 55, ...GLASS_SOLID, borderRadius: 999, padding: "6px 14px", color: GRAY, fontSize: "0.74rem", whiteSpace: "nowrap", pointerEvents: "none" }}>Showing the last list; checking for changes…</div>}
         {!loading && !error && !list.rows.length && (

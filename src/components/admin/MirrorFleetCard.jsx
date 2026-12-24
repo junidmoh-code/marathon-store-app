@@ -476,7 +476,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
         {switchOn !== null && !confirming && (
           <button
             onClick={() => setConfirming(true)}
-            style={{ ...btn, marginTop: 12, background: switchOn ? "#ff453a" : "#30d158", color: "#fff" }}
+            style={{ ...btn, marginTop: 12, background: switchOn ? "#ff453a" : "#30d158", color: switchOn ? "#fff" : "#04140a" }}
           >
             {switchOn ? "Turn the mirror OFF for every device" : "Turn the mirror back ON"}
           </button>
@@ -489,7 +489,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
                 : "Every device goes back to serving from the copy it already holds."}
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-              <button onClick={() => flip(!switchOn)} disabled={flipping} style={{ ...btn, background: switchOn ? "#ff453a" : "#30d158", color: "#fff" }}>
+              <button onClick={() => flip(!switchOn)} disabled={flipping} style={{ ...btn, background: switchOn ? "#ff453a" : "#30d158", color: switchOn ? "#fff" : "#04140a" }}>
                 {flipping ? "…" : (switchOn ? "Yes, turn it off" : "Yes, turn it on")}
               </button>
               <button onClick={() => setConfirming(false)} style={btn}>Cancel</button>

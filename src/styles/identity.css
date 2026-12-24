@@ -27,6 +27,7 @@
   --id-line: rgba(255, 255, 255, .62);
   --id-shadow: 0 8px 24px -14px rgba(10, 50, 130, .35);
   --id-quiet: #061a3c; --id-sheet-foot: #dfeafb; --id-amber: #7a4400; --id-age-bg: rgba(255, 255, 255, .55); --id-switch-off: rgba(6, 36, 92, .34); --id-switch-knob: #fff; --id-pop: #e6f0ff; --id-scrim: rgba(4, 30, 84, .46);
+  --id-spark: #4a7fff; --id-bar-peak: linear-gradient(180deg, #2f63ff, #0b2fd0); --id-bar: linear-gradient(180deg, rgba(40,90,255,.55), rgba(40,90,255,.25)); --id-bar-peak-x: linear-gradient(90deg, #0b2fd0, #3f70ff); --id-bar-x: linear-gradient(90deg, rgba(40,90,255,.6), rgba(40,90,255,.3)); --id-face-bg: rgba(255,255,255,.55); --id-face-ink: #04205a;
 }
 html[data-theme="night"] {
   --id-card: linear-gradient(160deg, rgba(28, 33, 43, .94), rgba(13, 16, 23, .94));
@@ -34,6 +35,7 @@ html[data-theme="night"] {
   --id-line: rgba(255, 255, 255, .11);
   --id-shadow: 0 8px 24px -14px rgba(0, 0, 0, .7);
   --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffb340; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-pop: #10151e; --id-scrim: rgba(0, 0, 0, .62);
+  --id-spark: #e9ae42; --id-bar-peak: linear-gradient(180deg, #f4c262, #d9952a); --id-bar: linear-gradient(180deg, rgba(233,174,66,.5), rgba(233,174,66,.16)); --id-bar-peak-x: linear-gradient(90deg, #d9952a, #f4c262); --id-bar-x: linear-gradient(90deg, rgba(233,174,66,.55), rgba(233,174,66,.22)); --id-face-bg: rgba(233,174,66,.18); --id-face-ink: #f4c262;
 }
 
 /* ── Page ── */
@@ -330,3 +332,17 @@ html[data-theme="night"] .id-wash { background: rgba(10,11,14,.62); }
 
 /* A heading row that opens and shuts: no box, a full 40px to tap. */
 .id-bare.id-bare { background: none !important; border: 0 !important; box-shadow: none !important; min-height: 40px; }
+
+/* Four chips with counts on one phone line: closer together, still 40px tall. */
+@media (max-width: 767px) { html #root .id-row[data-snug] { gap: 5px; } html #root .id-row[data-snug] > .id-chip { padding: 0 10px; gap: 5px; font-size: 14px; } html #root .id-row[data-snug] > .id-chip > small { font-size: 12px; } }
+/* Long labels: chips that may take a second line. */
+.id-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Hub count: the photo stays behind, the page sits above it. */
+.sky-stock-cover > *:not(.sky-bg) { position: relative; z-index: 1; }
+/* Order alerts, phone: the person on one line, their hubs underneath. */
+@media (max-width: 767px) {
+  .pa-row { flex-direction: column; align-items: stretch !important; gap: 10px !important; }
+  .pa-hubs { align-items: stretch !important; gap: 8px !important; }
+  .pa-group { justify-content: flex-start !important; }
+  .pa-group > span:first-child { flex: 0 0 84px; }
+}

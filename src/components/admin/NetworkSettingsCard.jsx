@@ -121,8 +121,8 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
   return (
     <div style={page}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 style={{ margin: 0 }}>Network</h2>
-        <button type="button" style={btn} onClick={onExit}>Done</button>
+        <h2 className="b2-dup" style={{ margin: 0 }}>Network</h2>
+        <button type="button" className="b2-dup" style={btn} onClick={onExit}>Done</button>
       </div>
       {error && <p style={{ color: "#ff6961" }}>The network settings could not be read. Nothing here can be changed until the database rule for /network is in place.</p>}
       {msg && <p role="status" style={{ color: msg.bad ? "#ff6961" : "#30d158" }}>{msg.text}</p>}
