@@ -223,7 +223,7 @@ describe("KEEP #3 — the Confirm order panel is a fixed size", () => {
 describe("KEEP #4 — search matches brand names", () => {
   it("AssistantView's one search narrows by brand whatever the layout", () => {
     expect(APP).toContain("const brandIndex = useMemo(() => buildBrandIndex(base), [base]);");
-    expect(APP).toContain("const bq = matchBrandQuery(brandIndex, q);");
+    expect(APP).toContain("return assistantTextSearch({ base, fuse, brandIndex, q });");
   });
 });
 

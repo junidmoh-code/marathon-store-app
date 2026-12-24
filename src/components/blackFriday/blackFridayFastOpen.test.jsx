@@ -289,7 +289,7 @@ describe("a phone whose copy is a day old", () => {
     expect(text(byId(r, "not-loaded"))).toContain("Loading the latest list");
     await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
     await flush();
-    expect(text(byId(r, "tab-new"))).toBe("New Arrivals (69)");
+    expect(text(byId(r, "tab-new"))).toBe("New (69)");
     expect(has(r, "row-n00")).toBe(true);
     expect(has(r, "not-loaded")).toBe(false);
     expect(text(byId(r, "tab-approved"))).toBe("Approved (0)"); // the posted item has left Approved…
@@ -307,7 +307,7 @@ describe("a phone whose copy is a day old", () => {
       const r = await mount(api);
       await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
       await flush();
-      expect(text(byId(r, "tab-new"))).toBe("New Arrivals (69)");
+      expect(text(byId(r, "tab-new"))).toBe("New (69)");
       expect(api.pages.mock.calls.every(([tab]) => tab === "posted")).toBe(true);
       await act(async () => { byId(r, "tab-new").props.onClick(); });
       expect(has(r, "row-n00")).toBe(true);

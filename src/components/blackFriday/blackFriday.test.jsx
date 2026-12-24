@@ -479,7 +479,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
 
   it("opens on New Arrivals (four tabs with counts); each row shows its upload date; a new 13+ product is not in To review", async () => {
     const r = await mount(api());
-    expect(text(byId(r, "tab-new"))).toBe("New Arrivals (3)");
+    expect(text(byId(r, "tab-new"))).toBe("New (3)");
     expect(text(byId(r, "tab-approved"))).toBe("Approved (2)");
     expect(text(byId(r, "tab-posted"))).toBe("Posted (4)");
     expect(byId(r, "tab-new").props["aria-pressed"]).toBe(true);

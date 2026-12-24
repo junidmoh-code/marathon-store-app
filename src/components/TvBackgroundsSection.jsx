@@ -92,7 +92,6 @@ export default function TvBackgroundsSection() {
             style={{
               opacity: busy && division !== d ? 0.4 : 1,
               flex: 1, padding: "10px 12px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 14,
-              letterSpacing: d === "concrete" ? 2 : 0.3,
               border: division === d ? "1px solid rgba(255,255,255,0.7)" : "1px solid rgba(255,255,255,0.15)",
               background: division === d ? (d === "concrete" ? "#0B0B0C" : "#4A7FFF") : "rgba(0,0,0,0.3)", color: "#fff",
             }}>{d === "concrete" ? "Concrete" : "Marathon"}</button>

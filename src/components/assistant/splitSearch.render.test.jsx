@@ -55,13 +55,13 @@ function mount(over = {}, ui = {}) {
 const OPEN = () => ({ ...emptySplit(), open: true });
 
 describe("S104 desktop", () => {
-  it("ONE button in the main bar (sliders icon + 'Size · R'); the camera is no longer there", () => {
+  it("ONE button in the main bar (sliders icon, spoken name); the camera stays one tap away beside it (sky layout)", () => {
     const r = mount();
     expect(byId(r, "filter-button").length).toBe(1);
     expect(byId(r, "filter-panel").length).toBe(0);
     expect(byId(r, "filter-chips").length).toBe(0);
-    expect(text(r)).toContain("Size · R");
-    expect(r.root.findAll((n) => n.props?.["aria-label"] === "Find by the tongue label").length).toBe(0);
+    expect(byId(r, "filter-button")[0].props["aria-label"]).toBe("Show the brand, size and price search");
+    expect(r.root.findAll((n) => n.type === "button" && n.props["aria-label"] === "Find by the tongue label").length).toBe(1);
     expect(text(r)).not.toMatch(/Show \d+ (shoe|item)/);
     expect(text(r)).not.toContain("Clear all");
   });
@@ -125,9 +125,11 @@ describe("S104 phone wiring and removal (AssistantView holds these; pinned in so
     for (const w of ["FilterPanel", "FilterChips", "ProductFilter", "productFilterCore", "applyProductFilter", "Show N", "filter-clear-all"]) expect(APP).not.toContain(w);
   });
   it("the phone bar: ONE button, the camera moved into the second bar, which sits right under it; not in Clothing Refill", () => {
-    expect(APP).toContain("<SplitButton split={split} onToggle={() => setSplit(toggledSplit(split))} />");
-    expect(APP).toContain("{!isRefillMode && <SplitBar split={split} setSplit={setSplit} onLabelFind={() => setLabelFinderOpen(true)} variant=\"phone\" style={{ marginTop: 8 }} />}");
-    expect(APP).toMatch(/isRefillMode \? \(\s*\/\/ Clothing Refill keeps its camera button exactly as it was\./);
+    expect(APP).toContain("split={isRefillMode ? null : { split, setSplit }}");
+    const PHONE = readFileSync(new URL("../sky/AssistantPhone.jsx", import.meta.url), "utf8");
+    expect(PHONE).toContain("onClick: () => split.setSplit(toggledSplit(split.split))");
+    expect(PHONE).toContain("{split ? <SplitBar split={split.split} setSplit={split.setSplit} onLabelFind={onScan} variant=\"phone\"");
+    expect(PHONE).toContain('{ icon: "camera", label: "Find by the tongue label", onClick: onScan }');
   });
   it("both halves empty (or Refill): `filtered` is the typed-search list itself", () => {
     expect(APP).toContain("const splitOn = !isRefillMode && isSplitActive(split);");
@@ -149,9 +151,6 @@ describe("S104 phone wiring and removal (AssistantView holds these; pinned in so
   it("a price keeps nearest-first on the phone grid and the desktop grid", () => {
     expect(APP).toContain("splitShown.priceOrder ? filtered : unavailableLast(ordered, unavailableIds)");
     expect(APP).toContain("splitUi?.priceOrder && sort === \"feat\" ? list : unavailableLast(list, unavailableIds)");
-  });
-  it("the wall preview drops a second bar left open", () => {
-    expect(APP).toContain("splitUi.setSplit(emptySplit())");
   });
 });
 

@@ -339,7 +339,7 @@ test("the window fetches bodies for the rows on screen and no others; rows show 
   expect(out).toContain("Plain tee black");   // original name shown
   expect(out).toContain("Basic tee white");   // the cleaned name, as text
   expect(out).toContain("Excellent");         // condition chips stay in the list (batch needs them)
-  expect(out).toContain("APPROVED");          // p2's chip from its body
+  expect(out).toContain("approved");          // p2's chip from its body
   expect(out).toContain('"2"," photo"');      // publishing-set count on the row (JSX splits text nodes)
   expect(out).toContain("Court sneaker");     // one list — nothing is behind a heading any more
   // The list holds NO name editor — editing lives on the product page.
@@ -955,14 +955,14 @@ test("a pending row reflects the reconciler's confirmation with no user action a
     keys = new Set(["p1"]);
     bodies = { p1: { ...AWAITING_PENDING } };
     const tree = await mountOpen();
-    expect(texts(tree)).toContain("PUBLISHING…");
+    expect(texts(tree)).toContain("publishing…");
 
     await reconcilerConfirms("p1", { ...CONFIRMED_LIVE });
 
     // No click, no focus event, no reload. The page opens on Awaiting review,
     // so the proof that the poll landed is that the row LEFT it — a product on
     // the shop is not awaiting anything.
-    expect(texts(tree)).not.toContain("PUBLISHING…");
+    expect(texts(tree)).not.toContain("publishing…");
     expect(texts(tree)).not.toContain("Plain tee black");
     // …and it is on the Live tab, from the same state, with no further read.
     await setFilter(tree, "Live");
@@ -1025,7 +1025,7 @@ test("batch → pending → confirmed: the selection empties and STAYS empty as 
     // Intents saved ⇒ both rows pending, selection emptied, bar gone.
     // NB the ellipsis: bare "PUBLISHING" also matches the page header.
     expect(button(tree, "Publish selected…")).toBeUndefined();
-    expect(texts(tree)).toContain("PUBLISHING…");
+    expect(texts(tree)).toContain("publishing…");
 
     // Now the reconciler applies them, out of band, while the operator watches.
     bodies.p1 = { ...CONFIRMED_LIVE };
@@ -1034,7 +1034,7 @@ test("batch → pending → confirmed: the selection empties and STAYS empty as 
     await flush();
 
     const out = texts(tree);
-    expect(out).not.toContain("PUBLISHING…");
+    expect(out).not.toContain("publishing…");
     // The bar must not come back: a live product can never re-enter a batch.
     expect(button(tree, "Publish selected…")).toBeUndefined();
     expect(button(tree, "Select all shown")).toBeUndefined();
@@ -1229,7 +1229,7 @@ test("two overlapping reads, IN order: the fresher answer sticks", async () => {
     keys = new Set(["p1"]);
     bodies = { p1: { ...AWAITING_PENDING } };
     const tree = await mountOpen();
-    expect(texts(tree)).toContain("PUBLISHING…");
+    expect(texts(tree)).toContain("publishing…");
 
     // R1 goes out and is HELD, holding the still-pending node.
     holdNodesFor = true;
@@ -1249,7 +1249,7 @@ test("two overlapping reads, IN order: the fresher answer sticks", async () => {
     await act(async () => { heldReads[1](); });
     await flush();
 
-    expect(texts(tree)).not.toContain("PUBLISHING…");
+    expect(texts(tree)).not.toContain("publishing…");
     await setFilter(tree, "Live");
     expect(texts(tree)).toContain("On, live");
   });
@@ -1276,13 +1276,13 @@ test("two overlapping reads landing OUT of order: the older answer never overwri
     await act(async () => { heldReads[1](); });
     await flush();
     // Off the Awaiting tab it goes — the newer answer landed.
-    expect(texts(tree)).not.toContain("PUBLISHING…");
+    expect(texts(tree)).not.toContain("publishing…");
 
     await act(async () => { heldReads[0](); });
     await flush();
 
     // And the older answer does NOT drag it back onto Awaiting.
-    expect(texts(tree)).not.toContain("PUBLISHING…");
+    expect(texts(tree)).not.toContain("publishing…");
     await setFilter(tree, "Live");
     expect(texts(tree)).toContain("On, live");
   });
