@@ -277,14 +277,14 @@ export default function StyleLibraryCard({ onNotice, notice }) {
         <input
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Note for what you're about to add (optional)"
+          placeholder="Note (optional)" aria-label="Note for what you are about to add (optional)"
           maxLength={REF_NOTE_MAX}
           style={{ ...inputStyle, width: "100%", boxSizing: "border-box", fontSize: "0.82rem" }}
         />
         <input
           value={tags}
           onChange={(e) => setTags(e.target.value)}
-          placeholder="Tags, comma separated (optional) — e.g. flat lay, outdoor, moody"
+          placeholder="Tags, comma separated" aria-label="Tags, comma separated (optional), for example flat lay, outdoor, moody"
           style={{ ...inputStyle, width: "100%", boxSizing: "border-box", fontSize: "0.8rem", marginTop: 8 }}
         />
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>

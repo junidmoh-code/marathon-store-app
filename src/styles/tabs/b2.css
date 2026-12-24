@@ -186,3 +186,24 @@ html[data-sky="on"] #root .hc-head .id-chip { flex: 0 0 auto; }
 html[data-sky="on"] #root .ep-scope { display: inline-flex; align-items: center; padding: 0 4px; font-size: 13px; color: var(--id-quiet); }
 /* Mirror: the two device actions side by side, same quiet shape. */
 html[data-sky="on"] #root .mf-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Warehouse: the third action is a small chip on the same line on a phone (its full name stays for screen readers). */
+.wh-act__s { display: none; }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root .wh-actgrid:has(.wh-act--sub) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto !important; gap: 8px !important; }
+  html[data-sky="on"] #root .wh-actgrid:has(.wh-act--sub) > button { padding-inline: 10px !important; font-size: 13px !important; white-space: nowrap; }
+  .wh-act__t { display: none; }
+  .wh-act__s { display: inline; }
+}
+/* Search glass: always the quiet ink, never near-black on black. */
+html[data-sky="on"] #root .id-search > svg { color: var(--id-quiet) !important; stroke: var(--id-quiet) !important; }
+/* Publisher band: one soft plate, no hard line. */
+html[data-sky="on"] #root .sp-band { border: 0 !important; border-radius: 0 0 24px 24px; }
+
+/* Every pick list is one grouped card of rows, like a phone's settings list. */
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i { min-height: 52px; margin: 0; border-radius: 0; border-width: 0 0 1px; border-bottom: 1px solid var(--id-line); box-shadow: none; }
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i:first-of-type { border-radius: 22px 22px 0 0; }
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i:last-of-type { border-bottom: 0; border-radius: 0 0 22px 22px; }
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i:only-of-type { border-radius: 22px; }
+html[data-sky="on"] .sky-ovl .sky-pop__lab { font: 500 13px/1.2 var(--sky-font); letter-spacing: 0; text-transform: none; color: var(--id-quiet); }
+html[data-sky="on"] .sky-ovl .sky-pop__who { font-weight: 500; }

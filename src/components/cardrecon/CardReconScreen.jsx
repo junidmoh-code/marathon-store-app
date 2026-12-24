@@ -123,17 +123,17 @@ const T = {
   day: { fontSize: 14, color: "rgba(233,238,255,.42)", marginTop: 5, letterSpacing: "-0.1px" },
   list: { marginTop: 30, display: "grid", gap: 12 },
   card: { position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between",
-          gap: 14, minHeight: 78, padding: "0 20px", borderRadius: 18, cursor: "pointer",
+          gap: 14, minHeight: 72, padding: "0 20px", borderRadius: 24, cursor: "pointer",
           background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.075)",
           WebkitTapHighlightColor: "transparent" },
-  cardDone: { background: "rgba(52,199,89,.07)", border: "1px solid rgba(52,199,89,.22)" },
+  cardDone: { opacity: 1, background: "rgba(52,199,89,.07)", border: "1px solid rgba(52,199,89,.22)" },
   cardBusy: { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.06)", cursor: "default" },
-  name: { fontSize: 17.5, fontWeight: 600, letterSpacing: "-0.2px", color: "#E9EEFF" },
+  name: { fontSize: 17, fontWeight: 500, color: "var(--sky-ink-deep, #E9EEFF)" },
   // The line under the date: "Waiting for 4 · 2 clean" / "All 6 clean".
   summary: { fontSize: 15, fontWeight: 600, color: "rgba(233,238,255,.72)", marginTop: 10, letterSpacing: "-0.1px" },
   summaryDone: { color: "#54D97F" },
   // Under a card whose till took no card today.
-  noCard: { fontSize: 13, color: "rgba(233,238,255,.45)", margin: "-4px 4px 0" },
+  noCard: { fontSize: 13, color: "var(--id-quiet, rgba(233,238,255,.45))", margin: "-4px 4px 0" },
   tick: { width: 27, height: 27, borderRadius: 999, background: "rgba(52,199,89,.16)", color: "#54D97F",
           display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800 },
   camera: { opacity: 0.3, display: "block" },
@@ -199,7 +199,7 @@ const reasonOf = (r) => (typeof r?.reason === "string" && r.reason.trim())
 /** The only ornament on the screen: a quiet camera on a till with nothing in. */
 function CameraGlyph() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9EEFF"
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--sky-ink-deep, #E9EEFF)"
          strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
          style={T.camera} aria-hidden="true">
       <path d="M4 8.5h3l1.5-2h7L17 8.5h3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z" />

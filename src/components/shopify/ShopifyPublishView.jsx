@@ -1194,7 +1194,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
       {/* STICKY HEADER (Junid, 6 Nov): Live / Awaiting review as ONE
           segmented toggle, then ONE scrolling department row (with counts),
           then the search. Rows never wrap; nothing overlaps. */}
-      <div style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "6px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+      <div className="sp-band" style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "6px 18px 10px" }}>
         <div className="sky-seg" role="group" aria-label="Publishing state">
           {STATE_FILTERS.map(({ key, label }) => (
             <button key={key} onClick={() => setFilter(key)} aria-pressed={filter === key} data-testid={`shopify-tab-${key}`}

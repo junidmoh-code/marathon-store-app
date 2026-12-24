@@ -15403,7 +15403,7 @@ function WarehouseView({ products = [], onExit }) {
                             <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
                             </svg>
-                            <span className="wh-act__t">Substitute Size</span>
+                            <span className="wh-act__t">Substitute Size</span><span className="wh-act__s" aria-hidden="true">Size</span>
                           </button>
                         </div>
                       ) : (
@@ -20360,9 +20360,9 @@ function InsightReorderTab({ productPhotoMap }) {
   // ── Action / priority styling. Kept inline so the badge meaning is visible
   // when reading the JSX below.
   const ACTION_STYLE = {
-    reorder:    { label: "Reorder",    bg: "rgba(34,197,94,.12)",  border: "rgba(34,197,94,.5)",  color: "#86EFAC" },
-    review:     { label: "Review",     bg: "rgba(245,158,11,.12)", border: "rgba(245,158,11,.5)", color: "#FCD34D" },
-    slow_mover: { label: "Slow mover", bg: "rgba(251,146,60,.12)", border: "rgba(251,146,60,.5)", color: "#FDBA74" },
+    reorder:    { label: "Reorder",    bg: "rgba(34,197,94,.12)",  border: "var(--sky-good-rim, rgba(34,197,94,.5))",  color: "var(--sky-good, #86EFAC)" },
+    review:     { label: "Review",     bg: "rgba(245,158,11,.12)", border: "rgba(245,158,11,.5)", color: "var(--sky-warn, #FCD34D)" },
+    slow_mover: { label: "Slow mover", bg: "rgba(251,146,60,.12)", border: "rgba(251,146,60,.5)", color: "var(--sky-warn, #FDBA74)" },
     skip:       { label: "Skip",       bg: "rgba(255,255,255,.04)", border: "rgba(255,255,255,.18)", color: "rgba(255,255,255,.5)" },
   };
   const PRIORITY_COLOR = { high: "#F87171", medium: "#F59E0B", low: "rgba(255,255,255,.45)" };
