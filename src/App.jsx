@@ -203,6 +203,12 @@ import { parentOf, requestHomePanel, takeHomePanel, isAdminDesignScreen } from "
 import ChipTabs from "./components/shared/ChipTabs.jsx";
 import { useSkyOff, SkyShellHeader, SkyLogo, SkyRound, SkySearch, SkyPopover, SkyStorePill, ProductStage, SkyPlus, SkyBottomBar, BrandMark } from "./components/sky/Sky.jsx";
 import { IconCart, IconBox, IconBag, IconLayers, IconExpand, IconCamera as SkyIconCamera, IconClose as SkyIconClose } from "./components/sky/SkyIcons.jsx";
+import "./styles/tabs/wall.css";
+import SneakerWall from "./components/assistant/SneakerWall.jsx";
+import { WallPair } from "./components/assistant/WallPair.jsx";
+import { generatedTileSrc, useWallManifest, wallPhotoList } from "./components/assistant/wallTiles.js";
+import { isWallPreviewOn, isWallPreviewFromUrl, canTogglePreview, setWallPreview } from "./components/assistant/orderViewPreview";
+import WallAlternatives, { quietBlockLine, ALT_PANEL_MAX } from "./components/assistant/WallAlternatives.jsx";
 import { HiResPhoto } from "./components/assistant/HiResPhoto.jsx";
 import { buildBrandIndex, matchBrandQuery, brandResults } from "./components/assistant/brandSearch";
 import { useAssistantOrderModel, quickAddSizeState, sizeOrderState, sneakerBlockNoteText, sizesOf, fmtR, AD_PAGE } from "./components/assistant/assistantOrderModel";
@@ -9433,7 +9439,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                             alternativesFor, onAlternativesShown, onAlternativePicked,
                             unavailableIds = null, unavailableHintFor = null,
                             deadForOrder = isDeactivated, sizeOnHand = null, hubLabelForSize = null,
-                            brand: brandProp, setBrand: setBrandProp }) {
+                            brand: brandProp, setBrand: setBrandProp, wallPreview = false }) {
   const flow = mode === "cr" ? "refill" : "order";   // the two workspace flows
   // The hub a clothing note names: the product's own back-stock hub when the
   // caller can say (a shop with a category flipped to a second hub), else the
@@ -9443,6 +9449,11 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
   // clothing catalog with live per-size availability at the serving CR hub
   // (hubQty/servingHubLabel from AssistantView) greying out zero-stock sizes.
   const clothingOrder = mode === "clothing";
+  // The sneaker wall (a trial view of today's app): only with its preview on (?view=wall, or the switch in the
+  // account menu that Junid and MC see). Everyone else gets the grid.
+  const wall = wallPreview && mode === "sneaker";
+  const previewToggle = canTogglePreview(userEmail);
+  const wallManifest = useWallManifest(wall);   // off the wall: no fetch, no timer
   // The classic grid's size gate (quickAddSizeState), memoised.
   const sizeGate = useMemo(
     () => ({ clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, hubLabelFor, sneakerLoading }),
@@ -9559,7 +9570,10 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
   // Quick-view availability note — { size, left } (mirrors the mobile sheet's
   // naNote; live via hubQty/cart every render).
   const [qvNa, setQvNa] = useState(null);
+  const [qvFrom, setQvFrom] = useState(null);   // the wall: the shoe an alternative was picked from
+  useEffect(() => { if (!qv) setQvFrom(null); }, [qv]);
   const openQv = (p) => {
+    setQvFrom(null);
     setQv(p); setQvSize(null); setQvQty(1); setQvDP(false); setQvNa(null);
     setQvRefill((Array.isArray(p.sizes) ? p.sizes : []).reduce((m, s) => (m[s] = 0, m), {}));
   };
@@ -9574,6 +9588,22 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
     if (!pick) return;
     openQv(pick.product);
     if (pick.size) setQvSize(pick.size);
+  };
+  // The wall has neither sort nor a second search bar: entering it drops both, so neither filters it unseen.
+  useEffect(() => { if (wall) { setBrand("All"); setSort("feat"); } }, [wall]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (wall && splitUi && (splitUi.split.open || isSplitActive(splitUi.split))) splitUi.setSplit(emptySplit()); }, [wall, splitUi?.split]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // An alternative tapped in the wall popup swaps the popup to that shoe and remembers where it came from. One level.
+  const pickWallAlternative = (row, size) => {
+    if (!alternativeSelection(row, size)) return;
+    const from = { p: qv, size };
+    pickQvAlternative(row, size);
+    setQvFrom(from);
+  };
+  const backToQvFrom = () => {
+    const f = qvFrom;
+    if (!f) return;
+    openQv(f.p);
+    setQvNa({ size: f.size, left: 0, snk: true });
   };
   // The popup takes focus when it opens, and Tab / Shift-Tab cycle inside it.
   const qvCloseRef = useRef(null);
@@ -9593,8 +9623,23 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
   const cartCount = flow === "refill" ? refillUnits : units;
 
   return (
-    <div className="ad-root" data-flow={flow}>
+    <div className={wall ? "ad-root ad-root--wall" : "ad-root"} data-flow={flow}>
       <style>{AD_SKY_CSS}</style>
+      {wall ? (
+        <SneakerWall
+          availableShops={availableShops} effectiveShop={effectiveShop} shopRegistry={shopRegistry}
+          onPickShop={pickShop}
+          mode={mode} setMode={setMode} onSwitchView={onSwitchView} userEmail={userEmail}
+          // Anyone who arrived by a ?view=wall link can leave it too.
+          onLeavePreview={previewToggle || isWallPreviewFromUrl() ? () => setWallPreview(false) : null}
+          search={search} setSearch={setSearch} searchRef={searchRef} onLabelFind={onLabelFind}
+          shownCount={shown.length} visible={visible} onShowMore={showMore}
+          modalOpen={!!qv || coOpen || !!pendingShop} popupOpen={!!qv}
+          onQuickAdd={onQuickAdd} onOpenDetails={openQv}
+          grouped={grouped} units={units} total={total}
+          onRemoveOne={onRemoveOne} onAddDisplayPartner={onAddDisplayPartner}
+          onCheckout={() => setCoOpen(true)} />
+      ) : (<>
 
       {/* ── HEADER — nav pill · wordmark · search + account ── */}
       <header className="ad-hd">
@@ -9646,6 +9691,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
             {/* Identity only — the ONE logout lives in the home page's account
                 sheet; Switch view goes there. */}
             <button type="button" className="sky-pop__i" onClick={onSwitchView}>Switch view</button>
+            {previewToggle && <button type="button" className="sky-pop__i" data-testid="preview-toggle" onClick={() => setWallPreview(true)}>Preview the sneaker wall</button>}
           </SkyPopover>
         </div>
       </header>
@@ -9866,6 +9912,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
       )}
 
 
+      </>)}
       {/* QUICK-VIEW — the product popup */}
       {qv && (
         <div className="ad-stage" onClick={e => { if (e.currentTarget === e.target) setQv(null); }}>
@@ -9874,11 +9921,21 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
             {/* Deactivate / reactivate / merge (owner spec 2026-08-31), in the
                 popup header. Renders nothing for a non-admin. */}
             <div className="ad-svacts"><ProductActionsButton product={qv} products={products} /></div>
-            <div className="ad-svimg" onClick={() => qv.photoUrl && onViewPhoto(withStudioFirst(qv, productPhotos(qv)))} style={{ cursor: qv.photoUrl ? "zoom-in" : "default" }}>
-              <ProductStage p={qv} height="100%" emoji={qv.photo || "👟"} priority cutoutHeight="70%" podiumWidth="76%" />
+            <div className="ad-svimg" onClick={() => { const ph = wall ? wallPhotoList(qv, productPhotos(qv), wallManifest) : qv.photoUrl ? withStudioFirst(qv, productPhotos(qv)) : []; if (ph.length) onViewPhoto(ph); }} style={{ cursor: qv.photoUrl || (wall && generatedTileSrc(qv, wallManifest)) ? "zoom-in" : "default" }}>
+              {wall
+                ? <WallPair key={qv.id} p={qv} gen={generatedTileSrc(qv, wallManifest)}
+                            // the large view opens on the slide on screen: studio first, or the original first
+                            onOpen={(i, genOk) => {
+                              const orig = productPhotos(qv);
+                              const ph = genOk ? wallPhotoList(qv, orig, wallManifest) : orig;   // a tile that failed to load stays out
+                              if (ph.length) onViewPhoto(genOk && i === 1 && ph.length > 1 ? [ph[1], ph[0], ...ph.slice(2)] : ph);
+                            }}
+                            fallback={<span style={{ fontSize: 110 }}>{qv.photo || "👟"}</span>} />
+                : <ProductStage p={qv} height="100%" emoji={qv.photo || "👟"} priority cutoutHeight="70%" podiumWidth="76%" />}
             </div>
             <div className="ad-svbody">
               <div>
+                {wall && qvFrom && <button type="button" className="id-chip id-chip--sm ad-svback" onClick={backToQvFrom}>← back to {qvFrom.p.name}</button>}
                 <div className="ad-svname">{qv.name}
                   {isDeactivated(qv) && <span className="ad-deact" style={{ marginLeft: 8 }}>DEACTIVATED</span>}
                 </div>
@@ -9908,6 +9965,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                       // instead of leaving "reserved" indistinguishable from
                       // "doesn't exist". Self-hides once the size frees up.
                       if (qvNa.snk && !deadForOrder(qv)) {
+                        if (wall) return null;   // the wall's own strip under the sizes says it
                         // Belt on the toggle's clear: partner mode lifts the
                         // grey-out, so the note must never outlive it either way.
                         if (qvDP || !sneakerOut?.(qv, qvNa.size)) return null;
@@ -10011,6 +10069,18 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         );
                       })}
                     </div>
+                    {/* THESE HAVE IT: on the wall, what can be sold instead of a ✕ size, inside the popup. Hidden, not
+                        unmounted, under Display Partner: a remount would log "shown" again. */}
+                    {wall && qvNa?.snk && !clothingOrder && !deadForOrder(qv) && (() => {
+                      const alt = alternativesFor?.(qv, qvNa.size) ?? null;
+                      const stillOut = !!sneakerOut?.(qv, qvNa.size);
+                      return (
+                        <WallAlternatives key={`${qv.id}|${qvNa.size}`} hidden={qvDP} rows={alt ? alt.rows : null} requestedSize={qvNa.size}
+                          line={quietBlockLine(qvNa.size, sneakerOutWhy?.(qv, qvNa.size), stillOut)}
+                          onShown={() => onAlternativesShown?.("wall", qv, qvNa.size, alt)}
+                          onPicked={(row) => { if (!alternativeSelection(row, qvNa.size)) return; onAlternativePicked?.("wall", qv, qvNa.size, row); pickWallAlternative(row, qvNa.size); }} />
+                      );
+                    })()}
                   </div>
                   {/* Display Partner request — sneakers only; one line, size optional. */}
                   {!clothingOrder && (
@@ -11128,6 +11198,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // plus a full grid re-render before it appeared — which is why typing into
   // the search box on the till lagged behind the keyboard.
   const deferredSearch = useDeferredValue(search);
+  // The sneaker wall preview (orderViewPreview.js). Its switch reloads the page. The stored switch counts only for the
+  // accounts that may set it, so a flag left in a shared till's browser never reaches staff.
+  const wallPreview = useMemo(() => isWallPreviewOn({ email: assistantUser?.email }), [assistantUser?.email]);
   // The brands in the pool, for "typing a brand name filters by brand" — the
   // sneaker wall has no brand dropdown (components/assistant/brandSearch.js).
   const brandIndex = useMemo(() => buildBrandIndex(base), [base]);
@@ -11754,7 +11827,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       // that is not a gated sneaker.
       candidates: products,
       // The eight the phone sheet and the desktop popup have always shown.
-      limit: MAX_ALTERNATIVES_SHOWN,
+      limit: wallPreview ? ALT_PANEL_MAX : MAX_ALTERNATIVES_SHOWN,
       // FOLLOWS MERGES. A pid in a list written last week may since have been
       // merged away; resolveProductById lands on the survivor, and
       // alternativesForSize de-duplicates when two entries land on the same
@@ -12809,7 +12882,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           splitUi={{ split, setSplit, priceOrder: splitShown.priceOrder, loading: splitShown.loading && filtered.length === 0,
                      lastPairIds: splitShown.lastPairIds }}
           onViewPhoto={setFullPhoto} onSwitchView={onExit}
-          userEmail={assistantUser?.email || ""} mode={mode} setMode={setMode}
+          userEmail={assistantUser?.email || ""} mode={mode} setMode={setMode} wallPreview={wallPreview}
           sizeOnHand={sizeOnHand} hubLabelForSize={hubLabelForSize}
           customerName={customerName} setCustomerName={setCustomerName}
           customerPhone={customerPhone} setCustomerPhone={setCustomerPhone}

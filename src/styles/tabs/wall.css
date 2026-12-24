@@ -1,0 +1,20 @@
+/* The sneaker wall (trial view of the computer order screen) in the app's day and night skins. Looks only. */
+html[data-sky="on"] #root#root .ad-root--wall, html[data-sky="on"] #root#root .sw-root { background: transparent; color: var(--sky-ink-deep); }
+html[data-sky="on"] #root#root :is(.sw-chip, .sw-more, .sw-cam, .sw-loadmore, .sw-dclose) { background: var(--id-card); border: 1px solid var(--id-line); color: var(--sky-ink-deep); font-weight: 500; }
+html[data-sky="on"] #root#root .sw-chip[aria-pressed="true"], html[data-sky="on"] #root#root .sw-pill { background: var(--sky-fill); border-color: var(--sky-fill); color: var(--sky-on-fill); font-weight: 500; }
+html[data-sky="on"] #root#root .sw-badge { background: var(--sky-on-fill); color: var(--sky-fill); }
+html[data-sky="on"] #root#root .sw-search { background: var(--id-card); border-color: var(--id-line); }
+html[data-sky="on"] #root#root#root .sw-search input { background: transparent !important; border: 0 !important; box-shadow: none !important; color: var(--sky-ink-deep); }
+html[data-sky="on"] #root#root .sw-search svg, html[data-sky="on"] #root#root .sw-cam svg { color: var(--sky-ink-deep); stroke: currentColor; }
+html[data-sky="on"] #root#root .sw-tile { border-radius: 22px; } html[data-sky="on"] #root#root .sw-tile::after { border-radius: 22px; }
+html[data-sky="on"] #root#root .sw-tile:hover::after, html[data-sky="on"] #root#root .sw-tile:focus-visible::after { box-shadow: inset 0 0 0 2px var(--sky-fill); }
+html[data-sky="on"] #root#root :is(.sw-foot, .sw-empty, .sw-menu .who) { color: var(--sky-ink-deep); }
+html[data-sky="on"] #root#root :is(.sw-menu, .sw-drawer) { background: #dcecff; border-color: var(--id-line); color: var(--sky-ink-deep); }
+html[data-theme="night"][data-sky="on"] #root#root :is(.sw-menu, .sw-drawer) { background: #0b0e14; }
+html[data-sky="on"] #root#root .sw-menu button { color: var(--sky-ink-deep); font-weight: 500; }
+html[data-sky="on"] #root#root .ad-root--wall .ad-stage { background: rgba(3, 20, 60, .55); }
+html[data-sky="on"] #root#root .ad-root--wall .ad-sv { background: linear-gradient(180deg, #e6f1ff, #c5defc); border-color: var(--id-line); }
+html[data-theme="night"][data-sky="on"] #root#root .ad-root--wall .ad-stage { background: rgba(0, 0, 0, .7); }
+html[data-theme="night"][data-sky="on"] #root#root .ad-root--wall .ad-sv { background: linear-gradient(180deg, #171c26, #0b0e14); }
+html[data-sky="on"] #root#root .ad-root--wall :is(.ad-qlab, .ad-empty, .ad-lm, .ad-trow, .ad-noprice) { color: var(--sky-ink-deep) !important; opacity: .8; }
+html[data-sky="on"] #root#root .ad-root--wall .ad-svimg { background: transparent; }

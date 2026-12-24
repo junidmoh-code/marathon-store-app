@@ -2,12 +2,12 @@
 // Sky redesign, 2026-11-02. The desktop order screen is the reference image:
 // nav pill (Products · Orders · Stores), the wordmark, search + account, the
 // big search pill with filter, brand LOGO chips, four-up podium cards. The
-// sneaker wall and its ?view=wall switch are gone; the sidebar and drawer
+// sneaker wall stays behind its ?view=wall switch; the sidebar and drawer
 // became the nav pill. Every behaviour the classic layout had is still here:
 //
 // AssistantDesktop is mounted for real (react-test-renderer) from App.jsx,
 // with Firebase stubbed so nothing can reach a database. Proves:
-//   1. the sky layout renders; no wall, no preview toggle, no ?view=wall code
+//   1. the sky layout renders; the wall only behind its preview switch
 //   2. Orders opens the Order panel; Stores lists the shops and asks first
 //   3. the filter popover carries the sort; Sneakers / Clothing is in the store pill
 //   4. KEEP #1  cards draw the full-resolution photoUrl (thumbnail = fallback),
@@ -103,13 +103,12 @@ describe("the sky layout", () => {
     const r = mount({ effectiveShop: "trophy" });
     expect(byTestId(r, "store-tag")).toHaveLength(1);
   });
-  it("has no wall, no preview toggle and no ?view=wall switch anywhere", () => {
-    const r = mount({ userEmail: "gunidmoh@gmail.com" });
+  it("the grid is what everyone sees; the sneaker wall is only behind its preview switch, as in today's app", () => {
+    const r = mount({ userEmail: "someone@example.com" });
     expect(byTestId(r, "preview-toggle")).toHaveLength(0);
-    expect(text(r)).not.toContain("Preview new design");
-    for (const gone of ["SneakerWall", "orderViewPreview", "isWallPreviewOn", "wallPreview", "WallAlternatives", "ad-root--wall"])
-      expect(APP).not.toContain(gone);
-    expect(APP).toContain("limit: MAX_ALTERNATIVES_SHOWN,");
+    expect(all(r, "ad-root--wall")).toHaveLength(0);
+    expect(APP).toContain('const wall = wallPreview && mode === "sneaker";');
+    expect(APP).toContain("limit: wallPreview ? ALT_PANEL_MAX : MAX_ALTERNATIVES_SHOWN,");
   });
   it("Orders opens the Order panel with Place order; the cart count rides on the nav", () => {
     const r = mount({ cart: [{ product: KOBE, size: "6" }] });
