@@ -76,7 +76,7 @@ function OnDutyStrip({ name }) {
   const now = useTick();
   const clock = now.toLocaleTimeString("en-GB", { hour12: false });
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, ...META, color: "var(--id-quiet)" }}>
+    <div className="id-onsky" style={{ display: "flex", alignItems: "center", gap: 8, ...META }}>
       <style>{`@keyframes dcPulse{0%,100%{opacity:1}50%{opacity:.35}}`}</style>
       <span style={{ width: 7, height: 7, borderRadius: "50%", background: BLUE, boxShadow: `0 0 8px ${BLUE}`, display: "inline-block", animation: "dcPulse 2.6s ease-in-out infinite" }} />
       <span style={{ fontVariantNumeric: "tabular-nums" }}>On duty · {name || "—"} · {clock}</span>
@@ -88,7 +88,7 @@ function OnDutyLine() {
   const now = useTick();
   return (
     <span style={{ display: "block", ...META, fontSize: 13.5, color: "var(--id-quiet)", marginTop: 1, fontVariantNumeric: "tabular-nums" }}>
-      ON DUTY · {now.toLocaleTimeString("en-GB", { hour12: false })}
+      On duty · {now.toLocaleTimeString("en-GB", { hour12: false })}
     </span>
   );
 }
@@ -208,16 +208,17 @@ export default function DisplayChecks({ onExit, products }) {
   const activeLabel = visibleTabs.find((t) => t.key === tab)?.label || "Today";
 
   // Store-toggle buttons, shared by both chromes.
-  const storeToggle = PICKER_STORES.length > 1
+  const storeButtons = (cls) => PICKER_STORES.length > 1
     ? PICKER_STORES.map((s) => {
         const on = s.id === store;
         return (
-          <button key={s.id} type="button" onClick={() => requestSwitch(s.id)} data-testid={`dc-store-${s.id}`} className="id-chip id-chip--sm" aria-pressed={on}>
+          <button key={s.id} type="button" onClick={() => requestSwitch(s.id)} data-testid={`dc-store-${s.id}`} className={cls} aria-pressed={on}>
             {s.label}
           </button>
         );
       })
     : null;
+  const storeToggle = PICKER_STORES.length > 1;
 
   // ── Tab bodies — ALL visible tabs stay MOUNTED, only the active one shown.
   //    Mounted-but-hidden means a tab switch never unmounts a body or a listener.
@@ -258,7 +259,7 @@ export default function DisplayChecks({ onExit, products }) {
                       background: "rgba(255,255,255,.02)", borderRight: GLASS_BORDER, overflowY: "auto" }}>
         <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "var(--id-quiet)", padding: "2px 10px", textAlign: "left", alignSelf: "flex-start" }}>‹ Back</button>
         <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.01em", padding: "12px 10px 14px" }}>Display Checks</div>
-        {storeToggle && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "0 6px 14px" }}>{storeToggle}</div>}
+        {storeToggle && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "0 6px 14px" }}>{storeButtons("id-chip id-chip--sm")}</div>}
         <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {visibleTabs.map((t) => {
             const on = t.key === tab;
@@ -290,7 +291,7 @@ export default function DisplayChecks({ onExit, products }) {
           <div style={{ display: wide ? "none" : "block" }}>
             {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
             <OnDutyStrip name={displayName} />
-            {storeToggle && <div className="id-row" style={{ margin: "12px 0 8px", flexWrap: "wrap" }}>{storeToggle}</div>}
+            {storeToggle && <div className="id-join id-join--fill" role="group" aria-label="Store" style={{ margin: "12px 0 8px" }}>{storeButtons(undefined)}</div>}
             {!storeToggle && <div className="id-quiet" style={{ margin: "4px 0 10px" }}>{storeLabel}</div>}
             <div style={{ marginBottom: 14 }}>
               <ChipTabs label="Display check sections" value={tab} onChange={switchTab} items={visibleTabs.map((t) => ({ id: t.key, label: t.label }))} />

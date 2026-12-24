@@ -90,6 +90,9 @@ html .id-sheet .id-chip:is([aria-pressed="true"], [aria-checked="true"]) { backg
 html #root .id-join > button, html .id-sheet .id-join > button, html .id-dock .id-join > button { min-width: 40px; height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; color: var(--sky-ink-deep); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font: 500 15px/1 var(--sky-font); font-variant-numeric: tabular-nums; }
 html #root .id-join > button.id-join__end, html .id-sheet .id-join > button.id-join__end { width: 40px; padding: 0; background: var(--id-ctl-bg); }
 html #root .id-join > button:is([aria-pressed="true"], [aria-checked="true"]) { background: var(--sky-fill); color: var(--sky-on-fill); }
+/* Every choice in view on one line: shares the width, never wraps. */
+.id-join.id-join--fill { display: flex; width: 100%; box-sizing: border-box; }
+html #root .id-join.id-join--fill > button { flex: 1 1 auto; min-width: 0; padding: 0 8px; font-size: 14.5px; white-space: nowrap; }
 .id-join > button svg { width: 19px; height: 19px; }
 .id-join > button small { font: 400 13px/1 var(--sky-font); opacity: .75; }
 .id-join__v { min-width: 38px; text-align: center; font: 400 20px/1 var(--sky-font); font-variant-numeric: tabular-nums; }
@@ -251,3 +254,57 @@ html #root .id-hubpick { min-height: 132px; padding: 18px; border-radius: var(--
 html #root .id-datejoin { display: flex; } .id-datejoin .id-join__v { flex: 1 1 auto; text-align: center; font-size: 16px; }
 html[data-sky="on"] #root .id-datejoin input[type="date"] { flex: 1 1 auto; min-width: 0; height: 44px; background: none !important; border: 0 !important; box-shadow: none; text-align: center; font: 400 16px/1 var(--sky-font) !important; color: var(--sky-ink-deep) !important; }
 html[data-sky="on"] #root .id-datejoin input[type="date"]::-webkit-date-and-time-value { text-align: center; }
+
+/* ── The size sheet, the small pop-ups and the cart bar (S161) ──
+   Solid sheet, ink text, quiet labels, sizes as pills with only the chosen one
+   filled, one main pill in the middle at the bottom. Markup and handlers are
+   the ones in SkySheet / SkyPopover / SkyBottomBar, untouched. */
+html[data-sky="on"] .sky-sheetscrim { background: var(--id-scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-sky="on"] .sky-sheet.sky-sheet--v3 { background: var(--id-pop); color: var(--sky-ink-deep); border: 1px solid var(--id-line); border-bottom: 0; border-radius: 30px 30px 0 0; box-shadow: none; }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__handle span { background: var(--id-line-strong, var(--id-line)); }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__img { filter: none; }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__name { font: 500 19px/1.22 var(--sky-font); color: var(--sky-ink-deep); text-shadow: none; }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__meta span { font: 400 13px/1 var(--sky-font); letter-spacing: 0; color: var(--id-quiet); background: var(--id-ctl-bg); border: 1px solid var(--id-line); }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__price { font: 400 28px/1 var(--sky-font); color: var(--sky-ink-deep); align-self: flex-start; }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__noprice { font: 400 14px/1.2 var(--sky-font); color: var(--id-quiet); }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__x { width: 40px; height: 40px; color: var(--sky-ink-deep); background: var(--id-ctl-bg); border: 1px solid var(--id-line); }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__acts { top: 50px; }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__lab { font: 400 14px/1 var(--sky-font); letter-spacing: 0; text-transform: none; color: var(--id-quiet); }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq { height: 44px; min-width: 58px; font-size: 16px !important; font-weight: 400 !important; color: var(--sky-ink-deep) !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; box-shadow: none !important; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq[aria-pressed="true"], html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq[aria-pressed="true"] * { color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq[aria-disabled="true"]:not([aria-pressed="true"]) { color: var(--id-quiet) !important; opacity: .55; background: transparent !important; border-color: var(--id-line) !important; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq[aria-disabled="true"]:not([aria-pressed="true"])::after {
+  background: linear-gradient(to top right, transparent calc(50% - .75px), var(--id-quiet) calc(50% - .75px), var(--id-quiet) calc(50% + .75px), transparent calc(50% + .75px)); }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__rowlab, html[data-sky="on"] .sky-sheet--v3 .sky-sheet__dpt { font: 400 16px/1.2 var(--sky-font); color: var(--sky-ink-deep); }
+html[data-sky="on"] .sky-sheet--v3 .sky-step { height: 44px; background: var(--id-ctl-bg); border: 1px solid var(--id-line); }
+html[data-sky="on"] .sky-sheet--v3 .sky-step button { width: 46px; color: var(--sky-ink-deep); font-weight: 400; }
+html[data-sky="on"] .sky-sheet--v3 .sky-step button:disabled { color: var(--id-quiet); opacity: .5; }
+html[data-sky="on"] .sky-sheet--v3 .sky-step span { color: var(--sky-ink-deep); font-weight: 500; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-sheet__dp { color: var(--sky-ink-deep); background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; border-radius: 20px !important; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-sheet__dp[aria-pressed="true"] { border-color: var(--sky-fill) !important; box-shadow: inset 0 0 0 1px var(--sky-fill); }
+html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add { display: flex; width: 62% !important; min-width: 220px; margin-left: auto !important; margin-right: auto !important; justify-content: center; align-items: center;
+  background: var(--sky-fill) !important; color: var(--sky-on-fill) !important; font: 500 16px/1 var(--sky-font) !important; box-shadow: none !important; }
+html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add:disabled { opacity: .45; }
+/* Pop-ups: sentence-case labels, light weights. */
+html[data-sky="on"] .sky-ovl .sky-pop__lab, html[data-sky="on"] .sky-ovl-msg__eyebrow { font: 400 13.5px/1.2 var(--sky-font); letter-spacing: 0; text-transform: none; color: var(--id-quiet); }
+html[data-sky="on"] .sky-ovl .sky-pop__i { font-weight: 400; }
+html[data-sky="on"] .sky-ovl .sky-pop__i[aria-checked="true"] { font-weight: 500; }
+html[data-sky="on"] .sky-ovl-msg__title { font-weight: 500; }
+html[data-sky="on"] .sky-ovl-btn { min-height: 48px; border-radius: 999px; font: 500 15.5px/1.15 var(--sky-font); box-shadow: none; }
+html[data-sky="on"] .sky-ovl-btn--ghost { border: 1px solid var(--id-line); background: var(--id-ctl-bg); }
+/* The cart bar: a solid pill with the count left and the one action right. */
+html[data-sky="on"] .sky-bottombar { background: var(--id-pop) !important; border: 1px solid var(--id-line) !important; border-radius: 999px; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-sky="on"] .sky-bottombar__cta { height: 42px; font: 500 15.5px/1 var(--sky-font); }
+
+/* Quiet text that sits on the bare sky, not on a card. */
+.id-onsky.id-onsky { color: var(--sky-ink-deep) !important; font-weight: 500; }
+
+/* A list card: rows with a soft hairline, the whole row is the button. */
+.id-list { border-radius: var(--id-r-card); background: var(--id-card); border: 1px solid var(--id-line); overflow: hidden; }
+html #root button.id-listrow { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 11px 16px; border: 0; border-radius: 0; background: none; color: var(--sky-ink-deep); font: inherit; text-align: left; cursor: pointer; }
+html #root button.id-listrow[data-hover] { background: var(--id-ctl-bg); }
+html #root button.id-listrow[data-divider]::after { content: ""; position: absolute; left: 64px; right: 0; bottom: 0; height: 1px; background: var(--id-line); }
+html #root button.id-listrow > svg { flex: 0 0 auto; }
+/* A greyed-out main button still says why it waits: readable words. */
+html[data-sky="on"] #root .sky-primary.sky-primary:disabled { opacity: 1 !important; color: var(--id-quiet) !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; }

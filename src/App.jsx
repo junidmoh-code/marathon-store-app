@@ -3051,7 +3051,7 @@ function CustomersView({ onExit }) {
       {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
       <div style={{ padding: isWide ? "14px 24px 0" : "8px var(--id-edge) 0" }}>
         <ChipTabs label="Customer sections" value={tab} onChange={setTab} items={[{ id:"insights", label:"Insights" }, { id:"list", label:"List", name:"Customer List" }, { id:"broadcast", label:"Broadcast" }]} />
-        <div className="id-quiet" style={{ margin:"10px 2px 0" }}>{customerList.length} customers · {optedInList.length} opt-in</div>
+        <div className="id-quiet id-onsky" style={{ margin:"10px 2px 0" }}>{customerList.length} customers · {optedInList.length} opt-in</div>
       </div>
 
       <div style={{ padding: isWide ? "1rem 24px 1.5rem" : "12px var(--id-edge) 24px" }}>
@@ -19098,7 +19098,7 @@ function ReturnsView({ orders, products = [], onExit }) {
       {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
       <div style={{ padding:"8px var(--id-edge) 24px" }}>
         <div style={{ marginBottom:12 }}>{searchEl}</div>
-        <div className="id-quiet" style={{ margin:"0 2px 10px" }}>{last3DaysOrders.length} done in the last 3 days</div>
+        <div className="id-quiet id-onsky" style={{ margin:"0 2px 10px" }}>{last3DaysOrders.length} done in the last 3 days</div>
         {body}
       </div>
     </div>
@@ -19204,9 +19204,9 @@ function InsightsDatePicker({ mode, setMode, dateStr, setDateStr }) {
   return (
     <div style={{ padding:"10px var(--id-edge) 12px" }}>
       {/* Mode toggle */}
-      <div className="id-row" role="group" aria-label="Period" style={{ marginBottom:10, flexWrap:"wrap" }}>
+      <div className="id-join id-join--fill" role="group" aria-label="Period" style={{ marginBottom:10 }}>
         {[["day","Day"],["week","Week"],["month","Month"],["year","Year"],["all","All Time"]].map(([k, label]) => (
-          <button key={k} type="button" className="id-chip id-chip--sm" aria-pressed={mode === k} onClick={() => setMode(k)}>
+          <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>
             {label}
           </button>
         ))}
@@ -21097,8 +21097,8 @@ function InsightsView({ onExit, ordersHeld = false }) {
       <div style={{ padding:"8px var(--id-edge) 0" }}>
         <ChipTabs label="Insights sections" value={tab} onChange={setTab} items={TABS.map((t) => ({ id:t.key, name:t.label, label:t.label.replace(/ Summary$/, "").replace(/^Product Search$/, "Search") }))} />
         {/* Store filter. Hidden on the AI Reorder tab (global analysis, not store-sliced). */}
-        <div className="id-row" role="group" aria-label="Store" style={{ marginTop:8, flexWrap:"wrap", visibility: tab === "reorder" ? "hidden" : "visible" }}>
-          {STORE_OPTS.map(([val, label]) => <button key={val} type="button" className="id-chip id-chip--sm" aria-pressed={storeFilter === val} onClick={() => setStoreFilter(val)}>{label}</button>)}
+        <div className="id-join id-join--fill" role="group" aria-label="Store" style={{ marginTop:8, visibility: tab === "reorder" ? "hidden" : "visible" }}>
+          {STORE_OPTS.map(([val, label]) => <button key={val} type="button" aria-pressed={storeFilter === val} onClick={() => setStoreFilter(val)}>{label}</button>)}
         </div>
       </div>
       {/* Date picker is hidden on the reorder tab — InsightReorderTab does not

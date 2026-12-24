@@ -108,3 +108,7 @@ html[data-sky="on"] #root#root button[style*="background: var(--sky-fill)"] { bo
 
 /* A glow drawn behind a page for the old black app: nothing over the photo. */
 html[data-sky="on"] #root#root [style*="pointer-events: none"][style*="background: radial-gradient"] { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* Hairlines inside lists: soft, never dark lines. */
+html[data-sky="on"] #root [style*="border-bottom: 1px solid rgba(255, 255, 255"] { border-bottom-color: var(--id-line) !important; }
+html[data-sky="on"] #root [style*="border-top: 1px solid rgba(255, 255, 255"] { border-top-color: var(--id-line) !important; }

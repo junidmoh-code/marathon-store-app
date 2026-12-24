@@ -496,15 +496,17 @@
 {
 "name": "assistant-clothing",
 "role": "assistant",
-"click": [
-"Clothing"
+"tap": [
+"[data-testid=\"store-pill\"]",
+"[data-group=\"mode\"][aria-checked=\"false\"]"
 ]
 },
 {
 "name": "assistant-size-sheet",
 "role": "assistant",
-"click": [
-"Tap to add"
+"tap": [
+".ap-card:nth-of-type(2) .sky-plus",
+".sky-szq:not([aria-disabled=\"true\"])"
 ]
 },
 {
@@ -690,10 +692,11 @@
 {
 "name": "assistant-checkout",
 "role": "assistant",
-"click": [
-"Tap to add",
-"8",
-"Add Size 8"
+"tap": [
+".ap-card:nth-of-type(2) .sky-plus",
+".sky-szq:not([aria-disabled=\"true\"])",
+".sky-sheet__add",
+".sky-bottombar__cta"
 ]
 },
 {
@@ -1066,6 +1069,13 @@
 "name": "admin-hub",
 "tap": [
 "[data-testid=\"home-tile-admin\"]"
+]
+},
+{
+"name": "assistant-store-picker",
+"role": "assistant",
+"tap": [
+"[data-testid=\"store-pill\"]"
 ]
 }
 ]

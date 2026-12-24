@@ -62,9 +62,8 @@ export function DisplaySellCounter({ sold, style }) {
   const hit = sold >= DISPLAY_SELL_TARGET;
   return (
     <span data-testid="display-sell-counter" title="Display pairs sold today"
-      style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
-        border: `1px solid ${hit ? "rgba(74,222,128,.5)" : "rgba(251,191,36,.45)"}`,
-        background: hit ? "rgba(74,222,128,.12)" : "rgba(251,191,36,.1)", color: hit ? "#4ADE80" : "#FBBF24", ...style }}>
+      style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: 999, fontSize: 13, fontWeight: 400, whiteSpace: "nowrap",
+        background: "var(--id-ctl-bg)", border: "1px solid var(--id-line)", color: hit ? "var(--sky-good)" : "var(--id-amber)", ...style }}>
       Display pairs today {sold} / {DISPLAY_SELL_TARGET}
     </span>
   );

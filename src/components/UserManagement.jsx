@@ -54,7 +54,7 @@ const FONT       = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-se
 const BG         = "#000";
 const CARD       = "#1c1c1e";              // iOS grouped-list bg
 const CARD_HOVER = "#2c2c2e";
-const DIVIDER    = "rgba(84,84,88,.6)";
+const DIVIDER    = "var(--id-line)";
 const BLUE       = "#4A7FFF";
 const BLUE_L     = "#6A9FFF";
 const GREEN      = "#34C759";              // iOS switch-on / "Saved"
@@ -367,7 +367,7 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between",
                       gap: 12, padding: "2px 2px 12px" }}>
           <div>
-            <div style={{ fontSize: 12, color: TEXT_2, marginTop: 4 }}>
+            <div className="id-onsky" style={{ fontSize: 14, marginTop: 4 }}>
               {loading ? "Loading…" : `${users.length} ${users.length === 1 ? "member" : "members"}`}
             </div>
           </div>
@@ -377,7 +377,7 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
           </button>
         </div>
 
-        <div style={{ background: CARD, borderRadius: 12, overflow: "hidden" }}>
+        <div className="id-list">
           {users.map((u, i) => (
             <UserRow key={u.uid} user={u} onClick={() => onSelect(u.uid)} divider={i < users.length - 1} />
           ))}
@@ -411,15 +411,7 @@ function UserRow({ user, onClick, divider }) {
          onTouchStart={() => setActive(true)}
          onTouchEnd={() => setActive(false)}
          onTouchCancel={() => setActive(false)}
-         style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px",
-                  cursor: "pointer",
-                  background: active ? "#3a3a3c" : hover ? CARD_HOVER : "transparent",
-                  borderBottom: divider ? `1px solid ${DIVIDER}` : "none",
-                  transform: active ? "scale(0.99)" : "scale(1)",
-                  transition: "background 80ms, transform 80ms",
-                  width: "100%", textAlign: "left",
-                  border: "none", color: "inherit", font: "inherit",
-                  appearance: "none" }}>
+         className="id-listrow" data-divider={divider ? "" : undefined} data-hover={hover || active ? "" : undefined}>
       <AvatarCircle name={user.displayName} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
@@ -435,8 +427,8 @@ function UserRow({ user, onClick, divider }) {
             </span>
           )}
         </div>
-        <div style={{ fontSize: 12, color: TEXT_2, marginTop: 1, display: "flex", alignItems: "center", gap: 6 }}>
-          <span>@{user.username || "?"}</span>
+        <div style={{ fontSize: 12, color: TEXT_2, marginTop: 1, display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>@{user.username || "?"}</span>
           <span>·</span>
           <RoleBadge role={user.role} />
           <span>·</span>

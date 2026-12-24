@@ -381,7 +381,7 @@ ${R} .sky-brandchip--all{font:500 14.5px/1 var(--sky-font)}
 .ap-root .sky-brandchip .sky-chip__txt{display:inline-block;font:500 14.5px/1 var(--sky-font);letter-spacing:0;text-transform:lowercase}
 .ap-root .sky-brandchip .sky-chip__txt::first-letter{text-transform:uppercase}
 @media (min-width:768px){.ap-brands{display:none}}
-.ap-counter{padding:0 var(--id-edge)}
+.ap-counter{padding:2px var(--id-edge) 0}
 .ap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--id-gap);padding:12px var(--id-edge) 0}
 /* Chunks of the one grid (ApGrid): the same columns and gaps. */
 .ap-chunk{padding-top:0}
@@ -419,7 +419,7 @@ ${R} .ap-card .sky-plus{width:36px;height:36px;border-radius:50%;background:var(
 .ap-root .ap-card .sky-plus::before{content:"";position:absolute;inset:-4px}
 .ap-root .ap-card .sky-plus svg{width:16px;height:16px;stroke:currentColor;stroke-width:2}
 /* On the photo's corner, where a finger finds it. */
-.ap-zoom{position:absolute;top:16px;left:16px;z-index:2;height:24px;min-width:24px;padding:0 6px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:3px;
+.ap-zoom{position:absolute;top:16px;left:calc(50% - 58px);z-index:2;height:24px;min-width:24px;padding:0 6px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:3px;
   border:0;background:rgba(6,20,48,.55);color:#fff;font:500 11.5px/1 var(--sky-font);cursor:pointer}
 html[data-sky="on"] #root .ap-root .ap-zoom,html[data-sky="on"] #root .ap-root .ap-zoom *{color:#fff!important}
 .ap-zoom svg{width:12px;height:12px}
