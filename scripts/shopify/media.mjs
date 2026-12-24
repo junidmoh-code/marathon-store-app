@@ -15,10 +15,34 @@
 import { createHash } from "node:crypto";
 import { studioPhotoOf } from "../../src/utils/aiPhoto.js";
 
+// ── THE WEBSITE NEVER GETS THE ORIGINAL BESIDE A STUDIO PHOTO ───────────────
+// (Junid 5 Dec, again 24 Dec 2026). A saved publishing list wins over
+// resolveMediaList's studio-only rule, and lists saved before 6 Dec (or given a
+// staff studio upload since) still carry the intake photo. Every push to Shopify
+// goes through here: when the set holds a studio photo, the product's intake
+// photo is not sent. Nothing is removed from the app, the list or Storage.
+// Studio = New Arrivals / Black Friday / publisher generations, and a staff
+// upload only when it LEADS the list (a later upload may be a detail shot, and
+// must never knock out the main photo). NOT photo_proposal: on some products photo.jpg is the real studio
+// shot and the proposal is a stock cut-out. keepOriginal
+// (/shopify_publish/{pid}/keepOriginalPhoto) holds a listing whose studio photo
+// does not match its original.
+const STUDIO_PATH_RE = /^products\/[^/]+\/(new_arrivals\/|black_friday\/|shopify\/gen_)/;
+const UPLOAD_PATH_RE = /^products\/[^/]+\/shopify\/upload_/;
+const INTAKE_PATH_RE = /^products\/[^/]+\/photo(_\d+)?\.(jpe?g|png|webp)$/i;
+function pathOf(url) {
+  try { return decodeURIComponent(/\/o\/([^?]+)/.exec(new URL(url).pathname)[1]); } catch { return ""; }
+}
+export function dropOriginals(urls, keepOriginal = false) {
+  const isStudio = (u, i) => STUDIO_PATH_RE.test(pathOf(u)) || (i === 0 && UPLOAD_PATH_RE.test(pathOf(u)));
+  if (keepOriginal || !urls.some(isStudio)) return urls;
+  return urls.filter((u) => !INTAKE_PATH_RE.test(pathOf(u)));
+}
+
 // → [{ originalSource, alt, mediaContentType: "IMAGE" }] — the publishing set
 // in its reviewed order when given, else hero first then gallery angles,
 // de-duplicated. Throws when no usable photo exists.
-export function buildMediaPlan(product, cleanTitle, publishPhotos = null, { studio = true } = {}) {
+export function buildMediaPlan(product, cleanTitle, publishPhotos = null, { studio = true, keepOriginal = false } = {}) {
   const urls = [];
   const push = (u) => {
     if (typeof u === "string" && u.trim() !== "" && !urls.includes(u)) urls.push(u);
@@ -54,7 +78,9 @@ export function buildMediaPlan(product, cleanTitle, publishPhotos = null, { stud
   }
   const alt = String(cleanTitle ?? "").trim();
   if (!alt) throw new Error("media alt text requires the cleaned title");
-  return urls.map((originalSource) => ({ originalSource, alt, mediaContentType: "IMAGE" }));
+  // `studio` is false for Concrete, whose list goes as it is.
+  const send = studio ? dropOriginals(urls, keepOriginal) : urls;
+  return send.map((originalSource) => ({ originalSource, alt, mediaContentType: "IMAGE" }));
 }
 
 // Every URL must answer 2xx BEFORE the product is created — a 404 photo must
