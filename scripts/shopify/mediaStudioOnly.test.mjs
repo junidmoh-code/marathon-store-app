@@ -34,6 +34,9 @@ describe("studio photo alone on Marathon's website", () => {
     const n = node([GEN, ORIG]);
     n.media.push(video);
     expect(desiredPushItems(n, {}).map((m) => m.type)).toEqual(["photo", "video"]);
+    const videoSecond = node([ORIG, GEN]);
+    videoSecond.media.splice(1, 0, video);
+    expect(desiredPushItems(videoSecond, {}).map((m) => m.type)).toEqual(["photo", "video"]);
   });
   it("Concrete's list goes as it is", async () => {
     expect(buildMediaPlan({}, "T", [GEN, ORIG], { studio: false })).toHaveLength(2);

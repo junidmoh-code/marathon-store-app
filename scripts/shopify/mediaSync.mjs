@@ -46,7 +46,7 @@ import { PUBLISH_PATH, SYNC_PATH, storeNode, IS_MARATHON } from "./storeConfig.m
 import { createHash, randomBytes } from "node:crypto";
 import https from "node:https";
 import {
-  resolveMediaList, normalizeMediaItems, shopifyVideoProblem, mediaPushSig, APP_STORAGE_PREFIX,
+  resolveMediaList, normalizeMediaItems, shopifyVideoProblem, mediaPushSig, APP_STORAGE_PREFIX, photoFirst,
 } from "../../src/components/shopify/publishShared.js";
 import { dropOriginals } from "./media.mjs";
 
@@ -71,7 +71,8 @@ function sendableItems(node, product) {
   const items = resolveMediaList(node, forStore(product)).items;
   if (!IS_MARATHON) return items;
   const photos = new Set(dropOriginals(items.filter((m) => m.type === "photo").map((m) => m.url), node?.keepOriginalPhoto === true));
-  return items.filter((m) => m.type !== "photo" || photos.has(m.url));
+  // photoFirst: dropping the list's first photo must not leave a video leading.
+  return photoFirst(items.filter((m) => m.type !== "photo" || photos.has(m.url)));
 }
 export function desiredPushItems(node, product) {
   return sendableItems(node, product)
