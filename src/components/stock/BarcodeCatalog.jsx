@@ -739,7 +739,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
       {selList.length > 0 && (
         <div className="id-dock">
           <div className="id-dock__in">
-            <span className="id-dock__v" title="Sizes picked" aria-label={`${selList.length} size${selList.length > 1 ? "s" : ""} selected`}>{selList.length}</span>
+            <span className="id-dock__v">{selList.length} size{selList.length > 1 ? "s" : ""}</span>
             <button type="button" className="id-main" onClick={doPrint} disabled={busy} aria-busy={busy || undefined}>
               {busy ? "Printing…" : `Print ${copies} label${copies === 1 ? "" : "s"}`}
             </button>

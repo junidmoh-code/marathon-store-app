@@ -43,6 +43,7 @@ import {
 } from "./refillHistoryCore";
 import { MirroredImg } from "../../offline/MirroredImg.jsx";
 import { nameOf } from "./sectionRouting";
+import ChipTabs from "../shared/ChipTabs.jsx";
 import { readPathOnce } from "../../offline/localReads";
 
 const LOC_LABEL = {
@@ -214,17 +215,12 @@ export default function RefillHistory({ products = [] }) {
       />
 
       {/* ── STATUS TABS — each opens its own rows ── */}
-      <div className="id-row id-row--scroll" role="tablist">
-        {TAB_KEYS.map((k) => (
-          <button key={k} type="button" role="tab" className="id-chip" aria-selected={tab === k} onClick={() => setTab(k)}>
-            {KIND_LABEL[k] || STATUS_LABEL[k]}<small>{loading ? "…" : (counts[k] || 0)}</small>
-          </button>
-        ))}
-      </div>
+      <ChipTabs label="Status" value={tab} onChange={setTab}
+                items={TAB_KEYS.map((k) => ({ id: k, label: KIND_LABEL[k] || STATUS_LABEL[k], count: loading ? "…" : (counts[k] || 0) }))} />
 
       <div style={{ fontSize: 11.5, color: GRAY, margin: "0 2px", lineHeight: 1.5 }}>
         {STATUS_EXPLAIN[tab] || ""}
-        {(tab === "requested" || tab === "queued") && " · shown whatever the raise date"}
+        {(tab === "requested" || tab === "queued") && !/any raise date/.test(STATUS_EXPLAIN[tab] || "") && " · shown whatever the raise date"}
         {!REQUESTS_INDEXED && (
           <span style={{ color: AMBER }}>
             {" "}· movements are date-ranged; request outcomes are filtered after a full read
@@ -251,24 +247,22 @@ export default function RefillHistory({ products = [] }) {
               <div key={r.key} className="id-card" data-bucket={bucketOf(r)}>
                 <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                   {p?.photoUrl
-                    ? <MirroredImg productId={p.id} src={p.photoUrl} alt="" style={{ width: 60, height: 60, borderRadius: 18, objectFit: "cover", flexShrink: 0 }} />
-                    : <span style={{ width: 60, height: 60, borderRadius: 18, background: "rgba(60,110,255,.08)", flexShrink: 0 }} />}
+                    ? <MirroredImg productId={p.id} src={p.photoUrl} alt="" className="id-rq__ph" />
+                    : <span className="id-rq__ph" />}
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 16, fontWeight: 500, color: "#fff", lineHeight: 1.3, overflowWrap: "anywhere" }}>
+                    <div className="id-rq__nm">
                       {p?.name || r.productId}
                     </div>
-                    <div style={{ fontSize: 14.5, color: "rgba(255,255,255,.85)", marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-                      size <b>{r.size || "—"}</b> · <b>×{qty}</b>
+                    {/* SOURCE → DESTINATION, always stated (an open request has no source yet). */}
+                    <div className="id-quiet" style={{ marginTop: 3 }}>
+                      {r.source ? <>{loc(r.source)} <span aria-hidden>→</span> {loc(r.dest)}</> : <>to {loc(r.dest)}</>}
                     </div>
-                    {/* SOURCE → DESTINATION, always stated. */}
-                    <div style={{ fontSize: 13.5, color: GRAY, marginTop: 4 }}>
-                      {loc(r.source)} <span aria-hidden>→</span> {loc(r.dest)}
-                    </div>
-                    <div style={{ fontSize: 12.5, color: GRAY, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
+                    <div className="id-quiet" style={{ fontVariantNumeric: "tabular-nums" }}>
                       {fmtTime(r.ts)}
                       {r.raisedMs && r.resolvedMs && r.raisedMs !== r.ts ? ` · raised ${fmtTime(r.raisedMs)}` : ""}
                     </div>
                   </div>
+                  <span className="id-rq__sz id-hist__sz" aria-label={`size ${r.size || "unknown"}, ${qty}`}><b>{r.size || "—"}</b><span>×{qty}</span></span>
                 </div>
                 {/* WHY and WHO — a rejection with no reason and no name is the
                     thing this view exists to prevent. */}

@@ -39,9 +39,6 @@
 
 import { PUSH_STATE } from "./registerPush";
 
-const BLUE = "#4A7FFF";
-const BLUE_L = "#9DBCFF";
-const AMBER = "#F5A623";
 
 // ── THE STATES WHERE THE DEVICE IS THE OBSTACLE ─────────────────────────────
 // Keyed by PUSH_STATE. Anything not listed is a working "on". Each says what is
@@ -172,43 +169,26 @@ export default function NotificationSettingsRow({ push, mute }) {
   const showSilenceLink = known && !muted && !!trouble && !error;
 
   return (
-    <div style={{ marginTop: 34, paddingTop: 18, borderTop: "1px solid rgba(255,255,255,.07)" }}>
-      <div style={{
-        display: "flex", alignItems: "center", gap: 13, minHeight: 48,
-        padding: "12px 14px", borderRadius: 13,
-        border: `1px solid ${on ? "rgba(74,127,255,.35)" : "rgba(255,255,255,.08)"}`,
-        background: on ? "rgba(74,127,255,.07)" : "rgba(255,255,255,.022)",
-      }}>
-        <span style={{
-          width: 34, height: 34, flex: "0 0 auto", borderRadius: 11, display: "grid", placeItems: "center",
-          color: on ? BLUE_L : "rgba(233,238,255,.4)",
-          background: on ? "rgba(74,127,255,.14)" : "rgba(255,255,255,.04)",
-          border: `1px solid ${on ? "rgba(74,127,255,.28)" : "rgba(255,255,255,.07)"}`,
-        }}>
-          {/* A struck-through bell while muted: the state is legible from
-              across the room, before anybody reads the sub-line. */}
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
-            {muted && <path d="M3 3l18 18" />}
-          </svg>
-        </span>
+    <div className="id-set__row">
+      <span className="id-set__ic">
+        {/* A struck-through bell while muted: the state is legible from
+            across the room, before anybody reads the sub-line. */}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
+          {muted && <path d="M3 3l18 18" />}
+        </svg>
+      </span>
 
-        <span style={{ minWidth: 0, flex: 1 }}>
-          <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: "#fff" }}>
-            New order alerts
-          </span>
-          <span style={{ display: "block", fontSize: 11.5, lineHeight: 1.45, color: (trouble || error) ? AMBER : "rgba(233,238,255,.5)" }}>
+        <span className="id-set__tx">
+          <span className="id-set__nm">New order alerts</span>
+          <span className="id-set__sub" data-warn={(trouble || error) ? "" : undefined}>
             {sub}
           </span>
           {showSilenceLink && (
             <button
               onClick={() => { if (!busy) setMuted(true); }}
               disabled={busy}
-              style={{
-                marginTop: 5, padding: 0, border: 0, background: "transparent",
-                cursor: (busy || !known) ? "not-allowed" : "pointer",
-                color: BLUE, fontSize: 11, fontWeight: 700, fontFamily: "inherit",
-              }}>
+              className="id-set__link">
               Silence alerts on all my devices
             </button>
           )}
@@ -224,20 +204,9 @@ export default function NotificationSettingsRow({ push, mute }) {
           // Only while a write is in flight. NOT on `known` — see onToggle.
           disabled={busy}
           onClick={onToggle}
-          style={{
-            flex: "0 0 auto", width: 52, height: 30, borderRadius: 999,
-            cursor: busy ? "wait" : "pointer",
-            border: `1px solid ${on ? "rgba(74,127,255,.6)" : "rgba(255,255,255,.12)"}`,
-            background: on ? "rgba(74,127,255,.32)" : "rgba(255,255,255,.05)",
-            position: "relative", padding: 0, opacity: busy ? 0.6 : 1,
-            transition: "background .18s, border-color .18s",
-          }}>
-          <span style={{
-            position: "absolute", top: 3, left: on ? 25 : 3, width: 22, height: 22, borderRadius: "50%",
-            background: on ? "#fff" : "rgba(255,255,255,.45)", transition: "left .18s",
-          }} />
+          className="id-switch" aria-busy={busy || undefined}>
+          <span />
         </button>
-      </div>
     </div>
   );
 }

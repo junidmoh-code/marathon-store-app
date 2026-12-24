@@ -1048,5 +1048,24 @@
 "6",
 "Done"
 ]
+},
+{
+"name": "settings",
+"tap": [
+"[aria-label=\"Settings\"]"
+]
+},
+{
+"name": "settings-staff",
+"as": "assistant",
+"tap": [
+"[aria-label=\"Settings\"]"
+]
+},
+{
+"name": "admin-hub",
+"tap": [
+"[data-testid=\"home-tile-admin\"]"
+]
 }
 ]

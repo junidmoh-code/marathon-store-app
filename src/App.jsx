@@ -200,6 +200,7 @@ import WarehouseTop, { WAREHOUSE_SKY_CSS } from "./components/sky/WarehouseTop.j
 import { SkyConfirm } from "./components/sky/SkyOverlay.jsx";
 import ShopSwitchConfirm from "./components/sky/ShopSwitchConfirm.jsx";
 import { parentOf, requestHomePanel, takeHomePanel, isAdminDesignScreen } from "./components/sky/skyNav.js";
+import ChipTabs from "./components/shared/ChipTabs.jsx";
 import { useSkyOff, SkyShellHeader, SkyLogo, SkyRound, SkySearch, SkyPopover, SkyStorePill, ProductStage, SkyPlus, SkyBottomBar, BrandMark } from "./components/sky/Sky.jsx";
 import { IconCart, IconBox, IconBag, IconLayers, IconExpand, IconCamera as SkyIconCamera, IconClose as SkyIconClose } from "./components/sky/SkyIcons.jsx";
 import { HiResPhoto } from "./components/assistant/HiResPhoto.jsx";
@@ -4110,15 +4111,16 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       account={{
         name,
         initial: (name[0] || "?").toUpperCase(),
-        rows: (
-          <>
-            <NotificationSettingsRow push={push} mute={mute} />
-            <HomeSignOutRow name={name} onSignOut={homeSignOut} />
-          </>
-        ),
+        alerts: <NotificationSettingsRow push={push} mute={mute} />,
+        signOut: <HomeSignOutRow name={name} onSignOut={homeSignOut} />,
+        // The setting screens among the hub's cards, already gated above: a
+        // second way in, from Settings. The hub keeps them too.
+        cards: SETTING_CARDS.map((k) => allCards.find((c) => c.key === k)).filter(Boolean),
       }} />
   );
 }
+
+const SETTING_CARDS = ["user_mgmt", "push_alerts", "device_codes", "network", "engine_policy", "online_orders", "shipping", "mirror_fleet", "cost_watch"];
 
 // The pill under the wordmark on every other screen: the screen's own name.
 const SKY_SCREEN_TAGS = {
@@ -4151,19 +4153,10 @@ function HomeSignOutRow({ name, onSignOut }) {
     if (window.location.hash === "#admin") window.location.hash = "";
   };
   return (
-    <div style={{ marginTop: 34, paddingTop: 18, borderTop: "1px solid rgba(255,255,255,.07)" }}>
-      <button
-        onClick={signOut}
-        style={{
-          width: "100%", minHeight: 48, borderRadius: 13, cursor: "pointer",
-          border: "1px solid rgba(248,113,113,.35)", background: "rgba(248,113,113,.07)",
-          color: "#F87171", fontSize: 14, fontWeight: 700,
-          display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
-        }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-        Sign out{name ? ` — ${name}` : ""}
-      </button>
-    </div>
+    <button type="button" className="id-set__row id-set__row--out" onClick={signOut}>
+      <span className="id-set__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg></span>
+      <span className="id-set__tx"><span className="id-set__nm">Sign out{name ? ` — ${name}` : ""}</span></span>
+    </button>
   );
 }
 
@@ -18797,16 +18790,11 @@ function SourceView({ onExit, orders, returnsLog, products }) {
   return (
     <div style={{ minHeight:"100vh", overflowX:"clip" }}>
       <div className="id-page">
-        <div className="id-row id-row--scroll id-src__tabs" role="tablist" aria-label="Source sections">
-          {viewTabs.map(([key, label]) => {
-            const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
-            return (
-              <button key={key} type="button" role="tab" className="id-chip" aria-selected={tab === key} aria-label={badge > 0 ? `${label}, ${badge}` : label} onClick={() => setTab(key)}>
-                {key === "refillhistory" ? "History" : label.replace(/ Refill$/, "")}{badge > 0 && <small>{badge}</small>}
-              </button>
-            );
-          })}
-        </div>
+        <ChipTabs className="id-src__tabs" label="Source sections" value={tab} onChange={setTab}
+                  items={viewTabs.map(([key, label]) => {
+                    const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
+                    return { id: key, name: label, label: key === "refillhistory" ? "History" : label.replace(/ Refill$/, ""), count: badge > 0 ? badge : undefined };
+                  })} />
         {content}
       </div>
     </div>

@@ -4,15 +4,16 @@
 // Assistant, Warehouse, Display Check, Admin — each with its outline icon, its
 // label and a count pill where the app already had a count. Every other home
 // card (the old Operations / Insights / Administration lists and the live stock
-// cards) lives one tap away in the Admin hub; the account controls (name,
-// notifications, the one sign-out) live behind the user button.
+// cards) lives one tap away in the Admin hub; Settings (who I am, the look,
+// notifications, the setting screens, the one sign-out) is behind the user button.
 //
 // Presentation only. The tiles, cards and their gates are computed by
 // RoleSelector exactly as before; this component only lays them out.
 
 import { useEffect, useState } from "react";
-import { SkyHeader, SkyBackGrid } from "./Sky.jsx";
-import { IconBag, IconBox, IconMonitorCheck, IconLayersShield, IconChevronLeft, IconClose } from "./SkyIcons.jsx";
+import { SkyHeader, SkyBackGrid, SkyRound } from "./Sky.jsx";
+import { IconBag, IconBox, IconMonitorCheck, IconLayersShield, IconUser } from "./SkyIcons.jsx";
+import { skinChoice, setSkin, onSkinChange } from "../../theme/skin.js";
 
 const TILE_ICON = {
   assistant: IconBag,
@@ -76,22 +77,20 @@ export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter 
     <div className="sky-home" data-testid="sky-home" data-panel={panel || undefined}
          style={panel === "admin" ? { "--rows": Math.max(1, Math.ceil(hubGroups.reduce((n, g) => n + g.cards.length, 0) / 4)) } : undefined}>
       <style>{HOME_CSS}</style>
-      {/* Admin view = Junid's mock-up (5 Nov): the grid button (tap again =
-          home), the large wordmark, no pill, no account button. */}
-      <SkyHeader large tag={panel === "admin" ? null : tag}
-                 left={panel === "account" ? (
-                   <button type="button" className="sky-round sky-glass sky-glass--soft" aria-label="Back to home" title="Back" onClick={() => setPanel(null)}>
-                     <IconChevronLeft />
-                   </button>
-                 ) : (
-                   // Home: the plain grid (opens Admin). The Admin panel is one
-                   // level down, so there it is the back button (chevron + grid):
-                   // tap or hold → Home.
-                   <SkyBackGrid back={panel === "admin"} className={panel === "admin" ? "sky-backgrid--ghost" : undefined} label={panel === "admin" ? "Back to Home" : "All tools"}
-                                onBack={() => setPanel(panel === "admin" ? null : (hasHub ? "admin" : null))}
-                                onLongPress={panel === "admin" ? () => setPanel(null) : undefined} />
-                 )}
-                 onUser={panel === "admin" ? undefined : () => setPanel(panel === "account" ? null : "account")} userLabel="Account" />
+      {/* Home: the wordmark between All tools and Settings. One level down
+          (Admin, Settings): the same head as every screen, a round back button
+          and the title (S161, Junid 24 Dec). */}
+      {panel ? (
+        <header className="sky-header id-head id-head--home">
+          <SkyBackGrid back label="Back to Home" onBack={() => setPanel(null)} onLongPress={() => setPanel(null)} />
+          <h1 className="id-head__title">{panel === "admin" ? "Admin" : "Settings"}</h1>
+          {panel === "admin" && <SkyRound label="Settings" onClick={() => setPanel("account")} className="id-head__act"><IconUser /></SkyRound>}
+        </header>
+      ) : (
+        <SkyHeader large tag={tag}
+                   left={<SkyBackGrid back={false} label="All tools" onBack={() => setPanel(hasHub ? "admin" : null)} />}
+                   onUser={() => setPanel("account")} userLabel="Settings" />
+      )}
 
       {panel === "admin" ? (
         <div className="sky-hub">
@@ -101,6 +100,8 @@ export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter 
           <div className="sky-hub__grid">{hubGroups.flatMap((g) => g.cards).map((c) => <MiniCard key={c.key} card={c} />)}</div>
           {liveAfter.length > 0 && <div className="sky-hub__live sky-hub__live--after">{liveAfter.map(([k, n]) => <div key={k} className="sky-hub__livecard">{n}</div>)}</div>}
         </div>
+      ) : panel === "account" ? (
+        <SettingsPage account={account} tag={tag} />
       ) : (
         <main className="sky-home__band">
           {shown.length === 0 ? (
@@ -111,22 +112,48 @@ export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter 
         </main>
       )}
 
-      {panel === "account" && (
-        <div className="sky-acct-wrap" onClick={(e) => { if (e.currentTarget === e.target) setPanel(null); }}>
-          <div className="sky-acct sky-glass sky-glass--strong sky-sheen" role="dialog" aria-label="Account">
-            <button type="button" className="sky-acct__x" aria-label="Close" onClick={() => setPanel(null)}><IconClose width={18} height={18} /></button>
-            <div className="sky-acct__who">
-              <span className="sky-acct__av">{account.initial}</span>
-              <span>
-                <span className="sky-acct__nm">{account.name}</span>
-                {tag ? <span className="sky-acct__tag">{tag}</span> : null}
-              </span>
-            </div>
-            {account.rows}
-          </div>
-        </div>
-      )}
     </div>
+  );
+}
+
+// ── SETTINGS (S161): grouped rows, like a phone's own settings ───────────────
+const LOOKS = [["day", "Day"], ["night", "Night"], ["auto", "Automatic"]];
+function LookRow() {
+  const [choice, setChoice] = useState(skinChoice);
+  useEffect(() => onSkinChange(setChoice), []);
+  return (
+    <div className="id-set__look">
+      <div className="id-join" role="radiogroup" aria-label="Look">
+        {LOOKS.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={choice === v} onClick={() => setSkin(v)}>{l}</button>)}
+      </div>
+      <p className="id-quiet">Automatic follows this phone. Kept on this device only.</p>
+    </div>
+  );
+}
+function SettingsPage({ account, tag }) {
+  return (
+    <main className="id-page id-set" data-testid="settings">
+      <section className="id-card id-set__grp id-set__who">
+        <span className="id-set__av">{account.initial}</span>
+        <span className="id-set__tx"><span className="id-set__big">{account.name}</span>{tag ? <span className="id-set__sub">{tag}</span> : null}</span>
+      </section>
+      <h2 className="id-set__lab">Look</h2>
+      <section className="id-card id-set__grp"><LookRow /></section>
+      {account.alerts && <><h2 className="id-set__lab">Alerts</h2><section className="id-card id-set__grp">{account.alerts}</section></>}
+      {account.cards?.length > 0 && <>
+        <h2 className="id-set__lab">Manage</h2>
+        <section className="id-card id-set__grp">
+          {account.cards.map((c) => (
+            <button key={c.key} type="button" className="id-set__row" onClick={c.onClick}>
+              <span className="id-set__ic">{c.icon}</span>
+              <span className="id-set__tx"><span className="id-set__nm">{c.name}</span></span>
+              <svg className="id-set__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+          ))}
+        </section>
+      </>}
+      <section className="id-card id-set__grp id-set__last">{account.signOut}</section>
+    </main>
   );
 }
 
@@ -234,17 +261,32 @@ html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgb(
   .sky-mini[data-corner="1"] .sky-mini__bd{top:calc(.69 * var(--u));right:calc(.76 * var(--u));transform:none}
 }
 
-.sky-acct-wrap{position:fixed;inset:0;z-index:80;display:flex;justify-content:flex-end;align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 74px) 14px 14px}
-.sky-acct{width:min(380px,100%);border-radius:24px;padding:18px 16px 16px;color:var(--sky-ink);background:var(--sky-glass-strong)}
-.sky-acct__x{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .7));color:var(--sky-ink);display:grid;place-items:center;cursor:pointer}
-.sky-acct__who{display:flex;align-items:center;gap:12px;margin-bottom:6px}
-.sky-acct__av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--sky-fill);color:var(--sky-on-fill);font-weight:800;font-size:19px}
-.sky-acct__nm{display:block;font-size:17px;font-weight:800}
-.sky-acct__tag{display:inline-block;margin-top:3px;font-size:10px;font-weight:800;letter-spacing:.06em;padding:3px 9px;border-radius:999px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .7));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1))}
 @media (prefers-reduced-motion:reduce){.sky-tile,.sky-mini{transition:none}.sky-tile:hover,.sky-mini:hover{transform:none}}
 
-/* Admin panel (Junid, 7 Nov): the back button is invisible but still there —
-   tap or hold the top-left corner to go Home. */
-.sky-backgrid--ghost{opacity:0 !important;background:transparent !important;border-color:transparent !important;box-shadow:none !important}
-.sky-backgrid--ghost:focus-visible{opacity:1 !important}
+/* THE IDENTITY (S161, Junid 24 Dec): the same tiles, softer and lighter. */
+.sky-home .sky-tile,.sky-mini{color:var(--sky-ink-deep);text-shadow:none;background:var(--id-card);border:1px solid var(--id-line);box-shadow:var(--id-shadow);transition:transform .13s ease-out,opacity .13s ease-out}
+.sky-home .sky-tile,.sky-mini{-webkit-backdrop-filter:none;backdrop-filter:none}
+.sky-home .sky-tile{border-radius:28px;align-items:flex-start;justify-content:space-between;padding:20px 18px 18px}
+.sky-home .sky-tile .sky-tile__ic{width:44px;height:44px;stroke-width:1.4;filter:none}
+.sky-home .sky-tile .sky-tile__nm{margin:0;font-size:18px;font-weight:500;letter-spacing:-.01em;white-space:normal;text-align:left;line-height:1.15}
+.sky-home__grid{gap:12px}
+.sky-mini{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:12px;min-height:108px;padding:15px 16px;border-radius:26px;-webkit-backdrop-filter:none;backdrop-filter:none}
+.sky-mini__ic svg{width:26px !important;height:26px !important;filter:none !important;stroke-width:1.5}
+.sky-mini__ic{width:26px;height:26px}
+.sky-mini__ic svg,.sky-mini__ic svg [stroke]:not([stroke="none"]){stroke:var(--sky-ink-deep) !important}
+.sky-mini__ic svg[fill]:not([fill="none"]),.sky-mini__ic svg [fill]:not([fill="none"]){fill:var(--sky-ink-deep) !important}
+.sky-mini__ic svg[stroke="none"]{stroke:none !important}
+.sky-mini__nm{flex:0 0 auto;font-size:16px;font-weight:500}
+.sky-tile:active,.sky-mini:active{transform:scale(.97);opacity:.85}
+.sky-hub{padding:0 18px 40px;margin-top:6px}
+@media (min-width:900px){
+  .sky-home[data-panel]{height:auto;min-height:100dvh;overflow:visible}
+  .sky-home[data-panel] .sky-header.id-head{padding:18px 30px 12px}
+  .sky-home[data-panel="admin"] .sky-header .sky-round{width:44px !important;height:44px !important;min-width:44px;min-height:44px}
+  .sky-hub{position:static;max-width:1180px;padding:0 30px 40px;margin:14px auto 0}
+  .sky-hub__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:12px}
+  .sky-hub__grid>.sky-mini{width:auto;height:auto;min-height:118px;padding:16px 18px;gap:14px;border-radius:26px}
+  .sky-mini__ic,.sky-mini__ic svg{width:28px !important;height:28px !important}.sky-mini__nm{font-size:16.5px;font-weight:500}
+}
+@media (prefers-reduced-motion:reduce){.sky-tile:active,.sky-mini:active{transform:none}}
 `;

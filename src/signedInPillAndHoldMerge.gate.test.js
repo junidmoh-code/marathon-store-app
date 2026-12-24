@@ -56,7 +56,7 @@ describe("1 · the Signed-in pill is gone from every screen", () => {
 
   it("the account sheet renders the name", () => {
     const home = readFileSync(join(HERE, "components/sky/SkyHome.jsx"), "utf8");
-    expect(home).toContain('<span className="sky-acct__nm">{account.name}</span>');
+    expect(home).toContain('<span className="id-set__big">{account.name}</span>');
   });
 
   it("the ONE sign-out is still the red row on home — nowhere else", () => {

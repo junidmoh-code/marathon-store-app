@@ -252,7 +252,7 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
   return (
     <div className="id-rq__panel">
       <div className="id-quiet" style={{ marginBottom: 8 }}>Supply from</div>
-      <div className="id-row" style={{ flexWrap: "wrap" }}>
+      <div className="id-row id-rq__src" style={{ flexWrap: "wrap" }}>
         {sources.map((l) => {
           const a = avail ? avail[l.id] : undefined;
           return (
