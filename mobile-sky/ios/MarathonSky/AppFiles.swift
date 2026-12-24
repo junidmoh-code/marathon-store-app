@@ -17,7 +17,7 @@ final class AppFiles: NSObject, WKURLSchemeHandler {
         var file = root.appendingPathComponent(url.path).standardizedFileURL
         var isFolder: ObjCBool = false
         let found = FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder) && !isFolder.boolValue
-        guard file.path.hasPrefix(root.path) else { return task.didFailWithError(URLError(.noPermissionsToReadFile)) }
+        guard file.path == root.path || file.path.hasPrefix(root.path + "/") else { return task.didFailWithError(URLError(.noPermissionsToReadFile)) }
         if !found {
             // A missing script or picture must fail as one, not arrive as a web page.
             guard file.pathExtension.isEmpty else { return answer(task, url, 404, "text/plain", Data()) }

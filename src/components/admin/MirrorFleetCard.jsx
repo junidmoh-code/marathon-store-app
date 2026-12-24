@@ -246,8 +246,8 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
           disabled={busy}
           style={{
             background: "transparent", border: `1px solid ${mirrorOff ? "#30d158" : "#3a3a3c"}`,
-            color: mirrorOff ? "#30d158" : "#8e8e93", borderRadius: 7,
-            padding: "0 14px", fontSize: 13.5, cursor: busy ? "wait" : "pointer",
+            color: mirrorOff ? "#30d158" : "#8e8e93", borderRadius: 999, minHeight: 40,
+            padding: "0 16px", fontSize: 13.5, cursor: busy ? "wait" : "pointer",
           }}
         >
           {busy ? "saving…" : mirrorOff ? "Allow this device to mirror again" : "Stop this device mirroring"}

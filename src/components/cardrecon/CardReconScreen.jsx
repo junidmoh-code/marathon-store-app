@@ -121,9 +121,9 @@ const T = {
   section: { fontSize: 12.5, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase",
              color: "rgba(233,238,255,.42)", margin: "10px 2px -2px" },
   day: { fontSize: 14, color: "rgba(233,238,255,.42)", marginTop: 5, letterSpacing: "-0.1px" },
-  list: { marginTop: 30, display: "grid", gap: 12 },
+  list: { marginTop: 22, display: "grid", gap: 8 },
   card: { position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between",
-          gap: 14, minHeight: 72, padding: "0 20px", borderRadius: 24, cursor: "pointer",
+          gap: 14, minHeight: 58, padding: "0 18px", borderRadius: 20, cursor: "pointer",
           background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.075)",
           WebkitTapHighlightColor: "transparent" },
   cardDone: { opacity: 1, background: "rgba(52,199,89,.07)", border: "1px solid rgba(52,199,89,.22)" },
@@ -598,20 +598,20 @@ export default function CardReconScreen({ onExit }) {
             <React.Fragment key={t.tid}>
               {group && group.name && <div style={T.section} data-section-heading={group.section}>{group.name}</div>}
               {camera ? (
-                <button type="button" style={{ ...cardStyle, ...T.cardButton }} disabled={busy}
+                <button type="button" className="cr-till" style={{ ...cardStyle, ...T.cardButton }} disabled={busy}
                         aria-expanded={chooserFor === t.tid}
                         onClick={() => { setTyped(null); setChooserFor(chooserFor === t.tid ? null : t.tid); }}>
                   {face}
                 </button>
               ) : typedOnly && isOwner ? (
-                <button type="button" style={{ ...cardStyle, ...T.cardButton }} disabled={busy}
+                <button type="button" className="cr-till" style={{ ...cardStyle, ...T.cardButton }} disabled={busy}
                         aria-expanded={!!typed && typed.tid === t.tid}
                         onClick={() => { setChooserFor(null);
                           setTyped((prev) => (prev && prev.tid === t.tid ? null : { tid: t.tid, photo: null, text: "" })); }}>
                   {face}
                 </button>
               ) : (
-                <div style={{ ...cardStyle, ...T.cardStatic }}>{face}</div>
+                <div className="cr-till" style={{ ...cardStyle, ...T.cardStatic }}>{face}</div>
               )}
               {noCard && !busy && state.phase !== "failed" && (
                 <div style={T.noCard}>No card sales in POS today — its report still counts (R0 is fine).</div>

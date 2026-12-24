@@ -278,11 +278,16 @@ export function BarcodeStudioDesktop(v) {
           </div>
         </>}
 
-        {/* No printer section (Junid 5 Nov: "make it clean, Xprinter is auto
-            connected"): on a laptop the USB label printer is always used — it
-            reconnects to the printer this computer already allowed, asks once
-            at the first print otherwise, and falls back to the system printer
-            by itself. Errors still show below. */}
+        {/* The printer choice stays, as in today's app: one joined row, the live printer line under it. */}
+        <div className="bcsp__lab">Printer</div>
+        <div className="id-join bcsp__printer" role="group" aria-label="Printer">
+          {TRANSPORTS.map((t) => (
+            <button key={t.id} type="button" aria-pressed={transport === t.id} disabled={!t.supported()} title={t.label} onClick={() => t.supported() && setTransport(t.id)}>
+              {t.label.replace(/\s*\((?:bluetooth|usb|ble)\)\s*$/i, "")}
+            </button>
+          ))}
+        </div>
+        {transport === "xprinter" && <PrinterStatus style={{ marginTop: 10 }} />}
         {diagText && (
           <div className="bcsp__diag">
             <span style={{ flex: 1 }}>{diagText}</span>
@@ -445,10 +450,6 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
   const [sel, setSel] = useState({});   // { "pid|size": { productId, productName, size, count } }
   const [transport, setTransportState] = useState(defaultTransportId);
   const setTransport = (id) => { rememberTransport(id); setTransportState(id); };
-  // Laptop Barcode Studio: always the USB label printer (Junid 5 Nov), when
-  // this browser can drive it; the phone keeps its picker (Phomemo there).
-  const xprinterOk = TRANSPORTS.some((t) => t.id === "xprinter" && t.supported());
-  useEffect(() => { if (wide && xprinterOk && transport !== "xprinter") setTransportState("xprinter"); }, [wide, xprinterOk, transport]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
   const [diagText, setDiagText] = useState(null);   // persistent printer diagnostic (manual dismiss)
@@ -617,7 +618,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
           toggle={toggle} setCount={setCount} lastKey={lastKey} setLastKey={setLastKey} lastItem={lastItem} lastP={lastP} previewCode={previewCode}
           selList={selList} clearSel={() => { setSel({}); setLastKey(null); }} busy={busy} doPrint={doPrint} onPhoto={setLightbox} />
         {lightbox && (
-          <div onClick={() => setLightbox(null)} style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
+          <div onClick={() => setLightbox(null)} style={{ position: "fixed", inset: 0, zIndex: 9995, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
             <img src={lightbox} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
           </div>
         )}
@@ -749,7 +750,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
       )}
       {lightbox && (
         <div onClick={() => setLightbox(null)}
-          style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
+          style={{ position: "fixed", inset: 0, zIndex: 9995, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
           <img src={lightbox} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
         </div>
       )}

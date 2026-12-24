@@ -3791,8 +3791,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
   // badge slot is intentionally omitted (wired to nothing yet — a later PR feeds
   // it the store's outstanding count).
   const dcVisible = displayChecksVisibleForViewer(
-    { uid: homeUser?.uid, email: homeUser?.email, permissions: homePerm?.permissions, destShop: homePerm?.destShop },
-    isSuperAdmin ? null : (homePerm?.destShop || null)
+    { email: homeUser?.email, permissions: homePerm?.permissions, destShop: homePerm?.destShop }
   );
 
   // Junid 5 Nov: on the PHONE the admin hub shows neither the Hub Count &
@@ -4568,7 +4567,7 @@ function AdminReviewPhotosTab({ products = [] }) {
         <span style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.12)", color:"rgba(255,255,255,.6)", fontSize:11.5, fontWeight:600, padding:"3px 10px", borderRadius:999 }}>{pending.length} to review</span>
       </div>
       {lookSheet}
-      <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:10 }}>
+      <div className="ais-ctl" style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:10 }}>
         <span style={{ fontSize:12, color:"rgba(255,255,255,.6)" }}>Quality</span>
         <select value={quality} onChange={e => setQuality(e.target.value)} title="OpenAI image quality (cost rises with quality; Gemini ignores it)"
                 style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", borderRadius:8, color:"#fff", padding:"7px 9px", fontSize:13 }}>
@@ -4609,8 +4608,8 @@ function AdminReviewPhotosTab({ products = [] }) {
           {picking ? "Close picker" : "Choose products…"}
         </button>
         {pending.length > 0 && (
-          <button onClick={approveAll} disabled={bulkBusy}
-                  style={{ background:"rgba(0,150,70,.22)", color:"#4ACA7A", border:"1px solid rgba(0,180,80,.45)", borderRadius:9, padding:"8px 14px", fontSize:12.5, fontWeight:800, cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
+          <button className="id-chip id-chip--sm" onClick={approveAll} disabled={bulkBusy}
+                  style={{ cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
             {bulkBusy ? "Approving…" : `Approve all (${pending.length})`}
           </button>
         )}
@@ -6237,8 +6236,8 @@ function AdminReviewNamesTab({ products }) {
           </button>
         )}
         {pending.length > 0 && (
-          <button onClick={approveAll} disabled={bulkBusy}
-                  style={{ background:"rgba(0,150,70,.22)", color:"#4ACA7A", border:"1px solid rgba(0,180,80,.45)", borderRadius:9, padding:"8px 14px", fontSize:12.5, fontWeight:800, cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
+          <button className="id-chip id-chip--sm" onClick={approveAll} disabled={bulkBusy}
+                  style={{ cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
             {bulkBusy ? "Approving…" : `Approve all (${pending.length})`}
           </button>
         )}
@@ -22002,8 +22001,7 @@ function AppInner() {
   // store-scoped display_checks grant). Used both to guard a stale persisted role
   // and to mount the view. Dark by default (master flag off).
   const displayChecksRouteOpen = displayChecksVisibleForViewer(
-    { uid: authUser?.uid, email: authUser?.email, permissions: permRecord?.permissions, destShop: permRecord?.destShop },
-    isSuperAdmin ? null : (permRecord?.destShop || null)
+    { email: authUser?.email, permissions: permRecord?.permissions, destShop: permRecord?.destShop }
   );
   // Stock access is gated by stockRole, NOT an app permission, so warehouse seed
   // counters keep it. canMint = may create NEW barcodes (writes /barcodes — any

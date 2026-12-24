@@ -27,6 +27,7 @@ import { createPortal } from "react-dom";
 const cx = (...a) => a.filter(Boolean).join(" ");
 const PHONE = 768;
 const stack = [];                       // open overlays, top-most last (Escape goes to the top one)
+let pageOverflow = "";                  // what the page had before the first overlay opened
 const FOCUSABLE = 'button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 const narrow = () => typeof window !== "undefined" && (window.innerWidth || 1024) < PHONE;
@@ -78,7 +79,7 @@ export default function SkyOverlay({
     // "whatever had focus" is often <body>), else to what had it.
     const prevFocus = anchorRef?.current || document.activeElement;
     const y = window.scrollY || 0;
-    const prevOverflow = document.body.style.overflow;
+    if (stack.length === 1) pageOverflow = document.body.style.overflow;   // the first one open remembers the page; the last one closed gives it back
     document.body.style.overflow = "hidden";
     const t = setTimeout(() => {
       // Focus the panel itself (no ring on an option that looks like a second
@@ -104,7 +105,7 @@ export default function SkyOverlay({
       document.removeEventListener("keydown", onKey);
       const i = stack.indexOf(me);
       if (i >= 0) stack.splice(i, 1);
-      if (!stack.length) document.body.style.overflow = prevOverflow;
+      if (!stack.length) document.body.style.overflow = pageOverflow;
       if ((window.scrollY || 0) !== y) window.scrollTo(0, y);
       prevFocus?.focus?.({ preventScroll: true });
     };

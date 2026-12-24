@@ -5,6 +5,7 @@
 // untouched — nothing was removed). Which one opens first is what the home card
 // asked for (duplicatesScreenStore).
 
+import { SkyShellHeader } from "../sky/Sky";
 import React, { useState } from "react";
 import HubCleanup from "./HubCleanup";
 import DuplicatesReview from "./DuplicatesReview";
@@ -24,7 +25,8 @@ export default function DuplicatesHome(props) {
   return (
     <div className="sky-stock-cover" style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", display: "flex", flexDirection: "column", fontFamily: FONT }}>
       <div className="sky-bg" aria-hidden="true" style={{ position: "absolute" }} />
-      <div style={{ display: "flex", justifyContent: "center", padding: "calc(env(safe-area-inset-top, 0px) + 14px) 16px 8px", flexShrink: 0 }}>
+      <SkyShellHeader tag="Hub count" onHome={() => props.onExit && props.onExit()} onBack={() => props.onExit && props.onExit()} sticky={false} />
+      <div style={{ display: "flex", padding: "0 16px 8px", flexShrink: 0 }}>
         <div className="id-join" role="group" aria-label="Section">
           {seg("duplicates", "Duplicates")}
           {seg("hub", "Hub count & displays")}
@@ -43,7 +45,7 @@ export default function DuplicatesHome(props) {
         )
         : (
           <div style={{ flex: 1, overflowY: "auto", padding: "4px 18px 28px", minHeight: 0 }}>
-            <div className="id-chip id-chip--icon" role="button" tabIndex={0} aria-label="Back" onClick={() => props.onExit && props.onExit()} onKeyDown={(e) => { if (e.key === "Enter") props.onExit && props.onExit(); }} style={{ cursor: "pointer" }}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></div>
+            <div className="id-chip id-chip--icon b2-dup" role="button" tabIndex={0} aria-label="Back" onClick={() => props.onExit && props.onExit()} onKeyDown={(e) => { if (e.key === "Enter") props.onExit && props.onExit(); }} style={{ cursor: "pointer" }}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></div>
             <DuplicatesReview products={props.products} />
           </div>
         )}

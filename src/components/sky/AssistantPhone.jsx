@@ -273,8 +273,8 @@ function ApGrid({ products, scrollRef, selectedId, handlers }) {
       const last = live.size ? Math.max(...live) : -1;
       const item = (p) => ({ id: p.id, src: tilePhotoSrc(p) });
       const ahead = chunks.slice(last + 1, last + 1 + AHEAD_CHUNKS).flat().map(item);
-      const rest = [...chunks.slice(last + 1 + AHEAD_CHUNKS), ...chunks.slice(0, last + 1)].flat().map(item);
-      setTilePrefetchPlan({ ahead, rest });
+      // Only the rows about to be seen: fetching the whole catalogue's photos on every phone would add download cost.
+      setTilePrefetchPlan({ ahead });
     }, 300);
     return () => clearTimeout(t);
   }, [live, chunks]);

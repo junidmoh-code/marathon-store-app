@@ -261,3 +261,53 @@ html[data-sky="on"] #root .id-wash + .id-wash { margin-left: 6px; }
   html[data-sky="on"] #root#root#root .bf-strip > button { padding: 0 8px !important; font-size: 12px !important; }
   html[data-sky="on"][data-sky-admin="on"] #root .sky-li .sky-li__title, html[data-sky="on"] #root .sky-lirow--card .sky-li__title { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500 !important; }
 }
+
+/* ═══ Round 3 ═══ */
+.bfc-photo.bfc-photo { display: none; }
+html[data-sky="on"] #root .mp-pills.mp-pills button[data-here]:not([aria-pressed="true"]) { background: var(--sky-fill) !important; color: var(--sky-on-fill) !important; box-shadow: none; }
+html[data-sky="on"] #root .mp-pills.mp-pills button[data-here]:not([aria-pressed="true"]) * { color: inherit !important; }
+html[data-sky="on"] .sky-ovl .sky-pop__lab + .sky-pop__i.sky-pop__i { border-radius: 22px 22px 0 0; }
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i:has(+ .sky-pop__lab) { border-bottom: 0; border-radius: 0 0 22px 22px; }
+html[data-sky="on"] #root#root .atn-grid { align-items: stretch; }
+html[data-sky="on"] #root#root#root .sp-band { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-sky="on"] #root .mx-routes.mx-routes { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; margin-inline: -12px; padding-inline: 12px; }
+html[data-sky="on"] #root#root#root .mx-routes > button { flex: 0 0 auto; padding: 0 14px !important; font-size: 13px !important; }
+html[data-sky="on"] #root .mx-routes > button:disabled { order: 1; }   /* routes with something to print come first */
+@media (max-width: 767px) {
+  .id-w { display: none; }
+  /* The two buttons of a refill or layby card are as wide as their words. */
+  html[data-sky="on"] #root#root#root .wh-actgrid:not(:has(.wh-act--sub)) { display: flex !important; flex-wrap: wrap; gap: 8px !important; }
+  html[data-sky="on"] #root#root#root .wh-actgrid:not(:has(.wh-act--sub)) > button { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; padding: 0 18px !important; }
+  /* New Arrivals: the same, one tidy group from the left. */
+  html[data-sky="on"] #root#root#root .na-acts.na-acts { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; }
+  html[data-sky="on"] #root#root#root .na-acts.na-acts > button { flex: 0 0 auto !important; width: auto !important; min-height: 40px !important; padding: 0 15px !important; font-size: 13.5px !important; }
+  html[data-sky="on"] #root#root#root .na-acts.na-acts > button:nth-child(2):not(:last-child) { order: -1; }   /* Approve first, Skip stays apart at the end */
+  html[data-sky="on"] #root#root#root .na-acts.na-acts > button:last-child { margin-left: auto !important; }
+  /* BF Candidates: actions in one line, then the date, then the lists; a row's buttons are word-wide and the photo ones fold away. */
+  html[data-sky="on"] #root .bfc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  html[data-sky="on"] #root .bfc-head > .bfc-r { display: contents !important; }
+  html[data-sky="on"] #root .bfc-head .bfc-t { flex: 1 0 100% !important; order: -2; }
+  html[data-sky="on"] #root#root#root .bfc-head .bfc-r > :is(button, a) { order: -1; min-height: 40px; padding: 0 12px !important; margin: 0 !important; font-size: 13.5px !important; }
+  html[data-sky="on"] #root .bfc-head > div:not(.bfc-r) { flex: 1 0 100%; margin-top: 0 !important; }
+  html[data-sky="on"] #root .bfc-ends { font-weight: 500 !important; font-size: 13.5px !important; }
+  html[data-sky="on"] #root .bfc-since { margin-left: 2px !important; font-size: 13.5px !important; }
+  html[data-sky="on"] #root#root .bf-under > button, html[data-sky="on"] #root#root .bf-under--tools > button { flex: 0 0 auto !important; width: auto !important; }
+  html[data-sky="on"] #root#root#root .bf-under > button { min-height: 36px !important; padding: 0 12px !important; font-size: 13px !important; }
+  html[data-sky="on"] #root .bf-under { gap: 6px !important; }
+  html[data-sky="on"] #root .bfc-photo.bfc-photo { display: inline-flex; }
+  html[data-sky="on"] #root#root .bf-under--tools[data-shut] { min-height: 0 !important; margin-top: 0 !important; }
+  html[data-sky="on"] #root#root .bf-under--tools[data-shut] > :not(span) { display: none !important; }
+  html[data-sky="on"] #root .bf-strip { margin-top: 8px !important; }
+  /* AI Studio: two choices side by side, the style switch, then the buttons. */
+  html[data-sky="on"] #root .ais-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  html[data-sky="on"] #root#root .ais-ctl > select { flex: 1 1 40% !important; min-width: 0; height: 40px; }
+  html[data-sky="on"] #root .ais-ctl > span:first-child { flex: 1 0 100%; }
+  html[data-sky="on"] #root .ais-ctl > .id-join { flex: 1 0 100%; }
+  html[data-sky="on"] #root .ais-ctl > .id-join > button { flex: 1 1 0; }
+  html[data-sky="on"] #root#root#root .ais-ctl > button { min-height: 40px; }
+  html[data-sky="on"] #root#root .so-post .sky-li__end, html[data-sky="on"] #root#root .so-post .sky-li__end * { max-width: none !important; overflow: visible !important; text-overflow: clip !important; }
+  /* Tills: a list of cards, not tall pills. */
+  html[data-sky="on"] #root#root#root .cr-till { min-height: 58px !important; border-radius: 20px !important; }
+}
+html[data-sky="on"] .bcsp__printer { display: flex; } html[data-sky="on"] .bcsp__printer > button { flex: 1 1 0; min-width: 0; padding-inline: 8px; font-size: 13px; }
+html[data-sky="on"] #root#root#root .sp-tag { background: rgba(4,12,40,.82) !important; color: #fff !important; font-weight: 500 !important; }

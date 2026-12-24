@@ -107,6 +107,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
   const chosen = r.photoChoice && r.photoChoice.use === "generated";
   const locs = locsLine(r.locs, names);
   const [text, setText] = useState("");
+  const [tools, setTools] = useState(false);   // phone only: the photo buttons open under "Photo"; a computer always shows them
   const typed = readPrice(text);
   const put = () => { if (typed.price) onSale([r], typed.price, () => setText("")); };
   return (
@@ -153,10 +154,11 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
             {r.sale && <button type="button" style={bGray} disabled={busy} onClick={() => onExtend([r.pid])}>Extend</button>}
             {r.sale && <button type="button" style={bRed} disabled={busy} onClick={() => onEnd([r.pid])}>Remove from sale</button>}
             <button type="button" style={bGray} disabled={busy} onClick={() => onRemove([r.pid])}>Not for sale</button>
+            {!making && !failed && <button type="button" className="bfc-photo id-chip id-chip--sm" aria-expanded={tools} onClick={() => setTools((v) => !v)}>Photo</button>}
           </div>
         )}
         {!selecting && (
-          <div className="bf-under bf-under--tools" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center", minHeight: 32 }}>
+          <div className="bf-under bf-under--tools" data-shut={!tools && !making && !failed ? "" : undefined} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center", minHeight: 32 }}>
             {making ? <span role="status" style={{ color: BLUE_L, fontSize: "0.78rem" }}>{making}</span> : failed ? (
               <>
                 <span role="alert" style={{ color: RED, fontSize: "0.78rem", fontWeight: 600, overflowWrap: "anywhere" }}>Failed: {failed.reason}</span>
@@ -536,20 +538,20 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
-      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "4px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "4px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }} className="bfc-head">
+        <div className="bfc-r" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button type="button" className="b2-dup" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="bfc-t" style={{ flex: 1, minWidth: 0 }}>
             <div className="b2-dup" style={{ fontWeight: 800, fontSize: "1.05rem" }}>BF Candidates</div>
             <div style={{ color: GRAY, fontSize: "0.74rem" }}>Old stock that isn't selling · in-store sale only</div>
           </div>
           <button type="button" style={{ ...bGray, opacity: refreshing ? 0.5 : 1 }} disabled={refreshing} onClick={refreshNow}>Refresh</button>
           <button type="button" style={selecting ? bBlue : bGray} onClick={() => { setSelecting((s) => !s); setTicks(new Set()); }}>{selecting ? "Cancel" : "Select"}</button>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
-          <span style={{ color: AMBER, fontWeight: 800, fontSize: "0.86rem" }}>{endsLine}</span>
+        <div className="bfc-r" style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
+          <span className="bfc-ends" style={{ color: AMBER, fontWeight: 800, fontSize: "0.86rem" }}>{endsLine}</span>
           <button type="button" style={{ ...bBlue, padding: "6px 12px", fontSize: "0.8rem", opacity: counts.onSale > 0 ? 1 : 0.45 }} disabled={!(counts.onSale > 0)} onClick={() => setDialog({ type: "extend", pids: null, n: counts.onSale })}>Extend</button>
-          <span style={{ color: GRAY, fontSize: "0.76rem" }}>{counts.onSale > 0 ? `${counts.onSale} on sale` : "nothing on sale yet"}</span>
+          <span className="bfc-ends" style={{ color: GRAY, fontSize: "0.76rem" }}>{counts.onSale > 0 ? `${counts.onSale} on sale` : "nothing on sale yet"}</span>
           <a href="#bf-sale-list" className="id-chip" style={{ textDecoration: "none", marginLeft: "auto" }}>Store re-tag lists</a>
         </div>
         {view && view.posting && view.posting.banner && (
@@ -566,7 +568,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
             <button key={t} type="button" className="bf-tab" aria-pressed={tab === t} style={tab === t ? tabOn : tabOff} onClick={() => { setTab(t); setTicks(new Set()); }}>{TAB_LABEL[t]} ({(t === "onsale" ? counts.onSale : counts[t]) ?? 0})</button>
           ))}
           {tab !== "onsale" && (
-            <label style={{ marginLeft: "auto", color: GRAY, fontSize: "0.78rem", display: "flex", alignItems: "center", gap: 6 }}>
+            <label className="bfc-since" style={{ marginLeft: "auto", color: GRAY, fontSize: "0.78rem", display: "flex", alignItems: "center", gap: 6 }}>
               In store since
               <select aria-label="In store since" value={cutoff} onChange={(e) => setCutoff(e.target.value)} style={{ ...input, padding: "6px 8px", fontSize: "0.8rem" }}>
                 {((view && view.cutoffs) || CUTOFFS).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}

@@ -41,6 +41,9 @@ export function parentOf({ role = null, hash = "" } = {}) {
   if (/^#shopify\/.+/.test(h)) return { level: "card", hash: "", label: "Shopify" };
   const user = h.match(/^#admin\/users\/.+/);
   if (user) return { level: "card", hash: "#admin/users", label: "Users" };
+  // Opened from a card, not from Admin: back goes to that card, as in today's app.
+  if (/^#house-styles(\/|$)/.test(h)) return { level: "card", hash: "#black-friday", label: "Black Friday" };
+
   // An Admin card opened by hash → Admin.
   if (ADMIN_HASH.test(h)) return { level: "admin", hash: "", role: null, panel: "admin", label: "Admin" };
   if (!role) return { level: "home", hash: "", role: null, panel: null, label: "Home" };
