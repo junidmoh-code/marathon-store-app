@@ -12,7 +12,7 @@ import { Button, Group, Page, Row, SkeletonRows, State, SwitchRow, Warn } from "
 import { useNav, useScreen } from "../nav";
 import { CurrentAppRow, DateField, NumberField, PickerRow } from "../parts";
 import { writeSwitch } from "../writes";
-import { NotTested, ShopContext } from "./P02-displaychecks.jsx";
+import { NotTested, ShopContext, shopsUnder } from "./P02-displaychecks.jsx";
 
 // BUTTONS THAT WRITE (Junid, 23 Dec 2026, 22:55): the preview runs on live data, so each save ships
 // switched off, with "Not tested yet" beside it, until its same-writes job AND the review have passed.
@@ -28,7 +28,7 @@ export function DisplayChecksSettings() {
   const E = useDisplayChecks(), scr = useScreen(), front = useNav().tab === "shop";
   if (!E) return <Page title={TITLE}><SkeletonRows n={8} photo={0} /></Page>;
   // As today: the tab is drawn only for canManage; a shop switched to where this person may not manage shows why.
-  if (!E.canManage) return <Page title={TITLE} context={<ShopContext E={E} />}><State icon="gear" title="For Managers" text="Only people who manage display checks at this shop can change these settings." /></Page>;
+  if (!E.canManage) return <Page title={TITLE} context={<ShopContext E={E} />} under={shopsUnder(E)}><State icon="gear" title="For Managers" text="Only people who manage display checks at this shop can change these settings." /></Page>;
   // Read only while this screen is in front, as the old tab read only while it was the active one.
   return <SettingsBody E={E} active={front && scr.top} />;
 }
@@ -36,7 +36,7 @@ export function DisplayChecksSettings() {
 function SettingsBody({ E, active }) {
   const S = useDisplayCheckSettingsEngine({ store: E.store, wide: false, active, isSuper: E.isSuper });
   const store = E.store;
-  const page = (children) => <Page title={TITLE} context={<ShopContext E={E} />}>{children}</Page>;
+  const page = (children) => <Page title={TITLE} context={<ShopContext E={E} />} under={shopsUnder(E)}>{children}</Page>;
   if (!store) return page(<State icon="shop" title="No Store Selected" />);
   if (!S.loaded) return page(<SkeletonRows n={8} photo={0} />);
 

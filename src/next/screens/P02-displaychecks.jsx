@@ -43,12 +43,22 @@ const shopName = (id) => SHOP_LABELS[id] || id || "—";
 const picOf = (c) => ({ id: c.productId, photoUrl: c.photoUrl || null, productType: "clothing" });
 const Head = ({ children }) => <div className="nx-t-fn nx-l2" style={{ padding: "18px var(--m-side) 6px", textTransform: "uppercase" }}>{children}</div>;
 
-/** The shop over the large title: pressing it lists every shop, as today's chips did. */
+/** Two to four shops: one tap, as today's shop buttons, under the title; the confirmation that follows is the same
+ *  app-wide one. A long name goes onto two lines rather than being cut ("Marathon PE", "Concrete (off)" at 320). */
+const segmentedShops = (E) => E.PICKER_STORES.length >= 2 && E.PICKER_STORES.length <= 4;
+const twoLines = { display: "block", whiteSpace: "normal", lineHeight: 1.05, overflowWrap: "anywhere" };
+export function ShopSegments({ E }) {
+  if (!segmentedShops(E)) return null;
+  return <div data-testid="dc-shops"><Segmented label="Shop" options={E.PICKER_STORES.map((s) => [s.id, <span key={s.id} style={twoLines}>{s.label}</span>])} value={E.store} onChange={(id) => requestSwitch(id)} /></div>;
+}
+/** For a Page's `under`: the shop switch, or nothing at all (so no empty bar is drawn). */
+export const shopsUnder = (E) => (segmentedShops(E) ? <ShopSegments E={E} /> : undefined);
+
+/** The shop over the large title when there is one shop, or more than four: pressing it lists every shop. */
 export function ShopContext({ E }) {
   const [open, setOpen] = useState(false);
   if (E.PICKER_STORES.length < 2) return <span className="nx-context" style={{ color: "var(--m-l2)" }}>{E.storeLabel}</span>;
-  // Two to four shops: one tap, as today's shop buttons; the confirmation that follows is the same app-wide one.
-  if (E.PICKER_STORES.length <= 4) return <div data-testid="dc-shops" style={{ paddingBottom: 6 }}><Segmented label="Shop" options={E.PICKER_STORES.map((s) => [s.id, s.label])} value={E.store} onChange={(id) => requestSwitch(id)} /></div>;
+  if (segmentedShops(E)) return null;   // drawn under the title instead (ShopSegments)
   return (
     <>
       <button type="button" className="nx-context" data-testid="dc-shop" aria-label={`Display checks for ${E.storeLabel}. Change shop`} onClick={() => setOpen(true)}>{E.storeLabel}<Icon name="down" size={15} /></button>
@@ -73,7 +83,7 @@ export function DisplayChecks() {
   return (
     <Page title="Display Checks" stick={1} context={<ShopContext E={E} />}
       trail={E.canManage && <IconButton icon="gear" label="Display Check Settings" data-to="shop.checks.settings" onClick={() => nav.push("shop.checks.settings")} />}
-      under={<Segmented label="Display checks" options={segs.map((t) => [t.key, t.label])} value={tab} onChange={E.switchTab} />}>
+      under={<><ShopSegments E={E} /><Segmented label="Display checks" options={segs.map((t) => [t.key, t.label])} value={tab} onChange={E.switchTab} /></>}>
       <OnDuty name={E.displayName} />
       {tab === "today" && <CurrentAppRow screen="shop.checks" may={JOBS.map(mayWrite)} />}
       {/* All segments stay mounted, only the open one shown: as today, a switch never drops a listener or a search. */}
