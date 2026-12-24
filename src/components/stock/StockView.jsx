@@ -19,7 +19,6 @@ import { useSyncStatus } from "./offlineQueue";
 import { FONT } from "./ui";
 
 import Transfer from "./Transfer";
-import Locator from "./Locator";
 import Adjust from "./Adjust";
 import MovementHistory from "./MovementHistory";
 import CountSession from "./CountSession";
@@ -31,16 +30,15 @@ import InTransit from "./InTransit";
 import DuplicatesTab from "./DuplicatesTab";
 import DisplayRecordsTab from "./DisplayRecordsTab";
 
-// Stock rework: Transfer (assistant-style) + Locator are primary;
+// Stock rework: Transfer (assistant-style) is primary;
 // History/Adjust/Count retained. Receiving moved into the admin product-add
 // form. In Transit returned 2026-07-19 (transit lanes for cross-building sends
 // from Central — see transitLanes.js); same-building transfers stay one-step.
-// Locator is admin-only for now (gated below).
+// Locator moved to its own home card, Stock Locator, 18 Dec 2026.
 const BASE_TABS = [
   ["transfer",  "Transfer"],
   ["intransit", "In Transit"],
   // "Health" moved to its own home-screen module (HealthView) — owner decision.
-  ["locate",    "Where is it"],
   ["setqty",    "Set Qty"],
   ["history",   "History"],
   ["adjust",    "Adjust"],
@@ -94,7 +92,6 @@ export default function StockView({ products = [] }) {
         {tab === "transfer" && <Transfer {...shared} />}
         {tab === "intransit" && <InTransit {...shared} />}
         {tab === "excess"   && isAdmin && <MoveExcess {...shared} />}
-        {tab === "locate"   && <Locator {...shared} />}
         {tab === "setqty"   && canStock && <SetQuantity {...shared} canStock={canStock} isAdmin={isAdmin} />}
         {tab === "adjust"   && <Adjust {...shared} isAdmin={isAdmin} />}
         {tab === "history"  && <MovementHistory {...shared} />}

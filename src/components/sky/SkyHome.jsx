@@ -55,8 +55,8 @@ function MiniCard({ card }) {
  * @param tag         the pill under the logo (device / store, e.g. 2POS)
  * @param account     { name, initial, rows } — rows are the notification + sign-out rows
  */
-export default function SkyHome({ tiles, groups, liveCards = [], tag, account, emptyMessage, initialPanel = null }) {
-  const [panel, setPanel] = useState(() => (initialPanel === "admin" && !groups.some((g) => g.cards.length > 0) && !liveCards.some((e) => e && e[1]) ? null : initialPanel));   // null | "admin" | "account"
+export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter = [], tag, account, emptyMessage, initialPanel = null }) {
+  const [panel, setPanel] = useState(() => (initialPanel === "admin" && !groups.some((g) => g.cards.length > 0) && ![...liveCards, ...liveCardsAfter].some((e) => e && e[1]) ? null : initialPanel));   // null | "admin" | "account"
   useEffect(() => {
     if (!panel) return undefined;
     const onKey = (e) => { if (e.key === "Escape") setPanel(null); };
@@ -66,8 +66,9 @@ export default function SkyHome({ tiles, groups, liveCards = [], tag, account, e
 
   // [key, node] pairs: a card that comes and goes must not shift the others' keys.
   const live = liveCards.filter((e) => e && e[1]);
+  const liveAfter = liveCardsAfter.filter((e) => e && e[1]);
   const hubGroups = groups.filter((g) => g.cards.length > 0);
-  const hasHub = hubGroups.length > 0 || live.length > 0;
+  const hasHub = hubGroups.length > 0 || live.length > 0 || liveAfter.length > 0;
   const shown = tiles.map((t) => (t.key === "admin" ? { ...t, onClick: () => setPanel("admin") } : t))
     .filter((t) => t.key !== "admin" || hasHub);
 
@@ -98,6 +99,7 @@ export default function SkyHome({ tiles, groups, liveCards = [], tag, account, e
           {/* One flat grid, the groups in their order (Junid's mock-up has no
               group headings). */}
           <div className="sky-hub__grid">{hubGroups.flatMap((g) => g.cards).map((c) => <MiniCard key={c.key} card={c} />)}</div>
+          {liveAfter.length > 0 && <div className="sky-hub__live sky-hub__live--after">{liveAfter.map(([k, n]) => <div key={k} className="sky-hub__livecard">{n}</div>)}</div>}
         </div>
       ) : (
         <main className="sky-home__band">

@@ -6,9 +6,9 @@
 // barcodes/orders. Footwear numbers and unknowns render unchanged.
 import { formatSize } from "../utils/sizeLabel";
 
-export function SizeTag({ size, style }) {
+export function SizeTag({ size, style, item }) {
   if (size == null || size === "") return null;
-  const label = String(formatSize(size));
+  const label = String(formatSize(size, item));
   const m = label.match(/^(\d*[A-Za-z]+)-(\d+)$/); // "M-32" / "4XL-42" (clothing) → letter + number
   if (!m) return <span style={style}>{label}</span>; // footwear / unchanged
   return (

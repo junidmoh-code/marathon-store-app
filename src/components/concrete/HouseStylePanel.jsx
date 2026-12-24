@@ -10,6 +10,7 @@ import React, { useMemo, useRef, useState } from "react";
 import {
   useHouseStyle, savePrompt, addRefs, deleteRef, queueGeneration, approveImage, rejectImage,
 } from "./houseStyleStore";
+import ConcretePlates from "./ConcretePlates";
 import { STATUS, MODELS, DEFAULT_MODEL, DEFAULT_PROMPT, estimateUsd, money, subjectUrls } from "../../utils/concreteHouseStyle";
 
 const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
@@ -36,7 +37,7 @@ export default function HouseStylePanel({ products = [] }) {
   if (!open) {
     return (
       <div style={{ padding: "0 14px 10px" }}>
-        <button style={{ ...btn(false), width: "100%" }} onClick={() => setOpen(true)}>House Style — reference photos, AI studio photos, approvals</button>
+        <button style={{ ...btn(false), width: "100%" }} onClick={() => setOpen(true)}>House Style — Concrete plates, reference photos, AI studio photos, approvals</button>
       </div>
     );
   }
@@ -68,6 +69,9 @@ export default function HouseStylePanel({ products = [] }) {
       </div>
       {error && <div style={{ color: "#F87171", fontSize: 12.5 }}>{error}</div>}
       {msg && <div style={{ color: "rgba(255,255,255,.75)", fontSize: 12.5 }}>{msg}</div>}
+
+      {/* 0. The two fixed Concrete plates (Junid, 30 Nov 2026) — approve / remake */}
+      <div style={box}><ConcretePlates /></div>
 
       {/* 1. Reference library */}
       <div style={box}

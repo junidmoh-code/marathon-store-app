@@ -17,16 +17,16 @@
 // + healthWidgets.jsx — the existing design language, no new system.
 
 import React, { useMemo, useState, useEffect } from "react";
-import { ref, update, set } from "firebase/database";
+import { ref, set } from "firebase/database";
 import { database } from "../../firebase";
 import {
   useStockExceptions, useStrandedTransit, useEngineShadow, useEngineOpen, useEngineRuns,
-  useEngineConfig, useRefillRequests, useReceivingSession, useStockCells,
+  useEngineConfig, useRefillRequests, useStockCells,
   useStockTargetsState,
   useStockTargets, useTransfers, useRetryState,
   useRefusalWriteoffs, useRefusalWriteoffDigestStatus,
 } from "./useStock";
-import { writeoffRows, recentCount, digestStatusLine, REFUSAL_WRITEOFF_DAYS } from "./refusalWriteoffsCore";
+import { writeoffRows, recentCount, digestStatusLine, REFUSAL_WRITEOFF_REJECTS } from "./refusalWriteoffsCore";
 import InTransit from "./InTransit";
 import { STALE_TRANSIT_HOURS } from "./transitLanes";
 import IntroduceExisting from "./IntroduceExisting";
@@ -47,7 +47,7 @@ import { nameOf, isStore, solveHubFor } from "./sectionRouting";
 import { isLive } from "../../utils/networkRegistry";
 import { currentNetwork } from "../../utils/networkStore";
 import NoTargetQueue from "./NoTargetQueue";
-import { serverNowIso, serverNowMs } from "../../utils/serverTime";
+import { serverNowMs } from "../../utils/serverTime";
 import { sizeRank } from "./hubSizeRank";
 
 const LOC_LABEL = { "marathon-pe": "Marathon PE", trophy: "Trophy", hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pine": "Pine", central: "Central" };
@@ -288,7 +288,6 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
   const runs = useEngineRuns(8);
   const config = useEngineConfig();
   const openRequests = useRefillRequests("open");
-  const session = useReceivingSession();
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const allStock = useStockCells();   // live — drives Negative Inventory truthfully
   // Value AND load/error state: NetworkTransfer gates Solve on the targets read,
@@ -346,24 +345,13 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
     ? (digestStatus.error ? { tone: "fail", text: "Could not read how the daily email went." } : digestStatusLine(digestStatus.value, digestNowMs))
     : null;
   const writeoffList = useMemo(() => writeoffRows(writeoffState.value), [writeoffState.value]);
-  const canRunSession = ["store", "warehouse", "admin"].includes(actorRole);
-
-  const toggleSession = async () => {
-    if (!canRunSession) return;
-    const now = serverNowIso();
-    await update(ref(database), {
-      receiving_session: session?.active
-        ? { active: false, openedAt: session.openedAt || null, closedAt: now }
-        : { active: true, openedAt: now, closedAt: null },
-    }).catch(() => {});
-  };
-
   const nameOf = (pid) => byId.get(pid)?.name || pid || "—";
 
   const ex = exceptions || {};
   const items = (k) => ex[k]?.items || [];
   const count = (k) => ex[k]?.count || 0;
   const lastRun = runs[0];
+  const heldForReceive = Number(lastRun?.counts?.receiveHold?.intents) || 0;
 
   const managed = ex.stats?.managedCells || 0;
   const score = managed ? Math.max(0, Math.round(100 * (1 - count("belowTarget") / managed))) : null;
@@ -580,7 +568,8 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
       // the snapshot it already holds; this screen only draws it.
       // ── WRITTEN OFF AFTER REFUSAL (2026-09-23, super admin only) ─────────────
       // Every size the scan erased because the location said "out of stock" on
-      // REFUSAL_WRITEOFF_DAYS (2) different days with no fulfilment in between
+      // REFUSAL_WRITEOFF_REJECTS (3) times in a row with no stock movement of
+      // that size there in between (Junid, 5 Dec 2026; was 2 different days)
       // (functions/lib/refusal-writeoff.cjs). Read-only: what, where, how many,
       // and who said no on which day. The same list is emailed daily.
       case "refusalWriteoffs": {
@@ -590,7 +579,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
         const units = writeoffList.reduce((t, r) => t + r.units, 0);
         return (
           <DetailShell title="Written off after refusal"
-            sub={`Sizes a location said were not there on ${REFUSAL_WRITEOFF_DAYS} different days, with no fulfilment in between — their count was erased so the size flows again. ${writeoffList.length} write-off${writeoffList.length === 1 ? "" : "s"}, ${units} unit${units === 1 ? "" : "s"} (newest first).`}
+            sub={`Sizes a location rejected ${REFUSAL_WRITEOFF_REJECTS} times in a row with no stock movement of that size there in between (before 5 Dec 2026: refused on 2 different days) — their count was erased so the size flows again. ${writeoffList.length} write-off${writeoffList.length === 1 ? "" : "s"}, ${units} unit${units === 1 ? "" : "s"} (newest first).`}
             count={writeoffList.length} onBack={back}>
             {digestLine && (
               <div data-digest-status={digestLine.tone} style={{ ...GLASS, padding: 14, fontSize: 13, lineHeight: 1.5,
@@ -874,28 +863,12 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
       <div style={{ padding: "4px 12px 40px" }}>
         {detail || (
           <>
-            {/* Receiving session — inventory SETUP mode: engine fully paused */}
-            <div style={{ ...GLASS, padding: "11px 14px", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, border: session?.active ? "1px solid rgba(251,191,36,.45)" : undefined }}>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: session?.active ? AMBER : "#fff" }}>
-                  Receiving session {session?.active ? "OPEN — engine paused" : "closed"}
-                </div>
-                <div style={{ color: GRAY, fontSize: 11, marginTop: 2 }}>
-                  {session?.active
-                    ? `Since ${fmtTs(session.openedAt)} — receive · count · QC · distribute, then close to resume automation`
-                    : "Open when a supplier shipment arrives at Central — pauses all automatic requests and balancing"}
-                </div>
+            {/* Only when something is actually held: the automatic per-product hold for stock just received into Central. */}
+            {heldForReceive > 0 && (
+              <div style={{ ...GLASS, padding: "9px 14px", marginBottom: 12, border: "1px solid rgba(251,191,36,.45)", color: AMBER, fontSize: 12, fontWeight: 700 }}>
+                {`${heldForReceive} Central refill${heldForReceive === 1 ? "" : "s"} held for stock received in the last 2 hours`}
               </div>
-              {canRunSession && (
-                <button onClick={toggleSession}
-                        style={{ flexShrink: 0, padding: "9px 14px", borderRadius: 10, fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: FONT,
-                                 border: session?.active ? "1px solid rgba(0,150,70,.5)" : "1px solid rgba(251,191,36,.45)",
-                                 background: session?.active ? "rgba(0,150,70,.15)" : "rgba(251,191,36,.1)",
-                                 color: session?.active ? GREEN : AMBER }}>
-                  {session?.active ? "Close session — resume engine" : "Open session"}
-                </button>
-              )}
-            </div>
+            )}
 
             {/* Hero: score + engine state */}
             <div style={{ ...GLASS, padding: "16px 16px", marginBottom: 12, display: "flex", alignItems: "center", gap: 16 }}>
@@ -936,7 +909,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
                           value={!writeoffState.settled ? "…" : writeoffState.error ? "!" : recentCount(writeoffList, serverNowMs())}
                           tone={writeoffState.error || digestLine?.tone === "fail" ? RED : AMBER}
                           sub={digestLine?.tone === "fail" ? "Daily email problem — tap for why"
-                            : digestLine?.tone === "warn" ? "Daily email unconfirmed — tap for why" : `Refused on ${REFUSAL_WRITEOFF_DAYS} different days · last 30 days`}
+                            : digestLine?.tone === "warn" ? "Daily email unconfirmed — tap for why" : `Rejected ${REFUSAL_WRITEOFF_REJECTS}× in a row (2 days before 5 Dec) · last 30 days`}
                           onClick={() => setScreen("refusalWriteoffs")} />
               )}
               <StatCard label="Waiting for Hub 2" value={storeWaiting} tone={storeWaiting ? BLUE_L : GREEN}

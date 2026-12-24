@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.marathon.photomain</string>
+  <!-- THE RULE (Junid, 4 Dec 2026): a new generated studio photo becomes the product's main photo automatically.
+       Every 30 minutes. Not the social posters (price drawn in). Rollback: scripts/photoMain/rollback.mjs --apply -->
+  <key>ProgramArguments</key><array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/Users/marathonclub/brain/workers/S12-PHOTO/store/scripts/photoMain/promote.mjs</string>
+    <string>--auto</string><string>--apply</string>
+  </array>
+  <key>StartInterval</key><integer>1800</integer>
+  <key>StandardOutPath</key><string>/Users/marathonclub/brain/workers/S12-PHOTO/photomain.log</string>
+  <key>StandardErrorPath</key><string>/Users/marathonclub/brain/workers/S12-PHOTO/photomain.log</string>
+</dict></plist>

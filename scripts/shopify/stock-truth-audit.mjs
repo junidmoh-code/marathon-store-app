@@ -29,7 +29,7 @@
 import { createRequire } from "module";
 import { writeFileSync } from "fs";
 import { graphql } from "./client.mjs";
-import { planProduct, isListedOnShopify, HEALTH_PATH, DIRTY_PATH, reservedBySize, releasedBySize } from "./inventorySync.mjs";
+import { planProduct, isListedOnShopify, HEALTH_PATH, DIRTY_PATH, reservedBySize, releasedBySize, ownOutBySize } from "./inventorySync.mjs";
 import { networkTotals, requireSingleLocation, ONLINE_EXCLUDED_LOCATIONS } from "./inventory.mjs";
 import { readShopSnapshot } from "./bulkSnapshot.mjs";
 import { ONLINE_RESERVATIONS_PATH } from "../../src/utils/onlineOrders.js";
@@ -120,7 +120,9 @@ async function main() {
     const cellSets = await Promise.all(locIds.map((loc) => get(`stock/${loc}/${pid}`)));
     locIds.forEach((loc, i) => { if (cellSets[i]) tree[loc] = { [pid]: cellSets[i] }; });
     const holds = await get(`${ONLINE_RESERVATIONS_PATH}/${pid}`);
+    // Sent-not-shipped website units (hold rows' `out`) are off the shelves but still on the website pool.
     const totals = networkTotals(tree, pid, sizes);
+    for (const [k, n] of Object.entries(ownOutBySize(holds))) totals[k] = (totals[k] || 0) + n;
     const allLoc = networkTotals(tree, pid, sizes, new Set());
     const plan = planProduct({ map, variants: shop.variants, baseline: shop.baseline, totals, reserved: reservedBySize(holds), released: releasedBySize(holds), committed: shop.committed });
     // Stale = no such variant on the listing (a variant with no level at the

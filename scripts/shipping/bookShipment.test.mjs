@@ -39,7 +39,7 @@ const db = (live, extra = {}) => fakeDb({
   online_orders: { 1001: ORDER() },
   ...extra,
 });
-const deps = (d, client, logs = []) => ({ db: d, client, log: (l) => logs.push(l), now: () => 1_700_000_000_000 });
+const deps = (d, client, logs = []) => ({ db: d, client, geocoder: async () => null, log: (l) => logs.push(l), now: () => 1_700_000_000_000 }); // no map service: a refused door finds no locker
 
 let fetchSpy;
 beforeEach(() => { fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() => { throw new Error("NETWORK IS FORBIDDEN IN TESTS"); }); });

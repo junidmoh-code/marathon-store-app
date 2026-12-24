@@ -36,6 +36,13 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { FONT, GRAY, RED, AMBER, BLUE_L, GREEN, bBlue, bGray, bGreen, tabOn, tabOff, input as inputStyle } from "../stock/ui";
 import { uploadPublishPhoto } from "./photoTools";
+import { useStageAsk } from "../shared/StageAsk";
+import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "../shared/FindBox";
+
+// FIND BOX / UPLOAD BOX (S38-BOXFIX): the box a sneaker's house photo is made with (functions/boxFinder).
+const boxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
+import { startLookFor, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "../../utils/genLook";
+import { concretePlateStatus } from "../../utils/concretePlateStatus";
 import { sha256OfBlob } from "./sha256";
 import { APP_STORAGE_PREFIX } from "./shopifyPublishStore";
 import { MAX_PUBLISH_PHOTOS } from "./publishShared";
@@ -84,6 +91,13 @@ const inFlight = new Set();
 export default function AiStudioCard({ product, node = null, sourceUrl, photoCount = 0, isPrimary = false, busy = false, onReplace, onAdd }) {
   const [open, setOpen] = useState(false);
   const [style, setStyle] = useState(PHOTO_PRESETS[0].key);
+  // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon (the presets below) or Concrete (the fixed plate).
+  const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: concretePlateStatus });
+  // THE STAGE SHEET here too (3 Dec 2026): this Generate's photo service runs Gemini alone, so Photoroom's tiles say so.
+  const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
+  const [lastLook, setLastLook] = useState(null);
+  // The last house belongs to THIS product: a card reused for another product starts fresh.
+  useEffect(() => { setLastLook(null); }, [product?.id]);
   const [engine, setEngine] = useState("auto");
   const [note, setNote] = useState("");
   const [generating, setGenerating] = useState(false);
@@ -166,12 +180,17 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       setErr("A re-shoot for this product is already running — wait for it rather than paying for a second one.");
       return;
     }
+    const clothing = concreteCapable(product);
+    const look = await askLook({ defaultLook: clothing ? startLookFor(lastLook ? { ...product, houseStyle: lastLook } : product) : "marathon", name: product.name, need: concretePlateNeed(product), concrete: clothing });
+    if (!clothing) setMsg(`${MARATHON_ONLY_NOTE}.`);
+    if (!look || runningRef.current || inFlight.has(product.id)) return;
+    setLastLook(look);
     runningRef.current = true;
     inFlight.add(product.id);
     setGenerating(true); setErr(null); setMsg(null);
     try {
       const res = await generateCall(buildGenerateRequest({
-        productId: product.id, style, engine, note, sourceUrl,
+        productId: product.id, style, engine, note, sourceUrl, look,
       }));
       const out = readGenerateResult(res?.data, product.id);
       if (!out.ok) { setErr(out.problem); return; }
@@ -189,8 +208,8 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
           : "This deployed build of generateProductPhotos is older than the app: it ignores which photo was picked and re-shot the product's main photo instead. Nothing here has changed. Deploy functions:generateProductPhotos, then try again.");
         return;
       }
-      setCandidate({ proposedUrl: out.proposedUrl, sourceUrl, engine: out.engine, costUSD: out.costUSD });
-      setMsg(`Generated${out.engine ? ` on ${out.engine}` : ""} — about $${out.costUSD.toFixed(4)}${out.costLine}. Nothing has changed yet.`);
+      setCandidate({ proposedUrl: out.proposedUrl, sourceUrl, engine: out.engine, costUSD: out.costUSD, houseStyle: look, blurred: out.blurred === true });
+      setMsg(`${LOOK_LABEL[look]} · Generated${out.engine ? ` on ${out.engine}` : ""} — about $${out.costUSD.toFixed(4)}${out.costLine}. Nothing has changed yet.`);
     } catch (e) {
       const m = String(e?.message || e);
       setErr(/internal|not-found/i.test(m)
@@ -286,6 +305,11 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
           style={{ ...tabOff, padding: "3px 10px", fontSize: "0.72rem" }}>×</button>
       </div>
 
+      <div style={{ fontSize: 10.5, color: GRAY, marginBottom: 11, lineHeight: 1.5 }}>
+        Regenerate asks Marathon or Concrete. Marathon uses the preset below; Concrete hangs the steamed garment on
+        Concrete's approved fixed plate (about R4, clothing only) — the background is never generated. Concrete ignores the
+        note and the fix chips below.
+      </div>
       <div style={SECTION_LABEL}>Preset</div>
       <div style={{ display: "flex", gap: 6, margin: "6px 0 3px" }}>
         {PHOTO_PRESETS.map((p) => chip(p.label, style === p.key, () => setStyle(p.key), p.key))}
@@ -299,6 +323,12 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
         )}
       </div>
 
+      {product && product.id && hasBoxTools(product) && (
+        <div data-testid="aistudio-boxtools" style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 11px" }}>
+          <FindBox key={`fb-${product.id}`} r={{ pid: product.id, name: product.name }} kind={boxKindOf(product)} api={boxApi} disabled={generating || saving} style={{ ...tabOff, padding: "4px 9px", fontSize: "0.7rem" }} />
+          <UploadBox key={`ub-${product.id}`} pid={product.id} kind={boxKindOf(product)} api={boxApi} disabled={generating || saving} style={{ ...tabOff, padding: "4px 9px", fontSize: "0.7rem" }} />
+        </div>
+      )}
       {!house && (
         <>
           <div style={SECTION_LABEL}>Which AI</div>
@@ -360,8 +390,10 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       <button type="button" disabled={busy || generating || saving} onClick={generate}
         style={{ ...bBlue, padding: "9px 14px", fontSize: "0.76rem", marginTop: 11,
                  opacity: generating ? 0.55 : 1, cursor: generating ? "wait" : "pointer" }}>
-        {generating ? "Generating… (this takes a while)" : `✦ Regenerate — ${preset.label.toLowerCase()} (${price})`}
+        {generating ? `Generating${lastLook ? ` — ${LOOK_LABEL[lastLook]}` : ""}… (this takes a while)` : `✦ Regenerate — Marathon ${preset.label.toLowerCase()} (${price}) or Concrete`}
       </button>
+
+      {lookSheet}
 
       {candidate && (
         <div style={{ marginTop: 12 }}>
@@ -371,10 +403,11 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
               <img src={candidate.sourceUrl} alt="" style={{ width: "100%", borderRadius: 9, background: "rgba(255,255,255,.08)" }} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ ...SECTION_LABEL, fontSize: 9.5, marginBottom: 3, color: BLUE_L }}>Generated</div>
+              <div style={{ ...SECTION_LABEL, fontSize: 9.5, marginBottom: 3, color: BLUE_L }}>Generated{candidate.houseStyle ? <span data-testid="candidate-house"> · {LOOK_LABEL[candidate.houseStyle]}</span> : null}</div>
               <img src={candidate.proposedUrl} alt="" style={{ width: "100%", borderRadius: 9, background: "rgba(255,255,255,.08)" }} />
             </div>
           </div>
+          {candidate.blurred && <div data-testid="candidate-blurred" style={{ background: "#F59E0B", color: "#000", borderRadius: 8, padding: "6px 9px", fontSize: 11, fontWeight: 700, marginTop: 6 }}>Blurred bottom: look at the bottom of this photo before you use it.</div>}
           <div style={{ fontSize: 10, color: GRAY, marginTop: 6, lineHeight: 1.45 }}>
             Check the product itself, not the background: the item a customer receives has to be the
             item in this picture. If a logo, a colour, a shape or a design detail has changed, throw it

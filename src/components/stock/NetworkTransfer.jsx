@@ -36,6 +36,7 @@ import { SizeStepperChip, CHIP_GRID } from "./healthWidgets";
 import MissingCard, { primaryBtn } from "./MissingCard";
 import { whyProduct, brandOf, categoryLabelOf } from "./missingScreenCore";
 import { serverNowMs, serverNowIso } from "../../utils/serverTime";
+import { undoSneakerRequest } from "./missingActions";
 import { seedLocations, solvePlan as computeSolvePlan, qualifyingSizes as computeQualifyingSizes, resolvedRun, ruleTargetsEnabledFor, categoryPolicyLocs } from "./solvePlan";
 import { computeMissingProducts, isClothing, cardSection } from "./missingProductsCore";
 import { useMySections } from "../../utils/useMySections";
@@ -45,12 +46,13 @@ import { centralId, isCentral, storeIds, solveHubFor, solveHubsOfSection } from 
 import { engineConfigView } from "./policyTemplate";
 import { effectiveCategoryKey } from "../../utils/productTaxonomy.js";
 import { solveBlocks, allocationOrder, planSectionSolve, mergeSolveUpdates, undoablePaths } from "./solveSections";
+import { trophyFirstSize, TROPHY_FIRST_SHOP, TROPHY_FIRST_SIDE } from "./trophyFirst";
 import { HIDDEN_ROOT, HIDE_REASONS, hideEntry, bulkHideUpdate } from "./hiddenProductsCore";
 import { undoCellTxn, solveUndoBlockers } from "./solveUndo";
 // FIRST BATCH DIRECT TO SHOP (owner spec 2026-09-17) — see firstBatchCore.js.
 import { isCentralFedProduct, centralFedPerSize, centralFedSizes } from "./centralFed";
-import { concreteDivisionPolicy, isDivisionFootwear, isDivisionOneSize, divisionNeverKeeps } from "./concreteDivision";
-import { firstBatchEligible, buildFirstBatchSolveUpdate, trustExistingEmptyUpdates, firstBatchEstimate, firstBatchUndoBlockers, firstBatchUndoCancelTxn, solveIdFor, firstBatchRunId, buildPlacementIndex, firstBatchHistory, firstBatchStoreChoice, firstBatchSizeHints, centralReservedBySize, centralFreeFor, pruneClosedLocks, lockRefillIds, isSneakerOrSlide, hub2PresenceSignals } from "./firstBatchCore";
+import { concreteDivisionPolicy, isDivisionFootwear, isDivisionOneSize, divisionNeverKeeps, divisionKeepsWhole, divisionOwnKeep } from "./concreteDivision";
+import { firstBatchEligible, buildFirstBatchSolveUpdate, trustExistingEmptyUpdates, firstBatchEstimate, firstBatchUndoBlockers, firstBatchUndoCancelTxn, solveIdFor, firstBatchRunId, buildPlacementIndex, firstBatchHistory, firstBatchStoreChoice, firstBatchSizeHints, centralReservedBySize, centralFreeFor, pruneClosedLocks, lockRefillIds, isSneakerOrSlide, hub2PresenceSignals, FIRST_BATCH_OFF_KEY } from "./firstBatchCore";
 import { solveReason, solveConfirmReason, moveReason, centralFedNoPlanReason, centralFedNothingSentReason } from "./actionReasons";
 import { policyFollowChain, followOrder, followRows } from "./policyFollow";
 import { setUpdateBusy } from "../../update/updateChecker";
@@ -383,7 +385,34 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
       undoInFlight.current.delete(u.key);
     }
   };
-  const undoEntry = (u) => (u.kind === "concrete" ? undoConcrete(u) : undoSolve(u));   // → { ok, msg } for a solve
+  // S66: undo an AUTO-SOLVE at intake. Cancels exactly the requests it raised
+  // (each stands down once Central has started on it — "Undo works until the
+  // stock is sent"), takes back the untouched seeds it wrote (and Hub 3's
+  // seat), and stops that pattern auto-solving (the row's blockPath).
+  const undoAutosolve = async (u) => {
+    if (!canAct || undoInFlight.current.has(u.key)) return;
+    undoInFlight.current.add(u.key);
+    setRow(u.key, { busy: true, err: null });
+    try {
+      // Only this product's cells at the locations an auto-solve seeds.
+      const seedPaths = (u.seedPaths || []).filter((p) => {
+        const m = /^stock\/(hub3|hub2|marathon-pe|trophy|concrete|marathon-pine)\/([^/]+)\/[^/]+$/.exec(String(p));
+        return !!m && m[2] === u.pid;
+      });
+      const r = await undoSneakerRequest({ requestIds: u.requestIds || [], seedPaths, seat: u.seat || null, refusePicking: true });
+      // "Nothing to undo" (every size had nothing free) still blocks the brand.
+      if (!r.ok && (u.requestIds || []).length) { setRow(u.key, { busy: false, err: r.msg }); return; }
+      // Stop that pattern auto-solving (Junid: "until its history is clean again").
+      if (typeof u.blockPath === "string" && /^settings\/autosolve\/blocked\/(sneakers|clothing)\/[^.#$[\]/]{1,120}$/.test(u.blockPath)) {
+        await update(ref(database), { [u.blockPath]: { at: serverNowMs(), by: auth.currentUser?.uid || null, pid: u.pid } }).catch(() => {});
+      }
+      setRow(u.key, { busy: false, err: null });
+      await finishUndo(u);
+    } finally {
+      undoInFlight.current.delete(u.key);
+    }
+  };
+  const undoEntry = (u) => (u.kind === "concrete" ? undoConcrete(u) : u.kind === "autosolve" ? undoAutosolve(u) : undoSolve(u));   // → { ok, msg } for a solve
   // Record actions in the session list now and in the saved history after
   // (best effort, AFTER the action committed — a refused log write must never
   // fail a Solve; solvedLog.js). A row that did not save says so.
@@ -703,11 +732,14 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   // engine's own precedence (resolveTarget: explicit row, then the followed
   // policy, then the division's keep).
   const cfTargetAt = (card, st, sz) => {
-    // A category the shop NEVER keeps (Concrete: perfume) keeps nothing, above
-    // every row and policy — the engine's own first gate (resolveTarget).
+    // A category the shop NEVER keeps keeps nothing, above every row and
+    // policy — the engine's own first gate (resolveTarget). None since 15 Dec.
     if (divisionNeverKeeps(st, byId.get(card.pid))) return 0;
     const row = targetRows?.[st]?.[card.pid]?.[encodeSizeKey(sz)];
     if (row && typeof row.target === "number") return row.target;
+    // Concrete keeps perfume at its OWN perfume row (Junid 15 Dec 2026), above
+    // the followed shop and the division's 5 — the engine's order.
+    if (divisionKeepsWhole(st, byId.get(card.pid))) return divisionOwnKeep(pcfg, st, byId.get(card.pid)) ?? 0;
     const followed = followedKeep(card, st, sz);
     if (followed !== null) return followed;
     return divisionCard(card, st) ? divisionShopKeep(card) : centralFedPerSize(cfg, network, st);
@@ -876,12 +908,12 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
     if (cfAt(card, store)) {
       // The DIRECT first batch: Central → the store, no hub presence test.
       return !!cfg && !targetsError
-        && firstBatchEligible({ source: card.source, store, product: byId.get(card.pid), productId: card.pid, centralFed: true });
+        && firstBatchEligible({ source: card.source, store, product: byId.get(card.pid), productId: card.pid, centralFed: true, offStores: cfg[FIRST_BATCH_OFF_KEY] });
     }
     const hub = hubOf(card, store);
     return !!cfg && !targetsError && !!hub
       && firstBatchEligible({ source: card.source, store, product: byId.get(card.pid), productId: card.pid, hub,
-        routes: cfg.routes, network, hub2Present: hubPresentFor(card.pid, hub, openByLoc) });
+        routes: cfg.routes, network, hub2Present: hubPresentFor(card.pid, hub, openByLoc), offStores: cfg[FIRST_BATCH_OFF_KEY] });
   };
   // THE DEFAULT TICK — one store, the one the old Solve nominated: within the
   // card's OWN section, the first store with qualifying sizes, history-ranked
@@ -1005,19 +1037,33 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   // the write) puts every store on the old seed-only path.
   const planFor = (card, ticks, openByLoc = openLocks[card.pid], { firstBatchOk = true } = {}) => {
     const reserved = cfg ? centralReservedBySize({ openByLoc: openByLoc || {}, routes: cfg.routes }) : {};
+    const run = runAt(card, ticks);
+    const free = (sz) => centralFreeFor({ qtyAt: (x) => qtyAt(CENTRAL, card.pid, x), reserved, size: sz });
+    // TROPHY FIRST, THEN PINE (Junid, 15 Dec 2026 11:52 — trophyFirst.js, the
+    // intake pop-up's own function): when Trophy was chosen for the product
+    // (it carries a cell for it — Trophy's own Solve only seeds, 5 Dec), a
+    // Pine Solve takes only Pine's turn of each size; Trophy's share (its
+    // policy less what it holds) stays at Central for Trophy. Pine's lines
+    // only — every other store plans exactly as before. Not sneakers/slides.
+    const trophyFirst = (ticks || []).includes(TROPHY_FIRST_SIDE) && !isSneakerOrSlide(byId.get(card.pid)) && !!allStock?.[TROPHY_FIRST_SHOP]?.[card.pid];
+    const tRun = trophyFirst ? (runFor(card.pid)?.[TROPHY_FIRST_SHOP] || {}) : {};
+    const pRun = run?.[TROPHY_FIRST_SIDE] || {};
+    const want = (r, loc, sz) => Math.max((Number(r[String(sz).toUpperCase()]) || 0) - qtyAt(loc, card.pid, sz), 0);
+    const pineCap = (sz, avail) => trophyFirstSize(avail, want(tRun, TROPHY_FIRST_SHOP, sz), want(pRun, TROPHY_FIRST_SIDE, sz)).pine;
     return planSectionSolve({
       stores: ticks,
-      run: runAt(card, ticks),
+      run,
       maxUnitsPerIntent: cfg?.maxUnitsPerIntent,
-      centralFree: (sz) => centralFreeFor({ qtyAt: (x) => qtyAt(CENTRAL, card.pid, x), reserved, size: sz }),
+      centralFree: free,
       storeInfo: (store) => {
         const cf = cfAt(card, store);
         const hub = cf ? null : hubOf(card, store);
         const sizes = qualifyingSizes(card, store);
         const eligible = firstBatchOk && eligibleAt(card, store, openByLoc);
-        if (cf) return { hub: null, sizes, eligible, centralFed: true };
+        const capFree = trophyFirst && store === TROPHY_FIRST_SIDE ? pineCap : undefined;
+        if (cf) return { hub: null, sizes, eligible, centralFed: true, capFree };
         return {
-          hub, sizes, eligible,
+          hub, sizes, eligible, capFree,
           // LOCATION HISTORY informs the split (firstBatchCore.
           // firstBatchSizeHints): a size the shop's own history says does not
           // belong there stays at its hub first — the normal route serves it.
@@ -1348,6 +1394,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   // requested from Central for Marathon PE" / "… now carried at Trophy".
   const whereText = (u) => {
     if (u.kind === "concrete") return ": made Concrete-only — moved to the Concrete division's list";
+    if (u.kind === "autosolve") return ` — ${u.reason || "auto-solved at intake"}`;
     if (u.firstBatch) return `: ${u.firstBatch.units} unit${u.firstBatch.units === 1 ? "" : "s"} requested from Central for ${LOC_LABEL[u.store] || u.store}${u.locs[0] && u.locs[0] !== u.store ? ` (${LOC_LABEL[u.locs[0]] || u.locs[0]}'s batch follows)` : ""}`;
     return ` now carried at ${LOC_LABEL[u.store] || u.store}${u.locs.length > 1 && u.locs[0] !== u.store ? ` (via ${LOC_LABEL[u.locs[0]] || u.locs[0]})` : ""}`;
   };
@@ -1370,7 +1417,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
             </div>
           )}
           <span style={{ flex: 1, minWidth: 0, color: "rgba(255,255,255,.75)" }}>
-            {u.kind === "concrete" ? "Concrete — " : "Solved — "}<b style={{ color: "#fff" }}>{u.name}</b>{whereText(u)}
+            {u.kind === "concrete" ? "Concrete — " : u.kind === "autosolve" ? "Auto-solved — " : "Solved — "}<b style={{ color: "#fff" }}>{u.name}</b>{whereText(u)}
             {!compact && <span style={{ display: "block", fontSize: 11, color: GRAY, marginTop: 2 }}>{[u.byName, whenText(u.at)].filter(Boolean).join(" · ")}{undone ? " · Undone" : ""}</span>}
           </span>
           {!undone && canUndo(u) && (

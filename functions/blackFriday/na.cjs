@@ -18,6 +18,8 @@
 
 const naCore = require("../newArrivals/core.cjs");
 const bfCore = require("./core.cjs");
+const restock = require("../newArrivals/restock.cjs");
+const { originalPhotoOf } = require("../newArrivals/sourcePhoto.cjs");
 
 const ROOT = "bf_campaign_2026";
 // The campaign began 19 Nov 2026 (SAST): an approval on the New Arrivals card from then on also posts here.
@@ -82,13 +84,17 @@ const NEW = naCore.NEW_LANES;
 function mirrorPick(pid, item, facts, cur, { inWindow = false } = {}) {
   const status = item && item.status;
   const ours = !!cur && cur.src === "na";
-  // A decision Junid made on the Black Friday card itself (not mirrored) is never overwritten from New Arrivals.
-  if (cur && cur.state && !ours) return undefined;
+  // A decision Junid made on the Black Friday card itself (not mirrored) is never overwritten from New Arrivals —
+  // unless the product was RECEIVED AGAIN after it (Junid, 5 Dec 2026): a new receive is a new decision.
+  const receivedSince = !!cur && Number(item && item.restockAt) > (Number(cur.at) || 0);
+  if (cur && cur.state && !ours && !receivedSince) return undefined;
   if (status && APPROVED.includes(status)) {
     const at = Number(item.approvedAt) || 0;
     // An approval made before the campaign (even of a product still in the 20-day window) is not a
     // Black Friday approval: its chain moves (approved → chaining → done) must never post it here.
     if (!ours && !(at >= CAMPAIGN_START_MS)) return undefined;
+    // A Black Friday decision older than the receive is replaced only by an approval made after the receive.
+    if (!ours && cur && cur.state && !(at > Number(item.restockAt))) return undefined;
     const shown = item.generatedUrl || null;
     if (!shown || !(at > 0)) return undefined;
     if (ours && cur.state === "approved" && Number(cur.at) === at && cur.shown === shown) return undefined;
@@ -101,6 +107,7 @@ function mirrorPick(pid, item, facts, cur, { inWindow = false } = {}) {
   }
   if (status === "skipped") {
     if (!ours && (!inWindow || !(Number(item.skippedAt) >= CAMPAIGN_START_MS))) return undefined;
+    if (!ours && cur && cur.state && !(Number(item.skippedAt) > Number(item.restockAt))) return undefined;
     if (ours && cur.state === "rejected") return undefined;
     return { state: "rejected", src: "na", at: Number(item.skippedAt) || Date.now(), by: item.skippedBy || null, section: "newArrivals", name: facts.name || "" };
   }
@@ -111,6 +118,9 @@ function mirrorPick(pid, item, facts, cur, { inWindow = false } = {}) {
   }
   return undefined;
 }
+
+// THE FIDELITY GATE (29 Nov 2026): a failure that was the gate rejecting the AI photo says so on the card.
+const withAiRejected = (f) => (f ? { ...f, ...(/^AI photo rejected/.test(f.reason) ? { aiRejected: true } : {}) } : null);
 
 /**
  * One New Arrivals row as the Black Friday card shows it (the same shape as
@@ -129,11 +139,13 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
   const aiId = bfCore.latestAiId(photo);
   const layer = {
     bfPhoto: !!bf, srcId: source ? source.id : null, srcUrl: source ? source.url : null, srcFrom: source ? source.src : null, aiGenId: aiId,
-    gallery: bfCore.galleryOf(base.photo || null, photo, { extra: gen ? [{ id: "na", url: gen, label: "New Arrivals AI" }] : [] }),
+    gallery: bfCore.galleryOf(base.photo || null, photo, { extra: gen ? [{ id: "na", url: gen, label: "Generated (New Arrivals)" }] : [] }),
     noPrice: !bfCore.hasPrice(base.price),
     // Which generator a Generate tap goes to: New Arrivals' studio (footwear/clothing, no Black Friday photo
     // chosen), else Black Friday's — both are the one shared generator.
     naStudio: naCanGenerate(kind) && !bf && !source,
+    // The product's division, for the house-style chooser's starting choice (same rule as core.viewItem).
+    ...(base.concreteProduct === true || (base.concreteProduct === undefined && base.listOnConcrete === true) ? { concrete: true } : {}),
   };
   if (bf) {
     return {
@@ -141,10 +153,13 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
       big: (Number(base.qty) || 0) >= 30, na: true, src: "na",
       photo: base.photo || null, shown: bf.url, use: "generated", genId: bfSig, sig: bfSig,
       shownFrom: bfCore.isSourceGen(bf) ? bf.src : "ai",
+      houseStyle: bfCore.isSourceGen(bf) ? null : bfCore.houseStyleOf(bf),
+      ...(bf.qualityFlag === "blurred_bottom" ? { blurred: true } : {}),
       generatedUrl: aiId ? photo.gens[aiId].url : null, generations: Object.values(photo.gens).filter((g) => g && g.url && !bfCore.isSourceGen(g)).length,
-      generating: !!(photo.generating && nowMs - Number(photo.generating.at) < bfCore.CLAIM_MS),
+      generating: bfCore.isQueued(photo, nowMs) || !!(photo.generating && nowMs - Number(photo.generating.at) < bfCore.CLAIM_MS),
+      ...(bfCore.isQueued(photo, nowMs) ? { queued: true } : {}),
       styleApproved: true, canGenerate: true,
-      failed: photo.failed && photo.failed.at ? { at: photo.failed.at, reason: String(photo.failed.reason || "") } : null,
+      failed: withAiRejected(photo.failed && photo.failed.at ? { at: photo.failed.at, reason: String(photo.failed.reason || "") } : null),
       tab: "newArrivals", changedSinceApproval: false, posted: null,
       uploadedAt: uploadedAt || uploadedAtOf(pid), ...layer,
     };
@@ -158,10 +173,11 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
     use: gen ? "generated" : "current", genId: gen ? (na.currentGen || null) : null, sig: gen ? (na.currentGen || "na") : "current",
     generatedUrl: gen, generations: na && na.currentGen ? 1 : 0,
     shownFrom: gen ? "na" : "app",
-    generating: bfGenerating || !!(na && naCore.requestPending(na, nowMs) && na.generateRequest && na.generateRequest.studio === true),
+    generating: bfCore.isQueued(photo, nowMs) || bfGenerating || !!(na && naCore.requestPending(na, nowMs) && na.generateRequest && na.generateRequest.studio === true),
+    ...(bfCore.isQueued(photo, nowMs) ? { queued: true } : {}),
     styleApproved: true, canGenerate: true,
-    failed: photo && photo.failed && photo.failed.at && !layer.naStudio ? { at: photo.failed.at, reason: String(photo.failed.reason || "") }
-      : na && na.lastAttempt && na.lastAttempt.failed && !na.currentGen ? { at: na.lastAttempt.at || null, reason: String(na.lastAttempt.reason || "") } : null,
+    failed: withAiRejected(photo && photo.failed && photo.failed.at && (!layer.naStudio || photo.failed.queue) ? { at: photo.failed.at, reason: String(photo.failed.reason || "") }
+      : na && na.lastAttempt && na.lastAttempt.failed && !na.currentGen ? { at: na.lastAttempt.at || null, reason: String(na.lastAttempt.reason || "") } : null),
     tab: "newArrivals", changedSinceApproval: false, posted: null,
     uploadedAt: uploadedAt || uploadedAtOf(pid), ...layer,
   };
@@ -178,39 +194,98 @@ async function windowLanes(db, nowMs) {
     const snap = await db.ref(`${naCore.BY_STATUS}/${lane}`).orderByKey().startAt(since).limitToLast(naCore.INDEX_CEILING).once("value");
     for (const k of Object.keys(snap.val() || {})) if (!out.has(k)) out.set(k, lane);
   }));
+  // RECEIVED AT CENTRAL IN THE WINDOW (Junid, 5 Dec 2026): every product received in the last
+  // settings/restockWindowDays days, whatever its upload date — by the receive's time index and one
+  // status scalar each (never a whole lane).
+  const receives = await recentReceives(db, nowMs);
+  // ALWAYS ON THE TAB (Junid, 11 Dec 2026: the paper bags): bf_campaign_2026/naExtra/{pid} = true lists a waiting
+  // product whatever its upload date (a small keyed list; one status scalar each). Paper bags are allowed for these.
+  const extra = new Set(Object.keys((await val(db, `${ROOT}/naExtra`).catch(() => null)) || {}).filter((k) => /^p\d{6,}$/.test(k)));
+  await inBatches([...extra].filter((k) => !out.has(k)), 50, async (k) => {
+    const st = await val(db, `${naCore.ITEMS}/${k}/status`);
+    if (st) out.set(k, st);
+  });
+  out.extra = extra;
+  // (capped, newest receive first: the read stays bounded however many receives the window holds)
+  await inBatches([...receives.keys()].filter((k) => !out.has(k)).slice(0, 2500), 50, async (k) => {
+    const st = await val(db, `${naCore.ITEMS}/${k}/status`);
+    if (st) out.set(k, st);
+  });
   return out;
+}
+/** The receives in the window (restock.cjs), or an empty map when they cannot be read (the list still works). */
+async function recentReceives(db, nowMs) {
+  try { return await restock.recentReceives(db, nowMs); } catch (e) { console.error(`bf: receives not read — ${e.message}`); return new Map(); }
+}
+// Central's total for a row, cached 3 minutes per instance (one keyed read of stock/central/{pid}).
+const centralCache = new Map();
+async function centralUnits(db, pid, nowMs) {
+  const hit = centralCache.get(pid);
+  if (hit && nowMs - hit.at < LIVE_TTL_MS) return hit.v;
+  const v = restock.unitsIn(await val(db, `stock/${restock.CENTRAL}/${pid}`));
+  centralCache.set(pid, { v, at: nowMs });
+  if (centralCache.size > 5000) for (const k of [...centralCache.keys()].slice(0, 1500)) centralCache.delete(k);
+  return v;
 }
 
 // A product not in the 05:00 build (uploaded since, or out of stock then): read live, cached 3 minutes per instance.
 const LIVE_TTL_MS = 3 * 60 * 1000;
 const liveCache = new Map();
-async function liveRow(db, pid, nowMs, na) {
-  const hit = liveCache.get(pid);
+async function liveRow(db, pid, nowMs, na, { allowBag = false } = {}) {
+  const key = allowBag ? `${pid}|bag` : pid;
+  const hit = liveCache.get(key);
   if (hit && nowMs - hit.at < LIVE_TTL_MS) return hit.v;
   const locs = await na._internals.stockLocations(db);
   const d = await na._internals.productDetail(db, pid, locs);
   const p = d.raw;
   let v = null;
-  if (p && !p.mergedInto && !isPaperBag(p) && !isPricePlaceholder(p) && d.stock && d.stock.totalUnits > 0 && p.photoUrl) {
+  if (p && !p.mergedInto && (allowBag || !isPaperBag(p)) && !isPricePlaceholder(p) && d.stock && d.stock.totalUnits > 0 && p.photoUrl) {
     v = {
       name: p.name || pid, price: naCore.stockPriceOf(p), qty: d.stock.totalUnits,
-      sizes: (d.stock.availableSizes || []).map(String).join(", "), photo: p.photoUrl, kind: kindOf(p),
+      sizes: (d.stock.availableSizes || []).map(String).join(", "),
+      // The card's "Original": after an approval switched the display photo, the kept original (S65).
+      photo: originalPhotoOf(p), kind: kindOf(p),
       uploadedAt: uploadedAtOf(pid, p),
     };
   }
-  liveCache.set(pid, { v, at: nowMs });
+  liveCache.set(key, { v, at: nowMs });
   if (liveCache.size > 3000) for (const k of [...liveCache.keys()].slice(0, 1000)) liveCache.delete(k);
   return v;
+}
+
+// THE CURRENT STOCK PRICE (Junid, 11 Dec 2026): what the card shows and Approve checks is the product's stock price
+// now, never a copy saved at the 05:00 build, upload or intake. One keyed read each (products/{pid}/stockPrice; the
+// name only when there is no price, to tell "no price" from "no product record"). Never cached: a price just set
+// counts at once (a write to products/{pid}/stockPrice also rebuilds the card's stored list, cardIndex.js).
+// → the price, null (no price), or undefined (no product record / the read failed: keep the row's own).
+async function livePrice(db, pid) {
+  try {
+    const sp = await val(db, `products/${pid}/stockPrice`);
+    if (sp === null || sp === undefined) { const name = await val(db, `products/${pid}/name`); if (name === null || name === undefined) return undefined; }
+    return naCore.stockPriceOf({ stockPrice: sp });
+  } catch (e) { return undefined; }
+}
+/**
+ * Every row of these tabs shows the live stock price. noPrice follows it, except on an APPROVED row: there it stays
+ * what posts (the approval's own price, core.viewItem), so the block and the post never disagree. Mutates the rows.
+ */
+async function livePrices(db, rows) {
+  await inBatches(rows.filter((r) => r && r.pid), 50, async (r) => {
+    const v = await livePrice(db, r.pid);
+    if (v === undefined) return;
+    r.price = v;
+    if (r.tab !== "approved") r.noPrice = !bfCore.hasPrice(v);
+  });
 }
 
 /** The few New Arrivals fields a row needs — keyed scalars, never the item's generations. */
 async function naFields(db, pid, lane = null) {
   // Lane "new" holds no photo yet (a landed photo moves it to "ready"): two reads instead of six.
   if (lane === "new") {
-    const [generateRequest, lastAttempt] = await Promise.all([val(db, `${naCore.ITEMS}/${pid}/generateRequest`), val(db, `${naCore.ITEMS}/${pid}/lastAttempt`)]);
-    return { status: "new", generatedUrl: null, currentGen: null, generateRequest, useCurrentPhoto: null, lastAttempt };
+    const [generateRequest, lastAttempt, restockAt] = await Promise.all([val(db, `${naCore.ITEMS}/${pid}/generateRequest`), val(db, `${naCore.ITEMS}/${pid}/lastAttempt`), val(db, `${naCore.ITEMS}/${pid}/restockAt`)]);
+    return { status: "new", generatedUrl: null, currentGen: null, generateRequest, useCurrentPhoto: null, lastAttempt, restockAt };
   }
-  const f = ["status", "generatedUrl", "currentGen", "generateRequest", "useCurrentPhoto", "lastAttempt"];
+  const f = ["status", "generatedUrl", "currentGen", "generateRequest", "useCurrentPhoto", "lastAttempt", "restockAt"];
   const vals = await Promise.all(f.map((k) => val(db, `${naCore.ITEMS}/${pid}/${k}`)));
   return Object.fromEntries(f.map((k, i) => [k, vals[i]]));
 }
@@ -227,29 +302,39 @@ async function inBatches(xs, width, fn) {
  * product in the window (for "shows ONLY under New Arrivals" and the
  * Approved split).
  */
-async function naTab(db, { lanes, items, picks, photos = {}, nowMs, na, underRow = async () => null }) {
+async function naTab(db, { lanes, items, picks, photos = {}, nowMs, na, underRow = async () => null, receives = null }) {
   const rows = [];
+  const recs = receives || await recentReceives(db, nowMs);
   const pids = [...lanes.entries()].filter(([, lane]) => NEW.includes(lane)).map(([pid]) => pid);
   await inBatches(pids, 50, async (pid) => {
     const pick = picks[pid];
-    if (pick && (pick.state === "rejected" || pick.state === "approved")) return; // decided: Rejected list / Approved tab
+    const rec = recs.get(pid) || null;
+    const decided = pick && (pick.state === "rejected" || pick.state === "approved");
+    // decided: Rejected list / Approved tab — unless received again since (a new receive is a new decision).
+    // (settledFrom: never later than the server saw the receive — a fast device clock cannot outlive an approval.)
+    if (decided && !(rec && rec.restock === true && restock.settledFrom(rec) > (Number(pick.at) || 0))) return;
     const built = (items.main || {})[pid] || (items.under || {})[pid] || (await underRow(pid)) || null;
-    const base = built ? { ...built, uploadedAt: uploadedAtOf(pid) } : await liveRow(db, pid, nowMs, na);
+    const base = built ? { ...built, uploadedAt: uploadedAtOf(pid) } : await liveRow(db, pid, nowMs, na, { allowBag: !!(lanes.extra && lanes.extra.has(pid)) });
     if (!base) return;
     const f = await naFields(db, pid, lanes.get(pid));
     if (!f.status || !NEW.includes(f.status)) return;
-    rows.push(viewNaRow(pid, base, f, { nowMs, uploadedAt: base.uploadedAt, photo: (photos || {})[pid] || null }));
+    const row = viewNaRow(pid, base, f, { nowMs, uploadedAt: base.uploadedAt, photo: (photos || {})[pid] || null });
+    // WHAT CAME IN (Junid, 5 Dec 2026): the last receive at Central — when, the sizes and quantities this
+    // time, and Central's total now — and the row's place: newest of upload and receive first.
+    if (rec) row.receive = restock.receiveView(rec, await centralUnits(db, pid, nowMs).catch(() => null));
+    row.sortAt = Math.max(Number(row.uploadedAt) || 0, Number(rec && rec.firstAt) || 0);
+    rows.push(row);
   });
-  rows.sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0) || (a.pid < b.pid ? 1 : -1));
+  rows.sort((a, b) => (b.sortAt || 0) - (a.sortAt || 0) || (a.pid < b.pid ? 1 : -1));
   return rows;
 }
 
 /** The facts a mirrored pick carries: the build's row, else the product read live. */
 async function factsOf(db, pid, nowMs, na) {
   const built = (await val(db, `${ROOT}/items/main/${pid}`)) || (await val(db, `${ROOT}/items/under/${pid}`));
-  if (built) return { price: built.price, kind: built.kind, name: built.name, sizes: built.sizes, qty: built.qty };
-  const live = await liveRow(db, pid, nowMs, na).catch(() => null);
-  if (live) return live;
+  if (built) { const lp = await livePrice(db, pid); return { price: lp === undefined ? built.price : lp, kind: built.kind, name: built.name, sizes: built.sizes, qty: built.qty }; }
+  const live = await liveRow(db, pid, nowMs, na, { allowBag: !!(await val(db, `${ROOT}/naExtra/${pid}`).catch(() => null)) }).catch(() => null);
+  if (live) { const lp = await livePrice(db, pid); return lp === undefined ? live : { ...live, price: lp }; } // (the row may be cached; the price never)
   const [name, stockPrice, categoryKey, category, subcategory] = await Promise.all(["name", "stockPrice", "categoryKey", "category", "subcategory"].map((k) => val(db, `products/${pid}/${k}`)));
   return { name: name || pid, price: naCore.stockPriceOf({ stockPrice }), kind: kindOf({ name, categoryKey, category, subcategory }), sizes: "" };
 }
@@ -265,7 +350,9 @@ async function campaignRowOfNa(db, pid, nowMs, na) {
   const live = await liveRow(db, pid, nowMs, na).catch(() => null);
   if (live) return { ...live, na: true };
   const f = await factsOf(db, pid, nowMs, na);
-  const photo = await val(db, `products/${pid}/photoUrl`);
+  // The card's "Original" (S65): the kept original once an approval switched the display photo. Child reads only.
+  const [photoUrl, photoUrlOriginal, photoSource] = await Promise.all(["photoUrl", "photoUrlOriginal", "photoSource"].map((k) => val(db, `products/${pid}/${k}`)));
+  const photo = originalPhotoOf({ photoUrl, photoUrlOriginal, photoSource });
   return { name: f.name || pid, price: f.price ?? null, kind: f.kind || "clothing", sizes: f.sizes || "", qty: Number(f.qty) || 0, photo: photo || null, na: true };
 }
 
@@ -273,17 +360,29 @@ async function campaignRowOfNa(db, pid, nowMs, na) {
 async function mirror(db, pid, nowMs, opts = {}) {
   // The item may move while this runs (an un-approve right after an approve): settle on the item as it ends up.
   let out = { changed: false };
+  let wrote = false; // did ANY pass of this run write the pick? (a later pass that finds it already written says "no change")
   for (let i = 0; i < 3; i++) {
     const before = await val(db, `${naCore.ITEMS}/${pid}/status`);
     out = await mirrorOnce(db, pid, nowMs, opts);
+    wrote = wrote || !!out.changed;
     if ((await val(db, `${naCore.ITEMS}/${pid}/status`)) === before) break;
   }
-  return out;
+  return { ...out, changed: wrote };
 }
 async function mirrorOnce(db, pid, nowMs, { na = require("../newArrivals/newArrivals.js"), ledger = null } = {}) {
   const item = await val(db, `${naCore.ITEMS}/${pid}`);
   if (!item) return { changed: false };
-  const inWindow = String(pid) >= naCore.windowStartKey(nowMs);
+  // item.restockAt is the receive's own time — the DEVICE's clock. For "approved / skipped since the receive?" it
+  // counts from no later than the server saw that receive (restock.settledFrom), so a tablet running fast can
+  // never date a receive after the approval that answers it (S44, architect review).
+  if (Number(item.restockAt) > 0) {
+    const [firstAt, lastAt, seenAt, firstSeenAt] = await Promise.all(["firstAt", "at", "seenAt", "firstSeenAt"].map((k) => val(db, `${restock.LAST}/${pid}/${k}`)));
+    if (Number(seenAt) > 0 && Number(item.restockAt) >= Number(firstAt) && Number(item.restockAt) <= Number(lastAt)) item.restockAt = restock.settledFrom({ firstAt: item.restockAt, seenAt, firstSeenAt });
+  }
+  let inWindow = String(pid) >= naCore.windowStartKey(nowMs) || (Number(item.restockAt) > 0 && await restock.inWindow(db, Number(item.restockAt), nowMs));
+  // Listed by its last receive at Central (the upload's own receive too, never counted as a restock): the same
+  // window as the card's list and the tap (blackFriday.js naStatus), so a Reject there is a mirrored, undoable pick.
+  if (!inWindow) { const last = Number(await val(db, `${restock.LAST}/${pid}/firstAt`)); inWindow = last > 0 && await restock.inWindow(db, last, nowMs); }
   const ref = db.ref(`${ROOT}/picks/${pid}`);
   const cur0 = await val(db, `${ROOT}/picks/${pid}`);
   if (mirrorPick(pid, item, {}, cur0, { inWindow }) === undefined) {
@@ -305,6 +404,7 @@ async function mirrorOnce(db, pid, nowMs, { na = require("../newArrivals/newArri
 }
 
 module.exports = {
+  livePrice, livePrices,
   ROOT, CAMPAIGN_START_MS, kindOf, isPaperBag, isPricePlaceholder, naCanGenerate, uploadedAtOf,
-  mirrorPick, viewNaRow, windowLanes, naTab, naFields, liveRow, factsOf, mirror, campaignRowOfNa,
+  mirrorPick, viewNaRow, windowLanes, naTab, naFields, liveRow, factsOf, mirror, campaignRowOfNa, recentReceives,
 };

@@ -14,6 +14,7 @@
 
 import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SkyHeader, SkyBackGrid, SkySearch, SkyBrandStrip, SkyStorePill, SkyPopover, ProductStage, SkyPlus, SkyBottomBar } from "./Sky.jsx";
+import { SplitBar, DisplayOnlyBadge, toggledSplit } from "../assistant/SplitSearch";
 import { fmtR } from "../assistant/assistantOrderModel.js";
 import { retailPriceOf } from "../../utils/retailPrice";
 import { tilePhotoSrc } from "../assistant/HiResPhoto.jsx";
@@ -27,6 +28,7 @@ export default function AssistantPhone({
   cartCount, cartLabel = "View order", onCart, cartDisabled = false,
   brands = null, brand = "All", onBrand = null,
   onExit, who = "", children = null, emptyText = "No products match your search.", showGrid = true, showBar = true,
+  split = null, lastPairIds = null, counter = null,
 }) {
   const [me, setMe] = useState(false);
   // LIKE THE LAPTOP (Junid, 6 Nov): the header and the search are FIXED at the
@@ -71,7 +73,14 @@ export default function AssistantPhone({
       </SkyPopover>
 
       <div className="ap-search">
-        <SkySearch value={search} onChange={onSearch} onAction={onScan} action="camera" actionLabel="Find by the tongue label" />
+        {/* S104/S105 as today: with the size and price bar on offer, its button
+            sits in the pill beside the camera; the bar opens underneath. */}
+        <SkySearch value={search} onChange={onSearch} actions={[
+          ...(split ? [{ icon: "split", label: split.split.open ? "Hide the brand, size and price search" : "Show the brand, size and price search",
+            onClick: () => split.setSplit(toggledSplit(split.split)), pressed: split.split.open, testId: "filter-button" }] : []),
+          { icon: "camera", label: "Find by the tongue label", onClick: onScan },
+        ]} />
+        {split ? <SplitBar split={split.split} setSplit={split.setSplit} onLabelFind={onScan} variant="phone" style={{ marginTop: 8 }} /> : null}
       </div>
 
       </div>
@@ -94,12 +103,13 @@ export default function AssistantPhone({
       <div className="ap-scroll" ref={scrollRef} data-scroll="" data-testid="ap-scroll" style={{ top: topH + brandsH, paddingTop: 11 }}>
 
       {children}
+      {counter ? <div className="ap-counter">{counter}</div> : null}
 
       {showGrid && (products.length === 0 ? (
         <div className="ap-empty sky-glass">{emptyText}</div>
       ) : (
         <ApGrid products={products} scrollRef={scrollRef} selectedId={selectedId}
-                handlers={{ onOpen, onViewPhotos, photoCount, renderActions, renderDeactivated, isDead }} />
+                handlers={{ onOpen, onViewPhotos, photoCount, renderActions, renderDeactivated, isDead, lastPairIds }} />
       ))}
 
       {/* Bottom room for the cart bar + safe area, so the last row is never under it. */}
@@ -292,7 +302,7 @@ const ApChunk = memo(function ApChunk({ index, items, live, h, chunkRef, selecte
 }, (a, b) => a.items === b.items && a.live === b.live && a.selectedId === b.selectedId && a.index === b.index);
 
 function ApCard({ p, live, h, selected, priority }) {
-  const { onOpen, onViewPhotos, photoCount, renderActions, renderDeactivated, isDead } = h;
+  const { onOpen, onViewPhotos, photoCount, renderActions, renderDeactivated, isDead, lastPairIds } = h;
   const price = retailPriceOf(p);   // docs/ASSISTANT-NO-PRICE-SET.md
   const priced = price !== null;
   const dead = isDead ? isDead(p) : false;
@@ -314,6 +324,7 @@ function ApCard({ p, live, h, selected, priority }) {
         </button>
       )}
       {renderActions ? renderActions(p) : null}
+      {lastPairIds?.has(p.id) ? <DisplayOnlyBadge style={{ top: 90, left: 8 }} /> : null}
       <div className="ap-body">
         <div className="sky-name ap-name" data-contrast-exempt="">{p.name}{renderDeactivated ? renderDeactivated(p) : null}</div>
         {dead ? <div className="ap-dead" data-contrast-exempt="">Deactivated — no sizes on offer</div> : null}

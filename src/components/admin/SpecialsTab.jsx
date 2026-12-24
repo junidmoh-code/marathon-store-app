@@ -20,6 +20,7 @@ import BulkPricePreview from "./BulkPricePreview";
 import { serverNowIso } from "../../utils/serverTime";
 import { auth } from "../../firebase";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { specialsCandidates } from "./adminSearch";
 
 const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}` : "—");
 const INPUT = { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12 };
@@ -60,12 +61,7 @@ export default function SpecialsTab({ products = [] }) {
 
   // Start-flow candidates: catalogue minus active specials, searched.
   const candidates = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return [];
-    return products
-      .filter((p) => p && p.id && !(specials || {})[p.id])
-      .filter((p) => (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q))
-      .slice(0, 30);
+    return specialsCandidates(products, specials, search, 30);
   }, [products, specials, search]);
   const selectedProducts = useMemo(() => {
     const byId = new Map(products.filter((p) => p && p.id).map((p) => [p.id, p]));
@@ -139,7 +135,7 @@ export default function SpecialsTab({ products = [] }) {
       </div>
       <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
         A special changes the shelf price the till charges; the normal price is parked and comes back exactly when you end it.
-        Specials end here, by you — the planned end date is a reminder on the card, not an automatic stop.
+        A special ends by itself, back at the normal price, the moment new stock of it is received from a supplier into Central or a hub. Otherwise end it here — the planned end date is a reminder only.
       </div>
 
       {notice && (
@@ -192,7 +188,7 @@ export default function SpecialsTab({ products = [] }) {
       {/* ── Put products on special ── */}
       <div style={{ fontSize: 14, fontWeight: 800, color: "#fff", margin: "4px 0 8px" }}>Put products on special</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, SKU, barcode…" style={{ ...INPUT, flex: 1, minWidth: 150 }} />
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, SKU, barcode…" style={{ ...INPUT, flex: 1, minWidth: 150, fontSize: 16 }} />
       </div>
       {candidates.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>

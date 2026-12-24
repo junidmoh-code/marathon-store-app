@@ -48,12 +48,26 @@ const subs = new Set();
 const retries = new Set();
 const emit = () => { for (const fn of [...subs]) { try { fn(); } catch { /* a subscriber's bug */ } } };
 
-/** The mirror read the change feed successfully at `at` (bootstrap.runOnePass). */
+/**
+ * The mirror read the change feed TO ITS END at `at` (bootstrap.runOnePass).
+ * NOT "a pass worked" (S89, 17 Dec 2026). A pass reads at most 2,000 changes; a
+ * phone with a night or a morning behind it has up to 11,000. It used to be
+ * called current after the first 2,000, which switched off everything that
+ * brings the newest orders in (ordersGap.js, the catch-up on return, the
+ * retry) while the copy was still hours old: Junid's Warehouse stood at order
+ * 100-something with the shop past 300.
+ */
 export function markMirrorFeedOk(at) { feedOkAt = at; feedFailedAt = null; emit(); }
+/** It is working through a backlog: not current yet, but not stuck either. */
+export function markMirrorFeedProgress(at) {
+  feedFailedAt = null;
+  if (updatingSince != null) updatingSince = at;
+  emit();
+}
 /** The mirror tried to read the change feed at `at` and could not. */
 export function markMirrorFeedFailed(at) { feedFailedAt = at; emit(); }
 /** The mirror stopped: no read vouches for anything any more. */
-export function resetMirrorFreshness() { feedOkAt = null; feedFailedAt = null; emit(); }
+export function resetMirrorFreshness() { feedOkAt = null; feedFailedAt = null; besideSocket = false; emit(); }
 export function mirrorFeedOkAt() { return feedOkAt; }
 
 /** The database socket is up (true) or has dropped (false). */
@@ -70,6 +84,9 @@ export function setMirrorSuspended(on) {
   suspended = !!on;
   emit();
 }
+
+/** Is the mirror idle-suspended right now (nobody using the device)? */
+export function isMirrorSuspended() { return suspended; }
 
 export function isMirrorStale(at, nowMs) {
   return at == null || nowMs - at > RESUME_SAFE_MS;
@@ -104,6 +121,72 @@ export function retryUpdate(nowMs = Date.now()) {
   feedFailedAt = null;
   runRetries(true);
   emit();
+}
+
+// The same retry by itself, at most once a minute whoever asks for it.
+export const AUTO_RETRY_EVERY_MS = 60 * 1000;
+let lastAutoRetryAt = 0;
+
+// ── HOW OFTEN THE SOCKET MAY BE REOPENED BY ITSELF (S147, 23 Dec 2026) ──────
+// Closing the socket throws away whatever is half-way down it, and the SDK asks
+// for all of it again. Done once a minute, a slow phone never finished its live
+// reads, and the feed waited behind them for ever. So every AUTOMATIC reopening
+// goes through this one limit: the first at once, then not for 5 minutes, and
+// twice as long after each, up to 40, until the socket is known to work again.
+// A tap, and coming back to the page, are not held back; they count as one.
+export const SOCKET_REOPEN_EVERY_MS = 5 * 60 * 1000;
+export const SOCKET_REOPEN_MAX_MS = 40 * 60 * 1000;
+let reopenedAt = null;
+let reopenEvery = SOCKET_REOPEN_EVERY_MS;
+export function mayReopenSocket(nowMs = Date.now()) {
+  return reopenedAt === null || nowMs - reopenedAt >= reopenEvery;
+}
+/** The socket was closed and reopened, by whoever. */
+export function noteSocketReopened(nowMs = Date.now()) { reopenedAt = nowMs; }
+/** The feed was read on the socket: the next stall starts from nothing. */
+export function noteSocketWorks() { reopenedAt = null; reopenEvery = SOCKET_REOPEN_EVERY_MS; }
+
+// Is the feed being read beside the socket (feedRest.js)? Then the copy is
+// moving whatever the socket does, and only the mirror, which can tell a slow
+// socket from a dead one, may have it reopened (`reopen`).
+let besideSocket = false;
+export function setFeedBesideSocket(on) { besideSocket = !!on; }
+export function isFeedBesideSocket() { return besideSocket; }
+
+export function autoRetryUpdate(nowMs = Date.now(), { reopen = false } = {}) {
+  const reopenDue = reopen && mayReopenSocket(nowMs);
+  // A reopening that is due is not made to wait for the minute: the once-a-
+  // minute retry above it would take the turn every time.
+  if (!reopenDue && nowMs - lastAutoRetryAt < AUTO_RETRY_EVERY_MS) return false;
+  lastAutoRetryAt = nowMs;
+  const reopening = (reopen || !besideSocket) && mayReopenSocket(nowMs);
+  if (reopening) {
+    if (reopenedAt !== null) reopenEvery = Math.min(SOCKET_REOPEN_MAX_MS, reopenEvery * 2);
+    reopenedAt = nowMs;
+  }
+  // `manual` is what reopens the socket (sharedLiveRead.js); without it this is
+  // a catch-up and nothing more.
+  updatingSince = nowMs;
+  feedFailedAt = null;
+  runRetries(reopening);
+  emit();
+  return true;
+}
+export function _resetAutoRetryForTests() { lastAutoRetryAt = 0; noteSocketWorks(); besideSocket = false; }
+
+/**
+ * Pure: what may an EMPTY list say? null = it really is empty.
+ * A list that is empty because its copy is behind, or could not be brought up
+ * to date, says so (Junid, 17 Dec 2026). Nothing else ever shows this.
+ */
+export function emptyListState({ serving, feedOkAt: at, failedAt, offline, nowMs }) {
+  if (!serving || !isMirrorStale(at, nowMs)) return null;
+  return offline || failedAt != null ? "failed" : "loading";
+}
+export function currentEmptyListState(isServing, nowMs = Date.now()) {
+  let serving = false;
+  try { serving = !!isServing(); } catch { /* not served */ }
+  return emptyListState({ serving, feedOkAt, failedAt: feedFailedAt, offline: browserOffline() || connected === false, nowMs });
 }
 
 /**
@@ -201,6 +284,6 @@ export function useResumeUpdating(isServing) {
 }
 
 export function _resetResumeFreshnessForTests() {
-  feedOkAt = null; feedFailedAt = null; connected = null; suspended = false; updatingSince = null;
+  feedOkAt = null; feedFailedAt = null; connected = null; suspended = false; updatingSince = null; _resetAutoRetryForTests();
   saved.clear(); subs.clear(); retries.clear();
 }

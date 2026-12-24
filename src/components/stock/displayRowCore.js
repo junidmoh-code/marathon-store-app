@@ -67,6 +67,7 @@
 
 import { stockSizeKey, decodeSizeKey } from "../../utils/sizeKey";
 import { GATED_SNEAKER_HUBS, gatedSneakerHubs } from "./availabilityCore";
+import { sectionOf, listLocations } from "../../utils/networkRegistry";
 
 export const DISPLAY_ROWS_ROOT = "settings/displayRows";
 /** Where the sale-close function parks its idempotency leases. */
@@ -386,12 +387,38 @@ export const hubForSize = (candidate, size) => {
   return (candidate?.sizes || []).find((s) => s.sizeKey === key)?.hub ?? null;
 };
 
-export function filterCandidates(list, { q = "", brand = "" } = {}) {
+/**
+ * S129 follow-up: SEARCH REACHES EVERY ACTIVE SNEAKER OF THE WALL, STOCK OR NO STOCK. The missing list is built from
+ * hub stock, so a shoe whose warehouse stock has run out (the last pair, on the wall) was unreachable. When something is
+ * typed, add the active footwear of this wall's hubs that the stock list does not hold and that has no open record here.
+ * Search-only (nothing typed → nothing), no stock is read or moved, and a registration of one books no hub.
+ */
+export function zeroStockSearchCandidates({ products, candidates = [], q = "", alsoMatch = null, hubs = [], isFootwear, isDeactivated, skipIds = null }) {
+  const needle = String(q || "").trim();
+  if (!needle) return [];
+  const have = new Set((candidates || []).map((c) => c.productId));
+  const list = [];
+  for (const p of products || []) {
+    if (!p || !p.id || have.has(p.id) || (skipIds && skipIds.has(p.id))) continue;
+    if (!isFootwear(p) || isDeactivated(p) || p.deleted || p.archived) continue;
+    // This wall's side only: a product that names its hubs (or the legacy single `hub`) must name one of this wall's.
+    const ph = Array.isArray(p.hubs) && p.hubs.length ? p.hubs : (p.hub ? [p.hub] : []);
+    if (ph.length && hubs.length && !ph.some((h) => hubs.includes(h))) continue;
+    list.push({ productId: p.id, productName: p.name || "", product: p, brand: p.brand || "", hubUnits: 0, sizes: [], zeroStock: true });
+  }
+  return filterCandidates(list, { q: needle, alsoMatch })
+    .sort((x, y) => String(x.productName).localeCompare(String(y.productName)));
+}
+
+export function filterCandidates(list, { q = "", brand = "", alsoMatch = null } = {}) {
   const needle = String(q || "").trim().toLowerCase();
   const b = String(brand || "").trim().toLowerCase();
   return (list || []).filter((c) => {
     if (b && String(c.brand || "").toLowerCase() !== b) return false;
     if (!needle) return true;
+    // alsoMatch: an extra test on the product (the Display check passes the
+    // barcode match, so typing a code finds the shoe).
+    if (alsoMatch && c.product && alsoMatch(c.product)) return true;
     return String(c.productName || "").toLowerCase().includes(needle)
       || String(c.productId || "").toLowerCase().includes(needle)
       || String(c.brand || "").toLowerCase().includes(needle);
@@ -416,7 +443,7 @@ export function filterCandidates(list, { q = "", brand = "" } = {}) {
  *
  * → [{ productId, product, productName, brand, rows }]
  */
-export function registeredDisplays({ rows, store, productsById, q = "", brand = "" }) {
+export function registeredDisplays({ rows, store, productsById, q = "", brand = "", alsoMatch = null }) {
   const needle = String(q || "").trim().toLowerCase();
   if (!needle) return [];
   const get = (pid) =>
@@ -432,7 +459,7 @@ export function registeredDisplays({ rows, store, productsById, q = "", brand = 
     const brandOf = product?.brand || "";
     if (b && String(brandOf).toLowerCase() !== b) continue;
     const hay = `${productName} ${productId} ${brandOf}`.toLowerCase();
-    if (!hay.includes(needle)) continue;
+    if (!hay.includes(needle) && !(alsoMatch && product && alsoMatch(product))) continue;
     out.push({ productId, product, productName, brand: brandOf, rows: list });
   }
   out.sort((a, b2) => String(a.productName).localeCompare(String(b2.productName)));
@@ -516,7 +543,7 @@ export const evId = (what, stamp) => `${what}_${String(stamp).replace(/[.#$/[\]\
  */
 export function sendPlan({ rows, store, productId, productName = "", size, bookedHub,
                           rowId, at, by = null, orderId = null, requestedAt = null,
-                          orderPatch = null, via = "send" }) {
+                          orderPatch = null, via = "send", divisionSend = null }) {
   const raw = String(size ?? "").trim();
   const sizeKey = stockSizeKey(raw);
   if (!store || !productId) return { ok: false, message: "Store and product are required." };
@@ -562,6 +589,9 @@ export function sendPlan({ rows, store, productId, productName = "", size, booke
     status: "open",
     openedAt: at, openedBy: by, openedVia: via,
     requestOrderId: orderId || null,
+    // S94: a division send names no shop, so the record is stored under ONE shop of the division.
+    // This marks it, so a sale at the OTHER shop of the division still closes it.
+    ...(divisionSend !== null && divisionSend !== undefined ? { divisionSend } : {}),
     closedAt: null, closedBy: null, closedReason: null, closedVia: null, closedRef: null,
     events,
   };
@@ -615,9 +645,12 @@ export function closeRowPlan({ row, at, by = null, reason, via = "manual", detai
  * to decide which of them stays.
  */
 export function openRowPlan({ rows, store, productId, productName = "", size, bookedHub,
-                             rowId, at, by = null, via = "wall_walk", keepOpen = false }) {
+                             rowId, at, by = null, via = "wall_walk", keepOpen = false,
+                             orderId = null, requestedAt = null, orderPatch = null }) {
+  // S129: a registration may CLOSE the open display request(s) for the shoe in the same atomic update
+  // (orderId = the request the row is tied to, orderPatch = the paths that resolve every open request).
   const plan = sendPlan({ rows: keepOpen ? {} : rows, store, productId, productName,
-                          size, bookedHub, rowId, at, by, orderId: null, via });
+                          size, bookedHub, rowId, at, by, orderId, requestedAt, orderPatch, via });
   if (!plan.ok) return plan;
   if (via === "seed") {
     // The seed's one event is a seed, not a send: it records where the row came
@@ -691,6 +724,34 @@ export const closeEffectLine = (row) =>
 /** The store whose wall this request is about. Mirrors displayPairCore's
  *  displaySlotStoreFor; kept as its own tiny function so this module stays
  *  free of the display-pair pull machinery. */
+/**
+ * A NEW-STOCK display request (Junid, 9 Dec 2026): raised server-side when
+ * sneakers arrive at a hub, ONE per division, naming NO shop. Its card reads
+ * "Display refill"; Send records the size on the order only (no shop's row —
+ * displaySlotStoreFor is null), and the shop registers the pair at "On the wall".
+ */
+export const isDivisionDisplayRequest = (order) =>
+  !!order && !order.destShop && order.displayPairRequest !== true
+  && order.displayDivision !== null && order.displayDivision !== undefined;
+
+/** The wall badge on a Display Refill card: "Display refill" for a division
+ *  request (never a shop), else "Wall · <shop>". `labelOf` names a shop id. */
+export const displayRequestBadge = (order, labelOf = (s) => s) =>
+  (isDivisionDisplayRequest(order) ? "Display refill"
+    : `Wall · ${labelOf((order?.displayPairRequest === true && order?.displayPairStore) || order?.destShop || null)}`);
+
+/**
+ * A CUSTOMER display-partner order (S34, Junid 9 Dec 2026): sending the
+ * partner raises nothing and leaves the wall's record standing; only the
+ * till's SALE of it, in the display size, raises the replacement and closes
+ * the record (functions/displayOnArrival/displayOnSale.js). Wall-walk
+ * requests, new-stock division requests and display-pair pulls are not this.
+ */
+export const awaitsDisplaySale = (order) =>
+  !!order && order.requestDisplayPartner === true && order.displayPairRequest !== true
+  && order.wallWalk !== true && (order.displayDivision === null || order.displayDivision === undefined)
+  && order.status !== "display_request";
+
 export const requestStoreFor = (order) =>
   (order?.displayPairRequest === true && order?.displayPairStore) || order?.destShop || null;
 
@@ -729,13 +790,40 @@ export function isOpenDisplayRequest(order) {
   return true;
 }
 
-/** Open requests keyed `${store}::${productId}`. */
+// ── WHO A REQUEST IS FOR (S68, Junid 11 Dec 2026) ────────────────────────────
+// A request names a SHOP, or — when new stock raised it (displayOnArrival.js) —
+// a DIVISION and no shop: one pair for either wall of that side. Matching on the
+// shop alone made those invisible, so the Display Register still offered the
+// shoe and every guard let a second request through.
+export const divisionRequestKey = (n) => `division_${n}`;
+
+export function requestKeyFor(order) {
+  const store = requestStoreFor(order);
+  if (store) return store;
+  const d = order?.displayDivision;
+  return d === null || d === undefined ? null : divisionRequestKey(d);
+}
+
+/** Every key whose open request already covers this target: a shop is covered
+ *  by its own requests and its division's; a division by its own and either
+ *  shop's. `network` is the location registry (null → the built-in one). */
+export function requestClashKeys({ store = null, division = null } = {}, network = null) {
+  if (store) {
+    const s = sectionOf(network, store);
+    return s === null || s === undefined ? [store] : [store, divisionRequestKey(s)];
+  }
+  if (division === null || division === undefined) return [];
+  return [divisionRequestKey(division),
+    ...listLocations(network, { type: "store", section: division }).map((l) => l.id)];
+}
+
+/** Open requests keyed `${store or division_n}::${productId}`. */
 export function openRequestIndex(orders) {
   const m = new Map();
   for (const [id, o] of Object.entries(orders || {})) {
     const order = o && typeof o === "object" ? { id, ...o } : null;
     if (!isOpenDisplayRequest(order)) continue;
-    const store = requestStoreFor(order);
+    const store = requestKeyFor(order);
     if (!store || !order.productId) continue;
     const k = `${store}::${order.productId}`;
     if (!m.has(k)) m.set(k, []);
@@ -754,22 +842,22 @@ export function openRequestIndex(orders) {
  * already getting one) is cheap to get wrong in the safe direction — the
  * operator can always raise it again once the first resolves.
  */
-export function hasOpenDisplayRequest(orders, { store, productId, exceptId = null }) {
-  if (!store || !productId) return false;
-  const list = openRequestIndex(orders).get(`${store}::${productId}`) || [];
-  // `exceptId` is for the paths that RE-OPEN an existing request rather than
-  // raise a new one — the READY re-stamp and the refill undo. They have to ask
-  // "is any OTHER request open for this wall", because the order in their hand
-  // is the one they are about to open and would otherwise block itself.
-  return list.some((o) => !exceptId || String(o.id) !== String(exceptId));
+export function hasOpenDisplayRequest(orders, target) {
+  return otherOpenDisplayRequests(orders, target).length > 0;
 }
 
 /** The other open requests for this wall, so a refusal can NAME the one that
  *  blocked it. A message that says which order to look at is actionable; "there
  *  is already one" sends an operator hunting. */
-export function otherOpenDisplayRequests(orders, { store, productId, exceptId = null }) {
-  if (!store || !productId) return [];
-  return (openRequestIndex(orders).get(`${store}::${productId}`) || [])
+export function otherOpenDisplayRequests(orders, { store = null, division = null, productId, exceptId = null, network = null }) {
+  const keys = productId ? requestClashKeys({ store, division }, network) : [];
+  if (!keys.length) return [];
+  const index = openRequestIndex(orders);
+  // `exceptId` is for the paths that RE-OPEN an existing request rather than
+  // raise a new one — the READY re-stamp and the refill undo. They have to ask
+  // "is any OTHER request open for this wall", because the order in their hand
+  // is the one they are about to open and would otherwise block itself.
+  return keys.flatMap((k) => index.get(`${k}::${productId}`) || [])
     .filter((o) => !exceptId || String(o.id) !== String(exceptId));
 }
 

@@ -30,6 +30,7 @@
 // Pure: no Firebase import, so the browser bundle, the Mac mini chain and the
 // MacBook script all run this exact code.
 import { resolveMediaList } from "./publishShared.js";
+import { isAiPhotoUrl, studioPhotoPatch } from "../../utils/aiPhoto.js";
 
 export const PHOTO_SOURCE_FROM = "shopify_publish";
 const PID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -66,6 +67,9 @@ export function appPhotoPatch(pid, product, oldPrimary, newPrimary, { at = null,
   if (!PID_RE.test(String(pid ?? ""))) return null;
   if (typeof newPrimary !== "string" || !newPrimary || newPrimary === oldPrimary) return null;
   if (product?.photoUrl === newPrimary) return null;
+  // THE ORIGINAL IS KEPT (Junid, 6 Dec 2026 — src/utils/aiPhoto.js): a generated website primary does NOT become
+  // the app photo. It is recorded in studioPhotoUrl (the website's and the poster's photo); photoUrl stays.
+  if (isAiPhotoUrl(newPrimary)) return studioPhotoPatch(product, newPrimary, { at, source: PHOTO_SOURCE_FROM });
   const patch = { photoUrl: newPrimary };
   const current = product?.photoUrl || null;
   if (current && isStaffPhoto(pid, current)) patch.photoUrlOriginal = current;
@@ -94,7 +98,7 @@ export function appPhotoPatch(pid, product, oldPrimary, newPrimary, { at = null,
  *                             the product write fails and the old one cannot
  *                             be rebuilt)
  *     writeProduct(pid, patch) → an update() of /products/{pid} child keys
- *     readProduct(pid)?     → { photoUrl, photoUrlOriginal } as stored NOW; the
+ *     readProduct(pid)?     → { photoUrl, photoUrlOriginal, studioPhotoUrl? } as stored NOW; the
  *                             caller's `product` may be a render-time snapshot
  *   }
  * → { ok, changed, reason?, patch?, thumb?, message? }. Never throws.
@@ -112,11 +116,17 @@ export async function setShopifyPrimaryPhoto(pid, { product, oldPrimary = null, 
   if (typeof deps.readProduct === "function") {
     try {
       const fresh = await deps.readProduct(pid);
-      if (fresh) product = { ...product, photoUrl: fresh.photoUrl ?? null, photoUrlOriginal: fresh.photoUrlOriginal ?? null };
+      if (fresh) product = { ...product, photoUrl: fresh.photoUrl ?? null, photoUrlOriginal: fresh.photoUrlOriginal ?? null, ...("studioPhotoUrl" in fresh ? { studioPhotoUrl: fresh.studioPhotoUrl ?? null } : {}) };
     } catch { /* keep the snapshot */ }
   }
   const patch = appPhotoPatch(pid, product, oldPrimary, newPrimary, { at, fallbackOriginal });
   if (!patch) return { ok: true, changed: false, reason: newPrimary && product?.photoUrl === newPrimary ? "same-url" : "no-change" };
+  if (!("photoUrl" in patch)) {
+    // A generated primary: only studioPhotoUrl moves (no thumbnail, the app photo stays).
+    try { await deps.writeProduct(pid, patch); }
+    catch (e) { return { ok: false, changed: false, patch, thumb: false, message: `The Shopify photos are saved, but the studio photo could not be recorded (${String(e?.message || e)}).` }; }
+    return { ok: true, changed: true, patch, thumb: false, appPhotoKept: true };
+  }
   const current = product?.photoUrl || null;
   if (current && typeof deps.md5Of === "function") {
     const [a, b] = await Promise.all([current, newPrimary].map(async (u) => { try { return (await deps.md5Of(u)) || null; } catch { return null; } }));

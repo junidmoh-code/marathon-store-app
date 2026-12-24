@@ -93,8 +93,9 @@ const mount = async (products = PRODUCTS) => { let tree; await act(async () => {
 const flat = (n) => (n == null || n === false ? "" : typeof n === "string" || typeof n === "number" ? String(n) : Array.isArray(n) ? n.map(flat).join("") : flat(n.children));
 const textOf = (tree) => flat(tree.toJSON());
 const host = (tree, attr, value) => tree.root.findAll((n) => typeof n.type === "string" && n.props && (value === undefined ? n.props[attr] !== undefined : n.props[attr] === value));
-// The cards on screen, in order — a slot that is closing is not a card any more.
-const slots = (tree) => host(tree, "data-slot").filter((n) => n.props.style.height !== 0);
+// The live cards on screen, in order.
+// (since 6 Dec 2026 a card acted on stays greyed in its slot: only "live" slots are cards to act on)
+const slots = (tree) => host(tree, "data-slot").filter((n) => n.props["data-slot-state"] === "live");
 const cardsOf = (tree) => slots(tree).map((s) => s.findAll((n) => typeof n.type === "string" && n.props["data-card"])[0].props["data-card-name"]);
 const card = (tree, pid) => host(tree, "data-card", pid)[0];
 const dests = (tree, pid) => card(tree, pid).findAll((n) => n.type === "button" && n.props["data-dest"]);

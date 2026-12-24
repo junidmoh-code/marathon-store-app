@@ -360,6 +360,123 @@ for `/products` and which would defeat the purpose here.
 
 ---
 
+### 4.5 `/orders` on a shop-bound tablet: one shop's part, through the shop's own query
+
+Added 3 Dec 2026 (cost watch of 2 Dec).
+
+**The problem.** An account with `users/{uid}/destShop` is refused `/orders`
+whole; the read rule answers it only for `orderByChild("destShop")` bounded to
+its own shop. The mirror used to read that as "this account may not read
+`/orders`", marked the leg not-permitted, and the tablet held its shop's whole
+order book as a live query — every order the shop has ever had, sent again in
+full whenever the tablet reconnected and one order had changed. On 2 Dec that
+one query was the largest single client cause on the bill (about 1.1 GB of a
+4.8 GB client day), from about sixteen devices that reported "20 of 21 legs".
+
+**What the rule answers.** Tried read-only against the LIVE rules on
+3 Dec 2026, as two different shop-bound accounts (two different shops). No
+rule was changed for this and none needs to be.
+
+| Read, as a shop-bound account | Answer |
+|---|---|
+| `orderByChild("destShop").equalTo(shop)` (the old live query) | answered |
+| `orderByChild("destShop").startAt(shop).endAt(shop).limitToFirst(n)` | answered — the shop's first `n` rows, in key order |
+| `orderByChild("destShop").startAt(shop, afterKey).endAt(shop).limitToFirst(n)` | answered — inclusive of `afterKey`, then the rows after it |
+| `orderByChild("destShop").startAt(shop, key).endAt(shop, key)` (also `equalTo(shop, key)`) | answered — that one row; `null`, not an error, if the row is another shop's or does not exist |
+| `orderByChild("destShop").equalTo(otherShop)` | **refused** |
+| `orderByChild("destShop").startAt(shop, key)` with no `endAt` | **refused** |
+| `orderByChild("destShop").startAt(shop, key).endAt(<anything past the shop>)` | **refused** |
+| `orderByKey()` pages, `/orders/{id}` by path, `/orders` whole | **refused** |
+
+So the query SHAPE is the permission. `rtdbAdapter.scopedKeyPageConstraints`
+and `scopedRowConstraints` build the two answered shapes and
+`adapterQueryShapes.test.js` pins them.
+
+**What the mirror does with it.** For a shop-bound account the adapter the
+engine holds is wrapped (`legScope.createScopedAdapter`): its key pages and
+row reads of `/orders` become the shop's. The engine then does what it does
+for every snapshot leg — a staged forward walk to set up, one row read per
+change record to stay current. The copy:
+
+- records what it holds (`legScope.orders` in the meta store), and is emptied
+  when an account with a different scope signs in on the same tablet;
+- is served as `orders@<shop>`, never as `orders`. Only `useOrders(shop)` for
+  that same shop reads it; a reader of the whole node, another shop or a hub
+  reads live exactly as before;
+- is never judged against the census or the key list (both describe the whole
+  node), and so is **walked again once a day** instead (`SCOPED_REWALK_MS`,
+  plus up to six hours of per-device jitter, only while the app is in use,
+  within the daily download bound). The new rows replace the old in one
+  transaction; a walk that fails or comes back implausibly short changes
+  nothing. Cost: one shop's orders per tablet per day — about 4.9 MB for the
+  largest shop on 2 Dec, against roughly 335 MB a day for one tablet on the
+  live query;
+- may be empty: a shop with no orders is a finished download.
+
+**What a walk may commit.** A walk captures the account's scope once and
+names it on every page and row read; the adapter does not ask "who is signed
+in now?" in the middle of one. Before anything is written the scope is asked
+again and every row is checked to carry that shop's `destShop`; a mismatch
+clears the staged pages and writes nothing. A change-feed page does the same:
+a row that is not the shop's is treated as "not there", and a page whose
+account changed while it was being read is abandoned with the cursor unmoved.
+
+**When the daily walk fails.** The copy is left as it was and goes on being
+served. The back-off is kept in the meta store (`scopedState.orders`), so a
+reload does not reset it: an hour after a first failure; a day only after a
+second in a row of the same DATA verdict (an unconfirmed shrink, a row outside
+the shop) — timeouts and dropped lines stay at an hour however many in a row; a failing walk spends at most one slot of the daily download bound
+per day. A walk the shrink guard refuses is recorded in the leg's health as
+`rewalk-failed` (visible in the device's `guard`, still served), and if the
+next walk reads the very same count it is believed — a shop whose orders
+really dropped is not held to the old number.
+
+**A copy that holds rows is never replaced by nothing.** The shrink guard
+allows a small absolute drop, so for a shop with twenty orders "zero" would be
+inside its allowance — and zero is what a dead line reads. So the daily walk
+requires the connection to be up before the first page and after every page
+(one "no" and nothing is written), and a walk that reads no rows where the
+copy holds some always fails, however many times it repeats. A missed
+change-feed row is owed one walk whatever back-off is running; timeouts never
+lengthen the wait beyond an hour; a short count can confirm the next one only
+within 48 hours.
+
+**A refusal is not believed the first time.** The database answers
+`permission_denied` to a request made while signing out, with an expired
+token or rejected by App Check, exactly as it does for a rule that says no.
+One refused row or page changes nothing. It is treated as real only when the
+account is still the one the walk began for, a one-row probe is refused too,
+and the next walk, an hour later, meets the same. Then the copy stops being
+served — and every six hours one row is asked for again; when it is answered
+the copy is downloaded and served again without a reload.
+
+**Recovering a refused copy, and a walk's replay.** A copy that was refused
+and is not served is downloaded again when the rule answers. A smaller count
+is believed on a second complete download that reads about the same count
+(within 3 rows or 2%, from 50 rows up; 2% below that); an EMPTY shop is
+believed only on a second online, complete read at least ten minutes after
+the first, and never over a copy that is served. After a daily walk's swap the
+change log since the walk began is replayed over it, each row only if the
+store still holds what the swap wrote; the swap records, in its own
+transaction, that the replay is owed, and the record goes only when it lands.
+
+**If the rule ever stops answering.** A change to the `/orders` read rule that
+refuses the shapes above would send every shop tablet back to the live query,
+and — as long as the live `equalTo(shop)` query is still answered — the app
+would go on working, which is exactly why it must be visible. (A change that
+refused the live query too would leave no fallback at all: that is an outage,
+not a quiet cost.) A
+refused SCOPED read is recorded with the leg's health detail beginning
+`scoped-read-refused`, and the device reports it in its `/mirror_devices`
+record in the `scopedRefused` array (the legs whose scoped read is refused,
+e.g. `["orders"]`) and, when it is the first guard by rank, as
+`guard: { leg: "orders", reason: "scoped-read-refused" }` (an ordinary
+whole-node refusal trips neither). `guard` names only ONE guard, so a tablet
+with another guard ranked first would be missed by it. Anyone changing the
+`/orders` rule should re-run the table above first; count `scopedRefused`
+containing `orders` across the fleet — a record without the field is not
+refused — and a count above zero means the saving has gone.
+
 ## 5. Setup download, per device
 
 Measured, 2026-09-19.

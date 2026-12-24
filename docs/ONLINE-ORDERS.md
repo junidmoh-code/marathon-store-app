@@ -7,6 +7,10 @@ ONE POS sale. This file is the data contract both repos build against
 
 ## The one rule
 
+**Changed by Junid, 5 Dec 2026 — see "Reserved for online" below:** a unit SENT for an order (line `handed`)
+leaves its shelf's count at once; the Pack then deducts nothing more for it. What follows describes the hold and
+the Pack as before.
+
 **Stock deducts only when the packer confirms Packed.** Order arrival creates a
 RESERVATION (a hold row), which is not a stock movement. Picks and display
 entries move nothing. A Shopify webhook never deducts anything (there is no
@@ -197,6 +201,75 @@ Readers:
   used to put the sold unit back on sale on the next push.
 - **POS walk-in guard**: exact-path read of `{pid}/{sizeKey}`, counting the rows'
   `locs[deductingLocation]`.
+
+## `/customer_order_holds/{pid}/{sizeKey}/{holdKey}` — store customer orders (S76, Junid 13 Dec 2026)
+
+Why, in Junid's words: stop any customer order, website or shop-placed, from being sold to someone else after it is
+placed. Website orders already hold their unit (`/online_reservations` above). This node does the same for orders a
+shop places for a customer (`/orders/{id}`), in its own node so nothing that reads `/online_reservations` (the refill
+engine's hub-3 pull, Pine designer) changes.
+
+Row: `{ qty, ref: "#<orderId>", locs: { [loc]: qty }, at, kind: "store_order", orderId, createdAt, status }`.
+`holdKey` = `o<orderId>_<createdAt ms>` (order ids recycle daily, so the placement time keeps two days' #042 apart).
+Index: `/customer_order_holds_index/{orderId}` = `{ pid, sizeKey, holdKey }`. Server-only writer
+(`functions/customerOrderHolds`, Admin SDK).
+
+Where the unit is held (`functions/lib/customer-order-holds.cjs holdFor`):
+
+| Order status | Held at |
+|---|---|
+| `incoming`, `coming_tomorrow` | the source: `placedAtHub`, else `hub` |
+| `ready`, footwear (Send writes no transfer; the pair stays on the hub's books until the POS sells it) | the source |
+| `ready`, clothing, `transferFailed` | the source |
+| `ready`, clothing, transfer recorded | `destShop` |
+| `collected`, `out_of_stock`, `cancelled`, deleted | released (row and index removed) |
+
+A reject is `out_of_stock` (released). When the order is re-placed at another hub (`hub`/`placedAtHub` change), the
+row moves there on the same write. Never held: website hub units (`channel: "online"` / `onlineOrderId`, already held
+by the website row), display orders (`requestDisplay*`, `displayPairRequest`), orders with no customer, refill rows
+(`R###-n`), shadow rows (`SHDW-…`), and a location that is not under `/locations` (e.g. `hubC`).
+
+Functions: `customerOrderHold` (`onValueWritten /orders/{orderId}`; skips writes that change nothing a hold depends
+on; retried by Functions if a pass fails, so an order's first hold is never lost) and `customerOrderHoldSweep` (every
+15 min, re-syncs every indexed hold). Each pass
+re-reads the order and writes row and index in one multi-path update. It does NOT mark the product for a Shopify push:
+the website listing quantity does not read these holds (Junid, 13 Dec 2026: no change to website quantities).
+Switch: `/config/onlineOrders/customerHoldsOff = true` stops new holds and releases open ones on their next pass.
+Clearing the switch does NOT bring the released holds back on its own (the sweep only walks the index): run
+`node scripts/audit/customer-order-holds-backfill.mjs --apply` right after clearing it, or each open order is held again
+only when it is next written.
+
+Deploy, by name only (marathon-club functions are shared with marathon-pos-app):
+`firebase deploy --only functions:customerOrderHold,functions:customerOrderHoldSweep`.
+
+Readers:
+
+- **Website router** (`scripts/shopify/onlineOrders/poll.mjs availabilityFor`): merged with the website rows
+  (`store:` key prefix), so a held unit is never routed to a website order.
+- **Store app placement** (`src/components/stock/orderSubmitGuard.js heldFor`): website and store holds at the hub come
+  off before a new customer order may draw from it. A `ready` store row is the same order as the ready-order promise
+  the guard already nets, so the larger of the two counts. A failed hold read counts 0 here: the cell read is still the
+  floor, and a missing database rule must not stop every shop placing orders.
+- **POS till** (marathon-pos-app `walkinGuard`): a held unit cannot be sold; the till says "Reserved for order #X" and
+  blocks with no override. The order's own collection is exempt.
+
+Holds move no stock: `/stock/{loc}/{pid}/{size}.qty` is unchanged, so the refill scan, targets and requests see exactly
+what they saw before.
+
+Database rule (console-managed, NOT in `database.rules.json` here): the store app and the POS read single cells, so
+both need read on `/customer_order_holds/{pid}/{sizeKey}`, exactly like `/online_reservations`. Nobody but the Admin SDK
+writes, and the index stays unreadable (no rule = denied):
+
+```json
+"customer_order_holds": { "$pid": { "$sizeKey": { ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('users').child(auth.uid).exists()" } } }
+```
+
+Until it is added the server side works (holds are written, the website router respects them) but the till and the store
+app's placement guard cannot read the cell: they fail open, as before this change, and the till logs `store_read_failed`.
+
+Backfill: open orders placed before the deploy get their hold on their next change, or at once with
+`node scripts/audit/customer-order-holds-backfill.mjs --apply` (Mac mini; reads `/orders` one shop at a time with the
+`destShop` index, never the whole node).
 
 ## Routing (`routeLine`, pure) — the chains, the most trustworthy place first (Junid, 24 Nov 2026)
 
@@ -758,3 +831,98 @@ optional tracking-number field.
   lettered keys (Pine's `P001`, a Pine refill cart `RP001-…`); they are dropped
   client-side, so they cost a download. None exist today (census 2026-10-21:
   565 numeric, 2,531 `R###-…`).
+
+
+## Reserved for online (Junid, 5 Dec 2026)
+
+Why, in Junid's words: "Kids SB Dunk, policy keeps 3 pairs per size at the hub. A website order takes 3 pairs ...
+they sit in the online / packing area but still count as on hand at Hub 2, so staff see none, and the refill scan
+raises nothing because it thinks the hub holds 3." Refill policies, targets and the scan are untouched: the scan
+simply reads the true shelf count.
+
+| Moment | What happens | Ledger (`/stock_movements`, cell `lastType` "adjustment") |
+|---|---|---|
+| line becomes `handed` (hub Mark as Sent, shop Handed over, Central Found) | the unit leaves that cell at once | `online_reserve` −qty `from` the cell, id `online_reserve_{orderId}_{i}_g{gen}` |
+| the packer taps Pack | just before the sale, the POS calls `onlineReservePackRelease` (keyed to the pack claim's sale id): the unit goes back on its shelf, record `released`; the pack sale then deducts it with its ordinary `sold` row — one deduction in total, and every reader of `sold` (Clothing Sold, display rows, returns' proof) sees a normal sale | `online_reserve_return` +qty, `onlineReserve.kind` "pack_release", id `online_reserve_release_{orderId}_{i}_g{gen}`; then the sale's `sold:{saleId}:…` |
+| the pack sale has landed | finished: `sold`. Nothing goes back | none |
+| a pack released but never landed (refused, closed tab) | after 10 min, if still sent, it leaves the shelf again (new gen) | `online_reserve` again |
+| packed from a till that has not reloaded (no release) | its `sold` took the unit a second time | `online_reserve_net` +what that row took, id `online_reserve_net_{orderId}_{i}_g{gen}` |
+| line or order cancelled, credited (`resolved`), re-routed, swapped, rung by hand | back to the cell it came from | `online_reserve_return` +qty `to` the cell, id `online_reserve_return_{orderId}_{i}_g{gen}` |
+| packer marks the handed unit Damaged / Not here (POS `onlineLineUnavailable`) | its own movements write it off the source; that is given back so it leaves once | `online_reserve_net` +what those rows took |
+| 7 days out, neither shipped nor cancelled | **nothing moves** (no auto-return); listed for a person | — |
+
+Every row carries `actor: "system:online-reserve"`, `link.orderId` and `onlineReserve { orderId, line, kind, gen }`.
+Not enough on the cell's books (two orders for the last pair, a count already wrong): nothing is deducted, the record
+says `short`, and the Pack deducts that unit as it always did (never retried for the same hand-over).
+
+Nodes (server-only, Admin SDK; no client rule):
+
+- `/online_reserved/{orderId}/{lineIndex}` = `{ pid, size, sizeKey, loc, qty, gen, handKey, title, ref, state, at, mvId,
+  endedAt?, endKind?, endWhy?, endMv?, netQty?, saleId? }`; `state` `reserving` (movement in flight; settled from the ledger next pass) · `out` (off the shelf, not shipped) ·
+  `released` (back for its pack sale) · `sold` · `returned` · `short`.
+- `/online_reserved_open/{orderId}` = `{ at, n, wait? }` — orders with a unit out (`wait`: the 5-min sweep follows it; a sold row that never lands keeps it here until the overdue list shows it).
+- `/online_reserved_dirty/{orderId}` = ms — a trigger found the order busy; the 5-min sweep works it and clears it.
+- `/online_reserved_overdue` = `{ at, n, items }` — out more than 7 days (refreshed hourly; Jamie's evening report lists it).
+- `/online_orders/{orderId}/reserveOut/{i}` = `{ pid, sizeKey, loc, qty, gen, at }` — present while the unit is out; read by
+  the POS Pack and by `holdRowsFor`.
+- Hold rows gain `out`: units of the row already off their shelf. They are not in `locs` (the walk-in guard, the router
+  and Jamie count `locs` at a shelf); `qty` still includes them (Shopify still commits them), and the website push adds
+  `out` back to the pool (`inventorySync.mjs withoutForeignHolds`), so the website shows the same number as before.
+
+**On hand** after this change = `/stock/{loc}/{pid}/{size}.qty`, as always. It no longer includes units sent for a website
+order; nothing needs to be subtracted from it.
+
+Functions (`functions/onlineReserve/`): `onlineReserveLine` (a line's `source/status` to or from `handed`),
+`onlineReserveOrder` (the order's `status`), `onlineReserveSweep` (every 5 min for orders waiting on a stock row; at :50
+each hour every open order, before the refill scan, and the overdue list), `onlineReservePackRelease` (callable, the
+POS Pack; online-orders permission flag; refuses unless the order's `packClaim.saleId` matches). One order is worked by one invocation at a
+time (60 s lease at `/online_reserved_lock/{orderId}`). Switch: `/config/onlineOrders/reserveOnSent = { on: true }`; off
+stops new reservations only — open ones still finish.
+
+Known edges, accepted (architect review, 5 Dec 2026):
+
+- Between the release and the sale (seconds; longer only if the sale is queued offline), the unit is back on its
+  shelf's count but still in the order's hold `locs`, so the walk-in guard protects it exactly as it did for every
+  website unit before this change. If another order's Sent takes that count meanwhile, this order's re-reservation
+  records `short` and its pack sale deducts as before.
+- A Sent landing while the Pack reads the order (between the reserve movement and `reserveOut`) means the till skips
+  the release: the sale and the reserve both deduct for a few minutes, then `online_reserve_net` gives one back.
+- The release checks the online-orders flag and the order's claim `saleId`, not which login made the claim.
+
+## Releasing a finished order's holds (S115-RESERVED, 18 Dec 2026)
+
+Why: website order #3678 was cancelled but its hold row stayed, so Hub 1's only size 4 stayed "reserved" and a shop
+order for it was refused at checkout. A hold row now goes when its order ends.
+
+Rule (`onlineReservationRelease`, trigger on `/online_orders/{orderId}/status`): when the status becomes `cancelled`,
+`closed` or `fulfilled_elsewhere` (never `packed`: a packed order still holds the lines it resolves), the function
+re-reads the status (does nothing if it is no longer terminal), reads the order's `lines`, and for each distinct
+pid/sizeKey reads the exact row `online_reservations/{pid}/{sizeKey}/{orderId}`.
+
+- A row with `out` units is left alone: those units are off the shelf and `onlineReserveSweep` returns them.
+- Any other row is removed (in a transaction, so a row that gains `out` meanwhile is kept). Before it goes, it is
+  written to `/online_reservations_released/{orderId}/{pid}__{sizeKey}` = `{ row, status, releasedAt, by }` (the undo
+  record: put `row` back to restore), and `shopify_inventory_dirty/{pid}` and `shopify_inventory_dirty_concrete/{pid}`
+  are bumped so the website count updates.
+- Order ids must match `/^[A-Za-z0-9_-]{1,120}$/`.
+
+Deploy: `firebase deploy --only functions:onlineReservationRelease`. Holds already stale today are cleared once with
+`scripts/online/release-stale-reservations.mjs` (dry run by default; `--apply --log <file>` writes a rollback file first;
+`--undo <file>` restores).
+
+
+## Orders that ship together (S135, Junid 21 Dec 2026)
+
+Mark them (dry run without `--commit`; `--clear` undoes; web order numbers, never names):
+
+    node scripts/online-orders/ship-together.mjs 3320 3335 --commit
+
+Do this instead of a "ships with #N" courier-hold note: a held order can't be packed. The mark is `online_orders/{id}/shipGroup`.
+
+- The packing screen shows ONE entry with every item and order number; "Pack — one parcel" packs each order (stock per line, from where it was picked).
+- The mini books nothing until every live order is packed, then ONE Courier Guy shipment for all the lines. Every order gets the same waybill and its own Shopify fulfilment.
+- A cancelled, refunded or collected order is left out. If it was already booked, the shared booking is never cancelled for one order; Junid is told to take those items out.
+
+## Collected in person
+
+"Collected in person" on a web order (or on the shared entry): stock comes off once through the Pack's sale (none if already packed), no courier, Shopify marked fulfilled with no customer notice. Jamie stays silent (`shipping/ownCourier.collected`). Refused if a courier is booked, the money was refunded, or a piece has not been picked.

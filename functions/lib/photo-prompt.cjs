@@ -114,7 +114,9 @@ const CONDITION_CLAUSE = [
 // substituting a different model, colourway or design. Reviewed before approval.
 // `basePrompt` defaults to the white-bg prompt; house style passes the template's
 // locked prompt (custom from the Style Kit, else the code default above).
-function buildPhotoPrompt(productName, note, basePrompt = PHOTO_PROMPT) {
+// { garmentSteam }: a GARMENT (Junid, 29 Nov 2026) — the steam paragraph goes FIRST and the condition clause is
+// not sent (its "creasing worn in … if you cannot tell which, KEEP IT" made the model copy handling creases).
+function buildPhotoPrompt(productName, note, basePrompt = PHOTO_PROMPT, { garmentSteam = null } = {}) {
   const name = String(productName || "").trim();
   const base = name
     ? `This product is: "${name}". Recognise this EXACT product and reproduce its GENUINE, accurate design ` +
@@ -134,6 +136,7 @@ function buildPhotoPrompt(productName, note, basePrompt = PHOTO_PROMPT) {
   const body = hint
     ? `PRIORITY FIX FOR THIS REGENERATION — ${hint}. Apply this above all else, then: ${base}`
     : base;
+  if (garmentSteam) return `${garmentSteam}\n\n${body}`;
   // LAST, always, whatever the preset and whatever was typed.
   return `${body} ${CONDITION_CLAUSE}`;
 }

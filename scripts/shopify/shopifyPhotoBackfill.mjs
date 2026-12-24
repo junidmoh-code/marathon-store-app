@@ -1,3 +1,6 @@
+// S98 (17 Dec 2026): new website photos carry the product's number in a pill (scripts/photoNumber/website.mjs). A Shopify
+// photo copied back into the app by this script would carry it too, and be numbered a second time on the next post.
+// Do not run it for products published after that date without checking the photos by eye.
 // ─── BRING THE GOOD SHOPIFY PHOTOS BACK INTO THE APP — the pure half ─────────
 // (Junid, 25 Oct 2026, COMMIT 4.) "Where Shopify's image differs from the
 // app's photo (the studio replacements), copy the Shopify image into our own

@@ -27,7 +27,8 @@ import {
   offlineMirrorEnabled, subscribeMirrorSwitch, watchMirrorSwitchLive,
 } from "./killSwitch";
 import { setOfflineMirrorRuntime } from "./mirrorRuntime";
-import { isMirrorStale, mirrorFeedOkAt, registerUpdateRetry } from "./resumeFreshness";
+import { whenScreenReady } from "./screenReady";
+import { mirrorFeedOkAt, registerUpdateRetry } from "./resumeFreshness";
 
 // PR #618 raced the start against an 8-second bound, because a start that
 // hung left the app behind a setup screen that could never finish. Nothing is
@@ -45,8 +46,12 @@ import { isMirrorStale, mirrorFeedOkAt, registerUpdateRetry } from "./resumeFres
 // consent now, and turning it off still stops every device within a second.
 // The longest the mirror waits for the person's own record before starting anyway.
 export const PROFILE_WAIT_MS = 20000;
+// Back in the app with a copy last confirmed longer ago than this: check now.
+export const RETURN_CHECK_MS = 10 * 1000;
 
-const autoConsent = (rt) => rt.consentAndDownload().catch((err) => {
+// The one-time copy waits for the screen's own products (or 45 s) so it never
+// competes with them for the connection (screenReady.js).
+const autoConsent = (rt) => whenScreenReady().then(() => (offlineMirrorEnabled() ? rt.consentAndDownload() : null)).catch((err) => {
   console.warn("offline mirror: could not start the download —", err);
 });
 
@@ -192,6 +197,13 @@ export function MirrorGate({ auth, storage, children }) {
       // dot and every reader see a pending promise rather than "not yet
       // decided".
       setOfflineMirrorRuntime(startPromiseRef.current);
+      // The mirror could not START (typically: this page is an old build and the bootstrap file was replaced by a deploy).
+      // Never leave the screens believing a half-built saved copy is being served: drop the serving hint so every
+      // reader reads live, and let the stale-build healer reload the page once onto the current release.
+      startPromiseRef.current.catch((err) => {
+        import("./serving").then((m) => m.clearServing()).catch(() => {});
+        import("../update/chunkSelfHeal").then((m) => m.healIfStale(err)).catch(() => {});
+      });
     }
     const promise = startPromiseRef.current;
 
@@ -280,7 +292,10 @@ export function MirrorGate({ auth, storage, children }) {
     if (!enabled || !runtime || typeof document === "undefined") return undefined;
     const onVis = () => {
       if (document.visibilityState !== "visible") return;
-      if (isMirrorStale(mirrorFeedOkAt(), Date.now())) runtime.catchUp?.();
+      // Any return to the app asks (S89): the question is one tiny read, and it
+      // is also what finds out that the phone left the line dead while it slept.
+      const at = mirrorFeedOkAt();
+      if (at == null || Date.now() - at > RETURN_CHECK_MS) runtime.catchUp?.();
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);

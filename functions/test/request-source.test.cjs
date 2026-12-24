@@ -49,3 +49,20 @@ test("the log record names what was asked and by which path", () => {
   const r = rejectionRecord("k1", { ...base, createdFrom: { via: "online_escalation", source: "central" }, stamps: { a: { personName: "Mike" } } }, { nowIso: NOW, cancelled: true });
   assert.deepEqual(r, { id: "k1", at: NOW, cancelled: true, productId: "p1", size: "M", qty: 1, requestingLocation: "hub2", source: "central", via: "online_escalation", requestSource: null, createdAt: base.createdAt, createdBy: "Mike" });
 });
+
+// ── PINE DESIGNER MOVE (Junid, 5 Dec 2026): an exact-shape row is its own source; the guard then checks the batch ──
+test("a Pine designer row in its exact shape is REQUEST_SOURCE.PINE; any other shape is rejected", () => {
+  const rs = require("../lib/request-source.cjs");
+  const ok = { productId: "g", size: "7", qty: 1, status: "open", requestingLocation: "hub3", source: "hub2", requestSource: "pine_designer",
+    createdFrom: { engine: false, source: "hub2", via: "pine_designer", batch: "2026-12-05T20-42" } };
+  assert.equal(rs.classifyRequestSource(ok), "pine_designer");
+  for (const bad of [
+    { ...ok, requestingLocation: "hub1" }, { ...ok, source: "central", createdFrom: { ...ok.createdFrom, source: "central" } },
+    { ...ok, createdFrom: { ...ok.createdFrom, batch: undefined } }, { ...ok, createdFrom: { ...ok.createdFrom, via: "x" } },
+    { ...ok, createdFrom: { ...ok.createdFrom, engine: true } }, { ...ok, requestSource: undefined },
+  ]) assert.equal(rs.classifyRequestSource(bad), null);
+  const nowIso = "2026-12-05T21:00:00.000Z";
+  assert.equal(rs.rejectUnregisteredPineTxn(ok, { nowIso }).cancelReason, "not_scan_source");
+  assert.equal(rs.rejectUnregisteredPineTxn({ ...ok, pineSending: { token: "t" } }, { nowIso }), undefined, "being sent: left alone");
+  assert.equal(rs.rejectTxn(ok, { nowIso }), undefined, "the ordinary reject path never touches it");
+});

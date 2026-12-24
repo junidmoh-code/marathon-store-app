@@ -74,6 +74,16 @@ const displayStoresForHub = (network, hub) => {
   const section = sectionOf(reg, hub);
   return storesOf(reg).filter(inService).filter((l) => l.section === section).map((l) => l.id);
 };
+/** S94: the OTHER in-service shops of a shop's own division. */
+const siblingStores = (network, shop) => {
+  const reg = network || SEED_REGISTRY;
+  const section = sectionOf(reg, shop);
+  return storesOf(reg).filter(inService).filter((l) => l.section === section && l.id !== shop).map((l) => l.id);
+};
+/** S94: only the rows a DIVISION send stored (they carry `divisionSend`) — the only rows a sale at the
+ *  other shop of the division may close. A wall-walk row at a shop is that shop's own. */
+const divisionSendRows = (byRow) => Object.fromEntries(
+  Object.entries(byRow || {}).filter(([, r]) => r && r.divisionSend !== undefined && r.divisionSend !== null));
 const DISPLAY_STORES = displayStores(SEED_REGISTRY);
 
 /** The hubs a display may be booked at. */
@@ -107,6 +117,11 @@ const LEASE_MS = 5 * 60 * 1000;
  * while leaving no room for a human to touch the cell in between. A sale older
  * than this is REFUSED and logged — a missed close, which the wall walk and the
  * duplicate tab both surface, and never a wrong one.
+ *
+ * S107: this limit now applies ONLY to a movement without `after`. A POS sold
+ * movement carries the cell at the sale (`after: { [hub]: qtyAfterSale }`), so
+ * it is judged on that and its age no longer matters (Eventarc delivers ~2 min
+ * late, which refused most hub sales). See cellQtyAtSale.
  */
 const HUB_INFERENCE_MAX_AGE_MS = 2 * 60 * 1000;
 
@@ -230,6 +245,13 @@ function rowIsOpen(row) {
  * @param qty     how many units moved
  * → [{ rowId, row }] — oldest first, at most `qty` of them, possibly empty.
  */
+/** The admin SDK calls a transaction fn FIRST with the local cache, null when nothing is cached; returning
+ *  undefined then ABORTS without asking the server. Returning null sends it: the server rejects on hash
+ *  mismatch and re-runs fn with the real value. Wrap every fn that returns undefined on null. */
+const coldSafe = (fn) => (cur) => (cur === null ? null : fn(cur));
+/** A cold null write that "commits" against truly-null data is not a real commit. */
+const committedReal = (res) => !!(res && res.committed && res.snapshot && res.snapshot.val() !== null);
+
 function decideCloses(byRow, sizeKey, qty, movementTs = null) {
   const open = Object.entries(byRow || {})
     .map(([rowId, row]) => ({ rowId, row }))
@@ -343,6 +365,15 @@ function closeUpdates(basePath, { at, reason, via, movementId }) {
  *
  * → null when it is fresh enough; the refusal reason otherwise.
  */
+/** S107: the hub cell's quantity RIGHT AFTER the sale, from the movement itself.
+ *  → a finite number >= 0, or undefined when the movement does not carry one. */
+function cellQtyAtSale(m, hub) {
+  const a = m && m.after;
+  if (!a || typeof a !== "object" || Array.isArray(a)) return undefined;
+  const v = a[hub];
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined;
+}
+
 function hubSaleTooOld(movementTs, nowMs) {
   const ts = typeof movementTs === "string" ? Date.parse(movementTs) : NaN;
   if (!Number.isFinite(ts)) return "the sale carries no readable instant, so its age cannot be judged";
@@ -354,9 +385,13 @@ function hubSaleTooOld(movementTs, nowMs) {
 }
 
 function resolveHubSale({ openRowsByStore, cellQty, movementTs, nowMs,
-                          hublessCount = 0, postSaleCount = 0, unknownAgeCount = 0 }) {
-  const tooOld = hubSaleTooOld(movementTs, nowMs);
-  if (tooOld) return { ok: false, why: tooOld };
+                          hublessCount = 0, postSaleCount = 0, unknownAgeCount = 0, cellQtyAtSale: atSale }) {
+  // S107: the cell as the sale record left it replaces both the age bound and the live read.
+  const fromSale = typeof atSale === "number" && Number.isFinite(atSale);
+  if (!fromSale) {
+    const tooOld = hubSaleTooOld(movementTs, nowMs);
+    if (tooOld) return { ok: false, why: tooOld };
+  }
 
   const candidates = [];
   for (const [store, rows] of Object.entries(openRowsByStore || {})) {
@@ -401,6 +436,7 @@ function resolveHubSale({ openRowsByStore, cellQty, movementTs, nowMs,
   // are both 0, so a garbage value would read as an empty shelf and close a
   // real display. Only an actual number counts, and only null/undefined means
   // "no cell". (Found by the test below, which passed [] in.)
+  if (fromSale) cellQty = atSale;
   const q = cellQty == null ? 0 : (typeof cellQty === "number" ? cellQty : NaN);
   if (!Number.isFinite(q)) {
     return { ok: false, why: "the hub's stock for this size could not be read, so the sale cannot be attributed" };
@@ -415,7 +451,7 @@ function resolveHubSale({ openRowsByStore, cellQty, movementTs, nowMs,
       ? `the hub still holds ${q} of this size, so the sale need not have been the display`
       : `the hub's count for this size is ${q}, which is not a shelf state anything can be concluded from` };
   }
-  return { ok: true, ...candidates[0] };
+  return { ok: true, ...candidates[0], ...(fromSale ? { why: "the hub cell was empty after the sale (from the sale record) and one wall claims this size" } : {}) };
 }
 
 /**
@@ -602,6 +638,6 @@ function leaseDecision({ cur, nowMs }) {
 }
 
 module.exports = {
-  DISPLAY_STORES, DISPLAY_HUBS, displayStores, displayHubs, displayStoresForHub, LEASE_MS, HUB_INFERENCE_MAX_AGE_MS,
-  encodeSizeKey, stockSizeKey, classifyMovement, rowIsOpen, decideCloses, closeUpdates, claimClose, resolveHubSale, hubSaleTooOld, splitByHub, rowPredatesSale, rowAgeVsSale, ageRefusalReason, openRowsInOrder, decodeSizeKey, rowSizeText, leaseDecision,
+  DISPLAY_STORES, DISPLAY_HUBS, displayStores, displayHubs, displayStoresForHub, siblingStores, divisionSendRows, LEASE_MS, HUB_INFERENCE_MAX_AGE_MS,
+  encodeSizeKey, stockSizeKey, classifyMovement, rowIsOpen, decideCloses, closeUpdates, claimClose, cellQtyAtSale, coldSafe, committedReal, resolveHubSale, hubSaleTooOld, splitByHub, rowPredatesSale, rowAgeVsSale, ageRefusalReason, openRowsInOrder, decodeSizeKey, rowSizeText, leaseDecision,
 };

@@ -76,3 +76,9 @@ test("RRP chip: absent ↔ 65 is no change; a non-listed product is not marked",
   assert.strictEqual((await markRrpDirty({ db: awaiting.db, increment: INCREMENT }, { pid: "p1", before: 65 })).marked, false);
   assert.strictEqual(same.writes.length + awaiting.writes.length, 0);
 });
+
+test("a stock price change marks a listed product too (the website price rule)", async () => {
+  const f = fakeDb({ products: { p1: { retailPrice: 700, stockPrice: 650 } }, shopify_publish: { p1: LIVE_ON } });
+  assert.strictEqual((await markPriceDirty({ db: f.db, increment: INCREMENT }, { pid: "p1", before: 600, field: "stockPrice" })).marked, true);
+  assert.strictEqual((await markPriceDirty({ db: f.db, increment: INCREMENT }, { pid: "p1", before: 650, field: "stockPrice" })).marked, false);
+});

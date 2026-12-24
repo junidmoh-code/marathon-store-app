@@ -31,18 +31,24 @@ import { TV_BACKGROUNDS_STORAGE_DIR, TV_BG_MAX_EDGE, TV_BG_THUMB_EDGE } from "./
 export const FULL_QUALITY = 0.8;
 export const THUMB_QUALITY = 0.72;
 
-export const fullPathFor = (id) => `${TV_BACKGROUNDS_STORAGE_DIR}/${id}.jpg`;
-export const thumbPathFor = (id, suffix = "") => `${TV_BACKGROUNDS_STORAGE_DIR}/${id}_thumb${suffix ? `_${suffix}` : ""}.jpg`;
+// `dir` is the division's Storage folder (tvBackgroundsStorageDir); Marathon's
+// by default, exactly as before divisions existed.
+export const fullPathFor = (id, dir = TV_BACKGROUNDS_STORAGE_DIR) => `${dir}/${id}.jpg`;
+export const thumbPathFor = (id, suffix = "", dir = TV_BACKGROUNDS_STORAGE_DIR) => `${dir}/${id}_thumb${suffix ? `_${suffix}` : ""}.jpg`;
 
-/** Upload one photo: full (1920 long edge) + thumb (320), then its metadata. Returns the new id. */
-export async function uploadTvBackground(io, file, { orderBase } = {}) {
+/**
+ * Upload one photo: full (maxEdge long edge — 1920 for Marathon, 3840 for the
+ * Concrete 4K TV) + thumb (320), then its metadata. Returns the new id.
+ * io.update writes under the division's own node (the io is built per division).
+ */
+export async function uploadTvBackground(io, file, { orderBase, dir = TV_BACKGROUNDS_STORAGE_DIR, maxEdge = TV_BG_MAX_EDGE } = {}) {
   const id = io.newId();
   const [full, thumb] = await Promise.all([
-    io.encode(file, TV_BG_MAX_EDGE, FULL_QUALITY),
+    io.encode(file, maxEdge, FULL_QUALITY),
     io.encode(file, TV_BG_THUMB_EDGE, THUMB_QUALITY),
   ]);
-  const path = fullPathFor(id);
-  const thumbPath = thumbPathFor(id);
+  const path = fullPathFor(id, dir);
+  const thumbPath = thumbPathFor(id, "", dir);
   const url = await io.putFile(path, full);
   const thumbUrl = await io.putFile(thumbPath, thumb);
   const now = io.nowMs();
@@ -92,14 +98,14 @@ export function swapTvBackgroundOrder(io, a, b) {
  * photo still exists and has no thumb yet; a run that loses deletes its file,
  * and a removed photo is never brought back as a thumb-only stub.
  */
-export async function backfillThumbs(io, photos, { log = console } = {}) {
+export async function backfillThumbs(io, photos, { log = console, dir = TV_BACKGROUNDS_STORAGE_DIR } = {}) {
   const done = [];
   for (const p of photos) {
     if (p.thumbUrl || !p.path) continue;
     try {
       const blob = await io.getFile(p.path);
       const thumb = await io.encode(blob, TV_BG_THUMB_EDGE, THUMB_QUALITY);
-      const thumbPath = thumbPathFor(p.id, String(io.nowMs()));
+      const thumbPath = thumbPathFor(p.id, String(io.nowMs()), dir);
       const thumbUrl = await io.putFile(thumbPath, thumb);
       if (await io.claimThumb(p.id, { thumbUrl, thumbPath })) done.push(p.id);
       else await io.deleteFile(thumbPath).catch(() => {});

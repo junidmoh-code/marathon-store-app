@@ -23,7 +23,9 @@ export const HOUSE_STYLE_CONFIG_PATH = "config/concrete_house_style";
 export const HOUSE_STYLE_JOBS_PATH = "concrete_house_style";
 export const HOUSE_STYLE_REFS_STORAGE = "concrete_style_refs";
 export const MAX_STYLE_REFS_SENT = 6;      // Nano Banana Pro takes up to 14 images; 6 refs + subject keeps requests lean
-export const MAX_ATTEMPTS = 2;             // "failures retry once, then flag"
+// GENERATION IS NEVER AUTOMATIC (Junid, 30 Nov 2026): a failed photo is flagged, never re-queued by itself —
+// a second (billed) image only on Junid's own Regenerate tap. Was 2 ("failures retry once, then flag").
+export const MAX_ATTEMPTS = 1;
 export const USD_TO_ZAR = 18.0;            // the rate the repo already quotes rand with
 
 export const STATUS = Object.freeze({
@@ -88,11 +90,9 @@ export function buildParts({ prompt, subjects, refs, img }) {
   return parts;
 }
 
-/** What a failed attempt leaves behind: queued again once, then failed + flagged. */
+/** What a failed attempt leaves behind: failed + flagged. Never queued again by itself (30 Nov 2026). */
 export function afterFailure(job, error, nowMs) {
-  const attempts = (Number(job?.attempts) || 0);
   const msg = String(error || "unknown error").slice(0, 500);
-  if (attempts < MAX_ATTEMPTS) return { status: STATUS.QUEUED, error: msg, lastErrorAt: nowMs };
   return { status: STATUS.FAILED, error: msg, flaggedAt: nowMs };
 }
 

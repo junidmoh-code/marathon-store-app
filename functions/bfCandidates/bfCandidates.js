@@ -20,6 +20,8 @@
 "use strict";
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+// The card's photo is the ORIGINAL once an approval switched the display photo (S65-PHOTOSYNC).
+const { originalPhotoOf } = require("../newArrivals/sourcePhoto.cjs");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
 const core = require("./core.cjs");
@@ -74,7 +76,7 @@ async function stockOf(db, pid, locs) {
 }
 /** The product now: the five fields a sale needs, read one by one (never the whole record). */
 async function productNow(db, pid) {
-  const f = ["name", "stockPrice", "retailPrice", "photoUrl", "categoryKey", "mergedInto"];
+  const f = ["name", "stockPrice", "retailPrice", "photoUrl", "photoUrlOriginal", "photoSource", "categoryKey", "mergedInto"];
   const v = await Promise.all(f.map((k) => val(db, `products/${pid}/${k}`)));
   return Object.fromEntries(f.map((k, i) => [k, v[i]]));
 }
@@ -153,7 +155,7 @@ async function putOnSale(db, data, uid, nowMs) {
     if (!p || (!p.name && !p.stockPrice) || p.mergedInto) { refused.push({ pid, refusal: "no longer in the catalogue" }); return; }
     if (removed[i]) { refused.push({ pid, refusal: "marked Not for sale" }); return; }
     // The prices are the product's own, read now (the list is a night old); the list supplies kind and photo.
-    const row = { ...(rows[i] || { kind: core.kindOfCat(p.categoryKey) }), pid, name: p.name || (rows[i] && rows[i].name) || pid, stockPrice: p.stockPrice, retailPrice: p.retailPrice, cat: p.categoryKey || (rows[i] && rows[i].cat) || null, photo: (rows[i] && rows[i].photo) || p.photoUrl || null };
+    const row = { ...(rows[i] || { kind: core.kindOfCat(p.categoryKey) }), pid, name: p.name || (rows[i] && rows[i].name) || pid, stockPrice: p.stockPrice, retailPrice: p.retailPrice, cat: p.categoryKey || (rows[i] && rows[i].cat) || null, photo: (rows[i] && rows[i].photo) || originalPhotoOf(p) || null };
     ok.push({ pid, row, photo: core.photoOf(row, chosen[i]) });
   });
   // The warning comes BEFORE anything is saved: a sale price at or above the stock price means resellers pay more than usual.
@@ -426,7 +428,9 @@ async function choosePhoto(db, data, uid, nowMs) {
   let photo = url;
   if (!photo) {
     // The product's own photo: the one its row shows (as Put on sale uses), else the product's now.
-    const [rowPhoto, own] = await Promise.all([val(db, `${R}/candidates/items/${pid}/photo`), val(db, `products/${pid}/photoUrl`)]);
+    // The product's own = its ORIGINAL (S65): the same rule as the row and a later price edit.
+    const [rowPhoto, photoUrl, photoUrlOriginal, photoSource] = await Promise.all([val(db, `${R}/candidates/items/${pid}/photo`), ...["photoUrl", "photoUrlOriginal", "photoSource"].map((k) => val(db, `products/${pid}/${k}`))]);
+    const own = originalPhotoOf({ photoUrl, photoUrlOriginal, photoSource });
     photo = [rowPhoto, own].find((u) => typeof u === "string" && /^https:\/\//.test(u)) || null;
     if (!photo) throw new HttpsError("failed-precondition", "This product has no photo of its own. Generate or replace one.");
   }

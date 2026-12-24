@@ -7,12 +7,14 @@
 // path with every other hook, and that listener survives a screen switch.
 // See sharedLiveReadCore.js for why, with the measurements.
 
-import { ref, onValue, goOffline, goOnline } from "firebase/database";
+import { ref, onValue } from "firebase/database";
+import { bounceSocket } from "../offline/resumeReconnect";
 import { database } from "../firebase";
 import { createSharedLiveReads, createHideGrace, LINGER_MS, SHORT_LINGER_MS } from "./sharedLiveReadCore";
 import { onIdentityChange } from "./identityChange";
 import { legFor } from "../offline/localReads";
 import { isLegServing } from "../offline/serving";
+import { SCOPABLE_LEGS, servingName } from "../offline/legScope";
 import { setSavedShowing, setDatabaseConnected, registerUpdateRetry } from "../offline/resumeFreshness";
 
 // ── HOW LONG EACH NODE IS HELD, AND ROUGHLY HOW BIG IT IS ───────────────────
@@ -160,7 +162,8 @@ function wireConnection() {
     // the SDK re-sends every listen, and the settle above confirms them.
     registerUpdateRetry(({ manual }) => {
       if (!manual) return;
-      try { goOffline(database); goOnline(database); } catch { /* nothing to bounce */ }
+      // Through the shared 10 s debounce (S118): a resume has usually just bounced it.
+      bounceSocket();
     });
   } catch { /* no connection state — idle entries still go on hide and by their hold */ }
 }
@@ -203,7 +206,23 @@ export function subscribeLiveQuery(key, makeQuery, onSnap, onErr) {
   const path = String(key).split("?")[0];
   const stop = shared.subscribe(key, makeQuery, onSnap, onErr);
   flagIfUnconfirmed(key);
-  return () => { stop({ linger: !mirrorServes(path) }); unflagIfUnused(key); };
+  return () => { stop({ linger: !(mirrorServes(path) || scopedCopyServes(key)) }); unflagIfUnused(key); };
+}
+
+// The same question for the one query a shop-bound tablet's own part of a
+// node can answer (offline/legScope.js): `orders?orderByChild=destShop&
+// equalTo=<shop>` once `orders@<shop>` is served. Without it the shop's whole
+// order book stayed listened-to for the hold after the mirror took it over.
+export function scopedCopyServes(key) {
+  try {
+    const [path, rest] = String(key).split("?");
+    const leg = legFor(path)?.leg?.name;
+    const field = leg ? SCOPABLE_LEGS[leg] : null;
+    if (!field || !rest) return false;
+    const prefix = `orderByChild=${encodeURIComponent(field)}&equalTo=`;
+    if (!rest.startsWith(prefix)) return false;
+    return isLegServing(servingName(leg, decodeURIComponent(rest.slice(prefix.length))));
+  } catch { return false; }
 }
 
 /** The key for a one-constraint child query, value escaped so it cannot

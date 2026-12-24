@@ -27,14 +27,14 @@
 // cancelled waybill; the new one is on the order's shipping node (what Jamie
 // reads). Change it on Shopify by hand if the customer was sent the old link.
 import { pathToFileURL } from "node:url";
-import { bookShipment, cancelShipment, planShipment, readLive, isExchangeKey, isReshipKey } from "./bookShipment.mjs";
+import { bookShipment, cancelShipment, planShipment, readLive, isBookableKey } from "./bookShipment.mjs";
 import { shipmentsOf } from "./reconcile.mjs";
 
 // Courier Guy's statuses BEFORE the driver has the parcel (a create answers "collection-assigned").
 export const UNCOLLECTED = /^(submitted|collection-(assigned|unassigned|rejected|exception|failed-attempt))$/;
 // One rebook at a time per order (two at once could each clear the other's new booking and book a second one).
 export const REBOOK_LOCK_MS = 10 * 60_000;
-const BOOKING_FIELDS = ["shipmentId", "waybill", "trackingReference", "waybills", "shipments", "service", "cost", "priced", "quotes", "parcel", "deliveryLocker", "doorQuote", "bookedAt", "cancelledAt", "cancel", "courierBooking", "booking", "partial", "invoiced", "adjustment", "costAlert", "provider", "deliveryMode", "doorFallback"];
+const BOOKING_FIELDS = ["shipmentId", "waybill", "trackingReference", "waybills", "shipments", "service", "cost", "priced", "quotes", "parcel", "deliveryLocker", "doorQuote", "bookedAt", "cancelledAt", "cancel", "courierBooking", "booking", "partial", "invoiced", "adjustment", "costAlert", "provider", "deliveryMode", "doorFallback", "lockerFallback"];
 
 /**
  * @param {string} key   the /online_orders key
@@ -42,10 +42,11 @@ const BOOKING_FIELDS = ["shipmentId", "waybill", "trackingReference", "waybills"
  * → { ok: false, reason } | { ok: true, dryRun: true, from, to, quote, shipments } | { ok: true, booked: shipping, from, to }
  */
 export async function rebookLocker(key, { db, client, lockerId = null, parcels = null, book = false, log = () => {}, now = () => Date.now(), geocoder } = {}) {
-  if (!/^\d+$/.test(key) && !isExchangeKey(key) && !isReshipKey(key)) return { ok: false, reason: `"${key}" is not an /online_orders key` };
+  if (!isBookableKey(key)) return { ok: false, reason: `"${key}" is not an /online_orders key` };
   const at = `online_orders/${key}`;
   const order = { ...((await db.ref(at).get()).val() ?? {}), key };
   const s = order.shipping ?? {};
+  if (order.shipGroup) return { ok: false, reason: "it ships with other orders in one parcel; this script rebooks one order only" };
   // A REBOOK LEFT HALF DONE: the old booking was cancelled and cleared, and the new one was not made (Courier Guy
   // refused it, the machine stopped). Only the booking is left to do; run again to do it.
   const last = Object.values(s.rebooks ?? {}).sort((a, b) => (b?.cancelledAt ?? 0) - (a?.cancelledAt ?? 0))[0];

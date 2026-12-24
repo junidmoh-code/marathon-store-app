@@ -59,7 +59,7 @@
 
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { centralFedPerSize, centralFedIsClothing, centralFedSizes, centralFedTarget } from "./centralFed";
-import { concreteDivisionPolicy, divisionTarget, isDivisionLocation, isDivisionFootwear, divisionNeverKeeps, hub3Refuses, divisionSizes, divisionShopCarries, DIVISION_SHOPS } from "./concreteDivision";
+import { concreteDivisionPolicy, divisionTarget, isDivisionLocation, isDivisionFootwear, divisionNeverKeeps, divisionKeepsWhole, divisionOwnKeep, hub3Refuses, divisionSizes, divisionShopCarries, DIVISION_SHOPS } from "./concreteDivision";
 import { policyFollowOf, followedTarget } from "./policyFollow";
 import { SEED_REGISTRY, autoRouteAllowed } from "../../utils/networkRegistry";
 import { effectiveCategoryKey } from "../../utils/productTaxonomy";
@@ -171,11 +171,11 @@ function locationPolicyFor(config, categoryKey, dest) {
     sizes: null, carriedOnly: carriedOnlyOf(loc), source: eff.source, groupKey: eff.groupKey };
 }
 
-// policy-resolve.cjs carriedOnlyOf — present-and-not-false gates; absent or
-// explicit false is unscoped (garbled leans toward the fewer-products side).
+// policy-resolve.cjs carriedOnlyOf — EVERY leg is carried-only since Junid's
+// 30 Nov 2026 rule (a new product is never requested automatically anywhere;
+// it goes where it is Solved). The stored flag no longer widens anything.
 function carriedOnlyOf(locEntry) {
-  return isObj(locEntry)
-    && locEntry.carriedOnly !== undefined && locEntry.carriedOnly !== false;
+  return isObj(locEntry);
 }
 
 // refill-engine.cjs:405 — including the carriedOnly carriage-scope gate: an
@@ -319,11 +319,15 @@ function followCarries({ config, products }, stock, dest, pid, size) {
 // refill-engine.cjs:467 — the whole precedence, in its load-bearing order.
 export function resolveTarget({ targets, config, products, stock, network }, dest, pid, size) {
   // Above every row, as the engine (refill-engine.cjs resolveTarget): Concrete
-  // never keeps perfume; with the division key on, Hub 3 keeps no non-footwear.
+  // keeps perfume since 15 Dec 2026 (Junid); with the division key on, Hub 3 keeps no non-footwear.
   if (divisionNeverKeeps(dest, products?.[pid])) return null;
   if (concreteDivisionPolicy(config) && hub3Refuses(dest, products?.[pid])) return null;
   const explicit = targets?.[dest]?.[pid]?.[engineSizeKey(size)];
   if (explicit && typeof explicit.target === "number") {
+    // refill-engine.cjs placedAt (Junid, 30 Nov 2026): a positive row arms
+    // only a product the location holds a cell for. This screen reads raw
+    // stock and has no seats node, so the cell alone answers. A 0 row is a stop.
+    if (num(explicit.target) > 0 && !storeCarries(stock, dest, pid)) return null;
     const rp = explicit.reorderPoint;
     return {
       target: num(explicit.target),
@@ -331,6 +335,16 @@ export function resolveTarget({ targets, config, products, stock, network }, des
       reorderPoint: typeof rp === "number" && Number.isFinite(rp) && rp >= 0 ? rp : null,
       source: "explicit",
     };
+  }
+  // CONCRETE KEEPS EVERY PERFUME at its own perfume row (Junid 15 Dec 2026;
+  // engine twin refill-engine.cjs resolveTarget): above the follow link and
+  // the division's 5; no row = keeps none.
+  if (divisionKeepsWhole(dest, products?.[pid])) {
+    const n = divisionOwnKeep(config, dest, products?.[pid]);
+    if (!n) return null;
+    const row = config?.categoryPolicy?.perfumes?.[dest] || {};
+    const rp = row.reorderPoint;
+    return { target: n, minQty: num(row.minQty), reorderPoint: typeof rp === "number" && Number.isFinite(rp) && rp >= 0 ? rp : null, source: "category_policy" };
   }
   // PINE FOLLOWS TROPHY (policyFollow.js; engine twin refill-engine.cjs): a
   // product Pine carries keeps what Trophy's policy says for it — under Pine's
@@ -358,6 +372,8 @@ export function resolveTarget({ targets, config, products, stock, network }, des
     const cfNet = network || SEED_REGISTRY;
     const cfN = centralFedPerSize(config, cfNet, dest);
     if (cfN !== null && centralFedIsClothing(products?.[pid]) && autoRouteAllowed(cfNet, "central", dest)) {
+      // Carried products only, as the engine (Junid, 30 Nov 2026).
+      if (!storeCarries(stock, dest, pid)) return null;
       const key = size === null || size === undefined || String(size).trim() === "" ? "_" : String(size);
       return centralFedSizes(products[pid]).includes(key) ? centralFedTarget(cfN) : null;
     }

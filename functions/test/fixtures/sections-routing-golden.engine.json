@@ -1,6 +1,6 @@
 {
  "as_captured": {
-  "intentCount": 246,
+  "intentCount": 230,
   "intents": [
    {
     "dest": "hub1",
@@ -1008,20 +1008,6 @@
    },
    {
     "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx086",
-    "qty": 2,
-    "size": "M",
-    "sizeKey": "M",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
     "mode": "live",
     "priority": "high",
     "productId": "fx090",
@@ -1252,38 +1238,15 @@
    },
    {
     "dest": "hub2",
+    "forDests": [
+     "marathon-pe",
+     "trophy"
+    ],
     "mode": "live",
+    "passThrough": "no_target",
     "priority": "high",
     "productId": "fx121",
-    "qty": 6,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx126",
-    "qty": 1,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx127",
-    "qty": 1,
+    "qty": 4,
     "size": "_",
     "sizeKey": "_",
     "source": "central"
@@ -1632,26 +1595,6 @@
     "dest": "marathon-pe",
     "mode": "live",
     "priority": "high",
-    "productId": "fx071",
-    "qty": 1,
-    "size": "L",
-    "sizeKey": "L",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx071",
-    "qty": 2,
-    "size": "XXL",
-    "sizeKey": "XXL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
     "productId": "fx072",
     "qty": 3,
     "size": "M",
@@ -1746,36 +1689,6 @@
     "qty": 1,
     "size": "XXXL",
     "sizeKey": "XXXL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx090",
-    "qty": 2,
-    "size": "L",
-    "sizeKey": "L",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx090",
-    "qty": 2,
-    "size": "M",
-    "sizeKey": "M",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx090",
-    "qty": 2,
-    "size": "S",
-    "sizeKey": "S",
     "source": "hub2"
    },
    {
@@ -1932,36 +1845,6 @@
     "dest": "marathon-pe",
     "mode": "live",
     "priority": "high",
-    "productId": "fx102",
-    "qty": 2,
-    "size": "L",
-    "sizeKey": "L",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx102",
-    "qty": 2,
-    "size": "S",
-    "sizeKey": "S",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx102",
-    "qty": 2,
-    "size": "XXL",
-    "sizeKey": "XXL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
     "productId": "fx104",
     "qty": 1,
     "size": "L",
@@ -1974,26 +1857,6 @@
     "priority": "normal",
     "productId": "fx104",
     "qty": 2,
-    "size": "XL",
-    "sizeKey": "XL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx105",
-    "qty": 2,
-    "size": "M",
-    "sizeKey": "M",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx105",
-    "qty": 1,
     "size": "XL",
     "sizeKey": "XL",
     "source": "hub2"
@@ -2016,16 +1879,6 @@
     "qty": 3,
     "size": "M",
     "sizeKey": "M",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx110",
-    "qty": 1,
-    "size": "_",
-    "sizeKey": "_",
     "source": "hub2"
    },
    {
@@ -2074,26 +1927,6 @@
     "priority": "normal",
     "productId": "fx122",
     "qty": 1,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx125",
-    "qty": 3,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx129",
-    "qty": 2,
     "size": "_",
     "sizeKey": "_",
     "source": "hub2"
@@ -2481,14 +2314,14 @@
   ],
   "lanes": {
    "central→hub1": 34,
-   "central→hub2": 94,
-   "hub2→marathon-pe": 80,
+   "central→hub2": 91,
+   "hub2→marathon-pe": 67,
    "hub2→trophy": 38
   },
-  "planSha256": "a8d38bacf1d177ac88654f609e6e7eca44c16bbf9640d9e89bfbdec240192995"
+  "planSha256": "e98fe61ee0c855f877dc31dc76e05c9f44b756e27c90122a137c081776eb70bf"
  },
  "central_empty_shops_drained": {
-  "intentCount": 166,
+  "intentCount": 154,
   "intents": [
    {
     "dest": "marathon-pe",
@@ -3074,26 +2907,6 @@
     "dest": "marathon-pe",
     "mode": "live",
     "priority": "high",
-    "productId": "fx071",
-    "qty": 1,
-    "size": "L",
-    "sizeKey": "L",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx071",
-    "qty": 2,
-    "size": "XXL",
-    "sizeKey": "XXL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
     "productId": "fx072",
     "qty": 3,
     "size": "L",
@@ -3234,36 +3047,6 @@
     "dest": "marathon-pe",
     "mode": "live",
     "priority": "high",
-    "productId": "fx090",
-    "qty": 2,
-    "size": "L",
-    "sizeKey": "L",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx090",
-    "qty": 2,
-    "size": "M",
-    "sizeKey": "M",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx090",
-    "qty": 2,
-    "size": "S",
-    "sizeKey": "S",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
     "productId": "fx092",
     "qty": 2,
     "size": "L",
@@ -3494,36 +3277,6 @@
     "dest": "marathon-pe",
     "mode": "live",
     "priority": "high",
-    "productId": "fx102",
-    "qty": 2,
-    "size": "L",
-    "sizeKey": "L",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx102",
-    "qty": 2,
-    "size": "S",
-    "sizeKey": "S",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx102",
-    "qty": 2,
-    "size": "XXL",
-    "sizeKey": "XXL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
     "productId": "fx104",
     "qty": 1,
     "size": "L",
@@ -3546,26 +3299,6 @@
     "priority": "high",
     "productId": "fx104",
     "qty": 3,
-    "size": "XL",
-    "sizeKey": "XL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx105",
-    "qty": 2,
-    "size": "M",
-    "sizeKey": "M",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx105",
-    "qty": 1,
     "size": "XL",
     "sizeKey": "XL",
     "source": "hub2"
@@ -3608,16 +3341,6 @@
     "qty": 1,
     "size": "XXXL",
     "sizeKey": "XXXL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx110",
-    "qty": 1,
-    "size": "_",
-    "sizeKey": "_",
     "source": "hub2"
    },
    {
@@ -3686,26 +3409,6 @@
     "priority": "high",
     "productId": "fx122",
     "qty": 1,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx125",
-    "qty": 3,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx129",
-    "qty": 2,
     "size": "_",
     "sizeKey": "_",
     "source": "hub2"
@@ -4088,6 +3791,16 @@
     "qty": 2,
     "size": "M",
     "sizeKey": "M",
+    "source": "hub2"
+   },
+   {
+    "dest": "trophy",
+    "mode": "live",
+    "priority": "high",
+    "productId": "fx110",
+    "qty": 1,
+    "size": "_",
+    "sizeKey": "_",
     "source": "hub2"
    },
    {
@@ -4152,13 +3865,13 @@
    }
   ],
   "lanes": {
-   "hub2→marathon-pe": 122,
-   "hub2→trophy": 44
+   "hub2→marathon-pe": 109,
+   "hub2→trophy": 45
   },
-  "planSha256": "519fbe6c9526c6f290cf3dda6e8aeedcc78758b6001f3649b15ffd2582bfcc9c"
+  "planSha256": "7e12bf49350b75f342f7f7a4e28e5e662518c1d5346f603d4119ff4bfcbc11f9"
  },
  "hubs_drained": {
-  "intentCount": 198,
+  "intentCount": 195,
   "intents": [
    {
     "dest": "hub1",
@@ -5716,20 +5429,6 @@
    },
    {
     "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx086",
-    "qty": 2,
-    "size": "M",
-    "sizeKey": "M",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
     "mode": "live",
     "priority": "high",
     "productId": "fx090",
@@ -6100,10 +5799,15 @@
    },
    {
     "dest": "hub2",
+    "forDests": [
+     "marathon-pe",
+     "trophy"
+    ],
     "mode": "live",
+    "passThrough": "no_target",
     "priority": "high",
     "productId": "fx121",
-    "qty": 6,
+    "qty": 4,
     "size": "_",
     "sizeKey": "_",
     "source": "central"
@@ -6114,34 +5818,6 @@
     "priority": "high",
     "productId": "fx122",
     "qty": 7,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx126",
-    "qty": 1,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx127",
-    "qty": 1,
     "size": "_",
     "sizeKey": "_",
     "source": "central"
@@ -6159,12 +5835,12 @@
   ],
   "lanes": {
    "central→hub1": 57,
-   "central→hub2": 141
+   "central→hub2": 138
   },
-  "planSha256": "1ef42ed3cdf12c8de840c9e63548f69e6e37ba4f0e3a50b61198d86ba27dd2c1"
+  "planSha256": "161feebb4b113de2c9e5ee9082a7719b0bde5d7648a8f1fbc6295df240bb2c34"
  },
  "shops_and_hubs_drained": {
-  "intentCount": 198,
+  "intentCount": 195,
   "intents": [
    {
     "dest": "hub1",
@@ -7722,20 +7398,6 @@
    },
    {
     "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx086",
-    "qty": 2,
-    "size": "M",
-    "sizeKey": "M",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
     "mode": "live",
     "priority": "high",
     "productId": "fx090",
@@ -8106,10 +7768,15 @@
    },
    {
     "dest": "hub2",
+    "forDests": [
+     "marathon-pe",
+     "trophy"
+    ],
     "mode": "live",
+    "passThrough": "no_target",
     "priority": "high",
     "productId": "fx121",
-    "qty": 6,
+    "qty": 4,
     "size": "_",
     "sizeKey": "_",
     "source": "central"
@@ -8120,34 +7787,6 @@
     "priority": "high",
     "productId": "fx122",
     "qty": 7,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx126",
-    "qty": 1,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx127",
-    "qty": 1,
     "size": "_",
     "sizeKey": "_",
     "source": "central"
@@ -8165,12 +7804,12 @@
   ],
   "lanes": {
    "central→hub1": 57,
-   "central→hub2": 141
+   "central→hub2": 138
   },
-  "planSha256": "d72e0c9820b274d85b774182d26390e59f28389b6423d0d76fc28ac835610278"
+  "planSha256": "2787c184d8cf9cc0b5b1069a2c2bf07fb6ad964fd006b896ef557b8160f34f09"
  },
  "shops_drained": {
-  "intentCount": 294,
+  "intentCount": 279,
   "intents": [
    {
     "dest": "hub1",
@@ -9178,20 +8817,6 @@
    },
    {
     "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx086",
-    "qty": 2,
-    "size": "M",
-    "sizeKey": "M",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
     "mode": "live",
     "priority": "high",
     "productId": "fx090",
@@ -9422,38 +9047,15 @@
    },
    {
     "dest": "hub2",
+    "forDests": [
+     "marathon-pe",
+     "trophy"
+    ],
     "mode": "live",
+    "passThrough": "no_target",
     "priority": "high",
     "productId": "fx121",
-    "qty": 6,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx126",
-    "qty": 1,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "central"
-   },
-   {
-    "dest": "hub2",
-    "forDests": [
-     "marathon-pe"
-    ],
-    "mode": "live",
-    "passThrough": "no_target",
-    "priority": "high",
-    "productId": "fx127",
-    "qty": 1,
+    "qty": 4,
     "size": "_",
     "sizeKey": "_",
     "source": "central"
@@ -10052,26 +9654,6 @@
     "dest": "marathon-pe",
     "mode": "live",
     "priority": "high",
-    "productId": "fx071",
-    "qty": 1,
-    "size": "L",
-    "sizeKey": "L",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx071",
-    "qty": 2,
-    "size": "XXL",
-    "sizeKey": "XXL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
     "productId": "fx072",
     "qty": 3,
     "size": "L",
@@ -10212,36 +9794,6 @@
     "dest": "marathon-pe",
     "mode": "live",
     "priority": "high",
-    "productId": "fx090",
-    "qty": 2,
-    "size": "L",
-    "sizeKey": "L",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx090",
-    "qty": 2,
-    "size": "M",
-    "sizeKey": "M",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx090",
-    "qty": 2,
-    "size": "S",
-    "sizeKey": "S",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
     "productId": "fx092",
     "qty": 2,
     "size": "L",
@@ -10472,36 +10024,6 @@
     "dest": "marathon-pe",
     "mode": "live",
     "priority": "high",
-    "productId": "fx102",
-    "qty": 2,
-    "size": "L",
-    "sizeKey": "L",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx102",
-    "qty": 2,
-    "size": "S",
-    "sizeKey": "S",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx102",
-    "qty": 2,
-    "size": "XXL",
-    "sizeKey": "XXL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
     "productId": "fx104",
     "qty": 1,
     "size": "L",
@@ -10524,26 +10046,6 @@
     "priority": "high",
     "productId": "fx104",
     "qty": 3,
-    "size": "XL",
-    "sizeKey": "XL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx105",
-    "qty": 2,
-    "size": "M",
-    "sizeKey": "M",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx105",
-    "qty": 1,
     "size": "XL",
     "sizeKey": "XL",
     "source": "hub2"
@@ -10586,16 +10088,6 @@
     "qty": 1,
     "size": "XXXL",
     "sizeKey": "XXXL",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx110",
-    "qty": 1,
-    "size": "_",
-    "sizeKey": "_",
     "source": "hub2"
    },
    {
@@ -10664,26 +10156,6 @@
     "priority": "high",
     "productId": "fx122",
     "qty": 1,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx125",
-    "qty": 3,
-    "size": "_",
-    "sizeKey": "_",
-    "source": "hub2"
-   },
-   {
-    "dest": "marathon-pe",
-    "mode": "live",
-    "priority": "high",
-    "productId": "fx129",
-    "qty": 2,
     "size": "_",
     "sizeKey": "_",
     "source": "hub2"
@@ -11066,6 +10538,16 @@
     "qty": 2,
     "size": "M",
     "sizeKey": "M",
+    "source": "hub2"
+   },
+   {
+    "dest": "trophy",
+    "mode": "live",
+    "priority": "high",
+    "productId": "fx110",
+    "qty": 1,
+    "size": "_",
+    "sizeKey": "_",
     "source": "hub2"
    },
    {
@@ -11131,10 +10613,10 @@
   ],
   "lanes": {
    "central→hub1": 34,
-   "central→hub2": 94,
-   "hub2→marathon-pe": 122,
-   "hub2→trophy": 44
+   "central→hub2": 91,
+   "hub2→marathon-pe": 109,
+   "hub2→trophy": 45
   },
-  "planSha256": "d8aa30ee5ed23632e996cf452eb9db7ca789e3f3cdaf9759febc094f5d8141aa"
+  "planSha256": "73747fcc89d4a83dac8d599a9659ea610ffd2f3e036677e37b7c800b1a218a1f"
  }
 }

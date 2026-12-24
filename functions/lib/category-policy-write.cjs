@@ -76,14 +76,14 @@ const POLICY_FOLLOW_PATH = `config/refillEngine/${POLICY_FOLLOW_KEY}`;
 // policy (Junid, 24 Nov 2026): Trophy's category entry, else Marathon PE's
 // (policyFollowChain), else the division's own keep — asked with the engine's
 // own test (locationPolicyFor: a usable entry, positive target), so the chip
-// names the shop the scan reads. Concrete never keeps perfumes, so it follows
-// nobody's perfume row. Display only.
+// names the shop the scan reads. Concrete keeps perfume at its OWN perfume
+// row (Junid, 15 Dec 2026), so it follows nobody's perfume row. Display only.
 function linkedFollows(cfg, categoryKey, effEntry, base) {
   const out = { ...(base || {}) };
   if (FOOTWEAR_CATEGORY_KEYS.includes(categoryKey)) return out;
   for (const loc of Object.keys(policyFollowMap(cfg))) {
     const from = isPlainObject(effEntry) ? policyFollowChain(cfg, loc).find((l) => !!locationPolicyFor(cfg, categoryKey, l)) : undefined;
-    if (loc === "concrete" && categoryKey === "perfumes") delete out[loc];
+    if (loc === "concrete" && categoryKey === "perfumes") delete out[loc];   // its own row (DIVISION_KEEPS_WHOLE)
     else if (from) out[loc] = from;
     else if (concreteDivisionPolicy(cfg)) delete out[loc];
   }
@@ -1644,7 +1644,18 @@ async function applyCategoryPolicy({ db, callerEmail, adminEmail, callerUid, dat
           `No size run can be worked out for the "${groupKey}" group from the live data — no member declares a size, holds a cell or has a row. A size-by-size policy here would be a guess.`,
           { sizeRunEmpty: true });
       }
-      if (groupRun.overStop) {
+      // The stop is about GIVING a group a size list that long. A write that
+      // carries the live size maps over unchanged, for the same members, gives
+      // it none: changing Hub 3's one number, turning the group off, or a
+      // revert of either. (3 Dec 2026: kids shoes gained products on 24 Nov,
+      // the footwear union went from 13 sizes to 24, and every edit of the
+      // footwear policy was refused, Hub 3's keep included.)
+      const sizeMapsOf = (g) => Object.fromEntries(Object.entries(isPlainObject(g?.policy) ? g.policy : {})
+        .filter(([k, v]) => k !== "perSize" && locationEntryMode(v) === "per-size")
+        .map(([k, v]) => [k, v.sizes]));
+      const membersOf = (g) => [...(Array.isArray(g?.memberCategoryKeys) ? g.memberCategoryKeys : [])].sort();
+      const sizeListUnchanged = sameValue(sizeMapsOf(before), sizeMapsOf(after)) && sameValue(membersOf(before), membersOf(after));
+      if (groupRun.overStop && !sizeListUnchanged) {
         throw httpsError("failed-precondition",
           `The "${groupKey}" group's members between them carry ${groupRun.sizes.length} sizes — more than the ${MAX_GROUP_UNION} a size-by-size policy may cover. Narrow the group before setting numbers size by size.`,
           { sizeRunOverStop: true, sizes: groupRun.sizes });

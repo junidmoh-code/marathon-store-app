@@ -200,7 +200,7 @@ test("entry point: nothing new → status says so, no Google call", async () => 
 // that reaches Junid goes over Gmail SMTP to gunidmoh@. The digest now files
 // the finished email for the mini, which sends it that way.
 const { emailViaMiniOutbox, OUTBOX, MAIL_TO } = require("../lib/writeoff-digest.cjs");
-const { MIN_DISTINCT_DAYS } = require("../lib/refusal-writeoff.cjs");
+const { MIN_REJECTS } = require("../lib/refusal-writeoff.cjs");
 
 test("the outbox channel files ONE email for gunidmoh@ with the whole list, keyed like the archive; status says queued", async () => {
   const db = world();
@@ -212,9 +212,9 @@ test("the outbox channel files ONE email for gunidmoh@ with the whole list, keye
   const e = box[res.archiveKey];
   assert.equal(e.to, "gunidmoh@gmail.com");
   assert.equal(e.createdAtMs, SENT);
-  assert.match(e.subject, /^\[Write-off digest\] 1 size \/ \d+ units? written off after two refused days$/);
-  assert.match(e.text, /written off after two refused days/);
-  assert.equal(MIN_DISTINCT_DAYS, 2);
+  assert.match(e.subject, /^\[Write-off digest\] 1 size \/ \d+ units? written off after 3 rejects in a row$/);
+  assert.match(e.text, /written off after 3 rejects in a row/);
+  assert.equal(MIN_REJECTS, 3);
   const st = (await db.ref(STATUS).once("value")).val();
   assert.deepEqual(st.mail, { state: "queued", to: "gunidmoh@gmail.com" });
   assert.equal(st.delivery.state, "alert_raised");

@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import "fake-indexeddb/auto";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import BlackFridayScreen, { addPages, fromHead, isComplete, moveCounts, countKeys, withPatches } from "./BlackFridayScreen";
+import BlackFridayScreen, { ERROR_RETRY_MS, addPages, fromHead, isComplete, moveCounts, countKeys, withPatches } from "./BlackFridayScreen";
 import { saveListIdb, loadListIdb } from "./cardState";
 
 const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M-XL", kind: "clothing", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
@@ -144,7 +144,8 @@ describe("fast open: the card", () => {
     const r2 = await mount(api2);
     await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
     await flush();
-    expect(server2.pages).toHaveBeenCalledWith("review", 1, 1);
+    // He has done nothing on it yet: the server's first rows are the card; the rest loads as he scrolls (S89).
+    expect(server2.pages).not.toHaveBeenCalled();
     expect(has(r2, "row-p03")).toBe(false);
   });
 
@@ -200,6 +201,12 @@ describe("fast open: the card", () => {
       await act(async () => { vi.advanceTimersByTime(4100); });
       await flush();
       expect(has(r, "approve-p00")).toBe(false); // still approved on the card
+      // NOTHING MOVES UNDER HIS FINGER (6 Dec 2026): the other change waits behind the bar — the row stays, greyed.
+      expect(has(r, "row-p09")).toBe(true);
+      expect(text(byId(r, "new-bar"))).toContain("1 updated, tap to show");
+      await act(async () => { vi.advanceTimersByTime(800); });
+      await act(async () => { byId(r, "new-bar").props.onClick(); });
+      await flush();
       expect(has(r, "row-p09")).toBe(false);     // the other change came in
     } finally { vi.useRealTimers(); }
   });
@@ -238,10 +245,12 @@ describe("fast open: the card", () => {
     const r = await mount(api);
     expect(byId(r, "tab-review").props["aria-pressed"]).toBe(true);
     expect(text(byId(r, "select-count"))).toBe("1 selected");
-    await act(async () => { await byId(r, "approve-big").props.onClick(); }); // loads every page of To review
+    // ↻ loads the whole list. (Approve all 30+ would approve p40 too, and an approved row leaves the selection.)
+    await act(async () => { await byId(r, "refresh").props.onClick(); });
     await flush();
     // Generate gets the product's real row (its section), not the bare placeholder.
     await act(async () => { byId(r, "bulk-generate").props.onClick(); });
+    await act(async () => { r.root.findByProps({ "data-testid": "stage-go" }).props.onClick(); }); // asked once for the batch (the stage sheet)
     await flush();
     expect(api.generate).toHaveBeenCalledWith("p40", "main", expect.anything());
   });
@@ -253,5 +262,120 @@ describe("fast open: the card", () => {
     expect(api.list).toHaveBeenCalled();
     expect(text(byId(r, "tab-review"))).toBe("To review (60)");
     expect(has(r, "more")).toBe(false);
+  });
+});
+
+// JUNID'S PHONE, 16 DEC 2026 (S89): the copy on the phone was from the evening before (every New Arrival approved, all
+// 2,022 Posted rows loaded). The server answered each open at once with the day's new stock; the card waited for ~4 MB
+// of older rows before drawing any of it, and no run ever finished.
+describe("a phone whose copy is a day old", () => {
+  const na = (i) => row(`n${String(i).padStart(2, "0")}`, 20, { tab: "newArrivals", na: true, src: "na", uploadedAt: 2_000_000 - i });
+  const oldPosted = Array.from({ length: 500 }, (_, i) => row(`o${String(i).padStart(3, "0")}`, 20, { tab: "posted", posted: 1, postedN: 1 }));
+  const justPosted = [row("jp1", 20, { tab: "posted", posted: 2, postedN: 1, postedLast: 2 })];
+  const yesterday = (over = {}) => ({ at: 1, indexAt: 1, pageSize: PAGE, counts: { newArrivals: 0, review: 60, approved: 1, posted: 500 }, newArrivals: [], review: [...review], approved: [row("jp1", 20, { tab: "approved" })], posted: oldPosted,
+    pages: { newArrivals: 1, review: 3, approved: 1, posted: 20 }, ends: {}, totals: { newArrivals: 0, review: 60, approved: 1, posted: 500 }, rejected: [], styles: {}, meta: {}, restockWindowDays: 40, ...over });
+  const today = () => { const rows = Array.from({ length: 69 }, (_, i) => na(i)); return { rows, head: { at: 5000, v: 4, pageSize: PAGE, counts: { newArrivals: 69, review: 60, approved: 0, posted: 501 }, first: { newArrivals: rows.slice(0, PAGE), review: review.slice(0, PAGE), approved: [], posted: [...justPosted, ...oldPosted].slice(0, PAGE) },
+    totals: { newArrivals: 69, review: 60, approved: 0, posted: 501 }, rejected: [], styles: {}, meta: {}, restockWindowDays: 40, selection: null, brain: null, dirty: false } }; };
+  const onTab = (tab) => { globalThis.localStorage = mem(); globalThis.sessionStorage = mem(); globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab, scrollY: 0 })); };
+
+  it("the day's new stock is on screen as soon as the first small answer lands, with every older row still unread", async () => {
+    onTab("newArrivals");
+    await saveListIdb(yesterday());
+    const t = today();
+    const api = { ...fakeApi(makeServer()), head: vi.fn(() => new Promise((ok) => setTimeout(() => ok(t.head), 40))), pages: vi.fn(() => new Promise(() => {})), list: vi.fn(() => new Promise(() => {})) };
+    const r = await mount(api);
+    // Yesterday's copy first: never "nothing waiting" on its word.
+    expect(has(r, "na-empty")).toBe(false);
+    expect(text(byId(r, "not-loaded"))).toContain("Loading the latest list");
+    await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
+    await flush();
+    expect(text(byId(r, "tab-new"))).toBe("New Arrivals (69)");
+    expect(has(r, "row-n00")).toBe(true);
+    expect(has(r, "not-loaded")).toBe(false);
+    expect(text(byId(r, "tab-approved"))).toBe("Approved (0)"); // the posted item has left Approved…
+    await act(async () => { byId(r, "tab-posted").props.onClick(); });
+    expect(has(r, "row-jp1")).toBe(true);                       // …and is in Posted
+  });
+  it("looking at Posted with 500 rows loaded: the counts and New Arrivals are current at once; only Posted is re-read", async () => {
+    onTab("posted");
+    globalThis.window = { scrollY: 900, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    globalThis.requestAnimationFrame = () => 0;
+    try {
+      await saveListIdb(yesterday());
+      const t = today();
+      const api = { ...fakeApi(makeServer()), head: vi.fn(() => new Promise((ok) => setTimeout(() => ok(t.head), 40))), pages: vi.fn(() => new Promise(() => {})) };
+      const r = await mount(api);
+      await act(async () => { await new Promise((ok) => setTimeout(ok, 60)); });
+      await flush();
+      expect(text(byId(r, "tab-new"))).toBe("New Arrivals (69)");
+      expect(api.pages.mock.calls.every(([tab]) => tab === "posted")).toBe(true);
+      await act(async () => { byId(r, "tab-new").props.onClick(); });
+      expect(has(r, "row-n00")).toBe(true);
+    } finally { delete globalThis.window; delete globalThis.requestAnimationFrame; }
+  });
+  it("a list that cannot be loaded says so, and is asked for again by itself", async () => {
+    onTab("newArrivals");
+    await saveListIdb(yesterday());
+    let down = true;
+    const t = today();
+    const api = { ...fakeApi(makeServer()), head: vi.fn(async () => { if (down) throw new Error("no line"); return t.head; }), list: vi.fn(async () => { throw new Error("no line"); }) };
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const r = await mount(api);
+      expect(has(r, "na-empty")).toBe(false);
+      expect(text(byId(r, "not-loaded"))).toContain("Could not load the latest list");
+      down = false;
+      await act(async () => { vi.advanceTimersByTime(ERROR_RETRY_MS + 10); });
+      await flush();
+      expect(has(r, "row-n00")).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+  it("Refresh draws the short list from the server without waiting for the whole one", async () => {
+    onTab("newArrivals");
+    const t = today();
+    let cur = { ...t.head, counts: { ...t.head.counts, newArrivals: 0 }, totals: { ...t.head.totals, newArrivals: 0 }, first: { ...t.head.first, newArrivals: [] } };
+    const api = { ...fakeApi(makeServer()), head: vi.fn(async () => cur), list: vi.fn(() => new Promise(() => {})) };
+    const r = await mount(api);
+    expect(has(r, "na-empty")).toBe(true); // the server's own word
+    cur = { ...t.head, at: 6000 };
+    await act(async () => { byId(r, "refresh").props.onClick(); });
+    await flush();
+    expect(has(r, "row-n00")).toBe(true);
+  });
+  it("Refresh with many rows loaded: the new stock is on top at once, not behind the bar, while the older rows are still on their way", async () => {
+    onTab("newArrivals");
+    const t = today();
+    const old = { ...t.head, at: 4000, counts: { ...t.head.counts, newArrivals: 60 }, first: { ...t.head.first, newArrivals: t.rows.slice(9, 34) } };
+    let cur = old, hang = false;
+    const api = { ...fakeApi(makeServer()), head: vi.fn(async () => cur), list: vi.fn(() => new Promise(() => {})),
+      pages: vi.fn((tab, from, n) => (hang ? new Promise(() => {}) : Promise.resolve({ tab, from, at: cur.at, pages: Array.from({ length: n }, (_, i) => ({ at: cur.at, rows: t.rows.slice(9 + (from + i) * PAGE, 9 + (from + i + 1) * PAGE) })) }))) };
+    await saveListIdb({ ...fromHead(old), newArrivals: t.rows.slice(9), pages: { newArrivals: 3, review: 1, approved: 1, posted: 1 } });
+    const r2 = await mount(api);
+    hang = true; cur = { ...t.head, at: Date.now() };
+    await act(async () => { byId(r2, "refresh").props.onClick(); });
+    await flush();
+    expect(has(r2, "row-n00")).toBe(true);
+    expect(has(r2, "new-bar")).toBe(false);
+    expect(api.list).not.toHaveBeenCalled(); // a list this fresh needs no 4 MB read
+  });
+  it("older rows whose re-read failed are asked for again by themselves", async () => {
+    onTab("posted");
+    globalThis.window = { scrollY: 900, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    globalThis.requestAnimationFrame = () => 0;
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      await saveListIdb(yesterday());
+      const t = today();
+      let release; const api = { ...fakeApi(makeServer()), head: vi.fn(() => new Promise((ok) => { release = () => ok(t.head); })), pages: vi.fn(async () => { throw new Error("no line"); }) };
+      await mount(api);
+      await act(async () => { release(); });
+      await flush();
+      const asked = api.pages.mock.calls.length;
+      expect(asked).toBeGreaterThan(0);
+      await act(async () => { vi.advanceTimersByTime(ERROR_RETRY_MS + 10); });
+      await act(async () => { release(); });
+      await flush();
+      expect(api.pages.mock.calls.length).toBeGreaterThan(asked);
+    } finally { vi.useRealTimers(); delete globalThis.window; delete globalThis.requestAnimationFrame; }
   });
 });

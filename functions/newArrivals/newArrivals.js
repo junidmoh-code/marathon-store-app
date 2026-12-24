@@ -26,6 +26,7 @@ const { onValueCreated } = require("firebase-functions/v2/database");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
 const core = require("./core.cjs");
+const restock = require("./restock.cjs");
 const pauseSwitch = require("./pause.cjs");
 const { ONLINE_EXCLUDED_LOCATIONS } = require("../lib/social-select.cjs");
 
@@ -94,6 +95,8 @@ const newArrivalsEnqueue = onValueCreated(
 
 // ── shared reads ─────────────────────────────────────────────────────────────
 const val = async (db, path) => (await db.ref(path).once("value")).val();
+// PRICE LOOKS WRONG (Junid, 3 Dec 2026; lib/price-sanity.mjs): never approved or posted until the price is fixed.
+const priceWrong = async (db, pid, product) => (await import("../lib/price-sanity.mjs")).readPriceLooksWrong((p) => val(db, p), pid, product);
 
 // Run fn over xs, `width` at a time (bounded fan-out of keyed reads/moves).
 async function inBatches(xs, width, fn) {
@@ -534,6 +537,7 @@ async function approve(db, { pids, all, genId }, uid, nowMs) {
   if (!targets.length) throw new HttpsError("invalid-argument", "Nothing to approve.");
   if (targets.length > MAX_PIDS) throw new HttpsError("invalid-argument", "Too many at once.");
   const from = ["new", "ready", "rejected"];
+  const bulk = all === true || targets.length > 1; // "Approve all" or a multi-select: flagged photos are left out
   const approved = [];
   const skipped = [];
   for (const pid of targets) {
@@ -546,6 +550,8 @@ async function approve(db, { pids, all, genId }, uid, nowMs) {
     // it would post a picture of the photo before. Junid regenerates first.
     if (from.includes(listed)) {
       if (core.stockPriceOf({ stockPrice: await val(db, `products/${pid}/stockPrice`) }) === null) { skipped.push({ pid, why: NO_STOCK_PRICE }); continue; }
+      const wrong = await priceWrong(db, pid);
+      if (wrong) { skipped.push({ pid, why: wrong }); continue; }
     }
     const r = await moveOne(db, pid, {
       from, to: "approved", at: nowMs, uid,
@@ -558,10 +564,13 @@ async function approve(db, { pids, all, genId }, uid, nowMs) {
       // stops an Approve. A generation still running lands in the item's
       // history only (studio.js landed(): it is no longer this run's claim).
       guard: (cur) => {
+        if (bulk && core.isBlurredGen(cur.generations && cur.generations[cur.currentGen])) return core.BLUR_REFUSAL;
         // No named generation: the main photo — generatedUrl, or (an older item
         // whose URL was cleared) its current generation's photo.
-        if (!pickGen) return cur.generatedUrl || core.currentGenUrl(cur) ? null : "it has no generated photo";
+        // A TRIAL photo (the sandbox key, watermarked) is never approved — named or as the main photo.
+        if (!pickGen) return core.mainIsTrial(cur) ? core.TRIAL_REFUSAL : cur.generatedUrl || core.currentGenUrl(cur) ? null : "it has no generated photo";
         const g = cur.generations && cur.generations[pickGen];
+        if (core.isTrialGen(g)) return core.TRIAL_REFUSAL;
         return g && typeof g === "object" && g.url ? null : "that generation has no photo on this item";
       },
       fields: (cur) => ({
@@ -598,6 +607,8 @@ async function useCurrent(db, { pid }, uid, nowMs) {
   pid = String(pid);
   const [stockPrice, photoUrl] = await Promise.all([val(db, `products/${pid}/stockPrice`), val(db, `products/${pid}/photoUrl`)]);
   if (core.stockPriceOf({ stockPrice }) === null) return { approved: [], skipped: [{ pid, why: NO_STOCK_PRICE }] };
+  const wrong = await priceWrong(db, pid);
+  if (wrong) return { approved: [], skipped: [{ pid, why: wrong }] };
   if (typeof photoUrl !== "string" || !/^https:\/\//.test(photoUrl)) return { approved: [], skipped: [{ pid, why: "the product has no photo in the app" }] };
   const r = await moveOne(db, pid, {
     from: core.NEW_LANES, to: "approved", at: nowMs, uid,
@@ -702,6 +713,8 @@ async function buildPlan(db, nowMs) {
     if (!item.generatedUrl) { skipped.push({ pid, why: "no approved photo" }); return; }
     const d = await productDetail(db, pid, locations);
     if (!d.raw) { skipped.push({ pid, why: "the product no longer exists" }); return; }
+    const wrong = await priceWrong(db, pid, d.raw);
+    if (wrong) { skipped.push({ pid, why: wrong }); return; }
     rows.push({
       pid, name: d.summary.name, price: d.summary.stockPrice, division: core.divisionOf(d.raw),
       sizes: d.stock.availableSizes, sizesText: d.stock.availableSizes.join(", "), photoUrl: item.generatedUrl, approvedAt: item.approvedAt,
@@ -842,6 +855,16 @@ async function listLive(db, tabAsked, { cursor = null, limit, group = null, nowM
   ]);
   const photos = await hasPhotoMap(db, [...older.keys()].filter((k) => !newLaneOf.has(k)), nowMs);
   for (const [k, s] of older) if (!newLaneOf.has(k) && photos.get(k)) newLaneOf.set(k, s);
+  // RECEIVED AT CENTRAL IN THE WINDOW (Junid, 5 Dec 2026): every product received in the last
+  // settings/restockWindowDays days is on New too, whatever its upload date — by the receive's
+  // time index and one status scalar per product (never a whole lane).
+  const receives = await restock.recentReceives(db, nowMs).catch((e) => { console.error(`newArrivalsList: receives not read — ${e.message}`); return new Map(); });
+  await inBatches([...receives.keys()].filter((k) => !newLaneOf.has(k)).slice(0, RECEIVE_STATUS_CAP), 50, async (k) => {
+    const st = await val(db, `${core.ITEMS}/${k}/status`);
+    if (st && core.NEW_LANES.includes(st)) newLaneOf.set(k, st);
+  });
+  // Newest first by the later of the upload and the last receive: a product received again is back at the top.
+  const sortAt = (k) => Math.max(restock.uploadedAtOf(k) || 0, Number(receives.get(k) && receives.get(k).firstAt) || 0);
   const stock = await laneStock(db, [...newLaneOf.keys()], locations, nowMs);
   const hidden = { soldOut: 0, gone: 0 };
   const newKeys = [...newLaneOf.keys()].filter((k) => {
@@ -863,14 +886,19 @@ async function listLive(db, tabAsked, { cursor = null, limit, group = null, nowM
 
   const g = tab === "new" ? core.normalizeGroup(group) || "sneakers" : null;
   let ordered;
-  if (tab === "new") ordered = newKeys.filter((k) => groups.get(k) === g).sort((a, b) => core.keyCmp(b, a));
+  if (tab === "new") ordered = newKeys.filter((k) => groups.get(k) === g).sort((a, b) => sortAt(b) - sortAt(a) || core.keyCmp(b, a));
   else if (tab === "approved") ordered = approvedKeys.sort((a, b) => core.keyCmp(b, a));
   else ordered = doneKeys.sort((a, b) => (Number(posted.get(b)) || 0) - (Number(posted.get(a)) || 0) || core.keyCmp(b, a));
   let start = 0;
   if (after) {
     const i = ordered.indexOf(after);
     // A posted item never leaves Done, so a Done cursor that is gone means the end — never page 1 again.
-    start = i >= 0 ? i + 1 : (tab === "done" ? ordered.length : ordered.findIndex((k) => core.keyCmp(k, after) < 0));
+    // New is ordered by (sortAt, key), newest first — a cursor that left the list (approved, skipped) resumes
+    // at the first card after its own place in THAT order, not by key (architect review).
+    const below = tab === "new"
+      ? (k) => sortAt(k) < sortAt(after) || (sortAt(k) === sortAt(after) && core.keyCmp(k, after) < 0)
+      : (k) => core.keyCmp(k, after) < 0;
+    start = i >= 0 ? i + 1 : (tab === "done" ? ordered.length : ordered.findIndex(below));
     if (start < 0) start = ordered.length;
   }
   const pageKeys = ordered.slice(start, start + n);
@@ -886,10 +914,16 @@ async function listLive(db, tabAsked, { cursor = null, limit, group = null, nowM
     // The stock check above may be up to 3 minutes old: a card sold out or deleted since is left off New.
     if (tab === "new" && (!d.raw || !(d.stock.totalUnits > 0))) return null;
     const up = core.uploadedAt(pid, d.raw);
+    const rec = receives.get(pid);
+    const receive = rec ? restock.receiveView(rec, restock.unitsIn(await val(db, `stock/${restock.CENTRAL}/${pid}`))) : null;
     return {
       ...core.cardItem(item), ...core.sourceFields(pid, item, d.raw),
       product: d.summary, availableSizes: d.stock.availableSizes, totalUnits: d.stock.totalUnits, stockKnown: d.stock.stockKnown,
       uploadedAt: up.at, uploadedFrom: up.from, division: d.raw ? core.divisionOf(d.raw) : null,
+      // The last receive at Central: when, the sizes and quantities this time, and Central's total now.
+      ...(receive ? { receive } : {}),
+      // The house the product belongs to, for the house-style chooser's starting choice (Junid, 30 Nov 2026).
+      ...(d.raw && (d.raw.concreteProduct === true || (d.raw.concreteProduct === undefined && d.raw.listOnConcrete === true)) ? { concrete: true } : {}),
     };
   })).filter(Boolean);
 
@@ -897,10 +931,14 @@ async function listLive(db, tabAsked, { cursor = null, limit, group = null, nowM
   return {
     tab, items, total: ordered.length, nextCursor: more && pageKeys.length ? pageKeys[pageKeys.length - 1] : null,
     tabCounts, group: g, groupCounts: tab === "new" ? groupCounts : null, noStockPrice, hidden, windowDays: core.WINDOW_DAYS,
+    receiveWindowDays: await restock.readWindowDays(db, nowMs),
     stats: stats || null, defaultMethod: DEFAULT_METHOD, pause,
     postAll: { block: core.postAllBlock({ poster, pause, approvedCount: approvedKeys.length }, nowMs), poster: poster || null },
   };
 }
+
+// The most status scalars one list call reads for received products outside the upload window (newest first).
+const RECEIVE_STATUS_CAP = 2500;
 
 // ── generate / regenerate ────────────────────────────────────────────────────
 // MOVED (4 Oct): a photo is made by newArrivalsStudio (studio.js), which calls

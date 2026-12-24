@@ -32,6 +32,8 @@ const BANK_ALIASES = Object.freeze({
   fnb: [
     "FNB", "FIRST NATIONAL BANK", "FIRST NATIONAL BANK SA", "FIRST NATIONAL BANK OF SOUTH AFRICA",
     "FIRSTRAND", "FIRSTRAND BANK", "FNB SA",
+    // FNB's own PayShap notice for an FNB-to-FNB payment prints "FNB/RMB" (3 Dec 2026, refused as another bank).
+    "FNB/RMB",
   ],
   // The other banks the shop's readers see. They are known so that a payment
   // made TO one of them is refused as another bank, not treated as a name

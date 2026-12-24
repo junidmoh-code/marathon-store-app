@@ -12,8 +12,7 @@
 // fallback.
 
 import { useEffect, useState } from "react";
-import { ref, onValue } from "firebase/database";
-import { database } from "../../firebase.js";
+import { subscribeLivePath } from "../../utils/sharedLiveRead";
 import { TAXONOMY_SEED } from "../../utils/productTaxonomy.js";
 import { useMirroredPath } from "../../offline/useMirroredPath";
 
@@ -46,8 +45,10 @@ export function useTaxonomy() {
 
   useEffect(() => {
     if (!live) return undefined;
-    const unsub = onValue(
-      ref(database, REGISTRY_PATH),
+    // Shared with every other reader of the registry (utils/sharedLiveRead):
+    // one listener for the path, kept across a screen change.
+    const unsub = subscribeLivePath(
+      REGISTRY_PATH,
       (snap) => setState(shapeTaxonomy(snap.val())),
       (err) => setState({ registry: TAXONOMY_SEED, source: "fallback", error: err?.message || "read denied" }),
     );

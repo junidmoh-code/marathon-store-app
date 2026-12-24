@@ -113,8 +113,11 @@ function CheckRow({ check, busy, onAnswer, now }) {
  *   mode      "inline" (a hub's queue, Central's Source: nothing at all when there is nothing to do) or "tab" (a shop's
  *             own Shelf check tab in Display Checks: always says where the list stands)
  *   onStatus  told { on } each time the list is read — Display Checks shows a shop's tab only once it is switched on
+ *   stripOnly Central's Source since 3 Dec 2026: ONLY the website-orders strip. The shelf-check card was switched
+ *             off everywhere on 26 Nov (#1005), and taking this panel out of Source took Central's website orders
+ *             with it. This keeps the strip on screen whatever becomes of the shelf-check card.
  */
-export default function ShelfChecksPanel({ loc, style = null, active = true, mode = "inline", onStatus = null }) {
+export default function ShelfChecksPanel({ loc, style = null, active = true, mode = "inline", onStatus = null, stripOnly = false }) {
   const [data, setData] = useState(null);
   const [hidden, setHidden] = useState(false); // no permission / not a place with a list
   const [busyId, setBusyId] = useState(null);
@@ -129,7 +132,8 @@ export default function ShelfChecksPanel({ loc, style = null, active = true, mod
   const activeRef = useRef(active);
   activeRef.current = active;
   const onRef = useRef(true);
-  onRef.current = data ? data.on !== false : true;
+  // Strip-only: the website strip shows whatever the shelf-check switch says, so it keeps the one-minute refresh.
+  onRef.current = stripOnly || (data ? data.on !== false : true);
   const now = Date.now();
 
   const load = useCallback(async () => {
@@ -174,7 +178,7 @@ export default function ShelfChecksPanel({ loc, style = null, active = true, mod
   }, [loc]);
 
   // A scan of a listed single piece is "Found". Nothing is typed.
-  const checks = useMemo(() => data?.checks || [], [data]);
+  const checks = useMemo(() => (stripOnly ? [] : data?.checks || []), [data, stripOnly]);
   useEffect(() => {
     // Only while this screen is the one in front (a hidden tab must not answer a scan made on another).
     if (!checks.length || !active) return undefined;
@@ -194,7 +198,7 @@ export default function ShelfChecksPanel({ loc, style = null, active = true, mod
   }, [checks, answer, active]);
 
   if (!loc || hidden || !data) return null;
-  const done = (data.today?.found || 0) + (data.today?.notFound || 0) + (data.today?.counted || 0) + (data.today?.corrected || 0);
+  const done = stripOnly ? 0 : (data.today?.found || 0) + (data.today?.notFound || 0) + (data.today?.counted || 0) + (data.today?.corrected || 0);
   const webRows = loc === "central" ? data.webRows || [] : [];
   if (mode === "tab" && data.on === false) {
     return (

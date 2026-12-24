@@ -20,6 +20,10 @@ import { assertSafeSegment } from "../../src/utils/sizeKey.js";
 
 export const MARATHON_PUBLISH_PATH = "shopify_publish";
 const BATCH = 25;
+// Every field isConcreteProduct (src/utils/concreteListing.js) and needsMarathonOff (below) look at. A field
+// added to either function must be added here; concreteOnly.test.mjs fails if the two drift apart.
+export const PRODUCT_FLAGS = Object.freeze(["concreteProduct", "listOnConcrete"]);
+export const NODE_FLAGS = Object.freeze(["desiredState", "state", "liveState"]);
 
 /** Live on (or going on to) the Marathon storefront, so an off is needed. */
 export function needsMarathonOff(node) {
@@ -65,10 +69,17 @@ export async function enforceConcreteOnlyOnMarathon(db, { nowMs, actor, commit =
   for (let i = 0; i < pids.length; i += BATCH) {
     const batch = pids.slice(i, i + BATCH);
     const got = await Promise.all(batch.map(async (pid) => {
-      const [product, node] = await Promise.all([
-        db.ref(`products/${pid}`).get().then((s) => s.val()),
-        db.ref(`${MARATHON_PUBLISH_PATH}/${pid}`).get().then((s) => s.val()),
+      // ONLY THE FIELDS THE TWO DECISIONS READ (Junid, 3 Dec 2026). This runs on every reconcile tick for every
+      // indexed product, and it used to download each product record and each publish node whole — about 3 KB a
+      // product, 70–80 MB a day — to look at five small fields. isConcreteProduct reads concreteProduct and
+      // listOnConcrete; needsMarathonOff reads desiredState, state and liveState. A product or node that does
+      // not exist reads as null for every field, which both functions already answer "no" to.
+      const [concreteProduct, listOnConcrete, desiredState, state, liveState] = await Promise.all([
+        ...PRODUCT_FLAGS.map((f) => db.ref(`products/${pid}/${f}`).get().then((s) => s.val())),
+        ...NODE_FLAGS.map((f) => db.ref(`${MARATHON_PUBLISH_PATH}/${pid}/${f}`).get().then((s) => s.val())),
       ]);
+      const product = concreteProduct == null && listOnConcrete == null ? null : { ...(concreteProduct != null ? { concreteProduct } : {}), ...(listOnConcrete != null ? { listOnConcrete } : {}) };
+      const node = desiredState == null && state == null && liveState == null ? null : { desiredState, state, liveState };
       return { pid, product, node };
     }));
     for (const { pid, product, node } of got) {

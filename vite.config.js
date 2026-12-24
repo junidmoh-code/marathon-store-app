@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { retainPreviousAssets } from "./scripts/retainPreviousAssets.mjs";
 
 // Build identity for the auto-update checker: the git sha names the code, the
 // timestamp distinguishes rebuilds of the same sha. The SAME value is baked
@@ -27,8 +28,21 @@ function emitVersionJson() {
   };
 }
 
+// CI only: carry the previous releases' hashed files into this build so a phone on an older page is not stranded.
+function retainAssets() {
+  return {
+    name: "retain-previous-assets",
+    apply: "build",
+    async writeBundle(options) {
+      if (!process.env.CI) return;
+      const r = await retainPreviousAssets({ dist: options.dir ?? "dist", log: (m) => console.warn("[retain]", m) });
+      console.log("[retain] kept", r.kept, "older files", r.reason || "");
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), emitVersionJson()],
+  plugins: [react(), emitVersionJson(), retainAssets()],
   define: {
     __BUILD_VERSION__: JSON.stringify(buildVersion),
     // NO API KEY IS BAKED INTO THIS BUNDLE, and none may be added. The photo
@@ -62,6 +76,23 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
+    rollupOptions: {
+      output: {
+        // THE LIBRARIES GET A FILE OF THEIR OWN. They change only when a
+        // dependency is upgraded, and this app is deployed several times a
+        // day: in one file with the app's code, every deploy made every phone
+        // download React, Firebase and the barcode reader again (about a third
+        // of the bytes). In their own file — named by its content, cached for
+        // good — a deploy re-downloads the app's code only. Loaded up front in
+        // parallel with it, exactly as before; nothing is fetched later.
+        // Named packages only: anything else from node_modules (the 3 MB HEIC
+        // converter above all) stays where its own import() put it.
+        manualChunks(id) {
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler|firebase|@firebase|html5-qrcode|fuse\.js|idb)[\\/]/.test(id)) return "vendor";
+          return undefined;
+        },
+      },
+    },
   },
   test: {
     // The Cloud Functions suite (functions/) uses node:test and runs via

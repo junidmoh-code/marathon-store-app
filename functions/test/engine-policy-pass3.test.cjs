@@ -244,7 +244,10 @@ test("5. OWN BEATS GROUP — entirely: at a location the own entry omits, the gr
   d.categoryPolicy = { ...d.categoryPolicy, sneakers: { perSize: true, hub2: { target: 6, minQty: 1 } } };
   assert.equal(resolveTarget(ctx(d), "hub2", "sn1", "7").target, 6);
   assert.equal(resolveTarget(ctx(d), "marathon-pe", "sn1", "7"), null, "own entry omits marathon-pe → nothing, not the group's 4");
-  assert.equal(resolveTarget(ctx(d), "marathon-pe", "sl1", "7")?.target, 4, "a member WITHOUT its own entry still takes the group's at marathon-pe");
+  // …where it is PLACED (a cell): every leg is carried-only since 30 Nov 2026.
+  const atPe = { ...ctx(d), stock: { ...STOCK, "marathon-pe": { ...(STOCK["marathon-pe"] || {}), sl1: { 7: { qty: 0 } } } } };
+  assert.equal(resolveTarget(atPe, "marathon-pe", "sl1", "7")?.target, 4, "a member WITHOUT its own entry still takes the group's at marathon-pe");
+  assert.equal(resolveTarget(ctx(d), "marathon-pe", "sl1", "7"), null, "…and nothing where Marathon PE holds no cell for it");
 });
 
 test("5b. OWN BEATS GROUP — a GARBLED own entry arms nothing and consults no group (the unsafe direction is closed)", () => {

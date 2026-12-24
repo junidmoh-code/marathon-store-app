@@ -20,6 +20,7 @@ import {
   ONLINE_ORDERS_PATH, LINE_STATUS, ORDER_STATUS, ATTENTION_KIND, PARKED_LINE_STATUSES, orderLabel,
 } from "../../../src/utils/onlineOrders.js";
 import { linesOf } from "./orderModel.mjs";
+import { isWhatsappKey } from "../../shipping/bookShipment.mjs";
 import { releaseOnlinePiece, tellJunid, RELEASE } from "./onlinePiece.mjs";
 import {
   ESC_PHASE, ESC_TERMINAL, STEP, ESCALATION_VIA, startEscalation, stepEscalation, pendingAction,
@@ -462,6 +463,13 @@ export function followUpRecord({ order, orderId, i, line, parentLine, nowMs }) {
     createdAt: nowMs, ingestedAt: nowMs, updatedAt: nowMs,
     ...(order.customer ? { customer: order.customer } : {}),
     ...(order.shipping?.address ? { shipping: { address: order.shipping.address } } : {}),
+    // A WHATSAPP ORDER's follow-up (whatsapp-<row>-<ms>f<i>, no Shopify order): the customer's own courier collects it
+    // too, so it keeps the own-courier mark (without the first parcel's waybill: it waits for its own hand-over) and
+    // the whatsapp block, and the ship step finishes it without Shopify like its parent.
+    ...(isWhatsappKey(orderId) && order.shipping?.ownCourier ? {
+      shipping: { ...(order.shipping?.address ? { address: order.shipping.address } : {}), ownCourier: { tag: "own-courier", at: nowMs, by: "follow-up", ...(order.shipping.ownCourier.courier ? { courier: order.shipping.ownCourier.courier } : {}) } },
+      ...(order.whatsapp ? { whatsapp: order.whatsapp } : {}),
+    } : {}),
     totals: { subtotalCents: (Number(line.unitPriceCents) || 0) * (Number(line.qty) || 1), currency: order.totals?.currency || "ZAR" },
     lines: [{ ...line, lineId: `${parentLine.lineId || `l${i}`}f` }],
     status: ORDER_STATUS.NEW,

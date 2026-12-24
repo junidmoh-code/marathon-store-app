@@ -46,7 +46,7 @@ export function Photo({ url, size = 54 }) {
  * touches a size. That is the whole contract, and it is a component rather than
  * three copies for exactly that reason.
  */
-export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmLabel = "Confirm", busy = false }) {
+export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmLabel = "Confirm", busy = false, altLabel = null, onAltPick = null }) {
   const [picked, setPicked] = useState(null);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -80,6 +80,12 @@ export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmL
                    cursor: picked && !busy ? "pointer" : "not-allowed" }}>
           {busy ? "Saving…" : picked ? `${confirmLabel} — size ${formatSize(picked)}` : "Pick a size"}
         </button>
+        {altLabel && onAltPick && picked && (
+          <button type="button" disabled={busy} onClick={() => onAltPick(picked)}
+            style={{ ...bGray, borderColor: BLUE, color: BLUE_L, opacity: busy ? 0.5 : 1, cursor: busy ? "not-allowed" : "pointer" }}>
+            {altLabel}
+          </button>
+        )}
         <button type="button" onClick={onCancel} disabled={busy} style={bGray}>Cancel</button>
       </div>
     </div>

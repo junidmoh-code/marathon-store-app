@@ -64,10 +64,18 @@ function locationEntryMode(locEntry) {
 }
 
 // The carriage-scope flag of one location entry — see the shape note above.
-// Present-and-not-false gates; absent or explicit false is unscoped.
+// A NEW PRODUCT IS NEVER REQUESTED AUTOMATICALLY, ANYWHERE (Junid, 30 Nov
+// 2026): it reaches a location only when it is Solved there, and from then on
+// the engine keeps it topped up. So EVERY leg is carried-only — the stored
+// flag (absent, false or true) no longer widens anything. A category's numbers
+// say HOW MANY a location keeps of the products it already holds a cell for
+// (a real movement left one, or a Solve seeded one), never WHERE a product
+// goes. Before this, an unscoped leg (bags at Hub 2, target 4) asked Central
+// for every new bag the hour it was received, with no Solve.
+// Answered for any plain-object leg; the shape validator still refuses a
+// non-boolean stored value.
 function carriedOnlyOf(locEntry) {
-  return isPlainObject(locEntry)
-    && locEntry.carriedOnly !== undefined && locEntry.carriedOnly !== false;
+  return isPlainObject(locEntry);
 }
 
 // The armed group that speaks for a category, or null.

@@ -45,6 +45,7 @@ import { slotIsLive } from "./displaySlots";
 import { stockSizeKey } from "../../utils/sizeKey";
 import { isFootwearProduct, promisedKey, availableUnits, promiseFresh } from "./availabilityCore";
 import { serverNowMs } from "../../utils/serverTime";
+import { awaitsDisplaySale } from "./displayRowCore";
 
 // Live display units per hub cell — ONE SOURCE: the slots.
 //
@@ -215,7 +216,13 @@ function scanDisplayExits(orders) {
       const sizeKey = stockSizeKey(raw);
       return sizeKey && sizeKey !== "_" ? { sizeKey, size: raw, bookedHub, source } : null;
     };
-    if (o.requestDisplayPartner === true) put(o.createdAt, EXIT_CLEAR, { sizeKey: null, source: "display_sold" });
+    // S34: a customer partner order placed since 9 Dec (displayAwaitsSale)
+    // clears the wall only when the till sells it — the server stamps
+    // displaySoldAt then. Older orders cleared at placement, and still do.
+    if (o.requestDisplayPartner === true) {
+      const at = awaitsDisplaySale(o) && o.displayAwaitsSale === true ? (o.displaySoldAt || null) : o.createdAt;
+      put(at, EXIT_CLEAR, { sizeKey: null, source: "display_sold" });
+    }
     // The reinstate writer: App.jsx, status OUT_OF_STOCK on a displayPairRequest.
     if (o.displayPairRequest === true && o.status === "out_of_stock" && o.size) {
       const ev = sized(o.size, o.placedAtHub || o.hub || "hub1", "manual");

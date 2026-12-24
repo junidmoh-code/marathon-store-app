@@ -24,11 +24,12 @@
 //
 //   node tools/sb-portal-recon/run.mjs            # the scheduled pull
 //   node tools/sb-portal-recon/run.mjs --catchup  # 18:20: only if 18:00 did not finish
-//   node tools/sb-portal-recon/run.mjs --login    # a window opens; sign in by hand once
+//   node tools/sb-portal-recon/run.mjs --login    # a Chrome window opens; sign in by hand, then it pulls
+//   bash tools/sb-portal-recon/sign-in.sh         # the same, for Junid (no password ever passes through us)
 //   node tools/sb-portal-recon/run.mjs --dry-run  # read the portal, record nothing
 //   node tools/sb-portal-recon/run.mjs --days 2026-11-03,2026-11-04
 
-import { mkdirSync, readFileSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync, chmodSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync, chmodSync, statSync, existsSync, readlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,7 +38,7 @@ import { createRequire } from "node:module";
 import {
   REPORT_URL, PORTAL_ORIGIN, METABASE_HOST, KEYCHAIN_SERVICE, EXIT,
   daysToPull, dateFilter, embedTokenFromSrc, embedClaims, readDashboard, tidsFromValues, cardRows,
-  parseStoreItems, classifyPage, shouldAlert, loginAlert, summaryLine, sastYmd,
+  parseStoreItems, classifyPage, switcherName, STORE_COUNT_RE, shouldAlert, loginAlert, summaryLine, sastYmd,
   projectColumns, shouldAlertFailure, failureAlert,
   TRANSACTIONS_URL, MORNING_END_MINUTE, morningDays, listMissingFromReport, addListRows,
 } from "./core.mjs";
@@ -60,7 +61,11 @@ const DATABASE_URL = "https://marathon-club-default-rtdb.europe-west1.firebaseda
 const PAGE_TIMEOUT_MS = 60000;
 // A run that hangs (a browser that never answers) must not hold the lock for
 // ever: the whole run is bounded, and a lock older than this is stale.
-const RUN_LIMIT_MS = 15 * 60000;
+// --login waits up to 15 minutes for the hand sign-in, then pulls.
+const RUN_LIMIT_MS = (flag("--login") ? 35 : 15) * 60000;
+// A lock is judged by the LONGEST run any mode may make, so a scheduled pull
+// never kills a --login run that is still signing in or pulling (architect, #1123).
+const LOCK_STALE_MS = 35 * 60000 + 60000;
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const sastMinutes = (ms) => { const d = new Date(ms + 2 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
@@ -90,7 +95,7 @@ function takeLock() {
       try { if (pid) { process.kill(pid, 0); alive = true; } } catch { alive = false; }
       let ageMs = 0;
       try { ageMs = Date.now() - statSync(LOCK_FILE).mtimeMs; } catch { /* gone */ }
-      if (alive && ageMs > RUN_LIMIT_MS + 60000) {
+      if (alive && ageMs > LOCK_STALE_MS) {
         // Only a process that IS this tool is stopped: a pid reused by the OS
         // after a crash belongs to something else, and the lock is just stale
         // (CodeRabbit, #837).
@@ -134,32 +139,82 @@ async function emailJunid(msg) {
 }
 
 // ── the saved password (macOS Keychain; never in a file, never logged) ───────
+// A launchd job in the Background session cannot open the login Keychain
+// (\`security\` exits 36, "interaction not allowed"), even while the desktop is
+// logged in and the Keychain unlocked (checked 5 Dec 2026). The desktop
+// session can. So a background run that needs the password hands the whole
+// run to the desktop twin, com.marathon.sbportalrecon.desktop (S26-SIMPLYBLU).
+const DESKTOP = process.env.SB_PORTAL_DESKTOP === "1";
+const DESKTOP_LABEL = "com.marathon.sbportalrecon.desktop";
+let keychainLocked = false;
+
 function keychainLogin() {
-  // The FILE first: save-login.sh writes it only when the Keychain was locked,
-  // so it is the newer password whenever both exist (CodeRabbit, #838).
+  // The KEYCHAIN ONLY (5 Dec 2026): the password is never read from a file. A
+  // credentials file from before then holds the old, refused password: it is
+  // ignored, and install.sh / save-login.sh remove it (architect review, #1107).
+  if (existsSync(join(STATE_DIR, "credentials"))) log("⚠ an old SimplyBLU credentials file exists and is ignored — run install.sh or save-login.sh to remove it");
+  const sec = (extra) => execFileSync("security", ["find-generic-password", "-s", KEYCHAIN_SERVICE, ...extra], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 15000 });
   try {
-    const f = join(STATE_DIR, "credentials");
-    if ((statSync(f).mode & 0o077) !== 0) { log("⚠ the credentials file is readable by others — not used; run save-login.sh again"); }
-    else {
-      const kv = Object.fromEntries(readFileSync(f, "utf8").split("\n").map((l) => /^([A-Z_]+)=(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
-      if (kv.SIMPLYBLU_EMAIL && kv.SIMPLYBLU_PASSWORD) return { email: kv.SIMPLYBLU_EMAIL, password: kv.SIMPLYBLU_PASSWORD };
-    }
-  } catch { /* no file */ }
-  try {
-    const attrs = execFileSync("security", ["find-generic-password", "-s", KEYCHAIN_SERVICE], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    const acct = /"acct"<blob>="([^"]+)"/.exec(attrs)?.[1];
-    const password = execFileSync("security", ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\n$/, "");
+    const acct = /"acct"<blob>="([^"]+)"/.exec(sec([]))?.[1];
+    const password = sec(["-w"]).replace(/\n$/, "");
     if (acct && password) return { email: acct, password };
-  } catch { /* not in the Keychain, or it is locked */ }
+  } catch (err) {
+    // 44 = no such item. 36 (interaction not allowed), 51 and 128 = the
+    // Keychain is closed to this session. Anything else is a real failure.
+    const st = err && err.status;
+    if (st === 36 || st === 51 || st === 128) keychainLocked = true;
+    else if (st !== 44) throw new Error(`the Keychain could not be read (${err && err.signal ? `security ${err.signal}` : `exit ${st}`})`);
+  }
   return null;
 }
 
 // ── the browser ──────────────────────────────────────────────────────────────
+// NEVER A SAVED PASSWORD IN THE PROFILE (Junid, 6 Dec 2026: he signs in by
+// hand in the --login window and no password may land in a file). Chrome's own
+// "Save password?" is switched off in the profile before every launch, so a
+// click on it cannot store one (Playwright runs Chrome with a basic password
+// store, which would be a readable file).
+// Only an existing Preferences file is edited (a fresh profile is first
+// opened once, headless, so Chrome writes its own), and never while a Chrome
+// still holds the profile (it would write its copy back on exit).
+const PREFS_FILE = () => join(PROFILE_DIR, "Default", "Preferences");
+// Chrome's SingletonLock is a symlink to "<host>-<pid>" (dangling by design,
+// so existsSync cannot see it). Live only if that pid is; a crashed Chrome's
+// stale lock never blocks a sign-in (architect, #1123).
+function chromeHoldsProfile() {
+  let target;
+  try { target = readlinkSync(join(PROFILE_DIR, "SingletonLock")); } catch { return false; }
+  const pid = Number(String(target).split("-").pop());
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (err) { return err.code === "EPERM"; }
+}
+function noPasswordSaving() {
+  const file = PREFS_FILE();
+  if (!existsSync(file)) return false;
+  if (chromeHoldsProfile()) { log("⚠ a Chrome still holds the browser profile — password saving not re-checked"); return false; }
+  let prefs;
+  try { prefs = JSON.parse(readFileSync(file, "utf8")); }
+  catch { log("⚠ the browser profile's Preferences could not be read — password saving not re-checked"); return false; }
+  const pm = prefs.profile && typeof prefs.profile === "object" ? prefs.profile : {};
+  if (prefs.credentials_enable_service === false && pm.password_manager_enabled === false) return true;
+  prefs.credentials_enable_service = false;
+  prefs.credentials_enable_autosignin = false;
+  prefs.profile = { ...pm, password_manager_enabled: false };
+  writeFileSync(`${file}.tmp`, JSON.stringify(prefs), { mode: 0o600 });
+  renameSync(`${file}.tmp`, file);
+  return true;
+}
+
 async function openBrowser({ headless }) {
   const { chromium } = await import("playwright");
   mkdirSync(PROFILE_DIR, { recursive: true, mode: 0o700 });
   try { chmodSync(PROFILE_DIR, 0o700); } catch { /* best effort */ }
   const opts = { headless, viewport: { width: 1280, height: 900 } };
+  if (!existsSync(PREFS_FILE()) && !headless) {
+    // A fresh profile about to show a window: let Chrome create it first.
+    await (await chromium.launchPersistentContext(PROFILE_DIR, { headless: true, channel: "chrome" }).catch(() => chromium.launchPersistentContext(PROFILE_DIR, { headless: true }))).close();
+  }
+  if (!noPasswordSaving() && !headless) throw new Error("Chrome's password saving could not be switched off in the browser profile — not opening a sign-in window");
   try {
     return await chromium.launchPersistentContext(PROFILE_DIR, { ...opts, channel: "chrome" });
   } catch (err) {
@@ -205,34 +260,86 @@ async function signInSilently(page, creds) {
   return settle(page);
 }
 
-/** The header switcher: the button whose text is a store name (any of `names`), else the first all-caps one. */
+/**
+ * The store switcher. Since the portal's 9 Nov 2026 redesign it is the sidebar
+ * card "C / CONCRETE / 2 stores" (its text carries "N stores"); before, it was
+ * a header button whose whole name was the store's. Either is accepted. The old
+ * locator alone found nothing from 9 Nov, so THE MARATHON was never read again
+ * (75 runs logged "store switcher unreadable").
+ */
 function switcher(page, names = []) {
   const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = names.length ? new RegExp(`^\\s*(${names.map(esc).join("|")})\\s*$`, "i") : /^\s*[A-Z0-9 &'.-]{2,40}\s*$/;
-  return page.getByRole("button", { name: re }).first();
+  return {
+    sidebar: page.locator('button, [role="button"], [role="combobox"], [aria-haspopup]').filter({ hasText: STORE_COUNT_RE }).first(),
+    header: page.getByRole("button", { name: re }).first(),
+  };
 }
 
-/** The stores on this login, from the header switcher. */
+/** The switcher in use: the "N stores" sidebar card when the page has one, else the old header button. */
+async function switcherEl(page, names = []) {
+  const { sidebar, header } = switcher(page, names);
+  return (await sidebar.count().catch(() => 0)) > 0 ? sidebar : header;
+}
+
+const MENU_ITEMS = '[role="menuitem"], [role="menuitemradio"], [role="option"]';
+const MENU_POPUP = '[role="menu"], [role="listbox"], [data-state="open"]';
+
+/** The store selected now, as the switcher names it. */
+async function currentStoreName(page, names = []) {
+  return switcherName(await (await switcherEl(page, names)).innerText({ timeout: 15000 }).catch(() => ""));
+}
+
+/** Open the switcher; the items of the popup it opened (never an option already on the page). */
+async function openStoreMenu(page, names = []) {
+  const before = await page.locator(MENU_POPUP).count().catch(() => 0);
+  await (await switcherEl(page, names)).click({ timeout: 15000 });
+  const until = Date.now() + 10000;
+  while (Date.now() < until) {
+    const popups = page.locator(`${MENU_POPUP}`).filter({ has: page.locator(MENU_ITEMS) });
+    const n = await popups.count().catch(() => 0);
+    if (n > 0 && (n > before || before === 0)) return popups.last().locator(MENU_ITEMS);
+    await page.waitForTimeout(500);
+  }
+  throw new Error("the store menu did not open");
+}
+
+/** The stores on this login, from the switcher's menu. */
 async function listStores(page) {
-  await switcher(page).click({ timeout: 15000 });
-  await page.waitForSelector('[role="menuitem"]', { timeout: 10000 });
-  const texts = await page.locator('[role="menuitem"]').allInnerTexts();
+  const items = await openStoreMenu(page);
+  const texts = await items.allInnerTexts();
   await page.keyboard.press("Escape");
-  return parseStoreItems(texts);
+  const stores = parseStoreItems(texts);
+  // Only the shape of the menu is logged (names and merchant numbers, nothing secret).
+  if (!stores.length) log(`⚠ the store menu was read but no store found in it: ${JSON.stringify(texts).slice(0, 300)}`);
+  return stores;
 }
 
 /** Make `store` the selected one: from a freshly loaded report page, never mid-menu. */
-async function selectStore(page, store, names) {
+async function selectStore(page, store, names = []) {
   await page.goto(REPORT_URL, { waitUntil: "domcontentloaded" });
   const { kind } = await settle(page);
   if (kind !== "report") throw new Error(`the report did not open (${kind})`);
-  const button = switcher(page, names);
-  const current = (await button.innerText({ timeout: 15000 }).catch(() => "")).trim();
-  if (current.toUpperCase() === String(store.name).toUpperCase()) return;
-  await button.click({ timeout: 15000 });
-  await page.locator('[role="menuitem"]').filter({ hasText: store.merchantNo }).first().click({ timeout: 15000 });
-  // The header names the store once the switch has happened.
-  await switcher(page, [store.name]).waitFor({ timeout: 30000 });
+  const want = String(store.name).toUpperCase();
+  if (String(await currentStoreName(page, names) || "").toUpperCase() === want) return;
+  const items = await openStoreMenu(page, names);
+  let item = null;
+  if (store.merchantNo) item = items.filter({ hasText: store.merchantNo }).first();
+  else {
+    // By name: the item whose own name IS the store's (not "THE MARATHON ANNEX").
+    for (let i = 0, n = await items.count(); i < n; i++) {
+      if (String(switcherName(await items.nth(i).innerText()) || "").toUpperCase() === want) { item = items.nth(i); break; }
+    }
+    if (!item) throw new Error(`${store.name} is not in the store menu`);
+  }
+  await item.click({ timeout: 15000 });
+  // The switcher names the store once the switch has happened.
+  const until = Date.now() + 30000;
+  while (Date.now() < until) {
+    if (String(await currentStoreName(page, [store.name]) || "").toUpperCase() === want) return;
+    await page.waitForTimeout(1000);
+  }
+  throw new Error(`the portal did not switch to ${store.name}`);
 }
 
 async function embedFor(page, store, names) {
@@ -312,28 +419,34 @@ async function main() {
   // 18:00 pull and always runs; from 18:15 it runs unless an 18:20 pull has
   // already finished today. A manual or --days run never counts as "today's".
   if (MODE === "catchup" && sastMinutes(nowMs) >= 18 * 60 + 15 && readState().lastOkDay === today) { log(`catch-up: today's pull already finished — nothing to do`); return EXIT.OK; }
-  if (!takeLock()) { log("another pull is running — this one stops"); return EXIT.OK; }
+  if (!takeLock()) {
+    if (MODE === "login") { log("✗ a scheduled pull is running right now — try again in a few minutes"); return EXIT.FAILED; }
+    log("another pull is running — this one stops"); return EXIT.OK;
+  }
 
   const ctx = await openBrowser({ headless: MODE !== "login" });
   try {
     const page = ctx.pages()[0] || await ctx.newPage();
     page.setDefaultTimeout(PAGE_TIMEOUT_MS);
     await page.goto(REPORT_URL, { waitUntil: "domcontentloaded" });
-    let { kind } = await settle(page);
+    let { kind, facts } = await settle(page);
 
     if (MODE === "login") {
       log("Sign in to SimplyBLU in the window (email, password and the PIN). Waiting up to 15 minutes…");
       const until = Date.now() + 15 * 60000;
       while (kind !== "report" && Date.now() < until) {
         await page.waitForTimeout(3000);
-        if (!page.url().startsWith(`${PORTAL_ORIGIN}/auth`)) await page.goto(REPORT_URL, { waitUntil: "domcontentloaded" }).catch(() => {});
-        ({ kind } = await settle(page, 10000));
+        // Never reload while a PIN or code is being typed (architect, #1123).
+        if (kind !== "otp" && !(facts && facts.hasCodeInput) && !page.url().startsWith(`${PORTAL_ORIGIN}/auth`)) await page.goto(REPORT_URL, { waitUntil: "domcontentloaded" }).catch(() => {});
+        ({ kind, facts } = await settle(page, 10000));
       }
       if (kind !== "report") { log("✗ not signed in after 15 minutes"); return EXIT.NEEDS_LOGIN; }
-      const stores = await listStores(page).catch(() => []);
-      log(`✓ signed in — stores on this login: ${stores.map((s) => `${s.name} ${s.merchantNo}`).join(", ") || "(could not read the switcher)"}`);
       writeState({ loginAt: Date.now() });
-      return EXIT.OK;
+      // PULL NOW, IN THIS SIGNED-IN WINDOW (Junid, 6 Dec 2026: "use Chrome's
+      // signed-in session"). The portal ends a session within ~20 minutes, so
+      // a sign-in left for the next 07:00/18:00 pull is gone by then: the days
+      // missed are read straight away (below), then the window closes.
+      log("✓ signed in by hand — pulling now in this window");
     }
 
     if (kind === "login") {
@@ -345,6 +458,15 @@ async function main() {
         return await signedOut(st.loginBlockedKind || "login");
       }
       const creds = keychainLogin();
+      if (!creds && keychainLocked) {
+        // Not a missing login: the Keychain is closed to this session. Hand the
+        // run to the desktop twin; never block the login or email "login needed" for it.
+        // The twin always runs the scheduled pull (--catchup): a --days or
+        // --dry-run run is never handed on, or it would become a real pull.
+        if (!DESKTOP && MODE === "catchup" && !DRY && !opt("--days")) { handoff = true; return EXIT.OK; }
+        if (!DESKTOP) throw new Error("the Keychain is closed to this session — run this from Terminal on the Mac mini's desktop");
+        throw new Error("the login Keychain is locked even in the desktop session — unlock the Mac mini's screen once");
+      }
       if (!creds) return await signedOut("login");
       log("signed out — signing in with the saved password");
       try { ({ kind } = await signInSilently(page, creds)); }
@@ -358,8 +480,18 @@ async function main() {
 
     let stores = await listStores(page).catch((err) => { log(`⚠ store switcher unreadable (${err.message.split("\n")[0]}) — reading the selected store only`); return []; });
     const morning = MODE === "catchup" && !opt("--days") && sastMinutes(nowMs) < MORNING_END_MINUTE;
-    const days = opt("--days") ? opt("--days").split(",").filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : morning ? morningDays(nowMs) : daysToPull(nowMs);
+    // After a hand sign-in: the last ten days, refreshed only where the portal
+    // has grown (as at 07:00), plus today and the two before in full.
+    // A hand sign-in can cross midnight: its days count from when it finished (CodeRabbit, #1123).
+    const dayNow = MODE === "login" ? Date.now() : nowMs;
+    const fullDays = new Set(daysToPull(dayNow));
+    const growDays = new Set(MODE === "login" && !opt("--days") ? morningDays(dayNow).filter((d) => !fullDays.has(d)) : []);
+    const days = opt("--days") ? opt("--days").split(",").filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+      : morning ? morningDays(nowMs)
+      : MODE === "login" ? [...new Set([...morningDays(dayNow), ...fullDays])].sort()
+      : daysToPull(nowMs);
     if (morning) log(`morning re-pull of ${days[0]} to ${days.at(-1)}`);
+    if (growDays.size) log(`after the sign-in: ${days[0]} to ${days.at(-1)} (before ${[...fullDays][0]} only where the portal has grown)`);
     if (!days.length) { log("no day to pull yet (the portal is the record from 2026-11-03)"); return EXIT.OK; }
     const sources = {}; // day → [source]
     const raw = { at: new Date(nowMs).toISOString(), days, stores: [] };
@@ -410,7 +542,7 @@ async function main() {
     const results = [];
     for (const d of days) {
       if (!sources[d]) continue;
-      const out = await portalDay(tok, { dayYmd: d, sources: sources[d], ...(morning ? { growOnly: true } : {}) });
+      const out = await portalDay(tok, { dayYmd: d, sources: sources[d], ...(morning || growDays.has(d) ? { growOnly: true } : {}) });
       results.push({ dayYmd: d, ...out });
     }
     log(`recorded: ${summaryLine(results)}`);
@@ -419,6 +551,8 @@ async function main() {
     if (bad.length || storeErrors.length) {
       throw new Error(`${bad.length} day(s) not fully recorded${storeErrors.length ? `; ${storeErrors.join("; ")}` : ""} — the catch-up / next run tries again`);
     }
+    // A --login pull never closes the day either (lastOkDay): the 18:20 run
+    // still pulls once more, on purpose — an empty day is final only then.
     // Only the 18:20 run closes the day: the 18:00 run leaves 18:20 to pull
     // again, which is what makes an empty day final (lib/card-portal.cjs).
     writeState({ lastOkAt: Date.now(), ...(MODE === "catchup" && !opt("--days") && sastMinutes(nowMs) >= 18 * 60 + 15 ? { lastOkDay: today } : {}) });
@@ -450,17 +584,44 @@ async function signedOut(kind) {
   return kind === "otp" ? EXIT.OTP_REQUIRED : EXIT.NEEDS_LOGIN;
 }
 
+// ── the hand-over to the desktop session ─────────────────────────────────────
+let handoff = false;
+function releaseLock() {
+  try { if (readFileSync(LOCK_FILE, "utf8") === String(process.pid)) unlinkSync(LOCK_FILE); } catch { /* gone */ }
+}
+/** Start the desktop twin (same arguments, SB_PORTAL_DESKTOP=1) once this run's browser and lock are let go. */
+function handToDesktop() {
+  releaseLock();
+  const uid = process.getuid();
+  try {
+    execFileSync("launchctl", ["kickstart", `gui/${uid}/${DESKTOP_LABEL}`], { stdio: ["ignore", "pipe", "pipe"], timeout: 30000 });
+    log(`the Keychain is closed to background jobs — the run was handed to the desktop session (${DESKTOP_LABEL})`);
+    return true;
+  } catch (err) {
+    log(`✗ the Keychain is closed to background jobs and the desktop twin could not be started (${String(err.stderr || err.message).trim().split("\n")[0]}) — is the Mac mini's desktop logged in, and is ${DESKTOP_LABEL} installed (install.sh)?`);
+    return false;
+  }
+}
+
 // The whole run is bounded: a hung browser cannot hold the lock for ever.
 const watchdog = setTimeout(() => { log(`✗ the run passed ${RUN_LIMIT_MS / 60000} minutes — stopping`); process.exit(EXIT.FAILED); }, RUN_LIMIT_MS);
 watchdog.unref();
 
-main().then((code) => process.exit(code ?? 0)).catch(async (err) => {
+main().then((code) => {
+  if (handoff && !handToDesktop()) {
+    // Said at once (07:00 too), not only by the 18:20 failure email: once per outage.
+    const e = new Error("the desktop session could not take the run (the Keychain opens only there) — is the Mac mini's desktop logged in?");
+    e.alertNow = true;
+    throw e;
+  }
+  process.exit(code ?? 0);
+}).catch(async (err) => {
   log(`✗ ${err && err.stack ? err.stack.split("\n").slice(0, 3).join(" | ") : err}`);
   // The 18:20 catch-up is the last try of the evening: if it fails too, Junid
   // is told once (not again until a pull works).
   // Both fires run with --catchup; only the 18:20 one (or later) is the last try.
   const sastMin = (() => { const d = new Date(Date.now() + 2 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes(); })();
-  if (MODE === "catchup" && !DRY && sastMin >= 18 * 60 + 15 && shouldAlertFailure(readState())) {
+  if (MODE === "catchup" && !DRY && (sastMin >= 18 * 60 + 15 || (err && err.alertNow)) && shouldAlertFailure(readState())) {
     try { if (await emailJunid(failureAlert(err && err.message))) writeState({ failAlertAt: Date.now() }); }
     catch (e) { log(`⚠ the failure email failed: ${e.message}`); }
   }

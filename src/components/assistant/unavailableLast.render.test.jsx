@@ -162,15 +162,16 @@ describe("App.jsx wiring (phone / iPad grid and the desktop list)", () => {
   it("the phone photo grid renders the partitioned list, built from the badge's Set", () => {
     // Sky: the phone grid is AssistantPhone, fed the brand-filtered list
     // partitioned on the badge's Set; the badge is drawn from the same Set.
-    expect(APP).toContain("const photoGrid = useMemo(() => unavailableLast(phoneShown, unavailableIds), [phoneShown, unavailableIds]);");
+    expect(APP).toContain("(splitShown.priceOrder ? filtered : unavailableLast(ordered, unavailableIds)), [ordered, unavailableIds, splitShown.priceOrder, filtered]);");
+    expect(APP).toContain("const photoGrid = useMemo(() => (phoneStrip ? filterByBrand(photoGridAll, brand) : photoGridAll), [phoneStrip, photoGridAll, brand]);");
     expect(APP).toContain("products={isRefillMode ? [] : photoGrid} showGrid");
     expect(APP).toContain("unavailableIds.has(p.id) ? <span className=\"sky-unavail sky-unavail--inline\" data-testid=\"card-unavailable\"");
   });
   it("the desktop list partitions after its own sort, live on the Set", () => {
-    expect(APP).toContain("return unavailableLast(list, unavailableIds);\n  }, [searchResults, catalog, brand, sort, unavailableIds]);");
+    expect(APP).toContain("return splitUi?.priceOrder && sort === \"feat\" ? list : unavailableLast(list, unavailableIds);\n  }, [searchResults, catalog, brand, sort, unavailableIds, splitUi?.priceOrder]);");
   });
   it("the desktop is handed the unsorted results and the same Set", () => {
-    expect(APP).toContain("products={browse} searchResults={filtered}");
+    expect(APP).toContain("products={browse} searchResults={ordered}");
     expect(APP).toContain("unavailableIds={unavailableIds} unavailableHintFor={unavailableHintFor}");
   });
   it("there is exactly one availability Set in the view", () => {

@@ -8,7 +8,7 @@
 //
 //   1. the line becomes the new product, routed by the app's own route against
 //      FREE stock (live units minus other web orders' holds and this order's
-//      other lines): footwear → hub1, hub2 (pick); anything else → Marathon PE,
+//      other lines): footwear → the hubs (pick), then the shops' strips (display; 1 Dec 2026); anything else → Marathon PE,
 //      Trophy (display), then Hub 2 (pick). The poller's next pass creates the
 //      new hub order (a fresh three-letter code: routeGen + 1) or Display Checks
 //      strip entry, exactly as for a fresh line, and the parcel estimate.
@@ -53,8 +53,10 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { routeLine, availableAt, ROUTED_LOCATIONS, STRIP_SHOPS } from "../shopify/onlineOrders/routing.mjs";
+import { readHoldsCell } from "../shopify/onlineOrders/holdsCell.mjs";
 import { placeName, linesOf, holdRowsFor, displayKey } from "../shopify/onlineOrders/orderModel.mjs";
 import { withdrawRequest, ESCALATIONS_PATH } from "../shopify/onlineOrders/escalate.mjs";
+import { websitePriceFor, upliftPathFor } from "../../functions/lib/web-price-rule.mjs";
 import { paidCents, rands, lineLedger, swapResolution } from "../online/agent/core.mjs";
 import { ONLINE_ORDERS_PATH, ONLINE_RESERVATIONS_PATH, PACKING_STORE, LINE_STATUS, ONLINE_RETURN_KIND } from "../../src/utils/onlineOrders.js";
 import { stockSizeKey } from "../../src/utils/sizeKey.js";
@@ -145,7 +147,8 @@ export function swappedLine(cur, item, { swappedFrom, outcome, resolution, at = 
 async function defaultAvailable({ get, orderKey, order, i, pid, sizeKey, displayFeedOn }) {
   const stockQty = {};
   for (const loc of ROUTED_LOCATIONS) stockQty[loc] = Number(await get(`stock/${loc}/${pid}/${sizeKey}/qty`)) || 0;
-  const holdsCell = await get(`${ONLINE_RESERVATIONS_PATH}/${pid}/${sizeKey}`);
+  // Website AND store customer-order holds (S76): a swap never lands on a reserved unit.
+  const holdsCell = await readHoldsCell(get, pid, sizeKey);
   const free = availableAt({ stockQty, holdsCell, orderId: String(orderKey) });
   linesOf(order).forEach((l, k) => {
     if (k === i || l?.pid !== pid || String(l.sizeKey) !== sizeKey) return;
@@ -164,7 +167,7 @@ async function defaultAvailable({ get, orderKey, order, i, pid, sizeKey, display
  * `summary` is the one line Jimmy relays ("#1776 updated: …" / "#1776 NOT changed: …").
  */
 export async function swapOnlineOrderLine({
-  orderKey, lineIndex, newPid, size, dry = false, allowHigher = false, priceDecision = null, paidInCents = null, paidInRef = null,
+  orderKey, lineIndex, newPid, size, dry = false, allowHigher = false, priceDecision = null, paidInCents = null, paidInRef = null, refuseIfFound = false,
   by = null, via = "cli", requestId = null, expect = null, db = null, admin = null, increment = null, now = Date.now(), log = () => {}, displayFeedOn = null,
 }) {
   // A payment amount, when given, is a positive whole number of cents (CodeRabbit on #848); null/0 means none.
@@ -194,6 +197,8 @@ export async function swapOnlineOrderLine({
   if (order.status === "packed") return refuse("the order is packed: a swap now ships as a follow-up (the store customer agent's path)");
   if (CLOSED_ORDER.has(order.status)) return refuse(`the order is ${order.status}`);
   if (NOT_SWAPPABLE.has(line.source?.status)) return refuse(`line ${i} is ${line.source.status}`);
+  // ITEM FOUND (17 Dec 2026): the packer has the original in hand. Jamie (the CLI, --refuse-if-found) never swaps such a line; the POS Replace (a person) may.
+  if (refuseIfFound && line.itemFound) return refuse(`line ${i}: the packer found the item (Item found) — the original ships; no swap`);
   if (expect && (expect.pid !== line.pid || String(expect.sizeKey ?? "") !== String(line.sizeKey ?? ""))) return refuse("the line changed since it was looked at (someone swapped or rerouted it)");
   const product = await get(`products/${newPid}`);
   if (!product) return refuse(`no product ${newPid}`);
@@ -203,7 +208,16 @@ export async function swapOnlineOrderLine({
   if (priceDecision != null && !PRICE_DECISIONS.includes(priceDecision)) return refuse(`unknown price decision ${priceDecision}`);
 
   // ANY number of swaps (the ledger above): the money is recomputed from what was paid, never stacked.
-  const priceCents = Math.round(Number(product.retailPrice ?? product.price) * 100) || 0;
+  // THE WEBSITE PRICE (Junid, 17 Dec 2026): the customer paid the website price, so the replacement is priced at what a website
+  // customer would pay for it today (functions/lib/web-price-rule.mjs — the rule that publishes), never its store price. A price
+  // that cannot be read stops the swap: it is never worked out at the store price instead.
+  // The order's OWN store decides which uplift node prices it (Concrete has its own), not the process that applies the swap.
+  let web;
+  try { web = await websitePriceFor(get, newPid, { uplift: upliftPathFor(order.sourceStore), product }); } catch (e) { return refuse(`the website price of ${product.name} could not be read (${String(e?.message || e)}): try again in a minute`); }
+  if (!web) return refuse(`${product.name} has no retail price`);
+  // A same-product swap (another size of what they ordered) stays free: priced at what they paid, whatever the website price is today.
+  const sameProduct = line.pid === newPid || (line.originalPid && line.originalPid === newPid);
+  const priceCents = sameProduct && paidCents(line) > 0 ? Math.round(paidCents(line) / Math.max(1, Number(line.qty) || 1)) : web.cents;
   const ledger = lineLedger(line, { priceCents, now });
   // MONEY NEVER BLOCKS PACKING (Junid, 15 Nov 2026). A payment being made this very minute only DELAYS the swap (the POS
   // request stays pending and is tried again next tick). An unsettled credit/refund task (manual for Junid, a lost answer,
@@ -268,6 +282,7 @@ export async function swapOnlineOrderLine({
     if (ord.status === "packed" || CLOSED_ORDER.has(ord.status)) { why = `the order is ${ord.status}`; return undefined; }
     if (ord.packClaim || ord.pack) { why = "the order is being packed"; return undefined; }
     const cur = linesOf(ord)[i];
+    if (refuseIfFound && cur?.itemFound) { why = "the packer found the item (Item found) — the original ships; no swap"; return undefined; } // found between the read and this write
     if (!cur || `${cur.pid}|${cur.sizeKey ?? ""}|${cur.source?.status ?? ""}|${Number(cur.routeGen) || 0}` !== expectKey) { why = "the line changed meanwhile"; return undefined; }
     // An open customer-agent conversation is closed: the line is settled by this swap.
     const conv = cur.resolution?.conversation;

@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 // ── OPENAI gpt-image-1, behind the SAME interface as Gemini ─────────────────
 // streamImage(model, parts, imageConfig, opts) in gemini-stream.mjs is the
 // interface every generation goes through. This is its OpenAI twin: the same
@@ -165,7 +166,12 @@ export async function openaiImage(model, parts, imageConfig, opts = {}) {
     }
     if (!streamRejected(e)) throw e;
     streamed = false;
-    state = await once(model, req, { apiKey, fetchImpl, timeoutMs, onEvent, stream: false });
+    // The resend gets only what is left of the limit (3 Dec 2026): the two together never outlast it.
+    const late = () => { const err = new Error(`OpenAI ${model} gave no photo within ${Math.round(timeoutMs / 1000)}s`); err.status = 504; return err; };
+    const left = timeoutMs - (Date.now() - t0);
+    if (left <= 0) throw late();
+    try { state = await once(model, req, { apiKey, fetchImpl, timeoutMs: left, onEvent, stream: false }); }
+    catch (e2) { if (e2?.name === "AbortError") throw late(); throw e2; }
   }
   if (!state.image) {
     const err = new Error(`the connection to OpenAI ${model} ended before the photo arrived`);
@@ -173,6 +179,9 @@ export async function openaiImage(model, parts, imageConfig, opts = {}) {
     err.usage = state.usage;
     throw err;
   }
+  // NOT A PHOTO (S38-BOXFIX): refused, never stored or counted.
+  try { createRequire(import.meta.url)("../../lib/image-guard.cjs").assertNotText(Buffer.from(state.image.data, "base64"), state.image.mime); }
+  catch (e) { e.usage = state.usage; throw e; }
   const drafts = state.drafts.filter((d) => d.data !== state.image.data).map((d) => ({ buffer: Buffer.from(d.data, "base64"), mime: d.mime }));
   return {
     buffer: Buffer.from(state.image.data, "base64"), mime: state.image.mime, text: "",

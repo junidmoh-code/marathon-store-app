@@ -22,10 +22,31 @@
 // NO SHAKE, by construction:
 //   • every availability question is answered in the data layer, before the
 //     card exists — there is no "checking…" state on a card and no panel;
-//   • the order of a list is frozen while the screen is open (new rows join at
-//     the end; nothing visible is re-sorted);
-//   • a solved card stays exactly where it is until its write has landed, then
-//     its slot closes in ONE transition and the cards below move up once;
+//   • the order of a list is frozen while the screen is open (nothing visible
+//     is re-sorted);
+//
+// NOTHING MOVES UNDER HIS FINGER (Junid, 6 Dec 2026 — he kept tapping cards he
+// did not mean to because the screen moved):
+//   • a card acted on (sent, hidden, moved to the other division) is NOT
+//     removed: it stays in its slot, greyed, with a short done label ("Sent ✓",
+//     "Hidden ✓") and an Undo on the card — the same Undo the toast offers. It
+//     is dropped only when he leaves the tab (Marathon/Concrete,
+//     Sneakers/Clothing, or the screen) or refreshes the list (the bar, or
+//     the ↻ button) — a look at the hidden or not-listed view is not leaving
+//     it. After an Undo it waits as "Restoring…" until the data lists it
+//     again. A card whose product left the data by itself stays greyed the
+//     same way ("Off the list") until then;
+//   • a card's location chips keep their order while the list is frozen; one
+//     no longer offered stays in place, disabled (display only);
+//   • a live database update never inserts or reorders a card: rows never seen
+//     before are queued, and a small bar laid over the top of the list (it
+//     pushes nothing) says "N new, tap to show" (no tap is taken for its
+//     first 700 ms). The tap merges them into
+//     their places, drops the cards that left the data, and keeps the card he
+//     was looking at where it was on the screen;
+//   • the photo and the button rows are fixed boxes from first paint
+//     (MissingRow.jsx); a list still being worked out is skeletons of the
+//     same height;
 //   • the confirmation is a toast fixed over the bottom of the screen (Undo for
 //     a few seconds). It overlays; it pushes nothing.
 //
@@ -37,16 +58,16 @@
 //
 // READS: the nodes the screen always subscribed to, through the same shared,
 // mirror-backed hooks (one listener per path for the whole app). Nothing new.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BG, FONT, GRAY, GREEN, RED, AMBER, BLUE_L } from "./ui";
-import { useStockCells, useStockTargetsState, useHiddenMissingProducts, usePathState, useStockHeld, useEngineConfigState } from "./useStock";
+import { useStockCells, useStockTargetsState, useHiddenMissingProducts, usePathState, useRefillRequestsState, useStockHeld, useEngineConfigState } from "./useStock";
 import { useMySections } from "../../utils/useMySections";
 import { sectionName } from "../../utils/networkRegistry";
 import { hubIds, storeIds, centralId, nameOf } from "./sectionRouting";
 import { computeMissingProducts, concreteSection } from "./missingProductsCore";
 import { computeMissingFootwear } from "./missingFootwearCore";
 import { partitionQueued } from "./missingScreenCore";
-import { openingOrder, openRequestsByProduct, openLocationsByProduct, isSeat, decideProductRow, decideSneakerRow, createFrozenOrder, freezeOrder, tapProblem, shopOwners, pickNext } from "./missingListCore";
+import { openingOrder, openRequestsByProduct, openLocationsByProduct, isSeat, decideProductRow, decideSneakerRow, createFrozenOrder, freezeOrder, pendingOf, mergePending, tapProblem, shopOwners, pickNext } from "./missingListCore";
 import { strandedAtCentral, openRequestPids, notListedRows } from "./notListedCore";
 import NotListed, { NotListedLine } from "./NotListed";
 import { useSlicedRows } from "./useSlicedRows";
@@ -54,15 +75,18 @@ import { useProductSolve } from "./NetworkTransfer";
 import { useSneakerRequest } from "./MissingFootwear";
 import { shopDestinations, shopsAreExclusive, destinationProblem } from "./divisionDestinations";
 import { otherMarathonHub, marathonHubSeated, marathonSolveRefusal, SEATS_PATH, DIVISION_SHOPS } from "./concreteDivision";
-import { undoSneakerRequest, shopOwnersNow } from "./missingActions";
+import { undoSneakerRequest, shopOwnersNow, hideProduct, unhideProduct } from "./missingActions";
+import { useRestocks } from "./useRestocks";
+import { restockFirst, isHiddenRow, restockLine } from "./restockCore";
 import { withDivisionMarks, listedForDivision, divisionTargetOf, divisionAllowed, markDivision, undoDivision, clearDivision, restoreMarks, liveMarksOf, CONCRETE_INDEX_PATH, MARATHON_INDEX_PATH } from "./divisionMark";
 import { ref, update, get, query, orderByChild, equalTo, runTransaction } from "firebase/database";
 import { database, auth } from "../../firebase";
 import { unhideUpdate } from "./hiddenProductsCore";
 import { usePermissions } from "../PermissionsContext";
 import HiddenProducts, { HoldSpot } from "./HiddenProducts";
+import AutoSolveHistory from "./AutoSolveHistory";
 import { PhotoLightbox } from "./healthWidgets";
-import MissingRow, { Slot, SkeletonRow, CARD_H, CARD_GAP, LEAVE_MS } from "./MissingRow";
+import MissingRow, { Slot, SkeletonRow, CARD_H, CARD_GAP } from "./MissingRow";
 import { searchTerms, matchesSearch } from "./missingSearch";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { stockSizeKey } from "../../utils/sizeKey";
@@ -76,7 +100,12 @@ const DIVISION_ORDER = [2, 1];
 const KINDS = [["sneakers", "Sneakers"], ["clothing", "Clothing"]];
 // Cards drawn at once; the rest follow as the list is scrolled.
 const PAGE = 40;
+const PRODUCTS_WAIT_MS = 15000;
 const TOAST_MS = 7000;
+// After an Undo the card waits as "Restoring…" for the data to list it again — at most this long.
+const RESTORE_MS = 10000;
+// The "N new" bar takes no tap for this long after it appears.
+const BAR_ARM_MS = 700;
 const NONE = Object.freeze({});
 const NO_PICK = Object.freeze([]);
 const NOOP = () => {};
@@ -85,6 +114,22 @@ const NOOP = () => {};
 const SHORT = { "marathon-pine": "Pine" };
 
 const bucketId = (section, kind) => `${section}:${kind}`;
+
+// KEEPING THE SCROLL POSITION when the list is refreshed: the first card at
+// least partly visible below the sticky header (one that survives the
+// refresh) is noted with its top, and after the refresh the page is scrolled
+// by however far that card moved — so it stays exactly where it was.
+const slotEls = () => (typeof document !== "undefined" && document.querySelectorAll ? [...document.querySelectorAll("[data-slot]")] : []);
+const slotEl = (key) => slotEls().find((el) => el.getAttribute("data-slot") === key) || null;
+function topCardOnScreen(header, survives) {
+  const top = header && header.getBoundingClientRect ? header.getBoundingClientRect().bottom : 0;
+  for (const el of slotEls()) {
+    const r = el.getBoundingClientRect();
+    const key = el.getAttribute("data-slot");
+    if (r.bottom > top && survives(key)) return { key, top: r.top };
+  }
+  return null;
+}
 
 // Which division's list this is: "concrete" for the Concrete division's
 // section, "marathon" for every other (divisionMark.js).
@@ -138,7 +183,9 @@ export default function MissingProductsScreen({ products: rawProducts = [], onEx
   const allStockLive = useStockCells();
   const targetsState = useStockTargetsState();
   const hiddenMap = useHiddenMissingProducts();
-  const reqState = usePathState("refill_requests");
+  // RESTOCKS AT THE TOP (Junid, 5 Dec 2026): products received again at Central in the window.
+  const restocks = useRestocks();
+  const reqState = useRefillRequestsState();
   // WHO OWNS A PINE / CONCRETE PRODUCT includes where it is SEATED (Junid, 22
   // Nov 2026). The two shops' seat nodes only — never the whole seats tree.
   // (read only while a one-or-the-other division is open to this viewer — a
@@ -230,10 +277,11 @@ export default function MissingProductsScreen({ products: rawProducts = [], onEx
     const out = {};
     for (const sec of divisions) {
       const w = walked[sec];
-      out[sec] = { clothing: openingOrder(w.all), sneakers: openingOrder(partitionQueued(w.sneakers, requests, w.hubs).todo) };
+      // A product received again comes first, newest receive first (restockCore.js); the rest as always.
+      out[sec] = { clothing: restockFirst(openingOrder(w.all), restocks.map), sneakers: restockFirst(openingOrder(partitionQueued(w.sneakers, requests, w.hubs).todo), restocks.map) };
     }
     return out;
-  }, [divisions, walked, requests]);
+  }, [divisions, walked, requests, restocks.map]);
 
   // Per division, as the Solve hooks expect it (see Engines below).
   const [resolving, setResolving] = useState({});
@@ -258,9 +306,9 @@ export default function MissingProductsScreen({ products: rawProducts = [], onEx
           another division's Solve state, and never remounts the list. */}
       {divisions.map((sec) => <Engine key={sec} section={sec} shared={shared} box={apisBox} report={report} />)}
       <Body apis={apisBox.current} flags={flags} divisions={divisions} network={network} products={products} allStock={allStock} targets={targetsState}
-        hiddenMap={hiddenMap} requests={requests} requestsSettled={reqState.settled && seatsSettled && marksSettled} requestsError={!!reqState.error || seatsError || marksError} seats={seats} cfg={cfg} cfgSettled={cfgState.settled}
+        hiddenMap={hiddenMap} restocks={restocks} requests={requests} requestsSettled={reqState.settled && seatsSettled && marksSettled} requestsError={!!reqState.error || seatsError || marksError} seats={seats} cfg={cfg} cfgSettled={cfgState.settled}
         heldLines={heldLines} stockReady={stockReady} walked={walked} cards={cards} central={CENTRAL} onExit={onExit} onOpenEnginePolicy={onOpenEnginePolicy}
-        liveFix={liveFix} setLiveFix={setLiveFix} allStockFeed={allStockLive} requestsFeed={requestsLive} />
+        liveFix={liveFix} setLiveFix={setLiveFix} allStockFeed={allStockLive} requestsFeed={requestsLive} productsReady={rawProducts.length > 0} />
     </>
   );
 }
@@ -285,7 +333,7 @@ function Engine({ section, shared, box, report }) {
   return null;
 }
 
-function Body({ apis, flags, divisions, network, products, allStock, targets, hiddenMap, requests, requestsSettled, requestsError, seats, cfg, cfgSettled, heldLines, stockReady, walked, cards, central, onExit, onOpenEnginePolicy, liveFix = NONE, setLiveFix = NOOP, allStockFeed = null, requestsFeed = null }) {
+function Body({ apis, flags, divisions, network, products, allStock, targets, hiddenMap, restocks = { map: new Map(), settled: true }, requests, requestsSettled, requestsError, seats, cfg, cfgSettled, heldLines, stockReady, walked, cards, central, onExit, onOpenEnginePolicy, liveFix = NONE, setLiveFix = NOOP, allStockFeed = null, requestsFeed = null, productsReady = true }) {
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const [pick, setPick] = useState(null);
   // THE DIVISION THIS PERSON OPENS ON (Junid, 24 Nov 2026): their own
@@ -296,7 +344,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const homeDivision = divisions.find((s) => listKindOf(network, s) === permRecord?.missingProductsDivision);
   const section = divisions.includes(pick) ? pick : (homeDivision ?? divisions[0]);
   const [kind, setKind] = useState("sneakers");
-  const [view, setView] = useState("list");   // "list" | "hidden" | "notlisted"
+  const [view, setView] = useState("list");   // "list" | "hidden" | "notlisted" | "history" (S66)
   const [lightbox, setLightbox] = useState(null);
   // SEARCH (Junid, 23 Nov 2026): kept across a division or kind switch and
   // applied to the new list. It only hides cards that do not match — the
@@ -323,7 +371,12 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const ctx = useRef(null);
   // Where each product has ANY open request (fully sent or not): ownership.
   const openAt = useMemo(() => openLocationsByProduct(requests), [requests]);
-  ctx.current = { byId, allStock, targets: targets.value, reqByPid, openAt, cfg, network, central, label, seats, requests, liveFix, allStockFeed: allStockFeed || allStock, requestsFeed: requestsFeed || requests };
+  ctx.current = { byId, allStock, targets: targets.value, reqByPid, openAt, cfg, network, central, label, seats, requests, liveFix, allStockFeed: allStockFeed || allStock, requestsFeed: requestsFeed || requests, restocks: restocks.map };
+  // A row of a product received again is marked, with what Central holds now (restockCore.js).
+  const markRestock = (row) => {
+    const rec = row && ctx.current.restocks.get(row.pid);
+    return rec ? { ...row, restock: rec, restockText: restockLine(rec, ctx.current.allStock?.[ctx.current.central]?.[row.pid]) } : row;
+  };
   const buckets = useMemo(() => divisions.flatMap((sec) => [
     {
       id: bucketId(sec, "sneakers"), cards: cards[sec].sneakers,
@@ -349,7 +402,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         // is "Not listed", never a card whose only control is the division button.
         const row = d.row && d.row.dests.length ? d.row : null;
         noteWhy(bucketId(sec, "sneakers"), card.pid, row ? null : d.why || "unknown");
-        return row;
+        return markRestock(row);
       },
     },
     {
@@ -369,7 +422,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         });
         const row = d.row && d.row.dests.length ? d.row : null;
         noteWhy(bucketId(sec, "clothing"), card.pid, row ? null : d.why || "unknown");
-        return row;
+        return markRestock(row);
       },
     },
   ]), [divisions, cards]);
@@ -377,9 +430,20 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const enginesReady = divisions.every((s) => flags[s]?.ready && apis[s]);
   // An UNREADABLE request queue is not an empty one: nothing would look
   // promised, so no list is built — the screen says so and offers a Retry.
-  const ready = stockReady && requestsSettled && !requestsError && cfgSettled && targets.settled && enginesReady;
+  // (the restock records too: a list frozen before they arrive would put the restocks at its end)
+  // (the catalogue too: App's /products arrives after the screen can open, and
+  // a list built before it has no cards — S52-SOLVEFIX, Junid 10 Dec 2026)
+  // Never forever: a catalogue still empty after PRODUCTS_WAIT_MS (a failed
+  // read) builds the list from what there is, as before (architect review, #1162).
+  const [productsWaitOver, setProductsWaitOver] = useState(false);
+  useEffect(() => {
+    if (productsReady) return undefined;
+    const t = setTimeout(() => setProductsWaitOver(true), PRODUCTS_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [productsReady]);
+  const ready = (productsReady || productsWaitOver) && stockReady && requestsSettled && !requestsError && cfgSettled && targets.settled && enginesReady && restocks.settled;
   // Anything a plan reads. A new identity means "work the rows out again".
-  const version = useMemo(() => ({}), [buckets, allStock, requests, cfg, targets.value, heldLines, products, network, canAct, seats, liveFix]);
+  const version = useMemo(() => ({}), [buckets, allStock, requests, cfg, targets.value, heldLines, products, network, canAct, seats, liveFix, restocks.map]);
   // The products whose own figures just moved: rebuilt at once (useSlicedRows `hot`).
   const prevSig = useRef(null);
   const hot = useMemo(() => {
@@ -398,6 +462,12 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
 
   // ── OFF THE LIST FOR THIS VISIT: solved here, or hidden here ───────────────
   const [gone, setGone] = useState({});       // row key → true
+  // WHAT IS DRAWN FOR A CARD ACTED ON (Junid, 6 Dec 2026): row key →
+  // { label, undo, busy }. The card stays in its slot, greyed, with `label`
+  // and (when `undo`) an Undo on the card. Cleared when the tab is left or the
+  // list refreshed — never by the data. (`gone` above keeps it off the counts
+  // until the data agrees; the two are separate on purpose.)
+  const [done, setDone] = useState({});
   const [busy, setBusy] = useState({});       // row key → true while its Solve is written
   // WHAT IS CHOSEN ON EACH CARD (row key → location ids, in tap order). Lives
   // and dies with this screen: leaving it clears every choice.
@@ -405,7 +475,8 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const latestPicks = useRef(picks); latestPicks.current = picks;
   const latestRows = useRef(new Map());
   const inFlight = useRef(new Set());
-  const listedOf = (id) => sliced.rows[id].filter((r) => !(hiddenMap && hiddenMap[r.pid]) && !gone[r.key]);
+  // A Hide made before a restock's receive no longer hides it (restockCore.isHiddenRow).
+  const listedOf = (id) => sliced.rows[id].filter((r) => !isHiddenRow(hiddenMap, r.pid, r.restock) && !gone[r.key]);
   const countOf = (sec) => (KINDS.every(([k]) => sliced.complete[bucketId(sec, k)])
     ? KINDS.reduce((t, [k]) => t + listedOf(bucketId(sec, k)).length, 0) : null);
 
@@ -427,7 +498,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     const whyByPid = new Map();
     for (const [k] of KINDS) {
       const id = bucketId(sec, k);
-      for (const r of sliced.rows[id] || []) if (!(hiddenMap && hiddenMap[r.pid])) listedPids.add(r.pid);
+      for (const r of sliced.rows[id] || []) if (!isHiddenRow(hiddenMap, r.pid, r.restock)) listedPids.add(r.pid);
       const w = whyRef.current[id];
       if (w) for (const c of cards[sec]?.[k] || []) if (w.has(c.pid) && !whyByPid.has(c.pid)) whyByPid.set(c.pid, w.get(c.pid));
     }
@@ -473,27 +544,173 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     return () => setUpdateBusy("missing-products", false);
   }, [writing]);
 
-  // ── THE FROZEN ORDER, AND THE ONE MOVEMENT (a card leaving) ────────────────
+  // ── THE FROZEN ORDER — AND NO MOVEMENT AT ALL (Junid, 6 Dec 2026) ──────────
+  // missingListCore.freezeOrder: the first fold opens the list; after that a
+  // row never seen before is queued (fz.pending) behind the "N new" bar, and a
+  // row that leaves the data keeps its slot. Only the bar's tap, or leaving
+  // the tab and coming back, changes which slots there are (mergePending).
   const frozen = useRef({});
   const [, repaint] = useState(0);
-  const fz = (frozen.current[active] ||= { ...createFrozenOrder(), last: new Map(), shown: null, leaving: new Map() });
+  const fz = (frozen.current[active] ||= { ...createFrozenOrder(), last: new Map(), stale: false });
   // Is this list actually drawn right now? (Not while its rows are still being
-  // worked out, and not behind the hidden tab.)
+  // worked out, and not behind the hidden / not-listed views.)
   const onScreen = view === "list" && section != null && !!sliced.complete[active];
   const listed = onScreen ? listedOf(active) : [];
   const listedBy = new Map(listed.map((r) => [r.key, r]));
   latestRows.current = listedBy;   // the rows as drawn, for Solve's second look
-  const before = new Set(fz.seen);
-  freezeOrder(fz, listed.map((r) => r.key));
+  // LEAVING A TAB drops its settled cards. A TAB is Marathon/Concrete x
+  // Sneakers/Clothing (`active`) — nothing else: the hidden / not-listed views
+  // and a list whose rows are momentarily being re-worked are not a tab
+  // change, and keep every slot as it was. The list that is left is merged the
+  // next time it is drawn (fz.stale); every done mark is forgotten (the effect
+  // below). Leaving the screen unmounts all of it.
+  // (Render-time ref writes here and below are IDEMPOTENT — comparing the tab
+  // with the one noted, folding keys already folded, merging once per flag —
+  // so a second render of the same props, StrictMode's included, changes
+  // nothing. They are done in render so the frame that shows the list is
+  // already the frozen one: an effect would paint the unfrozen list first.)
+  // THE FIRST TOUCH (see "untouched" below): any finger, wheel or key on the
+  // screen. Reset when this person changes tab and when the app comes back to
+  // the front, so each fresh look opens on the data as it is then.
+  const touched = useRef(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.addEventListener) return undefined;
+    const on = () => { touched.current = true; };
+    const back = () => { if ((typeof document === "undefined" || document.visibilityState !== "hidden") && touched.current) { touched.current = false; repaint((n) => n + 1); } };
+    const evs = ["pointerdown", "touchstart", "wheel", "keydown", "click"];
+    for (const e of evs) window.addEventListener(e, on, { capture: true, passive: true });
+    if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", back);
+    return () => {
+      for (const e of evs) window.removeEventListener(e, on, { capture: true, passive: true });
+      if (typeof document !== "undefined" && document.removeEventListener) document.removeEventListener("visibilitychange", back);
+    };
+  }, []);
+  const lastTab = useRef(active);
+  if (lastTab.current !== active) {
+    touched.current = false;
+    if (frozen.current[lastTab.current]) frozen.current[lastTab.current].stale = true;
+    lastTab.current = active;
+  }
+  // The chip order of every card is frozen with the list (chipsFor, below):
+  // a new tab, or a refresh, starts it again.
+  const chipOrder = useRef(new Map());
+  useEffect(() => { setDone((d) => (Object.keys(d).length ? {} : d)); chipOrder.current.clear(); }, [active]);
+  if (onScreen) {
+    const keys = listed.map((r) => r.key);
+    freezeOrder(fz, keys);
+    // Back on a tab that was left: it opens as the data has it now — the
+    // queued rows in their places, the ones that left the data gone.
+    if (fz.stale) { fz.stale = false; mergePending(fz, keys, (k) => !!busy[k]); }
+    // UNTOUCHED, THE LIST FOLLOWS THE DATA (Junid, 10 Dec 2026: "complete and
+    // accurate on first load, new arrivals appear, solved products leave").
+    // The first draw can be made from a copy that is still catching up (the
+    // offline mirror after the phone was in a pocket, a stock or request read
+    // landing a moment later). Freezing THAT draw left new arrivals behind the
+    // "N new" bar and products already solved on the list. So until this
+    // person first touches the screen the list is re-opened from the data on
+    // every pass; from the first touch it is frozen exactly as before
+    // (nothing moves under the finger, 6 Dec). Idempotent per render.
+    // (a choice, a Solve, a Hide or an Undo on this screen is a touch too)
+    if (Object.keys(picks).length || Object.keys(busy).length || Object.keys(done).length || Object.keys(gone).length) touched.current = true;
+    // (the data's own order too, and the chips drawn afresh: nothing of a
+    // stale first draw is kept — architect review, #1162)
+    if (!touched.current && (fz.pending.length || fz.order.length !== keys.length || fz.order.some((k, i) => k !== keys[i]))) {
+      fz.order = keys.slice();
+      fz.pending = [];
+      fz.seen = new Set(keys);
+      chipOrder.current.clear();
+    }
+  }
   for (const r of listed) fz.last.set(r.key, r);
-  if (fz.shown) for (const k of fz.shown) if (!listedBy.has(k) && !fz.leaving.has(k)) fz.leaving.set(k, null);
-  for (const k of [...fz.leaving.keys()]) if (listedBy.has(k)) { clearTimeout(fz.leaving.get(k)); fz.leaving.delete(k); }
-  const inOrder = fz.order.filter((k) => listedBy.has(k) || fz.leaving.has(k)).map((k) => ({
-    key: k, row: listedBy.get(k) || fz.last.get(k), leaving: !listedBy.has(k),
-    // put back by Undo (seen before, not on screen a moment ago): its slot opens
-    entering: !!fz.shown && before.has(k) && listedBy.has(k) && !fz.shown.has(k),
-  }));
-  const display = inOrder;
+  // Every slot of the frozen list, in order: live (on the list now), settled
+  // (acted on here — greyed, with its label and Undo; or put back by an Undo
+  // and "Restoring…" until the data lists it again) or off (it left the data
+  // by itself — greyed, "Off the list"). A card whose write is in flight is
+  // live whatever the feed says meanwhile.
+  const display = onScreen ? fz.order.map((k) => {
+    const row = listedBy.get(k) || fz.last.get(k);
+    const d = done[k] && !(done[k].restoring && listedBy.has(k)) ? done[k] : null;
+    const state = d ? "settled" : listedBy.has(k) || busy[k] ? "live" : "off";
+    return { key: k, row, state, label: d ? d.label : state === "off" ? "Off the list" : null, undo: d?.undo || null, undoBusy: !!d?.busy };
+  }).filter((d) => d.row) : [];
+  // UNDONE -> RESTORING (architect review, PR #1127): the Undo has landed but
+  // the list re-works its rows a moment later (useSlicedRows QUIET_MS). Until
+  // the data lists the card again it stays settled, "Restoring…" — never
+  // "Off the list", never counted on the bar, never dropped by a refresh —
+  // and is given up after RESTORE_MS.
+  useEffect(() => {
+    const back = Object.keys(done).filter((k) => done[k].restoring && listedBy.has(k));
+    if (back.length) setDone((d) => { const n = { ...d }; for (const k of back) delete n[k]; return n; });
+    const waiting = Object.values(done).filter((v) => v.restoring);
+    if (!waiting.length) return undefined;
+    const next = Math.min(...waiting.map((v) => v.at + RESTORE_MS)) - Date.now();
+    const t = setTimeout(() => setDone((d) => {
+      const now = Date.now();
+      const old = Object.keys(d).filter((k) => d[k].restoring && now >= d[k].at + RESTORE_MS);
+      if (!old.length) return d;
+      const n = { ...d }; for (const k of old) delete n[k]; return n;
+    }), Math.max(next, 0) + 5);
+    return () => clearTimeout(t);
+  });
+  const queuedN = onScreen ? pendingOf(fz, listedBy).length : 0;
+  const offN = display.reduce((t, d) => t + (d.state === "off" ? 1 : 0), 0);
+  // THE BAR IGNORES TAPS FOR ITS FIRST BAR_ARM_MS (a thumb already on its way
+  // to the top card must not land on a bar that has just appeared).
+  const barShown = onScreen && (queuedN > 0 || offN > 0);
+  const barAt = useRef(null);
+  if (barShown && barAt.current == null) barAt.current = Date.now();
+  if (!barShown) barAt.current = null;
+  // THE TAP ON THE BAR, or on the refresh button — a refresh of this list: the
+  // queued rows take their places, the cards that left the data go, and the
+  // settled cards go too (a card being restored by an Undo stays). The card
+  // at the top of the screen stays where it was (anchor, below).
+  const anchor = useRef(null);
+  const stickyRef = useRef(null);
+  const act = useRef({});
+  act.current.refresh = () => {
+    if (!onScreen) return;
+    const keys = listed.map((r) => r.key);
+    const held = (k) => !!busy[k] || !!done[k]?.restoring;
+    anchor.current = topCardOnScreen(stickyRef.current, (k) => listedBy.has(k) || held(k));
+    mergePending(fz, keys, held);
+    setDone((d) => Object.fromEntries(Object.entries(d).filter(([, v]) => v.restoring)));
+    chipOrder.current.clear();
+    repaint((n) => n + 1);
+  };
+  act.current.barTap = () => {
+    if (barAt.current != null && Date.now() - barAt.current < BAR_ARM_MS) return;
+    act.current.refresh();
+  };
+  // THE CHIPS KEEP THEIR ORDER (architect review, PR #1127): a card's
+  // locations come from live data, so a feed tick could reorder them, or take
+  // one away, under the finger. While the list is frozen each card keeps the
+  // order its chips were first drawn in; a location that is no longer offered
+  // stays in its place, drawn disabled (it takes no tap); a new one joins at
+  // the end. Display only: a tap still reads the row's own `dests`, so what
+  // is chosen and written is exactly as before.
+  const chipsFor = (row) => {
+    const now = row.dests;
+    const sig = now.map((d) => `${d.id}:${d.name}`).join("|");
+    const c = chipOrder.current.get(row.key);
+    if (!c) { chipOrder.current.set(row.key, { ids: now.map((d) => d.id), names: new Map(now.map((d) => [d.id, d.name])), sig, chips: null }); return null; }
+    if (c.sig === sig) return c.chips;
+    for (const d of now) { c.names.set(d.id, d.name); if (!c.ids.includes(d.id)) c.ids.push(d.id); }
+    const offered = new Set(now.map((d) => d.id));
+    const same = c.ids.length === now.length && c.ids.every((id, i) => id === now[i].id);
+    c.sig = sig;
+    c.chips = same ? null : c.ids.map((id) => ({ id, name: c.names.get(id), off: !offered.has(id) }));
+    return c.chips;
+  };
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    if (!a) return;
+    anchor.current = null;
+    const el = slotEl(a.key);
+    if (el && typeof window !== "undefined" && typeof window.scrollBy === "function") {
+      const dy = el.getBoundingClientRect().top - a.top;
+      if (dy) window.scrollBy(0, dy);
+    }
+  });
   // What is drawn: the frozen list, narrowed by the search (no reads — the
   // rows and product records are the ones already on screen).
   const terms = searchTerms(query);
@@ -509,24 +726,6 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const [nlLimit, setNlLimit] = useState(200);
   const [nlBusy, setNlBusy] = useState({});
   const nlInFlight = useRef(new Set());
-  useEffect(() => {
-    // A list that is not drawn has nothing "shown": when it comes back, its
-    // cards are simply there — none of them enters or leaves.
-    if (!onScreen) { for (const t of fz.leaving.values()) clearTimeout(t); fz.leaving.clear(); fz.shown = null; return; }
-    fz.shown = new Set(listedBy.keys());
-    for (const [k, t] of fz.leaving) {
-      if (t) continue;
-      fz.leaving.set(k, setTimeout(() => { fz.leaving.delete(k); repaint((n) => n + 1); }, LEAVE_MS + 60));
-    }
-  });
-  // A list that was off screen starts clean: nothing "leaves" on arrival.
-  const lastActive = useRef(active);
-  if (lastActive.current !== active) {
-    const prev = frozen.current[lastActive.current];
-    if (prev) { for (const t of prev.leaving.values()) clearTimeout(t); prev.leaving.clear(); prev.shown = null; }
-    lastActive.current = active;
-  }
-  useEffect(() => () => { for (const f of Object.values(frozen.current)) for (const t of f.leaving.values()) clearTimeout(t); }, []);
 
   const [shownN, setShownN] = useState({});
   const limit = shownN[active] || PAGE;
@@ -539,7 +738,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   }, [active, shown.length > limit]);
 
   // ── THE TOAST ──────────────────────────────────────────────────────────────
-  const [toast, setToast] = useState(null);   // { id, ok, text, undo }
+  const [toast, setToast] = useState(null);   // { id, ok, text, undo, key }
   const toastTimer = useRef(null);
   const say = useCallback((t) => {
     clearTimeout(toastTimer.current);
@@ -548,7 +747,42 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     toastTimer.current = setTimeout(() => setToast((cur) => (cur && cur.id === id ? null : cur)), TOAST_MS);
   }, []);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
-  const back = (key) => setGone((g) => { const n = { ...g }; delete n[key]; return n; });
+  // Undone: off neither the counts nor the screen — the card is live again in
+  // the slot it never left.
+  // (it waits, settled as "Restoring…", until the data lists it again)
+  const back = (key) => {
+    setGone((g) => { const n = { ...g }; delete n[key]; return n; });
+    setDone((d) => (d[key] ? { ...d, [key]: { label: "Restoring…", undo: null, busy: false, restoring: true, at: Date.now() } } : d));
+  };
+  // ACTED ON: the card stays where it is, greyed, with `label` and the same
+  // Undo the toast offers (Junid, 6 Dec 2026).
+  const settle = (row, label, undo) => {
+    setGone((g) => ({ ...g, [row.key]: true }));
+    // (a write that lands after its tab was left settles nothing on screen)
+    if (lastTab.current === bucketId(row.section, row.kind)) setDone((d) => ({ ...d, [row.key]: { label, undo: undo || null, busy: false } }));
+    setPicks((m) => { if (!m[row.key]) return m; const n = { ...m }; delete n[row.key]; return n; });
+  };
+  const patchDone = (key, patch) => { if (key) setDone((d) => (d[key] ? { ...d, [key]: { ...d[key], ...patch } } : d)); };
+  // An Undo that did not go through: the card keeps an Undo only where the toast
+  // does (a retry), and loses it on a refusal.
+  const undoFailed = (key, text, retry = null) => {
+    patchDone(key, { undo: retry });
+    say({ ok: false, text, ...(retry ? { undo: retry, key } : {}) });
+  };
+  // ONE UNDO, from the toast or from the card: the same function either way.
+  const runUndo = (key, u) => {
+    if (!u) return;
+    setToast(null); clearTimeout(toastTimer.current);
+    setUndoing((n) => n + 1);
+    patchDone(key, { busy: true });
+    Promise.resolve().then(u)
+      // (a THROWN undo keeps no Undo, on the card or the toast: it may have
+      // undone part of what it wrote, and a retry would re-run that part. Only
+      // a failure the undo itself returns as retryable keeps one.)
+      .catch((e) => undoFailed(key, `Not undone — ${e?.message || "error"}`))
+      .finally(() => { setUndoing((n) => n - 1); patchDone(key, { busy: false }); });
+  };
+  const onCardUndo = useCallback((row) => act.current.cardUndo(row), []);
 
   // ── CHOOSE, THEN SOLVE (Junid, 22 Nov 2026) ────────────────────────────────
   // A location tap only CHOOSES: it writes nothing. Where the locations are one
@@ -567,7 +801,6 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     const left = p.filter(ok);
     return left.length ? left : NO_PICK;
   };
-  const act = useRef({});
   act.current.pick = (row, dest) => {
     if (!canAct || gone[row.key] || inFlight.current.has(row.pid) || !row.dests.some((x) => x.id === dest)) return;
     setPicks((m) => ({ ...m, [row.key]: pickNext(chosen(row), dest, { exclusive: exclusiveFor(row) }) }));
@@ -575,7 +808,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   act.current.solve = async (row) => {
     // ONE SOLVE PER PRODUCT AT A TIME, across both divisions: a Hub 1 and a
     // Hub 3 solve of the same shoe must not both plan from the same free stock.
-    if (inFlight.current.has(row.pid) || !canAct || gone[row.key]) return;   // (a leaving card takes no second Solve)
+    if (inFlight.current.has(row.pid) || !canAct || gone[row.key]) return;   // (a settled card takes no second Solve)
     const sel = chosen(row);
     if (!sel.length) return;                                   // nothing chosen: nothing happens
     const c = ctx.current;
@@ -701,31 +934,29 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     inFlight.current.delete(row.pid);
     setBusy((b) => { const n = { ...b }; delete n[row.key]; return n; });
     if (!res || !res.ok) { say({ ok: false, text: res?.msg || "Nothing was sent." }); return; }   // the card stays put, choice kept
-    setGone((g) => ({ ...g, [row.key]: true }));
-    setPicks((m) => { const n = { ...m }; delete n[row.key]; return n; });
     const what = res.units > 0 ? ` · ${res.units} ${row.kind === "sneakers" ? "pair" : "unit"}${res.units === 1 ? "" : "s"}` : "";
-    say({
-      ok: true, text: `${sel.map(c.label).join(" + ")}${what}`,
-      undo: async function undoIt() {
-        let out;
-        if (row.kind === "sneakers") out = await undoSneakerRequest(res);
-        else {
-          out = { ok: true };
-          for (const u of res.rows || []) {
-            // eslint-disable-next-line no-await-in-loop
-            const r = await apisRef.current[row.section].product.undoEntry(u);
-            if (!r || !r.ok) { out = { ok: false, msg: r?.msg || "Not undone." }; break; }
-          }
-          if (!(res.rows || []).length) out = { ok: false, msg: "Nothing to undo." };
+    const undoIt = async function undoIt() {
+      let out;
+      if (row.kind === "sneakers") out = await undoSneakerRequest(res);
+      else {
+        out = { ok: true };
+        for (const u of res.rows || []) {
+          // eslint-disable-next-line no-await-in-loop
+          const r = await apisRef.current[row.section].product.undoEntry(u);
+          if (!r || !r.ok) { out = { ok: false, msg: r?.msg || "Not undone." }; break; }
         }
-        // A failure that can be retried keeps its Undo; a refusal (Central has
-        // started) does not.
-        if (out.ok) { back(row.key); say({ ok: true, text: "Undone" }); } else say({ ok: false, text: out.msg, ...(out.retry ? { undo: undoIt } : {}) });
-      },
-    });
+        if (!(res.rows || []).length) out = { ok: false, msg: "Nothing to undo." };
+      }
+      // A failure that can be retried keeps its Undo; a refusal (Central has
+      // started) does not.
+      if (out.ok) { back(row.key); say({ ok: true, text: "Undone" }); } else undoFailed(row.key, out.msg, out.retry ? undoIt : null);
+    };
+    settle(row, "Sent ✓", undoIt);
+    say({ ok: true, text: `${sel.map(c.label).join(" + ")}${what}`, undo: undoIt, key: row.key });
   };
   // THE DIVISION BUTTON (Junid, 23 Nov 2026), where Hide was: it marks the
-  // product for the OTHER division; the card leaves this list for good. Since
+  // product for the OTHER division; the card is off this list for good (it
+  // stays greyed in its slot until the tab is left). Since
   // 24 Nov it takes two taps on the same button (MissingRow arms it, "Tap
   // again to move to …"); this runs on the second.
   // It writes the mark only (divisionMark.js) — no stock, seat or request.
@@ -744,16 +975,13 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     inFlight.current.delete(row.pid);
     setBusy((b) => { const n = { ...b }; delete n[row.key]; return n; });
     if (!res.ok) { say({ ok: false, text: res.msg }); return; }
-    setGone((g) => ({ ...g, [row.key]: true }));
-    setPicks((m) => { const n = { ...m }; delete n[row.key]; return n; });
-    say({
-      ok: true, text: res.msg || `${name} only`,
-      // A failed Undo changed nothing (one write), so it keeps its Undo to retry.
-      undo: async function undoMark() {
-        const r = await undoDivision(row.pid, to, res.prior);
-        if (r.ok) { back(row.key); say({ ok: !r.msg, text: r.msg || "Back on the list" }); } else say({ ok: false, text: r.msg, undo: undoMark });
-      },
-    });
+    // A failed Undo changed nothing (one write), so it keeps its Undo to retry.
+    const undoMark = async function undoMark() {
+      const r = await undoDivision(row.pid, to, res.prior);
+      if (r.ok) { back(row.key); say({ ok: !r.msg, text: r.msg || "Back on the list" }); } else undoFailed(row.key, r.msg, undoMark);
+    };
+    settle(row, `${name} only ✓`, undoMark);
+    say({ ok: true, text: res.msg || `${name} only`, undo: undoMark, key: row.key });
   };
   // "NOT LISTED" ACTIONS — only what this screen already writes elsewhere:
   // Unhide (the hidden tab's update) and Unmark (the division button's marks).
@@ -782,6 +1010,26 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   };
   const onNotListed = useCallback((action, row) => act.current.notListed(action, row), []);
   const nlCan = useMemo(() => ({ unhide: canMark || permRecord?.stockRole === "store" || permRecord?.stockRole === "warehouse", unmark: canMark, policy: !!onOpenEnginePolicy }), [canMark, permRecord?.stockRole, onOpenEnginePolicy]);
+  // HIDE A RESTOCK (Junid, 5 Dec 2026): the same hide entry as ever (missingActions.hideProduct); it
+  // holds until the product's next receive. Undo takes it back.
+  act.current.hide = async (row) => {
+    if (!row?.restock || inFlight.current.has(row.pid) || gone[row.key]) return;
+    inFlight.current.add(row.pid);
+    setBusy((b) => ({ ...b, [row.key]: "hide" }));
+    const res = await hideProduct(row.pid);
+    inFlight.current.delete(row.pid);
+    setBusy((b) => { const n = { ...b }; delete n[row.key]; return n; });
+    if (!res.ok) { say({ ok: false, text: res.msg }); return; }
+    const undoHide = async function undoHide() {
+      const r = await unhideProduct(row.pid);
+      if (r.ok) { back(row.key); say({ ok: true, text: "Back on the list" }); } else undoFailed(row.key, r.msg, undoHide);
+    };
+    settle(row, "Hidden ✓", undoHide);
+    say({ ok: true, text: "Hidden until it is received again", undo: undoHide, key: row.key });
+  };
+  // The Undo ON a settled card: the very function the toast offers for it.
+  act.current.cardUndo = (row) => { const d = done[row.key]; if (d && d.undo && !d.busy) runUndo(row.key, d.undo); };
+  const onHide = useCallback((row) => act.current.hide(row), []);
   const onPick = useCallback((row, dest) => act.current.pick(row, dest), []);
   const onSolve = useCallback((row) => act.current.solve(row), []);
   const onDivision = useCallback((row) => act.current.division(row), []);
@@ -818,15 +1066,25 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         <div style={{ display: "flex", alignItems: "center", gap: 10, height: 40, marginBottom: 4 }}>
           <button data-action="exit" onClick={() => (view !== "list" ? setView("list") : onExit?.())}
             style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "0 12px", height: 40, fontWeight: 700, fontSize: 13.5, cursor: "pointer", fontFamily: FONT, flexShrink: 0 }}>← Back</button>
-          <div data-title style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap" }}>{view === "hidden" ? `Hidden (${hiddenCount})` : view === "notlisted" ? `Not listed · ${section != null ? sectionName(network, section) : ""}${notListed ? ` (${notListed.length})` : ""}` : "Missing Products"}</div>
+          <div data-title style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap" }}>{view === "hidden" ? `Hidden (${hiddenCount})` : view === "history" ? "History" : view === "notlisted" ? `Not listed · ${section != null ? sectionName(network, section) : ""}${notListed ? ` (${notListed.length})` : ""}` : "Missing Products"}</div>
           {/* The hidden tab's entrance: the unlabelled press-and-hold spot
               (HiddenProducts.jsx HoldSpot — discretion, not access control). */}
           <HoldSpot onTrigger={() => setView("hidden")} />
+          {/* HISTORY (S66, Junid 10 Dec 2026): every auto-solve with its reason, Undo. */}
+          <button type="button" data-action="history" onClick={() => setView(view === "history" ? "list" : "history")}
+            style={{ flexShrink: 0, height: 40, padding: "0 10px", borderRadius: 10, cursor: "pointer", fontFamily: FONT, background: view === "history" ? "rgba(61,220,132,.18)" : "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: view === "history" ? "#3ddc84" : BLUE_L, fontSize: 13, fontWeight: 800 }}>History</button>
+          {/* REFRESH (Junid, 6 Dec 2026): the same as a tap on the "N new" bar —
+              new rows in, rows that left and settled cards out. Always drawn
+              (hidden off the list) so the header never changes shape. */}
+          <button type="button" data-action="refresh" aria-label="Refresh the list" title="Refresh the list" onClick={() => act.current.refresh()}
+            style={{ visibility: view === "list" ? "visible" : "hidden", flexShrink: 0, width: 40, height: 40, padding: 0, borderRadius: 10, cursor: "pointer", fontFamily: FONT,
+              background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, fontSize: 19, fontWeight: 800, lineHeight: "38px",
+              WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>↻</button>
         </div>
 
         {/* Sticks just below the iPhone status bar in the installed app (the
             inset is 0 in a browser tab). */}
-        <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: BG, paddingBottom: 4 }}>
+        <div ref={stickyRef} style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: BG, paddingBottom: 4 }}>
           <div aria-label="Division" style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(divisions.length, 1)}, 1fr)`, gap: 6, marginBottom: 4 }}>
             {divisions.map((sec) => {
               const on = sec === section && view === "list";
@@ -868,11 +1126,25 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
               </button>
             )}
           </div>}
+          {/* "N NEW, TAP TO SHOW" (Junid, 6 Dec 2026): hangs just below the
+              sticky header, laid OVER the top of the list — it never pushes a
+              card. Rows that arrived live wait here; the tap merges them (and
+              drops the cards that left), keeping the card on screen in place. */}
+          {barShown && (
+            <button type="button" data-action="show-new" data-new-count={queuedN} onClick={() => act.current.barTap()}
+              style={{ position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 6,
+                height: 34, padding: "0 16px", borderRadius: 17, whiteSpace: "nowrap", fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer",
+                background: "#1d3a8a", border: "1px solid rgba(120,160,255,.7)", color: "#fff", boxShadow: "0 10px 28px -8px rgba(0,0,0,.9)",
+                WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>
+              {queuedN > 0 ? `${queuedN} new, tap to show` : "List changed, tap to update"}
+            </button>
+          )}
         </div>
 
         {!divisions.length && <div style={{ padding: 18, color: GRAY, fontSize: 14 }}>No division is open to this account.</div>}
 
         {view === "hidden" && <HiddenProducts products={products} cards={hiddenCards} hiddenMap={hiddenMap} />}
+        {view === "history" && <AutoSolveHistory />}
 
         {view === "notlisted" && section != null && (
           requestsError
@@ -883,7 +1155,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         )}
 
         {view === "list" && section != null && (
-          <div data-list={active}>
+          <div data-list={active} style={{ overflowAnchor: "none" }}>
             {requestsError
               ? (
                 <div data-read-failed style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", gap: 12, color: GRAY, fontSize: 15 }}>
@@ -910,10 +1182,11 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
                 )
                 : shown.slice(0, limit).map((d) => (
                   <React.Fragment key={d.key}>
-                    <Slot leaving={d.leaving} entering={d.entering} data-slot={d.key}>
+                    <Slot data-slot={d.key} data-slot-state={d.state}>
                       <MissingRow row={d.row} product={byId.get(d.row.pid)} twinProduct={d.row.twin ? byId.get(d.row.twin) : null}
-                        selected={d.leaving ? NO_PICK : chosen(d.row)} busy={!!busy[d.key]} canAct={canAct} onPick={onPick} onSolve={onSolve} onPhoto={onPhoto}
-                        divisionLabel={divisionLabelFor(d.row)} onDivision={onDivision} />
+                        selected={d.state !== "live" ? NO_PICK : chosen(d.row)} busy={!!busy[d.key]} canAct={canAct} onPick={onPick} onSolve={onSolve} onPhoto={onPhoto}
+                        divisionLabel={divisionLabelFor(d.row)} onDivision={onDivision} onHide={canAct && d.row.restock ? onHide : null}
+                        settled={d.label} onUndo={d.undo ? onCardUndo : null} undoBusy={d.undoBusy} chips={d.state === "live" ? chipsFor(d.row) : null} />
                     </Slot>
                   </React.Fragment>
                 ))}
@@ -935,10 +1208,9 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
           <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.3, color: toast.ok ? GREEN : RED }}>{toast.ok && toast.undo ? "✓ " : ""}{toast.text}</div>
           {toast.undo && (
             <button data-action="undo" onClick={() => {
-              const u = toast.undo; setToast(null); clearTimeout(toastTimer.current);
-              setUndoing((n) => n + 1);
-              Promise.resolve().then(u).catch((e) => say({ ok: false, text: `Not undone — ${e?.message || "error"}` }))
-                .finally(() => setUndoing((n) => n - 1));
+              // (the card's Undo goes once it is pressed here: one Undo at a time)
+              if (toast.key && done[toast.key]?.busy) return;
+              runUndo(toast.key, toast.undo);
             }}
               style={{ height: 44, padding: "0 18px", borderRadius: 12, background: "rgba(251,191,36,.12)", border: "1px solid rgba(251,191,36,.5)", color: AMBER, fontWeight: 800, fontSize: 15, cursor: "pointer", fontFamily: FONT, flexShrink: 0 }}>Undo</button>
           )}

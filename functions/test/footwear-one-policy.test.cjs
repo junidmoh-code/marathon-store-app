@@ -339,3 +339,43 @@ test("engine: a Kids Shoes entry of its own is what Hub 1 resolves for a kids si
   assert.equal(locationPolicyFor(cfg, "kids-shoes", "hub2"), null);          // only where Junid gave it numbers
   assert.equal(locationPolicyFor(cfg, "sneakers", "hub1").source, "group");   // everyone else: unchanged
 });
+
+// ── 7. HUB 3 KEEPS 2 PER SIZE (Junid, 3 Dec 2026) ────────────────────────────
+// Kids shoes took the footwear union past 20 sizes on 24 Nov 2026, and the
+// write path then refused EVERY edit of the footwear policy — Hub 3's keep and
+// its one-tap revert included.
+const HUB3 = (target, minQty) => ({ target, minQty, reorderPoint: 1, carriedOnly: true });
+function wideWorld() {
+  const db = dbWorld();
+  const root = db.state.root;
+  const sizes = Array.from({ length: 12 }, (_, i) => String(24 + i));
+  root.settings.productTaxonomy.cats["kids-shoes"].sizes = sizes;
+  root.products.kids.sizes = sizes;
+  root.stock.hub1.kids = Object.fromEntries(sizes.map((s) => [s, { qty: 2 }]));
+  root.locations.hub3 = { kind: "hub" };
+  root.config.refillEngine.policyGroups[FOOTWEAR_GROUP_KEY].policy.hub3 = HUB3(3, 2);
+  return db;
+}
+const liveGroup = (db) => JSON.parse(JSON.stringify(readAt(db.state.root, `config/refillEngine/policyGroups/${FOOTWEAR_GROUP_KEY}`)));
+
+test("write: Hub 3's keep can be changed, and reverted, while the footwear union is over the stop", async () => {
+  invalidateCensusCache();
+  const db = wideWorld();
+  const before = liveGroup(db);
+  const after = { ...before, policy: { ...before.policy, hub3: HUB3(2, 1) } };
+  const r = await call(db, { action: "setGroup", groupKey: FOOTWEAR_GROUP_KEY, group: after, expectedBefore: before });
+  assert.equal(r.ok, true);
+  assert.deepEqual(liveGroup(db), after);
+  await call(db, { action: "setGroup", groupKey: FOOTWEAR_GROUP_KEY, group: before, expectedBefore: after, revertOf: r.historyId });
+  assert.deepEqual(liveGroup(db), before);
+});
+
+test("write: a CHANGED size map, or a changed member list, is still refused over the stop", async () => {
+  invalidateCensusCache();
+  const db = wideWorld();
+  const before = liveGroup(db);
+  const sizes = { ...before.policy.hub1.sizes, 6: { target: 4, minQty: 2, reorderPoint: 1 } };
+  await rejects(() => call(db, { action: "setGroup", groupKey: FOOTWEAR_GROUP_KEY, group: { ...before, policy: { ...before.policy, hub1: { ...before.policy.hub1, sizes } } } }), /more than the 20/);
+  await rejects(() => call(db, { action: "setGroup", groupKey: FOOTWEAR_GROUP_KEY, group: { ...before, armed: false, memberCategoryKeys: before.memberCategoryKeys.filter((k) => k !== "boots") } }), /more than the 20/);
+  assert.deepEqual(liveGroup(db), before);
+});

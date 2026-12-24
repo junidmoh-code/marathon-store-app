@@ -7,21 +7,23 @@
 //   cardIndex/main/head          JSON { at, pageSize, counts, first: { tab: [page 0] },
 //                                       totals, rejected, styles, schedule, plan,
 //                                       postingPaused, meta }
-//   cardIndex/main/pages/{tab}/{i}  JSON { at, rows: [PAGE rows] }   (tab: newArrivals|review|approved)
+//   cardIndex/main/pages/{tab}/{i}  JSON { at, rows: [PAGE rows] }   (tab: newArrivals|review|approved|posted)
 //   cardIndex/main/at            when the list was computed (the build's start)
+//   cardIndex/main/v             the list's format (FORMAT): an older one is rebuilt on the next open or tick
 //   cardIndex/dirtyAt            the last change seen in the campaign's data
 //   cardIndex/lease              { until } — one rebuild at a time
 // KEPT UP TO DATE BY THE SERVER: a write to picks/{pid}, photos/{pid},
-// items/{section}/{pid}, repost/{pid}, brain/sent/{pid}, posted/{pid}, web/{pid} or a New
-// Arrivals status marks the list dirty and rebuilds it once the burst settles
+// items/{section}/{pid}, repost/{pid}, brain/sent/{pid}, brain/sending/{pid}, posted/{pid}, web/{pid},
+// bf_sales_2026/posted/{pid} or a New Arrivals status marks the list dirty and rebuilds it once the burst settles
 // (one at a time; changes that land during a rebuild get one more rebuild).
 // Every 10 minutes bfCardIndexTick rebuilds a dirty list, or any list older than
 // 30 minutes (what no trigger watches; a lost trigger).
+// POSTED TAB (Junid, 30 Nov 2026): an approval the posting brain already posted is under Posted, not Approved.
 // The rows are EXACTLY the rows bfCampaignList computes (list() in
 // blackFriday.js) — this file reads nothing new and changes no campaign data:
 // no generation, captions, posting, approvals or Signal Studio.
 // Deploy BY NAME:
-//   firebase deploy --only functions:bfCampaignList,functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexWeb,functions:bfCardIndexTick
+//   firebase deploy --only functions:bfCampaignList,functions:bfCardIndexPrice,functions:bfCardIndexExtra,functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexRestock,functions:bfCardIndexWeb,functions:bfCardIndexSending,functions:bfCardIndexSale,functions:bfCardIndexTick
 "use strict";
 
 const { onValueWritten } = require("firebase-functions/v2/database");
@@ -34,7 +36,16 @@ if (!admin.apps.length) {
 }
 
 const IDX = `${core.ROOT}/cardIndex`;
-const TABS = Object.freeze(["newArrivals", "review", "approved"]);
+const TABS = Object.freeze(["newArrivals", "review", "approved", "posted"]);
+// The stored list's format: 2 = with the Posted tab; 3 = rows carry houseStyle and the Posted groups (30 Nov 2026);
+// 4 = New Arrivals rows carry the last receive at Central ("Received again … Central now N") and the head names the
+// restock window (S32-RESTOCKFIX, 5 Dec 2026). A list stored in an OLDER format is rebuilt (readHead, the tick); a
+// NEWER one is left alone, so a stale instance of this code never flip-flops the list back.
+// ALL bfCardIndex* functions run list() from blackFriday.js: whenever list() / na.cjs / restock.cjs change, deploy
+// bfCampaignList AND every bfCardIndex* function together (see functions/index.js), or the 10-minute tick rebuilds
+// the card with the old code (what happened on 5 Dec: 438 → 53). the GUARD tests in functions/test/restock-receive.test.cjs check this.
+const FORMAT = 4;
+const isOlder = (v) => !(Number(v) >= FORMAT);
 const PAGE = 25;            // rows per page; page 0 of every tab rides in the head (the first screen)
 const PAGES_MAX = 8;        // pages per request
 const LEASE_MS = 120_000;   // a rebuild that died frees the lease after this
@@ -58,8 +69,8 @@ function approvedInBlocks(rows) {
 
 /** One list view (list("main")) → { head, pages: { tab: [json] }, at }. Pure. */
 function splitView(v, at) {
-  const lists = { newArrivals: v.newArrivals || [], review: v.review || [], approved: approvedInBlocks(v.approved) };
-  const review = lists.review, approved = lists.approved;
+  const lists = { newArrivals: v.newArrivals || [], review: v.review || [], approved: approvedInBlocks(v.approved), posted: v.posted || [] }; // posted: newest first, one list
+  const review = lists.review, approved = lists.approved, posted = lists.posted;
   const counts = {
     newArrivals: lists.newArrivals.length,
     review: review.length,
@@ -69,6 +80,10 @@ function splitView(v, at) {
     apprNoPrice: approved.filter((r) => r.noPrice).length,
     apprNa: approved.filter((r) => r.na && !r.noPrice).length,
     apprNormal: approved.filter((r) => !r.na && !r.noPrice).length,
+    posted: posted.length,
+    postNoPrice: posted.filter((r) => r.noPrice).length,
+    postNa: posted.filter((r) => r.na && !r.noPrice).length,
+    postNormal: posted.filter((r) => !r.na && !r.noPrice).length,
   };
   const pages = {};
   for (const tab of TABS) {
@@ -76,10 +91,12 @@ function splitView(v, at) {
     for (let i = 0; i * PAGE < lists[tab].length; i++) pages[tab].push(JSON.stringify({ at, rows: lists[tab].slice(i * PAGE, (i + 1) * PAGE) }));
   }
   const head = {
-    at, pageSize: PAGE, counts,
+    at, v: FORMAT, pageSize: PAGE, counts,
     first: Object.fromEntries(TABS.map((t) => [t, lists[t].slice(0, PAGE)])),
     section: "main", totals: v.totals || {}, rejected: v.rejected || [], styles: v.styles || {}, schedule: v.schedule || null,
     plan: v.plan || [], postingPaused: !!v.postingPaused, meta: v.meta || {},
+    // The restock window in days (settings/restockWindowDays), for the New Arrivals block's title.
+    ...(v.restockWindowDays ? { restockWindowDays: v.restockWindowDays } : {}),
   };
   return { head: JSON.stringify(head), pages, at };
 }
@@ -90,7 +107,7 @@ async function build(db, nowMs) {
   const v = await list(db, "main", nowMs);
   const s = splitView(v, nowMs);
   const pages = Object.fromEntries(TABS.map((t) => [t, s.pages[t].length ? Object.fromEntries(s.pages[t].map((p, i) => [String(i), p])) : null]));
-  await db.ref(`${IDX}/main`).set({ at: nowMs, head: s.head, pages });
+  await db.ref(`${IDX}/main`).set({ at: nowMs, v: FORMAT, head: s.head, pages });
   return nowMs;
 }
 
@@ -149,11 +166,17 @@ async function changed(db, nowMs = Date.now(), opts = {}) {
 async function readHead(db) {
   let [head, dirtyAt] = await Promise.all([val(db, `${IDX}/main/head`), val(db, `${IDX}/dirtyAt`)]);
   let h = parse(head);
-  if (!h) {
+  // A list stored before the Posted tab (or none): made now, in this format.
+  if (!h || isOlder(h.v)) {
     await refresh(db, { force: true });
-    [head, dirtyAt] = await Promise.all([val(db, `${IDX}/main/head`), val(db, `${IDX}/dirtyAt`)]);
-    h = parse(head);
-    if (!h) throw new Error("the card's list is being made — try again in a moment");
+    // Another rebuild may hold the lease (the deploy's first minutes): wait for it a little before saying so.
+    for (let i = 0; i < 6; i++) {
+      [head, dirtyAt] = await Promise.all([val(db, `${IDX}/main/head`), val(db, `${IDX}/dirtyAt`)]);
+      h = parse(head);
+      if (h && !isOlder(h.v)) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    if (!h || isOlder(h.v)) throw new Error("the card's list is being made — try again in a moment");
   }
   return { ...h, dirty: isDirty(h.at, dirtyAt) };
 }
@@ -193,17 +216,37 @@ const bfCardIndexPosted = onChange(`/${core.ROOT}/posted/{pid}`);
 // The New Arrivals tab is the New Arrivals queue: a new upload or a status change there changes it (a new
 // New Arrivals photo with no status change shows within STALE_MS, or at once after his own Generate).
 const bfCardIndexNa = onChange("/new_arrivals/items/{pid}/status");
+// RECEIVED AGAIN at Central (S32-RESTOCKFIX, 5 Dec 2026): newArrivalsOnReceive sets restockAt on a product already in
+// the queue (no status change) — the card shows it at the top at once, not after the 30-minute stale rebuild.
+const bfCardIndexRestock = onChange("/new_arrivals/items/{pid}/restockAt");
 // The website status on each approved row (the Mac mini's runner writes web/{pid} only when it changes).
 const bfCardIndexWeb = onChange(`/${core.ROOT}/web/{pid}`);
+// Posted vs Approved (Junid, 30 Nov 2026): a send starting (its markers) and the SALE's posted record move a row.
+const bfCardIndexSending = onChange(`/${core.ROOT}/brain/sending/{pid}`);
+const bfCardIndexSale = onChange("/bf_sales_2026/posted/{pid}");
+// THE CURRENT STOCK PRICE (Junid, 11 Dec 2026): the rows show products/{pid}/stockPrice live — a price set or changed
+// rebuilds the list (a burst settles into one rebuild), so "No price" goes and Approve appears without waiting.
+// (only a product the card can show: in the build, picked, or in the New Arrivals queue — a price edit anywhere else
+// in the store never touches the shared dirty/lease nodes; keyed reads only)
+const onCardProduct = async (db, pid) => {
+  if (!/^p\d{6,}$/.test(String(pid || ""))) return false;
+  const hits = await Promise.all([`${core.ROOT}/items/main/${pid}/name`, `${core.ROOT}/items/under/${pid}/name`, `${core.ROOT}/picks/${pid}/state`, `new_arrivals/items/${pid}/status`].map((q) => val(db, q).catch(() => true))); // a read that fails counts as on the card (rebuild rather than miss)
+  return hits.some((x) => x !== null && x !== undefined);
+};
+const bfCardIndexPrice = onValueWritten({ ...TRIGGER, ref: "/products/{pid}/stockPrice" }, async (event) => {
+  try { const db = admin.database(); if (await onCardProduct(db, event.params && event.params.pid)) await changed(db, eventMs(event)); } catch (e) { console.error(`bfCardIndexPrice: ${e.message}`); }
+});
+// Products always listed on the New Arrivals tab (bf_campaign_2026/naExtra: the paper bags, 11 Dec 2026).
+const bfCardIndexExtra = onChange(`/${core.ROOT}/naExtra/{pid}`);
 const bfCardIndexTick = onSchedule({ schedule: "every 10 minutes", region: "europe-west1", memory: "512MiB", timeoutSeconds: 300, retryCount: 0 }, async () => {
   const db = admin.database();
-  const [at, dirtyAt] = await Promise.all([val(db, `${IDX}/main/at`), val(db, `${IDX}/dirtyAt`)]);
-  const old = !at || Date.now() - Number(at) > STALE_MS;
+  const [at, dirtyAt, v] = await Promise.all([val(db, `${IDX}/main/at`), val(db, `${IDX}/dirtyAt`), val(db, `${IDX}/main/v`)]);
+  const old = !at || Date.now() - Number(at) > STALE_MS || isOlder(v);
   if (old || isDirty(at, dirtyAt)) await refresh(db, { force: old });
 });
 
 module.exports = {
-  bfCardIndexPick, bfCardIndexPhoto, bfCardIndexItem, bfCardIndexRepost, bfCardIndexSent, bfCardIndexPosted, bfCardIndexNa, bfCardIndexWeb, bfCardIndexTick,
+  bfCardIndexPick, bfCardIndexPhoto, bfCardIndexItem, bfCardIndexRepost, bfCardIndexSent, bfCardIndexPosted, bfCardIndexNa, bfCardIndexRestock, bfCardIndexWeb, bfCardIndexSending, bfCardIndexSale, bfCardIndexPrice, bfCardIndexExtra, bfCardIndexTick,
   readHead, readPages,
-  _internals: { isDirty, SKEW_MS, eventMs, splitView, approvedInBlocks, build, refresh, changed, takeLease, freeLease, readHead, readPages, PAGE, PAGES_MAX, TABS, IDX },
+  _internals: { isOlder, isDirty, SKEW_MS, eventMs, splitView, approvedInBlocks, build, refresh, changed, takeLease, freeLease, readHead, readPages, PAGE, PAGES_MAX, TABS, IDX, FORMAT },
 };

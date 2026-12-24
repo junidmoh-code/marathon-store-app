@@ -269,3 +269,22 @@ describe("the scan is the only requester (Junid, 1 Nov 2026)", () => {
   });
 
 });
+
+describe("a WhatsApp order's follow-up parcel keeps its own courier (Junid, 6 Dec 2026: packing app only)", () => {
+  it("whatsapp-<row>-<ms>f<i> carries ownCourier (no waybill) and whatsapp; a Shopify order's follow-up does not", async () => {
+    const { followUpRecord } = await import("./escalate.mjs");
+    const { isWhatsappKey } = await import("../../shipping/bookShipment.mjs");
+    const line = { pid: "SNK", sizeKey: "8", qty: 1, unitPriceCents: 37500, source: { locationId: "hub2", status: "pick" } };
+    const wa = { orderNumber: "90012", shopifyName: "#90012", totals: { currency: "ZAR" }, whatsapp: { by: "jamie", row: 12 },
+      shipping: { ownCourier: { tag: "own-courier", at: 1, by: "jamie", courier: "Marvin", waybill: "W1", reference: "90012" } } };
+    const f = followUpRecord({ order: wa, orderId: "whatsapp-12-1796535593744", i: 0, line, parentLine: { lineId: "l0" }, nowMs: 5 });
+    expect(f.shipping.ownCourier).toEqual({ tag: "own-courier", at: 5, by: "follow-up", courier: "Marvin" });
+    expect(f.whatsapp).toEqual({ by: "jamie", row: 12 });
+    expect(f.shopifyGid).toBeUndefined();
+    expect(isWhatsappKey("whatsapp-12-1796535593744f0")).toBe(true);
+    expect(isWhatsappKey("19077145854101f0")).toBe(false);
+    const web = followUpRecord({ order: { ...wa, shopifyGid: "gid://shopify/Order/1", whatsapp: undefined }, orderId: "19077145854101", i: 0, line, parentLine: { lineId: "l0" }, nowMs: 5 });
+    expect(web.shipping).toBeUndefined();
+    expect(web.whatsapp).toBeUndefined();
+  });
+});

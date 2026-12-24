@@ -19,10 +19,10 @@ vi.mock("../../update/updateChecker", async (original) => ({
   isTvScreen: () => false,
 }));
 
-import { ResumeUpdatingMarker } from "../ResumeUpdatingMarker.jsx";
+import { ResumeUpdatingMarker, _resetAutoRetryForTests, AUTO_RETRY_EVERY_MS } from "../ResumeUpdatingMarker.jsx";
 import {
   markerState, markMirrorFeedOk, markMirrorFeedFailed, setSavedShowing, setDatabaseConnected,
-  setMirrorSuspended, registerUpdateRetry, UPDATE_TIMEOUT_MS, RESUME_SAFE_MS,
+  setMirrorSuspended, registerUpdateRetry, UPDATE_TIMEOUT_MS, RESUME_SAFE_MS, useResumeMarkerState,
   _resetResumeFreshnessForTests,
 } from "../resumeFreshness";
 import { freshMirrorDb } from "./helpers";
@@ -35,6 +35,7 @@ let onLine = true;
 
 beforeEach(() => {
   _resetResumeFreshnessForTests();
+  _resetAutoRetryForTests();
   servingLegs.clear();
   onLine = true;
   Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, get: () => onLine });
@@ -43,16 +44,24 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
+// THE PILL IS GONE (Junid, 9 Dec 2026, S46): ResumeUpdatingMarker renders
+// nothing on any screen. Its state machine still runs underneath, so these
+// tests read the face it is in through a probe beside it, and every read also
+// checks that nothing visible was rendered.
+function Probe() {
+  const face = useResumeMarkerState(() => servingLegs.size > 0);
+  return <i data-face={face} />;
+}
 let tree = null;
-const render = (el) => { act(() => { tree = TestRenderer.create(el); }); };
+const render = (el) => { act(() => { tree = TestRenderer.create(<>{el}<Probe /></>); }); };
 afterEach(() => { if (tree) act(() => tree.unmount()); tree = null; });
-const textOf = (n) => (typeof n === "string" ? n : (n.children || []).map(textOf).join(""));
 // The pill as the user sees it: its face, its words, whether it is a button.
 const pill = () => {
-  const found = tree.root.findAll((n) => n.props && n.props["data-testid"] === "resume-updating" && typeof n.type === "string");
-  if (!found.length) return null;
-  const n = found[0];
-  return { dataset: { state: n.props["data-state"] }, tagName: n.type.toUpperCase(), textContent: textOf(n), click: () => n.props.onClick() };
+  const shown = tree.root.findAll((n) => n.props && n.props["data-testid"] === "resume-updating");
+  expect(shown).toHaveLength(0);                       // never on screen
+  const probe = tree.root.find((n) => n.type === "i");
+  const face = probe.props["data-face"];
+  return face === "hidden" ? null : { dataset: { state: face } };
 };
 const tick = async (ms) => { await act(async () => { vi.advanceTimersByTime(ms); await Promise.resolve(); }); };
 
@@ -77,7 +86,7 @@ describe("which face the pill shows (pure)", () => {
   });
 });
 
-describe("the pill on screen", () => {
+describe("the pill's state, silently (nothing on screen)", () => {
   test("a page with nothing stale never shows it", async () => {
     // Not serving, nothing saved: a live device.
     render(<ResumeUpdatingMarker />);
@@ -101,13 +110,12 @@ describe("the pill on screen", () => {
     render(<ResumeUpdatingMarker />);
     await tick(0);
     expect(pill().dataset.state).toBe("updating");
-    expect(pill().textContent).toContain("Updating…");
     expect(asked).toEqual([{ manual: false }]);   // did not wait for the next scheduled pass
     act(() => markMirrorFeedOk(Date.now()));
     expect(pill()).toBeNull();
   });
 
-  test("a catch-up that fails turns into a tappable retry; the tap retries and starts a fresh window", async () => {
+  test("a catch-up that fails retries by itself (what the tap did) and starts a fresh window", async () => {
     const asked = [];
     registerUpdateRetry((o) => asked.push(o));
     servingLegs.add("products");
@@ -115,12 +123,10 @@ describe("the pill on screen", () => {
     await tick(0);
     expect(pill().dataset.state).toBe("updating");
     act(() => markMirrorFeedFailed(Date.now() + 1));
-    expect(pill().dataset.state).toBe("failed");
-    expect(pill().tagName).toBe("BUTTON");
-    expect(pill().textContent).toBe("!Couldn't update. Tap to retry");
-    act(() => { pill().click(); });
-    expect(asked.at(-1)).toEqual({ manual: true });
-    expect(pill().dataset.state).toBe("updating");
+    await tick(0);
+    expect(asked.at(-1)).toEqual({ manual: true });     // no tap needed
+    await tick(1000);
+    expect(pill().dataset.state).toBe("updating");      // a fresh window
     act(() => markMirrorFeedOk(Date.now()));
     expect(pill()).toBeNull();
   });
@@ -128,20 +134,28 @@ describe("the pill on screen", () => {
   test("a catch-up that hangs reaches the retry state at the limit, never a spinner forever", async () => {
     servingLegs.add("products");
     render(<ResumeUpdatingMarker />);
+    const asked = [];
+    registerUpdateRetry((o) => asked.push(o));
     await tick(UPDATE_TIMEOUT_MS - 1000);
     expect(pill().dataset.state).toBe("updating");
+    expect(asked.filter((o) => o.manual)).toHaveLength(0);
     await tick(1000);
-    expect(pill().dataset.state).toBe("failed");
+    expect(asked.filter((o) => o.manual)).toHaveLength(1);   // retried at the limit, by itself
     await tick(10 * 60_000);
-    expect(pill().dataset.state).toBe("failed");
+    // …and keeps retrying while it hangs, never more than once a minute.
+    const n = asked.filter((o) => o.manual).length;
+    expect(n).toBeGreaterThan(1);
+    expect(n).toBeLessThanOrEqual(1 + Math.ceil((10 * 60_000) / AUTO_RETRY_EVERY_MS));
   });
 
   test("a held live value never re-confirmed (socket answers nothing) reaches retry too", async () => {
     render(<ResumeUpdatingMarker />);
     act(() => setSavedShowing("live|refill_engine/open", true));
     expect(pill().dataset.state).toBe("updating");
+    const asked = [];
+    registerUpdateRetry((o) => asked.push(o));
     await tick(UPDATE_TIMEOUT_MS);
-    expect(pill().dataset.state).toBe("failed");
+    expect(asked.at(-1)).toEqual({ manual: true });     // the socket is bounced by itself
     act(() => setSavedShowing("live|refill_engine/open", false));
     expect(pill()).toBeNull();
   });
@@ -149,8 +163,10 @@ describe("the pill on screen", () => {
   test("the saved /users record that never hears back reaches retry; the live answer clears it", async () => {
     render(<ResumeUpdatingMarker />);
     act(() => setSavedShowing("users/u1", true));
+    const asked = [];
+    registerUpdateRetry((o) => asked.push(o));
     await tick(UPDATE_TIMEOUT_MS);
-    expect(pill().dataset.state).toBe("failed");
+    expect(asked.at(-1)).toEqual({ manual: true });
     act(() => setSavedShowing("users/u1", false));
     expect(pill()).toBeNull();
   });
@@ -161,7 +177,6 @@ describe("the pill on screen", () => {
     render(<ResumeUpdatingMarker />);
     await tick(0);
     expect(pill().dataset.state).toBe("offline");
-    expect(pill().textContent).toContain("Offline");
     onLine = true;
     await tick(1000);
     expect(pill().dataset.state).toBe("updating");

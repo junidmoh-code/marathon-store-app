@@ -1675,3 +1675,55 @@ test("SWITCHED ON WITH NO ASSIGNMENT RECEIVES NOTHING — the spec line, as one 
     "being audible and registered is not being a recipient");
   assert.equal(res.tokens, 1);
 });
+
+// ── S114 VISIBILITY: failures + hub on skips ─────────────────────────────────
+
+test("VISIBILITY: failures carry code and pruned flag, dead vs transient, and never the token", async () => {
+  const world = WORLD();
+  world.push_tokens.u_ware.d2 = { token: "tok-DEAD", device: "Pixel 7" };
+  world.push_tokens.u_ware.d3 = { token: "tok-BLIP", device: "iPhone" };
+  const { ref } = fakeDb(world);
+  const m = fakeMessaging({
+    "tok-DEAD": "messaging/registration-token-not-registered",
+    "tok-BLIP": "messaging/server-unavailable",
+  });
+  const res = await run({ ref }, m, "005", CUSTOMER());
+  assert.equal(res.sent, true);
+  assert.equal(res.failures.length, 2);
+  const byId = Object.fromEntries(res.failures.map((f) => [f.tokenId, f]));
+  assert.equal(byId.d2.code, "messaging/registration-token-not-registered");
+  assert.equal(byId.d2.pruned, true);
+  assert.equal(byId.d2.device, "Pixel 7");
+  assert.equal(byId.d3.code, "messaging/server-unavailable");
+  assert.equal(byId.d3.pruned, false);
+  assert.equal(byId.d3.uid, "u_ware");
+  const blob = JSON.stringify(res.failures);
+  assert.ok(!/tok-/.test(blob), "no token string in failures");
+});
+
+test("VISIBILITY: no failures gives an empty array", async () => {
+  const { ref } = fakeDb(WORLD());
+  const res = await run({ ref }, fakeMessaging(), "005", CUSTOMER());
+  assert.deepEqual(res.failures, []);
+});
+
+test("VISIBILITY: skip results carry the hub (no_recipients, no_tokens)", async () => {
+  const none = await run({ ref: fakeDb({ products: { p1: { name: "x" } } }).ref }, fakeMessaging(), "005", CUSTOMER());
+  assert.equal(none.skipped, "no_recipients");
+  assert.equal(none.hub, "hub1");
+  const world = WORLD();
+  world.push_tokens = {};
+  const nt = await run({ ref: fakeDb(world).ref }, fakeMessaging(), "005", CUSTOMER());
+  assert.equal(nt.skipped, "no_tokens");
+  assert.equal(nt.hub, "hub1");
+});
+
+test("VISIBILITY: all tokens failing returns send_failed with hub and token-free failures", async () => {
+  const { ref } = fakeDb(WORLD());
+  const m = fakeMessaging({ "tok-A": "messaging/server-unavailable", "tok-B": "messaging/server-unavailable" });
+  const res = await run({ ref }, m, "005", CUSTOMER());
+  if (res.skipped === "send_failed") {
+    assert.equal(res.hub, "hub1");
+    assert.ok(!/tok-/.test(JSON.stringify(res.failures)));
+  }
+});

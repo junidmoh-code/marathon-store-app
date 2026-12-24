@@ -31,6 +31,14 @@ const read = (p) => fs.readFileSync(path.join(SRC, p), "utf8");
 const CLIENT_TIMESTAMP_WRITERS = [
   "components/admin/StyleCodeGate.jsx",
   "utils/styleCodeClaim.js",
+  // The claim's shape, shared with the server-side save. It is handed `nowMs`
+  // by its caller and reads no clock of its own.
+  "utils/styleCodeClaimCore.js",
+  // The server-side Add Product save. The core reads no clock (the function
+  // hands it its own server time); the phone's half only passes on what the
+  // gate already stamped with serverNowMs().
+  "createProduct/createProductCore.js",
+  "createProduct/outboxBrowser.js",
   "utils/styleCodeCapture.js",
   "pages/DisplayChecks/StyleCodeCapture.jsx",
 ];

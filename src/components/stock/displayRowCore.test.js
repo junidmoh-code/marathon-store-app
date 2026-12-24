@@ -762,3 +762,40 @@ describe("hubForSize bridges the cell key and the human size", () => {
     expect(hubForSize(build({ hub1: asScreenSees(RAW) }), "12")).toBe(null);
   });
 });
+
+// ── S129-DISPLAYREQUESTED ───────────────────────────────────────────────────
+import { zeroStockSearchCandidates } from "./displayRowCore";
+import { openRequestsToClose as _otc, registerClosePatch as _rcp } from "./displayRequestCore";
+describe("S129 openRequestsToClose / registerClosePatch", () => {
+  const o = (id, extra = {}) => ({ id, productId: "p1", destShop: "marathon-pe", requestDisplayPartner: true, status: "ready",
+    displayRefillScheduledAt: "2026-12-19T11:50:00.000Z", displayRefillStatus: null, createdAt: `2026-12-19T1${id}:00:00.000Z`, ...extra });
+  it("returns only OPEN requests for the shoe in the division", () => {
+    expect(_otc([o("5", { displayRefillScheduledAt: null, status: "ready" })], { division: 2, productId: "p1" })).toEqual([]);   // an unsold customer partner order is not the wall's
+    const orders = [o("1"), o("2", { displayRefillStatus: "refilled" }), o("3", { productId: "p2" }), o("4", { destShop: "concrete" })];
+    expect(_otc(orders, { division: 2, productId: "p1" }).map((r) => r.id)).toEqual(["1"]);
+  });
+  it("the patch is the warehouse's own 'refilled' resolution, size only where nothing reacts to it", () => {
+    const p = _rcp({ id: "853", destShop: "marathon-pe" }, { size: "5", now: "N" });
+    expect(p["orders/853/displayRefillStatus"]).toBe("refilled");
+    expect(p["orders/853/displayRefillSize"]).toBe("5");
+    expect(_rcp({ id: "9", destShop: null }, { size: "5", now: "N" })["orders/9/displayRefillSize"]).toBeNull();
+  });
+});
+
+describe("S129b zeroStockSearchCandidates", () => {
+  const fw = () => true, off = () => false;
+  const P = (o) => ({ id: "x", name: "Adidas Sambarose White Black Pink", category: "Footwear", ...o });
+  const run = (products, extra = {}) => zeroStockSearchCandidates({ products, q: "sambarose", hubs: ["hub1", "hub2"], isFootwear: fw, isDeactivated: off, ...extra });
+  it("lists a zero-stock shoe; not before anything is typed", () => {
+    expect(run([P({ id: "a", hubs: ["hub3", "hub2"] })]).map((c) => c.productId)).toEqual(["a"]);
+    expect(zeroStockSearchCandidates({ products: [P({ id: "a" })], q: "", hubs: ["hub2"], isFootwear: fw, isDeactivated: off })).toEqual([]);
+  });
+  it("leaves out the other side's, deleted, archived, already-listed and already-on-the-wall shoes", () => {
+    expect(run([P({ id: "c", hubs: ["hub3"] }), P({ id: "d", hub: "hub3" }), P({ id: "e", deleted: true }), P({ id: "f", archived: true }),
+      P({ id: "g" }), P({ id: "h" })], { candidates: [{ productId: "g" }], skipIds: new Set(["h"]) })).toEqual([]);
+  });
+  it("finds the label barcode through the supplied code match", () => {
+    const hit = (p) => p.barcodes?._ === "00017400";
+    expect(zeroStockSearchCandidates({ products: [P({ id: "a", barcodes: { _: "00017400" } })], q: "00017400", alsoMatch: hit, hubs: [], isFootwear: fw, isDeactivated: off })).toHaveLength(1);
+  });
+});

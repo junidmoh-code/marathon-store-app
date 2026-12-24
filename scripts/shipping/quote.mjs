@@ -57,7 +57,7 @@ export async function quoteParcel(client, { collectionAddress, deliveryAddress, 
     const [door2, locker2] = await both({ ...base, delivery_address: retryAddress });
     if (door2.rates.length || locker2.rates.length) {
       [door, locker, usedAddress] = [door2, locker2, retryAddress];
-    }
+    } else if (door2.error) door = door2; // the second ask FAILED: that is not "no service to this door"
   }
   return { door, locker, deliveryAddress: usedAddress };
 }

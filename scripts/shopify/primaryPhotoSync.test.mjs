@@ -216,3 +216,13 @@ describe("rollbackEntry", () => {
     }
   });
 });
+
+describe("a generated website primary already recorded as the studio photo (6 Dec 2026)", () => {
+  it("is 'matching', never 'replace'", async () => {
+    const { classify } = await import("./primaryPhotoSync.mjs");
+    const GENU = "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/products%2Fp1%2Fnew_arrivals%2Fgen_1.jpg?alt=media";
+    const STAFFU = "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/products%2Fp1%2Fphoto.jpg?alt=media";
+    const r = classify({ pid: "p1", exists: true, node: { photos: [GENU] }, product: { photoUrl: STAFFU, studioPhotoUrl: GENU }, md5: () => null, ownersByMd5: new Map() });
+    expect(r.verdict).toBe("matching");
+  });
+});

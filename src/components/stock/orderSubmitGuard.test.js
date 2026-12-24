@@ -235,7 +235,67 @@ describe("offline: a cached positive cell is never trusted (CodeRabbit, #671)", 
   });
   it("the screen passes the .info/connected check", () => {
     const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
-    expect(APP).toContain('unsub = onValue(ref(database, ".info/connected"), (snap) => finish(snap.val() === true), () => finish(false));');
+    expect(APP).toContain('unsub = onValue(ref(database, ".info/connected"), (snap) => { if (snap.val() === true) finish(true); }, () => finish(false));');
+  });
+});
+
+describe("S117-CHECKOUTBLOCK: a dropped connection or a failed hold read does not block checkout", () => {
+  it("a hold read that is denied (no read rule) does not refuse an in-stock size", async () => {
+    const r = await findSubmitShortfall({ lines: [line("hub1", "7")], readCell: reader(liveDb()),
+      heldFor: () => Promise.reject(new Error("Permission denied")) });
+    expect(r).toBe(null);
+  });
+  it("a hold read that throws synchronously or never answers does not refuse", async () => {
+    expect(await findSubmitShortfall({ lines: [line("hub1", "7")], readCell: reader(liveDb()),
+      heldFor: () => { throw new Error("boom"); } })).toBe(null);
+    expect(await findSubmitShortfall({ lines: [line("hub1", "7")], readCell: reader(liveDb()),
+      heldFor: () => new Promise(() => {}), timeoutMs: 30 })).toBe(null);
+  });
+  it("a real reserved answer still refuses", async () => {
+    const db = liveDb(); db.set(`stock/hub1/${PID}/9`, { qty: 1 });
+    const r = await findSubmitShortfall({ lines: [line("hub1", "9")], readCell: reader(db),
+      heldFor: () => Promise.resolve({ held: 1, readyHeld: 0, holders: [{ ref: "#3689", channel: "website", sinceMs: 0, qty: 1 }] }) });
+    expect(r).toMatchObject({ reason: "short", reserved: true, have: 0 });
+  });
+  it("a cell read that hangs once: reconnect, check again, and pass", async () => {
+    let calls = 0, reconnects = 0;
+    const db = liveDb();
+    const r = await findSubmitShortfall({ lines: [line("hub1", "7")],
+      readCell: (...a) => (++calls === 1 ? new Promise(() => {}) : reader(db)(...a)),
+      reconnect: async () => { reconnects++; }, timeoutMs: 30 });
+    expect(r).toBe(null);
+    expect(reconnects).toBe(1);
+  });
+  it("offline at first, connected after the reconnect: passes", async () => {
+    let online = false;
+    const r = await findSubmitShortfall({ lines: [line("hub1", "7")], readCell: reader(liveDb()),
+      isOnline: () => Promise.resolve(online), reconnect: async () => { online = true; } });
+    expect(r).toBe(null);
+  });
+  it("still unreadable after the reconnect: refused, never a silent accept", async () => {
+    let reconnects = 0;
+    const r = await findSubmitShortfall({ lines: [line("hub1", "7")], readCell: reader(liveDb(), { fail: true }),
+      reconnect: async () => { reconnects++; } });
+    expect(r).toMatchObject({ reason: "unreadable" });
+    expect(reconnects).toBe(1);
+  });
+  it("a connection check that hangs on both tries refuses within the deadlines", async () => {
+    const t0 = Date.now();
+    const r = await findSubmitShortfall({ lines: [line("hub1", "7")], readCell: reader(liveDb()),
+      isOnline: () => new Promise(() => {}), reconnect: async () => {}, timeoutMs: 40 });
+    expect(r).toMatchObject({ reason: "unreadable", size: "7" });
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+  it("no reconnect for a real shortfall", async () => {
+    let reconnects = 0;
+    const db = liveDb(); db.set(`stock/hub1/${PID}/9`, { qty: 0 });
+    const r = await findSubmitShortfall({ lines: [line("hub1", "9")], readCell: reader(db), reconnect: async () => { reconnects++; } });
+    expect(r).toMatchObject({ reason: "short" });
+    expect(reconnects).toBe(0);
+  });
+  it("the screen passes a reconnect", () => {
+    const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    expect(APP).toContain("reconnect: () => { bounceSocket(); },");
   });
 });
 

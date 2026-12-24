@@ -129,7 +129,7 @@ export default function MovementHistory({ products, registry }) {
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, color: "#fff" }}>
                 <span style={{ color: COLOR[m.type] || "#fff", fontWeight: 700 }}>{m.type}</span>
-                <span style={{ color: GRAY, marginLeft: 6 }}>size <SizeTag size={m.size} /></span>
+                <span style={{ color: GRAY, marginLeft: 6 }}>size <SizeTag size={m.size} item={product} /></span>
               </div>
               <div style={{ fontSize: 11, color: GRAY, marginTop: 2 }}>{route}</div>
               {oldNew(m, registry) && <div style={{ fontSize: 11, color: GRAY, marginTop: 2 }}>{oldNew(m, registry)}</div>}

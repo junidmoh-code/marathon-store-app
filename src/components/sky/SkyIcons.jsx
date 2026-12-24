@@ -79,3 +79,7 @@ export const IconMore = (p) => (
 export const IconExpand = (p) => (
   <svg viewBox="0 0 24 24" {...base} {...p}><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
 );
+// The size and price bar's button (S105: a sliders icon).
+export const IconSliders = (p) => (
+  <svg viewBox="0 0 24 24" {...base} {...p}><path d="M4 6h3M12 6h8M4 12h8M17 12h3M4 18h2M11 18h9" /><circle cx="9.5" cy="6" r="2.4" /><circle cx="14.5" cy="12" r="2.4" /><circle cx="8.5" cy="18" r="2.4" /></svg>
+);

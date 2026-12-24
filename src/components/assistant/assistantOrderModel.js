@@ -10,6 +10,7 @@
 // layouts call with AssistantView's props.
 
 import { useEffect, useMemo, useState } from "react";
+import { reservedSizeNote } from "../stock/reservedSizes";
 import { orderSizeOut } from "../../utils/deactivation";
 import { orderSizesForDisplay } from "../../utils/sizeDisplayOrder";
 import { formatSize } from "../../utils/sizeLabel";
@@ -102,6 +103,8 @@ export function sneakerBlockNoteText(size, w) {
     ? `Size ${sz} isn't at Hub 1 or Hub 2 right now — it can't be ordered.`
     : `Size ${sz} isn't available at ${hub} right now — it can't be ordered.`;
   if (w.available <= 0) {
+    // S115: every unit here is held by a website / shop order — name it.
+    if (w.reservedHolders?.length) return reservedSizeNote(sz, hub, w.reservedHolders);
     if (w.pullOnly)
       return `Size ${sz} at ${hub} is claimed by a pending display-pair request — it can't be ordered.`;
     return w.booked === 1
@@ -118,22 +121,34 @@ export function sneakerBlockNoteText(size, w) {
 //   out        — the size cannot be added from a quick-add chip
 //   tappable   — an out SNEAKER chip the hover grid lets you tap to open the
 //                quick-view's why-note (clothing/deactivated never are)
-//   dInfo      — the informational "on a display" glyph; never on an out or
-//                deactivated tile (the ✕ is authoritative — the drift rule)
+//   dInfo      — the "on a display" glyph; drawn on an out size too (S95), never
+//                on a deactivated one. It never makes a size orderable.
 //   title      — the hover text naming the real reason
-export function quickAddSizeState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, hubLabelFor }) {
+// S100: the size gate's three booleans, once. quickAddSizeState (the chips) and
+// the product filter (productFilterCore) both ask THIS, so a size the filter
+// calls orderable is exactly a size the chip lets staff add.
+export function sizeOrderState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerDisplayInfo, deadForOrder, sneakerLoading = null }) {
   const dead = deadForOrder(p);
-  const snk = !clothingOrder && !!sneakerOut?.(p, sz);
+  // S70: a size whose stock is still loading is never ✕ — it is `loading`.
+  const loading = !clothingOrder && !dead && !!sneakerLoading?.(p, sz);
+  const snk = !clothingOrder && !loading && !!sneakerOut?.(p, sz);
   const out = orderSizeOut(p, { clothingOrder, hubQty: hubQty(p.id, sz), deactivated: deadForOrder(p) }) || snk;
-  const dInfo = !clothingOrder && !out && !dead ? sneakerDisplayInfo?.(p, sz) : null;
+  // S95: the sign is drawn on an out size too; the caller passes `out` so a
+  // sent-only marker is never trusted on one.
+  const dInfo = !clothingOrder && !dead ? sneakerDisplayInfo?.(p, sz, out) : null;
+  return { dead, loading, snk, out, dInfo };
+}
+
+export function quickAddSizeState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, hubLabelFor, sneakerLoading = null }) {
+  const { dead, loading, snk, out, dInfo } = sizeOrderState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerDisplayInfo, deadForOrder, sneakerLoading });
   const tappable = out && !clothingOrder && !dead && snk;
   const title = out ? (dead ? "Deactivated — finished line"
       : clothingOrder ? `Not available at ${hubLabelFor(p.id)}`
       // Sneaker ✕: name the real reason — a cell whose stock is reserved for
       // an uncollected order must not read as "doesn't exist".
       : sneakerBlockNoteText(sz, sneakerOutWhy?.(p, sz)))
-    : dInfo ? "This size is on a display" : undefined;
-  return { out, tappable, dInfo, title };
+    : loading ? "Checking stock…" : dInfo ? "This size is on a display" : undefined;
+  return { out, tappable, dInfo, title, loading };
 }
 
 // The layouts' shared derived state. `shown` is the list the screen renders

@@ -1,7 +1,7 @@
 // "Update ready" pill — appears when the deployed build differs from the one
-// this tab is running. Tap = reload now. This is THE way a new build is taken
-// during the day: nothing reloads by itself while the shops trade (see
-// updateChecker.js — only a cold start, this tap, or the 03:00–05:00 window). Fixed bottom-center so it never covers the header
+// this tab is running. Tap = reload now. Since 5 Dec 2026 a tap is no longer
+// needed: the app reloads itself at the next safe moment (nothing typed, nothing
+// busy, untouched or away for a minute — updateChecker.shouldReloadAtSafeMoment). Fixed bottom-center so it never covers the header
 // actions or the cart totals.
 import { useEffect, useState } from "react";
 import { onUpdateAvailable, applyUpdate, isTvScreen, isUpdateBannerHosted, onUpdateBannerHosted } from "./updateChecker.js";
@@ -42,7 +42,7 @@ export default function UpdateBanner() {
       }}
     >
       <span aria-hidden="true" style={{ fontSize: 14 }}>⟳</span>
-      Update ready — tap to refresh
+      Update ready — refreshes by itself when idle, or tap
     </button>
   );
 }

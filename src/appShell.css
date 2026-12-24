@@ -50,3 +50,21 @@ body::before {
 [style*="; height: 100vh"]:not([style*="position: fixed"]) {
   height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
 }
+
+/* ─── NO ZOOM ON THE PHONE (Junid, 18 Dec 2026, S105-SEARCHBAR) ──────────────
+   iOS Safari zooms the whole page in when a text box with a font-size under
+   16px takes focus, and staff had to zoom back out. So on touch screens
+   every text box, select and textarea is at least 16px (!important
+   because most screens set their size inline). Look is otherwise unchanged.
+   Pinch and double-tap zoom are off as well (viewport meta + touch-action), so
+   the layout stays fixed like a native app. Only touch screens (iPhone, iPad) match
+   (pointer: coarse), so a mouse-driven desktop window of ANY width stays
+   exactly as it was. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }

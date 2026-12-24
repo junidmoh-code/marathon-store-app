@@ -398,8 +398,8 @@ export function BcsCard({ p, expanded, sel, onToggleOpen, onPick, onCount, onHan
             return (
               <div key={s} className="bcs2__sz" data-picked={picked ? "1" : undefined}>
                 <button type="button" className="bcs2__szb" role="checkbox" aria-checked={picked}
-                        aria-label={`Size ${formatSize(s)}, ${oh} on hand`} onClick={() => onPick(s, k)}>
-                  <span className="bcs2__szv"><SizeTag size={s} /></span>
+                        aria-label={`Size ${formatSize(s, p)}, ${oh} on hand`} onClick={() => onPick(s, k)}>
+                  <span className="bcs2__szv"><SizeTag size={s} item={p} /></span>
                   <span className="bcs2__oh">on hand <b style={picked ? undefined : { color: ohInk(oh) }}>{oh}</b></span>
                 </button>
                 {picked && (

@@ -32,21 +32,22 @@
 // so nothing starts until auth says there is a user, and everything stops when
 // it says there is not.
 
-import { markMirrorFeedOk, markMirrorFeedFailed, resetMirrorFreshness, setMirrorSuspended } from "./resumeFreshness";
-import { openMirrorDb } from "./db";
+import { markMirrorFeedOk, markMirrorFeedFailed, markMirrorFeedProgress, autoRetryUpdate, mayReopenSocket, noteSocketWorks, setFeedBesideSocket, resetMirrorFreshness, setMirrorSuspended } from "./resumeFreshness";
+import { openMirrorDb, isLostTransaction } from "./db";
 import { createRtdbAdapter } from "./rtdbAdapter";
 import { createConnectionTracker } from "./connection";
-import { createSyncEngine } from "./sync";
+import { createSyncEngine, SCOPED_REWALK_JITTER_MS } from "./sync";
 import { offlineMirrorEnabled } from "./killSwitch";
 import { bumpLegs } from "./mirrorSignal";
 import { MIRROR_LEGS } from "./nodes";
 import { confirmPending } from "./pendingWrites";
-import { FEED_CURSOR_META, CHANGES_ROOT } from "./changeFeed";
+import { FEED_CURSOR_META, CHANGES_ROOT, msFromPushKey } from "./changeFeed";
 import { primePhotoCachePass, isPhotoCacheApiAvailable, openPhotoCache, heldPhotoCount } from "./photoCache";
 import { readWholeLeg, MISS } from "./localReads";
 import { setServingLegs, notifyServingChanged, isLegServing } from "./serving";
 import { legVerdict, getLegHealth, vouchingRecord } from "./health";
-import { decideServing, feedIsStale } from "./servingDecision";
+import { decideServing, feedIsStale, withoutBehindLegs, readBehindFlag, writeBehindFlag, SETTLED_PASSES, LIVE_HOLD_MS, BEHIND_GRACE_MS } from "./servingDecision";
+import { createScopedAdapter, servingName, validScopeValue, SCOPED_READ_REFUSED } from "./legScope";
 import { setForcedUpdateMode, setUpdateBusy } from "../update/updateChecker";
 import {
   addBytes, bytesToday, deviceRecord, reportDeviceHealth, thisDevice,
@@ -63,6 +64,14 @@ export const PASS_INTERVAL_MS = 60 * 1000;
 export const SIGNAL_DEBOUNCE_MS = 400;
 // After a failed pass, back off rather than hammering a line that is down.
 export const PASS_BACKOFF_MS = 5 * 60 * 1000;
+// A change-log read that TIMED OUT is tried again sooner than that, each time
+// a little later: nothing is wrong with the copy, only with the line (S89).
+export const FEED_RETRY_MS = [15 * 1000, 30 * 1000, 60 * 1000];
+// With the feed getting through beside it, a socket that has left a read
+// unanswered this long is taken for dead. (10 MB in front of a read is 80 s on
+// a 1 Mbps line. A phone that was away a minute reopens it on return anyway.)
+export const SOCKET_DEAD_AFTER_MS = 2 * 60 * 1000;
+const PHOTO_YIELD_MS = 1000;
 // The photo leg runs LAST and only once the data legs are complete: a picture
 // must never be downloading while a number is missing.
 export const PHOTO_PASS_EVERY = 2;
@@ -102,6 +111,17 @@ const writeAccessUid = (uid) => {
   try { if (typeof localStorage !== "undefined") localStorage.setItem(ACCESS_UID_KEY, uid ?? ""); }
   catch { /* per-tab only */ }
 };
+
+// This device's fixed share of a jitter window: the same every session, and
+// different from the tablet beside it. From the device id the mirror already
+// keeps (deviceHealth.thisDevice) — nothing new is stored.
+export function deviceJitterMs(windowMs, deviceId = null) {
+  let id = deviceId;
+  if (id === null) { try { id = thisDevice().deviceId; } catch { id = ""; } }
+  let h = 2166136261;
+  for (const ch of String(id ?? "")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return Math.floor(((h >>> 0) / 4294967296) * windowMs);
+}
 
 export async function startOfflineMirror({
   auth,
@@ -148,7 +168,18 @@ export async function startOfflineMirror({
   // rtdbAdapter.measureBytes — and the running total is what the fleet screen
   // reports. A failure to record bytes must never fail a read, so addBytes is
   // fire-and-forget.
-  const adapter = makeAdapter({
+  // ── WHICH PART OF /orders THIS ACCOUNT READS (legScope.js) ───────────────
+  // A shop-bound account is refused the whole node and answered its own
+  // shop's rows; the adapter everything below holds asks for those. Known per
+  // signed-in account, in memory, from one small read of the account's own
+  // record (resolveScope, below) — until then, and for every account that is
+  // not shop-bound, the adapter is exactly the plain one.
+  const scope = { uid: null, values: {} };
+  const scopeValueFor = (legName) => {
+    const uid = auth?.currentUser?.uid ?? null;
+    return scope.uid !== null && scope.uid === uid ? scope.values[legName] ?? null : null;
+  };
+  const rawAdapter = makeAdapter({
     onBytes: (n) => { addBytes(db, n, { now }).catch(() => {}); },
     // For the keys-only read a count repair uses (rtdbAdapter.shallowKeys).
     // Asked at the moment of the read, so it is always the account signed in
@@ -159,6 +190,7 @@ export async function startOfflineMirror({
       return u && typeof u.getIdToken === "function" ? u.getIdToken() : null;
     },
   });
+  const adapter = createScopedAdapter(rawAdapter, scopeValueFor);
   const connection = createConnectionTracker({ subscribeConnected: adapter.subscribeConnected, now });
   connection.start();
 
@@ -169,6 +201,11 @@ export async function startOfflineMirror({
     setupProgress: null, setupDone: [], setupError: null, downloading: false,
     setupCensus: null,
     feedOkAt: null,
+    caughtUpAt: null,
+    behind: false,
+    behindSince: null,   // when this session first saw the copy behind the end of the feed
+    caughtStreak: 0,     // consecutive feed passes that reached the end of the log
+    liveHoldUntil: 0,    // once legs go live they stay live until then (no flapping)
   };
 
   // The setup screen listens here. The engine takes ONE onProgress at
@@ -193,6 +230,19 @@ export async function startOfflineMirror({
   const engine = createSyncEngine({
     db, adapter, now, buildVersion, onProgress: fanOut,
     mayRepair: () => consented,
+    scopeValueFor,
+    // The daily re-walk of a shop's part of /orders (sync.js SCOPED_REWALK_MS):
+    // spread across the fleet by a share of the jitter that is fixed for this
+    // device, and only while somebody has the app in front of them.
+    rewalkJitterMs: deviceJitterMs(SCOPED_REWALK_JITTER_MS),
+    // An empty answer to a scoped read is believed only on a live connection.
+    isOnline: () => connection.isConnected(),
+    startOffSocket: readBehindFlag,
+    onBesideSocket: setFeedBesideSocket,
+    inUse: () => {
+      try { return typeof document === "undefined" || document.visibilityState !== "hidden"; }
+      catch { return true; }
+    },
   });
 
   // WHICH LEGS THIS DEVICE IS ACTUALLY SERVING FROM, refreshed after setup and
@@ -225,15 +275,38 @@ export async function startOfflineMirror({
       try { verdicts[leg.name] = await legVerdict(db, leg.name); }
       catch { verdicts[leg.name] = "unknown"; }
     }
-    const serving = decideServing({
+    // A copy held for one shop is served under `orders@<shop>`, never as
+    // `orders` — named from what the STORE holds, not from who is signed in,
+    // so nothing that wants the whole node is ever handed a part of it.
+    const servedAs = {};
+    for (const leg of MIRROR_LEGS) {
+      let held = null;
+      try { held = await engine.heldScopeValue(leg.name); }
+      catch { verdicts[leg.name] = "unknown"; }
+      servedAs[leg.name] = servingName(leg.name, held);
+    }
+    const decided = decideServing({
       verdicts,
-      wasServing: (name) => isLegServing(name),
+      wasServing: (name) => isLegServing(servedAs[name] ?? name),
       unknownSince: unknownVerdictSince,
       feedStale: feedIsStale({
         connected: connection.isConnected(), feedOkAt: state.feedOkAt, startedAt, now: now(),
       }),
       now: now(),
     });
+    // A copy that is behind the end of the feed does not answer the product list (servingDecision.js).
+    const serving = withoutBehindLegs(decided, {
+      behind: state.behind, behindSince: state.behindSince, now: now(), connected: connection.isConnected(),
+      sticky: readBehindFlag(), caughtUpThisSession: state.caughtStreak >= SETTLED_PASSES, holdUntil: state.liveHoldUntil,
+    });
+    if (serving.length < decided.length) {
+      // Remembered across opens ONLY for a copy that is genuinely behind: not because the remembered flag or the hold dropped the legs
+      // (that would re-write the flag every pass and keep a phone live for good).
+      if (state.behind && state.behindSince != null && now() - state.behindSince > BEHIND_GRACE_MS) writeBehindFlag(true);
+      if (now() >= state.liveHoldUntil) state.liveHoldUntil = now() + LIVE_HOLD_MS;
+    } else if (state.caughtStreak >= SETTLED_PASSES && now() >= state.liveHoldUntil) {
+      state.liveHoldUntil = 0;
+    }
     lastServing = serving;
     // Legs this account COULD read that are not served locally — each one is
     // a live subscription some screen may be holding. A leg the account may
@@ -249,7 +322,7 @@ export async function startOfflineMirror({
       if (reason !== "not-permitted") unserved.push(leg.name);
     }
     readableUnserved = unserved;
-    setServingLegs(serving);
+    setServingLegs(serving.map((name) => servedAs[name] ?? name));
     // A device serving locally has no whole-node subscriptions to make a stale
     // bundle obvious, so its reload becomes forced rather than advisory.
     setForcedUpdateMode(serving.length > 0);
@@ -290,6 +363,12 @@ export async function startOfflineMirror({
     // down — or turns into "Couldn't update" — without waiting for the range
     // walks behind it.
     const noteFeed = (feed, failed) => {
+      // Rows a page wrote are on disk even when the page was then abandoned
+      // (a later store fenced): their readers hear of it either way.
+      if (feed?.skipped && (feed.applied ?? 0) + (feed.deleted ?? 0) > 0) {
+        bumpLegs(MIRROR_LEGS.filter((l) => l.feed === "changes").map((l) => l.name));
+        if (feed.paths?.length && !feed.offSocket) confirmPending(feed.paths);
+      }
       if (feed && !feed.skipped && !failed) {
         // Screens whose rows the feed moved are woken, and this device's own
         // echoed writes confirmed, BEFORE the pill comes down (CodeRabbit,
@@ -297,10 +376,30 @@ export async function startOfflineMirror({
         if ((feed.applied ?? 0) + (feed.deleted ?? 0) > 0) {
           bumpLegs(MIRROR_LEGS.filter((l) => l.feed === "changes").map((l) => l.name));
         }
-        if (feed.paths?.length) confirmPending(feed.paths);
+        // Not off the socket: this phone's own write may still be queued on it,
+        // and the row just read be the one from before it. The echo goes when
+        // the write's own record comes round, or by its three minutes.
+        if (feed.paths?.length && !feed.offSocket) confirmPending(feed.paths);
+        // Two facts, not one. The feed ANSWERS (servingDecision: the copy is
+        // being kept, do not fall back to whole-node live reads); and the copy
+        // is CURRENT, which is true only at the end of the log.
         state.feedOkAt = now();
-        markMirrorFeedOk(state.feedOkAt);
+        state.behind = feed.caughtUp === false;
+        state.behindSince = state.behind ? (state.behindSince ?? now()) : null;
+        state.caughtStreak = state.behind ? 0 : state.caughtStreak + 1;
+        if (state.behind) markMirrorFeedProgress(state.feedOkAt);
+        else { state.caughtUpAt = state.feedOkAt; markMirrorFeedOk(state.feedOkAt); if (state.caughtStreak >= SETTLED_PASSES) writeBehindFlag(false); }
       } else {
+        // Pages that did land before one failed are progress: the copy is still
+        // being kept (servingDecision), it is just not current.
+        if (feed?.skipped === "failed") { state.feedOkAt = now(); state.behind = true; state.behindSince = state.behindSince ?? now(); state.caughtStreak = 0; }
+        // A feed that FAILS on its first page applied nothing, so it never said "behind"
+        // (Ayob's iPhone: a key page that times out every pass, still serving its
+        // stale copy as current). Failing for longer than the grace since it was
+        // last at the end of the log IS behind.
+        if (failed && !state.behind && now() - (state.caughtUpAt ?? startedAt) > BEHIND_GRACE_MS) {
+          state.behind = true; state.behindSince = state.behindSince ?? now(); state.caughtStreak = 0;
+        } else if (failed) { state.caughtStreak = 0; }
         markMirrorFeedFailed(now());
       }
     };
@@ -311,6 +410,10 @@ export async function startOfflineMirror({
     // Wake the screens whose nodes moved — and only those. (The change-fed
     // legs were woken in noteFeed, the moment the feed step ended.)
     for (const r of report.range) if (r.added > 0) bumpLegs([r.leg]);
+    // A re-walk that replaced a copy may have changed values only (no row
+    // added or removed), so it wakes its readers on its own account.
+    const rewalkedOk = (report.rewalked ?? []).filter((r) => r.ok && !r.restored).map((r) => r.leg);
+    if (rewalkedOk.length) bumpLegs(rewalkedOk);
 
     // The echo of this device's own writes is only worth keeping until the
     // feed brings the same fact back round. Dropping it the moment it does,
@@ -324,13 +427,18 @@ export async function startOfflineMirror({
 
     await refreshServing();
     passes += 1;
-    if (passes % PHOTO_PASS_EVERY === 0) await runPhotoPass();
+    // Behind the data, never in front of it: not while changes are waiting,
+    // and not awaited (it can take 90 s, and the next read of the log waited
+    // for it). It pauses by itself while a pass is running.
+    if (!state.behind && passes % PHOTO_PASS_EVERY === 0) runPhotoPass();
     await reportHealth();
     return report;
   }
 
+  let photosRunning = false;
   async function runPhotoPass() {
-    if (!isPhotoCacheApiAvailable() || !storage) return;
+    if (photosRunning || !isPhotoCacheApiAvailable() || !storage) return;
+    photosRunning = true;
     try {
       const products = await readWholeLeg(db, "products");
       if (products === MISS || !products) return;
@@ -338,12 +446,13 @@ export async function startOfflineMirror({
       state.photos = await primePhotoCachePass({
         db, storage, cache: await openPhotoCache(), products: list, now,
         setTimeoutFn,
+        isBusy: () => passRunning || stopped || suspended, busyPollMs: PHOTO_YIELD_MS,
       });
     } catch (err) {
       // A photo problem must NEVER disable the data legs. It is recorded and
       // the pass goes on.
       state.photos = { error: err.message };
-    }
+    } finally { photosRunning = false; }
   }
 
   function schedule(ms) {
@@ -359,6 +468,8 @@ export async function startOfflineMirror({
   // A tick that arrives meanwhile (a resume's catch-up) is not dropped: it
   // runs as soon as the pass in flight has finished.
   let passRunning = false;
+  let feedTimeouts = 0; // in a row
+  const reopenSocket = () => { if (mayReopenSocket(now())) autoRetryUpdate(now(), { reopen: true }); };
   let passAgain = false;
   async function tick() {
     if (stopped) return;
@@ -379,9 +490,40 @@ export async function startOfflineMirror({
     if (!offlineMirrorEnabled() || !consented) { runtime.stop(); return; }
     let ms = PASS_INTERVAL_MS;
     try {
+      const liveUid = () => (auth ? auth.currentUser?.uid ?? null : currentUser?.uid ?? null);
+      const uidBefore = liveUid();
       await ensureAccess();
+      // Scope resolution is abandoned when the account goes while it is being
+      // asked. A pass then would run for nobody (and a refusal it met would be
+      // recorded against whoever signs in next): skip it, and try again soon.
+      if (liveUid() !== uidBefore) { ms = PASS_BACKOFF_MS; return; }
       const report = await runOnePass();
-      if (report.errors.length) ms = PASS_BACKOFF_MS;
+      const feedError = report.errors.find((e) => e.where === "feed");
+      if (!feedError) feedTimeouts = 0;
+      // Is the socket slow, or dead? A slow one answers in the end; one that
+      // has left a read unanswered this long is reopened: for the screens
+      // reading live on it, and for a shop tablet's own orders, which the feed
+      // can only read there (whether or not this pass's feed failed on them).
+      const waitingSince = adapter.socketWaitingSince?.() ?? null;
+      if (waitingSince !== null) {
+        if (now() - waitingSince >= SOCKET_DEAD_AFTER_MS) reopenSocket();
+      } else if (!feedError && !report.feed?.offSocket) noteSocketWorks();
+      if (report.feed && !report.feed.skipped && report.feed.caughtUp === false) {
+        // READ ON AT ONCE. The cursor moved, so this always ends.
+        signalled = true;
+        ms = 0;
+      } else if (feedError && (feedError.reason === "OfflineTimeoutError" || feedError.reason === "FeedRestError" || isLostTransaction(feedError))) {
+        ms = FEED_RETRY_MS[Math.min(feedTimeouts, FEED_RETRY_MS.length - 1)];
+        feedTimeouts += 1;
+        signalled = true;
+        // The log itself did not answer, either way: the line is dead (a phone
+        // that slept). Reopen it now; the retry also asks for a pass. Not on
+        // every timeout after that (resumeFreshness.js SOCKET_REOPEN_EVERY_MS).
+        if (/key page/.test(feedError.message ?? "")) reopenSocket();
+      } else {
+        feedTimeouts = 0;
+        if (report.errors.length) ms = PASS_BACKOFF_MS;
+      }
     } catch (err) {
       state.lastError = { where: "pass", reason: err.name, message: err.message };
       ms = PASS_BACKOFF_MS;
@@ -400,6 +542,8 @@ export async function startOfflineMirror({
   // it.
   const unwatchConnection = connection.subscribe(() => {
     if (connection.isConnected() && !stopped) schedule(0);
+    // Offline there is no live source: legs dropped for being behind go back to the saved copy now, not at the next pass.
+    else if (!connection.isConnected() && !stopped) refreshServing().catch(() => {});
   });
 
   // ── THE LIVE SIGNAL ───────────────────────────────────────────────────────
@@ -416,7 +560,9 @@ export async function startOfflineMirror({
     const after = (await db.getMeta(FEED_CURSOR_META)) ?? null;
     if (stopped || suspended || signalUnsub) return;
     signalUnsub = adapter.subscribeNewChanges(CHANGES_ROOT, after, () => {
-      if (stopped) return;
+      // After a timeout the retry already on its way reads this too: a busy
+      // shop must not turn a slow line into back-to-back attempts.
+      if (stopped || feedTimeouts > 0) return;
       // Debounced: a refill run writes hundreds of records and they should
       // cost one pass, not hundreds.
       clearTimeoutFn(signalTimer);
@@ -705,6 +851,7 @@ export async function startOfflineMirror({
     // "Updating…" marker comes down in seconds rather than at the next tick.
     catchUp() {
       if (stopped || suspended || !wanted) return false;
+      signalled = true; // the changes only; the histories keep their own cadence
       schedule(0);
       return true;
     },
@@ -760,7 +907,12 @@ export async function startOfflineMirror({
         legs.push({
           name: leg.name,
           ok: health?.ok === true,
-          reason: health?.reason ?? null,
+          // A refused SCOPED read is reported under its own word, so it shows
+          // in this device's `guard` (deviceHealth.guardTripped passes over a
+          // plain not-permitted, which is ordinary) and can be counted.
+          reason: health?.reason === "not-permitted"
+            && typeof health?.detail === "string" && health.detail.startsWith(SCOPED_READ_REFUSED)
+            ? SCOPED_READ_REFUSED : health?.reason ?? null,
           rows: vouched?.rows ?? null,
           at: vouched?.at ?? null,
         });
@@ -784,6 +936,9 @@ export async function startOfflineMirror({
         pending: pendingCount(),
         failing: engine.legFailures(),
         storage: await storageSnapshot({ now }).catch(() => null),
+        cursorAt: msFromPushKey(await db.getMeta(FEED_CURSOR_META).catch(() => null)),
+        caughtUpAt: state.caughtUpAt, behind: state.behind,
+        feedOffSocket: state.lastPass?.feed?.offSocket === true,
       });
       const written = await reportDeviceHealth({
         write: (path, value) => adapter.writePath(path, value),
@@ -798,11 +953,51 @@ export async function startOfflineMirror({
   }
   runtime.reportHealth = reportHealth;
 
+  // Is this account bound to one shop? Asked once per account per session:
+  // the account's own destShop, a few bytes, readable by every account. A
+  // failed read THROWS — the caller is a pass or a download, both of which
+  // back off and ask again — because guessing "not bound" would send a shop
+  // tablet back to the refused whole-node read and drop the copy it holds.
+  // With no auth object (the tests) there is no account and nothing to ask.
+  let scopeAsking = null;
+  async function resolveScope(uid) {
+    if (!auth) return;
+    // A resolution still IN FLIGHT is joined before the cached uid is trusted:
+    // scope.uid is set before applyLegScopes has emptied a store that belonged
+    // to the previous scope, and a caller that took the cached uid as "done"
+    // would start a pass over it (or go on after the reset failed).
+    if (scopeAsking?.uid === uid) return scopeAsking.promise;
+    if (scope.uid === uid) return;
+    const promise = (async () => {
+      const shop = await rawAdapter.readPath(`users/${uid}/destShop`);
+      if ((auth.currentUser?.uid ?? null) !== uid) return;      // signed out meanwhile
+      scope.values = validScopeValue(shop) ? { orders: shop } : {};
+      scope.uid = uid;
+      try {
+        const changed = await engine.applyLegScopes();
+        if (changed.length) await refreshServing();
+      } catch (err) {
+        scope.uid = null;
+        throw err;
+      }
+    })().finally(() => { if (scopeAsking?.promise === promise) scopeAsking = null; });
+    scopeAsking = { uid, promise };
+    return promise;
+  }
+
   // Asks the database, once per signed-in account, which held legs that
   // account may read — see engine.checkAccess. Only ever called from the two
   // consented paths (a pass, a download), so it never reads unasked.
   async function ensureAccess() {
     const uid = currentUser?.uid ?? auth?.currentUser?.uid ?? null;
+    // First, always: a pass or a download under the wrong scope would read
+    // the wrong part of /orders (or be refused all of it).
+    if (uid) await resolveScope(uid);
+    // Signed out, or somebody else, while that was being asked: this call was
+    // for an account that is no longer here. Asking the database what "it"
+    // may read now would ask as nobody, be refused, and mark the copy this
+    // device holds not-permitted.
+    if (uid && auth && (auth.currentUser?.uid ?? null) !== uid) return;
     if (!uid || readAccessUid() === uid) return;
     const { unchecked } = await engine.checkAccess();
     // Anything unanswered (a timeout) leaves this account UNCHECKED: nothing
@@ -812,6 +1007,7 @@ export async function startOfflineMirror({
     await refreshServing();
   }
   runtime.ensureAccess = ensureAccess;
+  runtime.tickOnce = tickOnce;
 
   // A copy taken by the old pager may be short and still be in the serving
   // hint from the last session. Retire it before anything trusts the hint.

@@ -55,8 +55,9 @@
 const { onValueCreated } = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
 const {
-  classifyMovement, decideCloses, claimClose, resolveHubSale, hubSaleTooOld, splitByHub,
-  leaseDecision, rowIsOpen, ageRefusalReason, openRowsInOrder, rowSizeText, displayStoresForHub,
+  classifyMovement, decideCloses, claimClose, resolveHubSale, hubSaleTooOld, cellQtyAtSale, splitByHub,
+  leaseDecision, rowIsOpen, ageRefusalReason, openRowsInOrder, rowSizeText, displayStoresForHub, siblingStores, divisionSendRows,
+  coldSafe, committedReal,
 } = require("./lib.cjs");
 const { loadNetwork } = require("../lib/network-load.cjs");
 
@@ -157,7 +158,9 @@ exports.closeDisplayRowOnSale = onValueCreated(
       // THE AGE GATE FIRST, so a stale movement costs no reads at all. It is
       // re-checked inside resolveHubSale (a helper must not depend on its
       // caller's discipline), and this is the cheap version of the same test.
-      const tooOld = hubSaleTooOld(m.ts, nowMs);
+      // S107: a movement that carries the cell at the sale (`after[hub]`) is judged on that, at any age.
+      const atSale = cellQtyAtSale(m, hit.hub);
+      const tooOld = atSale === undefined ? hubSaleTooOld(m.ts, nowMs) : null;
       if (tooOld) {
         console.log(`closeDisplayRowOnSale: hub sale ${movementId} closed nothing — ${tooOld}`);
         await done([], tooOld);
@@ -192,7 +195,7 @@ exports.closeDisplayRowOnSale = onValueCreated(
       if (!candidates && !hublessCount && !postSaleCount && !unknownAgeCount) {
         await done([], "no display record for this size at this hub"); return;
       }
-      const cellQty = (await db.ref(`stock/${hit.hub}/${productId}/${sizeKey}/qty`).get()).val();
+      const cellQty = atSale === undefined ? (await db.ref(`stock/${hit.hub}/${productId}/${sizeKey}/qty`).get()).val() : undefined;
       // `candidates` counts only the CLOSABLE rows; the three blocker kinds are
       // counted separately so the refusal can name the one it actually hit.
       // Any blocker at all means something on a wall is an unattributable
@@ -200,7 +203,7 @@ exports.closeDisplayRowOnSale = onValueCreated(
       // pinned on the row that happens to name a hub.
       const verdict = resolveHubSale({
         openRowsByStore: perStore, cellQty, movementTs: m.ts, nowMs,
-        hublessCount, postSaleCount, unknownAgeCount,
+        hublessCount, postSaleCount, unknownAgeCount, cellQtyAtSale: atSale,
       });
       if (!verdict.ok) {
         // A refusal is the CORRECT outcome, not a failure — but it is recorded
@@ -237,6 +240,17 @@ exports.closeDisplayRowOnSale = onValueCreated(
           await done([], why);
           return;
         }
+      }
+    }
+    // S94: a DIVISION send is stored under one shop of the division but can end up on either wall,
+    // so a sale at the other shop closes it too. Only rows a division send wrote (`divisionSend`).
+    let onSibling = false;                  // the retry below must keep to division-send rows there
+    if (!closes.length && kind !== "sold_hub") {
+      for (const sib of siblingStores(network, store)) {
+        // eslint-disable-next-line no-await-in-loop
+        const sibRows = divisionSendRows((await db.ref(`${ROWS}/${sib}/${productId}`).get()).val());
+        const sibCloses = decideCloses(sibRows, sizeKey, qty, m.ts);
+        if (sibCloses.length) { store = sib; closes = sibCloses; onSibling = true; break; }
       }
     }
     // Nothing on the wall to close — the overwhelmingly common case: an
@@ -276,16 +290,17 @@ exports.closeDisplayRowOnSale = onValueCreated(
       // (Adversarial review of the fix round.)
       const candidates = pass === 0 ? closes
         : inferred ? []
-        : decideCloses((await db.ref(`${ROWS}/${store}/${productId}`).get()).val(), sizeKey, wanted, m.ts);
+        : decideCloses(onSibling ? divisionSendRows((await db.ref(`${ROWS}/${store}/${productId}`).get()).val())
+                       : (await db.ref(`${ROWS}/${store}/${productId}`).get()).val(), sizeKey, wanted, m.ts);
       if (!candidates.length) break;
       for (const { rowId } of candidates) {
         if (wanted <= 0) break;
         if (closed.includes(rowId)) continue;
         // eslint-disable-next-line no-await-in-loop
         const res = await db.ref(`${ROWS}/${store}/${productId}/${rowId}`).transaction(
-          (cur) => claimClose(cur, { at, reason: REASON[kind], via, movementId, inferred })
+          coldSafe((cur) => claimClose(cur, { at, reason: REASON[kind], via, movementId, inferred }))
         );
-        if (res.committed) { closed.push(rowId); wanted--; continue; }
+        if (committedReal(res)) { closed.push(rowId); wanted--; continue; }
         // WHO BEAT US DECIDES WHETHER TO TRY THE NEXT ROW. The retry is right
         // when another SALE took this row — there was a second pair on that
         // wall and it is the one this sale is about. It is WRONG when a human
@@ -353,12 +368,12 @@ exports.closeDisplayRowOnSale = onValueCreated(
       // instant (a registration racing the sale) is not erased by it — the same
       // staleness fence displaySlots.js carries, restated here because a
       // function cannot import it.
-      await slotRef.transaction((cur) => {
+      await slotRef.transaction(coldSafe((cur) => {
         if (!cur || cur.sizeKey == null) return undefined;               // nothing out there
         if (typeof cur.at === "string" && cur.at > at) return undefined; // newer truth won
         return { ...cur, size: null, sizeKey: null, source: "display_sold",
                  at, by: `system:closeDisplayRowOnSale`, orderId: null, prevSize: cur.size || null };
-      });
+      }));
     } else {
       // THE NEWEST SURVIVOR, and the reason is `decideCloses`. That closes the
       // OLDEST matching row first, on the ground that the longest-standing

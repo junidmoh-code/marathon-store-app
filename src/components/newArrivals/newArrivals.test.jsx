@@ -3,7 +3,7 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import NewArrivalsScreen from "./NewArrivalsScreen";
+import NewArrivalsScreen, { FAILED_RETRY_MS } from "./NewArrivalsScreen";
 import {
   shopifyNameLine,
   priceText, sizesText, statusLine, rejectionText, destinationLines, actionsFor, chainProgress, MAX_ATTEMPTS,
@@ -162,6 +162,22 @@ describe("NewArrivalsScreen", () => {
     const api = fakeApi([], { list: vi.fn(async () => { throw new Error("permission-denied"); }) });
     const tree = await render(api);
     expect(text(tree)).toContain("Couldn't load: permission-denied");
+  });
+
+  it("a list that could not be loaded never looks empty, and is asked for again by itself (Junid, 17 Dec 2026)", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      let down = true;
+      const api = fakeApi([], { list: vi.fn(async () => { if (down) throw new Error("offline"); return { items: [], tabCounts: {} }; }) });
+      const tree = await render(api);
+      expect(text(tree)).toContain("Could not load the list. Trying again");
+      expect(text(tree)).not.toContain("Nothing here.");
+      down = false;
+      await act(async () => { vi.advanceTimersByTime(FAILED_RETRY_MS + 10); });
+      await act(async () => {});
+      expect(text(tree)).toContain("Nothing here."); // the server's own word
+      expect(api.list).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
   });
 
 });
@@ -587,4 +603,12 @@ describe("How Gemini did it + the per-item method (3 Oct)", () => {
     expect(testid(tree, "how-thoughts")).toHaveLength(1);
   });
 
+});
+
+describe("the fidelity gate's rejection on the card (29 Nov 2026)", () => {
+  it("says AI photo rejected with the reason, not 'last photo failed'", () => {
+    const item = { status: "ready", lastAttempt: { failed: true, aiRejected: true, reason: "AI photo rejected — a slim leg, not wide; the app photo is used" } };
+    expect(view.statusLine(item)).toBe("AI photo rejected — a slim leg, not wide; the app photo is used");
+    expect(view.statusLine({ status: "new", lastAttempt: { failed: true, reason: "busy" } })).toBe("Last photo failed: busy");
+  });
 });

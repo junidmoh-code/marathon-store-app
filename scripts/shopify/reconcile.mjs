@@ -51,6 +51,7 @@ import { createRequire } from "module";
 import { graphql } from "./client.mjs";
 import { encodeSizeKey, stockSizeKey, assertSafeSegment } from "../../src/utils/sizeKey.js";
 import { isPriceRecord } from "../../src/utils/productCategory.js";
+import { readPriceLooksWrong } from "../../functions/lib/price-sanity.mjs";
 import { sortSizes, displaySizeName, findSizeCollisions } from "./sizeOrder.mjs";
 import { cleanTitleFor, isTriggerFree, triggersInText } from "../../src/utils/shopifyTriggers.js";
 import {
@@ -58,6 +59,7 @@ import {
   validatePayload,
 } from "./compliance.mjs";
 import { buildMediaPlan, preflightPhotoUrls, attachMedia, mediaFingerprint } from "./media.mjs";
+import { websitePhotoSource } from "../photoNumber/website.mjs";
 // Photos AND videos, per item, in Junid's order — for every product whose node
 // carries the media list (publishShared.js). Nodes without one keep the
 // fingerprint path above, unchanged. See mediaSync.mjs.
@@ -77,7 +79,7 @@ import { readAllPublishNodes, confirmLiveState, markBlocked, serverNowMs, KEEP_E
 // contract and its three backstops.
 import {
   planScan, nextRetrySet, nextWatermark, fullScanIntervalMs, isMissingIndexError,
-  removeMappingIfUnchanged,
+  removeMappingIfUnchanged, applyBudgetSpent, failedLast,
   readReconcileState, writeReconcileState,
   readChangedPublishNodes, readLivePids, makeStockLocationResolver,
 } from "./reconcileScope.mjs";
@@ -98,6 +100,14 @@ import { indexProductLive as indexProductLiveRaw, unindexProduct as unindexProdu
 // (SHOPIFY_STORE=concrete) must never add or remove a document there — turning
 // a product off on Concrete would otherwise un-list it from Marathon's search.
 const indexProductLive = (...a) => (IS_MARATHON ? indexProductLiveRaw(...a) : Promise.resolve("skipped — Concrete store"));
+// The product's label number on a copy of each NEW website photo (Junid, 17 Dec 2026). Marathon's own shop only.
+// One time limit for all of a product's photos (PRODUCT_BUDGET_MS): after it the rest go clean, so a run is never held.
+const PHOTO_NUMBER_BUDGET_MS = 60_000;
+const photoSourceFor = (pid) => {
+  if (!IS_MARATHON) return null;
+  const until = Date.now() + PHOTO_NUMBER_BUDGET_MS;
+  return (url) => websitePhotoSource({ db, pid, url, until, log: (l) => console.log(l) });
+};
 const unindexProduct = (...a) => (IS_MARATHON ? unindexProductRaw(...a) : Promise.resolve(null));
 const sweepSearchIndex = (...a) => (IS_MARATHON ? sweepSearchIndexRaw(...a) : Promise.resolve({ skipped: false, capped: false, missing: 0, orphans: 0 }));
 // The continuous inventory push. reconcile.mjs writes a product's quantity to
@@ -106,14 +116,15 @@ const sweepSearchIndex = (...a) => (IS_MARATHON ? sweepSearchIndexRaw(...a) : Pr
 // its storefront quantity in step with the shops. Without it the shop was
 // offering 220 variants it had none of. See inventorySync.mjs.
 import { sweepDirty as sweepInventoryDirty, sweepBacklog as sweepInventoryBacklog, syncProduct as syncInventoryProduct, isListedOnShopify, HEALTH_PATH, locationNames as inventoryLocationNames, reservedBySize, releasedBySize, onlineHoldAdjustment, withoutForeignHolds } from "./inventorySync.mjs";
-import { pickableTree, readCellHolds, readPickableRules, readPipeline } from "./pickableStock.mjs";
+import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, readUnverified, withoutUnverified } from "./pickableStock.mjs";
+import { productIsFootwear } from "../../src/utils/footwearLine.js";
 import { sweepMovements } from "./movementSync.mjs";
 // PRICE. The app owns it; this module is the only place that decides the
 // number Shopify shows (retail, never the trade price), drains the
 // shopifyPriceDirty markers every tick, and runs the price backstop on its own
 // cadence. See priceSync.mjs.
 import {
-  shopifyPriceFor, shopifyCompareAtFor, markPriceDirtyIfRrpMoved, sweepPriceDirty, sweepPriceBackstop, PRICE_BACKSTOP_INTERVAL_MS,
+  shopifyPriceFor, settleUplift, shopifyCompareAtFor, markPriceDirtyIfRrpMoved, sweepPriceDirty, sweepPriceBackstop, PRICE_BACKSTOP_INTERVAL_MS,
 } from "./priceSync.mjs";
 import { sweepReviewStock, REVIEW_DIRTY_PATH } from "./reviewStock.mjs";
 import { metaReadyFirstPhoto } from "./metaReadyCreate.mjs";
@@ -428,6 +439,10 @@ async function productIsAbsent(gid) {
 
 // ── Commit path ──────────────────────────────────────────────────────────────
 if (!worklist.length) console.log("no intents to apply — running the search-index sweep only.");
+// Previously failed products go last, so a slow repeat failure cannot use up the
+// time budget every tick and block the rest. Sorted in place, BEFORE the cap:
+// the bookkeeping at the end reads `capped` as the front of `worklist`.
+failedLast(worklist, retryPids);
 let capped = worklist;
 if (worklist.length > MAX_APPLY) {
   console.error(`⚠ ${worklist.length} intents — applying the first ${MAX_APPLY} only (hard cap; re-run for the rest)`);
@@ -613,7 +628,15 @@ const desiredCollectionFor = (pid, product) => {
   return gid;
 };
 
-for (const { pid, want } of capped) {
+const applyStartedMs = Date.now();
+for (const [done, { pid, want }] of capped.entries()) {
+  // A `--pids` run is a person asking for exactly those products: no budget.
+  if (!ONLY && applyBudgetSpent({ done, startedMs: applyStartedMs, nowMs: Date.now() })) {
+    console.log(`\n⏱ publish time budget used after ${done} product(s) — ${capped.length - done} left for the next tick, so website orders are polled first`);
+    // Everything downstream reads `capped` as "what this run attempted".
+    capped = capped.slice(0, done);
+    break;
+  }
   assertSafeSegment(pid, "productId");
   console.log(`\n▶ ${pid} → ${want.toUpperCase()}`);
   // CONTAINMENT STATE FOR THE OUTER CATCH. `gid` is scoped inside the try, so
@@ -794,6 +817,10 @@ for (const { pid, want } of capped) {
     const product = (await db.ref(`products/${pid}`).get()).val();
     if (!product) { await refuse(pid, "no /products record"); continue; }
     if (product.mergedInto) { await refuse(pid, `record merged into ${product.mergedInto} — publish the survivor`); continue; }
+    // A price that looks wrong WAITS, it is not refused (a refusal needs a person to publish again): the intent stays,
+    // the product is looked at again every tick and goes live by itself once the price is fixed.
+    const wrongPrice = await readPriceLooksWrong(async (p) => (await db.ref(p).get()).val(), pid, product);
+    if (wrongPrice) { console.error(`  ⏸ ${pid} WAITS: ${wrongPrice}`); results.push({ pid, ok: false, waiting: true, why: wrongPrice }); continue; }
     // CONCRETE: only a product Junid marked listOnConcrete may go on the
     // Concrete store. Checked here, at apply time, for the same reason as the
     // price-record refusal below — an intent written any other way must not
@@ -914,7 +941,7 @@ for (const { pid, want } of capped) {
     // Storage-host guards to it, and preflight still 404-fails loudly.
     let mediaPlan = [];
     if (!relistAsIs) {
-      try { mediaPlan = buildMediaPlan(product, title, normalizePhotoList(fresh.photos)); }
+      try { mediaPlan = buildMediaPlan(product, title, normalizePhotoList(fresh.photos), { studio: IS_MARATHON }); }
       catch (e) { await refuse(pid, String(e?.message || e)); continue; }
     }
 
@@ -1034,7 +1061,7 @@ for (const { pid, want } of capped) {
         await refuse(pid, "another listing on the shop already carries this exact title. A new name has been asked for automatically; it will appear under Suggested names when it is ready.");
         continue;
       }
-      const price = shopifyPriceFor(product);
+      const price = shopifyPriceFor(product, await settleUplift(db, pid, product, { commit: true }));
       // The struck-through RRP, derived from the same price (priceSync.mjs).
       const compareAtPrice = shopifyCompareAtFor(product, fresh);
       const created = await graphql(
@@ -1121,7 +1148,7 @@ for (const { pid, want } of capped) {
       // The create path prices every variant at creation; the mapped path must
       // push the CURRENT retailPrice too — a price correction made while the
       // product sat OFF would otherwise go live stale.
-      const priceNow = shopifyPriceFor(product);
+      const priceNow = shopifyPriceFor(product, await settleUplift(db, pid, product, { commit: true }));
       const compareAtNow = shopifyCompareAtFor(product, fresh);
       const priced = await graphql(
         `mutation ($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
@@ -1167,7 +1194,7 @@ for (const { pid, want } of capped) {
         const firstPhotoSource = createdNow
           ? await metaReadyFirstPhoto({ db, nowMs: await serverNowMs(db), pid, firstUrl: desiredPushItems(fresh, product)[0]?.url, log: (l) => console.log(l) })
           : null;
-        res = await syncProductMedia({ graphql, db, pid, gid, node: fresh, product, title, mode: "on", firstPhotoSource,
+        res = await syncProductMedia({ graphql, db, pid, gid, node: fresh, product, title, mode: "on", firstPhotoSource, photoSource: photoSourceFor(pid),
                                        log: (line) => console.log(line) });
       } catch (e) {
         res = { ok: false, error: String(e?.message || e) };
@@ -1221,7 +1248,12 @@ for (const { pid, want } of capped) {
         const metaFirst = createdNow
           ? await metaReadyFirstPhoto({ db, nowMs: await serverNowMs(db), pid, firstUrl: mediaPlan[0]?.originalSource, log: (l) => console.log(l) })
           : null;
-        const { count } = await attachMedia(graphql, gid, metaFirst ? [{ ...mediaPlan[0], originalSource: metaFirst }, ...mediaPlan.slice(1)] : mediaPlan);
+        const sent = metaFirst ? [{ ...mediaPlan[0], originalSource: metaFirst }, ...mediaPlan.slice(1)] : [...mediaPlan];
+        // A copy with the product's number, on a FIRST attach only: a set re-attached after a change holds photos that
+        // were on the shop already, and those stay as they were (Junid). The fingerprint stays the reviewed set's.
+        const numbered = mediaCount === 0 ? photoSourceFor(pid) : null;
+        if (numbered) for (let k = 0; k < sent.length; k++) sent[k] = { ...sent[k], originalSource: await numbered(sent[k].originalSource) };
+        const { count } = await attachMedia(graphql, gid, sent);
         // The count rides beside the fingerprint so the media-list path can
         // later prove exactly which set this attached (mediaSync.mjs).
         await db.ref(`${SYNC_PATH}/${pid}`).update({ mediaFingerprint: planFp, mediaCount: mediaPlan.length });
@@ -1320,7 +1352,12 @@ for (const { pid, want } of capped) {
     // since (pickableStock.mjs) — the same subtraction desiredFor makes.
     const pickGet = (p) => db.ref(p).get().then((x) => x.val());
     const pickRules = await readPickableRules(pickGet);
-    const { tree: pickable } = pickableTree(tree, pid, await readCellHolds(pickGet, pid), pickRules, await serverNowMs(db), await readPipeline(pickGet, pid, pickRules));
+    const { tree: held } = pickableTree(tree, pid, await readCellHolds(pickGet, pid), pickRules, await serverNowMs(db), await readPipeline(pickGet, pid, pickRules));
+    // …and shelves no website order can be routed to (pickableStock.mjs routableFor, 30 Nov 2026) — the same helper desiredFor uses.
+    const { tree: routable } = await routableFor(pickGet, held, pid, pickRules, productIsFootwear);
+    // …and unverified units (reversed reject write-offs, Junid 5 Dec 2026) — the same helper desiredFor uses. Unreadable
+    // THROWS: the publish is refused and retried rather than offering units nobody has confirmed.
+    const { tree: pickable } = withoutUnverified(routable, pid, await readUnverified(pickGet, pid));
     const totals = withoutForeignHolds(networkTotals(pickable, pid, sizes), holdsNode, pendingForeign);
     const heldBySize = reservedBySize(holdsNode);
     const releasedHeld = releasedBySize(holdsNode);
@@ -1469,7 +1506,7 @@ for (const { pid, want } of capped) {
       // The media list's own signature: any change to what Shopify should hold.
       lastPlanFp = hasMediaModel(lastCheck) && pushSigFor(lastCheck, product) === pushSigFor(fresh, product) ? planFp : null;
     } else {
-      try { lastPlanFp = mediaFingerprint(buildMediaPlan(product, title, normalizePhotoList(lastCheck?.photos))); } catch { /* unbuildable ⇒ changed */ }
+      try { lastPlanFp = mediaFingerprint(buildMediaPlan(product, title, normalizePhotoList(lastCheck?.photos), { studio: IS_MARATHON })); } catch { /* unbuildable ⇒ changed */ }
     }
     if (lastPlanFp !== planFp) {
       results.push({ pid, ok: true, note: "photo set changed mid-run — left for the next run to apply the new set" });
@@ -1944,7 +1981,7 @@ if (COMMIT) try {
       if (!title) { console.error(`  ⚠ media ${pid}: no valid listing name for the alt text — not pushed`); continue; }
       console.log(`\n▶ ${pid} media (live)`);
       touched += 1;
-      const res = await syncProductMedia({ graphql, db, pid, gid, node, product, title, mode: "live",
+      const res = await syncProductMedia({ graphql, db, pid, gid, node, product, title, mode: "live", photoSource: photoSourceFor(pid),
                                            log: (line) => console.log(line) });
       for (const n of res.notes || []) console.log(`  media note: ${n}`);
       if (!res.ok && res.retryable === false) {
@@ -2060,5 +2097,5 @@ console.log("\n══ RECONCILE REPORT ══");
 for (const r of results) {
   console.log(r.ok ? `✓ ${r.pid}: ${r.note}` : `✗ ${r.pid}: ${r.why}`);
 }
-const failed = results.filter((r) => !r.ok).length;
+const failed = results.filter((r) => !r.ok && !r.waiting).length; // waiting on a price fix is not a failed tick
 process.exit(failed ? 1 : 0);

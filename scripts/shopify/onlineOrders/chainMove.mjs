@@ -28,6 +28,18 @@
 import { ONLINE_ORDERS_PATH, LINE_STATUS, orderLabel } from "../../../src/utils/onlineOrders.js";
 import { linesOf } from "./orderModel.mjs";
 import { REPICK, REPICK_PATH, CHAIN_BY, describeRepickChecked } from "./agentRepick.mjs";
+import { routeFor } from "./routing.mjs";
+
+/**
+ * A line that was WAITING ON CENTRAL and was asked at a nearer place instead (nearerPlace.mjs, Junid 3 Dec 2026):
+ * when that place rejects it, it goes straight BACK TO CENTRAL, not on to yet another shelf. PURE.
+ * → the places the chain move must skip (every place but Central), or [] for any other line.
+ */
+export function backToCentralSkips(line) {
+  const ask = line?.nearerAsk;
+  if (!ask || ask.from !== "central" || Number(ask.gen) !== (Number(line.routeGen) || 0)) return [];
+  return routeFor(!!line.isFootwear).map((s) => s.locationId).filter((l) => l !== "central");
+}
 
 export const CHAIN_CONFIG_PATH = "config/onlineOrders/routing";
 // A rejection older than this is not picked up by itself (it is a person's or Jamie's by now).
@@ -95,7 +107,7 @@ export async function raiseChainMoves(ctx, id, order) {
     }
     const req = {
       lineIndex: i, expectPid: String(line.pid), expectSizeKey: String(line.sizeKey), expectStatus: cand.status, expectRouteGen: gen,
-      exclude: cand.exclude, by: CHAIN_BY, at: ctx.now, state: REPICK.PENDING,
+      exclude: [...new Set([...cand.exclude, ...backToCentralSkips(line)])], by: CHAIN_BY, at: ctx.now, state: REPICK.PENDING,
       evidence: { failed: { at: cand.loc, since: cand.failedAt }, why: "a place rejected the line: next place on its chain" },
     };
     const res = await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/${REPICK_PATH}/${rid}`).transaction((cur) => (cur == null ? req : undefined));

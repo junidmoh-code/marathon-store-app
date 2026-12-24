@@ -16,12 +16,15 @@
 // at scale 1. Nothing here touches OS-level accessibility scaling (text size,
 // browser zoom from settings); only gestures are blocked.
 
+import { pageZoomAllowed } from "../pageZoom.js";
+
 let installed = false;
 
 export function installZoomLock(doc = typeof document !== "undefined" ? document : null) {
   if (!doc || installed) return () => {};
   installed = true;
-  const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+  // S124: the Warehouse tab lifts the lock to zoom product pictures (pageZoom.js).
+  const stop = (e) => { if (!pageZoomAllowed() && e.cancelable) e.preventDefault(); };
   // WebKit's own pinch events (iOS Safari, iPadOS, installed PWA).
   const onGesture = (e) => stop(e);
   // A pinch arrives as a 2-finger touchmove whose scale is not 1.

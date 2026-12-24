@@ -14,8 +14,14 @@
 //     on a black bar.
 //   • ONE frame, not three. LabelCamera bursts because OCR noise averages out;
 //     a product photo is one picture, taken at the camera's native resolution
-//     (capped at 2400px — the AI source copy's ceiling) so nothing is thrown
-//     away before the encode pipeline decides what to keep.
+//     so nothing is thrown away before the encode pipeline decides what to
+//     keep. (29 Nov 2026, Photo Replacement: the stream used to open with NO
+//     resolution asked for, so browsers gave 640×480 and every product photo
+//     was 480×640 — measured on the live catalogue. The stream now asks for
+//     the sensor's size, the frame is no longer capped, and where the browser
+//     has a real shutter (ImageCapture.takePhoto, Chrome on Android) the
+//     camera's own JPEG is used instead of a video frame. The capture is the
+//     product's photo MASTER — utils/photoMaster.js.)
 //
 // The capture is handed over as a JPEG Blob, the SAME type a picked file is, so
 // the consumer runs ONE pipeline for both (utils/productPhotoEncode.js).
@@ -27,7 +33,22 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { GUIDE_STROKE, containRect, placeOutline } from "./photoGuides.js";
-import { drawScaled, SOURCE_PHOTO_MAX_DIM } from "../../utils/productPhotoEncode.js";
+import { drawScaled } from "../../utils/productPhotoEncode.js";
+
+// Ask for the sensor's full size. `ideal`, never `min`/`exact`: a camera that
+// cannot do it gets the nearest mode it can, never an OverconstrainedError.
+export const GUIDED_CAMERA_CONSTRAINTS = { video: { facingMode: "environment", width: { ideal: 4032 }, height: { ideal: 3024 } } };
+
+// The camera's own still, at the sensor's resolution, where the browser has a
+// real shutter. null when it does not (iPhone Safari) or it fails.
+async function takeRealPhoto(stream) {
+  try {
+    const track = stream?.getVideoTracks?.()[0];
+    if (!track || typeof window === "undefined" || typeof window.ImageCapture !== "function") return null;
+    const blob = await new window.ImageCapture(track).takePhoto();
+    return blob && blob.size > 0 ? blob : null;
+  } catch { return null; }
+}
 
 // MIRROR of cameraStreamAvailable in stock/TongueLabelReader.jsx. Copied rather
 // than imported: that module pulls in firebase/functions and html5-qrcode at
@@ -77,7 +98,7 @@ export default function GuidedPhotoCamera({ step, onCapture, onFallback, onClose
     // No camera stream API at all (an old WebView, an http origin): the flow is
     // NOT lost — the fallback button below opens the photo picker.
     if (!cameraStreamAvailable()) return undefined;
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+    navigator.mediaDevices.getUserMedia(GUIDED_CAMERA_CONSTRAINTS)
       .then((stream) => {
         if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
         streamRef.current = stream;
@@ -122,10 +143,14 @@ export default function GuidedPhotoCamera({ step, onCapture, onFallback, onClose
     setShooting(true);
     let blob = null;
     try {
-      const canvas = drawScaled(video, video.videoWidth, video.videoHeight, SOURCE_PHOTO_MAX_DIM);
-      // High quality on purpose: this frame is re-encoded by the product photo
-      // pipeline, and every generation of JPEG loss lands on the AI source copy.
-      blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.95));
+      blob = await takeRealPhoto(streamRef.current);
+      if (!blob) {
+        // The frame at its NATIVE size (no cap): it is the photo's master.
+        const canvas = drawScaled(video, video.videoWidth, video.videoHeight, Infinity);
+        // High quality on purpose: this frame is re-encoded by the product photo
+        // pipeline, and every generation of JPEG loss lands on the AI source copy.
+        blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.95));
+      }
     } catch (err) {
       console.warn("guided photo capture failed:", err);
       blob = null;

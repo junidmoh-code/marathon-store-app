@@ -2,31 +2,74 @@
 // functions/blackFriday/ (Junid only). Kept apart from the screen so the
 // screen renders in tests with a fake api and no Firebase.
 import { httpsCallable } from "firebase/functions";
-import { functions, auth, app } from "../../firebase";
+import { ref, get, query, orderByKey, limitToFirst } from "firebase/database";
+import { functions, auth, app, database } from "../../firebase";
+import { totalUnits } from "./stockTotal";
+import { createPhotoStore } from "./photoStore";
 import { streamCallable } from "../newArrivals/studioStream";
+import { photoStagesApi } from "../../utils/photoStagesApi";
+import { styleField } from "../../utils/genLook";
+import { concretePlateStatus } from "../../utils/concretePlateStatus";
 
 const call = (name, opts) => async (data) => (await httpsCallable(functions, name, opts)(data)).data;
 // A full-resolution photo over a phone connection, or a web search: up to 3 minutes.
 const source = call("bfPhotoSource", { timeout: 180_000 });
 const set = call("bfCampaignSet");
 
+// The stock locations (the ~10-row registry), read once per visit.
+let locsP = null;
+const stockLocs = () => (locsP ||= get(query(ref(database, "locations"), orderByKey(), limitToFirst(100)))
+  .then((s) => Object.keys(s.val() || {}))
+  .catch((e) => { locsP = null; throw e; }));
+const val = async (path) => (await get(ref(database, path))).val();
+
 const THUMB_HOST = "firebasestorage.googleapis.com";
+const thumbFn = () => `https://europe-west1-${app.options.projectId}.cloudfunctions.net/bfThumb`;
+// The opened photos, downloaded ahead and kept on the phone (photoStore.js). One for the whole app.
+const photos = createPhotoStore({
+  resolve: async (url, signal) => {
+    const res = await fetch(`${thumbFn()}?w=1280&json=1&u=${encodeURIComponent(url)}`, { signal });
+    if (!res.ok) throw new Error(`photo ${res.status}`);
+    return (await res.json()).url;
+  },
+});
 export const blackFridayApi = {
+  photos,
+  // The Concrete plates' readiness for the house-style chooser (LookAsk).
+  plateStatus: concretePlateStatus,
+  // THE STAGE SHEET (StageAsk): is Photoroom connected, the month's count, and his last tiles.
+  stages: photoStagesApi,
   // The list's small photo (bfThumb: a 360 px WebP made once and kept); the full photo only when opened.
   // Anything that is not a product photo in the app's storage is shown as it is.
   thumb: (url) => {
     try {
       const u = new URL(String(url));
       if (u.hostname !== THUMB_HOST || !/\/o\/products%2F/.test(u.pathname)) return url;
-      return `https://europe-west1-${app.options.projectId}.cloudfunctions.net/bfThumb?u=${encodeURIComponent(url)}`;
+      return `${thumbFn()}?u=${encodeURIComponent(url)}`;
     } catch { return url; }
+  },
+  // TOTAL STOCK (Junid, 6 Dec 2026): { pid: units across every location | null }, keyed reads per product
+  // (stock/{loc}/{pid} + products/{pid}/sizes), only for the rows on screen.
+  stockTotals: async (pids) => {
+    const locs = await stockLocs();
+    const out = {};
+    await Promise.all((pids || []).map(async (pid) => {
+      try {
+        const [sizes, ...cells] = await Promise.all([val(`products/${pid}/sizes`), ...locs.map((l) => val(`stock/${l}/${pid}`))]);
+        const byLoc = {};
+        locs.forEach((l, i) => { if (cells[i]) byLoc[l] = cells[i]; });
+        out[pid] = totalUnits(byLoc, Array.isArray(sizes) ? sizes : (sizes && typeof sizes === "object" ? Object.values(sizes) : null));
+      } catch { out[pid] = null; }
+    }));
+    return out;
   },
   // One section: "main" (13+ on hand) or "under" (Show under 13).
   // → { review: [row], approved: [row], totals, rejected, styles, schedule, plan, postingPaused, meta }
   list: (section = "main") => call("bfCampaignList")({ section }),
   // FAST OPEN (21 Nov 2026): the server's precomputed list. head → counts + the first page of every tab
   // (+ selection, brain); pages → more rows of one tab as he scrolls: { tab, from, at, pages: [{ at, rows }] }.
-  head: () => call("bfCampaignList")({ view: "head" }),
+  // (a timeout of its own: a request left hanging when the phone slept must not hold the next one back for 70 s)
+  head: () => call("bfCampaignList", { timeout: 30_000 })({ view: "head" }),
   pages: (tab, from, n = 2) => call("bfCampaignList")({ view: "pages", tab, from, n }),
   // sig: the photo the card showed ("current" or a genId) — a different photo now is refused.
   approve: (pid, section, sig) => set({ action: "approve", pid, section, ...(sig ? { sig } : {}) }),
@@ -40,6 +83,9 @@ export const blackFridayApi = {
   // base64) and Find online (up to 6 candidates; the one he taps is stored). Either becomes the product's source.
   photoUpload: (pid, imageBase64) => source({ action: "upload", pid, imageBase64 }),
   findOnline: (pid) => source({ action: "search", pid }),
+  // FIND BOX (Junid, 5 Dec 2026): { action: "find", pid, again? } | { action: "status", key } | { action: "choose", key, id }
+  // | { action: "auto", pids }. The search itself runs on the Mac mini; the card asks for the state.
+  boxFind: (data) => call("boxFind", { timeout: 30_000 })(data),
   pickOnline: (pid, c) => source({ action: "pick", pid, imageUrl: c.imageUrl, pageUrl: c.pageUrl || null, site: c.site || null }),
   // sigs: { pid: sig } of the 30+ rows the card shows in To review.
   approveBig: (sigs) => set({ action: "approveBig", sigs }),
@@ -56,22 +102,35 @@ export const blackFridayApi = {
   clearSchedule: () => set({ action: "clearSchedule" }),
   // The posting brain: Pause / resume, and a slot moved to another time (null = back to the brain's time).
   brainPause: (paused) => set({ action: "brainPause", paused: paused === true }),
+  // Done approving - post now (Junid, 11 Dec 2026): the only thing that starts group posting.
+  brainPostNow: () => set({ action: "brainPostNow" }),
+  // The same button while a run posts (S71-POSTTOGGLE): pause after the album being sent; and the run's live state.
+  brainPauseRun: () => set({ action: "brainPauseRun" }),
+  brainRun: async () => (await call("bfCampaignList")({ view: "run" })).run,
   brainSlot: (day, i, at) => set({ action: "brainSlot", day, i, at: at || null }),
   brainDayCat: (day, cat) => set({ action: "brainDayCat", day, cat: cat || null }),
+  // Scheduling tab: the most photos in one album / posting window (5–30).
+  brainAlbumMax: (max) => set({ action: "brainAlbumMax", max }),
   // Repost: approved products go to the next slot again ({ pids }). Nothing reposts by itself.
   repost: (pids) => set({ action: "repost", pids }),
   // A New Arrival's photo is made by New Arrivals' own studio (the same generator, the same item the
   // New Arrivals card shows) — so its photo and its approval are one.
-  generateNa: (pid, { onEvent = null } = {}) => streamCallable({
+  // THE GENERATE QUEUE (Junid, 10 Dec 2026): one tap, made in the cloud, with the app open or closed.
+  // items: [{ pid, section, na, style, pipeline?, boxKey? }]
+  genQueue: (items) => call("bfGenQueue")({ action: "add", items }),
+  // → { queued: [pid], review: [{ pid, at, startId, row }] }
+  genStatus: () => call("bfGenQueue")({ action: "status" }),
+  generateNa: (pid, { onEvent = null, look = null, pipeline = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/newArrivalsStudio`,
-    data: { pid },
+    data: { pid, ...styleField(look), ...(pipeline ? { pipeline } : {}) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),
   // One AI photo (streams { type: "status" | "thought" } while it works).
-  generate: (pid, section, { onEvent = null } = {}) => streamCallable({
+  // boxKey (Find box): the brand box Junid picked goes in place of the plain/brown box.
+  generate: (pid, section, { onEvent = null, look = null, pipeline = null, boxKey = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/bfGenerate`,
-    data: { pid, section },
+    data: { pid, section, ...styleField(look), ...(pipeline ? { pipeline } : {}), ...(boxKey ? { boxKey } : {}) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),

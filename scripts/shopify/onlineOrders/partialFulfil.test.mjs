@@ -210,3 +210,20 @@ describe("a swapped item ships without Shopify's own email", () => {
     expect(sent[0].notifyCustomer).toBe(false);
   });
 });
+
+describe("THE REST SHIPS (Junid, 10 Dec 2026, #2916)", () => {
+  const un = (over = {}) => tee({ source: { status: "unavailable" }, ...over });
+  const order = (state, line = un(), rec = {}) => ({ status: "packed", lines: [snk(), line], packedLines: { 0: true }, jimmyStatus: state ? { 1: { state, pid: line.pid, size: line.size, ...rec } } : undefined });
+  it.each(["refund_pending", "credit_pending", "refunded", "credited"])("an unavailable line the customer gave up (%s) does not block the rest", (state) => {
+    expect(partShipBlockers("9001", order(state))).toEqual([]);
+  });
+  it("no decision, an unpaid difference, or a record about another product → still blocked", () => {
+    expect(partShipBlockers("9001", order(null))).toHaveLength(1);
+    expect(partShipBlockers("9001", order("waiting_reply"))).toHaveLength(1);
+    expect(partShipBlockers("9001", order("awaiting_payment"))).toHaveLength(1);
+    expect(partShipBlockers("9001", order("refund_pending", un(), { pid: "other" }))).toHaveLength(1);
+  });
+  it("a line that is not unavailable (still coming) is never released by a money record", () => {
+    expect(partShipBlockers("9001", order("refund_pending", tee({ source: { status: "handed" } })))).toHaveLength(1);
+  });
+});

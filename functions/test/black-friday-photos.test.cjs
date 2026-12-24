@@ -76,7 +76,7 @@ test("Replace photo: stored at FULL resolution exactly as given, becomes the sou
   assert.deepEqual([ph.gens[out.id].src, ph.gens[out.id].width, ph.gens[out.id].height], ["upload", 3024, 4032]);
   const row = (await bf.list(db)).review.find((x) => x.pid === "c");
   assert.deepEqual([row.srcId, row.shown, row.shownFrom, row.generations], [out.id, out.url, "upload", 0]);
-  assert.deepEqual(row.gallery.map((g) => g.label), ["App photo", "Your photo"]);
+  assert.deepEqual(row.gallery.map((g) => g.label), ["Original", "Your photo"]);
   assert.equal(await read(db, "products/c/photoUrl"), "https://x/c.jpg", "the app's own photo is never touched");
 });
 
@@ -169,7 +169,7 @@ test("Generate from his photo: the shared generator is handed HIS photo as the p
   assert.deepEqual([ph.genId, ph.use, ph.srcId, ph.gens[out.genId].fromSrc], [out.genId, "generated", id, id]);
   const row = (await bf.list(db)).review.find((x) => x.pid === "c");
   assert.deepEqual([row.shownFrom, row.generations, row.aiGenId, row.srcId], ["ai", 2, out.genId, id]);
-  assert.deepEqual(row.gallery.map((g) => g.label), ["App photo", "AI", "Your photo", "AI (from your photo)"]);
+  assert.deepEqual(row.gallery.map((g) => g.label), ["Original", "AI", "Your photo", "AI (from your photo)"]);
 });
 
 test("Generate on an APPROVED product: the new photo is added beside it; the approved photo keeps posting", async () => {
@@ -318,4 +318,37 @@ test("a New Arrival approved on the Black Friday card (his photo) is rejected / 
   const m = await bf.many(db, "reject", [NA1], "junid", NOW + 4);
   assert.deepEqual(m.done, [NA1]);
   assert.equal((await read(db, `${R}/picks/${NA1}`)).state, "rejected");
+});
+
+// ── FIND BOX (Junid, 5 Dec 2026) ─────────────────────────────────────────────
+test("Find box: Generate with boxKey hands the shared generator the brand box he picked, to replace the plain/brown box; shoes only; never without a picked box", async () => {
+  const db = seed();
+  await db.ref(`${R}/items/main/s`).set(it_("Vans off the wall black skateboard", 600, 20, "sneakers"));
+  await db.ref(`${R}/idx/s`).set("m");
+  await db.ref("products/s").set({ name: "Vans off the wall black skateboard", brand: "Vans", photoUrl: "https://x/s.jpg", categoryKey: "sneakers", category: "Footwear" });
+  // No box picked for Vans yet: refused before anything is claimed or any model called.
+  const calls0 = [];
+  await assert.rejects(gen.bfGenerate(db, { pid: "s", boxKey: "vans" }, "junid", await genDeps(db, calls0)), /no box has been picked/);
+  assert.equal(calls0.length, 0);
+  assert.equal((await read(db, `${R}/photos/s`)), null, "nothing claimed");
+  await assert.rejects(gen.bfGenerate(db, { pid: "s", boxKey: "../x" }, "junid", await genDeps(db, [])), /Not a brand box/);
+  const box = "https://firebasestorage.googleapis.com/v0/b/b/o/box_finder%2Fvans%2Fc1.jpg?alt=media&token=t";
+  await db.ref("box_finder/brands/vans/chosen").set({ id: "c1", url: box, brand: "Vans", sourceUrl: "https://i.ebayimg.com/1.jpg" });
+  // Concrete with a box: refused (the box goes only into the Marathon footwear photo).
+  await assert.rejects(gen.bfGenerate(db, { pid: "s", boxKey: "vans", style: "concrete" }, "junid", await genDeps(db, [])), /choose Marathon/);
+  // A garment with a box: refused (Find box is for shoes).
+  await assert.rejects(gen.bfGenerate(db, { pid: "a", boxKey: "vans" }, "junid", await genDeps(db, [])), /shoes only/);
+  const calls = [];
+  const out = await gen.bfGenerate(db, { pid: "s", boxKey: "vans" }, "junid", await genDeps(db, calls));
+  assert.ok(out.ok);
+  assert.deepEqual(calls.filter((c) => c[0] === "fetch").map((c) => c[1]), ["https://x/s.jpg", box], "the shoe's own photo, then the picked box");
+  const prompt = calls.find((c) => c[0] === "image")[3];
+  assert.match(prompt, /BOX PHOTO — the box of this shoe's brand that Junid chose/);
+  assert.match(prompt, /plain, brown, white or unbranded box, that box is NOT used/);
+  const ph = await read(db, `${R}/photos/s`);
+  assert.deepEqual(ph.gens[out.genId].brandBox, { key: "vans", id: "c1", brand: "Vans", sourceUrl: "https://i.ebayimg.com/1.jpg" });
+  // Without boxKey: the same shoe's normal Generate — no brand box mode.
+  const calls2 = [];
+  await gen.bfGenerate(db, { pid: "s" }, "junid", await genDeps(db, calls2));
+  assert.doesNotMatch(calls2.find((c) => c[0] === "image")[3], /Junid chose/);
 });

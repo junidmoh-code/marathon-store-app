@@ -60,7 +60,46 @@ export const SUBMIT_GUARD_READ_TIMEOUT_MS = 10_000;
 // since (CodeRabbit, PR #671). Offline → every line is "unreadable": refused.
 // While connected, a cache answer is kept current by the live listener that
 // put it there, which is the floor this guard claims and no more.
-export async function findSubmitShortfall({ lines, readCell, isOnline = null, promisedFor = null, timeoutMs = SUBMIT_GUARD_READ_TIMEOUT_MS }) {
+//
+// RESERVED UNITS (S76-WEBSTOCK, Junid 13 Dec 2026). `heldFor(hub, pid, size)`
+// (optional) resolves to { held, readyHeld }: units at `hub` reserved for a
+// website order or for another store customer order that is not yet sent
+// (`held`), and units reserved for store orders already marked ready there
+// (`readyHeld`). A reserved unit can never fill a new customer order, so both
+// come off. `readyHeld` overlaps `promisedFor` (the same ready footwear
+// orders), so the larger of the two is taken, never their sum. A failed hold
+// read counts 0: the cell read above is still the floor, and a missing
+// database rule must not stop every shop placing orders.
+//
+// ONE RECONNECT BEFORE "COULDN'T CONFIRM" (S117-CHECKOUTBLOCK, Junid 18 Dec
+// 2026). On a phone on LTE, or a tablet back from the background, the socket
+// can be half-open: .info/connected says false for a moment, or a cell `get`
+// never answers. Every cart then failed with "Couldn't confirm stock … check
+// the connection" while the stock was there. `reconnect()` (optional) drops
+// and reopens the database connection; the whole check then runs once more,
+// and only a second unreadable answer refuses. A hold read never refuses
+// (above), and is given less time than the cell so a hung hold read cannot
+// hold the Place button.
+export const SUBMIT_GUARD_FIRST_TRY_MS = 6_000;
+export const SUBMIT_GUARD_HOLD_READ_MS = 4_000;
+export const SUBMIT_GUARD_RECONNECT_MS = 2_000;
+export async function findSubmitShortfall(opts) {
+  const { reconnect = null, timeoutMs = SUBMIT_GUARD_READ_TIMEOUT_MS } = opts || {};
+  if (!reconnect) return checkOnce({ ...opts, timeoutMs });
+  // One deadline per try, over the connection check AND the cell reads, so
+  // the worst case is first try + reconnect + retry (≈ 6 + 2 + 10 s).
+  const attempt = (ms) => withTimeout(checkOnce({ ...opts, timeoutMs: ms }), ms)
+    .catch((error) => {
+      const first = (opts.lines || []).find((l) => l && l.hub && l.productId && l.size != null && l.size !== "");
+      return first ? { reason: "unreadable", hub: first.hub, productId: first.productId, size: first.size, label: first.label || "", want: 1, error: String(error?.message || error) } : null;
+    });
+  const first = await attempt(Math.min(timeoutMs, SUBMIT_GUARD_FIRST_TRY_MS));
+  if (!first || first.reason !== "unreadable") return first;
+  try { await withTimeout(Promise.resolve().then(() => reconnect()), SUBMIT_GUARD_RECONNECT_MS); } catch { /* the retry decides */ }
+  return attempt(timeoutMs);
+}
+
+async function checkOnce({ lines, readCell, isOnline = null, promisedFor = null, heldFor = null, timeoutMs = SUBMIT_GUARD_READ_TIMEOUT_MS }) {
   // Demand per cell, in first-appearance order so the refusal names the line
   // the assistant added first.
   const demand = new Map();
@@ -82,12 +121,24 @@ export async function findSubmitShortfall({ lines, readCell, isOnline = null, pr
   // Every cell read at once — a cart of five shoes is five small reads, not
   // five round trips in a row in front of the customer.
   const checks = [...demand.values()].map(async (d) => {
+    // The hold read starts with the cell read, so it adds no round trip in front of the customer.
+    const holdRead = heldFor
+      ? withTimeout(Promise.resolve().then(() => heldFor(d.hub, d.productId, d.size)), Math.min(timeoutMs, SUBMIT_GUARD_HOLD_READ_MS)).catch(() => null)
+      : Promise.resolve(null);
     try {
       const cell = await withTimeout(readCell(d.hub, d.productId, d.size), timeoutMs);
       const qty = cell && typeof cell === "object" ? cell.qty : null;
       const promised = promisedFor ? Number(promisedFor(d.hub, d.productId, d.size)) || 0 : 0;
-      const have = availableUnits(typeof qty === "number" ? qty : 0, promised);
-      return have >= d.want ? null : { reason: "short", ...d, have };
+      let held = 0, readyHeld = 0;
+      const h = await holdRead;
+      held = Math.max(0, Number(h?.held) || 0);
+      readyHeld = Math.max(0, Number(h?.readyHeld) || 0);
+      const have = availableUnits(typeof qty === "number" ? qty : 0, held + Math.max(promised, readyHeld));
+      if (have >= d.want) return null;
+      // Reserved: without the holds this cell would have covered more.
+      const reserved = availableUnits(typeof qty === "number" ? qty : 0, promised) > have;
+      const holders = reserved && Array.isArray(h?.holders) ? h.holders : [];
+      return { reason: "short", ...d, have, reserved, ...(holders.length ? { holders } : {}) };
     } catch (error) {
       return { reason: "unreadable", ...d, error: String(error?.message || error) };
     }
@@ -106,6 +157,11 @@ export function submitShortfallMessage(refusal, hubLabel = (h) => h, formatSize 
   if (refusal.reason === "unreadable") {
     return `Couldn't confirm stock for ${what} at ${where} — check the connection and try again. Nothing was placed.`;
   }
+  if (refusal.have <= 0 && refusal.reserved) {
+    const who = reservedHoldersPhrase(refusal.holders);
+    if (who) return `${what} at ${where} is reserved for ${who} — remove it from the cart to place the rest. Nothing was placed.`;
+    return `${what} at ${where} is reserved for another customer order — remove it from the cart to place the rest. Nothing was placed.`;
+  }
   if (refusal.have <= 0) {
     return `${what} is out of stock at ${where} — remove it from the cart to place the rest. Nothing was placed.`;
   }
@@ -118,4 +174,70 @@ function withTimeout(promise, ms) {
     timer = setTimeout(() => reject(new Error("stock check timed out")), ms);
   });
   return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+}
+
+// ─── RESERVED UNITS AT ONE HUB (S76-WEBSTOCK) ────────────────────────────────
+// `webCell` is online_reservations/{pid}/{sizeKey} (website orders, S22);
+// `storeCell` is customer_order_holds/{pid}/{sizeKey} (store customer orders,
+// written by functions/customerOrderHolds). Each row names the units it holds
+// per location in `locs`. A store row whose order is already "ready" is also
+// counted by the ready-order promises, so it is returned apart (readyHeld).
+// `holders` (S115) names who holds them: [{ ref, channel, sinceMs, qty }] for
+// every row with units at `loc`, so a refusal / size note can say which order.
+export function reservedUnitsAt(webCell, storeCell, loc) {
+  const at = (row) => {
+    // A released row (fulfilled in Shopify, not yet packed) is still on the shelf for its order.
+    if (!row || typeof row !== "object") return 0;
+    const q = Number(row.locs?.[loc]);
+    return Number.isFinite(q) && q > 0 ? q : 0;
+  };
+  let held = 0, readyHeld = 0;
+  const holders = [];
+  for (const [key, row] of Object.entries(webCell || {})) {
+    const q = at(row);
+    if (!q) continue;
+    held += q;
+    const channel = String(key).startsWith("exchange-") ? "exchange"
+      : String(key).startsWith("whatsapp-") ? "WhatsApp order" : "website";
+    holders.push({ ref: String(row.ref || ""), channel, sinceMs: Number(row.at) || 0, qty: q });
+  }
+  for (const row of Object.values(storeCell || {})) {
+    const q = at(row);
+    if (!q) continue;
+    if (row.status === "ready") readyHeld += q;
+    else held += q;
+    holders.push({ ref: String(row.ref || ""), channel: "shop order", sinceMs: Date.parse(row.createdAt) || Number(row.at) || 0, qty: q });
+  }
+  return { held, readyHeld, holders };
+}
+
+// "18 Dec 07:31" in Johannesburg time (24h, en-GB). "" for no usable time.
+export function formatHolderSince(ms) {
+  const n = Number(ms);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Johannesburg", day: "numeric", month: "short",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(n));
+  const g = (t) => parts.find((x) => x.type === t)?.value || "";
+  return `${g("day")} ${g("month")} ${g("hour")}:${g("minute")}`;
+}
+
+// "website order #3678 since 18 Dec 07:31", or for several (max 3 listed):
+// "website order #3678 (since …) and shop order #326 (since …)". "" when no holders known.
+export function reservedHoldersPhrase(holders, max = 3) {
+  const list = (Array.isArray(holders) ? holders : []).filter((h) => h && (h.ref || h.channel)).slice(0, max);
+  if (!list.length) return "";
+  const name = (h) => {
+    const base = h.channel === "website" || h.channel === "shop order" || h.channel === "WhatsApp order"
+      ? (h.channel === "website" ? "website order" : h.channel) : (h.channel || "order");
+    return h.ref ? `${base} ${h.ref}` : base;
+  };
+  const since = (h) => formatHolderSince(h.sinceMs);
+  if (list.length === 1) {
+    const t = since(list[0]);
+    return t ? `${name(list[0])} since ${t}` : name(list[0]);
+  }
+  const parts = list.map((h) => { const t = since(h); return t ? `${name(h)} (since ${t})` : name(h); });
+  return parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1];
 }

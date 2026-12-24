@@ -5,7 +5,8 @@
 // pill via subscribers.
 //
 // ── WHEN A NEW BUILD IS TAKEN (Junid, 27 Nov 2026) ──────────────────────────
-// Never under somebody, and never because they looked away. Only:
+// Never under somebody. (Since 5 Dec 2026 also at a SAFE MOMENT during the
+// day — see the section below; the rest of this list still holds.) Only:
 //   - on the next cold start (index.html is served no-cache, so any fresh
 //     load is the new build),
 //   - on a tap of the pill (applyUpdate),
@@ -18,6 +19,20 @@
 // after any deploy; with several deploys a day that was a cold start — and a
 // fresh download of every non-mirrored read — each time staff came back to the
 // app. See docs/resume-reload-investigation.md.
+//
+// ── 5 DEC 2026 (Junid, S25-FASTSAVE): EVERY PHONE TAKES THE NEW BUILD BY ITSELF ─
+// "The Update ready banner must not depend on a tap." A phone now also reloads
+// itself, any time of day, at a SAFE MOMENT (shouldReloadAtSafeMoment):
+//   - nothing registered busy (a cart, a count, a transfer basket, the Add
+//     Product form with anything in it, its print/distribute step, a photo on
+//     the wire or a saved product not yet on the phone's disk, unsent mirror
+//     writes), AND
+//   - nothing typed on screen that has not been saved (hasUnsavedInput: a
+//     field the person typed into that is still showing and not empty), AND
+//   - either untouched for SAFE_IDLE_MS while open, or away (hidden) for
+//     SAFE_HIDDEN_MS — so the reload happens while nobody is looking.
+// One automatic attempt per build per tab (the latch below), so a lagging CDN
+// cannot loop it. Photos still queued are on the phone's disk and resume after.
 //
 // No service worker on purpose: the store-app's SW caused the iOS zero-data
 // incident and is actively unregistered in main.jsx — polling a tiny JSON is
@@ -142,7 +157,9 @@ export function shouldAutoReload({
   // BUSY IS ABSOLUTE, in every mode. It is the cart, the count in progress,
   // and — on a mirrored device — unsent writes. Nothing reloads over those.
   if (busy) return false;
-  // ── NOTHING RELOADS BY ITSELF WHILE THE SHOPS CAN BE TRADING ─────────────
+  // ── THIS RULE IS THE NIGHT WINDOW ONLY ───────────────────────────────────
+  // Daytime reloads are shouldReloadAtSafeMoment's (5 Dec 2026), which adds
+  // the unsaved-typing check this one never had. History of this rule:
   // (Junid, 27 Nov 2026: leave the app, come back, and Source was loading
   // again from nothing.) The old rules reloaded a tab the moment it went
   // HIDDEN, and a mirrored device 30 seconds after any deploy whether or not
@@ -181,11 +198,60 @@ export function shouldReloadOnReturn({
   return forced ? attempts < FORCED_MAX_ATTEMPTS : !alreadyAttempted;
 }
 
+// ── THE SAFE MOMENT (S25-FASTSAVE, 5 Dec 2026) ───────────────────────────────
+export const SAFE_IDLE_MS = 90 * 1000;
+export const SAFE_HIDDEN_MS = 60 * 1000;
+export const SAFE_TICK_MS = 30 * 1000;
+
+export function shouldReloadAtSafeMoment({
+  updateAvailable, busy, dirty, tvRoute = false, visible, msSinceActivity, hiddenMs,
+  alreadyAttempted = false, forced = false, attempts = 0,
+}) {
+  if (!updateAvailable || busy || dirty || tvRoute) return false;
+  const quiet = visible ? msSinceActivity >= SAFE_IDLE_MS : hiddenMs >= SAFE_HIDDEN_MS;
+  if (!quiet) return false;
+  return forced ? attempts < FORCED_MAX_ATTEMPTS : !alreadyAttempted;
+}
+
+// ── UNSAVED TYPING ON SCREEN ─────────────────────────────────────────────────
+// Every field a person types into is remembered (weakly: only while it is on
+// screen). It counts as unsaved while it is still showing and not empty — a
+// form that saved clears its fields, and a closed screen removes them, so both
+// stop counting by themselves. Ticks, radios and sliders hold no typing.
+const NOT_TYPING = new Set(["checkbox", "radio", "range", "button", "submit", "reset", "color", "hidden", "image"]);
+const edited = new Set();
+export function noteEdited(el) {
+  if (!el || typeof el !== "object") return;
+  if (el.isContentEditable) { edited.add(el); return; }
+  const tag = String(el.tagName || "").toUpperCase();
+  // A <select> always holds a value — a changed picker (a location, a filter)
+  // is a choice on screen, not typing a reload would throw away.
+  if (tag !== "INPUT" && tag !== "TEXTAREA") return;
+  if (tag === "INPUT" && NOT_TYPING.has(String(el.type || "").toLowerCase())) return;
+  edited.add(el);
+}
+export function hasUnsavedInput() {
+  for (const el of edited) {
+    if (!el.isConnected) { edited.delete(el); continue; }
+    if (el.isContentEditable) { if (String(el.textContent || "").trim() !== "") return true; continue; }
+    const tag = String(el.tagName || "").toUpperCase();
+    if (tag === "INPUT" && String(el.type || "").toLowerCase() === "file") {
+      if (el.files && el.files.length) return true;
+      continue;
+    }
+    if (typeof el.value === "string" && el.value.trim() !== "") return true;
+  }
+  return false;
+}
+export function _resetEditedForTests() { edited.clear(); }
+
 // ── Runtime ───────────────────────────────────────────────────────────────────
 let updateAvailable = false;
 let fetchedVersion = null;
 let fetchedBuiltAt = null;   // ms the waiting build was built (version.json builtAt)
 let hiddenAt = null;
+let returnSeenAt = null;     // first tick that saw the page visible before its visibilitychange ran
+const RETURN_GRACE_MS = 5 * 1000;
 let lastActivity = Date.now();
 const subscribers = new Set();
 
@@ -249,10 +315,40 @@ function maybeAutoReload() {
   // the two-hour quiet window is plenty of attempts.
 }
 
+function maybeSafeReload() {
+  if (typeof document === "undefined") return false;
+  const visible = document.visibilityState === "visible";
+  // Back in front, but the visibilitychange that marks the return has not run
+  // yet (a resumed iOS timer can fire first): this is someone arriving.
+  // If that event never comes (some Android WebViews), the return is taken
+  // as having happened after RETURN_GRACE_MS, and the idle clock restarts from
+  // it — the safe moment must not stop working silently (Sonnet, #1106).
+  if (visible && hiddenAt !== null) {
+    if (returnSeenAt === null) returnSeenAt = Date.now();
+    else if (Date.now() - returnSeenAt >= RETURN_GRACE_MS) { hiddenAt = null; returnSeenAt = null; lastActivity = Date.now(); }
+    return false;
+  }
+  returnSeenAt = null;
+  if (!shouldReloadAtSafeMoment({
+    updateAvailable,
+    busy: isUpdateBusy(),
+    dirty: hasUnsavedInput(),
+    tvRoute: isTvScreen(),
+    visible,
+    msSinceActivity: Date.now() - lastActivity,
+    hiddenMs: hiddenAt === null ? 0 : Date.now() - hiddenAt,
+    alreadyAttempted: alreadyAttempted(),
+    forced: forcedMode,
+    attempts: forcedAttempts(),
+  })) return false;
+  applyUpdate();
+  return true;
+}
+
 function reloadOnReturn(away) {
   if (!shouldReloadOnReturn({
     updateAvailable,
-    busy: isUpdateBusy(),
+    busy: isUpdateBusy() || hasUnsavedInput(),
     tvRoute: isTvScreen(),
     buildAgeMs: fetchedBuiltAt === null ? 0 : Date.now() - fetchedBuiltAt,
     hiddenMs: away,
@@ -295,6 +391,7 @@ async function runCheck() {
         notify();
       }
       maybeAutoReload();
+      maybeSafeReload();
     }
   } catch {
     // Offline / timeout / fetch failure — the next tick retries silently.
@@ -313,7 +410,13 @@ export function startUpdateChecker() {
   window.addEventListener("wheel", bumpActivity, { passive: true, capture: true });
   window.addEventListener("touchstart", bumpActivity, { passive: true, capture: true });
 
+  // Typing is remembered so a reload never throws it away (hasUnsavedInput).
+  document.addEventListener("input", (e) => noteEdited(e.target), { passive: true, capture: true });
+  document.addEventListener("change", (e) => noteEdited(e.target), { passive: true, capture: true });
+
   window.setInterval(check, POLL_MS);
+  // The safe-moment rule needs no fetch: it only asks whether NOW is quiet.
+  window.setInterval(() => { if (updateAvailable) maybeSafeReload(); }, SAFE_TICK_MS);
   window.addEventListener("focus", check);
   window.addEventListener("online", check);
   // Coming back looks for a new build (and shows the pill) — it never
@@ -323,6 +426,9 @@ export function startUpdateChecker() {
     if (document.visibilityState === "hidden") { if (hiddenAt === null) hiddenAt = Date.now(); return; }
     const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
     hiddenAt = null;
+    // Coming back is activity: someone just unlocked the phone or switched
+    // back, and is reading. The idle clock starts again (Sonnet review, #1106).
+    lastActivity = Date.now();
     if (reloadOnReturn(away)) return;
     // The build may only be discovered by this check (a phone asleep since the
     // deploy): ask again once it has answered (CodeRabbit, #1019) — but only

@@ -47,16 +47,17 @@
 //
 // See docs/CARD-RECON.md ("The email poller") for setup, and
 // scripts/cardrecon/install-card-recon-poller.sh for the launchd agent.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, appendFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
+import { homedir } from "node:os";
 
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { deliverNotices } from "./noticeCore.mjs";
-import { drainVerdictEmails, parseVerdictMode, verdictSenderOk, EFT_VERDICT_FROM_MAILBOX } from "./verdictMailCore.mjs";
+import { drainVerdictEmails, parseVerdictMode, verdictSenderOk, EFT_VERDICT_FROM_MAILBOX, VERDICT_MAIL_PATH, OUTBOX_FILE, outboxAdd, outboxRemove, confirmerRecord } from "./verdictMailCore.mjs";
 import {
   guideReplyEligibility, drainGuideReplies, guideClaimPath, guideClaimStep, guideCountPath, guideCountStep,
   parseGuideReplySwitch, parseNeverList, GUIDE_REPLY_NEVER_ENV_VAR,
@@ -78,7 +79,7 @@ import {
 import {
   EFT_POOL_PATH, eftMessageRoute, authenticationVerdict, htmlToText, linkedIngestDecision, EFT_LINK_WINDOW,
   eftMessageKey, createOnlyStep, eftPoolRecord,
-  paymentFingerprint, fingerprintClaimStep, EFT_FINGERPRINT_PATH, applyFingerprintHold, HELD_OUTCOMES,
+  paymentFingerprint, fingerprintClaimStep, EFT_FINGERPRINT_PATH, applyFingerprintHold, claimIngestFingerprint, HELD_OUTCOMES,
   refusalFingerprint, applyRefusalFingerprint,
   redactAccountDigits, domainOfAddress, parseAccountPolicies, accountPolicyProblems,
   destinationVerdict, immediacyVerdict, enforcesImmediateOnly, parsePaymentDateCutoff, EFT_CUTOFF_ENV_VAR, DEFAULT_EFT_PAYMENT_DATE_CUTOFF,
@@ -90,6 +91,7 @@ import {
 import { EFT_READERS, noReaderReason, unreadSummary } from "./eftBanks.mjs";
 import { envelopeCandidateKeys, groupEftPayments, eftPaymentKey, applyEvictions } from "./eftCore.mjs";
 import { appendQuietHeld } from "../lib/quietHeld.mjs";
+import { createGmailReader, loadTokenFile, runGmailPass, INCONTACT_SENDER } from "./gmailReadonly.mjs";
 
 // firebase-admin is BORROWED from functions/, the way every other script on the
 // mini borrows it (scripts/shopify, scripts/social). One copy, one version.
@@ -102,6 +104,9 @@ const admin = require("firebase-admin");
 // present in functions/node_modules on the mini.
 const { pdfToLines } = require("./cardRecon/pdfText.js");
 const { detectReportFormat, PARSER_VERSION } = require("./lib/card-recon-pdf.cjs");
+// FNB inContact (Junid, 14 Dec 2026) — the only source of spendable EFT on the
+// accounts it covers. Pure decisions in functions/lib/eft-incontact.cjs.
+const inContact = require("./lib/eft-incontact.cjs");
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "../..");
@@ -252,7 +257,7 @@ function config() {
     eftAccounts: parseAccountPolicies(env.EFT_ALLOWED_ACCOUNTS),
     eftAccountProblems: accountPolicyProblems(env.EFT_ALLOWED_ACCOUNTS),
     eftAccountsConfigured: !!String(env.EFT_ALLOWED_ACCOUNTS ?? "").trim(),
-    // Junid's verdict emails: "all" (default) or "rejected" — verdictMailCore.
+    // Junid's verdict emails: every verdict, always (his rule, 7 Dec 2026) — verdictMailCore.
     verdictMode: parseVerdictMode(env.EFT_VERDICT_EMAILS),
     // Junid, 25 Oct 2026: the guide reply to a customer who emailed their own
     // proof — "on" (default) or "off"; plus addresses never replied to.
@@ -273,6 +278,16 @@ function config() {
     // FNB account from 2026-11-10), resolved against the allowlist: bank +
     // last four out, full numbers never.
     eftAccountFloors: resolveAccountFloors(parseAccountPolicies(env.EFT_ALLOWED_ACCOUNTS)),
+    // FNB inContact (14 Dec 2026). EFT_INCONTACT_MODE: "shadow" (default —
+    // credits are compared with the pool and logged, nothing written, PoPs
+    // decide as before) or "live" (inContact credits are the spendable
+    // payments on the covered accounts; PoPs there are evidence only).
+    // EFT_INCONTACT_ACCOUNTS: the account digits inContact covers (six digits, as the alert prints them).
+    inContactMode: String(env.EFT_INCONTACT_MODE ?? "").trim().toLowerCase() === "live" ? "live" : "shadow",
+    inContactAccounts: inContact.parseCoveredAccounts(env.EFT_INCONTACT_ACCOUNTS),
+    // The second mailbox (gunidmoh), read-only. Unset = no gmail pass at all.
+    inContactGmailToken: String(env.EFT_INCONTACT_GMAIL_TOKEN ?? "").trim().replace(/^~(?=\/)/, homedir()),
+    inContactGmailAccount: String(env.EFT_INCONTACT_GMAIL_ACCOUNT ?? "").trim(),
     dryRun: process.argv.includes("--dry-run"),
   };
 }
@@ -618,6 +633,7 @@ async function run() {
   // ── JUNID'S EFT VERDICT EMAILS — the recycler reports' path: Gmail SMTP as
   // the card-recon mailbox, to the fixed inbox in verdictMailCore.mjs. The
   // transport connects only when a verdict is sent. A dry run sends nothing.
+  cfgDryRun = !!cfg.dryRun;
   if (!cfg.dryRun && !verdictSenderOk(cfg.user)) {
     console.warn(`⚠ EFT verdict emails are OFF this tick: the mailbox is ${cfg.user}, not ${EFT_VERDICT_FROM_MAILBOX}`);
   } else if (!cfg.dryRun) {
@@ -636,6 +652,7 @@ async function run() {
     guideReplyOn = cfg.guideReply.on;
     guideNever = cfg.guideReplyNever;
     guideDb = db;
+    verdictDb = db;
   }
   // Which immediacy rule decides, said every tick (date-phased, Junid 27 Oct 2026).
   console.log(`· EFT: a payment the bank dates before ${IMMEDIATE_NOT_REQUIRED_FROM} must be immediate; from ${IMMEDIATE_NOT_REQUIRED_FROM} immediate or regular`);
@@ -851,6 +868,19 @@ async function run() {
     await sendVerdicts();
   }
 
+  // ── THE SECOND (READ-ONLY) MAILBOX — after the IMAP pass, never in its way.
+  // Its failures are logged inside and cannot reach the heartbeat or card recon.
+  let gmailSummary = null;
+  {
+    const tally = { eftRecorded: 0, eftHeld: 0, eftRefusedParse: 0 };
+    gmailSummary = await runGmailInContactPass({ db, cfg, tally });
+    eftRecorded += tally.eftRecorded; eftHeld += tally.eftHeld; eftRefusedParse += tally.eftRefusedParse;
+    // A message that threw is an EFT error (left unread, retried), as on IMAP.
+    if (gmailSummary) eftErrors += gmailSummary.errors;
+    // Verdict emails the Gmail pass queued go out now, not next tick.
+    await sendVerdicts();
+  }
+
   // WRITTEN EVEN WHEN THE TICK FOUND NOTHING — that is the entire point of it.
   // A failure to write the heartbeat must not fail the tick: the slips are
   // already recorded, and the next tick writes it again.
@@ -891,6 +921,9 @@ async function run() {
       // Messages the EFT reader THREW on this tick (left unread, retried) — a
       // persistent environment failure must not hide behind a healthy beat.
       eftErrors,
+      // The second (read-only) mailbox: present only when it is configured.
+      // ok:false = the pass itself failed (setup, token, list), not a message.
+      ...(gmailSummary ? { gmailInContact: { ok: gmailSummary.ok, listed: gmailSummary.listed, errors: gmailSummary.errors } } : {}),
       mailbox: cfg.mailbox,
     });
   } catch (err) {
@@ -946,6 +979,20 @@ async function keepEvidence({ intakeId, refusedFiles }) {
   return { record: evidenceRecord({ items, at: serverNowMs(), parserVersion: PARSER_VERSION }), paths };
 }
 
+function messageOfParsed(parsed) {
+  const message = {
+    messageId: clip(parsed.messageId, 200),
+    from: clip(parsed.from?.text, 200),
+    subject: clip(parsed.subject, 200),
+    receivedAt: parsed.date instanceof Date && !Number.isNaN(parsed.date.getTime()) ? parsed.date.getTime() : null,
+  };
+  // The subject as LOGS may show it: FNB subject lines can carry an account
+  // number, and the launchd log must not. Records sweep separately
+  // (eftPoolRecord); this is for every console line. (CodeRabbit, this PR.)
+  message.logSubject = redactAccountDigits(message.subject) || "(no subject)";
+  return message;
+}
+
 async function handleMessage({ client, uid, db, getToken, cfg, releasedFrom = {} }) {
   const empty = { processed: false, recorded: 0, refused: 0, unrelated: 0 };
   // imapflow takes a RANGE, and a range is a string ("12", "1:5") — not the
@@ -967,16 +1014,7 @@ async function handleMessage({ client, uid, db, getToken, cfg, releasedFrom = {}
     throw new Error(`could not be read as an email (${err.message})`);
   }
 
-  const message = {
-    messageId: clip(parsed.messageId, 200),
-    from: clip(parsed.from?.text, 200),
-    subject: clip(parsed.subject, 200),
-    receivedAt: parsed.date instanceof Date && !Number.isNaN(parsed.date.getTime()) ? parsed.date.getTime() : null,
-  };
-  // The subject as LOGS may show it: FNB subject lines can carry an account
-  // number, and the launchd log must not. Records sweep separately
-  // (eftPoolRecord); this is for every console line. (CodeRabbit, this PR.)
-  message.logSubject = redactAccountDigits(message.subject) || "(no subject)";
+  const message = messageOfParsed(parsed);
   message.key = messageKey({
     messageId: parsed.messageId, from: message.from, subject: message.subject,
     // imapflow's DownloadObject.meta names it expectedSize; `size` is always
@@ -1240,11 +1278,44 @@ const MAX_EFT_PDFS = 8;
 // lost: the record is the truth and stands regardless.
 let verdictSend = null;
 let verdictFrom = null;
-let verdictMode = "off";
+let verdictMode = "all";
+let verdictDb = null;
 const verdictQueue = [];
 
 function emailVerdict(record, poolKey) {
   if (verdictSend) verdictQueue.push({ record, poolKey });
+  // THE OUTBOX (Junid, 7 Dec 2026): kept on disk until its email went out, sender or not, so the next tick sends it
+  // and the watchdog sees it. Isolated: nothing here may throw into the pool write path.
+  try {
+    if (!cfgDryRun && confirmerRecord(record)) saveOutbox(outboxAdd(loadOutbox(), { poolKey, record, at: Date.now() }));
+  } catch (err) {
+    console.warn(`  ⚠ EFT verdict outbox not written (${err?.message || err}) — this one is emailed this tick only`);
+  }
+}
+const OUTBOX_PATH = join(REPO, "logs", OUTBOX_FILE);
+let cfgDryRun = false;
+function loadOutbox() {
+  let text;
+  try { text = readFileSync(OUTBOX_PATH, "utf8"); } catch (err) {
+    if (err?.code === "ENOENT") return []; // none yet
+    throw err; // unreadable: never treated as empty (CodeRabbit on #1135), so nothing in it is overwritten
+  }
+  try {
+    const l = JSON.parse(text);
+    if (Array.isArray(l)) return l;
+    throw new Error("not a list");
+  } catch (err) {
+    // Never overwritten blind (review of #1135): kept aside for a person, and said.
+    const aside = `${OUTBOX_PATH}.corrupt-${Date.now()}`;
+    try { renameSync(OUTBOX_PATH, aside); } catch { /* the next save replaces it */ }
+    console.warn(`  ⚠ EFT verdict outbox unreadable (${err?.message || err}) — kept as ${aside}; its verdicts are in the pool for the catch-up`);
+    return [];
+  }
+}
+function saveOutbox(list) {
+  const tmp = `${OUTBOX_PATH}.tmp`;
+  writeFileSync(tmp, JSON.stringify(list), { mode: 0o600 });
+  renameSync(tmp, OUTBOX_PATH);
 }
 
 // ── THE CUSTOMER GUIDE REPLY (Junid, 25 Oct 2026) ───────────────────────────
@@ -1307,12 +1378,46 @@ async function sendVerdicts() {
 }
 
 async function sendVerdictEmails() {
-  if (!verdictSend || !verdictQueue.length) return;
-  const out = await drainVerdictEmails({ queue: verdictQueue.splice(0), mode: verdictMode, send: verdictSend, from: verdictFrom });
-  // The log names the verdict and the check, never the amount.
-  for (const m of out.sent) console.log(`  · EFT verdict email sent to Junid: ${m.verdict}${m.check ? ` (${m.check})` : ""}`);
-  if (out.rolledUp) console.log(`  · EFT verdict email sent to Junid: ${out.rolledUp} more unknown-bank / forgery verdict(s) in one roll-up`);
-  if (out.error) console.warn(`  ⚠ EFT verdict email NOT sent (${out.error}) — ${out.unsent} email(s) this tick dropped; the pool records stand, only the emails are lost`);
+  // Isolated: a failure here never fails the tick (the records stand).
+  if (!verdictSend) { verdictQueue.splice(0); return; }
+  const mark = async ({ poolKey, verdict, subject }) => {
+    if (verdictDb && poolKey) await verdictDb.ref(`${VERDICT_MAIL_PATH}/${poolKey}`).set({ at: serverNowMs(), verdict, subject: String(subject || "").slice(0, 200) });
+  };
+  try {
+    // Everything still in the outbox (this tick's verdicts and any a failed send or a crash left), else this tick's queue.
+    const outbox = loadOutbox();
+    const queued = verdictQueue.splice(0);
+    const queue = outbox.length ? outbox.map((x) => ({ record: x.record, poolKey: x.poolKey })) : queued;
+    for (const q of queued) if (!queue.some((x) => x.poolKey === q.poolKey)) queue.push(q);
+    if (!queue.length) return;
+    const out = await drainVerdictEmails({ queue, mode: verdictMode, send: verdictSend, from: verdictFrom, onSent: mark });
+    try { saveOutbox(outboxRemove(loadOutbox(), out.sent.map((m) => m.poolKey))); } catch (err) { console.warn(`  ⚠ EFT verdict outbox not updated (${err?.message || err}) — sent ones may go twice`); }
+    // The log names the verdict and the check, never the amount.
+    for (const m of out.sent) console.log(`  · EFT verdict email sent to Junid: ${m.verdict}${m.check ? ` (${m.check})` : ""}`);
+    if (out.error) console.warn(`  ⚠ EFT verdict email NOT sent (${out.error}) — ${out.unsent} email(s) stay in the outbox for the next tick`);
+  } catch (err) {
+    console.warn(`  ⚠ EFT verdict emails failed this tick (${err?.message || err}) — the outbox keeps them for the next tick`);
+  }
+}
+
+// The Gmail path's copy of handleEftMessage's verdict + key block (that one is
+// pinned inline by source-scan tests). They MUST stay identical: the IMAP path and the
+// read-only Gmail path (handleGmailInContactRaw) must judge and key a message
+// identically, or a copy of one alert arriving by both routes would be two.
+// The auth verdict is part of the key so a forgery carrying a guessed genuine
+// Message-ID cannot occupy the key the genuine notification will need. With a
+// Message-ID the key ignores uid/size/date, so both mailboxes agree.
+function eftVerdictAndKey({ parsed, message, fromAddress, bodyText, size, uid, uidValidity }) {
+  const verdict = senderTrustVerdict({
+    verdict: authenticationVerdict({ headerLines: parsed.headerLines, fromAddress }),
+    fromAddress, fromAddressCount: Array.isArray(parsed.from?.value) ? parsed.from.value.filter((v) => v?.address).length : 0,
+    subject: message.subject, headerLines: parsed.headerLines, bodyText,
+  });
+  const key = eftMessageKey({
+    messageId: parsed.messageId, from: message.from, subject: message.subject,
+    date: message.receivedAt, size, uid, uidValidity, authPass: verdict.pass,
+  });
+  return { verdict, key };
 }
 
 async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, uidValidity, size }) {
@@ -1380,6 +1485,10 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
     messageId: parsed.messageId, from: message.from, subject: message.subject,
     date: message.receivedAt, size, uid, uidValidity, authPass: verdict.pass,
   });
+  // FNB inContact: the shop's own account alerts. Their own path, below.
+  if (verdict.pass && verdict.sender?.reader === inContact.INCONTACT_READER) {
+    return handleInContactMessage({ client, range, db, message, cfg, key, verdict, bodyText });
+  }
 
 
   // ── CONTENT INSPECTION, BEFORE ANY CLAIM ───────────────────────────────────
@@ -1652,6 +1761,9 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
   // already written aborts its transaction — never doubled, never reset.
   const written = [];
   const writtenKeys = [];
+  // Field stamps on OTHER pool records that link a proof and its credit —
+  // written only after this message's own records land (never money fields).
+  const linkUpdates = [];
   // The pool's newest records, read ONCE per message and only when a payment
   // is to be recorded — never the node (orderByChild "at", the settle's index).
   let tail = null;
@@ -1670,13 +1782,10 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
       // syntheticRef (29 Oct 2026): an Absa notice with no transaction number
       // identifies itself by payer + account + day + amount + reference and
       // is claimed the same way; a second claim is held-possible-duplicate.
-      const fingerprint = paymentFingerprint({ reader: candidate.reader, bankRef: candidate.bankRef, syntheticRef: candidate.syntheticRef });
-      let holder = null, manualApproved = false, spentBy = null;
-      if (fingerprint) {
-        await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`)
-          .transaction(fingerprintClaimStep(poolKey, serverNowMs(), (d) => { holder = d.holder; manualApproved = d.manualApproved === true; spentBy = d.spentBy ?? null; }));
-      }
-      record = applyFingerprintHold(candidate, { fingerprint, holder, poolKey, manualApproved, spentBy });
+      // CAPITEC REUSES ITS 6-DIGIT NUMBER (14 Dec 2026): the v1 claim and, when
+      // the holder is a materially different payment, the v2 (scoped) claim
+      // both happen inside claimIngestFingerprint (eftCore.mjs).
+      record = await claimIngestFingerprint({ db, candidate, poolKey, now: serverNowMs, log: (m) => console.log(m) });
       // LINKED COPIES (7 Nov 2026): the same money under another fingerprint
       // — a hand entry already floated, or the blank-number copy of a numbered
       // Absa payment — is held here, automatically, for the owner's review.
@@ -1687,6 +1796,17 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
         if (linked.crossBank) {
           console.warn(`  ⚠ EFT_POSSIBLE_CROSS_BANK_DUPLICATE: ${poolKey} (${record.reader}, R${(record.amountCents / 100).toFixed(2)}) resembles proof ${linked.crossBank.approvedKey} approved from a ${linked.crossBank.approvedReader} document (reference ${linked.crossBank.sameReference ? "same" : "different"}, payer ${linked.crossBank.samePayer ? "same" : "different"}) — recorded, flagged for review, not held`);
         }
+      }
+      // FNB inContact LIVE (14 Dec 2026): a proof of payment into an account
+      // inContact covers is never spendable — evidence, linked to the credit
+      // if that already arrived; otherwise "waiting for bank".
+      if (record.outcome === "recorded" && cfg.inContactMode === "live" && inContact.recordAccountCovered(record, cfg.inContactAccounts)) {
+        let creditKey = null;
+        for (const k of inContact.proofLinkCandidates(record, await siblingsNow())) {
+          if (await claimLink(db, k, "popEvidence", poolKey)) { creditKey = k; break; }
+        }
+        record = inContact.asProofEvidence(record, { confirmedBy: creditKey });
+        console.log(`  · EFT_INCONTACT: proof ${poolKey} into a covered account kept as evidence${creditKey ? ` (credit ${creditKey})` : " — waiting for bank"}`);
       }
     } else {
       // A refusal claims its transaction id too (eftCore refusalFingerprint):
@@ -1704,6 +1824,7 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
     await db.ref(`${EFT_POOL_PATH}/${poolKey}`).transaction(createOnlyStep(record, (d) => { decision = d; }));
     if (decision?.write) { written.push(record); writtenKeys.push(poolKey); }
   }
+  await writeLinkStamps(db, linkUpdates);
   // The claim flips to done AFTER the pool writes. A crash between costs a
   // stale-claim delay; the create-only transactions make the retry land on
   // the existing records instead of doubling them.
@@ -1747,6 +1868,226 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
     eftRefusedMismatch: count("refused-bank-mismatch"),
     eftUntrusted: count("refused-untrusted-sender"),
     eftHeld: written.filter((r) => HELD_OUTCOMES.includes(r.outcome)).length,
+  };
+}
+
+// ─── FNB inContact (Junid, 14 Dec 2026) ──────────────────────────────────────
+// The shop's own account alerts from inContact@fnb.co.za, already through the
+// DKIM check and the sender gate (eftCore TRUSTED_NOTIFICATION_SENDERS). The
+// decisions are functions/lib/eft-incontact.cjs's; this is the wiring.
+//
+//   · a debit ("paid from"), a card-machine settlement (Speedpoint / Gts), a
+//     credit into an account inContact is not set to cover, or bank mail that
+//     is not an alert: IGNORED SILENTLY — ledger done, marked read, no record,
+//     no email.
+//   · a credit alert that cannot be read: a refused-parse record + email.
+//   · a credit into a covered account:
+//       SHADOW — compared with the pool (does a PoP-approved payment match?),
+//                one line in logs/incontact-shadow.jsonl; nothing written to
+//                the pool, no email. PoPs keep deciding as before.
+//       LIVE   — the spendable payment, identified synthetically and claimed
+//                like a bank id (the same alert twice is one payment). Money
+//                ALREADY a payment in the pool (a proof approved before the
+//                switch, a hand entry) is CONFIRMED instead — this credit is
+//                then filed as that payment's bank confirmation, never a
+//                second payment. A proof waiting for the bank is linked to it.
+const INCONTACT_SHADOW_FILE = join(REPO, "logs", "incontact-shadow.jsonl");
+
+async function writeLinkStamps(db, updates) {
+  for (const { key, value } of updates) {
+    for (const [field, v] of Object.entries(value)) {
+      await db.ref(`${EFT_POOL_PATH}/${key}/${field}`).transaction((cur) => (cur === null || cur === undefined ? v : undefined))
+        .catch((err) => console.warn(`  ⚠ EFT_INCONTACT: link stamp ${field} on ${key} not written (${err.message})`));
+    }
+  }
+}
+
+/**
+ * CLAIM a link field on another pool record BEFORE this record is written
+ * (architect review, #1206): create-only, so two runs (or a crash and its
+ * retry) can never both link one payment. True when the field now names
+ * `value` — claimed now, or by this same record on an earlier try.
+ */
+async function claimLink(db, key, field, value) {
+  let holder = null;
+  const res = await db.ref(`${EFT_POOL_PATH}/${key}/${field}`).transaction((cur) => {
+    if (cur === null || cur === undefined) { holder = value; return value; }
+    holder = cur; return undefined;
+  });
+  const now = res?.snapshot?.val?.() ?? holder;
+  return now === value;
+}
+
+/** The pool records of the last `days` days by "at", capped — never the node. */
+async function poolSince(db, days, cap) {
+  const snap = await db.ref(EFT_POOL_PATH).orderByChild("at").startAt(serverNowMs() - days * 86400000).limitToLast(cap).once("value");
+  const val = snap.val() || {};
+  const n = Object.keys(val).length;
+  if (n >= cap) console.warn(`  ⚠ EFT_INCONTACT: ${n} pool records in ${days} days reached the cap — the oldest may be outside the link window`);
+  return Object.entries(val);
+}
+
+// ─── THE SECOND MAILBOX (gunidmoh), READ-ONLY ────────────────────────────────
+// A raw RFC822 source from the Gmail API goes through the SAME verdict, key and
+// handleInContactMessage as an IMAP message. The "client" it is given can set
+// no flag: nothing is ever written to that mailbox.
+const READ_ONLY_CLIENT = { messageFlagsAdd: async () => {} };
+const GMAIL_SEEN_FILE = join(REPO, "logs", "gmail-incontact-seen.json");
+
+async function handleGmailInContactRaw({ raw, db, cfg }) {
+  const parsed = await simpleParser(raw);
+  const fromAddress = parsed.from?.value?.[0]?.address || null;
+  // Not from inContact (the query should make this impossible): done, unread further.
+  if (String(fromAddress ?? "").trim().toLowerCase() !== INCONTACT_SENDER.toLowerCase()) {
+    return { done: true, skipped: "sender" };
+  }
+  if (!cfg.eftPaymentDateCutoff.ok) throw new Error(cfg.eftPaymentDateCutoff.reason);
+  const message = messageOfParsed(parsed);
+  const bodyText = (parsed.text || "").trim() || htmlToText(parsed.html || "");
+  const { verdict, key } = eftVerdictAndKey({ parsed, message, fromAddress, bodyText, size: raw.length, uid: undefined, uidValidity: "" });
+  if (!(verdict.pass && verdict.sender?.reader === inContact.INCONTACT_READER)) {
+    // NOT marked seen: if a genuine alert ever fails here (e.g. a missing
+    // Authentication-Results header), it must be re-read once that is fixed,
+    // never dropped. The 3-day query window bounds the retries.
+    console.log(`  ⚠ gunidmoh inContact "${message.logSubject}" — NOT a verified inContact alert (${verdict.reason || "failed check"}); left unread, retried next tick`);
+    return { done: false, skipped: "unverified" };
+  }
+  const r = await handleInContactMessage({ client: READ_ONLY_CLIENT, range: undefined, db, message, cfg, key, verdict, bodyText });
+  return { ...r, key };
+}
+
+async function runGmailInContactPass({ db, cfg, tally }) {
+  if (!cfg.inContactGmailToken) return null;
+  try {
+    const reader = createGmailReader({ token: loadTokenFile(cfg.inContactGmailToken), expectedAccount: cfg.inContactGmailAccount });
+    const out = await runGmailPass({
+      reader, seenFile: GMAIL_SEEN_FILE, days: 3,
+      handleRaw: async (raw) => {
+        const r = await handleGmailInContactRaw({ raw, db, cfg });
+        tally.eftRecorded += r.eftRecorded || 0; tally.eftHeld += r.eftHeld || 0; tally.eftRefusedParse += r.eftRefusedParse || 0;
+        return r;
+      },
+    });
+    return { ok: !out.failed, listed: out.listed, errors: out.errors };
+  } catch (err) {
+    console.error(`  ✗ gunidmoh inContact pass: ${err.message}`);
+    return { ok: false, listed: 0, errors: 0 };
+  }
+}
+
+async function handleInContactMessage({ client, range, db, message, cfg, key, verdict, bodyText }) {
+  const empty = { processed: false, recorded: 0, refused: 0, unrelated: 0, eftRecorded: 0, eftRefusedAuth: 0, eftRefusedParse: 0, eftRefusedAccount: 0, eftRefusedTiming: 0, eftRefusedStale: 0, eftHeld: 0 };
+  const parsed = inContact.parseInContactAlert({ subject: message.subject, bodyText, receivedAt: message.receivedAt });
+  const covered = parsed.ok && inContact.alertAccountCovered(parsed.accountDigits, cfg.inContactAccounts);
+  const ignoreWhy = !parsed.ok
+    ? (parsed.kind === "not-an-alert" ? "not a payment alert" : null)
+    : parsed.kind !== "credit" && parsed.kind !== "credit-review" ? parsed.kind
+      : !covered ? "credit into an account inContact does not cover" : null;
+  if (cfg.dryRun) {
+    console.log(`  · would read as FNB inContact (${ignoreWhy ? `ignore: ${ignoreWhy}` : parsed.ok ? `credit, ${cfg.inContactMode}` : "unreadable"}): "${message.logSubject}"`);
+    return empty;
+  }
+  const claim = await claimMessage(db, key);
+  if (!claim.taken) {
+    console.log(`  · EFT_INCONTACT "${message.logSubject}" — ${claim.why}`);
+    if (claim.done) await client.messageFlagsAdd(range, ["\\Seen"], { uid: true }).catch(() => {});
+    return { ...empty, done: claim.done === true };
+  }
+  const finish = async (extra = {}) => {
+    await db.ref(`${SEEN_PATH}/${key}`).set({ state: "done", at: serverNowMs(), eft: true, incontact: true, ...extra });
+    await client.messageFlagsAdd(range, ["\\Seen"], { uid: true }).catch(() => {});
+  };
+  if (ignoreWhy) {
+    console.log(`  · EFT_INCONTACT ignored (${ignoreWhy})`);
+    await finish({ ignored: clip(ignoreWhy, 80) });
+    return { ...empty, done: true };
+  }
+  const at = serverNowMs();
+  if (!parsed.ok) {
+    const refusal = { ...eftPoolRecord({ message, verdict, parsed: { ok: false, reason: parsed.reason }, account: null, reader: inContact.INCONTACT_READER, rawText: bodyText, at }), source: "fnb-incontact" };
+    let d = null;
+    await db.ref(`${EFT_POOL_PATH}/${key}`).transaction(createOnlyStep(refusal, (x) => { d = x; }));
+    await finish();
+    if (d?.write) { console.log(`  · EFT_INCONTACT: ${refusal.outcome} — ${refusal.reason}`); emailVerdict(refusal, key); }
+    return { ...empty, done: true, eftRefusedParse: d?.write ? 1 : 0 };
+  }
+  // The link window is by DATE (11 days, capped), not the newest N records: a
+  // proof approved a week before a slow EFT clears must still be found.
+  const siblings = await poolSince(db, 11, 5000);
+  const credit = { amountCents: parsed.amountCents, reference: parsed.reference, bankTs: parsed.bankTs };
+  const link = inContact.creditLinkDecision(credit, siblings, { covered: cfg.inContactAccounts });
+
+  if (cfg.inContactMode !== "live") {
+    // Everything the cutover needs to record this credit live without
+    // re-reading the mailbox (incontact-switch.mjs): the alert's own fields
+    // and the message's identity — account digits as the alert prints them.
+    const row = {
+      at, key, amountCents: parsed.amountCents, reference: parsed.reference, channel: parsed.channel,
+      bankTs: parsed.bankTs, accountTail: parsed.accountTail, accountDigits: parsed.accountDigits,
+      matchedPoolKey: link.confirms, waitingProof: link.evidence,
+      messageId: clip(message.messageId, 200), receivedAt: Number.isInteger(message.receivedAt) ? message.receivedAt : null,
+      from: clip(message.from, 200), subject: clip(redactAccountDigits(message.subject), 200),
+      dkimDomain: verdict.dkimDomain || null,
+    };
+    // A shadow row that cannot be written must not be lost: throwing leaves
+    // the claim to go stale and the message is read again (architect review).
+    mkdirSync(dirname(INCONTACT_SHADOW_FILE), { recursive: true });
+    appendFileSync(INCONTACT_SHADOW_FILE, `${JSON.stringify({ ...row, kind: parsed.kind })}\n`);
+    console.log(`  · EFT_INCONTACT shadow: credit R${(parsed.amountCents / 100).toFixed(2)} ${link.confirms ? `matches pool ${link.confirms}` : "NO matching PoP payment"}`);
+    await finish({ shadow: true });
+    return { ...empty, done: true };
+  }
+
+  const base = {
+    at,
+    receivedAt: Number.isInteger(message.receivedAt) ? message.receivedAt : null,
+    messageId: clip(message.messageId, 200),
+    from: clip(message.from, 200),
+    subject: clip(redactAccountDigits(message.subject), 200),
+    auth: { verdict: "pass", fromDomain: verdict.fromDomain || null, dkimDomain: verdict.dkimDomain || null, detail: clip(verdict.detail, 300) },
+    rawText: clip(redactAccountDigits(bodyText), 4000),
+  };
+  const syntheticRef = inContact.inContactSyntheticRef(parsed);
+  let record = inContact.inContactRecord({ base, parsed, syntheticRef });
+  const fingerprint = paymentFingerprint({ reader: record.reader, bankRef: record.bankRef, syntheticRef });
+  let holder = null, manualApproved = false, spentBy = null;
+  if (fingerprint) {
+    await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`)
+      .transaction(fingerprintClaimStep(key, serverNowMs(), (d) => { holder = d.holder; manualApproved = d.manualApproved === true; spentBy = d.spentBy ?? null; }));
+  }
+  record = applyFingerprintHold(record, { fingerprint, holder, poolKey: key, manualApproved, spentBy });
+  const linkUpdates = [];
+  if (record.outcome === "recorded" && parsed.kind === "credit-review") {
+    record = inContact.asReviewHold(record);
+  } else if (record.outcome === "recorded") {
+    // CLAIM the link before writing this record: the first payment (or proof)
+    // this run wins is the one it links; one already linked elsewhere is skipped.
+    const { payments, evidence } = inContact.creditLinkCandidates(credit, siblings, { covered: cfg.inContactAccounts });
+    let confirms = null, proof = null;
+    for (const k of payments) if (await claimLink(db, k, "bankConfirmed", key)) { confirms = k; break; }
+    if (!confirms) for (const k of evidence) if (await claimLink(db, k, "confirmedBy", key)) { proof = k; break; }
+    if (confirms) {
+      record = inContact.asConfirmation(record, confirms);
+      linkUpdates.push({ key: confirms, value: { bankConfirmedAt: serverNowMs() } });
+    } else if (proof) {
+      record = { ...record, popEvidence: proof };
+      linkUpdates.push({ key: proof, value: { confirmedAt: serverNowMs() } });
+    }
+  }
+  let decision = null;
+  await db.ref(`${EFT_POOL_PATH}/${key}`).transaction(createOnlyStep(record, (d) => { decision = d; }));
+  await writeLinkStamps(db, linkUpdates);
+  await finish();
+  if (!decision?.write) {
+    console.log(`  · EFT_INCONTACT "${message.logSubject}" — its record already exists`);
+    return { ...empty, done: true };
+  }
+  console.log(`  · EFT_INCONTACT: ${record.outcome === "recorded" ? `payment recorded (status unmatched)${record.popEvidence ? `, proof ${record.popEvidence} linked` : ""}` : `${record.outcome} — ${record.reason ?? ""}`}`);
+  emailVerdict(record, key);
+  return {
+    ...empty, done: true,
+    eftRecorded: record.outcome === "recorded" ? 1 : 0,
+    eftHeld: HELD_OUTCOMES.includes(record.outcome) ? 1 : 0,
   };
 }
 

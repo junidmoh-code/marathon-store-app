@@ -6,8 +6,8 @@ import {
 } from "./tiktokQueue.mjs";
 
 const ok = { instagram: { state: "ok" } };
-const img = (u) => ({ type: "image", url: `https://x/${u}.jpg` });
-const vid = (u) => ({ type: "video", url: `https://x/${u}.mp4` });
+const img = (u) => ({ type: "image", url: `https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2F${u}.jpg` });
+const vid = (u) => ({ type: "video", url: `https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2F${u}.mp4` });
 
 describe("buildQueue", () => {
   it("takes only posts that really went out on Instagram or Facebook", () => {
@@ -23,11 +23,11 @@ describe("buildQueue", () => {
 
   it("posts a story and its feed twin once, as the 9:16 story render", () => {
     const q = buildQueue([
-      { id: "s1", format: "story", status: "posted", results: ok, media: [img("s1")], artwork: { story: { url: "https://x/s1-916.jpg" } }, postedAt: 10 },
+      { id: "s1", format: "story", status: "posted", results: ok, media: [img("s1")], artwork: { story: { url: "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2Fs1-916.jpg" } }, postedAt: 10 },
       { id: "f1", format: "feed", twinOf: "s1", status: "posted", results: ok, media: [img("f1")], caption: "Feed caption #Nike", postedAt: 11 },
     ]);
     expect(q).toHaveLength(1);
-    expect(q[0]).toMatchObject({ key: "s1", media: "PHOTO", urls: ["https://x/s1-916.jpg"], caption: "Feed caption #Nike" });
+    expect(q[0]).toMatchObject({ key: "s1", media: "PHOTO", urls: ["https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2Fs1-916.jpg"], caption: "Feed caption #Nike" });
   });
 
   it("a reel and its story twin are one VIDEO post", () => {
@@ -35,15 +35,19 @@ describe("buildQueue", () => {
       { id: "r1", format: "reel", status: "posted", results: ok, media: [vid("r1")], caption: "Reel", postedAt: 5 },
       { id: "t1", format: "story", videoFrom: "r1", status: "posted", results: ok, media: [vid("r1")], postedAt: 6 },
     ]);
-    expect(q).toEqual([expect.objectContaining({ key: "r1", media: "VIDEO", urls: ["https://x/r1.mp4"] })]);
+    expect(q).toEqual([expect.objectContaining({ key: "r1", media: "VIDEO", urls: ["https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2Fr1.mp4"] })]);
   });
 
-  it("oldest first; AI flag off only for new arrivals", () => {
+  it("oldest first; a new-arrivals post (a photograph of the product, no generated design) is never queued (S106)", () => {
+    const refused = [];
     const q = buildQueue([
       { id: "n", status: "posted", results: ok, media: [img("n")], postedAt: 9, kind: "new_arrivals" },
+      { id: "x", status: "posted", results: ok, media: [img("x")], postedAt: 8, engine: "reuse" },
       { id: "o", status: "posted", results: ok, media: [img("o")], postedAt: 2, kind: "outfit" },
-    ]);
-    expect(q.map((c) => [c.key, c.isAigc])).toEqual([["o", true], ["n", false]]);
+      { id: "o2", status: "posted", results: ok, media: [img("o2")], postedAt: 3, kind: "outfit" },
+    ], { onRefused: (c) => refused.push(c.key) });
+    expect(q.map((c) => [c.key, c.isAigc])).toEqual([["o", true], ["o2", true]]);
+    expect(refused.sort()).toEqual(["n", "x"]);
   });
 
   it("family key: videoFrom, then twinOf, then own id", () => {
@@ -61,14 +65,14 @@ describe("pickNext / eligible / counts", () => {
     for (const state of ["sending", "sent", "live", "failed"]) expect(eligible({ state })).toBe(false);
     expect(eligible({ state: "refused", attempts: 1 })).toBe(true);
     expect(eligible({ state: "refused", attempts: MAX_ATTEMPTS })).toBe(false);
-    expect(pickNext(q, { families: { p1: { state: "live" } } }, null).key).toBe("p2");
+    expect(pickNext(q, { families: { v1: { state: "live" } } }, null).key).toBe("p1");
   });
-  it("photo posts first (Junid, 28 Nov); a video only once no photo post is left", () => {
+  it("videos first (Junid, 18 Dec: paid for), oldest first; a photo only once no video is left", () => {
     const vq = [{ key: "v0", media: "VIDEO" }, ...q];
-    expect(pickNext(vq, { families: {} }, "PHOTO").key).toBe("p1");
-    expect(pickNext(vq, { families: {} }, "VIDEO").key).toBe("p1");
-    expect(pickNext(vq, { families: { p1: { state: "live" } } }, "PHOTO").key).toBe("p2");
-    expect(pickNext(vq, { families: { p1: { state: "live" }, p2: { state: "live" } } }, "VIDEO").key).toBe("v0");
+    expect(pickNext(vq, { families: {} }, "PHOTO").key).toBe("v0");
+    expect(pickNext(vq, { families: { v0: { state: "live" } } }, "VIDEO").key).toBe("v1");
+    expect(pickNext(vq, { families: { v0: { state: "live" }, v1: { state: "live" } } }, "VIDEO").key).toBe("p1");
+    expect(pickNext(vq, { families: { v0: { state: "live" }, v1: { state: "live" }, p1: { state: "live" } } }, "PHOTO").key).toBe("p2");
     expect(pickNext(q, { families: { p1: { state: "live" }, p2: { state: "live" }, v1: { state: "live" } } }, null)).toBe(null);
   });
   it("counts", () => {
@@ -144,7 +148,7 @@ it("a posted feed twin whose story parent failed still resolves to the parent's 
     { id: "s", format: "story", status: "failed", results: {}, media: [img("s")], postedAt: 1 },
     { id: "f", format: "feed", twinOf: "s", status: "posted", results: ok, media: [img("f")], postedAt: 2 },
   ]);
-  expect(q.map((c) => [c.key, c.urls[0]])).toEqual([["s", "https://x/f.jpg"]]);
+  expect(q.map((c) => [c.key, c.urls[0]])).toEqual([["s", "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2Ff.jpg"]]);
 });
 
 describe("no stories", () => {
@@ -152,10 +156,10 @@ describe("no stories", () => {
     const q = buildQueue([
       { id: "s0", format: "story", status: "posted", results: ok, media: [img("s0")], postedAt: 1 },
       { id: "sv", format: "story", status: "posted", results: ok, media: [vid("sv")], postedAt: 2 },
-      { id: "s1", format: "story", status: "posted", results: ok, media: [img("s1")], artwork: { story: { url: "https://x/s1-916.jpg" } }, postedAt: 3 },
+      { id: "s1", format: "story", status: "posted", results: ok, media: [img("s1")], artwork: { story: { url: "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2Fs1-916.jpg" } }, postedAt: 3 },
       { id: "f1", format: "feed", twinOf: "s1", status: "posted", results: ok, media: [img("f1")], postedAt: 4 },
     ]);
-    expect(q.map((c) => [c.key, c.urls[0]])).toEqual([["s1", "https://x/s1-916.jpg"]]);
+    expect(q.map((c) => [c.key, c.urls[0]])).toEqual([["s1", "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2Fs1-916.jpg"]]);
   });
 });
 

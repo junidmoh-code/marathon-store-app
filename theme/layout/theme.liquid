@@ -435,6 +435,7 @@
         that also has one of the two sections is a no-op, not a double-init.
       {%- endcomment -%}
       <script src="{{ 'marathon-storefront.js' | asset_url }}" defer="defer"></script>
+      <script src="{{ 'marathon-kids-sizes.js' | asset_url }}" defer="defer"></script>
       {%- render 'marathon-wishlist' -%}
     <script>window.MSA = { collector: "https://europe-west1-marathon-club.cloudfunctions.net/webEvents", product: {% if template.name == 'product' %}{{ product.handle | json }}{% else %}null{% endif %} };</script>
     <script src="{{ 'msa-site.js' | asset_url }}" defer="defer"></script>

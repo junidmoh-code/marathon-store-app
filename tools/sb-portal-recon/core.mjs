@@ -208,7 +208,32 @@ export function parseStoreItems(texts) {
     const name = lines[mi - 1];
     if (!out.some((s) => s.merchantNo === lines[mi])) out.push({ name, merchantNo: lines[mi] });
   }
+  if (out.length) return out;
+  // The 9 Nov 2026 redesign may list stores by NAME only. SimplyBLU writes a
+  // business name in capitals ("CONCRETE", "THE MARATHON"); a menu entry in
+  // mixed case ("Link Store", "Account", "Sign out") is not a store. The
+  // merchant number is then unknown (null) and the store is selected by name.
+  for (const t of texts || []) {
+    const name = switcherName(t);
+    if (!name || name !== name.toUpperCase() || !/[A-Z]/.test(name) || STORE_ACTION_RE.test(name)) continue;
+    if (!out.some((s) => s.name.toUpperCase() === name.toUpperCase())) out.push({ name, merchantNo: null });
+  }
   return out;
+}
+
+/** "N stores" under the selected store's name in the 9 Nov 2026 sidebar switcher. */
+export const STORE_COUNT_RE = /\b\d+\s+stores?\b/i;
+const STORE_ACTION_RE = /^(link|add|manage|switch) stores?$|^(sign|log) ?out$/i;
+
+/**
+ * The store name in a switcher's (or menu item's) text. The 9 Nov 2026 sidebar
+ * card reads "C\nCONCRETE\n2 stores": an avatar letter, the name, a count. The
+ * old header button read just "CONCRETE". Role and merchant lines are dropped.
+ */
+export function switcherName(text) {
+  const lines = String(text || "").split(/\n+/).map((s) => s.trim()).filter(Boolean)
+    .filter((l) => l.length > 1 && !STORE_COUNT_RE.test(l) && !/^\d{7,15}$/.test(l) && !/^role\s*:/i.test(l));
+  return lines[0] || null;
 }
 
 /**
@@ -225,11 +250,14 @@ export function classifyPage(facts) {
 }
 
 /**
- * Should the "SimplyBLU needs a fresh login" email go now? ONCE per outage:
- * not again until a run has succeeded since the last one was sent.
+ * Should the "SimplyBLU needs a fresh login" email go now? ONCE A DAY while the
+ * outage lasts (Junid, 15 Dec 2026: one email on 4 Dec, then eleven days with
+ * no pull). Never twice inside 20 hours, whichever of the day's runs sends it.
  */
-export function shouldAlert(state) {
+const LOGIN_ALERT_EVERY_MS = 20 * 3600000;
+export function shouldAlert(state, nowMs = Date.now()) {
   if (!state || !Number.isFinite(state.loginAlertAt)) return true;
+  if (nowMs - state.loginAlertAt >= LOGIN_ALERT_EVERY_MS) return true;
   return Number.isFinite(state.lastOkAt) && state.lastOkAt > state.loginAlertAt;
 }
 
@@ -237,7 +265,7 @@ export function shouldAlert(state) {
 export function loginAlert({ kind, host = "the Mac mini" }) {
   const what = kind === "otp"
     ? "The SimplyBLU portal asked for a one-time PIN, which the Mac mini cannot type."
-    : "The SimplyBLU portal signed the Mac mini out (it ends every session after about an hour) and there is no saved password it can use, or the saved one was refused.";
+    : "The SimplyBLU portal signed the Mac mini out (it ends a session within about 20 minutes) and there is no saved password it can use, or the saved one was refused.";
   return {
     to: OWNER_EMAIL,
     subject: "SimplyBLU needs a fresh login on the Mac mini",
@@ -246,15 +274,13 @@ export function loginAlert({ kind, host = "the Mac mini" }) {
       "",
       "Until someone signs in again, the Standard Bank tills (Marathon PE Till 2, Trophy Till 2, Concrete Till 1 and 2) show \"Awaiting portal data\" in Card Recon — nothing is marked clean or short in the meantime.",
       "",
-      ...(kind === "otp"
-        ? [`To fix: on ${host} (Screen Sharing), run`,
-          "  node ~/marathon-store-app/tools/sb-portal-recon/run.mjs --login",
-          "and sign in (email, password, PIN) in the window that opens. The next 18:00 pull carries on by itself."]
-        : ["To fix (once, from any Mac's Terminal): save the SimplyBLU email and password on the Mac mini —",
-          "  ssh -t marathonclub@100.64.186.78 'bash ~/marathon-store-app/tools/sb-portal-recon/save-login.sh'",
-          "The next 18:00 pull signs in with it by itself."]),
+      `To fix: at ${host}'s screen (or Screen Sharing), run in Terminal`,
+      "  bash ~/marathon-store-app/tools/sb-portal-recon/save-login.sh",
+      "Type the SimplyBLU email, then the current password twice (nothing shows while you type). It goes into the Mac's Keychain only. The script then signs in at once to prove it works, and pulls every missed day. After that each pull signs in by itself.",
       "",
-      "This email is sent once; it is not repeated until a pull has worked again.",
+      "Only for today, without saving a password: sign-in.sh in the same folder opens a Chrome window to sign in by hand. SimplyBLU ends that session within about 20 minutes, so tomorrow's pull stops again.",
+      "",
+      "This email comes once a day until a pull has worked again.",
     ].join("\n"),
   };
 }

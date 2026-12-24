@@ -432,3 +432,19 @@ describe("ONE DIVISION PER LIST (owner rule 8 Oct 2026) — the pure layer", () 
     expect(allocationOrder({ network: SEED_REGISTRY, ticked: ["marathon-pine", "trophy", "concrete"], tickable: (st) => tickable.has(st) })).toEqual(["trophy"]);
   });
 });
+
+// Trophy first (Junid, 15 Dec 2026): a store-only cap limits that store and nothing else.
+describe("planSectionSolve — a store's own cap (Trophy first: Pine's turn)", () => {
+  it("caps only the store that carries it; the next store and Central's left-over see the real pool", async () => {
+    const { planSectionSolve } = await import("./solveSections");
+    const run = { "marathon-pine": { M: 2 }, concrete: { M: 2 } };
+    const info = (store) => ({ sizes: ["M"], eligible: true, capFree: store === "marathon-pine" ? () => 1 : undefined });
+    const out = planSectionSolve({ stores: ["marathon-pine", "concrete"], storeInfo: info, run, centralFree: () => 3 });
+    const got = Object.fromEntries(out.lines.map((l) => [l.store, l.units]));
+    expect(got["marathon-pine"]).toBe(1);
+    expect(got.concrete).toBe(2);
+    expect(out.centralLeft("M")).toBe(0);
+    const solo = planSectionSolve({ stores: ["concrete"], storeInfo: info, run, centralFree: () => 3 });
+    expect(solo.lines[0].units).toBe(2); expect(solo.centralLeft("M")).toBe(1);
+  });
+});

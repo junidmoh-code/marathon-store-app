@@ -94,7 +94,7 @@ export function guardTripped(legs) {
   // A leg this device has stopped trying outranks everything: it is the one
   // that will not fix itself before somebody looks.
   const RANK = {
-    "gave-up": 0, "feed-stuck": 0, "download-budget": 0, "cursor-stuck": 1, shrank: 2, "count-drift": 3, empty: 4, "did-not-land": 5,
+    "gave-up": 0, "feed-stuck": 0, "download-budget": 0, "scoped-read-refused": 0, "rewalk-failed": 4, "foreign-row": 0, "cursor-stuck": 1, shrank: 2, "count-drift": 3, empty: 4, "did-not-land": 5,
   };
   bad.sort((a, b) => (RANK[a.reason] ?? 9) - (RANK[b.reason] ?? 9));
   return { leg: bad[0].name ?? bad[0].leg, reason: bad[0].reason, at: bad[0].at ?? null, of: bad.length };
@@ -112,6 +112,7 @@ export function deviceRecord({
   bytes = { date: null, bytes: 0, reads: 0 }, photos = null, pending = 0,
   failing = [],
   storage = null,
+  cursorAt = null, caughtUpAt = null, behind = false, feedOffSocket = false,
   now = Date.now,
 }) {
   const rows = legs.reduce((n, l) => n + (l.rows ?? 0), 0);
@@ -134,10 +135,24 @@ export function deviceRecord({
     pending,
     lastSyncAt: lastSyncAt ?? null,
     lastPassAt: lastPassAt ?? null,
+    // HOW LEVEL WITH THE SERVER (S89): the time of the last change this copy
+    // holds, when it last read to the end of the change log, and whether more
+    // was known to be waiting. "Last pass" alone looked healthy on a phone
+    // that was hours behind.
+    cursorAt: cursorAt ?? null,
+    caughtUpAt: caughtUpAt ?? null,
+    behind: !!behind,
+    // Is the feed being read beside the socket, because the socket did not
+    // answer in time (feedRest.js)? Absent (null) on a healthy phone.
+    feedOffSocket: feedOffSocket ? true : null,
     bytesToday: bytes?.bytes ?? 0,
     bytesDate: bytes?.date ?? null,
     reads: bytes?.reads ?? 0,
     guard: guardTripped(legs),
+    // Every leg whose scoped read is refused, whatever else has tripped: the
+    // field the fleet count of "scoped-read-refused" is taken from, because
+    // `guard` names only the first guard by rank.
+    scopedRefused: (legs ?? []).filter((l) => l && l.reason === "scoped-read-refused").map((l) => l.name ?? l.leg),
     lastError: lastError ? {
       reason: lastError.reason ?? null, where: lastError.where ?? null,
       message: typeof lastError.message === "string" ? lastError.message.slice(0, 160) : null,
@@ -183,8 +198,9 @@ export function deviceRecord({
 export function worthWriting(prev, next, { every = WRITE_EVERY_MS } = {}) {
   if (!prev) return true;
   const key = (r) => [
-    r.complete, r.serving, r.downloading, r.switchOn, r.build,
+    r.complete, r.serving, r.downloading, r.switchOn, r.build, !!r.behind,
     r.guard ? `${r.guard.leg}:${r.guard.reason}` : "",
+    (r.scopedRefused ?? []).join(","),
     (r.failing ?? []).map((f) => `${f.leg}:${f.attempts}:${f.benched}:${f.reason}`).join(","),
     // A wipe, or the browser granting or withdrawing persistence, is news.
     r.storage ? `${r.storage.persisted}:${r.storage.wipes}` : "",

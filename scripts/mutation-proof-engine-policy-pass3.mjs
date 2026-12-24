@@ -135,8 +135,8 @@ const MUTATIONS = [
     id: "M3W-UNION-STOP",
     guard: "A union over the stop REFUSES a per-size group policy",
     file: WRITE,
-    from: `      if (groupRun.overStop) {`,
-    to: `      if (false && groupRun.overStop) {`,
+    from: `      if (groupRun.overStop && !sizeListUnchanged) {`,
+    to: `      if (false && groupRun.overStop && !sizeListUnchanged) {`,
     nodeTests: WRITE_TESTS,
   },
   {

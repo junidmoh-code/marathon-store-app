@@ -1,7 +1,8 @@
 {
   "note": "LOCKED GENERATION SETUP. Baseline = the exact 2 Oct (c16080e) model, request and prompt that made the cream knit vest. A layer adds ONE paragraph before the baseline's studio brief (studio/prompt.mjs) and is switched on here only with Junid's sign-off recorded in baseline.lock.json. Never a cheaper or fallback image model.",
   "imageModel": "gemini-3-pro-image",
-  "imageSize": "4K",
+  "imageSize": "2K",
+  "imageSizeNote": "2K (Junid, 10 Dec 2026 18:46, cost: a 4K photo is $0.24, 2K about $0.13; was 4K since 20 Nov).",
   "layers": {
     "boxRules": false,
     "reshootBrief": false,
@@ -14,6 +15,8 @@
     "footwearExamples": false,
     "garmentFinish": true
   },
+  "garmentPrompt": "master",
+  "garmentPromptNote": "THE GARMENT PROMPT (Junid, 30 Nov 2026): which candidate the card sends for a garment — \"house\" (the steam-first prompt with the fit, pocket and proportion rules) or \"master\" (Junid's master prompt, adapted). Missing or unknown = the live one in lib/style-kit-catalogue.mjs (GARMENT_PROMPT_LIVE).",
   "defaultMethod": "full",
   "methodNote": "THE METHOD (Junid, 3 Oct): \"full\" = the locked baseline (Gemini composes the product onto the plate); \"split\" = Gemini makes the product only on light grey, code cuts it out and places it on the plate at the spec position. An item may override with new_arrivals/items/{pid}/method. Stays \"full\" until Junid chooses split.",
   "approvedBy": "Junid",

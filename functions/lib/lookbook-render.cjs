@@ -616,7 +616,7 @@ async function renderLookbookPoster({ hero, rows, anchors = {}, subject = null, 
 }
 
 module.exports = {
-  renderLookbookPoster, buildPosterSvg, panelLayout, heroFrame, cutout, gridOverlay,
+  renderLookbookPoster, buildPosterSvg, panelLayout, heroFrame, cutout, imglyMatte, gridOverlay,
   planLeaders, segmentsCross, thumbFit, alphaTrim, THUMB_PAD,
   PAPER, HERO_FRAC, MASTER, FEED, FEED_LAYOUT, STORY, RENDER_SCALE, DEFAULT_HEADER,
 };

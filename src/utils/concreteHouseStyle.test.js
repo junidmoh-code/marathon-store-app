@@ -18,8 +18,9 @@ describe("house style rules", () => {
     expect(parts.map((p) => p.text ? "T" : p.img)).toEqual(["T", "T", "s", "T", "r1", "r2"]);
     expect(buildParts({ prompt: "", subjects: ["s"], refs: [], img: (x) => ({ img: x }) })).toHaveLength(3);
   });
-  it("retry once, then flag", () => {
-    expect(afterFailure({ attempts: 1 }, "boom", 5).status).toBe(STATUS.QUEUED);
+  it("a failure is flagged, never re-queued by itself", () => {
+    expect(afterFailure({ attempts: 1 }, "boom", 5).status).toBe(STATUS.FAILED); // never re-queued by itself (30 Nov 2026)
+    expect(afterFailure({ attempts: 0 }, "boom", 5).status).toBe(STATUS.FAILED);
     const f = afterFailure({ attempts: 2 }, "boom", 5);
     expect(f.status).toBe(STATUS.FAILED);
     expect(f.flaggedAt).toBe(5);

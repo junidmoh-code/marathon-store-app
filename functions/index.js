@@ -66,7 +66,13 @@ const INSTANT_SEND_ENABLED   = process.env.INSTANT_SEND_ENABLED !== "false";
 // redeploy of functions:socialDailyAutopilot and functions:socialHealthScan
 // (the watchdog reads this same flag, so an engine switched off says so in
 // its alarm rather than as "no record of running").
-const SOCIAL_AUTOPILOT_ENABLED = process.env.SOCIAL_AUTOPILOT_ENABLED !== "false";
+// GENERATION IS NEVER AUTOMATIC (Junid, 30 Nov 2026): "Gemini runs only when Junid taps Generate or Regenerate."
+// The three scheduled social engines (socialDailyAutopilot 06:00, socialStillAutopilot 07:00 and its lookbook
+// clean product shots, socialAutopilotRetry) all make images with no tap, so they are OFF in code — an env value
+// can no longer switch them back on. Turning them on again is Junid's call: set this to true and redeploy those
+// three functions and socialHealthScan by name.
+const AUTO_IMAGE_GENERATION = false;
+const SOCIAL_AUTOPILOT_ENABLED = AUTO_IMAGE_GENERATION && process.env.SOCIAL_AUTOPILOT_ENABLED !== "false";
 
 // Normalise a South African number to E.164: +27XXXXXXXXX. Returns null when
 // the input is not a recognisable SA mobile or a "+"-prefixed international
@@ -799,6 +805,26 @@ exports.refillRequestSourceGuard = onValueCreated(
       }
       return;
     }
+    if (source === rs.REQUEST_SOURCE.PINE) {
+      // Pine designer move (Junid, 5 Dec 2026): one keyed read — THIS row's id
+      // must be registered under its batch on the server-only runs node (the
+      // raise script writes the ids before the rows). A batch id alone is
+      // readable by staff and so proves nothing (architect review, #1121).
+      const db = admin.database();
+      const batch = event.data.val()?.createdFrom?.batch;
+      const reg = await db.ref(`${rs.PINE_RUNS}/${batch}/ids/${id}`).once("value").then((x) => x.val()).catch(() => undefined);
+      if (reg) return;
+      if (reg === undefined) {
+        // The read failed: the row stands, unchecked — say so where Junid reads refusals.
+        await db.ref(`${rs.REJECTED_LOG}/${id}`).set(rs.rejectionRecord(id, event.data.val(), { nowIso: new Date().toISOString(), cancelled: false, reason: "check_failed" })).catch(() => {});
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const res = await db.ref(`refill_requests/${id}`).transaction((cur) => rs.rejectUnregisteredPineTxn(cur, { nowIso }));
+      const after = res.snapshot.val();
+      await db.ref(`${rs.REJECTED_LOG}/${id}`).set(rs.rejectionRecord(id, after || event.data.val(), { nowIso, cancelled: !!(after && after.cancelReason === rs.REJECT_REASON), reason: "pine_batch_unregistered" }));
+      return;
+    }
     if (source !== null) return;   // scan — the common case, no read
     const db = admin.database();
     const nowIso = new Date().toISOString();
@@ -830,6 +856,149 @@ exports.seatDivisionSolve = onCall(
       });
     } catch (e) {
       if (e instanceof DivisionSeatError) throw new HttpsError(e.code, e.message);
+      throw e;
+    }
+  },
+);
+
+// ─── S66 AUTO-SOLVE AT INTAKE (Junid, 10 Dec 2026) — lib/intake-autosolve.cjs ─
+// A new sneaker or clothing item saved into Central is decided and planned
+// here; the saving device's pop-up then MOVES it one size per tap through
+// intakeAutoSolveConfirm — on the spot, never a refill request (S68, Junid
+// 11 Dec 2026). The trigger moves nothing.
+//   firebase deploy --only functions:intakeAutoSolve,functions:intakeAutoSolveConfirm,functions:intakeAutoSolveChoose,functions:intakeAutoSolvePatterns
+exports.intakeAutoSolve = onValueCreated(
+  {
+    ref:            "/products/{pid}",
+    instance:       "marathon-club-default-rtdb",
+    region:         "europe-west1",
+    memory:         "256MiB",
+    timeoutSeconds: 60,
+    retry:          false,
+  },
+  async (event) => {
+    const { decideIntake } = require("./lib/intake-autosolve.cjs");
+    try {
+      const res = await decideIntake({ db: admin.database(), pid: event.params.pid, product: event.data.val(), nowMs: Date.now(), retries: 4, delayMs: 5000 });
+      if (!res?.skipped) console.log("intakeAutoSolve:", event.params.pid, JSON.stringify(res));
+    } catch (e) {
+      console.error(`intakeAutoSolve: ${event.params.pid} ${String(e?.message || e)}`);
+    }
+  }
+);
+
+exports.intakeAutoSolveConfirm = onCall(
+  { region: "europe-west1", timeoutSeconds: 30, memory: "256MiB" },
+  async (request) => {
+    const { confirmIntakeSize, IntakeError } = require("./lib/intake-autosolve.cjs");
+    const provider = request.auth?.token?.firebase?.sign_in_provider;
+    if (!request.auth?.uid || provider === "anonymous") throw new HttpsError("unauthenticated", "Sign in first.");
+    const db = admin.database();
+    try {
+      return await confirmIntakeSize({
+        db, uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now(),
+      });
+    } catch (e) {
+      if (e instanceof IntakeError) throw new HttpsError(e.code, e.message);
+      throw e;
+    }
+  },
+);
+
+// S131: staff cancel one location's step of the pop-up (X + "Are you sure?").
+exports.intakeAutoSolveCancel = onCall(
+  { region: "europe-west1", timeoutSeconds: 30, memory: "256MiB" },
+  async (request) => {
+    const { cancelIntakeStep, IntakeError } = require("./lib/intake-autosolve.cjs");
+    const provider = request.auth?.token?.firebase?.sign_in_provider;
+    if (!request.auth?.uid || provider === "anonymous") throw new HttpsError("unauthenticated", "Sign in first.");
+    try {
+      return await cancelIntakeStep({
+        db: admin.database(), uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now(),
+      });
+    } catch (e) {
+      if (e instanceof IntakeError) throw new HttpsError(e.code, e.message);
+      throw e;
+    }
+  },
+);
+
+// Clothing with no certain pattern: staff tap Marathon or Trophy (twice).
+exports.intakeAutoSolveChoose = onCall(
+  { region: "europe-west1", timeoutSeconds: 30, memory: "256MiB" },
+  async (request) => {
+    const { chooseClothingShop, chooseSneakerHub, IntakeError } = require("./lib/intake-autosolve.cjs");
+    const provider = request.auth?.token?.firebase?.sign_in_provider;
+    if (!request.auth?.uid || provider === "anonymous") throw new HttpsError("unauthenticated", "Sign in first.");
+    try {
+      // S70: { pid, shop } answers "Marathon or Trophy?"; { pid, hub } is a sneaker's Hub 1 / Hub 2 choice.
+      if (request.data && request.data.hub !== undefined) return await chooseSneakerHub({ db: admin.database(), uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now() });
+      return await chooseClothingShop({ db: admin.database(), uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now() });
+    } catch (e) {
+      if (e instanceof IntakeError) throw new HttpsError(e.code, e.message);
+      throw e;
+    }
+  },
+);
+
+// S69 (Junid 11 Dec 12:36): stock received at Central into an EXISTING sneaker
+// or clothing product gets the same intake pop-up (never the old wizard).
+//   firebase deploy --only functions:intakeAutoSolveRestock
+exports.intakeAutoSolveRestock = onCall(
+  { region: "europe-west1", timeoutSeconds: 60, memory: "256MiB" },
+  async (request) => {
+    const { restockIntake, IntakeError } = require("./lib/intake-autosolve.cjs");
+    const provider = request.auth?.token?.firebase?.sign_in_provider;
+    if (!request.auth?.uid || provider === "anonymous") throw new HttpsError("unauthenticated", "Sign in first.");
+    try {
+      return await restockIntake({ db: admin.database(), uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now() });
+    } catch (e) {
+      if (e instanceof IntakeError) throw new HttpsError(e.code, e.message);
+      throw e;
+    }
+  },
+);
+
+// The brand patterns the trigger reads, rebuilt at 05:30 SA from the two
+// Marathon hubs' stock (paged) — and on demand by Junid (super admin).
+// S66 (Junid, 15 Dec 2026 12:42): a pop-up raised again for a product it
+// skipped stays showing on the loading phone until staff answer it — and stops
+// by itself once answered, skipped, undone, empty at Central, at a shop, or
+// requested. Deploy scoped: firebase deploy --only functions:intakeReraiseSweep
+exports.intakeReraiseSweep = onSchedule(
+  { schedule: "every 30 minutes", timeZone: "Africa/Johannesburg", region: "europe-west1", timeoutSeconds: 120, memory: "256MiB" },
+  async () => {
+    const { reraiseSweep, followUpSweep } = require("./lib/intake-autosolve.cjs");
+    const out = await reraiseSweep({ db: admin.database(), nowMs: Date.now() });
+    if (out.kept || Object.keys(out.stopped).length) console.log("intakeReraiseSweep", JSON.stringify(out));
+    // A receipt that landed while its product's question was being carried
+    // is asked about once that question is finished (Junid 15 Dec 14:15).
+    const fu = await followUpSweep({ db: admin.database(), nowMs: Date.now() });
+    if (fu.asked || fu.waiting || fu.dropped) console.log("intakeFollowUp", JSON.stringify(fu));
+  },
+);
+
+exports.intakeAutoSolvePatterns = onSchedule(
+  { schedule: "30 5 * * *", timeZone: "Africa/Johannesburg", region: "europe-west1", timeoutSeconds: 540, memory: "512MiB" },
+  async () => {
+    const { refreshSneakerPatterns, refreshClothingPatterns, qualifies } = require("./lib/intake-autosolve.cjs");
+    const p = await refreshSneakerPatterns({ db: admin.database(), nowMs: Date.now() });
+    const c = await refreshClothingPatterns({ db: admin.database(), nowMs: Date.now() });
+    console.log(`intakeAutoSolvePatterns: sneakers ${Object.keys(p).length} brands, ${Object.values(p).filter(qualifies).length} qualify; clothing ${Object.keys(c).length} patterns, ${Object.values(c).filter(qualifies).length} qualify`);
+  }
+);
+
+// S66: a manual Central transfer clears the matching open request, size by
+// size, judged from the ledger (lib/manual-transfer-clear.cjs).
+//   firebase deploy --only functions:manualTransferClear
+exports.manualTransferClear = onCall(
+  { region: "europe-west1", timeoutSeconds: 60, memory: "256MiB" },
+  async (request) => {
+    const { clearForTransfer, ClearError } = require("./lib/manual-transfer-clear.cjs");
+    try {
+      return await clearForTransfer({ db: admin.database(), uid: request.auth?.uid || null, data: request.data, nowIso: new Date().toISOString() });
+    } catch (e) {
+      if (e instanceof ClearError) throw new HttpsError(e.code, e.message);
       throw e;
     }
   },
@@ -940,6 +1109,34 @@ exports.shopifyPriceDirty = onValueWritten(
       );
     } catch (e) {
       console.error(`shopifyPriceDirty: ${String(e?.message || e)}`);
+    }
+  }
+);
+
+// ─── SHOPIFY PRICE MARKER, STOCK PRICE: the website price is worked out from it ──
+// (scripts/shopify/priceSync.mjs ruleUplift). Same marker and drain as above.
+//   firebase deploy --only functions:shopifyStockPriceDirty
+exports.shopifyStockPriceDirty = onValueWritten(
+  {
+    ref:            "/products/{pid}/stockPrice",
+    instance:       "marathon-club-default-rtdb",
+    region:         "europe-west1",
+    memory:         "256MiB",
+    timeoutSeconds: 60,
+    retry:          false,
+  },
+  async (event) => {
+    try {
+      await markPriceDirty(
+        {
+          db:        admin.database(),
+          increment: (n) => admin.database.ServerValue.increment(n),
+          log:       () => {},
+        },
+        { pid: event.params.pid, before: event.data.before.val(), field: "stockPrice" }
+      );
+    } catch (e) {
+      console.error(`shopifyStockPriceDirty: ${String(e?.message || e)}`);
     }
   }
 );
@@ -2858,15 +3055,52 @@ const DARK_SLOPE = 1.10, DARK_INTERCEPT = -24;
 // Place an (already-cropped) product image CENTRED on a uniform white square at the
 // fixed fill ratio + run the dark-strengthen pass. Every catalogue image goes
 // through this, so they all share the SAME canvas size, scale and margin → an even grid.
+// FRAME HEADROOM (Junid, 1 Dec 2026): the product's lowest point stays above the WhatsApp group frame's safe line
+// (lib/frame-headroom.mjs — for a square, 87.3% of the height): the fill box keeps its top margin and its width,
+// and its bottom is held at the line, the product centred in what is left. Every catalogue image gets the same box,
+// so the grid stays even. → { buffer (PNG, before the finish), placed (fractions) }
 async function placeOnWhiteSquare(sharp, innerBuffer) {
   const white = { r: 255, g: 255, b: 255 };
+  const { safeBottomFor } = await import("./lib/frame-headroom.mjs");
   const box = Math.round(CATALOGUE_CANVAS * CATALOGUE_FILL);
-  const fit = await sharp(innerBuffer).resize(box, box, { fit: "inside", withoutEnlargement: false }).toBuffer({ resolveWithObject: true });
-  return sharp({ create: { width: CATALOGUE_CANVAS, height: CATALOGUE_CANVAS, channels: 3, background: white } })
-    .composite([{ input: fit.data, left: Math.round((CATALOGUE_CANVAS - fit.info.width) / 2), top: Math.round((CATALOGUE_CANVAS - fit.info.height) / 2) }])
+  const top0 = Math.round((CATALOGUE_CANVAS - box) / 2);
+  const bottomMax = Math.floor(safeBottomFor(CATALOGUE_CANVAS, CATALOGUE_CANVAS) * CATALOGUE_CANVAS) - Math.round(CATALOGUE_CANVAS * 0.005);
+  const boxH = Math.min(box, bottomMax - top0);
+  const fit = await sharp(innerBuffer).resize(box, boxH, { fit: "inside", withoutEnlargement: false }).toBuffer({ resolveWithObject: true });
+  const left = Math.round((CATALOGUE_CANVAS - fit.info.width) / 2), top = top0 + Math.round((boxH - fit.info.height) / 2);
+  const buffer = await sharp({ create: { width: CATALOGUE_CANVAS, height: CATALOGUE_CANVAS, channels: 3, background: white } })
+    .composite([{ input: fit.data, left, top }])
     .linear(DARK_SLOPE, DARK_INTERCEPT)
-    .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
+    .png({ compressionLevel: 1 })
     .toBuffer();
+  const C = CATALOGUE_CANVAS;
+  return { buffer, placed: { left: left / C, top: top / C, right: (left + fit.info.width) / C, bottom: (top + fit.info.height) / C } };
+}
+
+// THE FRAME FINISH (Junid, 1 Dec 2026) on every publisher photo: the product's place against the WhatsApp frame's
+// safe area noted (nothing is ever added or blurred, 11 Dec) and the shared crisp
+// enhancement (lib/frame-headroom.mjs, the same function the frame renderer runs), one JPEG q92 4:4:4.
+// placed: where code put the product (white); else the product's outline is looked for (house). Best-effort: a
+// failure keeps the photo as it was.
+async function frameFinishPublisher(buffer, { placed = null, outline = false } = {}) {
+  try {
+    const { finishForFrame } = await import("./lib/frame-headroom.mjs");
+    const fin = await finishForFrame(buffer, {
+      placed, outline: outline ? require("./lib/product-outline.cjs").outlineMask : null, quality: 92,
+      log: (m) => console.log(`generateProductPhotos: ${m}`),
+    });
+    // The bottom-blur gate: if our own finish left the bottom soft and the plain photo does not, keep the plain one.
+    const { safeBottomBlur } = await import("./lib/bottom-blur.mjs");
+    if ((await safeBottomBlur(fin.buffer)).blurred) {
+      const plain = await require("sharp")(buffer).jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer();
+      if (!(await safeBottomBlur(plain)).blurred) return { buffer: plain, mime: "image/jpeg", headroom: { ...fin.headroom, plainMaster: "the finish blurred the bottom" } };
+    }
+    return { buffer: fin.buffer, mime: "image/jpeg", headroom: fin.headroom };
+  } catch (e) {
+    console.warn("frame finish failed, photo kept as it was:", e && e.message);
+    const sharp = require("sharp");
+    return { buffer: await sharp(buffer).jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer(), mime: "image/jpeg", headroom: { checked: false, why: "the finish failed" } };
+  }
 }
 
 async function normalizeForCatalogue(buffer, fallbackMime) {
@@ -2886,8 +3120,8 @@ async function normalizeForCatalogue(buffer, fallbackMime) {
   //    1024×1536 passthrough was what made it look uneven and wasted generations).
   try {
     const src = inner || await sharp(buffer).flatten({ background: white }).toBuffer();
-    const out = await placeOnWhiteSquare(sharp, src);
-    return { buffer: out, mime: "image/jpeg" };
+    const sq = await placeOnWhiteSquare(sharp, src);
+    return frameFinishPublisher(sq.buffer, { placed: sq.placed });
   } catch (e) {
     console.warn("normalizeForCatalogue failed, using raw output:", e && e.message);
     return { buffer, mime: fallbackMime || "image/jpeg" };
@@ -2903,9 +3137,9 @@ async function normalizeHouseStyle(buffer, fallbackMime) {
     const sharp = require("sharp");
     const out = await sharp(buffer)
       .resize(CATALOGUE_CANVAS, CATALOGUE_CANVAS, { fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
+      .png({ compressionLevel: 1 })
       .toBuffer();
-    return { buffer: out, mime: "image/jpeg" };
+    return frameFinishPublisher(out, { outline: true });
   } catch (e) {
     console.warn("normalizeHouseStyle failed, using raw output:", e && e.message);
     return { buffer, mime: fallbackMime || "image/jpeg" };
@@ -3030,7 +3264,7 @@ exports.generateProductPhotos = onCall(
   {
     region: "europe-west1",
     secrets: [openaiApiKey, geminiApiKey],
-    memory: "1GiB",
+    memory: "2GiB", // the Concrete look runs the background-removal matte (studio.js: ~2 GiB with a 4K photo)
     timeoutSeconds: 540,
   },
   async (request) => {
@@ -3049,7 +3283,10 @@ exports.generateProductPhotos = onCall(
     // style:"house" = Marathon house-style scene (Style Kit references + Nano
     // Banana Pro, engine override ignored). Anything else = the classic white-bg
     // pipeline, byte-for-byte unchanged.
-    const style = data.style === "house" ? "house" : "white";
+    // style:"concrete" (Junid, 30 Nov 2026) = the fixed Concrete plate: Gemini steams the garment onto white and
+    // code hangs it on the approved plate (concretePlates/forProduct.cjs) — clothing; bags, caps and accessories are
+    // cleaned onto white and stood on PLATE-BAG's plinth (newArrivals/studio/concrete.mjs).
+    const style = data.style === "house" ? "house" : data.style === "concrete" ? "concrete" : "white";
     // Optional per-run instruction (the studio "regenerate note" / fix chips) — a
     // short, sanitised hint appended to the prompt so the engine knows what to fix.
     const note = typeof data.note === "string"
@@ -3113,6 +3350,8 @@ exports.generateProductPhotos = onCall(
     const kitFor = style === "house" ? await makeKitResolver(db) : null;
     const drift = style === "house" ? await styleKitDrift() : null;
     const cat = style === "house" ? await styleKitCatalogue() : null;
+    const fh = await import("./lib/frame-headroom.mjs"); // the frame + crisp lines (1 Dec 2026)
+    const { GLOVE_PROMPT_LINE } = await import("./lib/glove-rule.mjs"); // the new-glove rule (S92-GLOVE)
     const sharpLib = style === "house" ? require("sharp") : null;
 
     let processed = 0, failed = 0, estCostUSD = 0;
@@ -3126,10 +3365,37 @@ exports.generateProductPhotos = onCall(
         const id = ids[cursor++];
         const p = products[id];
         const isClothing = p.category === "Clothing" || p.productType === "clothing";
-        const engName = style === "house" ? "nbpro" : (engineOverride || defaultEngineFor(p));
+        const engName = style === "house" || style === "concrete" ? "nbpro" : (engineOverride || defaultEngineFor(p));
         try {
-          // The override when the caller named one, else the record's hero.
-          const srcUrl = sourceUrl || p.photoUrl;
+          if (style === "concrete") {
+            const srcUrlC = sourceUrl || require("./newArrivals/sourcePhoto.cjs").currentSourceUrl(id, p);
+            if (!srcUrlC) throw new Error("no original photo to work from (its photo is an AI photo and no original was kept)");
+            let made;
+            try {
+              made = await require("./concretePlates/forProduct.cjs").concreteForProduct({ db, bucket: admin.storage().bucket(STORAGE_BUCKET), apiKey: geminiApiKey.value(), pid: id, product: p, sourceUrl });
+            } catch (err) {
+              if (err && err.costUSD) { estCostUSD += err.costUSD; costByEngine.nbpro = +(costByEngine.nbpro + err.costUSD).toFixed(6); }
+              throw err;
+            }
+            estCostUSD += made.usd;
+            costByEngine.nbpro = +(costByEngine.nbpro + made.usd).toFixed(6);
+            if (mayRecordProposal(sourceUrl)) {
+              await db.ref(`${PHOTO_PROPOSALS_PATH}/${id}`).set({
+                originalUrl: srcUrlC, proposedUrl: made.url, name: p.name || "", productType: p.productType || null,
+                engine: engName, costUSD: +made.usd.toFixed(6), status: "pending", at: Date.now(), by: request.auth.uid,
+                style: "concrete", houseStyle: "concrete", plate: made.res.plate, plateVersion: made.res.plateVersion || null,
+                ...(made.res.qualityFlag ? { qualityFlag: made.res.qualityFlag, note: made.res.note || null } : {}),
+              });
+            }
+            processed++;
+            if (sample.length < 20) sample.push({ id, name: p.name || "", proposedUrl: made.url, engine: engName, sourceUrl: srcUrlC, style: "concrete", ...(made.res.qualityFlag ? { qualityFlag: made.res.qualityFlag } : {}) });
+            continue;
+          }
+          // The override when the caller named one, else the product's ORIGINAL photo (Junid, 29 Nov 2026:
+          // every generation and regeneration starts from the original, never an approved AI photo —
+          // newArrivals/sourcePhoto.cjs, the one source rule). No original left → this product is refused.
+          const srcUrl = sourceUrl || require("./newArrivals/sourcePhoto.cjs").currentSourceUrl(id, p);
+          if (!srcUrl) throw new Error("no original photo to work from (its photo is an AI photo and no original was kept)");
           const { buffer, contentType } = await fetchImageBuffer(srcUrl);
           // OpenAI uses a portrait frame for tall garments; Gemini ignores size.
           const size = isClothing ? "1024x1536" : PHOTO_SIZE;
@@ -3147,9 +3413,13 @@ exports.generateProductPhotos = onCall(
           // THE GARMENT FINISH + CHECK (Junid, 21 Nov 2026): clothing gets the garment finish after its kit's prompt,
           // and the drift check also judges lines, wrinkles, tilt and colour; its retry is told the fix.
           const garment = !!(kit && cat && (kit.promptFamily === "clothing" || cat.isGarment(p)));
-          const basePrompt = kit ? (garment ? `${kit.prompt} ${cat.GARMENT_FINISH}` : kit.prompt) : null;
+          // A garment (Junid, 29 Nov 2026): the STEAM first, the kit's prompt, then only what stays — no condition clause.
+          const basePrompt = kit ? (garment ? `${kit.prompt} ${cat.GARMENT_KEEP}` : kit.prompt) : null;
           // name-aware + optional per-run fix note; house swaps in the template's locked prompt
-          const composeWith = (n) => buildPhotoPrompt(p.name, n, basePrompt || PHOTO_PROMPT);
+          // + THE FRAME + CRISP LINES (Junid, 1 Dec 2026) on a Gemini engine: the house scene (square) leaves its bottom
+          // clear for the WhatsApp group frame; white is placed by code, so it gets the crisp line only.
+          const framing = [engName === "openai" ? "" : [kit ? fh.headroomPromptLine(1, 1) : "", fh.CRISP_PROMPT_LINE].filter(Boolean).join(" "), GLOVE_PROMPT_LINE].filter(Boolean).join(" "); // (the new-glove rule goes to every engine: S92-GLOVE)
+          const composeWith = (n) => [buildPhotoPrompt(p.name, n, basePrompt || PHOTO_PROMPT, garment ? { garmentSteam: cat.GARMENT_STEAM } : {}), framing].filter(Boolean).join("\n\n");
           const prompt = composeWith(note);
           // Sneaker house shots include the product's own box photo when one is
           // saved (photoBoxUrl). Best-effort: a broken box URL downgrades to the
@@ -3218,6 +3488,9 @@ exports.generateProductPhotos = onCall(
               ? await normalizeHouseStyle(rawBuf, rawMime)
               : await normalizeForCatalogue(rawBuf, rawMime);
           const proposedUrl = await uploadProposalImage(id, outBuf, mime);
+          // THE BOTTOM-BLUR GATE (11 Dec 2026): a blurred bottom is flagged — "Approve all" leaves it out.
+          const blurGate = await import("./lib/bottom-blur.mjs");
+          const blurred = blurGate.blurFields(await blurGate.safeBottomBlur(outBuf));
           estCostUSD += costUSD;
           costByEngine[engName] = +(costByEngine[engName] + costUSD).toFixed(6);
           // ── A sourceUrl CALL WRITES NO PROPOSAL NODE ─────────────────────
@@ -3248,8 +3521,12 @@ exports.generateProductPhotos = onCall(
               // TRUE original — if this product was already approved once,
               // p.photoUrl is itself a generated image, and photoUrlOriginal is
               // the record's only pointer back to the real photograph.
-              originalUrl: p.photoUrlOriginal || p.photoUrl,
+              // The photo this was made from — always the original now (srcUrl), never an AI photo, so AI Studio's
+              // approve can no longer write an AI photo into photoUrlOriginal.
+              originalUrl: srcUrl,
               proposedUrl,
+              // The house style (Junid, 30 Nov 2026): this branch is Marathon's (white or house scene).
+              houseStyle: "marathon",
               name: p.name || "",
               productType: p.productType || null,
               engine: engName,                 // which engine made THIS proposal
@@ -3261,6 +3538,7 @@ exports.generateProductPhotos = onCall(
               ...(kit ? { style: "house", template, kit: kit.kit, kitLabel: kit.label, refsUsed: kit.refs.length } : {}),
               ...(driftInfo ? { drift: driftInfo } : {}),
               ...(driftFallback ? { driftFallback: "cutout" } : {}),
+              ...blurred,
             });
           }
           processed++;
@@ -3269,7 +3547,7 @@ exports.generateProductPhotos = onCall(
           // refuse to show a side-by-side against a different one — which is
           // what a deployed build older than this argument would produce, and
           // what a rollback would produce again.
-          if (sample.length < 20) sample.push({ id, name: p.name || "", proposedUrl, engine: engName, sourceUrl: srcUrl,
+          if (sample.length < 20) sample.push({ ...(blurred.qualityFlag ? { qualityFlag: blurred.qualityFlag } : {}), id, name: p.name || "", proposedUrl, engine: engName, sourceUrl: srcUrl,
             ...(kit ? { kit: kit.kit, kitLabel: kit.label } : {}), ...(driftInfo ? { drift: driftInfo } : {}), ...(driftFallback ? { driftFallback: "cutout" } : {}) });
         } catch (err) {
           failed++;
@@ -3918,6 +4196,31 @@ exports.updateStaffPassword = onCall(
 //   firebase deploy --only functions:refillHealthScan
 exports.refillHealthScan = require("./refill-scan.cjs").refillHealthScan;
 
+// ── UNVERIFIED UNITS CLEAR ON A REAL CONFIRMATION (Junid, 5 Dec 2026) ─────────
+// Reversed reject write-offs are kept off the website as unverified
+// (/online_unverified, lib/unverified-stock.cjs). A person's till sale,
+// transfer out or count adjustment of that size at that location clears the
+// mark; nothing a system writes does. One point read per movement that could
+// clear (most movements return before any read).
+//   firebase deploy --only functions:unverifiedStockConfirm
+exports.unverifiedStockConfirm = onValueCreated(
+  {
+    ref:            "/stock_movements/{mvId}",
+    instance:       "marathon-club-default-rtdb",
+    region:         "europe-west1",
+    memory:         "256MiB",
+    timeoutSeconds: 60,
+    retry:          true,
+  },
+  async (event) => {
+    const { clearOnMovement } = require("./lib/unverified-stock.cjs");
+    await clearOnMovement(
+      { db: admin.database(), increment: (n) => admin.database.ServerValue.increment(n), log: (l) => console.log(l) },
+      { mvId: event.params.mvId, movement: event.data.val() },
+    );
+  }
+);
+
 // ─── "WRITTEN OFF AFTER REFUSAL" — DAILY DIGEST TO JUNID ─────────────────────
 // Once a day, after the last refill scan (19:00), everything the scan wrote
 // off since the previous digest goes to Junid in one message. Channels are the
@@ -4088,6 +4391,20 @@ exports.orderPlacedPush = onValueWritten(
         + (res.pruned ? `, pruned ${res.pruned} dead token(s)` : ""),
       );
     }
+    // Visibility only (S114): which token failed and why, and why nothing was sent.
+    for (const f of res.failures || []) {
+      console.warn(`orderPlacedPush token-fail: ${JSON.stringify({
+        hub: res.hub, uid: String(f.uid || "").slice(0, 6), tokenId: String(f.tokenId || "").startsWith("t_") ? "t_" : String(f.tokenId || "").slice(0, 8), // a t_ id is built from the token itself
+        device: f.device, code: f.code, message: f.message, pruned: f.pruned,
+      })}`);
+    }
+    if (!res.sent && ["no_recipients", "all_muted", "other_section", "no_tokens", "send_failed"].includes(res.skipped)) {
+      const line = `orderPlacedPush skipped: ${JSON.stringify({
+        orderId, hub: res.hub, count: res.count, skipped: res.skipped, error: res.error,
+      })}`;
+      if (res.skipped === "no_tokens" || res.skipped === "no_recipients") console.error(`PUSH_ALARM ${line}`);
+      else console.log(line);
+    }
   }
 );
 
@@ -4230,6 +4547,13 @@ exports.processStyleCodeCapture = require("./styleCode/processCapture.js").proce
 //   firebase deploy --only functions:mergeProducts
 exports.mergeProducts = require("./productMerge/mergeProducts.js").mergeProducts;
 
+// ─── DUPLICATES — duplicatesResolve (decide one group on the Duplicates card) ─
+// [S127-DUPLICATES] Same access as mergeProducts. Dismisses / excludes / closes a
+// group of /config/duplicates/ready; the dismissed pairs are never suggested
+// again. Pure plan in lib/duplicates-resolve.cjs. Never touches /products or /stock.
+//   firebase deploy --only functions:duplicatesResolve
+exports.duplicatesResolve = require("./duplicates/duplicatesResolve.js").duplicatesResolve;
+
 // ─── LABEL ALIASES — labelAlias (fuzzy label identity: match / add) ──────────
 // A label reading is an ALIAS, not a key: identity is assigned once at
 // registration and every later scan is a fuzzy token-overlap LOOKUP with a
@@ -4362,6 +4686,25 @@ exports.setProductType = require("./productType/setProductType.js").setProductTy
 // Same rule and logging as setProductType; see functions/productType/setProductName.js.
 //   firebase deploy --only functions:setProductName
 exports.setProductName = require("./productType/setProductName.js").setProductName;
+
+// ─── ADD PRODUCT, FINISHED ON THE SERVER — createProduct ─────────────────────
+// The phone sends one small payload and is free at once; this reserves the
+// SKU and barcodes, builds the record with the form's own builder, and writes
+// the product, its barcodes and its opening stock in one atomic update.
+// Idempotent on the phone's key. See functions/createProduct/createProduct.js.
+//   firebase deploy --only functions:createProduct
+exports.createProduct = require("./createProduct/createProduct.js").createProduct;
+
+// ─── AFTER AN INSTANT SAVE (S25-FASTSAVE, Junid 5 Dec 2026) ──────────────────
+// productThumbReady: the till thumbnail made in the cloud when a product has
+// none (iPhones cannot make one). productSaveIssues: the Add Product screen's
+// "needs a person" list. Deploy BY NAME:
+//   firebase deploy --only functions:productThumbReady,functions:productSaveIssues
+{
+  const ps = require("./productSave/productSave.js");
+  exports.productThumbReady = ps.productThumbReady;
+  exports.productSaveIssues = ps.productSaveIssues;
+}
 
 // ─── SHOPIFY PUBLISHING — mediaHashClaim (the wrong-photo guard) ─────────────
 // Every new publishing photo/video is hashed on the phone and claimed here
@@ -6644,6 +6987,17 @@ exports.socialHealthScan = onSchedule(
     const nowMs = Date.now();
     const saDate = saDateForUsage(nowMs);
 
+    // GENERATION IS NEVER AUTOMATIC (Junid, 30 Nov 2026): with the social engines off by his decision there is
+    // nothing owed, so the day is recorded as switched off — never an outage, never a page.
+    if (!AUTO_IMAGE_GENERATION) {
+      await db.ref(`social_health/days/${saDate}`).update({
+        checkedAt: nowMs, ok: true, severity: "off", outage: false,
+        reasons: ["the social autopilot is switched off by Junid (30 Nov 2026): images are made only on his tap"], counts: null, still: null,
+      });
+      console.log(`socialHealthScan ${saDate}: off by policy (AUTO_IMAGE_GENERATION=false)`);
+      return;
+    }
+
     // The still's last five days, by key: today's record plus enough history
     // to find the previous lookbook day. Bounded.
     const stillFrom = saDateForUsage(nowMs - 4 * DAY_MS);
@@ -6897,6 +7251,27 @@ exports.insightsRollupSweep = onSchedule(
   },
 );
 
+// ─── POPULAR SNEAKERS — the assistant view's "Popular this week" row ──────────
+// Monday 01:10 SA, after the 00:20 rollup has closed Sunday.
+//   firebase deploy --only functions:popularSneakersWeekly
+const { buildPopular: _buildPopularSneakers } = require("./popularSneakers/core.cjs");
+
+exports.popularSneakersWeekly = onSchedule(
+  {
+    schedule: "10 1 * * 1",
+    timeZone: "Africa/Johannesburg",
+    region: "europe-west1",
+    memory: "256MiB",
+    timeoutSeconds: 120,
+    maxInstances: 1,
+    retryCount: 3,
+  },
+  async () => {
+    const res = await _buildPopularSneakers({ db: admin.database(), nowMs: Date.now() });
+    console.log(`popularSneakersWeekly: ${res.count} sneaker(s) from ${res.days} day(s), written=${res.written}`);
+  },
+);
+
 // ─── NEW ARRIVALS — upload → card → Approve (the Mac mini does the rest) ─────
 // An upload lands in the card's New tab (newArrivalsEnqueue, keyed on the
 // upload form's own createdBy stamp); the card reads and writes only through
@@ -6926,12 +7301,23 @@ exports.insightsRollupSweep = onSchedule(
   // The photo studio: ONE streaming callable that calls Gemini directly on Junid's tap.
   //   firebase deploy --only functions:newArrivalsStudio
   exports.newArrivalsStudio = require("./newArrivals/studio.js").newArrivalsStudio;
+  // The photo stage pipeline's sheet (2 Dec 2026): is Photoroom connected, and this person's last toggles and order.
+  //   firebase deploy --only functions:newArrivalsStages
+  exports.newArrivalsStages = require("./newArrivals/stagesConfig.js").newArrivalsStages;
+  // Every receive at Central lists its product in New Arrivals / Black Friday (Junid, 5 Dec 2026).
+  // It only lists: no request, policy, stock, photo or post. Window: settings/restockWindowDays.
+  //   firebase deploy --only functions:newArrivalsOnReceive
+  //   (the lists that SHOW the receives: newArrivalsList, and bfCampaignList with every bfCardIndex* — see below)
+  exports.newArrivalsOnReceive = require("./newArrivals/receive.js").newArrivalsOnReceive;
 }
 
 // ─── BLACK FRIDAY 2026 — Junid's approve card (the Mac mini posts) ──────────
 // /bf_campaign_2026 is server-only (no client rule): the card goes through these
 // callables, plus bfGenerate (one Gemini photo per tap). See functions/blackFriday/core.cjs.
 //   firebase deploy --only functions:bfCampaignList,functions:bfCampaignSet,functions:bfNaMirror,functions:bfGenerate,functions:bfPhotoSource
+// THE CARD'S LIST IS BUILT BY THE bfCardIndex* FUNCTIONS BELOW, with the same list() code: a change to list(),
+// blackFriday/na.cjs or newArrivals/restock.cjs needs bfCampaignList AND every bfCardIndex* deployed together
+// (5 Dec 2026: only bfCampaignList was, and the 10-minute tick kept rebuilding the card without the restocks).
 {
   const bf = require("./blackFriday/blackFriday.js");
   exports.bfCampaignList = bf.bfCampaignList;
@@ -6940,12 +7326,21 @@ exports.insightsRollupSweep = onSchedule(
   exports.bfNaMirror = bf.bfNaMirror;
   // NOTHING IS EVER APPROVED AUTOMATICALLY (Junid, 21 Nov 2026): only his tap approves. bfNaAutoApprove was deleted.
   exports.bfGenerate = require("./blackFriday/generate.js").bfGenerate;
+  // THE GENERATE QUEUE (Junid, 10 Dec 2026): a photo is made in the cloud with the app closed.
+  //   firebase deploy --only functions:bfGenQueue,functions:bfGenRun,functions:bfGenSweep
+  const gq = require("./blackFriday/genQueue.js");
+  exports.bfGenQueue = gq.bfGenQueue;
+  exports.bfGenRun = gq.bfGenRun;
+  exports.bfGenSweep = gq.bfGenSweep;
+  // FIND BOX (Junid, 5 Dec 2026): the brand's shoe box found online (the Mac mini searches), 3 shown, one picked,
+  // kept per brand; bfGenerate's boxKey puts it in the photo.   firebase deploy --only functions:boxFind
+  exports.boxFind = require("./boxFinder/boxFinder.js").boxFind;
   // Junid's own photo for a product: Replace photo (his iPhone) and Find online (20 Nov 2026).
   exports.bfPhotoSource = require("./blackFriday/sources.js").bfPhotoSource;
   // 360 px list thumbnails for the card (iOS kept throwing the card away for memory, 21 Nov 2026).
   exports.bfThumb = require("./blackFriday/thumbs.js").bfThumb;
   // The card's precomputed list, kept up to date on every change (fast open on his iPhone, 21 Nov 2026).
-  //   firebase deploy --only functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexTick
+  //   firebase deploy --only functions:bfCampaignList,functions:bfCardIndexPrice,functions:bfCardIndexExtra,functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexRestock,functions:bfCardIndexWeb,functions:bfCardIndexSending,functions:bfCardIndexSale,functions:bfCardIndexTick
   const ci = require("./blackFriday/cardIndex.js");
   exports.bfCardIndexPick = ci.bfCardIndexPick;
   exports.bfCardIndexPhoto = ci.bfCardIndexPhoto;
@@ -6954,12 +7349,29 @@ exports.insightsRollupSweep = onSchedule(
   exports.bfCardIndexSent = ci.bfCardIndexSent;
   exports.bfCardIndexPosted = ci.bfCardIndexPosted;
   exports.bfCardIndexNa = ci.bfCardIndexNa;
+  exports.bfCardIndexRestock = ci.bfCardIndexRestock;
   exports.bfCardIndexWeb = ci.bfCardIndexWeb;
+  // The Posted tab (Junid, 30 Nov 2026): a send starting and the sale's posted record move a row Approved → Posted.
+  exports.bfCardIndexSending = ci.bfCardIndexSending;
+  exports.bfCardIndexSale = ci.bfCardIndexSale;
+  exports.bfCardIndexPrice = ci.bfCardIndexPrice;
+  exports.bfCardIndexExtra = ci.bfCardIndexExtra;
   exports.bfCardIndexTick = ci.bfCardIndexTick;
   // Approve = publish on the website first (Junid, 20 Nov 2026): every approval is queued for the
   // existing Shopify publisher (the Mac mini's bf-web runner).  firebase deploy --only functions:bfWebQueue,functions:bfCardIndexWeb
   exports.bfWebQueue = require("./blackFriday/webQueue.js").bfWebQueue;
 }
+
+// ─── CONCRETE PLATES (Junid, 30 Nov 2026) — the two fixed Concrete backgrounds ─
+// Made once from his reference photos (one Gemini call each), approved on House Style; every Concrete photo is the
+// approved plate with the steamed garment hung on it by code (newArrivals/studio/concrete.mjs).
+//   firebase deploy --only functions:concretePlates
+exports.concretePlates = require("./concretePlates/concretePlates.js").concretePlates;
+
+// ─── HOUSE STYLES (Junid, 30 Nov 2026) — reference photos per house (Marathon, Concrete) and category group ─
+// Owner-only; Storage houseStyles/<house>/<group>/ and /config/house_styles via the Admin SDK (no rule needed).
+//   firebase deploy --only functions:houseStyles
+exports.houseStyles = require("./houseStyles/houseStyles.js").houseStyles;
 
 // ── BF CANDIDATES: stock that isn't moving, and the in-store Black Friday sale (Junid, 23 Nov 2026) ──
 // One sale price per product on its own node (bf_sales_2026); the till reads products/{pid}/bfSale.
@@ -6972,6 +7384,45 @@ exports.insightsRollupSweep = onSchedule(
   exports.bfSaleStoreList = bfs.bfSaleStoreList;
   exports.bfSaleExpire = bfs.bfSaleExpire;
 }
+
+// ── SPECIALS END WHEN NEW STOCK ARRIVES (Junid, S32, 8 Dec 2026) ─────────────
+// A supplier receipt into Central or a hub for a product on /specials puts it
+// back to its original price (special_end batch + /price_reverts log). See
+// functions/specialRevert/.
+//   firebase deploy --only functions:specialRevertOnReceipt
+exports.specialRevertOnReceipt = require("./specialRevert/specialRevert.js").specialRevertOnReceipt;
+
+// ── DISPLAY REQUEST WHEN SNEAKERS ARRIVE AT A HUB (Junid, S32, 8 Dec 2026) ──
+// See functions/displayOnArrival/. Deploy by name, index FIRST, backfill, then trigger:
+//   firebase deploy --only functions:displayOpenIndex
+//   node scripts/display/display-on-arrival-backlog.mjs --backfill
+//   node scripts/display/fill-open-request-mirror.cjs --apply   (S68: the app's copy)
+//   firebase deploy --only functions:displayRequestOnArrival
+{
+  const doa = require("./displayOnArrival/displayOnArrival.js");
+  exports.displayOpenIndex = doa.displayOpenIndex;
+  exports.displayRequestOnArrival = doa.displayRequestOnArrival;
+  // S34 (Junid, 9 Dec 2026): a wall's replacement display request is raised
+  // only when the till SELLS the partner order in the display size — never
+  // because a partner was sent. displayOnArrival/displayOnSale.js.
+  //   firebase deploy --only functions:displayReplacementOnSale
+  exports.displayReplacementOnSale = require("./displayOnArrival/displayOnSale.js").displayReplacementOnSale;
+  // S111 (Junid): a SOLD Hub 3 / Concrete display row asks for its replacement; Hub 1/2
+  // unchanged (REPLACE_ON_SOLD_HUBS). Also in displayOpenIndex: an overwritten shop-named
+  // display request at Hub 3 asks again for the division. displayOnArrival/displayOnSoldRow.js.
+  // DEPLOY BY NAME:
+  //   firebase deploy --only functions:displayReplacementOnSoldRow,functions:displayOpenIndex
+  exports.displayReplacementOnSoldRow = require("./displayOnArrival/displayOnSoldRow.js").displayReplacementOnSoldRow;
+}
+
+// S94-DISPLAYSEND (Junid, 17 Dec 2026): a display sent to a DIVISION registers itself at the picked size.
+// The new app does it in the send's own write; this covers phones still on the old version.
+//   firebase deploy --only functions:displayRegisterOnSend
+exports.displayRegisterOnSend = require("./displayRows/displayRegisterOnSend.js").displayRegisterOnSend;
+
+// S107-DOUBLEDISPLAY (Junid): ONE live display per product per division; a new registration replaces the old one (history kept).
+//   firebase deploy --only functions:displayOnePerDivision
+exports.displayOnePerDivision = require("./displayRows/displayOnePerDivision.js").displayOnePerDivision;
 
 // ── ALTERNATIVES: automatic enrichment + per-product profile (2026-10-09) ────
 // See alternativesProfile.js. Deploy by name:
@@ -6990,3 +7441,61 @@ exports.insightsRollupSweep = onSchedule(
 // and docs/security/2026-11-audit.md.
 //   firebase deploy --only functions:syncStaffClaim --project marathon-club
 exports.syncStaffClaim = require("./security/staffClaim.js").syncStaffClaim;
+
+// ─── RESERVED FOR ONLINE (Junid, 5 Dec 2026 — S22-RESERVE) ───────────────────
+// A website unit marked sent leaves its shelf's count at once (so the refill scan
+// sees the shortfall); it is finished when the order ships and goes back only on a
+// cancellation. functions/onlineReserve/index.cjs, docs/ONLINE-ORDERS.md.
+// Deploy scoped:
+//   firebase deploy --only functions:onlineReserveLine,functions:onlineReserveOrder,functions:onlineReserveSweep,functions:onlineReservePackRelease
+{
+  const onlineReserve = require("./onlineReserve/index.cjs");
+  exports.onlineReserveLine = onlineReserve.onlineReserveLine;
+  exports.onlineReserveOrder = onlineReserve.onlineReserveOrder;
+  exports.onlineReserveSweep = onlineReserve.onlineReserveSweep;
+  exports.onlineReservePackRelease = onlineReserve.onlineReservePackRelease;
+}
+
+// ─── STALE WEBSITE HOLDS RELEASE BY THEMSELVES (S115-RESERVED, 18 Dec 2026) ───
+// A website order that ends cancelled / closed / fulfilled_elsewhere stops reserving its units.
+// functions/onlineReservationRelease/index.cjs, docs/ONLINE-ORDERS.md. Deploy scoped:
+//   firebase deploy --only functions:onlineReservationRelease
+exports.onlineReservationRelease = require("./onlineReservationRelease/index.cjs").onlineReservationRelease;
+
+// ─── STORE CUSTOMER ORDERS RESERVE THEIR UNIT (Junid, 13 Dec 2026 — S76-WEBSTOCK) ─
+// A customer order placed in a shop holds its unit at the source from placement until it is collected, cancelled or
+// rejected: not on the website, not for another order, not at any till. A note beside the stock — no movement.
+// functions/customerOrderHolds/index.cjs, lib/customer-order-holds.cjs, docs/ONLINE-ORDERS.md.
+// Deploy scoped:
+//   firebase deploy --only functions:customerOrderHold,functions:customerOrderHoldSweep
+{
+  const customerOrderHolds = require("./customerOrderHolds/index.cjs");
+  exports.customerOrderHold = customerOrderHolds.customerOrderHold;
+  exports.customerOrderHoldSweep = customerOrderHolds.customerOrderHoldSweep;
+}
+
+// ─── "ITEM FOUND" ON THE PACKING LIST (Junid, 17 Dec 2026 — S90-PACKFIX) ─────────────────────────────────────
+// One atomic claim per line, the stock put back at most once. functions/onlineItemFound/index.cjs; the Mac mini cancels the search
+// (scripts/shopify/onlineOrders/itemFoundCleanup.mjs). Deploy scoped:  firebase deploy --only functions:onlineItemFound
+exports.onlineItemFound = require("./onlineItemFound/index.cjs").onlineItemFound;
+
+// ─── WEBSITE PRICE OF A PRODUCT FOR THE POS REPLACE SCREEN (Junid, 17 Dec 2026 — S90-PACKFIX) ───
+// functions/webPriceFor/index.cjs; the rule is functions/lib/web-price-rule.mjs (shared with the Shopify price push).
+// Deploy scoped:  firebase deploy --only functions:webPriceFor
+exports.webPriceFor = require("./webPriceFor/index.cjs").webPriceFor;
+
+// ─── HUB 1 / HUB 2 PULL SNEAKERS FROM HUB 3 (Junid, 5 Dec 2026 — S30-HUB3PULL) ─
+// Hub 3 answers a request from its order-management tab: send all, fewer, or
+// reject per size; the stock movement is written here. lib/hub3-pull.cjs.
+// Deploy scoped:  firebase deploy --only functions:hub3PullSend
+exports.hub3PullSend = require("./hub3Pull/index.cjs").hub3PullSend;
+// PINE DESIGNER MOVE (Junid, 5 Dec 2026): Hub 1 / Hub 2 answer the Concrete
+// tab — send all, fewer or reject per size; the hub → Hub 3 movement is
+// written here. lib/pine-designer.cjs.
+// Deploy scoped:  firebase deploy --only functions:pineDesignerSend
+exports.pineDesignerSend = require("./pineDesigner/index.cjs").pineDesignerSend;
+
+// S74 (Junid 13 Dec 2026): specials made as plain price cuts are remembered at
+// /special_cuts so specialRevertOnReceipt ends them on new stock too.
+//   firebase deploy --only functions:specialCutOnPriceBatch
+exports.specialCutOnPriceBatch = require("./specialRevert/specialCuts.js").specialCutOnPriceBatch;

@@ -1,0 +1,669 @@
+{
+ "promote": {
+  "p1777902192155": {
+   "name": "Nike P-6000 White Blue",
+   "gen": "products/p1777902192155/black_friday/gen_1795118235400.jpg",
+   "from": "staff"
+  },
+  "p1777971198810": {
+   "name": "Alo Black",
+   "gen": "products/p1777971198810/shopify/gen_1792448604283_q93y8.jpg",
+   "from": "staff"
+  },
+  "p1777971893725": {
+   "name": null,
+   "gen": "products/p1777971893725/shopify/gen_1788469799814_nx44f.jpg",
+   "from": "none"
+  },
+  "p1777973357520": {
+   "name": "The North Face Never Stop Full Black",
+   "gen": "products/p1777973357520/shopify/gen_1792617598738_ofqju.jpg",
+   "from": "staff"
+  },
+  "p1777974689357": {
+   "name": "Adidas x Wales Bonner Samba Blue Crocodile",
+   "gen": "products/p1777974689357/shopify/gen_1792446675637_1rf1a.jpg",
+   "from": "staff"
+  },
+  "p1777975675096": {
+   "name": "Nike Zoom Vomero 5 Silver and Blue",
+   "gen": "products/p1777975675096/black_friday/gen_1795118592153.jpg",
+   "from": "staff"
+  },
+  "p1777978846444": {
+   "name": "Lacoste Audyssey Light Green",
+   "gen": "products/p1777978846444/black_friday/gen_1795109183621.jpg",
+   "from": "staff"
+  },
+  "p1777979453080": {
+   "name": "Nike Air Force 1 White Yellow Logo",
+   "gen": "products/p1777979453080/black_friday/gen_1795105528298.png",
+   "from": "staff"
+  },
+  "p1777983714872": {
+   "name": "New Balance Fresh Foam 1 Black",
+   "gen": "products/p1777983714872/black_friday/gen_1795109210024.jpg",
+   "from": "staff"
+  },
+  "p1777987079129": {
+   "name": "New Balance 9060 Pink Grey",
+   "gen": "products/p1777987079129/black_friday/gen_1795118619341.jpg",
+   "from": "staff"
+  },
+  "p1777990173144": {
+   "name": "Timberland Motion 6 Mid Grey",
+   "gen": "products/p1777990173144/black_friday/gen_1795105883448.png",
+   "from": "staff"
+  },
+  "p1778141552756": {
+   "name": "Adidas Taekwondo Mei Cow Print",
+   "gen": "products/p1778141552756/shopify/gen_1792446574940_g5xsz.jpg",
+   "from": "staff"
+  },
+  "p1778141599422": {
+   "name": "Air Jordan 1 Retro High OG Gore-Tex Olive",
+   "gen": "products/p1778141599422/shopify/gen_1792447948741_ewk98.jpg",
+   "from": "staff"
+  },
+  "p1778142292606": {
+   "name": "Air Jordan 1 High Pink Oxford Brown Sail",
+   "gen": "products/p1778142292606/black_friday/gen_1795118534086.jpg",
+   "from": "staff"
+  },
+  "p1778145198241": {
+   "name": "Adidas Samba White Black Gum",
+   "gen": "products/p1778145198241/shopify/gen_1792446192332_ynna5.jpg",
+   "from": "staff"
+  },
+  "p1778149818423": {
+   "name": "Diesel Big D Slide Navy White",
+   "gen": "products/p1778149818423/black_friday/gen_1795105539127.png",
+   "from": "staff"
+  },
+  "p1778150021679": {
+   "name": "Diesel Big D Green Orange",
+   "gen": "products/p1778150021679/black_friday/gen_1795105604006.png",
+   "from": "staff"
+  },
+  "p1778233240722": {
+   "name": "Loro Piana Summer Charms Walk Loafer Brown Suede",
+   "gen": "products/p1778233240722/shopify/gen_1792665484761_pwfzy.jpg",
+   "from": "staff"
+  },
+  "p1778233705208": {
+   "name": "Alexander McQueen Oversized Silver Glitter Platform",
+   "gen": "products/p1778233705208/shopify/gen_1792448777773_nogx7.jpg",
+   "from": "staff"
+  },
+  "p1778483383597": {
+   "name": "Birkenstock Arizona White",
+   "gen": "products/p1778483383597/black_friday/gen_1795118462099.jpg",
+   "from": "staff"
+  },
+  "p1778839163995": {
+   "name": "Adidas F50 Elite Laceless Blue/Lime Soccer Boots",
+   "gen": "products/p1778839163995/black_friday/gen_1795118319607.jpg",
+   "from": "photo_proposal"
+  },
+  "p1778842748224": {
+   "name": null,
+   "gen": "products/p1778842748224/shopify/gen_1792449791634_kx17v.jpg",
+   "from": "none"
+  },
+  "p1778843831289": {
+   "name": "Adidas F50 Elite Pink Soccer Boots",
+   "gen": "products/p1778843831289/black_friday/gen_1795118398112.jpg",
+   "from": "photo_proposal"
+  },
+  "p1780341859446": {
+   "name": "Nike Tech Fleece Brown 1",
+   "gen": "products/p1780341859446/black_friday/gen_1795118959799.jpg",
+   "from": "other:reframed"
+  },
+  "p1780343035442": {
+   "name": "EA7 Emporio Armani Tracksuit White: H-1022#",
+   "gen": "products/p1780343035442/black_friday/gen_1795118481252.jpg",
+   "from": "photo_proposal"
+  },
+  "p1780348035159": {
+   "name": "Fear of God Essentials Hoodie and Sweatpant Set Dark Grey",
+   "gen": "products/p1780348035159/black_friday/gen_1795118540357.jpg",
+   "from": "photo_proposal"
+  },
+  "p1780928862937": {
+   "name": "Adidas Samba Black White Gum",
+   "gen": "products/p1780928862937/shopify/gen_1792445394211_udiv4.jpg",
+   "from": "staff"
+  },
+  "p1781334882876": {
+   "name": "Nike Tech Fleece Tracksuit Brown3",
+   "gen": "products/p1781334882876/black_friday/gen_1795105795724.png",
+   "from": "staff"
+  },
+  "p1781610836171": {
+   "name": "Lacoste slip on  Navy White",
+   "gen": "products/p1781610836171/shopify/gen_1792663057539_eprj4.jpg",
+   "from": "staff"
+  },
+  "p1782551750327": {
+   "name": null,
+   "gen": "products/p1782551750327/shopify/gen_1789244608179_y79j3.jpg",
+   "from": "none"
+  },
+  "p1782902427039": {
+   "name": null,
+   "gen": "products/p1782902427039/shopify/gen_1787693412347_kithc.jpg",
+   "from": "none"
+  },
+  "p1782904160219": {
+   "name": null,
+   "gen": "products/p1782904160219/shopify/gen_1787694399596_y57xx.jpg",
+   "from": "none"
+  },
+  "p1782984811249": {
+   "name": "YOMO STYLISH 3459",
+   "gen": "products/p1782984811249/black_friday/gen_1795118313589.jpg",
+   "from": "staff"
+  },
+  "p1783762171546": {
+   "name": "Nike confort cream ",
+   "gen": "products/p1783762171546/shopify/gen_1791927505153_3ta5d.jpg",
+   "from": "staff"
+  },
+  "p1784198517516": {
+   "name": "Nike Tech Men's Dri-FIT Woven Full-Zip Navy&black",
+   "gen": "products/p1784198517516/black_friday/gen_1795252129373.jpg",
+   "from": "staff"
+  },
+  "p1784554505028": {
+   "name": "Adidas samba cream with pink stripes",
+   "gen": "products/p1784554505028/shopify/gen_1792445523222_gr5xa.jpg",
+   "from": "staff"
+  },
+  "p1784637525826": {
+   "name": "Jerseys blue ",
+   "gen": "products/p1784637525826/shopify/gen_1792777969514_fez9p.jpg",
+   "from": "staff"
+  },
+  "p1785056380700": {
+   "name": "Extreme cause f7093 grey",
+   "gen": "products/p1785056380700/black_friday/gen_1795455965553.jpg",
+   "from": "staff"
+  },
+  "p1785056430051": {
+   "name": "Extreme cause f7123 block with yellow ",
+   "gen": "products/p1785056430051/black_friday/gen_1795118810720.jpg",
+   "from": "staff"
+  },
+  "p1785571545417": {
+   "name": "Belt 6",
+   "gen": "products/p1785571545417/black_friday/gen_1795105660563.png",
+   "from": "staff"
+  },
+  "p1787473448041": {
+   "name": "Sweater hoodie cream white PAGANISM-ETE E8608#",
+   "gen": "products/p1787473448041/black_friday/gen_1796367486539.jpg",
+   "from": "staff"
+  },
+  "p1787744077932": {
+   "name": "Denim pant green RENDTTK 9110",
+   "gen": "products/p1787744077932/black_friday/gen_1795118673743.jpg",
+   "from": "staff"
+  },
+  "p1787744934305": {
+   "name": "Denim pant black RENDTTK 9106",
+   "gen": "products/p1787744934305/black_friday/gen_1795252129640.jpg",
+   "from": "staff"
+  },
+  "p1788005561901": {
+   "name": "Ray-ban sunglasses black g-15 lens #1",
+   "gen": "products/p1788005561901/black_friday/gen_1795118516674.png",
+   "from": "staff"
+  },
+  "p1788515503156": {
+   "name": "T-shirt Grey F7211# EXTREME CAUSE",
+   "gen": "products/p1788515503156/new_arrivals/gen_1791022840805.jpg",
+   "from": "staff"
+  },
+  "p1788523243497": {
+   "name": "SAINT MICHAEL CHO CVT -37 GREY",
+   "gen": "products/p1788523243497/new_arrivals/gen_1791024758731.jpg",
+   "from": "staff"
+  },
+  "p1788603586507": {
+   "name": "T-shirt F7332# EXTREME CAUSE BROWN",
+   "gen": "products/p1788603586507/new_arrivals/gen_1791033797671.jpg",
+   "from": "staff"
+  },
+  "p1788603755485": {
+   "name": "PAGANISM-ETE E8612# CREAM WHITE",
+   "gen": "products/p1788603755485/new_arrivals/gen_1791033897750.jpg",
+   "from": "staff"
+  },
+  "p1788603945731": {
+   "name": "T-shirt PATTABON 3356 WHITE",
+   "gen": "products/p1788603945731/new_arrivals/gen_1791131722961.jpg",
+   "from": "staff"
+  },
+  "p1788604090392": {
+   "name": "T-shirt PATTABON 3356 BLACK",
+   "gen": "products/p1788604090392/new_arrivals/gen_1791131760885.jpg",
+   "from": "staff"
+  },
+  "p1788604781970": {
+   "name": "PAGANISM-ETE E8612# BLACK",
+   "gen": "products/p1788604781970/new_arrivals/gen_1791130832289.jpg",
+   "from": "staff"
+  },
+  "p1788783770764": {
+   "name": "Yomo stylish green &cream  t shirt 4106#",
+   "gen": "products/p1788783770764/black_friday/gen_1795118237928.jpg",
+   "from": "staff"
+  },
+  "p1789818155052": {
+   "name": "Lacoste beanie green 1",
+   "gen": "products/p1789818155052/black_friday/gen_1795105620863.png",
+   "from": "staff"
+  },
+  "p1790329050509": {
+   "name": "Adidas predators elite fG blue red soccer boots",
+   "gen": "products/p1790329050509/black_friday/gen_1795118454406.jpg",
+   "from": "staff"
+  },
+  "p1790584954802": {
+   "name": "Adidas F50 ELITE LACELESS FG SOCCER BOOST PURPLE",
+   "gen": "products/p1790584954802/black_friday/gen_1795118341109.jpg",
+   "from": "staff"
+  },
+  "p1791382883062": {
+   "name": "Yomo stylish golf  shirt  navy blue 3451#",
+   "gen": "products/p1791382883062/black_friday/gen_1795252131083.jpg",
+   "from": "staff"
+  },
+  "p1791796148341": {
+   "name": "Yomo stylish 4160#",
+   "gen": "products/p1791796148341/black_friday/gen_1795118675709.jpg",
+   "from": "staff"
+  },
+  "p1793183944964": {
+   "name": "Pants jean TS25-2#",
+   "gen": "products/p1793183944964/black_friday/gen_1795118788247.jpg",
+   "from": "staff"
+  },
+  "p1793265713247": {
+   "name": "Jordan 1 Mid Triple White (2018)",
+   "gen": "products/p1793265713247/black_friday/gen_1795118348930.jpg",
+   "from": "staff"
+  },
+  "p1793273616617": {
+   "name": "Nike P-6000 PRM \"Cordura Pack",
+   "gen": "products/p1793273616617/black_friday/gen_1795118376302.jpg",
+   "from": "staff"
+  },
+  "p1793274828138": {
+   "name": "Jordan 1 Mid Panda (Women's)",
+   "gen": "products/p1793274828138/black_friday/gen_1795118211205.jpg",
+   "from": "staff"
+  },
+  "p1793278286967": {
+   "name": "Nike Dunk Low Retro SE  White/Light Pumice",
+   "gen": "products/p1793278286967/black_friday/gen_1795118564507.jpg",
+   "from": "staff"
+  },
+  "p1793278748390": {
+   "name": "Nike Dunk Low University Blue",
+   "gen": "products/p1793278748390/black_friday/gen_1795118370071.jpg",
+   "from": "staff"
+  },
+  "p1793351406508": {
+   "name": "Jordan 1 Mid Chicago Toe",
+   "gen": "products/p1793351406508/black_friday/gen_1795118262002.jpg",
+   "from": "staff"
+  },
+  "p1793352309759": {
+   "name": "Lacoste beanie grey",
+   "gen": "products/p1793352309759/black_friday/gen_1795252115784.jpg",
+   "from": "staff"
+  },
+  "p1793352440032": {
+   "name": "Nike Shox TL size? Viotech",
+   "gen": "products/p1793352440032/black_friday/gen_1795118055198.jpg",
+   "from": "staff"
+  },
+  "p1793355803178": {
+   "name": "new balance grey & green",
+   "gen": "products/p1793355803178/black_friday/gen_1795118288153.jpg",
+   "from": "staff"
+  },
+  "p1793358500608": {
+   "name": "Nike Dunk Low Retro SE Suede Panda",
+   "gen": "products/p1793358500608/black_friday/gen_1795118429444.jpg",
+   "from": "staff"
+  },
+  "p1793359008760": {
+   "name": "Nike Dunk Low Retro SE Pale Ivory Baroque Brown",
+   "gen": "products/p1793359008760/black_friday/gen_1795118261741.jpg",
+   "from": "staff"
+  },
+  "p1793359300313": {
+   "name": "Nike P-6000 Metallic Silver",
+   "gen": "products/p1793359300313/black_friday/gen_1795118592859.jpg",
+   "from": "staff"
+  },
+  "p1793455822491": {
+   "name": "Manchester city soccer jersey blue",
+   "gen": "products/p1793455822491/black_friday/gen_1795118834007.jpg",
+   "from": "staff"
+  },
+  "p1795184129623": {
+   "name": "Nike tech fleece tracksuit  red",
+   "gen": "products/p1795184129623/new_arrivals/gen_1795195721607.jpg",
+   "from": "other:black_friday"
+  },
+  "p1795188842186": {
+   "name": "Jordan bucket hat green 2",
+   "gen": "products/p1795188842186/black_friday/gen_1795192175752.jpg",
+   "from": "staff"
+  },
+  "p1795333294459": {
+   "name": "Michael Jordan bulls basketball vest  red 1997-98#",
+   "gen": "products/p1795333294459/new_arrivals/gen_1795381256068.jpg",
+   "from": "other:black_friday"
+  },
+  "p1795334530155": {
+   "name": "KOBE Bryant Lakers basketball vest yellow 2007-08#",
+   "gen": "products/p1795334530155/new_arrivals/gen_1795370820386.jpg",
+   "from": "other:black_friday"
+  },
+  "p1795440277873": {
+   "name": "Nike Air Force 1 Low '07 Worn Blue White",
+   "gen": "products/p1795440277873/new_arrivals/gen_1795693311495.jpg",
+   "from": "staff"
+  },
+  "p1796222938664": {
+   "name": "New balance 1000",
+   "gen": "products/p1796222938664/black_friday/gen_1796326352687.jpg",
+   "from": "other:black_friday"
+  },
+  "p1796290317193": {
+   "name": "Karl Lagerfeld",
+   "gen": "products/p1796290317193/new_arrivals/gen_1796315273038.jpg",
+   "from": "other:black_friday"
+  },
+  "p1796294621304": {
+   "name": "Karl Lagerfeld white and gold",
+   "gen": "products/p1796294621304/new_arrivals/gen_1796315306632.jpg",
+   "from": "other:black_friday"
+  },
+  "p1796294817021": {
+   "name": "Karl Lagerfeld white black and sliver",
+   "gen": "products/p1796294817021/new_arrivals/gen_1796316435562.jpg",
+   "from": "other:black_friday"
+  }
+ },
+ "keepOriginal": {
+  "p1778149920093": {
+   "name": "Diesel Slide Big D White Red",
+   "reason": "logo lost in generated photo",
+   "gen": "products/p1778149920093/black_friday/gen_1795105544752.png"
+  },
+  "p1778150234766": {
+   "name": "Diesel Slide White Red",
+   "reason": "print differs",
+   "gen": "products/p1778150234766/black_friday/gen_1795118400895.jpg"
+  },
+  "p1778150447748": {
+   "name": "Diesel Slide Black White Bonks-T-00",
+   "reason": "white trim lost",
+   "gen": "products/p1778150447748/black_friday/gen_1795118619495.jpg"
+  },
+  "p1778842869220": {
+   "name": "Birkenstock Arizona Black",
+   "reason": "navy slide shown black",
+   "gen": "products/p1778842869220/shopify/gen_1792449555778_ktlcg.jpg"
+  },
+  "p1782554882864": {
+   "name": "Karl lagerfeld beanie mustard ",
+   "reason": "beanie colour shifts",
+   "gen": "products/p1782554882864/black_friday/gen_1795468972868.jpg"
+  },
+  "p1782977540188": {
+   "name": "YOMO STYLISH 3451",
+   "reason": "polo colour/texture differs",
+   "gen": "products/p1782977540188/black_friday/gen_1795118906988.jpg"
+  },
+  "p1783516484043": {
+   "name": "Essentials tracksuit Fear of God black",
+   "reason": "black set shown navy",
+   "gen": "products/p1783516484043/black_friday/gen_1795252162961.jpg"
+  },
+  "p1785575198380": {
+   "name": "Daniel wellington silver",
+   "reason": "gift set shown as single watch",
+   "gen": "products/p1785575198380/black_friday/gen_1795105661964.png"
+  },
+  "p1788610588771": {
+   "name": "SWEATSHIRT 8109 BLUE SHAMBEEN",
+   "reason": "denim shade differs",
+   "gen": "products/p1788610588771/new_arrivals/gen_1791124367841.jpg"
+  },
+  "p1791905348377": {
+   "name": "Nocta tracksuit If8788-060#",
+   "reason": "colour panels lost",
+   "gen": "products/p1791905348377/black_friday/gen_1795118787771.jpg"
+  },
+  "p1791979696750": {
+   "name": "Nike tracksuit IF1326-613#",
+   "reason": "maroon shown red",
+   "gen": "products/p1791979696750/black_friday/gen_1795118053470.jpg"
+  },
+  "p1791980005922": {
+   "name": "Nike tracksuit IF1326-061#",
+   "reason": "colourway differs",
+   "gen": "products/p1791980005922/black_friday/gen_1795118209271.jpg"
+  },
+  "p1795185243416": {
+   "name": "Emporio Armani tracksuit EA7 dark blue S-99091#",
+   "reason": "navy shade differs",
+   "gen": "products/p1795185243416/new_arrivals/gen_1795195723017.jpg"
+  },
+  "p1795261143387": {
+   "name": "Lacoste short light blue L09#",
+   "reason": "shorts print lost",
+   "gen": "products/p1795261143387/new_arrivals/gen_1795381332298.jpg"
+  },
+  "p1796054560929": {
+   "name": "Nike Dri-fit skull cap black",
+   "reason": "generated photo shows a different product",
+   "gen": "products/p1796054560929/black_friday/gen_1796064675773.jpg"
+  },
+  "p1796205887491": {
+   "name": "Dolce & gabana Leather Michelangelo Derby Shoes Black",
+   "reason": "Photoroom watermark drawn across the picture",
+   "gen": "products/p1796205887491/black_friday/g1796324515593-s1-ironing.jpg"
+  },
+  "p1796295271085": {
+   "name": "Nike Air force 1 creem white & brown",
+   "reason": "print differs",
+   "gen": "products/p1796295271085/new_arrivals/gen_1796315335384.jpg"
+  }
+ },
+ "leftAsIs": {
+  "p1777979694047": {
+   "name": "Nike Air Force 1 White",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1777982066637": {
+   "name": "Lacoste T-Clip Boot Off White",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1778146721660": {
+   "name": "Birkenstock Arizona White",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1778146785191": {
+   "name": "Birkenstock Arizona Taupe Suede",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1778239968210": {
+   "name": "Dior Granville Loafer White",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1780342421390": {
+   "name": "Fear of God Essentials 1977 Tracksuit green",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1782460674428": {
+   "name": "Nike Barcelona Home Jersey Red White",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1782715943401": {
+   "name": "Lacoste handbag",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1782762651779": {
+   "name": "Catwalk",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1782762651783": {
+   "name": "Eternal Oud",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1783078619287": {
+   "name": "Germany world cup jersey ",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1783080796055": {
+   "name": "Colombia world cup jersey green",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1783081658661": {
+   "name": "Croatia world cup jersey blue",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1784456262970": {
+   "name": "Alo bag brow",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1788003498255": {
+   "name": "Ray-ban sunglasses  brown & gold  1",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1788601314227": {
+   "name": "SAINT MICHAEL CTS-127 WHITE",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1789390741091": {
+   "name": "Nike Blazer City Low LX Mica Green (Women's)",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790321789251": {
+   "name": "Adidas F50 ELITE laceless FG SOCCER BOOST",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790322241025": {
+   "name": "Nike Air zoom red soccer boots miercurial",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790328299515": {
+   "name": "Nike Air zoom 1 orange soccer boots mier curial",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790940597365": {
+   "name": "Nike Air zoom MDS GREEN soccer boots",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790941037366": {
+   "name": "Nike air zoom mercurial dark green soccer boots",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790941469447": {
+   "name": "Nike griprnit phantom  green soccer boots",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790942148557": {
+   "name": "Adidas sprint web F50 pink soccer boots",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790942556138": {
+   "name": "Adidas x crazy fast .1 FG Bugatti blue soccer boots",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790942931480": {
+   "name": "Adidas F50 ELITE laceless FG white soccer boots",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790943265239": {
+   "name": "Adidas Copa pure 2 elite fG black soccer boots",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790944058809": {
+   "name": "Adidas F50 spider x kith black  soccer boots",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790944425749": {
+   "name": "Nike Air zoom mercurial vapor purple soccer boots",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790949548596": {
+   "name": "Boss slide white",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790949724027": {
+   "name": "Boss slide white",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790949906511": {
+   "name": "Boss slide black end white",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790950162138": {
+   "name": "Boss slide navy white",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790950470218": {
+   "name": "Boss slide full black",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790952167734": {
+   "name": "Gucci slide black",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790952467087": {
+   "name": "Gucci slide brown",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790952700560": {
+   "name": "Gucci slide black",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790953373579": {
+   "name": "AMIRI SKEL TOP BLACK",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1790953727938": {
+   "name": "Dolce & GABBANA white end black",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1792670186523": {
+   "name": "Boss tracksuit Q4303#",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1792747048679": {
+   "name": "Nike tracksuit black FB68622#",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1792748840469": {
+   "name": "Boss tracksuit black Q5303#",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1793195144442": {
+   "name": "Louis Vuitton pacific chill perfume",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  },
+  "p1793610586711": {
+   "name": "Adidas tracksuit maroon 2613#",
+   "reason": "main is already a studio-style Shopify-publisher photo, not the camera original"
+  }
+ }
+}

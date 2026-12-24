@@ -34,6 +34,9 @@ async function world({ item = {}, product = {} } = {}) {
       file: (p) => ({ save: async (buf, opts) => { (p.endsWith(".json") ? saved : uploads).push({ path: p, bytes: buf.length, opts }); } }),
     },
     fetchBytes: async (url) => { calls.push(["fetch", url]); return { buffer: await jpeg(400, 500, "#a52") }; },
+    // No matte in the tests unless one asks for it: a garment's cut-out input then falls back to the staff photo.
+    cutout: async () => null,
+    outline: null, // the frame headroom's outline model is not run in these tests
     assets: {
       loadPlate: async () => plate,
       loadReference: async () => null,
@@ -66,7 +69,7 @@ test("one tap: Gemini is called once, progress is streamed, the photo lands on t
   const image = w.calls.filter((c) => c[0] === "image");
   assert.equal(image.length, 1);
   assert.equal(image[0][1], "gemini-3-pro-image");
-  assert.deepEqual(image[0][2], { aspectRatio: "3:4", imageSize: "4K" });
+  assert.deepEqual(image[0][2], { aspectRatio: "3:4", imageSize: "2K" });
   // Generated from the ORIGINAL staff photo.
   assert.deepEqual(w.calls.filter((c) => c[0] === "fetch").map((c) => c[1]), ["https://x/orig.jpg"]);
   // The card saw the thought and the draft while it worked.
@@ -451,9 +454,9 @@ test("Split on a tap: Gemini makes the product only, code places it; the record 
   assert.equal(gen.method, "split");
   assert.match(gen.promptVersion, /^split-product-.* \(split\)$/);
   assert.equal(gen.note, undefined);
-  // No plate, reference or diagram is sent to Gemini in the split method.
+  // No plate, reference or diagram is sent to Gemini in the split method (the prompt, the crisp line, the glove rule, the photo).
   const call = w.calls.find((c) => c[0] === "image");
-  assert.equal(call[3].length, 3);
+  assert.equal(call[3].length, 5);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}`).once()).val();
   assert.equal(log.method, "split");
   assert.match(log.split.productImage.path, /-product\.jpg$/);
@@ -489,9 +492,13 @@ test("a hoodie's prompt carries the garment finish; the record names the layers 
   const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
   const gen = (await itemOf(w.db)).generations[out.genId];
   assert.deepEqual(gen.layers, { garmentFinish: true });
-  assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-10-04.1)");
+  assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-11-30.master)");
   const call = w.calls.find((c) => c[0] === "image");
-  assert.match(call[3][0].text, /FRESHLY STEAMED AND PRESSED/);
+  assert.match(call[3][0].text, /^Make the clothing look professionally steamed/);
+  // The card sends the GARMENT placement (own proportions, no "fill the box") and the master's numbered presentation.
+  assert.match(call[3][0].text, /Scale it UNIFORMLY at its own proportions/);
+  assert.doesNotMatch(call[3][0].text, /as large as possible|LAYOUT DIAGRAM's box/);
+  assert.match(call[3][0].text, /3\. Presentation — the house look: Make ONE professional studio product photograph/);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}`).once()).val();
   assert.ok(log.measurements && log.measurements.noise && log.measurements.background, "numbers for the weekly report");
   assert.ok(gen.measurements);
@@ -503,7 +510,7 @@ test("a t-shirt (and a golf polo) gets the garment finish too since 21 Nov 2026 
     const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
     const gen = (await itemOf(w.db)).generations[out.genId];
     assert.deepEqual(gen.layers, { garmentFinish: true });
-    assert.match(w.calls.find((c) => c[0] === "image")[3][0].text, /GARMENT FINISH/);
+    assert.match(w.calls.find((c) => c[0] === "image")[3][0].text, /^Make the clothing look professionally steamed/);
   }
 });
 
@@ -517,7 +524,10 @@ test("a sneaker with no box photo: the brand's library box and two example photo
   const parts = w.calls.find((c) => c[0] === "image")[3];
   const labels = parts.filter((p) => p.text).map((p) => p.text.split(" — ")[0]);
   // The example photos are switched off (4 Oct live test: the request got no answer in 5 minutes with them).
-  assert.deepEqual(labels.slice(1), ["BACKGROUND PLATE", "REFERENCE", "LAYOUT DIAGRAM", "SHOE PHOTO", "BOX PHOTO"]);
+  assert.deepEqual(labels.slice(2), ["BACKGROUND PLATE", "REFERENCE", "LAYOUT DIAGRAM", "SHOE PHOTO", "BOX PHOTO"]);
+  // The frame + crisp lines (1 Dec 2026), their own text right after the prompt: a 3:4 plate keeps its bottom ~22% clear.
+  assert.match(parts[1].text, /^Frame the product slightly higher and a little smaller in the shot, leaving clear empty floor\/background across the bottom ~22% of the image\./);
+  assert.match(parts[1].text, /Sharp, high-detail commercial studio photo/);
   assert.match(parts[0].text, /the sentence above calling it "this product's own box" does not apply/);
   assert.match(parts.find((p) => p.text && p.text.startsWith("BOX PHOTO")).text, /a box of this shoe's brand/);
   assert.match(parts[0].text, /Only if the SHOE PHOTO shows no box, use the brand's box/);
@@ -571,9 +581,11 @@ test("a footwear photo is CORRECTED: the photo shown is the one placed on the fi
   const main = w.uploads.find((u) => /gen_\d+\.jpg$/.test(u.path)), before = w.uploads.find((u) => /-uncorrected\.jpg$/.test(u.path));
   assert.ok(main && before, w.uploads.map((u) => u.path).join(" "));
   assert.equal(gen.path, main.path);
-  // The corrected bytes are what was stored as the photo; Gemini's own went beside it.
-  assert.equal(main.bytes, fixedJpeg.length);
-  assert.notEqual(before.bytes, fixedJpeg.length);
+  // The corrected photo, after the frame finish (1 Dec 2026), is what was stored; Gemini's own went beside it.
+  const { toFramedMaster } = await import("../newArrivals/studio/compose.mjs");
+  const plateNow = await w.deps.assets.loadPlate("footwear");
+  assert.equal(main.bytes, (await toFramedMaster(fixedJpeg, plateNow)).buffer.length);
+  assert.notEqual(before.bytes, main.bytes);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}/correction`).once()).val();
   assert.equal(log.applied, true); assert.equal(log.how, "against the plate");
 });
@@ -709,14 +721,31 @@ test("OpenAI's errors are said in the same plain way: declined, out of credit, a
   assert.equal(await say(Object.assign(new Error("OpenAI gpt-image-1 gave no photo within 300s"), { status: 504 })), "No photo — OpenAI took too long and the connection was closed — it may still have been charged; tap Generate to try again.");
 });
 
+test("THE GUARD (3 Dec 2026): Gemini stopped at three minutes, or at the spend limit, is said plainly, the item is given back, and Gemini is given at most three minutes", async () => {
+  const say = async (err) => {
+    const w = await world();
+    w.deps.image = async () => { throw err; };
+    let msg = null;
+    await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps).catch((e) => { msg = e.message; });
+    assert.equal((await itemOf(w.db)).generateRequest, undefined, "the item is given back");
+    return msg;
+  };
+  assert.equal(await say(Object.assign(new Error("Gemini gemini-3-pro-image gave no photo within 180s"), { status: 504 })), "No photo — Gemini was stopped — the run reached its 3-minute limit before a photo arrived — it may still have been charged; tap Generate to try again.");
+  assert.equal(await say(Object.assign(new Error("stopped at the R10 / 3-minute limit — this call had billed about R17.32"), { guard: true })), "No photo — stopped at the R10 / 3-minute limit — this call had billed about R17.32 — no photo was kept; tap Generate to try again.");
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../newArrivals/studio.js"), "utf8");
+  assert.match(src, /const RUN_BUDGET_MS = 180_000;/);
+  assert.match(src, /timeoutMs: Math\.min\(gemini\.IMAGE_TIMEOUT_MS, modelMsLeft\(\)\)/, "Gemini alone or in a chain: never longer than what the run has left");
+});
+
 test("OpenAI gets the SAME garment finish on a hoodie and the SAME box rule + shoe references on a sneaker — and its request puts the real product first", async () => {
   const { toPromptAndImages } = await import("../newArrivals/studio/openai-image.mjs");
-  const { GARMENT_FINISH_LAYER, footwearBoxLayer, FOOTWEAR_POSE_LAYER } = await import("../newArrivals/studio/prompt.mjs");
+  const { footwearBoxLayer, FOOTWEAR_POSE_LAYER } = await import("../newArrivals/studio/prompt.mjs");
+  const { GARMENT_STEAM } = await import("../lib/style-kit-catalogue.mjs");
   // Clothing: the garment finish, word for word, in the prompt OpenAI is sent.
   const h = await world();
   const ho = await studio.studioGenerate(h.db, { pid: PID, provider: "openai" }, "junid", h.deps);
   const hParts = h.calls.find((c) => c[0] === "image")[3];
-  assert.ok(toPromptAndImages(hParts).prompt.includes(GARMENT_FINISH_LAYER));
+  assert.ok(toPromptAndImages(hParts).prompt.includes(GARMENT_STEAM));
   assert.deepEqual((await itemOf(h.db)).generations[ho.genId].layers, { garmentFinish: true });
   // Footwear: no box photo of its own → the brand's library box, never an invented one; the reference photo goes too.
   const s = await world({ product: { name: "Nike Air", categoryKey: "sneakers", brand: "Nike" }, item: { categoryKey: "sneakers" } });
@@ -772,23 +801,22 @@ test("paused AFTER the tap was accepted, while the photo was being prepared: the
   assert.equal(Object.keys(it.generations || {}).length, 0);
 });
 
-// ── THE GARMENT QUALITY CHECK (Junid, 21 Nov 2026) ──────────────────────────
-// After every clothing photo: lines/borders, wrinkles, tilt, colour, same product. Failed → ONE retry told the fix
-// (lines → no layout diagram); failed again → the cut-out; no cut-out → no photo at all. Never a failed image kept.
-function garmentCheck(answers) {
-  const seen = [];
-  return { seen, driftCheck: async (orig, gen, opts = {}) => { seen.push(opts); const f = answers.shift(); return f === null ? { checked: false, drift: false, issues: "down" } : { checked: true, drift: f.length > 0, faults: f, issues: f.length ? `found ${f.join("+")}` : "" }; } };
-}
+// ── NO AUTOMATIC CHECK, NO AUTOMATIC RETRY (Junid, 29 Nov 2026) ────────────
+// Junid approves every photo himself. The garment check / drift guard and its retry and cut-out fallback (the
+// white card of 28 Nov) are gone: one tap = one image call, and what it made is the photo on the card.
 const textsOf = (call) => call[3].filter((p) => p.text).map((p) => p.text);
 
-test("garment check: a clothing photo is checked AS A GARMENT; a pass keeps it with one image call", async () => {
+test("no automatic check or retry: a garment is ONE image call and lands as made, even with a check available", async () => {
   const w = await world();
-  const g = garmentCheck([[]]);
-  w.deps.kit = { driftCheck: g.driftCheck };
+  let checked = 0, cut = 0;
+  w.deps.kit = { driftCheck: async () => { checked++; return { checked: true, drift: true, faults: ["wrinkles"], issues: "creased" }; } };
+  w.deps.cutout = async () => { cut++; return null; };
   const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
-  assert.deepEqual(g.seen, [{ garment: true }]);
   assert.equal(w.calls.filter((c) => c[0] === "image").length, 1);
-  assert.deepEqual((await itemOf(w.db)).generations[out.genId].drift, { first: "same", check: "garment" });
+  assert.equal(checked, 0, "never checked"); assert.equal(cut, 1, "the cut-out is tried once, as the INPUT only");
+  const gen = (await itemOf(w.db)).generations[out.genId];
+  assert.match(decodeURIComponent(gen.url), /\/new_arrivals\/gen_\d+\.jpg/);
+  assert.equal(gen.driftFallback, undefined);
 });
 
 test("a garment is sent NO layout diagram (it was drawn into the wall); footwear keeps its diagram", async () => {
@@ -804,71 +832,101 @@ test("a garment is sent NO layout diagram (it was drawn into the wall); footwear
   assert.ok(!ts.some((x) => x.startsWith("NO LAYOUT DIAGRAM")));
 });
 
-test("garment check: lines + wrinkles → ONE retry with the fix said; the retry is kept when it passes", async () => {
-  const w = await world({ product: { categoryKey: "golf-t-shirts", name: "Brown knit polo" }, item: { categoryKey: "golf-t-shirts" } });
-  const g = garmentCheck([["lines", "wrinkles"], []]);
-  w.deps.kit = { driftCheck: g.driftCheck };
+
+
+// ── REGENERATE ALWAYS STARTS FROM THE ORIGINAL PHOTO (Junid, 29 Nov 2026) ───
+// The source sent to Gemini is the ORIGINAL uploaded photo for every generation and regeneration — never the
+// last generation, never an approved AI photo, whichever generator made it.
+test("3 regenerations in a row all send the ORIGINAL photo's bytes — even after the product photo moved to AI photos", async () => {
+  const crypto = require("node:crypto");
+  const { forModel } = await import("../newArrivals/studio/compose.mjs");
+  const fb = (path) => `https://firebasestorage.googleapis.com/v0/b/b/o/${encodeURIComponent(path)}?alt=media&token=t`;
+  const STAFF = fb(`products/${PID}/photo.jpg`);
+  const w = await world({ product: { photoUrl: STAFF }, item: { originalUrl: STAFF } });
+  const origBytes = await jpeg(400, 500, "#a52");
+  const aiBytes = await jpeg(400, 500, "#25a");
+  const fetched = [];
+  // The original answers with its own bytes; ANY other photo (a generation, an AI Studio photo) with different ones.
+  w.deps.fetchBytes = async (url) => { fetched.push(url); return { buffer: url === STAFF ? origBytes : aiBytes }; };
+  // A garment is cut out first (29 Nov 2026): the cut-out must be made from the ORIGINAL's bytes every time.
+  const cutFrom = [];
+  w.deps.cutout = async (buf) => { cutFrom.push(buf); return null; };
+  const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
+  const want = sha(Buffer.from((await forModel(origBytes)).toString("base64")));
+  const sentSource = (call) => {
+    const parts = call[3];
+    const i = parts.findIndex((p) => p.text && p.text.startsWith("GARMENT PHOTO"));
+    return sha(Buffer.from(parts[i + 1].inline_data?.data || parts[i + 1].inlineData?.data || ""));
+  };
+  const tap = async () => { const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps); return out; };
+  await tap(); // the first Generate
+  const sources = [];
+  for (let k = 1; k <= 3; k++) {
+    const item = await itemOf(w.db);
+    // What can move between taps: the product photo becomes an AI photo.
+    if (k === 2) await w.db.ref(`products/${PID}`).update({ photoUrl: item.generatedUrl, photoUrlOriginal: STAFF }); // New Arrivals approve
+    if (k === 3) await w.db.ref(`products/${PID}`).update({ photoUrl: fb(`products/${PID}/photo_proposal_abc.jpg`), photoUrlOriginal: null }); // AI Studio approve, no original kept
+    assert.ok(item.generatedUrl, "it has a generated photo — this tap is a Regenerate");
+    await tap();
+    sources.push(sentSource(w.calls.filter((c) => c[0] === "image").at(-1)));
+  }
+  assert.equal(sources.length, 3);
+  for (const s of sources) assert.equal(s, want, "the original photo's bytes, every time");
+  const imgCalls = w.calls.filter((c) => c[0] === "image");
+  assert.equal(sentSource(imgCalls[0]), want);
+  // Never fetched as a source: a generated photo or the AI Studio photo (the generator reads only the original).
+  assert.ok(fetched.every((u) => u === STAFF), `only the original was read: ${fetched.filter((u) => u !== STAFF).join(", ")}`);
+  assert.equal(cutFrom.length, 4, "every tap cut out the garment");
+  assert.ok(cutFrom.every((b) => b.equals(origBytes)), "always from the original photo's bytes");
+});
+
+test("source rule: an AI-made photo from ANY generator is never the original (New Arrivals, Shopify publisher, AI Studio)", () => {
+  const sp = require("../newArrivals/sourcePhoto.cjs");
+  const fb = (path) => `https://firebasestorage.googleapis.com/v0/b/b/o/${encodeURIComponent(path)}?alt=media&token=t`;
+  const STAFF = fb(`products/${PID}/photo.jpg`);
+  for (const ai of [`products/${PID}/new_arrivals/gen_1.jpg`, `products/${PID}/shopify/2.jpg`, `products/${PID}/photo_proposal_x.png`]) {
+    assert.equal(sp.isAiMadePhoto(fb(ai)), true, ai);
+    assert.equal(sp.currentSourceUrl(PID, { photoUrl: fb(ai) }, { originalUrl: STAFF }), STAFF, `${ai} as the photo`);
+    assert.equal(sp.currentSourceUrl(PID, { photoUrl: fb(ai), photoUrlOriginal: fb(ai) }, { originalUrl: STAFF }), STAFF, `${ai} as the "original" too`);
+    assert.equal(sp.currentSourceUrl(PID, { photoUrl: fb(ai) }, null), null, "no original left → no source (refused), never the AI photo");
+  }
+  assert.equal(sp.isAiMadePhoto(STAFF), false);
+});
+
+// ── ONE TAP = ONE GEMINI CALL, NO AUTOMATIC CHECK (Junid, 29 Nov 2026 evening, docs/steam-live-path.md) ─────
+// #1037's fidelity gate compared every photo with the creased staff photo and retried / threw away a photo that
+// differed — so a steamed garment was the photo most at risk. It is gone: even with a check that would fail
+// wired in, one tap makes exactly one image call, the photo lands as made, and Junid approves it by hand.
+const imgCalls = (w) => w.calls.filter((c) => c[0] === "image");
+
+test("no automatic check, no automatic retry: ONE image call, the photo lands as made, even if a failing check is wired", async () => {
+  const w = await world({ item: { status: "ready", generatedUrl: "https://firebasestorage.googleapis.com/v0/b/b/o/old.jpg", currentGen: "gOld", generations: { gOld: { url: "https://firebasestorage.googleapis.com/v0/b/b/o/old.jpg", at: 1 } } } });
+  let checks = 0;
+  w.deps.kit = { fidelityCheck: async () => { checks++; return { checked: true, pass: false, failed: ["silhouette"], reason: "x" }; }, driftCheck: async () => { checks++; return { checked: true, drift: true }; } };
   const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
-  const imgs = w.calls.filter((c) => c[0] === "image");
-  assert.equal(imgs.length, 2, "one retry, never more");
-  assert.ok(!textsOf(imgs[0]).some((t) => t.startsWith("FIX FROM")), "the first request carries no fix");
-  const fix = textsOf(imgs[1]).find((t) => t.startsWith("FIX FROM THE LAST ATTEMPT"));
-  assert.match(fix, /DREW A RECTANGLE OR LINES/); assert.match(fix, /LEFT WRINKLED/);
-  assert.doesNotMatch(fix, /HUNG CROOKED|COLOUR DRIFTED/);
-  const gen = (await itemOf(w.db)).generations[out.genId];
-  assert.equal(gen.drift.first, "drifted"); assert.deepEqual(gen.drift.faults, ["lines", "wrinkles"]); assert.equal(gen.drift.retry, "same");
-});
-
-test("garment check: a crooked hang only → the retry is told to hang it straight", async () => {
-  const w = await world();
-  const g = garmentCheck([["tilt"], []]);
-  w.deps.kit = { driftCheck: g.driftCheck };
-  await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
-  const imgs = w.calls.filter((c) => c[0] === "image");
-  assert.match(textsOf(imgs[1]).find((t) => t.startsWith("FIX FROM")), /HUNG CROOKED/);
-});
-
-test("garment check: failed twice → the product cut out of its own photo, with the quality note", async () => {
-  const w = await world();
-  const g = garmentCheck([["wrinkles"], ["tilt"]]);
-  w.deps.kit = { driftCheck: g.driftCheck };
-  w.deps.cutout = async () => ({ png: await sharp({ create: { width: 120, height: 160, channels: 4, background: { r: 120, g: 70, b: 40, alpha: 1 } } }).extend({ top: 10, bottom: 10, left: 10, right: 10, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer() });
-  const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
-  const gen = (await itemOf(w.db)).generations[out.genId];
-  assert.equal(gen.driftFallback, "cutout");
-  assert.match(gen.note || "", /failed the quality check twice/);
-  assert.deepEqual(gen.drift.retryFaults, ["tilt"]);
-  assert.equal(w.calls.filter((c) => c[0] === "image").length, 2, "never a third generation");
-});
-
-test("garment check: failed twice and no clean cut-out → NO photo lands; both images are booked as spend", async () => {
-  const w = await world();
-  const g = garmentCheck([["lines"], ["lines"]]);
-  w.deps.kit = { driftCheck: g.driftCheck };
-  w.deps.cutout = async () => null;
-  // Every spend write, not just the last (the fake database keeps only the last increment).
-  const spends = [];
-  const ref = w.db.ref.bind(w.db);
-  w.db.ref = (path) => { const r = ref(path); if (path === core.ROOT) { const up = r.update.bind(r); r.update = (v) => { if (v["stats/totalSpentZar"]) spends.push(v["stats/totalSpentZar"][".sv"].increment); return up(v); }; } return r; };
-  await assert.rejects(studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps), /quality check twice and the product could not be cut out cleanly/);
+  assert.equal(imgCalls(w).length, 1, "one tap = one Gemini call");
+  assert.equal(checks, 0, "no automatic check runs");
   const item = await itemOf(w.db);
-  assert.ok(!item.generations || !Object.keys(item.generations).length, "the failed photo is never put on the card");
-  assert.equal(spends.length, 2, "both paid images are booked, once each");
-  assert.ok(spends.every((z) => z > 0));
+  assert.equal(item.currentGen, out.genId); assert.ok(item.generatedUrl);
+  assert.equal(item.generations[out.genId].fidelity, undefined);
+  assert.ok(!(item.lastAttempt && item.lastAttempt.aiRejected));
 });
 
-test("garment check: a check that cannot run never costs a retry (fail-open, as the drift check)", async () => {
+test("no temperature is set: Gemini runs at its default, as in the steam tests (the plumbing stays for a named value)", async () => {
+  const { requestBody } = await import("../newArrivals/studio/gemini-stream.mjs");
+  assert.equal(requestBody([], { aspectRatio: "3:4" }, { temperature: 0.5 }).generationConfig.temperature, 0.5);
+  assert.equal("temperature" in requestBody([], { aspectRatio: "3:4" }).generationConfig, false);
+  assert.equal("temperature" in require("../newArrivals/studio/config/generation.json"), false);
   const w = await world();
-  const g = garmentCheck([null]);
-  w.deps.kit = { driftCheck: g.driftCheck };
+  let opts = null;
+  const image = w.deps.image;
+  w.deps.image = async (m, parts, cfg, o) => { opts = o; return image(m, parts, cfg, o); };
   await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
-  assert.equal(w.calls.filter((c) => c[0] === "image").length, 1);
+  assert.equal(opts.temperature, undefined);
 });
 
-test("a sneaker is never checked as a garment", async () => {
-  const w = await world({ product: { name: "Nike Air", categoryKey: "sneakers", category: "Footwear" }, item: { categoryKey: "sneakers" } });
-  const g = garmentCheck([[]]);
-  w.deps.kit = { driftCheck: g.driftCheck };
-  await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
-  assert.deepEqual(g.seen, [{}]);
+test("production never wires a check into generation: studioKitDeps has no fidelityCheck", async () => {
+  const { studioKitDeps } = await import("../newArrivals/studio/kit.mjs");
+  const d = studioKitDeps({ db: {}, apiKey: "k", fetchBytes: async () => ({}) });
+  assert.equal(d.fidelityCheck, undefined);
 });

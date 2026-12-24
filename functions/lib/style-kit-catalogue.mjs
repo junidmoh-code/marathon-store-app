@@ -371,25 +371,88 @@ export function isGarment(product) {
   return p.category === "Clothing" || p.productType === "clothing";
 }
 
-export const GARMENT_FINISH = [
-  "GARMENT FINISH — this must look like a premium brand's own studio photograph of its clothing, nothing less.",
-  "1. FRESHLY STEAMED AND PRESSED: no wrinkles, creases, fold lines or crumpling from packing, storage or the hanger.",
-  "Every fold line, packing crease and hanger crease in the product photo is HANDLING, never wear — the condition rule",
-  "below lets it go, so it MUST go: show the garment as it looks straight off the steamer, never copy those creases.",
-  "The fabric is smooth and natural — never shiny, plastic or ironed flat — and the knit, piqué or rib texture is",
-  "sharp and clearly visible.",
-  "2. THE HANG: the garment hangs perfectly straight and centred on a straight hanger — shoulders level and",
-  "symmetrical, the hem straight and horizontal, both sleeves falling evenly at the same angle. Never twisted,",
-  "leaning, tilted, skewed or off-centre.",
-  "3. DETAILS CRISP: the collar lies flat with sharp, even edges and matching points; the placket is straight and",
-  "vertical; the buttons are aligned on it. Keep the real product's EXACT colour, collar colour, trims, logo and",
-  "buttons — the same number, colour and position as in the product photo.",
-  "4. NO ARTEFACTS: the result holds only the backdrop and the garment — never a rectangle, frame line, border,",
-  "box, dashed or guide line, grid, label or text taken from the layout diagram, the references or any other input",
-  "image. The other images set the scene only.",
-  "5. LIGHT: soft studio light with gentle depth and a subtle, soft shadow of the garment on the wall behind it,",
-  "matching the house-style Marathon wall's lighting and colour grade.",
+// THE STEAM (Junid, 29 Nov 2026, second brief): steaming is the PRIMARY instruction for every garment — the
+// first paragraph of the prompt, not a footnote. The 28 Nov photos copied the staff photo's creases because the
+// old wording ("keep … textures exactly", "if unsure, keep it") told the model to copy the fabric as photographed.
+// Restored 29 Nov 2026 evening (docs/steam-live-path.md): #1037 had replaced it with a "fidelity first" paragraph
+// ("reproduce … exactly"), and the live regenerates copied every crease again. Junid's rule stands: wrinkles and
+// handling creases removed; sewn pleats, seams, hems, pockets, drawstrings, straps, logos, hardware kept; nothing
+// added; colour shifts acceptable.
+//
+// FIT, POCKETS, PROPORTIONS (Junid, 30 Nov 2026 — docs/steam-live-path.md Part 2): the baggy 9160# pants came back
+// as slim straight-cut trousers, the green pair's button-flap pockets as slanted pockets, the wide short pink 2375#
+// as long and narrow. "Hangs straight and symmetrical … legs falling straight down and parallel" is gone ("hanging
+// naturally on the hanger"); the three rules below are in BOTH candidate prompts, in Junid's words. Never "when in
+// doubt, preserve the original" or "do not generate a new version": that made Gemini hand the photo back.
+export const GARMENT_FIT = [
+  "Keep the garment's exact fit and volume. A baggy or wide-leg garment must stay just as baggy and wide: same leg",
+  "width from hip to hem, same drape and fullness. Removing creases means smoothing the fabric surface, not",
+  "tightening, slimming or tailoring the garment.",
 ].join(" ");
+export const GARMENT_POCKETS = "Pockets, flaps, buttons and closures must match the original exactly in type, shape and position.";
+export const GARMENT_PROPORTIONS = [
+  "Keep the garment's exact proportions: the same length relative to its width as in the original photo. Do not",
+  "lengthen, stretch or elongate it to fill the frame. Leave natural space around the garment rather than enlarging it.",
+].join(" ");
+const FULL_FRAME = [
+  "FULL FRAME: one photograph filling the whole frame with the house background edge to edge — never a white or",
+  "light card, border, letterbox or a cut-out pasted onto a background, and no rectangle, guide line or text.",
+].join(" ");
+const LIGHT = "LIGHT: soft studio light matching the house-style Marathon wall, with a subtle soft shadow of the garment on the wall.";
+
+// CANDIDATE "house": the steam-first prompt of 29 Nov, with the 30 Nov fixes.
+const HOUSE_STEAM = [
+  "THE MAIN JOB — STEAM THE GARMENT. The garment must look freshly steamed and pressed: every visible wrinkle,",
+  "crumple and crease from handling is removed and the fabric is smooth. The GARMENT PHOTO shows the garment",
+  "creased from being packed, folded and hung — those creases are NOT part of the garment. Do NOT copy the fabric",
+  "as it is photographed: redraw every panel of it smooth, the way it looks straight off a professional",
+  "steamer — no folds, no crumpling, no bunching, no diagonal pull lines, no creases across the legs, knees,",
+  "sleeves or body. The garment is hanging naturally on the hanger. A result whose fabric still shows the creases of",
+  "the GARMENT PHOTO is a failure — and so is returning the GARMENT PHOTO itself or a lightly edited copy of it:",
+  "the result is a NEW photograph, the garment re-rendered steamed on the BACKGROUND PLATE.",
+  `FIT AND VOLUME: ${GARMENT_FIT}`,
+].join(" ");
+const HOUSE_KEEP = [
+  "WHAT STAYS: sewn pleats, seams, hems, pockets, drawstrings, straps, logos and hardware stay as they are on the",
+  `garment, in the same place; nothing is added. ${GARMENT_POCKETS} Everything else about the fabric is steamed smooth. A seam (a`,
+  "knee panel seam across the leg, a side seam) stays as ONE clean stitched line with smooth fabric right up to it",
+  "on both sides: any crumpling, puckering or folds beside a seam, at the knees or at the hem are handling creases",
+  "and are steamed out.",
+  `PROPORTIONS: ${GARMENT_PROPORTIONS}`,
+  FULL_FRAME,
+  LIGHT,
+].join(" ");
+
+// CANDIDATE "master": Junid's own master prompt (30 Nov 2026), adapted to the pipeline — point 3 is the house
+// presentation (the plate, the hanger, the framing), unchanged; the card path puts its compose and PLACEMENT there.
+const MASTER_STEAM = [
+  "Make the clothing look professionally steamed, as if just prepared for a premium clothing store catalogue.",
+  "1. Fabric treatment: remove visible wrinkles, unwanted creases, folding marks and compression lines. Smooth the",
+  "fabric naturally into a clean, professionally steamed appearance. Preserve the fabric's texture, grain, thickness",
+  "and material. Keep natural shadows and subtle contours so it looks real, never plastic, flat or painted.",
+  "2. Preserve every product detail: exact shape, silhouette and proportions; original colour, shade and wash; all",
+  "stitching, seams, hems, pockets, zippers, buttons, drawstrings, elastic waistbands, logos, prints and embroidery;",
+  `same fit, length, width and construction. Add or remove no product detail. ${GARMENT_FIT} ${GARMENT_POCKETS} ${GARMENT_PROPORTIONS}`,
+].join(" ");
+export const MASTER_PRESENTATION_HEAD = "3. Presentation — the house look:";
+const MASTER_RESULT = "4. Result: the exact same physical product after professional steaming, photorealistic, suitable for a premium online store.";
+// The Style Kit kits and the Shopify publisher put their own scene prompt between the steam and this tail, and the
+// kit's references decide the hanger — so their tail is unnumbered and names no hanger (Sonnet review, #1042).
+const MASTER_KEEP = [FULL_FRAME, LIGHT, MASTER_RESULT.replace(/^4\. Result: /, "RESULT: ")].join(" ");
+
+/** The two candidates (30 Nov 2026 bake-off). steam = what goes FIRST; keep = what closes the prompt. */
+export const GARMENT_PROMPTS = Object.freeze({
+  house: Object.freeze({ steam: HOUSE_STEAM, keep: HOUSE_KEEP, fullFrame: FULL_FRAME, light: LIGHT, result: null }),
+  master: Object.freeze({ steam: MASTER_STEAM, keep: MASTER_KEEP, fullFrame: FULL_FRAME, light: LIGHT, result: MASTER_RESULT }),
+});
+/** The live garment prompt — the Style Kit clothing kits and the Shopify publisher send the same words. */
+// The bake-off on the live card (30 Nov 2026, docs/steam-live-path.md §7): master steamed smoother and kept every
+// detail (pink 2375#'s leopard print, green 9160#'s button-flap pockets); house lost the print and left 9160# creased.
+export const GARMENT_PROMPT_LIVE = "master";
+export const GARMENT_STEAM = GARMENT_PROMPTS[GARMENT_PROMPT_LIVE].steam;
+export const GARMENT_KEEP = GARMENT_PROMPTS[GARMENT_PROMPT_LIVE].keep;
+/** For a single-paragraph slot (Style Kit clothing kits, the Shopify publisher): the steam first, then what stays. */
+export const GARMENT_FINISH = `${GARMENT_STEAM} ${GARMENT_KEEP}`;
 
 // The faults the check may name. "product" and "colour" are the drift check's; the rest are Junid's 21 Nov list.
 export const GARMENT_FAULTS = Object.freeze(["product", "colour", "lines", "wrinkles", "tilt"]);
@@ -444,4 +507,51 @@ export function garmentFixNote(faults) {
   const fs = GARMENT_FAULTS.filter((f) => (faults || []).includes(f));
   if (!fs.length) return null;
   return `FIX FROM THE LAST ATTEMPT (it failed the quality check): ${fs.map((f) => FIX_TEXT[f]).join("; ")}.`;
+}
+
+// ── THE FIDELITY CHECK (29 Nov 2026) — MANUAL TOOL ONLY ──────────────────────
+// One cheap vision call compares the source photo with a result and answers in fixed JSON. It is NOT run on
+// generation any more (docs/steam-live-path.md: one tap = one Gemini call, Junid approves by hand); only the
+// manual scripts/newArrivals/fidelityRecheck.mjs uses it.
+export const FIDELITY_MODEL = "gemini-3.7-flash";
+export const FIDELITY_FIELDS = Object.freeze(["silhouette", "pockets", "closures", "details", "colourFamily"]);
+export const FIDELITY_CHECK_PROMPT = [
+  "You check AI studio photos for a clothing and footwear shop before they can be approved. IMAGE 1 is the shop's",
+  "own photo of the REAL item. IMAGE 2 is the AI studio photo, which must show THE SAME item.",
+  "ALLOWED in IMAGE 2 (never a fail): a different background; different lighting; wrinkles, creases and crumples",
+  "from handling removed (steamed); the item hanging or standing straighter; a slight change of tone or",
+  "brightness; a different size in the frame.",
+  "Judge each field \"pass\" or \"fail\" by comparing IMAGE 2 with IMAGE 1:",
+  "\"silhouette\" — the same cut and shape: the same fit and leg/sleeve width (wide stays wide, tapered stays",
+  "tapered), the same length and proportions, the same type of item;",
+  "\"pockets\" — the same pockets: the same number, type (flap, button-flap, slash, patch, welt, cargo) and position;",
+  "\"closures\" — the same waistband, fly, buttons, zips, snaps, laces and drawstrings (a drawstring present in",
+  "IMAGE 1 is present in IMAGE 2, and none is added);",
+  "\"details\" — the same seams, panels, hems, logos, prints, labels and hardware, and NOTHING ADDED that IMAGE 1",
+  "does not have (an added pressed centre crease, pocket, seam, trim or logo is a fail);",
+  "\"colourFamily\" — the same colour family and roughly the same shade (khaki stays khaki, not cream or grey;",
+  "a slight tone shift passes).",
+  "A detail hidden in IMAGE 1 by a fold or the angle is not a fail. Be strict: a customer who received the item",
+  "in IMAGE 1 after seeing IMAGE 2 must not feel misled.",
+  "Reply with JSON only: {\"silhouette\":\"pass\"|\"fail\",\"pockets\":\"pass\"|\"fail\",\"closures\":\"pass\"|\"fail\",",
+  "\"details\":\"pass\"|\"fail\",\"colourFamily\":\"pass\"|\"fail\",\"verdict\":\"pass\"|\"fail\",",
+  "\"reason\":\"<one short sentence naming what differs, empty if pass>\"}",
+].join(" ");
+
+/**
+ * Read the fidelity answer. → { pass, fields: { silhouette: true|false, … }, failed: [names], reason } or null
+ * when unreadable. The verdict is a fail when ANY field fails, whatever the model put in "verdict". Pure.
+ */
+export function parseFidelityAnswer(text) {
+  const m = String(text || "").match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  let j;
+  try { j = JSON.parse(m[0]); } catch { return null; }
+  const val = (v) => (String(v || "").toLowerCase().trim() === "pass" ? true : String(v || "").toLowerCase().trim() === "fail" ? false : null);
+  const fields = {};
+  for (const f of FIDELITY_FIELDS) { const v = val(j[f]); if (v === null) return null; fields[f] = v; }
+  const failed = FIDELITY_FIELDS.filter((f) => !fields[f]);
+  const verdict = val(j.verdict);
+  const pass = failed.length === 0 && verdict !== false;
+  return { pass, fields, failed: pass ? [] : (failed.length ? failed : ["details"]), reason: String(j.reason || "").slice(0, 240) };
 }

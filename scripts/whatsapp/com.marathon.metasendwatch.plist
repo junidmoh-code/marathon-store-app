@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  S114 Meta WhatsApp send watchdog (18 Dec 2026). Runs scripts/whatsapp/meta-send-watch.mjs
+  once every 300 seconds and exits; it reads Cloud Logging and Meta (read-only) and emails
+  Junid on trouble. No KeepAlive: StartInterval is the cadence. Nothing secret here.
+
+  PREREQUISITE (before loading): the checkout must exist at ~/marathon-meta-watch
+  (git clone or git worktree of this repo, on a branch containing this script) and
+  its log directory must exist: mkdir -p ~/marathon-meta-watch/logs
+  launchd will not create the log directory.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.marathon.metasendwatch</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/Users/marathonclub/marathon-meta-watch/scripts/whatsapp/meta-send-watch.mjs</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/marathonclub/marathon-meta-watch</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/opt/homebrew/share/google-cloud-sdk/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>ProcessType</key><string>Background</string>
+  <key>Nice</key><integer>10</integer>
+  <key>LowPriorityIO</key><true/>
+  <key>StartInterval</key><integer>300</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/Users/marathonclub/marathon-meta-watch/logs/metasendwatch.out.log</string>
+  <key>StandardErrorPath</key><string>/Users/marathonclub/marathon-meta-watch/logs/metasendwatch.err.log</string>
+</dict>
+</plist>

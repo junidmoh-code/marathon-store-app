@@ -1,0 +1,7 @@
+# Places the Post Office list and GeoNames do not have, or have only at a wrong point. Each row is sourced (2 Dec 2026).
+# names (| between spellings)	codes the place is officially filed under (only when certain; else empty)	lat	lng	source
+Thaba-Kgwali|Thaba Kgwali	2420	-26.7597	28.4842	official name of Grootvlei, Dipaleseng (Wikipedia: Grootvlei; OpenStreetMap node 262706858) (#2778)
+Kamhlushwa		-25.6450	31.6834	Nkomazi, Mpumalanga (Mapcarta 37783338) (#2537)
+Mothibistad|Mothibistat		-27.3990	23.4890	beside Kuruman, Ga-Segonyana (Wikipedia: Mothibistad); the Post Office town's GeoNames points are ~100 km east (#2735)
+Ganalaagte|Ganalagte		-26.4640	25.5300	Tswaing, North West, near Delareyville (Wikipedia: Ganalaagte) (#2584)
+Sky City|Skycity		-26.4160	28.1080	Alberton South / Katlehong, Ekurhuleni Ward 53 (OpenStreetMap: Sky City parks, Royal School Sky City) (#2540)

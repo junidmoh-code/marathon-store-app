@@ -35,7 +35,7 @@ test("MAIN: one row per product, every 30+ product first in one block, then 13�
   const v = await _internals.list(seed());
   assert.deepEqual(v.review.map((r) => [r.pid, r.qty, r.big]), [["a", 45, true], ["b", 31, true], ["c", 20, false], ["d", 13, false]]);
   assert.equal(v.approved.length, 0);
-  assert.deepEqual(v.totals, { review: 4, underReview: 2, approved: 0, rejected: 0, spentZar: 0, noPriceApproved: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 0 });
+  assert.deepEqual(v.totals, { review: 4, underReview: 2, approved: 0, rejected: 0, spentZar: 0, noPriceApproved: 0, posted: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 0 });
   assert.equal(v.meta.paperBags, 53);
   assert.equal(v.schedule, null);
   assert.equal(JSON.stringify(v).includes("retail"), false);
@@ -64,7 +64,7 @@ test("Approve moves a product to Approved; Reject removes it from the list; reje
   assert.deepEqual(v.review.map((x) => x.pid), ["a", "b"]);
   assert.deepEqual(v.approved.map((x) => x.pid), ["c"]);
   assert.deepEqual(v.rejected.map((x) => [x.pid, x.name]), [["d", "Hoodie D"]]);
-  assert.deepEqual(v.totals, { review: 2, underReview: 2, approved: 1, rejected: 1, spentZar: 0, noPriceApproved: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 1 });
+  assert.deepEqual(v.totals, { review: 2, underReview: 2, approved: 1, rejected: 1, spentZar: 0, noPriceApproved: 0, posted: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 1 });
   await tap(db, { action: "reset", pid: "d" }, 7000);
   v = await _internals.list(db);
   assert.ok(v.review.some((x) => x.pid === "d"), "undo brings it back to To review");
@@ -99,7 +99,11 @@ test("the photo approved is PINNED: a photo the 05:00 rebuild brings in is not a
 test("Approve approves only the photo the card showed (a generation that landed meanwhile is refused)", async () => {
   const db = seed();
   await db.ref("bf_campaign_2026/photos/a").set({ use: "generated", genId: "g1790000000001", gens: { g1790000000001: { url: "u" } }, rev: 1 });
-  assert.match((await tap(db, { action: "approve", pid: "a", sig: "current" })).refusal, /photo changed/);
+  const stale = await tap(db, { action: "approve", pid: "a", sig: "current" });
+  assert.match(stale.refusal, /photo changed/);
+  // S40: the refusal brings the row with the photo it shows now, so the card reloads that one card in place.
+  assert.deepEqual([stale.ok, stale.stale, stale.row.sig, stale.row.tab, stale.undo], [false, true, "g1790000000001", "review", null]);
+  assert.equal(((await pick(db, "a")) || {}).state, undefined, "nothing approved");
   assert.equal((await tap(db, { action: "approve", pid: "a", sig: "g1790000000001" })).row.tab, "approved");
   await assert.rejects(tap(db, { action: "approve", pid: "b", sig: "../x" }), /Which photo/);
 });
@@ -125,7 +129,7 @@ test("counts include only products in the campaign now (idx); under-13 approvals
   await db.ref("bf_campaign_2026/items/main/a").remove();
   await db.ref("bf_campaign_2026/meta/main").set(3);
   const v = await _internals.list(db);
-  assert.deepEqual(v.totals, { review: 3, underReview: 1, approved: 1, rejected: 0, spentZar: 0, noPriceApproved: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 1 });
+  assert.deepEqual(v.totals, { review: 3, underReview: 1, approved: 1, rejected: 0, spentZar: 0, noPriceApproved: 0, posted: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 1 });
   assert.deepEqual(v.rejected, [], "no ghost in Rejected (n)");
   assert.deepEqual(v.approved.map((x) => x.pid), ["u"], "the under-13 approval is on the Approved tab");
   assert.ok(!v.review.some((x) => x.pid === "u"));
@@ -347,7 +351,7 @@ test("Generate (clothing): the ONE shared generator, exactly as New Arrivals run
   const image = w.calls.filter((c) => c[0] === "image");
   assert.equal(image.length, 1);
   assert.equal(image[0][2].imageSize, NA_GENERATION.imageSize, "the shared generator's size");
-  assert.equal(image[0][2].imageSize, "4K");
+  assert.equal(image[0][2].imageSize, "2K");
   const final = w.uploads.find((u) => /\/gen_\d+\.(png|jpg)$/.test(u.path));
   assert.match(final.path, /^products\/a\/black_friday\//);
   const fm = await sharp(final.buf).metadata();
@@ -364,7 +368,7 @@ test("Generate (footwear): the last-good request — 4K, Gemini composes the who
   w.deps.correct = async (args) => { seen.push(args); return { problem: "test: not placed" }; };
   await gen.bfGenerate(w.db, { pid: "a" }, "junid", w.deps).catch(() => {});
   const image = w.calls.filter((c) => c[0] === "image");
-  assert.equal(image[0][2].imageSize, "4K");
+  assert.equal(image[0][2].imageSize, "2K");
   assert.equal(seen.length, 0, "no cut-out-and-paste onto the plate: that made the shoe small and the box float");
   assert.match(image[0][3], /the shoe's heel at x=17\.8%, its toe tip at x=83\.8% \(shoe 66% of the frame width\)/, "the 2 Oct (last-good) placement");
 });
@@ -406,7 +410,7 @@ test("Generate (caps & beanies): its OWN staging on the fence plate, New Arrival
   assert.equal(out.kind, "headwear");
   const image = w.calls.find((c) => c[0] === "image");
   assert.equal(image[1], NA_GENERATION.imageModel, "New Arrivals' image model");
-  assert.equal(image[2].imageSize, "4K");
+  assert.equal(image[2].imageSize, "2K");
   assert.match(image[3], /AS HEADWEAR/);
   assert.doesNotMatch(image[3], /pedestal|hanger|side-on/i);
   assert.deepEqual(w.calls.find((c) => c[0] === "plate"), ["plate", "fence-single.png"]);
@@ -415,7 +419,7 @@ test("Generate (caps & beanies): its OWN staging on the fence plate, New Arrival
   const m = await sharp(final.buf).metadata();
   assert.deepEqual([m.width, m.height, m.format], [1728, 2304, "jpeg"], "the model's full resolution, JPEG not PNG");
   const ph = (await w.db.ref(`${core.ROOT}/photos/c`).once("value")).val();
-  assert.equal(ph.gens[ph.genId].imageSize, "4K");
+  assert.equal(ph.gens[ph.genId].imageSize, "2K");
 });
 
 test("ONE BRAIN: footwear and clothing call New Arrivals' generator with its own model and size; a known clothing category is passed unchanged", async () => {
@@ -427,6 +431,7 @@ test("ONE BRAIN: footwear and clothing call New Arrivals' generator with its own
   assert.doesNotMatch(image[0][3], /Black Friday/, "New Arrivals' own prompt, not a Black Friday one");
   const ph = (await w.db.ref(`${core.ROOT}/photos/a`).once("value")).val();
   assert.equal(ph.gens[ph.genId].pipeline, "shared");
+  assert.equal(ph.gens[ph.genId].houseStyle, "marathon"); // the house style is saved on every photo (30 Nov 2026)
   assert.equal(ph.gens[ph.genId].finish, "master-jpeg-q92");
   assert.equal(ph.gens[ph.genId].model, NA_GENERATION.imageModel);
 });
@@ -497,6 +502,31 @@ test("POSTING BRAIN: the card reads brain/view and writes only brain/control (Pa
   await assert.rejects(_internals.brainSlot(db, { day: "2026-12-01", i: 8, at: "10:00" }, "junid", 3), /Slot 0–7/);
 });
 
+test("Done approving - post now: records the press and lifts a pause (Junid, 11 Dec 2026)", async () => {
+  const db = seed();
+  await db.ref(`${core.ROOT}/brain/view`).set({ posted: 0, days: {} });
+  await _internals.brainPause(db, true, "junid", 1);
+  const r = await _internals.brainPostNow(db, "junid", 5000);
+  assert.deepEqual(r, { ok: true, postNowAt: 5000 });
+  const c = (await db.ref(`${core.ROOT}/brain/control`).once("value")).val();
+  assert.deepEqual(c.postNow, { at: 5000, by: "junid" });
+  assert.equal(c.paused, false);
+  const v = await _internals.brainView(db);
+  assert.equal(v.postNowAt, 5000);
+  assert.equal(v.paused, false);
+});
+
+test("Done approving - post now never lifts the frame-sample pause", async () => {
+  const db = seed();
+  await db.ref(`${core.ROOT}/brain/control`).set({ paused: true, pausedFor: "frame-v2" });
+  const r = await _internals.brainPostNow(db, "junid", 7000);
+  assert.ok(r.heldFor);
+  const c = (await db.ref(`${core.ROOT}/brain/control`).once("value")).val();
+  assert.equal(c.paused, true);
+  assert.equal(c.pausedFor, "frame-v2");
+  assert.equal(c.postNow.at, 7000);
+});
+
 test("CAPTION (Junid 20 Nov): two lines, every in-stock size, never a range", () => {
   const cap = require("../blackFriday/caption.cjs");
   assert.equal(core.captionPreview(750, [{ sizes: "6-11" }]), "R750\nAvailable sizes: 6, 7, 8, 9, 10, 11");
@@ -513,4 +543,173 @@ test("an approval stores the tab it was made from: New Arrivals only inside the 
   assert.equal(sourceFor(`p${now - 86400_000}`, "new", now), "new_arrivals");
   assert.equal(sourceFor(`p${now - 25 * 86400_000}`, "new", now), "normal", "older than 20 days: shown in To review");
   assert.equal(sourceFor(`p${now - 86400_000}`, null, now), "normal", "not a New Arrival");
+});
+
+// ── POSTED TAB (Junid, 30 Nov 2026): "remove every item already posted to the groups from the Approved list
+// now (move it to Posted; nothing is deleted)". The rule is the posting brain's own (postedBefore): ──────────
+test("POSTED rule (pure): brain/sent n, posted/{pid}, a sale post or a send in flight = Posted; a Repost not yet sent = Approved", () => {
+  const it = it_("Tee A", 300, 45);
+  const pk = { state: "approved", sig: "current", shown: it.photo, at: 100, price: 300, kind: "clothing" };
+  const tab = (o = {}) => core.viewItem("a", it, { pick: pk, ...o }).tab;
+  assert.equal(tab(), "approved", "never posted: Approved");
+  assert.equal(tab({ sent: { n: 1, last: 500 } }), "posted", "brain/sent n > 0");
+  assert.equal(tab({ sent: { n: 0 } }), "approved", "n 0 is not a post");
+  assert.equal(tab({ posted: { at: 500, approvedAt: 1 } }), "posted", "posted/{pid} (older engines), even for an earlier approval");
+  assert.equal(tab({ sale: { at: 500, album: "SALE-R200-1" } }), "posted", "bf_sales_2026/posted/{pid}: a sale post counts");
+  assert.equal(tab({ sending: { album: "R300-clothing-1", at: 500 } }), "posted", "a normal send in flight (or whose record never landed)");
+  assert.equal(tab({ sending: { album: "SALE-1", at: 500, sale: true } }), "approved", "a SALE send marker does not stop a normal post");
+  assert.equal(tab({ sent: { n: 2, last: 500 }, repost: { at: 600 } }), "approved", "Repost queued, not sent yet: waiting to post");
+  assert.equal(tab({ sent: { n: 2, last: 700 }, repost: { at: 600 } }), "posted", "Repost already sent: back in Posted");
+  assert.equal(tab({ sale: { at: 700 }, repost: { at: 600 } }), "posted", "a sale post after the Repost covers it");
+  assert.equal(tab({ sending: { album: "x", at: 700 }, repost: { at: 600 } }), "posted", "a Repost sending now");
+  assert.equal(core.viewItem("a", it, { pick: null, sent: { n: 1, last: 5 } }).tab, "review", "not approved: To review, whatever its record");
+  const row = core.viewItem("a", it, { pick: pk, sale: { at: 500 } });
+  assert.deepEqual([row.postedN, row.postedLast, row.repostQueued, row.postedBrain, row.sendingAt], [1, 500, false, true, null], "a sale post shows 'Posted 1× · last'");
+});
+
+test("POSTED tab in list(): posted / sale-posted / sending → Posted; repost queued and never posted → Approved; counts; nothing written", async () => {
+  const db = makeFakeDb({
+    bf_campaign_2026: {
+      meta: { builtAt: 1, main: 5 },
+      items: { main: { a: it_("Tee A", 300, 45), b: it_("Shoe B", 300, 31, "sneakers"), c: it_("Cap C", 150, 20, "headwear"), d: it_("Hoodie D", 450, 13), e: it_("Jacket E", 500, 14) } },
+      brain: { sent: { a: { n: 2, last: 900, album: "R300-clothing-1" }, b: { n: 1, last: 800 } }, sending: { e: { album: "R500-clothing-1", at: 950 } } },
+      repost: { b: { at: 1000, by: "junid" } },
+    },
+    bf_sales_2026: { posted: { c: { at: 700, album: "SALE-R100-headwear-1" } } },
+  });
+  for (const pid of ["a", "b", "c", "d", "e"]) await tap(db, { action: "approve", pid }, 50);
+  const before = JSON.stringify(await db.ref("/").once("value").then((s) => s.val()));
+  const v = await _internals.list(db);
+  assert.deepEqual(v.posted.map((r) => r.pid).sort(), ["a", "c", "e"], "brain/sent, the sale post and the send in flight");
+  assert.deepEqual(v.approved.map((r) => r.pid).sort(), ["b", "d"], "Repost queued (b) and never posted (d) stay in Approved");
+  assert.ok(v.posted.every((r) => r.tab === "posted"));
+  assert.deepEqual(v.posted.filter((r) => r.pid !== "e").map((r) => [r.pid, r.postedN]).sort(), [["a", 2], ["c", 1]]);
+  assert.equal(v.posted.find((r) => r.pid === "e").sendingAt, 950, "being sent: the card says so");
+  assert.equal(v.approved.find((r) => r.pid === "b").repostQueued, true);
+  assert.equal(v.totals.posted, 3);
+  assert.equal(v.totals.approved, 2);
+  assert.equal(v.totals.approvedNormal, 2);
+  assert.equal(JSON.stringify(await db.ref("/").once("value").then((s) => s.val())), before, "the card only reads");
+  // A tap's own row (patched in place on the card) follows the same rule.
+  const r = await tap(db, { action: "approve", pid: "c" }, 60);
+  assert.equal(r.row.tab, "posted");
+});
+
+test("the card row carries the house style of the shown AI photo (Junid, 30 Nov 2026)", () => {
+  const core = require("../blackFriday/core.cjs");
+  assert.equal(core.houseStyleOf({ houseStyle: "concrete" }), "concrete");
+  assert.equal(core.houseStyleOf({ style: "concrete", pipeline: "shared" }), "concrete");
+  assert.equal(core.houseStyleOf({ pipeline: "shared" }), "marathon"); // every shared photo before 30 Nov was Marathon
+  assert.equal(core.houseStyleOf({ src: "upload" }), null);
+  assert.equal(core.houseStyleOf(null), null);
+});
+
+test("Scheduling tab: max per window writes only brain/control/albumSize, 5–30; the brain view shows it", async () => {
+  const db = makeFakeDb();
+  await db.ref("bf_campaign_2026/brain/view").set({ at: 1, posted: 3 });
+  assert.equal((await _internals.brainView(db)).albumMax, null);
+  await assert.rejects(_internals.brainAlbumMax(db, 4, "u", 10), /Between 5 and 30/);
+  await assert.rejects(_internals.brainAlbumMax(db, 31, "u", 10), /Between 5 and 30/);
+  await assert.rejects(_internals.brainAlbumMax(db, 12.5, "u", 10), /Between 5 and 30/);
+  await _internals.brainAlbumMax(db, 20, "u", 10);
+  const c = (await db.ref("bf_campaign_2026/brain/control/albumSize").once("value")).val();
+  assert.deepEqual({ max: c.max, from: c.from, by: c.by }, { max: 20, from: 30, by: "u" });
+  assert.equal((await _internals.brainView(db)).albumMax, 20);
+});
+
+test("Posted rows carry the groups their last album reached — one read per album", async () => {
+  const db = makeFakeDb();
+  await db.ref("bf_campaign_2026/brain/albums/A1/groups").set([{ name: "Marathon Club 1", ok: true }, { name: "Marathon Club 2", ok: false }, { name: "Marathon Club 3", ok: true }]);
+  const v = { posted: [{ pid: "p1" }, { pid: "p2" }, { pid: "p3" }] };
+  await _internals.withPostedGroups(db, v, { p1: { album: "A1" }, p2: { album: "A1" }, p3: { at: 5 } });
+  assert.deepEqual(v.posted[0].postedGroups, ["Marathon Club 1", "Marathon Club 3"]);
+  assert.equal(v.posted[1].postedGroupsN, 2);
+  assert.equal(v.posted[2].postedGroups, undefined); // no album recorded: nothing invented
+});
+
+
+test("THE CURRENT STOCK PRICE (Junid, 11 Dec 2026): the list and Approve read products/{pid}/stockPrice, never the build's copy", async () => {
+  const db = makeFakeDb({ bf_campaign_2026: { meta: { builtAt: 1 }, items: { main: { lpA: it_("Tee A", null, 45), lpB: it_("Shoe B", 500, 31, "sneakers") } } },
+    products: { lpA: { name: "Tee A", stockPrice: 600 }, lpB: { name: "Shoe B", stockPrice: 700 } } });
+  const v = await _internals.list(db, "main", 5000);
+  const by = Object.fromEntries(v.review.map((r) => [r.pid, r]));
+  assert.equal(by.lpA.price, 600); assert.equal(by.lpA.noPrice, false);
+  assert.equal(by.lpB.price, 700);
+  const f = await _internals.findItem(db, "lpA", "main", 5000);
+  assert.equal(f.item.price, 600);
+  const db2 = makeFakeDb({ bf_campaign_2026: { meta: { builtAt: 1 }, items: { main: { lpC: it_("Tee C", 300, 45) } } }, products: { lpC: { name: "Tee C" } } });
+  const v2 = await _internals.list(db2, "main", 90000);
+  assert.equal(v2.review[0].noPrice, true, "a product whose price was removed shows No price");
+});
+
+test("POST / PAUSE / RESUME (S71): the run state is read live from the press slot", async () => {
+  const db = seed();
+  const C = `${core.ROOT}/brain/control`;
+  const at = Date.parse("2026-12-11T08:00:00Z");
+  assert.equal((await _internals.brainRun(db)).state, "idle");
+  await _internals.brainPostNow(db, "junid", at);
+  assert.equal((await _internals.brainRun(db)).state, "starting", "pressed, not planned yet");
+  await db.ref(`${C}/postNowUsed`).set(at);
+  await db.ref(`${core.ROOT}/brain/slots/2026-12-11-p${at}`).set({ status: "running", albums: [
+    { status: "sent", pids: ["a", "b", "c"] }, { status: "planned", pids: ["d", "e"] }, { status: "closed", pids: ["x"] },
+    { status: "planned", pids: ["f"], parts: {} } ] });
+  let r = await _internals.brainRun(db);
+  assert.deepEqual([r.state, r.sent, r.total], ["posting", 3, 6]);
+  // pause: the button's pause, marked so the Mac finishes the album being sent
+  const p = await _internals.brainPauseRun(db, "junid", at + 1000);
+  assert.equal(p.run.state, "paused");
+  let c = (await db.ref(C).once("value")).val();
+  assert.equal(c.paused, true); assert.equal(c.pausedFor, "button");
+  // resume = a new press: lifts the pause; the Mac plans what is left plus anything approved since
+  await _internals.brainPostNow(db, "junid", at + 5000);
+  c = (await db.ref(C).once("value")).val();
+  assert.equal(c.paused, false); assert.ok(!c.pausedFor);
+  assert.equal((await _internals.brainRun(db)).state, "starting");
+  // everything sent: idle
+  await db.ref(`${C}/postNowUsed`).set(at + 5000);
+  await db.ref(`${core.ROOT}/brain/slots/2026-12-11-p${at + 5000}`).set({ status: "done", albums: [{ status: "sent", pids: ["d", "e", "f"] }] });
+  assert.equal((await _internals.brainRun(db)).state, "idle");
+});
+
+test("POST / PAUSE (S71): a pause already in force is kept; the Scheduling switch clears a button pause", async () => {
+  const db = seed();
+  const C = `${core.ROOT}/brain/control`;
+  await db.ref(C).set({ paused: true, pausedFor: "frame-v2" });
+  const r = await _internals.brainPauseRun(db, "junid", 10);
+  assert.equal(r.already, true);
+  assert.equal((await db.ref(`${C}/pausedFor`).once("value")).val(), "frame-v2");
+  await db.ref(C).set({ paused: true, pausedFor: "button" });
+  await _internals.brainPause(db, true, "junid", 11);
+  assert.ok(!(await db.ref(`${C}/pausedFor`).once("value")).val(), "the switch stops at once, not after the album");
+});
+
+test("POST / PAUSE (S71): the run is found by the slot id the Mac records, counted by what can still go", async () => {
+  const db = seed();
+  const C = `${core.ROOT}/brain/control`;
+  const at = Date.parse("2026-12-11T17:00:00Z");
+  await db.ref(C).set({ postNow: { at, by: "junid" }, postNowUsed: at, postNowSlot: `2026-12-13-p${at}` });
+  await db.ref(`${core.ROOT}/brain/slots/2026-12-13-p${at}`).set({ status: "running", albums: [
+    { status: "partly sent", pids: ["a", "b"] }, { status: "short", pids: ["c"] }, { status: "skipped", pids: ["d"] },
+    { status: "planned", pids: ["e", "f", "g", "h"], parts: { a: { status: "sent", pids: ["e", "f"] } } } ] });
+  const r = await _internals.brainRun(db, Date.parse("2026-12-13T19:00:00Z"));
+  assert.deepEqual([r.state, r.sent, r.total, r.waitsTill], ["posting", 4, 6, undefined]); // S103: never "continues at 08:00"
+});
+
+// ── POSTED IS POSTED, NEWEST FIRST (Junid, 17 Dec 2026) ──────────────────────
+test("posted by a sale with no approval standing: Posted, not To review; never hides a product received again; under 13 keeps it", () => {
+  const items = { a: { name: "A", price: 100, qty: 20, photo: "u" }, b: { name: "B", price: 100, qty: 20, photo: "u" }, c: { name: "C", price: 100, qty: 20, photo: "u" }, d: { name: "D", price: 100, qty: 20, photo: "u" } };
+  const ok = (at) => ({ state: "approved", at, sig: "current", price: 100, shown: "u" });
+  const node = { meta: {}, items: { main: items, under: { a: items.a } }, picks: { b: ok(1), c: ok(1) }, posted: { b: { at: 900, approvedAt: 1 }, c: { at: 300, approvedAt: 1 } }, salePosted: { a: { at: 500, album: "S" } } };
+  const v = core.viewSection(node, "main", { nowMs: 1000 });
+  assert.deepEqual(v.posted.map((r) => r.pid), ["b", "a", "c"], "newest post first");
+  assert.deepEqual(v.review.map((r) => r.pid), ["d"]);
+  assert.equal(v.posted[1].needsApproval, true);
+  assert.equal(v.posted[0].needsApproval, undefined);
+  assert.deepEqual(core.viewSection(node, "under", { nowMs: 1000 }).review.map((r) => r.pid), ["a"]);
+  // Received again since: it is on New Arrivals only.
+  const na = core.viewSection(node, "main", { nowMs: 1000, naSet: new Set(["a"]), naRows: [{ pid: "a", tab: "newArrivals" }] });
+  assert.deepEqual(na.posted.map((r) => r.pid), ["b", "c"]);
+  // Back to review on a product the campaign posted still works: no approval, so To review.
+  const back = core.viewSection({ ...node, picks: { c: ok(1) } }, "main", { nowMs: 1000 });
+  assert.ok(back.review.some((r) => r.pid === "b"));
 });

@@ -775,3 +775,72 @@ describe("syncProduct — Shopify is read BEFORE /stock", () => {
     expect(s[DIRTY_PATH].p1).toBe(1);           // still marked
   });
 });
+
+// ── UNVERIFIED UNITS NEVER REACH THE WEBSITE (Junid, 5 Dec 2026) ─────────────
+// Reversed reject write-offs count in our own system but are subtracted from what
+// the website is told, on the shared desiredFor path (sweep, backstop, fan-out,
+// nightly check) — and the push is refused when the marks cannot be read.
+describe("unverified units are subtracted from the website quantity", () => {
+  const UNV = "online_unverified";
+  const pushOf = (state) => state.writes.at(-1)?.quantity;
+  const run = async (store, initial = 0) => {
+    const { graphql, state } = shopifyWithCas(initial);
+    const r = await syncProduct(fakeDb(store), graphql, "p1", { commit: true });
+    return { r, state };
+  };
+
+  it("all units unverified → the website is told 0, our cell keeps its number", async () => {
+    const store = withProduct("p1", { appQty: 2, marker: 1 });
+    store[UNV] = { p1: { M: { pe: { qty: 2, at: 1, reason: "test" } } } };
+    const { state } = await run(store, 5);
+    expect(pushOf(state)).toBe(0);
+    expect(store.stock.pe.p1.M.qty).toBe(2);
+  });
+
+  it("mixed: 2 on hand, 1 unverified → website 1", async () => {
+    const store = withProduct("p1", { appQty: 2, marker: 1 });
+    store[UNV] = { p1: { M: { pe: { qty: 1, at: 1 } } } };
+    const { state } = await run(store, 5);
+    expect(pushOf(state)).toBe(1);
+  });
+
+  it("never below 0: 1 on hand, 3 unverified → 0", async () => {
+    const store = withProduct("p1", { appQty: 1, marker: 1 });
+    store[UNV] = { p1: { M: { pe: { qty: 3, at: 1 } } } };
+    const { state } = await run(store, 5);
+    expect(pushOf(state)).toBe(0);
+  });
+
+  it("a mark at ANOTHER location or another size takes nothing off", async () => {
+    const store = withProduct("p1", { appQty: 2, marker: 1 });
+    store[UNV] = { p1: { M: { pine: { qty: 2, at: 1 } }, L: { pe: { qty: 2, at: 1 } } } };
+    const { state } = await run(store, 5);
+    expect(pushOf(state)).toBe(2);
+  });
+
+  it("a shelf check after the mark (checkedAt) confirms the size: counted again", async () => {
+    const store = withProduct("p1", { appQty: 2, marker: 1 });
+    store.stock.pe.p1.M.checkedAt = new Date(2000).toISOString();
+    store[UNV] = { p1: { M: { pe: { qty: 2, at: 1000 } } } };
+    const { state } = await run(store, 0);
+    expect(pushOf(state)).toBe(2);
+  });
+
+  it("a product with no mark syncs exactly as before", async () => {
+    const a = withProduct("p1", { appQty: 3, marker: 1 });
+    const b = withProduct("p1", { appQty: 3, marker: 1 });
+    b[UNV] = { p9: { M: { pe: { qty: 3, at: 1 } } } };   // someone else's mark
+    const ra = await run(a, 0), rb = await run(b, 0);
+    expect(pushOf(rb.state)).toBe(pushOf(ra.state));
+    expect(pushOf(ra.state)).toBe(3);
+  });
+
+  it("FAIL CLOSED: an unreadable mark node pushes NOTHING for that product", async () => {
+    const store = withProduct("p1", { appQty: 2, marker: 1 });
+    const inner = fakeDb(store);
+    const db = { ref: (p) => (p.startsWith(UNV) ? { get: async () => { throw new Error("permission denied"); } } : inner.ref(p)) };
+    const { graphql, state } = shopifyWithCas(5);
+    await expect(syncProduct(db, graphql, "p1", { commit: true })).rejects.toThrow(/permission denied/);
+    expect(state.writes.length).toBe(0);
+  });
+});

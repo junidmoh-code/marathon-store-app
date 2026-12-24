@@ -100,11 +100,12 @@ test("carriedOnly gates on CELL PRESENCE, not units — a zero-qty cell still ar
   assert.equal(t?.target, 3);
 });
 
-test("without carriedOnly the same policy WOULD arm the uncarried product — the flag is load-bearing", () => {
+test("without carriedOnly the same policy STILL does not arm the uncarried product (Junid, 30 Nov 2026: every leg is carried-only)", () => {
   const unscoped = { perSize: true, hub1: { sizes: HUB1_RUN } };
   const c = { ...cfg(), categoryPolicy: { sneakers: unscoped } };
-  const t = resolveTarget(ctx(c), "hub1", "uncarried", "6");
-  assert.equal(t?.source, "category_policy", "control case: the gate, not something else, is what blocked it");
+  assert.equal(resolveTarget(ctx(c), "hub1", "uncarried", "6"), null);
+  // Control: the same unscoped leg arms the product hub1 carries.
+  assert.equal(resolveTarget(ctx(c), "hub1", "carried", "6")?.source, "category_policy");
 });
 
 // ── 2. EVERY OTHER DESTINATION IS UNTOUCHED ──────────────────────────────────

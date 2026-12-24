@@ -38,6 +38,8 @@
 //     query on a 10-minute cadence (ATTENTION_SWEEP_MS) for everything else.
 // What a tick detects, holds, raises, ships and mails is unchanged; the one
 // timing difference is spelled out at ATTENTION_SWEEP_MS.
+import { COURIER_HOLD, isHeld } from "./courierHold.mjs";
+import { groupIds, shipGroup } from "./shipGroup.mjs";
 import { hostname } from "node:os";
 import { PUBLISH_PATH, SYNC_PATH, storeNode, STORE, IS_MARATHON, STORES } from "../storeConfig.mjs";
 import {
@@ -48,6 +50,7 @@ import {
 import { stockSizeKey, encodeSizeKey, decodeSizeKey, assertSafeSegment } from "../../../src/utils/sizeKey.js";
 import { productIsFootwear } from "../../../src/utils/footwearLine.js";
 import { availableAt, routeLines, shelfRisk, routingRulesFrom, ROUTED_LOCATIONS, STRIP_SHOPS, ROUTING_CONFIG_PATH, CENTRAL } from "./routing.mjs";
+import { raiseNearerAsks } from "./nearerPlace.mjs";
 import { raiseChainMoves, stampChainResults } from "./chainMove.mjs";
 import { writeDownRejected, sweepWriteDowns, restoreFound, WRITEDOWNS_PATH } from "./writeDown.mjs";
 import {
@@ -55,7 +58,7 @@ import {
   displayKey, displayEntry, hubOrderRecord, hubOutcome, attentionFromLines, placeName, shippingOf,
 } from "./orderModel.mjs";
 import { fetchOrdersUpdatedSince, fetchOrderById, addTrackingToOrder, fetchShippingPoint } from "./shopifyOrders.mjs";
-import { bookShipment, readLive, estimateForOrder, estimateSig, isExchangeKey, doorRetryDue, doorHandBackDue, claimDoorRetry, handBackBooked, isOwnCourier } from "./shipping.mjs";
+import { bookShipment, readLive, estimateForOrder, estimateSig, isExchangeKey, isWhatsappKey, doorRetryDue, doorHandBackDue, claimDoorRetry, handBackBooked, netRetryDue, claimNetRetry, fundsRefused, fundsRetryRound, claimFundsRetry, fundsMailRepeats, isOwnCourier } from "./shipping.mjs";
 import { sweepUnknownBookings, RELEASED_PATH as UNKNOWN_RELEASED_PATH } from "../../shipping/unknownBooking.mjs";
 // The held-courier text (scripts/shipping/exchangeReturn.mjs releases an order carrying exactly this when Junid says good).
 export const RETURN_ONLY_COURIER_TEXT = "this is a return-only record, or carries a returning line (store credit / refund instead of a replacement): nothing ships for it";
@@ -65,12 +68,16 @@ import { normalizeNetwork, locationOf, SEED_REGISTRY } from "../../../src/utils/
 import { escalateOrder, ESCALATIONS_PATH, withdrawRequest } from "./escalate.mjs";
 import { fulfilParcel, partShipBlockers, partShipReason } from "./partialFulfil.mjs";
 import { createCourierClient } from "../../shipping/courier-client.mjs";
+import { refundStops, refundedAway, requestStop, workStops } from "../../shipping/stopCancelled.mjs";
 import { costAlertMail, costAlertThreshold } from "../../shipping/costAlert.mjs";
 import { applySwapRequests, mailLineMoneyChanges } from "./swapRequests.mjs";
 import { applyOrderNowRequests, clearAttentionIfSettled } from "./orderNowRequests.mjs";
+import { applyItemFoundCleanups, pendingFoundLines, sweepItemFound } from "./itemFoundCleanup.mjs";
 import { applyWaitingReroutes } from "./waitingReroute.mjs";
 import { applyAgentRepicks } from "./agentRepick.mjs";
 import { CELL_HOLDS_PATH, cellHeld, cellQty, holdRow, readPickableRules } from "../pickableStock.mjs";
+import { readHoldsCell, mergeStoreHolds } from "./holdsCell.mjs";
+export { mergeStoreHolds }; // one reader for every pick path: holdsCell.mjs
 
 // Per store: Marathon keeps /online_orders_meta exactly as before; the
 // Concrete process (SHOPIFY_STORE=concrete) keeps its own cursor and retry
@@ -146,7 +153,7 @@ export async function runOrdersPoll(deps) {
   const { db, graphql, log = () => {} } = deps;
   const get = async (path) => (await db.ref(path).get()).val();
   const now = await deps.nowMs();
-  const ctx = { ...deps, get, now, touched: new Set(), summary: { ingested: 0, cancelled: 0, flagged: 0, kept: 0, entries: 0, holds: 0, fulfilled: 0, fulfilFailed: 0, mailed: 0, errors: [], missingIndex: new Set() } };
+  const ctx = { startedAtMs: Date.now(), ...deps, get, now, touched: new Set(), summary: { ingested: 0, cancelled: 0, flagged: 0, kept: 0, entries: 0, holds: 0, fulfilled: 0, fulfilFailed: 0, mailed: 0, errors: [], missingIndex: new Set() } };
   ctx.enabled = (await get(`${ONLINE_ORDERS_CONFIG_PATH}/enabled`)) === true;
   // Escalation (escalate.mjs) raises requests staff see: only with the feeds
   // on, and never while Junid's kill switch says off.
@@ -230,6 +237,11 @@ export async function runOrdersPoll(deps) {
           ctx.summary.kept++;
           continue;
         }
+        // "Item found" (itemFoundCleanup.mjs): the packer has the item; the search its unavailable mark started is cancelled for
+        // that line only, before anything below routes or escalates the order again.
+        if (pendingFoundLines(order).length && await applyItemFoundCleanups(ctx, id, order)) {
+          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+        }
         // The POS "Replace" (swapRequests.mjs) first: the rest of the pass
         // then raises the new line's hub order / strip entry and its hold.
         if (order?.swapRequests && await applySwapRequests(ctx, id, order)) {
@@ -241,6 +253,11 @@ export async function runOrdersPoll(deps) {
         // is back in stock goes to reroute, and maintainOrder below routes and
         // raises it exactly like a new order's line.
         if (order?.orderNowRequests && await applyOrderNowRequests(ctx, id, order, { availabilityFor: async (c, i, list, own) => { await undoOwnWriteDowns(c, i, list); return availabilityFor(c, i, list, own, { trustBefore: c.now }); }, resolveVariant })) {
+          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+        }
+        // ORDER FROM A NEARER PLACE (nearerPlace.mjs, Junid 3 Dec 2026): a line waiting on Central while a place nearer
+        // the packing table shows the size is asked there first. Raised here, applied by the re-pick just below.
+        if (await raiseNearerAsks(ctx, id, order, { availabilityFor })) {
           order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
         }
         // The order agent's re-pick (agentRepick.mjs, Junid 14 Nov 2026): a line a
@@ -312,6 +329,10 @@ export async function runOrdersPoll(deps) {
     catch (e) { ctx.summary.errors.push(`${id}: ${String(e?.message || e)}`); log(`  ✗ ${id}: ${String(e?.message || e)}`); }
   }
 
+  // Money all gone back on an order not shipped yet: off the packing list, before anything is booked.
+  try { await takeOffRefunded(ctx); }
+  catch (e) { ctx.summary.errors.push(`refunded orders: ${String(e?.message || e)}`); log(`  ✗ refunded orders: ${String(e?.message || e)}`); }
+
   // ── 3. SHIP ────────────────────────────────────────────────────────────────
   if (graphql) {
     // A booking whose answer was lost ("unknown"): Courier Guy is asked by the order reference — a shipment found is
@@ -320,10 +341,15 @@ export async function runOrdersPoll(deps) {
     await recheckUnknownBookings(ctx);
     // "Packed, courier not booked" because there was no locker: handed back ONCE, to be booked door-to-door (Junid, 24 Nov 2026).
     await retryNoLockerOrders(ctx);
+    await retryNetFailedOrders(ctx);
+    // Refused because the Courier Guy account was empty: one is tried, and the rest follow once it books.
+    await retryFundsRefusedOrders(ctx);
     // Own courier: the customer's waybill has arrived (Jamie wrote it) — handed back to ship with it.
     await handBackOwnCourier(ctx);
     const pending = await queryEq(ctx, "fulfilState", "pending");
     for (const [id, order] of Object.entries(pending)) {
+      // Handed back by this tick's funds round and left pending (a throw): the same start limit holds (CodeRabbit, #1236).
+      if (Number(order?.shipping?.fundsRetry?.at) >= ctx.startedAtMs && Date.now() - ctx.startedAtMs >= FUNDS_START_BY_MS) continue;
       // Under the ship lock, on a FRESH read (fast-ship.mjs may have shipped it since the query): never twice.
       try { await shipOrderLocked(ctx, id, order, { owner: "tick" }); }
       catch (e) {
@@ -334,6 +360,8 @@ export async function runOrdersPoll(deps) {
   }
 
   // ── 4. TELL ────────────────────────────────────────────────────────────────
+  try { await stopCancelledParcels(ctx); }
+  catch (e) { ctx.summary.errors.push(`cancelled parcels: ${String(e?.message || e)}`); log(`  ✗ cancelled parcels: ${String(e?.message || e)}`); }
   await mailAttention(ctx);
   await mailCostAlerts(ctx);
 
@@ -344,6 +372,7 @@ export async function runOrdersPoll(deps) {
   // LAST, after every order is kept, shipped and told: a written-down shelf whose piece was sold or picked after
   // all puts itself back (writeDown.mjs). Housekeeping never stands in front of a parcel.
   if (IS_MARATHON) await sweepWriteDowns(ctx, META_PATH);
+  if (IS_MARATHON) await sweepItemFound(ctx).catch((e) => ctx.log?.(`  ✗ item-found sweep: ${String(e?.message || e)}`)); // "Item found": finish any put-back / cancelled search, on an order of ANY status
   return ctx.summary;
 }
 
@@ -386,6 +415,9 @@ async function handleShopifyOrder(ctx, node) {
     return;
   }
   if (existing || !isIngestible(node)) return;
+  // A blocked customer's NEW order is never written, so no packing screen or courier ever sees it (blockList.mjs).
+  // Synchronous and fail-open; absent (tests, a failed import) it changes nothing.
+  if (ctx.screenOrder?.(id, node)) return;
 
   const order = await buildIngestedOrder(ctx, id, node);
   // Create-if-absent. The null first pass writes (cold cache), and the SDK
@@ -476,7 +508,9 @@ async function availabilityFor(ctx, orderId, resolvedList, ownOther = {}, { trus
         if (cellHeld(holds, loc, { qty: stockQty[loc], updatedAt: await stampOf(loc) }, rules)) stockQty[loc] = 0;
       }
     }
-    const holdsCell = await ctx.get(`${ONLINE_RESERVATIONS_PATH}/${r.pid}/${r.sizeKey}`);
+    // Website holds, and the units store customer orders reserve (S76, functions/lib/customer-order-holds.cjs): a
+    // reserved unit is never routed to a website order. Same row shape; keyed apart so no website order id can match.
+    const holdsCell = await readHoldsCell(ctx.get, r.pid, r.sizeKey);
     const free = availableAt({ stockQty, holdsCell, orderId });
     // A shop whose Display Checks are switched off has no feed to show the
     // entry on and cannot close it (completeDisplayCheck refuses), so it is
@@ -569,11 +603,12 @@ async function cancelOrder(ctx, id, node) {
   const order = res.snapshot.val();
   // Already flagged on an earlier tick: that tick's second-parcel clean-up may have failed part-way, so it runs again
   // (idempotent: a cancelled record is left as it is) — CodeRabbit on #901.
-  if (!res.committed && order?.status === ORDER_STATUS.PACKED && order.cancelledAfterPack) { await cancelReships(ctx, id, node); return; }
+  if (!res.committed && order?.status === ORDER_STATUS.PACKED && order.cancelledAfterPack) { await stopParcel(ctx, id, order); await cancelReships(ctx, id, node); return; }
   if (!res.committed || !order) return;
   if (order.status === ORDER_STATUS.PACKED) {
     ctx.summary.flagged++;
     log(`  ‼ ${orderLabel(order)}: cancelled on Shopify AFTER it was packed — flagged for Junid`);
+    await stopParcel(ctx, id, order);
     // Follow-ups only exist for packed orders: they, the chain and the
     // agent stop here (Sonnet review, PR #778).
     await syncHolds(ctx, id, order);
@@ -594,6 +629,44 @@ async function cancelOrder(ctx, id, node) {
   }
 }
 
+// Its courier booking is cancelled too, later in this tick (stopCancelled.mjs).
+const STOPS_PATH = `${META_PATH}/waybillStops`;
+async function stopParcel(ctx, id, order) {
+  // With no waybill yet too: the hold then stops the booking that is still to come.
+  if (IS_MARATHON && order && !order.shipping?.stop) await requestStop(ctx.db, STOPS_PATH, id, "cancelled on Shopify", ctx.now);
+}
+// Orders Shopify shows as refunded IN FULL (a recorded refund), looked at for 60 days.
+async function takeOffRefunded(ctx) {
+  const { db, get, now, log, graphql } = ctx;
+  if (!IS_MARATHON) return;
+  let cases = ctx.refundCases ? await ctx.refundCases() : [];
+  const full = new Set();
+  if (graphql) {
+    try {
+      const since = new Date(now - 60 * 86400e3).toISOString().slice(0, 10);
+      const d = await graphql("query($q:String!){orders(first:100,query:$q,sortKey:UPDATED_AT,reverse:true){nodes{legacyResourceId displayFinancialStatus}}}", { q: `financial_status:refunded updated_at:>${since}` });
+      for (const o of d?.orders?.nodes ?? []) if (o.displayFinancialStatus === "REFUNDED") full.add(String(o.legacyResourceId));
+    } catch (e) {
+      cases = Object.assign([...cases], { partial: true }); // no hold is lifted on a tick that cannot see Shopify's refunds
+      log(`  ⚠ Shopify refunds not read: ${String(e?.message || e).slice(0, 160)}`);
+    }
+  }
+  await refundedAway({ db, get, cases, full, now, log });
+}
+
+async function stopCancelledParcels(ctx) {
+  const { db, get, now, log } = ctx;
+  if (!IS_MARATHON || !ctx.sendStop) return; // Marathon only; on a dry run, or a machine that can't email, nothing is cancelled at the courier
+  // Jamie's records not readable: what is already on the queue is still worked.
+  if (ctx.refundCases) {
+    try { await refundStops({ db, get, path: STOPS_PATH, cases: await ctx.refundCases(), now }); }
+    catch (e) { ctx.summary.errors.push(`refund stops: ${String(e?.message || e)}`); log(`  ✗ refund stops: ${String(e?.message || e)}`); }
+  }
+  if (!(await get(STOPS_PATH))) return;
+  const client = ctx.courier ?? (ctx.courierClient ??= createCourierClient({ maxAttempts: 2, timeoutMs: 15_000 }));
+  await workStops({ db, get, path: STOPS_PATH, client, now, log, send: ctx.sendStop, lock: (id) => takeShipLock(db, id, { owner: "stop" }), unlock: (id, token) => releaseShipLock(db, id, token) });
+}
+
 // A second parcel not packed yet (docs/ONLINE-ORDERS.md "Second parcel"; architect review 6) stops with its order.
 // Exact reads of its keys, never a query: the parent names none of them (it is never written for one).
 async function cancelReships(ctx, id, node) {
@@ -602,6 +675,7 @@ async function cancelReships(ctx, id, node) {
     const st = await ctx.get(`${ONLINE_ORDERS_PATH}/${rid}/status`);
     if (st == null) break;
     if (HOLDING_STATUSES.includes(st)) await cancelOrder(ctx, rid, node);
+    else if (st === ORDER_STATUS.PACKED) await stopParcel(ctx, rid, await ctx.get(`${ONLINE_ORDERS_PATH}/${rid}`));
   }
 }
 
@@ -1080,9 +1154,17 @@ async function syncHolds(ctx, id, order) {
   const keys = new Set(Object.keys(want));
   for (const l of linesOf(order)) if (l?.pid && l.sizeKey) keys.add(`${l.pid}/${l.sizeKey}`);
   const touched = new Set();
-  for (const key of keys) {
+  // This order's own rows, read side by side: one after another they took the
+  // tick past the runner's 3-minute stop with 160 orders open (4 Dec 2026),
+  // and the orders after the stop were not kept at all.
+  // A read that fails leaves only its own row as it was; it is thrown at the end.
+  let readError = null;
+  const rows = await Promise.all([...keys].map(async (key) => {
+    try { return [key, await ctx.get(`${ONLINE_RESERVATIONS_PATH}/${key}/${id}`)]; }
+    catch (e) { readError ??= e; return null; }
+  }));
+  for (const [key, have] of rows.filter(Boolean)) {
     const path = `${ONLINE_RESERVATIONS_PATH}/${key}/${id}`;
-    const have = await ctx.get(path);
     const row = want[key] || null;
     if (sameHold(have, row)) continue;
     await db.ref(path).set(row ? { ...row, ...(IS_MARATHON ? {} : { store: STORE.key }), at: now } : null);
@@ -1103,6 +1185,7 @@ async function syncHolds(ctx, id, order) {
     for (const dirty of ALL_DIRTY_PATHS) await db.ref(`${dirty}/${pid}`).set(ctx.increment(1));
   }
   ctx.summary.holds += touched.size;
+  if (readError) throw readError;
 }
 
 // Second parcels looked for when a packed order is cancelled on Shopify (<id>r1, r2, …; they are made by hand, rarely).
@@ -1179,19 +1262,34 @@ export async function shipPendingOrder(deps, id, snapshot = null, { owner = "fas
  */
 export async function shipOrderLocked(ctx, id, snapshot, { owner }) {
   const { db, log } = ctx;
-  const token = await takeShipLock(db, id, { owner, nowMs: ctx.lockClock ? ctx.lockClock() : Date.now(), ...(ctx.lockOpts ?? {}) });
-  if (!token) {
-    log(`  · ${orderLabel(snapshot ?? {}) || id}: being shipped by the other shipper — left to it`);
-    return "locked";
-  }
+  // ORDERS SHIPPING TOGETHER (shipGroup.mjs): every member's lock, in one fixed order, so the group is shipped by one
+  // process and a hold or a stop on any of them is waited for. No group: exactly the one lock, as before.
+  const peek = snapshot ?? (await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).get()).val();
+  const group = peek?.collected ? [] : groupIds(peek);
+  const ids = group.length ? group : [String(id)];
+  const held = [];
   try {
+    for (const oid of ids) {
+      const token = await takeShipLock(db, oid, { owner, nowMs: ctx.lockClock ? ctx.lockClock() : Date.now(), ...(ctx.lockOpts ?? {}) });
+      if (!token) {
+        log(`  · ${orderLabel(snapshot ?? {}) || id}: being shipped by the other shipper — left to it`);
+        return "locked";
+      }
+      held.push([oid, token]);
+    }
     const order = (await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).get()).val();
     if (order?.status !== ORDER_STATUS.PACKED || order.fulfilState !== "pending") return "not_pending";
+    const now = order.collected ? [] : groupIds(order);
+    // Grouped (or regrouped) since the look above: the locks held are not the group's — the next pass takes them.
+    if (now.some((oid) => !ids.includes(oid))) return "locked";
+    if (now.length) return await shipGroup({ db, log }, String(id), (oid, o) => shipOrder(ctx, oid, o));
     await shipOrder(ctx, id, order);
     return "shipped";
   } finally {
-    try { await releaseShipLock(db, id, token); }
-    catch (e) { log(`  ! ${id}: ship lock not released (${String(e?.message || e).slice(0, 120)}) — it lapses when this process ends or in ${SHIP_LOCK_TTL_MS / 60000} min`); }
+    for (const [oid, token] of held) {
+      try { await releaseShipLock(db, oid, token); }
+      catch (e) { log(`  ! ${oid}: ship lock not released (${String(e?.message || e).slice(0, 120)}) — it lapses when this process ends or in ${SHIP_LOCK_TTL_MS / 60000} min`); }
+    }
   }
 }
 
@@ -1283,6 +1381,77 @@ export async function retryNoLockerOrders(ctx) {
   return out;
 }
 
+/**
+ * COURIER GUY NOT REACHED (S10-MISSING, 10 Dec 2026): an order refused because a quote request got no answer is handed
+ * back to the ship step by itself (bookShipment.mjs netRetryDue / claimNetRetry: at most 3 tries, 5 minutes apart), as
+ * the POS Retry does. Nothing is handed back while /config/shipping/live is off. Never throws. → the keys handed back.
+ */
+export async function retryNetFailedOrders(ctx) {
+  const { db, log } = ctx;
+  const out = [];
+  try {
+    const failed = await queryEq(ctx, "fulfilState", "courier_failed");
+    const now = Date.now();
+    const due = Object.entries(failed).filter(([, o]) => netRetryDue(o, now));
+    if (!due.length || !(await readLive(db))) return out;
+    for (const [id, order] of due) {
+      try {
+        const v = await claimNetRetry(db, id, { at: Date.now() });
+        if (!v) continue;
+        out.push(id);
+        log(`  ↻ ${orderLabel(order) || id}: Courier Guy was not reached (${String(order.courierError).slice(0, 100)}) — handed back, try ${v.shipping.netRetry.n}`);
+      } catch (e) {
+        log(`  ! ${orderLabel(order) || id}: network retry not handed back — ${String(e?.message || e).slice(0, 160)}`);
+      }
+    }
+  } catch (e) {
+    log(`  ! network retry failed — ${String(e?.message || e).slice(0, 200)}`);
+  }
+  return out;
+}
+
+/**
+ * COURIER GUY ACCOUNT OUT OF FUNDS (S10-MISSING, 17 Dec 2026; the rule is in bookShipment.mjs): the longest-waiting
+ * refused order is handed back and shipped here; while each one gets through, the next follows. The first refused for
+ * funds again ends the round, and the next round is FUNDS_RETRY_AFTER_MS later. Nothing while /config/shipping/live is
+ * off. Never throws. → the keys handed back.
+ * THE TICK'S TIME (architect review, #1236): reconcile-runner.mjs kills a tick after 3 minutes, and a kill between Courier
+ * Guy's create and our record would leave a paid parcel nobody knows of. So no order is started later than
+ * FUNDS_START_BY_MS into the tick and nothing is waited for past FUNDS_WAIT_BY_MS; the rest follow on the next tick.
+ */
+export const FUNDS_START_BY_MS = 120_000;
+export const FUNDS_WAIT_BY_MS = 140_000;
+export async function retryFundsRefusedOrders(ctx) {
+  const { db, log } = ctx;
+  const out = [];
+  try {
+    const round = fundsRetryRound(await queryEq(ctx, "fulfilState", "courier_failed"), Date.now());
+    if (!round.length) return out;
+    const startedAt = Number(ctx.startedAtMs) || Date.now();
+    for (const [id, order] of round) {
+      if (Date.now() - startedAt >= FUNDS_START_BY_MS) return out;
+      if (!(await readLive(db))) return out; // read again each time: switched off mid-round stops the round
+      const v = await claimFundsRetry(db, id, { at: Date.now() });
+      if (!v) continue; // a person retried it, or it changed meanwhile
+      out.push(id);
+      log(`  ↻ ${orderLabel(order) || id}: refused for lack of Courier Guy funds — handed back, try ${v.shipping.fundsRetry.n}`);
+      await shipOrderLocked(ctx, id, v, { owner: "tick" });
+      // fast-ship may have taken it (the lock): its answer is waited for, so an empty account is never asked again at once.
+      const until = ctx.fundsWaitUntilMs ?? startedAt + FUNDS_WAIT_BY_MS;
+      let after = (await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).get()).val();
+      while (after?.fulfilState === "pending" && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, ctx.fundsPollMs ?? 1000));
+        after = (await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).get()).val();
+      }
+      if (after?.fulfilState === "pending") return out; // no answer yet
+      if (fundsRefused(after)) { log(`  · Courier Guy still has no funds — ${round.length} order(s) wait`); return out; }
+    }
+  } catch (e) {
+    log(`  ! funds retry failed — ${String(e?.message || e).slice(0, 200)}`);
+  }
+  return out;
+}
+
 // ── OWN COURIER (Junid, 24 Nov 2026) ─────────────────────────────────────────
 // A WhatsApp order the customer ships with their OWN courier (Shopify tag "own-courier" → shipping/ownCourier at
 // ingestion). The ship step never books Courier Guy for it: until Jamie writes shipping/ownCourier/waybill
@@ -1332,6 +1501,8 @@ async function shipOrder(ctx, id, order) {
   const { db, now, log } = ctx;
   ctx.touched?.add(id);
   if (order?.status !== ORDER_STATUS.PACKED || order.fulfilState !== "pending") return;
+  // STOPPED (courierHold.mjs): whatever put it back to pending, no courier and no Shopify while the hold is on.
+  if (isHeld(order)) { await db.ref(`${ONLINE_ORDERS_PATH}/${id}/fulfilState`).set(COURIER_HOLD); return; }
   // A RETURN-ONLY collection (store credit / refund instead of a replacement) NEVER ships: nothing goes out. A record
   // that got packed anyway is an anomaly a person must see (the Pack sold the returning item): no courier, no Shopify,
   // the order flagged "Packed, courier not booked" with the reason. The POS Retry re-checks it and is refused again.
@@ -1347,6 +1518,30 @@ async function shipOrder(ctx, id, order) {
     });
     ctx.summary.courierFailed = (ctx.summary.courierFailed || 0) + 1;
     log(`  ✗ ${orderLabel(order)}: return-only record — nothing ships, courier not booked`);
+    return;
+  }
+  // COLLECTED IN PERSON (S135, Junid 21 Dec 2026): the POS took the stock off (its pack sale) and the customer has the
+  // goods. No courier; Shopify is marked fulfilled with NO customer notice. A failure is retried without repeating stock.
+  if (order.collected && typeof order.collected === "object") {
+    await closeHubOrders(ctx, { ...order, key: id });
+    const tries = Math.min(MAX_FULFIL_ATTEMPTS_SHOWN, (Number(order.fulfil?.attempts) || 0) + 1);
+    let res;
+    try { res = order.shopifyGid ? await fulfilParcel(ctx, id, order, { notify: false }) : { ok: false, error: "the order carries no shopifyGid" }; }
+    catch (e) { res = { ok: false, error: String(e?.message || e) }; }
+    await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).update(res.ok ? {
+      fulfilState: "done", "fulfil/state": "done", "fulfil/attempts": tries, "fulfil/at": now, "fulfil/error": null,
+      "fulfil/note": "Collected in person: no courier, no customer notice",
+      ...([ATTENTION_KIND.FULFIL_FAILED, ATTENTION_KIND.COURIER_FAILED].includes(order.attention?.kind) ? { attention: null, attentionOpen: null } : {}),
+      courierError: null, updatedAt: now,
+    } : {
+      fulfilState: "failed", "fulfil/state": "failed", "fulfil/attempts": tries, "fulfil/error": String(res.error).slice(0, 500), "fulfil/at": now,
+      attention: { kind: ATTENTION_KIND.FULFIL_FAILED, reason: `Collected in person, but Shopify was not updated: ${String(res.error).slice(0, 300)}`, at: now },
+      attentionOpen: true, updatedAt: now,
+    });
+    if (res.ok) ctx.summary.fulfilled++; else ctx.summary.fulfilFailed++;
+    // A swapped line: push both products again, as the courier path below does.
+    if (res.ok) for (const pid of new Set(linesOf(order).flatMap((l) => (l?.swappedFrom?.pid ? [l.originalPid, l.swappedFrom.pid, l.pid] : [])).filter(Boolean))) await db.ref(`${DIRTY_PATH}/${pid}`).set(ctx.increment(1));
+    log(res.ok ? `  ✓ ${orderLabel(order)}: collected in person — fulfilled on Shopify, no notice, no courier` : `  ✗ ${orderLabel(order)}: collected in person, Shopify not updated (${res.error})`);
     return;
   }
   // JUNID'S CONDITION HOLD (30 Oct 2026, scripts/shipping/exchangeReturn.mjs): he told Jimmy the exchange's returned
@@ -1390,8 +1585,9 @@ async function shipOrder(ctx, id, order) {
   // NO PART-SHIPPING (Junid, 20 Nov 2026; partialFulfil.mjs partShipBlockers): a pack that left a line behind with
   // nothing settled books no courier and fulfils nothing. Re-read at the exact paths, as the hold above: a decision
   // written a moment ago (Jamie's 24 h rule settling the line) must count, and so must a pack this pass did not see.
-  const [freshLines, freshPacked] = await Promise.all([db.ref(`${ONLINE_ORDERS_PATH}/${id}/lines`).get(), db.ref(`${ONLINE_ORDERS_PATH}/${id}/packedLines`).get()]);
-  const partBlockers = partShipBlockers(id, { ...order, lines: freshLines.val() ?? order.lines, packedLines: freshPacked.val() ?? order.packedLines });
+  // Jamie's records too (THE REST SHIPS, 10 Dec 2026): a refund / credit the customer chose a moment ago counts.
+  const [freshLines, freshPacked, freshJamie] = await Promise.all([db.ref(`${ONLINE_ORDERS_PATH}/${id}/lines`).get(), db.ref(`${ONLINE_ORDERS_PATH}/${id}/packedLines`).get(), db.ref(`${ONLINE_ORDERS_PATH}/${id}/jimmyStatus`).get()]);
+  const partBlockers = partShipBlockers(id, { ...order, lines: freshLines.val() ?? order.lines, packedLines: freshPacked.val() ?? order.packedLines, jimmyStatus: freshJamie?.val?.() ?? order.jimmyStatus });
   if (partBlockers.length) {
     const why = partShipReason(partBlockers);
     await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).update({
@@ -1427,7 +1623,11 @@ async function shipOrder(ctx, id, order) {
   }
   // OWN COURIER: never booked. Re-read at the exact path (Jamie may have written the waybill a moment ago).
   let own = null;
-  if (isOwnCourier(order)) {
+  const shared = order.shipping?.sharedParcel;
+  if (shared?.from) {
+    // Its parcel is another order's booking (shipGroup.mjs): the same waybill, never a booking of its own.
+    own = { waybill: shared.waybill ?? null, company: COURIER_COMPANY };
+  } else if (isOwnCourier(order)) {
     const fresh = (await db.ref(`${ONLINE_ORDERS_PATH}/${id}/shipping/ownCourier`).get()).val();
     order = { ...order, shipping: { ...order.shipping, ownCourier: fresh ?? order.shipping?.ownCourier } };
     own = ownCourierWaybill(order);
@@ -1441,7 +1641,7 @@ async function shipOrder(ctx, id, order) {
   let booking;
   if (own) booking = null;
   else try {
-    booking = await bookShipment({ ...order, key: id }, {
+    booking = await bookShipment({ ...order, key: id, ...(order.parcelLines ? { lines: order.parcelLines } : {}) }, {
       db,
       // A BOUNDED client: the ship sweep is serial and fulfilment waits on
       // this, so reads get 2 attempts × 15 s (≈31 s worst case, door and
@@ -1532,11 +1732,14 @@ async function shipOrder(ctx, id, order) {
   const attempts = Math.min(MAX_FULFIL_ATTEMPTS_SHOWN, (Number(order.fulfil?.attempts) || 0) + 1);
   // NO SHOPIFY ORDER. An exchange's replacement (exchange-<n>-<ms>, minted by
   // Jimmy) has no shopifyGid: once the courier step above has passed, it is
-  // finished exactly as a fulfilled order is, without any Shopify call. Any
-  // other record without a shopifyGid is never sent to Shopify with a
-  // missing id — it fails as "Shopify not updated" for a person to look at.
+  // finished exactly as a fulfilled order is, without any Shopify call. So is a
+  // WhatsApp order (whatsapp-<row>-<ms>, Jamie; Junid 6 Dec 2026: packing app
+  // only) once its own courier's waybill is in (`own`: the step above returned
+  // while there was none). Any other record without a shopifyGid is never sent
+  // to Shopify with a missing id — it fails as "Shopify not updated" for a
+  // person to look at.
   const noShopify = !order.shopifyGid;
-  const exchange = noShopify && isExchangeKey(id);
+  const exchange = noShopify && (isExchangeKey(id) || (isWhatsappKey(id) && !!own));
   let out;
   if (noShopify) {
     out = exchange ? { ok: true, noShopify: true } : { ok: false, error: "the order carries no shopifyGid" };
@@ -1576,7 +1779,7 @@ async function shipOrder(ctx, id, order) {
       "fulfil/at": now,
       "fulfil/error": null,
       ...(out.alreadyDone ? { "fulfil/alreadyDone": true } : {}),
-      ...(out.noShopify ? { "fulfil/note": "No Shopify order (online exchange) — finished without Shopify" } : {}),
+      ...(out.noShopify ? { "fulfil/note": isWhatsappKey(id) ? "No Shopify order (WhatsApp order, own courier) — finished without Shopify" : "No Shopify order (online exchange) — finished without Shopify" } : {}),
       ...(out.reship ? { "fulfil/note": out.reshipNote || (out.alreadyDone ? `Second parcel: waybill ${waybill} was already on the Shopify order's tracking` : `Second parcel: waybill ${waybill} added to the Shopify order's tracking (no Shopify email)`) } : {}),
       // A fulfilment that failed before and has now landed takes its
       // attention with it, or it would sit in Settings for ever.
@@ -1623,8 +1826,9 @@ async function shipOrder(ctx, id, order) {
 // that could not be sent keeps the sweep due until it has gone.
 async function attentionOnTouched(ctx) {
   const open = {};
-  for (const id of ctx.touched ?? []) {
-    const attention = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}/attention`);
+  // Side by side (see syncHolds): one small read per open order.
+  const seen = await Promise.all([...(ctx.touched ?? [])].map(async (id) => [id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}/attention`)]));
+  for (const [id, attention] of seen) {
     if (!attention || attention.mailedAt) continue;
     const order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
     if (order?.attentionOpen === true) open[id] = order;
@@ -1680,7 +1884,9 @@ async function sendAttentionMails(ctx, unmailed) {
   let unsent = 0;
   for (const [id, order] of unmailed) {
     const at = order.attention.at;
-    try {
+    // The automatic funds retry was refused again: Junid has this email already (once a day per order, not per try).
+    const repeat = order.attention.kind === ATTENTION_KIND.COURIER_FAILED && fundsMailRepeats(order, ctx.now);
+    if (!repeat) try {
       await send(attentionMail(order));
     } catch (e) {
       unsent++;
@@ -1691,8 +1897,9 @@ async function sendAttentionMails(ctx, unmailed) {
     await db.ref(`${ONLINE_ORDERS_PATH}/${id}/attention`).transaction((cur) => {
       if (cur == null) return null;
       if (cur.at !== at || cur.mailedAt) return undefined;
-      return { ...cur, mailedAt: ctx.now };
+      return { ...cur, mailedAt: ctx.now, ...(repeat ? { repeat: true } : {}) };
     });
+    if (repeat) continue;
     ctx.summary.mailed++;
     log(`  ✉ ${orderLabel(order)}: Junid emailed (${order.attention.kind})`);
   }

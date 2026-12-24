@@ -83,7 +83,7 @@ function harness(f, { orders = [shopifyOrder()] } = {}) {
   };
   const deps = {
     db: f.db, graphql, nowMs: async () => NOW, send: async (m) => { mails.push(m); }, increment,
-    saDate: () => "2026-10-24", log: () => {}, courier: { getRates: async () => { throw new Error("no rates"); } }, courierLog: () => {},
+    saDate: () => "2026-10-24", log: (m) => { if (process.env.DBG) console.log(m); }, courier: { getRates: async () => { throw new Error("no rates"); } }, courierLog: () => {},
   };
   return { mails, tick: (over = {}) => runOrdersPoll({ ...deps, ...over }) };
 }
@@ -690,5 +690,170 @@ describe("a swap settles the line's customer wait (5 Nov 2026, #1866)", () => {
     const l = swappedLine(cur, { pid: "NEW", size: "M", sizeKey: "M", title: "New", priceCents: 45000, locationId: "marathon-pe", status: "display" }, { swappedFrom: {}, outcome: { kind: "swap" }, resolution: { outcome: { kind: "swap" } } });
     expect(l.awaitingCustomer).toBeUndefined();
     expect(l.ledger).toMatchObject({ paidCents: 45000, creditCents: 0 });
+  });
+});
+
+// ── 17 Dec 2026 (S90-PACKFIX): a swap is priced at the WEBSITE price of the new item ──────────────────────────
+describe("swap priced at the website price (17 Dec 2026)", () => {
+  const webLine = (paid) => ({ lineId: "l0", pid: "OLD", size: "XL", sizeKey: "XL", qty: 1, title: "Calvin Klein underwear", unitPriceCents: paid, source: { locationId: "marathon-pe", status: "display" } });
+  async function run({ paid = 38000, retail = 350, uplift = 30, rule = null, noUplift = false, readFails = false }) {
+    const f = fakeDb({
+      products: { OLD: { name: "Calvin Klein", retailPrice: 350, sizes: ["XL"] }, NEW: { name: "Lacoste underwear", retailPrice: retail, stockPrice: 200, sizes: ["XL"] } },
+      stock: { "marathon-pe": { NEW: { XL: { qty: 2 } } } },
+      shopify_web_uplift: { ...(noUplift ? {} : { NEW: uplift }), ...(rule ? { _rule: rule } : {}) },
+      online_orders: { 9100: { status: "picking", orderNumber: 9100, lines: [webLine(paid)] } },
+    });
+    const db = readFails ? { ref: (p) => (/shopify_web_uplift/.test(p) ? { get: async () => { throw new Error("offline"); } } : f.db.ref(p)) } : f.db;
+    return swapOnlineOrderLine({ orderKey: "9100", lineIndex: 0, newPid: "NEW", size: "XL", dry: true, db, now: NOW });
+  }
+  it("the exact case: paid R380, store R350, website R380 → difference R0 (no credit, no extra)", async () => {
+    const r = await run({});
+    expect(r.ok).toBe(true);
+    expect(r.plan.price.newCents).toBe(38000);
+    expect(r.creditCents).toBe(0);
+    expect(r.extraCents).toBe(0);
+  });
+  it("cheaper on the website: the real difference is the credit", async () => {
+    const r = await run({ paid: 45000 });
+    expect(r.plan.price.newCents).toBe(38000);
+    expect(r.creditCents).toBe(7000);
+  });
+  it("dearer on the website: the real difference is owed (needs a price decision)", async () => {
+    const r = await run({ paid: 33000 });
+    expect(r.ok).toBe(false);
+    expect(r.extraCents).toBe(5000);
+  });
+  it("a discounted line: compared with what was actually paid after the discount", async () => {
+    const r = await run({ paid: 34200 }); // R380 less 10%
+    expect(r.ok).toBe(false);
+    expect(r.extraCents).toBe(3800);
+  });
+  it("not listed on the website (no stored uplift): the publishing rule decides", async () => {
+    const rule = { base: 40, share: 0.1, feePct: 0.05, roundTo: 10, noStockPct: 0.1 };
+    // stock R200: (200*1.1 + 40)/0.95 = 273.68 → 280 < the R350 store price, so the website adds nothing: R350
+    const r = await run({ noUplift: true, rule, paid: 38000 });
+    expect(r.plan.price.newCents).toBe(35000);
+    expect(r.creditCents).toBe(3000);
+  });
+  it("the website price cannot be read: the swap is refused, never priced at the store price", async () => {
+    const r = await run({ readFails: true });
+    expect(r.ok).toBe(false);
+    expect(r.refused).toMatch(/website price/);
+  });
+});
+
+describe("swap price: same product and the order's own store (17 Dec 2026)", () => {
+  it("another size of the SAME product stays free: priced at what was paid, not today's website price", async () => {
+    const f = fakeDb({
+      products: { NEW: { name: "Lacoste", retailPrice: 350, sizes: ["L", "XL"] } },
+      stock: { "marathon-pe": { NEW: { L: { qty: 2 } } } },
+      shopify_web_uplift: { NEW: 60 }, // the website price has risen since: R410
+      online_orders: { 9200: { status: "picking", orderNumber: 9200, lines: [{ lineId: "l0", pid: "NEW", size: "XL", sizeKey: "XL", qty: 1, title: "Lacoste", unitPriceCents: 38000, source: { locationId: "marathon-pe", status: "display" } }] } },
+    });
+    const r = await swapOnlineOrderLine({ orderKey: "9200", lineIndex: 0, newPid: "NEW", size: "L", dry: true, db: f.db, now: NOW });
+    expect(r.ok).toBe(true);
+    expect(r.plan.price.newCents).toBe(38000);
+    expect(r.creditCents).toBe(0);
+  });
+  it("a Concrete order is priced from Concrete's own uplift node", async () => {
+    const f = fakeDb({
+      products: { NEW: { name: "Lacoste", retailPrice: 350, sizes: ["XL"] }, OLD: { name: "Old", retailPrice: 350, sizes: ["XL"] } },
+      stock: { "marathon-pe": { NEW: { XL: { qty: 2 } } } },
+      shopify_web_uplift: { NEW: 30 }, shopify_web_uplift_concrete: {},
+      online_orders: { 9201: { status: "picking", sourceStore: "concrete", orderNumber: 9201, lines: [{ lineId: "l0", pid: "OLD", size: "XL", sizeKey: "XL", qty: 1, title: "Old", unitPriceCents: 35000, source: { locationId: "marathon-pe", status: "display" } }] } },
+    });
+    const r = await swapOnlineOrderLine({ orderKey: "9201", lineIndex: 0, newPid: "NEW", size: "XL", dry: true, db: f.db, now: NOW });
+    expect(r.plan.price.newCents).toBe(35000); // Concrete adds nothing: Marathon's R30 is not used
+  });
+});
+
+// ── 17 Dec 2026 (S90-PACKFIX): "Item found" — the Mac mini cancels the search its mark started, for that line only ──────────
+import { createRequire } from "node:module";
+const requireCjs = createRequire(import.meta.url);
+describe("Item found: the search for the line is cancelled, once, for that line only", () => {
+  const found = requireCjs("../../../functions/lib/online-item-found.cjs");
+  async function claim(f, i) {
+    const o = order(f);
+    const l = o.lines[i];
+    const rid = found.foundId("9001", i, l);
+    const next = found.foundOrder({ ...o, lines: o.lines }, i, { rid, now: NOW, by: { uid: "u-yusuf", name: "yusuf" }, plan: { loc: l.source.locationId, restore: null, why: "none" } });
+    await f.db.ref("online_orders/9001").set(next);
+  }
+  it("the old hub order still incoming goes; the other line's pick is untouched; a second tick does nothing more", async () => {
+    const { f, h } = await ingested();
+    expect(f.read(`orders/${C(0)}`)).toMatchObject({ status: "incoming", channel: "online" });
+    await claim(f, 0);
+    expect(line(f, 0).source.status).toBe("handed");
+    await h.tick();
+    expect(f.read(`orders/${C(0)}`)).toBeNull(); // cancelled from the hub's queue
+    expect(line(f, 0).itemFound.cleanup).toMatchObject({ state: "done" });
+    expect(line(f, 0).itemFound.cleanup.notes.join(" ")).toMatch(/hub order .* cancelled/);
+    expect(line(f, 0).resolution.log[`item_found_${line(f, 0).itemFound.rid}`]).toMatchObject({ action: "item_found" });
+    // The other line is still waiting on its strip entry: not touched.
+    expect(f.read("displayChecks_active/marathon-pe/online__9001__1")).toMatchObject({ status: "open" });
+    expect(line(f, 1).source.status).toBe("display");
+    // The handed line stays handed, never routed again.
+    expect(line(f, 0).source).toMatchObject({ status: "handed", foundVia: "item_found" });
+    const doneAt = line(f, 0).itemFound.cleanup.at;
+    await h.tick();
+    expect(line(f, 0).itemFound.cleanup.at).toBe(doneAt);
+    expect(line(f, 0).source.status).toBe("handed");
+  });
+  it("a hub order the hub already sent is LEFT (its movement is never undone) and listed", async () => {
+    const { f, h } = await ingested();
+    await f.db.ref(`orders/${C(0)}/status`).set("ready");
+    await claim(f, 0);
+    await h.tick();
+    expect(f.read(`orders/${C(0)}`)).toMatchObject({ status: "ready" });
+    expect(line(f, 0).itemFound.cleanup.notes.join(" ")).toMatch(/left as it is \(ready/);
+    expect(order(f).attention).toMatchObject({ kind: "item_found_extra" }); // a person is told to send it back
+    expect(order(f).attention.reason).toMatch(/return it to the hub/);
+  });
+  it("the order is packed before the Mac mini's next pass: the sweep still cancels the search and finishes a pending put-back", async () => {
+    const { f, h } = await ingested();
+    await claim(f, 0);
+    await f.db.ref("online_item_found_queue/9001__0").set({ orderKey: "9001", lineIndex: 0, at: NOW });
+    await f.db.ref("online_orders/9001/status").set("packed");
+    await h.tick();
+    expect(f.read(`orders/${C(0)}`)).toBeNull();
+    expect(line(f, 0).itemFound.cleanup).toMatchObject({ state: "done" });
+    expect(f.read("online_item_found_queue/9001__0")).toBeNull();
+  });
+  it("a strip entry still open is closed 'cancelled'; one already handed over is left", async () => {
+    const { f, h } = await ingested();
+    await claim(f, 1);
+    await h.tick();
+    expect(f.read("displayChecks_active/marathon-pe/online__9001__1")).toMatchObject({ status: "completed", result: "cancelled" });
+    expect(f.read("stock/marathon-pe/TEE/M/qty")).toBe(1); // nothing moved
+  });
+});
+
+describe("Jamie's swap never touches a line the packer found (--refuse-if-found, 17 Dec 2026)", () => {
+  const mk = (found) => fakeDb({
+    products: { OLD: { name: "A", retailPrice: 350, sizes: ["XL"] }, NEW: { name: "B", retailPrice: 350, sizes: ["XL"] } },
+    stock: { "marathon-pe": { NEW: { XL: { qty: 2 } } } },
+    online_orders: { 9100: { status: "picking", orderNumber: 9100, lines: [{ lineId: "l0", pid: "OLD", size: "XL", sizeKey: "XL", qty: 1, title: "A", unitPriceCents: 38000, source: { locationId: "marathon-pe", status: "handed" }, ...(found ? { itemFound: { rid: "if_1", at: NOW, by: { name: "yusuf" } } } : {}) }] } },
+  });
+  it("a found line is refused for Jamie, in words, and nothing is written", async () => {
+    const f = mk(true);
+    const r = await swapOnlineOrderLine({ orderKey: "9100", lineIndex: 0, newPid: "NEW", size: "XL", refuseIfFound: true, db: f.db, now: NOW });
+    expect(r.ok).toBe(false);
+    expect(r.summary).toMatch(/Item found/);
+    expect(f.read("online_orders/9100/lines/0/pid")).toBe("OLD");
+  });
+  it("found between his read and his write: refused inside the transaction", async () => {
+    const f = mk(false);
+    const real = f.db.ref.bind(f.db);
+    let flipped = false;
+    const db = { ...f.db, ref: (p) => { const r = real(p); if (p === "online_orders/9100" && !flipped) { const tx = r.transaction.bind(r); r.transaction = async (fn) => { flipped = true; await real("online_orders/9100/lines/0/itemFound").set({ rid: "if_2", at: NOW }); return tx(fn); }; } return r; } };
+    const r = await swapOnlineOrderLine({ orderKey: "9100", lineIndex: 0, newPid: "NEW", size: "XL", refuseIfFound: true, db, now: NOW });
+    expect(r.ok).toBe(false);
+    expect(f.read("online_orders/9100/lines/0/pid")).toBe("OLD");
+  });
+  it("a person's Replace (no flag) is unchanged, and a line without itemFound swaps for Jamie as before", async () => {
+    const a = await swapOnlineOrderLine({ orderKey: "9100", lineIndex: 0, newPid: "NEW", size: "XL", dry: true, db: mk(true).db, now: NOW });
+    expect(a.summary || "").not.toMatch(/Item found/);
+    const b = await swapOnlineOrderLine({ orderKey: "9100", lineIndex: 0, newPid: "NEW", size: "XL", dry: true, refuseIfFound: true, db: mk(false).db, now: NOW });
+    expect(b.summary || "").not.toMatch(/Item found/);
   });
 });

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <!-- 5 min before the story slot, Mon/Tue/Thu/Fri/Sat. Existing generated photos only; live website price. See functions/lib/social-weekly.cjs -->
+  <key>Label</key><string>com.marathon.socialweekly.story</string>
+  <key>ProgramArguments</key><array><string>/opt/homebrew/bin/node</string><string>/Users/marathonclub/marathon-social/scripts/social/weekly-photos.mjs</string><string>--format</string><string>story</string></array>
+  <key>WorkingDirectory</key><string>/Users/marathonclub/marathon-social</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>GOOGLE_APPLICATION_CREDENTIALS</key><string>/Users/marathonclub/.config/marathon/shopify-reconciler-sa.json</string>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StartCalendarInterval</key><array>
+    <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>12</integer><key>Minute</key><integer>25</integer></dict>
+    <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>12</integer><key>Minute</key><integer>25</integer></dict>
+    <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>12</integer><key>Minute</key><integer>25</integer></dict>
+    <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>12</integer><key>Minute</key><integer>25</integer></dict>
+    <dict><key>Weekday</key><integer>6</integer><key>Hour</key><integer>12</integer><key>Minute</key><integer>25</integer></dict>
+  </array>
+  <key>RunAtLoad</key><false/>
+  <key>StandardOutPath</key><string>/Users/marathonclub/marathon-social/logs/social-weekly-story.out.log</string>
+  <key>StandardErrorPath</key><string>/Users/marathonclub/marathon-social/logs/social-weekly-story.err.log</string>
+</dict></plist>

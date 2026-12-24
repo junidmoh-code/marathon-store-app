@@ -29,6 +29,24 @@
 // PURE by the house rule: no IO, no clock. Shared by the poller (ESM, via
 // createRequire — the same way it borrows the money parser) and the callable.
 //
+// ─── CAPITEC REUSES ITS 6-DIGIT NUMBER (14 Dec 2026) ─────────────────────────
+// Capitec's "Notification number" is only 6 digits and the bank REUSES it: a
+// new R1,100 payment (14 Dec) carried the number of an old, used R630 (9 Nov)
+// and was filed held-duplicate, never spendable (and 30 Nov, R650 vs R270).
+// A genuine resend of ONE payment repeats bankRef AND amountCents AND bankTs.
+// So when the poller finds the v1 claim held by a materially different
+// payment (fingerprintCollisionDecision) it marks the record
+// `fingerprintScoped: true`, and its fingerprint becomes
+//
+//   sha256("eftfp2|" + reader + "|" + ref + "|" + SAST day of bankTs + "|" + amountCents)
+//
+// (v2 needs bankTs and amountCents; without either it is null = held, the
+// safe side). Everything WITHOUT the flag keeps the v1 value exactly, so
+// existing claims, settle and pool records are untouched. Settle recomputes
+// from the record, so a scoped record gets its v2 there automatically, and an
+// old used record carrying the same v1 is a different fingerprint — it does
+// not block the scoped one.
+//
 // ─── ABSA WITHOUT A TRANSACTION NUMBER (Junid, 29 Oct 2026) ──────────────────
 // Absa's "Notice of Payment" prints "Transaction number:" BLANK on some
 // payments (real notices of 5, 27, 28 and 29 Oct 2026 — the R10, R1,900,
@@ -138,14 +156,72 @@ function isSyntheticIdentity({ bankRef, syntheticRef } = {}) {
 }
 
 /**
+ * The v2 (scoped) fingerprint of {reader, bankRef, bankTs, amountCents}, or
+ * null when any part is unusable. Used by paymentFingerprint for records
+ * flagged `fingerprintScoped`, and by hand to pre-claim a v2.
+ */
+function scopedFingerprint({ reader, bankRef, bankTs, amountCents } = {}) {
+  if (typeof reader !== "string" || !READER_ID.test(reader)) return null;
+  const ref = normaliseBankRef(bankRef);
+  if (!ref || !Number.isInteger(bankTs) || !Number.isInteger(amountCents) || amountCents <= 0) return null;
+  return createHash("sha256").update(`eftfp2|${reader}|${ref}|${sastDate(bankTs)}|${amountCents}`).digest("hex").slice(0, 40);
+}
+
+// A resend repeats the bank's payment time; two payments that reused a number
+// are further apart than this (or differ in amount).
+const COLLISION_SAME_PAYMENT_MS = 36 * 3600 * 1000;
+// A claim whose holder record is missing and older than this was abandoned by
+// a process that died between claiming and writing.
+const ORPHAN_CLAIM_AGE_MS = 10 * 60 * 1000;
+
+/**
+ * PURE. The v1 claim for this record's bank number is held by ANOTHER key.
+ * @returns {"same-payment"|"different-payment"|"orphan"|"wait"}
+ *  same-payment       resend of the holder's payment → held-duplicate as ever
+ *  different-payment  the bank reused its number → scope the fingerprint (v2)
+ *  orphan             holder record missing, claim older than 10 min → take over
+ *  wait               holder record missing, claim young → hold as today
+ */
+function fingerprintCollisionDecision({ record, holderKey, holderRecord, claimAt, now } = {}) {
+  if (!holderKey) return "same-payment";
+  if (!holderRecord || typeof holderRecord !== "object") {
+    return Number.isFinite(claimAt) && Number.isFinite(now) && now - claimAt > ORPHAN_CLAIM_AGE_MS ? "orphan" : "wait";
+  }
+  const a = record?.amountCents, b = holderRecord.amountCents;
+  if (Number.isInteger(a) && Number.isInteger(b) && a !== b) return "different-payment";
+  const ta = record?.bankTs, tb = holderRecord.bankTs;
+  if (Number.isInteger(ta) && Number.isInteger(tb) && Math.abs(ta - tb) > COLLISION_SAME_PAYMENT_MS) return "different-payment";
+  return "same-payment";
+}
+
+/**
+ * Transaction body taking over an ORPHAN claim: replaces it only while it
+ * still names the same missing holder. `capture` gets {tookOver: boolean}.
+ */
+function orphanTakeoverStep(poolKey, at, missingHolder, capture = () => {}) {
+  return (existing) => {
+    // Cold cache: the first call sees null. Returning null lets the server's
+    // compare-and-swap fail against the real claim and re-run with it.
+    if (existing === null || existing === undefined) { capture({ tookOver: false }); return null; }
+    if (existing && typeof existing === "object" && existing.poolKey === missingHolder && !existing.spentBy && existing.manualApproved !== true) {
+      capture({ tookOver: true });
+      return { poolKey, at, tookOverFrom: missingHolder };
+    }
+    capture({ tookOver: false });
+    return undefined;
+  };
+}
+
+/**
  * The fingerprint of a payment — or null when it has none (no reader, or no
  * usable bank transaction id). Accepts a pool record or a reader's parse plus
  * its reader id ({reader, bankRef, syntheticRef}). The bank's own id always
  * wins; the synthetic identity is read only when there is none.
  */
-function paymentFingerprint({ reader, bankRef, syntheticRef } = {}) {
+function paymentFingerprint({ reader, bankRef, syntheticRef, fingerprintScoped, bankTs, amountCents } = {}) {
   if (typeof reader !== "string" || !READER_ID.test(reader)) return null;
   const ref = normaliseBankRef(bankRef);
+  if (ref && fingerprintScoped === true) return scopedFingerprint({ reader, bankRef, bankTs, amountCents });
   if (ref) return createHash("sha256").update(`eftfp1|${reader}|${ref}`).digest("hex").slice(0, 40);
   if (isSyntheticIdentity({ bankRef, syntheticRef })) {
     return createHash("sha256").update(`eftfp1|${reader}|synthetic|${syntheticRef}`).digest("hex").slice(0, 40);
@@ -268,6 +344,11 @@ module.exports = {
   normaliseBankRef,
   bankTransactionIdOf,
   paymentFingerprint,
+  scopedFingerprint,
+  fingerprintCollisionDecision,
+  orphanTakeoverStep,
+  COLLISION_SAME_PAYMENT_MS,
+  ORPHAN_CLAIM_AGE_MS,
   absaSyntheticRef,
   isSyntheticIdentity,
   syntheticIdentityOf,

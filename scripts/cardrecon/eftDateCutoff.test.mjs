@@ -217,10 +217,10 @@ describe("an old proof of payment forwarded today — refused on the bank's date
     expect(mail.text).toContain("Payment-date cutoff: 2026-10-20");
     expect(mail.text).toContain("Bank's timestamp: 2026-08-30 11:36:00 SAST");
     expect(mail.text).toContain("Notification arrived: 2026-10-19 18:40:00 SAST");
-    // REJECTED-only mode still sends it.
+    // Sent (every verdict is, Junid's rule of 7 Dec 2026).
     const sent = [];
     const out = await drainVerdictEmails({ queue: [{ record, poolKey: "pool-k" }], mode: "rejected", send: async (m) => { sent.push(m); }, from: "marathon6631@gmail.com" });
-    expect(out.sent).toEqual([{ verdict: "REJECTED", check: "Payment dated before the cutoff" }]);
+    expect(out.sent).toEqual([{ verdict: "REJECTED", check: "Payment dated before the cutoff", poolKey: "pool-k" }]);
     expect(sent).toHaveLength(1);
   });
 });

@@ -59,3 +59,17 @@ export function validatePrices(editProduct, costDraft, retailDraft, { costOnly =
   }
   return { ok: true };
 }
+
+/**
+ * What the Missing Prices list says when it has no rows. The catalogue is never really empty: no products at all
+ * means it is still on its way to the phone (Junid, 15 Dec 2026: after a refresh the screen said "All products have
+ * prices" until it arrived). Pure. → "loading" | "noMatch" | "allPriced" | null (there are rows)
+ */
+export function emptyKind({ productCount, rowCount, missingCount }) {
+  if (rowCount > 0) return null;
+  if (!(productCount > 0)) return "loading";
+  return missingCount > 0 ? "noMatch" : "allPriced";
+}
+
+/** The page to draw: never past the last one (a list that got shorter would show a blank page). Pure. */
+export const clampPage = (page, totalPages) => Math.min(Math.max(1, Number(page) || 1), Math.max(1, totalPages));

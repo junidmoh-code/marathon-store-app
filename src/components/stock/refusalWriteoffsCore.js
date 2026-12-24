@@ -1,7 +1,7 @@
 // ─── "WRITTEN OFF AFTER REFUSAL" — what the super-admin card shows ───────────
 // The records are written by the hourly scan (functions/lib/refusal-writeoff.cjs)
 // at /refill_engine/refusalWriteoffs/{id} whenever a location refused one size
-// on REFUSAL_WRITEOFF_DAYS different days and its pre-refusal count was erased. This file turns
+// REFUSAL_WRITEOFF_REJECTS times in a row with no stock movement of that size there, and its count was erased. This file turns
 // them into card rows: product, size, location, units, who refused and when.
 // Pure — the screen only draws what this returns, and the test pins that it
 // reads exactly the fields the engine writes.
@@ -9,8 +9,11 @@
 import { nameOf } from "./sectionRouting";
 
 // The write-off threshold, as the card words it. The ONE source is
-// functions/lib/refusal-writeoff.cjs MIN_DISTINCT_DAYS (Junid lowered it from 4
-// to 2 on 1 Nov 2026); refusalWriteoffThreshold.test.js fails if they differ.
+// functions/lib/refusal-writeoff.cjs MIN_REJECTS (Junid, 5 Dec 2026: 3 rejects
+// in a row with no stock movement, replacing 2 different days);
+// refusalWriteoffThreshold.test.js fails if they differ.
+export const REFUSAL_WRITEOFF_REJECTS = 3;
+// Kept for older imports: the day threshold until 5 Dec 2026.
 export const REFUSAL_WRITEOFF_DAYS = 2;
 
 const LOC = { hub1: "Hub 1", hub2: "Hub 2", central: "Central", "marathon-pe": "Marathon PE", trophy: "Trophy" };

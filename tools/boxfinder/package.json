@@ -1,0 +1,7 @@
+{
+  "name": "marathon-boxfinder",
+  "private": true,
+  "type": "module",
+  "description": "Find box: the Mac mini box finder (see boxfinder.mjs). Installed to ~/.marathon-boxfinder/app by install.sh.",
+  "dependencies": { "firebase-admin": "^13.0.0", "sharp": "^0.34.0" }
+}

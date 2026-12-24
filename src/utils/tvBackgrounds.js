@@ -18,12 +18,40 @@
 // rotation slot comes from SERVER time, so every TV in the store shows the same
 // photo at the same moment. Reads fail OPEN to the photo built into the app —
 // a missing or broken node never blanks the board.
+//
+// DIVISIONS (30 Nov 2026). Each TV division has its OWN photo list, and a
+// board reads only its own:
+//   marathon  /settings/tvBackgrounds          products/tv-backgrounds/          (the original node — untouched)
+//   concrete  /settings/tvBackgroundsConcrete  products/tv-backgrounds/concrete/
+// Same shape, same rules (/settings is readable by any signed-in session and
+// writable by staff; products/** is public read, staff write), so the new node
+// needs no rule and no index: it is only ever read by its exact path.
 import { useEffect, useState } from "react";
 import { onValue, ref } from "firebase/database";
 import { database } from "../firebase";
 
 export const TV_BACKGROUNDS_PATH = "settings/tvBackgrounds";
 export const TV_BACKGROUNDS_STORAGE_DIR = "products/tv-backgrounds";
+export const TV_DIVISIONS = Object.freeze(["marathon", "concrete"]);
+// Anything that is not "concrete" is Marathon's — the default every caller
+// had before divisions existed, so no old call site can land on Concrete's.
+export const tvDivisionOf = (division) => (division === "concrete" ? "concrete" : "marathon");
+const DIVISION = Object.freeze({
+  marathon: Object.freeze({ path: TV_BACKGROUNDS_PATH, storageDir: TV_BACKGROUNDS_STORAGE_DIR, maxEdge: 1920 }),
+  // The Concrete TV is a 65" 4K panel and its board is drawn on the 4K plate,
+  // so its photos keep up to 3840 px on the long edge.
+  concrete: Object.freeze({ path: "settings/tvBackgroundsConcrete", storageDir: `${TV_BACKGROUNDS_STORAGE_DIR}/concrete`, maxEdge: 3840 }),
+});
+export const tvBackgroundsPath = (division) => DIVISION[tvDivisionOf(division)].path;
+export const tvBackgroundsStorageDir = (division) => DIVISION[tvDivisionOf(division)].storageDir;
+export const tvBackgroundMaxEdge = (division) => DIVISION[tvDivisionOf(division)].maxEdge;
+// Is this photo URL one of `division`'s? Concrete's photos live in their own
+// Storage folder (a download URL carries the path, encoded); every other URL is
+// Marathon's, as it always was. Used so one division never prunes the other's
+// cached photos.
+const CONCRETE_URL_MARK = encodeURIComponent(`${TV_BACKGROUNDS_STORAGE_DIR}/concrete/`);
+export const isConcretePhotoUrl = (url) => typeof url === "string" && url.includes(CONCRETE_URL_MARK);
+export const photoUrlBelongsTo = (division, url) => (tvDivisionOf(division) === "concrete") === isConcretePhotoUrl(url);
 export const DEFAULT_ROTATE_SECONDS = 5 * 60;
 export const MIN_ROTATE_SECONDS = 10;
 export const TV_BG_MAX_EDGE = 1920;   // full photo, long edge
@@ -132,19 +160,32 @@ export function pickTvBackground(cfg, nowMs) {
   return pool.find((p) => p.id === cfg.defaultId) || pool[0];
 }
 
-// Scoped to /settings/tvBackgrounds and nothing wider: a new upload reaches the
+/**
+ * The photo after the one on screen — the only other photo a TV fetches
+ * ahead of time. null when nothing rotates or the next slot is the same photo.
+ */
+export function nextTvBackground(cfg, nowMs) {
+  if (!cfg || cfg.mode !== "rotate" || !Number.isFinite(nowMs)) return null;
+  const cur = pickTvBackground(cfg, nowMs);
+  const next = pickTvBackground(cfg, nowMs + cfg.rotateSeconds * 1000);
+  return next && next.url !== cur?.url ? next : null;
+}
+
+// Scoped to ONE division's node and nothing wider: a new upload reaches the
 // board as a few hundred bytes of metadata, never as a photo re-download.
-export function useTvBackgrounds() {
+export function useTvBackgrounds(division = "marathon") {
   const [cfg, setCfg] = useState(null);
+  const path = tvBackgroundsPath(division);
   useEffect(() => {
+    setCfg(null); // a switch of division never shows the other division's list
     const unsub = onValue(
-      ref(database, TV_BACKGROUNDS_PATH),
+      ref(database, path),
       (snap) => setCfg(normalizeTvBackgrounds(snap.val())),
       // A read error is NOT "no photos": the board falls back to its built-in
       // wall, but nothing may prune its photo cache on the strength of it.
       () => setCfg({ ...normalizeTvBackgrounds(null), readFailed: true }),
     );
     return () => unsub();
-  }, []);
+  }, [path]);
   return cfg;
 }

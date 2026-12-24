@@ -11,17 +11,22 @@ import { startChipRowFade } from "./utils/chipRowFade.js";
 startChipRowFade();
 import App from "./App.jsx";
 import { startUpdateChecker } from "./update/updateChecker.js";
+import { installChunkSelfHeal } from "./update/chunkSelfHeal.js";
 import { applyPushDeepLink } from "./push/deepLink.js";
 import { consumePairingHash } from "./btHandoff/handoff.js";
 import { MirrorGate } from "./offline/MirrorGate.jsx";
 import DeviceQuarantine from "./device/DeviceQuarantine.jsx";
 import { auth, storage } from "./firebase.js";
+import { installGestureGuard } from "./pageZoom.js";
 import { consumeAssignHash } from "./components/cardrecon/portalAssign.js";
 import { installZoomLock } from "./device/zoomLock.js";
 
 // The app never zooms (Junid 5 Nov) — pinch / double-tap / focus; the photo
 // viewer zooms on its own (ZoomImage). See src/device/zoomLock.js.
 installZoomLock();
+
+// S105/S124: iOS Safari pinch-zoom guard (lifted only while the Warehouse tab is open; see pageZoom.js).
+installGestureGuard();
 
 // Last-resort crash surface: show ANY uncaught error / promise rejection as a
 // fixed banner on screen, so a failure can never be a silent black screen with
@@ -80,6 +85,8 @@ consumeAssignHash();
 // their own (banner + idle auto-reload; never mid-count — see updateChecker.js).
 // Deliberately NOT a service worker — see the SW rollback note below.
 startUpdateChecker();
+// A phone on an old build that cannot fetch a renamed file reloads itself ONCE onto the current release (chunkSelfHeal.js).
+installChunkSelfHeal();
 
 // ─── THE OFFLINE MIRROR ──────────────────────────────────────────────────────
 // Whether a device mirrors is ONE value in the database — /mirror_switch/
@@ -89,6 +96,19 @@ startUpdateChecker();
 // app is exactly what it was. With it on, the device is asked ONCE for a tap
 // on Download and the copy comes down behind a working app — nothing here ever
 // holds the screen. See docs/store-offline-mirror.md.
+// Dev-only timing harness (src/dev/perfMarks.js): fetched only on the dev
+// server or when a developer has set localStorage mc.perf=1 in this browser.
+try {
+  if (import.meta.env.DEV || window.localStorage.getItem("mc.perf") === "1") {
+    import("./dev/perfMarks.js").then((m) => m.installPerfMarks()).catch(() => {});
+  }
+} catch { /* no storage — no harness */ }
+
+// Screens that are fetched on first use (utils/lazyScreen.jsx) are fetched in
+// the background once the first screen is up, so opening one never waits on
+// the network — and still works after a deploy has replaced the files.
+import("./utils/lazyScreen.jsx").then((m) => m.schedulePreloadLazyScreens()).catch(() => {});
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <MirrorGate auth={auth} storage={storage}>

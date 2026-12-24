@@ -85,7 +85,7 @@ describe("recheckUnknownBooking", () => {
   });
 
   it("a shipment Courier Guy DID make is attached: waybill, locker, claim booked, back to the ship flow — nothing created", async () => {
-    const order = ORDER({ courierBooking: UNKNOWN({ ref: "#2181", locker: LOCKER, shipments: 1 }) });
+    const order = ORDER({ courierBooking: UNKNOWN({ ref: "#2181", locker: LOCKER, shipments: 1, lockerFallback: { kind: "high_risk", reason: "r" } }) });
     const d = dbWith(order);
     const client = listClient([[row({ customer_reference: "#2001" }), row()]]);
     const res = await recheckUnknownBooking("1901", order, deps(d, client));
@@ -93,7 +93,7 @@ describe("recheckUnknownBooking", () => {
     const o = d.root.online_orders["1901"];
     expect(o.shipping).toMatchObject({
       provider: "courier_guy", shipmentId: 136900001, waybill: "ABC123", trackingReference: "ABC123", service: "D2LL - ECO", cost: 192.72,
-      deliveryMode: "locker", deliveryLocker: { id: "CG249", name: "Masingita Plaza" }, waybills: ["ABC123"],
+      deliveryMode: "locker", deliveryLocker: { id: "CG249", name: "Masingita Plaza" }, waybills: ["ABC123"], lockerFallback: { kind: "high_risk" },
       courierBooking: { state: "booked", recovered: true },
     });
     expect(o).toMatchObject({ fulfilState: "pending", fulfil: { state: "pending" } });
@@ -316,6 +316,21 @@ describe("placing the customer (#2181: a Limpopo customer was placed in Cape Tow
     const list = await nearestLockers(client, AT, "L", { maxKm: 30 });
     expect(list.map((l) => l.id)).toEqual(["CG249"]);
     expect(asked[1]).toMatchObject({ max_distance: 30 });
+  });
+
+  it("nearestLockers asks out to the limit when the locker a person chose is not in Courier Guy's own answer (#2894-EX)", async () => {
+    const NEAR = { ...GIYANI, pickup_point_id: "CG1" };
+    const asked = [];
+    const client = { getPickupPoints: async (q) => { asked.push(q); return { pickup_points: q.max_distance ? [NEAR, GIYANI] : [NEAR] }; } };
+    expect((await nearestLockers(client, AT, "L", { maxKm: 50, want: "CG249" })).map((l) => l.id)).toContain("CG249");
+    expect(asked[1]).toMatchObject({ max_distance: 50 });
+    // already in the first answer, or no locker chosen: one call, as before
+    asked.length = 0;
+    await nearestLockers(client, AT, "L", { maxKm: 50, want: "CG1" });
+    expect(asked).toHaveLength(1);
+    asked.length = 0;
+    await nearestLockers(client, AT, "L", { maxKm: 50 });
+    expect(asked).toHaveLength(1);
   });
 });
 

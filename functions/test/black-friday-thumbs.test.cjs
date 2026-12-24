@@ -29,3 +29,16 @@ test("the thumbnail is made once (360 px WebP, the right way up) and then reused
   await t.ensureThumb(t.sourceOf(url("products/p1/photo.jpg", "another-token")), { bucket, sharp });
   assert.equal(downloads, 1, "kept, never made twice");
 });
+
+test("the opened photo's copy: 1280 px, kept beside the thumbnail; any other size asked for is the thumbnail", async () => {
+  assert.equal(t.widthOf("1280"), 1280);
+  for (const w of [undefined, "360", "4000", "abc"]) assert.equal(t.widthOf(w), 360);
+  const files = new Map([["products/p1/photo.jpg", await sharp({ create: { width: 3000, height: 4000, channels: 3, background: "#a52" } }).jpeg().toBuffer()]]);
+  const bucket = { file: (p) => ({ getMetadata: async () => [{ generation: "777", size: String(files.get(p).length) }], exists: async () => [files.has(p)], download: async () => [files.get(p)], save: async (b) => { files.set(p, b); } }) };
+  const src = t.sourceOf(url("products/p1/photo.jpg"));
+  const view = await t.ensureThumb(src, { bucket, sharp }, 1280);
+  assert.match(view, /_w1280\.webp$/);
+  const m = await sharp(files.get(view)).metadata();
+  assert.deepEqual([m.format, m.width, m.height], ["webp", 1280, 1707]);
+  assert.notEqual(await t.ensureThumb(src, { bucket, sharp }), view);
+});

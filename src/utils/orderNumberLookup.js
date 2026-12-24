@@ -166,3 +166,72 @@ export function shortCustomerName(name) {
   if (!parts.length) return "—";
   return parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0]}.`;
 }
+
+// ─── WHAT ORDER TRACKING SHOWS (Junid, 9 Dec 2026; S46) ─────────────────────
+// Store order numbers restart every day, so the tracker covers TODAY only: a
+// search for a number returns only today's order with that number, and
+// yesterday's store orders never show, in search or in Recent Orders. The day
+// is the South African day of the server-anchored clock (serverNowMs).
+// WEBSITE orders (channel "online", a three-letter code) are the exception:
+// they stay trackable across days.
+// SHOP-REFILL lines (R###-n, customer "Shop Refill") are internal stock moves
+// between hub and shop, tracked on the CR Orders tab — never in this
+// customer-facing list, on any day.
+export function isRefillLine(order) {
+  if (!order) return false;
+  if (order.customerName === "Shop Refill") return true;
+  return parseOrderKey(order.id).kind === "refill";
+}
+
+export function trackableOrders(orders, nowMs) {
+  const today = saDayOf(nowMs);
+  if (!today) return [];
+  return (Array.isArray(orders) ? orders : []).filter((o) => {
+    if (!o || isRefillLine(o)) return false;
+    if (o.channel === "online") return true;
+    return saDayOf(createdMs(o)) === today;
+  });
+}
+
+// ─── A LIVE READ FOR THE TYPED NUMBER (S130, 21 Dec 2026) ────────────────────
+// Order Tracking answered "No order #357 found" for a store order placed 24
+// minutes earlier: the list it searches is the device's saved copy (plus a gap
+// reader that only runs while the copy is >90 s behind), so any order the copy
+// has not caught up with, or a copy still holding YESTERDAY's record under the
+// same daily key, is invisible to a search. The fix is to ask the database for
+// the ONE key typed: a single-child read, no whole-node read, no new index.
+
+/** The /orders keys a typed value can mean: "357" → ["357"], "p7" → ["P007"], "FBQ" → ["FBQ"]. */
+export function liveKeysForTyped(typed) {
+  const clean = String(typed ?? "").trim().replace(/^#/, "");
+  if (!clean || /[./#$\[\]\s]/.test(clean) || clean.length > 40) return [];
+  const want = parseTypedOrderNumber(clean);
+  if (want) return [`${want.prefix || ""}${String(want.number).padStart(3, "0")}`];
+  return [...new Set([clean, clean.toUpperCase()])];
+}
+
+/**
+ * Lay live-read records over a list. The copy WINS when it holds the same
+ * order (same id and createdAt): it is live and newer than a one-off read, so
+ * later status changes are never masked. A live record replaces a different
+ * order under the same key (yesterday's copy of a daily number), or fills a
+ * key the copy lacks. Empty / cancelled answers are ignored. `live` is
+ * Map id → order|null.
+ */
+export function overlayLiveOrders(orders, live) {
+  const list = Array.isArray(orders) ? orders : [];
+  if (!live || !live.size) return list;
+  const out = [];
+  const keep = new Set();
+  for (const o of list) {
+    const l = live.get(o?.id);
+    if (l && typeof l === "object" && l.status !== "cancelled" && l.createdAt !== o.createdAt) continue; // replaced
+    out.push(o);
+    keep.add(o?.id);
+  }
+  for (const [id, v] of live) {
+    if (!v || typeof v !== "object" || v.status === "cancelled" || keep.has(id)) continue;
+    out.push({ ...v, id: v.id ?? id });
+  }
+  return out;
+}

@@ -36,7 +36,7 @@ import { serverNowMs } from "../../utils/serverTime";
 import { useEngineConfig } from "./useStock";
 import { useNetwork } from "../../utils/useNetwork";
 import { useMySections } from "../../utils/useMySections";
-import { parseReleaseTimes, isReleased } from "./releaseWindows";
+import { parseReleaseTimes, releaseWindowsRawFor, isReleased } from "./releaseWindows";
 import {
   REQUESTS_INDEXED, resolveRange, saDayOf, shiftDay, hubStepsFor, stepHub,
   STATUS_LABEL, STATUS_EXPLAIN, REASON_TEXT, requestRows, movementRows, mergeRows,
@@ -135,7 +135,7 @@ export default function RefillHistory({ products = [] }) {
   // Queued = open but behind the next release window — same config, same pure
   // gate as the pick queue.
   const engineConfig = useEngineConfig();
-  const windows = useMemo(() => parseReleaseTimes(engineConfig?.releaseWindows), [engineConfig?.releaseWindows]);
+  const windows = useMemo(() => parseReleaseTimes(releaseWindowsRawFor(engineConfig?.releaseWindows, engineConfig?.releaseAllUntil, nowMs)), [engineConfig?.releaseWindows, engineConfig?.releaseAllUntil, nowMs]);
 
   // ── movements: ranged, against the EXISTING ts index ───────────────────────
   const [movements, setMovements] = useState(null);   // null = loading

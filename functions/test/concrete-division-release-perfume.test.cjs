@@ -1,4 +1,7 @@
-// ─── FULL RELEASE + CONCRETE NEVER KEEPS PERFUME (Junid, 10 Nov 2026) ────────
+// ─── FULL RELEASE + CONCRETE AND PERFUME ──────────────────────────────────────
+// 10 Nov 2026 "Concrete never keeps perfume" was REPLACED by Junid on 15 Dec
+// 2026 13:38: Concrete keeps EVERY perfume at its own perfume policy (Hub 2's
+// numbers), from Central, stocked there before or not. Do not restore the old rule.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -24,7 +27,7 @@ const seat = { via: "stock", at: ISO };
 const PERF = { id: "pf", name: "Perfume", category: "Perfume", categoryKey: "perfumes", sizes: [] };
 
 function bigWorld(n) {
-  const products = { pf: PERF }, central = { pf: { _: counted(50) } }, concrete = {}, pine = {}, seats = { concrete: {}, "marathon-pine": {} };
+  const products = n ? {} : { pf: PERF }, central = { pf: { _: counted(50) } }, concrete = {}, pine = {}, seats = { concrete: {}, "marathon-pine": {} };
   for (let i = 0; i < n; i++) {
     const id = `t${i}`;
     products[id] = { id, name: `Tee ${i}`, category: "Clothing", categoryKey: "t-shirts", productType: "clothing", sizes: ["M"] };
@@ -58,46 +61,80 @@ test("Marathon's slice is untouched by the division's release", () => {
   w.products.mp = { id: "mp", name: "Hoodie", category: "Clothing", categoryKey: "hoodies", productType: "clothing", sizes: ["S", "M", "L"] };
   w.stock.central.mp = { S: counted(9), M: counted(9), L: counted(9) };
   w.stock.hub2.mp = { S: counted(0), M: counted(0), L: counted(0) };
+  // Marathon PE keeps the perfume it is PLACED with (a cell) — every
+  // category-policy leg is carried-only since 30 Nov 2026 — so Marathon has
+  // real work for the division's release to leave alone.
+  w.products.pf = PERF;
+  w.stock["marathon-pe"].pf = { _: counted(0) };
   const slice = (p) => p.intents.filter((i) => ["hub1", "hub2", "marathon-pe", "trophy"].includes(i.dest)).map((i) => JSON.stringify(i)).sort();
   const without = plan({ ...w, stock: { ...w.stock, concrete: {}, "marathon-pine": {} }, seats: {} });
   assert.ok(slice(without).length > 0);
   assert.deepEqual(slice(plan(w)), slice(without));
 });
 
-test("Concrete never keeps perfume: no target from any branch, an explicit row included; Pine still does", () => {
+const CONC = { target: 10, minQty: 5, reorderPoint: 5 };
+const cfgC = (extra = {}) => cfg({ categoryPolicy: { perfumes: { "marathon-pe": { target: 8, minQty: 4, reorderPoint: 3 }, hub2: CONC, concrete: CONC } }, policyFollow: { concrete: "trophy", "marathon-pine": "trophy" }, ...extra });
+test("CONCRETE KEEPS PERFUME (Junid 15 Dec): its own row (10, ask at 5) — above the Follow-Trophy link (PE's 8) and the division's 5; never stocked there is still raised", () => {
   const w = bigWorld(0);
-  w.stock.concrete.pf = { _: shelf(0) };
-  w.stock["marathon-pine"].pf = { _: shelf(0) };
+  w.stock.concrete.pf = { _: shelf(2) };
   w.seats.concrete.pf = seat;
-  w.seats["marathon-pine"].pf = seat;
-  const targets = { concrete: { pf: { _: { target: 4, minQty: 2 } } } };
-  const p = plan(w, cfg(), { targets });
-  assert.equal(at(p, "concrete"), 0);
-  assert.deepEqual(p.intents.filter((i) => i.dest === "marathon-pine").map((i) => `${i.sizeKey}:${i.qty}`), ["_:5"]);
-  assert.equal(resolveTarget({ targets, config: cfg(), products: w.products, stock: w.stock }, "concrete", "pf", ""), null);
-  assert.equal(dv.divisionNeverKeeps("concrete", PERF), true);
-  assert.equal(dv.divisionNeverKeeps("marathon-pine", PERF), false);
-  assert.equal(dv.divisionNeverKeeps("concrete", { category: "Perfume" }), true, "by category name too");
+  const p = plan(w, cfgC());
+  assert.deepEqual(p.intents.filter((i) => i.dest === "concrete").map((i) => `${i.productId}:${i.sizeKey}:${i.qty}:${i.source}`), ["pf:_:8:central"]);
+  const t = resolveTarget({ targets: {}, config: cfgC(), products: w.products, stock: w.stock }, "concrete", "pf", "");
+  assert.deepEqual([t.target, t.reorderPoint, t.source], [10, 5, "category_policy"]);
+  // never stocked at Concrete, no seat, no cell: still kept, all 10 asked (trusted, seated view)
+  const v = bigWorld(0);
+  const q = plan(v, cfgC());
+  const c = q.intents.filter((i) => i.dest === "concrete");
+  assert.deepEqual(c.map((i) => `${i.productId}:${i.qty}:${i.seatedShop === true}`), ["pf:10:true"]);
+  assert.ok(dv.seatedIntentTrusted(c[0], "concrete"), "the scan's write-time trust check accepts it");
+  // at its ask-again point (5 on the shelf) it asks; above it, not
+  const above = bigWorld(0); above.stock.concrete.pf = { _: shelf(6) };
+  assert.equal(at(plan(above, cfgC()), "concrete"), 0);
+  // an explicit row still wins
+  const targets = { concrete: { pf: { _: { target: 3, minQty: 1 } } } };
+  assert.equal(resolveTarget({ targets, config: cfgC(), products: w.products, stock: w.stock }, "concrete", "pf", "").target, 3);
+  assert.equal(dv.divisionNeverKeeps("concrete", PERF), false);
+  assert.equal(dv.divisionKeepsWhole("concrete", { category: "Perfume" }), true, "by category name too");
+  const onlyCat = { ...w.products, pc: { id: "pc", name: "Old perfume", category: "Perfume", sizes: [] } };
+  assert.equal(resolveTarget({ targets: {}, config: cfgC(), products: onlyCat, stock: w.stock }, "concrete", "pc", "").target, 10, "a category-only perfume gets Concrete's row too");
+  assert.equal(dv.divisionKeepsWhole("marathon-pine", PERF), false, "Pine unchanged");
+  assert.equal(dv.divisionKeepsWhole("concrete", { category: "Clothing", categoryKey: "t-shirts" }), false, "perfume only");
 });
 
-test("Concrete never seats perfume, and an existing perfume seat is removed", () => {
+test("a perfume SEATED AT BOTH Pine and Concrete has no single owner: Concrete gets its own 10, Pine keeps its own number (review, PR #1219)", () => {
+  const w = bigWorld(0);
+  w.stock.concrete.pf = { _: shelf(0) }; w.stock["marathon-pine"].pf = { _: shelf(0) };
+  w.seats.concrete.pf = seat; w.seats["marathon-pine"].pf = seat;
+  const o = dv.planDivisionOwners({ seats: w.seats, rawStock: w.stock, owners: {}, products: w.products, nowIso: ISO });
+  assert.equal(o.effective.pf, undefined, "no owner decided");
+  const stale = dv.planDivisionOwners({ seats: w.seats, rawStock: w.stock, owners: { pf: { shop: "marathon-pine", why: "units", at: ISO } }, products: w.products, nowIso: ISO });
+  assert.equal(stale.writes.pf, null, "a stale owner record is cleared");
+  const cfgP = cfgC({ categoryPolicy: { perfumes: { "marathon-pe": { target: 8, minQty: 4, reorderPoint: 3 }, hub2: CONC, concrete: CONC } } });
+  for (const owner of ["marathon-pine", "concrete"]) {
+    const p = plan(w, cfgP, { divisionOwners: { pf: { shop: owner, why: "units", at: ISO } } });
+    const q = (d) => p.intents.filter((i) => i.dest === d && i.productId === "pf").map((i) => i.qty);
+    assert.deepEqual(q("concrete"), [10], `owner ${owner}: Concrete still gets its own 10`);
+    assert.deepEqual(q("marathon-pine"), [8], `owner ${owner}: Pine unchanged (follows PE's 8)`);
+  }
+});
+
+test("Concrete seats perfume like any non-footwear item; an existing perfume seat stays", () => {
   const products = { pf: PERF };
   const r = dv.planSeats({ rawStock: { concrete: { pf: { _: shelf(3) } } }, seats: { concrete: {} }, movements: [], products, nowIso: ISO });
-  assert.equal(r.effective.concrete.pf, undefined);
+  assert.ok(r.effective.concrete.pf);
   const s = dv.planSeats({ rawStock: { concrete: { pf: { _: shelf(3) } } }, seats: { concrete: { pf: seat } }, movements: [], products, nowIso: ISO });
-  assert.equal(s.effective.concrete.pf, undefined);
-  assert.equal(s.writes["concrete/pf"], null);
-  const pine = dv.planSeats({ rawStock: { "marathon-pine": { pf: { _: shelf(3) } } }, seats: {}, movements: [], products, nowIso: ISO });
-  assert.ok(pine.effective["marathon-pine"].pf, "Pine unchanged");
+  assert.ok(s.effective.concrete.pf); assert.notEqual(s.writes["concrete/pf"], null);
 });
 
-test("an open engine perfume request at Concrete is withdrawn by the next scan", () => {
+test("an open engine perfume request at Concrete is KEPT by the next scan (no never-kept withdrawal)", () => {
   const w = bigWorld(0);
   w.stock.concrete.pf = { _: shelf(0) };
   const openIndex = { concrete: { pf: { _: { qty: 5, source: "central", refillId: "r1", createdAt: ISO, runId: "x" } } } };
   const refillRequests = { r1: { status: "open", productId: "pf", size: "", qty: 5, requestingLocation: "concrete", createdAt: ISO, source: "central", requestSource: "scan", createdFrom: { engine: true, source: "central" } } };
-  const p = plan(w, cfg(), { openIndex, refillRequests });
-  assert.ok(p.closes.some((c) => c.dest === "concrete" && c.pid === "pf" && c.refillId === "r1" && c.rrStatus === "cancelled"), JSON.stringify(p.closes));
+  const p = plan(w, cfgC(), { openIndex, refillRequests });
+  assert.ok(!p.closes.some((c) => c.dest === "concrete" && c.pid === "pf" && c.rrStatus === "cancelled"), JSON.stringify(p.closes));
+  assert.equal(p.intents.filter((i) => i.dest === "concrete" && i.productId === "pf").length, 0, "no duplicate on top of the open one");
 });
 
 test("with the shop's seats handed in, an UNSEATED counted cell arms nothing (the seat decides)", () => {
@@ -105,9 +142,10 @@ test("with the shop's seats handed in, an UNSEATED counted cell arms nothing (th
   w.products.t1 = { id: "t1", name: "Tee", category: "Clothing", categoryKey: "t-shirts", productType: "clothing", sizes: ["M"] };
   w.stock.central.t1 = { M: counted(9) };
   w.stock.concrete.t1 = { M: { qty: 0, v: 1, trusted: true, trustedVia: "count", trustedAt: ISO } };
-  assert.equal(at(plan(w), "concrete"), 0);
+  const t1At = (p) => p.intents.filter((i) => i.dest === "concrete" && i.productId === "t1").length;   // (the perfume is Concrete's whatever its seat, 15 Dec)
+  assert.equal(t1At(plan(w)), 0);
   w.seats.concrete.t1 = seat;
-  assert.equal(at(plan(w), "concrete"), 1);
+  assert.equal(t1At(plan(w)), 1);
 });
 
 // ── the one-off division-only release ────────────────────────────────────────
@@ -147,18 +185,13 @@ test("division-only: only the one-off entry point can switch it on, and it skips
 });
 
 // ── review fixes (PR #888) ───────────────────────────────────────────────────
-test("a lock-less open Concrete perfume row (a Solve, a manual row) is withdrawn too; a moved one is left", () => {
+test("a lock-less open Concrete perfume row (a Solve, a manual row) is no longer withdrawn as never-kept", () => {
   const w = bigWorld(0);
   const refillRequests = {
     s1: { status: "open", productId: "pf", size: "", qty: 2, requestingLocation: "concrete", createdAt: ISO, createdFrom: { source: "central", via: "missing_products_solve" } },
-    s2: { status: "open", productId: "pf", size: "", qty: 1, requestingLocation: "concrete", createdAt: ISO, createdFrom: { source: "central", via: "missing_products_solve" } },
-    p1: { status: "open", productId: "pf", size: "", qty: 2, requestingLocation: "marathon-pine", createdAt: ISO, createdFrom: { source: "central", via: "missing_products_solve" } },
   };
-  const movements = [{ type: "transfer_out", from: "central", to: "concrete", productId: "pf", size: "", qty: 1, ts: ISO, link: { refillId: "s2" } }];
-  const p = plan(w, cfg(), { refillRequests, movements });
-  const got = p.satisfiedClosures.filter((s) => s.cancelReason === "never_kept_here").map((s) => s.refillId);
-  assert.deepEqual(got, ["s1"], "s2 has a pick on the ledger; Pine's row is not touched");
-  assert.ok(p.satisfiedClosures.find((s) => s.refillId === "s1").requireUntouched);
+  const p = plan(w, cfgC(), { refillRequests });
+  assert.deepEqual(p.satisfiedClosures.filter((s) => s.cancelReason === "never_kept_here").map((s) => s.refillId), []);
 });
 
 function fakeApplyDb(requests) {
@@ -184,10 +217,10 @@ test("apply: a never-kept withdrawal cancels without a stock proof, stamps why, 
   assert.equal(requests.s3.status, "open", "claimed by a picker: left alone");
 });
 
-test("a hand-made Seat for a perfume at Concrete is refused; Pine accepts it", async () => {
+test("a hand-made Seat for a perfume at Concrete is accepted (Junid 15 Dec); Pine too", async () => {
   const store = { users: { u: { stockRole: "admin" } }, products: { pf: PERF } };
   const db = { ref: (p) => ({ once: async () => ({ val: () => p.split("/").reduce((n, k) => (n == null ? null : n[k]), store) ?? null }), set: async () => {}, remove: async () => {} }) };
-  await assert.rejects(dv.applyDivisionSeat({ db, callerUid: "u", data: { location: "concrete", pid: "pf" }, nowIso: ISO }), /never keeps/);
+  assert.equal((await dv.applyDivisionSeat({ db, callerUid: "u", data: { location: "concrete", pid: "pf" }, nowIso: ISO })).ok, true);
   const ok = await dv.applyDivisionSeat({ db, callerUid: "u", data: { location: "marathon-pine", pid: "pf" }, nowIso: ISO });
   assert.equal(ok.ok, true);
 });

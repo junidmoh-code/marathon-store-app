@@ -99,8 +99,10 @@ describe("nothing else invents a size", () => {
 
   it("the wall walk's request carries no size either", () => {
     // The wall walk's request passes a product and a hub, never a size.
-    expect(VIEW).toMatch(/raiseDisplayRequest\(\{[\s\S]{0,200}?product:/);
-    expect(VIEW).not.toMatch(/raiseDisplayRequest\([\s\S]{0,200}?size:/);
+    // Since #1212 the wall walk raises ONE division request through
+    // raiseDivisionDisplayRequest; it still passes a product and never a size.
+    expect(VIEW).toMatch(/raiseDivisionDisplayRequest\(\{[\s\S]{0,200}?product:/);
+    expect(VIEW).not.toMatch(/raiseDivisionDisplayRequest\([\s\S]{0,200}?size:/);
   });
 });
 
@@ -119,11 +121,13 @@ describe("nothing else invents a size", () => {
 // of the change, which is exactly what a source pin is for.
 // (Spec-conformance review.)
 describe("the one-request guard cannot silently outgrow the feed it reads", () => {
-  it("nothing on the ordering screen mints a display-pair pull", () => {
-    // The flag the cross-store branch keys on. `addToCart`/quickAdd must never
-    // set it true again without the guard learning to refuse an unreadable
-    // store the way UnregisteredDisplaysTab's canRequest does.
+  it("the one pull minter names only the ordering shop's own wall", () => {
+    // Display pair selling (Junid, 10 Dec 2026) re-attached a minter. It must
+    // stay on effectiveShop's wall, the store the /orders feed covers, so the
+    // guard keeps seeing every wall it fences.
     expect(APP).not.toMatch(/displayPairRequest:\s*true/);
+    expect(APP).toContain("agedDisplayPair(displaySlotsLive, { store: effectiveShop,");
+    expect(APP).toContain("displayPullLine(pr.product, pr.size, pr.store)");
   });
 
   it("the order screen's shop IS the feed's shop — the reason the guard can see", () => {
@@ -138,7 +142,9 @@ describe("the one-request guard cannot silently outgrow the feed it reads", () =
   });
 
   it("the wall walk still refuses what it cannot verify", () => {
-    expect(VIEW).toContain("const canRequest = requestable && (!ordersScope || ordersScope === store);");
+    // #1212: a shop-bound device raises only for ITS OWN division (the open-request
+    // mirror guards it); a device with no scope raises as before.
+    expect(VIEW).toContain("const canRequest = requestable && (!ordersScope || ownDivision === store);");
     // `requestable` is "this wall has a gated hub" — the request path never
     // opens for a wall fed only by a hub that is not live (Pine, Concrete).
     expect(VIEW).toContain("const requestable = GATED_PAIR.length > 0;");
@@ -163,7 +169,7 @@ describe("the re-openers ask the guard before they re-open", () => {
     // The stamp must not be an unconditional `= now` any more: it lives in the
     // ELSE of the blocker check, so a blocked READY reaches none of it.
     expect(APP).toMatch(/if \(blockers\.length\) \{[\s\S]{0,300}?\} else \{\s*\n\s*patch\.displayRefillScheduledAt\s+= now;/);
-    expect(APP).toMatch(/otherOpenDisplayRequests\(orders, \{ store: reqStore, productId: order\.productId, exceptId: order\.id \}\)/);
+    expect(APP).toMatch(/otherOpenDisplayRequests\(guardOrders, \{ store: reqStore, division: order\.displayDivision, productId: order\.productId, exceptId: order\.id, network: whNet \}\)/);
   });
 
   it("a BLOCKED ready touches no display-refill field at all", () => {
@@ -187,19 +193,19 @@ describe("the re-openers ask the guard before they re-open", () => {
     // Withholding the wall's task must never swallow the order_ready WhatsApp
     // or the insight log. An early return in that branch would do both.
     // Same anchoring rule: code, not comments.
-    const s2 = APP.indexOf("const blockers = reqStore");
+    const s2 = APP.indexOf("const blockers = otherOpenDisplayRequests(");
     expect(s2).toBeGreaterThan(0);
     const readyBranch = APP.slice(s2, APP.indexOf("} else if (status !== STATUS.COLLECTED) {", s2));
     expect(readyBranch).not.toMatch(/\breturn;/);
   });
 
   it("the refill undo refuses when another request holds the wall", () => {
-    expect(APP).toMatch(/otherOpenDisplayRequests\(orders, \{ store: undoStore, productId: order\.productId, exceptId: order\.id \}\)/);
+    expect(APP).toMatch(/otherOpenDisplayRequests\(withIndexedRequests\(guardOrders, fresh\), \{ store: undoStore, division: order\.displayDivision, productId: order\.productId, exceptId: order\.id, network: whNet \}\)/);
     expect(APP).toMatch(/if \(undoBlockers\.length\) \{[\s\S]{0,400}?return;/);
   });
 
   it("both re-openers exclude the order in hand, or they would block themselves", () => {
-    const uses = APP.match(/otherOpenDisplayRequests\([^)]*\)/g) || [];
+    const uses = APP.match(/otherOpenDisplayRequests\([^{]*\{[^}]*\}\)/g) || [];
     expect(uses.length).toBeGreaterThanOrEqual(2);
     for (const u of uses) expect(u).toMatch(/exceptId: order\.id/);
   });

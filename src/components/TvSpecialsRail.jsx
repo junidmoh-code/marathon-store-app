@@ -28,10 +28,13 @@ const SLOT_W = 430;          // px per special card, incl. breathing room
 const SCROLL_SPEED = 0.5;    // px per frame at 60fps when the rail overflows
 const RETRY_MS = 60_000;
 
-export function useSpecials() {
+// `enabled` false = no subscription at all (the Concrete TV draws no Marathon
+// specials, so it does not read /specials). Default true: every existing caller.
+export function useSpecials(enabled = true) {
   const [specials, setSpecials] = useState([]);
   const [gen, setGen] = useState(0); // bumps to re-subscribe after a failed read
   useEffect(() => {
+    if (!enabled) { setSpecials([]); return undefined; }
     let retry = null;
     // Shared and held through a short hide (utils/sharedLiveRead.js).
     const unsub = subscribeLivePath("specials", (snap) => {
@@ -50,7 +53,7 @@ export function useSpecials() {
       retry = setTimeout(() => setGen((g) => g + 1), RETRY_MS);
     });
     return () => { unsub(); if (retry) clearTimeout(retry); };
-  }, [gen]);
+  }, [gen, enabled]);
   return specials;
 }
 

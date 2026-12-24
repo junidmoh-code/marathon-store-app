@@ -116,6 +116,15 @@ test("approve all takes exactly the Ready index", async () => {
   assert.deepEqual(out.approved, [PID]);
 });
 
+test("a blurred-bottom photo is never approved by Approve all; his own tap on it still approves", async () => {
+  const flagged = { generatedUrl: "g", currentGen: "g1", generations: { g1: { url: "g", qualityFlag: "blurred_bottom" } } };
+  const db = seeded("ready", flagged);
+  const all = await na.approve(db, { all: true }, "junid", NOW);
+  assert.deepEqual(all.approved, []);
+  assert.match(all.skipped[0].why, /blurred bottom/);
+  assert.deepEqual((await na.approve(db, { pids: [PID] }, "junid", NOW + 1)).approved, [PID]);
+});
+
 test("retry is RETIRED: it refuses and never touches the item (nothing resets a generated item)", async () => {
   const db = seeded("rejected", { generatedUrl: "https://x/g.jpg", rejection: { code: "checker", reason: "x", at: 1 } });
   await assert.rejects(na.retry(db, PID, "junid", NOW), /Retry is retired/);

@@ -88,7 +88,7 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
                 <span style={{ position: "absolute", top: 6, left: 6, padding: "2px 7px", borderRadius: 999,
                                background: "rgba(16,185,129,.92)", color: "#04150E", fontSize: 10, fontWeight: 900,
                                letterSpacing: ".03em" }}>
-                  Size {formatSize(r.matchedSize ?? requestedSize)}
+                  Size {formatSize(r.matchedSize ?? requestedSize, r.product)}
                 </span>
               )}
             </div>
@@ -104,7 +104,7 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
                   than counted: "4 sizes" makes the assistant tap to find out
                   whether any of them is the one in front of them. */}
               <div style={{ marginTop: 4, fontSize: 10.5, fontWeight: 700, color: "rgba(233,238,255,.62)", lineHeight: 1.3 }}>
-                {r.sizes.map((sz) => (sz === "Free Size" ? "OS" : formatSize(sz))).join(" · ")}
+                {r.sizes.map((sz) => (sz === "Free Size" ? "OS" : formatSize(sz, r.product))).join(" · ")}
               </div>
               <div style={{ marginTop: 5, fontSize: 10, fontWeight: 600, color: "rgba(157,188,255,.72)", lineHeight: 1.3 }}>
                 {r.why}{r.hubLabel ? ` · ${r.hubLabel}` : ""}

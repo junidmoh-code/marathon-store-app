@@ -32,6 +32,7 @@ import { productIsFootwear } from "../../utils/footwearLine";
 import { decodeSizeKey, stockSizeKey } from "../../utils/sizeKey";
 import { warehouseLocations, labelFor } from "./locations";
 import { SIZES_FOOTWEAR } from "../../utils/productTaxonomy";
+import { numberRank } from "../../utils/productSearch";
 
 export const ONE_SIZE_SENTINEL = "_";
 const META_KEY = "_meta";
@@ -142,6 +143,7 @@ function makeRow(product, sizes, seeded = false) {
     id: product.id,
     name: product.name || "(unnamed)",
     code: product.barcode != null ? String(product.barcode) : (product.sku != null ? String(product.sku) : ""),
+    labelCode: product.barcodes?._ ?? null, // the number on its printed label and its posted photos
     photoUrl: product.photoUrl || "",
     // The TRUE sum, negatives included — every write path fences and computes
     // against reality, never the display.
@@ -352,7 +354,9 @@ export function historyRows(counted = {}, productsById = new Map()) {
 export function filterRows(rows, query) {
   const q = String(query ?? "").trim().toLowerCase();
   if (!q) return rows;
-  return rows.filter(
-    (r) => r.name.toLowerCase().includes(q) || (r.code && r.code.toLowerCase().includes(q))
+  const numbered = (r) => numberRank({ barcodes: { _: r.labelCode } }, q) > 0;
+  const hits = rows.filter(
+    (r) => r.name.toLowerCase().includes(q) || (r.code && r.code.toLowerCase().includes(q)) || numbered(r)
   );
+  return hits.some(numbered) ? [...hits.filter(numbered), ...hits.filter((r) => !numbered(r))] : hits;
 }

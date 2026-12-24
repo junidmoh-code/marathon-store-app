@@ -54,9 +54,16 @@ function world({ network, config, uncapped = true } = {}) {
   if (uncapped) { cfg.maxIntentsPerRun = 100000; cfg.maxFootwearIntentsPerRun = 100000; }
   const stock = clone(FIXTURE.stock);
   stock.hub3 = clone(FIXTURE.stock.hub2);
-  stock.concrete = {};
   const targets = clone(FIXTURE.targets);
   targets.concrete = clone(FIXTURE.targets["marathon-pe"]);
+  // Concrete is new: every product it keeps was SOLVED there, which leaves a
+  // qty-0 seed cell per size. Since 30 Nov 2026 (Junid: a new product is never
+  // requested automatically) an explicit row arms only a placed product, so
+  // the seeds are what "keeps what Marathon PE keeps" means here.
+  stock.concrete = {};
+  for (const [pid, bySize] of Object.entries(targets.concrete)) {
+    stock.concrete[pid] = Object.fromEntries(Object.keys(bySize || {}).map((k) => [k, { qty: 0, v: 0, mv: "seed", lastType: "count", state: "live" }]));
+  }
   targets["marathon-pine"] = clone(FIXTURE.targets["marathon-pe"]);
   return {
     nowMs: NOW_MS, config: cfg, targets, stock, products: clone(FIXTURE.products),

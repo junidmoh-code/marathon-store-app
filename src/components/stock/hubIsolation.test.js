@@ -242,11 +242,13 @@ describe("Hub 2 clothing behaves exactly as it did before this change", () => {
     // A sneaker never gets the clothing zero-test — that is the sneaker gate's job.
     expect(orderSizeOut(SNEAKER, { clothingOrder: false, hubQty: 0 })).toBe(false);
   });
-  it("the clothing cell LOOKUP was left alone — raw declared size, not decodedCellKey", () => {
-    // Deliberate, and the one thing that must not be "tidied up": the sneaker
-    // lane resolves "Free Size" to the "_" cell, clothing does not. Merging
-    // them would change which cell a live Hub 2 clothing size reads.
-    expect(app()).toContain("const hubQty = (pid, size) => availableUnits(servingHubCells?.[pid]?.[size]?.qty);");
+  it("the clothing cell LOOKUP reads the decoded cell key (owner decision 2026-09-10, #600)", () => {
+    // This pin used to demand the RAW declared size. That was changed on
+    // purpose on 2026-09-10: the one-size "Free Size" chip lives in the "_"
+    // cell and half sizes in "5.5" (decoded), so the raw lookup greyed every
+    // one-size accessory out. The lookup now goes through decodedCellKey and
+    // through clothingCellsOf (per-product hub). Out-of-date test, not a fault.
+    expect(app()).toContain("const hubQty = (pid, size) => availableUnits(clothingCellsOf(pid)?.[pid]?.[decodedCellKey(size)]?.qty);");
   });
   it("the clothing grey-out still reads the SERVING hub, chosen by universe", () => {
     const a = app();
@@ -297,7 +299,7 @@ describe("the display-pair lane did not follow the gate to Hub 2", () => {
     expect(a).toContain("const hub1DisplayUnits = displayUnitsByHub.hub1;");
     expect((a.match(/hub1DisplayUnits\[/g) || []).length,
       "hub1DisplayUnits grew a reader — if that is the marker, the lanes have merged").toBe(1);
-    expect(a).toContain('slotsAfterOrderExits(displaySlots, ordersForExits)');
+    expect(a).toContain('slotsAfterOrderExits(onSection2Hubs ? displaySlots : divisionSlotsState.value, ordersForExits)');
     // An /orders read error means "cannot verify" for EVERY order-derived gate,
     // not just this one — folded into ordersSettled so all three inherit it.
     expect(a).toContain("const ordersSettled = orders?.settled === true && orders?.error !== true;");
@@ -387,11 +389,13 @@ describe("the display-pair lane did not follow the gate to Hub 2", () => {
   // What this fence is actually for survives intact and is now stated where it
   // belongs: the PULL may not leave Hub 1. So the two are pinned apart.
   it("the MARKER reads the hub that serves the size — every hub's walls, not just Hub 1's", () => {
-    expect(app()).toContain('const sneakerDisplayInfo = (p, s) => {');
+    expect(app()).toContain('const sneakerDisplayInfo = (p, s, outSize = false) => {');
     // The serving hub's OWN map. Not hub1DisplayUnits, and not a merge of all
     // three: a Hub 2 size marked by a Hub 1 slot would claim a wall that has
     // nothing to do with the shelf the pair would come off.
-    expect(app()).toContain('return hub ? (displayUnitsByHub[hub]?.[promisedKey(p.id, s)] || null) : null;');
+    // S70: still the serving hub's own map first; the extra sources are this
+    // shop's side only (sectionMarkerUnits) and never feed the pull lane.
+    expect(app()).toContain('servingMap: hub ? displayUnitsByHub[hub] : null,');
     expect(app()).not.toContain('sneakerServedByHub1(p, s) ? hub1DisplayUnits');
   });
   // ONE MAP PER GATED HUB, AND THE LIST IS NOT WRITTEN TWICE. The first cut

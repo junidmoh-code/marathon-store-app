@@ -362,6 +362,11 @@ const REJECT_CHIPS = Object.freeze(["background wrong", "colour off", "detail ch
 // calibration counts it as an approval of THAT generation.
 // "love" / "unlove" (3 Oct evening, learning log): Junid's ❤ on one generation —
 // the strongest positive for calibration; an unlove cancels it.
+// THE BOTTOM-BLUR GATE (Junid, 11 Dec 2026; lib/bottom-blur.mjs): a flagged photo is never approved by a bulk
+// action. His own tap on that one product still approves it.
+const BLUR_REFUSAL = "blurred bottom — look at it and approve it on its own, or Regenerate";
+const isBlurredGen = (g) => !!g && g.qualityFlag === "blurred_bottom";
+
 const DECISION_ACTIONS = Object.freeze(["approve", "approve-anyway", "approve-current", "unapprove", "post-all", "regenerate", "reject", "skip", "restore", "generate", "pick", "love", "unlove"]);
 
 /**
@@ -443,6 +448,18 @@ function currentGenUrl(item) {
   return g && typeof g === "object" && g.url ? String(g.url) : null;
 }
 
+// TRIAL PHOTOS ARE NEVER USED (Junid, 2 Dec 2026): a generation made with Photoroom's SANDBOX key is watermarked —
+// for judging only. It is tagged `trial: true` and can not be picked, approved, loved or posted, on any path.
+const TRIAL_REFUSAL = "it is a TRIAL photo (Photoroom's sandbox key) — not for use";
+// REVERSED (Junid, 3 Dec 2026): "Trial images are usable just like a normal Gemini generation — it's up to Junid
+// what he wants to do with it. They must be accessible, approved and posted or used as production images."
+// A generation made on the sandbox key keeps its `trial: true` tag as a record of which key made it, and NOTHING
+// refuses it any more: it is picked, approved, loved and posted like any other photo.
+/** Is this generation LOCKED as a trial one? Never, since 3 Dec 2026. Pure. */
+const isTrialGen = () => false;
+/** The item's main photo is a TRIAL one (it never should be — checked all the same). Pure. */
+const mainIsTrial = (item) => !!item && isTrialGen(item.currentGen && item.generations && item.generations[item.currentGen]);
+
 /** Why `genId` cannot be picked on `item`, or null. Pure. */
 function selectRefusal(item, genId, nowMs = NaN) {
   if (!item) return "not in the New Arrivals queue";
@@ -451,6 +468,7 @@ function selectRefusal(item, genId, nowMs = NaN) {
   const gen = item.generations && item.generations[genId];
   if (!gen || typeof gen !== "object") return "that generation is not on this item";
   if (!gen.url) return "that generation has no photo";
+  if (isTrialGen(gen)) return TRIAL_REFUSAL;
   return null;
 }
 
@@ -484,6 +502,7 @@ function loveRefusal(item, genId) {
   const gen = item.generations && item.generations[genId];
   if (!gen || typeof gen !== "object") return "that generation is not on this item";
   if (!gen.url) return "that generation has no photo";
+  if (isTrialGen(gen)) return TRIAL_REFUSAL;
   return null;
 }
 
@@ -713,6 +732,7 @@ function postAllBlock({ poster, pause, approvedCount }, nowMs) {
 }
 
 module.exports = {
+  BLUR_REFUSAL, isBlurredGen,
   LIVE_TABS, APPROVED_LANES, PHOTO_LANES, WINDOW_DAYS, DAY_MS, liveTabOf, normalizeLiveTab, windowStartKey, uploadedAt,
   DIVISIONS, SEND_MAX, divisionOf, postPlan, POSTER_STALE_MS, REQUEST_EXPIRY_MS, postAllBlock, stockPriceOf,
   parseBucketCursor, bucketRank, REQUEST_STALE_MS, requestPending,
@@ -728,6 +748,7 @@ module.exports = {
   FILTER_CLASSES, filterClassOf, normalizeFilter, GROUPS, GROUP_TABS, groupOf, normalizeGroup, stockSummary, matchesFilter,
   REJECT_CHIPS, DECISION_ACTIONS, decisionRecord, keyCmp,
   SELECT_LANES, GEN_ID_RE, selectRefusal, selectFields,
+  TRIAL_REFUSAL, isTrialGen, mainIsTrial,
   loveRefusal, lovedItem, CARD_GEN_OMIT, cardItem, sourceFields, staleGeneration,
   GENLOG, THOUGHTS_LABEL, CODE_RE, howView, METHODS, PROVIDERS, PROVIDER_LABEL, methodRefusal,
 };

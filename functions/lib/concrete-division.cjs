@@ -3,8 +3,9 @@
 // THE 12 NOV 2026 MODEL (Junid; supersedes every earlier Hub 3 non-sneaker rule):
 //   • Everything that is not footwear at Pine and Concrete is kept in the SHOP
 //     and supplied straight from Central — 2 per size, 5 per design with no
-//     size — exactly as Hub 2 supplies Marathon PE and Trophy. Concrete still
-//     never keeps perfume.
+//     size — exactly as Hub 2 supplies Marathon PE and Trophy. Concrete keeps
+//     every perfume at its own perfume policy (Junid, 15 Dec 2026 — replaces
+//     the 10 Nov "never keeps perfume"; see DIVISION_KEEPS_WHOLE).
 //   • Hub 3 is sneakers only: no non-footwear keep, no non-footwear seat, no
 //     shop ever supplied from Hub 3 for a non-footwear item.
 //   • Hub 3's sneakers keep 2 per size, ask at 1 (the footwear-all group's
@@ -64,15 +65,31 @@ function divisionSizes(product) {
 }
 const isDivisionOneSize = (product) => divisionSizes(product)[0] === "_";
 
-// WHAT A LOCATION NEVER KEEPS (Junid, 10 Nov 2026): Concrete never keeps
-// perfume. Never seated there, never a keep, whatever any other rule says.
-const DIVISION_NEVER_KEEPS = Object.freeze({ concrete: Object.freeze(["perfumes"]) });
-function divisionNeverKeeps(loc, product) {
-  const keys = DIVISION_NEVER_KEEPS[loc];
+// WHAT A LOCATION NEVER KEEPS. Empty since 15 Dec 2026: Junid's 10 Nov rule
+// "Concrete never keeps perfume" is REPLACED ("Concrete now keeps perfume",
+// Junid 15 Dec 2026 13:38). Do not put perfume back. Twin of
+// functions/lib/concrete-division.cjs.
+const DIVISION_NEVER_KEEPS = Object.freeze({});
+const categoryMatches = (keys, product) => {
   if (!keys || !product) return false;
   const key = divisionCategoryKey(product);
   if (key && keys.includes(key)) return true;
   return keys.includes("perfumes") && String(product.category || "").trim().toLowerCase() === "perfume";
+};
+function divisionNeverKeeps(loc, product) {
+  return categoryMatches(DIVISION_NEVER_KEEPS[loc], product);
+}
+// Concrete keeps EVERY perfume at its own perfume policy (Hub 2's numbers),
+// stocked there before or not, from Central (Junid, 15 Dec 2026).
+const DIVISION_KEEPS_WHOLE = Object.freeze({ concrete: Object.freeze(["perfumes"]) });
+function divisionKeepsWhole(loc, product) {
+  return !!product && !product.deactivated && categoryMatches(DIVISION_KEEPS_WHOLE[loc], product);
+}
+/** The shop's own one-size category number for a kept-whole product, or null. */
+function divisionOwnKeep(cfg, loc, product) {
+  if (!divisionKeepsWhole(loc, product)) return null;
+  const row = cfg?.categoryPolicy?.perfumes?.[loc];
+  return row && typeof row.target === "number" && row.target > 0 ? row.target : null;
 }
 
 // HUB 3 IS SNEAKERS ONLY (Junid, 12 Nov 2026: "Hub 3 holds NO non-footwear
@@ -281,6 +298,8 @@ function chooseDivisionOwner({ seats, rawStock, openIndex, refillRequests, pid }
   return { shop: OWNER_DEFAULT, why: "default", units, inbound };
 }
 
+// Kept whole at some division shop (Concrete: perfume) — outside the one-owner rule.
+const keepsWholeAnywhere = (p) => !!p && DIVISION_SHOPS.some((s) => divisionKeepsWhole(s, p));
 /**
  * The owners this scan reads, and what to write. Pure.
  *   seats   the scan's effective seats (planSeats().effective)
@@ -295,7 +314,7 @@ function planDivisionOwners({ seats, rawStock, openIndex = {}, refillRequests = 
   const both = new Set(Object.keys(seats?.[DIVISION_SHOPS[0]] || {}).filter((pid) => seatedAtBothShops(seats, pid)));
   for (const pid of both) {
     const p = products?.[pid];
-    if (!p || isDivisionFootwear(p) || SEAT_PID_BAD.test(pid)) continue;
+    if (!p || isDivisionFootwear(p) || SEAT_PID_BAD.test(pid) || keepsWholeAnywhere(p)) continue;
     const have = kept[pid];
     if (divisionIsObj(have) && DIVISION_SHOPS.includes(have.shop)) { effective[pid] = have; continue; }
     const c = chooseDivisionOwner({ seats, rawStock, openIndex, refillRequests, pid });
@@ -308,7 +327,7 @@ function planDivisionOwners({ seats, rawStock, openIndex = {}, refillRequests = 
   for (const [pid, have] of Object.entries(kept)) {
     if (effective[pid] || SEAT_PID_BAD.test(pid)) continue;
     const p = products?.[pid];
-    if (seatedAtBothShops(seats, pid) && !(p && isDivisionFootwear(p))) {
+    if (seatedAtBothShops(seats, pid) && !(p && (isDivisionFootwear(p) || keepsWholeAnywhere(p)))) {
       if (divisionIsObj(have) && DIVISION_SHOPS.includes(have.shop)) effective[pid] = have;
       continue;
     }
@@ -325,6 +344,9 @@ function planDivisionOwners({ seats, rawStock, openIndex = {}, refillRequests = 
  */
 function divisionNotOwner(division, dest, pid, size, products, { ignoreLocks = false } = {}) {
   if (!division || !DIVISION_SHOPS.includes(dest)) return false;
+  // A product a shop keeps WHOLE (Concrete: every perfume, Junid 15 Dec 2026)
+  // has no single owner: Concrete keeps its own number and Pine its own.
+  if (keepsWholeAnywhere(products?.[pid])) return false;
   const owner = division.owners?.[pid];
   // HELD: a fresh owner decision the scan could not save — neither shop gets a
   // new request for it until a scan saves one (the scan sets { hold: true }).
@@ -528,7 +550,7 @@ function seatedIntentTrusted(intent, dest) {
 // Concrete and Hub 3 — computed from his numbers alone, never from the engine's
 // answer, so the audit can catch the engine disagreeing. The 12 Nov 2026 model:
 //   shop, non-footwear                      → 2 per size / 5 per design, from Central
-//   Concrete, perfume                       → nothing (never kept there)
+//   Concrete, perfume                       → its own perfume policy (Junid 15 Dec; not audited here)
 //   shop, footwear                          → nothing (Hub 3 keeps it)
 //   Hub 3, footwear                         → 2 per size, ask at 1
 //   Hub 3, non-footwear                     → nothing (Hub 3 is sneakers only)
@@ -543,7 +565,7 @@ function divisionExpectedTarget(division, loc, pid, size, product) {
   if (!division || !isDivisionLocation(loc) || !product || product.deactivated) return null;
   const footwear = isDivisionFootwear(product);
   if (loc === DIVISION_HUB) return footwear ? { ...HUB3_SNEAKER_KEEP } : null;
-  if (footwear || divisionNeverKeeps(loc, product)) return null;
+  if (footwear || divisionNeverKeeps(loc, product) || divisionKeepsWhole(loc, product)) return null;
   const k = JUNID_DIVISION_KEEPS.shopOnly;
   return { target: isDivisionOneSize(product) ? k.oneSize : k.perSize, reorderPoint: k.askAt };
 }
@@ -604,7 +626,7 @@ async function applyDivisionSeat({ db, callerUid, data, nowIso }) {
   if (hubs !== undefined && !sneakerSolvePairAllowed(Array.isArray(hubs) ? hubs : [])) {
     throw new DivisionSeatError("failed-precondition", "Hub 1 and Hub 2 cannot be solved together.");
   }
-  // Hub 3 is sneakers only (Junid, 12 Nov 2026); Concrete never keeps perfume.
+  // Hub 3 is sneakers only (Junid, 12 Nov 2026).
   if (divisionRefuses(location, product)) {
     throw new DivisionSeatError("failed-precondition", location === DIVISION_HUB
       ? "Hub 3 holds footwear only. Solve this to Concrete or Pine."
@@ -623,7 +645,7 @@ module.exports = {
   applyDivisionSeat, DivisionSeatError,
   CONCRETE_DIVISION_KEY, DIVISION_HUB, DIVISION_SHOPS, DIVISION_LOCATIONS, SEATS_PATH, DIVISION_MAX, DIVISION_FOOTWEAR_KEYS,
   isDivisionFootwear, divisionSizes, isDivisionOneSize, concreteDivisionPolicy, isDivisionLocation,
-  DIVISION_NEVER_KEEPS, divisionNeverKeeps, hub3Refuses, divisionRefuses, divisionTargetShape, isSeatedAtShop, divisionShopCarries, divisionTarget, divisionSourceFor, divisionManagedPids,
+  DIVISION_NEVER_KEEPS, divisionNeverKeeps, DIVISION_KEEPS_WHOLE, divisionKeepsWhole, divisionOwnKeep, hub3Refuses, divisionRefuses, divisionTargetShape, isSeatedAtShop, divisionShopCarries, divisionTarget, divisionSourceFor, divisionManagedPids,
   SNEAKER_SOLVE_HUBS, sneakerSolvePairAllowed, otherMarathonHub, marathonHubSeated, marathonSolveRefusal, divisionContext, planSeats, divisionKeepCounts,
   DIVISION_OWNER_PATH, chooseDivisionOwner, planDivisionOwners, divisionNotOwner, divisionRefusesNewRequest,
   SEAT_HISTORY_SINCE, SEAT_RELEASES_PATH, seatsBy, seatedIntentTrusted, HUB3_SNEAKER_KEEP, JUNID_DIVISION_KEEPS, divisionExpectedTarget, divisionAuditVerdict,

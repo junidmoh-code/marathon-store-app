@@ -68,7 +68,9 @@ describe("the ordering grid (App.jsx AssistantView) — phone AND desktop", () =
   });
   it("a TYPED query searches `base` — which the gate has already narrowed", () => {
     expect(app).toContain("const fuse = useMemo(() => new Fuse(base, {");
-    expect(app).toContain("const codeHits = /\\d/.test(q) ? base.filter(p => {");
+    // The code lookup moved to components/assistant/assistantCodeLookup.js (shared with Stock Locator);
+    // it is still called on `base` (S98: the photo's number first).
+    expect(app).toContain("const codeHits = assistantCodeHits(base, q);");
   });
   it("the tongue-label finder is handed the same gated pool", () => {
     expect(app).toContain("<AssistantLabelFinder products={base}");
@@ -112,7 +114,7 @@ describe("the other lists a product can be requested or refilled from", () => {
   });
   it("display registration will not offer a retired line a new display", () => {
     expect(read("./DisplayRegistrationView.jsx"))
-      .toContain("predicate: (p) => isFootwearProduct(p) && !isDeactivated(p)");
+      .toContain("predicate: (p) => productIsFootwear(p) && !isDeactivated(p)");
   });
   it("Missing Footwear, Missing Products, Move Excess and the leftovers list already guard", () => {
     expect(read("./MissingFootwear.jsx")).toContain("isDeactivated(byId.get(card.pid))");

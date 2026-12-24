@@ -68,7 +68,7 @@ export async function undoSneakerRequest(done) {
   const ids = (done?.requestIds || []).filter(Boolean);
   if (!ids.length) return { ok: false, msg: "Nothing to undo." };
   try {
-    const txn = stampTxn(firstBatchUndoCancelTxn({ nowIso: serverNowIso(), uid: auth.currentUser?.uid || null }), "solve-undo");
+    const txn = stampTxn(firstBatchUndoCancelTxn({ nowIso: serverNowIso(), uid: auth.currentUser?.uid || null, refusePicking: done?.refusePicking === true }), "solve-undo");
     const outcomes = await Promise.all(ids.map((id) => runTransaction(ref(database, `refill_requests/${id}`), txn)));
     // A request THIS Undo already cancelled (an earlier attempt that failed
     // later on) is done, not "Central's work" — so a retry goes on to finish.

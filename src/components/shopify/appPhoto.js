@@ -34,11 +34,11 @@ export const browserPrimaryPhotoDeps = {
   }),
   removeThumb: (pid) => removeThumbObject(productPhotoThumbPath(pid)),
   writeProduct: (pid, patch) => update(ref(database, `products/${pid}`), patch),
-  // Two child reads — never the whole record.
+  // Three child reads — never the whole record. studioPhotoUrl: a generated primary already recorded is no change.
   readProduct: async (pid) => {
-    const [photoUrl, photoUrlOriginal] = await Promise.all(["photoUrl", "photoUrlOriginal"]
+    const [photoUrl, photoUrlOriginal, studioPhotoUrl] = await Promise.all(["photoUrl", "photoUrlOriginal", "studioPhotoUrl"]
       .map((k) => get(ref(database, `products/${pid}/${k}`)).then((s) => s.val())));
-    return { photoUrl, photoUrlOriginal };
+    return { photoUrl, photoUrlOriginal, studioPhotoUrl };
   },
 };
 

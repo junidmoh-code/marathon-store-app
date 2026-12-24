@@ -26,7 +26,7 @@ describe("the refusal itself is unchanged", () => {
   // button and the refill-request path act on, so a tap that selected an
   // unavailable size would let exactly the request the X gate exists to block.
   it("an unavailable tap raises the note and selects NOTHING", () => {
-    const line = APP.split("\n").find((l) => l.includes("{ size: s, left: 0, snk: true }"));
+    const line = APP.split("\n").find((l) => l.includes("{ size: s, left: 0, snk: true }") && l.includes("if (out) {"));
     expect(line, "the phone sheet's out-tap handler moved").toBeTruthy();
     expect(line).toContain("if (out) {");
     expect(line).toContain("return;");

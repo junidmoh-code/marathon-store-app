@@ -181,8 +181,27 @@ export function photoBucket(item) {
 
 /** Can Junid make this generation the main photo ("Use this one")? Pure. */
 export function canPick(item, gen) {
-  return NEW_LANES.includes(item?.status) && !!gen?.url && gen.genId !== currentGenId(item);
+  return NEW_LANES.includes(item?.status) && !!gen?.url && !isTrial(gen) && gen.genId !== currentGenId(item);
 }
+// TRIAL (Junid, 2 Dec 2026): a photo made with Photoroom's sandbox key is watermarked — for judging only. It is
+// shown with its badge and can never be picked, loved, approved or posted (the server refuses it too).
+// REVERSED (Junid, 3 Dec 2026): a photo made on the Trial key is a photo like any other — shown with the item's
+// other photos, usable, approvable. Nothing is hidden or locked for being a trial.
+/** Is this generation LOCKED as a trial one? Never, since 3 Dec 2026. Pure. */
+export const isTrial = () => false;
+/**
+ * Every photo of ONE generation, for the full-screen viewer: each stage's photo in the order run (the last is the
+ * generation's own photo), or just its photo when it was Gemini alone. Pure. → [{ url, label }]
+ */
+export function viewerPhotosOf(gen, labelOf = (s) => s) {
+  if (!gen) return [];
+  const st = Array.isArray(gen.stages) ? gen.stages.filter((s) => s && s.url && s.stage) : [];
+  const out = st.map((s, i) => ({ url: String(s.url), label: `${i + 1}. ${labelOf(String(s.stage))}${i === st.length - 1 ? " · final" : ""}` }));
+  if (gen.url && !out.some((x) => x.url === gen.url)) out.push({ url: String(gen.url), label: "Final photo" });
+  return out;
+}
+/** The item's TRIAL photos, newest first. Pure. */
+export const trialGensOf = (item) => generationsOf(item).filter((g) => isTrial(g) && g.url);
 /** "Use this one" is shown but waits while a new photo is being generated. Pure. */
 export function pickEnabled(item) {
   return !isGenerating(item);
@@ -239,12 +258,14 @@ export function afterChoice(item, key) {
 }
 /** How one photo was made, as a short tag: "Full Gemini", "Split (OpenAI)" … or null. Pure. */
 export function madeTag(gen) {
+  // A chain with no Gemini stage (the stage pipeline, 2 Dec 2026): Photoroom made it.
+  if (gen?.provider === "photoroom") return "Photoroom";
   if (gen?.method !== "split" && gen?.method !== "full") return null;
   const c = METHOD_CHOICES.find((x) => x.method === gen.method && x.provider === providerOf(gen.provider));
   return c ? c.label : null;
 }
 /** The button that opens a photo's record: Gemini gives an account of its thinking; OpenAI gives drafts only. Pure. */
-export const howLabel = (gen) => (gen?.provider === "openai" ? "How it was made" : "How Gemini did it");
+export const howLabel = (gen) => (gen?.provider === "openai" || gen?.provider === "photoroom" ? "How it was made" : "How Gemini did it");
 /** How one photo was made, as a small label, or null. Pure. */
 export function methodMadeText(gen) {
   const who = gen?.provider === "openai" ? "OpenAI" : "Gemini";
@@ -259,15 +280,17 @@ export const METHOD_TABS = ["new"];
 export const LOVE_TABS = ["new", "done"];
 /** Can Junid ❤ this generation here? Pure. */
 export function canLove(tab, gen) {
-  return LOVE_TABS.includes(tab) && !!gen?.url;
+  return LOVE_TABS.includes(tab) && !!gen?.url && !isTrial(gen);
 }
 /** Is this generation loved? Pure. */
 export const isLoved = (gen) => gen?.loved === true;
 
 /** The generation shown big: currentGen, else the newest. Pure. */
 export function currentGenId(item) {
+  // (A photo made on the Trial key BEFORE 3 Dec 2026 was never made the item's photo by the server: it is not shown
+  // big by default — it is in the strip with "Use this one", which makes it the item's photo for real.)
   const gens = generationsOf(item);
-  const cur = gens.find((g) => g.genId === item?.currentGen) || gens[0];
+  const cur = gens.find((g) => g.genId === item?.currentGen) || gens.find((g) => g.trial !== true);
   return cur ? cur.genId : null;
 }
 
@@ -315,6 +338,8 @@ export function statusLine(item) {
     if (isGenerating(item)) return "Generating…";
     if (hasPhoto(item)) return "Photo ready — approve";
     // A failed generation is never retried on its own — the card says so and waits for a tap.
+    // The fidelity gate rejected the AI photo (29 Nov 2026): the card shows the app photo and says why.
+    if (item?.lastAttempt?.failed === true && item.lastAttempt.aiRejected) return item.lastAttempt.reason || "AI photo rejected — the app photo is used";
     if (item?.lastAttempt?.failed === true) return `Last photo failed: ${item.lastAttempt.reason || "tap Generate again"}`;
     return "Waiting — tap Generate when you want its photo";
   }
@@ -322,6 +347,7 @@ export function statusLine(item) {
   if ((s === "approved" || s === "chaining") && item?.naming?.status === "pending" && !item?.chain?.name) return "Approved — the Shopify name is being made";
   if (s === "approved") return "Approved — publishing will start in a minute";
   if (s === "chaining" && item?.chain?.waiting?.for === "retail price") return "Shopify waits for a retail price — the groups are posted at the stock price meanwhile";
+  if (s === "chaining" && String(item?.chain?.waiting?.for || "").startsWith("price looks wrong")) return `Shopify waits: ${item.chain.waiting.for}`;
   // A step that cannot go on is NOTED — Junid's approval stands (4 Oct).
   if (s === "chaining" && item?.chain?.stuck) return `Approved — waiting at "${item.chain.stuck.step}": ${item.chain.stuck.reason}`;
   if (s === "chaining") return chainProgress(item);
@@ -433,6 +459,23 @@ export function uploadedText(at) {
   return `Uploaded ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
+/**
+ * WHAT CAME IN (Junid, 5 Dec 2026): the last receive at Central, from the list's `receive`
+ * ({ at, sizes, units, restock, central }) — "Received again 5 Dec 09:14 · 7: 2, 8: 1 · Central
+ * now 5". null without one. Pure.
+ */
+export function receiveText(r, { central = true } = {}) {
+  const n = Number(r && r.at);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const d = new Date(n + 2 * 3600_000); // SAST, no DST
+  const hhmm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  const parts = [`${r.restock ? "Received again" : "Received"} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hhmm}`];
+  if (r.sizes) parts.push(String(r.sizes));
+  // (The Black Friday card shows one total on the row instead — Junid, 6 Dec 2026: central: false.)
+  if (central && Number.isFinite(Number(r.central)) && r.central !== null) parts.push(`Central now ${Number(r.central)}`);
+  return parts.join(" · ");
+}
+
 /** One planned post as a line: "Footwear · R350 · 12 items (part 1 of 2)". Pure. */
 export function planLine(p) {
   const div = p.division === "footwear" ? "Footwear" : "Clothing";
@@ -470,7 +513,7 @@ const copyFrom = (cur, was, keys) => {
 };
 
 /** A generation that has just started, as the card shows it. Pure. */
-export const liveStart = (at, engine = "Gemini") => ({ status: "Starting…", thoughts: "", drafts: [], startedAt: at, engine });
+export const liveStart = (at, engine = "Gemini") => ({ status: "Starting…", thoughts: "", drafts: [], stages: [], startedAt: at, engine });
 
 /** One progress event from the photo studio folded into the live view. Pure. */
 export function foldLive(live, ev) {
@@ -479,6 +522,11 @@ export function foldLive(live, ev) {
   const who = live.engine || "Gemini";
   if (ev.type === "thought" && ev.text) return { ...live, status: `${who} is thinking…`, thoughts: live.thoughts + String(ev.text) };
   if (ev.type === "draft" && ev.url) return live.drafts.includes(ev.url) ? live : { ...live, status: `${who} is drawing…`, drafts: [...live.drafts, String(ev.url)] };
+  // The stage pipeline: one stage of the chain has finished — its photo joins the strip while the next one works.
+  if (ev.type === "stage" && ev.url && ev.stage) {
+    const stages = live.stages || [];
+    return stages.some((s) => s.url === ev.url) ? live : { ...live, stages: [...stages, { stage: String(ev.stage), url: String(ev.url), ok: true }] };
+  }
   return live;
 }
 
@@ -577,3 +625,29 @@ export const named = (item, text) => {
   const name = String(item?.product?.name || item?.name || "").trim();
   return name ? `${name.length > 34 ? `${name.slice(0, 33)}…` : name}: ${text}` : text;
 };
+
+// ── THE STAGE PIPELINE on the card (Junid, 2 Dec 2026) ───────────────────────
+/**
+ * The stage photos to show under a photo: every stage of the chain that made it, in order, the last marked final.
+ * Only for a chain (two stages or more) — a Gemini-alone photo has no strip. Pure. → [{ stage, url, final }]
+ */
+export function stageStripOf(gen, { single = false } = {}) {
+  const st = gen && Array.isArray(gen.stages) ? gen.stages.filter((s) => s && s.url && s.stage) : [];
+  if (st.length < (single ? 1 : 2)) return [];
+  return st.map((s, i) => ({ stage: String(s.stage), url: String(s.url), final: i === st.length - 1 }));
+}
+
+/**
+ * A chain that FAILED half-way: what it had made before the failing stage, and the failure in its own words —
+ * shown until a newer photo lands. Pure. → { reason, photos: [{ stage, url }] } | null
+ */
+export function failedStagesOf(item) {
+  const la = item && item.lastAttempt;
+  if (!la || la.failed !== true || !Array.isArray(la.stages)) return null;
+  const photos = la.stages.filter((s) => s && s.ok && s.url && s.stage).map((s) => ({ stage: String(s.stage), url: String(s.url) }));
+  if (!photos.length) return null;
+  const g = item.generations && item.currentGen ? item.generations[item.currentGen] : null;
+  if (g && Number(g.at) > Number(la.at)) return null;
+  // (A run on the sandbox key: its photos are watermarked — TRIAL, said so.)
+  return { reason: String(la.reason || "a stage failed"), photos, trial: la.trial === true };
+}

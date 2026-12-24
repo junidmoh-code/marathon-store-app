@@ -9,7 +9,9 @@ import { useEffect, useRef, useState } from "react";
 import SkyOverlay from "./SkyOverlay.jsx";
 import { HiResPhoto } from "../assistant/HiResPhoto.jsx";
 import TilePhoto from "./TilePhoto.jsx";
-import { IconGrid, IconUser, IconSearch, IconCamera, IconFilter, IconPlus, IconCart } from "./SkyIcons.jsx";
+import { StudioPhoto } from "../assistant/StudioPhoto.jsx";
+import { studioPhotoOf } from "../../utils/aiPhoto";
+import { IconGrid, IconUser, IconSearch, IconCamera, IconFilter, IconSliders, IconPlus, IconCart } from "./SkyIcons.jsx";
 import { brandIcon, brandTextLabel, noteUnmappedBrand } from "./brandLogos.js";
 
 const cx = (...c) => c.filter(Boolean).join(" ");
@@ -303,10 +305,10 @@ export function SkySearch({ value, onChange, placeholder = "Search products...",
              autoComplete="off" aria-label="Search products" {...inputProps} />
       {list.length ? <span className="sky-search__div" aria-hidden="true" /> : null}
       {list.map((a, i) => {
-        const Icon = a.icon === "filter" ? IconFilter : IconCamera;
+        const Icon = a.icon === "filter" ? IconFilter : a.icon === "split" ? IconSliders : IconCamera;
         return (
           <button key={i} type="button" ref={a.ref} className="sky-search__btn" onClick={a.onClick}
-                  aria-label={a.label} title={a.label} aria-expanded={a.expanded}>
+                  aria-label={a.label} title={a.label} aria-expanded={a.expanded} aria-pressed={a.pressed} data-testid={a.testId}>
             <Icon />
           </button>
         );
@@ -370,7 +372,10 @@ export function ProductStage({ p, height, emoji = "👟", podiumWidth, cutoutHei
   const cut = cutoutSrc(p);
   const [cutFailed, setCutFailed] = useState(null);
   const useCut = cut && cutFailed !== cut;
-  if (useCut) {
+  // The approved studio photo leads, as in today's app (Junid, 10 Dec 2026);
+  // without one, or if its thumbnail fails, everything below is as before.
+  const plain = (node) => (studioPhotoOf(p) ? <StudioPhoto product={p} alt={p.name || ""} fallback={node} /> : node);
+  if (useCut && !studioPhotoOf(p)) {
     return (
       <div className="sky-stage" style={{ height }} data-stage="podium">
         <span className="sky-podium" style={podiumWidth ? { width: podiumWidth } : undefined} />
@@ -384,11 +389,11 @@ export function ProductStage({ p, height, emoji = "👟", podiumWidth, cutoutHei
   return (
     <div className="sky-stage" style={{ height }} data-stage="frame">
       <div className="sky-frame">
-        {tile
+        {plain(tile
           ? <TilePhoto key={`${p.id}|${p.photoUrl || ""}`} p={p} alt={p.name || ""} priority={priority}
                        fallback={<span style={{ fontSize: 46 }}>{p.photo || emoji}</span>} />
           : <HiResPhoto key={p.photoUrl || ""} p={p} alt={p.name || ""}
-                        fallback={<span style={{ fontSize: 46 }}>{p.photo || emoji}</span>} />}
+                        fallback={<span style={{ fontSize: 46 }}>{p.photo || emoji}</span>} />)}
       </div>
     </div>
   );

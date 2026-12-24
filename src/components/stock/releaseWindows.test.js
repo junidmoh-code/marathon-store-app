@@ -12,7 +12,7 @@ import { describe, it, expect } from "vitest";
 import {
   DEFAULT_RELEASE_TIMES, parseTimeOfDay, parseReleaseTimes,
   lastReleaseMs, nextReleaseMs, isReleased, partitionReleased,
-  saTimeLabel, releaseEarlyPatch,
+  saTimeLabel, releaseEarlyPatch, releaseWindowsRawFor,
 } from "./releaseWindows";
 
 // SA is UTC+2: "14:00 SA" on D = D-1? no — same date, 12:00Z.
@@ -152,5 +152,41 @@ describe("urgent override + fail-open edges", () => {
     const { released, waiting } = partitionReleased([before, after], saInstant("2026-08-10", "15:00"), DFLT);
     expect(released.map((r) => r.id)).toEqual(["a"]);
     expect(waiting.map((r) => r.id)).toEqual(["b"]);
+  });
+});
+
+describe("S66 instant release — every Solve row is in Source at once", () => {
+  it("a solve row created after the last window is released; a scan row is not", async () => {
+    const { isReleased, parseReleaseTimes } = await import("./releaseWindows");
+    const w = parseReleaseTimes(["06:00", "14:00"]);
+    const now = Date.parse("2026-12-11T13:00:00Z");          // 15:00 SA, last window 14:00 SA
+    const created = "2026-12-11T12:30:00Z";                   // 14:30 SA
+    expect(isReleased({ createdAt: created, requestSource: "solve" }, now, w)).toBe(true);
+    expect(isReleased({ createdAt: created, requestSource: "scan" }, now, w)).toBe(false);
+  });
+});
+
+describe("releaseWindowsRawFor — the one-day catch-up switch expires by itself (20 Dec 2026)", () => {
+  const until = "2026-12-20T22:00:00.000Z";                       // end of 20 Dec SAST
+  const before = Date.parse("2026-12-20T08:00:00.000Z");
+  const after = Date.parse("2026-12-20T22:00:00.001Z");
+  it("batching is OFF until the instant, whatever the windows say", () => {
+    expect(releaseWindowsRawFor(undefined, until, before)).toBe(false);
+    expect(parseReleaseTimes(releaseWindowsRawFor(["06:00", "14:00"], until, before)).disabled).toBe(true);
+    // a request created after 06:00 is pickable the moment it is raised
+    const w = parseReleaseTimes(releaseWindowsRawFor(undefined, until, before));
+    expect(isReleased({ createdAt: "2026-12-20T07:30:00.000Z" }, before, w)).toBe(true);
+  });
+  it("from the instant on the normal 06:00 / 14:00 rule is back, exactly as before", () => {
+    expect(releaseWindowsRawFor(undefined, until, after)).toBeUndefined();
+    const w = parseReleaseTimes(releaseWindowsRawFor(undefined, until, after));
+    expect(w.disabled).toBe(false);
+    expect(w.labels).toEqual(["06:00", "14:00"]);
+    expect(isReleased({ createdAt: "2026-12-21T05:30:00.000Z" }, Date.parse("2026-12-21T05:40:00.000Z"), w)).toBe(false);
+  });
+  it("absent, junk or a missing clock changes nothing", () => {
+    expect(releaseWindowsRawFor(undefined, undefined, before)).toBeUndefined();
+    expect(releaseWindowsRawFor(["07:00"], "not a date", before)).toEqual(["07:00"]);
+    expect(releaseWindowsRawFor(["07:00"], until, NaN)).toEqual(["07:00"]);
   });
 });

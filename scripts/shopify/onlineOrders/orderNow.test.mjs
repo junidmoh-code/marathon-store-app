@@ -156,8 +156,8 @@ describe("Order it now", () => {
     await tick(f);
     const r = req(f);
     expect(r.state).toBe(ORDER_NOW.NOT_IN_STOCK);
-    expect(r.checked).toEqual({ free: [{ loc: "hub1", free: 0 }, { loc: "hub2", free: 0 }, { loc: "hub3", free: 0 }, { loc: "central", free: 0 }], central: 0 });
-    expect(describeChecked(r.checked)).toBe("Hub 1: 0 free, Hub 2: 0 free, Hub 3: 0 free, Central: 0 free");
+    expect(r.checked).toEqual({ free: [{ loc: "hub1", free: 0 }, { loc: "hub2", free: 0 }, { loc: "hub3", free: 0 }, { loc: "marathon-pe", free: 0 }, { loc: "trophy", free: 0 }, { loc: "concrete", free: 0 }, { loc: "marathon-pine", free: 0 }, { loc: "central", free: 0 }], central: 0 });
+    expect(describeChecked(r.checked)).toBe("Hub 1: 0 free, Hub 2: 0 free, Hub 3: 0 free, Marathon PE: 0 free, Trophy: 0 free, Concrete: 0 free, Marathon Pine: 0 free, Central: 0 free");
     expect(line0(f)).toMatchObject({ source: { status: "unavailable" }, escalation: { phase: "unavailable" } });
   });
 

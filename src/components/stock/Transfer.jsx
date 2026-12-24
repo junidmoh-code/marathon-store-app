@@ -21,9 +21,11 @@
 // flagged; applyMovement's negative floor is the hard backstop that blocks an
 // impossible transfer at commit.
 
+import { runPerCell } from "../../utils/perCellParallel";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { ref, update, push, child, get } from "firebase/database";
-import { database, auth } from "../../firebase";
+import { httpsCallable } from "firebase/functions";
+import { database, auth, functions } from "../../firebase";
 import { applyMovement } from "./applyMovement";
 import { transferMovementId, loadDraft, saveDraft, clearDraft } from "./transferDraft";
 import { useStockCells, useTransitConfig } from "./useStock";
@@ -32,7 +34,7 @@ import { isTransitLane } from "./transitLanes";
 import { stockSizeKey } from "../../utils/sizeKey";
 import { Toast, Empty } from "./widgets";
 import { GLASS, GLASS_SOLID, CARD, BLUE_L, GREEN, GRAY, AMBER, BORDER, FONT, input, bGreen, bGhost } from "./ui";
-import { searchProducts } from "../../utils/productSearch";
+import { labelNumberFirst, searchProducts } from "../../utils/productSearch";
 import { SizeTag } from "../SizeTag";
 import { resolveScan, realSizesOf, forgivingBarcodeCandidates } from "./scanResolve";
 import { installBarcodeListener, subscribeBarcode } from "./barcodeListener";
@@ -176,7 +178,7 @@ export default function Transfer({ products, registry, actorRole }) {
     const atSource = (products || []).filter((p) => p && p.id && p.name && srcCells?.[p.id] && srcTotal(p.id) > 0);
     const predicate = (p) => cat === "all" || p.category === cat;
     const base = searchProducts(atSource, search, { predicate, limit: 500 });
-    return [...base].sort((a, b) => a.name.localeCompare(b.name));
+    return labelNumberFirst([...base].sort((a, b) => a.name.localeCompare(b.name)), search);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [products, srcCells, cat, search]);
 
@@ -444,9 +446,15 @@ export default function Transfer({ products, registry, actorRole }) {
 
     let sent = 0;
     const failed = [];
-    for (const ln of lines) {
+    // Each line is its own cell (product × size): the lines go at the same
+    // time instead of one after the other (S25-FASTSAVE) — the wait is the
+    // slowest line, not their sum. Each line is the same applyMovement with the
+    // same idempotent movement id as before, and the draft is still saved after
+    // every line that answers, so a crash mid-send still resumes exactly.
+    // Lane = the real cell (stockSizeKey); results stay keyed by keyOf.
+    await runPerCell(lines, (ln) => `${ln.productId}__${stockSizeKey(ln.size)}`, async (ln) => {
       const k = keyOf(ln.productId, ln.size);
-      if (results[k]?.status === "sent") { sent++; continue; } // already moved — skip
+      if (results[k]?.status === "sent") { sent++; return; } // already moved — skip
       let res;
       try {
         // Pass ln.size straight through — ONE_SIZE is "_" (truthy, so applyMovement's
@@ -481,7 +489,10 @@ export default function Transfer({ products, registry, actorRole }) {
       }
       setLineResults({ ...results });
       saveDraft({ from, to, refillId, transferId: tId, basket: snapshot, lineResults: results });
-    }
+    });
+    // Answers arrive in any order; the message names the first failed line of the BASKET.
+    const lineOrder = new Map(lines.map((ln, i) => [keyOf(ln.productId, ln.size), i]));
+    failed.sort((a, b) => (lineOrder.get(a.key) ?? 0) - (lineOrder.get(b.key) ?? 0));
 
     // Transit bookkeeping: a failed line never moved stock (applyMovement is
     // all-or-nothing), so its manifest entry is pruned — the doc lists exactly
@@ -497,6 +508,20 @@ export default function Transfer({ products, registry, actorRole }) {
     }
     if (transit && !Object.values(results).some((r) => r?.status === "sent")) {
       await update(ref(database), { [`transfers/${tId}`]: null }).catch(() => {});
+    }
+
+    // S66 (Junid, 10 Dec 2026): a hand move OUT OF CENTRAL pulls the matching
+    // open request for that product, destination and size out of Source at
+    // once — sizes not moved stay requested. The server judges each line from
+    // its ledger movement (lib/manual-transfer-clear.cjs); in the background,
+    // so a slow answer never holds the screen.
+    const movedLines = lines.filter((ln) => results[keyOf(ln.productId, ln.size)]?.status === "sent");
+    if (from === "central" && to && movedLines.length) {
+      try {
+        httpsCallable(functions, "manualTransferClear", { timeout: 60000 })({
+          transferId: tId, to, lines: movedLines.map((ln) => ({ productId: ln.productId, size: ln.size })),
+        }).catch((e) => console.warn("manualTransferClear:", e?.message || e));
+      } catch (e) { console.warn("manualTransferClear:", e?.message || e); }   // never fails the transfer
     }
 
     // Only mark the refill fulfilled when EVERY line moved — a partial transfer
@@ -737,7 +762,7 @@ export default function Transfer({ products, registry, actorRole }) {
                 return (
                   <button key={sz} onClick={() => { scanAdd(sizePrompt.product, sz); setSizePrompt(null); scanRef.current?.focus(); }}
                           style={{ ...chip(false), padding: "10px 8px", display: "flex", flexDirection: "column", gap: 2, alignItems: "center" }}>
-                    <SizeTag size={sz} />
+                    <SizeTag size={sz} item={sizePrompt.product} />
                     <span style={{ fontSize: 9, color: GRAY }}>{here} here</span>
                   </button>
                 );

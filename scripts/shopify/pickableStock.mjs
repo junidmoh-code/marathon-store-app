@@ -96,7 +96,85 @@ export function rulesFrom(config) {
     // Retired 24 Nov 2026 (see the header). The key stays so an old caller reads "no such rule".
     staleSingle: null,
     oldSingle: os.off === true ? null : { days: Number.isFinite(days) && days >= 1 ? days : OLD_SINGLE_DEFAULT.days },
+    routableOnly: c.unroutableOff !== true,
   };
+}
+
+// ── ONLY WHAT A ROUTE CAN PICK (Junid's brief of 30 Nov 2026, JOB 3) ─────────
+// The website was told every piece at every shop and hub, but the order router only ever sends a line along its chain
+// (onlineOrders/routing.mjs): footwear → Hub 1, Hub 2, Hub 3, Central; everything else → Marathon PE, Trophy, Hub 2,
+// Concrete, Pine, Central. A sneaker on a shop floor (a display pair) or a T-shirt at Hub 1 / Hub 3 was sold on the
+// website and then "routed nowhere": since order #1768, 33 lines on 31 orders, 14 of them after the 24 Nov fixes went
+// live (docs/audits/web-unavailable-2026-11-30). Such pieces are NOT counted for the website. Nothing here changes a
+// count, a deduction, a refill or a request: the cell keeps its number; only the website quantity leaves it out, exactly
+// as the router already does.
+//   footwear = the catalogue says so (src/utils/footwearLine.js productIsFootwear), passed in by the caller; null (the
+//              product could not be read) → nothing is left out (today's behaviour, fail open).
+// Kill switch: /config/onlineOrders/pickable/unroutableOff = true.
+export const FOOTWEAR_ROUTE_LOCATIONS = Object.freeze(["hub1", "hub2", "hub3", "marathon-pe", "trophy", "concrete", "marathon-pine", "central"]); // shops since 1 Dec 2026 (routing.mjs)
+export const OTHER_ROUTE_LOCATIONS = Object.freeze(["marathon-pe", "trophy", "hub2", "concrete", "marathon-pine", "central"]);
+
+/**
+ * One product's stock tree without the cells no route picks from. PURE.
+ * → { tree, hidden: [{ loc, sizeKey, qty, why: "unroutable" }] }; `tree` is the input itself when nothing is hidden.
+ */
+export function routableTree(tree, pid, footwear, rules = rulesFrom(null), { centralOff = false } = {}) {
+  const hidden = [];
+  if (!tree || !rules?.routableOnly || (footwear !== true && footwear !== false)) return { tree, hidden };
+  // Central is a route step only while the router may use it (/config/onlineOrders/routing/centralOff, routing.mjs).
+  const allowed = new Set((footwear ? FOOTWEAR_ROUTE_LOCATIONS : OTHER_ROUTE_LOCATIONS).filter((l) => !(centralOff && l === "central")));
+  const out = {};
+  for (const [loc, perProduct] of Object.entries(tree)) {
+    const cells = perProduct?.[pid];
+    if (allowed.has(loc) || !cells || typeof cells !== "object") { out[loc] = perProduct; continue; }
+    const next = {};
+    for (const [sizeKey, cell] of Object.entries(cells)) {
+      const q = cellQty(cell);
+      if (q > 0) hidden.push({ loc, sizeKey, qty: q, why: "unroutable" });
+      next[sizeKey] = cell !== null && typeof cell === "object" ? { ...cell, qty: 0 } : 0;
+    }
+    out[loc] = { ...perProduct, [pid]: next };
+  }
+  return hidden.length ? { tree: out, hidden } : { tree, hidden };
+}
+
+export const CENTRAL_OFF_PATH = "config/onlineOrders/routing/centralOff";
+let centralOffCache = null; // { at, off } — read at most once a minute per process, like the rules
+/** The router's Central switch; unreadable → false (Central counted, today's behaviour). */
+export async function readCentralOff(get, nowMs = Date.now()) {
+  if (centralOffCache && nowMs - centralOffCache.at < 60e3) return centralOffCache.off;
+  let off = false;
+  try {
+    off = (await get(CENTRAL_OFF_PATH)) === true;
+  } catch {
+    off = false;
+  }
+  centralOffCache = { at: nowMs, off };
+  return off;
+}
+export function forgetCentralOff() { centralOffCache = null; }
+
+/**
+ * THE ONE PLACE both website push paths (inventorySync.mjs desiredFor and reconcile.mjs's publish/relist) leave out the
+ * shelves no route picks, so the two can never disagree (architect review of PR #1048, 1).
+ * → { tree, hidden }
+ */
+export async function routableFor(get, tree, pid, rules, isFootwear, nowMs = Date.now()) {
+  if (!rules?.routableOnly) return { tree, hidden: [] };
+  const [footwear, centralOff] = await Promise.all([readFootwear(get, pid, isFootwear), readCentralOff(get, nowMs)]);
+  return routableTree(tree, pid, footwear, rules, { centralOff });
+}
+
+/** Is the product footwear? Two tiny exact reads (categoryKey, category); a failed read → null (fail open). */
+export async function readFootwear(get, pid, isFootwear) {
+  try {
+    const [categoryKey, category] = await Promise.all([get(`products/${pid}/categoryKey`), get(`products/${pid}/category`)]);
+    if (categoryKey == null && category == null) return null;
+    return !!isFootwear({ categoryKey, category });
+  } catch (e) {
+    console.error(`  ⚠ products/${pid} category unreadable (${String(e?.message || e)}) — every shelf counted`);
+    return null;
+  }
 }
 
 /**
@@ -269,4 +347,70 @@ export async function readCellHolds(get, pid) {
     console.error(`  ⚠ ${pid}: shelf holds unreadable (${String(e?.message || e)}) — counted without them`);
     return null;
   }
+}
+
+// ── UNVERIFIED UNITS: counted by us, never offered on the website (Junid, 5 Dec 2026) ──
+// The reject write-offs reversed on 5 Dec put units back on our own books (POS,
+// store app, refill engine see the full count), but "nobody is sure the rejects
+// were wrong", so the website must not sell them. Beside the stock they describe:
+//
+//   /online_unverified/{pid}/{cellKey}/{locationId} =
+//       { qty, at (server ms), reason, writeoffId, movementId, by }
+//
+// WEBSITE QUANTITY for a size = what every rule above leaves, minus the
+// unverified units of that size at each location it counts, never below 0.
+// Nothing else changes: the cell keeps its number.
+//
+// A mark ENDS only when that size is confirmed for real at that location: a
+// person's till sale, a person's transfer out (picked and sent), or a person's
+// count adjustment there (functions/lib/unverified-stock.cjs deletes it), or a
+// shelf check that stamps the cell's `checkedAt` after the mark (read here). The
+// reversal's own movement, an online reserve and every other system write leave
+// it standing. A new reject write-off of the size deletes it too (nothing left).
+//
+// FAIL CLOSED. Unlike the holds above, an unreadable mark node never means "no
+// marks": readUnverified throws, and the caller pushes nothing for that product
+// this tick (it stays queued). A website that cannot see the marks must not
+// guess that there are none.
+export const UNVERIFIED_PATH = "online_unverified";
+
+/** /online_unverified/{pid} → the node; THROWS when unreadable (fail closed). */
+export async function readUnverified(get, pid) {
+  const v = await get(`${UNVERIFIED_PATH}/${pid}`);
+  return v && typeof v === "object" ? v : null;
+}
+
+/** Does this mark still hold units back at this cell? A shelf check after it confirms the size. */
+export function unverifiedStands(mark, cell) {
+  const q = Math.floor(Number(mark?.qty));
+  if (!Number.isFinite(q) || q <= 0) return 0;
+  const at = Number(mark?.at);
+  const checked = cell !== null && typeof cell === "object" ? Date.parse(cell.checkedAt) : NaN;
+  if (Number.isFinite(at) && Number.isFinite(checked) && checked > at) return 0;
+  return q;
+}
+
+/**
+ * One product's tree with the unverified units taken off each marked cell. PURE.
+ * → { tree, hidden: [{ loc, sizeKey, qty, why: "unverified" }] }; `tree` is the input when nothing is taken.
+ */
+export function withoutUnverified(tree, pid, node) {
+  const hidden = [];
+  if (!tree || !node || typeof node !== "object") return { tree, hidden };
+  const out = { ...tree };
+  for (const [sizeKey, byLoc] of Object.entries(node)) {
+    if (!byLoc || typeof byLoc !== "object") continue;
+    for (const [loc, mark] of Object.entries(byLoc)) {
+      const cells = out[loc]?.[pid];
+      if (!cells || typeof cells !== "object") continue;
+      const cell = cells[sizeKey];
+      const have = cellQty(cell);
+      const take = Math.min(have, unverifiedStands(mark, cell));
+      if (take <= 0) continue;
+      hidden.push({ loc, sizeKey, qty: take, why: "unverified" });
+      const next = { ...cells, [sizeKey]: cell !== null && typeof cell === "object" ? { ...cell, qty: have - take } : have - take };
+      out[loc] = { ...out[loc], [pid]: next };
+    }
+  }
+  return hidden.length ? { tree: out, hidden } : { tree, hidden };
 }

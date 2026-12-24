@@ -87,6 +87,7 @@ import { quoteParcel, tcgParcels, lockerCollection } from "./quote.mjs";
 import { fileLogger } from "./courier-client.mjs";
 import { planLockerDelivery, lockerAddressPayload } from "./lockerDelivery.mjs";
 import { addressGate, lockerGate, raiseHold } from "./addressHold.mjs";
+import { doorKey } from "./addressCheck.mjs";
 
 export const LIVE_PATH = "config/shipping/live";
 
@@ -116,10 +117,23 @@ async function defaultDeps(deps) {
 // this same flow, and finished without Shopify (poll.mjs shipOrder).
 export const EXCHANGE_KEY = /^exchange-\d+-\d+$/;
 export const isExchangeKey = (key) => EXCHANGE_KEY.test(String(key ?? ""));
+// A WHATSAPP ORDER (Junid, 6 Dec 2026 10:58: WhatsApp orders stay off Shopify, packing app only), minted by
+// Jamie (marathon-dm-agent src/relay/waPackingOrder.js) at /online_orders/whatsapp-<row>-<createdMs>. It has no
+// Shopify order. The customer's own courier collects it (shipping/ownCourier): nothing is ever booked for it, and
+// once "Handed to the driver" gives the waybill it is finished without Shopify (poll.mjs shipOrder).
+// A follow-up parcel of one (escalate.mjs followUpId: `<id>f<i>`) is a WhatsApp order too.
+export const WHATSAPP_KEY = /^whatsapp-\d+-\d+(?:f\d+)?$/;
+export const isWhatsappKey = (key) => WHATSAPP_KEY.test(String(key ?? ""));
 // A SECOND PARCEL of items an earlier parcel was short (docs/ONLINE-ORDERS.md "Second parcel"):
 // /online_orders/<shopify order id>r<n>, same Shopify order, its own Courier Guy waybill.
 export const RESHIP_KEY = /^\d+r\d+$/;
 export const isReshipKey = (key) => RESHIP_KEY.test(String(key ?? ""));
+// A FOLLOW-UP: a line that came good after its order was packed ships as /online_orders/<shopify order id>f<line>
+// (docs/ONLINE-ORDERS.md). It carries the Shopify order's own gid and needs its own waybill.
+export const FOLLOW_UP_KEY = /^\d+f\d+$/;
+export const isFollowUpKey = (key) => FOLLOW_UP_KEY.test(String(key ?? ""));
+/** A key this code may book: a Shopify order id, an exchange, a second parcel or a follow-up. Pure. */
+export const isBookableKey = (key) => /^\d+$/.test(String(key ?? "")) || isExchangeKey(key) || isReshipKey(key) || isFollowUpKey(key);
 
 // The /online_orders key (the Shopify order id, digits — or an exchange key),
 // never the order's code.
@@ -129,7 +143,7 @@ function orderKey(order) {
   // A ref (KQZ) passed as id/key would put the claim on a junk node the real
   // order never sees — and the one-booking guard with it. Keys are digits,
   // or exchange-<n>-<ms>; anything else is refused.
-  if (!/^\d+$/.test(key) && !isExchangeKey(key) && !isReshipKey(key)) throw new Error(`bookShipment: "${key}" is not an /online_orders key (the Shopify order id)`);
+  if (!isBookableKey(key)) throw new Error(`bookShipment: "${key}" is not an /online_orders key (the Shopify order id)`);
   return assertSafeSegment(key, "order key");
 }
 
@@ -138,6 +152,10 @@ function orderKey(order) {
 // (exchange.contactPhone) — the copied address may carry the original order's
 // phone. Everything else is read exactly as for a website order.
 function exchangeOverrides(order, ref, contact) {
+  // A follow-up has its parent's order number: its own reference ("#2829-F2") keeps a lost booking from being matched to
+  // the parent's waybill, or the parent's to this one (unknownBooking.mjs compares references exactly).
+  const follow = /^\d+f(\d+)$/.exec(String(keyOf(order) ?? ""));
+  if (follow && ref) return { ref: `${ref}-F${Number(follow[1]) + 1}`, contact };
   if (!isExchangeKey(keyOf(order))) return { ref, contact };
   const phone = String(order?.exchange?.contactPhone ?? "").trim();
   const name = String(order?.shopifyName ?? "").trim();
@@ -163,6 +181,73 @@ async function productsFor(db, order) {
   return out;
 }
 
+/** The locker record's own map point, when it carries one: { lat, lng } | null. Pure. */
+function lockerPoint(l) {
+  const num = (v) => (typeof v === "number" || (typeof v === "string" && v.trim() !== "") ? Number(v) : NaN);
+  const lat = num(l?.lat), lng = num(l?.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0) ? { lat, lng } : null;
+}
+
+// SAME LOCKER BACK (Junid, 5 Dec 2026, STANDING RULE: "replacements and exchanges go to the same locker the customer
+// used to drop off. That is where they collect."). The drop-off locker of an exchange's return is on its own record,
+// returnShipping.locker (written by bookReturn.mjs, mode "locker_dropoff"; older records have no mode). A door
+// collection has no drop-off, and a return not booked yet has no locker: those are NOT guessed.
+/** → { id } the Courier Guy locker the return was dropped at | { reason } why it is not known. Pure. Exchange records only. */
+export function returnDropOffLocker(order) {
+  if (!isExchangeKey(keyOf(order))) return { reason: "not an exchange record" };
+  const rs = order?.returnShipping;
+  if (!rs || typeof rs !== "object") return { reason: "no return booked on the record (returnShipping)" };
+  if (rs.mode === "door_collection" || rs.collection || rs.doorFallback || order?.exchange?.returnCollection === "door") return { reason: "the return was collected from the customer's door: no drop-off locker" };
+  const id = String(rs.locker?.id ?? "").trim();
+  if (!id) return { reason: "the return carries no drop-off locker id (returnShipping/locker/id)" };
+  const provider = String(rs.locker?.provider ?? "").trim();
+  if (provider && provider !== "tcg-locker") return { reason: `the drop-off locker is not a Courier Guy locker (${provider})` };
+  const at = lockerPoint(rs.locker);
+  return at ? { id, at } : { id };
+}
+
+/**
+ * The same rule for the other replacement parcels: a follow-up (<id>f<n>) or a second parcel (<id>r<n>) goes to the locker
+ * its PARENT order was delivered to (online_orders/<id>/shipping/deliveryLocker, one single-path read). A parent that went
+ * to the door (no deliveryLocker) has none. → { id } | { reason }. Exchange records are returnDropOffLocker's.
+ */
+export async function sameLockerFor(order, db) {
+  const key = String(keyOf(order) ?? "");
+  if (isExchangeKey(key)) return returnDropOffLocker(order);
+  if (!isFollowUpKey(key) && !isReshipKey(key)) return { reason: "not a replacement record" };
+  const parent = assertSafeSegment(key.replace(/[fr]\d+$/, ""), "parent key");
+  let dl, cancelledAt;
+  try {
+    [dl, cancelledAt] = (await Promise.all([
+      db.ref(`online_orders/${parent}/shipping/deliveryLocker`).get(),
+      db.ref(`online_orders/${parent}/shipping/cancelledAt`).get(),
+    ])).map((x) => x.val());
+  } catch (e) {
+    // A failed read is NOT "the parent had no locker": the order is refused (transient) and retried, never booked to the door.
+    return { transient: true, reason: `the parent order's locker could not be read (${String(e?.message || e).slice(0, 100)}). Press Retry on the POS once it can be read` };
+  }
+  // cancelShipment keeps deliveryLocker; a parent that was cancelled was never delivered there (a rebook clears cancelledAt).
+  if (cancelledAt) return { reason: `the parent order ${parent}'s booking was cancelled (shipping/cancelledAt)` };
+  const id = String(dl?.id ?? "").trim();
+  if (!id) return { reason: `the parent order ${parent} was not delivered to a locker (no shipping/deliveryLocker)` };
+  const provider = String(dl?.provider ?? "").trim();
+  if (provider && provider !== "tcg-locker") return { reason: `the parent's locker is not a Courier Guy locker (${provider})` };
+  const at = lockerPoint(dl);
+  return at ? { id, at } : { id };
+}
+
+/**
+ * Plans the booking and says, once, whether the same-locker rule applied: plan.sameLocker = { id } | { reason } (replacement
+ * records only). The decision is made here, not again by the caller.
+ */
+export async function planShipment(order, deps) {
+  const replacement = isExchangeKey(keyOf(order)) || isFollowUpKey(keyOf(order)) || isReshipKey(keyOf(order));
+  const same = !replacement ? null : lockerSteered(order) ? { reason: "a person already steered the locker" } : await sameLockerFor(order, deps.db);
+  if (same?.transient) return { ok: false, transient: true, reason: same.reason, sameLocker: same };
+  const plan = await planShipmentWith(order, deps, same?.id ? same : null);
+  return same ? { ...plan, sameLocker: same } : plan;
+}
+
 /** The customer_reference a booking of this order carries ("#2181"; an exchange: its shopifyName "#1789-EX"). Pure. */
 export function bookingRef(order) {
   return exchangeOverrides(order, orderRef(order), {}).ref;
@@ -181,7 +266,7 @@ export function isGeocodeRefusal(err) {
 }
 
 /** Everything up to (not including) the shipment call. Pure apart from rates. */
-export async function planShipment(order, { db, client, products = null, geocoder }) {
+async function planShipmentWith(order, { db, client, products = null, geocoder }, dropOff) {
   // The config and the products are read together (fast booking, 20 Nov 2026).
   const [rawCfg, productMap] = await Promise.all([db.ref("config/shipping").get(), products ?? productsFor(db, order)]);
   const cfg = mergeShippingConfig(rawCfg.val());
@@ -202,7 +287,12 @@ export async function planShipment(order, { db, client, products = null, geocode
   // whole payload, with the gap named, so the card/log is useful before
   // Junid has filled the collection contact in.
   // Door-to-locker declares one shoe whatever the goods are: size never stops that booking.
-  const toLocker = cfg.deliveryMode !== "door";
+  // Door for every order (Junid, 4 Dec 2026) unless the customer asked Jamie for a locker on THIS order.
+  // SAME LOCKER (Junid, 5 Dec 2026): a replacement parcel (dropOff, decided once in planShipment) goes to the locker the
+  // customer used, whatever the delivery mode, so toLocker is set too. The locker is pinned like a person-named one, which
+  // means lockerGate (the address-area check) is bypassed ON PURPOSE: the customer chose that locker themselves.
+  if (dropOff?.id) order = { ...order, shipping: { ...order.shipping, lockerChoice: { id: dropOff.id, by: isExchangeKey(keyOf(order)) ? "return-dropoff" : "parent-locker", ...(dropOff.at ? { at: dropOff.at } : {}) } } };
+  const toLocker = cfg.deliveryMode !== "door" || !!order?.shipping?.lockerAsked?.at || !!dropOff?.id;
   const liveBlockers = [
     ...(!collectionContact.mobile_number && !collectionContact.email ? ["collection_contact"] : []),
     ...(!toLocker && !parcel.fits ? ["no standard box fits"] : []),
@@ -214,7 +304,13 @@ export async function planShipment(order, { db, client, products = null, geocode
     // The locker must be in the customer's area, not merely near whatever point the postal code gave (#2316).
     const far = lockerPlan.ok ? lockerGate(order, lockerPlan.locker, cfg) : null;
     if (far) return { ok: false, reason: far.reason, addressHold: far.hold, parcel: lockerPlan.parcel ?? parcel };
-    if (!fallback) return lockerPlan;
+    if (!fallback) {
+      // The rule chose this locker: a refusal says so, and what to do (a transient lookup is retried by a tap on Retry).
+      if (!lockerPlan.ok && dropOff?.id && !lockerPlan.transient) {
+        return { ...lockerPlan, reason: `the locker the customer used (${dropOff.id}) cannot take this replacement: ${lockerPlan.reason}. Name another locker on the order (shipping/lockerChoice/id) and press Retry.` };
+      }
+      return lockerPlan;
+    }
     // The door plan's own blockers: the box list matters again (a locker booking never asked it).
     const door = await planDoor([...liveBlockers, ...(!parcel.fits ? ["no standard box fits"] : [])], { noDropBox: true });
     if (door.ok) return { ...door, doorFallback: fallback };
@@ -224,7 +320,22 @@ export async function planShipment(order, { db, client, products = null, geocode
       junidLine: `${ref}: ${fallback.reason}, and door-to-door could not be booked either (${door.reason}). Not booked. Book it in the portal, or fix the address and press Retry on the POS.`,
     };
   }
-  return planDoor(liveBlockers);
+  const door = await planDoor([...liveBlockers]);
+  // THE NEAREST LOCKER INSTEAD OF THE DOOR (Junid, 4 Dec 2026): Courier Guy answered and offers no service to this door, or it
+  // marks the address high risk (its own "High risk" surcharge in the price answer). No locker in the customer's own area: the
+  // door's plan stands, as before.
+  const why = door.doorRefused ? { kind: "door_refused", reason: door.reason }
+    : door.ok && highRisk(door.chosen?.rate) ? { kind: "high_risk", reason: "Courier Guy marks this address high risk" }
+      : door.ok && (await doorFailedBefore(db, order)) ? { kind: "door_failed", reason: "a door delivery to this address failed before" } : null;
+  if (!why) return door;
+  // A refused door has no price: not asked for again.
+  const lockerCfg = door.doorRefused ? { ...cfg, locker: { ...cfg.locker, doorQuote: false } } : cfg;
+  const nearest = await planLockerDelivery({ order, key: keyOf(order), cfg: lockerCfg, client, estimate: parcel, address, contact, ref, liveBlockers: liveBlockers.filter((b) => b !== "no standard box fits"), ...(geocoder ? { geocoder } : {}) });
+  if (!nearest.ok || lockerGate(order, nearest.locker, cfg)) return door;
+  // A usable high-risk door is never swapped for a locker that live would refuse for a reason of its own (no mobile for
+  // the PIN, the locker quote over the ceiling; CodeRabbit on #1095): the door's plan stands. A refused door has none.
+  if (door.ok && nearest.liveBlockers.some((b) => !door.liveBlockers.includes(b))) return door;
+  return { ...nearest, lockerFallback: why };
 
   // The door-to-door plan: /config/shipping/deliveryMode "door", and the fallback when there is no locker.
   async function planDoor(liveBlockers, { noDropBox = false } = {}) {
@@ -237,7 +348,7 @@ export async function planShipment(order, { db, client, products = null, geocode
     const quoted = await quoteParcel(client, { collectionAddress: cfg.collectionAddress, deliveryAddress: address, parcels: parcel.parcels, dropBox });
     const chosen = chooseRate({ door: quoted.door.rates, locker: quoted.locker.rates }, parcel, cfg);
     if (!chosen) {
-      return { ok: false, reason: `no usable rate (door: ${quoted.door.error ?? "none"}; locker: ${quoted.locker.error ?? "none"})`, parcel, quoted };
+      return { ok: false, reason: `no usable rate (door: ${quoted.door.error ?? "none"}; locker: ${quoted.locker.error ?? "none"})`, parcel, quoted, doorRefused: !quoted.door.error && !quoted.door.rates.length };
     }
     // THE SPEND CEILING (Junid, 6 Nov 2026: "the R300-per-booking ceiling
     // stays; a booking above it goes to Junid as one line with the cheaper
@@ -276,6 +387,16 @@ export async function planShipment(order, { db, client, products = null, geocode
     return { ok: true, payload, parcel, chosen, quoted, ref, liveBlockers, overCeiling, quotes: quoteList(quoted) };
   }
 }
+
+/** Did a door delivery to this order's address fail before (reconcile.mjs records it)? Not read: no, the door as before. */
+async function doorFailedBefore(db, order) {
+  const key = doorKey(order?.shipping?.address ?? {});
+  if (!key) return false;
+  return db.ref(`shipping_recon/doorFailed/${key}`).get().then((s) => s.exists(), () => false);
+}
+
+/** Does Courier Guy charge its "High risk" surcharge for this rate? Pure. */
+export const highRisk = (rate) => (rate?.breakdown?.surcharges ?? []).some((c) => /high.?risk/i.test(String(c?.name ?? "")));
 
 // ── OWN COURIER (Junid, 24 Nov 2026) ─────────────────────────────────────────
 export const OWN_COURIER_TAG = "own-courier";
@@ -390,6 +511,123 @@ export async function handBackBooked(db, key, { at }) {
   return !!(tx?.committed && v && v.fulfilState === "pending" && v.updatedAt === at);
 }
 
+// ── COURIER GUY NOT REACHED (S10-MISSING, 10 Dec 2026) ────────────────────────────────────────────────────────────
+// A booking refused because a quote request never got an answer ("no usable rate (door: fetch failed; …)", a read that
+// timed out) is the network, not the order: #2957 sat at "Packed, courier not booked" for 21 hours after fast-ship's
+// first request after hours idle failed twice, and only a tap on Retry would have moved it ("automated or not at all").
+// Such an order is handed back to the ship step by itself, as the POS Retry does: at most NET_RETRY_MAX times, each at
+// least NET_RETRY_AFTER_MS after the refusal or the last try. A booking whose answer is unknown (a mutation that timed
+// out: courierBooking "unknown") is never one of them: unknownBooking.mjs settles it, so nothing is booked twice.
+export const NET_FAIL_REASON = /\b(?:fetch failed|timeout \d+ ?ms|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|other side closed)\b/i;
+export const NET_RETRY_AFTER_MS = 5 * 60_000;
+export const NET_RETRY_MAX = 3;
+
+/**
+ * Due for an automatic hand-back because Courier Guy could not be reached? Pure. → the reason | null.
+ *   packed + courier_failed, the current courierError a network failure (NET_FAIL_REASON) and not a no-locker one,
+ *   nothing booked, no claim held but a failed one, no "not good" hold, fewer than NET_RETRY_MAX tries taken
+ *   (shipping/netRetry.n), and NET_RETRY_AFTER_MS since the last try (or since the refusal's attention).
+ */
+export function netRetryDue(order, now) {
+  const s = order?.shipping ?? {};
+  if (order?.status !== "packed" || order?.fulfilState !== "courier_failed") return null;
+  const why = String(order.courierError ?? "");
+  if (!NET_FAIL_REASON.test(why) || NO_LOCKER_REASON.test(why) || FUNDS_REASON.test(why)) return null; // no funds: fundsRetryRound's
+  if (s.shipmentId != null || s.waybill) return null;
+  const claim = s.courierBooking?.state;
+  if (claim && claim !== "failed") return null;
+  // An unknown booking unknownBooking.mjs released is its own re-book (MAX_AUTO_REBOOKS): never retried here too
+  // (architect review of #1155).
+  if (s.courierBooking?.released) return null;
+  if (conditionHeld(order)) return null;
+  const tries = Number(s.netRetry?.n) || 0;
+  if (tries >= NET_RETRY_MAX) return null;
+  // From the later of the last try and the refusal it led to (CodeRabbit, #1155): a slow ship step never shortens the wait.
+  const since = Math.max(Number(s.netRetry?.at) || 0, Number(order.attention?.at) || 0) || Number(order.updatedAt) || 0;
+  if (!(Number(now) - since >= NET_RETRY_AFTER_MS)) return null;
+  return why;
+}
+
+/**
+ * One try taken and the hand-back written in ONE transaction on the order as it is NOW (as claimDoorRetry): only while
+ * netRetryDue still holds. → the order as committed | null.
+ */
+export async function claimNetRetry(db, key, { at }) {
+  assertSafeSegment(key, "order key");
+  const tx = await db.ref(`online_orders/${key}`).transaction((cur) => {
+    if (cur == null) return null; // the Admin SDK's cold first pass: the server's value comes back
+    const why = netRetryDue(cur, at);
+    if (!why) return undefined;
+    const n = (Number(cur.shipping?.netRetry?.n) || 0) + 1;
+    return handedBack({ ...cur, shipping: { ...(cur.shipping ?? {}), netRetry: { n, at, reason: why.slice(0, 300) } } }, at);
+  });
+  const v = tx?.snapshot?.val?.();
+  return tx?.committed && v?.shipping?.netRetry?.at === at && v.fulfilState === "pending" ? v : null;
+}
+
+// ── COURIER GUY ACCOUNT OUT OF FUNDS (S10-MISSING, 17 Dec 2026) ───────────────────────────────────────────────────────
+// Every booking is refused while the account is empty ("HTTP 400: insufficient funds for the account"): 13 orders on 8 Dec
+// and 35 on 17 Dec stayed "Packed, courier not booked" after the top-up, until staff tapped Retry on each. The refusal is
+// about the account, not the order, so the orders are tried as ONE group: one order is handed back FUNDS_RETRY_AFTER_MS
+// after the group's newest refusal, and only when it books do the others follow (poll.mjs retryFundsRefusedOrders). An
+// empty account therefore gets one refused request per wait, however many orders are waiting. There is no limit on tries:
+// the order waits for money, however long that takes. The refusal is a definite 4xx, so nothing was made and nothing can
+// be booked twice. Every check of the booking itself (address, ceiling, holds) runs again on each try.
+export const FUNDS_REASON = /HTTP 4\d\d\b[\s\S]*\binsufficient funds\b/i;
+export const FUNDS_RETRY_AFTER_MS = 10 * 60_000;
+
+/** Packed, nothing booked, and refused only because the Courier Guy account had no money? → the reason | null. Pure. */
+export function fundsRefused(order) {
+  const s = order?.shipping ?? {};
+  if (order?.status !== "packed" || order?.fulfilState !== "courier_failed") return null;
+  const why = String(order.courierError ?? "");
+  if (!FUNDS_REASON.test(why)) return null;
+  if (s.shipmentId != null || s.waybill) return null;
+  const claim = s.courierBooking?.state;
+  if (claim && claim !== "failed") return null;
+  if (s.courierBooking?.released) return null; // unknownBooking.mjs's own re-book, as netRetryDue
+  if (conditionHeld(order)) return null;
+  return why;
+}
+
+const fundsTriedAt = (o) => Math.max(Number(o?.shipping?.fundsRetry?.at) || 0, Number(o?.attention?.at) || 0) || Number(o?.updatedAt) || 0;
+
+/** The funds-refused orders to try now, the longest untried first; [] while the group's newest refusal is too recent. Pure. */
+export function fundsRetryRound(orders, now) {
+  const waiting = Object.entries(orders ?? {}).filter(([, o]) => fundsRefused(o));
+  if (!waiting.length) return [];
+  if (!(Number(now) - Math.max(...waiting.map(([, o]) => fundsTriedAt(o))) >= FUNDS_RETRY_AFTER_MS)) return [];
+  return waiting.sort(([, a], [, b]) => fundsTriedAt(a) - fundsTriedAt(b));
+}
+
+/**
+ * The hand-back of one funds-refused order, in ONE transaction on the order as it is NOW. `mailedAt` keeps when Junid was
+ * last emailed about this refusal (the hand-back removes the attention that said so): fundsMailRepeats reads it.
+ * → the order as committed | null.
+ */
+export async function claimFundsRetry(db, key, { at }) {
+  assertSafeSegment(key, "order key");
+  const tx = await db.ref(`online_orders/${key}`).transaction((cur) => {
+    if (cur == null) return null; // the Admin SDK's cold first pass: the server's value comes back
+    const why = fundsRefused(cur);
+    // Refused again since the round was read (a person's Retry): it waits its time like any other (CodeRabbit, #1236).
+    if (!why || !(Number(at) - fundsTriedAt(cur) >= FUNDS_RETRY_AFTER_MS)) return undefined;
+    const prev = cur.shipping?.fundsRetry ?? {};
+    const mailedAt = (cur.attention?.repeat ? null : Number(cur.attention?.mailedAt)) || Number(prev.mailedAt) || null;
+    const fundsRetry = { n: (Number(prev.n) || 0) + 1, at, reason: why.slice(0, 300), ...(mailedAt ? { mailedAt } : {}) };
+    return handedBack({ ...cur, shipping: { ...(cur.shipping ?? {}), fundsRetry } }, at);
+  });
+  const v = tx?.snapshot?.val?.();
+  return tx?.committed && v?.shipping?.fundsRetry?.at === at && v.fulfilState === "pending" ? v : null;
+}
+
+export const FUNDS_MAIL_EVERY_MS = 24 * 60 * 60_000;
+/** Is this attention the same funds refusal Junid was already emailed about in the last day? Pure. */
+export function fundsMailRepeats(order, now) {
+  const last = Number(order?.shipping?.fundsRetry?.mailedAt) || 0;
+  return !!fundsRefused(order) && last > 0 && Number(now) - last < FUNDS_MAIL_EVERY_MS;
+}
+
 /** Junid's one line for a parcel that went door-to-door because there was no locker. Pure. */
 export function doorFallbackLine(ref, shipping) {
   const f = shipping?.doorFallback;
@@ -450,6 +688,9 @@ export async function bookShipment(order, deps = {}) {
   if (order?.shipping?.shipmentId) {
     return { skipped: true, reason: "already booked", shipping: order.shipping };
   }
+  // Collected in person, or travelling in another order's parcel (shipGroup.mjs): nothing is ever booked for it.
+  if (order?.collected) return { skipped: true, reason: "collected in person: nothing ships" };
+  if (order?.shipping?.sharedParcel?.from) return { skipped: true, reason: "in another order's parcel: its booking is the parcel's" };
   // A RETURN-ONLY collection record (store credit / refund instead of a replacement, Junid 26 Nov 2026): its line is
   // the item coming BACK. Nothing ever goes out for it; its collection is bookReturn.mjs's, never this.
   if (isReturnOnlyOrder(order) || hasReturnOnlyLine(order)) {
@@ -488,6 +729,8 @@ export async function bookShipment(order, deps = {}) {
       ...(plan.doorTried ? { doorTried: true, doorFallback: plain(plan.doorFallback) } : {}),
     };
   }
+  // Said once, from the plan's own decision, and only for a plan that goes ahead (a refusal reads REFUSED, not "goes to").
+  if (plan.sameLocker) log(plan.sameLocker.id ? `bookShipment ${key} replacement goes to the locker the customer used: ${plan.sameLocker.id} (standing rule, 5 Dec 2026)` : `bookShipment ${key} no same-locker booking: ${plan.sameLocker.reason}; booked as usual`);
   const payloads = plan.payloads ?? [plan.payload];
   // A half-booked split is only ever finished as what it was: the same locker, at least as many parcels. A plan
   // that no longer matches (the mode switched to "door", the locker gone) books nothing and keeps the checkpoint.
@@ -599,7 +842,7 @@ export async function bookShipment(order, deps = {}) {
         ...(made.length ? { booked: made.map((m) => m.waybill) } : {}),
         // What the attempt was, for the unknown-booking check (unknownBooking.mjs): the reference it carried and,
         // door-to-locker, the locker — so a shipment Courier Guy did make is attached with its locker.
-        ...(ambiguous || !kept ? { ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}) } : {}),
+        ...(ambiguous || !kept ? { ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.lockerFallback ? { lockerFallback: plain(plan.lockerFallback) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}) } : {}),
         // A re-book after a release: counted now that it reached a create (MAX_AUTO_REBOOKS stops the next one).
         ...(prior ? { released: prior.released, rebooks: (ambiguous || !kept) ? prior.rebooks + 1 : prior.rebooks } : {}),
       });
@@ -610,7 +853,7 @@ export async function bookShipment(order, deps = {}) {
     // as "unknown" (nothing re-books it) and let a person check the portal.
     if (!res || typeof res !== "object" || (res.id == null && !res.short_tracking_reference && !res.custom_tracking_reference)) {
       await keepPartial();
-      await claimRef.set({ state: "unknown", at: now(), error: `create returned no shipment id or tracking reference${nth}`, ...(made.length ? { booked: made.map((m) => m.waybill) } : {}), ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}), ...(prior ? { released: prior.released, rebooks: prior.rebooks + 1 } : {}) });
+      await claimRef.set({ state: "unknown", at: now(), error: `create returned no shipment id or tracking reference${nth}`, ...(made.length ? { booked: made.map((m) => m.waybill) } : {}), ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.lockerFallback ? { lockerFallback: plain(plan.lockerFallback) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}), ...(prior ? { released: prior.released, rebooks: prior.rebooks + 1 } : {}) });
       log(`bookShipment ${key} CREATE UNCONFIRMED${nth} — response named no shipment: ${JSON.stringify(res)?.slice(0, 300)}`);
       throw new Error("bookShipment: Courier Guy's create response named no shipment — check the portal before retrying");
     }
@@ -646,6 +889,8 @@ export async function bookShipment(order, deps = {}) {
       // Where the customer collects it — what Jamie tells them. No code yet: see collectionCodeNote.
       deliveryLocker: plain(plan.locker),
       deliveryMode: "locker",
+      // Why a locker, when the rule is the door: Jamie tells the customer.
+      ...(plan.lockerFallback ? { lockerFallback: plain({ ...plan.lockerFallback, at: now() }) } : {}),
       // Courier Guy could not place the customer's street: the shipment carries the locker's address (#2181).
       ...(addressFallback ? { deliveryAddressFallback: "locker" } : {}),
       // EVERY waybill (a split has several); shipping.waybill above is the first.

@@ -1,4 +1,5 @@
-import { test } from "vitest";
+import * as mp from "./missingPrices";
+import { test, describe, it, expect } from "vitest";
 import assert from "node:assert";
 import { needsCost, needsRetail, needsAny, typeOf, createdAt, updatedAt, buildUpdates, validatePrices } from "./missingPrices";
 
@@ -136,4 +137,18 @@ test("validatePrices costOnly: a missing retail is not demanded; the stock price
   assert.match(bad.error, /Stock Price/);
   // without costOnly the retail requirement stands
   assert.strictEqual(validatePrices(p({ stockPrice: null, retailPrice: null }), "100", "").ok, false);
+});
+
+describe("the empty list (Junid, 15 Dec 2026)", () => {
+  it("never says every product is priced while the catalogue is still loading", () => {
+    expect(mp.emptyKind({ productCount: 0, rowCount: 0, missingCount: 0 })).toBe("loading");
+    expect(mp.emptyKind({ productCount: 900, rowCount: 0, missingCount: 0 })).toBe("allPriced");
+    expect(mp.emptyKind({ productCount: 900, rowCount: 0, missingCount: 4 })).toBe("noMatch");
+    expect(mp.emptyKind({ productCount: 900, rowCount: 4, missingCount: 4 })).toBe(null);
+  });
+  it("never draws a page past the last one", () => {
+    expect(mp.clampPage(3, 2)).toBe(2);
+    expect(mp.clampPage(1, 0)).toBe(1);
+    expect(mp.clampPage(2, 5)).toBe(2);
+  });
 });

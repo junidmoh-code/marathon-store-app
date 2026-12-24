@@ -25,6 +25,7 @@ import { serverNowMs } from "./publishNode.mjs";
 import { runOrdersPoll } from "./onlineOrders/poll.mjs";
 import { recordingDb } from "./onlineOrders/recordingDb.mjs";
 import { heldMailSender } from "../lib/quietHeld.mjs";
+import { REFUND_PAID } from "../shipping/stopCancelled.mjs";
 
 const COMMIT = process.argv.includes("--commit");
 // Dry run only: --pretend-go-live=2026-10-20T00:00:00Z shows how orders from
@@ -106,10 +107,46 @@ void whatsappJunid;
 // when this machine has no mail sender for it (Sonnet review, #1016).
 if (COMMIT && !mailSender()) console.error("⚠ NO MAIL SENDER (CARD_RECON_IMAP_USER / _PASSWORD or nodemailer missing): a refund that could not be paid out would be HELD, not emailed to Junid — fix .env");
 
+// Refunds actually paid or being paid on orders not delivered yet (Jamie's state is 'shipped' from the booking on), from
+// Jamie's refund list. Read only; nothing when it is not on this machine. A request is not here (Junid, 12 Dec 2026).
+async function refundCases() {
+  if (!existsSync(JIMMY_DB)) return Object.assign([], { partial: true });
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(JIMMY_DB, { readOnly: true });
+  try {
+    return db.prepare(`SELECT c.order_key orderKey, c.state, c.line_index lineIndex, c.amount_cents amountCents, COALESCE(c.quote_at, c.created_at) askedAt, c.dossier FROM jamie_refund_cases c
+      JOIN jimmy_orders o ON o.order_key = c.order_key WHERE c.choice = 'refund' AND o.state <> 'delivered' AND c.state IN (${REFUND_PAID.map(() => "?").join(", ")})`)
+      .all(...REFUND_PAID).map(({ dossier, ...c }) => {
+        let s = null;
+        try { s = JSON.parse(dossier || "{}")?.shopify; } catch { /* not readable: an order-level refund then never counts */ }
+        return { ...c, itemsPaidCents: s ? (Number(s.receivedCents) || 0) - (Number(s.shippingCents) || 0) : 0 };
+      });
+  } finally { db.close(); }
+}
+
+// The blocked-customer check (onlineOrders/blockList.mjs). Imported here, inside a try, so that nothing
+// wrong with it can ever stop orders coming in: without it every order goes through, and the failure is logged
+// and noted for the blocked-orders job to email.
+let screenOrder = null;
+if (COMMIT) {
+  try {
+    const { makeScreen } = await import("./onlineOrders/blockList.mjs");
+    screenOrder = makeScreen({ store: (await import("./storeConfig.mjs")).STORE.key, log: (line) => console.log(line) });
+  } catch (e) {
+    console.error(`⚠ blocked-customer check NOT RUNNING, every order goes through: ${String(e?.message || e)}`);
+    // Noted where blocked-orders.mjs looks, with no import that could be the broken one.
+    try {
+      const { appendFileSync } = await import("node:fs");
+      appendFileSync(join(process.env.BLOCKLIST_DIR || join(homedir(), ".config", "marathon", "blocklist"), "errors.log"), `${new Date().toISOString()} the check could not be loaded; every order goes through\n`);
+    } catch { /* orders still come in */ }
+  }
+}
+
 const started = Date.now();
 try {
   const summary = await runOrdersPoll({
     db,
+    screenOrder,
     pretendGoLiveMs,
     graphql: NO_SHOPIFY ? null : graphql,
     nowMs: () => serverNowMs(liveDb),
@@ -121,6 +158,9 @@ try {
     // in ~/marathon-dm-agent/data/quiet-held.jsonl for Fable's daily review.
     send: COMMIT ? heldMailSender({ source: "marathon-store-app:scripts/shopify/orders-poll.mjs", decide: (m) => !/^Waybill R/.test(String(m?.subject || "")) }) : null,
     sendRefundFailed: COMMIT ? mailSender() : null,
+    // A cancelled order the courier already has: emailed at once (Junid, 4 Dec 2026).
+    sendStop: COMMIT ? mailSender() : null,
+    refundCases,
     whatsappJunid: COMMIT ? whatsappHeld() : null,
     increment: (n) => admin.database.ServerValue.increment(n),
     resolveAssignment,

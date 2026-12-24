@@ -34,6 +34,7 @@ const { locationPolicyFor, armedGroupForCategory, effectivePolicyFor, FOOTWEAR_C
 const { forbiddenShopSource, shopCentralWithdrawal, requestUntouched, pickInProgress, SHOP_HUB_PRESENT_REASON } = require("./shop-source-rule.cjs");
 const { withPolicyTemplates } = require("./policy-template.cjs");
 const { centralFedPerSize, centralFedIsClothing, centralFedSizes, centralFedTarget } = require("./central-fed.cjs");
+const { divisionKeepsWhole } = require("./concrete-division.cjs");
 const { DIVISION_HUB, DIVISION_SHOPS, DIVISION_LOCATIONS, divisionContext, divisionTarget, divisionSourceFor, divisionManagedPids, divisionSizes, isDivisionFootwear, isSeatedAtShop, divisionExpectedTarget, divisionAuditVerdict, divisionNeverKeeps, hub3Refuses, concreteDivisionPolicy, divisionShopCarries, divisionNotOwner, divisionRefusesNewRequest } = require("./concrete-division.cjs");
 const { policyFollowOf, followedTarget } = require("./policy-follow.cjs");
 
@@ -429,8 +430,9 @@ function subcategoryRun(config, products, pid, dest) {
 // all identically — a consumer that bypassed it would re-open the exact flood
 // the flag exists to close (a per-size sneaker policy at Hub 1 without it arms
 // ~1,245 products; scoped, ~260). `stock` joins the signature for that reason.
-// Absent flag = the map's standing promise, unchanged: the category is the
-// arming act, carriage or not (the perfume case above).
+// SINCE 30 NOV 2026 EVERY LEG IS CARRIED-ONLY (policy-resolve.cjs
+// carriedOnlyOf, Junid: a new product is never requested automatically,
+// anywhere — it goes where it is Solved). The stored flag no longer widens.
 // ═══ THE CATEGORY KEY THE POLICY RESOLVES THROUGH (2026-09-15) ═══════════════
 // The catalogue's own rule, mirrored from src/utils/productTaxonomy.js
 // effectiveCategoryKey: an assigned categoryKey wins; a record with NO key
@@ -571,6 +573,25 @@ function followCarries({ config, products, division }, stock, dest, pid, size) {
   return storeCarries(stock, dest, pid);
 }
 
+// ═══ PLACED — the arming precondition for an explicit row (Junid, 30 Nov 2026) ═
+// "A new product is never requested automatically, anywhere. It goes to a
+// location only when it is Solved there; after that the engine keeps it
+// topped up." Placed = the location holds a cell for it in the view the plan
+// reads — the engine's one carriage test, storeCarries — or a division seat
+// names it there. A Solve seeds a cell (or a seat); a real movement leaves
+// one; nothing else does. Every rule-based branch below already demands
+// carriage; this gives an explicit /stock_targets row the same precondition,
+// so a stale seed-script row (638 at Hub 2 for products it holds no cell for,
+// census 30 Nov) can never arm a product the moment Central receives it.
+// (At a "solved products only" location the view is trust-masked; an
+// untrusted cell there already neither arms nor holds a request — the deficit
+// loop and the reconcile both skip it — so the view is the right one to ask.)
+function placedAt(division, stock, dest, pid) {
+  if (storeCarries(stock, dest, pid)) return true;
+  const seat = division?.seats?.[dest]?.[pid];
+  return !!seat && typeof seat === "object";
+}
+
 function resolveTarget({ targets, config, products, stock: baseStock, network, division, stockFor }, dest, pid, size) {
   // Hub 3's seated sneakers are read from the plan's seated view (see
   // computeRefillPlan); every other destination reads the one stock view.
@@ -578,12 +599,15 @@ function resolveTarget({ targets, config, products, stock: baseStock, network, d
   // Deactivated products resolve NOTHING — before the explicit row, so no
   // stored policy of any kind can raise a request for a finished line.
   if (isDeactivated(products?.[pid])) return null;
-  // A category a location NEVER keeps (Concrete: perfume — Junid, 10 Nov 2026;
-  // Hub 3: anything that is not footwear — Junid, 12 Nov 2026) resolves nothing
-  // there, above every row, policy and rule.
+  // A category a location NEVER keeps (Hub 3: anything that is not footwear —
+  // Junid, 12 Nov 2026) resolves nothing there, above every row, policy and
+  // rule. (Concrete's 10 Nov perfume exclusion is gone: Junid, 15 Dec 2026.)
   if (divisionNeverKeeps(dest, products?.[pid]) || (division && hub3Refuses(dest, products?.[pid]))) return null;
   const explicit = targets?.[dest]?.[pid]?.[encodeSizeKey(size)];
   if (explicit && typeof explicit.target === "number") {
+    // A positive row arms only a PLACED product (see placedAt). A 0 row is a
+    // stop and stays one, placed or not.
+    if (num(explicit.target) > 0 && !placedAt(division, stock, dest, pid)) return null;
     const rp = explicit.reorderPoint;
     return {
       target: num(explicit.target),
@@ -594,6 +618,18 @@ function resolveTarget({ targets, config, products, stock: baseStock, network, d
       reorderPoint: typeof rp === "number" && Number.isFinite(rp) && rp >= 0 ? rp : null,
       source: "explicit",
     };
+  }
+  // ── CONCRETE KEEPS EVERY PERFUME (Junid, 15 Dec 2026 13:38) ─────────────────
+  // At its OWN perfume policy (Hub 2's numbers), under an explicit row and
+  // above the owner rule, the Follow-Trophy link and the division's 5 per
+  // design. The product reads as seated there (computeRefillPlan), so a
+  // missing stock record never hides it. No policy row = keeps none.
+  if (divisionKeepsWhole(dest, products?.[pid])) {
+    const sv = stock?.[dest]?.[pid] ? stock : { ...stock, [dest]: { ...(stock?.[dest] || {}), [pid]: { _: { qty: 0 } } } };
+    // A perfume filed by category name only (no categoryKey) is still Concrete's perfume (CodeRabbit, #1219).
+    const p = products[pid];
+    const pv = policyCategoryKey(p) ? products : { ...products, [pid]: { ...p, categoryKey: "perfumes" } };
+    return categoryPolicyTarget(config, pv, sv, dest, pid, size) || null;
   }
   // ── ONE SHOP PER PRODUCT: PINE OR CONCRETE (Junid, 24 Nov 2026) ──────────
   // A non-footwear product seated at both shops is supplied to its owner only
@@ -637,6 +673,11 @@ function resolveTarget({ targets, config, products, stock: baseStock, network, d
     const cfNet = network || networkRegistry.SEED_REGISTRY;
     const cfN = centralFedPerSize(config, cfNet, dest);
     if (cfN !== null && centralFedIsClothing(products?.[pid]) && networkRegistry.autoRouteAllowed(cfNet, "central", dest)) {
+      // Only what the store already holds a cell for (Junid, 30 Nov 2026: a
+      // new product is never requested automatically — it goes where it is
+      // Solved). managedPids already walked only carried products; this makes
+      // the resolver say the same to every other caller.
+      if (!storeCarries(stock, dest, pid)) return null;
       const key = size === null || size === undefined || String(size).trim() === "" ? "_" : String(size);
       return centralFedSizes(products[pid]).includes(key) ? centralFedTarget(cfN) : null;
     }
@@ -912,7 +953,24 @@ function computeRefillPlan(snapshot) {
     // A census replaying a saved snapshot needs every cell, so it passes true.
     // The scan never sets it.
     uncapped = false,
+    // CENTRAL RECEIVE HOLD (S125, Junid 19-20 Dec 2026), AUTOMATIC AND PER PRODUCT.
+    // The scan names the (source, product) pairs that were RECEIVED into Central in
+    // the last 2 hours (holdSourcePids: Set of "source|pid", in practice
+    // "central|pid") and the source cells Central's distribution credited for such a
+    // product (holdCells: Set of "source|pid|sizeKey"). There is no session and no
+    // flag: a Central leg for any OTHER product flows as normal.
+    // Everything held is computed as normal and then kept
+    // OUT of the plan before the caps are dealt, so it never takes a slot, never
+    // writes retry/streak state and never closes or resizes anything. Both empty
+    // (the default) -> every branch below is skipped and the plan is unchanged.
+    holdSourcePids = new Set(),
+    holdCells = new Set(),
   } = snapshot;
+  const srcHeld = (source, pid) => holdSourcePids.size > 0 && holdSourcePids.has(`${source}|${pid}`);
+  const isHeldLeg = (source, pid, sizeKey) =>
+    srcHeld(source, pid) ||
+    (holdCells.size > 0 && holdCells.has(`${source}|${pid}|${sizeKey}`));
+  const heldIntents = [], heldCloses = [];
 
   const errors = [];
   // ── SECTIONS: only LIVE routes on ONE side of the wall are routes ──────────
@@ -950,6 +1008,7 @@ function computeRefillPlan(snapshot) {
   const division = divisionContext({ config: rawConfig, rawStock, seats: snapshot.seats, owners: snapshot.divisionOwners, openIndex: snapshot.openIndex, heldLines: snapshot.heldLines, refillRequests: snapshot.refillRequests, hub3View: stock[DIVISION_HUB], nowMs });
   const seatedHub3Footwear = new Set();
   let seatedStock = stock;
+  const keepsWholeAt = new Set();
   if (division) {
     for (const pid of Object.keys(division.seats[DIVISION_HUB] || {})) {
       if (isDivisionFootwear(products?.[pid]) && rawStock[DIVISION_HUB]?.[pid]) seatedHub3Footwear.add(pid);
@@ -970,11 +1029,18 @@ function computeRefillPlan(snapshot) {
         if (isDivisionFootwear(products?.[pid])) continue;
         if (rawStock[shop]?.[pid]) view[pid] = rawStock[shop][pid]; else delete view[pid];
       }
+      // Concrete keeps every perfume (Junid, 15 Dec 2026): read as seated —
+      // its real shelf, or an empty one when Concrete never stocked it.
+      for (const [pid, p] of Object.entries(products || {})) {
+        if (!divisionKeepsWhole(shop, p)) continue;
+        keepsWholeAt.add(`${shop}/${pid}`);
+        view[pid] = rawStock[shop]?.[pid] || Object.fromEntries(divisionSizes(p).map((s) => [s === "_" ? "_" : encodeSizeKey(s), { qty: 0 }]));
+      }
       seatedStock[shop] = view;
     }
   }
   const isSeatedHub3 = (dest, pid) => dest === DIVISION_HUB && seatedHub3Footwear.has(pid);
-  const isSeatedShop = (dest, pid) => !!division && isSeatedAtShop(division, dest, pid) && !isDivisionFootwear(products?.[pid]);
+  const isSeatedShop = (dest, pid) => !!division && (isSeatedAtShop(division, dest, pid) || keepsWholeAt.has(`${dest}/${pid}`)) && !isDivisionFootwear(products?.[pid]);
   const viewOf = (dest, pid) => (division && ((dest === DIVISION_HUB && isDivisionFootwear(products?.[pid])) || isSeatedShop(dest, pid)) ? seatedStock : stock);
   const trustedCell = (loc, pid, sizeKey) => isSeatedHub3(loc, pid) || isSeatedShop(loc, pid) || maskTrustedCell(loc, pid, sizeKey);
   const routing = networkRouting(rawConfig, network, division);
@@ -1057,6 +1123,29 @@ function computeRefillPlan(snapshot) {
         bump(inbound, `${r.requestingLocation}|${r.productId}|${encodeSizeKey(r.size)}`, Math.max(num(r.qty) || 1, 1));
         if (src) bump(sourceReserved, `${src}|${r.productId}|${encodeSizeKey(r.size)}`, Math.max(num(r.qty) || 1, 1));
       }
+      continue;
+    }
+    // A HUB 3 → HUB 1 / HUB 2 sneaker row (lib/hub3-pull.cjs, Junid 5 Dec 2026)
+    // has no lock: it is inbound at its hub and spoken for at Hub 3, exactly
+    // like a Hub 3 Solve's first batch above, so neither Central nor Hub 3's
+    // own legs ask or promise a second time beside it.
+    if (r.createdFrom?.via === "hub3_pull") {
+      if (nowMs - Date.parse(r.createdAt || 0) <= (num(config?.staleIntentHours) || 48) * 3600e3) {
+        const q = Math.max(num(r.qty) || 1, 1);
+        bump(inbound, `${r.requestingLocation}|${r.productId}|${encodeSizeKey(r.size)}`, q);
+        bump(sourceReserved, `hub3|${r.productId}|${encodeSizeKey(r.size)}`, q);
+      }
+      continue;
+    }
+    // A PINE DESIGNER row (lib/pine-designer.cjs, Junid 5 Dec 2026): old designer
+    // shoes Hub 1 / Hub 2 → Hub 3, answered by the hub on its Concrete tab. No
+    // lock: inbound at Hub 3 and spoken for at the sending hub while it is open,
+    // whatever its age — a person answers it (send / fewer / reject), and the
+    // rollback switch withdraws it, never the clock.
+    if (r.createdFrom?.via === "pine_designer") {
+      const q = Math.max(num(r.qty) || 1, 1);
+      bump(inbound, `${r.requestingLocation}|${r.productId}|${encodeSizeKey(r.size)}`, q);
+      if (src) bump(sourceReserved, `${src}|${r.productId}|${encodeSizeKey(r.size)}`, q);
       continue;
     }
     if (!forbiddenShopSource({ dest: r.requestingLocation, source: src, routes, locations, routing })) continue;
@@ -1227,6 +1316,16 @@ function computeRefillPlan(snapshot) {
             closes.push({ dest, pid, sizeKey, refillId: null, reason: "orphaned_pending" });
           }
           continue;
+        }
+        // CENTRAL RECEIVE HOLD: a lock whose (source, product) is held (just received into Central)
+        // is left exactly as it is — no close, no resize, no streak, no release of
+        // its inbound — so the plan is the one the lock being present produces.
+        {
+          const heldSrc = entry.source || srcOf(dest, pid);
+          if (srcHeld(heldSrc, pid)) {
+            heldCloses.push({ dest, pid, sizeKey, refillId: entry.refillId || null, source: heldSrc });
+            continue;
+          }
         }
         const rr = entry.refillId ? refillRequests[entry.refillId] : null;
         const order = entry.orderId ? orders[entry.orderId] : null;
@@ -1413,6 +1512,9 @@ function computeRefillPlan(snapshot) {
           const availForMe = Math.max(srcHave2 - ((sourceReserved.get(srcKey2) || 0) - ownQty), 0);
           let expected = Math.min(desired, availForMe);
           if (expected === 0 && desired > 0) expected = Math.min(desired, ownQty);
+          // CENTRAL RECEIVE HOLD: never GROW into a source cell Central's distribution credited
+          // this session (units may still be in boxes). Shrinking stays allowed.
+          if (holdCells.size > 0 && holdCells.has(srcKey2)) expected = Math.min(expected, ownQty);
           if (expected > 0 && expected !== ownQty) {
             bump(sourceReserved, srcKey2, expected - ownQty);   // thread the decision
             resizes.push({ dest, pid, sizeKey, refillId: entry.refillId || null, orderId: orderIsOurs ? entry.orderId : null, from: ownQty, to: expected });
@@ -1525,6 +1627,9 @@ function computeRefillPlan(snapshot) {
     for (const [id, r] of openRows) {
       const dest = r.requestingLocation;
       const sizeKey = encodeSizeKey(r.size);
+      // A Hub 3 row whose send is already in the ledger is closed by the Hub 3
+      // leg as SENT (lib/hub3-pull.cjs finalize) — never withdrawn here.
+      if (r.createdFrom && r.createdFrom.via === "hub3_pull" && movedRefillIds.has(String(id))) continue;
       // A DEACTIVATED product's lock-less request is withdrawn REGARDLESS of
       // stock (CodeRabbit, PR #445): these rows (Missing Footwear, the on-hold
       // "coming tomorrow" writer) carry no engine lock, so the reconcile
@@ -1583,6 +1688,19 @@ function computeRefillPlan(snapshot) {
       // it disputes. Owner spec 2026-10-21: over policy, ignoring on-hand. A
       // person answers it (send / Out of Stock); the scan never withdraws it.
       if (r.createdFrom && r.createdFrom.via === "online_escalation") continue;
+      // A HUB 3 PULL row (lib/hub3-pull.cjs) is raised AT the hub's ask point
+      // — the hub usually still holds 1 and asks Hub 3 for 1 more to reach its
+      // target — so "the hub's cell covers the qty" is true the moment it is
+      // raised. Retiring it here cancelled 33 of the first 40 live rows within
+      // the hour (5 Dec 2026) and re-raised them next scan. The Hub 3 leg
+      // withdraws its own rows by its own measure: hub at target, got what it
+      // asked since raised, Central has stock, Hub 3 empty, unanswered too long.
+      if (r.createdFrom && r.createdFrom.via === "hub3_pull") continue;
+      // A PINE DESIGNER row (lib/pine-designer.cjs) moves stock TO Hub 3 for a
+      // chance to sell there; Hub 3 often already holds the size, which is not
+      // a reason to cancel it. The hub answers it; the rollback switch
+      // (/config/refillEngine/pineDesigner/mode "off") withdraws it.
+      if (r.createdFrom && r.createdFrom.via === "pine_designer") continue;
       // A destination the scan did not load has NO stock in `stock` and would
       // read as 0 — silence, not a wrong withdrawal. Being explicit anyway, so
       // a future route change can never turn "not loaded" into "not needed".
@@ -1654,14 +1772,12 @@ function computeRefillPlan(snapshot) {
     const ruleOn = ruleTargetsEnabled(config, dest);
     const footOn = footwearTargetsEnabled(config, dest);
     // CATEGORY POLICY (2026-08-13): a mapped category's products are managed at
-    // the mapped locations UNCONDITIONALLY — no carriage gate, exactly like
-    // explicit-target keys, because the category IS the owner's arming act. A
-    // stranded perfume with no cell anywhere must still resolve its buffer
-    // target at hub2 or the standing policy would only govern products someone
-    // had already introduced by hand — the per-product step it abolishes. The
-    // map is empty in production until the owner writes it, so this admits
-    // nothing by default; and it survives the kill switches below by the same
-    // reasoning resolveTarget's branch order does.
+    // the mapped locations, surviving the kill switches below by the same
+    // reasoning resolveTarget's branch order does. SINCE 30 NOV 2026 (Junid: a
+    // new product is never requested automatically, anywhere) every leg is
+    // carried-only — categoryPolicyEntry answers only for a product this
+    // location holds a cell for, so the category says HOW MANY, a Solve (or a
+    // real movement) says WHERE.
     const catOn = config?.categoryPolicy && typeof config.categoryPolicy === "object";
     if (!ruleOn && !footOn && !catOn) return out;
     for (const [pid, p] of Object.entries(products || {})) {
@@ -1870,7 +1986,7 @@ function computeRefillPlan(snapshot) {
   const arrivedAfter = (loc, pid, sizeKey, ts) =>
     (arrivedAt.get(`${loc}|${pid}|${sizeKey}`) || 0) > ts;
   // ── A WRITE-OFF ANSWERS THE REFUSALS IT CONSUMED (2026-09-23) ──────────────
-  // After two refused days (refusal-writeoff.cjs MIN_DISTINCT_DAYS) the scan erases the refusing location's phantom
+  // After 3 rejects in a row (refusal-writeoff.cjs MIN_REJECTS, 5 Dec 2026) the scan erases the refusing location's phantom
   // count (functions/lib/refusal-writeoff.cjs, ledger type refusal_writeoff).
   // The "no" those refusals said is then SETTLED — the count now agrees with
   // the shelf — so it must not also keep the requester resting out a cooldown
@@ -2269,7 +2385,7 @@ function computeRefillPlan(snapshot) {
         // Denier no longer claims stock, stock arrived after the last strike,
         // or the streak went stale — evidence changed; clear it and resume
         // normal cooldown handling below.
-        if (st.resetWorthy) streakOps.push({ dest, pid, sizeKey, op: "reset" });
+        if (st.resetWorthy && !srcHeld(denier, pid) && !srcHeld(streakOf(dest, pid, sizeKey)?.by, pid) && !isHeldLeg(src, pid, sizeKey)) streakOps.push({ dest, pid, sizeKey, op: "reset" });
         // 24h auto-retry (owner rule 2026-07-21): a rejected cell retries
         // every 24h while the destination still needs stock and the source
         // still has inventory. It is the cooldown policy for ORDINARY
@@ -2401,7 +2517,7 @@ function computeRefillPlan(snapshot) {
         // firstRejectedAt/lastRejectedAt made them `undefined` at write time and
         // crashed every scan for 26h (outage 2026-07-24; same class as #269).
         // Carry them forward from the previous state, never leave them absent.
-        if (rt && rt.retryCount > 0) {
+        if (rt && rt.retryCount > 0 && !isHeldLeg(src, pid, sizeKey)) {
           retryOps.push({
             dest, pid, sizeKey, op: "retry",
             retryCount: rt.retryCount,
@@ -2520,9 +2636,17 @@ function computeRefillPlan(snapshot) {
   const routedIntents = intents.filter((i) => {
     if (pausedDests.size && pausedDests.has(i.dest)) return false;
     if (division && divisionRefusesNewRequest(division, i, products, targets)) return false;
-    if (!forbiddenShopSource({ dest: i.dest, source: i.source, routes, locations, routing, product: products?.[i.productId], pid: i.productId, size: i.size })) return true;
-    errors.push(`intent refused: ${i.dest} ← ${i.source} for ${i.productId} ${i.size} — a shop refills from its hub`);
-    return false;
+    if (forbiddenShopSource({ dest: i.dest, source: i.source, routes, locations, routing, product: products?.[i.productId], pid: i.productId, size: i.size })) {
+      errors.push(`intent refused: ${i.dest} ← ${i.source} for ${i.productId} ${i.size} — a shop refills from its hub`);
+      return false;
+    }
+    // CENTRAL RECEIVE HOLD: held legs leave HERE, before the cap is dealt (after the
+    // refusals above, so only legs that WOULD have been raised are counted as held).
+    if (isHeldLeg(i.source, i.productId, i.sizeKey)) {
+      heldIntents.push({ ...i, heldReason: srcHeld(i.source, i.productId) ? "central_receiving_product" : "hub_cell_fed_by_central_receive" });
+      return false;
+    }
+    return true;
   });
   const clothingIntents = routedIntents.filter((i) => !isFootwearIntent(i));
   const footwearIntents = routedIntents.filter(isFootwearIntent);
@@ -2631,6 +2755,7 @@ function computeRefillPlan(snapshot) {
   //                      (upstream holds the size by construction); a row with
   //                      one of these is a defect worth reading
   const shortNotRequested = [];
+  const hub3PullCandidates = [];
   {
     const keysOf = (list) => {
       const out = new Set();
@@ -2641,7 +2766,8 @@ function computeRefillPlan(snapshot) {
       return out;
     };
     const plannedKeys = keysOf(plannedIntents);
-    const computedKeys = keysOf(routedIntents);
+    const computedKeys = keysOf(heldIntents.length ? [...routedIntents, ...heldIntents] : routedIntents);
+    const heldKeys = keysOf(heldIntents);
     for (const b of belowTarget) {
       const hub = srcOf(b.loc, b.pid, b.size);
       const up = hub ? routes[hub] : null;
@@ -2656,8 +2782,19 @@ function computeRefillPlan(snapshot) {
       shortNotRequested.push({
         loc: b.loc, pid: b.pid, size: b.size, have: avail(b.have), keep: b.target,
         hub, hubHas, upstream: up, upHas,
-        reason: computedKeys.has(k) ? "throttled" : (parkReason.get(k) || "unclassified"),
+        reason: heldKeys.has(k) ? "held_central_receiving" : computedKeys.has(k) ? "throttled" : (parkReason.get(k) || "unclassified"),
       });
+    }
+    // HUB 3 PULL CANDIDATES (lib/hub3-pull.cjs, Junid 5 Dec 2026): Hub 1 / Hub 2
+    // cells at their ask point (past the reorder-point gate, the engine's own
+    // target) with nothing inbound and no intent computed this scan. Output
+    // only: nothing in this plan reads it. The scan hands it to the Hub 3 leg.
+    for (const b of belowTarget) {
+      if (b.loc !== "hub1" && b.loc !== "hub2") continue;
+      if (b.inbound > 0 || !(b.deficit > 0)) continue;
+      const sk = encodeSizeKey(b.size);
+      if (computedKeys.has(`${b.loc}|${b.pid}|${sk}`)) continue;
+      hub3PullCandidates.push({ dest: b.loc, pid: b.pid, size: b.size, sizeKey: sk, have: avail(b.have), target: b.target, deficit: b.deficit });
     }
     shortNotRequested.sort((a, b) => a.reason.localeCompare(b.reason) || a.loc.localeCompare(b.loc)
       || String(a.pid).localeCompare(String(b.pid)) || String(a.size).localeCompare(String(b.size)));
@@ -3162,7 +3299,7 @@ function computeRefillPlan(snapshot) {
       const tally = (perLoc[loc] = { products: 0, correct: 0, mismatched: 0, cells: 0, switchedOff: 0 });
       for (const pid of Object.keys(division.seats[loc] || {})) {
         const p = products?.[pid];
-        if (!p) continue;
+        if (!p || divisionKeepsWhole(loc, p)) continue;   // its own category policy, not the division's number
         const fw = isDivisionFootwear(p);
         const sizes = fw ? productSizes(products, pid) : divisionSizes(p);
         if (!sizes.length) continue;
@@ -3208,12 +3345,26 @@ function computeRefillPlan(snapshot) {
   })();
 
   const cap = (arr, n = 300) => ({ count: arr.length, items: uncapped ? arr : arr.slice(0, n) });
+  // CENTRAL RECEIVE HOLD: lock-less rows whose source is held keep their request
+  // untouched (the apply loop never sees them). Nothing in this plan reads
+  // satisfiedClosures after it is built, so splitting at the return is exact.
+  const heldSatisfied = [];
+  const appliedSatisfied = holdSourcePids.size === 0 ? satisfiedClosures : satisfiedClosures.filter((c) => {
+    const r = refillRequests[c.refillId];
+    const rowSrc = r ? (r.createdFrom?.source || r.source || srcOf(r.requestingLocation, r.productId, r.size)) : null;
+    if (rowSrc && srcHeld(rowSrc, r.productId)) { heldSatisfied.push({ refillId: c.refillId, dest: c.dest, pid: c.pid, sizeKey: c.sizeKey, source: rowSrc }); return false; }
+    return true;
+  });
   return {
     intents: plannedIntents,
     closes,
     // Lock-less open requests whose destination cell already holds what they
     // asked for. Applied by its own loop (status write only, no lock touch).
-    satisfiedClosures,
+    satisfiedClosures: appliedSatisfied,
+    // Held for products just received into Central (empty otherwise): see holdSourcePids.
+    ...(holdSourcePids.size > 0 || holdCells.size > 0 ? { held: { intents: heldIntents, closes: heldCloses, satisfied: heldSatisfied } } : {}),
+    // Hub 1 / Hub 2 cells the Hub 3 sneaker leg may serve (uncapped; see above).
+    hub3PullCandidates,
     resizes,
     streakOps,
     retryOps,

@@ -14,6 +14,11 @@
 // under products/tv-backgrounds/ in Storage — the prefix staff accounts can
 // already write and the TVs can already read, so no rules change is needed.
 // The writes themselves are in src/utils/tvBackgroundOps.js.
+//
+// Marathon / Concrete switch (30 Nov 2026): each TV division has its own photo
+// list (/settings/tvBackgrounds for Marathon — the original list, untouched —
+// and /settings/tvBackgroundsConcrete for Concrete), and each board reads only
+// its own. Everything below works on the division the switch shows.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { push, ref, remove, runTransaction, update } from "firebase/database";
 import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject, getBlob } from "firebase/storage";
@@ -21,7 +26,7 @@ import { database, storage, auth } from "../firebase";
 import { serverNowMs } from "../utils/serverTime";
 import {
   useTvBackgrounds, pickTvBackground, photosForDay, photoShowsOn, toggleDay, johannesburgDay,
-  TV_BACKGROUNDS_PATH, MIN_ROTATE_SECONDS, WEEK_DAYS,
+  tvBackgroundsPath, tvBackgroundsStorageDir, tvBackgroundMaxEdge, MIN_ROTATE_SECONDS, WEEK_DAYS,
 } from "../utils/tvBackgrounds";
 import {
   uploadTvBackground, removeTvBackground, setTvBackgroundDays, swapTvBackgroundOrder,
@@ -32,9 +37,12 @@ function who() {
   return auth.currentUser?.email || auth.currentUser?.uid || "unknown";
 }
 
-// Firebase behind the ops' io contract (see tvBackgroundOps.js).
-const io = {
-  newId: () => push(ref(database, `${TV_BACKGROUNDS_PATH}/photos`)).key,
+// Firebase behind the ops' io contract (see tvBackgroundOps.js), for ONE
+// division: every RTDB write lands under that division's node only.
+export function makeTvBackgroundsIo(division) {
+  const base = tvBackgroundsPath(division);
+  return {
+  newId: () => push(ref(database, `${base}/photos`)).key,
   putFile: async (path, blob) => {
     const sRef = storageRef(storage, path);
     await uploadBytes(sRef, blob, { contentType: "image/jpeg", cacheControl: "public, max-age=31536000, immutable" });
@@ -42,11 +50,11 @@ const io = {
   },
   deleteFile: (path) => deleteObject(storageRef(storage, path)),
   getFile: (path) => getBlob(storageRef(storage, path)),
-  update: (rel, patch) => update(ref(database, rel ? `${TV_BACKGROUNDS_PATH}/${rel}` : TV_BACKGROUNDS_PATH), patch),
-  remove: (rel) => remove(ref(database, `${TV_BACKGROUNDS_PATH}/${rel}`)),
+  update: (rel, patch) => update(ref(database, rel ? `${base}/${rel}` : base), patch),
+  remove: (rel) => remove(ref(database, `${base}/${rel}`)),
   claimThumb: async (id, t) => {
     // Only the photo's own node — never the whole backgrounds node.
-    const res = await runTransaction(ref(database, `${TV_BACKGROUNDS_PATH}/photos/${id}`), (cur) => {
+    const res = await runTransaction(ref(database, `${base}/photos/${id}`), (cur) => {
       if (!cur || !cur.url || cur.thumbUrl) return undefined; // abort: removed, or someone else won
       return { ...cur, ...t };
     });
@@ -55,7 +63,11 @@ const io = {
   nowMs: () => serverNowMs(),
   who,
   encode: encodeJpeg,
-};
+  };
+}
+
+const DIVISION_LABEL = { marathon: "Marathon", concrete: "Concrete" };
+const BUILT_IN = { marathon: "the built-in sneaker room", concrete: "the Concrete background" };
 
 const card = { background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16 };
 const muted = { fontSize: 12.5, color: "rgba(255,255,255,0.5)" };
@@ -67,8 +79,38 @@ const chip = (on) => ({
 const smallBtn = { padding: "6px 8px", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", background: "rgba(255,255,255,0.1)", color: "#fff" };
 
 export default function TvBackgroundsSection() {
-  const cfg = useTvBackgrounds();
+  const [division, setDivision] = useState("marathon");
+  // An upload in progress pins the switch: switching would remount the list
+  // and hide the progress while the upload carried on.
+  const [busy, setBusy] = useState(false);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div role="group" aria-label="Which TV" style={{ display: "flex", gap: 8 }}>
+        {["marathon", "concrete"].map((d) => (
+          <button key={d} type="button" onClick={() => setDivision(d)} aria-pressed={division === d}
+            disabled={busy && division !== d} title={busy && division !== d ? "Wait for the upload to finish" : undefined}
+            style={{
+              opacity: busy && division !== d ? 0.4 : 1,
+              flex: 1, padding: "10px 12px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 14,
+              letterSpacing: d === "concrete" ? 2 : 0.3,
+              border: division === d ? "1px solid rgba(255,255,255,0.7)" : "1px solid rgba(255,255,255,0.15)",
+              background: division === d ? (d === "concrete" ? "#0B0B0C" : "#4A7FFF") : "rgba(0,0,0,0.3)", color: "#fff",
+            }}>{d === "concrete" ? "CONCRETE" : "Marathon"}</button>
+        ))}
+      </div>
+      {/* key: a switch remounts the list, so nothing (a pending "Sure?", a day
+          filter, a half-typed timer) carries over from the other division. */}
+      <DivisionBackgrounds key={division} division={division} onBusy={setBusy} />
+    </div>
+  );
+}
+
+function DivisionBackgrounds({ division, onBusy }) {
+  const io = useMemo(() => makeTvBackgroundsIo(division), [division]);
+  const dir = tvBackgroundsStorageDir(division);
+  const cfg = useTvBackgrounds(division);
   const [uploading, setUploading] = useState("");
+  useEffect(() => { onBusy?.(!!uploading); }, [uploading, onBusy]);
   const [confirmId, setConfirmId] = useState("");
   const [error, setError] = useState("");
   const [minInput, setMinInput] = useState("");
@@ -96,8 +138,8 @@ export default function TvBackgroundsSection() {
     const todo = cfg.photos.filter((p) => !p.thumbUrl && p.path && !triedThumbs.current.has(p.id));
     if (!todo.length) return;
     todo.forEach((p) => triedThumbs.current.add(p.id));
-    backfillThumbs(io, todo).catch(() => {});
-  }, [cfg]);
+    backfillThumbs(io, todo, { dir }).catch(() => {});
+  }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(
     () => (!cfg ? [] : dayFilter === null ? cfg.photos : photosForDay(cfg, dayFilter)),
@@ -124,7 +166,7 @@ export default function TvBackgroundsSection() {
     try {
       for (let i = 0; i < files.length; i++) {
         setUploading(`Uploading ${i + 1} of ${files.length}…`);
-        const id = await uploadTvBackground(io, files[i], { orderBase: base + i });
+        const id = await uploadTvBackground(io, files[i], { orderBase: base + i, dir, maxEdge: tvBackgroundMaxEdge(division) });
         if (!firstId) firstId = id;
       }
       // The very first photo becomes the default, so an upload shows at once.
@@ -194,10 +236,10 @@ export default function TvBackgroundsSection() {
   return (
     <div style={{ ...card, display: "flex", flexDirection: "column", gap: 14 }}>
       <div>
-        <div style={{ fontWeight: 700 }}>TV background</div>
+        <div style={{ fontWeight: 700 }}>{DIVISION_LABEL[division]} TV background</div>
         <div style={muted}>
           {cfg.photos.length === 0
-            ? "No photos yet — the TV shows the built-in sneaker room."
+            ? `No photos yet — the ${DIVISION_LABEL[division]} TV shows ${BUILT_IN[division]}.`
             : cfg.mode === "rotate" && cfg.photos.length > 1
               ? `${cfg.photos.length} photos. Today the TV rotates ${photosForDay(cfg, today).length} of them.`
               : `${cfg.photos.length} photo${cfg.photos.length === 1 ? "" : "s"}. One photo, always on.`}
@@ -213,7 +255,7 @@ export default function TvBackgroundsSection() {
       {dayFilter !== null && cfg.photos.length > 0 && (
         <div style={muted}>
           {shown.length === 0
-            ? `Nothing on ${dayLabel} — the TV shows the built-in sneaker room.`
+            ? `Nothing on ${dayLabel} — the TV shows ${BUILT_IN[division]}.`
             : dayTagged
               ? `${dayLabel}: ${dayTagged} photo${dayTagged === 1 ? "" : "s"} picked for ${dayLabel} — the every-day photos rest that day.`
               : `No photos picked for ${dayLabel} only, so the every-day photos show.`}
@@ -279,7 +321,7 @@ export default function TvBackgroundsSection() {
         background: "#4A7FFF", color: "#fff", fontWeight: 700, fontSize: 13.5,
         opacity: uploading ? 0.6 : 1, pointerEvents: uploading ? "none" : "auto",
       }}>
-        {uploading || "Add photos"}
+        {uploading || `Add ${DIVISION_LABEL[division]} photos`}
         <input type="file" accept="image/*" multiple onChange={onFiles} disabled={!!uploading} style={{ display: "none" }} />
       </label>
 

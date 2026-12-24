@@ -7,7 +7,8 @@
 //
 //   node scripts/social/tiktok-poster.mjs --slot        launchd 08:30 / 18:30: 3 posts, 15-20 min apart
 //   node scripts/social/tiktok-poster.mjs --kickoff 3   N posts now, 3 minutes apart
-//   node scripts/social/tiktok-poster.mjs --dry-run     queue counts and the next picks; posts nothing
+//   node scripts/social/tiktok-poster.mjs --dry-run     queue counts and the next 10 picks, each checked against the live website; posts nothing, writes nothing
+//   node scripts/social/tiktok-poster.mjs --audit       the same check over the whole backlog: how many are postable, held and why
 //   node scripts/social/tiktok-poster.mjs --status      Signal Studio connection + ledger counts
 //
 // READS RTDB ONLY (social_posts). It writes nothing to any Marathon system and
@@ -22,6 +23,12 @@
 //   refused  → TikTok refused before creating anything; tried again on a later
 //              run, at most MAX_ATTEMPTS times
 //
+// CHECK BEFORE POST (tiktokCheck.mjs, S102): every product of an item is checked against the live website right before
+// its own post call: published, buyable, in stock; a price in the caption is replaced by the current one; a price drawn
+// into the picture must be the current one. An item that fails is HELD (the run takes the next one; nothing is written
+// to the ledger, so a stock hold clears itself). If the check itself cannot run (website down, 429, unreadable reply)
+// the run posts nothing and Junid gets ONE email. There is no path to a post that skips it (--slot, --kickoff, retries).
+//
 // Not connected, Signal Studio down, token missing: one log line and exit 0.
 // Nothing here ever blocks anything else. Failures show in Signal Studio's
 // daily report (its "TikTok local poster" line) and in logs/tiktok-poster.log.
@@ -32,13 +39,21 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminRequire } from "../adminRequire.mjs";
+import { stampForPost } from "../photoNumber/stamp.mjs";
+import { socialRegion } from "../photoNumber/social.mjs";
 import {
   MAX_ATTEMPTS, PER_SLOT, PHOTO_MAX_H, PHOTO_MAX_W, STUCK_MS, VIDEO_MAX_S, VIDEO_MIN_S, alertsFor, backoff, buildQueue, classifyPost, counts, pickNext, retryable, slotGap, tiktokText,
 } from "./tiktokQueue.mjs";
+import { CheckUnavailable, checkCandidate } from "./tiktokCheck.mjs";
+import { slotLoop } from "./tiktokRun.mjs";
+import { readDrawnPrices } from "./tiktokOcr.mjs";
+import { adminProduct } from "./tiktokAdmin.mjs";
+import { sourceRefusal, sourceHold } from "./tiktokSource.mjs";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
 const STATUS = args.includes("--status");
+const AUDIT = args.includes("--audit"); // like --dry-run, for the whole backlog: counts only, posts nothing
 const SLOT = args.includes("--slot");
 const kickIdx = args.indexOf("--kickoff");
 const KICKOFF = kickIdx === -1 ? 0 : Math.max(1, Math.min(10, Number(args[kickIdx + 1]) || 3));
@@ -48,6 +63,7 @@ const LOG = join(HERE, "..", "..", "logs", "tiktok-poster.log");
 const STATE_DIR = process.env.TIKTOK_POSTER_STATE || join(homedir(), ".marathon-tiktok");
 const LEDGER = join(STATE_DIR, "ledger.json");
 const LOCK = join(STATE_DIR, "run.lock");
+const HOLDS = join(STATE_DIR, "holds.json");   // items the check held recently: not looked at again until it expires (NOT the ledger; no hold ever blocks a post for good)
 const MEMORY = join(STATE_DIR, "alerts.json"); // quiet-rule memory: what was already said today, connection history
 const RETRY_WAIT_MS = Number(process.env.TIKTOK_RETRY_WAIT_MS || 10 * 60000);
 const RETRIES = 2; // a slot whose run stopped on a short outage is tried twice more, 10 minutes apart
@@ -58,7 +74,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const stamp = () => new Date().toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", hour12: false });
 function log(line) {
   console.log(line);
-  if (DRY) return;
+  if (DRY || AUDIT) return;
   try {
     mkdirSync(dirname(LOG), { recursive: true });
     try { if (statSync(LOG).size > 512 * 1024) renameSync(LOG, `${LOG}.1`); } catch { /* none yet */ }
@@ -75,6 +91,18 @@ function token() {
   } catch { return null; }
 }
 
+// A stock hold is looked at again after 90 minutes; any other costly hold after 36 h, or at once if the post record changed
+// (fingerprint of picture, products and caption). Holds decided without a network call are free to repeat and are not kept.
+const HOLD_TTL = { stock: 90 * 60000, default: 36 * 3600000 };
+const fingerprint = (c) => `${c.urls?.[0]}|${(c.products || []).map((p) => p?.pid).join(",")}|${c.caption}`;
+function readHolds() { try { const h = JSON.parse(readFileSync(HOLDS, "utf8")); return h && typeof h === "object" && !Array.isArray(h) ? h : {}; } catch { return {}; } }
+function rememberHold(c, h) {
+  if (DRY || STATUS || AUDIT || h.cheap) return;
+  const all = readHolds(), t = Date.now();
+  for (const k of Object.keys(all)) if (!(all[k]?.until > t)) delete all[k];
+  all[c.key] = { until: t + (HOLD_TTL[h.kind] || HOLD_TTL.default), fp: fingerprint(c), kind: h.kind, reason: String(h.reason).slice(0, 200) };
+  try { mkdirSync(STATE_DIR, { recursive: true }); writeFileSync(`${HOLDS}.tmp`, JSON.stringify(all, null, 1)); renameSync(`${HOLDS}.tmp`, HOLDS); } catch { /* best effort */ }
+}
 function readMemory() { try { return JSON.parse(readFileSync(MEMORY, "utf8")); } catch { return { sent: {} }; } }
 function saveMemory(m) { try { mkdirSync(STATE_DIR, { recursive: true }); writeFileSync(MEMORY, JSON.stringify(m, null, 1)); } catch { /* best effort */ } }
 
@@ -92,9 +120,23 @@ async function alertJunid(text) {
   } catch (e) { log(`alert to Junid not sent (${e.message}): ${text}`); return false; }
 }
 
+/** One email to Junid through the brain mailer (his rule: email, not WhatsApp, for the check). Never the secrets; fails soft. */
+const MAILER = join(homedir(), "brain", "bin", "mail.mjs");
+function emailJunid(subject, text) {
+  if (DRY || STATUS || AUDIT) return false;
+  const f = join(tmpdir(), `tiktok-poster-mail-${process.pid}.txt`);
+  try {
+    writeFileSync(f, `${text}\n`);
+    execFileSync(process.execPath, [MAILER, "send", subject, f], { timeout: 120000, stdio: "ignore" });
+    log(`email to Junid: ${subject}`);
+    return true;
+  } catch (e) { log(`email to Junid not sent (${e.message}): ${subject}`); return false; }
+  finally { rmSync(f, { force: true }); }
+}
+
 /** Quiet rule (tiktokQueue.alertsFor): only real failures reach Junid, each kind once a day. */
 async function report(run) {
-  if (DRY || STATUS) return;
+  if (DRY || STATUS || AUDIT) return;
   const m = readMemory(); m.sent ||= {};
   const day = new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 10);
   for (const a of alertsFor(run, m)) if (await alertJunid(a.text)) m.sent[a.kind] = day;
@@ -106,6 +148,27 @@ async function report(run) {
   }
   m.lastRun = { at: new Date().toISOString(), ...run };
   saveMemory(m);
+}
+
+/**
+ * Families Junid already published (posted.json) or turned down (skipped.json) through the Higgsfield handoff
+ * queue; tiktok-queue-server.mjs writes both when his Claude chat reports. Never posted from here.
+ * An unreadable file stops the run, like an unreadable ledger: posting from a blank memory would repost.
+ */
+const HANDOFF_DIR = process.env.TIKTOK_QUEUE_DIR || join(homedir(), ".marathon-tiktok-queue");
+function handoffTaken() {
+  const keys = new Set();
+  for (const f of ["posted.json", "skipped.json"]) {
+    let map;
+    try { map = JSON.parse(readFileSync(join(HANDOFF_DIR, f), "utf8")); } catch (e) { if (e.code === "ENOENT") continue; throw new Error(`handoff queue ${f} unreadable (${e.code || e.message}); not posting`); }
+    if (!map || typeof map !== "object" || Array.isArray(map)) throw new Error(`handoff queue ${f} is not a map; not posting`);
+    for (const k of Object.keys(map)) keys.add(k);
+  }
+  return keys;
+}
+function notPostedViaHandoff(queue) {
+  const taken = handoffTaken();
+  return queue.filter((c) => !taken.has(c.key));
 }
 
 /** Empty only when there is no ledger yet. An unreadable one stops the run: posting from a blank memory would repost. */
@@ -171,6 +234,10 @@ async function retrying(what, fn, tries = 4) {
 }
 
 async function download(url) {
+  { // S106 source rule, the last line of defence: nothing but generated social content is ever fetched for a post
+    const why = sourceRefusal(url);
+    if (why) { const err = new Error(`NEVER POSTED: ${why}`); err.service = false; err.source = true; throw err; }
+  }
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(120000) });
@@ -188,6 +255,19 @@ async function download(url) {
       await sleep(backoff(i));
     }
   }
+}
+
+/**
+ * The product's label number on the photo (scripts/photoNumber, Junid 17 Dec 2026). A photo that already went to Instagram
+ * with it carries a mark and is left alone; a picture of several products has no one number. Any trouble: the photo as it was.
+ */
+let numberDb = null; // set in main
+async function numbered(raw, pid) {
+  if (!pid || !numberDb) return raw;
+  try {
+    const sharp = adminRequire(import.meta.url)("sharp");
+    return (await stampForPost({ db: numberDb, sharp, bytes: raw, pid, channel: "tiktok", region: await socialRegion(sharp, raw), modules: join(HERE, "..", "..", "functions"), log })).bytes;
+  } catch (e) { log(`photo number: ${pid} goes out WITHOUT its number (${e.message})`); return raw; }
 }
 
 /** JPEG within 1080x1920, whatever came in (PNG, WebP, oversize). */
@@ -238,14 +318,16 @@ async function postOne(c, ledger) {
   const prev = fam[c.key];
   const restore = () => { if (prev) fam[c.key] = prev; else delete fam[c.key]; saveLedger(ledger); };
   const entry = { state: "sending", media: c.media, ids: c.ids, attempts: (prev?.attempts || 0) + 1, at: Date.now() };
-  const { title, description } = tiktokText(c);
+  // S106 SOURCE RULE (Junid 18 Dec 20:30): only generated social content. Before any download, whatever queue c came from.
+  const refused = sourceHold(c);
+  if (refused) { log(`REFUSED ${c.key}: ${refused.reason}`); return { ok: false, abort: false, held: refused }; }
   // Prepare everything that can fail without touching TikTok first.
   const files = [];
   try {
     for (const url of c.urls) {
       const raw = await download(url);
       let bytes = raw;
-      if (c.media === "PHOTO") bytes = await photoBytes(raw);
+      if (c.media === "PHOTO") bytes = await photoBytes(await numbered(raw, c.pid));
       else { const bad = checkVideo(raw); if (bad) throw new Error(`video not usable: ${bad}`); }
       const up = await retrying("upload", () => local(`/tiktok/media?type=${c.media === "PHOTO" ? "jpg" : "mp4"}`, { method: "POST", body: bytes, type: "application/octet-stream" }));
       if (up.status !== 200) { const e = new Error(`upload refused: HTTP ${up.status} ${up.json?.error || ""}`.trim()); e.service = up.status !== 400; throw e; }
@@ -253,6 +335,7 @@ async function postOne(c, ledger) {
     }
   } catch (e) {
     // Our own tooling or Signal Studio failing is not this item's fault: stop the run and count nothing.
+    if (e.source) return { ok: false, abort: false, held: { kind: "gallery", reason: e.message } };
     if (e.service || e.code === "ENOENT" || /fetch failed|ECONNREFUSED/.test(e.message)) {
       log(`TikTok run stopped before posting ${c.key}: ${e.message}`);
       return { ok: false, abort: true, reason: e.message };
@@ -262,6 +345,21 @@ async function postOne(c, ledger) {
     log(`FAILED ${c.key} ${c.media}: ${e.message} (attempt ${entry.attempts}/${MAX_ATTEMPTS}, nothing sent to TikTok)`);
     return { ok: false, abort: false };
   }
+  // Re-read the handoff marks after the slow media work: Junid's chat may have published this family meanwhile.
+  // (A mark landing between this read and the post call can still slip through; that window is milliseconds.)
+  if (handoffTaken().has(c.key)) { log(`skipped ${c.key}: already published or skipped through the Higgsfield handoff`); return { ok: false, abort: false }; }
+  // THE CHECK, immediately before this item's own post call: every product read fresh (no cache) from the live website.
+  // Held now (sold out meanwhile, price moved under a drawn price): nothing was written, the run takes the next item.
+  let fin;
+  try { fin = await checkCandidate(c, { readDrawn: readDrawnPrices, admin: adminProduct }); }
+  catch (e) {
+    if (!(e instanceof CheckUnavailable)) throw e;
+    log(`TikTok run stopped before posting ${c.key}: ${e.message}`);
+    return { ok: false, abort: true, checkFailed: true, reason: e.message };
+  }
+  if (!fin.ok) return { ok: false, abort: false, held: fin.hold };
+  if (fin.changes.length) log(`caption price(s) updated for ${c.key}: ${fin.changes.map((x) => `${x.from} -> ${x.to}`).join(", ")}`);
+  const { title, description } = tiktokText({ ...c, caption: fin.caption });
   fam[c.key] = entry;
   saveLedger(ledger); // "sending" is on disk before the one call that can create a post
   let r;
@@ -306,6 +404,44 @@ async function verifyPicks(queue, ledger, n) {
   log(`TikTok audit pending: nothing can post to a public account yet; verified the next ${ok}/${n} pick(s) are ready${bad.length ? `, not ready: ${bad.join("; ")}` : ""}`);
 }
 
+/** Check one candidate for a dry run / audit: the same check a post gets, with the caption change shown. */
+async function judge(c, cache) {
+  try {
+    const r = await checkCandidate(c, { cache, readDrawn: readDrawnPrices, admin: adminProduct });
+    return r.ok ? { picked: true, changes: r.changes, caption: r.caption } : { picked: false, kind: r.hold.kind, reason: r.hold.reason };
+  } catch (e) { if (e instanceof CheckUnavailable) return { error: e.message }; throw e; }
+}
+
+/** --dry-run: walk the queue in posting order exactly as a slot would, until 10 would be posted; nothing posted, nothing written. */
+async function dryRun(queue, ledger) {
+  const sim = JSON.parse(JSON.stringify(ledger)); const skip = new Set(); const cache = new Map(); let picked = 0, seen = 0;
+  const WANT = Number(process.env.TIKTOK_DRY_WANT) || 10;
+  while (picked < WANT && seen < 400) {
+    const c = pickNext(queue, sim, sim.last?.media, skip);
+    if (!c) break;
+    seen++; skip.add(c.key);
+    const j = await judge(c, cache);
+    if (j.error) { console.log(`\nCHECK COULD NOT RUN: ${j.error}\nA real run would post nothing and email Junid.`); return; }
+    const { title, description } = tiktokText(j.picked ? { ...c, caption: j.caption } : c);
+    if (j.picked) sim.families[c.key] = { state: "sent" };
+    console.log(`\n${j.picked ? `PICK ${++picked}` : "HELD"}: ${c.key} ${c.media} ${c.kind} (${(c.products || []).length} product(s)${c.drawn?.state === "none" ? "" : `, drawn price: ${c.drawn?.state}`})${j.picked ? "" : `\n  held (${j.kind}): ${j.reason}`}${j.picked && j.changes.length ? `\n  caption price changed: ${j.changes.map((x) => `${x.from} -> ${x.to}`).join(", ")}` : ""}\n  title: ${title}\n  ${description.replace(/\n/g, "\n  ")}`);
+  }
+  console.log(`\ndry run: ${picked} would be posted, ${seen - picked} held on the way. Nothing was posted or written.`);
+}
+
+/** --audit: the check over every pending item. Counts only. */
+async function audit(queue, ledger) {
+  const cache = new Map(); const by = {}; let ok = 0, n = 0;
+  const open = queue.filter((c) => !ledger.families[c.key] || ledger.families[c.key].state === "refused");
+  for (const c of open) {
+    n++; const j = await judge(c, cache);
+    if (j.error) { console.log(`CHECK COULD NOT RUN after ${n - 1} of ${open.length}: ${j.error}`); break; }
+    if (j.picked) { ok++; console.log(`  pass ${c.key} ${c.media} ${c.kind}${j.changes.length ? ` caption ${j.changes.map((x) => `${x.from} -> ${x.to}`).join(", ")}` : ""}`); } else { const k = `${j.kind}: ${j.reason.replace(/p\d{10,}/g, "<pid>").replace(/\(.*?\)/g, "").replace(/R[\d,.]+/g, "R#")}`; by[k] = (by[k] || 0) + 1; }
+  }
+  console.log(`audit of ${n}/${open.length} pending items: ${ok} pass, ${n - ok} held`);
+  for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1])) console.log(`  ${v}  ${k}`);
+}
+
 /** One slot run. Returns what happened, for the retry decision and the quiet-rule report. */
 async function runOnce(admin, want) {
   const run = { connected: false, posted: 0, failed: [] };
@@ -319,7 +455,7 @@ async function runOnce(admin, want) {
   if (!st.connected) { log(`TikTok: not connected in Signal Studio (${st.reason || "unknown"}); skipped`); return run; }
 
   const snap = await admin.database().ref("social_posts").once("value");
-  const queue = buildQueue(Object.entries(snap.val() || {}).map(([id, p]) => ({ id, ...p })));
+  const queue = notPostedViaHandoff(buildQueue(Object.entries(snap.val() || {}).map(([id, p]) => ({ id, ...p }))));
   if (!lock()) { log("TikTok: another run is in progress; skipped"); return run; }
   try {
     const ledger = readLedger();
@@ -330,23 +466,25 @@ async function runOnce(admin, want) {
     const n = counts(queue, ledger);
     const gap = () => (KICKOFF ? 3 * 60000 : slotGap());
     log(`TikTok run: ${want} post(s) as @${st.username} (${st.nickname}), privacy options ${JSON.stringify(st.privacyOptions)}; queue ${n.total} (${n.photos} photos, ${n.videos} videos): ${n.posted} live, ${n.pending} pending, ${n.failed} failed, ${n.waiting} waiting`);
-    let tries = 0;
-    const skip = new Set();
-    while (run.posted < want && tries < want + 3) {
-      tries++;
-      const c = pickNext(queue, ledger, ledger.last?.media, skip);
-      if (!c) { log("TikTok: queue is empty; nothing left to post"); break; }
-      const r = await postOne(c, ledger);
-      touchLock();
-      if (r.failed) run.failed.push(r.failed);
-      if (r.abort || r.unknown) { // an outcome TikTok never confirmed ends the slot too (CodeRabbit, PR #1023)
-        run.reason = r.reason;
-        if (/unaudited/.test(r.reason || "")) { run.unaudited = true; await verifyPicks(queue, ledger, want - run.posted); }
-        else if (!r.unknown) run.stopped = r.reason; // a post whose outcome is unknown is never followed by a retry
-        break;
-      }
-      if (r.ok) { run.posted++; run.privacy = r.privacy; if (run.posted < want) await sleep(gap()); } else skip.add(c.key);
-    }
+    const cache = new Map(), holds = readHolds();
+    const common = {
+      ledger, pickNext, log, gap, sleep, touch: touchLock, onHold: rememberHold,
+      check: (c) => checkCandidate(c, { cache, readDrawn: readDrawnPrices, admin: adminProduct }),
+      post: (c) => postOne(c, ledger),
+      onAbort: async (res, rn) => { // an outcome TikTok never confirmed ends the slot too (CodeRabbit, PR #1023)
+        if (/unaudited/.test(res.reason || "")) { rn.unaudited = true; await verifyPicks(queue, ledger, want - rn.posted); }
+        else if (!res.unknown) rn.stopped = res.reason;
+      },
+    };
+    const skipOf = (q) => q.filter((c) => { const v = holds[c.key]; return v?.until > Date.now() && v.until < Date.now() + 48 * 3600000 && v.fp === fingerprint(c); }).map((c) => c.key);
+    // The generated library only (S106): videos first, then the generated studio photos; a held item is skipped, never counted.
+    const r = await slotLoop({ ...common, queue, want, skipInit: skipOf(queue), maxHeld: 400, scanMs: 90 * 60000 }); // the library is mostly older, sold-out or re-priced items: look through all of it
+    if (r.posted < want && !r.stopped && !r.checkFailed && !r.unaudited && !r.unknown && !r.reason) r.short = true;
+    run.checkRan = r.checked > 0 && !r.checkFailed; run.scanLimit = !!r.scanLimit; run.posted = r.posted; run.failed.push(...r.failed); run.held = r.held; run.short = !!r.short; run.checkFailed = r.checkFailed || null;
+    if (r.privacy) run.privacy = r.privacy;
+    if (r.reason) run.reason = r.reason;
+    if (r.stopped) run.stopped = r.stopped;
+    if (r.unaudited) run.unaudited = true;
     const m = counts(queue, ledger);
     log(`TikTok run done: ${run.posted}/${want} posted. ${m.posted} live, ${m.pending} pending, ${m.failed} failed, ${m.waiting} waiting`);
   } finally { unlock(); }
@@ -354,9 +492,9 @@ async function runOnce(admin, want) {
 }
 
 async function main() {
-  if (!DRY && !STATUS && !SLOT && !KICKOFF) { console.log("usage: tiktok-poster.mjs --slot | --kickoff N | --dry-run | --status"); return; }
+  if (!DRY && !STATUS && !AUDIT && !SLOT && !KICKOFF) { console.log("usage: tiktok-poster.mjs --slot | --kickoff N | --dry-run | --audit | --status"); return; }
   const t = token();
-  if (!t && !DRY) { log("TikTok: SIGNAL_LOCAL_POST_TOKEN is not in ~/.env; skipped"); return; }
+  if (!t && !DRY && !AUDIT) { log("TikTok: SIGNAL_LOCAL_POST_TOKEN is not in ~/.env; skipped"); return; }
 
   let st = null;
   if (t) {
@@ -369,23 +507,33 @@ async function main() {
   const require = adminRequire(import.meta.url);
   const admin = require("firebase-admin");
   if (!admin.apps.length) admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
+  numberDb = admin.database();
 
-  if (!DRY && !STATUS) {
+  if (!DRY && !STATUS && !AUDIT) {
     // Posting: one run, and on a short outage (Signal Studio or TikTok briefly unavailable) up to RETRIES more,
     // RETRY_WAIT_MS apart, for what is still owed. The audit refusal, a missing connection and spam limits are never
     // retried within a slot. Junid hears only about real failures (report / alertsFor).
     const want = KICKOFF || (SLOT ? PER_SLOT : 1);
-    const total = { connected: false, posted: 0, failed: [] };
+    const total = { connected: false, posted: 0, failed: [], held: [] };
     for (let attempt = 0; ; attempt++) {
       let run;
       try { run = await runOnce(admin, want - total.posted); }
       catch (e) { log(`TikTok run error: ${e?.stack || e}`); unlock(); run = { connected: total.connected, posted: 0, failed: [], crashed: e?.message || String(e) }; }
-      Object.assign(total, run, { posted: total.posted + run.posted, failed: [...total.failed, ...run.failed] });
+      const heldSeen = new Set(total.held.map((h) => h.key));
+      Object.assign(total, { reason: undefined, stopped: undefined, unaudited: undefined }, run, {
+        posted: total.posted + run.posted, failed: [...total.failed, ...run.failed],
+        held: [...total.held, ...(run.held || []).filter((h) => !heldSeen.has(h.key))],
+        // sticky: a failed check stays the slot's outcome until a later attempt actually completes a check
+        checkFailed: run.checkFailed || (run.checkRan ? null : total.checkFailed || null), short: !!run.short });
       const why = run.crashed ? null : run.unreachable ? run.reason : run.stopped;
       if (!why || !retryable(why) || attempt >= RETRIES || total.posted >= want) break;
       log(`TikTok: run stopped on a short outage (${why}); trying again in ${Math.round(RETRY_WAIT_MS / 60000)} min (retry ${attempt + 1}/${RETRIES})`);
       await sleep(RETRY_WAIT_MS);
     }
+    // ONE email per slot, after any retries: the check could not run (and so nothing more was posted), or too few postable items.
+    const heldLine = total.held.length ? ` Held this slot: ${total.held.length} item(s), e.g. ${total.held.slice(0, 5).map((h) => `${h.key} (${h.reason})`).join("; ")}.` : "";
+    if (total.checkFailed) emailJunid("[TikTok poster] check could not run - posts held", `${total.posted} of ${want} TikTok post(s) went out at ${stamp()} SAST. The stock/price check could not run (${total.checkFailed}), so nothing further was posted: the poster never posts without the check. It tries again at the next slot.${heldLine}`);
+    else if (total.short && total.posted < want) emailJunid("[TikTok poster] fewer than 3 good items", `Only ${total.posted} of ${want} TikTok post(s) went out at ${stamp()} SAST: ${total.scanLimit ? "the slot stopped looking after too many held items" : "no more checked items were left in the generated library"}.${heldLine}`);
     await report(total);
     return;
   }
@@ -394,23 +542,16 @@ async function main() {
   // still resolve through it (buildQueue keeps only posted records as sources).
   const snap = await admin.database().ref("social_posts").once("value");
   const posts = Object.entries(snap.val() || {}).map(([id, p]) => ({ id, ...p }));
-  const queue = buildQueue(posts);
+  const queue = notPostedViaHandoff(buildQueue(posts));
   const ledger = readLedger();
   const n = counts(queue, ledger);
   const summary = `queue ${n.total} (${n.photos} photos, ${n.videos} videos): ${n.posted} live, ${n.pending} pending, ${n.failed} failed, ${n.waiting} waiting`;
 
-  if (DRY || STATUS) {
+  if (DRY || STATUS || AUDIT) {
     console.log(`Signal Studio: ${st ? JSON.stringify(st) : "no token"}`);
     console.log(summary);
-    if (DRY) {
-      const sim = JSON.parse(JSON.stringify(ledger)); let last = sim.last?.media;
-      for (let i = 0; i < 6; i++) {
-        const c = pickNext(queue, sim, last); if (!c) break;
-        const { title, description } = tiktokText(c);
-        console.log(`\nnext ${i + 1}: ${c.key} ${c.media} ${c.kind} aigc=${c.isAigc} ${c.urls.length} file(s)\n  title: ${title}\n  ${description.replace(/\n/g, "\n  ")}`);
-        sim.families[c.key] = { state: "sent" }; last = c.media;
-      }
-    }
+    if (DRY) await dryRun(queue, ledger);
+    if (AUDIT) await audit(queue, ledger);
     return;
   }
 

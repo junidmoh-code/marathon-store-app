@@ -17,7 +17,8 @@
 // hook can never be the thing that puts a photo on the wire during a sale.
 
 import { useEffect, useState } from "react";
-import { isPhotoCacheApiAvailable, openPhotoCache, readCachedPhotoUrl } from "./photoCache";
+import { isPhotoCacheApiAvailable, openPhotoCache, readCachedPhotoUrl, cachedEntryIsCurrent, PHOTO_CACHE_INDEX_META_KEY } from "./photoCache";
+import { getMirrorDbHandle } from "./mirrorDbHandle";
 import { offlineMirrorEnabled } from "./killSwitch";
 
 let sharedCachePromise = null;
@@ -43,6 +44,24 @@ function getSharedCache() {
   }
   return sharedCachePromise;
 }
+
+// The photo index (product id -> the marker its thumbnail was cached for),
+// read from the mirror's own database at most every few seconds rather than
+// once per image. null when it cannot be read: then nothing is a hit.
+const INDEX_TTL_MS = 15000;
+let indexMemo = null;
+function getPhotoIndex() {
+  const t = Date.now();
+  if (!indexMemo || t - indexMemo.at > INDEX_TTL_MS) {
+    const promise = getMirrorDbHandle()
+      .then((db) => db.getMeta(PHOTO_CACHE_INDEX_META_KEY))
+      .then((v) => v ?? {})
+      .catch(() => null);
+    indexMemo = { at: t, promise };
+  }
+  return indexMemo.promise;
+}
+export function _resetPhotoIndexMemoForTests() { indexMemo = null; }
 
 export function useMirroredPhotoSrc(productId, photoUrl) {
   // { key, url } for the cache hit that matches the CURRENT (productId,
@@ -83,6 +102,9 @@ export function useMirroredPhotoSrc(productId, photoUrl) {
 
     cachePromise.then(async (cache) => {
       if (!cache || cancelled) return;
+      // Only a thumbnail cached for THIS photo (see cachedEntryIsCurrent).
+      const index = await getPhotoIndex();
+      if (cancelled || !cachedEntryIsCurrent(index, productId, photoUrl)) return;
       const url = await readCachedPhotoUrl(cache, productId);
       if (!url) return;
       // The effect was cleaned up (identity changed, unmount) WHILE the

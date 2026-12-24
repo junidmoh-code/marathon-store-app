@@ -101,15 +101,32 @@ export function generationEntry(res, { at, cost, model, reason, code = null, dra
     promptVersion: res.promptVersion,
     method,
     // Which engine made it: "gemini" or "openai" (older generations have none: Gemini).
-    provider: res.provider === "openai" ? "openai" : "gemini",
+    // "photoroom": a chain with no Gemini stage (the stage pipeline, 2 Dec 2026).
+    provider: res.provider === "openai" ? "openai" : res.provider === "photoroom" ? "photoroom" : "gemini",
+    // THE STAGE PIPELINE: every stage's photo, in the order run (the last is this generation's photo), and the order
+    // in words. Absent on a Gemini-alone photo — its record is as it always was.
+    ...(Array.isArray(res.stages) && res.stages.length ? { stages: res.stages, pipeline: res.pipeline || null } : {}),
+    // How many Photoroom calls returned a photo for it (≈ $0.10 each, inside costUsd / costZar).
+    ...(Number(res.photoroomCalls) > 0 ? { photoroomCalls: Number(res.photoroomCalls) } : {}),
+    // TRIAL (the sandbox key, watermarked): for judging only — it can never be approved, picked or posted.
+    ...(res.trial ? { trial: true } : {}), ...(res.photoroomMode ? { photoroomMode: res.photoroomMode } : {}),
+    ...(res.watermarkNote ? { watermarkNote: true } : {}),
+    // The look (Concrete: the fixed plate and its version); absent = Marathon.
+    ...(res.style === "concrete" ? { style: "concrete", concretePlate: res.plate || null, plateVersion: res.plateVersion || null } : {}),
+    // The house style, on every photo (Junid, 30 Nov 2026).
+    houseStyle: res.style === "concrete" ? "concrete" : "marathon",
     ...(method === "split" ? (res.packaging ? { packaging: res.packaging } : {}) : { layers: Object.fromEntries((res.layersUsed || []).map((k) => [k, true])) }),
     how: { code: code || null, draftCount: Number(draftCount) || 0 },
     plate: res.kind ? `junid-${res.kind}` : null, kind: res.kind || null,
     // What Junid should know about this one (e.g. Split could not place it).
     ...(res.note ? { note: res.note } : {}),
+    // "blurred_bottom" (11 Dec 2026): flagged by the gate — not approved by anything automatic.
+    ...(res.qualityFlag ? { qualityFlag: res.qualityFlag } : {}),
     // The Style Kit that drove it (Catalogue, 20 Nov 2026), the drift check's answer, and the cut-out fallback.
     ...(res.styleKit ? { styleKit: res.styleKit } : {}),
     ...(res.drift ? { drift: res.drift } : {}),
+    // The fidelity gate's verdict (29 Nov 2026): pass, whether it took the one retry, and each attempt's check.
+    ...(res.fidelity ? { fidelity: res.fidelity } : {}),
     ...(res.driftFallback ? { driftFallback: res.driftFallback } : {}),
     // Footwear: placed on the fixed plate by code (true) or kept as Gemini made it (false); Gemini's own photo beside it.
     ...(res.corrected !== undefined ? { corrected: !!res.corrected } : {}),

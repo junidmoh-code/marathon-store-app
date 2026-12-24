@@ -6,6 +6,8 @@
 // so they stay as they were; functions/test/studio-baseline.test.mjs pins the
 // prompt they build. New rules go in prompt.mjs (layers), never here.
 import sharp from "sharp";
+import { finishForFrame } from "../../lib/frame-headroom.mjs";
+import { safeBottomBlur } from "../../lib/bottom-blur.mjs";
 import crypto from "node:crypto";
 
 // ── plates.mjs ──────────────────────────────────────────────────────────────
@@ -108,6 +110,25 @@ export function placementText(kind, spec) {
   return "";
 }
 
+/**
+ * The PLACEMENT for the garment prompt (30 Nov 2026, docs/steam-live-path.md Part 2). placementText's garment
+ * wording ("as large as possible, touching the box's sides or its bottom", "the box in the LAYOUT DIAGRAM" — none is
+ * sent for a garment) made Gemini enlarge and lengthen the garment to fill the frame. The same framing box, now a
+ * limit: the garment at its own proportions inside it, natural space left around it. (placementText stays as it is:
+ * the locked baseline still sends it.) Pure.
+ */
+export function garmentPlacementText(kind, spec) {
+  if (kind === "footwear" || !spec?.garment) return placementText(kind, spec || {});
+  const pc = (x) => `${Math.round(x * 1000) / 10}%`;
+  return [
+    `PLACEMENT (fractions of the canvas, measured from the reference): the garment hangs from the fence on a hanger,`,
+    `the ${kind === "twopiece" ? "set (both pieces together)" : "garment"} centred at x=${pc(spec.garment.centreX)}, inside the framing box`,
+    `x ${pc(spec.garment.left)}–${pc(spec.garment.right)}, y ${pc(spec.garment.topY)}–${pc(spec.garment.hemY)} (the garment's own top near y ${pc(spec.garment.topY)}; the hanger hook sits above it), never outside it.`,
+    `Scale it UNIFORMLY at its own proportions — never stretched, lengthened or narrowed to fill the box; natural space is left around it.`,
+    `Front facing, full length, hanging naturally${kind === "twopiece" ? "; the two pieces side by side exactly as in the REFERENCE" : ""}.`,
+  ].join(" ");
+}
+
 /** The LAYOUT DIAGRAM for the generator: a neutral grey canvas of the plate's
  *  size with the target box(es) outlined in black. Deliberately NOT drawn over
  *  the plate — a coloured overlay bled into the generated fence (2 Oct). */
@@ -169,6 +190,49 @@ export async function toMaster(buf, { width, height }) {
   let w = m.width, h = Math.round(m.width / r);
   if (h > m.height) { h = m.height; w = Math.round(m.height * r); }
   return sharp(buf).resize(w, h, { fit: "cover", position: "centre" }).jpeg({ quality: MASTER_JPEG_QUALITY, chromaSubsampling: "4:4:4" }).toBuffer();
+}
+
+/**
+ * THE MASTER, READY FOR THE GROUP FRAME (Junid, 1 Dec 2026): toMaster's crop (the model's full resolution, centred,
+ * never stretched), then frame-headroom.mjs's finish — the product's place against the bottom safe area noted
+ * (nothing is ever added or blurred; a fit is a crop) and the shared crisp enhancement — as ONE JPEG q92
+ * 4:4:4 at the same size. outline: the product outline (lib/product-outline.cjs); plate: the background plate the
+ * photo was made on (tells the stand from the product). If the finish fails, toMaster's own master is returned —
+ * the paid photo is never lost. → { buffer, headroom }
+ */
+// How long the whole frame finish may take on one photo (2 Dec 2026: at Gemini's 4K it once took 8–9 minutes and
+// every Generate ran into the function's limit). Past it the plain master is kept and the reason is recorded.
+export const FRAME_FINISH_LIMIT_MS = 90_000;
+// THE CONTRAST STEP STAYS OFF GEMINI'S PHOTOS AT 2K (11 Dec 2026, S59). Gemini went from 4K to 2K (cost). At 4K the
+// shared CLAHE limit (2048×2731) left CLAHE out; Gemini's 2K sizes (1792×2400, 2048×2048, … all over 4.1 M pixels)
+// are under it, so CLAHE came back: the finish went from 13–24 s to 27–39 s, and 4 of the first 7 passed the 90 s
+// limit and kept the plain master. CLAHE changes at most 1 level at this width (2 Dec measurement). Gemini's photos
+// get exactly the finish they had at 4K; the frame renderer and the publisher keep the shared limit.
+export const GEMINI_CLAHE_MAX_PIXELS = 1536 * 2048;
+export async function toFramedMaster(buf, { width, height }, { outline = null, plate = null, log = () => {}, limitMs = FRAME_FINISH_LIMIT_MS, finish = finishForFrame } = {}) {
+  const m = await sharp(buf).metadata();
+  const r = width / height;
+  let w = m.width, h = Math.round(m.width / r);
+  if (h > m.height) { h = m.height; w = Math.round(m.height * r); }
+  try {
+    const cut = await sharp(buf).resize(w, h, { fit: "cover", position: "centre" }).removeAlpha().png({ compressionLevel: 1 }).toBuffer();
+    let timer;
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`the frame finish took more than ${Math.round(limitMs / 1000)}s`)), limitMs); });
+    const done = await Promise.race([finish(cut, { outline, plate, quality: MASTER_JPEG_QUALITY, log, claheMaxPixels: GEMINI_CLAHE_MAX_PIXELS }), late]).finally(() => clearTimeout(timer));
+    // THE BOTTOM-BLUR GATE (11 Dec 2026): if our own finish left the bottom soft and the plain master does not,
+    // the plain master is kept — a free local re-run, never another generation.
+    if ((await safeBottomBlur(done.buffer)).blurred) {
+      const plain = await toMaster(buf, { width, height });
+      if (!(await safeBottomBlur(plain)).blurred) {
+        log("the finished photo had a blurred bottom — the plain master is kept");
+        return { buffer: plain, headroom: { ...done.headroom, plainMaster: "the finish blurred the bottom" } };
+      }
+    }
+    return { buffer: done.buffer, headroom: done.headroom };
+  } catch (e) {
+    log(`frame finish failed (${String(e?.message ?? e).slice(0, 100)}) — the plain master is kept`);
+    return { buffer: await toMaster(buf, { width, height }), headroom: { checked: false, why: `the finish failed (${String(e?.message ?? e).slice(0, 80)})`, crisp: false } };
+  }
 }
 
 export const forModel = (buf, edge = 2048) => sharp(buf).rotate().resize(edge, edge, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 92 }).toBuffer();

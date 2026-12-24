@@ -67,8 +67,8 @@ describe("a Pine or Concrete item the shop holds", () => {
 });
 
 describe("each TV board reads its own division", () => {
-  it("TvWithAutoCollect filters every board, kiosk and in-app, through boardShowsOrder", () => {
-    expect(between("function TvWithAutoCollect(", "const orderKey =")).toContain("boardShowsOrder(boardNetwork, section, o)");
+  it("TvWithAutoCollect filters every board, kiosk and in-app, through tvBoardOrders (boardShowsOrder + no website orders)", () => {
+    expect(between("function TvWithAutoCollect(", "const orderKey =")).toContain("tvBoardOrders(ordersRaw, boardNetwork, section)");
     expect(APP).toContain('<TvWithAutoCollect orders={orders} section={2}');
     expect(APP).toContain("section={tvSectionForShop(orderNetwork, myShop)}");
   });
@@ -87,7 +87,9 @@ describe("Pine and Concrete's shared orders", () => {
     const hook = between("function useOrders(scopeShop = null, enabled = true) {", "return orders;");
     expect(hook).toContain("const authReady = useAuthReady() && enabled;");
     // Both ways down the wire hang off that one value.
-    expect(hook).toContain('useMirroredPath("orders", authReady)');
+    // (A shop-bound account's copy is the shop's part of the node, so the hook
+    // names the scope it reads for — what the pin protects is unchanged.)
+    expect(hook).toContain('useMirroredPath("orders", authReady, { scope: scopeShop })');
     expect(hook).toContain("if (!authReady || !liveOrders) return undefined;");
     expect(hook).not.toMatch(/useAuthReady\(\)(?! && enabled)/);
   });

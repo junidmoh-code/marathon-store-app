@@ -7,9 +7,14 @@
 // sent (composePrompt in marathon-group-poster).
 import { baselinePrompt, BASELINE_TEXT } from "./baseline-prompts.mjs";
 import { PACKAGING_LAYER } from "./compose.mjs";
-import { GARMENT_FINISH } from "../../lib/style-kit-catalogue.mjs";
+import { GARMENT_FINISH, GARMENT_PROMPTS, GARMENT_PROMPT_LIVE, MASTER_PRESENTATION_HEAD } from "../../lib/style-kit-catalogue.mjs";
 
 export const PROMPT_VERSION = "studio-2026-10-04.1";
+/** The garment prompt's own version — so a photo says which prompt made it (30 Nov 2026: fit, pockets, proportions). */
+export const GARMENT_PROMPT_VERSIONS = Object.freeze({ house: "studio-2026-11-30.house", master: "studio-2026-11-30.master" });
+export const GARMENT_PROMPT_VERSION = GARMENT_PROMPT_VERSIONS[GARMENT_PROMPT_LIVE];
+/** The candidate a request asks for (config/generation.json garmentPrompt); anything else → the live one. Pure. */
+export const garmentVariant = (v) => (Object.prototype.hasOwnProperty.call(GARMENT_PROMPTS, v) ? v : GARMENT_PROMPT_LIVE);
 
 // T-shirts already come out right on the bare baseline (Junid, 4 Oct): they —
 // and the other printed jersey tops cut like them — get no clothing layer at
@@ -52,6 +57,9 @@ export const GARMENT_FINISH_LAYER = GARMENT_FINISH;
 export function footwearBoxLayer(boxMode) {
   const which = boxMode === "own"
     ? "The BOX PHOTO is this shoe's own box: use that box. If the SHOE PHOTO shows the same box, it is the same box — show it once."
+    : boxMode === "brand"
+    // FIND BOX (Junid, 5 Dec 2026): the brand box Junid picked replaces a plain or brown box; the shoe never changes.
+    ? "Here the BOX PHOTO is a box of this shoe's BRAND that Junid chose for this photo — the sentence above calling it \"this product's own box\" does not apply. Use THIS box from the BOX PHOTO, reproduced exactly: its shape, colours, logo and text unchanged. If the SHOE PHOTO shows a plain, brown, white or unbranded box, that box is NOT used and does not appear anywhere: the box from the BOX PHOTO takes its place on the middle rail. Only the box is replaced — the SHOE stays exactly as in the SHOE PHOTO: same model, colours, materials, logos, laces and details, never redrawn or changed. Take only the box from the BOX PHOTO — never a shoe, tissue paper, hand, background or anything else in it."
     : boxMode === "library"
     ? "Here the BOX PHOTO is a box of this shoe's BRAND, not its own — the sentence above calling it \"this product's own box\" does not apply. If the SHOE PHOTO itself shows this shoe's own box, use THAT very box — taken from the shoe photo, its branding, colours and text exact — and ignore the BOX PHOTO. Only if the SHOE PHOTO shows no box, use the brand's box from the BOX PHOTO, reproduced exactly."
     : "NO BOX PHOTO is given, so the sentence above about \"the BOX from the BOX PHOTO\" does not apply, and the boxes in the REFERENCE and in any example photo are NOT this shoe's. If the SHOE PHOTO itself shows this shoe's own box, mount THAT very box on the middle rail — taken from the shoe photo, its branding, colours and text exact. If the SHOE PHOTO shows no box, the result has NO box at all: the rail above the shoe stays empty, exactly as in the BACKGROUND PLATE. Never invent a box.";
@@ -93,9 +101,47 @@ export function layersFor({ kind, categoryKey = null, layers = {}, boxMode = "no
  * The full-method prompt. Pure.
  * → { text, layers: [names used], version }
  */
-export function studioPrompt({ kind, categoryKey = null, productName, conditionClause, placement, layers = {}, boxMode = "none" }) {
-  const base = baselinePrompt({ kind, productName, conditionClause, placement });
+// THE GARMENT PROMPT (Junid, 29 Nov 2026, second brief): for a garment, STEAMING is the primary instruction —
+// the FIRST paragraph — and the only protections are the ones he named (GARMENT_KEEP). The baseline's
+// NEVER CHANGE paragraph ("materials and textures … exactly as in the photo") and the condition clause
+// ("creasing worn in … a knee break … if you cannot tell which, KEEP IT") are NOT sent for a garment: they made
+// Gemini copy the staff photo's creases (28 Nov: 9160#'s knee creases reproduced exactly) or hand back the
+// staff photo itself (2672-1#). Footwear keeps the locked baseline unchanged.
+export const GARMENT_STUDIO = [
+  "STUDIO QUALITY: soft studio light like the plate, tack-sharp focus, clean natural edges, true-to-life colour.",
+  "Remove what is merely ON the photo: dust, lint, stray threads, staff fingers and hands, price tags and swing tags,",
+  "and any bleed of the original background.",
+].join(" ");
+// The garment's own compose sentence (30 Nov 2026): the baseline's "filling the LAYOUT DIAGRAM's box" told Gemini
+// to enlarge the garment to fill a box — and no diagram is sent for a garment. Same plate and framing; the hanger
+// is named (the house's light wooden one) because a cut-out can lose the staff photo's hanger (pink 2375#: black).
+export const GARMENT_COMPOSE_SINGLE = [
+  "Make ONE professional studio product photograph by hanging the real garment from the GARMENT PHOTO on the",
+  "fence of the BACKGROUND PLATE: on a light natural-wood hanger, front facing, full length, centred, as described in the PLACEMENT below.",
+  "Use the plate as the background EXACTLY — same fence, zoom and lighting; add nothing else. One garment only.",
+  "Never mirror or flip the garment: all print and text reads correctly.",
+].join(" ");
+export function garmentPrompt({ kind, productName, placement, variant = GARMENT_PROMPT_LIVE }) {
+  const k = kind === "apparel" ? "single" : kind;
+  if (!BASELINE_TEXT.COMPOSE[k]) throw new Error(`unknown product kind ${kind}`);
+  const v = GARMENT_PROMPTS[garmentVariant(variant)];
+  const compose = k === "single" ? GARMENT_COMPOSE_SINGLE : BASELINE_TEXT.COMPOSE[k].join(" ");
+  const name = `This product is: ${String(productName || "").slice(0, 160)}.`;
+  if (v.result) {
+    // Junid's master prompt: 1 fabric, 2 details, 3 the house presentation (compose + PLACEMENT), 4 the result.
+    return [v.steam, `${MASTER_PRESENTATION_HEAD} ${compose}`, name, placement || "", `${v.fullFrame} ${v.light}`, GARMENT_STUDIO, v.result]
+      .filter(Boolean).join("\n\n");
+  }
+  return [v.steam, compose, name, placement || "", v.keep, GARMENT_STUDIO].filter(Boolean).join("\n\n");
+}
+
+export function studioPrompt({ kind, categoryKey = null, productName, conditionClause, placement, layers = {}, boxMode = "none", garmentPromptVariant = null, garmentPlacement = null }) {
   const used = layersFor({ kind, categoryKey, layers, boxMode });
+  if (used.length === 1 && used[0].name === "garmentFinish") {
+    const variant = garmentVariant(garmentPromptVariant);
+    return { text: garmentPrompt({ kind, productName, placement: garmentPlacement || placement, variant }), layers: ["garmentFinish"], version: GARMENT_PROMPT_VERSIONS[variant] };
+  }
+  const base = baselinePrompt({ kind, productName, conditionClause, placement });
   if (!used.length) return { text: base, layers: [], version: PROMPT_VERSION };
   const at = base.indexOf(BASELINE_TEXT.ENHANCE);
   const text = `${base.slice(0, at)}${used.map((l) => `${l.text}\n\n`).join("")}${base.slice(at)}`;

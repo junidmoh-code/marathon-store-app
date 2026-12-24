@@ -34,12 +34,13 @@ import { database, auth } from "../../firebase";
 import { serverNowIso } from "../../utils/serverTime";
 import {
   DISPLAY_ROWS_ROOT, storeRowsPath, sendPlan, openRowPlan, closeRowPlan, openRowsFor, rowSegment, rowSizeText,
-  rowPath, rowIsOpen, CLOSE_REASON_TEXT, evId, rowsToSettle,
+  rowPath, rowIsOpen, CLOSE_REASON_TEXT, evId, rowsToSettle, isOpenDisplayRequest,
 } from "./displayRowCore";
 import { stockSizeKey } from "../../utils/sizeKey";
 import { setDisplaySlot, clearDisplaySlot } from "./displaySlots";
 import { notePendingUpdate } from "../../offline/pendingWrites";
 import { stampAt } from "../../device/deviceStamp";
+import { registerClosePatch } from "./displayRequestCore";
 
 /** One row id per transition instant. A retried tap in the same millisecond
  *  rewrites the same row instead of minting a second one; a genuine second
@@ -160,7 +161,7 @@ async function settleToOne(store, productId) {
  * cleared by the same write that moves the rows.
  */
 export async function sendDisplayRow({ rows, store, productId, productName, size, bookedHub,
-                                       orderId = null, requestedAt = null, orderPatch = null, at = null }) {
+                                       orderId = null, requestedAt = null, orderPatch = null, at = null, divisionSend = null }) {
   try {
     // Freshest truth wins over the caller's snapshot. See rowsNow.
     const fresh = await rowsNowOrRefuse(store, productId);
@@ -179,7 +180,7 @@ export async function sendDisplayRow({ rows, store, productId, productName, size
       // said otherwise. The source test that "pinned" it read App.jsx only and
       // was therefore vacuous; the pin now lives on the plan builder, where the
       // value actually lands. (Independent second-brain review.)
-      rowId: rowIdFor(when), at: when, by: uid(), orderId, requestedAt, via: "send",
+      rowId: rowIdFor(when), at: when, by: uid(), orderId, requestedAt, via: "send", divisionSend,
       // The order's device stamp rides in the same atomic write as the rest of
       // its patch (src/device/deviceStamp.js).
       orderPatch: orderPatch && orderId ? { ...orderPatch, ...stampAt(`orders/${orderId}`, "display-sent") } : orderPatch,
@@ -210,7 +211,7 @@ export async function sendDisplayRow({ rows, store, productId, productName, size
  * to judge.
  */
 export async function registerDisplayRow({ rows, store, productId, productName, size, bookedHub,
-                                           via = "wall_walk", keepOpen = false, at = null }) {
+                                           via = "wall_walk", keepOpen = false, at = null, requests = [] }) {
   try {
     // keepOpen deliberately closes nothing, so it needs no re-read; the
     // replacement path does. See rowsNow.
@@ -221,9 +222,31 @@ export async function registerDisplayRow({ rows, store, productId, productName, 
       live = fresh.rows;
     }
     const when = at || serverNowIso();   // after the read — see sendDisplayRow
+    // S129: every open display request for this shoe at this wall is resolved in the SAME atomic update
+    // as the row, so the warehouse never sends a pair for a display that is already on the wall.
+    // M1 (Opus): a queued registration may replay later — re-read each order and keep only those that still exist, are
+    // the same request (productId, createdAt) and are still open. Anything else is left alone.
+    const reqs = [];
+    for (const r of (Array.isArray(requests) ? requests : [])) {
+      if (!r || r.id == null || !/^[A-Za-z0-9_-]+$/.test(String(r.id))) continue;
+      try {
+        const snap = await get(ref(database, `orders/${r.id}`));
+        const o = snap.val();
+        if (o && o.productId === productId && o.requestDisplayPartner === true && isOpenDisplayRequest(o)
+            && (!r.createdAt || o.createdAt === r.createdAt)) reqs.push({ ...r, destShop: o.destShop || null });
+      } catch { /* unreadable: leave that order alone */ }
+    }
+    let orderPatch = null;
+    if (reqs.length) {
+      orderPatch = {};
+      for (const r of reqs) {
+        Object.assign(orderPatch, registerClosePatch(r, { size, now: when }), stampAt(`orders/${r.id}`, "display-registered"));
+      }
+    }
     const plan = openRowPlan({
       rows: live, store, productId, productName, size, bookedHub,
       rowId: rowIdFor(when), at: when, by: uid(), via, keepOpen,
+      orderId: reqs.length ? String(reqs[0].id) : null, requestedAt: reqs.length ? reqs[0].createdAt || null : null, orderPatch,
     });
     if (!plan.ok) return { ok: false, message: plan.message };
     await apply(plan.updates);

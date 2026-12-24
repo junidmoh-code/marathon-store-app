@@ -65,7 +65,7 @@
 
 import { productIsFootwear } from "../../utils/footwearLine.js";
 import { isMergedAway } from "../../utils/mergedProducts.js";
-import { nameMatchesQuery, codeMatchesQuery } from "../../utils/productSearch.js";
+import { nameMatchesQuery, codeMatchesQuery, labelNumberFirst } from "../../utils/productSearch.js";
 import { searchTermsFor } from "../../utils/labelIdentity.js";
 import { isDeactivated } from "../../utils/deactivation.js";
 
@@ -134,7 +134,7 @@ export function mergeTargetMatches(pool, query, identityMap) {
     if (!an !== !bn) return an ? -1 : 1;
     return an.localeCompare(bn);
   });
-  return out;
+  return labelNumberFirst(out, query);
 }
 
 /**

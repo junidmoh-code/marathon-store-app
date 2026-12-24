@@ -18,6 +18,16 @@
 // comment, a reordered field — fails here. If the owner ever changes that path
 // on purpose, re-derive the hashes from the new main in the same PR.
 //
+// RE-DERIVED ON PURPOSE (S34, Junid 9 Dec 2026): a customer's display-partner
+// order no longer schedules the refill at READY (awaitsDisplaySale) — the
+// server raises it when the till SELLS the order in the display size
+// (functions/displayOnArrival/displayOnSale.js). The checkout literal gained
+// displayAwaitsSale. TIMING (the 15-minute due rule) is unchanged.
+//
+// RE-DERIVED ON PURPOSE (S68, Junid 11 Dec 2026): the one-open-request guard
+// in this block now also sees new-stock requests (no shop) and other hubs'.
+// What the block writes is unchanged.
+//
 // And the wall walk's new request is checked against the TRIGGER's own field
 // list, so "lands on the same card, in the same shape" is read off the code
 // rather than restated in a test.
@@ -43,10 +53,12 @@ const TRIGGER = slice("    // ── Display Partner refill scheduling (Phase 9)
 const TIMING = slice("  const DISPLAY_REFILL_DELAY_MS", "  }, [orders, selectedHub, nowTick]);");
 
 describe("the automatic display refill, byte for byte", () => {
-  it("TRIGGER — the READY scheduling block is exactly main@95a5284b's", () => {
+  it("TRIGGER — the READY scheduling block, with Junid's S34 change", () => {
     expect(TRIGGER).not.toBeNull();
-    expect(TRIGGER.length).toBe(4226);
-    expect(sha(TRIGGER)).toBe("49eaebcd4b7ccb4d137a4223f765e1ef1de3e86b58c2a5d6bce53ef9b5f922ba");
+    expect(TRIGGER.length).toBe(5125);
+    expect(sha(TRIGGER)).toBe("0476c316b43bb5b100ed6431d5ad1cd3125a6bac45150e6eee93a319f0ee00fb");
+    // S34: a customer partner order going READY schedules nothing.
+    expect(TRIGGER).toContain("if (status === STATUS.READY && awaitsDisplaySale(order) && productIsFootwear(resolveProductById(order.productId))) {");
   });
 
   it("TIMING — the Display Refill card's due rule is exactly main@95a5284b's", () => {
@@ -66,11 +78,11 @@ describe("the automatic display refill, byte for byte", () => {
     expect(sha(S)).toBe("204bf1168c4a7ac4a6e4c0bc3572f6f10ef05744e69686cf61ad9b3085b61c24");
   });
 
-  it("CHECKOUT — the partner order's creation literal is exactly main@95a5284b's", () => {
+  it("CHECKOUT — the partner order's creation literal, with displayAwaitsSale (S34)", () => {
     const i = APP.indexOf("          requestDisplayPartner: item.requestDisplayPartner || false,");
     const C = APP.slice(i, APP.indexOf("          displayRefilledBy:           null,", i));
     expect(i).toBeGreaterThan(0);
-    expect(sha(C)).toBe("0089549ef1e3ca01347277bd41ff9da6e35e28d66fde59c191aabbe1cadf1390");
+    expect(sha(C)).toBe("fff40c017c5bd69c12001dd1333618e60a527756f744c05518898fff579832e9");
   });
 
   it("CARD — the due-card render is main@95a5284b's plus ONE block, gated on wallWalk", () => {

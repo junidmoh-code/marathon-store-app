@@ -42,6 +42,17 @@
 // on the request (see releaseEarlyPatch). Its presence releases the row for
 // everyone, permanently, and records who did it and why.
 
+/** ONE-DAY CATCH-UP SWITCH (Junid, 20 Dec 2026: "release them all — full staff").
+ *  /config/refillEngine/releaseAllUntil = an ISO instant. Until that instant every
+ *  open request is pickable at once (batching off). It EXPIRES BY ITSELF: the
+ *  moment the server-corrected clock passes it, the normal windows are back, with
+ *  nothing for anyone to remember or turn off. Absent / unparseable = no effect.
+ *  Returns the value parseReleaseTimes should be given. */
+export function releaseWindowsRawFor(raw, releaseAllUntil, nowMs) {
+  const until = typeof releaseAllUntil === "string" ? Date.parse(releaseAllUntil) : NaN;
+  return Number.isFinite(until) && Number.isFinite(nowMs) && nowMs < until ? false : raw;
+}
+
 export const DEFAULT_RELEASE_TIMES = ["06:00", "14:00"];
 
 const SA_OFFSET_MS = 2 * 60 * 60 * 1000; // SA is UTC+2 year-round, no DST.
@@ -102,13 +113,20 @@ export function nextReleaseMs(nowMs, windows) {
 }
 
 /** Is this request visible as pickable work right now?
- *  Released when: batching is disabled · the admin released it early · its
+ *  Released when: batching is disabled · the admin released it early · it is
+ *  a Solve's row (requestSource "solve" — S66 instant release) · its
  *  createdAt is unparseable (fail-OPEN — bad data must never hide real work;
  *  every pre-feature row and every engine row has a parseable createdAt) · or
  *  it was created at or before the most recent release instant. */
 export function isReleased(request, nowMs, windows) {
   if (!windows || windows.disabled) return true;
   if (request?.earlyRelease) return true;
+  // INSTANT RELEASE FOR EVERY SOLVE (S66, Junid 10 Dec 2026): a product that
+  // was solved — auto at intake or by hand, Marathon or Concrete, clothing or
+  // sneakers — goes into Source at once, never waiting for 06:00 / 14:00.
+  // requestSource "solve" is the tag every Solve writes (request-source.cjs);
+  // a forged one is cancelled by refillRequestSourceGuard.
+  if (request?.requestSource === "solve") return true;
   const createdMs = Date.parse(request?.createdAt || "");
   if (!Number.isFinite(createdMs)) return true;
   return createdMs <= lastReleaseMs(nowMs, windows);

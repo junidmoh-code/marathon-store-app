@@ -16,7 +16,7 @@
 //
 // SAFETY: the engine NEVER writes /stock — with ONE owner-mandated exception
 // (2026-09-23): the refusal write-off below, which erases a phantom count after
-// the location refused the size on two different days (MIN_DISTINCT_DAYS). It writes one cell per
+// the location rejected the size 3 times in a row with no stock movement of it there (MIN_REJECTS, Junid 5 Dec 2026; was two different days). It writes one cell per
 // write-off, only through applyMovementAdmin (ledger row type refusal_writeoff,
 // guarded by the exact count it planned from), and never touches another size
 // or location (functions/lib/refusal-writeoff.cjs). Claim-before-act lock so overlapping
@@ -28,6 +28,8 @@
 //   firebase deploy --only functions:refillHealthScan
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const skipWatch = require("./lib/skip-watch.cjs");
+const receivingHold = require("./lib/receiving-hold.cjs");
 const admin = require("firebase-admin");
 const engine = require("./lib/refill-engine.cjs");
 const networkRegistry = require("./lib/network-registry.cjs");
@@ -39,6 +41,8 @@ const refusalWriteoff = require("./lib/refusal-writeoff.cjs");
 const { requestUntouched, pickInProgress } = require("./lib/shop-source-rule.cjs");
 const { runStockAuditPass } = require("./stockAudit/dailyPass.cjs");
 const pausedLocations = require("./lib/paused-locations.cjs");
+const hub3Pull = require("./lib/hub3-pull.cjs");
+const pineDesigner = require("./lib/pine-designer.cjs");
 
 const LOCK_STEAL_MS = 10 * 60e3;
 // The ledger slice every run reads. HELD AT 45 — the reduction to 31 was
@@ -354,6 +358,7 @@ async function applySatisfied({ db, closures, startedAt, deadlineMs = Infinity }
         if (cur === null) return null;
         if (cur.status && cur.status !== "open") return;      // resolved meanwhile — leave it
         if (pickInProgress(cur)) return;                      // claimed by a picker — never withdrawn mid-pick
+        if (hub3Pull.claimLive(cur, Date.now())) return;      // Hub 3 is sending it right now (hub3PullSend)
         if (s.requireUntouched && !requestUntouched(cur)) return;   // a pick landed in the gap — it wins
         return {
           ...cur,
@@ -555,6 +560,179 @@ function scopePlanToDivision(plan) {
   return plan;
 }
 
+// ─── HUB 3 → HUB 1 / HUB 2 SNEAKER LEG (lib/hub3-pull.cjs, Junid 5 Dec 2026) ──
+// Runs after the normal plan is applied, on every scheduled scan (hourly — not
+// held for the Central release windows). /config/refillEngine/hub3Pull.mode:
+//   off    → nothing (the rollback switch; no deploy needed)
+//   shadow → the list it WOULD raise, at /refill_engine/hub3Pull/shadow
+//   live   → /refill_requests rows (source hub3, createdFrom.via hub3_pull),
+//            no engine lock: the engine counts them as inbound/promised.
+// Reads: keyed only — Hub 3's cells for candidate products when the scan did
+// not load Hub 3, the website reservations of those products, and its own
+// small proven node. Never throws: a failure is logged on the run record.
+async function applyHub3Pull({ db, plan, config, products, stock, refillRequests, openIndex, movements, runId, startedAt, nowMs, paused, ledgerDays = MOVEMENTS_WINDOW_DAYS, receivingHold: rhold = null }) {
+  const cfg = hub3Pull.hub3PullConfig(config, ledgerDays);
+  // The mirror of open rows is kept whatever the mode, so rows raised before a
+  // switch-off can still be answered from the Hub 3 tab.
+  const mirror = {};
+  for (const [id, r] of Object.entries(refillRequests || {})) if (hub3Pull.isHub3PullRow(r) && r.status === "open" && !r.shadow) mirror[id] = hub3Pull.openMirrorEntry(r);
+  // The snapshot is minutes old: a row Hub 3 answered meanwhile must not come
+  // back. One keyed status read per mirrored row (a handful).
+  await Promise.all(Object.keys(mirror).map(async (id) => {
+    const st = await db.ref(`refill_requests/${id}/status`).once("value").then((x) => x.val()).catch(() => "open");
+    if (st !== "open") delete mirror[id];
+  }));
+  const writeMirror = () => safeSet(db, hub3Pull.OPEN_PATH, Object.keys(mirror).length ? mirror : null, "hub3Pull open mirror");
+  // OFF (the rollback) or Hub 3 PAUSED: nothing new is raised, but rows already
+  // open are still withdrawn when no longer needed and closed from the ledger
+  // when sent — the engine's satisfied pass leaves Hub 3 rows to this leg, so
+  // nothing else would (Sonnet review, #1118).
+  const idle = cfg.mode === "off" || !!(paused && paused.has(hub3Pull.HUB3));
+  const openRows = Object.values(refillRequests || {}).filter((r) => hub3Pull.isHub3PullRow(r) && r.status === "open");
+  if (idle && !openRows.length) {
+    await writeMirror();
+    return cfg.mode === "off" ? { mode: "off", open: Object.keys(mirror).length } : { mode: cfg.mode, skipped: "hub3_paused" };
+  }
+  const cands = idle ? [] : (plan.hub3PullCandidates || []).filter((c) => hub3Pull.isSneaker(products[c.pid]));
+  const pids = [...new Set([...cands.map((c) => c.pid), ...openRows.map((r) => r.productId)])].filter(Boolean);
+  const view = { central: stock.central || {}, hub1: stock.hub1 || {}, hub2: stock.hub2 || {}, hub3: {} };
+  const reservations = {};
+  await Promise.all(pids.map(async (pid) => {
+    const [h3, res] = await Promise.all([
+      stock.hub3 ? Promise.resolve(stock.hub3[pid] || null) : db.ref(`stock/hub3/${pid}`).once("value").then((x) => x.val()),
+      db.ref(`online_reservations/${pid}`).once("value").then((x) => x.val()),
+    ]);
+    if (h3) view.hub3[pid] = h3;
+    if (res) reservations[pid] = res;
+  }));
+  const proven = (await db.ref(hub3Pull.PROVEN_PATH).once("value")).val() || {};
+  const p = hub3Pull.planHub3Pull({ nowMs, config, products, stock: view, candidates: cands, refillRequests, openIndex, movements, reservations, proven, ledgerDays, idle, ...(rhold ? { holdCells: rhold.holdCells, holdPids: rhold.holdPids } : {}) });
+  const summary = { mode: cfg.mode, candidates: cands.length, considered: p.considered, planned: p.intents.length, capped: p.capped, cappedByHub: p.cappedByHub, plannedByHub: { hub1: p.intents.filter((i) => i.dest === "hub1").length, hub2: p.intents.filter((i) => i.dest === "hub2").length }, withdrawals: p.withdrawals.length, skipped: p.skipped, byStep: {} };
+  for (const i of p.intents) summary.byStep[i.step] = (summary.byStep[i.step] || 0) + 1;
+  if (Object.keys(p.provenWrites).length) {
+    const upd = Object.fromEntries(Object.entries(p.provenWrites).map(([k, v]) => [`${hub3Pull.PROVEN_PATH}/${k}`, v]));
+    await safeUpdate(db, upd, "hub3Pull proven");
+    summary.proven = Object.keys(p.provenWrites).length;
+  }
+  const rowOf = (i) => ({ dest: i.dest, productId: i.productId, name: products[i.productId]?.name || null, size: i.size, qty: i.qty, step: i.step,
+    hub3Have: i.hub3Have, hub3Free: i.hub3Free, destHave: i.destHave, target: i.target, hub3LastSaleAt: i.hub3LastSaleAt || null, evidence: i.evidence || null,
+    ...(i.supersedes ? { supersedes: i.supersedes, supersededQty: i.supersededQty } : {}) });
+  summary.zeroSize = cfg.zeroSize;
+  if (p.pineExcluded.length) summary.pineExcluded = p.pineExcluded.length;
+  // ZERO-SIZE DRY RUN: the list the rule would raise, written every scan in
+  // "shadow" (nothing raised from it).
+  if (cfg.zeroSize === "shadow" && !idle) {
+    const zByHub = { hub1: 0, hub2: 0 };
+    for (const z of p.zeroShadow) zByHub[z.dest] = (zByHub[z.dest] || 0) + 1;
+    await safeSet(db, hub3Pull.ZERO_SHADOW_PATH, { computedAt: startedAt, runId, byHub: zByHub, intents: p.zeroShadow.map(rowOf), pineExcluded: p.pineExcluded }, "hub3Pull zeroShadow");
+    summary.zeroShadow = zByHub;
+  } else if (cfg.zeroSize !== "shadow") {
+    // Not in dry run: no stale list lingers.
+    await safeSet(db, hub3Pull.ZERO_SHADOW_PATH, null, "hub3Pull zeroShadow clear");
+  }
+  // Rows whose send landed but never closed: closed as SENT from the ledger.
+  // In every non-off mode (it records what already happened; it raises nothing).
+  let finalized = 0;
+  for (const f of p.finalize) {
+    const cell = (await db.ref(require("./lib/admin-movement.cjs").cellPath(hub3Pull.HUB3, f.pid, f.size)).once("value")).val();
+    const hub3QtyAfter = cell && typeof cell.qty === "number" ? cell.qty : 0;
+    const res = await db.ref(`refill_requests/${f.refillId}`).transaction((cur) => {
+      if (cur == null) return null;
+      if (hub3Pull.claimLive(cur, Date.now())) return undefined;
+      return hub3Pull.answerTxn(cur, { send: f.qty, nowIso: startedAt, uid: "system:hub3-pull-finalize", hub3QtyAfter, movementId: `h3p_${f.refillId}` });
+    }).catch(() => null);
+    if (res && res.committed && res.snapshot.val()?.status === "fulfilled") { finalized++; delete mirror[f.refillId]; }
+  }
+  if (finalized) summary.finalized = finalized;
+  if (cfg.mode === "shadow" && !idle) {
+    await safeSet(db, hub3Pull.SHADOW_PATH, { computedAt: startedAt, runId, config: cfg, summary, intents: p.intents.map(rowOf), withdrawals: p.withdrawals }, "hub3Pull shadow");
+    await writeMirror();
+    return summary;
+  }
+  // LIVE (and OFF/PAUSED, withdrawals only). Withdrawals first (Central comes
+  // first), each a guarded transaction.
+  let withdrawn = 0;
+  const withdrawnIds = new Set();
+  for (const w of p.withdrawals) {
+    const res = await db.ref(`refill_requests/${w.refillId}`).transaction((cur) => {
+      if (cur == null) return null;
+      if (cur.status !== "open" || Number(cur.sentQty) > 0 || cur.picking || hub3Pull.claimLive(cur, Date.now()) || !hub3Pull.isHub3PullRow(cur)) return undefined;
+      return { ...cur, status: "cancelled", cancelReason: w.cancelReason, resolvedAt: startedAt };
+    }).catch(() => null);
+    if (res && res.committed && res.snapshot.val()?.status === "cancelled") { withdrawn++; withdrawnIds.add(w.refillId); delete mirror[w.refillId]; }
+  }
+  summary.withdrawn = withdrawn;
+  if (idle) {
+    summary.open = Object.keys(mirror).length;
+    if (paused && paused.has(hub3Pull.HUB3)) summary.skipped = "hub3_paused";
+    await writeMirror();
+    return summary;
+  }
+  let created = 0;
+  const upd = {};
+  // A superseding zero-size row is raised only once the row it replaces has
+  // been withdrawn (a row being sent or picked meanwhile stands as it is).
+  const toRaise = p.intents.filter((i) => !i.supersedes || withdrawnIds.has(i.supersedes));
+  if (toRaise.length < p.intents.length) summary.supersedeSkipped = p.intents.length - toRaise.length;
+  for (const intent of toRaise) {
+    const key = db.ref("refill_requests").push().key;
+    upd[`refill_requests/${key}`] = hub3Pull.pullRequestRecord({ intent, startedAt, runId });
+  }
+  if (Object.keys(upd).length && await safeUpdate(db, upd, "hub3Pull requests", { strict: true })) {
+    created = toRaise.length;
+    for (const [path, rr] of Object.entries(upd)) mirror[path.slice("refill_requests/".length)] = hub3Pull.openMirrorEntry(rr);
+  } else if (toRaise.some((i) => i.supersedes)) {
+    // The old rows were withdrawn but the new ones did not land: the cells are
+    // candidates again next scan (the engine no longer sees them inbound).
+    summary.supersedeLost = toRaise.filter((i) => i.supersedes).length;
+    console.warn(`hub3Pull: ${summary.supersedeLost} superseded rows withdrawn, replacements not written — re-raised next scan`);
+  }
+  summary.created = created;
+  summary.open = Object.keys(mirror).length;
+  await writeMirror();
+  await safeSet(db, `${hub3Pull.SHADOW_PATH.replace(/shadow$/, "lastLive")}`, { computedAt: startedAt, runId, summary, intents: toRaise.map(rowOf) }, "hub3Pull lastLive");
+  return summary;
+}
+
+// ─── PINE DESIGNER MOVE upkeep (lib/pine-designer.cjs, Junid 5 Dec 2026) ─────
+// Raises nothing: the rows were raised once by scripts/pine-designer-raise.mjs.
+// Every scan rebuilds the Concrete tab's small mirror from the open rows, and
+// with /config/refillEngine/pineDesigner/mode = "off" (the rollback) withdraws
+// every open row nobody is sending and nothing has moved for. Never throws.
+async function applyPineDesigner({ db, config, refillRequests, movements, startedAt, nowMs }) {
+  const moved = new Set();
+  for (const m of movements || []) if (m && m.link && m.link.refillId) moved.add(String(m.link.refillId));
+  const plan = pineDesigner.planUpkeep({ config, refillRequests, movedRefillIds: moved, nowMs });
+  const mirror = plan.mirror;
+  // The snapshot is minutes old: a row answered meanwhile must not come back.
+  await Promise.all(Object.keys(mirror).map(async (id) => {
+    const st = await db.ref(`refill_requests/${id}/status`).once("value").then((x) => x.val()).catch(() => "open");
+    if (st !== "open") delete mirror[id];
+  }));
+  let withdrawn = 0;
+  for (const id of plan.withdrawals) {
+    const res = await db.ref(`refill_requests/${id}`).transaction((cur) => {
+      if (cur == null) return null;
+      if (cur.status !== "open" || Number(cur.sentQty) > 0 || pineDesigner.claimLive(cur, Date.now()) || !pineDesigner.isPineDesignerRow(cur)) return undefined;
+      return { ...cur, status: "cancelled", cancelReason: pineDesigner.WITHDRAW_REASON, resolvedAt: startedAt };
+    }).catch(() => null);
+    const after = res && res.snapshot ? res.snapshot.val() : null;
+    if (res && res.committed && after?.status === "cancelled") withdrawn++;
+    else if (after && after.status === "open") mirror[id] = pineDesigner.openMirrorEntry(after);
+  }
+  // Rows raised AFTER this scan's snapshot (the raise script ran meanwhile)
+  // are in the live mirror but not in `mirror`: keep any whose row is still
+  // open, so the scan never blanks a fresh batch (architect review).
+  const live = (await db.ref(pineDesigner.OPEN_PATH).once("value").then((x) => x.val()).catch(() => null)) || {};
+  const withdrawnIds = new Set(plan.withdrawals);
+  await Promise.all(Object.keys(live).filter((id) => !(id in mirror) && !withdrawnIds.has(id) && !(refillRequests && refillRequests[id])).map(async (id) => {
+    const row = await db.ref(`refill_requests/${id}`).once("value").then((x) => x.val()).catch(() => null);
+    if (pineDesigner.isPineDesignerRow(row) && row.status === "open") mirror[id] = pineDesigner.openMirrorEntry(row);
+  }));
+  await safeSet(db, pineDesigner.OPEN_PATH, Object.keys(mirror).length ? mirror : null, "pineDesigner open mirror");
+  return { mode: plan.mode, open: Object.keys(mirror).length, oldestOpenDays: plan.oldestOpenDays, ...(plan.withdrawals.length ? { withdrawn } : {}) };
+}
+
 async function runScan(opts) {
   let divisionOnly = !!(opts && opts.divisionOnly === true && opts.__oneOff === "division-release");
   const db = admin.database();
@@ -597,25 +775,22 @@ async function runScan(opts) {
     }
     if (!config || config.enabled !== true) {
       await db.ref(`refill_engine/runs/${runId}`).set({ startedAt, skipped: "engine disabled" });
+      await skipWatch.noteSkip(db, runId, "engine disabled");
       return;
     }
-    // RECEIVING SESSION (owner decision 2026-07-12 v6): while Central is
-    // receiving/counting/distributing a supplier shipment, the engine stands
-    // completely down — no requests, no shadow sync, no excess/exception
-    // recalculation — so automation never interrupts the receiving process.
-    // The first scan after the session closes recomputes everything fresh.
-    const session = (await db.ref("receiving_session").once("value")).val();
-    if (session?.active) {
-      await db.ref(`refill_engine/runs/${runId}`).set({
-        startedAt, skipped: `paused — receiving session open since ${session.openedAt || "?"}`,
-      });
-      return;
-    }
+    // RECEIVING (S125, Junid 20 Dec 2026): there is NO receiving session, button or
+    // flag any more, and nothing here reads /receiving_session. The protection is
+    // automatic and per product: stock RECEIVED INTO Central in the last 2 h holds
+    // back only the legs that depend on those products (Central-sourced legs, Hub 3
+    // pulls for them, and hub cells Central's distribution credited for them) — see
+    // lib/receiving-hold.cjs. Everything else flows every hour. Nothing is stored for
+    // a held leg: the first scan after the window recomputes it and the lock/inbound
+    // dedupe raises it once.
     // ONE-SHOT DIVISION RELEASE (Junid, 10 Nov 2026): a person writes
     // config/refillEngine/divisionReleaseOnce = { requested: true } and runs the
     // scheduler job once; THIS run claims the flag (transaction — two runs can
     // never both claim it) and goes division-only. The flag is spent. Claimed only past the
-    // early exits (engine off, receiving session), so a skipped run never burns it.
+    // early exit (engine off), so a skipped run never burns it.
     if (!divisionOnly && config?.divisionReleaseOnce?.requested === true && !config.divisionReleaseOnce.consumedAt) {
       if (await claimDivisionReleaseOnce(db, runId, startedAt)) divisionOnly = true;
     }
@@ -663,9 +838,26 @@ async function runScan(opts) {
     const stock = Object.fromEntries(stockSnaps);
     const movements = Object.values(movementsSnap.val() || {});
 
-    // ── WRITE-OFF AFTER TWO REFUSED DAYS (owner rule 2026-09-23; 2 since 1 Nov)
-    // BEFORE the engine plans: a location (Hub 1, Hub 2, Central) that refused
-    // one size on two different days has its pre-refusal paper count for that
+    // ── CENTRAL RECEIVE HOLD (automatic, per product; see lib/receiving-hold.cjs) ──
+    // The movements above were read in the SAME batch as the stock cells, and Central's
+    // distribution does not take the run lock: a credit can sit in a stock cell this
+    // snapshot holds with no movement beside it (CodeRabbit, #1276). So the last 2 h of
+    // movements are read AGAIN here, after every stock read, and the guard uses both.
+    // A failed re-read is logged and the sets come from `movements` alone.
+    let guardMovements = movements;
+    try {
+      const fresh = (await db.ref("stock_movements").orderByChild("ts").startAt(new Date(nowMs - receivingHold.HOLD_WINDOW_MS).toISOString()).once("value")).val();
+      guardMovements = [...movements, ...Object.values(fresh || {})];
+    } catch (e) {
+      counts.errors.push(`receive hold movements re-read: ${String(e && e.message ? e.message : e)}`);
+    }
+    const holdPids = receivingHold.receivedPids({ movements: guardMovements, nowMs, central: routing.central });
+    const holdCells = receivingHold.centralFedCells({ movements: guardMovements, nowMs, encodeSizeKey: engine.encodeSizeKey, central: routing.central });
+    const holdSourcePids = receivingHold.holdSourcePids(holdPids, routing.central);
+
+    // ── WRITE-OFF AFTER 3 REJECTS IN A ROW (owner rule 2026-09-23; 3 uninterrupted rejects since 5 Dec 2026)
+    // BEFORE the engine plans: a location (Hub 1, Hub 2, Central) that rejected
+    // one size 3 times with no stock movement of it in between has its paper count for that
     // one cell erased, through applyMovementAdmin. The snapshot is patched to
     // match, so THIS scan already plans from the empty cell — the item leaves
     // Recount Needed and the cell asks upstream as usual. Every input is one
@@ -675,9 +867,17 @@ async function runScan(opts) {
     if (!divisionOnly) try {
       const woSnap = { nowMs, config, stock, products, refillRequests, movements, rejectStreak, cursors: writeoffCursors, windowStartMs: Date.parse(windowStart), network };
       const wo = refusalWriteoff.planRefusalWriteoffs(woSnap);
+      if (wo.graced && wo.graced.length) counts.refusalWriteoffGraced = wo.graced.length;
       // A paused location (Hub 3 being counted) takes no write-off: the count
       // is the truth there, never a refusal history.
       wo.writeoffs = pausedLocations.withoutPausedWriteoffs(wo.writeoffs, pausedLocations.pausedLocationSet(config));
+      // CENTRAL RECEIVE HOLD: a Central cell of a product received in the last 2 h is
+      // being counted; no write-off erases it now (per product; other cells unaffected).
+      if (holdPids.size || holdCells.size) {
+        const before = wo.writeoffs.length;
+        wo.writeoffs = wo.writeoffs.filter((w) => !(w.loc === routing.central && holdPids.has(w.pid)) && !holdCells.has(`${w.loc}|${w.pid}|${w.cellKey}`) && !holdCells.has(`${w.loc}|${w.pid}|${engine.encodeSizeKey(w.size)}`));
+        if (before !== wo.writeoffs.length) counts.writeoffsHeldForReceive = before - wo.writeoffs.length;
+      }
       if (wo.writeoffs.length) {
         const r = await refusalWriteoff.applyRefusalWriteoffs({
           db, writeoffs: wo.writeoffs, snapshot: woSnap, nowMs, runId,
@@ -737,8 +937,11 @@ async function runScan(opts) {
     const seatArgs = seatPlan ? { seats: seatPlan.effective, divisionOwners: ownerPlan ? ownerPlan.effective : {} } : {};
     const plan = pausedLocations.withoutPausedDestinations(engine.computeRefillPlan({
       nowMs, config, targets, stock, products, openIndex, refillRequests, orders, movements, targetDecisions, rejectStreak, retryState, heldLines, locations,
-      network, ...seatArgs,
+      network, holdSourcePids, holdCells, ...seatArgs,
     }), paused);
+    if (holdPids.size || holdCells.size) counts.receiveHold = receivingHold.holdSummary({
+      holdPids, holdCells, held: plan.held || {},
+    });
     if (seatPlan && Object.keys(seatPlan.writes).length) {
       const seatUpd = Object.fromEntries([
         ...Object.entries(seatPlan.writes).map(([k, v]) => [`${concreteDivision.SEATS_PATH}/${k}`, v]),
@@ -977,6 +1180,13 @@ async function runScan(opts) {
     }
     // Shadow is a full replace each run, so satisfied plans disappear on their own.
     // (A division-only run leaves the shadow and its queue copies to the schedule.)
+    // CENTRAL RECEIVE HOLD: Central-sourced shadow entries of products received in the
+    // last 2 h are not recomputed; keep the previous ones so their queue copies are not swept.
+    if (holdPids.size && !divisionOnly) {
+      const prevShadow = (await db.ref("refill_engine/shadow").once("value")).val();
+      const frozen = receivingHold.freezeCentralShadow(prevShadow, shadowNode, holdPids, routing.central);
+      if (frozen && counts.receiveHold) counts.receiveHold.shadowCentralFrozen = frozen;
+    }
     if (!divisionOnly) await safeSet(db, "refill_engine/shadow", Object.keys(shadowNode).length ? shadowNode : null, "shadow");
 
     // ── SHADOW COPIES in the REAL queues (owner decision 2026-07-12 v4) ───────
@@ -1118,6 +1328,19 @@ async function runScan(opts) {
           counts.intents++;
         }
       }
+    }
+
+    // ── HUB 3 → HUB 1 / HUB 2 sneaker leg (Junid 5 Dec 2026) ─────────────────
+    if (!divisionOnly) try {
+      counts.hub3Pull = await applyHub3Pull({ db, plan, config, products, stock, refillRequests, openIndex, movements, runId, startedAt, nowMs, paused, ledgerDays: windowDays, receivingHold: (holdPids.size || holdCells.size) ? { holdCells, holdPids } : null });
+    } catch (e) {
+      counts.errors.push(`hub3Pull: ${String(e && e.message ? e.message : e)}`);
+    }
+    // ── PINE DESIGNER MOVE upkeep: mirror + rollback switch (Junid 5 Dec 2026) ──
+    if (!divisionOnly) try {
+      counts.pineDesigner = await applyPineDesigner({ db, config, refillRequests, movements, startedAt, nowMs });
+    } catch (e) {
+      counts.errors.push(`pineDesigner: ${String(e && e.message ? e.message : e)}`);
     }
 
     // ── exceptions snapshot + hourly confidence ──────────────────────────────
@@ -1316,3 +1539,5 @@ exports._closeRequestTxn = closeRequestTxn; // pure — the request side of a pl
 exports._dropIntentsForRefused = dropIntentsForRefused; // pure — a refused withdrawal never asks twice
 exports._intentRecords = intentRecords;     // pure — pass-through marking on the lock + request is testable
 exports._shopUniverse = shopUniverse;       // pure — which destinations are SHOP legs, and their placedStore
+exports._applyHub3Pull = applyHub3Pull;     // db injected — the Hub 3 leg's apply path is testable with a fake ref
+exports._applyPineDesigner = applyPineDesigner; // db injected — the Pine designer upkeep (mirror + rollback) is testable with a fake ref

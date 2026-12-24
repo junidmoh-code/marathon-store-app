@@ -42,6 +42,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ref, update } from "firebase/database";
 import { database } from "../../firebase.js";
+import { assignCategoriesFilter } from "./adminSearch";
 import {
   groupedCategories, allCategories, labelForKey, isAssignable,
   needsAssignment, isLegacySneaker, isAssigned,
@@ -214,23 +215,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
   // ── The visible, filtered list.
   const list = useMemo(() => {
-    const query = qDebounced.trim().toLowerCase();
-    return queue
-      .filter((p) => {
-        if (brandFilter && p.brand !== brandFilter) return false;
-        if (legacyFilter) {
-          if (legacyFilter.startsWith("sub:")) {
-            const want = legacyFilter.slice(4);
-            if ((p.subcategory || "— no subcategory —") !== want) return false;
-          } else if ((p.category || "— no category —") !== legacyFilter) return false;
-        }
-        if (query) {
-          const hay = `${p.name || ""} ${p.brand || ""} ${p.sku || ""} ${p.barcode || ""}`.toLowerCase();
-          if (!hay.includes(query)) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    return assignCategoriesFilter(queue, { query: qDebounced, brandFilter, legacyFilter });
   }, [queue, qDebounced, legacyFilter, brandFilter]);
 
   // The rows actually rendered. Everything past this waits behind "Show more".
@@ -464,7 +449,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
       {/* ── SEARCH + FILTERS ──────────────────────────────────────────────── */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10, marginBottom: 12 }}>
-        <input placeholder="Search name, brand, SKU…" value={q} onChange={(e) => setQ(e.target.value)} style={field} />
+        <input placeholder="Search name, brand, SKU…" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...field, fontSize: 16 }} />
         <select value={legacyFilter} onChange={(e) => setLegacyFilter(e.target.value)} style={pickerStyle} aria-label="Filter by current category">
           <option value="">All current categories</option>
           {legacyOptions.map((t) => (

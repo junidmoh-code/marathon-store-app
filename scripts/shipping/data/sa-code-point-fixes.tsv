@@ -1,0 +1,6 @@
+# Postal codes whose GeoNames point (sa-postcode-points.tsv) is a namesake far from the code's real place.
+# The point below REPLACES that code's GeoNames points in addressCheck.mjs. One row per code, each hand-checked (2 Dec 2026).
+# code	lat	lng	place and source
+1868	-26.2422	27.8364	Zola/Zondi, Soweto (OpenStreetMap node 262718983, Zola, Soweto); GeoNames had it near Pretoria North, 88 km off (#2823)
+2770	-26.6867	25.4553	Delareyville (OpenStreetMap relation 12718641); GeoNames had it near Zeerust, about 90 km off (#2584)
+2420	-26.7597	28.4842	Grootvlei / Thaba-Kgwali (OpenStreetMap node 262706858); GeoNames had Standerton, 76 km off (#2778)

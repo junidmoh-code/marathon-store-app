@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  readDashboard, tidsFromValues, cardRows, embedTokenFromSrc, embedClaims, parseStoreItems, classifyPage,
+  readDashboard, tidsFromValues, cardRows, embedTokenFromSrc, embedClaims, parseStoreItems, classifyPage, switcherName, STORE_COUNT_RE,
   shouldAlert, loginAlert, daysToPull, dateFilter, sastYmd, portalLib, morningDays, listMissingFromReport, addListRows,
 } from "../core.mjs";
 
@@ -52,14 +52,22 @@ test("which page: the report, the sign-in form, or a PIN prompt", () => {
   assert.equal(classifyPage({}), "unknown");
 });
 
-test("the login alert goes ONCE per outage", () => {
+test("the login alert goes once a day while the outage lasts", () => {
   assert.equal(shouldAlert({}), true);
-  assert.equal(shouldAlert({ loginAlertAt: 10 }), false);
-  assert.equal(shouldAlert({ loginAlertAt: 10, lastOkAt: 5 }), false);
-  assert.equal(shouldAlert({ loginAlertAt: 10, lastOkAt: 20 }), true);
+  assert.equal(shouldAlert({ loginAlertAt: 10 }, 20), false);
+  assert.equal(shouldAlert({ loginAlertAt: 10, lastOkAt: 5 }, 20), false);
+  assert.equal(shouldAlert({ loginAlertAt: 10, lastOkAt: 20 }, 30), true);
+  // 15 Dec 2026: still out the next day, so it is said again.
+  assert.equal(shouldAlert({ loginAlertAt: 10, lastOkAt: 5 }, 10 + 20 * 3600000), true);
   const m = loginAlert({ kind: "otp" });
   assert.equal(m.to, "gunidmoh@gmail.com");
   assert.equal(m.subject, "SimplyBLU needs a fresh login on the Mac mini");
+  // The lasting fix is the saved Keychain login (15 Dec 2026); the hand sign-in is named as a one-day one.
+  for (const kind of ["otp", "login"]) {
+    const t = loginAlert({ kind }).text;
+    assert.match(t, /sign-in\.sh/);
+    assert.match(t, /save-login\.sh/);
+  }
 });
 
 test("days: the SAST calendar day, today and two before, never before the 30 Oct 2026 floor", () => {
@@ -114,4 +122,24 @@ test("the portal's own list: a successful payment the report lacks is named; eve
   assert.deepEqual(listMissingFromReport([rec({ dateCreated: "2026-11-07T15:55:00.000Z" })], byDay, now), [], "too new to judge");
   assert.deepEqual(listMissingFromReport(null, byDay, now), []);
   assert.deepEqual(listMissingFromReport([rec()], { "2026-11-07": { cols: ["x"], rows: [[1]] } }, now), [], "no number column: not comparable");
+});
+
+test("the 9 Nov 2026 sidebar switcher: the store's name, not the avatar letter or the count", () => {
+  assert.equal(switcherName("C\nCONCRETE\n2 stores"), "CONCRETE");
+  assert.equal(switcherName("T\nTHE MARATHON\n2 stores"), "THE MARATHON");
+  assert.equal(switcherName("CONCRETE"), "CONCRETE");
+  assert.equal(switcherName("CONCRETE\n0005377331\nRole: Administrator"), "CONCRETE");
+  assert.equal(switcherName(""), null);
+  assert.ok(STORE_COUNT_RE.test("CONCRETE 2 stores") && STORE_COUNT_RE.test("1 store") && !STORE_COUNT_RE.test("CONCRETE"));
+});
+
+test("a menu listing stores by name only: names kept, actions skipped, merchant unknown", () => {
+  assert.deepEqual(parseStoreItems(["C\nCONCRETE", "T\nTHE MARATHON", "Link Store", "Sign out", "Account", "LINK STORE", "NEW LOOK"]).slice(0, 2),
+    [{ name: "CONCRETE", merchantNo: null }, { name: "THE MARATHON", merchantNo: null }]);
+  // Merchant numbers, when shown, still win (the old menu).
+  assert.deepEqual(parseStoreItems(["CONCRETE\n0005377331", "Link Store"]), [{ name: "CONCRETE", merchantNo: "0005377331" }]);
+});
+
+test("name-only menus: mixed-case entries are never stores; a capitals store starting NEW is", () => {
+  assert.deepEqual(parseStoreItems(["Account", "Billing", "LINK STORE", "NEW LOOK"]), [{ name: "NEW LOOK", merchantNo: null }]);
 });
