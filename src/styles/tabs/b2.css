@@ -329,3 +329,24 @@ html[data-sky="on"] #root#root [data-photo-pair] img { object-fit: contain !impo
   html[data-sky="on"] #root#root#root .bf-strip.bf-strip > button { padding: 0 7px !important; font-size: 11.5px !important; }
   html[data-sky="on"] #root .mp-head.mp-head [data-title] { font-size: 16px !important; letter-spacing: -.01em; }
 }
+/* Not listed: a card for each product, like every other list. */
+html[data-sky="on"] #root [data-not-listed] { display: grid; gap: 8px; }
+html[data-sky="on"] #root#root [data-not-listed-row] { height: auto !important; min-height: 72px; padding: 10px 12px !important; border: 1px solid var(--id-line) !important; border-radius: 22px; background: var(--id-card); }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root [data-not-listed-row] { flex-wrap: nowrap; }
+  html[data-sky="on"] #root#root#root [data-not-listed-row] > button { min-height: 36px !important; height: 36px !important; padding: 0 11px !important; font-size: 12.5px !important; }
+  /* Division and kind stand on one row. */
+  html[data-sky="on"] #root div:has(> .mp-pills) { display: flex; flex-wrap: wrap; gap: 6px; }
+  html[data-sky="on"] #root div:has(> .mp-pills) > :not(.mp-pills) { flex: 1 0 100%; }
+  html[data-sky="on"] #root#root .mp-pills.mp-pills { display: flex !important; flex-wrap: nowrap; gap: 6px !important; margin: 0 !important; flex: 0 0 auto; }
+  html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button { flex: 0 0 auto; padding: 0 10px !important; gap: 4px !important; }
+  html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button, html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button > span { font-size: 13px !important; font-weight: 500 !important; min-width: 0 !important; }
+  /* New Arrivals: the four actions on one line. */
+  html[data-sky="on"] #root#root#root .na-acts.na-acts { flex-wrap: nowrap !important; gap: 6px !important; }
+  html[data-sky="on"] #root#root#root .na-acts.na-acts > button { padding: 0 11px !important; font-size: 12.5px !important; white-space: nowrap; }
+  /* Black Friday: air between the photo and its tools. */
+  html[data-sky="on"] #root#root [data-testid^="thumb-"] { height: 84px !important; width: 72px; }
+  html[data-sky="on"] #root#root [data-testid^="thumb-"] > img { height: 84px !important; }
+  html[data-sky="on"] #root#root#root .bf-strip.bf-strip { margin-top: 12px !important; }
+}
+html[data-sky="on"] #root [data-not-listed] { margin-top: 10px; }

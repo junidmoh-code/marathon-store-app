@@ -435,7 +435,7 @@ function ItemCard({ item, tab, live, h, stats }) {
             <button disabled={!approveOn} onClick={() => h.onApprove(item)} style={{ ...bGreen, ...big, opacity: approveOn ? 1 : 0.4 }}>Approve</button>
           )}
           {acts.useCurrent && h.onUseCurrent && (
-            <button data-testid="use-current" disabled={!useCurrentOn} onClick={() => h.onUseCurrent(item)} style={{ ...bGreen, ...big, background: "transparent", border: `1px solid ${GREEN}`, color: GREEN, opacity: useCurrentOn ? 1 : 0.4 }}>Use current photo</button>
+            <button data-testid="use-current" disabled={!useCurrentOn} onClick={() => h.onUseCurrent(item)} style={{ ...bGreen, ...big, background: "transparent", border: `1px solid ${GREEN}`, color: GREEN, opacity: useCurrentOn ? 1 : 0.4 }}>Use current<span className="id-w"> photo</span></button>
           )}
           {/* Skip sits apart and smaller: it must never be hit for Approve. */}
           <button disabled={working} onClick={() => h.onSkip(item)} style={{ ...bGray, ...big, flex: "0 0 auto", marginLeft: 10, padding: "0 14px", fontSize: 13, fontWeight: 600, background: "transparent", opacity: working ? 0.5 : 1 }}>Skip</button>

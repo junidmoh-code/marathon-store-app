@@ -32,7 +32,7 @@ platform :ios do
     sign = "-allowProvisioningUpdates -authenticationKeyPath '#{key[:path]}' -authenticationKeyID '#{key[:id]}' -authenticationKeyIssuerID '#{key[:issuer]}'"
     build_app(project: "MarathonSky.xcodeproj", scheme: "MarathonSky", configuration: "Release", clean: true, silent: true, suppress_xcode_output: true,
       export_method: "app-store", output_directory: ENV["SKY_OUT"] || "build", output_name: "MarathonSky.ipa",
-      xcargs: "DEVELOPMENT_TEAM=#{TEAM} #{sign}", export_xcargs: sign,
+      xcargs: "DEVELOPMENT_TEAM=#{TEAM} #{sign}",
       export_options: { signingStyle: "automatic", teamID: TEAM, destination: "export", uploadSymbols: false, manageAppVersionAndBuildNumber: false })
   end
 end
