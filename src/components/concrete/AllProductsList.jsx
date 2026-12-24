@@ -11,6 +11,7 @@
 //
 // Writes go through concreteStore → src/utils/concreteListing.js only.
 import React, { useMemo, useState } from "react";
+import ChipTabs from "../shared/ChipTabs.jsx";
 import { labelNumberFirst, productMatchesQuery } from "../../utils/productSearch";
 import { topCategory, TOP_CATEGORIES, UNCATEGORIZED_TOP } from "../../utils/productCategory";
 import { isOnConcrete } from "../../utils/concreteListing";
@@ -40,11 +41,11 @@ export function ConcreteSwitch({ on, onChange, disabled }) {
   return (
     <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={(e) => { e.stopPropagation(); onChange(!on); }}
       title={on ? "Concrete-only — tap to return it to Marathon" : "Marathon — tap to make it Concrete-only"}
-      style={{ display: "flex", alignItems: "center", gap: 6, background: on ? "rgba(214,214,214,.16)" : "transparent",
+      style={{ display: "flex", alignItems: "center", gap: 6, background: on ? "var(--sky-fill)" : "transparent",
                border: "1px solid " + (on ? "rgba(230,230,230,.6)" : "rgba(255,255,255,.14)"), color: on ? "#fff" : "rgba(255,255,255,.45)",
-               borderRadius: 999, padding: "5px 12px", minHeight: 36, fontSize: 11, fontWeight: 800, letterSpacing: ".06em", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}>
-      <span style={{ width: 8, height: 8, borderRadius: 4, background: on ? "#E5E5E5" : "rgba(255,255,255,.2)" }} />
-      CONCRETE
+               borderRadius: 999, padding: "5px 12px", minHeight: 36, fontSize: 13, fontWeight: 500, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}>
+      <span style={{ width: 8, height: 8, borderRadius: 4, background: on ? "currentColor" : "var(--id-switch-off)" }} />
+      Concrete
     </button>
   );
 }
@@ -74,17 +75,15 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 14px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 var(--id-edge)" }}>
       <input value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} placeholder="Search name, code, barcode…"
         style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.12)", color: "#fff", borderRadius: 10, padding: "10px 12px", fontSize: 16 }} />
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {cats.map((c) => <button key={c} style={chip(category === c)} onClick={() => { setCategory(c); setShown(PAGE); }}>{c === "all" ? "All" : c}</button>)}
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      <ChipTabs label="Category" value={category} onChange={(c) => { setCategory(c); setShown(PAGE); }} items={cats.map((c) => ({ id: c, label: c === "all" ? "All" : c }))} />
+      <div className="id-join id-join--fill" role="group" aria-label="Division">
         {[["all", "Everything"], ["on", "Concrete-only"], ["off", "Marathon"]].map(([k, l]) =>
-          <button key={k} style={chip(concrete === k)} onClick={() => { setConcrete(k); setShown(PAGE); }}>{l}</button>)}
-        <span style={{ marginLeft: "auto", fontSize: 12, color: "rgba(255,255,255,.5)", alignSelf: "center" }}>{list.length} products</span>
+          <button key={k} type="button" aria-pressed={concrete === k} onClick={() => { setConcrete(k); setShown(PAGE); }}>{l}</button>)}
       </div>
+      <div className="id-quiet id-onsky">{list.length} products</div>
 
       {/* Marking takes a product off marathonclub.co.za now (Concrete-only), so
           only Junid / a stockRole admin may (Sonnet review, PR #952 B2). */}

@@ -22,12 +22,12 @@ export default function BtHandoffStatus() {
       : `${s.pending} order${s.pending === 1 ? "" : "s"} not yet on ${s.till} — still trying (${s.lastError || "no answer"}). Online sales are not affected.`;
 
   return (
-    <div role="status" style={{ margin: "8px 12px", padding: "10px 12px", borderRadius: 10, background: "rgba(255,170,0,.12)", border: "1px solid rgba(255,170,0,.35)", color: "#FFC24A", fontSize: 13, lineHeight: 1.4 }}>
+    <div role="status" className="id-bt">
       {text}
       {s.needsGesture && !s.needsRepair && (
         <button
           onClick={() => btHandoff().prepareFromGesture()}
-          style={{ display: "block", marginTop: 8, padding: "8px 12px", borderRadius: 8, border: "1px solid rgba(255,170,0,.5)", background: "transparent", color: "#FFC24A", fontWeight: 700, cursor: "pointer" }}>
+          className="id-btn id-btn--go" style={{ marginTop: 10 }}>
           Connect to {s.till}
         </button>
       )}

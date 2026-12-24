@@ -29,11 +29,11 @@
 html[data-sky="on"][data-sky-admin="on"] #root {
   --adm-ink: var(--sky-ink-max);
   --sky-legacy-ink: var(--sky-ink-max);   /* the admin titles that sit on bare sky: #04122b measured 4.36:1 on the phone's mid-blue */
-  --adm-rim: rgb(var(--sky-r) / calc(var(--sky-r1) * .72));
-  --adm-navy-rim: rgb(var(--sky-i) / .34);
-  --adm-outline: rgb(var(--sky-i) / .55);
-  --adm-field: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .18));
-  --adm-chip: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .34));
+  --adm-rim: var(--id-line);
+  --adm-navy-rim: var(--id-line);
+  --adm-outline: var(--id-line);
+  --adm-field: var(--id-ctl-bg);
+  --adm-chip: var(--id-ctl-bg);
   --adm-red: var(--sky-bad);
 }
 
@@ -102,7 +102,7 @@ html[data-sky="on"][data-sky-admin="on"] #root button:is(
 /* Primary: the old accent fills and the green "do it" fills → solid navy. */
 html[data-sky="on"][data-sky-admin="on"] #root button:is([style*="background: rgba(74, 222, 128"], [style*="background: rgba(74, 202, 122"], [style*="background: rgba(0, 150, 70"]) {
   background: var(--sky-fill) !important; border: 1px solid var(--sky-fill) !important; color: var(--sky-on-fill) !important; box-shadow: none !important; }
-html[data-sky="on"][data-sky-admin="on"] #root button:is([style*="background: rgba(74, 222, 128"], [style*="background: rgba(74, 202, 122"], [style*="background: rgba(0, 150, 70"]) * { color: #fff !important; }
+html[data-sky="on"][data-sky-admin="on"] #root button:is([style*="background: rgba(74, 222, 128"], [style*="background: rgba(74, 202, 122"], [style*="background: rgba(0, 150, 70"]) * { color: var(--sky-on-fill) !important; }
 /* Destructive: navy outline, navy text, a red icon (never red text). */
 html[data-sky="on"][data-sky-admin="on"] #root button:is([style*="color: rgb(248, 113, 113)"], [style*="color: rgb(255, 107, 107)"], [style*="color: rgb(255, 69, 58)"], [style*="background: rgba(248, 113, 113"], [style*="background: rgba(255, 80, 80"], [style*="color: rgb(255, 136, 136)"], [style*="background: rgba(220, 38, 38"], [style*="background: rgba(180, 40, 40"]),
 html[data-sky="on"][data-sky-admin="on"] #root button[data-destructive] {
@@ -138,7 +138,7 @@ html[data-sky="on"][data-sky-admin="on"] #root#root button[aria-selected="true"]
 html[data-sky="on"][data-sky-admin="on"] #root#root button[data-on="true"] {
   background: var(--sky-fill) !important; border-color: var(--sky-fill) !important; color: var(--sky-on-fill) !important;
 }
-html[data-sky="on"][data-sky-admin="on"] #root#root :is(button[style*="border-radius: 999px"][style*="background: rgba(74, 127, 255, 0.16)"], button[aria-pressed="true"]:not(.sky-backgrid), button[aria-selected="true"], button[data-on="true"]) * { color: #fff !important; opacity: 1 !important; }
+html[data-sky="on"][data-sky-admin="on"] #root#root :is(button[style*="border-radius: 999px"][style*="background: rgba(74, 127, 255, 0.16)"], button[aria-pressed="true"]:not(.sky-backgrid), button[aria-selected="true"], button[data-on="true"]) * { color: var(--sky-on-fill) !important; opacity: 1 !important; }
 
 /* ONE scrolling row: a chip row never wraps onto a second line. */
 html[data-sky="on"][data-sky-admin="on"] #root .sky-row1 {
@@ -159,7 +159,7 @@ html[data-sky="on"][data-sky-admin="on"] #root .sky-seg > button[aria-pressed="t
 /* ── Status chips ── */
 html[data-sky="on"] #root [data-status] {
   display: inline-flex; align-items: center; white-space: nowrap; flex-shrink: 0;
-  font: 800 10.5px/1 var(--sky-font) !important; letter-spacing: .04em; padding: 5px 8px !important; border-radius: 999px !important;
+  font: 500 12px/1 var(--sky-font) !important; letter-spacing: 0; padding: 5px 8px !important; border-radius: 999px !important;
   color: var(--adm-ink, var(--sky-ink-deep)) !important;
 }
 html[data-sky="on"] #root [data-status="live"], html[data-sky="on"] #root [data-status="approved"], html[data-sky="on"] #root [data-status="posted"] {

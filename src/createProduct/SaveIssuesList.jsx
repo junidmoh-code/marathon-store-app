@@ -40,7 +40,7 @@ function SaveIssuesList({ onOpen = null }) {
   if (!issues.length) return null;
   return (
     <div data-save-issues={issues.length} style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "#FBBF24", margin: "0 2px 6px" }}>NEEDS A PERSON · {issues.length}</div>
+      <div style={{ fontSize: 14, fontWeight: 500, color: "var(--sky-ink-deep)", margin: "0 2px 6px" }}>Needs a person · {issues.length}</div>
       {issues.map((x) => (
         <div key={x.productId} style={{ background: "rgba(251,191,36,.07)", border: "1px solid rgba(251,191,36,.35)", borderRadius: 12, padding: "10px 12px", marginBottom: 8, fontFamily: FONT }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

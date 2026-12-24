@@ -887,14 +887,11 @@ function UserDetailView({ user, onBack }) {
 
 function TopBar({ title, onBack }) {
   return (
-    <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 10, background: "rgba(0,0,0,.85)", backdropFilter: "blur(10px)",
-                  borderBottom: `1px solid ${DIVIDER}`, padding: "12px 16px",
-                  display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-      <button onClick={onBack} style={{ ...linkBtn, display: "flex", alignItems: "center", gap: 2 }}>
+    <div style={{ padding: "4px 0 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <button type="button" className="id-btn" onClick={onBack}>
         <ChevronLeft /> Staff
       </button>
-      <div style={{ fontSize: 17, fontWeight: 600 }}>{title}</div>
-      <div style={{ width: 50 }} />
+      {title !== "Staff" && <div style={{ fontSize: 17, fontWeight: 500 }}>{title}</div>}
     </div>
   );
 }
@@ -1014,6 +1011,7 @@ function Toggle({ on, onChange, busy, disabled }) {
   return (
     <button type="button"
             role="switch"
+            className="id-sw"
             aria-checked={on}
             disabled={disabled}
             onMouseDown={() => setPress(true)}
@@ -1024,7 +1022,7 @@ function Toggle({ on, onChange, busy, disabled }) {
             onClick={() => { if (!disabled) onChange(!on); }}
             style={{ width: 51, height: 31, borderRadius: 999, border: "none", padding: 0, position: "relative",
                      flexShrink: 0, cursor: disabled ? "default" : "pointer",
-                     background: on ? GREEN : "#39393d",
+                     background: on ? "var(--sky-fill)" : "var(--id-switch-off)",
                      opacity: disabled ? 0.5 : 1,
                      transition: "background 260ms cubic-bezier(.4,0,.2,1)" }}>
       <span style={{ position: "absolute", top: 2, left: 2, height: 27,

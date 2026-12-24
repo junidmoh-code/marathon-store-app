@@ -68,7 +68,7 @@ const btn = {
   padding: "8px 14px", fontSize: 14, cursor: "pointer",
 };
 const danger = { ...btn, background: "#3a1414", color: "#ff6961" };
-const box = { border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e", marginTop: 16 };
+const box = { border: "1px solid var(--id-line)", borderRadius: 24, padding: 14, background: "var(--id-card)", marginTop: 16 };
 const label = { fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 };
 
 export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall }) {
@@ -135,10 +135,10 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
   return (
     <div data-device-codes="" style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "16px 16px 60px", boxSizing: "border-box" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Device codes</h1>
+        <h1 className="b2-dup" style={{ fontSize: 20, margin: 0 }}>Device codes</h1>
         <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={load} style={btn}>Refresh</button>
-          <button onClick={onExit} style={btn}>Back</button>
+          <button type="button" className="id-btn" onClick={load}>Refresh</button>
+          <button type="button" className="id-btn b2-dup" onClick={onExit}>Back</button>
         </div>
       </div>
       <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4, lineHeight: 1.45 }}>
@@ -215,7 +215,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         {list.loading && !list.devices.length && <div style={{ marginTop: 10, color: "#8e8e93" }}>Loading…</div>}
         {!list.loading && !activeDevices.length && <div style={{ marginTop: 10, color: "#8e8e93" }}>No devices enrolled yet.</div>}
         {activeDevices.map((d) => (
-          <div key={d.deviceId} data-device-row={d.deviceId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid #2c2c2e", flexWrap: "wrap" }}>
+          <div key={d.deviceId} data-device-row={d.deviceId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid var(--id-line)", flexWrap: "wrap" }}>
             <div style={{ minWidth: 0, flex: "1 1 220px" }}>
               <div style={{ fontSize: 16, fontWeight: 600 }}>{d.personName || "—"}{d.kind === "shared" ? " (shop device)" : ""}</div>
               <div style={{ fontSize: 13, color: "#a1a1a6", marginTop: 2 }}>{d.deviceType || "Unknown device"} · {sectionLabel(d.section)}</div>
@@ -235,7 +235,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         <div style={label}>People and shop devices</div>
         {!list.loading && !list.people.length && <div style={{ marginTop: 10, color: "#8e8e93" }}>No codes made yet.</div>}
         {list.people.map((p) => (
-          <div key={p.personId} data-person-row={p.personId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid #2c2c2e", flexWrap: "wrap", opacity: p.status === "active" ? 1 : 0.55 }}>
+          <div key={p.personId} data-person-row={p.personId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid var(--id-line)", flexWrap: "wrap", opacity: p.status === "active" ? 1 : 0.55 }}>
             <div style={{ minWidth: 0, flex: "1 1 220px" }}>
               <div style={{ fontSize: 16, fontWeight: 600 }}>
                 {p.name}{p.kind === "shared" ? " (shop device)" : ""}{p.canManageCodes ? " · makes codes" : ""} · {sectionLabel(p.section)}
@@ -259,7 +259,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         <div style={box}>
           <div style={label}>Revoked devices ({oldDevices.length})</div>
           {oldDevices.map((d) => (
-            <div key={d.deviceId} style={{ padding: "10px 0", borderTop: "1px solid #2c2c2e", fontSize: 13, color: "#8e8e93" }}>
+            <div key={d.deviceId} style={{ padding: "10px 0", borderTop: "1px solid var(--id-line)", fontSize: 13, color: "#8e8e93" }}>
               {d.personName || "—"} · {d.deviceType || "Unknown device"} · revoked {when(d.revokedAtMs, now)}{d.revokedBy ? ` by ${d.revokedBy}` : ""} · {d.rejectCount} reject{d.rejectCount === 1 ? "" : "s"}
             </div>
           ))}

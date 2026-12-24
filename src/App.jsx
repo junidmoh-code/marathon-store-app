@@ -5961,13 +5961,8 @@ function MissingPricesTab({ products = [] }) {
       )}
 
       {/* Category summary */}
-      <div className="sky-row1" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        {CATEGORY_FILTERS.map(([k, l]) => (
-          <button key={k} onClick={() => { setFilter(k); setPage(1); }} aria-pressed={filter === k}
-            style={{ background: filter === k ? "var(--sky-fill)" : "rgba(255,255,255,.04)", border: filter === k ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.1)", borderRadius: 8, color: filter === k ? "#9DBCFF" : "rgba(255,255,255,.6)", padding: "6px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
-            {l} <span style={{ color: filter === k ? "#fff" : "#FBBF24", fontWeight: 800 }}>{summary[k] ?? 0}</span>
-          </button>
-        ))}
+      <div style={{ marginBottom: 12 }}>
+        <ChipTabs label="Category" value={filter} onChange={(k) => { setFilter(k); setPage(1); }} items={CATEGORY_FILTERS.map(([id, label]) => ({ id, label, count: summary[id] ?? 0 }))} />
       </div>
 
       {/* Controls */}
@@ -7658,17 +7653,9 @@ export function AdminView({ products, orders, onExit }) {
   // NO count badges here (owner call 2026-08-28): on a phone the numbers
   // spilled outside the chips. The counts still live on the desktop rail.
   const sectionToggle = (
-    <div className="sky-row1 sky-row1--gutter" data-testid="admin-sections" style={{ display:"flex", flexWrap:"wrap", gap:8, padding:"0 14px 4px" }}>
-      {[["products","Products"],["all-products","All products"],...(showBrandCheck ? [["brand-check","Brand Check"]] : []),["assign-categories","Assign"],["review-categories","Categories"],["missing-prices","Missing Prices"],["bulk-pricing","Pricing"],["specials","Specials"],["taxonomy","Taxonomy"]]
-        .map(([val, label]) => {
-        const on = adminSection === val;
-        return (
-          <button key={val} onClick={() => setAdminSection(val)} aria-pressed={on}
-            style={{ flex:"1 1 88px", minWidth:88, background: on ? "#4A7FFF" : "rgba(255,255,255,.05)", color: on ? "#fff" : "rgba(255,255,255,.6)", border:"1px solid "+(on ? "#4A7FFF" : "rgba(255,255,255,.1)"), borderRadius:10, padding:"9px 6px", fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center" }}>
-            {label}
-          </button>
-        );
-      })}
+    <div data-testid="admin-sections" style={{ padding:"4px var(--id-edge) 6px" }}>
+      <ChipTabs label="Admin sections" value={adminSection} onChange={setAdminSection}
+        items={[["products","Products"],["all-products","All products"],...(showBrandCheck ? [["brand-check","Brand Check"]] : []),["assign-categories","Assign"],["review-categories","Categories"],["missing-prices","Missing Prices"],["bulk-pricing","Pricing"],["specials","Specials"],["taxonomy","Taxonomy"]].map(([id, label]) => ({ id, label }))} />
     </div>
   );
 
@@ -7702,7 +7689,7 @@ export function AdminView({ products, orders, onExit }) {
     <>
       <div>
         {/* PRODUCTS HEADER ROW */}
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 14px 12px" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px var(--id-edge) 12px" }}>
           <div style={{ display:"flex", alignItems:"center", gap:10 }}>
             <span style={{ fontSize:20, fontWeight:700, color:"#fff" }}>Products</span>
             <span style={{ background:"rgba(60,110,255,.15)", border:"1px solid rgba(60,110,255,.3)", color:"#4A7FFF", fontSize:12, fontWeight:700, padding:"3px 10px", borderRadius:12 }}>{products.length}</span>
@@ -7731,7 +7718,7 @@ export function AdminView({ products, orders, onExit }) {
         </div>
 
 
-        <div style={{ padding:"0 14px" }}>
+        <div style={{ padding:"0 var(--id-edge)" }}>
 
       {/* ── STEP 0: WHAT ARE YOU ADDING? ──────────────────────────────────
           Category first. It is the one answer that decides everything after it
@@ -7821,19 +7808,8 @@ export function AdminView({ products, orders, onExit }) {
       {/* CATEGORY TABS — one per real top-level category (+ Uncategorized when
           needed). Wraps to a second row on narrow screens so longer labels
           ("Accessories") stay readable. */}
-      <div className="sky-row1 sky-row1--gutter sky-row1--bare" style={{ display:"flex", flexWrap:"wrap", background:"rgba(255,255,255,.04)", border:"1px solid rgba(60,110,255,.25)", borderRadius:12, padding:3, gap:2, marginBottom:14 }}>
-        {categoryTabs.map(([val, label, count]) => {
-          const on = typeFilter === val;
-          return (
-            <button key={val} onClick={() => setTypeFilter(val)} aria-pressed={on}
-              style={{ flex:"1 1 78px", minWidth:78, padding:"8px 6px", borderRadius:9, border:"none", cursor:"pointer", fontSize:13, fontWeight:700,
-                       background: on ? "var(--sky-fill)" : "transparent",
-                       color: on ? "#fff" : "rgba(255,255,255,.5)",
-                       boxShadow: on ? "0 0 6px rgba(60,110,255,.35)" : "none" }}>
-              {label} <span style={{ opacity:.7, fontWeight:600 }}>({count})</span>
-            </button>
-          );
-        })}
+      <div style={{ marginBottom:14 }}>
+        <ChipTabs label="Category" max={2} value={typeFilter} onChange={setTypeFilter} items={categoryTabs.map(([id, label, count]) => ({ id, label, count }))} />
       </div>
 
       {/* Products the form has handed over and the server is finishing. */}
@@ -9046,9 +9022,8 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
   return (
     <div>
       {/* TOP BAR with back chevron */}
-      <div style={{ padding:"44px 8px 8px", display:"flex", alignItems:"center" }}>
-        <button onClick={onBack}
-                style={{ display:"flex", alignItems:"center", gap:4, background:"transparent", border:"none", color:"#4A7FFF", fontSize:15, fontWeight:500, cursor:"pointer", padding:"6px 10px" }}>
+      <div style={{ padding:"4px var(--id-edge) 8px", display:"flex", alignItems:"center" }}>
+        <button type="button" className="id-btn" onClick={onBack}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="15 18 9 12 15 6"/>
           </svg>

@@ -632,6 +632,7 @@
 "name": "admin-categories",
 "role": "admin",
 "click": [
+"More",
 "Categories"
 ]
 },
@@ -639,6 +640,7 @@
 "name": "admin-missing-prices",
 "role": "admin",
 "click": [
+"More",
 "Missing Prices"
 ]
 },
@@ -646,6 +648,7 @@
 "name": "admin-pricing",
 "role": "admin",
 "click": [
+"More",
 "Pricing"
 ]
 },
@@ -653,6 +656,7 @@
 "name": "admin-specials",
 "role": "admin",
 "click": [
+"More",
 "Specials"
 ]
 },
@@ -660,6 +664,7 @@
 "name": "admin-taxonomy",
 "role": "admin",
 "click": [
+"More",
 "Taxonomy"
 ]
 },
@@ -681,6 +686,7 @@
 "name": "admin-missing-prices-edit",
 "role": "admin",
 "click": [
+"More",
 "Missing Prices",
 "Edit Price"
 ]

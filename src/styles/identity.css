@@ -308,3 +308,15 @@ html #root button.id-listrow[data-divider]::after { content: ""; position: absol
 html #root button.id-listrow > svg { flex: 0 0 auto; }
 /* A greyed-out main button still says why it waits: readable words. */
 html[data-sky="on"] #root .sky-primary.sky-primary:disabled { opacity: 1 !important; color: var(--id-quiet) !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; }
+
+/* The till hand-off notice: pinned above the cart bar, never behind the fixed
+   header, on a phone and on the desktop order screen alike. */
+.id-bt { position: fixed; z-index: 58; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(var(--sky-bar-space) + 4px); max-width: 520px; margin: 0 auto; box-sizing: border-box;
+  padding: 14px 16px; border-radius: 22px; background: var(--id-pop); border: 1px solid var(--id-amber); color: var(--id-amber); font: 400 14.5px/1.4 var(--sky-font); }
+
+/* A phone's second Back or title: the header above already carries it. */
+@media (max-width: 699px) { html[data-sky="on"] #root .b2-dup { display: none !important; } }
+
+/* The older permission switches: on = filled, off = quiet, never alike. */
+html[data-sky="on"] #root#root#root button.id-sw { background: var(--id-switch-off) !important; border: 0 !important; }
+html[data-sky="on"] #root#root#root button.id-sw[aria-checked="true"] { background: var(--sky-fill) !important; }
