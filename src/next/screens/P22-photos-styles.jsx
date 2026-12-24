@@ -63,7 +63,7 @@ export function HouseStyles({ house: asked }) {
 }
 
 /** One group of one house: its photos, upload, scene note. */
-function Slot(props) {
+export function Slot(props) {
   const S = useHouseSlotEngine(props);
   const { house, group, slot, busy } = props;
   const later = isLater(house, group) && !slot.refs.length ? (house === "concrete" && (group === "caps" || group === "accessories") ? " · uses PLATE-BAG until its own" : " · for later") : "";
@@ -75,7 +75,7 @@ function Slot(props) {
         <div style={thumbs}>
           {slot.refs.map((r, i) => (
             <button key={r.id} type="button" className="nx-ph nx-live" aria-label={`Open ${GROUP_LABEL[group]} reference ${i + 1}`} onClick={() => S.setView(r)} style={{ width: "100%", height: "auto", aspectRatio: "3 / 4", borderRadius: 8 }}>
-              <img src={r.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              <img src={r.url} alt="" loading="lazy" data-ref-photo="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
             </button>
           ))}
         </div>
@@ -162,11 +162,11 @@ function PlateCard({ which, p, busy, onAct }) {
 
 // ─── Concrete House Style (HouseStylePanel, today inside Publishing > Concrete) ───────────────────────────────
 // Every read and save is houseStyleStore's, called with the old panel's arguments. Closed, it reads nothing (as today:
-// the "House Style" button opens it). Its plates are the ones drawn above on this page.
+// the "House Style" button opens it). Open, it draws the plates again at its top, as today's panel does.
 // Approve: approveImage refuses unless the publishing target is Concrete; see P22-photos-target.js.
 const STATUS_LABEL = { queued: "queued", running: "generating…", awaiting_approval: "awaiting approval", approved: "approved", rejected: "rejected", failed: "FAILED — flagged" };
 
-function HouseStylePanel({ products: all }) {
+export function HouseStylePanel({ products: all }) {
   const [open, setOpen] = useState(false);
   if (!open) return <Group><Row title="Concrete House Style" sub="Reference photos, AI studio photos, approvals" chevron data-act="open-house-style" onClick={() => setOpen(true)} /></Group>;
   return <HouseStyleOpen all={all} onClose={() => setOpen(false)} />;
@@ -211,12 +211,15 @@ function HouseStyleOpen({ all, onClose }) {
       <Group header={`Concrete House Style · spent so far ${money(spent)}`} footer={error ? <Warn text={error} /> : targetBusy ? <Warn text={targetBusy} /> : msg}>
         <Row title="Close House Style" button data-act="close-house-style" onClick={onClose} />
       </Group>
+      {/* 0. The fixed Concrete plates, as today's open panel draws <ConcretePlates /> (all plates, no props): its one
+          concretePlates "get" on opening is today's. Same lifted engine; every plate button stays off on its plates.* key. */}
+      <Plates off={anyOff(...PLATE_JOBS)} />
       <Group header={`Reference Photos (${refs.length})`} footer={refs.length ? "The newest 6 are sent as the style." : "Tap Add Photos. The newest 6 are sent as the style."}>
         <Row title="Add Photos" button sub={untested("housestyle.refs-add")} disabled={off("housestyle.refs-add")} data-act="add-style-refs" onClick={gate("housestyle.refs-add", () => fileRef.current?.click())} />
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { if (no("housestyle.refs-add")) return; upload(e.target.files); e.target.value = ""; }} />
         {refs.length > 0 && <div style={thumbs}>{refs.map(([id, r]) => (
           <span key={id} style={{ display: "grid", gap: 2, justifyItems: "center" }}>
-            <span className="nx-ph" style={square}><img src={r.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></span>
+            <span className="nx-ph" style={square}><img src={r.url} alt="" loading="lazy" data-ref-photo="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span>
             <IconButton icon="close" label="Delete reference" disabled={off("housestyle.ref-delete")} onClick={gate("housestyle.ref-delete", () => act(deleteRef, id, r))} /><Untested job="housestyle.ref-delete" />
           </span>
         ))}</div>}
