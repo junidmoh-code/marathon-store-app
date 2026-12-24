@@ -12745,6 +12745,43 @@ export function AssistantView({ products, onExit, orders = [] }) {
     );
   }
 
+  // The "order placed" card. On the phone it stands in the order view; on a computer that view is not drawn, so the
+  // card floats above the workspace (with Reprint slip, the only way to print a slip again).
+  const placedBanner = lastOrders.length > 0 && (() => {
+    // Clothing now appears in both flows, so key the headline off the
+    // refill marker rather than productType (customer clothing → Hub C
+    // reads as a normal customer order).
+    const isRefill = lastOrders[0].customerName === "Shop Refill";
+    const headline = isRefill
+      ? `Refill request placed — ${lastOrders.length} line${lastOrders.length > 1 ? "s" : ""}`
+      : `${lastOrders.length} order${lastOrders.length > 1 ? "s" : ""} placed for ${lastOrders[0].customerName}`;
+    return (
+      <div data-testid="orders-placed" className="id-card" style={{ marginBottom:"1.5rem", display:"flex", alignItems:"flex-start", gap:"1rem" }}>
+        <div style={{ flex:1 }}>
+          <div style={{ color:"var(--sky-good, #4ADE80)", fontWeight:500, marginBottom:"0.3rem", fontSize:"0.9rem" }}>
+            {headline}
+          </div>
+          {lastOrders.map(o => (
+            <div key={o.id} style={{ color:"var(--id-quiet, #888)", fontSize:"0.82rem" }}>
+              <strong style={{ color:"var(--sky-ink-deep, #ccc)", fontWeight:500 }}>#{o.id}</strong> — {o.productName}{o.size ? ` Sz ${formatSize(o.size, o)}` : ""}{o.qty && o.qty > 1 ? ` × ${o.qty}` : ""}
+            </div>
+          ))}
+        </div>
+        <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:8 }}>
+          <button className="id-chip id-chip--icon id-chip--sm" aria-label="Close" onClick={() => setLastOrders([])}>✕</button>
+          {/* Reprint the slip if the auto-print was dismissed or failed — the
+              only recovery path for a physical hand-to-customer receipt.
+              Desktop-only, matching the auto-print: no thermal printer on phones. */}
+          {isDesktop && !isRefill && (
+            <button onClick={() => printOrderSlips(lastOrders).catch(err => console.warn("reprint slip failed:", err))}
+                    title="Reprint the order slip" className="id-chip id-chip--sm">
+              Reprint slip
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  })();
   return (
     <div style={{ minHeight:"100vh", color:"#fff", fontFamily:"var(--sky-font)", maxWidth:880, margin:"0 auto", overflowX:"hidden", paddingBottom: 40 }}>
       {/* Desktop workspace (≥1024px, sneaker + clothing customer orders) —
@@ -12845,42 +12882,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           onExit={onExit}
           showBar={false}>
           {/* ── Confirmation banner ── */}
-          {lastOrders.length > 0 && (() => {
-            // Clothing now appears in both flows, so key the headline off the
-            // refill marker rather than productType (customer clothing → Hub C
-            // reads as a normal customer order).
-            const isRefill = lastOrders[0].customerName === "Shop Refill";
-            const headline = isRefill
-              ? `Refill request placed — ${lastOrders.length} line${lastOrders.length > 1 ? "s" : ""}`
-              : `${lastOrders.length} order${lastOrders.length > 1 ? "s" : ""} placed for ${lastOrders[0].customerName}`;
-            return (
-              <div style={{ background:"rgba(0,150,70,.1)", border:"1px solid rgba(0,150,70,.3)", borderRadius:RADIUS, padding:"1.25rem", marginBottom:"1.5rem", display:"flex", alignItems:"flex-start", gap:"1rem" }}>
-                <div style={{ flex:1 }}>
-                  <div style={{ color:"#4ADE80", fontWeight:"600", marginBottom:"0.3rem", fontSize:"0.9rem" }}>
-                    {headline}
-                  </div>
-                  {lastOrders.map(o => (
-                    <div key={o.id} style={{ color:"#888", fontSize:"0.82rem" }}>
-                      <strong style={{ color:"#ccc" }}>#{o.id}</strong> — {o.productName}{o.size ? ` Sz ${formatSize(o.size, o)}` : ""}{o.qty && o.qty > 1 ? ` × ${o.qty}` : ""}
-                    </div>
-                  ))}
-                </div>
-                <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:8 }}>
-                  <button onClick={() => setLastOrders([])} style={{ background:"transparent", border:"none", color:"#555", cursor:"pointer", fontSize:"1rem" }}>✕</button>
-                  {/* Reprint the slip if the auto-print was dismissed or failed — the
-                      only recovery path for a physical hand-to-customer receipt.
-                      Desktop-only, matching the auto-print: no thermal printer on phones. */}
-                  {isDesktop && !isRefill && (
-                    <button onClick={() => printOrderSlips(lastOrders).catch(err => console.warn("reprint slip failed:", err))}
-                            title="Reprint the order slip"
-                            style={{ display:"flex", alignItems:"center", gap:6, background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.14)", borderRadius:8, color:"#cfd6e4", cursor:"pointer", fontSize:"0.72rem", fontFamily:FONT, padding:"5px 10px", whiteSpace:"nowrap" }}>
-                      🖨 Reprint slip
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
+          {placedBanner}
 
           {mode === "cr" && (
             <div style={{ textAlign:"center", fontSize:11, color:"#fff", letterSpacing:"0.3px", padding:"10px 14px 0" }}>
@@ -12888,6 +12890,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
             </div>
           )}
         </AssistantPhone>
+      )}
+
+      {isDesktop && placedBanner && (
+        <div role="status" className="orders-placed-desk" style={{ position:"fixed", left:28, bottom:28, zIndex:99970, width:"min(420px, calc(100vw - 56px))" }}>{placedBanner}</div>
       )}
 
       {cartClearedNote && (

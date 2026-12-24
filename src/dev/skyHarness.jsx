@@ -339,6 +339,9 @@ function Barcodes({ products, BcsCard, css, Studio, shell }) {
   })) : null;
   const products = bulk ? bulk : q.get("many") && screen !== "barcodes"
     ? Array.from({ length: 64 }, (_, i) => ({ ...base[i % base.length], id: `${base[i % base.length].id}-${i}` })) : base;
+  // The real screens write to whatever database they are given: only ever the made-up one here.
+  const mounted = (await import("../firebase")).database;
+  if ((screen === "desktop" || screen === "admin") && !mounted?.__fake) throw new Error("skyHarness: these screens need the made-up database");
   const { SkyShellHeader } = await import("../components/sky/Sky.jsx");
   // The shell header App.jsx draws above every screen but home and the order view.
   const shell = (tag, sticky = true) => <SkyShellHeader tag={tag} sticky={sticky} onHome={() => {}} />;

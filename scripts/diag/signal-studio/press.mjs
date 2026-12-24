@@ -59,7 +59,12 @@ async function open(build, size, sc, { reduced = false, store = {}, clicks = tru
     await page.evaluate(readers);
     await settle(page, { min: 400, max: 6000 });
     page.clickFail = null;
-    if (clicks) for (const c of sc.click || []) {
+    if (clicks) for (const q of sc.tap || []) {
+      const ok = await page.evaluate((x) => { const e = document.querySelector(x); if (e) e.click(); return !!e; }, q);
+      if (!ok) { page.clickFail = `setup selector not found: ${q}`; break; }
+      await settle(page, { min: 350 });
+    }
+    if (clicks && !page.clickFail) for (const c of sc.click || []) {
       const ok = await page.evaluate((t) => { const el = [...document.querySelectorAll("button,[role=button],[role=tab],a,div,span,label")].filter((e) => e.textContent.trim().startsWith(t) && e.getClientRects().length).sort((a, b) => a.textContent.length - b.textContent.length)[0]; if (!el) return false; el.click(); return true; }, c);
       if (!ok) { page.clickFail = `setup step not found: ${c}`; break; }
       await settle(page, { min: 350 });
