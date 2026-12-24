@@ -32,8 +32,6 @@ import { OrderPic, Photos, ProductPic, clock, useGlide, useGrow } from "./shared
 // same-writes test AND review have passed: the one switch, src/next/writes.js. One key per write job.
 // Each key: its passed same-writes jobs; run 51461979195 ef850cbc (batch 3, provisional); review: S145B review-keys.md PASS.
 const PASSED = {
-  crSend: true,          // clothing refill: send as filled in / reject the first size, send the rest / typed amount / less and more / no stock role, reject — run 51461979195 ef850cbc (batch 3, provisional) — review: S145B review-keys.md PASS
-  crUndo: true,          // clothing refill: send, then undo on the row / undo from history / undo the fourth one in history — run 51461979195 ef850cbc (batch 3, provisional) — review: S145B review-keys.md PASS
   displayDepleted: true, // display refill: stock depleted / stock has arrived again, still depleted, then undone — run 51461979195 ef850cbc (batch 3, provisional) — review: S145B review-keys.md PASS
   displayRefilled: true, // display refill: refilled, clothing (no size question) / size question cancelled / stock has arrived again, refilled with a size — run 51461979195 ef850cbc (batch 3, provisional) — review: S145B review-keys.md PASS
   displayUndo: true,     // display refill: undo a completed one / stock has arrived again, still depleted, then undone — run 51461979195 ef850cbc (batch 3, provisional) — review: S145B review-keys.md PASS

@@ -19,7 +19,7 @@ const source = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)
 
 // The jobs switched on, each with its passed same-writes jobs and review named beside it in the screen.
 const ON = {
-  "./P02-displaychecks.jsx": ["check", "nostock", "override", "web-handed", "web-notfound", "web-putback"],
+  "./P02-displaychecks.jsx": ["check", "nostock", "override", "web-handed", "web-putback"],
   "./P02-displaychecks-settings.jsx": ["roster"],
 };
 const ALL = {

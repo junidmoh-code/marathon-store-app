@@ -39,9 +39,7 @@ const sizeText = (r) => (r?.size == null || r.size === "" ? "" : `Size ${formatS
 // "covered"); undo (only a sale line that left has it) and undo-completed (Completed Today holds sale rows only).
 const PASSED = {
   // "Fulfil a request: claim, transfer movement, request answer" (+ as the owner). S145T batch 3 run 51461979195, provisional, confirm on batch 4 version B. Review PASS a05064390a48d5760.
-  "fulfil-request": true,
   // "Fulfil part of a request (one less, with the stepper)". S145T batch 3 run 51461979195, provisional, confirm on batch 4 version B. Review PASS a05064390a48d5760.
-  "fulfil-partial": true,
   // "Out of Stock on a request" (+ as the owner). S145T batch 3 run 51461979195, provisional, confirm on batch 4 version B. Review PASS a05064390a48d5760.
   "out-of-stock-request": true,
 };

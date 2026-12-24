@@ -33,12 +33,12 @@ describe("Layby's writing buttons", () => {
     for (const b of [...tag(html, "receive"), ...tag(html, "receive-typed"), ...tag(html, "scan")]) expect(b).toContain("disabled");
     expect(html).toContain("Not tested yet");
   });
-  it("the file's PASSED holds exactly hub3Send, receive and scan", async () => {
+  it("the file's PASSED holds exactly receive and scan", async () => {
     vi.resetModules(); mockAll();
     let seen = null;
     vi.doMock("../writes", () => ({ MADE_UP: false, writeSwitch: (p) => { seen = p; return () => false; } }));
     await import("./P05-layby.jsx");
-    expect(seen).toEqual({ hub3Send: true, receive: true, scan: true });
+    expect(seen).toEqual({ receive: true, scan: true });
   });
   it("answer in the made-up-data build", async () => {
     vi.resetModules(); mockAll();
