@@ -328,10 +328,10 @@ import { isValidElement as isDrawing } from "react";
 import {
   productBoxApi, ProductIcon, _normPhotoKey, PHOTO_MAP_BY_ID, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION,
   STATUS, subSizeOptions, sourceDisplaySize, FONT, BG, CARD, BLUE, BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab, useAuthReady,
-  resolveProductById, seedSearchIdentityFrom, HUB_LABELS, SHOP_LABELS, getSADateString, dateStrToLocal, useRestockLogRaw, tsMs, useReturnsLog,
-  setCustomerOptIn, matchCustomers, holdHub2Ready, RoleIcons, RECENT_DAYS, RECENT_CAP, saDay, STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT,
-  NAME_HIGH_CONFIDENCE, useIsNarrow, setProductNameCall, orderShopLabel, relTime, absTime, getSAPastDateString, INSIGHT_ACTION, _MONTHS, MAX_PHOTOS,
-  MAX_VIDEOS, bcastRelTime,
+  resolveProductById, seedSearchIdentityFrom, HUB_LABELS, SHOP_LABELS, getSADateString, dateStrToLocal, useRestockLogRaw, tsMs, orderSaleDate,
+  returnedCompositeKeySet, useReturnsLog, setCustomerOptIn, matchCustomers, holdHub2Ready, RoleIcons, RECENT_DAYS, RECENT_CAP, saDay, STYLE_KIT_KINDS,
+  STYLE_KIT_MAX_SENT, NAME_HIGH_CONFIDENCE, useIsNarrow, setProductNameCall, orderShopLabel, relTime, absTime, getSAPastDateString, INSIGHT_ACTION,
+  _MONTHS, MAX_PHOTOS, MAX_VIDEOS, bcastRelTime,
 } from "./engine/core";
 import { useHomeEngine } from "./engine/home";
 import { useAssistantEngine } from "./engine/assistant";
@@ -1305,15 +1305,7 @@ function orderReadyDate(order) {
   if (!order.readyAt) return null;
   return new Date(new Date(order.readyAt).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
-/*@lifted core15: tsMs (engine/core.jsx)*/
-
-function orderSaleDate(order) {
-  const r = order.readyAt     ? new Date(order.readyAt).getTime()     : null;
-  const c = order.collectedAt ? new Date(order.collectedAt).getTime() : null;
-  const ts = (r && c) ? Math.min(r, c) : (r || c);
-  if (!ts) return null;
-  return new Date(ts + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
+/*@lifted core15: tsMs, orderSaleDate (engine/core.jsx)*/
 
 // (orderOOSDate removed — its only callers were the live-orders "today" OOS
 // branches in the Overview card + OOS Tracker, now replaced by oosEventsForPeriod
@@ -1331,28 +1323,7 @@ function returnedOrderIdsOnSADate(returnsLog, saDate) {
   });
   return set;
 }
-
-// Composite "this exact order was SUCCESSFULLY returned" lookup —
-// `${SA-date}::${orderNumber}`. orderNumber is DAILY-SCOPED (it resets each day),
-// so a bare all-time set of returned numbers wrongly flags today's freshly-SOLD
-// #001 as returned just because some PAST day's #001 was returned. Keying by the
-// return's own SA-date (same basis as returnedOrderIdsOnSADate above) and matching
-// on the order side via orderSaleDate(o) confines each match to a single day.
-// Only rows that actually LEDGERED (ledgered === true — a reversed transfer, an
-// idempotent re-tap, or a clothing/accessory "stays at shop" that needs no move)
-// mark the card green. A failed reverse (write error) or an unresolved footwear
-// return stays actionable so it can be RETRIED — otherwise a silent failure would
-// read as "Returned" and could never be re-run (the original PE-negative bug).
-function returnedCompositeKeySet(returnsLog) {
-  const set = new Set();
-  (returnsLog || []).forEach(r => {
-    if (!r.orderNumber || !r.timestamp) return;
-    if (r.ledgered !== true) return;   // failures / unledgered stay actionable
-    const d = new Date(new Date(r.timestamp).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    set.add(`${d}::${r.orderNumber}`);
-  });
-  return set;
-}
+/*@lifted core16: returnedCompositeKeySet (engine/core.jsx)*/
 
 // Reads the entire restock_log across ALL dates.
 // Returns { "YYYY-MM-DD": { pushKey: entry, ... }, ... }
@@ -1381,7 +1352,7 @@ function logReturn(entry) {
   push(ref(database, "returns_log"), entry)
     .catch(err => console.warn("logReturn failed:", err));
 }
-/*@lifted core16: useReturnsLog, phoneToKey, setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers (engine/core.jsx)*/
+/*@lifted core17: useReturnsLog, phoneToKey, setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers (engine/core.jsx)*/
 
 // Floating dropdown rendered absolutely under an input. `onPick` receives
 // the chosen customer; `onAddNew` is the manual-entry escape hatch.
@@ -1422,7 +1393,7 @@ export function CustomerSuggestionDropdown({ query, mode, customers, onPick, onA
     </div>
   );
 }
-/*@lifted core17: useBroadcastHistory, saveBroadcast, useGroupBroadcastHistory (engine/core.jsx)*/
+/*@lifted core18: useBroadcastHistory, saveBroadcast, useGroupBroadcastHistory (engine/core.jsx)*/
 
 // ─── SERVER TIME BINDING ──────────────────────────────────────────────────────
 // The ONE place /.info/serverTimeOffset is read. Everything that writes a
@@ -1432,7 +1403,7 @@ export function CustomerSuggestionDropdown({ query, mode, customers, onPick, onA
 // lands the offset is 0, i.e. the old device-clock behaviour, never a blocked
 // sale. `database` is imported above, so this cannot run before init.
 onValue(ref(database, ".info/serverTimeOffset"), (snap) => setServerTimeOffsetMs(snap.val()));
-/*@lifted core18: HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS, holdHub2Ready (engine/core.jsx)*/
+/*@lifted core19: HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS, holdHub2Ready (engine/core.jsx)*/
 
 // ─── CUSTOMERS VIEW ───────────────────────────────────────────────────────────
 const CUSTOMERS_SESSION_KEY = "customersAuth";
@@ -1831,7 +1802,7 @@ function CustomerDrillModal({ drill, detail, onClose, fmt }) {/*@lifted useCusto
     </div>
   );
 }
-/*@lifted core19: RoleIcons (engine/core.jsx)*/
+/*@lifted core20: RoleIcons (engine/core.jsx)*/
 
 // Section header svg icons
 const GroupIcons = {
@@ -2174,7 +2145,7 @@ function HomeSignOutRow({ name, onSignOut }) {
     </div>
   );
 }
-/*@lifted core20: SNEAKER_SIZES, parseProductHash, useNameProposals, usePhotoProposals, RECENT_DAYS and 3 more (engine/core.jsx)*/
+/*@lifted core21: SNEAKER_SIZES, parseProductHash, useNameProposals, usePhotoProposals, RECENT_DAYS and 3 more (engine/core.jsx)*/
 const RECENT_MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const recentDayLabel = (day) => {
   if (day === saDay(serverNowMs())) return "Today";
@@ -2628,7 +2599,7 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
     </div>
   );
 }
-/*@lifted core21: STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT (engine/core.jsx)*/ // the generators' "first 6 sent" (lib/style-kit-catalogue.mjs)
+/*@lifted core22: STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT (engine/core.jsx)*/ // the generators' "first 6 sent" (lib/style-kit-catalogue.mjs)
 
 function StyleKitPanel({ products = [] }) {/*@lifted useStyleKitEngine (engine/styleKit.jsx)*/
   const {
@@ -2860,7 +2831,7 @@ function StyleKitPanel({ products = [] }) {/*@lifted useStyleKitEngine (engine/s
     </div>
   );
 }
-/*@lifted core22: NAME_HIGH_CONFIDENCE (engine/core.jsx)*/
+/*@lifted core23: NAME_HIGH_CONFIDENCE (engine/core.jsx)*/
 const confColor = (c) => (c >= NAME_HIGH_CONFIDENCE ? "#4ACA7A" : c >= 0.6 ? "#F59E0B" : "#FF6B6B");
 
 // ── REVIEW UNCATEGORIZED ───────────────────────────────────────────────────────
@@ -3074,7 +3045,7 @@ const SocialView = lazyScreen(() => import("./components/social/SocialView"), "S
 const MarketingView = lazyScreen(() => import("./components/stock/MarketingView"), "MarketingView");
 const BarcodeCatalog = lazyScreen(() => import("./components/stock/BarcodeCatalog"), "BarcodeCatalog");
 const PriceLabels = lazyScreen(() => import("./components/stock/PriceLabels"), "PriceLabels");
-/*@lifted core23: MISSING_PRICE_FILTERS (engine/core.jsx)*/
+/*@lifted core24: MISSING_PRICE_FILTERS (engine/core.jsx)*/
 
 function MissingPricesTab({ products = [] }) {/*@lifted useMissingPricesEngine (engine/missingPrices.jsx)*/
   const {
@@ -3452,7 +3423,7 @@ const AI_TOOL_ICON = {
     </svg>
   ),
 };
-/*@lifted core24: AI_TOOLS, useIsNarrow, aiTsMs (engine/core.jsx)*/
+/*@lifted core25: AI_TOOLS, useIsNarrow, aiTsMs (engine/core.jsx)*/
 
 function AiStatCard({ label, value, sub, tint, icon }) {
   return (
@@ -3985,7 +3956,7 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
     </div>
   );
 }
-/*@lifted core25: AdminProductRow, setProductTypeCall, setProductNameCall (engine/core.jsx)*/
+/*@lifted core26: AdminProductRow, setProductTypeCall, setProductNameCall (engine/core.jsx)*/
 
 function AdminProductDetail({ product: listProduct, allProducts = [], insightsLog, receivePrefill = null, onPrefillConsumed, onBack }) {/*@lifted useProductDetailEngine (engine/productDetail.jsx)*/
   const {
@@ -6847,7 +6818,7 @@ function TomorrowActionButton({ order, product, onOutcome, hideWhenOOS = false }
     </button>
   );
 }
-/*@lifted core26: SEND_CONFIRM_MS (engine/core.jsx)*/
+/*@lifted core27: SEND_CONFIRM_MS (engine/core.jsx)*/
 function WarehouseView({ products = [], onExit }) {/*@lifted useWarehouseEngine (engine/warehouse.jsx)*/
   const engine_ = useWarehouseEngine({ onExit, products });
   if (isDrawing(engine_)) return engine_;   // the piece drew something itself and stopped, as it did here
@@ -7892,7 +7863,7 @@ function SizeStatusChips({ items }) {
     </div>
   );
 }
-/*@lifted core27: crSendsInFlight, noteCrSend (engine/core.jsx)*/
+/*@lifted core28: crSendsInFlight, noteCrSend (engine/core.jsx)*/
 function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onViewPhoto, products, fmtTime, open, onToggle, focusOrderKey = null }) {/*@lifted useCRFulfillEngine (engine/crFulfil.jsx)*/
   const {
     rejects, busy, msg, pending, resolved, capOf, displayQ, setQ, toggleReject, product, photos, hasPhotos, totalSend, totalReject, canSend, send,
@@ -8150,7 +8121,7 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
     </div>
   );
 }
-/*@lifted core28: orderShopLabel, relTime, absTime (engine/core.jsx)*/
+/*@lifted core29: orderShopLabel, relTime, absTime (engine/core.jsx)*/
 
 
 function CustomerView({ orders, shop = null, onExit }) {/*@lifted useTrackEngine (engine/track.jsx)*/
@@ -8925,7 +8896,7 @@ const SOURCE_TRANSFER_ROLES   = ["store", "warehouse", "admin"];
 // groups — re-printing all of them per rebuild would bury every other console
 // signal, including the per-fulfil legacy-movement warning below.
 const _warnedCatalogCollisions = new Set();
-/*@lifted core29: getSAPastDateString (engine/core.jsx)*/
+/*@lifted core30: getSAPastDateString (engine/core.jsx)*/
 
 const HISTORY_RETENTION_DAYS = 5;
 
@@ -10631,7 +10602,7 @@ function periodStart(p) {
   if (p === "year")  { d.setMonth(0,1); d.setHours(0,0,0,0); }
   return d.toISOString();
 }
-/*@lifted core30: groupCount, INSIGHT_ACTION (engine/core.jsx)*/
+/*@lifted core31: groupCount, INSIGHT_ACTION (engine/core.jsx)*/
 
 function InsightStatCard({ icon, label, value, color=BLUE, sub, photoEl }) {
   return (
@@ -10670,7 +10641,7 @@ function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }
     </div>
   );
 }
-/*@lifted core31: _MONTHS (engine/core.jsx)*/
+/*@lifted core32: _MONTHS (engine/core.jsx)*/
 
 function InsightsDatePicker({ mode, setMode, dateStr, setDateStr }) {/*@lifted useInsightsDateEngine (engine/insightsDate.jsx)*/
   const {
@@ -12341,7 +12312,7 @@ function IOSInstallTooltip() {
     </div>
   );
 }
-/*@lifted core32: MAX_PHOTOS, MAX_VIDEOS (engine/core.jsx)*/
+/*@lifted core33: MAX_PHOTOS, MAX_VIDEOS (engine/core.jsx)*/
 
 function BroadcastGroupsView({ authUser, onExit }) {/*@lifted useBroadcastGroupsEngine (engine/broadcastGroups.jsx)*/
   const {
@@ -12554,7 +12525,7 @@ function BroadcastHistoryRow({ item }) {
     </div>
   );
 }
-/*@lifted core33: bcastRelTime (engine/core.jsx)*/
+/*@lifted core34: bcastRelTime (engine/core.jsx)*/
 
 function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, donePhotoCount, doneVideoCount, sending, sendError, sendSuccess, onCancel, onConfirm }) {
   const success = !!sendSuccess;
