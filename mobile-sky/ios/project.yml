@@ -1,0 +1,43 @@
+# Marathon Sky for iOS (app two): the app's own files inside a small native shell. Nothing is loaded from a preview link.
+#   sh ../scripts/build-web.sh   then   xcodegen
+name: MarathonSky
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    # The team is passed on the command line; it is not kept here.
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  MarathonSky:
+    type: application
+    platform: iOS
+    sources:
+      - path: MarathonSky
+      - path: ../web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marathonclub.sky
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_NAME: Marathon Sky
+        PRODUCT_MODULE_NAME: MarathonSky
+        INFOPLIST_FILE: MarathonSky/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+schemes:
+  MarathonSky:
+    build:
+      targets:
+        MarathonSky: all
+    run:
+      config: Debug
+    archive:
+      config: Release
