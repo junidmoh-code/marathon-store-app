@@ -58,14 +58,13 @@ const VIEWS = [
 // neither of which a style object can express.
 const CSS = `
   .atn-wrap{padding:14px 12px 40px}
-  .atn-seg{display:flex;gap:4px;margin-bottom:10px;padding:4px;border-radius:13px;
-    background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
+  .atn-seg{display:flex;gap:4px;margin-bottom:10px;padding:4px;border-radius:999px;
+    background:var(--id-ctl-bg);border:1px solid var(--id-line)}
   .atn-seg button{flex:1 1 0;min-width:0;border:none;border-radius:10px;padding:9px 4px;cursor:pointer;
-    background:transparent;color:#9CA3AF;font-weight:700;font-size:12px;white-space:nowrap;
+    background:transparent;color:var(--sky-ink);font-weight:500;font-size:13.5px;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
-  .atn-seg button:hover{color:#cfd8ee}
-  .atn-seg button[aria-pressed="true"]{background:rgba(74,127,255,.18);color:#fff;
-    box-shadow:inset 0 0 0 1px rgba(74,127,255,.45)}
+  .atn-seg button:hover{background:var(--id-ctl-bg)}
+  .atn-seg button[aria-pressed="true"]{background:var(--sky-fill);color:var(--sky-on-fill)}
   /* One line, always: the bar scrolls sideways rather than growing a second row. */
   .atn-bar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;
     margin-bottom:12px;padding-bottom:2px;scrollbar-width:none}

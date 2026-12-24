@@ -168,6 +168,9 @@ export default function NotificationSettingsRow({ push, mute }) {
   // second control for the thing the switch already does.
   const showSilenceLink = known && !muted && !!trouble && !error;
 
+  // A long "what to do" shows its first sentence; the steps open under it. Same words, nothing dropped.
+  const [, lead, steps] = (!error && trouble && sub.length > 140 && sub.match(/^(.*?\.) (.+)$/s)) || [null, sub, ""];
+
   return (
     <div className="id-set__row id-set__row--note">
       <span className="id-set__ic">
@@ -179,11 +182,12 @@ export default function NotificationSettingsRow({ push, mute }) {
         </svg>
       </span>
 
-        <span className="id-set__tx">
+        <div className="id-set__tx">
           <span className="id-set__nm">New order alerts</span>
-          <span className="id-set__sub" data-warn={(trouble || error) ? "" : undefined}>
-            {sub}
-          </span>
+          <div className="id-set__sub" data-warn={(trouble || error) ? "" : undefined}>
+            {lead}
+            {steps && <details className="id-set__more"><summary>What to do</summary>{steps}</details>}
+          </div>
           {showSilenceLink && (
             <button
               onClick={() => { if (!busy) setMuted(true); }}
@@ -192,7 +196,7 @@ export default function NotificationSettingsRow({ push, mute }) {
               Silence alerts on all my devices
             </button>
           )}
-        </span>
+        </div>
 
         <button
           role="switch"

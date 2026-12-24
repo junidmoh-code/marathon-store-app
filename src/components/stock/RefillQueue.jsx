@@ -262,11 +262,12 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
             </button>
           );
         })}
-      </div>
-      {/* Fixed space from the first paint (Junid, 6 Dec 2026): the counts load after the panel opens, and the
-          note / stepper appearing then would push Transfer & Fulfil down under the finger. */}
-      <div className="id-quiet" aria-hidden={!willNotDeduct} style={{ fontSize: 12.5, margin: "6px 0", minHeight: 18, visibility: willNotDeduct ? "visible" : "hidden" }}>
-        {willNotDeduct ? <>Not counted at {labelFor(pick, locationsReg)}. Units will be added to {destLabel} only.</> : null}
+        {/* Fixed space from the first paint (Junid, 6 Dec 2026): the counts load after the panel opens, and the
+            note / stepper appearing then would push Transfer & Fulfil down under the finger. The note's place is
+            beside the sources, so it costs no empty line. */}
+        <div className="id-quiet id-rq__note" aria-hidden={!willNotDeduct} style={{ visibility: willNotDeduct ? "visible" : "hidden" }}>
+          {willNotDeduct ? <>Not counted at {labelFor(pick, locationsReg)}. Units will be added to {destLabel} only.</> : null}
+        </div>
       </div>
       {(cap > 1 || wantQty > 1) && (
         <div aria-hidden={!(cap > 1)} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, visibility: cap > 1 ? "visible" : "hidden" }}>
@@ -318,7 +319,7 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
           line of its own under Fulfil on a phone. */}
       <div data-line-actions className="id-rq__acts" style={{ display: "flex", flexWrap: "nowrap" }}>
         <span className="id-rq__sz">
-          <b><SizeTag size={row.size} item={row} /></b>
+          <b data-word={row.size === "_" ? "" : undefined}><SizeTag size={row.size} item={row} /></b>
           <span>×{remaining}</span>
           {sent > 0 && <small>{sent} sent</small>}
           {row.policyCap && <small data-policy-cap>keeps {row.policyCap.keep}</small>}

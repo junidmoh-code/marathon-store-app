@@ -4097,7 +4097,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
   const hubGroups = groups.map((g) => ({ ...g, cards: g.cards.filter((c) => !PRIMARY[c.key]) }));
   // The pill under the logo names the device/store the way the till accounts
   // are named (2POS): the account's username, else the email's local part.
-  const homeTag = String(homePerm?.username || homeUser?.email?.split("@")[0] || name || "").toUpperCase();
+  const homeTag = String(homePerm?.username || homeUser?.email?.split("@")[0] || name || "").replace(/^./, (c) => c.toUpperCase());
   return (
     <SkyHome
       initialPanel={homePanel}
@@ -19081,9 +19081,7 @@ function ReturnsView({ orders, products = [], onExit }) {
   const body = (
     <>
       <style>{`
-        .ret-siri{background:linear-gradient(90deg,#6e7bff,#5d8bff,#8a6dff,#7f5af0,#8a6dff,#5d8bff,#6e7bff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;animation:retSiri 4s linear infinite}
-        @keyframes retSiri{from{background-position:0 0}to{background-position:300% 0}}
-        @media (prefers-reduced-motion: reduce){.ret-siri{animation:none}}
+        .ret-siri{color:var(--sky-navy)}
       `}</style>
       {failureEl}{filterEl}{listEl}
     </>

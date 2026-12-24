@@ -73,7 +73,7 @@ function mount(over = {}) {
   act(() => { r = TestRenderer.create(<AssistantDesktop {...props} />); });
   return r;
 }
-const card = (r, i) => r.root.findAll(n => n.props?.className === "ad-card")[i];
+const card = (r, i) => r.root.findAll(n => n.type === "article" && String(n.props?.className).split(" ").includes("ad-card"))[i];
 const pills = (r, i) => card(r, i).findAll(n => n.type === "button" && n.props.className === "ad-sz");
 
 describe("kids' sneaker size boxes show both sizes (display only)", () => {
@@ -102,7 +102,7 @@ describe("kids' sneaker size boxes show both sizes (display only)", () => {
       const r = mount();
       act(() => { card(r, i).props.onClick(); });
       return r.root.findAll(n => n.props?.className === "ad-svsz")[0]
-        .findAll(n => n.type === "button").map(b => b.children[0]);
+        .findAll(n => n.type === "button").map(b => b.findAll(n => n.props?.className === "ad-szv")[0].children[0]);
     };
     expect(sizesIn(0)).toEqual(["24 / UK 5", "30 / UK 11", "35 / UK 2.5", "40"]);
     expect(sizesIn(1)).toEqual(["1", "2", "8", "11"]);

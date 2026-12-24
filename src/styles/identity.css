@@ -174,6 +174,7 @@ html .id-sheet .id-bc__stp input { flex: 1; min-width: 0; width: 100%; height: 3
 .id-rq__sz > b { font: 300 27px/1.1 var(--sky-font); color: var(--sky-ink-deep); }
 .id-rq__sz > span { font: 400 16px/1 var(--sky-font); color: var(--sky-ink-deep); font-variant-numeric: tabular-nums; }
 .id-rq__sz > small { font: 400 12.5px/1 var(--sky-font); color: var(--id-quiet); }
+html #root .id-rq__sz > b > span > span { font: 400 15px/1 var(--sky-font) !important; vertical-align: baseline !important; margin-left: 6px !important; color: var(--id-quiet); }
 .id-rq__web { font: 500 11.5px/1 var(--sky-font) !important; color: var(--sky-good) !important; border: 1px solid var(--sky-good-rim); border-radius: 999px; padding: 4px 8px; }
 .id-rq__acts > .id-btn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .id-rq__msg { min-height: 14px; margin-top: 0; font: 500 12.5px/14px var(--sky-font); color: var(--sky-good); }
@@ -184,7 +185,10 @@ html #root#root .id-rq__msg[data-bad] { color: var(--sky-bad) !important; } .id-
 .id-hist__sz { flex: 0 0 auto; }
 /* In the open panel one thing is filled: the main action. */
 html #root .id-rq__acts .id-btn[aria-expanded="true"], html #root .id-rq__src .id-chip[aria-pressed="true"] { background: var(--id-ctl-bg); color: var(--sky-ink-deep); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--sky-fill); }
-.id-rq__panel { margin-top: 4px; animation: idIn .16s ease-out; }
+.id-rq__panel { margin-top: 0; padding-bottom: 4px; animation: idIn .16s ease-out; }
+.id-rq__note { flex: 1 1 170px; min-height: 34px; font-size: 12.5px; line-height: 17px; }
+.id-rq__panel > .id-row + div { margin-top: 12px; }
+html #root .id-rq__sz > b[data-word] { font-size: 18px; font-weight: 400; }
 .id-rq__go { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
 html #root .id-rq__go .id-main { min-width: 0; flex: 0 1 auto; }
 .id-src__tabs { margin-bottom: 14px; } .id-src__line { margin-bottom: 14px; display: flex; }
@@ -196,7 +200,7 @@ html #root .id-rq__go .id-main { min-width: 0; flex: 0 1 auto; }
 
 /* ── SETTINGS: grouped rows, switches on the right ── */
 .id-set { padding-top: 6px; }
-.id-set__lab { margin: 20px 16px 8px; font: 500 13.5px/1.2 var(--sky-font); color: var(--id-quiet); }
+.id-set__lab { margin: 20px 16px 8px; font: 500 15px/1.2 var(--sky-font); color: var(--sky-ink-deep); }
 .id-card.id-set__grp { padding: 4px 16px; }
 .id-set__last { margin-top: 22px; }
 .id-card.id-set__who { display: flex; align-items: center; gap: 14px; padding: 16px; }
@@ -221,6 +225,8 @@ html #root .id-set__link { grid-column: 1 / -1; justify-self: start; margin-top:
 .id-set__sub { display: block; margin-top: 3px; font: 400 13.5px/1.4 var(--sky-font); color: var(--id-quiet); }
 .id-set__go { flex: 0 0 auto; width: 16px; height: 16px; opacity: .5; }
 html #root .id-set__row--out { color: var(--sky-bad); }
+.id-set__more { margin-top: 6px; } .id-set__more > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; color: var(--sky-ink-deep); }
+.id-set__more > summary::-webkit-details-marker { display: none; } .id-set__more > summary::after { content: ""; width: 7px; height: 7px; margin: -3px 0 0 9px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); transition: transform .16s ease; } .id-set__more[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
 .id-set__look { padding: 12px 0; } .id-set__look .id-quiet { margin: 9px 2px 0; }
 .id-set__look .id-join { display: flex; } .id-set__look .id-join > button { flex: 1; }
 html #root .id-switch { position: relative; flex: 0 0 auto; width: 54px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: var(--id-switch-off); cursor: pointer; transition: background .16s ease-out; }
@@ -232,3 +238,7 @@ html #root .id-switch[aria-checked="true"] { background: var(--sky-fill); }
 .id-switch:focus-visible, button.id-set__row:focus-visible { outline: 2px solid var(--sky-ink-deep); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .id-switch, .id-switch > span { transition: none !important; } }
 h1.id-head__title { margin: 0; cursor: default !important; }
+
+/* Home: who is signed in is a quiet word under the wordmark, not a second button. */
+html[data-sky="on"] #root .sky-home .sky-tag { min-width: 0; height: auto; padding: 0; background: none !important; border: 0; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; font: 500 15px/1.2 var(--sky-font); letter-spacing: 0; text-transform: none; color: var(--sky-ink-deep); }
+html[data-theme="night"] #root .sky-home .sky-tile svg { color: var(--sky-fill); stroke: var(--sky-fill); }

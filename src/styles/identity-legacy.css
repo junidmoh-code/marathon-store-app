@@ -56,4 +56,36 @@ html[data-sky="on"] #root :is(input:not([type="checkbox"]):not([type="radio"]):n
 html[data-sky="on"] #root input[style*="width: 100%"]:not([type="checkbox"]):not([type="radio"]):not([class*="id-"]) { min-height: 44px; }
 html[data-sky="on"] #root textarea { border-radius: 20px !important; font-weight: 400 !important; }
 
+/* Old text colours that had no day or night value yet. */
+html[data-sky="on"] #root [style^="color: rgb(189, 210, 255)"], html[data-sky="on"] #root [style*="; color: rgb(189, 210, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(207, 216, 238)"], html[data-sky="on"] #root [style*="; color: rgb(207, 216, 238)"],
+html[data-sky="on"] #root [style^="color: rgb(201, 211, 230)"], html[data-sky="on"] #root [style*="; color: rgb(201, 211, 230)"],
+html[data-sky="on"] #root [style^="color: rgb(231, 236, 255)"], html[data-sky="on"] #root [style*="; color: rgb(231, 236, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(209, 209, 214)"], html[data-sky="on"] #root [style*="; color: rgb(209, 209, 214)"],
+html[data-sky="on"] #root [style^="color: rgb(161, 161, 166)"], html[data-sky="on"] #root [style*="; color: rgb(161, 161, 166)"],
+html[data-sky="on"] #root [style^="color: rgb(245, 246, 248)"], html[data-sky="on"] #root [style*="; color: rgb(245, 246, 248)"],
+html[data-sky="on"] #root [style^="color: rgb(229, 231, 235)"], html[data-sky="on"] #root [style*="; color: rgb(229, 231, 235)"],
+html[data-sky="on"] #root [style^="color: rgb(196, 181, 253)"], html[data-sky="on"] #root [style*="; color: rgb(196, 181, 253)"],
+html[data-sky="on"] #root [style^="color: rgb(207, 224, 255)"], html[data-sky="on"] #root [style*="; color: rgb(207, 224, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(156, 184, 255)"], html[data-sky="on"] #root [style*="; color: rgb(156, 184, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(75, 85, 99)"], html[data-sky="on"] #root [style*="; color: rgb(75, 85, 99)"],
+html[data-sky="on"] #root [style^="color: rgb(107, 114, 128)"], html[data-sky="on"] #root [style*="; color: rgb(107, 114, 128)"],
+html[data-sky="on"] #root [style^="color: rgb(51, 51, 51)"], html[data-sky="on"] #root [style*="; color: rgb(51, 51, 51)"],
+html[data-sky="on"] #root [style^="color: rgb(58, 58, 60)"], html[data-sky="on"] #root [style*="; color: rgb(58, 58, 60)"],
+html[data-sky="on"] #root [style^="color: rgba(235, 238, 245"], html[data-sky="on"] #root [style*="; color: rgba(235, 238, 245"],
+html[data-sky="on"] #root [style^="color: rgba(245, 246, 248"], html[data-sky="on"] #root [style*="; color: rgba(245, 246, 248"],
+html[data-sky="on"] #root [style^="color: rgba(123, 167, 255"], html[data-sky="on"] #root [style*="; color: rgba(123, 167, 255"],
+html[data-sky="on"] #root [style^="color: rgb(255, 214, 10)"], html[data-sky="on"] #root [style*="; color: rgb(255, 214, 10)"],
+html[data-sky="on"] #root [style^="color: rgb(252, 211, 77)"], html[data-sky="on"] #root [style*="; color: rgb(252, 211, 77)"],
+html[data-sky="on"] #root [style^="color: rgb(253, 186, 116)"], html[data-sky="on"] #root [style*="; color: rgb(253, 186, 116)"],
+html[data-sky="on"] #root [style^="color: rgb(232, 165, 74)"], html[data-sky="on"] #root [style*="; color: rgb(232, 165, 74)"] { color: var(--sky-legacy-ink) !important; }
+html[data-sky="on"] #root [style^="color: rgb(48, 209, 88)"], html[data-sky="on"] #root [style*="; color: rgb(48, 209, 88)"],
+html[data-sky="on"] #root [style^="color: rgb(134, 239, 172)"], html[data-sky="on"] #root [style*="; color: rgb(134, 239, 172)"],
+html[data-sky="on"] #root [style^="color: rgb(84, 217, 127)"], html[data-sky="on"] #root [style*="; color: rgb(84, 217, 127)"],
+html[data-sky="on"] #root [style^="color: rgb(0, 102, 51)"], html[data-sky="on"] #root [style*="; color: rgb(0, 102, 51)"] { color: var(--sky-good) !important; }
+html[data-sky="on"] #root [style^="color: rgb(255, 105, 97)"], html[data-sky="on"] #root [style*="; color: rgb(255, 105, 97)"],
+html[data-sky="on"] #root [style^="color: rgb(255, 179, 179)"], html[data-sky="on"] #root [style*="; color: rgb(255, 179, 179)"],
+html[data-sky="on"] #root [style^="color: rgb(255, 155, 155)"], html[data-sky="on"] #root [style*="; color: rgb(255, 155, 155)"],
+html[data-sky="on"] #root [style^="color: rgba(255, 120, 120"], html[data-sky="on"] #root [style*="; color: rgba(255, 120, 120"] { color: var(--sky-bad) !important; }
+
 @media (prefers-reduced-motion: reduce) { html[data-sky="on"] #root button { transition: none !important; animation: none !important; } html[data-sky="on"] #root button:active { transform: none !important; } }
