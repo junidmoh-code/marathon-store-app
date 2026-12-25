@@ -18,3 +18,9 @@ html[data-sky="on"] body .id-sheet__foot { bottom: var(--sheet-gap, 0px); }
 
 /* Checkout: the deals tick is a row as wide as the boxes above it, not a button as wide as its words. */
 html[data-sky="on"] #root#root label.ck-deals { display: flex !important; justify-content: flex-start; width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 22px !important; }
+
+/* "Refill required" swiped away: this bar stands until its sizes are done. Under every sheet, above a screen's own bottom bar. */
+html[data-sky="on"] #root#root button.r3-refillbar { position: fixed; z-index: 48; left: 50%; transform: translateX(-50%); bottom: calc(var(--sky-bar-space) + 8px); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); min-height: 44px; padding: 8px 18px; box-sizing: border-box;
+  border: 1px solid transparent; border-radius: 999px; background: var(--sky-fill); color: var(--sky-on-fill); font: 500 14.5px/1.2 var(--sky-font); cursor: pointer; }
+.r3-refillbar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r3-refillbar > b { flex: 0 0 auto; font-weight: 500; text-decoration: underline; }

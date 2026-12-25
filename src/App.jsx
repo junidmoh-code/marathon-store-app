@@ -196,6 +196,7 @@ import AssistantPhone from "./components/sky/AssistantPhone.jsx";
 import { brandOptions, filterByBrand, reconcileBrand } from "./components/assistant/brandFilter.js";
 import ZoomImage from "./components/sky/ZoomImage.jsx";
 import DragSheet from "./components/sky/DragSheet.jsx";
+import { useCheckoutDetails } from "./components/assistant/checkoutDetails.js";
 import { SkySheet, SkySheetHead, SkyStepperRow } from "./components/sky/SkySheet.jsx";
 import WarehouseTop, { WAREHOUSE_SKY_CSS } from "./components/sky/WarehouseTop.jsx";
 import { SkyConfirm } from "./components/sky/SkyOverlay.jsx";
@@ -11096,14 +11097,14 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // quick-adds) can never order more than the hub actually holds.
   const clothingInCart = (pid, size) =>
     cart.filter(l => l.productType === "clothing" && l.product?.id === pid && l.size === size).length;
-  const [checkoutOpen, setCheckoutOpen]                 = useState(false);
-  const [customerName, setCustomerName]                 = useState("");
-  const [customerPhone, setCustomerPhone]               = useState("");
-  // Ticked by default (Junid, 2026-10-20) — staff untick it for a customer
-  // who says no. closeCheckout resets it to ticked as well.
-  const [marketingOptIn, setMarketingOptIn]             = useState(true);
   const [lastOrders, setLastOrders]                     = useState([]);
   const [submitting, setSubmitting]                     = useState(false);
+  // A line for a customer (it goes through Checkout): a sneaker, or clothing tagged "customer".
+  const isCustomerLine    = (it) => (it.productType || "sneaker") === "sneaker"
+                                 || (it.productType === "clothing" && it.intent === "customer");
+  // The checkout's open state and what is typed in it: closing keeps it, a placed order empties it (checkoutDetails.js).
+  const { checkoutOpen, showCheckout, hideCheckout, finishCheckout, customerName, setCustomerName, customerPhone, setCustomerPhone, marketingOptIn, setMarketingOptIn }
+    = useCheckoutDetails({ hasCustomer: cart.some(isCustomerLine), submitting });
   // ── CART BELONGS TO ONE SHOP ──────────────────────────────────────────────
   // All-store access (20 Nov 2026): the active shop can change under a full
   // cart — a confirmed switch, the banner's "Back to …", or the automatic
@@ -12008,8 +12009,6 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // (name/phone/WhatsApp) when it's a sneaker OR a clothing line tagged
   // "customer" (trial). Any such line forces the Checkout flow; an all-refill
   // clothing cart skips the sheet and goes straight through placeRefillRequests.
-  const isCustomerLine    = (it) => (it.productType || "sneaker") === "sneaker"
-                                 || (it.productType === "clothing" && it.intent === "customer");
   const hasCustomerInCart = cart.some(isCustomerLine);
   // Counts for the action labels: a mixed cart (customer + refill, reachable by
   // switching modes mid-cart) is placed in two steps, so each label should show
@@ -12200,8 +12199,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
   const removeFromCart = idx => setCart(c => c.filter((_, i) => i !== idx));
 
-  const openCheckout = () => { resetSheet(); setCheckoutOpen(true); };
-  const closeCheckout = () => { setCheckoutOpen(false); setCustomerName(""); setCustomerPhone(""); setMarketingOptIn(true); };
+  const openCheckout = () => { resetSheet(); showCheckout(); };
 
   // ─── NEVER MID-ORDER ──────────────────────────────────────────────────
   // The update checker refuses to reload while anything is registered busy,
@@ -12698,7 +12696,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       // via the floating Place Refill Request bar. Just-placed customer lines
       // (sneakers + clothing-customer) drop out.
       setCart(prev => prev.filter(it => !isCustomerLine(it)));
-      closeCheckout();
+      finishCheckout();
       setSplit(emptySplit());   // S104: the second bar clears after an order
     } catch (e) {
       console.error("Failed to place orders:", e);
@@ -13358,11 +13356,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* ── Checkout bottom sheet ── */}
       {checkoutOpen && (
-        /* Closes with its ✕ only, as before: a drag gives a little and comes back. */
-        <DragSheet zIndex={1000} style={sheetStyle}>
+        /* A swipe or flick down, a tap outside and the ✕ all just hide it: nothing typed is lost, nothing is written. */
+        <DragSheet zIndex={1000} onDim={hideCheckout} canClose={!submitting} style={sheetStyle}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"1.25rem" }}>
               <span style={{ fontWeight:"800", fontSize:"1.2rem" }}>Checkout</span>
-              <button onClick={closeCheckout} style={{ ...bGray, borderRadius:"50%", width:"32px", height:"32px", padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
+              <button onClick={hideCheckout} aria-label="Close" style={{ ...bGray, borderRadius:"50%", width:"32px", height:"32px", padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
             </div>
 
             {/* Cart review */}
