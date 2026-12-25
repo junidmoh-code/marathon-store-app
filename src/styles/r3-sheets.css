@@ -5,9 +5,11 @@
      that folds away, a home bar, a keyboard that slides off: there is always sheet under the sheet.
    • The safe gap is inside the sheet, after its content: the home bar, or the phone keyboard while it is up (--sheet-kb,
      written by sheetKeyboard.js on the sheet itself). No sheet adds its own, and nothing outside a sheet may. */
-html[data-sky="on"] body :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl.sky-ovl--sheet, .sky-sheet.sky-sheet--v3) {
+/* :is(body, #s#s) is still just "in the body", but counts as two ids: the old look's rules for a dark background with an
+   id in them (sky-theme.css) had put their own shadow on "Assign category" and "Refill required", and their fill was gone. */
+html[data-sky="on"] :is(body, #s#s) :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl.sky-ovl--sheet, .sky-sheet.sky-sheet--v3) {
   --sheet-gap: max(env(safe-area-inset-bottom, 0px), var(--sheet-kb, 0px));
-  border-bottom: 0 !important;
+  border-bottom: 0 !important; border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important;
   box-shadow: 0 80px 0 0 var(--id-pop), 0 160px 0 0 var(--id-pop), 0 240px 0 0 var(--id-pop), 0 320px 0 0 var(--id-pop), 0 400px 0 0 var(--id-pop) !important; }
 html[data-sky="on"] body :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl.sky-ovl--sheet, .sky-sheet.sky-sheet--v3)::after { content: ""; display: block; flex: 0 0 auto; height: var(--sheet-gap); }
 html[data-sky="on"] body .sky-ovl.sky-ovl--sheet { padding-bottom: 16px; }

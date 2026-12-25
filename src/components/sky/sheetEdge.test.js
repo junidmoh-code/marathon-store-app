@@ -42,6 +42,8 @@ describe("one place decides the bottom edge", () => {
   it("the fill goes on below all three sheet shells", () => {
     const css = readFileSync("src/styles/r3-sheets.css", "utf8");
     for (const c of [".sky-dsheet:not(.sky-dsheet--mid)", ".sky-ovl.sky-ovl--sheet", ".sky-sheet.sky-sheet--v3"]) expect(css).toContain(c);
+    const rule = css.slice(css.indexOf(":is(body, #s#s) :is(.sky-dsheet"));                 // strong enough to beat the old look's rules
+    expect(rule).toMatch(/^[^}]*border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important;[^}]*box-shadow: 0 80px/);
     expect(css).toMatch(/box-shadow: 0 80px 0 0 var\(--id-pop\).*0 400px 0 0 var\(--id-pop\)/);
   });
 });
