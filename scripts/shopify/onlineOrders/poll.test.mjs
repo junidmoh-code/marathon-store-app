@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { runOrdersPoll, attentionMail, ATTENTION_SWEEP_MS, SHIP_LOCKS_PATH, FUNDS_START_BY_MS } from "./poll.mjs";
+import { runOrdersPoll, attentionMail, ATTENTION_SWEEP_MS, SHIP_LOCKS_PATH, FUNDS_START_BY_MS, fundsCutoffs } from "./poll.mjs";
 import { fundsRefused, fundsRetryRound, claimFundsRetry, fundsMailRepeats, FUNDS_RETRY_AFTER_MS, FUNDS_MAIL_EVERY_MS } from "../../shipping/bookShipment.mjs";
 import { candidateCode } from "./orderRefs.mjs";
 // The hub-unit code poll.mjs mints for order 9001 line i, unit u, routeGen g (attempt k).
@@ -1007,12 +1007,40 @@ describe("Shopify fulfilment after the pack", () => {
         expect(states(f)).toEqual(["done", "courier_hold", "done"]);
       });
 
+      it("the cut-off follows the runner's limit, and is 2 minutes when no limit is said", () => {
+        expect(fundsCutoffs(undefined)).toEqual({ startBy: 120_000, waitBy: 140_000 });
+        expect(fundsCutoffs("nonsense")).toEqual({ startBy: 120_000, waitBy: 140_000 });
+        expect(fundsCutoffs("60000")).toEqual({ startBy: 120_000, waitBy: 140_000 });
+        expect(fundsCutoffs("360000")).toEqual({ startBy: 300_000, waitBy: 320_000 });
+      });
+
       it("late in the tick (the runner kills it at 3 minutes) nothing is started", async () => {
         const f = fakeDb(waiting());
         const courier = account(99);
         await runOrdersPoll(deps(f, shopify({ fos }), { courier, startedAtMs: Date.now() - FUNDS_START_BY_MS }).deps);
         expect(courier.creates).toEqual([]);
         expect(states(f)).toEqual(["courier_failed", "courier_failed", "courier_failed"]);
+      });
+
+      it("late in the tick an ordinary packed order is not booked either: it stays pending and the next tick books it", async () => {
+        const w = waiting();
+        w.online_orders[9002] = { ...w.online_orders[9002], fulfilState: "pending" };
+        delete w.online_orders[9001]; delete w.online_orders[9003];
+        const f = fakeDb(w);
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier, startedAtMs: Date.now() - FUNDS_START_BY_MS }).deps);
+        expect(courier.creates).toEqual([]);
+        expect(order(f, "9002").fulfilState).toBe("pending");
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
+        expect(courier.creates).toHaveLength(1);
+        expect(order(f, "9002").fulfilState).toBe("done");
+      });
+
+      it("the runner tells its poll child the limit it really kills at", async () => {
+        const { readFileSync } = await import("node:fs");
+        const src = readFileSync(new URL("../reconcile-runner.mjs", import.meta.url), "utf8");
+        expect(src).toMatch(/ORDERS_POLL_LIMIT_MS: String\(ORDERS_TIMEOUT_MS\)/);
+        expect(src).toMatch(/\}, ORDERS_TIMEOUT_MS\);/);
       });
 
       it("the wait counts from the newest refusal of the whole group, so one fresh refusal holds them all", () => {

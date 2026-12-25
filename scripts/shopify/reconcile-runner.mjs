@@ -348,7 +348,7 @@ function ordersLog(line) {
 if (process.env.ONLINE_ORDERS_POLL !== "0") {
   const code = await new Promise((resolvePoll) => {
     child = spawn(process.execPath, [join(HERE, "orders-poll.mjs"), "--commit"], {
-      cwd: REPO, env: process.env, stdio: ["ignore", "pipe", "pipe"],
+      cwd: REPO, env: { ...process.env, ORDERS_POLL_LIMIT_MS: String(ORDERS_TIMEOUT_MS) }, stdio: ["ignore", "pipe", "pipe"],
     });
     lockOwners.childPid = child.pid;
     try { writeLockAtomically(); } catch { /* recorded on the reconcile spawn below */ }
