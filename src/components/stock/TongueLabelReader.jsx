@@ -19,7 +19,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
-import { Html5Qrcode } from "html5-qrcode";
+import { loadScanner } from "../../utils/scannerLib.js";
 import { prepareLabelPhoto } from "../../utils/labelPhoto";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { interpretLabelScan } from "../../utils/labelScan";
@@ -207,6 +207,7 @@ export function TongueLabelReader({ busy, big = false, onCode, onTokens = null, 
       // QR/DataMatrix on the first frame — deterministic beats OCR.
       try {
         const f = new File([frames[0].blob], "label.jpg", { type: "image/jpeg" });
+        const { Html5Qrcode } = await loadScanner();
         const scanner = new Html5Qrcode(qrId, false);
         const decoded = await scanner.scanFile(f, false);
         try { scanner.clear(); } catch { /* nothing mounted */ }

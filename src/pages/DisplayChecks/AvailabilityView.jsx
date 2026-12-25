@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { ref, get } from "firebase/database";
-import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import { loadScanner } from "../../utils/scannerLib.js";
 import { database } from "../../firebase";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { shopIdsOf, SHOP_LABELS } from "../../utils/stores";
@@ -70,13 +70,16 @@ function ScanCamera({ onDetected, onClose }) {
 
   useEffect(() => {
     let cancelled = false;
-    const instance = new Html5Qrcode(READER_ID, false);
+    let instance = null;   // the reader is fetched on demand (utils/scannerLib.js)
     const stop = () => {
       if (!liveRef.current) return Promise.resolve();
       liveRef.current = false;
       return instance.stop().then(() => instance.clear()).catch(() => {});
     };
-    instance.start(
+    loadScanner().then(({ Html5Qrcode, Html5QrcodeSupportedFormats }) => {
+      if (cancelled) return undefined;
+      instance = new Html5Qrcode(READER_ID, false);
+      return instance.start(
       { facingMode: "environment" },
       {
         fps: 10,
@@ -94,7 +97,7 @@ function ScanCamera({ onDetected, onClose }) {
         stop().finally(() => { if (!cancelled) onDetected(text); });
       },
       () => {}
-    ).then(() => { if (cancelled) stop(); else liveRef.current = true; })
+    ); }).then(() => { if (!instance) return; liveRef.current = true; if (cancelled) stop(); })
       .catch((err) => {
         if (!cancelled) setError(
           err?.name === "NotAllowedError"
