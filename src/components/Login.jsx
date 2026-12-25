@@ -35,7 +35,8 @@ export default function Login() {
   const [error,    setError]    = useState(null);
 
   // Evaluated once per mount — pointer capabilities don't change mid-session.
-  const [osk] = useState(() => isTouchOnlyDevice() && !isPhone());
+  const [phone] = useState(() => isPhone());
+  const [osk] = useState(() => isTouchOnlyDevice() && !phone);
   const [activeField, setActiveField] = useState("username");
   const pinRef      = useRef(null);
   const usernameRef = useRef(null);
@@ -100,8 +101,10 @@ export default function Login() {
 
   return (
     <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT,
-                  display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
-                  padding:"1rem", boxSizing:"border-box", gap:12 }}>
+                  display:"flex", flexDirection:"column", alignItems:"center", justifyContent: phone ? "flex-start" : "center",
+                  padding:"1rem", boxSizing:"border-box", gap:12,
+                  // On a phone the card stands high, so both boxes and the button stay clear of the phone's keyboard.
+                  ...(phone ? { paddingTop:"max(calc(env(safe-area-inset-top, 0px) + 12px), 9vh)" } : null) }}>
       <form onSubmit={submit}
             style={{ width:"100%", maxWidth:360, boxSizing:"border-box",
                      background:"rgba(4,5,10,1)", border:"1px solid rgba(60,110,255,.12)",
