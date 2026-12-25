@@ -40,18 +40,18 @@
      glass (86%), not a solid fill. */
   --sky-glass: rgba(255, 255, 255, 0.52);
   --sky-glass-soft: rgba(255, 255, 255, 0.46);
-  --sky-glass-strong: rgba(244, 249, 255, 0.86);
+  --sky-glass-strong: rgba(223, 236, 254, 0.97);
   --sky-glass-bright: rgba(255, 255, 255, 0.74);
   --sky-glass-solid: rgba(255, 255, 255, 0.86);
   --sky-rim: rgba(255, 255, 255, 0.62);
   --sky-rim-soft: rgba(255, 255, 255, 0.75);
-  --sky-blur: 28px;
-  /* The backdrop filter is written LITERALLY at every use, never as var():
-     WebKit (Safari, iPad) drops -webkit-backdrop-filter: var(--x) to "none"
-     (measured in WebKit 18.2, 2026-11-02). Value: blur(28px). */
+  /* NO LIVE BLUR (Junid, 26 Dec 2026: slow on his iPhone). Glass is a flat fill
+     from these tokens. What lies over other content (sheets, pop-ups, the header
+     once scrolled) is solid, in the colour the blurred glass used to show. No
+     shadow blur over 24px. src/styles/noLiveBlur.test.js keeps it so. */
   --sky-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.35);
   --sky-shadow: 0 8px 24px -14px rgba(10, 50, 130, 0.35);
-  --sky-shadow-lg: 0 22px 54px rgba(10, 60, 140, 0.3);
+  --sky-shadow-lg: 0 12px 24px -4px rgba(10, 60, 140, .22);
 
   /* Skin channels. Every colour in the sky stylesheets is one of these, so a
      skin is a set of values and nothing else; layout never depends on it.
@@ -76,9 +76,9 @@
   --sky-good: #0a6b34; --sky-good-rim: rgba(10,120,60,.55);
   --sky-podium-1: rgba(205,232,255,.22); --sky-podium-2: rgba(225,242,255,.48); --sky-podium-3: rgba(190,225,255,.34);
   --sky-img-bg: rgba(150,205,255,.35);
-  --sky-panel: rgba(240,247,255,.86); --sky-panel-card: rgba(244,249,255,.9); --sky-panel-btn: rgba(244,249,255,.92);
+  --sky-panel: rgb(222,235,254); --sky-panel-card: rgba(244,249,255,.9); --sky-panel-btn: rgba(244,249,255,.92);
   --sky-sheet-1: #1d62cf; --sky-sheet-2: #155ac6; --sky-sheet-3: #0b48b4;
-  --sky-bar-ground: rgb(38,128,234); --sky-bar-1: rgba(24,110,222,.94); --sky-bar-2: rgba(36,126,232,.88); --sky-bar-3: rgba(36,126,232,.90); --sky-bar-4: rgba(52,140,238,.84);
+  --sky-bar-ground: rgb(38,128,234); --sky-bar-1: rgba(24,110,222,.94); --sky-bar-2: rgba(36,126,232,.88); --sky-bar-3: rgb(38,128,234); --sky-bar-4: rgb(56,142,239);
 
   /* Shape */
   --sky-r-tile: 30px;     /* home tiles (≈50px on the 2x reference) */
@@ -100,7 +100,7 @@ html[data-sky="on"] body { font-family: var(--sky-font); }
   position: fixed;
   inset: 0;
   z-index: 0;
-  background-image: url("/assets/sky-clear-wide.jpg");   /* a band of the phone sky (scripts/sky-wide-bg.mjs) */
+  background-image: url("/assets/sky-clear-wide.webp");   /* a band of the phone sky (scripts/sky-wide-bg.mjs) */
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -108,8 +108,10 @@ html[data-sky="on"] body { font-family: var(--sky-font); }
 }
 /* Phones and portrait tablets: Junid's tall sky (5 Nov), same rules — cover, untouched. */
 @media (max-width: 767px), (orientation: portrait) and (max-width: 1023px) {
-  .sky-bg { background-image: url("/assets/sky-clear-phone.jpg"); }
+  .sky-bg { background-image: url("/assets/sky-clear-phone.webp"); }
 }
+/* One layer of its own, drawn once: it keeps its size when the browser's bar slides away, and nothing outside can make it draw again. */
+body > .sky-bg { height: 100vh; height: 100lvh; contain: strict; transform: translateZ(0); }
 html[data-sky="off"] .sky-bg { display: none; }
 
 /* The "Updating…" pill (ResumeUpdatingMarker, main #1021: updating / offline /
@@ -149,8 +151,6 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
   background: var(--sky-glass);
   border: 1px solid var(--sky-rim);
   box-shadow: var(--sky-highlight), var(--sky-shadow);
-  -webkit-backdrop-filter: blur(28px);
-  backdrop-filter: blur(28px);
   color: var(--sky-ink);
 }
 .sky-glass--soft { background: var(--sky-glass-soft); border-color: var(--sky-rim-soft); }
@@ -506,12 +506,11 @@ html[data-sky="on"] #root .sky-secondary.sky-secondary { background: rgb(var(--s
    STRONG glass with navy text. Anchored on a laptop, a bottom sheet on a
    phone, centred dialogs. Option rows are their own 56px glass cards. */
 .sky-ovl-root { position: fixed; inset: 0; z-index: 9990; font-family: var(--sky-font); }
-.sky-ovl-scrim { position: absolute; inset: 0; background: rgb(var(--sky-i) / .42);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: skyOvlFade .18s ease-out; }
+.sky-ovl-scrim { position: absolute; inset: 0; background: var(--id-scrim);
+ animation: skyOvlFade .18s ease-out; }
 .sky-ovl { position: fixed; z-index: 1; color: var(--sky-ink); font-family: var(--sky-font); outline: none;
   background: var(--sky-panel); border: 1px solid var(--sky-rim); border-radius: 22px; padding: 12px;
-  -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px);
-  box-shadow: inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .95)), 0 26px 60px -22px rgba(0,40,140,.6), 0 8px 22px -12px rgba(0,40,140,.35);
+  box-shadow: inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .95)), 0 12px 24px -6px rgba(0,40,140,.6), 0 8px 22px -12px rgba(0,40,140,.35);
   max-height: min(70vh, calc(100dvh - 120px)); overflow: auto; overscroll-behavior: contain; animation: skyOvlFade .16s ease-out; }
 .sky-ovl--sheet { left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; border-radius: 26px 26px 0 0; border-bottom: 0;
   padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px));
@@ -528,7 +527,7 @@ html[data-sky="on"] #root .sky-secondary.sky-secondary { background: rgb(var(--s
 /* Cards: the picker's options, the dialog's message and buttons. */
 .sky-ovl-card { background: var(--sky-panel-card); border: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .9)); border-radius: 18px;
   box-shadow: inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * 1)), 0 10px 24px -16px rgba(0,40,140,.5);
-  -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); }
+ }
 .sky-ovl .sky-pop__lab { font: 800 10.5px/1 var(--sky-font); letter-spacing: .16em; text-transform: uppercase; color: var(--sky-navy); margin: 8px 4px 9px; }
 .sky-ovl .sky-pop__lab--gap { margin-top: 18px; }
 .sky-ovl .sky-pop__i { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; margin: 0 0 10px; padding: 0 16px 0 18px;
@@ -556,14 +555,14 @@ html[data-sky="on"] #root .sky-secondary.sky-secondary { background: rgb(var(--s
 .sky-ovl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .sky-ovl-btn { min-height: 52px; padding: 0 14px; font: 800 15px/1.15 var(--sky-font); cursor: pointer; color: var(--sky-navy); }
 .sky-ovl-btn--ghost { border: 1.5px solid var(--sky-navy); background: var(--sky-panel-btn); }
-.sky-ovl-btn--primary { background: var(--sky-fill); border-color: var(--sky-fill); color: var(--sky-on-fill); box-shadow: 0 12px 26px -12px rgba(0,30,140,.8), inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .25)); }
+.sky-ovl-btn--primary { background: var(--sky-fill); border-color: var(--sky-fill); color: var(--sky-on-fill); box-shadow: 0 12px 24px -10px rgba(0,30,140,.8), inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .25)); }
 .sky-ovl-btn:focus-visible { outline: 2px solid var(--sky-navy); outline-offset: 2px; }
 /* The old dark overlays that still live inside the page (legacy screens): the
    same scrim and STRONG glass on the sky, so the page never shows through. */
 html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="background: rgba(0, 0, 0, 0.8"],
 html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="background: rgba(0, 0, 0, 0.85"],
 html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="background: rgba(0, 0, 0, 0.9"] {
-  background: rgb(var(--sky-i) / .35) !important; -webkit-backdrop-filter: blur(6px) !important; backdrop-filter: blur(6px) !important; }
+  background: var(--id-scrim) !important; }
 
 /* ── THE PHONE BOTTOM SHEET v3 (Junid, 6 Nov — SkySheet) ─────────────────────
    The grid dims and blurs behind; a solid glass sheet slides up with a drag
@@ -581,7 +580,7 @@ html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="
   border-radius: 28px 28px 0 0; padding: 0 20px calc(18px + var(--sky-sab)); color: #fff; font-family: var(--sky-font);
   background: linear-gradient(180deg, var(--sky-sheet-1) 0%, var(--sky-sheet-2) 55%, var(--sky-sheet-3) 100%);
   border: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .45)); border-bottom: 0;
-  box-shadow: inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .55)), 0 -20px 50px -20px rgba(0,30,100,.55);
+  box-shadow: inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .55)), 0 -12px 24px -6px rgba(0,30,100,.55);
   animation: skySheetUp .3s cubic-bezier(.2,.85,.25,1); scrollbar-width: none; }
 .sky-sheet--v3::-webkit-scrollbar { display: none; }
 @keyframes skySheetUp { from { transform: translateY(100%); } }
@@ -627,7 +626,7 @@ html[data-sky="on"] #root .sky-sheet--v3 .sky-szq__n { display: none; }
 .sky-sheet__dpt em { font-style: normal; font-weight: 500; opacity: .85; }
 .sky-sheet__dpt small { display: block; margin-top: 3px; font: 500 12px/1.2 var(--sky-font); opacity: .85; }
 html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add { height: 52px; padding: 0 !important; background: var(--sky-solid) !important; color: var(--sky-navy) !important; font-size: 16px !important; border-radius: 999px !important;
-  box-shadow: 0 12px 26px -12px rgba(0,20,80,.7) !important; }
+  box-shadow: 0 12px 24px -10px rgba(0,20,80,.7) !important; }
 @media (prefers-reduced-motion: reduce) { .sky-sheet.sky-sheet--v3, .sky-sheetdim, .sky-dsheetdim, .sky-dsheet { animation: none; transition: none; } }
 
 /* ── THE SHELL HEADER, PINNED (SkyShellHeader, Junid 6 Nov) ─────────────────
@@ -638,7 +637,6 @@ html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add { height: 52px
 .sky-shellbar > .sky-header { position: relative; z-index: 1; padding-bottom: 12px; }
 .sky-shellbar__glass { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .18s ease-out;
   background: var(--sky-bar-ground);
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   border-bottom: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .32)); box-shadow: 0 10px 24px -16px rgba(0,30,90,.55); }
 .sky-shellbar[data-stuck="true"] .sky-shellbar__glass { opacity: 1; }
 .sky-shellpill { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
@@ -683,7 +681,6 @@ html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * [style*="; heigh
   html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * [style*="position: sticky"][style*="top: 0px"] {
     top: var(--sky-shell-h, 0px) !important; z-index: 40 !important;
     background: linear-gradient(180deg, var(--sky-bar-3), var(--sky-bar-4)) !important;
-    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
     border-bottom: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .32)) !important; box-shadow: 0 10px 24px -18px rgba(0,30,90,.55) !important; }
   /* The same for bars written to stick under the phone's status bar (Missing Products, BF Candidates, Concrete
      Products): the header is there now, so they were half hidden behind it (Junid's screenshot, 25 Dec 2026). */

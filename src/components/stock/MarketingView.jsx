@@ -281,7 +281,7 @@ export default function MarketingView({ products, onExit }) {
                     onClick={() => removeItem(c.id)}
                     disabled={busy}
                     title={`Remove from ${open.label}`}
-                    style={{ position: "absolute", top: 7, right: 7, width: 27, height: 27, borderRadius: 8, cursor: busy ? "default" : "pointer", fontFamily: FONT, fontSize: 13, fontWeight: 800, background: "rgba(0,0,0,.72)", border: "1px solid rgba(255,255,255,.28)", color: "#fff", backdropFilter: "blur(6px)" }}
+                    style={{ position: "absolute", top: 7, right: 7, width: 27, height: 27, borderRadius: 8, cursor: busy ? "default" : "pointer", fontFamily: FONT, fontSize: 13, fontWeight: 800, background: "rgba(0,0,0,.72)", border: "1px solid rgba(255,255,255,.28)", color: "#fff", }}
                   >
                     ✕
                   </button>

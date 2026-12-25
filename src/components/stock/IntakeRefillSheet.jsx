@@ -277,7 +277,7 @@ export default function IntakeRefillSheet() {
   };
 
   const shell = (children) => (
-    <DragSheet zIndex={5000} handle={false} outer={{ "data-intake-sheet": true }} style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+    <DragSheet zIndex={5000} handle={false} outer={{ "data-intake-sheet": true }} style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 24px -4px rgba(0,0,0,.45)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
         <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
         </div>
@@ -353,7 +353,7 @@ export default function IntakeRefillSheet() {
   const units = current.lines.reduce((t, l) => t + l.qty, 0);
   const unitWord = rec.kind === "clothing" ? (units === 1 ? "piece" : "pieces") : (units === 1 ? "pair" : "pairs");
   return (
-    <DragSheet zIndex={5000} handle={false} outer={{ "data-intake-sheet": true }} style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+    <DragSheet zIndex={5000} handle={false} outer={{ "data-intake-sheet": true }} style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 24px -4px rgba(0,0,0,.45)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
         <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
           <div style={{ position: "absolute", left: 12, top: 12, background: "#111", color: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13 }}>

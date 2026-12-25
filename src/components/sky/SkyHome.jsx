@@ -158,7 +158,6 @@ const HOME_CSS = `
   background:linear-gradient(180deg,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .07)),rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .12)) 70%,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .2)));
   border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .62));
   box-shadow:inset 0 0 16px 1px rgb(var(--sky-r) / calc(var(--sky-r1) * .42)),inset 0 -16px 22px -10px rgb(var(--sky-r) / calc(var(--sky-r1) * .7)),var(--sky-shadow);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s}
 .sky-tile:hover{transform:translateY(-4px)}
 .sky-tile__ic{width:58px;height:58px;stroke-width:1.5;filter:drop-shadow(0 2px 10px rgba(0,40,110,.45))}
@@ -192,11 +191,11 @@ const HOME_CSS = `
 .sky-hub__live{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:22px}
 .sky-hub__grp{margin-bottom:22px}
 .sky-hub__lab{display:inline-block;margin:0 4px 10px;padding:7px 12px;border-radius:999px;font:800 11.5px/1 var(--sky-font);letter-spacing:.18em;text-transform:uppercase;color:var(--sky-ink);
-  background:var(--sky-glass);border:1px solid var(--sky-rim);box-shadow:var(--sky-highlight);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px)}
+  background:var(--sky-glass);border:1px solid var(--sky-rim);box-shadow:var(--sky-highlight);}
 /* ONE layer of glass (Junid 5 Nov, "too much white"): the live card draws its
    own glass box; the cell around it is bare, not a second glass frame. */
 .sky-hub__livecard{display:flex}
-.sky-hub__livecard>*{flex:1;margin-bottom:0 !important;border-radius:20px !important;padding:16px 18px !important;box-shadow:var(--sky-highlight),var(--sky-shadow);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px)}
+.sky-hub__livecard>*{flex:1;margin-bottom:0 !important;border-radius:20px !important;padding:16px 18px !important;box-shadow:var(--sky-highlight),var(--sky-shadow);}
 /* Its buttons are a light rim on the card's glass, not a second white slab. */
 html[data-sky="on"] #root .sky-hub__livecard button[style]{background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .2)) !important;border-color:rgb(var(--sky-r) / calc(var(--sky-r1) * .8)) !important}
 html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgb(var(--sky-h) / calc(var(--sky-h1) * .4)) !important}
@@ -206,7 +205,7 @@ html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgb(
   background:linear-gradient(180deg,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .07)),rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .12)) 70%,rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .2)));
   border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .62));
   box-shadow:inset 0 0 16px 1px rgb(var(--sky-r) / calc(var(--sky-r1) * .42)),inset 0 -16px 22px -10px rgb(var(--sky-r) / calc(var(--sky-r1) * .7)),var(--sky-shadow);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform .18s,background .18s}
+transition:transform .18s,background .18s}
 .sky-mini:hover{transform:translateY(-3px);background:linear-gradient(180deg,rgb(var(--sky-h) / calc(var(--sky-h1) * .12)),rgb(var(--sky-h) / calc(var(--sky-h1) * .18)) 70%,rgb(var(--sky-h) / calc(var(--sky-h1) * .28)))}
 .sky-mini:focus-visible{outline:2px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));outline-offset:3px}
 .sky-mini__ic{width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center}

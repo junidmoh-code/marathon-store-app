@@ -10,9 +10,8 @@
     <!-- The app's typeface is served from the app (src/styles/fonts.css). -->
     <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-500-normal.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-600-normal.woff2" crossorigin />
-    <!-- The room is preloaded so the first paint is the photo, never black. -->
-    <link rel="preload" as="image" href="/assets/sky-clear-wide.jpg" media="(min-width: 768px) and (orientation: landscape), (min-width: 1024px)" />
-    <link rel="preload" as="image" href="/assets/sky-clear-phone.jpg" media="(max-width: 767px), (orientation: portrait) and (max-width: 1023px)" />
+    <!-- The room is preloaded so the first paint is the photo, never black: only the picture of the look that is on (the script above set it). -->
+    <script>(function(){var d=document,n=d.documentElement.dataset.theme==="night",p=matchMedia("(max-width: 767px), (orientation: portrait) and (max-width: 1023px)").matches;(n?["night-top-2","night-bottom-2"]:["sky-clear-"+(p?"phone":"wide")]).forEach(function(f){var l=d.createElement("link");l.rel="preload";l.as="image";l.href="/assets/"+f+".webp";d.head.appendChild(l)})})();</script>
 
     <!-- PWA -->
     <link rel="manifest" href="/manifest.json" />

@@ -354,8 +354,7 @@ const AP_CSS = `
 .ap-brandsfloat{position:fixed;left:0;right:0;z-index:39;max-width:880px;margin:0 auto;padding:10px var(--sky-sar) 2px var(--sky-sal);background:none;pointer-events:none}
 .ap-brandsfloat .sky-brandstrip{pointer-events:auto}
 .ap-scroll{position:fixed;left:0;right:0;bottom:0;max-width:880px;margin:0 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-  padding-left:var(--sky-sal);padding-right:var(--sky-sar);scrollbar-width:none;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 10px);mask-image:linear-gradient(180deg,transparent 0,#000 10px)}
+  padding-left:var(--sky-sal);padding-right:var(--sky-sar);scrollbar-width:none}
 .ap-scroll::-webkit-scrollbar{display:none}
 /* The title: "Marathon PE · Sneakers", a tap opens the store and product list. */
 ${R} .ap-store{flex:1 1 auto}
@@ -403,7 +402,7 @@ ${R} .ap-card[aria-current="true"]{box-shadow:0 0 0 2px var(--sky-fill)!importan
 .ap-root .tile > *{grid-area:1/1}
 .ap-root .tile__full{transition:opacity .28s ease}
 .ap-root .ap-waiting{position:absolute;top:10px;left:50%;margin-left:-60px;width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg)}
-.ap-root .tile__ph--blur{filter:blur(5px)}
+
 .ap-root .tile__shim{width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg);animation:tile-shim 1.4s ease-in-out infinite}
 @keyframes tile-shim{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.ap-root .tile__full,${R} .ap-card{transition:none}.ap-root .tile__shim{animation:none}}
