@@ -265,7 +265,9 @@ html[data-sky="on"] #root .id-datejoin input[type="date"]::-webkit-date-and-time
    Solid sheet, ink text, quiet labels, sizes as pills with only the chosen one
    filled, one main pill in the middle at the bottom. Markup and handlers are
    the ones in SkySheet / SkyPopover / SkyBottomBar, untouched. */
-html[data-sky="on"] .sky-sheetscrim { background: var(--id-scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-sky="on"] :is(.sky-sheetdim, .sky-dsheetdim) { background: var(--id-scrim); }
+html[data-sky="on"] #root .sky-dsheet.sky-dsheet { background: var(--id-pop) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-sky="on"] .sky-ovl.sky-ovl--sheet { background: var(--id-pop); }
 html[data-sky="on"] .sky-sheet.sky-sheet--v3 { background: var(--id-pop); color: var(--sky-ink-deep); border: 1px solid var(--id-line); border-bottom: 0; border-radius: 30px 30px 0 0; box-shadow: none; }
 html[data-sky="on"] .sky-sheet--v3 .sky-sheet__handle span { background: var(--id-line-strong, var(--id-line)); }
 html[data-sky="on"] .sky-sheet--v3 .sky-sheet__img { filter: none; }

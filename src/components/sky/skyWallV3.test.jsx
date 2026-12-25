@@ -54,21 +54,10 @@ describe("the bottom sheet", () => {
     act(() => scrim.props.onClick({ target: scrim, currentTarget: scrim }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
-  it("a drag down on the handle closes it; a short one does not", () => {
-    const onClose = vi.fn();
-    const r = mount(onClose);
-    const sheet = () => byTestId(r, "phone-popup");
-    const handle = { closest: (s) => (s.includes("data-sheet-grab") || s.includes("sky-sheet__handle") ? {} : null) };
-    const ev = (y) => ({ target: handle, clientY: y, pointerId: 1, currentTarget: { setPointerCapture() {} } });
-    act(() => sheet().props.onPointerDown(ev(100)));
-    act(() => sheet().props.onPointerMove(ev(130)));
-    act(() => sheet().props.onPointerUp(ev(130)));
-    expect(onClose).not.toHaveBeenCalled();
-    act(() => sheet().props.onPointerDown(ev(100)));
-    act(() => sheet().props.onPointerMove(ev(200)));
-    act(() => sheet().props.onPointerMove(ev(260)));
-    act(() => sheet().props.onPointerUp(ev(260)));
-    expect(onClose).toHaveBeenCalledTimes(1);
+  it("a drag follows the finger through the one shared part, and closes through the same onClose", () => {
+    // How it moves (a short drag comes back, a long one or a flick closes, once) is pinned in sheetDrag.test.js.
+    const src = readFileSync(new URL("./SkySheet.jsx", import.meta.url), "utf8");
+    expect(src).toContain("useSheetDrag(ref, dim, { onClose });");
   });
 });
 

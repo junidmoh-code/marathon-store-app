@@ -39,6 +39,7 @@
 //      re-rendered the entire page — and `products` is a live subscription over
 //      the whole 2.5 MB catalogue, so any edit anywhere did too.
 
+import DragSheet from "../sky/DragSheet.jsx";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ref, update } from "firebase/database";
 import { database } from "../../firebase.js";
@@ -553,11 +554,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {/* The 31 categories exist ONCE in the DOM, for whichever row was tapped —
           not once per row. This is what removed ~80,000 <option> nodes. */}
       {pickFor && (
-        <div onClick={() => setPickFor(null)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", zIndex: 65,
-                   display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-          <div onClick={(e) => e.stopPropagation()}
-            style={{ background: "#0B0E18", border: "1px solid rgba(74,127,255,.28)",
+        <DragSheet zIndex={65} onDim={() => setPickFor(null)} first={0.82} style={{ background: "#0B0E18", border: "1px solid rgba(74,127,255,.28)",
                      borderRadius: "18px 18px 0 0", padding: "16px 16px 22px", width: "100%", maxWidth: 520,
                      maxHeight: "82vh", overflowY: "auto", boxShadow: "0 -18px 50px rgba(0,0,0,.6)" }}>
             <div style={{ fontSize: 12, color: "rgba(233,238,255,.45)", marginBottom: 2 }}>Assign category to</div>
@@ -595,8 +592,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
                        fontWeight: 700, cursor: "pointer", marginTop: 4 }}>
               Cancel
             </button>
-          </div>
-        </div>
+        </DragSheet>
       )}
 
       {/* ── PHOTO VIEWER ──────────────────────────────────────────────────── */}

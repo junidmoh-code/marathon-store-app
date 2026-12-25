@@ -8,6 +8,7 @@
 //   const { ask, sheet } = useLookAsk({ plateStatus });   // plateStatus(): Promise<{ready,single,set,bag}|null>
 //   const look = await ask({ defaultLook, count, need });  // "marathon" | "concrete" | null (cancelled)
 //   … render {sheet} once in the screen.
+import DragSheet from "../sky/DragSheet.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { LOOKS, LOOK_LABEL, LOOK_HINT, lookOf, concreteBlockFor, PLATE_LABEL } from "../../utils/genLook";
 
@@ -26,9 +27,9 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
   const concreteBlocked = noPlates || !!needBlock;
   useEffect(() => { if (concreteBlocked && pick === "concrete") setPick("marathon"); }, [concreteBlocked, pick]);
   return (
-    <div data-testid="look-ask" role="dialog" aria-label="Choose the house style" onClick={() => onPick(null)}
-      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 90 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
+    <DragSheet zIndex={90} onDim={() => onPick(null)}
+      outer={{ "data-testid": "look-ask", role: "dialog", "aria-label": "Choose the house style" }}
+      style={{ background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
         <div style={{ fontSize: 15, fontWeight: 800 }}>House style{count > 1 ? ` for ${count} photos` : ""}</div>
         {name && count <= 1 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>}
         <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
@@ -67,8 +68,7 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
         )}
         <div style={{ fontSize: 11, color: "rgba(255,255,255,.45)", marginTop: 8 }}>Starts on the product's division ({LOOK_LABEL[lookOf(defaultLook)]}). Regenerate always starts from the original photo.</div>
         <button type="button" data-testid="look-ask-cancel" onClick={() => onPick(null)} style={{ marginTop: 10, width: "100%", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: "8px 12px", fontWeight: 700, cursor: "pointer" }}>Cancel</button>
-      </div>
-    </div>
+    </DragSheet>
   );
 }
 

@@ -5,23 +5,19 @@
 //   • the page behind dims and blurs (the scrim);
 //   • a solid glass sheet slides up from the bottom, with a drag handle and a
 //     close button;
-//   • it dismisses on a drag down (from the handle or the header), on the close
+//   • it follows the finger (sheetDrag.js) and dismisses on a drag down, on the close
 //     button, on Escape, or on a tap on the dimmed area.
 // Presentation only: `onClose` is the caller's own reset (AssistantView's
 // resetSheet), and every control inside is the caller's, unchanged.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { useSheetDrag } from "./sheetDrag.js";
 import { ProductStage } from "./Sky.jsx";
-
-const CLOSE_PX = 110;      // a drag this far down closes the sheet
-const FLICK = 0.6;         // …or a quick flick (px per ms) past 30px
 
 export function SkySheet({ onClose, label = "Product", testId = "sky-sheet", children }) {
   const ref = useRef(null);
-  const drag = useRef(null);
-  const moved = useRef(false);
-  const [dy, setDy] = useState(0);
-  const [dragging, setDragging] = useState(false);
+  const dim = useRef(null);
+  useSheetDrag(ref, dim, { onClose });
   // Another product in the same sheet (an alternative was picked): it starts at its own top.
   useLayoutEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [label]);
 
@@ -34,40 +30,11 @@ export function SkySheet({ onClose, label = "Product", testId = "sky-sheet", chi
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
   }, [onClose]);
 
-  const down = (e) => {
-    if (!e.target.closest?.("[data-sheet-grab]")) return;
-    if (e.target.closest?.("button,a,input") && !e.target.closest?.(".sky-sheet__handle")) return;
-    drag.current = { y: e.clientY, t: Date.now(), id: e.pointerId };
-    moved.current = false;
-  };
-  const move = (e) => {
-    const d = drag.current;
-    if (!d || e.pointerId !== d.id) return;
-    const dist = Math.max(0, e.clientY - d.y);
-    // A finger wobbles a few pixels in an ordinary tap: under 10 it is a tap (on the photo), not a drag.
-    if (dist > 10 && !moved.current) { moved.current = true; setDragging(true); e.currentTarget.setPointerCapture?.(e.pointerId); }
-    if (moved.current) setDy(dist);
-  };
-  const up = (e) => {
-    const d = drag.current;
-    if (!d || e.pointerId !== d.id) return;
-    drag.current = null;
-    setDragging(false);
-    const dist = Math.max(0, e.clientY - d.y);
-    const v = dist / Math.max(1, Date.now() - d.t);
-    if (moved.current && (dist > CLOSE_PX || (v > FLICK && dist > 30))) { onClose(); return; }
-    setDy(0);
-  };
-  // A drag must not end as a click on whatever it started over (the photo).
-  const swallowClick = (e) => { if (moved.current) { moved.current = false; e.stopPropagation(); e.preventDefault(); } };
-
   return (
     <div className="sky-sheetscrim" data-testid={`${testId}-scrim`}
-         onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={ref} className="sky-sheet sky-sheet--v3" role="dialog" aria-modal="true" aria-label={label} data-testid={testId}
-           data-dragging={dragging ? "true" : undefined}
-           style={dy ? { transform: `translateY(${dy}px)` } : undefined}
-           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClickCapture={swallowClick}>
+         onClick={(e) => { if (e.target === e.currentTarget || (dim.current && e.target === dim.current)) onClose(); }}>
+      <div ref={dim} className="sky-sheetdim" aria-hidden="true" />
+      <div ref={ref} className="sky-sheet sky-sheet--v3" role="dialog" aria-modal="true" aria-label={label} data-testid={testId}>
         <div className="sky-sheet__handle" data-sheet-grab="" aria-hidden="true"><span /></div>
         {children}
       </div>

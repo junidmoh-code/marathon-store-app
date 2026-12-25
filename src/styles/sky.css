@@ -515,13 +515,15 @@ html[data-sky="on"] #root .sky-secondary.sky-secondary { background: rgb(var(--s
   max-height: min(70vh, calc(100dvh - 120px)); overflow: auto; overscroll-behavior: contain; animation: skyOvlFade .16s ease-out; }
 .sky-ovl--sheet { left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; border-radius: 26px 26px 0 0; border-bottom: 0;
   padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px));
-  max-height: 70vh; animation: skyOvlUp .26s cubic-bezier(.2,.85,.25,1); transition: transform .2s cubic-bezier(.2,.85,.25,1); }
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 14px); animation: skyOvlUp .26s cubic-bezier(.2,.85,.25,1);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sky-ovl-root[data-variant="sheet"] .sky-ovl-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .sky-ovl__handle { position: sticky; top: 0; z-index: 1; display: flex; justify-content: center; align-items: center; height: 26px; margin: 0 -16px 4px; cursor: grab; touch-action: none; }
 .sky-ovl__handle span { width: 42px; height: 5px; border-radius: 999px; background: rgb(var(--sky-i) / .28); }
 .sky-ovl--dialog { left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; overflow: visible; max-height: none; }
 @keyframes skyOvlFade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes skyOvlUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes skyOvlUp { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .sky-ovl, .sky-ovl-scrim, .sky-ovl--sheet { animation: none; transition: none; } }
 /* Cards: the picker's options, the dialog's message and buttons. */
 .sky-ovl-card { background: var(--sky-panel-card); border: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .9)); border-radius: 18px;
@@ -568,17 +570,21 @@ html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="
    handle and a close button. Sizes are pills (the chosen one white), counts
    hidden behind a long press; a glass stepper; the Display Partner row with a
    chevron; a full-width white Add to Cart. */
-.sky-sheetscrim { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-end; justify-content: center;
-  background: rgb(var(--sky-i) / .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: skyScrimIn .22s ease-out; }
+.sky-sheetscrim { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-end; justify-content: center; }
+/* The dimming is a layer of its own: it fades while the sheet moves (sheetDrag.js). */
+.sky-sheetdim, .sky-dsheetdim { position: absolute; inset: 0; touch-action: none; background: rgb(var(--sky-i) / .35); animation: skyScrimIn .22s ease-out; }
+.sky-dsheet { position: relative; box-sizing: border-box; overscroll-behavior: contain; animation: skySheetUp .3s cubic-bezier(.2,.85,.25,1); }
+.sky-dsheet--mid { animation: skyScrimIn .18s ease-out; }
+.sky-dsheet__handle { display: flex; justify-content: center; align-items: center; height: 22px; margin: -10px 0 2px; touch-action: none; cursor: grab; flex: 0 0 auto; }
+.sky-dsheet__handle span { width: 42px; height: 5px; border-radius: 999px; background: var(--id-line-strong, var(--id-line)); }
 .sky-sheet.sky-sheet--v3 { position: relative; width: 100%; max-width: 520px; max-height: min(88vh, calc(100dvh - var(--sky-sat) - 24px)); overflow-y: auto; overscroll-behavior: contain;
   border-radius: 28px 28px 0 0; padding: 0 20px calc(18px + var(--sky-sab)); color: #fff; font-family: var(--sky-font);
   background: linear-gradient(180deg, var(--sky-sheet-1) 0%, var(--sky-sheet-2) 55%, var(--sky-sheet-3) 100%);
   border: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .45)); border-bottom: 0;
   box-shadow: inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .55)), 0 -20px 50px -20px rgba(0,30,100,.55);
-  animation: skySheetUp .3s cubic-bezier(.2,.85,.25,1); transition: transform .22s cubic-bezier(.2,.85,.25,1); scrollbar-width: none; }
+  animation: skySheetUp .3s cubic-bezier(.2,.85,.25,1); scrollbar-width: none; }
 .sky-sheet--v3::-webkit-scrollbar { display: none; }
-.sky-sheet--v3[data-dragging="true"] { transition: none; }
-@keyframes skySheetUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes skySheetUp { from { transform: translateY(100%); } }
 @keyframes skyScrimIn { from { opacity: 0; } to { opacity: 1; } }
 .sky-sheet__handle { display: flex; justify-content: center; align-items: center; height: 24px; margin: 0 -20px; touch-action: none; cursor: grab; }
 .sky-sheet__handle span { width: 42px; height: 5px; border-radius: 999px; background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .6)); }
@@ -622,7 +628,7 @@ html[data-sky="on"] #root .sky-sheet--v3 .sky-szq__n { display: none; }
 .sky-sheet__dpt small { display: block; margin-top: 3px; font: 500 12px/1.2 var(--sky-font); opacity: .85; }
 html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add { height: 52px; padding: 0 !important; background: var(--sky-solid) !important; color: var(--sky-navy) !important; font-size: 16px !important; border-radius: 999px !important;
   box-shadow: 0 12px 26px -12px rgba(0,20,80,.7) !important; }
-@media (prefers-reduced-motion: reduce) { .sky-sheet.sky-sheet--v3, .sky-sheetscrim { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sky-sheet.sky-sheet--v3, .sky-sheetdim, .sky-dsheetdim, .sky-dsheet { animation: none; transition: none; } }
 
 /* ── THE SHELL HEADER, PINNED (SkyShellHeader, Junid 6 Nov) ─────────────────
    One header per screen, sticky at the top; the page scrolls under it. Its

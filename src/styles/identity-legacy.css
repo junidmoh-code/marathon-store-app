@@ -65,8 +65,12 @@ html[data-sky="on"] #root button[style*="background: rgba(0, 150, 70"] *, html[d
 
 /* Popups: the page behind is dimmed, the popup itself is solid. */
 html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="background: rgba(0, 0, 0"] { background: var(--id-scrim) !important; }
-html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="background: rgba(0, 0, 0"] > div[style*="background"]:not([style*="background: rgba(0, 0, 0"]):not([style*="background: transparent"]),
+html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="background: rgba(0, 0, 0"] > div[style*="background"]:not([style*="background: rgba(0, 0, 0"]):not([style*="background: transparent"]):not([style*="background: none"]),
 html[data-sky="on"] #root [style*="position: fixed"][style*="bottom: 0"][style*="border-radius"][style*="background"] { background: var(--id-pop) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* A camera, a scanner or a photo that fills the screen is a screen of its own: nothing of the page behind it shows (Junid, 25 Dec 2026). */
+html[data-sky="on"] #root#root [style*="position: fixed"][style*="inset: 0"][style*="background: rgba(0, 0, 0, 0.9"],
+html[data-sky="on"] #root#root [style*="position: fixed"][style*="inset: 0"][style*="zoom-out"][style*="background: rgba(0, 0, 0, 0.8"] { background: var(--id-pop) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* Old text colours that had no day or night value yet. */
 html[data-sky="on"] #root [style^="color: rgb(189, 210, 255)"], html[data-sky="on"] #root [style*="; color: rgb(189, 210, 255)"],
@@ -110,8 +114,8 @@ html[data-sky="on"] #root#root button[style*="background: var(--sky-fill)"] { bo
 html[data-sky="on"] #root#root [style*="pointer-events: none"][style*="background: radial-gradient"] { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* Hairlines inside lists: soft, never dark lines. */
-html[data-sky="on"] #root [style*="border-bottom: 1px solid rgba(255, 255, 255"] { border-bottom-color: var(--id-line) !important; }
-html[data-sky="on"] #root [style*="border-top: 1px solid rgba(255, 255, 255"] { border-top-color: var(--id-line) !important; }
+html[data-sky="on"] #root [style*="border-bottom: 1px solid rgba(255, 255, 255"], html[data-sky="on"] #root [style*="border-bottom-color: rgba(255, 255, 255"] { border-bottom-color: var(--id-line) !important; }
+html[data-sky="on"] #root [style*="border-top: 1px solid rgba(255, 255, 255"], html[data-sky="on"] #root [style*="border-top-color: rgba(255, 255, 255"] { border-top-color: var(--id-line) !important; }
 
 /* The see-through panels of the dark app become the one card surface. Only
    neutral ones (white hairline): red, amber and green boxes keep their meaning.
@@ -127,7 +131,9 @@ html[data-sky="on"] #root button:not([role="switch"]):not([role="checkbox"]):not
 html[data-sky="on"] #root [style*="background: rgb(51, 51, 51)"] { background: var(--id-ctl-bg) !important; }
 
 /* A bare text button (Cancel, Clear, a cross) has no box. */
-html[data-sky="on"] #root#root#root button[style*="background: none"]:not([class*="id-"]) { background: none !important; border-color: transparent !important; }
+/* Bare text buttons only. Safari writes "background: transparent" as "background: none", so a button that draws its own
+   edge (a size, an outline button) is told apart by that edge, never by the word (Junid, 25 Dec 2026: sizes without a chip). */
+html[data-sky="on"] #root#root#root button[style*="background: none"]:not([style*="solid"]):not([style*="dashed"]):not([class*="id-"]) { background: none !important; border-color: transparent !important; }
 html[data-sky="on"] #root button[style*="background: none"]:not([class*="id-"])[style*="width: 100%"] { min-height: 40px; }
 
 /* A whole page is never a slab: the sky (or the mountain) shows through. */

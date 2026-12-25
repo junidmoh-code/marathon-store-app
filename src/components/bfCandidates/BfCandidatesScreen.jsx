@@ -25,6 +25,7 @@
 // from sale) stays where it is, greyed, with a short label ("On sale ✓") — and Undo where that action has one (Not
 // for sale) — until the tab is left or Refresh is tapped. A fresh read never reorders the rows on screen: new rows
 // wait behind the "N new, tap to show" bar (shared/useStableList.js). Messages float over the list.
+import DragSheet from "../sky/DragSheet.jsx";
 import { shownName } from "../blackFriday/shownName.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -189,12 +190,10 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
 
 function Sheet({ title, children, onClose }) {
   return (
-    <div role="dialog" aria-label={title} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={onClose}>
-      <div style={{ ...GLASS_SOLID, borderRadius: "20px 20px 0 0", padding: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", paddingBottom: "calc(18px + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
+    <DragSheet zIndex={50} onDim={onClose} outer={{ role: "dialog", "aria-label": title }} style={{ ...GLASS_SOLID, borderRadius: "20px 20px 0 0", padding: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", paddingBottom: "calc(18px + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ fontWeight: 800, color: "#fff", fontSize: "1.02rem", marginBottom: 10 }}>{title}</div>
         {children}
-      </div>
-    </div>
+    </DragSheet>
   );
 }
 

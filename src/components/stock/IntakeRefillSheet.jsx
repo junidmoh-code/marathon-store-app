@@ -24,6 +24,7 @@
 //
 // READS: the newest 60 intake records by key (pids are "p" + server ms, so
 // key order is time order) — never the whole node — filtered to this device.
+import DragSheet from "../sky/DragSheet.jsx";
 import { roleWords } from "../../utils/roleWords.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ref, onValue, query, orderByKey, limitToLast, update } from "firebase/database";
@@ -276,14 +277,12 @@ export default function IntakeRefillSheet() {
   };
 
   const shell = (children) => (
-    <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+    <DragSheet zIndex={5000} handle={false} outer={{ "data-intake-sheet": true }} style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
         <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
         </div>
         {children}
-      </div>
-    </div>
+    </DragSheet>
   );
   const leaveButton = stuck ? (
     <button onClick={leave} style={{ width: "100%", minHeight: 48, borderRadius: 12, border: "2px solid #ff6b6b", background: "transparent", color: "#ff6b6b", fontSize: 16, fontWeight: 900, marginTop: 6 }}>
@@ -354,8 +353,7 @@ export default function IntakeRefillSheet() {
   const units = current.lines.reduce((t, l) => t + l.qty, 0);
   const unitWord = rec.kind === "clothing" ? (units === 1 ? "piece" : "pieces") : (units === 1 ? "pair" : "pairs");
   return (
-    <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+    <DragSheet zIndex={5000} handle={false} outer={{ "data-intake-sheet": true }} style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
         <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
           <div style={{ position: "absolute", left: 12, top: 12, background: "#111", color: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13 }}>
@@ -419,7 +417,6 @@ export default function IntakeRefillSheet() {
           ) : null}
           {leaveButton}
         </div>
-      </div>
-    </div>
+    </DragSheet>
   );
 }

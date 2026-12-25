@@ -1,0 +1,26 @@
+// A bottom sheet that a screen draws itself (checkout, transfers, label printing …), on the one drag part
+// (sheetDrag.js). The outer box and the panel keep the screen's own look and handlers; the dimming is a layer of its
+// own, so it can fade while the panel moves.
+//   onDim    — what a tap outside does (null: nothing, and then a drag does not close it either)
+//   canClose — false while it saves, or for a sheet that only its own buttons close: a drag gives a little and returns
+//   beside   — what the screen draws over its sheet (a photo, a message)
+//   first    — the share of the screen it opens at, when there is more to show: a drag up opens it fully
+import { useRef } from "react";
+import { useSheetDrag } from "./sheetDrag.js";
+
+export default function DragSheet({ onDim = null, canClose = true, sheet = true, first = null, zIndex = 60, dim = undefined, outer = {}, outerStyle = null, panel = {}, panelRef = null, style = null, handle = true, beside = null, children }) {
+  const own = useRef(null), ref = panelRef || own, dimRef = useRef(null);
+  useSheetDrag(ref, dimRef, { enabled: sheet, canClose: canClose && !!onDim, onClose: onDim, rest: first ? (el) => el.offsetHeight - first * window.innerHeight : null });
+  return (
+    <div {...outer} className="sky-dsheetroot" onClick={canClose && onDim ? onDim : undefined}
+         style={{ position: "fixed", inset: 0, zIndex, display: "flex", alignItems: sheet ? "flex-end" : "center", justifyContent: "center", ...outerStyle }}>
+      <div ref={dimRef} className="sky-dsheetdim" aria-hidden="true" style={dim ? { background: dim } : undefined} />
+      <div {...panel} ref={ref} className={sheet ? "sky-dsheet" : "sky-dsheet sky-dsheet--mid"} onClick={(e) => e.stopPropagation()}
+           style={{ ...style, ...(first && sheet ? { maxHeight: "calc(100dvh - env(safe-area-inset-top, 0px) - 14px)" } : null) }}>
+        {sheet && handle && <div className="sky-dsheet__handle" data-sheet-grab="" aria-hidden="true"><span /></div>}
+        {children}
+      </div>
+      {beside}
+    </div>
+  );
+}

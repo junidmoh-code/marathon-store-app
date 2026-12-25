@@ -21,6 +21,8 @@
 // photo it has (the app photo is always kept) and pick the one it posts with.
 // A product with no stock price (R0) shows "No price, set price first" instead
 // of Approve, and an approved one with no price is held back from posting.
+import DragSheet from "../sky/DragSheet.jsx";
+import PhotoPair, { ViewImg, ZOOM_MAX, ZOOM_DOUBLE, DOUBLE_TAP_MS, TAP_PX, clampZoom, zoomAbout } from "./PhotoPair.jsx";
 import { shownName } from "./shownName.js";
 import "../../styles/new-arrivals.css";
 import { reloadedOn, toTop } from "../sky/openAtTop.js";
@@ -163,7 +165,6 @@ export function viewerApproveKind(r, g, { review = false } = {}) {
   return "gen";
 }
 
-const SWIPE_PX = 50;
 const AHEAD = 6;             // the next products' photos are downloaded before he gets to them
 
 /** The photos of one product's opened view: its generated one (when it has one) and the original. Pure. */
@@ -175,39 +176,8 @@ export function viewPhotos(r) {
 /** The generated photos among rows (with the originals shown beside them), for the background download. Pure. */
 export const generatedPhotos = (rows) => (rows || []).filter((r) => r && ((r.use === "generated" && r.shown) || r.generatedUrl)).flatMap(viewPhotos);
 
-/**
- * One photo of the opened view: from the phone when it is there; else the small one it already has (the list's)
- * while the 1280 px copy arrives; the photo itself only when no copy can be had.
- */
-function ViewImg({ url, photos, thumb, alt, style }) {
-  const [got, setGot] = useState(() => ({ url, src: photos ? photos.peek(url) : url }));
-  useEffect(() => {
-    if (!photos) return undefined;
-    let live = true;
-    photos.get(url).then((src) => { if (live) setGot({ url, src }); }, () => { if (live) setGot({ url, src: url }); });
-    return () => { live = false; };
-  }, [url, photos]);
-  const ready = !photos ? url : got.url === url && got.src ? got.src : photos.peek(url);
-  return <img src={ready || (thumb ? thumb(url) : url)} alt={alt} draggable={false} decoding="async" style={style}
-    onError={(e) => { if (e.currentTarget.src !== url) e.currentTarget.src = url; }} />;
-}
-// ── ZOOM (Junid, 11 Dec 2026): tap a photo in the opened view → full screen; pinch up to 4x, drag to pan, double-tap
-// toggles, ✕ closes back to the same product. Pure maths here; the view below only feeds it touches.
-export const ZOOM_MAX = 4;
-export const ZOOM_DOUBLE = 2.5;
-const DOUBLE_TAP_MS = 320, TAP_PX = 10;
-/** Keep the picture covering the screen: pan limited to what the zoom makes bigger than the box. Pure. */
-export function clampZoom(z, w, h) {
-  const k = Math.min(ZOOM_MAX, Math.max(1, z.k));
-  const mx = (w * (k - 1)) / 2, my = (h * (k - 1)) / 2;
-  return { k, x: k === 1 ? 0 : Math.min(mx, Math.max(-mx, z.x)), y: k === 1 ? 0 : Math.min(my, Math.max(-my, z.y)) };
-}
-/** Zoom to k keeping the point (px, py), measured from the box centre, where it is. Pure. */
-export function zoomAbout(z, k, px, py, w, h) {
-  const nk = Math.min(ZOOM_MAX, Math.max(1, k));
-  const r = nk / z.k;
-  return clampZoom({ k: nk, x: px - (px - z.x) * r, y: py - (py - z.y) * r }, w, h);
-}
+// ── ZOOM (Junid, 11 Dec 2026): the maths and the photo itself live in PhotoPair.jsx; ZoomView shows one photo on its own.
+export { ZOOM_MAX, ZOOM_DOUBLE, clampZoom, zoomAbout };
 function ZoomView({ url, alt, photos, thumb, onClose }) {
   const [z, setZ] = useState({ k: 1, x: 0, y: 0 });
   const box = useRef(null);
@@ -248,23 +218,23 @@ function ZoomView({ url, alt, photos, thumb, onClose }) {
     else if (left === 0) { g.current = { mode: null }; setZ((cur) => (cur.k <= 1.02 ? { k: 1, x: 0, y: 0 } : cur)); }
   };
   return (
-    <div data-testid="zoom" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, background: "#000", zIndex: 70, display: "flex", flexDirection: "column", overscrollBehavior: "contain", ...NO_CALLOUT }}>
+    <div data-testid="zoom" onClick={(e) => e.stopPropagation()} className="npv" style={{ position: "fixed", inset: 0, zIndex: 70, display: "flex", flexDirection: "column", overscrollBehavior: "contain", ...NO_CALLOUT }}>
       <div style={{ display: "flex", justifyContent: "flex-end", padding: "calc(10px + env(safe-area-inset-top)) 12px 8px" }}>
-        <button data-testid="zoom-close" onClick={onClose} style={{ ...bGray, minHeight: 44, minWidth: 44, padding: "0 14px" }} aria-label="Close zoom">✕</button>
+        <button data-testid="zoom-close" className="npv-x" onClick={onClose} aria-label="Close zoom">✕</button>
       </div>
       <div ref={box} data-testid="zoom-box" onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd} onDragStart={(e) => e.preventDefault()}
         style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", touchAction: "none", padding: "0 8px calc(8px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
         <div data-testid="zoom-pic" data-k={z.k.toFixed(2)} style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.k})`, transformOrigin: "center", maxWidth: "100%", maxHeight: "100%", display: "flex", willChange: "transform" }}>
-          <ViewImg url={url} photos={photos} thumb={thumb} alt={alt} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", pointerEvents: "none", WebkitUserDrag: "none", ...NO_CALLOUT }} />
+          <ViewImg full url={url} photos={photos} thumb={thumb} alt={alt} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", pointerEvents: "none", WebkitUserDrag: "none", ...NO_CALLOUT }} />
         </div>
       </div>
     </div>
   );
 }
 /**
- * The opened photo: the photo on screen beside the original (alone when there is no other), with Approve,
- * Regenerate and Next. Swipe = next / previous PRODUCT (Junid, 10 Dec 2026); ‹ › = this product's other photos.
- * Nothing here scrolls or drags: the photo opens where it is and stays there.
+ * The opened photo, a screen of its own (Junid, 25 Dec 2026): the original and the photo on screen side by side (one
+ * alone when there is no other), one zoom for both, then Regenerate, Approve and the products either side. Swipe = next /
+ * previous PRODUCT at normal size; ‹ › = this product's other photos.
  */
 export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = null, onPrev = null, onApprove = null, onRegenerate = null, review = false, startId = null, position = "", message = null, photos = null, thumb = null }) {
   const items = r.gallery && r.gallery.length ? r.gallery : (r.shown ? [{ id: "app", url: r.shown, label: "Photo" }] : []);
@@ -301,60 +271,35 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
   const a = rowActions(r);
   const canRegen = !!onRegenerate && (a.generate || a.regenerate || (review && r.tab === "approved"));
   const showUse = !!(use && use.label);
-  const touch = useRef(null);
-  const onTouchStart = (e) => { const t = e.touches && e.touches[0]; touch.current = t && e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null; };
-  const onTouchEnd = (e) => {
-    const from = touch.current; touch.current = null;
-    const t = e.changedTouches && e.changedTouches[0];
-    if (!from || !t) return;
-    const dx = t.clientX - from.x, dy = t.clientY - from.y;
-    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy)) return;
-    const f = dx < 0 ? onNext : onPrev;
-    if (f) f();
-  };
-  const img = { objectFit: "contain", pointerEvents: "none", WebkitUserDrag: "none", ...NO_CALLOUT };
+  const panes = !g ? [] : original && g.id !== "app" ? [{ url: original.url, label: "Original" }, { url: g.url, label: g.label || "AI" }] : [{ url: g.url, label: g.label || "Photo" }];
   return (
-    <div data-testid="viewer" onClick={onClose} style={{ position: "fixed", inset: 0, background: "#000", zIndex: 60, display: "flex", flexDirection: "column", overscrollBehavior: "contain" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 8, padding: "calc(10px + env(safe-area-inset-top)) 12px 8px" }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
-          <div data-testid="viewer-sub" style={{ fontSize: 11, color: GRAY }}>{price(r.price)}{position ? ` · ${position}` : ""}{r.queued || r.generating ? " · new photo being made" : ""}</div>
+    <div data-testid="viewer" className="npv" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, zIndex: 60, display: "flex", flexDirection: "column", overscrollBehavior: "contain" }}>
+      <div className="npv-head">
+        <div className="npv-line">
+          <b>{r.name}</b>
+          <span data-testid="viewer-sub">{price(r.price)}{position ? ` · ${position}` : ""}{r.queued || r.generating ? " · new photo being made" : ""}</span>
         </div>
-        <button data-testid="viewer-close" onClick={onClose} style={{ ...bGray, minHeight: 36, padding: "0 12px" }} aria-label="Close">✕</button>
+        <button data-testid="viewer-close" className="npv-x" onClick={onClose} aria-label="Close">✕</button>
       </div>
-      <div data-testid="viewer-strip" onClick={(e) => { e.stopPropagation(); if (!(original && g && g.id !== "app") && g) setZoom({ url: g.url, alt: g.label }); }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onDragStart={(e) => e.preventDefault()}
-        style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 8, boxSizing: "border-box", overflow: "hidden", touchAction: "none", ...NO_CALLOUT }}>
-        {g && (original && g.id !== "app"
-          // ORIGINAL | GENERATED side by side (Junid, 6 Dec 2026): every other photo is shown beside the original.
-          ? <div data-testid="viewer-compare" style={{ display: "flex", gap: 6, width: "100%", height: "100%" }}>
-              {[{ u: original.url, t: "Original" }, { u: g.url, t: g.label || "Generated" }].map((c, n) => (
-                <div key={`${n}-${c.u}`} data-testid={`viewer-tap-${n}`} onClick={(e) => { e.stopPropagation(); setZoom({ url: c.u, alt: c.t }); }} style={{ flex: "1 1 50%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
-                  <div data-testid={n === 0 ? "compare-original" : "compare-generated"} style={{ fontSize: 11, color: "#fff", opacity: 0.8 }}>{c.t}</div>
-                  <ViewImg key={c.u} url={c.u} photos={photos} thumb={thumb} alt={c.t} style={{ maxWidth: "100%", maxHeight: "calc(100% - 20px)", ...img }} />
-                </div>
-              ))}
-            </div>
-          // key = the address: a new photo never keeps the old one on screen while it loads.
-          : <ViewImg key={g.url} url={g.url} photos={photos} thumb={thumb} alt={g.label} style={{ maxWidth: "100%", maxHeight: "100%", ...img }} />)}
-      </div>
-      <div onClick={(e) => e.stopPropagation()} style={{ padding: "8px 12px calc(12px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 8, touchAction: "manipulation" }}>
-        {message && <div data-testid="viewer-message" style={{ fontSize: 12, color: AMBER, textAlign: "center", maxHeight: 48, overflowY: "auto" }}>{message}</div>}
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <button data-testid="viewer-prev" disabled={i === 0} onClick={() => go(i - 1)} style={{ ...bGray, minHeight: 40, padding: "0 14px" }} aria-label="Previous photo">‹</button>
-          <div data-testid="viewer-label" style={{ flex: 1, textAlign: "center", fontSize: 13 }}>
+      <PhotoPair items={panes} photos={photos} thumb={thumb} onOpen={(c) => setZoom({ url: c.url, alt: c.label })} onSwipe={(n) => { const f = n > 0 ? onNext : onPrev; if (f) f(); }} />
+      <div className="npv-foot">
+        {message && <div data-testid="viewer-message" className="npv-note">{message}</div>}
+        {(items.length > 1 || showUse || (g && g.pageUrl)) && <div className="npv-photos">
+          <button data-testid="viewer-prev" className="npv-b npv-b--i" disabled={i === 0} onClick={() => go(i - 1)} aria-label="Previous photo">‹</button>
+          <div data-testid="viewer-label">
             {g ? g.label : ""} · {i + 1}/{items.length}{g && g.id === showing ? " · showing" : ""}
-            {g && g.pageUrl && <div style={{ fontSize: 11, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.pageUrl}</div>}
+            {g && g.pageUrl && <div className="npv-url">{g.pageUrl}</div>}
           </div>
-          <button data-testid="viewer-next" disabled={i >= items.length - 1} onClick={() => go(i + 1)} style={{ ...bGray, minHeight: 40, padding: "0 14px" }} aria-label="Next photo">›</button>
-        </div>
-        {showUse && <button data-testid="viewer-use" disabled={busy} onClick={() => onUse(r, g, use.kind)} style={{ ...(onApprove ? bGray : bGreen), minHeight: onApprove ? 40 : 48, fontSize: onApprove ? 13 : 15 }}>{use.label}</button>}
-        {onApprove && r.noPrice && <div style={{ fontSize: 12, color: AMBER, textAlign: "center" }}>No price, set price first</div>}
-        {(onApprove || onNext) && <div style={{ display: "flex", gap: 8 }}>
-          {onPrev && <button data-testid="viewer-back-product" onClick={onPrev} style={{ ...bGray, minHeight: 52, padding: "0 14px" }} aria-label="Previous product">‹</button>}
-          {canRegen && <button data-testid="viewer-regenerate" disabled={busy || !!r.generating} onClick={() => onRegenerate(r)} style={{ ...bBlue, flex: 1, minHeight: 52, fontSize: 15 }}>{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}</button>}
-          {kind ? <button data-testid="viewer-approve" disabled={busy || !!r.generating} onClick={() => onApprove(r, g, kind)} style={{ ...bGreen, flex: 1, minHeight: 52, fontSize: 15 }}>Approve</button>
-            : isApprovedRow(r) ? <div data-testid="viewer-approved" style={{ flex: 1, alignSelf: "center", textAlign: "center", color: GREEN, fontWeight: 800 }}>Approved ✓</div> : null}
-          <button data-testid="viewer-next-product" disabled={!onNext} onClick={() => onNext && onNext()} style={{ ...bGray, minHeight: 52, padding: "0 16px", fontSize: 15, fontWeight: 700 }}>Next ›</button>
+          <button data-testid="viewer-next" className="npv-b npv-b--i" disabled={i >= items.length - 1} onClick={() => go(i + 1)} aria-label="Next photo">›</button>
+          {showUse && <button data-testid="viewer-use" className={onApprove ? "npv-b" : "npv-b npv-b--main"} disabled={busy} onClick={() => onUse(r, g, use.kind)}>{use.label}</button>}
+        </div>}
+        {onApprove && r.noPrice && <div className="npv-note">No price, set price first</div>}
+        {(onApprove || onNext) && <div className="npv-acts">
+          <button data-testid="viewer-back-product" className="npv-b npv-b--i" disabled={!onPrev} onClick={() => onPrev && onPrev()} aria-label="Previous product">‹</button>
+          {canRegen && <button data-testid="viewer-regenerate" className="npv-b npv-b--w" disabled={busy || !!r.generating} onClick={() => onRegenerate(r)}>{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}</button>}
+          {kind ? <button data-testid="viewer-approve" className="npv-b npv-b--w npv-b--main" disabled={busy || !!r.generating} onClick={() => onApprove(r, g, kind)}>Approve</button>
+            : isApprovedRow(r) ? <div data-testid="viewer-approved" className="npv-done">Approved ✓</div> : null}
+          <button data-testid="viewer-next-product" className="npv-b npv-b--i" disabled={!onNext} onClick={() => onNext && onNext()} aria-label="Next product">›</button>
         </div>}
       </div>
       {zoom && <ZoomView key={zoom.url} url={zoom.url} alt={zoom.alt} photos={photos} thumb={thumb} onClose={() => setZoom(null)} />}
@@ -366,8 +311,7 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
 export function FindOnline({ r, state, onPick, onClose }) {
   const { loading, error, result, picking } = state || {};
   return (
-    <div data-testid="find" onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 560, maxHeight: "88vh", overflowY: "auto", padding: 14, borderRadius: "16px 16px 0 0", paddingBottom: "max(14px, env(safe-area-inset-bottom))" }}>
+    <DragSheet onDim={onClose} outer={{ "data-testid": "find" }} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 560, maxHeight: "88vh", overflowY: "auto", padding: 14, borderRadius: "16px 16px 0 0", paddingBottom: "max(14px, env(safe-area-inset-bottom))" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <div style={{ flex: 1, fontSize: 14, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Find online · {r.name}</div>
           <button data-testid="find-close" onClick={onClose} style={{ ...bGray, minHeight: 36, padding: "0 12px" }} aria-label="Close">✕</button>
@@ -393,8 +337,7 @@ export function FindOnline({ r, state, onPick, onClose }) {
         )}
         {/* Google requires its search suggestions to be shown with results grounded on Google Search. */}
         {result && result.entryPoint && <iframe title="Google Search suggestions" data-testid="find-google" sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={result.entryPoint} style={{ width: "100%", height: 64, border: "none", marginTop: 10, background: "transparent" }} />}
-      </div>
-    </div>
+    </DragSheet>
   );
 }
 
@@ -1990,15 +1933,13 @@ export default function BlackFridayScreen({ api, onExit }) {
         )}
       </div>
       {quick && (
-        <div data-testid="quick" onClick={() => setQuick(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 50 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>
+        <DragSheet zIndex={50} onDim={() => setQuick(null)} outer={{ "data-testid": "quick" }} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>
             <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{quick.name}</div>
             <div style={{ display: "flex", gap: 10 }}>
               {quick.tab !== "approved" && <button data-testid="quick-generate" disabled={!!gens[quick.pid] || quick.generating} onClick={() => { const r = quick; setQuick(null); on.generate(r); }} style={{ ...bBlue, flex: 1, minHeight: 56, fontSize: 16 }}>{quick.generations ? "Regenerate" : "Generate"}</button>}
               {(quick.tab === "review" || quick.tab === "newArrivals") && !quick.noPrice && <button data-testid="quick-approve" disabled={busy || quick.generating} onClick={() => { const r = quick; setQuick(null); on.approve(r); }} style={{ ...bGreen, flex: 1, minHeight: 56, fontSize: 16 }}>Approve</button>}
             </div>
-          </div>
-        </div>
+        </DragSheet>
       )}
       {lookSheet}
       <input ref={fileRef} data-testid="replace-input" type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => uploadPicked(e.target.files && e.target.files[0])} />

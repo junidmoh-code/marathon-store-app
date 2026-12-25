@@ -195,6 +195,7 @@ import SkyHome from "./components/sky/SkyHome.jsx";
 import AssistantPhone from "./components/sky/AssistantPhone.jsx";
 import { brandOptions, filterByBrand, reconcileBrand } from "./components/assistant/brandFilter.js";
 import ZoomImage from "./components/sky/ZoomImage.jsx";
+import DragSheet from "./components/sky/DragSheet.jsx";
 import { SkySheet, SkySheetHead, SkyStepperRow } from "./components/sky/SkySheet.jsx";
 import WarehouseTop, { WAREHOUSE_SKY_CSS } from "./components/sky/WarehouseTop.jsx";
 import { SkyConfirm } from "./components/sky/SkyOverlay.jsx";
@@ -13357,8 +13358,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* ── Checkout bottom sheet ── */}
       {checkoutOpen && (
-        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.85)", display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000, paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
-          <div style={sheetStyle}>
+        /* Closes with its ✕ only, as before: a drag gives a little and comes back. */
+        <DragSheet zIndex={1000} outerStyle={{ paddingBottom:"env(safe-area-inset-bottom, 0px)" }} style={sheetStyle}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"1.25rem" }}>
               <span style={{ fontWeight:"800", fontSize:"1.2rem" }}>Checkout</span>
               <button onClick={closeCheckout} style={{ ...bGray, borderRadius:"50%", width:"32px", height:"32px", padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
@@ -13463,8 +13464,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 </button>
               </>);
             })()}
-          </div>
-        </div>
+        </DragSheet>
       )}
 
       {/* ── Refill tracking page ── full-screen, opened from the CR tab button.
@@ -21550,7 +21550,7 @@ function IOSInstallTooltip() {
   if (!show) return null;
   const dismiss = () => { localStorage.setItem(DISMISS_KEY, "1"); setShow(false); };
   return (
-    <div style={{ position:"fixed", left:10, right:10, bottom:"calc(14px + env(safe-area-inset-bottom, 0px))", zIndex:9999,
+    <div data-install-hint="" style={{ position:"fixed", left:10, right:10, bottom:"calc(14px + env(safe-area-inset-bottom, 0px))", zIndex:9999,
                   background:"rgba(4,5,10,.95)", border:"1px solid rgba(60,110,255,.5)", borderRadius:14,
                   padding:"12px 14px", display:"flex", alignItems:"center", gap:10,
                   boxShadow:"0 4px 24px rgba(0,0,0,.6)", backdropFilter:"blur(8px)",

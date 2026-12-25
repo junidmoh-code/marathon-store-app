@@ -19,6 +19,7 @@
 // On success the sheet closes; the feed's live listener moves the card out of
 // Outstanding into Completed on its own — nothing to refetch.
 
+import DragSheet from "../../components/sky/DragSheet.jsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
@@ -123,24 +124,12 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
   });
 
   return (
-    <div
-      onClick={busy ? undefined : onClose}
-      style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.6)",
-               display: "flex", alignItems: wide ? "center" : "flex-end", justifyContent: "center",
-               padding: wide ? 20 : 0, boxSizing: "border-box",
-               backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" }}
-    >
-      <div
-        ref={sheetRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Complete display check: ${name}`}
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-        style={{ ...PANEL, background: "rgba(14,16,22,.94)", width: "100%", maxWidth: 520,
+    <DragSheet sheet={!wide} onDim={onClose} canClose={!busy} outerStyle={{ padding: wide ? 20 : 0, boxSizing: "border-box" }} panelRef={sheetRef}
+      panel={{ role: "dialog", "aria-modal": "true", "aria-label": `Complete display check: ${name}`, tabIndex: -1 }}
+      style={{ ...PANEL, background: "rgba(14,16,22,.94)", width: "100%", maxWidth: 520,
                  borderRadius: wide ? 20 : "20px 20px 0 0", padding: 20, display: "flex",
-                 flexDirection: "column", gap: 16, maxHeight: "88vh", overflowY: "auto", outline: "none" }}
-      >
+                 flexDirection: "column", gap: 16, maxHeight: "88vh", overflowY: "auto", outline: "none" }}>
+
         {/* Header: product identity */}
         <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
           <div style={{ width: 72, height: 72, flexShrink: 0, borderRadius: 12, overflow: "hidden",
@@ -237,7 +226,6 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </DragSheet>
   );
 }

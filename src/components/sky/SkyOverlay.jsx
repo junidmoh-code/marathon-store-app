@@ -22,6 +22,7 @@
 // render tests still find every control.
 
 import { opensSoFar } from "./openAtTop.js";
+import { useSheetDrag } from "./sheetDrag.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -43,9 +44,11 @@ export default function SkyOverlay({
   closeRef.current = onClose;
   const [phone, setPhone] = useState(narrow);
   const [pos, setPos] = useState(null);
-  const [dy, setDy] = useState(0);
-  const drag = useRef(null);
+  const dimRef = useRef(null);
   const v = variant === "auto" ? (phone ? "sheet" : anchorRef ? "anchored" : "dialog") : variant;
+
+  // The sheet follows the finger; it opens at 70% of the screen, and a drag up opens a longer one fully.
+  useSheetDrag(panelRef, dimRef, { open: open && v === "sheet", onClose, rest: (el) => el.offsetHeight - 0.7 * window.innerHeight });
 
   useEffect(() => {
     if (!canPortal || !window.addEventListener) return undefined;
@@ -115,36 +118,22 @@ export default function SkyOverlay({
 
   if (!open) return null;
 
-  // The sheet's drag handle: a drag down past 100px (or a flick) closes it.
-  const grab = v === "sheet" ? {
-    onPointerDown: (e) => { drag.current = { y: e.clientY, t: Date.now(), id: e.pointerId }; e.currentTarget.setPointerCapture?.(e.pointerId); },
-    onPointerMove: (e) => { const d = drag.current; if (d && e.pointerId === d.id) setDy(Math.max(0, e.clientY - d.y)); },
-    onPointerUp: (e) => {
-      const d = drag.current; drag.current = null;
-      if (!d) return;
-      const dist = Math.max(0, e.clientY - d.y), vel = dist / Math.max(1, Date.now() - d.t);
-      if (dist > 100 || (vel > 0.6 && dist > 30)) closeRef.current?.(); else setDy(0);
-    },
-    onPointerCancel: () => { drag.current = null; setDy(0); },
-  } : null;
-
   const style = v === "anchored"
     ? { top: pos?.top ?? -9999, left: pos?.left ?? -9999, width }
-    : v === "sheet" ? (dy ? { transform: `translateY(${dy}px)`, transition: "none" } : undefined)
     : v === "dialog" ? { maxWidth: Math.min(width || 360, 360) } : undefined;
 
   const panel = (
     <div ref={panelRef} className={cx("sky-ovl", `sky-ovl--${v}`, className)} role={role}
          aria-modal={role === "dialog" || role === "alertdialog" ? "true" : undefined} aria-label={label}
          data-testid={testId} data-variant={v} tabIndex={-1} style={style}>
-      {v === "sheet" && <div className="sky-ovl__handle" aria-hidden="true" {...grab}><span /></div>}
+      {v === "sheet" && <div className="sky-ovl__handle" data-sheet-grab="" aria-hidden="true"><span /></div>}
       {children}
     </div>
   );
   if (!canPortal) return panel;
   return createPortal(
     <div className="sky-ovl-root" data-variant={v}>
-      <div className="sky-ovl-scrim" aria-hidden="true" data-testid={scrimTestId} onClick={() => closeRef.current?.()} />
+      <div ref={dimRef} className="sky-ovl-scrim" aria-hidden="true" data-testid={scrimTestId} onClick={() => closeRef.current?.()} />
       {panel}
     </div>,
     document.body,

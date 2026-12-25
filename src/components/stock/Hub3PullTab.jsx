@@ -22,6 +22,7 @@
 // Hub3PullView is the screen itself, fed plain values (previewable, testable);
 // the default export wires it to the live reads and to hub3PullSend.
 
+import DragSheet from "../sky/DragSheet.jsx";
 import React, { useMemo, useState } from "react";
 import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
@@ -151,8 +152,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
       </div>
 
       {openCard && (
-        <div onClick={close} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 1000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#0a0e18", width: "100%", maxWidth: 560, borderRadius: "16px 16px 0 0", padding: "16px 16px 22px", maxHeight: "85vh", overflowY: "auto", border: "1px solid rgba(255,255,255,.08)" }}>
+        <DragSheet zIndex={1000} onDim={close} style={{ background: "#0a0e18", width: "100%", maxWidth: 560, borderRadius: "16px 16px 0 0", padding: "16px 16px 22px", maxHeight: "85vh", overflowY: "auto", border: "1px solid rgba(255,255,255,.08)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
               {renderPhoto ? renderPhoto(openCard.productId, 52) : null}
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -193,8 +193,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
                 </button>
               );
             })()}
-          </div>
-        </div>
+        </DragSheet>
       )}
     </div>
   );

@@ -34,3 +34,31 @@ html[data-sky="on"] #root#root#root .nar-tools.nar-tools > button { flex: 1 0 au
 html[data-sky="on"] #root .nar-card:has(.nar-acts > :nth-child(3)) .nar-tx { min-height: 100px; }
 /* The candidates' head: every chip one height. */
 html[data-sky="on"] #root#root#root .bfc-head .id-chip { min-height: 40px; height: 40px; }
+
+/* ── The opened photo: a screen of its own (Junid, 25 Dec 2026). Solid ground, one tidy line on top, the photos in all the
+   room there is, one clear row of actions. While it is open nothing else floats over the page. ── */
+html .npv.npv.npv { background: var(--id-pop, #10151e) !important; color: var(--sky-ink-deep, #fff); font-family: var(--sky-font); }
+.npv-head { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 8px calc(16px + env(safe-area-inset-left, 0px)); }
+.npv-line { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; white-space: nowrap; font: 400 14px/1.3 var(--sky-font); }
+html .npv .npv-line b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 500 16px/1.3 var(--sky-font); color: var(--sky-ink-deep); }
+html .npv .npv-line span { flex: 0 0 auto; color: var(--id-quiet); font-variant-numeric: tabular-nums; }
+html[data-sky="on"] #root#root#root .npv button.npv-x { flex: 0 0 auto; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0 !important; display: grid; place-items: center; border-radius: 50% !important; border: 1px solid var(--id-line) !important; background: var(--id-ctl-bg) !important; color: var(--sky-ink-deep) !important; font: 400 16px/1 var(--sky-font) !important; cursor: pointer; }
+.npv-strip { flex: 1; min-height: 0; padding: 0 6px; }
+.npv-pair { display: flex; gap: 6px; width: 100%; height: 100%; }
+.npv-pane { position: relative; flex: 1 1 0; min-width: 0; height: 100%; overflow: hidden; display: grid; place-items: center; }
+.npv-pic { transform-origin: center; will-change: transform; max-width: 100%; max-height: 100%; }
+html[data-sky="on"] #root#root#root .npv button.npv-lab { position: absolute; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 32px; height: 32px; padding: 0 12px !important; border-radius: 999px !important; border: 1px solid var(--id-line) !important; background: var(--id-pop) !important; color: var(--sky-ink-deep) !important; font: 500 13px/1 var(--sky-font) !important; white-space: nowrap; cursor: pointer; }
+.npv-foot { padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 640px; box-sizing: border-box; margin: 0 auto; touch-action: manipulation; }
+.npv-note { font: 400 13.5px/1.35 var(--sky-font); color: var(--id-amber); text-align: center; max-height: 56px; overflow-y: auto; }
+.npv-photos { display: flex; align-items: center; gap: 8px; } .npv-photos > div { flex: 1; min-width: 0; text-align: center; font: 400 14px/1.3 var(--sky-font); }
+.npv-url { font-size: 12px; color: var(--id-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npv-acts { display: flex; gap: 8px; align-items: center; }
+html[data-sky="on"] #root#root#root .npv button.npv-b { flex: 0 0 auto; min-height: 50px; height: 50px; padding: 0 16px !important; border-radius: 999px !important; border: 1px solid var(--id-line) !important; background: var(--id-ctl-bg) !important; color: var(--sky-ink-deep) !important; font: 500 15.5px/1 var(--sky-font) !important; cursor: pointer; }
+html[data-sky="on"] #root#root#root .npv button.npv-b--w { flex: 1 1 0; min-width: 0; padding: 0 8px !important; }
+html[data-sky="on"] #root#root#root .npv button.npv-b--i { width: 50px; padding: 0 !important; font-size: 22px !important; }
+html[data-sky="on"] #root#root#root .npv .npv-photos button.npv-b { width: 44px; min-height: 40px; height: 40px; }
+html[data-sky="on"] #root#root#root .npv button.npv-b--main { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root#root#root .npv button:disabled { opacity: .45; cursor: default; }
+html[data-sky="on"] #root#root#root .npv .npv-photos button[data-testid="viewer-use"] { width: auto; max-width: 52%; font-size: 14px !important; line-height: 1.15 !important; white-space: normal; padding: 0 14px !important; }
+.npv-done { flex: 1; text-align: center; font: 500 15.5px/1 var(--sky-font); color: var(--id-quiet); }
+html:has(.npv) [data-install-hint] { display: none !important; }
