@@ -23,8 +23,9 @@
 // nothing under /device_enrolment itself — that node has no read rule — and
 // the callable decides who may do what (Junid, or an enrolled code-maker).
 
+import { roleWords } from "../utils/roleWords.js";
 import { useCallback, useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../utils/callable.js";
 import { functions } from "../firebase";
 import { usePermissions } from "../components/PermissionsContext";
 import { useNetwork } from "../utils/useNetwork";
@@ -60,7 +61,7 @@ export function when(ms, now = Date.now()) {
 }
 
 function errText(e) {
-  return String(e?.message || e || "That did not work.").replace(/^.*?:\s*/, "");
+  return roleWords(String(e?.message || e || "That did not work.")).replace(/^.*?:\s*/, "");
 }
 
 const btn = {
@@ -142,7 +143,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         </div>
       </div>
       <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4, lineHeight: 1.45 }}>
-        Every phone on MC's login needs its own code. A person's code works on up to 2 devices;
+        Every phone on the shared login needs its own code. A person's code works on up to 2 devices;
         a shop device's code on 1.
       </div>
       {!deviceGatesOn() && (
@@ -153,7 +154,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
       )}
       {list.email && (
         <div data-email-status="" style={{ fontSize: 12.5, color: "#8e8e93", marginTop: 6 }}>
-          Emails to Junid: last sent {when(list.email.lastSentAtMs, now)}
+          Emails to the owner: last sent {when(list.email.lastSentAtMs, now)}
           {list.email.queued ? ` · ${list.email.queued} waiting (they go out together, at most every 31 minutes)` : ""}
         </div>
       )}
@@ -183,7 +184,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         {isOwner && kind === "person" && (
           <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, fontSize: 14, color: "#d1d1d6" }}>
             <input type="checkbox" checked={maker} onChange={(e) => setMaker(e.target.checked)} />
-            Can make and revoke codes (for MC)
+            Can make and revoke codes (for a manager)
           </label>
         )}
         <button type="submit" disabled={!name.trim() || !!busy}

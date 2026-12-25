@@ -17,7 +17,7 @@
 // flow never waits for one.
 
 import React, { useEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { Html5Qrcode } from "html5-qrcode";
 import { prepareLabelPhoto } from "../../utils/labelPhoto";

@@ -90,7 +90,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
   if (!isOwner) {
     return (
       <div style={page}>
-        <p>This screen is for Junid only.</p>
+        <p>This screen is for owners only.</p>
         <button type="button" style={btn} onClick={onExit}>Back</button>
       </div>
     );

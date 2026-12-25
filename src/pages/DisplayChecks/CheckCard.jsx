@@ -15,7 +15,7 @@
 
 import { FONT, MONO, BLUE, BLUE_SOFT, AMBER, INK, PANEL, META } from "./tokens";
 import { formatSaTime, isNoStock, isOnlinePick } from "./feedModel";
-import { PACKER_INSTRUCTION } from "../../utils/onlineOrders";
+import { PACKER_ON_SCREEN } from "../../utils/onlineOrders";
 import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 
 // WEBSITE ORDER PICK (kind "online_pick", docs/ONLINE-ORDERS.md): same card,
@@ -132,7 +132,7 @@ export default function CheckCard({ check, variant, onOpen }) {
           </div>
           {online && !completed && check.checkProperly === true && <CheckProperlyBanner />}
           {online && !completed && (
-            <div style={{ fontFamily: FONT, fontSize: 13, fontWeight: 650, color: WEB_GREEN }}>{PACKER_INSTRUCTION}</div>
+            <div style={{ fontFamily: FONT, fontSize: 13, fontWeight: 650, color: WEB_GREEN }}>{PACKER_ON_SCREEN}</div>
           )}
           {/* Action / result footer */}
           {completed

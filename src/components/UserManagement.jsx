@@ -39,7 +39,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { ref, update } from "firebase/database";
 import { subscribeLivePath } from "../utils/sharedLiveRead";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../utils/callable.js";
 import { database, functions } from "../firebase";
 import { SHOP_IDS, SHOP_LABELS } from "../utils/stores";
 import { PERMISSION_GROUPS, ALL_PERMISSIONS, STOCK_PERM_KEYS, ROLE_DEFAULT_PERMS, permFlagsFor } from "./permissionCatalog";
@@ -332,7 +332,7 @@ function NotAuthorized({ onExit }) {
                   display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "1rem", gap: 16 }}>
       <div style={{ fontSize: 22, fontWeight: 600 }}>Not authorized</div>
       <div style={{ color: TEXT_2, fontSize: 14, textAlign: "center", maxWidth: 320 }}>
-        Only a super-admin (Junid or Jafer) can manage staff accounts.
+        Only an owner can manage staff accounts.
       </div>
       <button onClick={onExit} style={primaryBtn}>Back to home</button>
     </div>

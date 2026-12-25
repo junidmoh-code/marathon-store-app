@@ -218,7 +218,7 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
       {quarantined && (
         <div style={{ fontSize: 12.5, color: "#ffd60a", marginTop: 3, fontWeight: 600 }}>
           {deviceGatesOn()
-            ? 'QUARANTINED — this device shows "Show this screen to Junid" until released'
+            ? 'QUARANTINED — this device shows "Show this screen to the owner" until released'
             : "QUARANTINED (paused) — the flag is kept, but the device works normally while device gates are paused"}
         </div>
       )}

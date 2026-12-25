@@ -111,7 +111,7 @@ describe("it says WHY, in words a person can act on", () => {
     const t = text(await render(PUSH(), MUTE({ error: { kind: "read", message: "PERMISSION_DENIED" }, known: false })));
     expect(t).toContain("couldn't be read");
     expect(t).not.toContain("Couldn't save");
-    expect(t).toContain("tell Junid");
+    expect(t).toContain("tell the owner");
   });
 
   it("a muted person is told they are MUTED even when the device is also blocked", async () => {

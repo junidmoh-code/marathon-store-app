@@ -46,7 +46,7 @@ import {
   ref, get, query, orderByChild, equalTo, startAt, endAt, limitToLast, update, push, remove,
 } from "firebase/database";
 import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { database, storage, auth, functions } from "../../firebase";
 // The album path lives with the album reader, which has no firebase import and
 // can therefore be unit-tested on its own. Two copies of an RTDB path is two
@@ -149,7 +149,7 @@ export function writeError(err) {
       message:
         "Not saved — the database refused this write. The social nodes need their " +
         "console rules pasted (run scripts/social/print-social-rules.mjs), and writes " +
-        "are limited to Junid or a stock admin. If the rules are already in, check " +
+        "are limited to an owner or a stock admin. If the rules are already in, check " +
         "you are still signed in and try again.",
     };
   }

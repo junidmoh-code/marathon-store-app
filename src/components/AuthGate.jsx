@@ -27,7 +27,7 @@
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, onIdTokenChanged, signInAnonymously, signInWithCustomToken, signOut } from "firebase/auth";
 import { onValue, ref, set } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../utils/callable.js";
 import { auth, database, functions } from "../firebase";
 import { PermissionsContext } from "./PermissionsContext";
 import { isSuperAdmin as isSuperAdminEmail } from "../config/superAdmins";

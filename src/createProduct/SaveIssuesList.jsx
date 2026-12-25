@@ -7,7 +7,7 @@
 // asked when the Add Product screen opens and every 10 minutes while it is
 // open and in front (never while the app is hidden).
 import { memo, useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../utils/callable.js";
 import { functions } from "../firebase";
 
 const FONT = "'Inter', -apple-system, sans-serif";

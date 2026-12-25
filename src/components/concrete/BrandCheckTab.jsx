@@ -26,7 +26,7 @@ export default function BrandCheckTab({ products, ProductPhoto, canVerify, liveO
   const [err, setErr] = useState(null);
   const [shown, setShown] = useState(40);
 
-  if (!canVerify) return <div style={{ padding: 20, color: "rgba(255,255,255,.6)" }}>Brand Check is for Junid or a stock admin.</div>;
+  if (!canVerify) return <div style={{ padding: 20, color: "rgba(255,255,255,.6)" }}>Brand Check is for an owner or a stock admin.</div>;
   if (!queue.length) return <div style={{ padding: 20, color: "#4ADE80", fontWeight: 700 }}>Nothing to check — every new product is confirmed.</div>;
 
   return (

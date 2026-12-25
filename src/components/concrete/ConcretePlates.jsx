@@ -10,7 +10,7 @@
 // with Approve plate / Remake; approving stays Junid's tap. Everything goes through the houseStyles / concretePlates
 // callables (no database rule needed).
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { resetPlateStatus } from "../../utils/concretePlateStatus";
 

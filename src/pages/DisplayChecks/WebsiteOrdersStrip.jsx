@@ -24,7 +24,7 @@
 // NO STOCK MOVES HERE. PE or Trophy stock deducts once, at the POS Pack, from
 // whichever store the line was routed to. Hidden when there is nothing waiting.
 import { useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { getDatabase, ref, get } from "firebase/database";
 import { functions } from "../../firebase";
 import { FONT, MONO, INK, PANEL, META } from "./tokens";

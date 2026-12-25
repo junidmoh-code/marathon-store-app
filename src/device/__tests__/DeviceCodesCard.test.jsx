@@ -47,7 +47,7 @@ describe("DeviceCodesCard", () => {
     await flush();
     const t = textOf(r);
     for (const s of ["Sipho", "Android phone · Chrome", "Last seen ", "2 min ago", "2", " reject"]) expect(t).toContain(s);
-    expect(t).toContain("Emails to Junid: last sent ");
+    expect(t).toContain("Emails to the owner: last sent ");
     expect(t).toContain("10 min ago");
     expect(t).toContain("2 waiting");
   });
@@ -108,7 +108,7 @@ describe("DeviceCodesCard", () => {
     const call = vi.fn(async () => { throw Object.assign(new Error("Only Junid or MC can manage device codes."), { code: "functions/permission-denied" }); });
     let r; act(() => { r = TestRenderer.create(<DeviceCodesCard isOwner={false} call={call} onExit={() => {}} />); });
     await flush();
-    expect(textOf(r)).toContain("Only Junid or MC can manage device codes.");
+    expect(textOf(r)).toContain("Only an owner or a manager can manage device codes.");
   });
 
   // ── the section a code is made for ─────────────────────────────────────────

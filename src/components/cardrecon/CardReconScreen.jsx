@@ -72,9 +72,10 @@
 // route, and independently by the callable. Everything money-shaped happens in
 // functions/cardRecon/cardRecon.js; this file is capture UX only.
 
+import { roleWords } from "../../utils/roleWords.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ref as dbRef, onValue, query, orderByChild, limitToLast, startAt } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { database, functions, auth } from "../../firebase";
 import { isSuperAdmin as isSuperAdminEmail } from "../../config/superAdmins";
 import { describeCallableError } from "./captureFailure";
@@ -193,7 +194,7 @@ const T = {
  * rather than an answer about the slip.
  */
 const reasonOf = (r) => (typeof r?.reason === "string" && r.reason.trim())
-  ? r.reason
+  ? roleWords(r.reason)
   : "The slip was not recorded, and no reason came back. Try again.";
 
 /** The only ornament on the screen: a quiet camera on a till with nothing in. */
@@ -552,7 +553,7 @@ export default function CardReconScreen({ onExit }) {
             setup that is already done. */}
         {terminals !== null && terminalList.length === 0 && captureableCards(terminals).length > 0 && (
           <div style={T.quiet}>
-            There are no card machines in your section yet. Junid adds them in Card machines → settings.
+            There are no card machines in your section yet. The owner adds them in Card machines → settings.
           </div>
         )}
         {terminalList.map((t) => {
@@ -591,7 +592,7 @@ export default function CardReconScreen({ onExit }) {
                 /* A typed-total till says what it wants, because a camera
                    glyph would be a lie and a blank card reads as "nothing to
                    do here" — the one thing it must not say. */
-                : typedOnly ? <span style={T.typedHint}>{isOwner ? "Type total" : "Junid enters this"}</span> : null}
+                : typedOnly ? <span style={T.typedHint}>{isOwner ? "Type total" : "The owner enters this"}</span> : null}
             </>
           );
           return (

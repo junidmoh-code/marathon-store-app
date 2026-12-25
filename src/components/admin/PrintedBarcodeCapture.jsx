@@ -25,7 +25,7 @@
 // has to be a decision somebody made.
 
 import React, { useEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { LabelCamera } from "../stock/TongueLabelReader";
 import { prepareLabelPhoto } from "../../utils/labelPhoto";

@@ -116,7 +116,7 @@ describe("the camera is gone from a typed-total card", () => {
     expect(typedCard(tree)).toBeUndefined();
     expect(typedInputs(tree)).toHaveLength(0);
     const shown = tree.root.findAll((n) => typeof n.props?.children === "string").map(textOf).join(" | ");
-    expect(shown).toMatch(/Junid enters this/);
+    expect(shown).toMatch(/The owner enters this/);
   });
 
   it("a manager has no way to send a figure — no action \"typed\" call can start", () => {

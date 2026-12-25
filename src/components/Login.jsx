@@ -13,13 +13,16 @@
 // staff could not sign in at all. On such devices (coarse pointer only, no
 // mouse/trackpad) an on-screen keyboard renders IN-FLOW below the form —
 // never covering the focused field — and inputMode="none" keeps a native OSK
-// from doubling up. Desktops and laptops never see it.
+// from doubling up. Desktops and laptops never see it. PHONES never see it
+// either (Junid, 25 Dec 2026): there the phone's own keyboard comes up, and a
+// number pad for the PIN. What counts as a phone: src/device/phoneKeyboard.js.
 
 import { useRef, useState } from "react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../firebase";
 import { toAuthPassword, usernameToEmail } from "../utils/auth-utils";
 import OnScreenKeyboard, { isTouchOnlyDevice } from "./OnScreenKeyboard";
+import { isPhone } from "../device/phoneKeyboard.js";
 
 const FONT   = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 const BLUE   = "#4A7FFF";
@@ -32,7 +35,7 @@ export default function Login() {
   const [error,    setError]    = useState(null);
 
   // Evaluated once per mount — pointer capabilities don't change mid-session.
-  const [osk] = useState(isTouchOnlyDevice);
+  const [osk] = useState(() => isTouchOnlyDevice() && !isPhone());
   const [activeField, setActiveField] = useState("username");
   const pinRef      = useRef(null);
   const usernameRef = useRef(null);
@@ -119,6 +122,7 @@ export default function Login() {
                  onFocus={() => setActiveField("username")}
                  autoFocus
                  autoComplete="username"
+                 autoCapitalize="none" autoCorrect="off" spellCheck={false}
                  inputMode={osk ? "none" : undefined}
                  style={inputStyle} />
         </label>

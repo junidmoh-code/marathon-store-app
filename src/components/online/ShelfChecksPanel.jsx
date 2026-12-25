@@ -17,7 +17,7 @@
 // the panel needs no database rule; a person without the screen's permission
 // simply sees nothing.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import WebsiteOrdersStrip from "../../pages/DisplayChecks/WebsiteOrdersStrip.jsx";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";

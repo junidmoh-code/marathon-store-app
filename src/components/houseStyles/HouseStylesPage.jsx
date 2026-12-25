@@ -6,7 +6,7 @@
 // PLATE-BAG ("Bag on the plinth"). An upload there makes the plate and one test photo straight away.
 // Route: #house-styles (owners only). Everything goes through the houseStyles / concretePlates callables.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import ConcretePlates, { fileToJpegBase64, makeAndTest } from "../concrete/ConcretePlates";
 

@@ -56,7 +56,7 @@ const TROUBLE = {
   [PUSH_STATE.UNSUPPORTED]:
     "This browser can't show alerts. Chrome on Android, or the Home Screen app on iPhone, can.",
   [PUSH_STATE.MISCONFIGURED]:
-    "Alerts aren't set up on the server yet. Nothing you can fix from here — tell Junid.",
+    "Alerts aren't set up on the server yet. Nothing you can fix from here — tell the owner.",
   [PUSH_STATE.ERROR]:
     "Couldn't set alerts up on this device. Reopening the app usually clears it.",
 };
@@ -101,7 +101,7 @@ export default function NotificationSettingsRow({ push, mute }) {
     // second over the first told people their save had failed when they had
     // saved nothing.
     ? (error.kind === "read"
-      ? `Your alert setting couldn't be read on this device, so this switch can only ask for permission — tell Junid. (${error.message})`
+      ? `Your alert setting couldn't be read on this device, so this switch can only ask for permission — tell the owner. (${error.message})`
       : `Couldn't save this setting on your account. ${error.message}`)
     : muted
       ? (trouble ? `${MUTED_LINE} Also: ${trouble}` : MUTED_LINE)

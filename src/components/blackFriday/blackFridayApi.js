@@ -1,7 +1,7 @@
 // The Black Friday card's only door to the data: the callables in
 // functions/blackFriday/ (Junid only). Kept apart from the screen so the
 // screen renders in tests with a fake api and no Firebase.
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { ref, get, query, orderByKey, limitToFirst } from "firebase/database";
 import { functions, auth, app, database } from "../../firebase";
 import { totalUnits } from "./stockTotal";

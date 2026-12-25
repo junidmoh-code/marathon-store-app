@@ -25,6 +25,7 @@ import { MirrorGate } from "./offline/MirrorGate.jsx";
 import DeviceQuarantine from "./device/DeviceQuarantine.jsx";
 import { auth, storage } from "./firebase.js";
 import { installGestureGuard } from "./pageZoom.js";
+import { keepBoxInView } from "./device/phoneKeyboard.js";
 import { consumeAssignHash } from "./components/cardrecon/portalAssign.js";
 import { installZoomLock } from "./device/zoomLock.js";
 
@@ -34,6 +35,9 @@ installZoomLock();
 
 // S105/S124: iOS Safari pinch-zoom guard (lifted only while the Warehouse tab is open; see pageZoom.js).
 installGestureGuard();
+
+// On a phone the box being typed in stays above the phone's own keyboard (src/device/phoneKeyboard.js).
+keepBoxInView();
 
 // Last-resort crash surface: show ANY uncaught error / promise rejection as a
 // fixed banner on screen, so a failure can never be a silent black screen with

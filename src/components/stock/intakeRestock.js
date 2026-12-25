@@ -7,7 +7,7 @@
 // the same pop-up (functions intakeAutoSolveRestock — it skips a fresh save, a
 // record already waiting, and every other kind). Fire-and-forget: a receive
 // never waits on it and never fails because of it.
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { deviceStamp } from "../../device/deviceStamp";
 import { intakeDistributes } from "./intakeKinds";

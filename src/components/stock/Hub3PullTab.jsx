@@ -23,7 +23,7 @@
 // the default export wires it to the live reads and to hub3PullSend.
 
 import React, { useMemo, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { usePathState, useStockCells } from "./useStock";
 import { FONT, BLUE, GREEN, RED, AMBER } from "./ui";

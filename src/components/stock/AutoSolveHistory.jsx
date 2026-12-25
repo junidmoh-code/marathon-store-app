@@ -6,6 +6,7 @@
 // rows of the Solved history are listed too, read-only here — their Undo stays
 // where it always was.
 // Reads the Solved history by key (orderByKey + limitToLast) — never whole.
+import { roleWords } from "../../utils/roleWords.js";
 import { useState } from "react";
 import { ref, update } from "firebase/database";
 import { database, auth } from "../../firebase";
@@ -59,7 +60,7 @@ export default function AutoSolveHistory({ canUndo = true }) {
             </div>
             <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "rgba(255,255,255,.8)" }}>
               <div style={{ fontWeight: 800, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{auto ? "Auto-solved — " : u.kind === "concrete" ? "Concrete — " : "Solved — "}{u.name}</div>
-              <div>{auto ? u.msg || u.reason : u.msg || ""}</div>
+              <div>{auto ? u.msg || roleWords(u.reason) : u.msg || ""}</div>
               <div style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>{[u.byName, when(u.at)].filter(Boolean).join(" · ")}{undone ? " · Undone" : ""}</div>
               {ui[u.key]?.err ? <div style={{ fontSize: 11.5, color: "#ff6b6b" }}>{ui[u.key].err}</div> : null}
             </div>

@@ -111,7 +111,7 @@ export function explainFailure(err) {
     // somebody else's job and saying so is kinder than naming a JSON file.
     return "This device is not allowed to download the copy yet. "
       + "Make sure you are signed in — if you are, it is a setting on the "
-      + "database that Junid has to switch on.";
+      + "database that the owner has to switch on.";
   }
   if (/did not answer|timeout|network|offline/i.test(msg)) {
     return "The connection dropped. It will pick up where it stopped by "

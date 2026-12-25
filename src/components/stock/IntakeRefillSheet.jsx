@@ -24,9 +24,10 @@
 //
 // READS: the newest 60 intake records by key (pids are "p" + server ms, so
 // key order is time order) — never the whole node — filtered to this device.
+import { roleWords } from "../../utils/roleWords.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ref, onValue, query, orderByKey, limitToLast, update } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { database, functions, auth } from "../../firebase";
 import { deviceStamp } from "../../device/deviceStamp";
 import { serverNowMs } from "../../utils/serverTime";
@@ -286,7 +287,7 @@ export default function IntakeRefillSheet() {
   );
   const leaveButton = stuck ? (
     <button onClick={leave} style={{ width: "100%", minHeight: 48, borderRadius: 12, border: "2px solid #ff6b6b", background: "transparent", color: "#ff6b6b", fontSize: 16, fontWeight: 900, marginTop: 6 }}>
-      Can't finish — leave it for Junid
+      Can't finish — leave it for the owner
     </button>
   ) : null;
   if (noticeWaiting(rec)) {
@@ -296,7 +297,7 @@ export default function IntakeRefillSheet() {
     return shell(
       <div data-intake-notice style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
         <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{rec.name}</div>
-        <div style={{ fontSize: 22, lineHeight: 1.2, marginTop: 6, color: "#ffb020" }}>{rec.notice}</div>
+        <div style={{ fontSize: 22, lineHeight: 1.2, marginTop: 6, color: "#ffb020" }}>{roleWords(rec.notice)}</div>
         <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 10 }}>Nothing to move now. The stock stays at Central.</div>
         <button onClick={ackNotice} style={{ width: "100%", minHeight: 56, borderRadius: 14, border: "none", background: "#3ddc84", color: "#04140a", fontSize: 20, fontWeight: 900, marginTop: 18 }}>OK</button>
       </div>,
@@ -307,7 +308,7 @@ export default function IntakeRefillSheet() {
       <div style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
         <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{rec.name}</div>
         <div data-step-title style={{ fontSize: 28, lineHeight: 1.15, marginTop: 4 }}>{rec.flow === "division" ? "Marathon or Trophy?" : "Which store does this product belong to?"}</div>
-        <div style={{ fontSize: 13, color: "rgba(255,255,255,.6)", marginTop: 6 }}>Not sure? Screenshot this and ask Junid, then tap the answer.</div>
+        <div style={{ fontSize: 13, color: "rgba(255,255,255,.6)", marginTop: 6 }}>Not sure? Screenshot this and ask the owner, then tap the answer.</div>
         <div style={{ display: "flex", gap: 12, marginTop: 18 }}>
           {SHOPS.map((sh) => {
             const on = armed === sh.id;
@@ -377,8 +378,8 @@ export default function IntakeRefillSheet() {
         <div style={{ padding: "14px 18px 6px" }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rec.name}</div>
           <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#60a5fa" : stepNo === 4 ? "#f472b6" : "#3ddc84" }}>{current.title}</div>
-          <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} {unitWord} · take each size there now, then confirm it</div>
-          {rec.notice ? <div data-intake-notice style={{ fontSize: 14, color: "#ffb020", marginTop: 6 }}>{rec.notice}</div> : null}
+          <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{roleWords(rec.reason)} · {units} {unitWord} · take each size there now, then confirm it</div>
+          {rec.notice ? <div data-intake-notice style={{ fontSize: 14, color: "#ffb020", marginTop: 6 }}>{roleWords(rec.notice)}</div> : null}
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "6px 14px 14px" }}>
           {current.lines.map((l) => {

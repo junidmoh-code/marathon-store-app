@@ -20,12 +20,12 @@
 // Outstanding into Completed on its own — nothing to refetch.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { FONT, MONO, BLUE, AMBER, INK, PANEL, META } from "./tokens";
 import { formatSaTime, isOnlinePick } from "./feedModel";
 import { OnlineBadge, CheckProperlyBanner } from "./CheckCard";
-import { PACKER_INSTRUCTION } from "../../utils/onlineOrders";
+import { PACKER_ON_SCREEN } from "../../utils/onlineOrders";
 import StyleCodeCapture from "./StyleCodeCapture";
 import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 
@@ -182,7 +182,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
         {online && (
           <div style={{ fontFamily: FONT, fontSize: 15, fontWeight: 700, color: "#4ACA7A", border: "1px solid rgba(74,202,122,.35)",
                         background: "rgba(74,202,122,.08)", borderRadius: 12, padding: "12px 14px" }}>
-            {PACKER_INSTRUCTION}
+            {PACKER_ON_SCREEN}
           </div>
         )}
 

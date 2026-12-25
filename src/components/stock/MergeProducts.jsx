@@ -22,7 +22,7 @@
 // the server does is the truth, and the server re-reads everything itself.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { isMergedAway } from "../../utils/mergedProducts";
 import { FONT, CARD, BORDER, GRAY, RED, AMBER, BLUE_L, bGhost, bGray, input } from "./ui";

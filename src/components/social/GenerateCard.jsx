@@ -20,7 +20,7 @@
 // new Storage object; no product record, publishing set or photo proposal is
 // touched.
 import React, { useMemo, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, bBlue, bGray } from "../stock/ui";
 import { POST_KINDS, PLATFORMS, FORMATS } from "./socialCore";

@@ -96,7 +96,7 @@ export function tallyDeviceRejects(byDay, { today } = {}) {
 }
 
 export const PAUSED_MESSAGE =
-  "This phone has been paused by Junid. Nothing was changed. Please bring it to Junid.";
+  "This phone has been paused by the owner. Nothing was changed. Please bring it to the owner.";
 
 /**
  * Is THIS device quarantined, by a live read of its own flag? `read(path)`

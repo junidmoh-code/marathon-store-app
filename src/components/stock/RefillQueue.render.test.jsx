@@ -688,7 +688,7 @@ describe("device quarantine and the phone on the refusal (device gates ON)", () 
     expect(txnWrites).toHaveLength(0);
     expect(updateMock).not.toHaveBeenCalled();
     expect(pushMock).not.toHaveBeenCalled();
-    expect(out).toContain("paused by Junid");
+    expect(out).toContain("paused by the owner");
   });
 
   it("a quarantined phone's Fulfil moves no stock", async () => {
@@ -701,7 +701,7 @@ describe("device quarantine and the phone on the refusal (device gates ON)", () 
     tree.unmount();
     expect(applyMovementMock).not.toHaveBeenCalled();
     expect(updateMock).not.toHaveBeenCalled();
-    expect(out).toContain("paused by Junid");
+    expect(out).toContain("paused by the owner");
   });
 
   it("a RELEASED phone ({ on: false }) works exactly as before", async () => {
@@ -790,7 +790,7 @@ describe("device gates PAUSED: every phone rejects, cancels and fulfils", () => 
       await act(async () => { await lineButton(rowLineOf(tree, "req:bootreq"), "Out of Stock").props.onClick(); });
       const out = textOf(tree.toJSON());
       tree.unmount();
-      expect(out).not.toContain("paused by Junid");
+      expect(out).not.toContain("paused by the owner");
       expect(txnWrites).toHaveLength(1);
       const rec = txnWrites[0].value;
       expect(rec.status).toBe("cancelled");
@@ -809,7 +809,7 @@ describe("device gates PAUSED: every phone rejects, cancels and fulfils", () => 
       await act(async () => { await confirm.props.onClick(); });
       const out = textOf(tree.toJSON());
       tree.unmount();
-      expect(out).not.toContain("paused by Junid");
+      expect(out).not.toContain("paused by the owner");
       expect(applyMovementMock).toHaveBeenCalled();
     });
 

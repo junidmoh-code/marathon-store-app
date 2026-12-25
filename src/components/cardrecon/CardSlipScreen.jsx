@@ -45,8 +45,9 @@
 // THE NUMBER BOX is the app's typed-total pattern (inputMode "decimal" — the
 // phone's own number pad), the same field Junid's typed total uses.
 
+import { roleWords } from "../../utils/roleWords.js";
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { usePermissions } from "../PermissionsContext";
 import { serverNowMs } from "../../utils/serverTime";
@@ -120,7 +121,7 @@ const ymdOf = (ms) => new Date(ms + SAST_MS).toISOString().slice(0, 10);
 
 /** A refusal always reads as a sentence. */
 const reasonOf = (r) => (typeof r?.reason === "string" && r.reason.trim())
-  ? r.reason
+  ? roleWords(r.reason)
   : "The slip was not sent, and no reason came back. Try again.";
 
 export default function CardSlipScreen({ onExit }) {
@@ -169,7 +170,7 @@ export default function CardSlipScreen({ onExit }) {
       <div style={S.day}>{dayLabel(day)}</div>
       {tills === null && <div style={S.quiet}>Loading…</div>}
       {tills !== null && tills.length === 0 && (
-        <div style={S.quiet}>Your till's card machine isn't set up here yet. Tell Junid.</div>
+        <div style={S.quiet}>Your till's card machine isn't set up here yet. Tell the owner.</div>
       )}
       {(tills || []).map((t) => <TillSlip key={t.tid} till={t} live={confirmed} sent={sentByTid[t.tid]} onSent={recheck} />)}
     </div>

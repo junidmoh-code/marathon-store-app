@@ -1,7 +1,7 @@
 // ─── DEVICE ENROLMENT — THE CODE SCREEN ──────────────────────────────────────
 //
 // What every device on a login that needs a code sees until it is enrolled
-// (and again the second it is revoked): "Please ask MC for your code.", four
+// (and again the second it is revoked): "Please ask the manager for your code.", four
 // boxes, a number pad. Nothing else — no menu, no way round it. AuthGate
 // renders it INSTEAD of the app, so the app is not mounted underneath.
 //
@@ -19,7 +19,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 const BLUE = "#4A7FFF";
 
-export const GATE_TITLE = "Please ask MC for your code.";
+export const GATE_TITLE = "Please ask the manager for your code.";
 
 export function messageFor(result) {
   if (!result || result.ok) return null;
@@ -33,9 +33,9 @@ export function messageFor(result) {
       return `Too many wrong codes. Try again in ${mins} minute${mins === 1 ? "" : "s"}.`;
     }
     case "taken":
-      return `This device is already enrolled${result.personName ? ` to ${result.personName}` : ""}. Ask MC to revoke it first.`;
+      return `This device is already enrolled${result.personName ? ` to ${result.personName}` : ""}. Ask the manager to revoke it first.`;
     case "full":
-      return `That code is already in use on ${result.max || 2} device${result.max === 1 ? "" : "s"}. Ask MC.`;
+      return `That code is already in use on ${result.max || 2} device${result.max === 1 ? "" : "s"}. Ask the manager.`;
     default:
       return "That did not work. Try again.";
   }

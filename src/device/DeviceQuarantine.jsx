@@ -49,7 +49,7 @@ export function QuarantineScreen({ deviceId }) {
         Show this screen to {OWNER_NAME}
       </div>
       <div style={{ fontSize: 17, color: "#d1d1d6", marginTop: 16, maxWidth: 440, lineHeight: 1.45 }}>
-        {OWNER_NAME} needs to look at this phone. Please bring it to {OWNER_NAME} as soon as you can.
+        The owner needs to look at this phone. Please bring it to {OWNER_NAME} as soon as you can.
         The app is paused on this device only. Nothing you were doing has been lost.
       </div>
       <div style={{ marginTop: 28, fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.8 }}>

@@ -40,7 +40,7 @@ import { Toast } from "./widgets";
 import { labelFor } from "./locations";
 import { installBarcodeListener, subscribeBarcode } from "./barcodeListener";
 import { canAdjustHubCount } from "../../config/hubSneakerCount";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { formatStyleCodeForDisplay, normaliseStyleCode } from "../../utils/styleCode";
 import { perSizeAutoCandidate } from "../../utils/perSizeStyleCode";

@@ -6,7 +6,7 @@ import { isAiPhotoUrl } from "./utils/aiPhoto";
 import { useActiveStore, requestSwitch as requestActiveStoreSwitch, activeStoreStamp } from "./utils/activeStore";
 import { ref as storageRef, uploadBytes, getDownloadURL, getBlob, deleteObject } from "firebase/storage";
 import { signInAnonymously, signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./utils/callable.js";
 import { database, storage, auth, googleProvider, functions, functionsUS } from "./firebase";
 import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "./components/shared/FindBox";
 import { labelNumberFirst, numberRank } from "./utils/productSearch";
@@ -8718,7 +8718,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
           })}
         </div>
         <div style={{ padding:"0 12px 10px", fontSize:11.5, color:"rgba(255,255,255,.4)", lineHeight:1.4 }}>
-          {typeBusy ? "Changing…" : "A product with stock or sales can only change Type by Junid, Jafer or MC. Every change is logged."}
+          {typeBusy ? "Changing…" : "A product with stock or sales can only have its Type changed by an owner or a manager. Every change is logged."}
         </div>
       </div>
 
@@ -22080,7 +22080,7 @@ function AdminSignInScreen({ onCancel }) {
       <div style={{ width:"100%", maxWidth:380, background:CARD, border:BORDER, borderRadius:RADIUS, padding:"2rem 1.5rem", boxShadow:GLOW }}>
         <h1 style={{ margin:0, fontSize:"1.5rem", color:"#fff", fontWeight:600 }}>Admin Sign In</h1>
         <p style={{ marginTop:"0.5rem", marginBottom:"1.5rem", color:"#888", fontSize:"0.875rem", lineHeight:1.5 }}>
-          Use an admin Google account (Junid or Jafer).
+          Use an admin Google account.
         </p>
         <button
           onClick={handleSignIn}
