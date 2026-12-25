@@ -62,10 +62,13 @@ export function CardPhoto({ product = null, productId = product?.id, snapshot = 
       else if (el) onError?.({ currentTarget: el });
     });
   };
+  // A card that comes back while scrolling: its photo is on the phone, so it is drawn
+  // in the card's first frame. Only the small file: decoding a full one would stall.
+  const back = wasShown(src);
   return (
     <img
-      {...shared} key={src} ref={ref} src={src}
-      loading={priority || eager ? "eager" : "lazy"} fetchpriority={priority ? "high" : undefined}
+      {...shared} key={src} ref={ref} src={src} decoding={back && src !== full ? "sync" : shared.decoding}
+      loading={priority || eager || back ? "eager" : "lazy"} fetchpriority={priority ? "high" : undefined}
       onLoad={(e) => {
         const el = e?.currentTarget;
         noteShown(src, full, cur.failed);

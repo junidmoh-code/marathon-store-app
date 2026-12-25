@@ -25,6 +25,14 @@ describe("<CardPhoto>", () => {
     expect(i.props.decoding).toBe("async"); expect(i.props.loading).toBe("lazy");
     expect(img(render(<CardPhoto product={P} priority />)).props).toMatchObject({ loading: "eager", fetchpriority: "high" });
   });
+  it("a card that comes back while scrolling draws its photo in its first frame, with no fade", () => {
+    const t = render(<CardPhoto product={P} fade />);
+    expect(nodes.at(-1).dataset.ph).toBe("wait");
+    load(t); act(() => { t.unmount(); });
+    const again = render(<CardPhoto product={P} fade />);
+    expect(img(again).props).toMatchObject({ loading: "eager", decoding: "sync" });
+    expect(nodes.at(-1).dataset.ph).toBeUndefined();
+  });
   it("missing: each address once, then the caller's fallback. Never a loop", async () => {
     const steps = STEPS(), seen = [];
     const t = render(<CardPhoto product={P} fallback={<b>none</b>} />);
