@@ -828,9 +828,9 @@ export default function BlackFridayScreen({ api, onExit }) {
   const savedUi = useRef(undefined);
   if (savedUi.current === undefined) savedUi.current = loadUi();
   // Opened from inside the app it starts at the top, like every screen (openAtTop.js). Only when the app itself was
-  // reloaded on this screen (he had switched apps) is he put back on the row he was on.
+  // reloaded on this screen (he had switched apps) is he put back on the row, or the photo, he was on.
   const openedHere = useRef(!reloadedOn(/^#(black-friday|new-arrivals)/));
-  const su = (openedHere.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null } : savedUi.current) || {};
+  const su = (openedHere.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null, viewer: null } : savedUi.current) || {};
   const heights = useRef(null);
   if (!heights.current) heights.current = new Map(Object.entries(su.heights || {}).filter(([, h]) => Number(h) > 0).map(([k, h]) => [k, Number(h)]));
   // The last list, drawn at once (then refreshed quietly in the background). cached: drawn from the phone,

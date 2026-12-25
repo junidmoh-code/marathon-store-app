@@ -1,5 +1,8 @@
 // Black Friday card v3 — one row per product, two tabs, reject persists,
 // Approve all 30+, under-13 switch, the posting brain's plan on the Approved tab.
+// Was the app itself reloaded on this screen (iOS closed it there), or was the tab opened from Home?
+const boot = vi.hoisted(() => ({ onThisScreen: false }));
+vi.mock("../sky/openAtTop.js", async (real) => { const m = await real(); return { ...m, reloadedOn: (re) => boot.onThisScreen || m.reloadedOn(re) }; });
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -712,12 +715,19 @@ describe("Black Friday card stays alive on Junid's iPhone (21 Nov)", () => {
       globalThis.localStorage.setItem("bf.card.ui", JSON.stringify({ at: Date.now(), tab: "approved", selectMode: true, scrollY: 0,
         sel: { at: Date.now(), sigs: { d: "current" } }, viewer: { pid: "d", id: "g1795100000000" }, heights: { d: 180 } }));
       const api = fakeApi({ list: vi.fn(() => new Promise(() => {})), selSave: vi.fn(async () => ({ ok: true })) }); // the server never answers
+      boot.onThisScreen = true;
       const r = await mount(api);
       expect(byId(r, "tab-approved").props["aria-pressed"]).toBe(true);
       expect(byId(r, "select-toggle").props["aria-pressed"]).toBe(true);
       expect(byId(r, "sel-d").props["aria-checked"]).toBe(true);
       expect(text(byId(r, "viewer-label"))).toContain("AI");
-    } finally { delete globalThis.localStorage; delete globalThis.sessionStorage; }
+      // Opened from Home instead (Junid, 25 Dec: a tab opens at its top): the list, with his ticks, and no photo over it.
+      boot.onThisScreen = false;
+      const h = await mount(api);
+      expect(byId(h, "tab-approved").props["aria-pressed"]).toBe(true);
+      expect(byId(h, "sel-d").props["aria-checked"]).toBe(true);
+      expect(has(h, "viewer-label")).toBe(false);
+    } finally { boot.onThisScreen = false; delete globalThis.localStorage; delete globalThis.sessionStorage; }
   });
 
   it("the device's ticks win when newer than the server's (a tick just before iOS closed the tab)", async () => {
