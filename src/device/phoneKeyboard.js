@@ -19,6 +19,7 @@ export function isPhone(w = typeof window === "undefined" ? null : window) {
   return short > 0 && (short < 460 || (short < 500 && long / short >= 1.9));
 }
 
+const SETTLE_MS = 2500;
 const TYPES = /^(text|search|tel|url|email|password|number|)$/;
 export const isTextBox = (el) => !!el && ((el.tagName === "INPUT" && TYPES.test(el.getAttribute?.("type") || "")) || el.tagName === "TEXTAREA");
 
@@ -56,8 +57,12 @@ export function keepBoxInView() {
     window.scrollBy(0, by);
   };
   // After the keyboard has finished sliding, and only for a box that was just tapped: never while someone reads or types.
+  // Safari scrolls to the box as well, so it is looked at again after every scroll until the box is settled in view;
+  // the moment a finger scrolls, the page is the finger's.
   const soon = () => { clearTimeout(timer); timer = setTimeout(settle, 120); };
   let until = 0;
-  document.addEventListener("focusin", (e) => { if (isTextBox(e.target)) { until = Date.now() + 1200; soon(); } });
-  v.addEventListener("resize", () => { if (Date.now() < until) soon(); });
+  const again = () => { if (Date.now() < until) soon(); };
+  document.addEventListener("focusin", (e) => { if (isTextBox(e.target)) { until = Date.now() + SETTLE_MS; soon(); } });
+  document.addEventListener("touchmove", () => { until = 0; clearTimeout(timer); }, { passive: true });
+  v.addEventListener("resize", again); v.addEventListener("scroll", again); window.addEventListener("scroll", again, { passive: true, capture: true });
 }

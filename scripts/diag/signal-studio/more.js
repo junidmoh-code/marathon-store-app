@@ -50,7 +50,7 @@ export const DATA = {
   // Size buttons (S161): one shoe size and one tee size held for website orders everywhere, and a kids' shoe.
   "sizes-all": (r, d) => { const held = { "web-1": { ref: "#QA1001", at: d.NOW - d.HOUR, locs: Object.fromEntries(["hub1", "hub2", "hub3", "central", "marathon-pe"].map((l) => [l, 9999])) } }; (r.online_reservations ||= {})[d.SHOES[0].id] = { [d.enc("8")]: held }; r.online_reservations[d.CLOTHES[0].id] = { [d.enc("M-32")]: held, [d.enc("M")]: held };
     const kid = { ...r.products[d.SHOES[0].id], id: "qa-kids-1", name: "Made Up Kids Runner", sizes: ["28", "29", "30", "31", "32", "33"], sku: "9901", barcode: "00029901" }; r.products["qa-kids-1"] = kid; for (const l of ["hub1", "hub2"]) (r.stock[l] ||= {})["qa-kids-1"] = Object.fromEntries(kid.sizes.slice(1).map((z) => [d.enc(z), { qty: 6 }])); },
-  "slip-typed": (r) => { for (const t of Object.values(r.cardTerminals || {})) t.capture = "typed"; },
+  "slip-typed": (r) => { for (const t of Object.values(r.config?.cardTerminals || {})) t.capture = "typed"; },
   "tee-no-size": (r, d) => { r.barcodes["28999001"] = { productId: d.CLOTHES[0].id, at: new Date(d.NOW).toISOString() }; },
   // Categories (P21) and Share Out (P20): one product with no category at all, two with none of the new ones, one legacy
   // sneaker without a key. qa-loose-1 has stock at Central only, enough for every shop.
