@@ -9,7 +9,7 @@ import { ref, onValue, query, orderByKey, orderByChild, equalTo, startAt, limitT
 import { onAuthStateChanged } from "firebase/auth";
 import { database, auth } from "../../firebase";
 import { useMirroredPath } from "../../offline/useMirroredPath";
-import { subscribeLivePath, subscribeLiveQuery, peekLive } from "../../utils/sharedLiveRead";
+import { subscribeLivePath, subscribeLiveQuery } from "../../utils/sharedLiveRead";
 import { REFILL_REQUESTS_PATH, refillLiveKeys, mergeRefillAnswers } from "./refillRequestsLive";
 import { serverNowMs } from "../../utils/serverTime";
 import { decodeSizeKey } from "../../utils/sizeKey";
@@ -70,7 +70,6 @@ function usePath(path, enabled = true) {
 //             unreadable node means "this input is unknown", not "stop".
 // How long a cancelled narrow query waits before it is asked again.
 export const NARROW_RETRY_MS = [2000, 10_000, 30_000, 60_000];
-const narrowNames = (n) => Object.keys(n).filter((k) => k !== "merge" && k !== "onlyNarrow");
 const UNSETTLED = Object.freeze({ value: null, settled: false, error: false });
 
 export function usePathState(path, enabled = true, narrowLive = null) {
@@ -80,21 +79,7 @@ export function usePathState(path, enabled = true, narrowLive = null) {
   const narrowLiveKey = narrowLive ? Object.values(narrowLive).map((x) => x.key || "").join("|") : "";
   // Tagged with the path it answers for, so a render for a new path is never
   // handed the old path's snapshot before the effect below has reset it.
-  // COMING BACK IS NOT A LOAD (S161 round three): when the shared listener is still open, its value is in the FIRST
-  // render. Before, a returning screen drew itself empty and then again with the same value.
-  const drawn = useRef(null);
-  const [state, setState] = useState(() => {
-    if (authReady && enabled && live && path && narrowLive) {
-      const names = narrowNames(narrowLive), snaps = {}, got = {};
-      for (const n of names) { snaps[n] = peekLive(narrowLive[n].key); if (!snaps[n]) return { path, answer: UNSETTLED }; }
-      for (const n of names) got[n] = snaps[n].val() || {};
-      drawn.current = { snaps, got };
-      return { path, answer: { value: narrowLive.merge(got), settled: true, error: false } };
-    }
-    const snap = authReady && enabled && live && path ? peekLive(path) : null;
-    drawn.current = snap;
-    return { path, answer: snap ? { value: snap.val(), settled: true, error: false } : UNSETTLED };
-  });
+  const [state, setState] = useState({ path, answer: UNSETTLED });
   useEffect(() => {
     // `live` is a DEPENDENCY, not an early return: a device that falls back
     // after the local copy turns out to be unusable must then open the read it
@@ -107,20 +92,9 @@ export function usePathState(path, enabled = true, narrowLive = null) {
     // ONE listener per path for the whole app, kept across a screen switch
     // (utils/sharedLiveRead.js): leaving a screen and opening the next one
     // that reads this node no longer downloads the node again.
-    let narrowFirst = narrowLive ? drawn.current : null;
-    const first = narrowLive ? null : drawn.current;
-    drawn.current = null;
-    // Gone, or changed, between that first render and now (a sign-out, say): not to be shown as an answer.
-    if ((first && peekLive(path) !== first)
-      || (narrowFirst && narrowNames(narrowLive).some((n) => peekLive(narrowLive[n].key) !== narrowFirst.snaps[n]))) {
-      narrowFirst = null;
-      setState({ path, answer: UNSETTLED });
-    }
-    // The very snapshot already on screen: kept, not drawn again.
-    const already = (name, snap, got) => { if (!narrowFirst || narrowFirst.snaps[name] !== snap) return false; got[name] = narrowFirst.got[name]; delete narrowFirst.snaps[name]; return true; };
     const openWhole = () => subscribeLivePath(
       path,
-      (snap) => { if (snap !== first) setState({ path, answer: { value: snap.val(), settled: true, error: false } }); },
+      (snap) => setState({ path, answer: { value: snap.val(), settled: true, error: false } }),
       (err) => {
         console.warn(`Stock read error on /${path}:`, err);
         setState({ path, answer: { value: null, settled: true, error: true } });
@@ -152,7 +126,6 @@ export function usePathState(path, enabled = true, narrowLive = null) {
           const stop = subscribeLiveQuery(key, make, (snap) => {
             if (closed || dead) return;
             failed[name] = 0;
-            if (already(name, snap, got)) return;
             got[name] = snap.val() || {};
             if (names.every((n) => n in got && !failed[n])) {
               setState({ path, answer: { value: narrowLive.merge(got), settled: true, error: false } });
@@ -188,7 +161,7 @@ export function usePathState(path, enabled = true, narrowLive = null) {
         if (fellBack) break;   // a synchronous error already switched to the whole node: open nothing more
         const { key, make } = narrowLive[name];
         subs.push(subscribeLiveQuery(key, make, (snap) => {
-          if (fellBack || already(name, snap, got)) return;
+          if (fellBack) return;
           got[name] = snap.val() || {};
           if (names.every((n) => n in got)) {
             setState({ path, answer: { value: narrowLive.merge(got), settled: true, error: false } });

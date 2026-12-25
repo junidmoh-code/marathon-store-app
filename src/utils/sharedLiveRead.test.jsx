@@ -486,37 +486,18 @@ describe("the Display Checks feed", () => {
   });
 });
 
-describe("coming back to a screen is not a load (S161 round three)", () => {
-  /** Every value a hook gave, first render included. */
-  function renders(useIt) {
-    const seen = []; let tree;
-    function Probe() { seen.push(useIt()); return null; }
-    act(() => { tree = TestRenderer.create(<Probe />); });
-    return { seen, unmount: () => act(() => { tree.unmount(); }) };
-  }
-  it("the held value is in the FIRST render, drawn once, and the node is not read again", () => {
-    const use = () => stock.usePathState("stock/hub2");
-    const a = renders(use);
-    expect(a.seen[0].settled).toBe(false);
+// (Coming back to Source itself: resume/__tests__/sourceReturn.test.jsx.)
+describe("a held value, looked at without subscribing (S161 round three)", () => {
+  it("is the listener's own latest, and nothing once the listener is gone", () => {
+    const a = mountHook(() => stock.usePathState("stock/hub2"));
+    expect(peekLive("stock/hub2")).toBe(null);           // not answered yet
     push("stock/hub2", { p1: 3 });
     a.unmount();
-    const b = renders(use);
-    expect(b.seen[0]).toMatchObject({ settled: true, value: { p1: 3 } });
-    expect(new Set(b.seen.map((x) => x.value)).size).toBe(1);
-    expect(countOf("stock/hub2")).toBe(1);
-    push("stock/hub2", { p1: 2 });                       // still live: the next change shows
-    expect(b.seen.at(-1).value).toEqual({ p1: 2 });
-  });
-  it("after the listener was released (sign-out does this) nothing old is shown", () => {
-    const use = () => stock.usePathState("stock/hub2");
-    const a = renders(use);
-    push("stock/hub2", { p1: 3 });
-    a.unmount();
+    push("stock/hub2", { p1: 2 });                       // changed while nobody was looking
+    expect(peekLive("stock/hub2").val()).toEqual({ p1: 2 });
+    expect(countOf("stock/hub2")).toBe(1);               // looking opened nothing
     _resetSharedLiveReadsForTests();
     expect(peekLive("stock/hub2")).toBe(null);
-    const b = renders(use);
-    expect(b.seen.every((x) => !x.settled)).toBe(true);
-    expect(countOf("stock/hub2")).toBe(2);
   });
   it("Source's answers and days are held like the other big nodes", () => {
     for (const k of ["restock_requests", "restock_log/2026-12-26"]) expect(lingerPolicyFor(k).lingerMs).toBe(LINGER_MS);
