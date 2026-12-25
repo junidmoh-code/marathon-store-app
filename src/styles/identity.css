@@ -397,3 +397,6 @@ html[data-sky="on"] #root#root#root .sp-band .sky-seg > button[aria-pressed="tru
   html[data-sky="on"] #root#root#root .bfc-head:not([data-stuck]) { border-bottom: 0 !important; }
   html[data-sky="on"] #root#root#root .bfc-since { flex: 1 0 100%; }
 }
+/* Night: a box whose edge carries a meaning (red, amber, blue) keeps the edge and still gets the lit card face. */
+html[data-sky="on"][data-theme="night"] #root#root div:is([style*="border-radius: 12px"], [style*="border-radius: 14px"], [style*="border-radius: 16px"])[style*="solid rgba("][style*="padding"][style*="background: rgba(255, 255, 255, 0.0"],
+html[data-sky="on"][data-theme="night"] #root#root .cr-till[style*="background: rgba(255, 255, 255, 0.0"] { background: var(--id-card) !important; }
