@@ -27,7 +27,7 @@ export default function DuplicatesHome(props) {
   return (
     <div className="sky-stock-cover" style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", display: "flex", flexDirection: "column", fontFamily: FONT }}>
       <div className="sky-bg" aria-hidden="true" style={{ position: "absolute" }} />
-      <SkyShellHeader tag="Hub count" onHome={() => props.onExit && props.onExit()} onBack={() => props.onExit && props.onExit()} sticky={false} />
+      <SkyShellHeader tag="Hub count" onHome={() => props.onExit && props.onExit()} onBack={() => (props.onBack || props.onExit)?.()} onUser={props.onUser} backLabel={props.onBack ? "Admin" : undefined} sticky={false} />
       <div style={{ display: "flex", padding: "0 16px 8px", flexShrink: 0 }}>
         <div className="id-join" role="group" aria-label="Section">
           {seg("duplicates", "Duplicates")}

@@ -12018,7 +12018,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   const customerCount     = cart.filter(isCustomerLine).length;
   const refillCount       = cart.length - customerCount;
 
-  const resetSheet = () => { setSelected(null); setPendingSize(""); setNaNote(null); setPendingQty(1); setPendingDisplay(false); setPendingDisplayPartner(false); };
+  const resetSheet = () => { setSelected(null); setPeekSize(null); setPendingSize(""); setNaNote(null); setPendingQty(1); setPendingDisplay(false); setPendingDisplayPartner(false); };
 
   // ── TAKING AN ALTERNATIVE ─────────────────────────────────────────────────
   // The sheet STAYS OPEN and swaps to the chosen shoe. Never a bounce back to
@@ -13126,7 +13126,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
             {peekSize && (() => {
               const n = sizeOnHand(selected, peekSize.size, (selected.productType || "sneaker") === "clothing");
               return Number.isFinite(n)
-                ? <div className="sky-sheet__peek" role="status" data-testid="size-peek">Size {formatSize(peekSize.size)} · {Math.max(0, n)} on hand</div>
+                ? <div className="sky-sheet__peek" role="status" data-testid="size-peek">Size {formatSize(peekSize.size)} · {Math.max(0, n)} available</div>
                 : null;
             })()}
             {/* Inline availability note — shows ABOVE the size row when a
@@ -22685,6 +22685,7 @@ function AppInner() {
   else if (role === ROLES.HUB_SNEAKER_COUNT) view = hubCountRouteOpen
     ? <DuplicatesHome products={products} actorRole={stockRole}
         viewer={{ email: authUser?.email, stockRole: permRecord?.stockRole || null }}
+        onBack={() => { requestHomePanel("admin"); setRole(null); }} onUser={() => { requestHomePanel("account"); setRole(null); }}
         onExit={() => setRole(null)} />
     : null;
   // TEMPORARY — Shipment Release (count-integrity hold lane). The view

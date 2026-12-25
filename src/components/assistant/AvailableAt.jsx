@@ -12,7 +12,7 @@ const readCell = (path) => get(ref(database, path)).then((s) => s.val());
 export default function AvailableAt({ division, product, size, read = readCell }) {
   const [got, setGot] = useState(null);
   const pid = product?.id, n = division?.n;
-  const ask = `${n}|${pid}|${size}`;
+  const ask = `${n}|${(division?.locations || []).map((l) => l.id).join()}|${pid}|${size}`;
   useEffect(() => {
     let live = true;
     if (!n || !pid || !size) return undefined;
@@ -20,7 +20,7 @@ export default function AvailableAt({ division, product, size, read = readCell }
     return () => { live = false; };
     // The registry hands back a new object now and then; the same division, product and size is the same question.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n, pid, size]);
+  }, [ask]);
   if (!got?.total || got.ask !== ask) return null;   // never the last size's numbers under a new size
   const label = size === "Free Size" || size === "_" ? "One size" : `Size ${formatSize(size, product)}`;
   return (

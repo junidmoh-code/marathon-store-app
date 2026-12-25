@@ -23,7 +23,7 @@
 // of Approve, and an approved one with no price is held back from posting.
 import { shownName } from "./shownName.js";
 import "../../styles/new-arrivals.css";
-import { opensSoFar, toTop } from "../sky/openAtTop.js";
+import { reloadedOn, toTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
@@ -886,7 +886,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   if (savedUi.current === undefined) savedUi.current = loadUi();
   // Opened from inside the app it starts at the top, like every screen (openAtTop.js). Only when the app itself was
   // reloaded on this screen (he had switched apps) is he put back on the row he was on.
-  const openedHere = useRef(opensSoFar() > 0);
+  const openedHere = useRef(!reloadedOn(/^#(black-friday|new-arrivals)/));
   const su = (openedHere.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null } : savedUi.current) || {};
   const heights = useRef(null);
   if (!heights.current) heights.current = new Map(Object.entries(su.heights || {}).filter(([, h]) => Number(h) > 0).map(([k, h]) => [k, Number(h)]));

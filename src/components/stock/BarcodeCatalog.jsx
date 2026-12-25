@@ -230,7 +230,7 @@ const IcoPrinter = ({ s = 16 }) => <svg width={s} height={s} viewBox="0 0 24 24"
 export function BarcodeStudioDesktop(v) {
   const { onExit, loc, setLoc, locOptions, categories, cat, setCat, transport, setTransport, diagText, setDiagText,
           totalCopies, canMint, search, setSearch, filtered, openId, setOpenId, sel, onHand, toggle, setCount,
-          lastKey, setLastKey, lastItem, lastP, previewCode, selList, clearSel, busy, doPrint, onPhoto } = v;
+          lastKey, setLastKey, lastItem, lastP, previewCode, selList, clearSel, busy, doPrint, doTest, onPhoto } = v;
   // The frame starts where the header ends; measured, not guessed, and
   // re-measured on resize. Wheel over the title/search/count scrolls the list.
   const frameRef = useRef(null);
@@ -288,6 +288,7 @@ export function BarcodeStudioDesktop(v) {
             </button>
           ))}
         </div>
+        {transport === "phomemo" && <button type="button" className="id-chip" style={{ marginTop: 10 }} onClick={doTest} disabled={busy} aria-busy={busy || undefined}>Test print</button>}
         {transport === "xprinter" && <PrinterStatus style={{ marginTop: 10 }} />}
         {diagText && (
           <div className="bcsp__diag">
@@ -462,7 +463,8 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
   const [previewCode, setPreviewCode] = useState(null);
   useEffect(() => {
     let alive = true;
-    if (!lastKey) { setPreviewCode(null); return; }
+    setPreviewCode(null);   // never the last size's bars under this size's name
+    if (!lastKey) return;
     const i = lastKey.indexOf("|");
     const pid = lastKey.slice(0, i), size = lastKey.slice(i + 1);
     getBarcode(pid, size).then(c => alive && setPreviewCode(c || null)).catch(() => alive && setPreviewCode(null));
@@ -615,7 +617,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
     return (
       <>
         <BarcodeStudioDesktop onExit={onExit} loc={loc} setLoc={setLoc} locOptions={locOptions} categories={categories} cat={cat} setCat={setCat}
-          transport={transport} setTransport={setTransport} diagText={diagText} setDiagText={setDiagText} totalCopies={totalCopies} canMint={canMint}
+          transport={transport} setTransport={setTransport} diagText={diagText} setDiagText={setDiagText} totalCopies={totalCopies} canMint={canMint} doTest={doTest}
           search={search} setSearch={setSearch} filtered={filtered} openId={openId} setOpenId={setOpenId} sel={sel} onHand={onHand}
           toggle={toggle} setCount={setCount} lastKey={lastKey} setLastKey={setLastKey} lastItem={lastItem} lastP={lastP} previewCode={previewCode}
           selList={selList} clearSel={() => { setSel({}); setLastKey(null); }} busy={busy} doPrint={doPrint} onPhoto={setLightbox} />

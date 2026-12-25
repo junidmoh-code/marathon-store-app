@@ -11,7 +11,9 @@ const listeners = new Set();
 
 const darkQuery = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null);
 
+let held = null;   // the choice when the phone will not store it (private mode): kept until the app closes
 export function skinChoice() {
+  if (held) return held;
   try { const v = localStorage.getItem(SKIN_KEY); return SKINS.includes(v) ? v : "auto"; } catch { return "auto"; }
 }
 /** The skin on the screen for a choice: "day" or "night". */
@@ -29,7 +31,7 @@ export function applySkin(choice = skinChoice()) {
 }
 export function setSkin(choice) {
   if (!SKINS.includes(choice)) return;
-  try { localStorage.setItem(SKIN_KEY, choice); } catch { /* private mode: the choice holds until the app closes */ }
+  try { localStorage.setItem(SKIN_KEY, choice); held = null; } catch { held = choice; /* private mode: the choice holds until the app closes */ }
   applySkin(choice);
   listeners.forEach((fn) => fn(choice));
 }

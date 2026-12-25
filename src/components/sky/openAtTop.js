@@ -6,6 +6,9 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 
 let opens = 0;                       // how many times something was opened since the app loaded
 export const opensSoFar = () => opens;
+const bootHash = typeof window === "undefined" ? "" : window.location?.hash || "";
+/** True when the app itself was started (or reloaded) on this address, and nothing has been opened since. */
+export const reloadedOn = (re) => opens === 0 && re.test(bootHash);
 
 /** Put the page, and any big scrolling pane inside it, back to the top now. */
 export function toTop() {
