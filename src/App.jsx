@@ -2909,8 +2909,8 @@ function CustomersView({ onExit }) {
                 {customerList.length === 0 ? "No customers yet — orders will appear here." : "No customers match your search."}
               </div>
             ) : (
-              <NearRows items={displayList} keyOf={(c) => phoneGroupKey(c.phone)} estimate={84} gap={12} render={(c) => (
-                  <div style={{ background:CARD, border:BORDER, borderRadius:RADIUS, padding:"1.1rem 1.25rem", display:"flex", alignItems:"center", gap:"1rem" }}>
+              <NearRows items={displayList} keyOf={(c) => phoneGroupKey(c.phone)} estimate={96} render={(c) => (
+                  <div style={{ marginBottom:12, background:CARD, border:BORDER, borderRadius:RADIUS, padding:"1.1rem 1.25rem", display:"flex", alignItems:"center", gap:"1rem" }}>
                     <div style={{ width:40, height:40, borderRadius:"50%", background:"rgba(60,110,255,.1)", border:BORDER, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"1.1rem", color:BLUE_L, flexShrink:0 }}>
                       {(c.name || "?")[0].toUpperCase()}
                     </div>
@@ -5651,11 +5651,11 @@ function AdminReviewCategoriesTab({ products = [] }) {
 
       {list.length === 0 && <div style={{ color:"#4ACA7A", fontSize:13, padding:"18px 4px", textAlign:"center" }}>{q ? "No matches." : "All sorted 🎉"}</div>}
 
-      <NearRows items={list} keyOf={(p) => p.id} estimate={58} gap={8} render={(p) => {
+      <NearRows items={list} keyOf={(p) => p.id} estimate={66} render={(p) => {
           const checked = sel.has(p.id);
           return (
           <div onClick={() => toggle(p.id)}
-               style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderRadius:10, cursor:"pointer",
+               style={{ marginBottom:8, display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderRadius:10, cursor:"pointer",
                         background: checked ? "rgba(74,127,255,.12)" : "rgba(255,255,255,.03)",
                         border: checked ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.07)" }}>
             <input type="checkbox" checked={checked} readOnly
@@ -6279,12 +6279,12 @@ function AdminReviewNamesTab({ products }) {
         </div>
       )}
 
-      <NearRows items={pending} keyOf={(row) => row.id} estimate={170} gap={10} render={(row) => {
+      <NearRows items={pending} keyOf={(row) => row.id} estimate={180} render={(row) => {
           const busy = busyId === row.id;
           const pct = Math.round((row.confidence || 0) * 100);
           const changed = (row.suggested || "") !== (row.current || "");
           return (
-            <div style={{ display:"flex", gap:11, background:"rgba(8,11,20,.9)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:11 }}>
+            <div style={{ marginBottom:10, display:"flex", gap:11, background:"rgba(8,11,20,.9)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:11 }}>
               <ProductPhoto productId={row.id} url={row.photoUrl} size={64} radius={10}/>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>
@@ -19574,6 +19574,10 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
 }
 
 // ─── INSIGHTS: PRODUCT SEARCH TAB ────────────────────────────────────────────
+// Log events carry no id of their own: each object keeps the number it was first given.
+const _eventKeys = new WeakMap(); let _eventSeq = 0;
+const eventKey = (e) => { let k = _eventKeys.get(e); if (!k) { k = ++_eventSeq; _eventKeys.set(e, k); } return k; };
+
 function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd, category = "both" }) {
   const [query,  setQuery]  = useState("");
 
@@ -19618,7 +19622,7 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
         {filtered.length===0
           ? <div style={{ color:"#444", textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>No orders found</div>
           : <div style={{ maxHeight:"420px", overflowY:"auto" }}>
-              <NearRows items={filtered} estimate={52} render={(e)=>{
+              <NearRows items={filtered} keyOf={eventKey} estimate={52} render={(e)=>{
                 const ac=INSIGHT_ACTION[e.action]||{color:"#666",bg:"#333",label:e.action};
                 return (
                   <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.5rem 0", borderBottom:"1px solid rgba(60,110,255,.08)" }}>
@@ -19701,11 +19705,11 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
       </div>
 
       {/* PRODUCT LIST — collapsible rows */}
-      <NearRows items={byProductData} keyOf={(p) => p.name} estimate={62} gap={8} render={(p) => {
+      <NearRows items={byProductData} keyOf={(p) => p.name} estimate={70} render={(p) => {
           const isOpen = openProduct === p.name;
           const sizes = Object.entries(p.sizes).sort((a, b) => b[1] - a[1]);
           return (
-            <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, overflow:"hidden", transition:"all 0.2s" }}>
+            <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, overflow:"hidden", transition:"all 0.2s" }}>
               <div onClick={() => setOpenProduct(isOpen ? null : p.name)}
                    style={{ display:"flex", alignItems:"center", padding:"12px 14px", cursor:"pointer", gap:12 }}>
                 <ProductThumb name={p.name} photoMap={productPhotoMap} size={36}/>
@@ -20091,10 +20095,10 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
           <div style={{ marginTop:12 }}>No clothing refill requests in this period</div>
         </div>
       ) : (
-        <NearRows items={rows} keyOf={(r) => r.productName} estimate={100} gap={8} render={(r) => {
+        <NearRows items={rows} keyOf={(r) => r.productName} estimate={108} render={(r) => {
             const sizeEntries = Object.entries(r.sizes).sort((a, b) => b[1] - a[1]);
             return (
-              <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, padding:"12px 14px" }}>
+              <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, padding:"12px 14px" }}>
                 <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                   <ProductThumb name={r.productName} photoMap={productPhotoMap} size={40}/>
                   <div style={{ flex:1, minWidth:0 }}>
@@ -20250,8 +20254,8 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
           <div style={{ marginTop:12 }}>No display stock depletions in this period{searchTerm || hubFilter !== "all" ? " for the current filters" : ""}.</div>
         </div>
       ) : (
-        <NearRows items={rows} keyOf={(r) => `${r.productName}__${r.size}`} estimate={66} gap={8} render={(r, i) => (
-            <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.3)", borderLeft:"3px solid rgba(248,113,113,.6)", borderRadius:12, padding:"12px 14px", display:"flex", alignItems:"center", gap:12 }}>
+        <NearRows items={rows} keyOf={(r) => `${r.productName}__${r.size}`} estimate={74} render={(r, i) => (
+            <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.3)", borderLeft:"3px solid rgba(248,113,113,.6)", borderRadius:12, padding:"12px 14px", display:"flex", alignItems:"center", gap:12 }}>
               <ProductThumb name={r.productName} photoMap={productPhotoMap} size={36}/>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontWeight:700, fontSize:13, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r.productName}</div>
