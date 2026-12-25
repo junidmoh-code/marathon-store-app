@@ -599,7 +599,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {photoView && (
         <div
           onClick={() => setPhotoView(null)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", backdropFilter: "blur(6px)",
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.96)", backdropFilter: "blur(6px)",
                    display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 70 }}>
           <div onClick={(e) => e.stopPropagation()}
             style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 620, width: "100%",

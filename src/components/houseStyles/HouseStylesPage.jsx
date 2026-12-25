@@ -85,7 +85,7 @@ function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
           style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 3, background: "rgba(255,255,255,.05)", color: "#fff", border: "1px solid rgba(255,255,255,.14)", borderRadius: 8, padding: 8, fontSize: 13, fontFamily: "inherit" }} />
       </label>
       {view && (
-        <div role="dialog" onClick={() => setView(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.85)", zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, gap: 10 }}>
+        <div role="dialog" onClick={() => setView(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.96)", zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, gap: 10 }}>
           <img src={view.url} alt="" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "72vh", borderRadius: 10 }} />
           <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
             {plates.map((w) => <button key={w} style={btn(true)} disabled={busy} data-testid={`make-plate-${w}`} onClick={() => { const r = view; setView(null); onMakePlate(w, r); }}>Make {PLATE_LABEL[w]} from this</button>)}
