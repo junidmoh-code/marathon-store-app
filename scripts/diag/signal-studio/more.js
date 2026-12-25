@@ -47,6 +47,10 @@ export const DATA = {
   // signed in here owns it), two cards to pull at Hub 3, and a tee whose barcode carries no size (28999001).
   "intake-wait": (r, d) => { const p = d.SHOES[3], at = d.NOW - 60000; ((r.settings ||= {}).autosolve ||= {}).intake = { [p.id]: { name: p.name, photo: p.photoUrl, kind: "sneaker", status: "pending", at, by: { uid: globalThis.__qaUid || "qa-super", at }, steps: { s1: { loc: "hub2", title: "Hub 2 refill required", lines: { a: { size: "7", qty: 2 }, b: { size: "8", qty: 1 } } } } } }; },
   "hub3-cards": (r, d) => { (r.refill_engine ||= {}).hub3Pull = { open: Object.fromEntries([["a", 0, "7"], ["b", 0, "8"], ["c", 1, "9"]].map(([k, i, size]) => [k, { productId: d.SHOES[i].id, size, qty: 2, source: "hub3", dest: "hub2", target: "hub2", shop: "hub2", createdAt: new Date(d.NOW - d.HOUR).toISOString() }])) }; },
+  // Size buttons (S161): one shoe size and one tee size held for website orders everywhere, and a kids' shoe.
+  "sizes-all": (r, d) => { const held = { "web-1": { ref: "#QA1001", at: d.NOW - d.HOUR, locs: Object.fromEntries(["hub1", "hub2", "hub3", "central", "marathon-pe"].map((l) => [l, 9999])) } }; (r.online_reservations ||= {})[d.SHOES[0].id] = { [d.enc("8")]: held }; r.online_reservations[d.CLOTHES[0].id] = { [d.enc("M-32")]: held, [d.enc("M")]: held };
+    const kid = { ...r.products[d.SHOES[0].id], id: "qa-kids-1", name: "Made Up Kids Runner", sizes: ["28", "29", "30", "31", "32", "33"], sku: "9901", barcode: "00029901" }; r.products["qa-kids-1"] = kid; for (const l of ["hub1", "hub2"]) (r.stock[l] ||= {})["qa-kids-1"] = Object.fromEntries(kid.sizes.slice(1).map((z) => [d.enc(z), { qty: 6 }])); },
+  "slip-typed": (r) => { for (const t of Object.values(r.cardTerminals || {})) t.capture = "typed"; },
   "tee-no-size": (r, d) => { r.barcodes["28999001"] = { productId: d.CLOTHES[0].id, at: new Date(d.NOW).toISOString() }; },
   // Categories (P21) and Share Out (P20): one product with no category at all, two with none of the new ones, one legacy
   // sneaker without a key. qa-loose-1 has stock at Central only, enough for every shop.
@@ -197,6 +201,11 @@ export const ANSWERS = {
   // bf-photos: the first product to review has a made photo beside the one it shows, the second shows its made photo, two are
   // posted, two rejected (functions/blackFriday/core.cjs viewItem, galleryOf, postingOf, viewSection). bfc-photos: the first
   // candidate shows a chosen made photo (bfCandidates/core.cjs viewRow photoChoice).
+  // The last text boxes a phone can show (S161): the posting times, a sale whose end date has passed, a till that types its total.
+  "bf-times": { bfCampaignList: (x, d) => ({ ...d.usual(x), brain: { paused: false, albumMax: 30, posted: 0, remaining: 2, todayPhotos: 40, days: { [new Date(d.NOW).toISOString().slice(0, 10)]: [{ i: 0, at: "18:00", size: 20, status: "planned" }] } } }) },
+  "sale-ended": { bfSaleList: (x, d) => ({ ...d.usual(x), endPassed: true }) },
+  // (its till is typed on the terminal's own row too, below in DATA)
+  "slip-typed": { cardBatchCapture: (x, d) => { const a = d.usual(x); return x?.action === "slipTills" ? { ...a, tills: a.tills.map((t) => ({ ...t, typed: true })) } : a; } },
   // Find online (S161): eight made-up photos, so the sheet is longer than the screen.
   "web-photos": { bfPhotoSource: (x, d) => ({ query: "made up", candidates: d.SHOES.slice(0, 8).map((p, i) => ({ imageUrl: p.photoUrl, thumb: p.photoUrl, site: `shop-${i + 1}.example`, width: 1200, height: 1200, pageUrl: "https://shop.example/" })) }) },
   "bf-photos": { bfCampaignList: (x, d) => {
