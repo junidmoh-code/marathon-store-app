@@ -58,6 +58,7 @@
 //
 // READS: the nodes the screen always subscribed to, through the same shared,
 // mirror-backed hooks (one listener per path for the whole app). Nothing new.
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BG, FONT, GRAY, GREEN, RED, AMBER, BLUE_L } from "./ui";
@@ -346,6 +347,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const section = divisions.includes(pick) ? pick : (homeDivision ?? divisions[0]);
   const [kind, setKind] = useState("sneakers");
   const [view, setView] = useState("list");   // "list" | "hidden" | "notlisted" | "history" (S66)
+  useOpenAtTop(`${view}|${section}|${kind}`);
   const [lightbox, setLightbox] = useState(null);
   // SEARCH (Junid, 23 Nov 2026): kept across a division or kind switch and
   // applied to the new list. It only hides cards that do not match — the

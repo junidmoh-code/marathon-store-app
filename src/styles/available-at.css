@@ -1,0 +1,14 @@
+/* "Available at Concrete / Marathon": the good-news box under the size alternatives. Navy glow by day, gold by night. */
+.av-at { --av-line: rgba(10, 44, 112, .5); --av-tint: rgba(10, 44, 112, .07); --av-glow: rgba(10, 44, 112, .24);
+  display: grid; grid-template-columns: 44px 1fr; column-gap: 13px; align-items: center; box-sizing: border-box; margin: 4px 0 18px; padding: 15px 16px 8px; border-radius: 22px;
+  background: linear-gradient(160deg, var(--av-tint), transparent 70%), var(--id-card); border: 1.5px solid var(--av-line);
+  box-shadow: 0 0 0 4px var(--av-tint), 0 8px 26px -6px var(--av-glow); color: var(--sky-ink-deep); text-align: left; animation: av-in .28s ease-out both; }
+html[data-theme="night"] .av-at { --av-line: rgba(233, 174, 66, .78); --av-tint: rgba(233, 174, 66, .11); --av-glow: rgba(233, 174, 66, .42); box-shadow: 0 0 0 4px rgba(233, 174, 66, .08), 0 0 28px -4px var(--av-glow); }
+.av-at__tick { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--sky-fill); color: var(--sky-on-fill); }
+.av-at__title { font: 600 19px/1.2 var(--sky-font); letter-spacing: -.01em; }
+.av-at__sub { font: 400 14px/1.35 var(--sky-font); color: var(--id-quiet); margin-top: 2px; }
+.av-at__places { grid-column: 1 / -1; list-style: none; margin: 12px 0 0; padding: 0; }
+.av-at__places li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 2px; border-top: 1px solid var(--av-tint); font: 400 16px/1.25 var(--sky-font); }
+.av-at__places b { font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
+@keyframes av-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .av-at { animation: none; } }

@@ -83,3 +83,7 @@ export const IconExpand = (p) => (
 export const IconSliders = (p) => (
   <svg viewBox="0 0 24 24" {...base} {...p}><path d="M4 6h3M12 6h8M4 12h8M17 12h3M4 18h2M11 18h9" /><circle cx="9.5" cy="6" r="2.4" /><circle cx="14.5" cy="12" r="2.4" /><circle cx="8.5" cy="18" r="2.4" /></svg>
 );
+
+export const IconTag = (p) => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}><path d="M3.5 4.8v6.1c0 .5.2 1 .6 1.4l7.9 7.9a2 2 0 0 0 2.8 0l5.4-5.4a2 2 0 0 0 0-2.8l-7.9-7.9c-.4-.4-.9-.6-1.4-.6H4.8c-.7 0-1.3.6-1.3 1.3Z"/><circle cx="8" cy="8" r="1.3"/></svg>
+);

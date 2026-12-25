@@ -33,6 +33,7 @@
 // ── THE STANDING RULE OF THIS CARD APPLIES: NO PARAGRAPH ─────────────────────
 // Numbers, labels, chips and controls. The explanations live in comments.
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   armingIndex, sectionRows,
@@ -92,6 +93,7 @@ export default function ArmingTab({ products, viewer, flash }) {
   const [query, setQuery] = useState("");
   const [photo, setPhoto] = useState("");
   const [tab, setTab] = useState(BUCKET.BOTH_HUBS);
+  useOpenAtTop(tab);
   const [shown, setShown] = useState(PAGE);
   const [openPid, setOpenPid] = useState("");
   const [settling, setSettling] = useState(null);  // { done, total }

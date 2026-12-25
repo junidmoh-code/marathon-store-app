@@ -111,7 +111,7 @@ function StockTabRow({ tabs, tab, onPick }) {
   const items = tabs.map(([k, label]) => ({ id: k, label: SHORT[k] || label, name: label }));
   return (
     <div className="sky-stock__tabs-wrap">
-      <ChipTabs items={items} value={tab} onChange={onPick} label="Stock tools" />
+      <ChipTabs sections items={items} value={tab} onChange={onPick} label="Stock tools" />
     </div>
   );
 }

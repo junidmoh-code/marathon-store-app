@@ -5,6 +5,7 @@
 // untouched — nothing was removed). Which one opens first is what the home card
 // asked for (duplicatesScreenStore).
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import { SkyShellHeader } from "../sky/Sky";
 import React, { useState } from "react";
 import HubCleanup from "./HubCleanup";
@@ -14,6 +15,7 @@ import { FONT } from "./ui";
 
 export default function DuplicatesHome(props) {
   const [screen, setScreen] = useState(() => requestedScreen());
+  useOpenAtTop(screen);
   const seg = (id, label) => (
     <button key={id} type="button" aria-pressed={screen === id} onClick={() => setScreen(id)}>
       {label}

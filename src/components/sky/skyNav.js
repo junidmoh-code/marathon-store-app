@@ -27,6 +27,9 @@ export const HOME_TILE_ROLES = new Set(["assistant", "warehouse", "display_check
 /** Hash screens that open over everything (App.jsx's #admin/… mounts). */
 const ADMIN_HASH = /^#(admin\/(users|notifications|cost|mirror|network|online-orders|shipping|devices)|new-arrivals)(\/|$)/;
 
+/** Admin cards on their own hash that keep their own design (not the admin design system). */
+const ADMIN_CARD_HASH = /^#(bf-candidates|photo-replacement|concrete-products)$/;
+
 /**
  * Where "up one level" goes from here.
  * @param {{ role: string|null, hash: string }} at
@@ -42,10 +45,12 @@ export function parentOf({ role = null, hash = "" } = {}) {
   const user = h.match(/^#admin\/users\/.+/);
   if (user) return { level: "card", hash: "#admin/users", label: "Users" };
   // Opened from a card, not from Admin: back goes to that card, as in today's app.
-  if (/^#house-styles(\/|$)/.test(h)) return { level: "card", hash: "#black-friday", label: "Black Friday" };
+  if (/^#house-styles(\/|$)/.test(h)) return { level: "card", hash: "#black-friday", label: "New Arrivals" };
 
+  // New Arrivals is a Home tile as well: back goes Home, like the other tiles.
+  if (h === "#black-friday" || h === "#new-arrivals") return { level: "home", hash: "", role: null, panel: null, label: "Home" };
   // An Admin card opened by hash → Admin.
-  if (ADMIN_HASH.test(h)) return { level: "admin", hash: "", role: null, panel: "admin", label: "Admin" };
+  if (ADMIN_HASH.test(h) || ADMIN_CARD_HASH.test(h)) return { level: "admin", hash: "", role: null, panel: "admin", label: "Admin" };
   if (!role) return { level: "home", hash: "", role: null, panel: null, label: "Home" };
   if (HOME_TILE_ROLES.has(role)) return { level: "home", hash: "", role: null, panel: null, label: "Home" };
   return { level: "admin", hash: "", role: null, panel: "admin", label: "Admin" };

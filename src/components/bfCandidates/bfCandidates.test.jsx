@@ -464,7 +464,7 @@ describe("BF Candidates card", () => {
   });
 
   it("small pure parts", () => {
-    expect(photoError(new Error("That product is not in the campaign."))).toMatch(/not on the Black Friday list yet/);
+    expect(photoError(new Error("That product is not in the campaign."))).toMatch(/not on the New Arrivals list yet/);
     expect(photoError(new Error("Paused — generation is switched off on the New Arrivals card."))).toMatch(/Paused/);
     expect(locsLine({ a: 2, b: 9, c: 0 }, { b: "Hub 2" })).toBe("Hub 2 9 · a 2");
     expect(readPrice("R 250")).toEqual({ price: 250 });

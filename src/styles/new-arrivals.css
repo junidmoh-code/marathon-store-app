@@ -1,0 +1,36 @@
+/* New Arrivals (was Black Friday; Junid, 25 Dec 2026): a first-class screen in the Barcode / Source layout. One soft card
+   for each product, one row of choices on top, the photo tools joined in one quiet pill. Phones first; wide screens keep it. */
+html[data-sky="on"] #root .nar { padding-inline: var(--id-edge, 16px) !important; padding-top: 4px !important; }
+html[data-sky="on"] #root .nar-top { gap: 8px !important; margin-bottom: 10px !important; }
+html[data-sky="on"] #root#root#root .nar-top > :not(.b2-dup) { min-height: 40px !important; height: 40px; border-radius: 999px !important; padding: 0 16px !important; font: 500 13.5px/1 var(--sky-font) !important; }
+html[data-sky="on"] #root#root#root .nar-top > [data-testid="refresh"] { width: 40px; padding: 0 !important; margin-left: auto; font-size: 17px !important; }
+html[data-sky="on"] #root .nar-tot { margin-bottom: 12px !important; }
+html[data-sky="on"] #root .nar-tot > [data-testid="totals"] { font: 400 14px/1.3 var(--sky-font); color: var(--id-quiet) !important; }
+html[data-sky="on"] #root .nar-tabs { gap: 5px !important; margin-bottom: 14px !important; overflow-x: auto; scrollbar-width: none; }
+html[data-sky="on"] #root#root#root .nar-tabs > .bf-tab { flex: 1 0 auto !important; padding: 0 8px !important; height: 42px; font-size: 12.5px !important; white-space: nowrap; }
+html[data-sky="on"] #root#root .nar-block { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-sky="on"] #root .nar-bh { min-height: 40px; padding: 0 2px 8px !important; }
+html[data-sky="on"] #root .nar-bh > div:first-child { font: 500 17px/1.25 var(--sky-font) !important; }
+html[data-sky="on"] #root#root#root .nar-bh > button { min-height: 40px; border-radius: 999px !important; padding: 0 14px !important; font: 500 13.5px/1 var(--sky-font) !important; }
+/* The gap is inside the measured cell, so the list's own sums stay right. */
+html[data-sky="on"] #root .nar-cell { padding-bottom: 10px; }
+html[data-sky="on"] #root .nar-card { gap: 14px !important; padding: 14px !important; border: 1px solid var(--id-line) !important; border-radius: 24px; background: var(--id-card) !important; }
+html[data-sky="on"] #root#root#root .nar-ph.nar-ph { flex: 0 0 88px !important; width: 88px !important; height: 100px !important; border-radius: 18px !important; background: rgb(var(--sky-h) / .12) !important; }
+html[data-sky="on"] #root#root#root .nar-ph.nar-ph > img { width: 100% !important; height: 100% !important; object-fit: cover !important; }
+html[data-sky="on"] #root .nar-n { font: 500 15px/1.25 var(--sky-font) !important; white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+html[data-sky="on"] #root .nar-p { margin-top: 3px; font: 400 13px/1.3 var(--sky-font) !important; color: var(--id-quiet) !important; }
+html[data-sky="on"] #root .nar-p b { font: 400 19px/1.2 var(--sky-font) !important; color: var(--sky-ink-deep); font-variant-numeric: tabular-nums; }
+html[data-sky="on"] #root .nar-acts { gap: 8px !important; margin-top: 6px; }
+html[data-sky="on"] #root#root#root .nar-acts.nar-acts > button { min-height: 38px !important; height: 38px !important; padding: 0 16px !important; border-radius: 999px !important; font: 500 13.5px/1 var(--sky-font) !important; }
+/* Generate · Find box · Upload box · Replace · Online: one joined pill across the card. */
+html[data-sky="on"] #root#root#root .nar-tools.nar-tools { margin: 14px 0 0 -102px !important; padding: 3px; gap: 0 !important; height: 42px; min-height: 42px; box-sizing: border-box; border-radius: 999px; background: var(--id-ctl-bg); border: 1px solid var(--id-line); overflow-x: auto; scrollbar-width: none; }
+html[data-sky="on"] #root#root#root .nar-tools.nar-tools > button { flex: 1 0 auto !important; min-height: 34px !important; height: 34px !important; padding: 0 7px !important; border-color: transparent !important; border-radius: 999px !important; background: none !important; box-shadow: none !important; font: 500 12.5px/1 var(--sky-font) !important; }
+@media (min-width: 768px) { html[data-sky="on"] #root#root#root .nar-tools.nar-tools { width: max-content; max-width: calc(100% + 102px); } html[data-sky="on"] #root#root#root .nar-tools.nar-tools > button { padding: 0 16px !important; } }
+/* Approved and Posted: four actions, no tools row: they use the width of the whole card, so none is cut. */
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root .nar-acts:has(> :nth-child(3)) { margin: 14px 0 0 -102px; gap: 6px !important; }
+  html[data-sky="on"] #root#root#root .nar-acts.nar-acts:has(> :nth-child(3)) > button { padding: 0 11px !important; font-size: 12.5px !important; }
+}
+html[data-sky="on"] #root .nar-card:has(.nar-acts > :nth-child(3)) .nar-tx { min-height: 100px; }
+/* The candidates' head: every chip one height. */
+html[data-sky="on"] #root#root#root .bfc-head .id-chip { min-height: 40px; height: 40px; }

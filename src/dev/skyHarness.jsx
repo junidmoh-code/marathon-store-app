@@ -130,7 +130,7 @@ function Phone({ products }) {
         shops={[{ id: "concrete" }, { id: "marathon-pe" }, { id: "pine" }, { id: "trophy" }]} effectiveShop={shop}
         shopLabel={label} onShop={setPending}
         search={search} onSearch={setSearch} onScan={() => {}}
-        products={list} selectedId={picked} onOpen={(p) => { setPicked(p.id); setSheet(p); }} onViewPhotos={() => {}} photoCount={() => 1}
+        products={list} selectedId={picked} onOpen={(p) => { setPicked(p.id); setSheet(p); }}
         cartCount={cart} onCart={() => {}} cartDisabled={!cart} onExit={() => {}} who="2pos" />
       {sheet && <HarnessSheet p={sheet} onClose={() => setSheet(null)} />}
       {pending && <ShopSwitchConfirm fromLabel={label(shop)} toLabel={label(pending)} cartCount={cart}

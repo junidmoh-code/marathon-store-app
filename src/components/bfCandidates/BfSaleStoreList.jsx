@@ -28,7 +28,7 @@ export default function BfSaleStoreList({ api, store = null, onExit }) {
       <div style={{ display: "flex", alignItems: "center", gap: 10, maxWidth: 760, margin: "0 auto" }}>
         <button type="button" className="b2-dup" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
         <div>
-          <div className="b2-dup" style={{ fontWeight: 800, fontSize: "1.05rem" }}>🔥 Black Friday sale: re-tag list</div>
+          <div className="b2-dup" style={{ fontWeight: 800, fontSize: "1.05rem" }}>New Arrivals sale: re-tag list</div>
           <div style={{ color: GRAY, fontSize: "0.76rem" }}>One sale price for every customer. In-store only.</div>
         </div>
       </div>

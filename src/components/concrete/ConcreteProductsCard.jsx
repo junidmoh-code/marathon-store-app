@@ -21,6 +21,7 @@
 // (concreteStore.markConcreteProduct → src/utils/concreteListing.js). The row
 // flips the moment it is tapped; a failed save flips it back and says why in
 // red (never silent). A small toast offers Undo for a few seconds.
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ChipTabs from "../shared/ChipTabs.jsx";
 import { labelNumberFirst, productMatchesQuery } from "../../utils/productSearch";
@@ -77,7 +78,9 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("all");
   const [sub, setSub] = useState("all");
+  useOpenAtTop(sub);
   const [mode, setMode] = useState("all");
+  useOpenAtTop(mode);
   const [shown, setShown] = useState(CARD_PAGE);
   const [overrides, setOverrides] = useState({});   // pid → on (optimistic, until the echo)
   const [busy, setBusy] = useState({});             // pid → true while saving

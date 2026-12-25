@@ -12,9 +12,11 @@
 // the existing label finder, a store pick asks the existing red switch-confirm,
 // the bar opens the existing checkout. Nothing here reads or writes data.
 
+import { useOpenAtTop } from "./openAtTop.js";
 import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SkyRound, SkyBackGrid, SkySearch, SkyBrandStrip, SkyStorePill, SkyPopover, ProductStage, SkyPlus, SkyBottomBar } from "./Sky.jsx";
 import { IconUser } from "./SkyIcons.jsx";
+import LookSwitch from "./LookSwitch.jsx";
 import { SplitBar, DisplayOnlyBadge, toggledSplit } from "../assistant/SplitSearch";
 import { fmtR } from "../assistant/assistantOrderModel.js";
 import { retailPriceOf } from "../../utils/retailPrice";
@@ -25,7 +27,7 @@ export default function AssistantPhone({
   mode, onMode,
   shops, effectiveShop, shopLabel, onShop,
   search, onSearch, onScan,
-  products, selectedId, onOpen, onViewPhotos, photoCount, renderActions, renderDeactivated, isDead,
+  products, selectedId, onOpen, renderActions, renderDeactivated, isDead,
   cartCount, cartLabel = "View order", onCart, cartDisabled = false,
   brands = null, brand = "All", onBrand = null,
   onExit, who = "", children = null, emptyText = "No products match your search.", showGrid = true, showBar = true,
@@ -40,6 +42,7 @@ export default function AssistantPhone({
   // overflow-x:hidden wrapper and scrolled away on real phones.)
   const topRef = useRef(null), brandsRef = useRef(null), scrollRef = useRef(null);
   const [topH, setTopH] = useState(0);
+  useOpenAtTop(`${mode}|${effectiveShop}|${brand}`);
   const [brandsH, setBrandsH] = useState(0);
   useLayoutEffect(() => {
     // The brand row can go (refill mode, one brand): its height goes with it,
@@ -72,6 +75,8 @@ export default function AssistantPhone({
       <SkyPopover open={me} onClose={() => setMe(false)} label="Account" testId="account-popover">
         <div className="sky-pop__who">{who || "Store assistant"}</div>
         <div className="sky-pop__sub">Store assistant{effectiveShop ? ` · ${shopLabel(effectiveShop)}` : ""}</div>
+        <div className="sky-pop__lab sky-pop__lab--gap">Look</div>
+        <LookSwitch />
         <button type="button" className="sky-pop__i" onClick={() => { setMe(false); onExit(); }}>Switch view</button>
       </SkyPopover>
 
@@ -112,7 +117,7 @@ export default function AssistantPhone({
         <div className="ap-empty sky-glass">{emptyText}</div>
       ) : (
         <ApGrid products={products} scrollRef={scrollRef} selectedId={selectedId}
-                handlers={{ onOpen, onViewPhotos, photoCount, renderActions, renderDeactivated, isDead, lastPairIds }} />
+                handlers={{ onOpen, renderActions, renderDeactivated, isDead, lastPairIds }} />
       ))}
 
       {/* Bottom room for the cart bar + safe area, so the last row is never under it. */}
@@ -305,11 +310,10 @@ const ApChunk = memo(function ApChunk({ index, items, live, h, chunkRef, selecte
 }, (a, b) => a.items === b.items && a.live === b.live && a.selectedId === b.selectedId && a.index === b.index);
 
 function ApCard({ p, live, h, selected, priority }) {
-  const { onOpen, onViewPhotos, photoCount, renderActions, renderDeactivated, isDead, lastPairIds } = h;
+  const { onOpen, renderActions, renderDeactivated, isDead, lastPairIds } = h;
   const price = retailPriceOf(p);   // docs/ASSISTANT-NO-PRICE-SET.md
   const priced = price !== null;
   const dead = isDead ? isDead(p) : false;
-  const n = photoCount ? photoCount(p) : 0;
   return (
     <article className="sky-card ap-card" tabIndex={0} data-photo={live ? "on" : "off"}
              aria-current={selected ? "true" : undefined}
@@ -319,13 +323,6 @@ function ApCard({ p, live, h, selected, priority }) {
       {live
         ? <div data-contrast-exempt="" style={{ display: "contents" }}><ProductStage p={p} height="var(--ap-stage)" emoji={p.photo || "👟"} tile priority={priority} /></div>
         : <div className="sky-stage" style={{ height: "var(--ap-stage)" }} data-stage="waiting" aria-hidden="true"><span className="ap-waiting" /></div>}
-      {p.photoUrl && onViewPhotos && (
-        <button type="button" className="ap-zoom" aria-label={n > 1 ? `View ${n} photos` : "View full photo"}
-                onClick={(e) => { e.stopPropagation(); onViewPhotos(p); }}>
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M20 20l-4.6-4.6M10.5 8v5M8 10.5h5" /></svg>
-          {n > 1 ? <span>{n}</span> : null}
-        </button>
-      )}
       {renderActions ? renderActions(p) : null}
       {lastPairIds?.has(p.id) ? <DisplayOnlyBadge style={{ top: 90, left: 8 }} /> : null}
       <div className="ap-body">
@@ -418,12 +415,6 @@ ${R} :is(.ap-dead,.ap-noprice){font:400 13px/1.2 var(--sky-font);color:var(--id-
 ${R} .ap-card .sky-plus{width:36px;height:36px;border-radius:50%;background:var(--sky-fill)!important;border:0!important;box-shadow:none!important;color:var(--sky-on-fill);position:relative}
 .ap-root .ap-card .sky-plus::before{content:"";position:absolute;inset:-4px}
 .ap-root .ap-card .sky-plus svg{width:16px;height:16px;stroke:currentColor;stroke-width:2}
-/* On the photo's corner, where a finger finds it. */
-.ap-zoom{position:absolute;top:16px;left:calc(50% - 58px);z-index:2;height:24px;min-width:24px;padding:0 6px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:3px;
-  border:0;background:rgba(6,20,48,.55);color:#fff;font:500 11.5px/1 var(--sky-font);cursor:pointer}
-html[data-sky="on"] #root .ap-root .ap-zoom,html[data-sky="on"] #root .ap-root .ap-zoom *{color:#fff!important}
-.ap-zoom svg{width:12px;height:12px}
-.ap-zoom::before{content:"";position:absolute;inset:-10px}
 .ap-empty{margin:24px var(--id-edge) 0;border-radius:var(--id-r-card);padding:30px 16px;text-align:center;font-weight:500;background:var(--id-card)}
 .ap-root .sky-bottombar{max-width:820px;margin:0 auto}
 @media (min-width:880px){.ap-root .sky-bottombar{left:50%;right:auto;transform:translateX(-50%);width:820px}}

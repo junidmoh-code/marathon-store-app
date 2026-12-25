@@ -19,6 +19,7 @@
 // columns are min(196px, 42vw) wide, images square (aspect-ratio, not a fixed
 // height), paddings tightened. Desktop keeps the familiar ~196px tiles.
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useState } from "react";
 import { onValue, ref } from "firebase/database";
@@ -42,6 +43,7 @@ const BTN = (on) => ({ background: on ? "#4A7FFF" : "rgba(255,255,255,.06)", bor
 
 export default function MarketingView({ products, onExit }) {
   const [openListId, setOpenListId] = useState(LISTS[0].id);
+  useOpenAtTop(openListId);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const { lists, removeFromList, ready } = useAttentionLists();

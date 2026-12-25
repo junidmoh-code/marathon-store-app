@@ -42,6 +42,7 @@
 // PAGED: 30 at a time through the indexed list callable ("Load more"). Reads
 // and writes ONLY through `api` (newArrivalsApi.js), so this file has no
 // Firebase import and renders in tests with a fake api.
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import PriceFlag from "../admin/PriceFlag";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -540,6 +541,7 @@ async function attempt(send, refusalOf = () => null) {
 
 export default function NewArrivalsScreen({ api, onExit, initialTab = "new", storage = deviceStorage() }) {
   const [tab, setTab] = useState(() => normalizeTab(initialTab));
+  useOpenAtTop(tab);
   const [group, setGroup] = useState(() => rememberedGroup(storage));
   const [data, setData] = useState(EMPTY);
   const [live, setLive] = useState({});       // pid → { status, thoughts, drafts, startedAt }

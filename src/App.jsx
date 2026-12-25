@@ -1,3 +1,4 @@
+import { useOpenAtTop } from "./components/sky/openAtTop.js";
 import { useState, useEffect, useRef, useMemo, useCallback, useContext, useDeferredValue, useLayoutEffect, Fragment } from "react";
 import { ref, onValue, set, update, remove, push, runTransaction, get, query, orderByChild, orderByKey, equalTo, startAt, endAt } from "firebase/database";
 import AiSpendTab from "./components/AiSpendTab";
@@ -95,7 +96,6 @@ import EnginePolicyCard from "./components/stock/EnginePolicyCard";
 import CardSlipScreen from "./components/cardrecon/CardSlipScreen";
 import { hasSlipScope } from "./components/cardrecon/slipScope";
 import { usePrefetchSlipTerminals } from "./components/cardrecon/slipTerminals";
-import { newArrivalsApi } from "./components/newArrivals/newArrivalsApi";
 import { useStageAsk } from "./components/shared/StageAsk";
 import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "./utils/genLook";
 import { concretePlateStatus } from "./utils/concretePlateStatus";
@@ -204,6 +204,8 @@ import ChipTabs from "./components/shared/ChipTabs.jsx";
 import { useSkyOff, SkyShellHeader, SkyLogo, SkyRound, SkySearch, SkyPopover, SkyStorePill, ProductStage, SkyPlus, SkyBottomBar, BrandMark } from "./components/sky/Sky.jsx";
 import { IconCart, IconBox, IconBag, IconLayers, IconExpand, IconCamera as SkyIconCamera, IconClose as SkyIconClose } from "./components/sky/SkyIcons.jsx";
 import "./styles/tabs/wall.css";
+import "./styles/photo-viewer.css";
+import LookSwitch from "./components/sky/LookSwitch.jsx";
 import SneakerWall from "./components/assistant/SneakerWall.jsx";
 import { WallPair } from "./components/assistant/WallPair.jsx";
 import { generatedTileSrc, useWallManifest, wallPhotoList } from "./components/assistant/wallTiles.js";
@@ -224,7 +226,9 @@ import { sendFlowInit, sendFlowReduce, sendConfirmCopy, sentBannerCopy } from ".
 import { applyMovement, setCellState } from "./components/stock/applyMovement";
 import { fetchCentralAvailability, tomorrowTapOutcome, centralFedRow } from "./components/stock/tomorrowGate";
 import { readyPromisedByCell, cellAvailability, cellBlockInfo, isFootwearProduct, promisedKey, availableUnits, gatedSneakerHub, resolveSneakerSourcing, resolveSneakerSourcingHub, allocateSneakerCart, GATED_SNEAKER_HUBS, DISPLAY_PAIR_HUB, sneakerAlternates } from "./components/stock/availabilityCore";
-import { alternativesForSize, alternativeSelection, MAX_ALTERNATIVES_SHOWN } from "./components/stock/alternativesCore";
+import { alternativesForSize, alternativeSelection, clothingSizeKey, MAX_ALTERNATIVES_SHOWN } from "./components/stock/alternativesCore";
+import { otherDivisionOf } from "./components/stock/otherDivision";
+import AvailableAt from "./components/assistant/AvailableAt.jsx";
 import { NEIGHBOURS_FIELD } from "./utils/productNeighbours";
 import { phoneSizeChipStyle, quickViewSizeChipStyle, hoverGridSizeChipStyle } from "./components/stock/sizeChipTheme";
 import AlternativesStrip from "./components/stock/AlternativesStrip.jsx";
@@ -296,7 +300,7 @@ import { printOrderSlips } from "./print/orderSlip";
 // category later is a data edit — no code change, no deploy. `legacyFor` is the
 // derivation that keeps newly-created products inside every existing automation.
 import { isFittedCap, fittedCapChoices, canAddFittedCapSize, fittedCapSizesValid } from "./utils/fittedCapSizes";
-import { catByKey, isOneSize, legacyFor, needsAssignment, isAssignable } from "./utils/productTaxonomy";
+import { catByKey, effectiveCategoryKey, isOneSize, legacyFor, needsAssignment, isAssignable } from "./utils/productTaxonomy";
 import { headwearCategoryKeyFor, headwearRenamePatch } from "./utils/headwearCategory.js";
 import { sizesForCat, sizeRunsOf, runSizes, compareSizes, sizeFamily } from "./utils/sizeRuns";
 import { orderSizesForDisplay } from "./utils/sizeDisplayOrder";
@@ -525,6 +529,9 @@ export function GalleryLightbox({ photos, onClose }) {
   // viewer (ZoomImage, its own transform). While zoomed, a swipe pans the photo
   // instead of changing it; a new photo or closing starts again at 1.
   const [zoomed, setZoomed] = useState(false);
+  // A full photo is several MB: on a phone it takes seconds. The viewer says so at once, or the tap looks dead
+  // (Junid, 25 Dec 2026: "you touch them, nothing happens").
+  const [seen, setSeen] = useState({});   // url → "ok" | "bad"
   if (!list.length) return null;
   const idx = Math.min(i, list.length - 1);
   const go = (d) => setI((cur) => (((cur + d) % list.length) + list.length) % list.length);
@@ -537,7 +544,12 @@ export function GalleryLightbox({ photos, onClose }) {
          onTouchEnd={(e) => { const s = touch.current, en = e.changedTouches[0]?.clientX; if (multi && !zoomed && s != null && en != null && Math.abs(en - s) > 45) go(en < s ? 1 : -1); touch.current = null; }}
          style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.93)", zIndex:2000, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24 }}>
       {/* A generated wall tile is a transparent PNG: give it the wall's light studio ground so its soft shadow reads on the dark backdrop. */}
-      <ZoomImage src={list[idx]} alt="" onZoomChange={setZoomed} onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:10, position:"relative", zIndex:1, ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
+      {seen[list[idx]] !== "ok" && (
+        <div role="status" data-testid="photo-wait" className="pv-wait">
+          {seen[list[idx]] === "bad" ? "This photo did not load. Check the connection and try again." : <><span className="pv-spin" aria-hidden="true" />Loading photo</>}
+        </div>
+      )}
+      <ZoomImage src={list[idx]} alt="" onLoad={() => setSeen((m) => ({ ...m, [list[idx]]: "ok" }))} onError={() => setSeen((m) => ({ ...m, [list[idx]]: "bad" }))} onZoomChange={setZoomed} onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:10, position:"relative", zIndex:1, ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
       {multi && (
         <>
           <button onClick={e => { e.stopPropagation(); go(-1); }} aria-label="Previous" style={nav("left")}>‹</button>
@@ -699,6 +711,7 @@ function usePersistedTab(sectionKey, defaultTab) {
     try { localStorage.setItem(storageKey, next); } catch { /* ignored */ }
     setTabRaw(next);
   };
+  useOpenAtTop(tab);
   return [tab, setTab];
 }
 
@@ -3056,7 +3069,7 @@ function CustomersView({ onExit }) {
     <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT, maxWidth: isWide ? 1120 : 430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
       {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
       <div style={{ padding: isWide ? "14px 24px 0" : "8px var(--id-edge) 0" }}>
-        <ChipTabs label="Customer sections" value={tab} onChange={setTab} items={[{ id:"insights", label:"Insights" }, { id:"list", label:"List", name:"Customer List" }, { id:"broadcast", label:"Broadcast" }]} />
+        <ChipTabs sections label="Customer sections" value={tab} onChange={setTab} items={[{ id:"insights", label:"Insights" }, { id:"list", label:"List", name:"Customer List" }, { id:"broadcast", label:"Broadcast" }]} />
         <div className="id-quiet id-onsky" style={{ margin:"10px 2px 0" }}>{customerList.length} customers · {optedInList.length} opt-in</div>
       </div>
 
@@ -3932,7 +3945,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // admin|warehouse); Shipment Release = canReleaseStockHold (owner email,
       // or a named delegate uid). The routes re-check both.
       (canAccessStock || isSuperAdmin) && { key:"display_registration", icon:RoleIcons.display_registration, name:"Display Registration", desc:"Register display units", onClick:()=>onSelect(ROLES.DISPLAY_REGISTRATION) },
-      hubCountVisible && { key:"hub_sneaker_count", icon:RoleIcons.hub_count, name:"Hub Count", desc:"Count hub sneakers · displays · leftovers", onClick:()=>onSelect(ROLES.HUB_SNEAKER_COUNT) },
+      hubCountVisible && { key:"hub_sneaker_count", icon:RoleIcons.hub_count, name:"Hub Count & Duplicates", desc:"Count hub sneakers · displays · leftovers", onClick:()=>onSelect(ROLES.HUB_SNEAKER_COUNT) },
       stockHoldAllowed && { key:"stock_hold", icon:RoleIcons.stock_hold, name:"Shipment Release", desc:"Central→hub boxes land when you confirm them", onClick:()=>onSelect(ROLES.STOCK_HOLD) },
     ].filter(Boolean) },
     { label: "Administration", cards: [
@@ -3963,7 +3976,9 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // New Arrivals — every upload, its generated photo, and Junid's one
       // Approve. Junid or the Shopify Publishing grant (Approve ends in a
       // Shopify publish); the callables re-check the same grant server-side.
-      (isSuperAdmin || hasPermission("shopify_publish"))      && { key:"new_arrivals", icon:RoleIcons.new_arrivals, name:"New Arrivals", desc:"New uploads · generated photo · approve", onClick:()=>(window.location.hash = "#new-arrivals") },
+      // The old New Arrivals card (uploads, generated photo, approve) has no way in any more: Junid, 25 Dec 2026, "remove
+      // the New Arrivals tab and name the Black Friday tab New Arrivals". Its code and data are left alone. Keys, hashes,
+      // data paths and callables of the renamed card stay "black_friday" / "bf_*": only the words people read changed.
       // Black Friday 2026 — Junid approves each stock-price group; the Mac mini posts
       // the approved ones to the 14 WhatsApp groups. Super-admin only (the
       // bfCampaign* callables re-check it server-side).
@@ -3972,9 +3987,9 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // mark IS the brand check). One flag removes tile and route:
       // src/config/temporaryCards.js CONCRETE_PRODUCTS_CARD.
       CONCRETE_PRODUCTS_CARD && canVerifyBrand(homeUser, homePerm) && { key:"concrete_products", icon:RoleIcons.concrete_products, name:"Concrete Products", desc:"Temporary · mark clothing Concrete-only", onClick:()=>(window.location.hash = "#concrete-products") },
-      isSuperAdmin                                             && { key:"black_friday", icon:RoleIcons.black_friday, name:"Black Friday", desc:"Price groups · approve · WhatsApp", onClick:()=>(window.location.hash = "#black-friday") },
+      isSuperAdmin                                             && { key:"black_friday", icon:RoleIcons.black_friday, name:"New Arrivals", desc:"Price groups · approve · WhatsApp", onClick:()=>(window.location.hash = "#black-friday") },
       // BF Candidates (Junid, 23 Nov 2026): stock that isn't moving → ONE in-store sale price until Mon 30 Nov.
-      isSuperAdmin                                             && { key:"bf_candidates", icon:RoleIcons.bf_candidates, name:"BF Candidates", desc:"Slow stock · one sale price · stores + WhatsApp", onClick:()=>(window.location.hash = "#bf-candidates") },
+      isSuperAdmin                                             && { key:"bf_candidates", icon:RoleIcons.bf_candidates, name:"New Arrivals Candidates", desc:"Slow stock · one sale price · stores + WhatsApp", onClick:()=>(window.location.hash = "#bf-candidates") },
       shopifyVisible                                           && { key:"shopify_publish", icon:RoleIcons.shopify_publish, name:"Shopify Publishing", desc:"Clean names · condition · publish", badge:shopifyBadge, onClick:()=>onSelect(ROLES.SHOPIFY_PUBLISH) },
       // Social — generated posts waiting for approval, the style reference
       // library, and the generator. Nothing goes out without approval, so
@@ -4088,8 +4103,14 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
     primaryTile("warehouse") && { ...primaryTile("warehouse"), badge: undefined },
     primaryTile("display_checks") && { ...primaryTile("display_checks"), name: "Display Check", badge: undefined },
     { key: "admin", name: "Admin" },
+    // New Arrivals (was Black Friday) on Home too, one tap as in the old app (Junid, 25 Dec 2026: "the most important
+    // one"). Same card, same gate: only who has the card has the tile. It stays in Admin as well.
+    primaryTile("black_friday") && { ...primaryTile("black_friday"), badge: undefined, wide: true },
   ].filter(Boolean);
-  const hubGroups = groups.map((g) => ({ ...g, cards: g.cards.filter((c) => !PRIMARY[c.key]) }));
+  // New Arrivals (was Black Friday) and its candidates lead the Admin grid (Junid, 25 Dec 2026: "the most important one").
+  const LEAD = ["black_friday", "bf_candidates"];
+  const hubGroups = [{ label: "New Arrivals", cards: LEAD.map((k) => allCards.find((c) => c.key === k)).filter(Boolean) },
+    ...groups.map((g) => ({ ...g, cards: g.cards.filter((c) => !PRIMARY[c.key] && !LEAD.includes(c.key)) }))];
   // The pill under the logo names the device/store the way the till accounts
   // are named (2POS): the account's username, else the email's local part.
   const homeTag = String(homePerm?.username || homeUser?.email?.split("@")[0] || name || "").replace(/^./, (c) => c.toUpperCase());
@@ -4129,7 +4150,7 @@ const SKY_SCREEN_TAGS = {
 };
 const SKY_HASH_TAGS = { "#admin/users": "Users", "#admin/notifications": "Order alerts", "#admin/cost": "Cost watch",
   "#admin/mirror": "Mirror fleet", "#admin/network": "Network", "#admin/online-orders": "Online orders",
-  "#admin/shipping": "Shipping", "#admin/devices": "Device codes", "#new-arrivals": "New arrivals", "#black-friday": "Black Friday", "#bf-candidates": "BF candidates", "#bf-sale-list": "Sale list", "#house-styles": "House styles",
+  "#admin/shipping": "Shipping", "#admin/devices": "Device codes", "#new-arrivals": "New Arrivals", "#black-friday": "New Arrivals", "#bf-candidates": "New Arrivals", "#bf-sale-list": "Sale list", "#house-styles": "House styles",
   "#photo-replacement": "Photo replacement", "#concrete-products": "Concrete products", "#admin": "Admin" };
 function skyScreenTag(role, hash) {
   if (role && SKY_SCREEN_TAGS[role]) return SKY_SCREEN_TAGS[role];
@@ -5213,7 +5234,7 @@ function StyleKitPanel({ products = [] }) {
         </span>
       </div>
       <div style={{ fontSize:12, color:"rgba(255,255,255,.5)", marginBottom:12, lineHeight:1.5 }}>
-        One kit per catalogue category. Every Generate — Photo Studio, Shopify, New Arrivals, Black Friday, Regenerate — uses the
+        One kit per catalogue category. Every Generate — Photo Studio, Shopify, New Arrivals, Regenerate — uses the
         kit for the product's category: its own kit first, then the parent kit, then the house-style default. A kit with no
         enabled photos is skipped. Each generation sends the product photo (+ box photo for sneakers) plus the first {STYLE_KIT_MAX_SENT} enabled
         references, then checks the result against the original photo.
@@ -5736,7 +5757,6 @@ import {
 // now, fetched on first use and pre-fetched in the background after start —
 // so the Home screen no longer waits on them, and neither does a deploy.
 const CardReconScreen = lazyScreen(() => import("./components/cardrecon/CardReconScreen"), "CardReconScreen");
-const NewArrivalsScreen = lazyScreen(() => import("./components/newArrivals/NewArrivalsScreen"), "NewArrivalsScreen");
 const BlackFridayScreen = lazyScreen(() => import("./components/blackFriday/BlackFridayScreen"), "BlackFridayScreen");
 const HouseStylesPage = lazyScreen(() => import("./components/houseStyles/HouseStylesPage"), "HouseStylesPage");
 const BfCandidatesScreen = lazyScreen(() => import("./components/bfCandidates/BfCandidatesScreen"), "BfCandidatesScreen");
@@ -6542,7 +6562,7 @@ function AiStudioView({ products, onExit }) {
 
   const chips = (
     <div style={{ marginTop:14 }}>
-      <ChipTabs label="AI tools" max={2} value={activeId} onChange={setTool} items={tools.map((t) => ({ id:t.id, label:t.label, count: badgeOf(t.id) > 0 ? badgeOf(t.id) : undefined }))} />
+      <ChipTabs sections label="AI tools" max={2} value={activeId} onChange={setTool} items={tools.map((t) => ({ id:t.id, label:t.label, count: badgeOf(t.id) > 0 ? badgeOf(t.id) : undefined }))} />
     </div>
   );
 
@@ -6612,6 +6632,7 @@ export function AdminView({ products, orders, onExit }) {
   // view is pure product management now (products + category sorting).
   // ── Add Product form state (collapsible at top of list) ─────────────────
   const [showAdd, setShowAdd] = useState(false);
+useOpenAtTop(showAdd);
   // ── TAXONOMY REBUILD (2026-07-26) ───────────────────────────────────────
   // `categoryKey` is now the ONE product-type control: it replaced both the
   // dead "Category…" text dropdown and the four-chip Product Type row, which
@@ -6718,6 +6739,7 @@ export function AdminView({ products, orders, onExit }) {
     try { return localStorage.getItem("marathon_admin_section") || "products"; } catch { return "products"; }
   });
   useEffect(() => { try { localStorage.setItem("marathon_admin_section", adminSection); } catch { /* storage off */ } }, [adminSection]);
+useOpenAtTop(adminSection);
   // The AI review tabs moved to AI Studio — bounce any persisted AI section
   // (pre-move localStorage) back to Products, for everyone.
   useEffect(() => {
@@ -6731,6 +6753,7 @@ export function AdminView({ products, orders, onExit }) {
   // ── Detail routing (hash-driven) — #product/{id} opens the detail page,
   //    browser back clears it. Listener stays mounted for the whole view. ──
   const [detailId, setDetailId] = useState(() => parseProductHash());
+  useOpenAtTop(detailId);
   useEffect(() => {
     const onHashChange = () => setDetailId(parseProductHash());
     window.addEventListener("hashchange", onHashChange);
@@ -7646,7 +7669,7 @@ export function AdminView({ products, orders, onExit }) {
   // spilled outside the chips. The counts still live on the desktop rail.
   const sectionToggle = (
     <div data-testid="admin-sections" style={{ padding:"4px var(--id-edge) 6px" }}>
-      <ChipTabs label="Admin sections" value={adminSection} onChange={setAdminSection}
+      <ChipTabs sections label="Admin sections" value={adminSection} onChange={setAdminSection}
         items={[["products","Products"],["all-products","All products"],...(showBrandCheck ? [["brand-check","Brand Check"]] : []),["assign-categories","Assign"],["review-categories","Categories"],["missing-prices","Missing Prices"],["bulk-pricing","Pricing"],["specials","Specials"],["taxonomy","Taxonomy"]].map(([id, label]) => ({ id, label }))} />
     </div>
   );
@@ -9436,7 +9459,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                             onAddClothing, onPlaceRefill, onOpenTracking, trackingPending, onAgedDisplay = null, displaySoldToday = null, splitUi = null,
                             hubQty, servingHubLabel, clothingHubLabelOf = null, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, sneakerLoading = null,
                             onQuickViewProduct = null,
-                            alternativesFor, onAlternativesShown, onAlternativePicked,
+                            alternativesFor, otherDivision = null, onAlternativesShown, onAlternativePicked,
                             unavailableIds = null, unavailableHintFor = null,
                             deadForOrder = isDeactivated, sizeOnHand = null, hubLabelForSize = null,
                             brand: brandProp, setBrand: setBrandProp, wallPreview = false }) {
@@ -9685,11 +9708,13 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         modes={[["sneaker", "Sneakers"], ["clothing", "Clothing"]]} onMode={(v) => setMode(v)}
                         className="ad-storepill ad-pill--store" testId="store-tag" />
           <SkyRound label="Account" className="ad-round ad-me" buttonRef={meRef} onClick={() => togglePanel("me")}>{who[0].toUpperCase()}</SkyRound>
-          <SkyPopover anchorRef={meRef} open={panel === "me"} onClose={closePanel} align="end" width={240} label="Account">
+          <SkyPopover anchorRef={meRef} open={panel === "me"} onClose={closePanel} align="end" width={320} label="Account">
             <div className="sky-pop__who">{who}</div>
             <div className="sky-pop__sub">Store assistant · {storeName}</div>
             {/* Identity only — the ONE logout lives in the home page's account
                 sheet; Switch view goes there. */}
+            <div className="sky-pop__lab sky-pop__lab--gap">Look</div>
+            <LookSwitch />
             <button type="button" className="sky-pop__i" onClick={onSwitchView}>Switch view</button>
             {previewToggle && <button type="button" className="sky-pop__i" data-testid="preview-toggle" onClick={() => setWallPreview(true)}>Preview the sneaker wall</button>}
           </SkyPopover>
@@ -9762,11 +9787,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                       file the lightbox opens, thumbnail only as its offline
                       fallback) in a white frame. */}
                   <ProductStage p={p} height="var(--ad-stage)" emoji={p.photo || "👟"} />
-                  {p.photoUrl && (
-                    <button className="ad-zoom" aria-label="Quick view" onClick={e => { e.stopPropagation(); onViewPhoto(withStudioFirst(p, productPhotos(p))); }}>
-                      <IconExpand width={15} height={15} />
-                    </button>
-                  )}
+                  {/* No magnifier on the cards (Junid, 25 Dec 2026): the photos open from the photo inside the popup. */}
                   {/* No three-dot on the cards (Junid, 6 Nov): deactivate /
                       reactivate / merge live in the product popup's header. */}
                   {/* Every size out at this shop's own hub — Pine and Concrete
@@ -9987,6 +10008,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                                                    onPick={(row) => { onAlternativePicked?.("quickview", qv, qvNa.size, row); pickQvAlternative(row, qvNa.size); }} />
                               );
                             })()}
+                            <AvailableAt division={otherDivision} product={qv} size={qvNa.size} />
                           </>
                         );
                       }
@@ -10002,7 +10024,16 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         : rem <= 0
                           ? `Your cart already has all ${have} of size ${formatSize(qvNa.size, qv)} that ${hubLabelFor(qv.id)} holds.`
                           : `Only ${rem} more of size ${formatSize(qvNa.size, qv)} can be added — ${hubLabelFor(qv.id)} holds ${have}.`;
-                      return <div className="ad-note">{text}</div>;
+                      return (
+                        <>
+                          <div className="ad-note">{text}</div>
+                          {!deadForOrder(qv) && rem <= 0 && <>
+                            <AlternativesStrip compact key={`${qv.id}|${qvNa.size}`} rows={alternativesFor?.(qv, qvNa.size)?.rows ?? null}
+                                               requestedSize={qvNa.size} onPick={(row) => pickQvAlternative(row, qvNa.size)} />
+                            <AvailableAt division={otherDivision} product={qv} size={qvNa.size} />
+                          </>}
+                        </>
+                      );
                     })()}
                     {!qvNa && !qvDP && unavailableIds?.has(qv.id) && (
                       <div data-testid="qv-unavailable" style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, marginBottom:8 }}>
@@ -10081,6 +10112,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                           onPicked={(row) => { if (!alternativeSelection(row, qvNa.size)) return; onAlternativePicked?.("wall", qv, qvNa.size, row); pickWallAlternative(row, qvNa.size); }} />
                       );
                     })()}
+                    {wall && qvNa?.snk && !qvDP && !clothingOrder && !deadForOrder(qv) && <AvailableAt division={otherDivision} product={qv} size={qvNa.size} />}
                   </div>
                   {/* Display Partner request — sneakers only; one line, size optional. */}
                   {!clothingOrder && (
@@ -10299,9 +10331,6 @@ const AD_SKY_CSS = `
 .ad-price{font-size:clamp(17px,1.35vw,22.5px);font-weight:800;color:var(--sky-navy)}
 .ad-price.no{font-size:12px;font-weight:700;color:var(--sky-ink-2)}
 .ad-deact{margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .75));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink);vertical-align:middle}
-.ad-zoom{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:1px solid var(--sky-rim);background:var(--sky-glass);color:var(--sky-ink);
-  -webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);box-shadow:var(--sky-highlight);display:grid;place-items:center;cursor:pointer;z-index:2}
-.ad-zoom:hover{background:var(--sky-glass-solid)}
 /* Hover quick-add: a glass strip that slides over the name row. */
 .ad-quick{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;border-radius:16px;padding:9px 10px 10px;
   background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .96));color:var(--sky-ink);box-shadow:0 10px 26px -12px rgba(0,50,140,.55);
@@ -10487,11 +10516,9 @@ html[data-sky="on"] #root .ad-root .ad-card,.ad-root .ad-card{display:grid;grid-
 .ad-price::before{content:"";width:1px;height:1.6vw;margin-right:1.26vw;background:rgb(var(--sky-r) / calc(var(--sky-r1) * .45))}
 .ad-price.no{font-size:max(11px,.8vw);font-weight:600;color:rgba(255,255,255,.92)}
 .ad-price.no::before{display:none}
-.ad-zoom{top:auto;bottom:1.7vw;right:auto;left:1.6vw;width:24px;height:24px;opacity:0;transition:opacity .15s}
-.ad-card:hover .ad-zoom,.ad-zoom:focus-visible{opacity:1}
 @media (max-width:1180px){.ad-root{--ad-w:92vw}.ad-searchwrap{width:88vw}
   html[data-sky="on"] #root .ad-root .ad-card,.ad-root .ad-card{grid-template-columns:10.2vw minmax(0,1fr);height:14.6vw}}
-@media (prefers-reduced-motion:reduce){.ad-quick,.ad-zoom{transition:none}.ad-danger,.ad-warnpulse{animation:none}}
+@media (prefers-reduced-motion:reduce){.ad-quick{transition:none}.ad-danger,.ad-warnpulse{animation:none}}
 `;
 
 // ─── ASSISTANT LABEL FINDER — lives in components/assistant/AssistantLabelFinder.jsx
@@ -10886,6 +10913,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // Registered walls of THIS side booked at no hub / another hub, and division
   // sends no shop has registered yet. Marker-only: nothing below gates a size
   // or feeds the pull lane, which keep reading the serving hub's map above.
+  // The other division, for the "Available at …" box: names and places from the registry, no read here.
+  const otherDivision = useMemo(() => otherDivisionOf(sectionNet, effectiveShop), [sectionNet, effectiveShop]);
   const mySection = (onSection2Hubs || slotShops.length) ? registrySectionOf(sectionNet, effectiveShop) : null;
   const mySectionStores = useMemo(
     () => (mySection == null ? [] : storesOf(sectionNet, { section: mySection }).map((l) => l.id)),
@@ -11802,19 +11831,47 @@ export function AssistantView({ products, onExit, orders = [] }) {
   const alternativesFor = (product, size) => {
     const deps = [product, size, products, ordersSettled, cartAllocation, hub1CellsState, hub2CellsState,
       hub1Promised, hub2ReadyPromised, sectionCellsA, sectionCellsB, sectionPromisedA, sectionPromisedB, effectiveShop,
-      sectionNet, effectiveStoreMode];
+      sectionNet, effectiveStoreMode, servingHubCells, extraHubCells, shopHeld, cart];
     const m = altMemo.current;
     if (m.deps && m.deps.length === deps.length && m.deps.every((d, i) => d === deps[i])) return m.out;
     const out = computeAlternatives(product, size);
     altMemo.current = { deps, out };
     return out;
   };
+  // ── CLOTHING, THE SAME WAY (Junid, 25 Dec 2026) ───────────────────────────
+  // Same matching (alternativesForSize), same catalogue in memory, and the cells the clothing tiles already read:
+  // no new read. A size is offered only while its own tile would be open: units at its hub (or on the shop's own
+  // shelf) less what this cart holds. One-size items are only offered against their own category: a perfume is no
+  // answer to a cap.
+  const isClothing = (p) => (p?.productType || "sneaker") === "clothing";
+  const clothingStateOf = (p) => (shopShelfAnswers(p) ? shopHeld
+    : onSection2Hubs && servingHub === "hub2" ? hub2CellsState
+    : sectionSneaker[clothingHubOf(p.id)]?.state);
+  const clothingReady = (p) => { const st = clothingStateOf(p); return !!st && hubReadState(st).ready; };
+  const clothingAlternatives = (product, size) => {
+    if (!clothingReady(product)) return null;
+    const oneSize = clothingSizeKey(size) === "one";
+    const category = effectiveCategoryKey(product);
+    const result = alternativesForSize({
+      sourceProduct: product,
+      neighbours: product[NEIGHBOURS_FIELD],
+      requestedSize: size,
+      candidates: products,
+      sizeKey: clothingSizeKey,
+      resolveProduct: (pid) => resolveProductById(pid),
+      sizesOf: (p) => (Array.isArray(p.sizes) ? p.sizes : []).filter((x) => x && String(x).trim()).map((x) => (x === "_" ? "Free Size" : x)),
+      availabilityKnown: (p) => isClothing(p) && clothingReady(p) && (!oneSize || effectiveCategoryKey(p) === category),
+      sizeAvailable: (p, sz) => hubQty(p.id, sz) - clothingInCart(p.id, sz) > 0,
+      isSellable: (p) => !isDeactivated(p) && !isMergedAway(p) && Number(p.retailPrice) > 0 && !!String(p.photoUrl || "").trim(),
+    });
+    // Shoe words ("same shape") are not said about a shirt.
+    const why = { b: "Same brand", c: "Same colour", d: "Also in this size" };
+    return { ...result, rows: result.rows.map((r) => ({ ...r, why: why[r.tier] || r.why, hubLabel: clothingHubLabelOf(r.product.id) || "" })) };
+  };
   const computeAlternatives = (product, size) => {
     if (!product || !size) return null;
-    // Sneakers only. Clothing and perfume are out of scope for this build, and
-    // a clothing tile's grey-out reads its cell by a different rule
-    // (availabilityCore's header, the deliberately-unmerged clothing lane).
-    if ((product.productType || "sneaker") === "clothing") return null;
+    // Clothing reads its cells by its own rule (the clothing lane), so it has its own answer.
+    if (isClothing(product)) return clothingAlternatives(product, size);
     // A perfume or bag the shop holds has no similar shoes to offer.
     if (shopShelfAnswers(product)) return null;
     if (!ordersSettled) return null;
@@ -12892,7 +12949,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           onAddClothing={addClothingLines} onPlaceRefill={placeRefillRequests}
           onOpenTracking={() => setTrackingOpen(true)} trackingPending={trackingPending}
           hubQty={hubQty} servingHubLabel={HUB_LABELS[servingHub] || servingHub} clothingHubLabelOf={clothingHubLabelOf} sneakerOut={sneakerOut} sneakerOutWhy={sneakerOutWhy} sneakerDisplayInfo={sneakerDisplayInfo} sneakerLoading={sneakerLoading} onQuickViewProduct={setQvSheetProduct}
-          alternativesFor={alternativesFor}
+          alternativesFor={alternativesFor} otherDivision={otherDivision}
           unavailableIds={unavailableIds} unavailableHintFor={unavailableHintFor}
           onAlternativesShown={logAlternativesShown} onAlternativePicked={logAlternativePicked} />
       )}
@@ -12945,7 +13002,6 @@ export function AssistantView({ products, onExit, orders = [] }) {
           counter={!isRefillMode && Number.isFinite(displaySoldToday) ? <DisplaySellCounter sold={displaySoldToday} /> : null}
           selectedId={selected?.id || null}
           onOpen={(p) => { resetSheet(); setSelected(p); }}
-          onViewPhotos={(p) => setFullPhoto(withStudioFirst(p, productPhotos(p)))} photoCount={(p) => productPhotos(p).length}
           // No three-dot on the tiles (Junid, 6 Nov): the admin actions
           // (deactivate / reactivate / merge) moved into the size sheet's header.
           renderDeactivated={(p) => (isDeactivated(p) ? <DeactivatedChip small />
@@ -13105,6 +13161,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                                            onPick={(row) => { logAlternativePicked("sheet", selected, naNote.size, row); pickAlternative(row); }} />
                       );
                     })()}
+                    <AvailableAt division={otherDivision} product={selected} size={naNote.size} />
                   </>
                 );
               }
@@ -13122,9 +13179,16 @@ export function AssistantView({ products, onExit, orders = [] }) {
                   ? `Your cart already has all ${have} of size ${formatSize(naNote.size, selected)} that ${label} holds.`
                   : `Only ${rem} more of size ${formatSize(naNote.size, selected)} can be added — ${label} holds ${have}.`;
               return (
-                <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:"0.82rem", fontWeight:600, marginBottom:"0.65rem" }}>
-                  {text}
-                </div>
+                <>
+                  <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:"0.82rem", fontWeight:600, marginBottom:"0.65rem" }}>
+                    {text}
+                  </div>
+                  {!deadForOrder(selected) && rem <= 0 && <>
+                    <AlternativesStrip key={`${selected.id}|${naNote.size}`} rows={alternativesFor(selected, naNote.size)?.rows ?? null}
+                                       requestedSize={naNote.size} onPick={pickAlternative} />
+                    <AvailableAt division={otherDivision} product={selected} size={naNote.size} />
+                  </>}
+                </>
               );
             })()}
             {/* An unavailable product (every size out at this shop's own hub):
@@ -13587,6 +13651,7 @@ function WarehouseView({ products = [], onExit }) {
   // picker below, which only offers allowed hubs, is shown instead.
   const { canSee: canSeeHub, registry: whNet } = useMySections();
   const [storedHub, setSelectedHub] = useState(() => localStorage.getItem("warehouseHub") || null);
+useOpenAtTop(storedHub);
   const selectedHub = hubAllowedForViewer(whNet, canSeeHub, storedHub) ? storedHub : null;
   // This hub's orders only (useHubOrders) — the app-wide whole-node read is
   // switched off while this card is open (Junid 26 Nov 2026).
@@ -16328,6 +16393,7 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
   // Open = the working queue (only unresolved requests); History = resolved ones
   // (24h window upstream). Resolved requests LEAVE the main page entirely.
   const [view, setView] = useState("open");
+  useOpenAtTop(view);
   // Store filter — PE and Trophy requests are separate cards (grouping key
   // includes destShop) and this filter lets staff work ONE store's pile at a
   // time, so pickers always know exactly which store they're fulfilling.
@@ -18804,7 +18870,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
   return (
     <div style={{ minHeight:"100vh", overflowX:"clip" }}>
       <div className="id-page">
-        <ChipTabs className="id-src__tabs" label="Source sections" value={tab} onChange={setTab}
+        <ChipTabs sections className="id-src__tabs" label="Source sections" value={tab} onChange={setTab}
                   items={viewTabs.map(([key, label]) => {
                     const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
                     return { id: key, name: label, label: key === "refillhistory" ? "History" : label.replace(/ Refill$/, ""), count: badge > 0 ? badge : undefined };
@@ -20774,6 +20840,7 @@ function InsightsView({ onExit, ordersHeld = false }) {
   // until the backfill stamps them.
   const [storeFilter, setStoreFilter] = useState("all");
   const [auditOpen,  setAuditOpen]  = useState(false);
+useOpenAtTop(`${storeFilter}|${filterMode}|${filterDate}`);
   const touchStartX = useRef(null);
   const returnsLog = useReturnsLog();
   const products   = useProducts();
@@ -21128,7 +21195,7 @@ function InsightsView({ onExit, ordersHeld = false }) {
     <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden", paddingBottom:40 }}>
       {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
       <div style={{ padding:"8px var(--id-edge) 0" }}>
-        <ChipTabs label="Insights sections" value={tab} onChange={setTab} items={TABS.map((t) => ({ id:t.key, name:t.label, label:t.label.replace(/ Summary$/, "").replace(/^Product Search$/, "Search") }))} />
+        <ChipTabs sections label="Insights sections" value={tab} onChange={setTab} items={TABS.map((t) => ({ id:t.key, name:t.label, label:t.label.replace(/ Summary$/, "").replace(/^Product Search$/, "Search") }))} />
         {/* Store filter. Hidden on the AI Reorder tab (global analysis, not store-sliced). */}
         <div className="id-join id-join--fill" role="group" aria-label="Store" style={{ marginTop:8, display: tab === "reorder" ? "none" : undefined }}>
           {STORE_OPTS.map(([val, label]) => <button key={val} type="button" aria-pressed={storeFilter === val} onClick={() => setStoreFilter(val)}>{label}</button>)}
@@ -22144,13 +22211,14 @@ function AppInner() {
   // nothing; authorization happens at the mount below, and the RTDB rules on
   // /mirror_devices and /mirror_switch are what actually refuse.
   const wantMirrorFleet = hash === "#admin/mirror" || hash === "#admin/mirror/";
-  // /#new-arrivals — the New Arrivals card (the daily 09:30 email links here).
+  // /#new-arrivals — the old New Arrivals link (the daily 09:30 email): it leads to the renamed card just below.
   // Recognises the hash only; the mount below gates, and the callables are
   // what actually refuse.
   const wantNewArrivals = hash === "#new-arrivals" || hash === "#new-arrivals/";
   // /#black-friday — the Black Friday 2026 card. Recognises the hash only; the
   // mount below gates (super admin), and the callables are what actually refuse.
-  const wantBlackFriday = hash === "#black-friday" || hash === "#black-friday/";
+  // Shown as "New Arrivals" (Junid, 25 Dec 2026). The old #new-arrivals link (the 09:30 email) opens this same card.
+  const wantBlackFriday = hash === "#black-friday" || hash === "#black-friday/" || (wantNewArrivals && (isSuperAdmin || !authUser));
   // /#house-styles[/concrete] — House Styles (Junid, 30 Nov 2026): Marathon and Concrete reference photos per
   // category group, and the Concrete plates. Super admin; the houseStyles / concretePlates callables refuse anyone else.
   const wantHouseStyles = hash === "#house-styles" || hash.startsWith("#house-styles/");
@@ -22185,6 +22253,8 @@ function AppInner() {
   // cleanup it did now lives in HomeSignOutRow, the app's one logout.
 
   const [role, setRole] = useState(() => localStorage.getItem("marathon_role") || null);
+  // Every screen, and Back, opens at the top (openAtTop.js).
+  useOpenAtTop(`${role || "home"}|${hash}`);
   // THE ADMIN DESIGN SYSTEM (src/styles/sky-admin.css) is on while an admin
   // screen is open: Admin (every section + product edit), Shopify publishing,
   // Social, AI Studio, TV Ad and the #admin/… cards. Look only.
@@ -22515,10 +22585,6 @@ function AppInner() {
   } else if (wantBlackFriday) {
     view = isSuperAdmin
       ? <BlackFridayScreen api={blackFridayApi} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
-  } else if (wantNewArrivals) {
-    view = (isSuperAdmin || hasPermission("shopify_publish"))
-      ? <NewArrivalsScreen api={newArrivalsApi} onExit={() => (window.location.hash = "")} />
       : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
   } else if (wantOnlineOrders) {
     // ── THE ROUTE GATE (layer 2 of 3) ──────────────────────────────────────

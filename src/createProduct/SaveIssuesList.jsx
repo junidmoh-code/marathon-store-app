@@ -42,7 +42,7 @@ function SaveIssuesList({ onOpen = null }) {
     <div data-save-issues={issues.length} style={{ marginBottom: 14 }}>
       <div style={{ fontSize: 14, fontWeight: 500, color: "var(--sky-ink-deep)", margin: "0 2px 6px" }}>Needs a person · {issues.length}</div>
       {issues.map((x) => (
-        <div key={x.productId} className="si-card" style={{ background: "rgba(251,191,36,.07)", border: "1px solid rgba(251,191,36,.35)", borderRadius: 24, padding: "14px 16px", marginBottom: 8, fontFamily: FONT }}>
+        <div key={x.productId} className="si-card" style={{ background: "var(--id-card)", border: "1px solid var(--id-line)", borderRadius: 24, padding: "14px 16px", marginBottom: 8, fontFamily: FONT }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 15, fontWeight: 500, color: "#fff", lineHeight: 1.25, overflowWrap: "anywhere" }}>{x.name}</div>

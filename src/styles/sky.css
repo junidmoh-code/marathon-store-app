@@ -679,6 +679,9 @@ html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * [style*="; heigh
     background: linear-gradient(180deg, var(--sky-bar-3), var(--sky-bar-4)) !important;
     -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
     border-bottom: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .32)) !important; box-shadow: 0 10px 24px -18px rgba(0,30,90,.55) !important; }
+  /* The same for bars written to stick under the phone's status bar (Missing Products, BF Candidates, Concrete
+     Products): the header is there now, so they were half hidden behind it (Junid's screenshot, 25 Dec 2026). */
+  html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * [style*="position: sticky"][style*="top: env("] { top: var(--sky-shell-h, 0px) !important; }
   /* …except inside a real scroller: top:0 of that scroller, as written. */
   html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * :is([style*="overflow-y: auto"], [style*="overflow-y: scroll"], [style*="overflow: auto"], [style*="overflow: scroll"]) [style*="position: sticky"][style*="top: 0px"] {
     top: 0px !important; }

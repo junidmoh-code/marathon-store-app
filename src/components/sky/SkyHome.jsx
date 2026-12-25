@@ -10,16 +10,18 @@
 // Presentation only. The tiles, cards and their gates are computed by
 // RoleSelector exactly as before; this component only lays them out.
 
+import { useOpenAtTop } from "./openAtTop.js";
 import { useEffect, useState } from "react";
 import { SkyHeader, SkyBackGrid, SkyRound } from "./Sky.jsx";
-import { IconBag, IconBox, IconMonitorCheck, IconLayersShield, IconUser } from "./SkyIcons.jsx";
-import { skinChoice, setSkin, onSkinChange } from "../../theme/skin.js";
+import { IconBag, IconBox, IconMonitorCheck, IconLayersShield, IconUser, IconTag } from "./SkyIcons.jsx";
+import LookSwitch from "./LookSwitch.jsx";
 
 const TILE_ICON = {
   assistant: IconBag,
   warehouse: IconBox,
   display_checks: IconMonitorCheck,
   admin: IconLayersShield,
+  black_friday: IconTag,
 };
 
 export const HOME_TILE_KEYS = Object.freeze(["assistant", "warehouse", "display_checks", "admin"]);
@@ -27,7 +29,7 @@ export const HOME_TILE_KEYS = Object.freeze(["assistant", "warehouse", "display_
 function Tile({ tile }) {
   const Icon = TILE_ICON[tile.key] || IconBox;
   return (
-    <button type="button" className="sky-tile" onClick={tile.onClick} data-testid={`home-tile-${tile.key}`}>
+    <button type="button" className={tile.wide ? "sky-tile sky-tile--wide" : "sky-tile"} onClick={tile.onClick} data-testid={`home-tile-${tile.key}`}>
       <Icon className="sky-tile__ic" />
       <span className="sky-tile__nm">{tile.name}</span>
       {typeof tile.badge === "number" ? (
@@ -58,6 +60,7 @@ function MiniCard({ card }) {
  */
 export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter = [], tag, account, emptyMessage, initialPanel = null }) {
   const [panel, setPanel] = useState(() => (initialPanel === "admin" && !groups.some((g) => g.cards.length > 0) && ![...liveCards, ...liveCardsAfter].some((e) => e && e[1]) ? null : initialPanel));   // null | "admin" | "account"
+  useOpenAtTop(panel);
   useEffect(() => {
     if (!panel) return undefined;
     const onKey = (e) => { if (e.key === "Escape") setPanel(null); };
@@ -117,19 +120,6 @@ export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter 
 }
 
 // ── SETTINGS (S161): grouped rows, like a phone's own settings ───────────────
-const LOOKS = [["day", "Day"], ["night", "Night"], ["auto", "Automatic"]];
-function LookRow() {
-  const [choice, setChoice] = useState(skinChoice);
-  useEffect(() => onSkinChange(setChoice), []);
-  return (
-    <div className="id-set__look">
-      <div className="id-join" role="radiogroup" aria-label="Look">
-        {LOOKS.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={choice === v} onClick={() => setSkin(v)}>{l}</button>)}
-      </div>
-      <p className="id-quiet">Automatic follows this phone. Kept on this device only.</p>
-    </div>
-  );
-}
 function SettingsPage({ account, tag }) {
   return (
     <main className="id-page id-set" data-testid="settings">
@@ -138,7 +128,7 @@ function SettingsPage({ account, tag }) {
         <span className="id-set__tx"><span className="id-set__big">{account.name}</span>{tag ? <span className="id-set__sub">{tag}</span> : null}</span>
       </section>
       <h2 className="id-set__lab">Look</h2>
-      <section className="id-card id-set__grp"><LookRow /></section>
+      <section className="id-card id-set__grp"><LookSwitch /></section>
       {account.alerts && <><h2 className="id-set__lab">Alerts</h2><section className="id-card id-set__grp">{account.alerts}</section></>}
       {account.cards?.length > 0 && <>
         <h2 className="id-set__lab">Manage</h2>
@@ -270,6 +260,7 @@ html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgb(
 .sky-home .sky-tile .sky-tile__ic{width:44px;height:44px;stroke-width:1.4;filter:none}
 .sky-home .sky-tile .sky-tile__nm{margin:0;font-size:18px;font-weight:500;letter-spacing:-.01em;white-space:normal;text-align:left;line-height:1.15}
 .sky-home__grid{gap:12px;max-width:440px}
+.sky-home__grid>.sky-tile--wide{grid-column:1/-1;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:16px!important;height:auto!important;min-height:92px!important;aspect-ratio:auto!important;text-align:left}
 @media (max-width:899px){.sky-home__band{padding:0 18px;margin-top:max(20px,calc(28dvh - 150px))}}
 .sky-mini{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:12px;min-height:108px;padding:15px 16px;border-radius:26px;-webkit-backdrop-filter:none;backdrop-filter:none}
 .sky-mini__ic svg{width:26px !important;height:26px !important;filter:none !important;stroke-width:1.5}

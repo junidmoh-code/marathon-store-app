@@ -16,6 +16,7 @@
 // /refill_engine/shadow, /stock_confidence. All styling comes from ui.js tokens
 // + healthWidgets.jsx — the existing design language, no new system.
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useMemo, useState, useEffect } from "react";
 import { ref, set } from "firebase/database";
@@ -271,6 +272,7 @@ function groupByProduct(items, keyFields) {
 
 export default function HealthView({ products = [], onExit, onOpenMissingProducts = null }) {
   const [screen, setScreen] = useState(null);
+  useOpenAtTop(screen);
   const exceptions = useStockExceptions();
   // Units the hold lane parked in stock/in_transit that the hourly sweep could
   // NOT land by itself (a deleted product, a phantom line) — the one place

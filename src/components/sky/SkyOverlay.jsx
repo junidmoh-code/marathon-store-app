@@ -21,6 +21,7 @@
 // With no document (react-test-renderer) it renders inline, so the existing
 // render tests still find every control.
 
+import { opensSoFar } from "./openAtTop.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -78,7 +79,7 @@ export default function SkyOverlay({
     // Focus goes back to the anchor (Safari never focuses a clicked button, so
     // "whatever had focus" is often <body>), else to what had it.
     const prevFocus = anchorRef?.current || document.activeElement;
-    const y = window.scrollY || 0;
+    const y = window.scrollY || 0, opened = opensSoFar();
     if (stack.length === 1) pageOverflow = document.body.style.overflow;   // the first one open remembers the page; the last one closed gives it back
     document.body.style.overflow = "hidden";
     const t = setTimeout(() => {
@@ -106,7 +107,8 @@ export default function SkyOverlay({
       const i = stack.indexOf(me);
       if (i >= 0) stack.splice(i, 1);
       if (!stack.length) document.body.style.overflow = pageOverflow;
-      if ((window.scrollY || 0) !== y) window.scrollTo(0, y);
+      // …unless what was picked opened a new screen: that one starts at the top (openAtTop.js).
+      if (opened === opensSoFar() && (window.scrollY || 0) !== y) window.scrollTo(0, y);
       prevFocus?.focus?.({ preventScroll: true });
     };
   }, [open, canPortal]);

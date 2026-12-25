@@ -25,6 +25,7 @@
 //
 // STYLING: Marathon Glass — pitch-black ground, frosted panels, electric blue.
 
+import { useOpenAtTop } from "../../components/sky/openAtTop.js";
 import ChipTabs from "../../components/shared/ChipTabs.jsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePermissions } from "../../components/PermissionsContext";
@@ -137,6 +138,7 @@ export default function DisplayChecks({ onExit, products }) {
   // first enabled shop (what the owner's picker always defaulted to).
   const store = activeMine || permRecord?.destShop || ENABLED_STORES[0]?.id || PICKER_STORES[0]?.id || null;
   const storeLabel = SHOP_LABELS[store] || store || "—";
+useOpenAtTop(store);
   const canManage = canManageDisplayChecks(gateUser, store);
   // Whether this shop's Shelf check is switched on: the list's own answer (webShelfList), per shop.
   const [shelfOnBy, setShelfOnBy] = useState({});
@@ -188,22 +190,9 @@ export default function DisplayChecks({ onExit, products }) {
       ? { activeItems: cached.activeItems, completedItems: cached.completedItems, ready: true, error: null }
       : { activeItems: [], completedItems: [], ready: false, error: null };
 
-  // ── Per-tab scroll persistence (window scroll; the sidebar stays sticky). Saved
-  //    on switch, restored before paint so there's no jump. Survives leave/return
-  //    too — on remount this runs once the active tab is rehydrated. ──
-  const switchTab = useCallback((next) => {
-    dcSession.scroll[tab] = window.scrollY;
-    setTab(next);
-  }, [tab, setTab]);
-  useLayoutEffect(() => {
-    window.scrollTo(0, dcSession.scroll[tab] || 0);
-  }, [tab]);
-  // Save the active tab's scroll on UNMOUNT too, so leaving the module (not just an
-  // in-app tab switch) preserves position for the return. Ref-free: read the latest
-  // tab via a ref so the cleanup isn't stale.
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  useEffect(() => () => { dcSession.scroll[tabRef.current] = window.scrollY; }, []);
+  // Every tab opens at the top (Junid, 25 Dec 2026; it used to come back to where it was left).
+  const switchTab = useCallback((next) => setTab(next), [setTab]);
+  useOpenAtTop(tab);
 
   const activeLabel = visibleTabs.find((t) => t.key === tab)?.label || "Today";
 
@@ -294,7 +283,7 @@ export default function DisplayChecks({ onExit, products }) {
             {storeToggle && <div className="id-join id-join--fill" role="group" aria-label="Store" style={{ margin: "12px 0 8px" }}>{storeButtons(undefined)}</div>}
             {!storeToggle && <div className="id-quiet" style={{ margin: "4px 0 10px" }}>{storeLabel}</div>}
             <div style={{ marginBottom: 14 }}>
-              <ChipTabs label="Display check sections" value={tab} onChange={switchTab} items={visibleTabs.map((t) => ({ id: t.key, label: t.label }))} />
+              <ChipTabs sections label="Display check sections" value={tab} onChange={switchTab} items={visibleTabs.map((t) => ({ id: t.key, label: t.label }))} />
             </div>
           </div>
 

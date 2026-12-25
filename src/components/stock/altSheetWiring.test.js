@@ -113,8 +113,8 @@ describe("the alternatives join uses the shared resolver and nothing else", () =
   it("merged pids are followed to the survivor", () => {
     expect(APP).toContain("resolveProduct: (pid) => resolveProductById(pid),");
   });
-  it("clothing is out of scope, as the brief says", () => {
-    expect(APP).toContain('if ((product.productType || "sneaker") === "clothing") return null;');
+  it("clothing has its own answer (Junid, 25 Dec 2026), never the shoe rule", () => {
+    expect(APP).toContain("if (isClothing(product)) return clothingAlternatives(product, size);");
   });
 });
 

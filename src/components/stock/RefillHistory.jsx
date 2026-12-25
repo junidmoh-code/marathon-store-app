@@ -28,6 +28,7 @@
 // REQUESTS_INDEXED in refillHistoryCore.js switches to the whole-node fallback
 // (amber banner) if the console index is ever removed. One-shot get(), never a
 // live listener — history does not tick.
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { ref, query, orderByChild, startAt, endBefore, equalTo, get } from "firebase/database";
 import { database } from "../../firebase";
@@ -96,6 +97,7 @@ export default function RefillHistory({ products = [] }) {
   const [day, setDay] = useState(todayStr);
   const [hubIdx, setHubIdx] = useState(0);
   const [tab, setTab] = useState("requested");
+  useOpenAtTop(tab);
 
   // The one-day range drives every bounded query, exactly as the old quick
   // ranges did — resolved once per selection, not per render.
@@ -215,7 +217,7 @@ export default function RefillHistory({ products = [] }) {
       />
 
       {/* ── STATUS TABS — each opens its own rows ── */}
-      <ChipTabs label="Status" value={tab} onChange={setTab}
+      <ChipTabs sections label="Status" value={tab} onChange={setTab}
                 items={TAB_KEYS.map((k) => ({ id: k, label: KIND_LABEL[k] || STATUS_LABEL[k], count: loading ? "…" : (counts[k] || 0) }))} />
 
       <div className="id-quiet" style={{ margin: "-2px 2px 0", color: "var(--sky-ink-deep)" }}>

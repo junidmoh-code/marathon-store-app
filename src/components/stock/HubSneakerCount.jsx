@@ -19,6 +19,7 @@
 // windowed, because a row's height changes when it expands into size rows and a
 // windowed list would have to re-measure on every tap.
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { get, ref } from "firebase/database";
 import { database } from "../../firebase";
@@ -125,6 +126,7 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
   const [busyCell, setBusyCell] = useState("");
   const [toast, setToast] = useState(null);
   const [tab, setTab] = useState("count");
+  useOpenAtTop(tab);
   const [photo, setPhoto] = useState(null);           // tapped product photo, full-screen
   // Cells the counter has chosen to re-count. A recorded cell is otherwise
   // read-only; this is the escape hatch for a mistyped quantity.

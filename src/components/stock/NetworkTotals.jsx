@@ -26,6 +26,7 @@
 // /products in memory) and totals are fetched per product, only for the rows on
 // screen — measured at ~1.2 KB a product, ~44 KB for a page of 25.
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePathState } from "./useStock";
@@ -65,6 +66,7 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
 
   const [query, setQuery] = useState("");
   const [direction, setDirection] = useState("desc");
+useOpenAtTop(direction);
   const [pageSize, setPageSize] = useState(PAGE);
   const [tick, forceRender] = useState(0);
   // Bumped ONLY by Retry and Refresh. Deliberately separate from `tick`: `tick`

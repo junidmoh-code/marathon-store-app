@@ -27,6 +27,7 @@
 // newest-first and lazily; every thumbnail is loading="lazy" and a video
 // reference shows its captured poster frame, never a <video src>. See
 // socialStore.js for the read contract this screen is built to.
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ChipTabs from "../shared/ChipTabs.jsx";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, input as inputStyle, bBlue, bGray, bGreen, bRed } from "../stock/ui";
@@ -602,6 +603,7 @@ function Queue({ notice, onNotice }) {
 
 export default function SocialView({ products = [], onExit }) {
   const [tab, setTab] = useState("queue");
+  useOpenAtTop(tab);
   const [notice, setNotice] = useState(null);
   const onNotice = useCallback((n) => {
     setNotice(n);
@@ -623,7 +625,7 @@ export default function SocialView({ products = [], onExit }) {
       </div>
 
       <div style={{ padding: "4px var(--id-edge) 6px" }}>
-        <ChipTabs label="Social sections" testPrefix="social-tab-" value={tab} onChange={setTab} items={TABS.map(({ key, label }) => ({ id: key, label }))} />
+        <ChipTabs sections label="Social sections" testPrefix="social-tab-" value={tab} onChange={setTab} items={TABS.map(({ key, label }) => ({ id: key, label }))} />
       </div>
 
       <div style={{ padding: "8px var(--id-edge) 0" }}><PublisherStrip /></div>

@@ -5,8 +5,7 @@
 // product published. Reached by hash route #shopify/{pid}, the same
 // list→detail pattern as the admin catalogue's #product/{id} →
 // AdminProductDetail (App.jsx); Back is window.history.back() and the list
-// restores its scroll position and open category (UserManagement.jsx's
-// listScrollRef treatment).
+// opens at its top with the same open category.
 //
 // The page carries: the publishing photo set (reorder / primary / remove /
 // upload / AI Studio re-shoot — everything that was the row's on-demand strip),

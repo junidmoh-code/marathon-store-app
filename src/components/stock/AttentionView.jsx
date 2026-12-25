@@ -27,6 +27,7 @@
 //     card — clicking a location floats them in a PORTAL, outside the grid
 //     entirely, so opening one can never reflow the layout.
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -139,6 +140,7 @@ function useSoldWindow({ enabled, days, reloadToken }) {
 
 export default function AttentionView({ products, onExit }) {
   const [view, setView] = useState(VIEW_LOW);
+  useOpenAtTop(view);
   const [lowStepId, setLowStepId] = useState(DEFAULT_LOW_STEP);
   const [overStepId, setOverStepId] = useState(DEFAULT_OVER_STEP);
   const [deadMinId, setDeadMinId] = useState(DEFAULT_DEAD_MIN);

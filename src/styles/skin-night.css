@@ -18,20 +18,20 @@ html[data-theme="night"] {
   --sky-navy-deep: #f6cb78;
   --sky-text-shadow: 0 1px 10px rgba(0, 0, 0, .7);
 
-  --sky-glass: rgba(6, 8, 12, .72);
-  --sky-glass-soft: rgba(6, 8, 12, .72);
-  --sky-glass-strong: rgba(8, 10, 15, .88);
-  --sky-glass-bright: rgba(13, 16, 22, .86);
+  --sky-glass: rgba(24, 27, 35, .92);
+  --sky-glass-soft: rgba(24, 27, 35, .9);
+  --sky-glass-strong: rgba(24, 27, 35, .95);
+  --sky-glass-bright: rgba(28, 31, 40, .94);
   --sky-glass-solid: rgba(38, 44, 57, .94);
-  --sky-rim: rgba(255, 255, 255, .26);
-  --sky-rim-soft: rgba(255, 255, 255, .22);
+  --sky-rim: rgba(240, 196, 116, .42);
+  --sky-rim-soft: rgba(240, 196, 116, .32);
   --sky-highlight: inset 0 1px 0 rgba(255, 255, 255, .22);
   --sky-shadow: 0 10px 30px rgba(0, 0, 0, .45);
   --sky-shadow-lg: 0 12px 40px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .35);
 
   --sky-g: 9 12 18; --sky-g0: .56; --sky-g1: .36;
   --sky-b: 42 49 63; --sky-b0: .42; --sky-b1: .46;
-  --sky-r: 255 255 255; --sky-r1: .27;
+  --sky-r: 244 206 134; --sky-r1: .4;
   --sky-h: 160 175 200; --sky-h1: .3;
   --sky-p: 233 174 66; --sky-p1: .34;
   --sky-i: 211 220 236;
@@ -78,5 +78,5 @@ html[data-theme="night"] .sky-sheen::before { top: auto; bottom: -1px; left: 34%
   background: linear-gradient(90deg, transparent, #d9952a 45%, #f4c262 62%, transparent); box-shadow: 0 0 16px 3px rgba(233, 174, 66, .4); }
 
 @media (prefers-reduced-transparency: reduce) {
-  html[data-theme="night"] { --sky-glass: #0d1016; --sky-glass-soft: #0d1016; --sky-glass-strong: #0d1016; --sky-panel: #0d1016; --sky-g0: .96; --sky-g1: .04; }
+  html[data-theme="night"] { --sky-glass: #181b23; --sky-glass-soft: #181b23; --sky-glass-strong: #181b23; --sky-panel: #181b23; --sky-g0: .96; --sky-g1: .04; }
 }

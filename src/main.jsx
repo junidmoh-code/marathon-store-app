@@ -1,3 +1,4 @@
+import { ownScroll } from "./components/sky/openAtTop.js";
 import { isFirebaseArgumentError } from "./utils/withoutUndefined";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -115,6 +116,7 @@ try {
 // the network — and still works after a deploy has replaced the files.
 import("./utils/lazyScreen.jsx").then((m) => m.schedulePreloadLazyScreens()).catch(() => {});
 
+ownScroll();
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <MirrorGate auth={auth} storage={storage}>

@@ -21,6 +21,9 @@
 // photo it has (the app photo is always kept) and pick the one it posts with.
 // A product with no stock price (R0) shows "No price, set price first" instead
 // of Approve, and an approved one with no price is held back from posting.
+import { shownName } from "./shownName.js";
+import "../../styles/new-arrivals.css";
+import { opensSoFar, toTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
@@ -370,7 +373,7 @@ export function FindOnline({ r, state, onPick, onClose }) {
           <button data-testid="find-close" onClick={onClose} style={{ ...bGray, minHeight: 36, padding: "0 12px" }} aria-label="Close">✕</button>
         </div>
         {loading && <div data-testid="find-loading" style={{ color: GRAY, fontSize: 13, padding: "24px 0", textAlign: "center" }}>Searching the web for this exact product… (about 20 seconds)</div>}
-        {error && <div data-testid="find-error" style={{ color: RED, fontSize: 13 }}>{error}</div>}
+        {error && <div data-testid="find-error" style={{ color: RED, fontSize: 13 }}>{shownName(error)}</div>}
         {result && <div style={{ fontSize: 11, color: GRAY, marginBottom: 8 }}>Searched: {result.query}. Tap the photo to use — nothing is used until you tap one.</div>}
         {result && !result.candidates.length && <div data-testid="find-none" style={{ color: AMBER, fontSize: 13 }}>No photos of this product were found online. Try Replace photo instead.</div>}
         {result && result.candidates.length > 0 && (
@@ -474,10 +477,10 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
   const stripsH = STRIP_H * (tools ? 2 : 1) + (tools ? 4 : 0);
   const btn = (base) => ({ ...base, flex: "0 0 auto", whiteSpace: "nowrap" });
   return (
-    <div data-testid={`row-${r.pid}`} data-row-pid={r.pid} data-settled={done ? "1" : undefined} {...(still ? {} : press)} onClick={() => { if (selectMode && !still && !wasLong()) on.toggle(r); }}
+    <div data-testid={`row-${r.pid}`} data-row-pid={r.pid} className="nar-card" data-settled={done ? "1" : undefined} {...(still ? {} : press)} onClick={() => { if (selectMode && !still && !wasLong()) on.toggle(r); }}
       style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,.06)", ...NO_CALLOUT, ...(selectMode && !still ? { cursor: "pointer", background: selected ? "var(--sky-fill)" : "transparent" } : {}) }}>
       {selectMode && <div data-testid={`sel-${r.pid}`} aria-checked={!!selected} role="checkbox" style={{ flex: "0 0 22px", alignSelf: "center", width: 22, height: 22, borderRadius: 6, border: `2px solid ${selected ? BLUE_L : GRAY}`, background: selected ? BLUE_L : "transparent", color: "#000", textAlign: "center", lineHeight: "18px", fontWeight: 800, visibility: still ? "hidden" : "visible" }}>{selected ? "✓" : ""}</div>}
-      <button type="button" data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} disabled={!!still} onClick={(e) => { if (selectMode || still) return; e.stopPropagation(); on.gallery(r); }}
+      <button type="button" data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} className="nar-ph" disabled={!!still} onClick={(e) => { if (selectMode || still) return; e.stopPropagation(); on.gallery(r); }}
         style={{ position: "relative", width: 72, height: 96, flex: "0 0 72px", borderRadius: 8, overflow: "hidden", background: "#0b0d12", border: "none", padding: 0, cursor: selectMode ? "inherit" : "pointer", pointerEvents: selectMode || still ? "none" : "auto", opacity: still ? 0.4 : 1, ...NO_CALLOUT }}>
         {r.shown && <img src={on.thumb ? on.thumb(r.shown) : r.shown} alt={r.name} loading="lazy" decoding="async" width={72} height={96} draggable={false} onContextMenu={(e) => e.preventDefault()}
           // No thumbnail (yet): the photo itself.
@@ -491,10 +494,10 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
         {gen && !still && <div data-testid={`gen-${r.pid}`} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: 4, fontSize: 10, textAlign: "center" }}>{gen}</div>}
       </button>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ opacity: still ? 0.4 : 1 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
+        <div className="nar-tx" style={{ opacity: still ? 0.4 : 1 }}>
+        <div className="nar-n" style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
         {/* TOTAL STOCK (Junid, 6 Dec 2026): one number — every unit at Central, every hub and every shop. */}
-        <div style={{ fontSize: 12, color: "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{price(r.price)} · <span data-testid={`total-${r.pid}`}>{on.totals ? totalText(total) : totalText(r.qty)}</span>{r.na && !r.uploadedAt ? " · New" : ""}</div>
+        <div className="nar-p" style={{ fontSize: 12, color: "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><b>{price(r.price)}</b> · <span data-testid={`total-${r.pid}`}>{on.totals ? totalText(total) : totalText(r.qty)}</span>{r.na && !r.uploadedAt ? " · New" : ""}</div>
         {r.uploadedAt && <div data-testid={`uploaded-${r.pid}`} style={{ fontSize: 11, color: GRAY }}>Uploaded {dayLabel(r.uploadedAt)}</div>}
         {/* What came in at Central (Junid, 5 Dec 2026): when and the sizes this time (the row's one total is above). */}
         {receiveText(r.receive) && <div data-testid={`received-${r.pid}`} style={{ fontSize: 11, fontWeight: 700, color: r.receive.restock ? AMBER : "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{receiveText(r.receive, { central: false })}</div>}
@@ -522,7 +525,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
           </div>
         ) : (
           <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 4, visibility: selectMode ? "hidden" : "visible" }}>
-            <div data-testid={`strip-${r.pid}`} style={STRIP}>
+            <div data-testid={`strip-${r.pid}`} className="nar-acts" style={STRIP}>
               {a.approve && <button data-testid={`approve-${r.pid}`} disabled={busy || a.approveDisabled} onClick={() => on.approve(r)} style={btn({ ...bGreen, padding: "4px 10px", fontSize: 11, minHeight: 28 })}>Approve</button>}
               {a.noPrice && <span data-testid={`noprice-${r.pid}`} style={{ flex: "0 0 auto", whiteSpace: "nowrap", color: AMBER, fontSize: 11, fontWeight: 700, padding: "0 4px" }}>No price, set price first</span>}
               {a.backToReview && <button data-testid={`back-${r.pid}`} disabled={busy} onClick={() => on.reset(r)} style={sm}>Back to review</button>}
@@ -535,7 +538,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
               {a.useCurrent && <button data-testid={`use-current-${r.pid}`} disabled={busy} onClick={() => on.use(r, "current")} style={a.useCurrentPrimary ? btn({ ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 }) : sm}>Use current photo</button>}
               {a.useAi && <button data-testid={`use-ai-${r.pid}`} disabled={busy} onClick={() => on.use(r, "generated")} style={sm}>Use AI photo</button>}
             </div>
-            {tools && <div data-testid={`tools-${r.pid}`} className="bf-strip" style={{ ...STRIP, marginTop: 4 }}>
+            {tools && <div data-testid={`tools-${r.pid}`} className="bf-strip nar-tools" style={{ ...STRIP, marginTop: 4 }}>
               {(a.generate || a.regenerate) && <button data-testid={`generate-${r.pid}`} disabled={!!gen || r.generating} onClick={() => on.generate(r)} style={a.generate ? btn({ ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 }) : sm}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</button>}
               {/* FIND BOX (Junid, 5 Dec 2026): the brand's box found online, 3 shown, the one he taps replaces the plain/brown box.
                   EVERY PRODUCT THAT IS NOT CLOTHING (Junid, 7 Dec 2026): watches, glasses, perfume, bags, caps, jewellery …
@@ -563,7 +566,7 @@ function Measured({ pid, ro, children }) {
     ro.observe(el);
     return () => ro.unobserve(el);
   }, [ro]);
-  return <div ref={ref} data-measure-pid={pid}>{children}</div>;
+  return <div ref={ref} data-measure-pid={pid} className="nar-cell">{children}</div>;
 }
 
 /** Which rows to draw: those within OVERSCAN of the screen, by their offsets. Pure. → [start, end) */
@@ -723,8 +726,8 @@ function Block({ title, rows, testid, children, heights, total = null, ...rest }
   const [s, e] = range ? [Math.min(range[0], rows.length), Math.min(range[1], rows.length)] : [0, Math.min(rows.length, FIRST_ROWS)];
   return (
     // overflowAnchor none: the list keeps its own place (desktop browsers' scroll anchoring would correct twice).
-    <div ref={box} data-testid={testid} style={{ ...GLASS, padding: "8px 12px", marginBottom: 10, overflowAnchor: "none" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0" }}>
+    <div ref={box} data-testid={testid} className="nar-block" style={{ ...GLASS, padding: "8px 12px", marginBottom: 10, overflowAnchor: "none" }}>
+      <div className="nar-bh" style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0" }}>
         <div style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>{title} ({total !== null && total !== undefined && total > rows.length ? total : rows.length})</div>
         {children}
       </div>
@@ -881,7 +884,10 @@ export default function BlackFridayScreen({ api, onExit }) {
   // Where Junid was, if iOS closed the card (cardState.js): put back before the first paint.
   const savedUi = useRef(undefined);
   if (savedUi.current === undefined) savedUi.current = loadUi();
-  const su = savedUi.current || {};
+  // Opened from inside the app it starts at the top, like every screen (openAtTop.js). Only when the app itself was
+  // reloaded on this screen (he had switched apps) is he put back on the row he was on.
+  const openedHere = useRef(opensSoFar() > 0);
+  const su = (openedHere.current && savedUi.current ? { ...savedUi.current, scrollY: 0, anchor: null } : savedUi.current) || {};
   const heights = useRef(null);
   if (!heights.current) heights.current = new Map(Object.entries(su.heights || {}).filter(([, h]) => Number(h) > 0).map(([k, h]) => [k, Number(h)]));
   // The last list, drawn at once (then refreshed quietly in the background). cached: drawn from the phone,
@@ -955,7 +961,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     touched.current = new Set();
     setSyncN((n) => n + 1);
   };
-  const goTab = (next) => { resync([tabRef.current, next, "under"]); setTab(next); setSched(false); clearSel(); };
+  const goTab = (next) => { resync([tabRef.current, next, "under"]); setTab(next); setSched(false); clearSel(); toTop(); };
   // Every Approve, Reject and bulk action: a toast with Undo for 6 seconds that fully reverses it.
   const showToast = (text, undo) => {
     clearTimeout(toastTimer.current);
@@ -1915,12 +1921,13 @@ export default function BlackFridayScreen({ api, onExit }) {
     // Bottom padding: the selection bar and the Undo toast never cover the last row.
     // overflowAnchor none on the whole card: the browser must never anchor on the "Loading more…" line (each
     // page that came in pushed the screen down by its own height, and loaded the next one).
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: `14px 14px ${BOTTOM_ROOM}px`, paddingBottom: `calc(${BOTTOM_ROOM}px + env(safe-area-inset-bottom))`, overflowAnchor: "none" }}>
+    <div className="nar" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: `14px 14px ${BOTTOM_ROOM}px`, paddingBottom: `calc(${BOTTOM_ROOM}px + env(safe-area-inset-bottom))`, overflowAnchor: "none" }}>
       <div style={{ maxWidth: 680, margin: "0 auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+        <div className="nar-top" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           <button className="b2-dup" onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
-          <div className="b2-dup" style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>Black Friday 🔥</div>
+          <div className="b2-dup" style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>New Arrivals</div>
           <a data-testid="house-styles-link" href="#house-styles" style={{ ...bGray, minHeight: 40, padding: "0 12px", display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 700, color: "#fff", textDecoration: "none" }}>House Styles</a>
+          {d && <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>}
           <button data-testid="refresh" disabled={busy} onClick={refreshAll} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Refresh">↻</button>
         </div>
         {/* Pulling: a small floating sign at the top (it takes no taps). */}
@@ -1928,11 +1935,10 @@ export default function BlackFridayScreen({ api, onExit }) {
         {!d && !error && <div style={{ color: GRAY }}>Loading…</div>}
         {d && (
           <>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+            <div className="nar-tot" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
               <div data-testid="totals" style={{ fontSize: 13, color: "#dfe7ff", flex: 1 }}>To review {t.review} · Approved {t.approved}{t.posted != null ? ` · Posted ${t.posted}` : ""} · AI spend {rand(t.spentZar)}{d.cached && <span data-testid="updating" style={{ color: GRAY, fontSize: 11 }}> · updating…</span>}</div>
-              <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>
             </div>
-            <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+            <div className="nar-tabs" style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               <button data-testid="tab-new" className="bf-tab" aria-pressed={tab === "newArrivals"} onClick={() => goTab("newArrivals")} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }} aria-label={`New Arrivals (${nNew})`}>New ({nNew})</button>
               <button data-testid="tab-review" className="bf-tab" aria-pressed={tab === "review"} onClick={() => goTab("review")} style={{ ...(tab === "review" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>To review ({nReview})</button>
               <button data-testid="tab-approved" className="bf-tab" aria-pressed={tab === "approved"} onClick={() => goTab("approved")} style={{ ...(tab === "approved" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Approved ({nApproved})</button>
@@ -1997,7 +2003,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       {lookSheet}
       <input ref={fileRef} data-testid="replace-input" type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => uploadPicked(e.target.files && e.target.files[0])} />
       {viewer && <PhotoViewer key={viewer.pid} r={viewerRow} busy={busy || pending.has(viewer.pid)} onUse={useFromViewer} onClose={() => setViewer(null)} onPlace={(id) => { viewerAt.current = id; savePlace(); }}
-        review={!!viewer.review} startId={viewer.startId || null} position={viewerIx >= 0 ? `${viewer.review ? "new photo " : ""}${viewerIx + 1} of ${viewerList.length}` : ""} message={note}
+        review={!!viewer.review} startId={viewer.startId || null} position={viewerIx >= 0 ? `${viewer.review ? "new photo " : ""}${viewerIx + 1} of ${viewerList.length}` : ""} message={shownName(note)}
         onNext={viewerIx >= 0 && viewerIx < viewerList.length - 1 ? () => stepViewer(1) : null} onPrev={viewerIx > 0 ? () => stepViewer(-1) : null}
         onApprove={approveInViewer} onRegenerate={useQueue ? regenerateInViewer : null} photos={api.photos || null} thumb={api.thumb || null} />}
       {find && <FindOnline r={find.r} state={find} onPick={pickOnline} onClose={() => setFind(null)} />}
@@ -2009,10 +2015,10 @@ export default function BlackFridayScreen({ api, onExit }) {
           {queue.queued.length > 0 && <div data-testid="queue-count" style={{ alignSelf: "center", background: "#232a3b", color: GRAY, borderRadius: 999, padding: "4px 12px", fontSize: 11 }}>{queue.queued.length} being made — you can close the app</div>}
           {bar && <button data-testid="new-bar" onClick={showHeld} style={{ pointerEvents: "auto", alignSelf: "center", background: BLUE_L, color: "#000", border: "none", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 800, boxShadow: "0 6px 20px rgba(0,0,0,.45)", cursor: "pointer" }}>↑ {bar}</button>}
           {updateReady && <button data-testid="update-ready" onClick={refreshForUpdate} style={{ ...bGray, pointerEvents: "auto", background: "#232a3b", padding: "6px 12px", fontSize: 12, color: BLUE_L, fontWeight: 700, boxShadow: "0 6px 20px rgba(0,0,0,.45)" }}>Update ready, tap to refresh — you come back to this exact spot</button>}
-          {error && <div data-testid="error" style={{ pointerEvents: "auto", background: "#2a1616", border: `1px solid ${RED}`, borderRadius: 10, padding: "6px 10px", color: RED, fontSize: 13 }}>{error} <button onClick={() => load({ force: true })} style={{ ...bGray, padding: "4px 8px", fontSize: 12 }}>Retry</button></div>}
+          {error && <div data-testid="error" style={{ pointerEvents: "auto", background: "#2a1616", border: `1px solid ${RED}`, borderRadius: 10, padding: "6px 10px", color: RED, fontSize: 13 }}>{shownName(error)} <button onClick={() => load({ force: true })} style={{ ...bGray, padding: "4px 8px", fontSize: 12 }}>Retry</button></div>}
           {note && (
             <div data-testid={selectMode && selected.size ? "bulk-note" : "note-box"} style={{ pointerEvents: "auto", background: "#2a2216", border: `1px solid ${AMBER}`, borderRadius: 10, padding: "8px 10px", fontSize: 12, display: "flex", gap: 8, alignItems: "flex-start", boxShadow: "0 6px 24px rgba(0,0,0,.4)" }}>
-              <div data-testid="note" style={{ flex: 1, color: AMBER, maxHeight: 96, overflowY: "auto" }}>{note}</div>
+              <div data-testid="note" style={{ flex: 1, color: AMBER, maxHeight: 96, overflowY: "auto" }}>{shownName(note)}</div>
               <button data-testid="note-close" aria-label="Close" onClick={() => setNote(null)} style={{ background: "none", border: "none", color: GRAY, fontSize: 14, padding: "0 4px", cursor: "pointer" }}>✕</button>
             </div>
           )}

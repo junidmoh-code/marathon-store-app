@@ -27,8 +27,7 @@
 // name, photos, publish, on/off. The list keeps exactly two kinds of control:
 // the condition chips (batch selection needs a grade settable in place — a
 // condition-unset row is unselectable) and the batch checkboxes with Publish
-// Selected. Back from a product returns here at the same scroll position
-// (UserManagement.jsx's listScrollRef treatment) with the same tab, search and
+// Selected. Back from a product returns here at the top (Junid, 25 Dec 2026), with the same tab, search and
 // selection (this component stays mounted under the detail).
 //
 // Publishing writes desiredState INTENT only. The reconciler
@@ -51,6 +50,7 @@
 // Thumb follow LabelPrintView.jsx, rows use the home list's separator
 // treatment (RoleCard in App.jsx), and every colour/spacing value comes from
 // stock/ui.js. Writes go ONLY to /shopify_publish, through the store.
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import { isConcreteProduct } from "../../utils/concreteListing";
 import ChipTabs from "../shared/ChipTabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -426,6 +426,7 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
   // landing anywhere else would answer a different question than the one that
   // was tapped.
   const [filter, setFilter] = useState("awaiting");
+useOpenAtTop(filter);
 
   // The search drives section matching (and, when narrow enough, section
   // auto-open + body fetches) — debounce it so a fast typist doesn't fan out
@@ -453,11 +454,10 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
   // ── Product-page routing (hash-driven, matching AdminProductDetail) ────────
   // #shopify/{pid} opens the product page, browser back clears it. The list
   // stays mounted underneath (this component keeps rendering), so open
-  // sections, filter, search and batch selection all survive the round trip;
-  // the scroll position is saved on open and restored on return
-  // (UserManagement.jsx's listScrollRef treatment).
+  // sections, filter, search and batch selection all survive the round trip.
+  // Both ways open at the top (sky/openAtTop.js).
   const [detailPid, setDetailPid] = useState(() => parseShopifyHash());
-  const listScrollRef = useRef(0);
+  useOpenAtTop(detailPid);
   useEffect(() => {
     const onHashChange = () => setDetailPid(parseShopifyHash());
     window.addEventListener("hashchange", onHashChange);
@@ -467,14 +467,8 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
   // safely pop when the product on screen is the one we pushed.
   const pushedPid = useRef(null);
   const openProduct = (pid) => {
-    listScrollRef.current = window.scrollY;
     pushedPid.current = pid;
     window.location.hash = "shopify/" + pid;
-    // The document keeps its offset across the swap, so a row tapped far down
-    // the list would open the product already scrolled past its photos —
-    // which are its first section. Open at the top; the list's own position
-    // is remembered above and restored on the way back.
-    window.scrollTo(0, 0);
   };
   // Back to the list. Pop the history entry only when it is OURS — i.e. this
   // product is the one a row tap pushed. Anything else (a tab opened straight
@@ -492,13 +486,6 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
       window.location.hash = "";
     }
   };
-  const prevDetailPid = useRef(detailPid);
-  useEffect(() => {
-    if (prevDetailPid.current && !detailPid) {
-      requestAnimationFrame(() => window.scrollTo(0, listScrollRef.current));
-    }
-    prevDetailPid.current = detailPid;
-  }, [detailPid]);
 
   // Mount reads: shallow keys + the indexed pipeline queries. Both are
   // partial by design — never get(/shopify_publish).

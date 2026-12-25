@@ -10,6 +10,7 @@
 // Admin-only. Read-only against /stock (display of on-hand); the only write is the
 // barcode reservation at print, via the shared barcodeStore.
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
 import { ref, set } from "firebase/database";
 import { database } from "../../firebase";
@@ -456,6 +457,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
   const [lightbox, setLightbox] = useState(null);   // full-screen product photo url
   const [loc, setLoc] = useState("all");            // location filter — "see what's here"
   const [cat, setCat] = useState("all");            // category filter
+  useOpenAtTop(`${loc}|${cat}`);
   const [lastKey, setLastKey] = useState(null);     // last-touched size → live label preview
   const [previewCode, setPreviewCode] = useState(null);
   useEffect(() => {

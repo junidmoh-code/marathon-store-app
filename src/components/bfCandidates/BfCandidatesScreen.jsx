@@ -25,6 +25,8 @@
 // from sale) stays where it is, greyed, with a short label ("On sale ✓") — and Undo where that action has one (Not
 // for sale) — until the tab is left or Refresh is tapped. A fresh read never reorders the rows on screen: new rows
 // wait behind the "N new, tap to show" bar (shared/useStableList.js). Messages float over the list.
+import { shownName } from "../blackFriday/shownName.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { photoToBase64 } from "../blackFriday/BlackFridayScreen";
 import { useStageAsk } from "../shared/StageAsk";
@@ -41,7 +43,7 @@ const MAX_PICK = 500; // one tap = one call, so the warning covers the whole sel
 /** A refusal from the shared photo callables, in this card's words. Pure. */
 export function photoError(e) {
   const t = String((e && e.message) || e || "");
-  if (/not in the campaign|not on the Black Friday card/i.test(t)) return "it is not on the Black Friday list yet, so a photo can't be made for it here. It joins that list at the 05:00 build if it has a stock price and a photo";
+  if (/not in the campaign|not on the Black Friday card/i.test(t)) return "it is not on the New Arrivals list yet, so a photo can't be made for it here. It joins that list at the 05:00 build if it has a stock price and a photo";
   return t.replace(/^.*?:\s(?=[A-Z])/, "").replace(/^No photo — /, "").replace(/^Failed, tap to retry — /, "").replace(/\s*[—-]\s*tap Generate again\.?$/i, "").replace(/\.$/, "") || "something went wrong";
 }
 // GENERATE (Junid 23 Nov 20:26: it said "generating" and the photo never arrived). The photo is made by a call that
@@ -200,6 +202,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
   // THE STAGE SHEET here too (3 Dec 2026): this Generate's photo service runs Gemini alone, so Photoroom's tiles say so.
   const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
   const [tab, setTab] = useState("clothing");
+  useOpenAtTop(tab);
   const [cutoff, setCutoff] = useState("july");   // "In store since": the stock on hand arrived by the end of that month
   const [newEnd, setNewEnd] = useState("");       // only once the default end has passed: the end Junid picks for new sales
   const [bulkText, setBulkText] = useState("");   // the Select bar's one price for every ticked item
@@ -407,11 +410,11 @@ export default function BfCandidatesScreen({ api, onExit }) {
     finally { setMaking((m) => { const n = { ...m }; delete n[r.pid]; return n; }); }
   };
   // A photo that was made (and paid for) is never lost to a dropped connection: choosing it is tried twice, and if
-  // that still fails the photo is kept on the Black Friday card and the message says so.
+  // that still fails the photo is kept on the New Arrivals card and the message says so.
   const choose = async (r, genId) => {
     let c;
     try { c = await api.photo(r.pid, "generated", genId); }
-    catch { try { c = await api.photo(r.pid, "generated", genId); } catch (e) { throw new Error(`the photo was made and is kept on the Black Friday card, but could not be chosen here (${errText(e)}). Open that card to use it; no need to generate again`); } }
+    catch { try { c = await api.photo(r.pid, "generated", genId); } catch (e) { throw new Error(`the photo was made and is kept on the New Arrivals card, but could not be chosen here (${errText(e)}). Open that card to use it; no need to generate again`); } }
     patchPhoto(r.pid, c.photo, "generated");
     return c;
   };
@@ -542,8 +545,8 @@ export default function BfCandidatesScreen({ api, onExit }) {
         <div className="bfc-r" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button type="button" className="b2-dup" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
           <div className="bfc-t" style={{ flex: 1, minWidth: 0 }}>
-            <div className="b2-dup" style={{ fontWeight: 800, fontSize: "1.05rem" }}>BF Candidates</div>
-            <div style={{ color: GRAY, fontSize: "0.74rem" }}>Old stock that isn't selling · in-store sale only</div>
+            <div className="b2-dup" style={{ fontWeight: 800, fontSize: "1.05rem" }}>New Arrivals Candidates</div>
+            <div style={{ color: GRAY, fontSize: "0.74rem" }}>Candidates: old stock that isn't selling · in-store sale only</div>
           </div>
           <button type="button" style={{ ...bGray, opacity: refreshing ? 0.5 : 1 }} disabled={refreshing} onClick={refreshNow}>Refresh</button>
           <button type="button" style={selecting ? bBlue : bGray} onClick={() => { setSelecting((s) => !s); setTicks(new Set()); }}>{selecting ? "Cancel" : "Select"}</button>
@@ -579,7 +582,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
       </div>
 
       <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, maxWidth: 760, margin: "0 auto" }}>
-        {error && <div role="alert" style={rows.length ? { position: "fixed", left: 14, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 12px)", zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "4px 18px 10px", color: RED, fontSize: "0.86rem" } : { color: RED, fontSize: "0.86rem" }}>{error} <button type="button" style={{ ...bGray, padding: "4px 10px" }} onClick={() => load()}>Try again</button></div>}
+        {error && <div role="alert" style={rows.length ? { position: "fixed", left: 14, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 12px)", zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "4px 18px 10px", color: RED, fontSize: "0.86rem" } : { color: RED, fontSize: "0.86rem" }}>{shownName(error)} <button type="button" style={{ ...bGray, padding: "4px 10px" }} onClick={() => load()}>Try again</button></div>}
         {loading && !list.rows.length && <div style={{ color: GRAY }}>Loading…</div>}
         {stale && loading && rows.length > 0 && <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: selecting ? 270 : 160, zIndex: 55, ...GLASS_SOLID, borderRadius: 999, padding: "6px 14px", color: GRAY, fontSize: "0.74rem", whiteSpace: "nowrap", pointerEvents: "none" }}>Showing the last list; checking for changes…</div>}
         {!loading && !error && !list.rows.length && (

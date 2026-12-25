@@ -24,15 +24,19 @@
   --id-ctl: 44px;
   --id-card: linear-gradient(160deg, rgba(255, 255, 255, .66), rgba(255, 255, 255, .48));
   --id-ctl-bg: rgba(255, 255, 255, .5);
+  --id-glow: 0 0 0 0 transparent;
   --id-line: rgba(255, 255, 255, .62);
   --id-shadow: 0 8px 24px -14px rgba(10, 50, 130, .35);
   --id-quiet: #061a3c; --id-sheet-foot: #dfeafb; --id-amber: #7a4400; --id-age-bg: rgba(255, 255, 255, .55); --id-switch-off: rgba(6, 36, 92, .34); --id-switch-knob: #fff; --id-pop: #e6f0ff; --id-scrim: rgba(4, 30, 84, .46);
   --id-spark: #4a7fff; --id-bar-peak: linear-gradient(180deg, #2f63ff, #0b2fd0); --id-bar: linear-gradient(180deg, rgba(40,90,255,.55), rgba(40,90,255,.25)); --id-bar-peak-x: linear-gradient(90deg, #0b2fd0, #3f70ff); --id-bar-x: linear-gradient(90deg, rgba(40,90,255,.6), rgba(40,90,255,.3)); --id-face-bg: rgba(255,255,255,.55); --id-face-ink: #04205a;
 }
 html[data-theme="night"] {
-  --id-card: linear-gradient(160deg, rgba(28, 33, 43, .94), rgba(13, 16, 23, .94));
-  --id-ctl-bg: rgba(46, 53, 67, .9);
-  --id-line: rgba(255, 255, 255, .11);
+  /* Cards lift off the black (Junid, 25 Dec 2026: "make the box stand out"): a lighter face with gold light falling on
+     its top edge, and a warm gold rim. All of it is plain background and border: no blur, so long lists stay cheap. */
+  --id-card: radial-gradient(130% 78% at 50% 0%, rgba(240, 184, 84, .17), rgba(240, 184, 84, 0) 72%), linear-gradient(165deg, rgba(43, 47, 58, .97), rgba(22, 25, 33, .97));
+  --id-ctl-bg: rgba(54, 58, 70, .94);
+  --id-line: rgba(240, 196, 116, .42);
+  --id-glow: 0 0 22px -5px rgba(240, 184, 84, .38);
   --id-shadow: 0 8px 24px -14px rgba(0, 0, 0, .7);
   --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffb340; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-pop: #10151e; --id-scrim: rgba(0, 0, 0, .62);
   --id-spark: #e9ae42; --id-bar-peak: linear-gradient(180deg, #f4c262, #d9952a); --id-bar: linear-gradient(180deg, rgba(233,174,66,.5), rgba(233,174,66,.16)); --id-bar-peak-x: linear-gradient(90deg, #d9952a, #f4c262); --id-bar-x: linear-gradient(90deg, rgba(233,174,66,.55), rgba(233,174,66,.22)); --id-face-bg: rgba(233,174,66,.18); --id-face-ink: #f4c262;
@@ -346,3 +350,13 @@ html[data-theme="night"] .id-wash { background: rgba(10,11,14,.62); }
   .pa-group { justify-content: flex-start !important; }
   .pa-group > span:first-child { flex: 0 0 84px; }
 }
+
+/* Night: a soft gold glow round the few big tiles (Home, Admin, the numbers). Never on the cards of a long list. */
+html[data-theme="night"] #root#root#root :is(.sky-home__grid > *, .sky-hub__grid > .sky-mini, .id-bento:not(:has(> :nth-child(13))) > .id-tile) { box-shadow: var(--id-glow) !important; }
+
+/* A screen's own tabs: every one in the row, it scrolls sideways; the arrow at the end stays put and lists them all. */
+.id-strip { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.id-strip:has(> .id-src__tabs) { margin-bottom: 14px; } .id-strip > .id-src__tabs { margin-bottom: 0; }
+.id-strip > .id-row.id-row--scroll { flex: 1 1 auto; min-width: 0; margin-right: 0 !important; padding-right: 0 !important; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+html #root .id-strip > .id-strip__all { flex: 0 0 44px; width: 44px; padding: 0; justify-content: center; }
+.id-strip__all .id-chev { margin: 0; }

@@ -10,7 +10,7 @@
 // Presentation only: `onClose` is the caller's own reset (AssistantView's
 // resetSheet), and every control inside is the caller's, unchanged.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ProductStage } from "./Sky.jsx";
 
 const CLOSE_PX = 110;      // a drag this far down closes the sheet
@@ -22,6 +22,8 @@ export function SkySheet({ onClose, label = "Product", testId = "sky-sheet", chi
   const moved = useRef(false);
   const [dy, setDy] = useState(0);
   const [dragging, setDragging] = useState(false);
+  // Another product in the same sheet (an alternative was picked): it starts at its own top.
+  useLayoutEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [label]);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
@@ -42,7 +44,8 @@ export function SkySheet({ onClose, label = "Product", testId = "sky-sheet", chi
     const d = drag.current;
     if (!d || e.pointerId !== d.id) return;
     const dist = Math.max(0, e.clientY - d.y);
-    if (dist > 4 && !moved.current) { moved.current = true; setDragging(true); e.currentTarget.setPointerCapture?.(e.pointerId); }
+    // A finger wobbles a few pixels in an ordinary tap: under 10 it is a tap (on the photo), not a drag.
+    if (dist > 10 && !moved.current) { moved.current = true; setDragging(true); e.currentTarget.setPointerCapture?.(e.pointerId); }
     if (moved.current) setDy(dist);
   };
   const up = (e) => {

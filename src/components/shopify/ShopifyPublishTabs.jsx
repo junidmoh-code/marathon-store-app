@@ -8,6 +8,7 @@
 // The store's node is chosen by setPublishTarget() BEFORE the view renders, and
 // the view is KEYED by tab, so switching tabs remounts it with empty state —
 // one store's loaded nodes can never be shown or written under the other.
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useEffect, useMemo, useState } from "react";
 import ShopifyPublishView from "./ShopifyPublishView";
 import { setPublishTarget, targetBusy } from "./publishTarget.js";
@@ -19,6 +20,7 @@ const readTab = () => { try { return sessionStorage.getItem(TAB_KEY) === "concre
 
 export default function ShopifyPublishTabs({ products = [], onExit }) {
   const [tab, setTab] = useState(readTab);
+  useOpenAtTop(tab);
   const [busyNote, setBusyNote] = useState(null);
   const concreteProducts = useMemo(() => products.filter(isConcreteProduct), [products]);
   const marathonProducts = useMemo(() => products.filter((p) => !isConcreteProduct(p)), [products]);

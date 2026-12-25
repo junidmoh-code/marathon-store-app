@@ -77,7 +77,9 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
                      // that grid read as pre-selected.
                      border: "1px solid rgba(255,255,255,.14)", borderRadius: 12,
                      background: "rgba(255,255,255,.04)", color: "inherit", cursor: "pointer",
-                     fontFamily: "inherit", overflow: "hidden" }}>
+                     fontFamily: "inherit", overflow: "hidden",
+                     // photo at the top, whatever the height of its neighbours
+                     display: "flex", flexDirection: "column", justifyContent: "flex-start" }}>
             <div style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", background: "rgba(0,0,0,.25)" }}>
               <PrimaryPhoto product={r.product} alt=""
                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />

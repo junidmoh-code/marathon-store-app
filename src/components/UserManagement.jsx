@@ -179,7 +179,6 @@ function UserManagementAuthed({ authUser, onExit }) {
   const [route,     setRoute]     = useState(() => parseHash() || { view: "list", uid: null });
   const [showAdd,   setShowAdd]   = useState(false);
   const [granting,  setGranting]  = useState(false);
-  const listScrollRef = useRef(0);
 
   // /users subscription. Reached only via the gate above, so a viewer who is
   // refused never opens it — the listener used to be registered during the same
@@ -230,12 +229,10 @@ function UserManagementAuthed({ authUser, onExit }) {
   }, []);
 
   const goToDetail = (uid) => {
-    listScrollRef.current = window.scrollY;
     window.location.hash = `#admin/users/${uid}`;
   };
   const goToList = () => {
     window.location.hash = "#admin/users";
-    requestAnimationFrame(() => window.scrollTo(0, listScrollRef.current));
   };
 
   const isDetail = route.view === "detail";

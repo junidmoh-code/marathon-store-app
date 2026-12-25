@@ -24,6 +24,7 @@
 // an actioned row does not come back. Photos come from the products list App
 // already streams, so a picture costs the snapshot nothing.
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useState } from "react";
 import { FONT } from "./ui";
@@ -88,6 +89,7 @@ function Empty({ text }) {
 export default function StockAuditView({ onExit, products = [], myShop = null }) {
   const stores = auditStoresForViewer(AUDIT_STORES, myShop);
   const [tab, setTab] = useState("oos");
+  useOpenAtTop(tab);
   const [hub, setHub] = useState(AUDIT_HUBS[0].id);
   const [picked, setStore] = useState(stores[0]?.id ?? null);
   // Derived, not frozen at mount: a grant that lands mid-session (AuthGate

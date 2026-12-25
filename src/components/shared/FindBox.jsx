@@ -266,7 +266,7 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
           )}
           {used && <div role="status" style={{ color: GREEN, fontSize: 12, marginTop: 4 }}>{kind === "shoe" ? "Kept: this product's next photo is made with this box." : `Kept as this product's ${kindWord(kind)} photo.`}</div>}
           {drawn && <div role="alert" data-testid={`findbox-drawn-${r.pid}`} style={{ color: AMBER, fontSize: 12, marginTop: 4 }}>{kind === "shoe"
-            ? <>This is a drawn box (no photo of the {brand} box was found yet), so it is not kept for this product. Upload box with a photo of the real box, or use Generate with this box on the Black Friday card.</>
+            ? <>This is a drawn box (no photo of the {brand} box was found yet), so it is not kept for this product. Upload box with a photo of the real box, or use Generate with this box on the New Arrivals card.</>
             : <>This is a drawn {kindWord(kind)} (no photo of the {brand} {kindWord(kind)} was found yet), so it is not kept for this product. Upload box with a photo of the real one.</>}</div>}
           {showChoices && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: box ? 8 : 0 }}>

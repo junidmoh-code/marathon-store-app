@@ -30,6 +30,7 @@
 // catalogue arrives as a prop (already filtered of merged-away products at the
 // useProducts chokepoint).
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy } from "../../update/updateChecker";
 import { searchProducts } from "../../utils/productSearch";
@@ -253,6 +254,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
     return isCountCardHub(h) ? h : "";
   });
   const [tab, setTab] = useState(() => (countsAllCategories(rememberedHub()) ? "count" : "register"));
+  useOpenAtTop(tab);
   const setHub = useCallback((id) => { rememberHub(id); setHubRaw(id); if (countsAllCategories(id)) setTab("count"); }, []);
 
   const [busy, setBusy] = useState(false);

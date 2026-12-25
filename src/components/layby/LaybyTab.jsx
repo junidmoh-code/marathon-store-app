@@ -16,6 +16,7 @@
 // All data is read defensively (POS owns the writers; rules pending) — empty
 // lists are the normal pre-integration state, not an error.
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import { useMemo, useState } from "react";
 import QrScanner from "./QrScanner";
 import LaybyItemPhotos from "./LaybyItemPhotos";
@@ -277,6 +278,7 @@ export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, 
   // two flows that don't belong in that queue: Receiving (scan parcels in) and
   // Exceptions (missing-in-transit).
   const [sub, setSub] = useState(initialSub || "receiving");
+  useOpenAtTop(sub);
   const [scanning, setScanning] = useState(false);
   const [manual, setManual] = useState("");
   const [flash, setFlash] = useState(null); // { ok, text }

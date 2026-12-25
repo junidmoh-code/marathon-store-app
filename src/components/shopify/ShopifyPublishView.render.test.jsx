@@ -363,7 +363,7 @@ test("Awaiting filter keeps a condition-only node visible", async () => {
   expect(texts(tree)).toContain("awaiting review");
 });
 
-test("tapping a row opens the product page; back restores the list, its open section and its scroll", async () => {
+test("tapping a row opens the product page; back restores the list and its open section, from the top (Junid, 25 Dec 2026)", async () => {
   let tree;
   await act(() => { tree = create(<ShopifyPublishView products={PRODUCTS} onExit={() => {}} />, { createNodeMock: nodeMock }); });
   await flush();
@@ -379,7 +379,7 @@ test("tapping a row opens the product page; back restores the list, its open sec
   out = texts(tree);
   expect(out).toContain("SHOPIFY PUBLISHING");        // the list again
   expect(out).toContain("Plain tee black");           // Clothing still open — section state survived
-  expect(scrollToCalls).toContainEqual([0, 333]);     // scroll restored
+  expect(scrollToCalls).not.toContainEqual([0, 333]);   // every screen opens at the top
 });
 
 test("the row is keyboard-operable — Enter opens the product page", async () => {

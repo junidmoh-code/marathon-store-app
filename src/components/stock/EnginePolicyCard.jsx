@@ -65,6 +65,7 @@
 // any stockRole 'admin' account (four live). The console rule printed by
 // scripts/print-engine-policy-rule.mjs narrows them to one; it is not live.
 
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
@@ -245,6 +246,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
   // verified viewer, and it re-checks that condition for itself below:
   // three independent gates, exactly as the card's other contents have.
   const [tab, setTab] = useState("categories");
+  useOpenAtTop(`${tab}|${openKey}`);
   const [rows, setRows] = useState(null);         // the explicit-row list, when opened
   const [rowsMeta, setRowsMeta] = useState(null); // { total, truncated, limit, loc, locations, byLocation }
   const [rowDraft, setRowDraft] = useState({});
