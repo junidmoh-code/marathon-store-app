@@ -289,24 +289,28 @@ export async function runOrdersPoll(deps) {
 }
 
 /**
- * Keep every order of one status. Nearly all of them have nothing to do, so they are first looked at side by side with a
- * database that can only read (quietProbe.mjs: keepOrder itself, nothing re-decided). Every order that would write anything
- * then gets the real keepOrder, one at a time in the same order as before, on the live database.
- * What such an order writes (a unit it lets go of) can give a quiet order AFTER it something to do in this same tick, so
- * those are looked at again, until a round finds nothing; after KEEP_ROUNDS the next tick has the rest.
+ * Keep every order of one status, with the outcome of doing them one after another. Nearly all have nothing to do, so they
+ * are first looked at side by side with a database that can only read (quietProbe.mjs: keepOrder itself, nothing
+ * re-decided). Every order that would write anything gets the real keepOrder on the live database, one at a time, in order.
+ * What such an order writes (a unit it lets go of) can give the orders AFTER it something to do. So the quiet ones between
+ * it and the next order to write are looked at again first: whoever comes first in the list still gets the unit, and every
+ * order is judged after exactly the writes of the orders before it (architect review, #1310).
  */
-export const KEEP_ROUNDS = 4;
 async function keepOrders(ctx, entries) {
-  const quiet = new Map();
-  let ask = entries;
-  for (let round = 0; ask.length; round++) {
-    const found = await probeOrders(ctx, ask, keepOrder, { shared: probeShared() });
-    for (const [id, r] of found) quiet.set(id, r);
-    const busy = ask.filter(([id]) => !found.get(id));
-    for (const [id, order] of busy) await keepOrder(ctx, id, order);
-    if (!busy.length || round + 1 >= KEEP_ROUNDS) break;
-    const from = entries.findIndex(([id]) => id === busy[0][0]);
-    ask = entries.slice(from + 1).filter(([id]) => quiet.get(id));
+  const look = (list) => probeOrders(ctx, list, keepOrder, { shared: probeShared() });
+  const quiet = await look(entries);
+  let wrote = false;
+  for (let i = 0; i < entries.length;) {
+    let next = entries.findIndex(([id], n) => n >= i && !quiet.get(id));
+    if (next < 0) next = entries.length;
+    if (wrote && next > i) {
+      const between = entries.slice(i, next);
+      for (const [id, r] of await look(between)) quiet.set(id, r);
+      const first = between.findIndex(([id]) => !quiet.get(id));
+      if (first >= 0) next = i + first;
+    }
+    if (next < entries.length) { await keepOrder(ctx, ...entries[next]); wrote = true; }
+    i = next + 1;
   }
   for (const r of quiet.values()) {
     if (!r) continue;

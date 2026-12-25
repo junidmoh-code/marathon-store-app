@@ -51,6 +51,7 @@ describe("the read-only look at an open order", () => {
     const f = fakeDb();
     const broken = { ref: () => ({ get: async () => { throw new Error("socket gone"); } }) };
     expect(await probeOrder(ctxOf(f, { db: broken }), {}, keepWith((c) => c.get("a")))).toBeNull();
+    expect(await probeOrder(ctxOf(f, { db: broken }), {}, keepWith(async (c) => { try { await c.get("a"); } catch { /* goes on without it */ } }))).toBeNull();
     expect(await probeOrder(ctxOf(f), {}, async (c) => { c.summary.kept++; c.summary.errors.push("line 1"); })).toBeNull();
     expect(await probeOrder(ctxOf(f), {}, async () => {})).toBeNull();
   });

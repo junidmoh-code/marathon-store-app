@@ -19,10 +19,11 @@ const copy = (v) => (v === undefined || v === null ? v : structuredClone(v));
 /**
  * A database that reads through `db` and refuses every write: `refuse(what)` is called (and throws) instead.
  * A transaction runs its function on the value read now: undefined (declined) and null-on-null write nothing.
- * Reads under config/ are the tick's settings: read once for the whole probe, as the tick itself does.
+ * `failed` hears of every read that failed. Reads under config/ are the tick's settings: read once for the whole probe, as the tick itself does.
  */
-export function readOnlyDb(db, refuse, config = new Map()) {
-  const read = async (path) => {
+export function readOnlyDb(db, refuse, config = new Map(), failed = () => {}) {
+  const read = async (path) => { try { return await readFrom(path); } catch (e) { failed(e); throw e; } };
+  const readFrom = async (path) => {
     if (!/^config\//.test(path)) return (await db.ref(path).get()).val();
     if (!config.has(path)) config.set(path, db.ref(path).get().then((s) => s.val()));
     try { return copy(await config.get(path)); } catch (e) { config.delete(path); throw e; }
@@ -38,7 +39,7 @@ export function readOnlyDb(db, refuse, config = new Map()) {
       if (next === null && cur == null) return { committed: true, snapshot: snap(null) };
       return refuse(`write ${path}`);
     },
-    orderByChild: (child) => ({ equalTo: (value) => ({ get: () => db.ref(path).orderByChild(child).equalTo(value).get() }) }),
+    orderByChild: (child) => ({ equalTo: (value) => ({ get: async () => { try { return await db.ref(path).orderByChild(child).equalTo(value).get(); } catch (e) { failed(e); throw e; } } }) }),
   });
   // Anything not listed above (set, update, push, remove, or something added later) counts as a write.
   return { ref: (path) => new Proxy(known(path), { get: (t, k) => (k in t || typeof k === "symbol" || k === "then" ? t[k] : () => refuse(`${String(k)} ${path}`)) }) };
@@ -54,7 +55,8 @@ export const probeShared = () => ({ config: new Map(), feed: new Map() });
 export async function probeOrder(ctx, order, keep, shared = probeShared()) {
   let stopped = false;
   const refuse = (what) => { stopped = true; throw new ProbeStop(what); };
-  const db = readOnlyDb(ctx.db, refuse, shared.config);
+  // A read that fails counts too: a step that goes on without it must not make the order quiet.
+  const db = readOnlyDb(ctx.db, refuse, shared.config, () => { stopped = true; });
   const logs = [];
   const probe = {
     ...ctx,

@@ -1491,6 +1491,20 @@ describe("orders looked at side by side never compete for a unit", () => {
     const held = Object.values(f.read("online_reservations/TEE/M") || {}).reduce((n, h) => n + (h.locs?.hub2 || h.byLocation?.hub2 || h.hub2 || 0), 0);
     expect(held).toBe(1);
   });
+
+  it("a unit the first order lets go of goes to the next in line, though a later order already had work to do", async () => {
+    const f = fakeDb(world({ config: { onlineOrders: { enabled: true } } }));
+    await runOrdersPoll(deps(f, shopify({ orders: [one(9001), one(9002), one(9003)] })).deps);
+    await f.db.ref("stock").set(free);
+    await f.db.ref("online_reservations").set({ TEE: { M: { 9001: f.read("online_reservations/TEE/M/9001") } } });
+    // 9001 is let go (its hold still stands until this tick); 9002 waits on refill, quiet while that hold stands; 9003 is to be routed.
+    await f.db.ref("online_orders/9001/lines/0/source").set({ status: "resolved" });
+    await f.db.ref("online_orders/9002/lines/0/source").set({ status: "no_stock", waiting: { on: "refill", centralQty: 0, since: NOW, checkedAt: NOW } });
+    await f.db.ref("online_orders/9003/lines/0/source").set({ status: "reroute" });
+    await runOrdersPoll({ ...deps(f, shopify()).deps, nowMs: async () => NOW + 120_000 });
+    expect(where(f, "9002")).toEqual(["pick", "hub2"]);
+    expect(where(f, "9003")[1]).toBeNull();
+  });
 });
 
 describe("what a tick downloads", () => {
