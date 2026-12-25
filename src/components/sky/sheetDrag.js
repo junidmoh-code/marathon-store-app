@@ -137,12 +137,14 @@ export function attachSheetDrag(panel, dimOf, opts) {
   const tm = (e) => { if (!d || e.touches.length > 1) return; if (d.mode === "wait" && !e.cancelable) { d.mode = "other"; return; } const t = e.touches[0]; if (move(t.clientX, t.clientY, e.timeStamp) && e.cancelable) e.preventDefault(); };
   const te = (e) => { if (!e.touches.length) end(e.timeStamp); };
   // A mouse drags by the handle and the header only: elsewhere it selects text and scrolls.
+  let letGo = null;   // the mouse listeners of a drag under way
   const md = (e) => {
     if (e.pointerType === "touch" || e.button !== 0) return; const g = e.target.closest?.("[data-sheet-grab]");
     if (!g || e.target.closest?.("button,a,input,select,textarea")) return;
     start(e.clientX, e.clientY, e.target, false);
     const mm = (m) => { if (m.pointerId === e.pointerId) move(m.clientX, m.clientY); };
-    const mu = (m) => { if (m.pointerId !== e.pointerId) return; window.removeEventListener("pointermove", mm); window.removeEventListener("pointerup", mu); window.removeEventListener("pointercancel", mu); if (m.type === "pointercancel") lost(); else end(); };
+    const mu = (m) => { if (m.pointerId !== e.pointerId) return; letGo?.(); if (m.type === "pointercancel") lost(); else end(); };
+    letGo?.(); letGo = () => { letGo = null; window.removeEventListener("pointermove", mm); window.removeEventListener("pointerup", mu); window.removeEventListener("pointercancel", mu); };
     window.addEventListener("pointermove", mm); window.addEventListener("pointerup", mu); window.addEventListener("pointercancel", mu);
   };
   // …and while it stands at its first height, anything that scrolls it (a wheel, the Tab key, the phone keyboard) opens it fully.
@@ -155,7 +157,8 @@ export function attachSheetDrag(panel, dimOf, opts) {
   // A list taller than its first height opens at that height, already in place for the entrance.
   measure(); if (rest) { y = rest; draw(); }
   return () => {
-    still(); cancelAnimationFrame(paint);
+    still(); cancelAnimationFrame(paint); letGo?.();
+    panel.style.transform = "";   // the same panel may stand elsewhere next (a turned phone): it takes no offset along
     panel.removeEventListener("touchstart", ts); panel.removeEventListener("touchmove", tm); panel.removeEventListener("touchend", te); panel.removeEventListener("touchcancel", lost);
     panel.removeEventListener("pointerdown", md); window.removeEventListener("click", click, true); panel.removeEventListener("scroll", scrolled, true); resized?.disconnect();
   };

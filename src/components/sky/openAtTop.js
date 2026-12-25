@@ -48,6 +48,9 @@ export function holdAtTop() {
   asks.forEach((a) => window.addEventListener(a, done, { capture: true, passive: true }));
 }
 
+/** Something in the app itself wants to scroll the new screen (a notification opening on its order): it may. */
+export const letGoOfTop = () => release?.();
+
 /** Call with what names the screen on view. When it changes, the new screen starts at the top. */
 export function useOpenAtTop(key, { first = false } = {}) {
   const seen = useRef(first ? null : { key }), changed = useRef(first);

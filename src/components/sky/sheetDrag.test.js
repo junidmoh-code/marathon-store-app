@@ -89,6 +89,15 @@ describe("the sums", () => {
   it("gives less and less", () => { expect(give(10)).toBeLessThan(10); expect(give(2000)).toBeLessThan(240); });
 });
 
+describe("when it goes away", () => {
+  it("leaves no offset on the panel: a phone turned to a wide screen uses the same one", () => { const s = sheet({ rest: () => 200 }, { height: 760 }); expect(s.y()).toBe(200); s.off(); expect(s.panel.style.transform).toBe(""); });
+  it("a mouse still down when it goes closes nothing afterwards", () => {
+    const s = sheet(); const grab = { closest: (q) => (/data-sheet-grab/.test(q) ? {} : null), parentElement: s.panel, scrollHeight: 10, clientHeight: 10 };
+    s.panel.on.pointerdown.forEach((f) => f({ pointerType: "mouse", button: 0, pointerId: 1, clientX: 5, clientY: 100, target: grab }));
+    expect(window.on.pointerup.length).toBe(1); s.off(); expect(window.on.pointerup.length + window.on.pointermove.length).toBe(0); expect(s.onClose).not.toHaveBeenCalled();
+  });
+});
+
 describe("one part for all", () => {
   const files = readdirSync("src", { recursive: true }).filter((f) => /\.jsx$/.test(f) && !/test/.test(f));
   it("no screen draws a bottom sheet outside it", () => {

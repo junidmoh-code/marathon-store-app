@@ -116,7 +116,8 @@ export default function PhotoPair({ items, photos, thumb, onSwipe, onOpen = null
   const draw = () => { raf.current = 0; for (const p of pics.current) if (p) { p.style.transform = place(z.current); p.dataset.k = z.current.k.toFixed(2); } };
   // A photo that comes in while zoomed takes the same place.
   useLayoutEffect(draw);
-  useEffect(() => () => { if (raf.current) cancelAnimationFrame(raf.current); }, []);
+  const letGo = useRef(null);   // the mouse listeners of a drag under way
+  useEffect(() => () => { if (raf.current) cancelAnimationFrame(raf.current); letGo.current?.(); }, []);
   const live = useRef({}); live.current = { onSwipe };
   const hands = useRef(null);
   if (!hands.current) hands.current = pairGestures({
@@ -133,8 +134,8 @@ export default function PhotoPair({ items, photos, thumb, onSwipe, onOpen = null
   // A mouse: drag to move, double click to zoom.
   const mouse = (e) => {
     if (e.pointerType !== "mouse" || e.button !== 0 || e.target.closest?.("button")) return; const as = (m) => [{ clientX: m.clientX, clientY: m.clientY }];
-    h.start({ touches: as(e) }); const mv = (m) => h.move({ touches: as(m) }), up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
-    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
+    h.start({ touches: as(e) }); const mv = (m) => h.move({ touches: as(m) }), up = () => { letGo.current = null; for (const [t, f] of [["pointermove", mv], ["pointerup", up], ["pointercancel", up]]) window.removeEventListener(t, f); };
+    letGo.current?.(); letGo.current = up; for (const [t, f] of [["pointermove", mv], ["pointerup", up], ["pointercancel", up]]) window.addEventListener(t, f);
   };
   return (
     <div ref={strip} data-testid="viewer-strip" className="npv-strip" onClick={(e) => e.stopPropagation()} onDragStart={(e) => e.preventDefault()} onPointerDown={mouse}
@@ -151,8 +152,8 @@ export default function PhotoPair({ items, photos, thumb, onSwipe, onOpen = null
                 <ViewImg key={c.url} url={c.url} photos={photos} thumb={thumb} alt={c.label} full onShape={(r) => setShape((m) => (m[c.url] && Math.abs(m[c.url] - r) < 0.02 ? m : { ...m, [c.url]: r }))}
                   style={{ width: "100%", height: "100%", objectFit: "contain", display: "block", pointerEvents: "none", WebkitUserDrag: "none", ...NO_CALLOUT }} />
               </div>
-              {pair && <button type="button" className="npv-lab" data-testid={`viewer-tap-${n}`} aria-label={`${c.label}: show this photo on its own`} onClick={(e) => { e.stopPropagation(); onOpen?.(c); }}
-                style={{ top: !zoomed && s && box ? Math.max(4, (box.h - s.h) / 2 - 40) : 4 }}><span data-testid={n === 0 ? "compare-original" : "compare-generated"}>{c.label}</span>
+              {onOpen && <button type="button" className="npv-lab" data-testid={`viewer-tap-${n}`} aria-label={`${c.label}: show this photo on its own`} onClick={(e) => { e.stopPropagation(); onOpen(c); }}
+                style={{ top: !zoomed && s && box ? Math.max(4, (box.h - s.h) / 2 - 40) : 4 }}><span data-testid={!pair ? "single-label" : n === 0 ? "compare-original" : "compare-generated"}>{c.label}</span>
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg></button>}
             </div>
           );

@@ -3,6 +3,7 @@
 // it saved earlier) still carry names, and the server is not this app's to change: they are put into roles here, when
 // they are SHOWN. Fixed phrases only. A name that is data (who sold, who changed, staff, customers) is never passed in.
 const RULES = [
+  [/\bJunid's and Jafer's accounts\b/g, "The owners' accounts"],
   [/\bJunid,? (?:Jafer )?(?:,|or) (?:Jafer or )?MC\b/g, "an owner or a manager"],
   [/\bJunid and Jafer only\b/g, "Owners only"],
   [/\b(?:Junid (?:or|and) Jafer)\b/g, "an owner"],
@@ -14,7 +15,8 @@ const RULES = [
   [/\b([Aa])sk MC\b/g, "$1sk the manager"],
   [/\bMC's login\b/g, "the shared login"],
   [/\bJunid(?= (?:can|adds|reinstates|enters|undid|decides?|chose|changes|confirms|has to|must|may|will|sets?|needs)\b)/g, "the owner"],
-  [/\b(tell|ask|for|to|with|by|from|show) Junid\b/gi, "$1 the owner"],
+  [/\b(tell|ask|for|to|with|by|from|show) (?:Junid|Jafer)\b/gi, "$1 the owner"],
+  [/\bJafer's\b/g, "the owner's"], [/\bJafer\b/g, "the owner"],
 ];
 export function roleWords(text) {
   if (typeof text !== "string" || !/Junid|Jafer|Yasmin|\bMC\b/.test(text)) return text;

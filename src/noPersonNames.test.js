@@ -52,6 +52,8 @@ describe("the server's messages are shown in roles", () => {
     ["Set to Email only. Junid can change this in settings.", "Set to Email only. The owner can change this in settings."],
     ["Nike to Hub 1, 9 of 10 (Junid's solves, 60 days)", "Nike to Hub 1, 9 of 10 (the owner's solves, 60 days)"], ["always go to Hub 1 (Junid, 11 Dec)", "always go to Hub 1 (the owner's rule, 11 Dec)"],
     ["Puma: Junid undid an auto-solve", "Puma: the owner undid an auto-solve"], ["Give to Yasmin at Marathon PE", "Give to the packer at Marathon PE"],
+    ["Junid's and Jafer's accounts never need a device code.", "The owners' accounts never need a device code."],
+    ["Ask Jafer first.", "Ask the owner first."],
   ])("%s", (was, now) => { expect(roleWords(was)).toBe(now); expect(NAME.test(roleWords(was))).toBe(false); });
   it("leaves every other text and every other field exactly as it came", () => {
     const d = { ok: false, reason: "Tell Junid.", byName: "Junid", by: { reason: "Tell Junid." }, count: 3 };
