@@ -259,8 +259,9 @@ export async function runOrdersPoll(deps) {
     await handBackOwnCourier(ctx);
     const pending = await queryEq(ctx, "fulfilState", "pending");
     for (const [id, order] of Object.entries(pending)) {
-      // Handed back by this tick's funds round and left pending (a throw): the same start limit holds (CodeRabbit, #1236).
-      if (Number(order?.shipping?.fundsRetry?.at) >= ctx.startedAtMs && Date.now() - ctx.startedAtMs >= FUNDS_START_BY_MS) continue;
+      // Too late in the tick to start ANY booking (retryFundsRefusedOrders says why). It stays pending: fast-ship.mjs or the
+      // next tick ships it (CodeRabbit, #1236; architect review, #1309).
+      if (Date.now() - ctx.startedAtMs >= FUNDS_START_BY_MS) { log(`  · too late in this tick to book a courier: the orders still pending are shipped on the next one`); break; }
       // Under the ship lock, on a FRESH read (fast-ship.mjs may have shipped it since the query): never twice.
       try { await shipOrderLocked(ctx, id, order, { owner: "tick" }); }
       catch (e) {
