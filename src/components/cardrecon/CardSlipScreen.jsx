@@ -336,7 +336,7 @@ function TillSlip({ till, live = true, sent, onSent = () => {} }) {
           ) : phase === "attaching" ? (
             <div style={S.attached}>Attaching…</div>
           ) : (
-            <div style={S.pair}>
+            <div className="cs-pair" style={S.pair}>
               <label style={S.option}>
                 <input type="file" accept="image/*" capture="environment" style={S.input} onChange={onPhoto} />
                 Take photo
@@ -354,7 +354,7 @@ function TillSlip({ till, live = true, sent, onSent = () => {} }) {
                  onChange={(e) => setText(e.target.value)} />
           <div style={S.hint}>{photoFirst ? "Type 0 if there were no card sales. It is today's figure until tonight's report is read." : portal ? "Not needed — SimplyBLU's figure is the record." : "Type 0 if there were no card sales."}</div>
           </>)}
-          <button type="button" style={{ ...S.submit, ...(canSend ? null : S.submitOff) }} disabled={!canSend} onClick={submit}>
+          <button type="button" className="cs-submit" style={{ ...S.submit, ...(canSend ? null : S.submitOff) }} disabled={!canSend} onClick={submit}>
             {phase === "sending" ? "Sending…" : "Submit"}
           </button>
           {!busy && !canSend && (

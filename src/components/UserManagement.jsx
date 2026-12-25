@@ -369,7 +369,7 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
             </div>
           </div>
           <button onClick={onAdd}
-                  style={{ ...primaryBtn, padding: "8px 14px", fontSize: 13, whiteSpace: "nowrap", flexShrink: 0 }}>
+                  style={{ ...primaryBtn, minHeight: 40, padding: "8px 16px", fontSize: 14, whiteSpace: "nowrap", flexShrink: 0 }}>
             + Add staff
           </button>
         </div>
@@ -741,7 +741,7 @@ function UserDetailView({ user, onBack }) {
           {PRESETS.map((r) => (
             <button key={r.key}
                     onClick={() => onTapRole(r.key)}
-                    style={{ flex: 1, minWidth: 92, padding: "9px 10px",
+                    style={{ flex: "0 0 auto", minHeight: 40, padding: "9px 16px",
                              background: "transparent", border: `1px solid ${localRole === r.key ? BLUE : TEXT_3}`,
                              color: localRole === r.key ? BLUE_L : "#fff",
                              borderRadius: 999, fontSize: 13, fontWeight: 600, cursor: "pointer",

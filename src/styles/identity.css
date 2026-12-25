@@ -400,3 +400,21 @@ html[data-sky="on"] #root#root#root .sp-band .sky-seg > button[aria-pressed="tru
 /* Night: a box whose edge carries a meaning (red, amber, blue) keeps the edge and still gets the lit card face. */
 html[data-sky="on"][data-theme="night"] #root#root div:is([style*="border-radius: 12px"], [style*="border-radius: 14px"], [style*="border-radius: 16px"])[style*="solid rgba("][style*="padding"][style*="background: rgba(255, 255, 255, 0.0"],
 html[data-sky="on"][data-theme="night"] #root#root .cr-till[style*="background: rgba(255, 255, 255, 0.0"] { background: var(--id-card) !important; }
+html[data-sky="on"] #root#root#root .ain-ctl > button { min-height: 40px; }
+html[data-sky="on"] #root#root#root .ais-ctl > select { padding-left: 12px !important; padding-right: 28px !important; background-position: right 9px center !important; letter-spacing: -.02em; }
+html[data-sky="on"] #root#root#root .cs-pair { display: flex !important; justify-content: center; }
+html[data-sky="on"] #root#root#root .cs-pair > label { min-height: 44px !important; border-radius: 999px !important; padding: 0 18px !important; }
+html[data-sky="on"] #root#root#root .cs-submit { background: var(--sky-fill) !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root#root#root .cs-submit:disabled { opacity: .5 !important; }
+@media (max-width: 375px) { html[data-sky="on"] #root .id-head__title[data-long] > span { font-size: 20px; letter-spacing: -.03em; } html[data-sky="on"] #root#root#root .ap-store * { font-size: 19px !important; letter-spacing: -.03em !important; } }
+/* The Order screen on a computer: the same cards, light words and soft chips as on a phone. */
+html[data-sky="on"] #root#root#root .ad-card { background: var(--id-card) !important; border-color: var(--id-line) !important; }
+html[data-sky="on"] #root#root#root .ad-root :is(.ad-name, .ad-price, .ad-price *, .sky-chip, .sky-chip *, .ad-storepill, .ad-storepill *) { text-shadow: none !important; text-transform: none !important; letter-spacing: 0 !important; }
+html[data-sky="on"] #root#root#root .ad-card :is(.ad-name, .ad-price, .ad-price *) { color: var(--sky-ink-deep) !important; font-weight: 400 !important; }
+html[data-sky="on"] #root#root#root .ad-chips .sky-chip { height: 40px !important; min-height: 40px !important; padding: 0 16px !important; border-radius: 999px !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; color: var(--sky-ink-deep) !important; font-weight: 400 !important; }
+html[data-sky="on"] #root#root#root .ad-chips .sky-chip * { color: inherit !important; font-weight: 400 !important; }
+html[data-sky="on"] #root#root#root .ad-chips .sky-chip:is([aria-pressed="true"], [aria-selected="true"], [data-on="true"], .is-on) { background: var(--sky-fill) !important; color: var(--sky-on-fill) !important; border-color: transparent !important; }
+html[data-sky="on"] #root#root#root .ad-storepill { height: 40px !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; color: var(--sky-ink-deep) !important; font-weight: 400 !important; }
+html[data-sky="on"] #root#root#root .ad-storepill * { color: inherit !important; font-weight: 400 !important; font-size: 14px !important; }
+html[data-sky="on"] #root#root#root .ad-chips .sky-chip__txt { display: inline-block; text-transform: lowercase !important; }
+html[data-sky="on"] #root#root#root .ad-chips .sky-chip__txt::first-letter { text-transform: uppercase; }

@@ -5228,7 +5228,7 @@ function StyleKitPanel({ products = [] }) {
   return (
     <div style={{ padding:"0 14px 30px" }}>
       <div style={{ display:"flex", alignItems:"center", gap:10, padding:"6px 0 4px", flexWrap:"wrap" }}>
-                <span style={{ background:"rgba(167,139,250,.14)", border:"1px solid rgba(167,139,250,.4)", color:"#C4B5FD", fontSize:11.5, fontWeight:600, padding:"3px 10px", borderRadius:999 }}>
+                <span style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.2)", color:"rgba(255,255,255,.8)", fontSize:11.5, fontWeight:600, padding:"3px 10px", borderRadius:999 }}>
           drives ⌗ House style
         </span>
       </div>
@@ -6245,7 +6245,7 @@ function AdminReviewNamesTab({ products }) {
       </div>
 
       {/* Generate suggestions (calls the cleanProductNames function once deployed). */}
-      <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:10 }}>
+      <div className="ain-ctl" style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:10 }}>
         <span style={{ fontSize:12, color:"rgba(255,255,255,.6)" }}>Run AI on next</span>
         <input type="number" min={1} max={500} value={runN} onChange={e => setRunN(e.target.value)}
                style={{ width:64, background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", borderRadius:8, color:"#fff", padding:"7px 9px", fontSize:13 }}/>
@@ -19258,7 +19258,7 @@ function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }
           <div key={label}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6, gap:8 }}>
               <div style={{ display:"flex", alignItems:"center", gap:9, flex:1, minWidth:0 }}>
-                {idx < 3 && <span style={{ fontSize:10, fontWeight:800, color:"rgba(233,238,255,.3)", fontVariantNumeric:"tabular-nums", width:12 }}>{idx+1}</span>}
+                <span style={{ fontSize:11, color:"rgba(233,238,255,.6)", fontVariantNumeric:"tabular-nums", width:16, flexShrink:0 }}>{idx+1}</span>
                 {photoMap && <ProductThumb name={lookupName} photoMap={photoMap} size={28} />}
                 <span style={{ color:"#e7ecff", fontSize:12.5, fontWeight:600, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{label}</span>
               </div>
