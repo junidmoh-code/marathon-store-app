@@ -420,3 +420,7 @@ html[data-sky="on"] #root#root#root .ad-storepill { height: 40px !important; bac
 html[data-sky="on"] #root#root#root .ad-storepill * { color: inherit !important; font-weight: 400 !important; font-size: 14px !important; }
 html[data-sky="on"] #root#root#root .ad-chips .sky-chip__txt { display: inline-block; text-transform: lowercase !important; }
 html[data-sky="on"] #root#root#root .ad-chips .sky-chip__txt::first-letter { text-transform: uppercase; }
+
+/* Safari gives date and time boxes a width of their own, wider than their card. They keep to it like every other box. */
+html[data-sky="on"] :is(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"]) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; }
+html[data-sky="on"] input::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
