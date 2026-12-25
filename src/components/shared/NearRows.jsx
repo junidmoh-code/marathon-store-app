@@ -14,6 +14,7 @@
 //     margin    how far beyond the screen rows are built (rootMargin); a photo wall that is flicked fast wants more.
 //     always    the key of an item that must exist (something is about to scroll to it).
 //
+// An empty box knows how many rows it stands for (--rows) and is aria-hidden: a screen's CSS can draw their shapes in it.
 // A row's own state (half-typed text, an open menu) goes when it is scrolled far away: keep that in the screen. The group
 // that holds the keyboard focus always stays. A hidden pane keeps its rows. Printing draws everything. With no
 // IntersectionObserver (tests, very old browsers) everything is drawn, as before.
@@ -84,7 +85,7 @@ const Group = memo(function Group({ items, start, unit, rows, full, early, must,
   const look = className ? style : { display: "flow-root", ...style };
   return (
     <div ref={box} className={className} data-near={on ? "" : undefined} aria-hidden={on ? undefined : "true"}
-      style={on ? look : { ...look, boxSizing: "border-box", height: height.current || Math.round(unit * rows) }}>
+      style={on ? look : { ...look, boxSizing: "border-box", height: height.current || Math.round(unit * rows), "--rows": rows }}>
       {on ? items.map((x, i) => <Row key={keyOf(x)} item={x} index={start + i} render={render} />) : null}
     </div>
   );

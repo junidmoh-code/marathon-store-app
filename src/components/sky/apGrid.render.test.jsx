@@ -68,6 +68,15 @@ describe("the phone order grid", () => {
     const boxes = r.root.findAll((n) => n.type === "div" && n.props.className === "ap-grid ap-chunk"); expect(boxes).toHaveLength(13); expect(boxes[6].props.style.height).toBe(1000);
   });
 
+  it("the place of a card not built yet shows card shapes, day and night, never nothing", () => {
+    const r = mount(), far = r.root.findAll((n) => n.type === "div" && n.props.className === "ap-grid ap-chunk" && n.props["aria-hidden"] === "true");
+    expect(far.length).toBeGreaterThan(5); expect(far[0].props.style["--rows"]).toBe(CHUNK_ROWS); expect(far[far.length - 1].props.style["--rows"]).toBe(2);   // 4 cards left
+    const css = readFileSync("src/styles/r3-sheets.css", "utf8"), id = readFileSync("src/styles/identity.css", "utf8");
+    expect(css).toMatch(/\.ap-chunk\[aria-hidden="true"\] \{ background: url\("data:image\/svg[^"]+"\) 0 0 \/ .*space content-box; \}/);
+    expect(css).toMatch(/html\[data-theme="night"\] \.ap-chunk\[aria-hidden="true"\] \{ background-image: url\("data:image\/svg/);
+    expect(css.match(/rx='(\d+)'/)[1]).toBe(id.match(/--id-r-card: (\d+)px/)[1]);       // the same corners as the cards
+  });
+
   it("the scroller starts below the brand row; cards keep the glass, never content-visibility", () => {
     const r = mount();
     const sc = r.root.find((n) => n.props?.["data-testid"] === "ap-scroll");
