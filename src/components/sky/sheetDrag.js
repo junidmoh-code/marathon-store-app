@@ -13,7 +13,7 @@
 import { useEffect, useRef } from "react";
 
 export const CLOSE_PX = 120, FLICK = 0.5;         // px, px per ms
-const SLOP = 6, SAMPLE_MS = 90, STIFF = 420, DAMP = 38;   // a spring that settles in about a third of a second, hardly past its end
+const SLOP = 6, AHEAD_MS = 250, SAMPLE_MS = 90, STIFF = 420, DAMP = 38;   // a spring that settles in about a third of a second, hardly past its end
 export const calm = () => { try { return !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches; } catch { return false; } };
 
 /** Past an end, the sheet gives less and less, as on an iPhone. */
@@ -30,7 +30,8 @@ export function speedOf(samples, now) {
 /** Where a released sheet goes. `rest` is its first height (0 = there is only one), `height` = off the screen. */
 export function landing({ y, v, rest = 0, height, canClose = true }) {
   const stops = rest > 0 ? [0, rest] : [0];
-  if (canClose && y > rest && (v > FLICK || (y - rest > Math.min(CLOSE_PX, height * 0.35) && v > -FLICK))) return height;
+  // Where it is heading counts, as on an iPhone: a gentle flick from low down closes, a finger already going back up does not.
+  if (canClose && y > rest && (v > FLICK || y + v * AHEAD_MS - rest > Math.min(CLOSE_PX, height * 0.35))) return height;
   if (v > FLICK) return stops.find((s) => s > y) ?? stops[stops.length - 1];
   if (v < -FLICK) return [...stops].reverse().find((s) => s < y) ?? 0;
   return stops.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
@@ -63,7 +64,7 @@ export function attachSheetDrag(panel, dimOf, opts) {
     if (dim) dim.style.opacity = y > rest ? String(Math.max(0, Math.min(1, 1 - (y - rest) / Math.max(1, height - rest)))) : "";
   };
   const soon = () => { if (!paint) paint = requestAnimationFrame(draw); };
-  const measure = () => { height = panel.offsetHeight || 1; rest = Math.min(Number(opts().rest?.() || 0), height - 80); if (!(rest > 8)) rest = 0; dim = dimOf(); };
+  const measure = () => { height = panel.offsetHeight || 1; rest = Math.min(Number(opts().rest?.() || 0), height - 80); if (rest < 60) rest = 0; /* too little more to show to stop on the way */ dim = dimOf(); };
   const still = () => { cancelAnimationFrame(raf); raf = 0; };
   const finish = (to) => {
     y = to; v = 0; draw(); panel.style.willChange = ""; if (dim) dim.style.willChange = "";

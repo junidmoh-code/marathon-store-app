@@ -36,7 +36,7 @@ const narrow = () => typeof window !== "undefined" && (window.innerWidth || 1024
 
 export default function SkyOverlay({
   open = true, onClose, variant = "auto", anchorRef = null, align = "start", width = 260,
-  label, role = "dialog", testId, scrimTestId, className = "", children,
+  label, role = "dialog", canClose = true, testId, scrimTestId, className = "", children,
 }) {
   const canPortal = typeof document !== "undefined" && !!document.body && typeof document.body.appendChild === "function";
   const panelRef = useRef(null);
@@ -48,7 +48,7 @@ export default function SkyOverlay({
   const v = variant === "auto" ? (phone ? "sheet" : anchorRef ? "anchored" : "dialog") : variant;
 
   // The sheet follows the finger; it opens at 70% of the screen, and a drag up opens a longer one fully.
-  useSheetDrag(panelRef, dimRef, { open: open && v === "sheet", onClose, rest: (el) => el.offsetHeight - 0.7 * window.innerHeight });
+  useSheetDrag(panelRef, dimRef, { open: open && v === "sheet", canClose, onClose, rest: (el) => el.offsetHeight - 0.7 * window.innerHeight });
 
   useEffect(() => {
     if (!canPortal || !window.addEventListener) return undefined;

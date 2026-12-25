@@ -43,6 +43,11 @@ export function arrivalItems(d) {
 const post = (d, n, more) => ({ kind: "single", status: "draft", media: [{ url: d.PRODUCTS[n].photoUrl, type: "image" }], products: [{ id: d.PRODUCTS[n].id, name: d.PRODUCTS[n].name }], platforms: { instagram: true, facebook: true, tiktok: false }, scheduledAt: d.NOW + 6 * d.HOUR, createdAt: d.NOW + n * 1000, updatedAt: d.NOW + n * 1000, ...more });
 
 export const DATA = {
+  // Sheets nobody opens by a plain tap (S161, drag tests): the intake pop-up of a product saved a minute ago (every person
+  // signed in here owns it), two cards to pull at Hub 3, and a tee whose barcode carries no size (28999001).
+  "intake-wait": (r, d) => { const p = d.SHOES[3], at = d.NOW - 60000; ((r.settings ||= {}).autosolve ||= {}).intake = { [p.id]: { name: p.name, photo: p.photoUrl, kind: "sneaker", status: "pending", at, by: { uid: globalThis.__qaUid || "qa-super", at }, steps: { s1: { loc: "hub2", title: "Hub 2 refill required", lines: { a: { size: "7", qty: 2 }, b: { size: "8", qty: 1 } } } } } }; },
+  "hub3-cards": (r, d) => { (r.refill_engine ||= {}).hub3Pull = { open: Object.fromEntries([["a", 0, "7"], ["b", 0, "8"], ["c", 1, "9"]].map(([k, i, size]) => [k, { productId: d.SHOES[i].id, size, qty: 2, source: "hub3", dest: "hub2", target: "hub2", shop: "hub2", createdAt: new Date(d.NOW - d.HOUR).toISOString() }])) }; },
+  "tee-no-size": (r, d) => { r.barcodes["28999001"] = { productId: d.CLOTHES[0].id, at: new Date(d.NOW).toISOString() }; },
   // Categories (P21) and Share Out (P20): one product with no category at all, two with none of the new ones, one legacy
   // sneaker without a key. qa-loose-1 has stock at Central only, enough for every shop.
   uncategorised: (r, d) => {
@@ -192,6 +197,8 @@ export const ANSWERS = {
   // bf-photos: the first product to review has a made photo beside the one it shows, the second shows its made photo, two are
   // posted, two rejected (functions/blackFriday/core.cjs viewItem, galleryOf, postingOf, viewSection). bfc-photos: the first
   // candidate shows a chosen made photo (bfCandidates/core.cjs viewRow photoChoice).
+  // Find online (S161): eight made-up photos, so the sheet is longer than the screen.
+  "web-photos": { bfPhotoSource: (x, d) => ({ query: "made up", candidates: d.SHOES.slice(0, 8).map((p, i) => ({ imageUrl: p.photoUrl, thumb: p.photoUrl, site: `shop-${i + 1}.example`, width: 1200, height: 1200, pageUrl: "https://shop.example/" })) }) },
   "bf-photos": { bfCampaignList: (x, d) => {
     const a = d.usual(x), [r0, r1, ...rest] = a.review, at = d.NOW - d.DAY, url = (i) => d.SHOES[i].photoUrl;
     const gen = (r, i) => ({ ...r, aiGenId: `qa-bf-${i}`, generatedUrl: url(i), generations: 1, houseStyle: null, gallery: [{ id: "app", url: r.photo, label: "Original" }, { id: `qa-bf-${i}`, url: url(i), label: "AI" }] });

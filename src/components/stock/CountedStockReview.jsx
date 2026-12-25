@@ -365,7 +365,7 @@ export default function CountedStockReview({ products = [], registry, actorRole 
           The one overlay (SkyOverlay): each destination its own glass card —
           the same list the old dropdown offered (wall-allowed transfer
           targets, the source excluded). */}
-      <SkyOverlay open={!!moveGroup} onClose={() => !busyKey && setMoveGroup(null)} variant="auto" label="Move counted stock" testId="counted-move">
+      <SkyOverlay open={!!moveGroup} onClose={() => !busyKey && setMoveGroup(null)} canClose={!busyKey} variant="auto" label="Move counted stock" testId="counted-move">
         {moveGroup && (() => {
           const dests = wallAllowedLocations(transferTargets(registry), moveGroup.loc).filter((l) => l.id !== moveGroup.loc);
           return (

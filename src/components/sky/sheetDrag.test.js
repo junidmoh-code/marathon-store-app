@@ -75,6 +75,7 @@ describe("a sheet follows the finger", () => {
 describe("the sums", () => {
   it("speed is the last moments', and none after holding still", () => { const p = [{ y: 0, t: 0 }, { y: 0, t: 400 }, { y: 40, t: 440 }]; expect(speedOf(p, 440)).toBeCloseTo(1); expect(speedOf(p, 700)).toBe(0); });
   it("lands on the nearest height", () => { expect(landing({ y: 30, v: 0, rest: 200, height: 700 })).toBe(0); expect(landing({ y: 150, v: 0, rest: 200, height: 700 })).toBe(200); expect(landing({ y: 340, v: 0, rest: 200, height: 700 })).toBe(700); });
+  it("where it is heading counts: a gentle flick closes, turning back does not", () => { expect(landing({ y: 67, v: 0.42, height: 298 })).toBe(298); expect(landing({ y: 67, v: 0, height: 298 })).toBe(0); expect(landing({ y: 160, v: -0.4, height: 600 })).toBe(0); });
   it("the spring settles, and hardly swings past", () => { let s = { y: 100, v: 0 }, low = 0; for (let i = 0; i < 40; i++) { s = spring(s.y, s.v, 0, 16); low = Math.min(low, s.y); } expect(Math.abs(s.y)).toBeLessThan(0.5); expect(low).toBeGreaterThan(-3); });
   it("gives less and less", () => { expect(give(10)).toBeLessThan(10); expect(give(2000)).toBeLessThan(240); });
 });
