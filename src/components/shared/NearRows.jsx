@@ -26,6 +26,8 @@ export function groupsOf(items, size) { const out = []; for (let i = 0; i < item
 
 const same = (a, b) => a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
 
+const scrollBoxOf = (el) => { for (let p = el?.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p; return null; };
+
 export default function NearRows({ items, keyOf, estimate, render, scroller = null, columns = 1, group = 8, first = 2, always = null, className, style = null }) {
   const size = Math.max(1, group * columns);
   const old = useRef([]);
@@ -44,7 +46,7 @@ export default function NearRows({ items, keyOf, estimate, render, scroller = nu
         if (!r.width && !r.height) continue;                // its pane is hidden: nothing was scrolled
         w.on.get(e.target)?.(e.isIntersecting, r.height);
       }
-    }, { root: scroller?.current || null, rootMargin: MARGIN });
+    }, { root: scroller?.current || scrollBoxOf(w.on.keys().next().value) || null, rootMargin: MARGIN });
     w.io = io; for (const el of w.on.keys()) io.observe(el);
     return () => { io.disconnect(); w.io = null; };
   }, [scroller, all]);
