@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { runOrdersPoll, attentionMail, ATTENTION_SWEEP_MS, SHIP_LOCKS_PATH, FUNDS_START_BY_MS } from "./poll.mjs";
+import { runOrdersPoll, attentionMail, ATTENTION_SWEEP_MS, SHIP_LOCKS_PATH, FUNDS_START_BY_MS, fundsCutoffs } from "./poll.mjs";
 import { fundsRefused, fundsRetryRound, claimFundsRetry, fundsMailRepeats, FUNDS_RETRY_AFTER_MS, FUNDS_MAIL_EVERY_MS } from "../../shipping/bookShipment.mjs";
 import { candidateCode } from "./orderRefs.mjs";
 // The hub-unit code poll.mjs mints for order 9001 line i, unit u, routeGen g (attempt k).
@@ -1005,6 +1005,13 @@ describe("Shopify fulfilment after the pack", () => {
         await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
         expect(courier.creates).toHaveLength(2);
         expect(states(f)).toEqual(["done", "courier_hold", "done"]);
+      });
+
+      it("the cut-off follows the runner's limit, and is 2 minutes when no limit is said", () => {
+        expect(fundsCutoffs(undefined)).toEqual({ startBy: 120_000, waitBy: 140_000 });
+        expect(fundsCutoffs("nonsense")).toEqual({ startBy: 120_000, waitBy: 140_000 });
+        expect(fundsCutoffs("60000")).toEqual({ startBy: 120_000, waitBy: 140_000 });
+        expect(fundsCutoffs("360000")).toEqual({ startBy: 300_000, waitBy: 320_000 });
       });
 
       it("late in the tick (the runner kills it at 3 minutes) nothing is started", async () => {

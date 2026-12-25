@@ -1415,12 +1415,18 @@ export async function retryNetFailedOrders(ctx) {
  * refused order is handed back and shipped here; while each one gets through, the next follows. The first refused for
  * funds again ends the round, and the next round is FUNDS_RETRY_AFTER_MS later. Nothing while /config/shipping/live is
  * off. Never throws. → the keys handed back.
- * THE TICK'S TIME (architect review, #1236): reconcile-runner.mjs kills a tick after 3 minutes, and a kill between Courier
- * Guy's create and our record would leave a paid parcel nobody knows of. So no order is started later than
- * FUNDS_START_BY_MS into the tick and nothing is waited for past FUNDS_WAIT_BY_MS; the rest follow on the next tick.
+ * THE TICK'S TIME (architect review, #1236): the runner kills a tick at its limit, and a kill between Courier Guy's create and
+ * our record would leave a paid parcel nobody knows of. So no order is started in the tick's last 60 seconds and nothing
+ * is waited for in its last 40; the rest follow on the next tick. reconcile-runner.mjs says what its limit is
+ * (ORDERS_POLL_LIMIT_MS). Not said (concrete-leg.mjs, a run by hand): 3 minutes, the shortest limit anything runs this with.
  */
-export const FUNDS_START_BY_MS = 120_000;
-export const FUNDS_WAIT_BY_MS = 140_000;
+const SHORTEST_LIMIT_MS = 180_000;
+export function fundsCutoffs(limitMs) {
+  const n = Number(limitMs);
+  const limit = Number.isFinite(n) && n > SHORTEST_LIMIT_MS ? n : SHORTEST_LIMIT_MS;
+  return { startBy: limit - 60_000, waitBy: limit - 40_000 };
+}
+export const { startBy: FUNDS_START_BY_MS, waitBy: FUNDS_WAIT_BY_MS } = fundsCutoffs(process.env.ORDERS_POLL_LIMIT_MS);
 export async function retryFundsRefusedOrders(ctx) {
   const { db, log } = ctx;
   const out = [];
