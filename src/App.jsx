@@ -47,7 +47,8 @@ import { useOrdersGap } from "./offline/useOrdersGap.js";
 import { applyOrdersGap } from "./offline/ordersGap.js";
 import { bounceSocket } from "./offline/resumeReconnect.js";
 import { useNewestOrdersWindow } from "./offline/newestOrdersWindow.js";
-import { MirroredImg } from "./offline/MirroredImg.jsx";
+import { useFullPhotoSrc } from "./components/shared/FullPhoto.jsx";
+import { noteShown, shownSmallOf } from "./utils/cardPhoto";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes, { usePaneShown } from "./components/shared/KeepAlivePanes.jsx";
 import { useStableList } from "./components/shared/useStableList";
@@ -212,7 +213,6 @@ import { WallPair } from "./components/assistant/WallPair.jsx";
 import { generatedTileSrc, useWallManifest, wallPhotoList } from "./components/assistant/wallTiles.js";
 import { isWallPreviewOn, isWallPreviewFromUrl, canTogglePreview, setWallPreview } from "./components/assistant/orderViewPreview";
 import WallAlternatives, { quietBlockLine, ALT_PANEL_MAX } from "./components/assistant/WallAlternatives.jsx";
-import { HiResPhoto } from "./components/assistant/HiResPhoto.jsx";
 import { buildBrandIndex, matchBrandQuery, brandResults } from "./components/assistant/brandSearch";
 import { useAssistantOrderModel, quickAddSizeState, sizeOrderState, sneakerBlockNoteText, sizesOf, fmtR, AD_PAGE } from "./components/assistant/assistantOrderModel";
 import { retailPriceOf } from "./utils/retailPrice";
@@ -491,7 +491,7 @@ function ProductPhoto({ productId = null, product = null, url, photo, size = 60,
   return (
     <div style={{ width:size, height:size, borderRadius:radius, background:bg, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, overflow:"hidden" }}>
       <PrimaryPhoto product={product || { id: productId, photoUrl: src }} productId={productId ?? product?.id} snapshot={src}
-        size={full ? "full" : "thumb"} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} onError={e => { e.currentTarget.style.display = "none"; }}
+        size={full ? "full" : "thumb"} fade alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} onError={e => { e.currentTarget.style.display = "none"; }}
         fallback={<ProductIcon size={Math.round(size * 0.5)} />}/>
     </div>
   );
@@ -533,8 +533,9 @@ export function GalleryLightbox({ photos, onClose }) {
   // A full photo is several MB: on a phone it takes seconds. The viewer says so at once, or the tap looks dead
   // (Junid, 25 Dec 2026: "you touch them, nothing happens").
   const [seen, setSeen] = useState({});   // url → "ok" | "bad"
-  if (!list.length) return null;
   const idx = Math.min(i, list.length - 1);
+  const shownSrc = useFullPhotoSrc(list[idx] || null);   // the card's small copy at once, then the full photo
+  if (!list.length) return null;
   const go = (d) => setI((cur) => (((cur + d) % list.length) + list.length) % list.length);
   const multi = list.length > 1;
   const nav = (side) => ({ position:"absolute", top:"50%", [side]:10, transform:"translateY(-50%)", width:44, height:44, borderRadius:"50%", border:"none", cursor:"pointer", background:"rgba(255,255,255,.12)", color:"#fff", fontSize:26, lineHeight:1, display:"flex", alignItems:"center", justifyContent:"center" });
@@ -550,14 +551,14 @@ export function GalleryLightbox({ photos, onClose }) {
           {seen[list[idx]] === "bad" ? "This photo did not load. Check the connection and try again." : <><span className="pv-spin" aria-hidden="true" />Loading photo</>}
         </div>
       )}
-      <ZoomImage src={list[idx]} alt="" onLoad={() => setSeen((m) => ({ ...m, [list[idx]]: "ok" }))} onError={() => setSeen((m) => ({ ...m, [list[idx]]: "bad" }))} onZoomChange={setZoomed} onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:10, position:"relative", zIndex:1, ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
+      <ZoomImage src={shownSrc} photo={list[idx]} alt="" onLoad={() => { if (shownSrc === list[idx]) noteShown(shownSrc, shownSrc); setSeen((m) => ({ ...m, [list[idx]]: "ok" })); }} onError={() => setSeen((m) => ({ ...m, [list[idx]]: "bad" }))} onZoomChange={setZoomed} onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:10, position:"relative", zIndex:1, ...(shownSrc !== list[idx] ? { width:"100%" } : null), ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
       {multi && (
         <>
           <button onClick={e => { e.stopPropagation(); go(-1); }} aria-label="Previous" style={nav("left")}>‹</button>
           <button onClick={e => { e.stopPropagation(); go(1); }} aria-label="Next" style={nav("right")}>›</button>
           <div onClick={e => e.stopPropagation()} style={{ display:"flex", gap:8, marginTop:14, flexWrap:"wrap", justifyContent:"center", maxWidth:"100%" }}>
             {list.map((u, k) => (
-              <img key={k} src={u} alt="" onClick={() => setI(k)}
+              <img key={k} src={shownSmallOf(u) || u} alt="" decoding="async" onClick={() => setI(k)}
                    style={{ width:52, height:52, objectFit:"cover", borderRadius:9, cursor:"pointer", background:"#fff", border: k === idx ? "2px solid #fff" : "2px solid transparent", opacity: k === idx ? 1 : .55 }} />
             ))}
           </div>
@@ -5393,7 +5394,7 @@ function StyleKitPanel({ products = [] }) {
         const now = skCoveringKit(p, p.id, kit);
         return (
           <div key={p.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"6px 2px", borderBottom:"1px solid rgba(255,255,255,.05)" }}>
-            {p.photoUrl ? <img src={p.photoUrl} alt="" style={{ width:34, height:34, borderRadius:7, objectFit:"cover" }}/> : <span style={{ width:34 }}/>}
+            {p.photoUrl ? <PrimaryPhoto product={p} alt="" style={{ width:34, height:34, borderRadius:7, objectFit:"cover" }}/> : <span style={{ width:34 }}/>}
             <span style={{ flex:1, fontSize:12, color:"rgba(255,255,255,.8)" }}>{p.name || p.id} <span style={{ color:"rgba(255,255,255,.35)" }}>· now {defs[now]?.label || now}</span></span>
             <button onClick={() => assignProduct(p.id, here ? null : sel)} style={{ ...chip(here, "#A78BFA"), padding:"5px 12px", fontSize:11 }}>
               {here ? "✓ In this kit" : `Put in ${selDef.label}`}
@@ -9782,9 +9783,8 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                 <article key={p.id} className="sky-card sky-glass ad-card" tabIndex={0}
                          onClick={() => openQv(p)} onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) openQv(p); }}>
                   {/* Cut-out on the podium when tools/cutouts has made one;
-                      otherwise the FULL-RESOLUTION photo (HiResPhoto — the
-                      file the lightbox opens, thumbnail only as its offline
-                      fallback) in a white frame. */}
+                      otherwise the product's small photo (CardPhoto) in a
+                      white frame; the popup and the viewer open the full one. */}
                   <ProductStage p={p} height="var(--ad-stage)" emoji={p.photo || "👟"} />
                   {/* No magnifier on the cards (Junid, 25 Dec 2026): the photos open from the photo inside the popup. */}
                   {/* No three-dot on the cards (Junid, 6 Nov): deactivate /
@@ -9951,7 +9951,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                               if (ph.length) onViewPhoto(genOk && i === 1 && ph.length > 1 ? [ph[1], ph[0], ...ph.slice(2)] : ph);
                             }}
                             fallback={<span style={{ fontSize: 110 }}>{qv.photo || "👟"}</span>} />
-                : <ProductStage p={qv} height="100%" emoji={qv.photo || "👟"} priority cutoutHeight="70%" podiumWidth="76%" />}
+                : <ProductStage p={qv} height="100%" emoji={qv.photo || "👟"} priority full cutoutHeight="70%" podiumWidth="76%" />}
             </div>
             <div className="ad-svbody">
               <div>

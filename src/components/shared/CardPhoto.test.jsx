@@ -1,0 +1,100 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import React from "react";
+import TestRenderer, { act } from "react-test-renderer";
+const held = vi.fn(async () => null);
+vi.mock("../../offline/useMirroredPhotoSrc", () => ({ heldPhotoUrl: (...a) => held(...a) }));
+import { CardPhoto } from "./CardPhoto.jsx";
+import { cardPhotoSteps, _resetCardPhotoForTests } from "../../utils/cardPhoto";
+
+const B = "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/";
+const mk = (tok) => ({ id: "p1", photoUrl: `${B}products%2Fp1%2Fphoto.jpg?alt=media&token=${tok}` });
+const P = mk("a"), STEPS = () => cardPhotoSteps(P);
+const node = () => ({ dataset: {}, style: {}, loading: "eager", complete: false, naturalWidth: 0 });
+let nodes;
+const render = (el) => { let t; act(() => { t = TestRenderer.create(el, { createNodeMock: () => { const n = node(); nodes.push(n); return n; } }); }); return t; };
+const img = (t) => t.root.findByType("img");
+const fail = (t) => act(async () => { img(t).props.onError({ currentTarget: nodes.at(-1) }); });
+const load = (t, n = nodes.at(-1)) => act(() => { img(t).props.onLoad({ currentTarget: n }); });
+beforeEach(() => { _resetCardPhotoForTests(); nodes = []; held.mockReset(); held.mockResolvedValue(null); globalThis.URL.revokeObjectURL = vi.fn(); });
+
+describe("<CardPhoto>", () => {
+  it("draws the small file; it never starts with the full photo", () => {
+    const [card] = STEPS();
+    const i = img(render(<CardPhoto product={P} />));
+    expect(i.props.src).toBe(card);
+    expect(i.props.decoding).toBe("async"); expect(i.props.loading).toBe("lazy");
+    expect(img(render(<CardPhoto product={P} priority />)).props).toMatchObject({ loading: "eager", fetchpriority: "high" });
+  });
+  it("missing: each address once, then the caller's fallback. Never a loop", async () => {
+    const steps = STEPS(), seen = [];
+    const t = render(<CardPhoto product={P} fallback={<b>none</b>} />);
+    for (let k = 0; k < 10 && t.root.findAllByType("img").length; k++) { seen.push(img(t).props.src); await fail(t); }
+    expect(seen).toEqual(steps);
+    expect(t.toJSON()).toMatchObject({ type: "b" });
+  });
+  it("with no fallback the caller's onError is told once, with the <img>", async () => {
+    const onError = vi.fn((e) => { e.currentTarget.style.display = "none"; });
+    const t = render(<CardPhoto product={P} onError={onError} />);
+    for (let k = 0; k < STEPS().length; k++) await fail(t);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(nodes.at(-1).style.display).toBe("none");
+  });
+  it("remembers a missing file for the next card, once another address has loaded", async () => {
+    const [card, thumb] = STEPS();
+    const t = render(<CardPhoto product={P} />);
+    await fail(t);
+    expect(img(render(<CardPhoto product={P} />)).props.src).toBe(card);   // nothing proved yet
+    load(t);
+    expect(img(render(<CardPhoto product={P} />)).props.src).toBe(thumb);
+  });
+  it("a dead line proves nothing: the next card starts at the small file again", async () => {
+    const [card] = STEPS();
+    const t = render(<CardPhoto product={P} fallback={<b />} />);
+    for (let k = 0; k < 3; k++) await fail(t);
+    expect(img(render(<CardPhoto product={P} />)).props.src).toBe(card);
+  });
+  it("a changed photo shows the new one, even after the old one had fallen back", async () => {
+    const t = render(<CardPhoto product={P} />);
+    await fail(t); await fail(t);
+    act(() => { t.update(<CardPhoto product={mk("b")} />); });
+    expect(img(t).props.src).toBe(cardPhotoSteps(mk("b"))[0]);
+  });
+  it("offline: the thumbnail the device holds, asked for only after everything failed", async () => {
+    held.mockResolvedValue("blob:held");
+    const t = render(<CardPhoto product={P} fallback={<b />} />);
+    await fail(t); await fail(t);
+    expect(held).not.toHaveBeenCalled();
+    await fail(t);
+    expect(img(t).props.src).toBe("blob:held");
+    act(() => { t.unmount(); });
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:held");
+  });
+  it("a held thumbnail that comes back for an older photo is dropped", async () => {
+    let answer; held.mockReturnValue(new Promise((r) => { answer = r; }));
+    const t = render(<CardPhoto product={P} />);
+    for (let k = 0; k < 3; k++) await fail(t);
+    act(() => { t.update(<CardPhoto product={mk("b")} />); });
+    await act(async () => { answer("blob:old"); });
+    expect(img(t).props.src).toBe(cardPhotoSteps(mk("b"))[0]);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:old");
+  });
+  it("placeholder first, fades from the network, no fade when it was already here", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    const t = render(<CardPhoto product={P} fade />);
+    expect(nodes[0].dataset.ph).toBe("wait");
+    clock.mockReturnValue(400); load(t);
+    expect(nodes[0].dataset.ph).toBe("in");
+    render(<CardPhoto product={P} fade />);           // back again: simply there
+    expect(nodes[1].dataset.ph).toBeUndefined();
+    const other = { ...mk("c") }, t3 = render(<CardPhoto product={other} fade />);   // from the phone's own cache
+    clock.mockReturnValue(430); load(t3);
+    expect(nodes[2].dataset.ph).toBeUndefined();
+    clock.mockRestore();
+  });
+  it("a photo loading does not draw the card again", () => {
+    let draws = 0; const Probe = () => { draws++; return <CardPhoto product={P} />; };
+    const t = render(<React.Profiler id="x" onRender={() => { draws += 100; }}><Probe /></React.Profiler>);
+    const before = draws; load(t);
+    expect(draws).toBe(before);
+  });
+});

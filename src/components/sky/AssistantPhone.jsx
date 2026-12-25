@@ -140,9 +140,9 @@ export default function AssistantPhone({
 //   • every card's text and glass is drawn all the time: no style toggles
 //     (switching a card's look re-styles the whole list in WebKit — measured).
 //   • only the PHOTO is windowed: a card within WINDOW_MARGIN of the visible
-//     part of the scroller (2.5 screens above and below) mounts its full photo;
+//     part of the scroller (2.5 screens above and below) mounts its photo;
 //     the rest hold the stage at the same height with the placeholder. That
-//     keeps the decoded full-resolution photos to a few dozen instead of 1,500
+//     keeps the decoded photos to a few dozen instead of 1,500
 //     (a phone would otherwise hold gigabytes of bitmaps after one long scroll).
 // The list is observed in chunks of CHUNK_ROWS rows; chunks are memoised, so a
 // scroll re-renders only the chunks whose photos turn on or off.
@@ -401,12 +401,10 @@ ${R} .ap-card[aria-current="true"]{box-shadow:0 0 0 2px var(--sky-fill)!importan
    is known yet. */
 .ap-root .tile{display:grid;justify-items:center;align-items:start;border-radius:var(--id-r-photo);overflow:hidden}
 .ap-root .tile > *{grid-area:1/1}
-.ap-root .tile__full{transition:opacity .28s ease}
 .ap-root .ap-waiting{position:absolute;top:10px;left:50%;margin-left:-60px;width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg)}
-.ap-root .tile__ph--blur{filter:blur(5px)}
-.ap-root .tile__shim{width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg);animation:tile-shim 1.4s ease-in-out infinite}
-@keyframes tile-shim{50%{opacity:.55}}
-@media (prefers-reduced-motion:reduce){.ap-root .tile__full,${R} .ap-card{transition:none}.ap-root .tile__shim{animation:none}}
+.ap-root .tile__shim{width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg);pointer-events:none}
+.ap-root .tile__full:not([data-ph="wait"]) ~ .tile__shim{opacity:0;transition:opacity .18s ease-out}
+@media (prefers-reduced-motion:reduce){.ap-root .tile__full ~ .tile__shim,${R} .ap-card{transition:none}}
 .ap-root .ap-card .sky-podium{width:70%;bottom:2px}
 .ap-root .ap-card .sky-cutout{max-width:80%}
 .ap-body{padding:10px 10px 10px 14px;display:flex;flex-direction:column;gap:8px;flex:1;background:none}

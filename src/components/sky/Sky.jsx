@@ -9,6 +9,7 @@ import { useTopInnerBack } from "./innerBack";
 import { useEffect, useRef, useState } from "react";
 import SkyOverlay from "./SkyOverlay.jsx";
 import { HiResPhoto } from "../assistant/HiResPhoto.jsx";
+import { CardPhoto } from "../shared/CardPhoto.jsx";
 import TilePhoto from "./TilePhoto.jsx";
 import { StudioPhoto } from "../assistant/StudioPhoto.jsx";
 import { studioPhotoOf } from "../../utils/aiPhoto";
@@ -369,16 +370,15 @@ export function cutoutSrc(p) {
  * resolution photo (same source and cache as before — HiResPhoto) in a white
  * rounded frame filling the stage, no podium. Both states are finished looks.
  */
-// `tile`: the phone/iPad order grid's photo — TilePhoto (placeholder at once,
-// the full photo from the device cache, faded in). Every other caller keeps
-// HiResPhoto exactly as before.
-export function ProductStage({ p, height, emoji = "👟", podiumWidth, cutoutHeight, priority = false, tile = false }) {
+// `tile`: the phone/iPad order grid's photo (TilePhoto). `full`: the large popup
+// of ONE opened product, the only stage that loads the full photo.
+export function ProductStage({ p, height, emoji = "👟", podiumWidth, cutoutHeight, priority = false, tile = false, full = false }) {
   const cut = cutoutSrc(p);
   const [cutFailed, setCutFailed] = useState(null);
   const useCut = cut && cutFailed !== cut;
   // The approved studio photo leads, as in today's app (Junid, 10 Dec 2026);
   // without one, or if its thumbnail fails, everything below is as before.
-  const plain = (node) => (studioPhotoOf(p) ? <StudioPhoto product={p} alt={p.name || ""} fallback={node} /> : node);
+  const plain = (node) => (studioPhotoOf(p) ? <StudioPhoto product={p} alt={p.name || ""} fallback={node} popup={full} /> : node);
   if (useCut && !studioPhotoOf(p)) {
     return (
       <div className="sky-stage" style={{ height }} data-stage="podium">
@@ -396,8 +396,13 @@ export function ProductStage({ p, height, emoji = "👟", podiumWidth, cutoutHei
         {plain(tile
           ? <TilePhoto key={`${p.id}|${p.photoUrl || ""}`} p={p} alt={p.name || ""} priority={priority}
                        fallback={<span style={{ fontSize: 46 }}>{p.photo || emoji}</span>} />
-          : <HiResPhoto key={p.photoUrl || ""} p={p} alt={p.name || ""}
-                        fallback={<span style={{ fontSize: 46 }}>{p.photo || emoji}</span>} />)}
+          : full
+            ? <HiResPhoto key={p.photoUrl || ""} p={p} alt={p.name || ""}
+                          fallback={<span style={{ fontSize: 46 }}>{p.photo || emoji}</span>} />
+            : p.photoUrl
+              ? <CardPhoto key={p.photoUrl} product={p} alt={p.name || ""} priority={priority}
+                           fallback={<span style={{ fontSize: 46 }}>{p.photo || emoji}</span>} />
+              : <span style={{ fontSize: 46 }}>{p.photo || emoji}</span>)}
       </div>
     </div>
   );

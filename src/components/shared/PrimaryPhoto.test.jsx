@@ -4,6 +4,7 @@ import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { PrimaryPhoto } from "./PrimaryPhoto.jsx";
 import { primaryThumbUrl } from "../../utils/primaryPhoto";
+import { cardPhotoUrl } from "../../utils/cardPhoto";
 
 const OWN = "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/products%2Fp1%2Fphoto.jpg?alt=media";
 const P1 = { id: "p1", photoUrl: OWN, photoUpdatedAt: 1700000000000 };
@@ -15,11 +16,11 @@ const render = (el) => {
 };
 
 describe("<PrimaryPhoto>", () => {
-  it("serves the 300px thumbnail at list size", () => {
+  it("serves this photo's small copy at list size, then the 300px thumbnail", () => {
     const tr = render(<PrimaryPhoto product={P1} alt="" />);
-    const img = tr.root.findByType("img");
-    expect(img.props.src).toBe(primaryThumbUrl(P1, "p1"));
-    expect(img.props.src).not.toBe(OWN);
+    expect(tr.root.findByType("img").props.src).toBe(cardPhotoUrl("p1", OWN));
+    act(() => { tr.root.findByType("img").props.onError({ currentTarget: {} }); });
+    expect(tr.root.findByType("img").props.src).toBe(primaryThumbUrl(P1, "p1"));
   });
 
   it("serves the full photo at size=\"full\"", () => {
@@ -36,7 +37,7 @@ describe("<PrimaryPhoto>", () => {
   it("falls back to the full photo when the thumbnail 404s", () => {
     let errors = 0;
     const tr = render(<PrimaryPhoto product={P1} onError={() => { errors += 1; }} />);
-    act(() => { tr.root.findByType("img").props.onError({ currentTarget: {} }); });
+    for (let k = 0; k < 2; k++) act(() => { tr.root.findByType("img").props.onError({ currentTarget: {} }); });
     expect(tr.root.findByType("img").props.src).toBe(OWN);
     expect(errors).toBe(0);  // a missing thumbnail is not the caller's error
   });
