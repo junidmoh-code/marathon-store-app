@@ -26,3 +26,8 @@ html[data-sky="on"] #root#root button.r3-refillbar { position: fixed; z-index: 4
   border: 1px solid transparent; border-radius: 999px; background: var(--sky-fill); color: var(--sky-on-fill); font: 500 14.5px/1.2 var(--sky-font); cursor: pointer; }
 .r3-refillbar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r3-refillbar > b { flex: 0 0 auto; font-weight: 500; text-decoration: underline; }
+
+/* ── A TAP ANSWERS AT ONCE (Junid, 26 Dec 2026) ── The browser itself draws the pressed look on touch-down: no script, no
+   state. :where() counts for nothing, so any button that already has a pressed look of its own keeps it. */
+:where(html[data-sky="on"]) :where(button, a, label, summary, select, [role="button"], [role="tab"], .r3-press) { touch-action: manipulation; }
+@media (hover: none) { :where(html[data-sky="on"]) :where(button:not(:disabled), summary, [role="button"], [role="tab"], .r3-press):where(:active) { opacity: .72; } }
