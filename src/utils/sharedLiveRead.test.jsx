@@ -47,7 +47,7 @@ vi.mock("firebase/auth", () => ({
 vi.mock("../firebase", () => ({ database: {}, auth: { currentUser: { uid: "u1" } } }));
 
 const {
-  holdsInMode, lingerPolicyFor, childQueryKey, isPlaceholderKey,
+  holdsInMode, lingerPolicyFor, childQueryKey, isPlaceholderKey, peekLive,
   _setHoldingForTests, _resetSharedLiveReadsForTests, releaseIdleLiveReads, _hideGraceForTests,
 } = await import("./sharedLiveRead.js");
 const { HIDDEN_GRACE_MS } = await import("./sharedLiveReadCore.js");
@@ -486,6 +486,43 @@ describe("the Display Checks feed", () => {
   });
 });
 
+describe("coming back to a screen is not a load (S161 round three)", () => {
+  /** Every value a hook gave, first render included. */
+  function renders(useIt) {
+    const seen = []; let tree;
+    function Probe() { seen.push(useIt()); return null; }
+    act(() => { tree = TestRenderer.create(<Probe />); });
+    return { seen, unmount: () => act(() => { tree.unmount(); }) };
+  }
+  it("the held value is in the FIRST render, drawn once, and the node is not read again", () => {
+    const use = () => stock.usePathState("stock/hub2");
+    const a = renders(use);
+    expect(a.seen[0].settled).toBe(false);
+    push("stock/hub2", { p1: 3 });
+    a.unmount();
+    const b = renders(use);
+    expect(b.seen[0]).toMatchObject({ settled: true, value: { p1: 3 } });
+    expect(new Set(b.seen.map((x) => x.value)).size).toBe(1);
+    expect(countOf("stock/hub2")).toBe(1);
+    push("stock/hub2", { p1: 2 });                       // still live: the next change shows
+    expect(b.seen.at(-1).value).toEqual({ p1: 2 });
+  });
+  it("after the listener was released (sign-out does this) nothing old is shown", () => {
+    const use = () => stock.usePathState("stock/hub2");
+    const a = renders(use);
+    push("stock/hub2", { p1: 3 });
+    a.unmount();
+    _resetSharedLiveReadsForTests();
+    expect(peekLive("stock/hub2")).toBe(null);
+    const b = renders(use);
+    expect(b.seen.every((x) => !x.settled)).toBe(true);
+    expect(countOf("stock/hub2")).toBe(2);
+  });
+  it("Source's answers and days are held like the other big nodes", () => {
+    for (const k of ["restock_requests", "restock_log/2026-12-26"]) expect(lingerPolicyFor(k).lingerMs).toBe(LINGER_MS);
+  });
+});
+
 // App.jsx cannot be mounted in a unit test (22,000 lines, the whole app), so
 // its four fallback reads are pinned the way this repo pins App.jsx wiring
 // elsewhere: by the source saying what it must say.
@@ -503,5 +540,11 @@ describe("App.jsx's own fallback reads go through the shared listener", () => {
     expect(app).toContain('const readKey = scopeShop ? childQueryKey("orders", "destShop", scopeShop) : "orders";');
     expect(app).toContain("subscribeLiveQuery(readKey, () => readRef, (snap) => {");
     expect(app).not.toContain("onValue(readRef");
+  });
+  it("Source's answers and the restock log by day", () => {
+    expect(app).toContain('subscribeLivePath("restock_requests", snap => {');
+    expect(app).toContain("subscribeLivePath(`restock_log/${date}`, snap => {");
+    expect(app).not.toContain('onValue(ref(database, "restock_requests")');
+    expect(app).not.toContain("onValue(ref(database, `restock_log/${date}`)");
   });
 });
