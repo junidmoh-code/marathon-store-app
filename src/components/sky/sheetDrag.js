@@ -11,6 +11,8 @@
 //   • A drag never ends as a tap on whatever was under the finger.
 //   • With reduced motion it follows the finger, and then simply is where it belongs.
 import { useEffect, useRef } from "react";
+import { attachSheetKeyboard } from "./sheetKeyboard.js";
+import "../../styles/r3-sheets.css";
 
 export const CLOSE_PX = 120, FLICK = 0.5;         // px, px per ms
 const SLOP = 6, AHEAD_MS = 250, SAMPLE_MS = 90, STIFF = 420, DAMP = 38;   // a spring that settles in about a third of a second, hardly past its end
@@ -56,7 +58,7 @@ const shiftOf = (el) => { const m = /matrix(3d)?\((.+)\)/.exec(getComputedStyle(
 
 /** Attach the drag to a panel. Returns how to take it off again. `opts()` is read afresh at each drag. */
 export function attachSheetDrag(panel, dimOf, opts) {
-  let d = null, y = 0, v = 0, raf = 0, rest = 0, height = 1, closed = false, dragged = 0, paint = 0, dim = null;
+  let d = null, y = 0, v = 0, raf = 0, rest = 0, height = 1, closed = false, dragged = 0, paint = 0, dim = null, keys = null;
   const now = () => performance.now();
   const draw = () => {
     paint = 0;
@@ -64,12 +66,12 @@ export function attachSheetDrag(panel, dimOf, opts) {
     if (dim) dim.style.opacity = y > rest ? String(Math.max(0, Math.min(1, 1 - (y - rest) / Math.max(1, height - rest)))) : "";
   };
   const soon = () => { if (!paint) paint = requestAnimationFrame(draw); };
-  const measure = () => { height = panel.offsetHeight || 1; rest = Math.min(Number(opts().rest?.() || 0), height - 80); if (rest < 60) rest = 0; /* too little more to show to stop on the way */ dim = dimOf(); };
+  const measure = () => { height = panel.offsetHeight || 1; rest = Math.min(Number(opts().rest?.() || 0), height - 80); if (rest < 60 || keys?.room()) rest = 0; /* too little more to show to stop on the way */ dim = dimOf(); };
   const still = () => { cancelAnimationFrame(raf); raf = 0; };
   const finish = (to) => {
     raf = 0;                                                           // at rest: the next touch is not "caught in mid-air", so content scrolls again
     y = to; v = 0; draw(); panel.style.willChange = ""; if (dim) dim.style.willChange = "";
-    if (to < height) return;
+    if (to < height) { keys?.check(); return; }
     if (closed) return; closed = true;
     opts().onClose?.();
     // Still here a moment later: the caller said no (a question first, a save running). It comes back up.
@@ -156,8 +158,10 @@ export function attachSheetDrag(panel, dimOf, opts) {
   panel.addEventListener("pointerdown", md); window.addEventListener("click", click, true); panel.addEventListener("scroll", scrolled, true); resized?.observe(panel);
   // A list taller than its first height opens at that height, already in place for the entrance.
   measure(); if (rest) { y = rest; draw(); }
+  // The phone keyboard needs the whole sheet: it opens fully, with its content above the keys.
+  keys = attachSheetKeyboard(panel, { busy: () => !!d || !!raf, onRoom: () => { measure(); if (y) settle(rest); } });
   return () => {
-    still(); cancelAnimationFrame(paint); letGo?.();
+    still(); cancelAnimationFrame(paint); letGo?.(); keys.off();
     panel.style.transform = "";   // the same panel may stand elsewhere next (a turned phone): it takes no offset along
     panel.removeEventListener("touchstart", ts); panel.removeEventListener("touchmove", tm); panel.removeEventListener("touchend", te); panel.removeEventListener("touchcancel", lost);
     panel.removeEventListener("pointerdown", md); window.removeEventListener("click", click, true); panel.removeEventListener("scroll", scrolled, true); resized?.disconnect();

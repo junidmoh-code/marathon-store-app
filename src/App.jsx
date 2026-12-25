@@ -12850,7 +12850,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
     background:"var(--sky-glass-strong)", border:"1px solid var(--sky-rim)",
     WebkitBackdropFilter:"blur(28px)", backdropFilter:"blur(28px)",
     borderTopLeftRadius:28, borderTopRightRadius:28, color:"var(--sky-ink)", fontFamily:"var(--sky-font)",
-    padding:"1.6rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom, 0px))", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
+    padding:"1.6rem 1.4rem 1.4rem", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.9), 0 -20px 50px -20px rgba(0,52,150,.45)",
   };
 
@@ -13359,7 +13359,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       {/* ── Checkout bottom sheet ── */}
       {checkoutOpen && (
         /* Closes with its ✕ only, as before: a drag gives a little and comes back. */
-        <DragSheet zIndex={1000} outerStyle={{ paddingBottom:"env(safe-area-inset-bottom, 0px)" }} style={sheetStyle}>
+        <DragSheet zIndex={1000} style={sheetStyle}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"1.25rem" }}>
               <span style={{ fontWeight:"800", fontSize:"1.2rem" }}>Checkout</span>
               <button onClick={closeCheckout} style={{ ...bGray, borderRadius:"50%", width:"32px", height:"32px", padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
@@ -13423,7 +13423,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 </div>
               )}
             </div>
-            <label style={{ display:"flex", alignItems:"center", gap:"0.6rem", marginBottom:"1.5rem", cursor:"pointer", padding:"0.75rem", background:"rgba(60,110,255,.04)", borderRadius:"10px", border:BORDER }}>
+            <label className="ck-deals" style={{ display:"flex", alignItems:"center", gap:"0.6rem", marginBottom:"1.5rem", cursor:"pointer", padding:"0.75rem 1rem", background:"rgba(60,110,255,.04)", borderRadius:"10px", border:BORDER }}>
               <input type="checkbox" checked={marketingOptIn} onChange={e => setMarketingOptIn(e.target.checked)}
                 style={{ width:18, height:18, accentColor:BLUE, cursor:"pointer" }} />
               <span style={{ color:"#ccc", fontSize:"0.88rem" }}>Customer wants to receive Marathon Club deals?</span>

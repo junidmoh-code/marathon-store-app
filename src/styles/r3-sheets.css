@@ -1,0 +1,20 @@
+/* ── EVERY SHEET REACHES THE BOTTOM EDGE (Junid, 26 Dec 2026: "it's not out completely, it's cut") ──
+   One rule for the three sheet shells (DragSheet, SkyOverlay's sheet, SkySheet). Loaded by sheetDrag.js.
+   • The fill goes on 400px BELOW the sheet's own box: drawn as plain copies of the box under it (no blur), so it is part
+     of the one layer that moves, and is not cut by the sheet's own scrolling. Pulled up, springing back, an address bar
+     that folds away, a home bar, a keyboard that slides off: there is always sheet under the sheet.
+   • The safe gap is inside the sheet, after its content: the home bar, or the phone keyboard while it is up (--sheet-kb,
+     written by sheetKeyboard.js on the sheet itself). No sheet adds its own, and nothing outside a sheet may. */
+html[data-sky="on"] body :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl.sky-ovl--sheet, .sky-sheet.sky-sheet--v3) {
+  --sheet-gap: max(env(safe-area-inset-bottom, 0px), var(--sheet-kb, 0px));
+  border-bottom: 0 !important;
+  box-shadow: 0 80px 0 0 var(--id-pop), 0 160px 0 0 var(--id-pop), 0 240px 0 0 var(--id-pop), 0 320px 0 0 var(--id-pop), 0 400px 0 0 var(--id-pop) !important; }
+html[data-sky="on"] body :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl.sky-ovl--sheet, .sky-sheet.sky-sheet--v3)::after { content: ""; display: block; flex: 0 0 auto; height: var(--sheet-gap); }
+html[data-sky="on"] body .sky-ovl.sky-ovl--sheet { padding-bottom: 16px; }
+html[data-sky="on"] body .sky-sheet.sky-sheet--v3 { padding-bottom: 18px; }
+html[data-sky="on"] body .id-sheet__foot { bottom: var(--sheet-gap, 0px); }
+/* The dimming goes past the bottom edge too. */
+.sky-sheetdim, .sky-dsheetdim, .sky-ovl-root[data-variant="sheet"] .sky-ovl-scrim { bottom: -400px; }
+
+/* Checkout: the deals tick is a row as wide as the boxes above it, not a button as wide as its words. */
+html[data-sky="on"] #root#root label.ck-deals { display: flex !important; justify-content: flex-start; width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 22px !important; }
