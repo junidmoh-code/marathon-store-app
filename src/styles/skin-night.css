@@ -48,7 +48,7 @@ html[data-theme="night"] {
   --sky-img-bg: rgba(26, 30, 39, .9);
   --sky-panel: rgba(10, 13, 19, .94); --sky-panel-card: rgba(20, 24, 33, .94); --sky-panel-btn: rgba(26, 30, 39, .94);
   --sky-sheet-1: #11151d; --sky-sheet-2: #0c0f15; --sky-sheet-3: #07090d;
-  --sky-bar-1: rgba(4, 6, 10, .94); --sky-bar-2: rgba(6, 8, 12, .88); --sky-bar-3: rgba(6, 8, 12, .92); --sky-bar-4: rgba(8, 10, 15, .88);
+  --sky-bar-ground: #07090d; --sky-bar-1: rgba(4, 6, 10, .94); --sky-bar-2: rgba(6, 8, 12, .88); --sky-bar-3: rgba(6, 8, 12, .92); --sky-bar-4: rgba(8, 10, 15, .88);
 }
 
 /* ── The wall: the mountain pinned to the top, the stones to the bottom, black

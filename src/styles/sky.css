@@ -78,7 +78,7 @@
   --sky-img-bg: rgba(150,205,255,.35);
   --sky-panel: rgba(240,247,255,.86); --sky-panel-card: rgba(244,249,255,.9); --sky-panel-btn: rgba(244,249,255,.92);
   --sky-sheet-1: #1d62cf; --sky-sheet-2: #155ac6; --sky-sheet-3: #0b48b4;
-  --sky-bar-1: rgba(24,110,222,.94); --sky-bar-2: rgba(36,126,232,.88); --sky-bar-3: rgba(36,126,232,.90); --sky-bar-4: rgba(52,140,238,.84);
+  --sky-bar-ground: rgb(38,128,234); --sky-bar-1: rgba(24,110,222,.94); --sky-bar-2: rgba(36,126,232,.88); --sky-bar-3: rgba(36,126,232,.90); --sky-bar-4: rgba(52,140,238,.84);
 
   /* Shape */
   --sky-r-tile: 30px;     /* home tiles (≈50px on the 2x reference) */
@@ -631,7 +631,7 @@ html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add { height: 52px
 .sky-shellbar[data-sticky="true"] { position: sticky; top: 0; }
 .sky-shellbar > .sky-header { position: relative; z-index: 1; padding-bottom: 12px; }
 .sky-shellbar__glass { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .18s ease-out;
-  background: linear-gradient(180deg, var(--sky-bar-1), var(--sky-bar-2));
+  background: var(--sky-bar-ground);
   -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   border-bottom: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .32)); box-shadow: 0 10px 24px -16px rgba(0,30,90,.55); }
 .sky-shellbar[data-stuck="true"] .sky-shellbar__glass { opacity: 1; }
@@ -682,6 +682,9 @@ html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * [style*="; heigh
   /* The same for bars written to stick under the phone's status bar (Missing Products, BF Candidates, Concrete
      Products): the header is there now, so they were half hidden behind it (Junid's screenshot, 25 Dec 2026). */
   html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * [style*="position: sticky"][style*="top: env("] { top: var(--sky-shell-h, 0px) !important; }
+  /* …and while the page is scrolled they carry the header's own ground, edge to edge, so no name shows through the chips. */
+  html[data-sky="on"] #root#root#root .sky-shellbar[data-sticky="true"][data-stuck="true"] ~ * :is(div[style*="position: sticky"][style*="top: env("], .sp-band.sp-band) {
+    background: var(--sky-bar-ground) !important; box-shadow: -40px 0 0 var(--sky-bar-ground), 40px 0 0 var(--sky-bar-ground), 0 10px 24px -14px rgba(0,20,60,.5) !important; clip-path: inset(0 -40px -26px); z-index: 20 !important; }
   /* …except inside a real scroller: top:0 of that scroller, as written. */
   html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * :is([style*="overflow-y: auto"], [style*="overflow-y: scroll"], [style*="overflow: auto"], [style*="overflow: scroll"]) [style*="position: sticky"][style*="top: 0px"] {
     top: 0px !important; }
