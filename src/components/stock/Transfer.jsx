@@ -37,6 +37,7 @@ import { Toast, Empty } from "./widgets";
 import { GLASS, GLASS_SOLID, CARD, BLUE_L, GREEN, GRAY, AMBER, BORDER, FONT, input, bGreen, bGhost } from "./ui";
 import { labelNumberFirst, searchProducts } from "../../utils/productSearch";
 import { SizeTag } from "../SizeTag";
+import { CardPhoto } from "../shared/CardPhoto.jsx";
 import { resolveScan, realSizesOf, forgivingBarcodeCandidates } from "./scanResolve";
 import { installBarcodeListener, subscribeBarcode } from "./barcodeListener";
 import FilterPicker from "./FilterPicker";
@@ -81,7 +82,7 @@ const chip = (on) => ({
 
 function Thumb({ product, size = 44 }) {
   const url = product?.photoUrl;
-  if (url) return <img src={url} alt="" style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
+  if (url) return <CardPhoto product={product} style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
   return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, flexShrink: 0 }}>👟</div>;
 }
 
