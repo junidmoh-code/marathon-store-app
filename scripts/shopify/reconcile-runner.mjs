@@ -333,7 +333,10 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 // logged (its own file, logs/orders-poll.log, plus one line here) and the
 // reconcile runs regardless. ONLINE_ORDERS_POLL=0 switches the step off.
 const ORDERS_LOG = join(LOG_DIR, "orders-poll.log");
-const ORDERS_TIMEOUT_MS = 3 * 60 * 1000;
+// 6 minutes, not 3 (25 Dec 2026): the poll visits every open order one after another, about half a second each. With 312
+// open a normal run took 165 to 180 s, so most runs were stopped just short of the end and the watchdog reported an outage.
+// Must stay well under the watchdog's 15 minutes without a run line (ordersPollWatch.mjs STALE_MS), reconcile included.
+const ORDERS_TIMEOUT_MS = 6 * 60 * 1000;
 function ordersLog(line) {
   try {
     let size = 0;
