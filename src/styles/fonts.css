@@ -13,5 +13,15 @@
 @font-face { font-family: "App Sans"; font-style: normal; font-display: swap; font-weight: 500; src: url("/fonts/urbanist-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: "App Sans"; font-style: normal; font-display: swap; font-weight: 600 900; src: url("/fonts/urbanist-latin-ext-600-normal.woff2") format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 @font-face { font-family: "App Sans"; font-style: normal; font-display: swap; font-weight: 600 900; src: url("/fonts/urbanist-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-/* The marathon CLUB wordmark keeps its own cut (Inter 900 italic, OFL). */
+/* What stands in while a file above is still on its way: the phone's own Helvetica Neue,
+   set to Urbanist's width and line height, so nothing moves when the real one arrives.
+   Widths measured from the font files over the app's own words (400: 95.3 %, 500: 93.7 %,
+   600: 92.2 %). Plain Latin only: every other script still goes to the phone's font.
+   A device without Helvetica Neue skips this, as before. */
+@font-face { font-family: "App Sans Wait"; font-weight: 300 400; src: local("HelveticaNeue"), local("Helvetica Neue"); size-adjust: 95.3%; ascent-override: 99.7%; descent-override: 26.2%; line-gap-override: 0%; unicode-range: U+0020-007E,U+00A0-00FF; }
+@font-face { font-family: "App Sans Wait"; font-weight: 500; src: local("HelveticaNeue-Medium"), local("Helvetica Neue Medium"); size-adjust: 93.7%; ascent-override: 101.4%; descent-override: 26.7%; line-gap-override: 0%; unicode-range: U+0020-007E,U+00A0-00FF; }
+@font-face { font-family: "App Sans Wait"; font-weight: 600 900; src: local("HelveticaNeue-Bold"), local("Helvetica Neue Bold"); size-adjust: 92.2%; ascent-override: 103%; descent-override: 27.1%; line-gap-override: 0%; unicode-range: U+0020-007E,U+00A0-00FF; }
+/* The marathon CLUB wordmark keeps its own cut (Inter 900 italic, OFL). The file
+   holds ONLY the letters of "marathon CLUB" (1.8 KB, was 25 KB): any other
+   letter set in this family falls through to the app's own typeface. */
 @font-face { font-family: "Marathon Mark"; font-style: italic; font-display: swap; font-weight: 800 900; src: url("/fonts/wordmark-inter-900-italic.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
