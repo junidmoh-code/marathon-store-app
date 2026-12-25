@@ -28,7 +28,7 @@
   --id-line: rgba(255, 255, 255, .62);
   --id-shadow: 0 8px 24px -14px rgba(10, 50, 130, .35);
   --id-quiet: #061a3c; --id-sheet-foot: #dfeafb; --id-amber: #7a4400; --id-age-bg: rgba(255, 255, 255, .55); --id-switch-off: rgba(6, 36, 92, .34); --id-switch-knob: #fff; --id-pop: #e6f0ff; --id-scrim: rgba(4, 30, 84, .46);
-  --id-spark: #4a7fff; --id-bar-peak: linear-gradient(180deg, #2f63ff, #0b2fd0); --id-bar: linear-gradient(180deg, rgba(40,90,255,.55), rgba(40,90,255,.25)); --id-bar-peak-x: linear-gradient(90deg, #0b2fd0, #3f70ff); --id-bar-x: linear-gradient(90deg, rgba(40,90,255,.6), rgba(40,90,255,.3)); --id-face-bg: rgba(255,255,255,.55); --id-face-ink: #04205a;
+  --id-spark: #4a7fff; --id-peak-glow: 0 0 12px rgba(60,110,255,.5); --id-bar-peak: linear-gradient(180deg, #2f63ff, #0b2fd0); --id-bar: linear-gradient(180deg, rgba(40,90,255,.55), rgba(40,90,255,.25)); --id-bar-peak-x: linear-gradient(90deg, #0b2fd0, #3f70ff); --id-bar-x: linear-gradient(90deg, rgba(40,90,255,.6), rgba(40,90,255,.3)); --id-face-bg: rgba(255,255,255,.55); --id-face-ink: #04205a;
 }
 html[data-theme="night"] {
   /* Cards lift off the black (Junid, 25 Dec 2026: "make the box stand out"): a lighter face with gold light falling on
@@ -39,7 +39,7 @@ html[data-theme="night"] {
   --id-glow: 0 0 22px -5px rgba(240, 184, 84, .38);
   --id-shadow: 0 8px 24px -14px rgba(0, 0, 0, .7);
   --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffb340; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-pop: #10151e; --id-scrim: rgba(0, 0, 0, .62);
-  --id-spark: #e9ae42; --id-bar-peak: linear-gradient(180deg, #f4c262, #d9952a); --id-bar: linear-gradient(180deg, rgba(233,174,66,.5), rgba(233,174,66,.16)); --id-bar-peak-x: linear-gradient(90deg, #d9952a, #f4c262); --id-bar-x: linear-gradient(90deg, rgba(233,174,66,.55), rgba(233,174,66,.22)); --id-face-bg: rgba(233,174,66,.18); --id-face-ink: #f4c262;
+  --id-spark: #e9ae42; --id-peak-glow: 0 0 12px rgba(233,174,66,.4); --id-bar-peak: linear-gradient(180deg, #f4c262, #d9952a); --id-bar: linear-gradient(180deg, rgba(233,174,66,.5), rgba(233,174,66,.16)); --id-bar-peak-x: linear-gradient(90deg, #d9952a, #f4c262); --id-bar-x: linear-gradient(90deg, rgba(233,174,66,.55), rgba(233,174,66,.22)); --id-face-bg: rgba(233,174,66,.18); --id-face-ink: #f4c262;
 }
 
 /* ── Page ── */
@@ -424,3 +424,8 @@ html[data-sky="on"] #root#root#root .ad-chips .sky-chip__txt::first-letter { tex
 /* Safari gives date and time boxes a width of their own, wider than their card. They keep to it like every other box. */
 html[data-sky="on"] :is(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"]) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; }
 html[data-sky="on"] input::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
+
+/* The "Add to Home Screen" note lies over the page: solid, so nothing shows through its words. */
+html[data-sky="on"] #root [data-install-hint][data-install-hint][data-install-hint] { background: var(--id-pop) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* The tick on the picked store reads on its own row in both skins. */
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i[aria-checked="true"]::after { background: var(--sky-on-pick); }

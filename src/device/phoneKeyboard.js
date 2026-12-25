@@ -63,6 +63,8 @@ export function keepBoxInView() {
   let until = 0;
   const again = () => { if (Date.now() < until) soon(); };
   document.addEventListener("focusin", (e) => { if (isTextBox(e.target)) { until = Date.now() + SETTLE_MS; soon(); } });
+  // A letter typed into a one-line box that the phone itself scrolled away brings the box back (a tall box follows its own caret).
+  document.addEventListener("input", (e) => { if (isTextBox(e.target) && e.target.tagName === "INPUT") { until = Math.max(until, Date.now() + 600); soon(); } }, true);
   document.addEventListener("touchmove", () => { until = 0; clearTimeout(timer); }, { passive: true });
   v.addEventListener("resize", again); v.addEventListener("scroll", again); window.addEventListener("scroll", again, { passive: true, capture: true });
 }

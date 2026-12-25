@@ -200,7 +200,7 @@ export default function PolicyCard({ onNotice, notice }) {
   }
 
   return (
-    <div style={{ padding: "12px 14px 40px" }}>
+    <div style={{ padding: "12px 18px 40px" }}>
       <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6 }}>
         This is what runs on its own, every morning at 06:00 SAST — no approval needed, the same
         automated run this queue already fills up from. Change what it makes and when here.
@@ -226,6 +226,7 @@ export default function PolicyCard({ onNotice, notice }) {
         return (
           <React.Fragment key={s.key}>
             <div style={SECTION_TITLE}>{s.label} — {list.length} a day</div>
+            <div style={{ ...GLASS, padding: "12px 13px" }}>
             <div style={{ fontSize: 11.5, color: GRAY, marginBottom: 8 }}>{s.hint}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
               {list.map((t, i) => (
@@ -255,6 +256,7 @@ export default function PolicyCard({ onNotice, notice }) {
             {list.length >= MAX_PER_FORMAT && (
               <div style={{ fontSize: 10.5, color: GRAY, marginTop: 5 }}>{MAX_PER_FORMAT} a day is the most one format runs.</div>
             )}
+            </div>
           </React.Fragment>
         );
       })}

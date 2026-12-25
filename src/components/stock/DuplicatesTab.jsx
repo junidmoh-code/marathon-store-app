@@ -150,7 +150,7 @@ export default function DuplicatesTab({ products = [], registry }) {
 
   return (
     <div style={{ fontFamily: FONT, maxWidth: 860 }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.55, marginBottom: 14 }}>
+      <div className="id-card" style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.55, marginBottom: 14, padding: "14px 16px" }}>
         <strong style={{ color: "#fff" }}>{groups.length} groups</strong> of records that look like the
         same product — worst first: the ones whose stock is <em>split</em> across copies lead, because
         those are the ones losing sales at the till. Sold counts cover {SINCE_LABEL} onward (before
@@ -160,7 +160,7 @@ export default function DuplicatesTab({ products = [], registry }) {
       </div>
 
       {groups.length === 0 && (
-        <div style={{ padding: 24, color: GRAY, fontSize: 13 }}>No duplicate groups. Nothing to decide.</div>
+        <div className="id-card" style={{ padding: 24, color: GRAY, fontSize: 13, textAlign: "center" }}>No duplicate groups. Nothing to decide.</div>
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>

@@ -3186,7 +3186,7 @@ function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt 
             return (
               <div key={d} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: peak ? "#9DBCFF" : "rgba(233,238,255,.5)", marginBottom: 4 }}>{v || ""}</div>
-                <div style={{ width: "100%", height: `${h}%`, borderRadius: "6px 6px 0 0", background: peak ? "var(--id-bar-peak)" : "var(--id-bar)", boxShadow: peak ? "0 0 14px rgba(74,127,255,.5)" : "none" }} />
+                <div style={{ width: "100%", height: `${h}%`, borderRadius: "6px 6px 0 0", background: peak ? "var(--id-bar-peak)" : "var(--id-bar)", boxShadow: peak ? "var(--id-peak-glow)" : "none" }} />
                 <div style={{ fontSize: 10.5, color: peak ? "#9DBCFF" : "rgba(233,238,255,.4)", marginTop: 6, fontWeight: peak ? 700 : 500 }}>{DOW[d]}</div>
               </div>
             );
@@ -8602,7 +8602,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
                style={{ cursor: photos.length ? "zoom-in" : "default" }}>
             <ProductPhoto productId={product.id} product={product} url={product.photoUrl} photo={product.photo} size={140} radius={12} full/>
           </div>
-          <div style={{ flex:1, display:"flex", flexDirection:"column", gap:8 }}>
+          <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"flex-start", gap:8 }}>
             <input ref={fileRef} type="file" accept="image/*" onChange={handlePhotoFile} style={{ display:"none" }} />
             <button onClick={() => fileRef.current?.click()} disabled={photoUploading}
                     style={{ background:"rgba(60,110,255,.12)", border:"1px solid rgba(60,110,255,.3)", color:"#4A7FFF", fontSize:14, fontWeight:600, padding:"10px 14px", borderRadius:10, cursor: photoUploading ? "not-allowed" : "pointer", textAlign:"center", opacity: photoUploading ? 0.5 : 1 }}>
@@ -15862,7 +15862,7 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
 
   if (!dueRefills.length && !completedRefills.length) return (
     <div style={{ textAlign:"center", color:"#444", padding:"4rem" }}>
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeOpacity="0.4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
       <div style={{ fontSize:"1rem", marginTop:"0.75rem", color:"rgba(255,255,255,.55)" }}>No display refills pending.</div>
       <div style={{ fontSize:"0.85rem", color:"#333", marginTop:"0.5rem" }}>Partner orders sent from {HUB_LABELS[selectedHub] || selectedHub} appear here 15 minutes after they're marked sent.</div>
     </div>
@@ -19800,7 +19800,7 @@ function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, ca
                     background: isPeak
                       ? "var(--id-bar-peak-x)"
                       : "var(--id-bar-x)",
-                    boxShadow: isPeak ? "0 0 10px rgba(60,110,255,.5)" : "none",
+                    boxShadow: isPeak ? "var(--id-peak-glow)" : "none",
                     borderRadius:6,
                     transition:"width 0.4s",
                   }}/>
@@ -19908,7 +19908,7 @@ function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, cate
                       height:`${pct}%`,
                       background: d.value === 0 ? "rgba(60,110,255,.04)" : isPeak ? "var(--id-bar-peak)" : "var(--id-bar)",
                       borderRadius:"4px 4px 0 0",
-                      boxShadow: isPeak ? "0 0 12px rgba(60,110,255,.6)" : "none",
+                      boxShadow: isPeak ? "var(--id-peak-glow)" : "none",
                       transition:"height 0.4s",
                     }}/>
                   </div>
@@ -19948,7 +19948,7 @@ function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, cate
                   height:`${pct}%`,
                   background: d.value === 0 ? "rgba(60,110,255,.04)" : isPeak ? "var(--id-bar-peak)" : "var(--id-bar)",
                   borderRadius:"6px 6px 0 0",
-                  boxShadow: isPeak ? "0 0 12px rgba(60,110,255,.6)" : "none",
+                  boxShadow: isPeak ? "var(--id-peak-glow)" : "none",
                   transition:"height 0.4s",
                 }}/>
                 <div style={{ color: isPeak ? "#4A7FFF" : "rgba(255,255,255,.4)", fontSize:11, fontWeight: isPeak ? 700 : 500, marginTop:6 }}>{d.label}</div>
