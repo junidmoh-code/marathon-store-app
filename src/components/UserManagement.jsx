@@ -1066,6 +1066,7 @@ function ResetPinModal({ userName, busy, onClose, onSave }) {
         <input
           autoFocus
           type="password"
+          autoComplete="one-time-code" /* or an iPhone offers a made-up long password in place of the number pad */
           inputMode="numeric"
           pattern="[0-9]*"
           maxLength={4}
@@ -1182,6 +1183,7 @@ function AddStaffModal({ onClose, onCreated }) {
         <FormField label="PIN" hint="4 digits. They use this to sign in.">
           <input
             type="password"
+            autoComplete="one-time-code" /* or an iPhone offers a made-up long password in place of the number pad */
             inputMode="numeric"
             pattern="[0-9]*"
             maxLength={4}
