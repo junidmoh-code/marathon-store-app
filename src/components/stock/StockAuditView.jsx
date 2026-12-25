@@ -63,7 +63,9 @@ const shell = {
 // ── the two answers a hub can give ───────────────────────────────────────────
 // Short words. Staff need the shelf and the number, not a description of the
 // mechanism.
-const ANSWER = { out_of_stock: "Sold out", coming_tomorrow: "Tomorrow" };
+const ANSWER = { out_of_stock: "Sold out", coming_tomorrow: "Tomorrow", no_stock: "No stock" };
+// A code this list does not know yet is still read as words, never as a raw key.
+const answerWords = (code) => ANSWER[code] || String(code || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 // A product picture, or the space one would have taken. The fixed box keeps
 // every row's text on the same left edge whether the photo loads, fails, or was
@@ -235,27 +237,25 @@ export default function StockAuditView({ onExit, products = [], myShop = null })
 // number the system believed; a shop row is the sizes standing on the floor.
 function hubDetail(r) {
   const bits = [
-    `${ANSWER[r.r] || r.r} · ${formatSize(r.s)}`,
+    `${answerWords(r.r)} · size ${formatSize(r.s)}`,
     `${locationLabel(r.w)} says ${r.q}`,
   ];
   if (r.c > 1) bits.push(`${r.c} customers`);
-  return bits.join("  ·  ");
+  return bits.join(" · ");
 }
 
 function rotationDetail(r) {
-  const sizes = (r.z || []).map((z) => `${formatSize(z.s)} ${z.q}`).join("   ");
-  return r.slow ? `${sizes}   ·   slow` : sizes;
+  const sizes = (r.z || []).map((z) => `${formatSize(z.s)} ×${z.q}`).join(" · ");
+  return `Sizes ${sizes}${r.slow ? " · slow" : ""}`;
 }
 
 function Row({ photo, productId, name, detail, busy, onFix }) {
   return (
-    <div style={{ display: "flex", gap: 13, alignItems: "center", padding: "13px 0", borderBottom: LINE }}>
+    <div style={{ display: "flex", gap: 13, alignItems: "center", padding: "12px 14px", marginBottom: 10, borderRadius: 18, border: "1px solid rgba(255,255,255,.08)", background: "rgba(255,255,255,.024)" }}>
       <Photo url={photo} productId={productId} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-.01em", color: INK,
-                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
-        <div style={{ fontSize: 12.5, color: DIM, marginTop: 3,
-                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{detail}</div>
+        <div style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-.01em", color: INK, lineHeight: 1.3 }}>{name}</div>
+        <div style={{ fontSize: 12.5, color: DIM, marginTop: 3, lineHeight: 1.35 }}>{detail}</div>
       </div>
       <button type="button" className="id-btn" onClick={onFix} disabled={busy}>Fixed</button>
     </div>

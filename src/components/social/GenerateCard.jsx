@@ -130,10 +130,10 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
         {kindChoices.map((k) => {
           const on = picked.includes(k.key);
           return (
-            <div key={k.key} onClick={() => !busy && toggleKind(k.key)}
+            <div key={k.key} className="gen-kind" data-on={on ? "" : undefined} onClick={() => !busy && toggleKind(k.key)}
                  style={{ ...GLASS, padding: "11px 13px", cursor: busy ? "default" : "pointer",
-                          border: on ? "1px solid var(--sky-fill)" : "1px solid var(--id-line)", boxShadow: "none",
-                          background: on ? "rgba(74,127,255,.08)" : undefined }}>
+                          border: on ? "2px solid var(--sky-fill)" : "1px solid var(--id-line)", boxShadow: "none",
+                          background: "var(--id-card)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 700, color: on ? BLUE_L : "#fff" }}>{k.label}</span>
                 <span data-ink-deep="" style={{ fontSize: 11, color: k.generates ? AMBER : GREEN, fontWeight: 700, whiteSpace: "nowrap" }}>

@@ -124,7 +124,7 @@ export default function TvAdSettingsCard({ onExit }) {
       ) : (
         <div style={{ maxWidth: 480, display: "flex", flexDirection: "column", gap: 20 }}>
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: "14px 16px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 18, padding: "14px 16px" }}>
             <div>
               <div style={{ fontWeight: 700 }}>Show on TV</div>
               <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.5)" }}>
@@ -149,7 +149,7 @@ export default function TvAdSettingsCard({ onExit }) {
             </button>
           </div>
 
-          <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16 }}>
+          <div style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 18, padding: 16 }}>
             <div style={{ fontWeight: 700, marginBottom: 10 }}>Ad creative</div>
             {settings.mediaUrl ? (
               settings.mediaType === "video" ? (
@@ -192,7 +192,7 @@ export default function TvAdSettingsCard({ onExit }) {
             {error && <div style={{ color: "#F87171", fontSize: 12.5, marginTop: 8 }}>{error}</div>}
           </div>
 
-          <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 18, padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
               <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.6)", marginBottom: 6 }}>Every</div>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

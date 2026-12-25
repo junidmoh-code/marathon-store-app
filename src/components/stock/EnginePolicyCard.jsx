@@ -65,6 +65,7 @@
 // any stockRole 'admin' account (four live). The console rule printed by
 // scripts/print-engine-policy-rule.mjs narrows them to one; it is not live.
 
+import { useInnerBack } from "../sky/innerBack";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1216,6 +1217,7 @@ function CategoryDetail({
   groupable, onAddMember, onRemoveMember, onToggleArmed,
   onPreview, onSave, onBack, onPanel, onOpenRows, onRowField, onSaveRows, onRevert, onOpenMember,
 }) {
+  useInnerBack(onBack, parent ? parent.label : "Engine policy"); // the header's Back closes this page first
   const armed = c.armedEffective || [];
   // The links that are on (policyFollow.js): { "marathon-pine": "trophy" }.
   const linkedTo = census?.policyFollow || null;
@@ -1238,7 +1240,6 @@ function CategoryDetail({
           </div>
           <div style={{ marginTop: 8, color: GRAY, fontSize: ".85rem" }}>{headline}</div>
         </div>
-        <button onClick={onBack} style={bGhost}>{parent ? `Back to ${parent.label}` : "Back"}</button>
       </div>
 
       {/* A MEMBER opened from inside its group: one line, because it is the

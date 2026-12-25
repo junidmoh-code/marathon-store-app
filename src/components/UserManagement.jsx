@@ -715,7 +715,7 @@ function UserDetailView({ user, onBack }) {
         {error && <ErrorBanner onDismiss={() => setError(null)}>{error}</ErrorBanner>}
 
         {/* Identity card */}
-        <div style={{ background: CARD, borderRadius: 12, padding: "20px 16px",
+        <div className="um-card" style={{ background: CARD, borderRadius: 12, padding: "20px 16px",
                       display: "flex", alignItems: "center", gap: 14, marginBottom: 22 }}>
           <AvatarCircle name={user.displayName} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -755,7 +755,7 @@ function UserDetailView({ user, onBack }) {
         {PERMISSION_GROUPS.map((group) => (
           <div key={group.title} style={{ marginBottom: 14 }}>
             <div style={{ fontSize: 11, color: TEXT_2, padding: "0 4px 6px", fontWeight: 600 }}>{group.title}</div>
-            <div style={{ background: CARD, borderRadius: 12, overflow: "hidden" }}>
+            <div className="um-card" style={{ background: CARD, borderRadius: 12, overflow: "hidden" }}>
               {group.perms.map((p, i) => (
                 <PermissionRow
                   key={p.key}
@@ -787,7 +787,7 @@ function UserDetailView({ user, onBack }) {
         </div>
 
         <SectionRow label="Store Access" saved={savedKeys.has("destShop")} saving={savingKey === "destShop"} />
-        <div style={{ background: CARD, borderRadius: 12, overflow: "hidden", marginBottom: 8 }}>
+        <div className="um-card" style={{ background: CARD, borderRadius: 12, overflow: "hidden", marginBottom: 8 }}>
           {[{ id: "", label: "All stores (no restriction)" },
             ...SHOP_IDS.map((id) => ({ id, label: SHOP_LABELS[id] }))].map((opt, i, arr) => {
             const on = (localDestShop || "") === opt.id;
@@ -835,7 +835,7 @@ function UserDetailView({ user, onBack }) {
         </div>
 
         <SectionRow label="Security" />
-        <div style={{ background: CARD, borderRadius: 12, overflow: "hidden", marginBottom: 32 }}>
+        <div className="um-card" style={{ background: CARD, borderRadius: 12, overflow: "hidden", marginBottom: 32 }}>
           <button onClick={() => setShowResetPin(true)}
                   style={tappableRow}>
             <span style={{ color: BLUE }}>Reset PIN</span>
@@ -884,7 +884,7 @@ function UserDetailView({ user, onBack }) {
 
 function TopBar({ title, onBack }) {
   return (
-    <div style={{ padding: "4px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+    <div className="b2-dup" style={{ padding: "4px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
       <button type="button" className="id-btn" onClick={onBack}>
         <ChevronLeft /> Staff
       </button>
@@ -1331,7 +1331,7 @@ function ErrorBanner({ children, onDismiss }) {
 
 function ChevronRight() {
   return (
-    <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke={TEXT_3} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg className="um-chev" width="10" height="16" viewBox="0 0 10 16" fill="none" stroke={TEXT_3} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="2 2 8 8 2 14"/>
     </svg>
   );

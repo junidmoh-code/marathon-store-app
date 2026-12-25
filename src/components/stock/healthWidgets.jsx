@@ -10,6 +10,7 @@
 //   SizeStepperChip  — per-size box in the Transfer-screen idiom: size label,
 //                      − / qty / + stepper, optional reject ✕ corner toggle
 
+import { useInnerBack } from "../sky/innerBack";
 import React from "react";
 import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
@@ -31,10 +32,10 @@ export function StatCard({ label, value, sub, tone = BLUE_L, onClick, wide }) {
 }
 
 export function DetailShell({ title, count, onBack, children, sub }) {
+  useInnerBack(onBack, "Health"); // the header's Back closes this page first
   return (
     <div>
       <div className="hv-head" style={{ display: "flex", alignItems: "flex-start", gap: 12, margin: "2px 0 12px" }}>
-        <button type="button" className="id-chip id-chip--icon id-back" aria-label="Back" onClick={onBack}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 19, fontWeight: 500, lineHeight: 1.2 }}>{title}</div>
           {sub && <div style={{ fontSize: 12.5, lineHeight: 1.35, color: "var(--id-quiet, #9aa4c0)", marginTop: 3 }}>{sub}</div>}

@@ -164,8 +164,8 @@ export default function CardSlipScreen({ onExit }) {
 
   return (
     <div style={S.page}>
-      <button onClick={onExit} style={S.back}>← Home</button>
-      <h1 style={S.h1}>Card slip</h1>
+      <button className="b2-dup" onClick={onExit} style={S.back}>← Home</button>
+      <h1 className="b2-dup" style={S.h1}>Card slip</h1>
       <div style={S.day}>{dayLabel(day)}</div>
       {tills === null && <div style={S.quiet}>Loading…</div>}
       {tills !== null && tills.length === 0 && (

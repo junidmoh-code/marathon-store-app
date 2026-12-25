@@ -5,6 +5,7 @@
 // stage (cut-out on a podium, or the full photo in a white frame) and the
 // glass bottom bar. Presentation only — every handler is the caller's.
 
+import { useTopInnerBack } from "./innerBack";
 import { useEffect, useRef, useState } from "react";
 import SkyOverlay from "./SkyOverlay.jsx";
 import { HiResPhoto } from "../assistant/HiResPhoto.jsx";
@@ -121,6 +122,7 @@ export function SkyBackGrid({ back = true, onBack, onLongPress, label, className
 // fades in once the page has moved, so content passing under is softened.
 // Barcode Studio opts out (sticky={false}): it keeps its own fixed frame.
 export function SkyShellHeader({ tag, onHome, onBack, backLabel, onSwitch, onUser, sticky = true }) {
+  const inner = useTopInnerBack();
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
     if (!sticky || typeof window === "undefined" || !window.addEventListener) return undefined;
@@ -148,7 +150,7 @@ export function SkyShellHeader({ tag, onHome, onBack, backLabel, onSwitch, onUse
           round action on the right. Same three handlers as before: tap back =
           up one level, hold = Home; the title opens the view switcher. */}
       <header className="sky-header id-head">
-        <SkyBackGrid back onBack={onBack || onHome} onLongPress={onHome} label={backLabel ? `Back to ${backLabel}` : "Back"} />
+        <SkyBackGrid back onBack={inner ? inner.run : onBack || onHome} onLongPress={onHome} label={inner ? (inner.label ? `Back to ${inner.label}` : "Back") : backLabel ? `Back to ${backLabel}` : "Back"} />
         <button type="button" className="id-head__title" data-long={String(tag).length > 15 ? "" : undefined} onClick={onSwitch || onHome} aria-label={`${tag} — switch view`} data-testid="screen-pill">
           <span>{tag}</span>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>

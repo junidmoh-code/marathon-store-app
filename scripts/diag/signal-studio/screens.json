@@ -120,7 +120,8 @@
 },
 {
 "name": "card_slip",
-"role": "card_slip"
+"role": "card_slip",
+"as": "grants"
 },
 {
 "name": "tv_ad",

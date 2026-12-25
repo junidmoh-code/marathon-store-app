@@ -5228,17 +5228,16 @@ function StyleKitPanel({ products = [] }) {
   return (
     <div style={{ padding:"0 14px 30px" }}>
       <div style={{ display:"flex", alignItems:"center", gap:10, padding:"6px 0 4px", flexWrap:"wrap" }}>
-        <span style={{ fontSize:18, fontWeight:700, color:"#fff", letterSpacing:-.2 }}>Style Kit</span>
-        <span style={{ background:"rgba(167,139,250,.14)", border:"1px solid rgba(167,139,250,.4)", color:"#C4B5FD", fontSize:11.5, fontWeight:600, padding:"3px 10px", borderRadius:999 }}>
+                <span style={{ background:"rgba(167,139,250,.14)", border:"1px solid rgba(167,139,250,.4)", color:"#C4B5FD", fontSize:11.5, fontWeight:600, padding:"3px 10px", borderRadius:999 }}>
           drives ⌗ House style
         </span>
       </div>
-      <div style={{ fontSize:12, color:"rgba(255,255,255,.5)", marginBottom:12, lineHeight:1.5 }}>
+      <details className="id-more"><summary>One kit per catalogue category. How it works</summary>
         One kit per catalogue category. Every Generate — Photo Studio, Shopify, New Arrivals, Regenerate — uses the
         kit for the product's category: its own kit first, then the parent kit, then the house-style default. A kit with no
         enabled photos is skipped. Each generation sends the product photo (+ box photo for sneakers) plus the first {STYLE_KIT_MAX_SENT} enabled
         references, then checks the result against the original photo.
-      </div>
+      </details>
 
       {/* The Catalogue: every kit, its sub-categories, what it covers */}
       <div style={{ fontSize:11, fontWeight:800, letterSpacing:.6, textTransform:"uppercase", color:"rgba(196,181,253,.85)", margin:"4px 2px 8px" }}>Catalogue</div>
@@ -6046,7 +6045,7 @@ function MissingPricesTab({ products = [] }) {
                 <div className="sky-li__body" style={{ flex: 1, minWidth: 0 }}>
                   <div className="sky-li__title sky-li__title--full" style={{ fontSize: 13, color: "#fff" }}>{p.name}</div>
                   {/* ONE secondary line (ellipsis): who, what, the SKU, the dates. */}
-                  <div className="sky-li__sub" style={{ fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <div className="sky-li__sub sky-li__sub--full" style={{ fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
                     {p.brand ? `${p.brand} · ` : ""}{p.category || "—"} · SKU {p.sku || "—"}
                     {" · "}Created {fmtDate(createdAt(p))} · Updated {fmtDate(updatedAt(p))}
                   </div>
@@ -6242,8 +6241,7 @@ function AdminReviewNamesTab({ products }) {
   return (
     <div style={{ padding:"0 14px 30px" }}>
       <div style={{ display:"flex", alignItems:"center", gap:10, padding:"6px 0 12px" }}>
-        <span style={{ fontSize:18, fontWeight:700, color:"#fff" }}>AI Name Cleanup</span>
-        <span style={{ background:"rgba(74,202,122,.15)", border:"1px solid rgba(74,202,122,.35)", color:"#4ACA7A", fontSize:12, fontWeight:700, padding:"3px 10px", borderRadius:12 }}>{pending.length} to review</span>
+                <span style={{ background:"rgba(74,202,122,.15)", border:"1px solid rgba(74,202,122,.35)", color:"#4ACA7A", fontSize:12, fontWeight:700, padding:"3px 10px", borderRadius:12 }}>{pending.length} to review</span>
       </div>
 
       {/* Generate suggestions (calls the cleanProductNames function once deployed). */}
@@ -6258,7 +6256,7 @@ function AdminReviewNamesTab({ products }) {
         {highCount > 0 && (
           <button className="id-chip id-chip--sm" onClick={approveAllHigh} disabled={bulkBusy}
                   style={{ cursor: bulkBusy ? "wait" : "pointer", opacity: bulkBusy ? .6 : 1 }}>
-            {bulkBusy ? "Approving…" : `Approve ${highCount} high-confidence (≥85%)`}
+            {bulkBusy ? "Approving…" : `Approve ${highCount} sure (85%+)`}
           </button>
         )}
         {pending.length > 0 && (
@@ -6291,10 +6289,10 @@ function AdminReviewNamesTab({ products }) {
                   {!changed && <span style={{ fontSize:10, color:"rgba(255,255,255,.35)" }}>no change suggested</span>}
                 </div>
                 <div style={{ fontSize:11, color:"rgba(255,255,255,.4)", textDecoration: changed ? "line-through" : "none", marginBottom:4 }}>{row.current || "(no name)"}</div>
-                <input
+                <textarea rows={2}
                   value={edits[row.id] ?? row.suggested ?? ""}
-                  onChange={e => setEdits(s => ({ ...s, [row.id]: e.target.value }))}
-                  style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.06)", border:"1px solid rgba(74,127,255,.35)", borderRadius:8, color:"#fff", padding:"8px 10px", fontSize:13.5, fontWeight:600, marginBottom:8 }}
+                  onChange={e => setEdits(s => ({ ...s, [row.id]: e.target.value.replace(/\n/g, " ") }))}
+                  style={{ resize:"none", fontFamily:"inherit", lineHeight:1.3, width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.06)", border:"1px solid rgba(74,127,255,.35)", borderRadius:8, color:"#fff", padding:"8px 10px", fontSize:13.5, fontWeight:600, marginBottom:8 }}
                   aria-label="Suggested name (editable)"
                 />
                 <div style={{ display:"flex", gap:8 }}>
@@ -17034,11 +17032,11 @@ function CustomerView({ orders, shop = null, onExit }) {
             {heldOrders.slice(0, isWide ? 12 : 5).map(o => {
               const c = STATUS_CONFIG[o.status];
               return (
-                <button key={`${o.id}:${o.createdAt || ""}`} onClick={() => pickOrder(o)} className="ot-press"
+                <button key={`${o.id}:${o.createdAt || ""}`} onClick={() => pickOrder(o)} className="ot-press ot-card"
                         style={{ width: "100%", background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 14, padding: 10, cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: 11, fontFamily: FONT }}>
                   <ProductPhoto productId={o.productId} url={o.productPhotoUrl} photo={o.productPhoto} size={44} radius={10} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>#{o.id} · {o.productName}</div>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.3, color: "#fff", overflowWrap: "anywhere" }}>#{o.id} · {o.productName}</div>
                     <div style={{ fontSize: 11.5, color: "rgba(233,238,255,.45)", marginTop: 2 }}>{o.customerName || "—"}{orderShopLabel(o) ? ` · ${orderShopLabel(o)}` : ""}</div>
                   </div>
                   {c && <span style={{ flexShrink: 0, background: c.bg, color: c.color, border: `1px solid ${c.border}`, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{c.label}</span>}
@@ -20076,7 +20074,7 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
   return (
     <div>
       {/* SUMMARY CARD — mirrors OOS Tracker visual */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(74,127,255,.35)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
         <div style={{ fontWeight:800, fontSize:42, color:"#4A7FFF", lineHeight:1, letterSpacing:"-1.5px" }}>{totalUnits}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Clothing Units Requested</div>
@@ -20094,7 +20092,7 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
           {rows.map(r => {
             const sizeEntries = Object.entries(r.sizes).sort((a, b) => b[1] - a[1]);
             return (
-              <div key={r.productName} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderLeft:"3px solid rgba(60,110,255,.55)", borderRadius:12, padding:"12px 14px" }}>
+              <div key={r.productName} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, padding:"12px 14px" }}>
                 <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                   <ProductThumb name={r.productName} photoMap={productPhotoMap} size={40}/>
                   <div style={{ flex:1, minWidth:0 }}>

@@ -122,11 +122,14 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 700, color: "#fff", fontSize: "0.92rem", overflowWrap: "anywhere" }}>{r.name}</div>
-        <div style={{ color: "#dfe7ff", fontSize: "0.82rem", marginTop: 3 }}>
-          {r.qty === null ? "Not on the candidates list any more" : <><b>{r.qty}</b> on hand</>}{r.arrivedOn ? (r.lastReceivedOn
-            ? <> · in since {r.arrivedOn} · sold {r.sold} of {r.received}</>
-            : <> · arrived {r.arrivedOn} · received {r.received} · sold {r.sold}</>) : null}
-        </div>
+        {r.qty === null ? <div style={{ color: "#dfe7ff", fontSize: "0.82rem", marginTop: 3 }}>Not on the candidates list any more</div> : (
+          <div className="bfc-facts">
+            <span><b>{r.qty}</b> <small>on hand</small></span>
+            {r.arrivedOn && <span><b>{r.sold}</b> <small>sold of {r.received}</small></span>}
+            <span><b>{r.retailPrice ? price(r.retailPrice) : "not set"}</b> <small>retail</small></span>
+          </div>
+        )}
+        {r.arrivedOn && <div style={{ color: GRAY, fontSize: "0.8rem", marginTop: 4 }}>{r.lastReceivedOn ? "In since" : "Arrived"} {r.arrivedOn} · Stock price {r.stockPrice ? price(r.stockPrice) : "not set"}</div>}
         {r.lastReceivedOn && (
           <div style={{ color: GRAY, fontSize: "0.78rem", marginTop: 2 }}>
             Last received {r.lastReceivedOn}{r.firstArrivedOn && r.firstArrivedOn !== r.arrivedOn ? <> · first arrived {r.firstArrivedOn}</> : null}
@@ -137,9 +140,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
             Judged on the {r.oldQty} older unit{r.oldQty === 1 ? "" : "s"}; {r.freshQty} more arrived {r.freshFromOn || "since"}.
           </div>
         )}
-        <div style={{ color: GRAY, fontSize: "0.8rem", marginTop: 2 }}>
-          Stock {r.stockPrice ? price(r.stockPrice) : "not set"} · Retail {r.retailPrice ? price(r.retailPrice) : "not set"}
-        </div>
+        {(!r.arrivedOn || r.qty === null) && <div style={{ color: GRAY, fontSize: "0.8rem", marginTop: 2 }}>Stock price {r.stockPrice ? price(r.stockPrice) : "not set"}{r.qty === null ? ` · Retail ${r.retailPrice ? price(r.retailPrice) : "not set"}` : ""}</div>}
         {locs && <div style={{ color: GRAY, fontSize: "0.76rem", marginTop: 2, overflowWrap: "anywhere" }}>{locs}</div>}
         {r.sale && (
           <div style={{ marginTop: 6, color: AMBER, fontWeight: 700, fontSize: "0.84rem" }}>
@@ -556,6 +557,14 @@ export default function BfCandidatesScreen({ api, onExit }) {
           <button type="button" style={{ ...bBlue, padding: "6px 12px", fontSize: "0.8rem", opacity: counts.onSale > 0 ? 1 : 0.45 }} disabled={!(counts.onSale > 0)} onClick={() => setDialog({ type: "extend", pids: null, n: counts.onSale })}>Extend</button>
           <span className="bfc-ends" style={{ color: GRAY, fontSize: "0.76rem" }}>{counts.onSale > 0 ? `${counts.onSale} on sale` : "nothing on sale yet"}</span>
           <a href="#bf-sale-list" className="id-chip" style={{ textDecoration: "none", marginLeft: "auto" }}>Store re-tag lists</a>
+          {tab !== "onsale" && (
+            <label className="bfc-since" style={{ marginLeft: "auto", color: GRAY, fontSize: "0.78rem", display: "flex", alignItems: "center", gap: 6 }}>
+              In store since
+              <select aria-label="In store since" value={cutoff} onChange={(e) => setCutoff(e.target.value)} style={{ ...input, padding: "6px 8px", fontSize: "0.8rem" }}>
+                {((view && view.cutoffs) || CUTOFFS).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+              </select>
+            </label>
+          )}
         </div>
         {view && view.posting && view.posting.banner && (
           <div role="status" style={{ color: "#dfe7ff", fontSize: "0.8rem", marginTop: 8 }}>{view.posting.banner}</div>
@@ -570,14 +579,6 @@ export default function BfCandidatesScreen({ api, onExit }) {
           {Object.keys(TAB_LABEL).map((t) => (
             <button key={t} type="button" className="bf-tab" aria-pressed={tab === t} style={tab === t ? tabOn : tabOff} onClick={() => { setTab(t); setTicks(new Set()); }}>{TAB_LABEL[t]} ({(t === "onsale" ? counts.onSale : counts[t]) ?? 0})</button>
           ))}
-          {tab !== "onsale" && (
-            <label className="bfc-since" style={{ marginLeft: "auto", color: GRAY, fontSize: "0.78rem", display: "flex", alignItems: "center", gap: 6 }}>
-              In store since
-              <select aria-label="In store since" value={cutoff} onChange={(e) => setCutoff(e.target.value)} style={{ ...input, padding: "6px 8px", fontSize: "0.8rem" }}>
-                {((view && view.cutoffs) || CUTOFFS).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-              </select>
-            </label>
-          )}
         </div>
       </div>
 

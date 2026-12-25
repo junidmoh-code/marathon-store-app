@@ -150,7 +150,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
               <button type="button" style={btn} onClick={() => setNaming(null)}>Cancel</button>
             </form>
           ) : (
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <div style={label}>{sectionName(registry, section)}</div>
               <button type="button" style={btn} disabled={busy} aria-label={`Rename ${sectionName(registry, section)}`}
                 onClick={() => setNaming({ section, text: sectionName(registry, section) })}>Rename</button>

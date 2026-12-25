@@ -319,7 +319,7 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
   const price = Number(product?.retailPrice);
 
   const section = (label, children) => (
-    <div style={{ padding: "16px 2px 4px" }}>
+    <div className="spp-card" style={{ padding: "14px 16px 16px", marginTop: 12 }}>
       <div style={SECTION_LABEL}>{label}</div>
       <div style={{ marginTop: 9 }}>{children}</div>
     </div>

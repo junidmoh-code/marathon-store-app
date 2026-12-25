@@ -24,7 +24,7 @@ import { Toast } from "./widgets";
 import { SizeTag } from "../SizeTag.jsx";
 import { canReleaseStockHold, isStockHoldSuperAdmin } from "../../config/stockHold";
 import { loadHoldConfig, loadHeld, releaseShipment, markLineNotArrived, setHoldEnabled, setHoldDelegate } from "./stockHoldStore";
-import { groupShipments, shipmentTitle, nextShipmentAfter, oldestPendingMs } from "./stockHoldCore";
+import { groupShipments, shipmentParts, nextShipmentAfter, oldestPendingMs } from "./stockHoldCore";
 import { parseReleaseTimes } from "./releaseWindows";
 import { serverNowMs } from "../../utils/serverTime";
 import { formatDuration } from "../../utils/duration";
@@ -33,6 +33,21 @@ import { nameOf } from "./sectionRouting";
 const HUB_LABELS = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3" };
 const hubLabelOf = (d) => HUB_LABELS[d] || nameOf(d);   // any other hub is named by the network registry
 const one = async (path) => (await get(child(ref(database), path))).val();
+
+// The one big fact is which hub's box this is; its counts stand under quiet words.
+function ShipmentHead({ ship, hubLabelOf }) {
+  const p = shipmentParts(ship, hubLabelOf);
+  return (
+    <div style={{ marginBottom: 8 }}>
+      <div style={{ fontSize: 13, color: GRAY }}>{p.name} shipment · {p.date}</div>
+      <div style={{ fontSize: 24, fontWeight: 400, lineHeight: 1.2, marginTop: 2 }}>{p.hub}</div>
+      <div className="bfc-facts">
+        <span><b>{p.lines}</b> <small>{p.lines === 1 ? "line" : "lines"}</small></span>
+        <span><b>{p.units}</b> <small>{p.units === 1 ? "unit" : "units"}</small></span>
+      </div>
+    </div>
+  );
+}
 
 export default function StockHoldRelease({ viewer, actorRole, onExit }) {
   const [config, setConfig] = useState(null);
@@ -185,8 +200,8 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
               const isOpen = open === ship.key;
               const releasable = ship.lines.length - skip.size;
               return (
-                <div key={ship.key} style={{ background: CARD, border: ship.overdueMs > 0 ? "1px solid rgba(251,191,36,.45)" : BORDER, borderRadius: 14, padding: 14, marginBottom: 12 }}>
-                  <div style={{ fontSize: 14.5, fontWeight: 800, marginBottom: 3 }}>{shipmentTitle(ship, hubLabelOf)}</div>
+                <div key={ship.key} className="ship-card" style={{ background: CARD, border: ship.overdueMs > 0 ? "1px solid rgba(251,191,36,.45)" : BORDER, borderRadius: 14, padding: 14, marginBottom: 12 }}>
+                  <ShipmentHead ship={ship} hubLabelOf={hubLabelOf} />
                   <div style={{ fontSize: 11.5, color: ship.overdueMs > 0 ? AMBER : GRAY, marginBottom: 11 }}>
                     {ship.overdueMs > 0 ? `window passed ${formatDuration(ship.overdueMs)} ago` : "window not reached yet — release when the box is open"}
                     {ship.lines.some((l) => l.carriedFrom) && " · includes lines carried from an earlier shipment"}
@@ -253,7 +268,7 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
                   <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.5 }}>
                     Holding is <strong style={{ color: config?.enabled === true ? GREEN : AMBER }}>{config?.enabled === true ? "ON" : "OFF"}</strong>
                     <div style={{ fontSize: 10.5, color: GRAY }}>
-                      OFF = today's instant credit (the kill switch — key: settings/stockHold/config/enabled)
+                      When OFF, a fulfilled box counts at the hub at once, before it arrives.
                     </div>
                   </div>
                   <button disabled={busyCfg} onClick={flipEnabled} style={{ ...bGray, padding: "8px 14px", fontSize: 12 }}>

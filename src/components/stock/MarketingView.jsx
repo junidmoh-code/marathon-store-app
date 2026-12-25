@@ -415,11 +415,11 @@ function PriceEditModal({ product, getCurrent, onSpecial, onClose, onSaved }) {
           style={{ ...INPUT, width: "100%", boxSizing: "border-box", marginBottom: 10 }} />
         <div style={{ marginBottom: 10 }}><PriceFlag pid={product.id} categoryKey={product.categoryKey} stockPrice={stockDraft} retailPrice={retailDraft} /></div>
         {err && <div style={{ fontSize: 11.5, color: RED, marginBottom: 10, overflowWrap: "anywhere" }}>{err}</div>}
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
           <button onClick={onClose} disabled={saving}
-            style={{ flex: 1, background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: FONT }}>Cancel</button>
+            style={{ minWidth: 96, background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: FONT }}>Cancel</button>
           <button onClick={save} disabled={saving}
-            style={{ flex: 1, background: "#4A7FFF", border: "1px solid #4A7FFF", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: FONT }}>{saving ? "Saving…" : "Save"}</button>
+            style={{ minWidth: 96, background: "#4A7FFF", border: "1px solid #4A7FFF", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: FONT }}>{saving ? "Saving…" : "Save"}</button>
         </div>
       </div>
     </div>

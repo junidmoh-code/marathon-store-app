@@ -113,13 +113,13 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
                 setTapped(next);
                 e.currentTarget.parentElement?.querySelector(`#hub3-sub-tab-${next}`)?.focus();
               }}
-              style={{ flex: 1, minWidth: 0, padding: "9px 6px", borderRadius: 999, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, cursor: "pointer",
+              style={{ flex: "0 0 auto", padding: "9px 14px", borderRadius: 999, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, cursor: "pointer",
                 display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
                 background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
                 border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.08)",
                 color: on ? "#9DBCFF" : "rgba(255,255,255,.45)" }}>
               {DEST_LABEL[d]}
-              <span style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center",
+              <span className="id-count" style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center",
                 fontSize: 11, fontWeight: 800, background: counts[d] > 0 ? (on ? "#F59E0B" : "rgba(245,158,11,.85)") : "rgba(255,255,255,.08)", color: counts[d] > 0 ? "#000" : "rgba(255,255,255,.4)" }}>{counts[d]}</span>
             </button>
           );

@@ -13,6 +13,7 @@
 // described in a comment, because a layout fix nobody can see break is a layout
 // fix that comes back.
 
+import { top as innerBack } from "../sky/innerBack";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -648,11 +649,10 @@ describe("the category detail screen", () => {
     const btn = tree.root.findAll((n) => n.type === "button" && n.props["aria-label"] === "Open member Sneakers")[0];
     await act(async () => { btn.props.onClick(); });
     const t2 = textOf(tree);
-    expect(t2).toContain("Back to Sneakers");
+    expect(innerBack()?.label).toBe("Sneakers"); // the header's one Back button closes the member first
     expect(t2).toContain("its own numbers");
     // Back returns to the GROUP, not the list
-    const back = tree.root.findAll((n) => n.type === "button" && String(n.props.children) === "Back to Sneakers")[0];
-    await act(async () => { back.props.onClick(); });
+    await act(async () => { innerBack().run(); });
     expect(textOf(tree)).toContain("A category's own numbers beat the group's.");
   });
 
@@ -720,7 +720,7 @@ describe("the category detail screen", () => {
     await openFirst(tree, "Sneakers");
     const member = tree.root.findAll((n) => n.type === "button" && n.props["aria-label"] === "Open member Slides")[0];
     await act(async () => { member.props.onClick(); });
-    expect(textOf(tree)).toContain("Back to Sneakers");
+    expect(innerBack()?.label).toBe("Sneakers");
     // preview then save (Slides has its own entry, so no confirm fires)
     callableMock.mockImplementationOnce(async () => ({ data: { ok: true, dryRun: true, changes: [],
       preview: { before: {}, after: { totalRequests: 1, totalUnits: 2, centralOnHand: 9, legs: [], overriddenProducts: 0, cap: 75 } } } }));

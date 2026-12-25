@@ -672,7 +672,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
         </div>
       </div>
 
-      <div style={{ marginTop: 16 }}>
+      <div className="dr-row" style={{ marginTop: 16 }}>
         <button type="button" className="dr-pick" style={sheet.bar} aria-expanded={storeMenu}
                 onClick={() => STORES.length > 1 && setStoreMenu((o) => !o)}>
           <span>{division.label}{pendingN > 0 && (

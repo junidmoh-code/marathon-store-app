@@ -52,8 +52,8 @@ describe("BF Candidates card", () => {
     const r = await mount(api);
     const t = all(r);
     for (const want of [
-      "59 on hand · in since 10 Jul 2026 · sold 1 of 20", "Last received 20 Nov 2026 · first arrived 2 Jul 2026",
-      "Judged on the 19 older units; 40 more arrived 20 Nov 2026.", "12 on hand · in since 20 Jun 2026 · sold 0 of 12",
+      "59 on hand1 sold of 20R350 retailIn since 10 Jul 2026", "Last received 20 Nov 2026 · first arrived 2 Jul 2026",
+      "Judged on the 19 older units; 40 more arrived 20 Nov 2026.", "12 on hand0 sold of 12R350 retailIn since 20 Jun 2026",
     ]) expect(t).toContain(want);
     expect(t).toContain("Last received 20 Jun 2026");
     expect(t).not.toContain("first arrived 20 Jun 2026"); // the same day as the stock on hand: said once
@@ -64,7 +64,7 @@ describe("BF Candidates card", () => {
     const api = fakeApi([row(), row({ pid: "b", name: "Tee B", qty: 12, arrivedOn: "20 Jun 2026", received: 100, sold: 6 })]);
     const r = await mount(api);
     const t = all(r);
-    for (const want of ["Tee A", "Clothing (2)", "Sneakers (3)", "On sale (0)", "40 on hand · arrived 10 Jul 2026 · received 40 · sold 0", "12 on hand · arrived 20 Jun 2026 · received 100 · sold 6", "Stock R200 · Retail R350", "Marathon PE 30 · Central 10"]) expect(t).toContain(want);
+    for (const want of ["Tee A", "Clothing (2)", "Sneakers (3)", "On sale (0)", "40 on hand0 sold of 40R350 retailArrived 10 Jul 2026 · Stock price R200", "12 on hand6 sold of 100R350 retailArrived 20 Jun 2026", "Marathon PE 30 · Central 10"]) expect(t).toContain(want);
     expect(api.list).toHaveBeenCalledWith("clothing", "july", 0);
     expect(field(r, "In store since").props.value).toBe("july");
     expect(field(r, "In store since").findAll((n) => n.type === "option").map(text)).toEqual(["May", "June", "July", "August"]);
