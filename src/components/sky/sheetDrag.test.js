@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.stubGlobal("cancelAnimationFrame", (n) => { frames = frames.filter((f) => f.id !== n); });
   vi.stubGlobal("window", { ...target(), innerHeight: 800, matchMedia: () => ({ matches: reduced }) });
   vi.stubGlobal("document", { activeElement: null });
-  vi.stubGlobal("getComputedStyle", (e) => ({ overflowY: e.overflowY || "visible", transform: "none" }));
+  vi.stubGlobal("getComputedStyle", (e) => ({ overflowY: e.overflowY || "visible", transform: /translate3d/.test(e.style?.transform || "") ? `matrix(1, 0, 0, 1, 0, ${/,(-?[\d.]+)px/.exec(e.style.transform)[1]})` : "none" }));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -55,6 +55,10 @@ describe("a sheet follows the finger", () => {
   it("content that is scrolled down scrolls; the sheet stays", () => { const s = sheet({}, { long: true, scrollTop: 50 }); const last = s.drag(100, 300, 300); s.up(); run(500); expect(last.prevented).toBe(false); expect(s.panel.style.transform || "").toBe(""); expect(s.onClose).not.toHaveBeenCalled(); });
   it("content at its top: a drag up scrolls it, a drag down moves the sheet", () => {
     const s = sheet({}, { long: true }); expect(s.drag(300, 200, 200).prevented).toBe(false); s.up(); expect(s.drag(100, 200, 200).prevented).toBe(true);
+  });
+  it("after a drag that came back, the content scrolls as before", () => {
+    const s = sheet({}, { long: true }); s.drag(100, 160, 400); s.up(); run(1500); expect(s.y()).toBe(0);
+    const last = s.drag(400, 200, 300); s.up(); run(500); expect(last.prevented).toBeFalsy(); expect(s.y()).toBe(0);
   });
   it("sideways is not the sheet's", () => { const s = sheet(); s.fire("touchstart", s.ev(100)); const e = s.ev(104, 160); s.fire("touchmove", e); expect(e.prevented).toBe(false); });
   it("a longer list opens at its first height; up opens it fully, down again returns, down once more closes", () => {

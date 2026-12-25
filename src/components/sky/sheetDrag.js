@@ -67,6 +67,7 @@ export function attachSheetDrag(panel, dimOf, opts) {
   const measure = () => { height = panel.offsetHeight || 1; rest = Math.min(Number(opts().rest?.() || 0), height - 80); if (rest < 60) rest = 0; /* too little more to show to stop on the way */ dim = dimOf(); };
   const still = () => { cancelAnimationFrame(raf); raf = 0; };
   const finish = (to) => {
+    raf = 0;                                                           // at rest: the next touch is not "caught in mid-air", so content scrolls again
     y = to; v = 0; draw(); panel.style.willChange = ""; if (dim) dim.style.willChange = "";
     if (to < height) return;
     if (closed) return; closed = true;
