@@ -26,10 +26,19 @@ export default function ChipTabs({ items, value, onChange, max = 3, label, class
   // hidden. All of them stand in the row, one tap each as in the old app, and the arrow at the end lists them by name.
   const rowRef = useRef(null);
   const strip = sections && !wide && items.length > max + 1;
+  // The chosen one is always in full view: again when the counts or the typeface arrive and the chips grow.
+  const widths = strip ? items.map((t) => `${t.label}${t.count ?? ""}`).join("|") : "";
   useEffect(() => {
-    const el = rowRef.current?.querySelector?.('[aria-selected="true"]'), r = rowRef.current;
-    if (strip && el && r) r.scrollLeft = Math.max(0, el.offsetLeft - r.offsetLeft - 40);
-  }, [strip, value]);
+    if (!strip) return undefined;
+    let live = true;
+    const show = () => {
+      const r = rowRef.current, el = live && r?.querySelector?.('[aria-selected="true"]');
+      if (el) r.scrollLeft = Math.max(0, el.offsetLeft - r.offsetLeft - 40);
+    };
+    show();
+    if (typeof document !== "undefined") document.fonts?.ready?.then?.(show);
+    return () => { live = false; };
+  }, [strip, value, widths]);
   const all = strip || wide || items.length <= max + 1;
   // A long name on the "More" chip takes the room of one section, which then
   // waits in the same sheet: nothing is cut and nothing is lost.
