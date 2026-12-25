@@ -25,7 +25,7 @@
 export const HOME_TILE_ROLES = new Set(["assistant", "warehouse", "display_checks"]);
 
 /** Hash screens that open over everything (App.jsx's #admin/… mounts). */
-const ADMIN_HASH = /^#(admin\/(users|notifications|cost|mirror|network|online-orders|shipping|devices)|new-arrivals)(\/|$)/;
+const ADMIN_HASH = /^#(admin\/(users|notifications|cost|mirror|network|online-orders|shipping|devices)|new-arrivals|black-friday|bf-candidates|bf-sale-list|house-styles)(\/|$)/;
 
 /** Admin cards on their own hash that keep their own design (not the admin design system). */
 const ADMIN_CARD_HASH = /^#(bf-candidates|photo-replacement|concrete-products)$/;

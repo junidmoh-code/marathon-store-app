@@ -68,7 +68,7 @@ describe("the strip", () => {
   it("null draws nothing; [] says nothing in that size is available", () => {
     expect(tiles(mount({ rows: null }))).toHaveLength(0);
     const tr = mount({ rows: [] });
-    expect(textIn(tr.root.find(n => n.props.className === "alt-none"))).toContain("Nothing in size 7 is available");
+    expect(textIn(tr.root.find(n => n.props.className === "alt-none"))).toContain("Nothing else in size 7 is available");
   });
   it("logs shown once per size", () => {
     const onShown = vi.fn();

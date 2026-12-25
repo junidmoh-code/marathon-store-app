@@ -11850,7 +11850,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
   const clothingReady = (p) => { const st = clothingStateOf(p); return !!st && hubReadState(st).ready; };
   const clothingAlternatives = (product, size) => {
     if (!clothingReady(product)) return null;
-    const oneSize = clothingSizeKey(size) === "one";
+    // One size, and a bare number (a waist, an age, a belt), mean something only within the same kind of thing.
+    const ownKind = clothingSizeKey(size) === "one" || /^\s*\d/.test(String(size));
     const category = effectiveCategoryKey(product);
     const result = alternativesForSize({
       sourceProduct: product,
@@ -11860,7 +11861,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       sizeKey: clothingSizeKey,
       resolveProduct: (pid) => resolveProductById(pid),
       sizesOf: (p) => (Array.isArray(p.sizes) ? p.sizes : []).filter((x) => x && String(x).trim()).map((x) => (x === "_" ? "Free Size" : x)),
-      availabilityKnown: (p) => isClothing(p) && clothingReady(p) && (!oneSize || effectiveCategoryKey(p) === category),
+      availabilityKnown: (p) => isClothing(p) && clothingReady(p) && (!ownKind || effectiveCategoryKey(p) === category),
       sizeAvailable: (p, sz) => hubQty(p.id, sz) - clothingInCart(p.id, sz) > 0,
       isSellable: (p) => !isDeactivated(p) && !isMergedAway(p) && Number(p.retailPrice) > 0 && !!String(p.photoUrl || "").trim(),
     });
@@ -22255,6 +22256,10 @@ function AppInner() {
   const [role, setRole] = useState(() => localStorage.getItem("marathon_role") || null);
   // Every screen, and Back, opens at the top (openAtTop.js).
   useOpenAtTop(`${role || "home"}|${hash}`);
+  // The old New Arrivals link, opened by someone who has not got the card: a clean Home, no leftover address.
+  useEffect(() => {
+    if (wantNewArrivals && authUser && !isSuperAdmin) { window.history.replaceState(null, "", window.location.pathname + window.location.search); setHash(""); }
+  }, [wantNewArrivals, authUser, isSuperAdmin]);
   // THE ADMIN DESIGN SYSTEM (src/styles/sky-admin.css) is on while an admin
   // screen is open: Admin (every section + product edit), Shopify publishing,
   // Social, AI Studio, TV Ad and the #admin/… cards. Look only.

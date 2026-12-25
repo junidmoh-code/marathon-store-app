@@ -12,16 +12,16 @@ const readCell = (path) => get(ref(database, path)).then((s) => s.val());
 export default function AvailableAt({ division, product, size, read = readCell }) {
   const [got, setGot] = useState(null);
   const pid = product?.id, n = division?.n;
+  const ask = `${n}|${pid}|${size}`;
   useEffect(() => {
     let live = true;
-    setGot(null);
     if (!n || !pid || !size) return undefined;
-    readOtherDivision(division, pid, size, read).then((r) => { if (live) setGot(r); });
+    readOtherDivision(division, pid, size, read).then((r) => { if (live) setGot({ ...r, ask }); });
     return () => { live = false; };
     // The registry hands back a new object now and then; the same division, product and size is the same question.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, pid, size]);
-  if (!got?.total) return null;
+  if (!got?.total || got.ask !== ask) return null;   // never the last size's numbers under a new size
   const label = size === "Free Size" || size === "_" ? "One size" : `Size ${formatSize(size, product)}`;
   return (
     <div className="av-at" role="status" data-testid="available-at">

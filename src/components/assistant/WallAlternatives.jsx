@@ -82,7 +82,7 @@ export default function WallAlternatives({ rows, requestedSize, line, onShown, o
           it:" over nothing is a claim the screen cannot make yet. */}
       <div className="alt-line" role="status">{line && answered ? line : ""}</div>
       {!answered ? null : !shown.length ? (
-        <div className="alt-none">Nothing in size {formatSize(requestedSize)} is available anywhere right now</div>
+        <div className="alt-none">Nothing else in size {formatSize(requestedSize)} is available here right now</div>
       ) : (
         <div className="alt-row" data-testid="alt-row">
           {shown.map(r => {

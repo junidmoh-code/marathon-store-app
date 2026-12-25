@@ -42,7 +42,9 @@ export default function AssistantPhone({
   // overflow-x:hidden wrapper and scrolled away on real phones.)
   const topRef = useRef(null), brandsRef = useRef(null), scrollRef = useRef(null);
   const [topH, setTopH] = useState(0);
-  useOpenAtTop(`${mode}|${effectiveShop}|${brand}`);
+  // A brand counts when a person taps it, not when live stock drops the last item of a brand and it falls back to All.
+  const [brandTap, setBrandTap] = useState(0);
+  useOpenAtTop(`${mode}|${effectiveShop}|${brandTap}`);
   const [brandsH, setBrandsH] = useState(0);
   useLayoutEffect(() => {
     // The brand row can go (refill mode, one brand): its height goes with it,
@@ -99,7 +101,7 @@ export default function AssistantPhone({
           scroll under it (the scroller starts below it). */}
       {brands && brands.length > 1 && onBrand ? (
         <div className="ap-brandsfloat" ref={brandsRef} data-contrast-exempt="" data-testid="ap-brands-float" style={{ top: topH }}>
-          <SkyBrandStrip className="ap-brands" brands={brands} value={brand} onChange={onBrand} />
+          <SkyBrandStrip className="ap-brands" brands={brands} value={brand} onChange={(b) => { setBrandTap((n) => n + 1); onBrand(b); }} />
         </div>
       ) : null}
 

@@ -51,7 +51,7 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
       <div role="status" style={{ marginBottom: compact ? 8 : "0.9rem", padding: compact ? "8px 10px" : "10px 12px",
                                   borderRadius: 10, border: "1px dashed rgba(255,255,255,.16)",
                                   color: "rgba(233,238,255,.62)", fontSize: compact ? 11.5 : 12.5, fontWeight: 700 }}>
-        Nothing in size {formatSize(requestedSize)} is available anywhere right now
+        Nothing else in size {formatSize(requestedSize)} is available here right now
       </div>
     );
   }

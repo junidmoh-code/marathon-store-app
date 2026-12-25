@@ -20,19 +20,22 @@ export function toTop() {
 
 /** Call with what names the screen on view. When it changes, the new screen starts at the top. */
 export function useOpenAtTop(key, { first = false } = {}) {
-  const seen = useRef(first ? null : { key });
+  const seen = useRef(first ? null : { key }), changed = useRef(first);
   const fresh = !seen.current || seen.current.key !== key;
   // Before paint, so the old offset is never seen.
   useLayoutEffect(() => {
     if (!fresh) return;
     const start = seen.current !== null;
     seen.current = { key };
+    changed.current = true;
     if (start) opens += 1;
     toTop();
   });
   // Once more on the next two frames: Safari puts its own remembered offset back after a hash change or Back.
   useEffect(() => {
-    if (typeof requestAnimationFrame === "undefined") return undefined;
+    // Only for the one that changed: a row of tabs that merely appears while someone reads never moves the page.
+    if (!changed.current || typeof requestAnimationFrame === "undefined") return undefined;
+    changed.current = false;
     const n = opens;
     if (!n) return undefined;
     let id = 0;

@@ -15,7 +15,7 @@ test("a deep link goes up by the hierarchy, not by history", () => {
   expect(parentOf({ role: "shopify_publish", hash: "" })).toMatchObject({ level: "admin" });
   expect(parentOf({ role: null, hash: "#admin/users/u1" })).toMatchObject({ level: "card", hash: "#admin/users" });
   expect(parentOf({ role: null, hash: "#admin/users" })).toMatchObject({ level: "admin", hash: "" });
-  expect(parentOf({ role: null, hash: "#new-arrivals" })).toMatchObject({ level: "admin" });
+  expect(parentOf({ role: null, hash: "#new-arrivals" })).toMatchObject({ level: "home" });   // a Home tile since 25 Dec 2026
 });
 
 test("home tiles go straight Home; every other card goes to Admin", () => {
