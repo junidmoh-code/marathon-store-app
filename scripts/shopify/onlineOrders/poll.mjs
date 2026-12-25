@@ -70,6 +70,7 @@ import { fulfilParcel, partShipBlockers, partShipReason } from "./partialFulfil.
 import { createCourierClient } from "../../shipping/courier-client.mjs";
 import { refundStops, refundedAway, requestStop, workStops } from "../../shipping/stopCancelled.mjs";
 import { costAlertMail, costAlertThreshold } from "../../shipping/costAlert.mjs";
+import { probeOrders, probeShared } from "./quietProbe.mjs";
 import { applySwapRequests, mailLineMoneyChanges } from "./swapRequests.mjs";
 import { applyOrderNowRequests, clearAttentionIfSettled } from "./orderNowRequests.mjs";
 import { applyItemFoundCleanups, pendingFoundLines, sweepItemFound } from "./itemFoundCleanup.mjs";
@@ -224,99 +225,9 @@ export async function runOrdersPoll(deps) {
   // ── 2. KEEP ────────────────────────────────────────────────────────────────
   const kept = new Set();
   for (const status of HOLDING_STATUSES) {
-    const found = await queryEq(ctx, "status", status);
-    for (const [id, order0] of Object.entries(found)) {
-      kept.add(id);
-      ctx.touched.add(id);
-      let order = order0;
-      try {
-        // A RETURN-ONLY collection (store credit / refund instead of a replacement): none of the request appliers,
-        // routing, escalation or chain moves below apply — its line is the item coming back (keepReturnOnly).
-        if (isReturnOnlyOrder(order)) {
-          await keepReturnOnly(ctx, id, order);
-          ctx.summary.kept++;
-          continue;
-        }
-        // "Item found" (itemFoundCleanup.mjs): the packer has the item; the search its unavailable mark started is cancelled for
-        // that line only, before anything below routes or escalates the order again.
-        if (pendingFoundLines(order).length && await applyItemFoundCleanups(ctx, id, order)) {
-          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-        }
-        // The POS "Replace" (swapRequests.mjs) first: the rest of the pass
-        // then raises the new line's hub order / strip entry and its hold.
-        if (order?.swapRequests && await applySwapRequests(ctx, id, order)) {
-          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-        }
-        // A cancelled money task / a credit now too big (any swap path): Junid by email, once. Never blocks.
-        await mailLineMoneyChanges(ctx, id, order).catch((e) => log(`  ✗ ${id}: money email check failed (${String(e?.message || e)})`));
-        // The POS "Order it now" (orderNowRequests.mjs): a grey line whose item
-        // is back in stock goes to reroute, and maintainOrder below routes and
-        // raises it exactly like a new order's line.
-        if (order?.orderNowRequests && await applyOrderNowRequests(ctx, id, order, { availabilityFor: async (c, i, list, own) => { await undoOwnWriteDowns(c, i, list); return availabilityFor(c, i, list, own, { trustBefore: c.now }); }, resolveVariant })) {
-          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-        }
-        // ORDER FROM A NEARER PLACE (nearerPlace.mjs, Junid 3 Dec 2026): a line waiting on Central while a place nearer
-        // the packing table shows the size is asked there first. Raised here, applied by the re-pick just below.
-        if (await raiseNearerAsks(ctx, id, order, { availabilityFor })) {
-          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-        }
-        // The order agent's re-pick (agentRepick.mjs, Junid 14 Nov 2026): a line a
-        // place could not produce goes to the next place on its route with a free
-        // unit, KEEPING its item (a swapped line too). Raises no request.
-        if (order?.agentRepicks && await applyAgentRepicks(ctx, id, order, { availabilityFor, cancelLine: (line) => cancelLineEntries(ctx, line) })) {
-          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-        }
-        // A line WAITING ON REFILL (nowhere on the route had it) routes itself
-        // the tick its stock lands (waitingReroute.mjs, Junid 12 Nov 2026). It
-        // raises nothing; the refill scan alone brings stock in.
-        if (await applyWaitingReroutes(ctx, id, order, { availabilityFor, resolveVariant })) {
-          await clearAttentionIfSettled(ctx, id);
-          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-        }
-        // Escalation raises requests staff see, so only with the switch on.
-        if (ctx.escalate && await escalateOrder(ctx, id, order, escalationHelpers(ctx))) {
-          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-        }
-        let after = await maintainOrder(ctx, id, order);
-        // A REJECTION MOVES THE LINE ON IN THIS TICK (chainMove.mjs, Junid 24 Nov
-        // 2026): a hub's Out of Stock (turned into no_stock just above), a shop's
-        // Not found or the packer's Not here goes to the next place on its chain
-        // that shows the size — the agent re-pick's own machinery, raised here
-        // instead of on the order agent's next round. Nowhere left → the line is
-        // stamped `chain` (result "nowhere") and Jamie offers alternatives.
-        {
-          let fresh = after ?? await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-          let again = false;
-          if (fresh && await raiseChainMoves(ctx, id, fresh)) {
-            if (await applyAgentRepicks(ctx, id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`), { availabilityFor, cancelLine: (line) => cancelLineEntries(ctx, line) })) await clearAttentionIfSettled(ctx, id);
-            fresh = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-            again = true;
-          }
-          // Stamped from the order as it stands, whichever tick answered the request (a move claimed on one tick and
-          // answered on a later one must still tell Jamie). Reads nothing; writes once per route generation.
-          if (fresh?.agentRepicks && await stampChainResults(ctx, id, fresh)) again = true;
-          if (again) after = await maintainOrder(ctx, id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`));
-        }
-        // The keep step itself may just have turned a line no_stock (a hub
-        // marked its order Out of Stock): escalate it in THIS tick, before the
-        // attention mailer below would email Junid about it.
-        if (ctx.escalate) {
-          // The order as maintainOrder's own transaction left it (the server's
-          // value, handed back by that transaction) — not a second download of
-          // the same record a few milliseconds later. Read exactly only when
-          // maintainOrder had nothing to hand back.
-          const fresh = after ?? await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-          if (fresh && linesOf(fresh).some(needsEscalationStart) && await escalateOrder(ctx, id, fresh, escalationHelpers(ctx))) {
-            await maintainOrder(ctx, id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`));
-          }
-        }
-        ctx.summary.kept++;
-      }
-      catch (e) {
-        ctx.summary.errors.push(`${orderLabel(order ?? {}) || id}: ${String(e?.message || e)}`);
-        log(`  ✗ ${orderLabel(order ?? {}) || id}: ${String(e?.message || e)}`);
-      }
-    }
+    const entries = Object.entries(await queryEq(ctx, "status", status));
+    for (const [id] of entries) { kept.add(id); ctx.touched.add(id); }
+    await keepOrders(ctx, entries);
   }
 
   // Packed orders whose leftover lines are still climbing the chain: they are
@@ -375,6 +286,132 @@ export async function runOrdersPoll(deps) {
   if (IS_MARATHON) await sweepWriteDowns(ctx, META_PATH);
   if (IS_MARATHON) await sweepItemFound(ctx).catch((e) => ctx.log?.(`  ✗ item-found sweep: ${String(e?.message || e)}`)); // "Item found": finish any put-back / cancelled search, on an order of ANY status
   return ctx.summary;
+}
+
+/**
+ * Keep every order of one status, with the outcome of doing them one after another. Nearly all have nothing to do, so they
+ * are first looked at side by side with a database that can only read (quietProbe.mjs: keepOrder itself, nothing
+ * re-decided). Every order that would write anything gets the real keepOrder on the live database, one at a time, in order.
+ * What such an order writes (a unit it lets go of) can give the orders AFTER it something to do. So the quiet ones between
+ * it and the next order to write are looked at again first: whoever comes first in the list still gets the unit, and every
+ * order is judged after exactly the writes of the orders before it (architect review, #1310).
+ */
+async function keepOrders(ctx, entries) {
+  const look = (list) => probeOrders(ctx, list, keepOrder, { shared: probeShared() });
+  const quiet = await look(entries);
+  let wrote = false;
+  for (let i = 0; i < entries.length;) {
+    let next = entries.findIndex(([id], n) => n >= i && !quiet.get(id));
+    if (next < 0) next = entries.length;
+    if (wrote && next > i) {
+      const between = entries.slice(i, next);
+      for (const [id, r] of await look(between)) quiet.set(id, r);
+      const first = between.findIndex(([id]) => !quiet.get(id));
+      if (first >= 0) next = i + first;
+    }
+    if (next < entries.length) { await keepOrder(ctx, ...entries[next]); wrote = true; }
+    i = next + 1;
+  }
+  for (const r of quiet.values()) {
+    if (!r) continue;
+    ctx.summary.kept++;
+    for (const id of r.touched) ctx.touched.add(id);
+    for (const line of r.logs) ctx.log(line);
+  }
+}
+
+/** One open order, kept true. Never throws: what fails is logged and counted. */
+async function keepOrder(ctx, id, order0) {
+  const { log = () => {} } = ctx;
+  ctx.touched.add(id);
+  let order = order0;
+  try {
+    // A RETURN-ONLY collection (store credit / refund instead of a replacement): none of the request appliers,
+    // routing, escalation or chain moves below apply — its line is the item coming back (keepReturnOnly).
+    if (isReturnOnlyOrder(order)) {
+      await keepReturnOnly(ctx, id, order);
+      ctx.summary.kept++;
+      return;
+    }
+    // "Item found" (itemFoundCleanup.mjs): the packer has the item; the search its unavailable mark started is cancelled for
+    // that line only, before anything below routes or escalates the order again.
+    if (pendingFoundLines(order).length && await applyItemFoundCleanups(ctx, id, order)) {
+      order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+    }
+    // The POS "Replace" (swapRequests.mjs) first: the rest of the pass
+    // then raises the new line's hub order / strip entry and its hold.
+    if (order?.swapRequests && await applySwapRequests(ctx, id, order)) {
+      order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+    }
+    // A cancelled money task / a credit now too big (any swap path): Junid by email, once. Never blocks.
+    await mailLineMoneyChanges(ctx, id, order).catch((e) => log(`  ✗ ${id}: money email check failed (${String(e?.message || e)})`));
+    // The POS "Order it now" (orderNowRequests.mjs): a grey line whose item
+    // is back in stock goes to reroute, and maintainOrder below routes and
+    // raises it exactly like a new order's line.
+    if (order?.orderNowRequests && await applyOrderNowRequests(ctx, id, order, { availabilityFor: async (c, i, list, own) => { await undoOwnWriteDowns(c, i, list); return availabilityFor(c, i, list, own, { trustBefore: c.now }); }, resolveVariant })) {
+      order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+    }
+    // ORDER FROM A NEARER PLACE (nearerPlace.mjs, Junid 3 Dec 2026): a line waiting on Central while a place nearer
+    // the packing table shows the size is asked there first. Raised here, applied by the re-pick just below.
+    if (await raiseNearerAsks(ctx, id, order, { availabilityFor })) {
+      order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+    }
+    // The order agent's re-pick (agentRepick.mjs, Junid 14 Nov 2026): a line a
+    // place could not produce goes to the next place on its route with a free
+    // unit, KEEPING its item (a swapped line too). Raises no request.
+    if (order?.agentRepicks && await applyAgentRepicks(ctx, id, order, { availabilityFor, cancelLine: (line) => cancelLineEntries(ctx, line) })) {
+      order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+    }
+    // A line WAITING ON REFILL (nowhere on the route had it) routes itself
+    // the tick its stock lands (waitingReroute.mjs, Junid 12 Nov 2026). It
+    // raises nothing; the refill scan alone brings stock in.
+    if (await applyWaitingReroutes(ctx, id, order, { availabilityFor, resolveVariant })) {
+      await clearAttentionIfSettled(ctx, id);
+      order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+    }
+    // Escalation raises requests staff see, so only with the switch on.
+    if (ctx.escalate && await escalateOrder(ctx, id, order, escalationHelpers(ctx))) {
+      order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+    }
+    let after = await maintainOrder(ctx, id, order);
+    // A REJECTION MOVES THE LINE ON IN THIS TICK (chainMove.mjs, Junid 24 Nov
+    // 2026): a hub's Out of Stock (turned into no_stock just above), a shop's
+    // Not found or the packer's Not here goes to the next place on its chain
+    // that shows the size — the agent re-pick's own machinery, raised here
+    // instead of on the order agent's next round. Nowhere left → the line is
+    // stamped `chain` (result "nowhere") and Jamie offers alternatives.
+    {
+      let fresh = after ?? await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+      let again = false;
+      if (fresh && await raiseChainMoves(ctx, id, fresh)) {
+        if (await applyAgentRepicks(ctx, id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`), { availabilityFor, cancelLine: (line) => cancelLineEntries(ctx, line) })) await clearAttentionIfSettled(ctx, id);
+        fresh = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+        again = true;
+      }
+      // Stamped from the order as it stands, whichever tick answered the request (a move claimed on one tick and
+      // answered on a later one must still tell Jamie). Reads nothing; writes once per route generation.
+      if (fresh?.agentRepicks && await stampChainResults(ctx, id, fresh)) again = true;
+      if (again) after = await maintainOrder(ctx, id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`));
+    }
+    // The keep step itself may just have turned a line no_stock (a hub
+    // marked its order Out of Stock): escalate it in THIS tick, before the
+    // attention mailer below would email Junid about it.
+    if (ctx.escalate) {
+      // The order as maintainOrder's own transaction left it (the server's
+      // value, handed back by that transaction) — not a second download of
+      // the same record a few milliseconds later. Read exactly only when
+      // maintainOrder had nothing to hand back.
+      const fresh = after ?? await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+      if (fresh && linesOf(fresh).some(needsEscalationStart) && await escalateOrder(ctx, id, fresh, escalationHelpers(ctx))) {
+        await maintainOrder(ctx, id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`));
+      }
+    }
+    ctx.summary.kept++;
+  }
+  catch (e) {
+    ctx.summary.errors.push(`${orderLabel(order ?? {}) || id}: ${String(e?.message || e)}`);
+    log(`  ✗ ${orderLabel(order ?? {}) || id}: ${String(e?.message || e)}`);
+  }
 }
 
 // ── 1. One order from Shopify ────────────────────────────────────────────────
