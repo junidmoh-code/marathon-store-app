@@ -21,6 +21,26 @@ export function toTop() {
   }
 }
 
+// A flick keeps the page gliding for a moment. Tap Back during that glide and the rest of it used to carry the NEXT
+// screen down (seen in iPhone Safari). So a screen opened mid-glide is held at the top until the glide has died, and
+// let go the moment a finger, a wheel or a key asks for something.
+let moved = 0;
+const now = () => (typeof performance === "undefined" ? Date.now() : performance.now());
+if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("scroll", () => { moved = now(); }, { passive: true });
+export const HOLD_MS = 900;
+let release = null;
+export function holdAtTop() {
+  release?.();
+  if (typeof window === "undefined" || !window.addEventListener) return;
+  const asks = ["touchstart", "pointerdown", "wheel", "keydown"];
+  const keep = () => { if ((window.scrollY || 0) !== 0) toTop(); };
+  const timer = setTimeout(() => release?.(), HOLD_MS);
+  const done = () => { clearTimeout(timer); window.removeEventListener("scroll", keep); asks.forEach((a) => window.removeEventListener(a, done, true)); release = null; };
+  release = done;
+  window.addEventListener("scroll", keep, { passive: true });
+  asks.forEach((a) => window.addEventListener(a, done, { capture: true, passive: true }));
+}
+
 /** Call with what names the screen on view. When it changes, the new screen starts at the top. */
 export function useOpenAtTop(key, { first = false } = {}) {
   const seen = useRef(first ? null : { key }), changed = useRef(first);
@@ -32,7 +52,9 @@ export function useOpenAtTop(key, { first = false } = {}) {
     seen.current = { key };
     changed.current = true;
     if (start) opens += 1;
+    const gliding = start && now() - moved < 700;   // read before toTop, which scrolls too
     toTop();
+    if (gliding) holdAtTop();
   });
   // Once more on the next two frames: Safari puts its own remembered offset back after a hash change or Back.
   useEffect(() => {
