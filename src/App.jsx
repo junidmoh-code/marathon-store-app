@@ -196,6 +196,7 @@ import AssistantPhone from "./components/sky/AssistantPhone.jsx";
 import { brandOptions, filterByBrand, reconcileBrand } from "./components/assistant/brandFilter.js";
 import ZoomImage from "./components/sky/ZoomImage.jsx";
 import DragSheet from "./components/sky/DragSheet.jsx";
+import NearRows from "./components/shared/NearRows.jsx";
 import { useCheckoutDetails } from "./components/assistant/checkoutDetails.js";
 import { SkySheet, SkySheetHead, SkyStepperRow } from "./components/sky/SkySheet.jsx";
 import WarehouseTop, { WAREHOUSE_SKY_CSS } from "./components/sky/WarehouseTop.jsx";
@@ -7575,9 +7576,10 @@ useOpenAtTop(adminSection);
   // case-insensitive). Bucketed by topCategory (the real `category` field), so
   // perfumes and accessories land in their own tabs instead of hiding under
   // Sneakers/Clothing; products with no category fall into "Uncategorized".
+  const listSearch = useDeferredValue(productSearch);   // the letter shows at once, the list a moment after
   const filteredProducts = useMemo(() => {
-    return adminListFilter(products, productSearch, typeFilter);
-  }, [products, productSearch, typeFilter]);
+    return adminListFilter(products, listSearch, typeFilter);
+  }, [products, listSearch, typeFilter]);
 
   // THE LIST'S ROWS, BUILT ONCE PER LIST — not once per keystroke. Every tap
   // and letter in the Add Product form is state on this component, and the
@@ -7586,9 +7588,11 @@ useOpenAtTop(adminSection);
   // of script per tap at 4x CPU, almost all of it these rows). The same
   // elements are handed back until the list itself changes, so React skips
   // them outright.
+  // 26 Dec: and only the rows near the screen are built at all (NearRows).
   const productRows = useMemo(
-    () => filteredProducts.map(p => <AdminProductRow key={p.id} product={p} />),
-    [filteredProducts],
+    () => (isWide ? filteredProducts.map((p) => <AdminProductRow key={p.id} product={p} />)   // side by side, as many as fit
+      : <NearRows items={filteredProducts} keyOf={adminRowKey} estimate={88} render={adminRow} />),
+    [filteredProducts, isWide],
   );
 
   // Category tabs above the list: the four real top-levels (from TOP_CATEGORIES,
@@ -7848,7 +7852,7 @@ useOpenAtTop(adminSection);
       <div>
         {filteredProducts.length === 0 && (
           <div style={{ textAlign:"center", color:"#555", padding:"2.5rem 1rem", fontSize:"0.9rem" }}>
-            {productSearch.trim() ? "No products match your search." : `No ${typeFilter} products yet. Add one above.`}
+            {listSearch.trim() ? "No products match your search." : `No ${typeFilter} products yet. Add one above.`}
           </div>
         )}
         <div data-testid="admin-product-list" style={isWide ? { display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:10, alignItems:"start" } : undefined}>
@@ -8027,6 +8031,7 @@ useOpenAtTop(adminSection);
 // Compact tappable card in the admin list. Single-line metadata combines
 // type, hubs, and size count. Tap anywhere on the row → hash navigates to
 // #product/{id} which AdminView's hashchange listener catches.
+const adminRowKey = (p) => p.id, adminRow = (p) => <AdminProductRow product={p} />;
 function AdminProductRow({ product }) {
   const isClothing = (product.productType || "sneaker") === "clothing";
   const hubs       = getProductHubs(product);
@@ -8036,7 +8041,7 @@ function AdminProductRow({ product }) {
   const meta       = `${isClothing ? "Clothing" : "Sneaker"} · ${hubLabel} · ${sizeCount} size${sizeCount === 1 ? "" : "s"}`;
 
   return (
-    <div onClick={() => { window.location.hash = "product/" + product.id; }}
+    <div className="r3-press" onClick={() => { window.location.hash = "product/" + product.id; }}
          style={{
            display:"flex", alignItems:"center", gap:12,
            background:"rgba(255,255,255,.03)",

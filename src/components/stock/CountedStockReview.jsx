@@ -12,6 +12,7 @@
 // decision 2026-07-16) — do not remove.
 
 import ChipTabs from "../shared/ChipTabs.jsx";
+import NearRows from "../shared/NearRows.jsx";
 import React, { useState, useMemo, useEffect } from "react";
 import { applyMovement } from "./applyMovement";
 import { useStockCells } from "./useStock";
@@ -293,7 +294,8 @@ export default function CountedStockReview({ products = [], registry, actorRole 
         <>
           <div className="sky-stock-sum">{filtered.length} product{filtered.length === 1 ? "" : "s"} · {shownCells} size{shownCells === 1 ? "" : "s"} · {shownUnits} unit{shownUnits === 1 ? "" : "s"}</div>
           <div className="sky-stock-list">
-            {filtered.map(g => {
+            {/* Only the rows near the screen are built; what is open or half-typed lives in this screen, not in a row. */}
+            <NearRows items={filtered} keyOf={(g) => `${g.loc}|${g.pid}`} estimate={76} className="sky-stock-list" render={(g) => {
               const gk = `${g.loc}|${g.pid}`;
               const prodBusy = busyKey === `prod:${gk}`;
               const open = expanded.has(gk);
@@ -356,7 +358,7 @@ export default function CountedStockReview({ products = [], registry, actorRole 
                   )}
                 </div>
               );
-            })}
+            }} />
           </div>
         </>
       )}
