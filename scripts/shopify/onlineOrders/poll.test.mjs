@@ -1452,6 +1452,26 @@ describe("invariants", () => {
 // own transaction has just handed it back, and the attention mailer runs its
 // all-orders query on a cadence instead of every tick — WITHOUT an attention
 // on an order the tick handled ever waiting for that cadence.
+describe("orders looked at side by side never compete for a unit", () => {
+  const one = (n) => shopifyOrder({ id: `gid://shopify/Order/${n}`, legacyResourceId: String(n), name: `#${n}`, number: n, lineItems: { nodes: [{ ...shopifyOrder().lineItems.nodes[1], quantity: 1, currentQuantity: 1 }] } });
+  const free = { hub1: {}, hub2: { TEE: { M: { qty: 1 } } } };
+  const where = (f, id) => { const l = lineAt(f, 0, id); return [l.source.status, l.source.locationId ?? null]; };
+
+  it("two orders sent back for routing in one tick, one unit left: the first gets it, the second does not", async () => {
+    const f = fakeDb(world({ config: { onlineOrders: { enabled: true } } }));
+    await runOrdersPoll(deps(f, shopify({ orders: [one(9001), one(9002)] })).deps);
+    await f.db.ref("stock").set(free);
+    for (const id of ["9001", "9002"]) await f.db.ref(`online_orders/${id}/lines/0/source`).set({ status: "reroute" });
+    await f.db.ref("online_reservations").set(null);
+    const out = await runOrdersPoll({ ...deps(f, shopify()).deps, nowMs: async () => NOW + 120_000 });
+    expect(out.errors).toEqual([]);
+    expect(where(f, "9001")).toEqual(["pick", "hub2"]);
+    expect(where(f, "9002")[1]).toBeNull();
+    const held = Object.values(f.read("online_reservations/TEE/M") || {}).reduce((n, h) => n + (h.locs?.hub2 || h.byLocation?.hub2 || h.hub2 || 0), 0);
+    expect(held).toBe(1);
+  });
+});
+
 describe("what a tick downloads", () => {
   // Every read the poller makes, as [op, path]; `over` wraps single refs.
   function counting(f) {
@@ -1475,7 +1495,7 @@ describe("what a tick downloads", () => {
     status: "needs_attention", attentionOpen: true, attention: { kind: "not_found", reason: "Not found at Marathon PE", at: when },
   });
 
-  it("a quiet open order is never read again by exact path: the status query and one transaction are the whole cost", async () => {
+  it("a quiet open order costs the status query and ONE exact read, and no transaction is ever opened on it", async () => {
     const f = fakeDb(world(ON));
     await runOrdersPoll(deps(f, shopify({ orders: [shopifyOrder()] })).deps);
     const before = JSON.stringify(order(f));
@@ -1486,8 +1506,9 @@ describe("what a tick downloads", () => {
     // Escalation is on here (enabled, no kill switch), so both re-reads the
     // old pass made — after the declined transaction, and "fresh" for the
     // escalation check — would have shown up as two exact gets.
-    expect(c.of("get", "online_orders/9001")).toBe(0);
-    expect(c.of("txn", "online_orders/9001")).toBe(1);
+    // The one read is the read-only look's (quietProbe.mjs); it replaced the declined transaction, which downloaded the same.
+    expect(c.of("get", "online_orders/9001")).toBe(1);
+    expect(c.of("txn", "online_orders/9001")).toBe(0);
     expect(JSON.stringify(order(f))).toBe(before); // and the quiet order is untouched
   });
 
@@ -1523,12 +1544,13 @@ describe("what a tick downloads", () => {
     // it again later in the same tick — as it always has — so the pair of
     // checks runs twice: [before, after] for "picking", then for
     // "needs_attention". A stale copy handed back would drop the second entry.
-    expect(handed).toEqual(["pick", "no_stock", "no_stock", "no_stock"]);
-    // The ONE exact read of the order this tick is the mailer's, and it comes
+    // The first entry is the read-only look (quietProbe.mjs), which stops at the first write it would make.
+    expect(handed).toEqual(["pick", "pick", "no_stock", "no_stock", "no_stock"]);
+    // Three exact reads of the order: the read-only looks at it as "picking" and as "needs_attention", and the mailer's, which comes
     // after everything else: the order it is about to email Junid about.
     const whole = c.reads.map(([op, p], n) => (op === "get" && p === "online_orders/9001" ? n : -1)).filter((n) => n >= 0);
-    expect(whole).toHaveLength(1);
-    expect(c.reads[whole[0] - 1]).toEqual(["get", "online_orders/9001/attention"]);
+    expect(whole).toHaveLength(3);
+    expect(c.reads[whole[2] - 1]).toEqual(["get", "online_orders/9001/attention"]);
   });
 
   it("the all-orders attention query runs on the first tick, is stamped, and is not run again inside the cadence", async () => {
