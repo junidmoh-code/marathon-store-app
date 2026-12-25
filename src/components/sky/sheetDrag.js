@@ -86,16 +86,16 @@ export function attachSheetDrag(panel, dimOf, opts) {
     };
     raf = requestAnimationFrame(step);
   };
-  const start = (x, cy, target, touch) => {
+  const start = (x, cy, target, touch, at) => {
     if (closed || opts().enabled?.() === false) { d = null; return; }
     if (target.closest?.("input[type=range],[data-nodrag],canvas,video") || (target === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) { d = null; return; }
-    d = { x, cy, target, touch, mode: raf ? "caught" : "wait", samples: [{ y: cy, t: now() }] };
+    d = { x, cy, target, touch, mode: raf ? "caught" : "wait", samples: [{ y: cy, t: at || now() }] };
     if (raf) { still(); d.at = y; d.from = cy; }                       // caught in mid-air: it stops under the finger
   };
   // → true when this move is the sheet's (the browser must not scroll with it)
-  const move = (x, cy) => {
+  const move = (x, cy, at) => {
     if (!d || d.mode === "other") return false;
-    d.samples.push({ y: cy, t: now() }); if (d.samples.length > 12) d.samples.shift();
+    d.samples.push({ y: cy, t: at || now() }); if (d.samples.length > 12) d.samples.shift();
     if (d.mode !== "drag") {
       const dy = cy - d.cy, dx = x - d.x;
       if (!dy && !dx) return false;
@@ -121,20 +121,21 @@ export function attachSheetDrag(panel, dimOf, opts) {
     y = to < 0 ? -give(-to) : !can && to > rest ? rest + give(to - rest) : to;
     dragged = now(); soon(); return true;
   };
-  const end = () => {
+  // `at` is when the finger moved, not when a busy phone got round to it: a flick on a slow phone is still a flick.
+  const end = (at) => {
     if (!d) return; const was = d; d = null;
     if (was.mode === "caught") dragged = now();
     if (was.mode === "caught" || was.mode === "near") { settle(landing({ y, v: 0, rest, height, canClose: false })); return; }
     if (was.mode !== "drag") return;
     if (paint) { cancelAnimationFrame(paint); draw(); }
-    v = was.lost ? 0 : speedOf(was.samples, now()); dragged = now();
+    v = was.lost ? 0 : speedOf(was.samples, at || now()); dragged = now();
     settle(landing({ y, v, rest, height, canClose: opts().canClose?.() !== false && !was.lost }));
   };
   const lost = () => { if (d) d.lost = true; end(); };
 
-  const ts = (e) => { dragged = 0; if (e.touches.length > 1) { lost(); return; } const t = e.touches[0]; start(t.clientX, t.clientY, e.target, true); };
-  const tm = (e) => { if (!d || e.touches.length > 1) return; if (d.mode === "wait" && !e.cancelable) { d.mode = "other"; return; } const t = e.touches[0]; if (move(t.clientX, t.clientY) && e.cancelable) e.preventDefault(); };
-  const te = (e) => { if (!e.touches.length) end(); };
+  const ts = (e) => { dragged = 0; if (e.touches.length > 1) { lost(); return; } const t = e.touches[0]; start(t.clientX, t.clientY, e.target, true, e.timeStamp); };
+  const tm = (e) => { if (!d || e.touches.length > 1) return; if (d.mode === "wait" && !e.cancelable) { d.mode = "other"; return; } const t = e.touches[0]; if (move(t.clientX, t.clientY, e.timeStamp) && e.cancelable) e.preventDefault(); };
+  const te = (e) => { if (!e.touches.length) end(e.timeStamp); };
   // A mouse drags by the handle and the header only: elsewhere it selects text and scrolls.
   const md = (e) => {
     if (e.pointerType === "touch" || e.button !== 0) return; const g = e.target.closest?.("[data-sheet-grab]");

@@ -60,6 +60,11 @@ describe("a sheet follows the finger", () => {
     const s = sheet({}, { long: true }); s.drag(100, 160, 400); s.up(); run(1500); expect(s.y()).toBe(0);
     const last = s.drag(400, 200, 300); s.up(); run(500); expect(last.prevented).toBeFalsy(); expect(s.y()).toBe(0);
   });
+  it("a busy phone: moves that arrive late, all at once, are timed by the touch", () => {
+    const s = sheet(); const at = (e, t) => ({ ...e, timeStamp: t }); s.fire("touchstart", at(s.ev(100), 5000));
+    [115, 130, 145, 160, 170].forEach((y, i) => s.fire("touchmove", at(s.ev(y), 5016 + i * 16))); clock += 400;
+    s.panel.on.touchend.forEach((f) => f({ touches: [], timeStamp: 5084 })); run(1500); expect(s.onClose).toHaveBeenCalledTimes(1);
+  });
   it("sideways is not the sheet's", () => { const s = sheet(); s.fire("touchstart", s.ev(100)); const e = s.ev(104, 160); s.fire("touchmove", e); expect(e.prevented).toBe(false); });
   it("a longer list opens at its first height; up opens it fully, down again returns, down once more closes", () => {
     const s = sheet({ rest: () => 200 }, { long: true }); expect(s.y()).toBe(200);
