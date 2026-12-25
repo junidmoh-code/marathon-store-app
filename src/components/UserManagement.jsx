@@ -1182,15 +1182,15 @@ function AddStaffModal({ onClose, onCreated }) {
 
         <FormField label="PIN" hint="4 digits. They use this to sign in.">
           <input
-            type="password"
-            autoComplete="one-time-code" /* or an iPhone offers a made-up long password in place of the number pad */
+            type="text" /* not a password box: beside a new username an iPhone offers a made-up password in place of the number pad. The digits still show as dots. */
+            autoComplete="off"
             inputMode="numeric"
             pattern="[0-9]*"
             maxLength={4}
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
             placeholder="••••"
-            style={{ ...textInput, letterSpacing: "0.4em" }}
+            style={{ ...textInput, letterSpacing: "0.4em", WebkitTextSecurity: "disc" }}
           />
         </FormField>
 
