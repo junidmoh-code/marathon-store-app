@@ -42,7 +42,7 @@ import {
   REQUESTS_INDEXED, resolveRange, saDayOf, shiftDay, hubStepsFor, stepHub,
   STATUS_LABEL, STATUS_EXPLAIN, REASON_TEXT, requestRows, movementRows, mergeRows,
 } from "./refillHistoryCore";
-import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { MirroredImg } from "../../offline/MirroredImg.jsx";
 import { nameOf } from "./sectionRouting";
 import ChipTabs from "../shared/ChipTabs.jsx";
 import { readPathOnce } from "../../offline/localReads";
@@ -249,7 +249,7 @@ export default function RefillHistory({ products = [] }) {
               <div key={r.key} className="id-card" data-bucket={bucketOf(r)}>
                 <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                   {p?.photoUrl
-                    ? <PrimaryPhoto product={p} alt="" className="id-rq__ph" />
+                    ? <MirroredImg productId={p.id} src={p.photoUrl} alt="" className="id-rq__ph" />
                     : <span className="id-rq__ph" />}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="id-rq__nm">

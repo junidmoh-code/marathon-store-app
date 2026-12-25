@@ -67,7 +67,6 @@ import { applyMovement } from "./applyMovement";
 import { encodeSizeKey } from "../../utils/sizeKey";
 import { serverNowMs } from "../../utils/serverTime";
 import { sizeRank } from "./hubSizeRank";
-import { CardPhoto } from "../shared/CardPhoto.jsx";
 import { SizeStepperChip, CHIP_GRID } from "./healthWidgets";
 import { GLASS, GRAY, GREEN, BLUE_L, FONT } from "./ui";
 
@@ -404,7 +403,7 @@ function Card({ card, open, busy, locked, hubLabel, destLabel: DEST_LABEL, qtyFo
         }}
         style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer", height: 50 }}>
         <div style={{ width: 50, height: 50, borderRadius: 11, flexShrink: 0, overflow: "hidden", background: "rgba(60,110,255,.1)" }}>
-          {card.photo && <CardPhoto productId={card.pid} snapshot={card.photo} fade style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+          {card.photo && <img src={card.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>

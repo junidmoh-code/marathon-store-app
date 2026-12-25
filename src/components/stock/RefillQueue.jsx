@@ -77,7 +77,6 @@ import { holdActive, shipmentIdFor } from "./stockHoldCore";
 import { recordHeldLine } from "./stockHoldStore";
 import { canFulfilCard } from "../../utils/productIdentity";
 import { SizeTag } from "../SizeTag";
-import { CardPhoto } from "../shared/CardPhoto.jsx";
 import { CENTRAL_DECLINED_REASON, isFirstBatchShopLeg, sourceQueueLists, transferCoveredQty } from "./firstBatchCore";
 import { notePendingUpdate } from "../../offline/pendingWrites";
 import { refusalTxn, trancheMovementId, sendInFlight } from "./refusalGuard";
@@ -184,7 +183,7 @@ function AgePill({ elapsedMs, raisedIso }) {
 }
 
 function Photo({ url, photo }) {
-  if (url) return <CardPhoto className="id-rq__ph" snapshot={url} />;
+  if (url) return <img className="id-rq__ph" src={url} alt="" />;
   return <span className="id-rq__ph">{photo || ""}</span>;
 }
 
