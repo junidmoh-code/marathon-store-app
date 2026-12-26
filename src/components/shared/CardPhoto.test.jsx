@@ -90,6 +90,18 @@ describe("<CardPhoto>", () => {
     act(() => { t.unmount(); });
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:held");
   });
+  it("a held thumbnail that cannot be drawn gives the caller's own answer, once, with no second look-up", async () => {
+    held.mockResolvedValue("blob:broken");
+    const onError = vi.fn(), a = render(<CardPhoto product={P} fallback={<b>none</b>} />);
+    for (let k = 0; k < STEPS().length; k++) await fail(a);
+    expect(img(a).props.src).toBe("blob:broken");
+    await fail(a);
+    expect(a.toJSON()).toMatchObject({ type: "b" });
+    expect(held).toHaveBeenCalledTimes(1); expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:broken");
+    const b = render(<CardPhoto product={P} onError={onError} />);
+    for (let k = 0; k < STEPS().length + 1; k++) await fail(b);
+    expect(onError).toHaveBeenCalledTimes(1); expect(held).toHaveBeenCalledTimes(2);
+  });
   it("a held thumbnail that comes back for an older photo is dropped", async () => {
     let answer; held.mockReturnValue(new Promise((r) => { answer = r; }));
     const t = render(<CardPhoto product={P} />);

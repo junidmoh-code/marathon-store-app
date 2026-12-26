@@ -61,7 +61,8 @@ export function CardPhoto({ product = null, productId = product?.id, snapshot = 
 
   if (!full || cur.gone) return fallback;
   const shared = { alt, draggable: false, decoding: "async", ...img };
-  if (held) return <img {...shared} key="held" src={held} data-held="" />;
+  // The last thing there is. If even that cannot be drawn, the caller's own answer, once: no new look-up.
+  if (held) return <img {...shared} key="held" src={held} data-held="" onError={(e) => { if (fallback) setSt({ ...cur, held: null, gone: true }); else onError?.(e); }} />;
 
   const failed = (e) => {
     const next = [...cur.failed, src];

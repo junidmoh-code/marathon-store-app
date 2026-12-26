@@ -40,6 +40,21 @@ describe("photos on screen first, and alone", () => {
     on.scroll();
     expect(b.filter((e) => e.top > -100 && e.top < 800).every((e) => e.src)).toBe(true);
   });
+  it("one that was fetched ahead and is scrolled into view counts as on screen; one scrolled away no longer does", async () => {
+    const { s, b } = wall();
+    [...s, ...b].forEach((e, i) => enqueue(e, `u${i}`)); await settle();
+    s.forEach(finished); await settle();
+    expect(started(b)).toBe(AHEAD);
+    for (const e of b) e.top -= 200;                       // the first of them is on screen now, still loading
+    finished(b[1]); await settle();
+    expect(started(b)).toBe(AHEAD);                        // nothing new shares the line with it
+    finished(b[0]); await settle();
+    expect(started(b)).toBe(AHEAD + 2);
+    _resetPhotoQueueForTests();
+    const a = img(0), c = img(900); enqueue(a, "a"); enqueue(c, "c"); await settle();
+    expect(c.src).toBeUndefined();
+    a.top = -2000; on.scroll(); expect(c.src).toBe("c");
+  });
   it("one that never answers does not hold up the rest for ever", async () => {
     const { s, b } = wall();
     [...s, ...b].forEach((e, i) => enqueue(e, `u${i}`)); await settle();
