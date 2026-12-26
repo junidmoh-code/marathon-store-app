@@ -133,7 +133,7 @@ html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root :is(.prow, [d
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root :is(.prow, [data-cr-card]) > div[style*="padding"] { padding-inline: 0 !important; }
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root [data-order-card]:not([data-cr-card]) > div:nth-child(2) { padding-inline: 0 !important; }
 html[data-sky="on"]:not([data-theme="night"]) #root#root :is(.prow, .pull-row, .ts-row, .sky-stock-row, [data-order-card], [data-not-listed-row]) img { outline: 1px solid var(--id-line); outline-offset: -1px; }
-html[data-sky="on"] #root#root .prow :is(img, [style*="overflow: hidden"][style*="border-radius"]:not(button)) { border-radius: 26% !important; }
+html[data-sky="on"] #root#root .prow :is(img, [style*="overflow: hidden"][style*="border-radius"]:not(button)) { border-radius: min(26%, 28px) !important; }
 
 /* A coloured left edge says something (red: rejected or sold out, amber: partly or to look at, green: done or to order). The rule that
    gives every card the one light line had painted it over: by day it stands again, on a card that keeps its box. */
@@ -143,3 +143,10 @@ html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root div:is([style
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root div[style*="border: 1px solid rgba(248, 113, 113, 0.6)"] { border-color: var(--sky-bad-rim) !important; }
 /* The plan and its rows inside AI Studio: the same card ground they have in Insights (a card in a card had lost it). */
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root .ais-tool div:is([style*="border-radius: 14px"], [style*="border-radius: 12px"])[style*="background: rgba(255, 255, 255, 0.024)"]:not(.prow) { background: var(--id-card) !important; }
+/* A row across a wide screen: one shade over its whole length is a dark stripe on the picture. Two short ones instead: behind the name,
+   and behind the figures or the button at the end. The middle of the row, where nothing stands, stays the picture. */
+@media (min-width: 768px) {
+  html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root :is(.prow, [data-day-section] .wh-card:not([style]), .id-card:has(> .id-rq__head), .id-card[data-bucket], [data-solved-key], .pull-row, .ts-row, .sky-stock-row, [data-not-listed-row], [data-order-card]:not([style*="0px 0px 0px 3px"])) {
+    --prow-shade: radial-gradient(ellipse closest-side, rgba(8, 28, 52, .46), rgba(8, 28, 52, .32) 55%, rgba(8, 28, 52, 0)) no-repeat -40px 50% / min(100% + 80px, 520px) calc(100% + 8px),
+      radial-gradient(ellipse closest-side, rgba(8, 28, 52, .4), rgba(8, 28, 52, .28) 55%, rgba(8, 28, 52, 0)) no-repeat calc(100% + 60px) 50% / 240px calc(100% + 8px); }
+}
