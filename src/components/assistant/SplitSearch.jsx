@@ -60,8 +60,8 @@ export function SplitBar({ split, setSplit, onLabelFind, variant = "phone", styl
 export function DisplayOnlyBadge({ style }) {
   return (
     <span data-testid="card-display-only" title="Only the display pair has this size — tell the customer"
-      style={{ position: "absolute", zIndex: 3, display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(20,26,43,.88)", border: "1px solid rgba(157,188,255,.55)", color: "#9DBCFF", fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 8, ...style }}>
-      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(157,188,255,.9)" strokeWidth="3" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" /><line x1="12" y1="17" x2="12" y2="21" /><line x1="8" y1="21" x2="16" y2="21" /></svg>
+      style={{ position: "absolute", zIndex: 3, display: "inline-flex", alignItems: "center", gap: 4, background: "var(--r3-box, rgba(20,26,43,.88))", border: "1px solid rgba(157,188,255,.55)", color: "#9DBCFF", fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 8, ...style }}>
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(157,188,255,.9)" style={{ stroke: "var(--r3-box-line, rgba(157,188,255,.9))" }} strokeWidth="3" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" /><line x1="12" y1="17" x2="12" y2="21" /><line x1="8" y1="21" x2="16" y2="21" /></svg>
       Display pair only
     </span>
   );
