@@ -17,11 +17,16 @@ export function doorHash(username, pin, salt) {
   return h;
 }
 
-/** The checkers' name and PIN: true, and a full change of page, which ends this page and its live connection. Anything else: false, an ordinary sign-in. */
+/** The sign-in screen is connected to the live database, as always. Once the checkers' pair is accepted that ends at once, not only when the page has closed. */
+async function cutLive() { const [{ goOffline }, { database }] = await Promise.all([import("firebase/database"), import("../firebase")]); goOffline(database); }
+
+/** The checkers' name and PIN: true, the live connection is cut, and a full change of page. Anything else: false, an ordinary sign-in; nothing is cut. */
 export function openCheckers(username, pin, door, win = window) {
   if (!/\bMarathonSkyApp\//.test(globalThis.navigator?.userAgent || "")) return false;
   const [salt, hash] = String(door).split("."); if (!salt || !hash || doorHash(username, pin, salt) !== hash) return false;
-  win.sessionStorage.setItem(CHECKERS_MARK, "1");   // the page wants this mark; it ends with the app
-  win.location.replace(CHECKERS_PAGE);              // replace: the phone's Back cannot return to it
-  return true;
+  return cutLive().catch(() => {}).then(() => {       // both parts are in memory already, so nothing is waited for; and if it fails, the change of page ends the connection
+    win.sessionStorage.setItem(CHECKERS_MARK, "1");   // the page wants this mark; it ends with the app
+    win.location.replace(CHECKERS_PAGE);              // replace: the phone's Back cannot return to it
+    return true;
+  });
 }

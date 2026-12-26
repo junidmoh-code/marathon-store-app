@@ -2,10 +2,11 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"; import { spawnSync } from "node:child_process"; import { tmpdir } from "node:os"; import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { doorHash } from "./open.js";
-const signIn = vi.fn(async () => ({}));
+const signIn = vi.fn(async () => ({})), offline = vi.fn();
+vi.mock("firebase/database", () => ({ goOffline: (...a) => offline(...a) }));
 vi.mock("firebase/auth", () => ({ signInWithEmailAndPassword: (...a) => signIn(...a) }));
 vi.mock("../components/PrivacyLink.jsx", () => ({ PrivacyLink: () => null }));
-vi.mock("../firebase", () => ({ auth: { name: "the live auth" } }));
+vi.mock("../firebase", () => ({ auth: { name: "the live auth" }, database: { name: "the live database" } }));
 const NAME = "trial_door", PIN = "4826", DOOR = `s1.${doorHash(NAME, PIN, "s1")}`;
 const SHELL = "Mozilla/5.0 MarathonSkyApp/1.0", kept = new Map(), replace = vi.fn(); let tree;
 const agent = (userAgent) => vi.stubGlobal("navigator", { userAgent });
@@ -15,18 +16,18 @@ async function sign(name, pin) {
   await act(async () => { tree.root.findByType("form").props.onSubmit({ preventDefault() {} }); await new Promise((r) => setTimeout(r, 250)); });
 }
 const words = () => JSON.stringify(tree.toJSON());
-beforeEach(() => { signIn.mockClear(); replace.mockClear(); kept.clear(); agent(SHELL); vi.stubGlobal("window", { matchMedia: () => ({ matches: false }), sessionStorage: { setItem: (k, v) => kept.set(k, v) }, location: { replace } }); });
+beforeEach(() => { signIn.mockClear(); offline.mockReset(); replace.mockClear(); kept.clear(); agent(SHELL); vi.stubGlobal("window", { matchMedia: () => ({ matches: false }), sessionStorage: { setItem: (k, v) => kept.set(k, v) }, location: { replace } }); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the checkers' sign-in", () => {
   for (const on of [false, true]) it(`ordinary staff: one call, the same as always (checkers ${on ? "on" : "off"})`, async () => {
     await open(on); await sign(" Thandi ", "1234");
     expect(signIn.mock.calls).toEqual([[{ name: "the live auth" }, "thandi@marathon.internal", "pin-1234"]]);
-    expect(kept.size + replace.mock.calls.length).toBe(0);
+    expect(kept.size + replace.mock.calls.length + offline.mock.calls.length).toBe(0);   // and its live connection is left alone
   });
   it("the checkers' name with a wrong PIN, or their PIN with another name, is an ordinary sign-in and opens nothing", async () => {
     await open(true); await sign(NAME, "1234"); await sign("thandi", PIN);
-    expect(signIn.mock.calls.map((c) => c.slice(1))).toEqual([[`${NAME}@marathon.internal`, "pin-1234"], ["thandi@marathon.internal", `pin-${PIN}`]]); expect(kept.size + replace.mock.calls.length).toBe(0);
+    expect(signIn.mock.calls.map((c) => c.slice(1))).toEqual([[`${NAME}@marathon.internal`, "pin-1234"], ["thandi@marathon.internal", `pin-${PIN}`]]); expect(kept.size + replace.mock.calls.length + offline.mock.calls.length).toBe(0);
   });
   it("in a build without it, or in a browser, the name is an ordinary name", async () => {
     await open(false); await sign(NAME, PIN); expect(signIn).toHaveBeenCalledTimes(1); expect(kept.size + replace.mock.calls.length).toBe(0);
@@ -36,6 +37,12 @@ describe("the checkers' sign-in", () => {
   it("the right PIN marks the visit and replaces the page, and the server is asked nothing", async () => {
     await open(true); await sign("Trial_Door ", PIN);
     expect(replace.mock.calls).toEqual([["/checkers/index.html"]]); expect(kept.get("marathon.checkers")).toBe("1"); expect(signIn).not.toHaveBeenCalled();
+  });
+  it("the right PIN cuts the live connection first, then changes the page; if the cut fails the page still changes", async () => {
+    await open(true); await sign(NAME, PIN);
+    expect(offline.mock.calls).toEqual([[{ name: "the live database" }]]); expect(offline.mock.invocationCallOrder[0]).toBeLessThan(replace.mock.invocationCallOrder[0]);
+    replace.mockClear(); offline.mockImplementation(() => { throw new Error("no"); });
+    await open(true); await sign(NAME, PIN); expect(replace.mock.calls).toEqual([["/checkers/index.html"]]); expect(signIn).not.toHaveBeenCalled();
   });
   it("only the phone apps' build script switches it on, with a hash from the private file", () => {
     expect(readFileSync("vite.config.js", "utf8")).toContain('__SKY_CHECKERS__: JSON.stringify(process.env.SKY_CHECKERS || "")');
