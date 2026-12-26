@@ -5,12 +5,13 @@
 // Only a file that is IN the list is ever asked for: the preview answers a path
 // it does not have with the app's own page.
 //
-// VITE_CARDS_BASE, a build setting: where /cards/ is served. Empty = this same
-// site. The phone apps give the preview's full address, so the photos are not
-// packed into them; reading the list from there needs an
-// Access-Control-Allow-Origin header on /cards/index.json (pictures need none).
+// The list is always the app's own /cards/index.json. VITE_CARDS_BASE, a build
+// setting, moves only the PHOTOS: empty = this same site. The phone apps pack the
+// list (small) and give the preview's full address for the photos. A packed list
+// that has grown old is harmless: a changed photo has another tag.
 import { cardFileName, cardPhotoTag } from "./cardPhotoPath.js";
 
+export const CARD_LIST_URL = "/cards/index.json";
 export const CARDS_BASE = `${String(import.meta.env?.VITE_CARDS_BASE || "").replace(/\/+$/, "")}/cards/`;
 let cards = null;
 let asked = null;
@@ -32,7 +33,7 @@ export function setCardList(json) {
 export function loadCardList(get = globalThis.fetch) {
   asked ||= (async () => {
     try {
-      const r = await get(`${CARDS_BASE}index.json`, { cache: "no-cache", credentials: "omit", priority: "low" });
+      const r = await get(CARD_LIST_URL, { cache: "no-cache", credentials: "omit", priority: "low" });
       if (r.ok) setCardList(await r.json());
     } catch { /* no list: the tills' thumbnail */ }
   })();

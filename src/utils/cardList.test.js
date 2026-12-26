@@ -39,10 +39,12 @@ describe("the small copies served with the preview", () => {
     await loadCardList(get);
     expect(listedCardUrl("p1", photo("abc"))).toBeNull();
   });
-  it("the phone apps' build names the preview's full address", async () => {
+  it("the phone apps' build: its own packed list, the photos from the preview's full address", async () => {
     vi.stubEnv("VITE_CARDS_BASE", "https://preview.example/"); vi.resetModules();
     const m = await import("./cardList.js");
-    m.setCardList(LIST);
+    const get = answer(LIST);
+    await m.loadCardList(get);
+    expect(get.mock.calls[0][0]).toBe("/cards/index.json");
     expect(m.listedCardUrl("p1", photo("abc"))).toBe("https://preview.example/cards/p1.115e7ca.webp");
     vi.unstubAllEnvs(); vi.resetModules();
   });
