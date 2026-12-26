@@ -14,7 +14,7 @@
 Marathon Sky is the staff app of Marathon Club.
 
 Orders: place an order for a customer, see what is ready, and let the hubs know at once.
-Stock: count, move and receive stock, find a product in any shop or hub, and print labels.
+Stock: count, move and receive stock, and find a product in any shop or hub.
 Refills: see what each shop needs and send it.
 Displays and prices: check the display shoes, prices and specials.
 Day and night looks: a sky blue day and a black night. It follows your phone, or you choose.
