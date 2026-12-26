@@ -147,6 +147,9 @@ html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root div[style*="b
 /* A button that waits for a choice keeps its line and readable words (the hub's display size, Substitute Size on the queue). */
 html[data-sky="on"] #root#root#root#root [style*="position: fixed"] button:disabled[style*="cursor: not-allowed"], html[data-sky="on"] #root#root#root#root .wh-act--sub:disabled { border: 1px solid var(--id-line) !important; }
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root :is(.wh-act--sub, [style*="position: fixed"] button[style*="cursor: not-allowed"]):disabled { opacity: 1 !important; color: rgba(255, 255, 255, .74) !important; background: rgba(8, 28, 52, .5) !important; }
+/* The plan says how urgent a product is in its colour, in AI Studio as in Insights (Admin had turned it white). */
+html[data-sky="on"] #root#root#root#root .ai-prio[data-p="high"] { color: var(--sky-bad) !important; }
+html[data-sky="on"] #root#root#root#root .ai-prio[data-p="medium"] { color: var(--sky-warn) !important; }
 /* House styles by day: the photos of a kind stand on the picture itself, like every product. */
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root .hs-slot.hs-slot { background: none !important; border-color: transparent !important; box-shadow: none !important; padding-inline: 2px !important; text-shadow: var(--sky-text-shadow); --id-quiet: #fff; --sky-ink-2: #fff; }
 /* A popup in the middle of a phone shows the very piece of the picture it covers: same size, same middle. */

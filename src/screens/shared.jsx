@@ -819,7 +819,7 @@ export function InsightReorderTab({ productPhotoMap }) {
               </div>
               {isSuperAdmin && !running && (
                 <button onClick={() => runAnalysis(false)} disabled={!canRun}
-                  style={{ ...runBtnStyle(!canRun), padding:"7px 14px", fontSize:12 }}>
+                  style={{ ...runBtnStyle(!canRun), padding:"7px 14px", fontSize:12, boxShadow:"none" }}>
                   {triggering ? "Starting…" : "Run Again"}
                 </button>
               )}
@@ -877,7 +877,7 @@ export function InsightReorderTab({ productPhotoMap }) {
                             <div style={{ fontWeight:700, fontSize:13, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{rec.productName || "(no name)"}</div>
                             <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:3 }}>
                               {rec.priority && (
-                                <span style={{ fontSize:10, fontWeight:700, color:PRIORITY_COLOR[rec.priority] || PRIORITY_COLOR.low, textTransform:"uppercase", letterSpacing:"0.5px" }}>
+                                <span className="ai-prio" data-p={rec.priority} style={{ fontSize:10, fontWeight:700, color:PRIORITY_COLOR[rec.priority] || PRIORITY_COLOR.low, textTransform:"uppercase", letterSpacing:"0.5px" }}>
                                   {rec.priority}
                                 </span>
                               )}
