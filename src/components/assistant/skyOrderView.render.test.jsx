@@ -18,7 +18,7 @@
 //   9. the popup: style code, hub, per-size counts, chosen size pressed
 
 import { appSource } from "../../testing/appSource.cjs";
-import { describe, it, expect, vi, beforeAll } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { readFileSync } from "node:fs";
@@ -47,6 +47,7 @@ beforeAll(() => {
 });
 
 const { AssistantDesktop } = await import("../../screens/AssistantView.jsx");
+const { closeFirst } = await import("../sky/innerBack.js");
 const { cardPhotoSteps } = await import("../../utils/cardPhoto.js");
 const APP = appSource();
 
@@ -76,8 +77,12 @@ function mount(over = {}) {
   };
   let r;
   act(() => { r = TestRenderer.create(<AssistantDesktop {...props} />); });
+  left.push(r);
   return r;
 }
+// A tree left mounted would take the next test's Back.
+const left = [];
+afterEach(() => { for (const r of left.splice(0)) act(() => r.unmount()); });
 const text = (r) => JSON.stringify(r.toJSON());
 const byTestId = (r, id) => r.root.findAll(n => n.props?.["data-testid"] === id && typeof n.type === "string");
 
@@ -263,5 +268,38 @@ describe("the product popup", () => {
     const six = sv.findAll(n => n.type === "button" && n.props["aria-pressed"] !== undefined)[0];
     click(six);
     expect(byTestId(r, "product-popup")[0].findAll(n => n.type === "button" && n.props["aria-pressed"] === true)).toHaveLength(1);
+  });
+});
+
+// The code review of the one way back (26 Dec): on the wide layout Back left the whole screen with these open.
+describe("Back on the wide layout closes what is open first, the one on top first", () => {
+  const back = () => { let used; act(() => { used = closeFirst(); }); return used; };
+  const open = (r) => [all(r, "ad-drawer").length, all(r, "ad-stage").length];
+  const placeOrder = (r) => r.root.findAll((n) => n.type === "button" && n.children.includes("Place order"))[0];
+  let r = null;
+
+  it("Confirm order over the Order drawer: Confirm order, then the drawer, then the screen", () => {
+    r = mount({ cart: [{ product: KOBE, size: "6" }] });
+    click(byTestId(r, "nav-orders")[0]); click(placeOrder(r));
+    expect(open(r)).toEqual([1, 1]);
+    expect(back()).toBe(true); expect(open(r)).toEqual([1, 0]);
+    expect(back()).toBe(true); expect(open(r)).toEqual([0, 0]);
+    expect(back()).toBe(false);
+  });
+  it("the product pop-up closes and the cart stays", () => {
+    r = mount({ cart: [{ product: KOBE, size: "6" }] });
+    click(all(r, "ad-card")[0]); expect(open(r)).toEqual([0, 1]);
+    expect(back()).toBe(true); expect(open(r)).toEqual([0, 0]);
+    expect(JSON.stringify(byTestId(r, "nav-orders-count")[0].children)).toContain("1");
+  });
+  it("while the order is being placed nothing closes and Back does not leave", () => {
+    const props = { cart: [{ product: KOBE, size: "6" }] };
+    r = mount(props);
+    click(byTestId(r, "nav-orders")[0]); click(placeOrder(r));
+    const el = r.root.findByType(AssistantDesktop);
+    act(() => r.update(<AssistantDesktop {...el.props} submitting />));
+    expect(back()).toBe(true); expect(back()).toBe(true); expect(open(r)).toEqual([1, 1]);
+    act(() => r.update(<AssistantDesktop {...el.props} submitting={false} submitRefusal="" />));
+    expect(back()).toBe(true); expect(open(r)).toEqual([1, 0]);
   });
 });

@@ -143,4 +143,15 @@ describe("opened fresh, opened by a link, reloaded", () => {
     way.go({ panel: "admin" }); way.go({ role: "social" }); way.go({ role: null }, { replace: true });
     way.back(); await settle(); expect(at()).toBe("admin");
   });
+  it("the remembered screen is not for this account: it goes, the address it was opened with stays", async () => {
+    stop(); await load("#bf-sale-list", "stock"); expect(way.here()).toMatchObject({ role: "stock", hash: "#bf-sale-list" });
+    way.dropRole(); expect(way.here()).toMatchObject({ role: null, hash: "#bf-sale-list" }); expect(b.window.location.hash).toBe("#bf-sale-list");
+    way.back(); await settle(); expect(way.here().role).toBe(null); expect(way.here().hash).toBe("");   // Back does not find the screen again
+  });
+  it("a delete that ends after the person went back does not go back once more", async () => {
+    way.go({ panel: "admin" }); way.go({ hash: "#admin/users" }); way.go({ hash: "#admin/users/u1" });
+    const from = way.here().id; way.back(); await settle(); expect(at()).toBe("#admin/users");
+    way.leaveIfStillOn(from); await settle(); expect(at()).toBe("#admin/users");
+    way.go({ hash: "#admin/users/u2" }); way.leaveIfStillOn(way.here().id); await settle(); expect(at()).toBe("#admin/users");
+  });
 });
