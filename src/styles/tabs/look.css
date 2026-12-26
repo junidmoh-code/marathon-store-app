@@ -130,7 +130,7 @@ html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root :is(.prow, di
   --prow-shade: radial-gradient(ellipse closest-side, rgba(8, 28, 52, .46), rgba(8, 28, 52, .36) 60%, rgba(8, 28, 52, 0)) no-repeat -24px 50% / calc(100% + 48px) calc(100% + 8px);
   --id-quiet: #fff; --sky-ink-2: #fff; --sky-bad: #ffb0a6; --sky-bad-2: #ffb0a6; --sky-good: #c8f8d5; --sky-warn: #ffee9e; --id-amber: #ffee9e; --money-shade: rgba(8, 28, 52, .48); --bad-shade: rgba(8, 20, 40, .62); }
 /* Its parts start where the box's edge was, so photo and heading stand on one line; a dark photo keeps a thin line on the dark trees. */
-html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root :is(.prow, [data-cr-card]) > div[style*="padding"] { padding-inline: 0 !important; }
+html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root :is(.prow, [data-cr-card]) > div[style*="padding"]:not([style*="border-radius: 999px"]) { padding-inline: 0 !important; }
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root [data-order-card]:not([data-cr-card]) > div:nth-child(2) { padding-inline: 0 !important; }
 html[data-sky="on"]:not([data-theme="night"]) #root#root :is(.prow, div[style*="border-width: 1px 1px 1px 3px"][style*="opacity: 0.85"], .pull-row, .ts-row, .sky-stock-row, [data-order-card], [data-not-listed-row]) img { outline: 1px solid var(--id-line); outline-offset: -1px; }
 html[data-sky="on"] #root#root .prow :is(img, [style*="overflow: hidden"][style*="border-radius"]:not(button)) { border-radius: min(26%, 28px) !important; }
