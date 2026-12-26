@@ -5,7 +5,10 @@
 
 /* ONE BACK (Junid, 26 Dec 2026): the header goes back and leaves, so a screen's own button for that is not drawn under it, at any
    width. .one-back = a button that does just what the header's Back does. Without the header above it, it stays. */
-html[data-sky="on"] #root#root .sky-shellbar ~ :is(.b2-dup, .one-back), html[data-sky="on"] #root#root .sky-shellbar ~ * :is(.b2-dup, .one-back) { display: none !important; }
+html[data-sky="on"] #root#root .sky-shellbar ~ :is(.b2-dup:not([aria-hidden="true"], .dr-head > div), .one-back), html[data-sky="on"] #root#root .sky-shellbar ~ * :is(.b2-dup:not([aria-hidden="true"], .dr-head > div), .one-back) { display: none !important; }
+/* On a wide screen two things stay that only a phone has no room for: the icon at a location's name in Engine policy, and the line
+   under the name in Displays (its name is in the header). oneBack.test.jsx lists everything this rule may hide. */
+@media (min-width: 700px) { html[data-sky="on"] #root#root .sky-shellbar ~ * .dr-head > .b2-dup > h1 { display: none !important; } }
 /* The header already goes back and names the screen. */
 @media (max-width: 699px) {
   html[data-sky="on"] #root .b2-dup { display: none !important; }

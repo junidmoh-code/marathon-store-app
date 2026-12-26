@@ -39,7 +39,7 @@ const DOUBLES = [
 
 describe("one Back", () => {
   it("the doubles are not drawn under the header, at any width", () => {
-    const rule = css.split("\n").find((l) => l.includes(".sky-shellbar ~ :is(.b2-dup, .one-back)"));
+    const rule = css.split("\n").find((l) => l.includes(".sky-shellbar ~ :is(.b2-dup") && l.includes(".one-back)"));
     expect(rule).toMatch(/\{ display: none !important; \}$/);
     expect(css.slice(0, css.indexOf(rule))).not.toContain("@media");
   });
@@ -58,6 +58,11 @@ describe("the header's Back does the same job: the step inside a screen is given
     ["components/UserManagement.jsx", /const goToList = leaveScreen;/],
     ["screens/AdminView.jsx", /onBack=\{leaveScreen\}/],
   ]) it(file, () => { expect(src(file)).toMatch(step); });
+});
+
+it("on a wide screen the shade behind a short line is as wide as its words", () => {
+  const look = src("styles/tabs/look.css"), wide = look.slice(look.indexOf("a short line's shade is as wide as its words"));
+  expect(wide.slice(0, 700)).toMatch(/@media \(min-width: 700px\) \{\s*html\[data-sky="on"\] #root \.sky-small[^{]*\{ width: fit-content; \}/);
 });
 
 describe("no flat band: a held row stands on the photo itself", () => {

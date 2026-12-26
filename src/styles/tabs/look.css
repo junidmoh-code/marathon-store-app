@@ -66,6 +66,12 @@ html[data-sky="on"]:not([data-theme="night"]) #root :is([role="dialog"], .id-car
 html[data-sky="on"]:not([data-theme="night"]) #root#root :is(.pc, .nar-card, .ad-card, .ap-card) { --money-shade: rgba(8, 28, 52, .48); }
 html[data-sky="on"]:not([data-theme="night"]) #root :is(.sky-money, .ap-price, .lpv__pr) { border-radius: 9px; background: var(--money-shade); box-shadow: 0 0 7px 4px var(--money-shade); }
 html[data-sky="on"] #root .sky-small { background: var(--pc-shade) no-repeat -16px 0 / calc(100% + 32px) 100%; }
+/* On a wide screen a short line's shade is as wide as its words, not as wide as the page. */
+@media (min-width: 700px) {
+  html[data-sky="on"] #root .sky-small:not([style*="display: flex"]) { width: fit-content; }
+  html[data-sky="on"] #root .sky-small[style*="text-align: center"]:not([style*="display: flex"]) { margin-inline: auto !important; }
+  html[data-sky="on"] #root .sky-small[style*="flex: 1"]:not([style*="display: flex"]) { flex: 0 1 auto !important; margin-right: auto !important; }
+}
 html[data-sky="on"]:not([data-theme="night"]) #root .id-chip > small { opacity: 1; }
 /* The same light tints on things that have a box in their code but none on the screen by day, and on the thin glass of buttons. */
 html[data-sky="on"]:not([data-theme="night"]) #root#root :is(.pc, .pc-row, .nar-card, .ad-card, .ap-card, .id-bc__tile, .ais-tool, .mkt-tabs button, .pc__tx button, [style*="linear-gradient(90deg, rgba(248, 113, 113, 0.12)"]) { --id-quiet: #fff; --sky-ink-2: #fff; --sky-bad: #ffdad6; --sky-bad-2: #ffdad6; --sky-good: #c8f8d5; --sky-warn: #fff6cc; --id-amber: #fff6cc; }
