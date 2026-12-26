@@ -83,7 +83,13 @@ let holding = holdsInMode(import.meta.env && import.meta.env.MODE);
 
 // The "Updating…" marker's key for a held live value not yet re-confirmed.
 const markerKey = (key) => `live|${key}`;
+// The idle cap must run when a screen switch is OVER (sharedLiveReadCore). A tap now draws the opening frame first and
+// the screen a moment later, so "the next microtask" fell between the two: the screen being left had let go, the one
+// being opened had not asked yet, and the cap closed listeners it was about to use (S161 round three: opening Health
+// again re-read all of /stock and /stock_targets). Same budget, same holds: only counted once the screen is up.
+export const SWITCH_SETTLE_MS = 3000;
 const shared = createSharedLiveReads({
+  defer: (fn) => { setTimeout(fn, SWITCH_SETTLE_MS); },
   listen: (target, onSnap, onErr) => onValue(target, onSnap, onErr),
   onConfirm: (key) => setSavedShowing(markerKey(key), false),
   policy: (key) => (holding ? lingerPolicyFor(key) : { lingerMs: 0, bytes: 0 }),

@@ -327,6 +327,7 @@ export function createSharedLiveReads({
 
   function reset() {
     hidden = false;
+    capPending = false;
     for (const e of [...entries.values()]) drop(e);
   }
 

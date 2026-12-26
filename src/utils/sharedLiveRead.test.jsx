@@ -51,7 +51,7 @@ const {
   _setHoldingForTests, _resetSharedLiveReadsForTests, releaseIdleLiveReads, _hideGraceForTests,
 } = await import("./sharedLiveRead.js");
 const { HIDDEN_GRACE_MS } = await import("./sharedLiveReadCore.js");
-const { RECONNECT_SETTLE_MS } = await import("./sharedLiveRead.js");
+const { RECONNECT_SETTLE_MS, SWITCH_SETTLE_MS } = await import("./sharedLiveRead.js");
 const { isSavedShowing, _resetResumeFreshnessForTests } = await import("../offline/resumeFreshness.js");
 const { LINGER_MS, SHORT_LINGER_MS, MAX_IDLE_BYTES } = await import("./sharedLiveReadCore.js");
 const stock = await import("../components/stock/useStock.js");
@@ -157,11 +157,13 @@ describe("the two commonest loops, through the real hooks and the real table", (
   const useHealth = () => [stock.useStockCells(), stock.useRefillRequests("open"), stock.useStockTargets()];
   const useRefill = () => [stock.useRefillRequests(), stock.useStockCells("hub2"), stock.useEngineOpen()];
   const answer = () => { for (const p of [...handlers.keys()]) if (p !== ".info/connected") push(p, {}); };
-  const switchTo = async (from, useNext) => {
+  // `gapMs`: the opening frame is on the screen between the old screen and the new one.
+  const switchTo = async (from, useNext, gapMs = 0) => {
     from.unmount();
+    if (gapMs) await act(async () => { await vi.advanceTimersByTimeAsync(gapMs); });
     const next = mountHook(useNext);
     answer();
-    await act(async () => { await Promise.resolve(); });   // the idle cap runs after the switch
+    await act(async () => { await vi.advanceTimersByTimeAsync(SWITCH_SETTLE_MS); });   // the idle cap runs after the switch
     return next;
   };
 
@@ -193,6 +195,22 @@ describe("the two commonest loops, through the real hooks and the real table", (
     expect(countOf("refill_requests")).toBe(1);
     expect(countOf("stock_targets")).toBe(1);
     screen.unmount();
+  });
+
+  it("HOME → HEALTH → HOME → HEALTH with the opening frame in between: still each opened ONCE", async () => {
+    let screen = mountHook(useHome); answer();
+    for (const next of [useHealth, useHome, useHealth]) screen = await switchTo(screen, next, 400);
+    for (const node of ["stock", "refill_requests", "stock_targets"]) expect([node, countOf(node)]).toEqual([node, 1]);
+    screen.unmount();
+  });
+
+  it("the memory budget still holds once the switch is over: the cheap ones go, the big one stays", async () => {
+    const screen = mountHook(useHealth); answer();
+    screen.unmount();
+    expect(closes).toEqual([]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(SWITCH_SETTLE_MS); });
+    expect([...closes].sort()).toEqual(["stock", "stock_targets"]);
+    expect(closes).not.toContain("refill_requests");
   });
 });
 
