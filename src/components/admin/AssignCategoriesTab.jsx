@@ -39,6 +39,8 @@
 //      re-rendered the entire page — and `products` is a live subscription over
 //      the whole 2.5 MB catalogue, so any edit anywhere did too.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept, useOnChange } from "../sky/wayBack.js";
 import DragSheet from "../sky/DragSheet.jsx";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ref, update } from "firebase/database";
@@ -137,12 +139,12 @@ const AssignRow = memo(function AssignRow({ p, on, saving, busy, onToggle, onPho
 });
 
 export default function AssignCategoriesTab({ products = [], registry }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKept("AssignCategoriesTab.q", "");
   // What the input shows (`q`) is separate from what filters (`qDebounced`), so
   // typing stays instant while the list recomputes at most every 220ms.
-  const [qDebounced, setQDebounced] = useState("");
-  const [legacyFilter, setLegacyFilter] = useState("");   // legacy top-level or "sub:<leaf>"
-  const [brandFilter, setBrandFilter] = useState("");
+  const [qDebounced, setQDebounced] = useKept("AssignCategoriesTab.qDebounced", "");
+  const [legacyFilter, setLegacyFilter] = useKept("AssignCategoriesTab.legacyFilter", "");   // legacy top-level or "sub:<leaf>"
+  const [brandFilter, setBrandFilter] = useKept("AssignCategoriesTab.brandFilter", "");
   const [sel, setSel] = useState(() => new Set());
   const [bulkKey, setBulkKey] = useState("");
   const [confirm, setConfirm] = useState(null);           // { kind:"bulk"|"sneakers", items, key }
@@ -158,7 +160,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
   // again.
   const [photoView, setPhotoView] = useState(null);       // the product being viewed
   // How many rows are currently built into the DOM (see PAGE_SIZE).
-  const [shown, setShown] = useState(PAGE_SIZE);
+  const [shown, setShown] = useKept("AssignCategoriesTab.shown", PAGE_SIZE);
   // The row whose category picker is open. One picker exists at a time — that is
   // the whole reason 80,000 <option> nodes are gone.
   const [pickFor, setPickFor] = useState(null);
@@ -223,7 +225,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
   const visible = useMemo(() => list.slice(0, shown), [list, shown]);
   // A new filter/search means a new list — start it from the top again, or the
   // user would land mid-way through a page count that no longer means anything.
-  useEffect(() => { setShown(PAGE_SIZE); }, [qDebounced, legacyFilter, brandFilter]);
+  useOnChange(() => { setShown(PAGE_SIZE); }, [qDebounced, legacyFilter, brandFilter]);
 
   // Prune selections that have left the backlog (assigned on another device) so
   // the toolbar count can never promise more than the write will touch.
@@ -598,7 +600,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
         <div
           onClick={() => setPhotoView(null)}
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.96)",
-                   display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 70 }}>
+                   display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 70 }}><SheetBack onClose={() => setPhotoView(null)} />
           <div onClick={(e) => e.stopPropagation()}
             style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 620, width: "100%",
                      maxHeight: "100%", overflow: "auto" }}>
@@ -651,7 +653,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {confirm && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)",
                       display: "flex", alignItems: "center", justifyContent: "center", padding: 18, zIndex: 60 }}
-             onClick={() => !busy && setConfirm(null)}>
+             onClick={() => !busy && setConfirm(null)}><SheetBack onClose={() => setConfirm(null)} can={!busy} />
           <div onClick={(e) => e.stopPropagation()} style={{
             background: "rgba(10,13,24,.96)", border: "1px solid rgba(74,127,255,.3)", borderRadius: 18,
             padding: "22px 22px 18px", maxWidth: 420, width: "100%", boxShadow: "0 12px 24px -4px rgba(0,0,0,.45)" }}>

@@ -8,6 +8,7 @@
 // The list is derived from the catalogue this device already holds
 // (photoReplacementQueue) — no listener of its own. A finished product leaves
 // at once (optimistically), and the mirror's change feed confirms it.
+import { useKept } from "../sky/wayBack.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto";
 import { FONT, BG, GRAY, GREEN, RED, AMBER, BLUE, BLUE_L, bGray, bGreen } from "../stock/ui";
@@ -86,7 +87,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
   // product — never to whichever one happens to be first by then.
   const targetRef = useRef(null);
   const [skipped, setSkipped] = useState([]);
-  const [pickedId, setPickedId] = useState(null);
+  const [pickedId, setPickedId] = useKept("PhotoReplacementScreen.pickedId", null);
   const [busy, setBusy] = useState(null);       // "replace" | "keep" | null
   const [error, setError] = useState(null);
   const [flash, setFlash] = useState(null);

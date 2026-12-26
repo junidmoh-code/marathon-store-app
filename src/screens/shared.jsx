@@ -1,4 +1,6 @@
 // What two or more screens use and the app itself does not. Moved out of App.jsx by scripts/split/split-app.mjs.
+import { SheetBack } from "../components/sky/innerBack.js";
+import { useKept } from "../components/sky/wayBack.js";
 import { useOpenAtTop } from "../components/sky/openAtTop.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { ref, onValue, update, push, runTransaction } from "firebase/database";
@@ -171,7 +173,7 @@ export function GalleryLightbox({ photos, onClose }) {
          data-photo-viewer=""
          onTouchStart={(e) => { touch.current = e.touches.length === 1 && !zoomed ? (e.touches[0]?.clientX ?? null) : null; }}
          onTouchEnd={(e) => { const s = touch.current, en = e.changedTouches[0]?.clientX; if (multi && !zoomed && s != null && en != null && Math.abs(en - s) > 45) go(en < s ? 1 : -1); touch.current = null; }}
-         style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.93)", zIndex:2000, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24 }}>
+         style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.93)", zIndex:2000, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24 }}><SheetBack onClose={onClose} />
       {/* A generated wall tile is a transparent PNG: give it the wall's light studio ground so its soft shadow reads on the dark backdrop. */}
       {seen[list[idx]] !== "ok" && (
         <div role="status" data-testid="photo-wait" className="pv-wait">
@@ -232,7 +234,7 @@ export const inputStyle = {
 // back to defaultTab if localStorage is unavailable (private-mode Safari).
 export function usePersistedTab(sectionKey, defaultTab) {
   const storageKey = `tabState:${sectionKey}`;
-  const [tab, setTabRaw] = useState(() => {
+  const [tab, setTabRaw] = useKept(storageKey, () => {
     try { return localStorage.getItem(storageKey) || defaultTab; }
     catch { return defaultTab; }
   });

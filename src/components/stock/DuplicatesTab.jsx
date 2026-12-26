@@ -23,6 +23,7 @@
 // a KEY-RANGE page of /insights_log (duplicateSales.js). Both are lazy — this
 // tab costs nothing until it is opened.
 
+import { useKept } from "../sky/wayBack.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { buildDuplicateGroups } from "./duplicateGroups";
 import { loadSalesByPid, SINCE_LABEL } from "./duplicateSales";
@@ -99,7 +100,7 @@ export default function DuplicatesTab({ products = [], registry }) {
   const [error, setError] = useState("");
   const [picked, setPicked] = useState({});     // groupKey → chosen survivor id
   const [merge, setMerge] = useState(null);     // { loser, survivor }
-  const [limit, setLimit] = useState(25);
+  const [limit, setLimit] = useKept("DuplicatesTab.limit", 25);
 
   const locs = useMemo(() => allLocationIds(registry), [registry]);
 

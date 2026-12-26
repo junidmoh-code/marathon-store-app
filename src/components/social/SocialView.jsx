@@ -27,6 +27,7 @@
 // newest-first and lazily; every thumbnail is loading="lazy" and a video
 // reference shows its captured poster frame, never a <video src>. See
 // socialStore.js for the read contract this screen is built to.
+import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ChipTabs from "../shared/ChipTabs.jsx";
@@ -507,7 +508,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
 
 // ── THE QUEUE ────────────────────────────────────────────────────────────────
 function Queue({ notice, onNotice }) {
-  const [filter, setFilter] = useState("draft");
+  const [filter, setFilter] = useKept("Queue.filter", "draft");
   const [posts, setPosts] = useState(null);
   const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState(null);
@@ -602,7 +603,7 @@ function Queue({ notice, onNotice }) {
 }
 
 export default function SocialView({ products = [], onExit }) {
-  const [tab, setTab] = useState("queue");
+  const [tab, setTab] = useKept("SocialView.tab", "queue");
   useOpenAtTop(tab);
   const [notice, setNotice] = useState(null);
   const onNotice = useCallback((n) => {

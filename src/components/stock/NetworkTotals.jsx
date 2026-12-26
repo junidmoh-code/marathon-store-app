@@ -26,6 +26,7 @@
 // /products in memory) and totals are fetched per product, only for the rows on
 // screen — measured at ~1.2 KB a product, ~44 KB for a page of 25.
 
+import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -64,10 +65,10 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
     return countedLocations(Object.keys(map), map);
   }, [reg]);
 
-  const [query, setQuery] = useState("");
-  const [direction, setDirection] = useState("desc");
+  const [query, setQuery] = useKept("NetworkTotals.query", "");
+  const [direction, setDirection] = useKept("NetworkTotals.direction", "desc");
 useOpenAtTop(direction);
-  const [pageSize, setPageSize] = useState(PAGE);
+  const [pageSize, setPageSize] = useKept("NetworkTotals.pageSize", PAGE);
   const [tick, forceRender] = useState(0);
   // Bumped ONLY by Retry and Refresh. Deliberately separate from `tick`: `tick`
   // fires once per row that lands, and if the fetch effect depended on it, every

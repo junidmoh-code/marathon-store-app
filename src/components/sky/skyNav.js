@@ -1,10 +1,10 @@
-// ─── THE ROUTE HIERARCHY (Junid, 6 Nov — "the grid button goes back ONE level") ─
+// ─── THE ROUTE HIERARCHY (Junid, 6 Nov; Back changed 26 Dec 2026) ────────────
 //
-// The header's grid button goes to the PARENT of the screen on view, computed
-// from where the app is (the role and the URL hash), never from browser
-// history — so a deep link opened cold (#product/{id}, #shopify/{pid}) still
-// goes up to its list, then Admin, then Home. A long-press goes Home at once.
-// The browser / OS back button is untouched: it still walks history as before.
+// Back goes to the screen you really came from (wayBack.js). This hierarchy is
+// only for the case where there is no such screen: the app was opened straight
+// on this one (a link, a reload, a screen remembered from last time). Then Back
+// goes to the PARENT, computed from where the app is (the role and the hash).
+// A long-press goes Home at once.
 //
 //   Home                                  role none, no panel
 //   ├─ Store Assistant · Warehouse ·      the three home tiles
@@ -20,6 +20,8 @@
 //         └─ One user                     #admin/users/{uid} → parent: User management
 //
 // Pure: no React, no window — App.jsx applies the answer.
+
+import { isMissingProductsHash } from "../../utils/missingProductsRoute.js";
 
 /** Roles reached from a Home tile (not from the Admin panel). */
 export const HOME_TILE_ROLES = new Set(["assistant", "warehouse", "display_checks"]);
@@ -49,6 +51,8 @@ export function parentOf({ role = null, hash = "" } = {}) {
 
   // New Arrivals is a Home tile as well: back goes Home, like the other tiles.
   if (h === "#black-friday" || h === "#new-arrivals") return { level: "home", hash: "", role: null, panel: null, label: "Home" };
+  // The link to Missing Products (the screen itself is a role): an Admin card.
+  if (isMissingProductsHash(h)) return { level: "admin", hash: "", role: null, panel: "admin", label: "Admin" };
   // An Admin card opened by hash → Admin.
   if (ADMIN_HASH.test(h) || ADMIN_CARD_HASH.test(h)) return { level: "admin", hash: "", role: null, panel: "admin", label: "Admin" };
   if (!role) return { level: "home", hash: "", role: null, panel: null, label: "Home" };
@@ -68,14 +72,43 @@ export function isAdminDesignScreen(role, hash = "") {
 /** Home itself, from anywhere (the long-press). */
 export const HOME = Object.freeze({ level: "home", hash: "", role: null, panel: null, label: "Home" });
 
-// The panel Home should open on its next mount ("up" from an Admin card lands
-// on the Admin panel). Read once by RoleSelector, then cleared.
-let nextHomePanel = null;
-export function requestHomePanel(panel) { nextHomePanel = panel || null; }
-// Cleared on the next tick, not on the read: React's StrictMode runs a state
-// initializer twice, and both runs must see the same answer.
-export function takeHomePanel() {
-  const p = nextHomePanel;
-  if (p) setTimeout(() => { if (nextHomePanel === p) nextHomePanel = null; }, 0);
-  return p;
+/** Every parent of a screen, the nearest first, Home last. Home itself has none. */
+export function parentsOf({ role = null, hash = "", panel = null } = {}) {
+  const out = [];
+  let at = { role, hash: String(hash || ""), panel };
+  while (at.role || at.hash || at.panel) {
+    if (at.panel && !at.role && !at.hash) at = { role: null, hash: "", panel: null };
+    else { const up = parentOf(at); at = { role: up.level === "card" ? at.role : null, hash: up.hash || "", panel: up.panel || null }; }
+    out.push(at);
+  }
+  return out;
+}
+
+// The pill's name for each screen: short enough for a phone's header.
+const SKY_SCREEN_TAGS = {
+  insights: "Insights", source: "Source", returns: "Returns", customers_db: "Customers", admin: "Admin",
+  ai_studio: "AI Studio", display_checks: "Display Check", stock: "Stock", hub_sneaker_count: "Hub count",
+  stock_hold: "Shipment release", display_registration: "Displays", stock_audit: "Stock audit", health: "Health",
+  total_stock: "Total stock", attention: "Attention", marketing: "Marketing", shopify_publish: "Shopify",
+  social: "Social", tv_ad: "TV ad", engine_policy: "Engine policy", card_recon: "Card recon", card_slip: "Card slip",
+  barcodes: "Barcodes", label_print: "Labels", warehouse: "Warehouse", customer: "Track order", broadcast_groups: "Broadcast",
+  missing_products: "Missing products", price_labels: "Price labels", stock_locator: "Stock locator",
+};
+const SKY_HASH_TAGS = { "#admin/users": "Users", "#admin/notifications": "Order alerts", "#admin/cost": "Cost watch",
+  "#admin/mirror": "Mirror fleet", "#admin/network": "Network", "#admin/online-orders": "Online orders",
+  "#admin/shipping": "Shipping", "#admin/devices": "Device codes", "#new-arrivals": "New Arrivals", "#black-friday": "New Arrivals", "#bf-candidates": "New Arrivals", "#bf-sale-list": "Sale list", "#house-styles": "House styles",
+  "#photo-replacement": "Photo replacement", "#concrete-products": "Concrete products", "#admin": "Admin" };
+export function skyScreenTag(role, hash) {
+  const h = String(hash || "").replace(/\/$/, "");
+  const k = Object.keys(SKY_HASH_TAGS).find((p) => h === p || h.startsWith(p + "/"));
+  // An address opened over a role's screen (House styles from Admin) is the screen on view.
+  return k ? SKY_HASH_TAGS[k] : SKY_SCREEN_TAGS[role] || "Marathon";
+}
+/** What the round button calls the screen it goes to. */
+export function placeName(at) {
+  if (!at) return "Home";
+  if (!at.role && !at.hash) return at.panel === "admin" ? "Admin" : at.panel === "account" ? "Settings" : "Home";
+  const n = skyScreenTag(at.role, at.hash);
+  if (at.role === "assistant" && n === "Marathon") return "Order";   // the order view draws its own header and has no tag
+  return at.role === "admin" && n === "Admin" ? "Products" : n;
 }

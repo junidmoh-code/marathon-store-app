@@ -27,6 +27,7 @@
 //
 // READS: the newest 60 intake records by key (pids are "p" + server ms, so
 // key order is time order) — never the whole node — filtered to this device.
+import { SheetBack } from "../sky/innerBack.js";
 import DragSheet from "../sky/DragSheet.jsx";
 import { roleWords } from "../../utils/roleWords.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -204,7 +205,7 @@ export default function IntakeRefillSheet() {
   };
   if (putBack) {
     return (
-      <div data-intake-sheet data-put-back-notice style={{ position: "fixed", inset: 0, zIndex: 5001, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
+      <div data-intake-sheet data-put-back-notice style={{ position: "fixed", inset: 0, zIndex: 5001, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}><SheetBack onClose={() => {}} can={false} />
         <div style={{ width: "100%", maxWidth: 480, background: "#0d1117", border: "3px solid #ff6b6b", borderRadius: 20, padding: "20px 18px", color: "#fff", fontWeight: 900 }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{putBack.name}</div>
           <div style={{ fontSize: 28, lineHeight: 1.15, marginTop: 6, color: "#ff6b6b" }}>Size {putBack.size}: only {putBack.moved} moved</div>

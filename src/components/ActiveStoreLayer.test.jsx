@@ -59,7 +59,7 @@ describe("switch confirmation modal", () => {
     const tree = await mount();
     await act(async () => { S.requestSwitch("trophy"); });
     const modal = byId(tree, "store-switch-modal")[0];
-    const card = modal.children[0];
+    const card = modal.children.find((c) => c.type === "div");   // beside it: the part that lets Back close the box (innerBack.js)
     let stopped = false;
     await act(async () => { card.props.onClick({ stopPropagation: () => { stopped = true; } }); });
     expect(stopped).toBe(true);

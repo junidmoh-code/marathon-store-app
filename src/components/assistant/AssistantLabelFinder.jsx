@@ -23,6 +23,7 @@
 // The same rules run for a code-less reading (the label's wording → the alias
 // store's candidates → the same list).
 
+import { SheetBack } from "../sky/innerBack.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { TongueLabelReader } from "../stock/TongueLabelReader";
 import CandidateCards from "../shared/CandidateCards";
@@ -191,7 +192,7 @@ export default function AssistantLabelFinder({ products, onFound, onClose }) {
     // Below the iPhone's status bar / notch, above the order view's fixed band
     // (Junid, 6 Nov: the Close sat under the notch — "no going out").
     <div data-label-finder="" style={{ position: "fixed", inset: 0, zIndex: 2000, background: "#05070C", overflowY: "auto",
-                  fontFamily: FONT, color: "#fff" }}>
+                  fontFamily: FONT, color: "#fff" }}><SheetBack onClose={onClose} />
       <div style={{ maxWidth: 560, margin: "0 auto",
                     padding: "calc(env(safe-area-inset-top, 0px) + 14px) calc(env(safe-area-inset-right, 0px) + 16px) calc(env(safe-area-inset-bottom, 0px) + 60px) calc(env(safe-area-inset-left, 0px) + 16px)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0 10px" }}>

@@ -10,6 +10,8 @@
 // Admin-only. Read-only against /stock (display of on-hand); the only write is the
 // barcode reservation at print, via the shared barcodeStore.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
 import { ref, set } from "firebase/database";
@@ -450,8 +452,8 @@ export function BcsCard({ p, expanded, sel, onToggleOpen, onPick, onCount, onHan
 // back-stock hubs only — in the location chips and in every on-hand figure.
 export default function BarcodeCatalog({ products, canMint, onExit, myShop = null }) {
   const wide = useWide();
-  const [search, setSearch] = useState("");
-  const [openId, setOpenId] = useState(null);
+  const [search, setSearch] = useKept("BarcodeCatalog.search", "");
+  const [openId, setOpenId] = useKept("BarcodeCatalog.openId", null);
   const [sel, setSel] = useState({});   // { "pid|size": { productId, productName, size, count } }
   const [transport, setTransportState] = useState(defaultTransportId);
   const setTransport = (id) => { rememberTransport(id); setTransportState(id); };
@@ -459,8 +461,8 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
   const [toast, setToast] = useState(null);
   const [diagText, setDiagText] = useState(null);   // persistent printer diagnostic (manual dismiss)
   const [lightbox, setLightbox] = useState(null);   // full-screen product photo url
-  const [loc, setLoc] = useState("all");            // location filter — "see what's here"
-  const [cat, setCat] = useState("all");            // category filter
+  const [loc, setLoc] = useKept("BarcodeCatalog.loc", "all");            // location filter — "see what's here"
+  const [cat, setCat] = useKept("BarcodeCatalog.cat", "all");            // category filter
   useOpenAtTop(`${loc}|${cat}`);
   const [lastKey, setLastKey] = useState(null);     // last-touched size → live label preview
   const [previewCode, setPreviewCode] = useState(null);
@@ -625,7 +627,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
           toggle={toggle} setCount={setCount} lastKey={lastKey} setLastKey={setLastKey} lastItem={lastItem} lastP={lastP} previewCode={previewCode}
           selList={selList} clearSel={() => { setSel({}); setLastKey(null); }} busy={busy} doPrint={doPrint} onPhoto={setLightbox} />
         {lightbox && (
-          <div onClick={() => setLightbox(null)} style={{ position: "fixed", inset: 0, zIndex: 9995, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
+          <div onClick={() => setLightbox(null)} style={{ position: "fixed", inset: 0, zIndex: 9995, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}><SheetBack onClose={() => setLightbox(null)} />
             <img src={lightbox} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
           </div>
         )}
@@ -757,7 +759,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
       )}
       {lightbox && (
         <div onClick={() => setLightbox(null)}
-          style={{ position: "fixed", inset: 0, zIndex: 9995, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
+          style={{ position: "fixed", inset: 0, zIndex: 9995, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}><SheetBack onClose={() => setLightbox(null)} />
           <img src={lightbox} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
         </div>
       )}

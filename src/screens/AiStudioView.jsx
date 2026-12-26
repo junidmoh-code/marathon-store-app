@@ -1,4 +1,6 @@
 // AiStudioView and everything only it uses, fetched when it is opened (utils/lazyScreen.jsx). Moved out of App.jsx by scripts/split/split-app.mjs.
+import { SheetBack } from "../components/sky/innerBack.js";
+import { useKept } from "../components/sky/wayBack.js";
 import { useState, useEffect, useRef, useMemo, useDeferredValue, Fragment } from "react";
 import { ref, onValue, set, update, remove, get } from "firebase/database";
 import AiSpendTab from "../components/AiSpendTab";
@@ -203,18 +205,18 @@ function AdminReviewPhotosTab({ products = [] }) {
   const [runMsg, setRunMsg]   = useState(null);
   const [lightbox, setLightbox] = useState(null);
   // Product picker: choose specific products to generate (multi-select).
-  const [picking, setPicking]   = useState(false);
-  const [pickSearch, setPickSearch] = useState("");
+  const [picking, setPicking]   = useKept("AdminReviewPhotosTab.picking", false);
+  const [pickSearch, setPickSearch] = useKept("AdminReviewPhotosTab.pickSearch", "");
   // One filter value: "recent" = newest uploads (the default view) · "" = all ·
   // "cat:Footwear" = a whole top-level · "sub:Caps & Hats" = one subcategory.
   // Non-recent values come from a single grouped dropdown so subcategories are
   // directly pickable.
-  const [pickFilter, setPickFilter] = useState("recent");
+  const [pickFilter, setPickFilter] = useKept("AdminReviewPhotosTab.pickFilter", "recent");
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   // Re-run a product that already has a proposal (e.g. to redo earlier batches
   // through the improved engine). Off by default so the normal flow still hides
   // done products.
-  const [includeDone, setIncludeDone] = useState(false);
+  const [includeDone, setIncludeDone] = useKept("AdminReviewPhotosTab.includeDone", false);
 
   // Products already generated (pending/approved) are excluded so you don't re-pick
   // them; rejected ones stay available to retry.
@@ -729,7 +731,7 @@ function AdminReviewPhotosTab({ products = [] }) {
       </div>
 
       {lightbox && (
-        <div onClick={() => setLightbox(null)} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.9)", zIndex:9999, display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}>
+        <div onClick={() => setLightbox(null)} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.9)", zIndex:9999, display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}><SheetBack onClose={() => setLightbox(null)} />
           <img src={lightbox} alt="" style={{ maxWidth:"100%", maxHeight:"100%", objectFit:"contain", borderRadius:10 }}/>
         </div>
       )}
@@ -784,7 +786,7 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
   const lbl = { fontSize:11, fontWeight:700, color:"rgba(255,255,255,.5)", marginBottom:7, letterSpacing:.4 };
   const ENGINES = PHOTO_ENGINES;  // shared — the local copy had already drifted
   return (
-    <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(4,6,12,.72)", zIndex:10000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+    <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(4,6,12,.72)", zIndex:10000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}><SheetBack onClose={onClose} can={!boxBusy} />
       <div onClick={e => e.stopPropagation()} style={{ width:"100%", maxWidth:440, maxHeight:"90vh", overflowY:"auto", background:"linear-gradient(180deg, rgba(18,22,38,.98), rgba(10,13,24,.98))", border:"1px solid rgba(74,127,255,.28)", borderRadius:18, boxShadow:"0 12px 24px -4px rgba(0,0,0,.45)", padding:18 }}>
         <div style={{ display:"flex", alignItems:"center", gap:11, marginBottom:16 }}>
           <img src={row.proposedUrl} alt="" style={{ width:54, height:54, borderRadius:11, objectFit:"cover", border:"1px solid rgba(255,255,255,.12)", background:"#fff", flexShrink:0 }}/>

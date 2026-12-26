@@ -58,6 +58,7 @@
 //
 // READS: the nodes the screen always subscribed to, through the same shared,
 // mirror-backed hooks (one listener per path for the whole app). Nothing new.
+import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -337,7 +338,7 @@ function Engine({ section, shared, box, report }) {
 
 function Body({ apis, flags, divisions, network, products, allStock, targets, hiddenMap, restocks = { map: new Map(), settled: true }, requests, requestsSettled, requestsError, seats, cfg, cfgSettled, heldLines, stockReady, walked, cards, central, onExit, onOpenEnginePolicy, liveFix = NONE, setLiveFix = NOOP, allStockFeed = null, requestsFeed = null, productsReady = true }) {
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const [pick, setPick] = useState(null);
+  const [pick, setPick] = useKept("MissingProducts.pick", null);
   // THE DIVISION THIS PERSON OPENS ON (Junid, 24 Nov 2026): their own
   // /users/{uid}.missingProductsDivision ("marathon" | "concrete"), read from
   // the record the app already listens to. No setting → today's default
@@ -345,14 +346,18 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const { permRecord, isSuperAdmin } = usePermissions();
   const homeDivision = divisions.find((s) => listKindOf(network, s) === permRecord?.missingProductsDivision);
   const section = divisions.includes(pick) ? pick : (homeDivision ?? divisions[0]);
-  const [kind, setKind] = useState("sneakers");
+  const [kind, setKind] = useKept("MissingProducts.kind", "sneakers");
   const [view, setView] = useState("list");   // "list" | "hidden" | "notlisted" | "history" (S66)
+  // Coming back to the screen: the tab it was left on. Never the hidden one: that opens by its own hold only.
+  const [tabWas, setTabWas] = useKept("MissingProducts.tab", "list");
+  useLayoutEffect(() => { if (tabWas !== "list") setView(tabWas); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setTabWas(view === "hidden" ? "list" : view); }, [view]);   // eslint-disable-line react-hooks/exhaustive-deps
   useOpenAtTop(`${view}|${section}|${kind}`);
   const [lightbox, setLightbox] = useState(null);
   // SEARCH (Junid, 23 Nov 2026): kept across a division or kind switch and
   // applied to the new list. It only hides cards that do not match — the
   // frozen order underneath is untouched, so clearing gives the same list.
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKept("MissingProducts.query", "");
   const searchRef = useRef(null);
   const active = bucketId(section, kind);
   const canAct = divisions.length ? !!flags[divisions[0]]?.canAct : false;
@@ -726,11 +731,11 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   // "Not listed" for the division on screen, narrowed by the same search.
   const notListedAll = view !== "hidden" && !requestsError ? notListedOf(section) : null;
   const notListed = notListedAll && terms.length ? notListedAll.filter((r) => matchesSearch(terms, r, byId.get(r.pid))) : notListedAll;
-  const [nlLimit, setNlLimit] = useState(200);
+  const [nlLimit, setNlLimit] = useKept("MissingProducts.nlLimit", 200);
   const [nlBusy, setNlBusy] = useState({});
   const nlInFlight = useRef(new Set());
 
-  const [shownN, setShownN] = useState({});
+  const [shownN, setShownN] = useKept("MissingProducts.shownN", {});
   const limit = shownN[active] || PAGE;
   const more = useRef(null);
   useEffect(() => {

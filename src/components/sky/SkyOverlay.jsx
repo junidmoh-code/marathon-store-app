@@ -21,6 +21,7 @@
 // With no document (react-test-renderer) it renders inline, so the existing
 // render tests still find every control.
 
+import { useSheetBack } from "./innerBack.js";
 import { opensSoFar } from "./openAtTop.js";
 import { useSheetDrag } from "./sheetDrag.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -46,6 +47,8 @@ export default function SkyOverlay({
   const [pos, setPos] = useState(null);
   const dimRef = useRef(null);
   const v = variant === "auto" ? (phone ? "sheet" : anchorRef ? "anchored" : "dialog") : variant;
+
+  useSheetBack(open && canPortal ? () => closeRef.current?.() : null, canClose);   // Back closes it first
 
   // The sheet follows the finger; it opens at 70% of the screen, and a drag up opens a longer one fully.
   // One whose own button stands at its foot opens fully at once, or that button would start below the screen.

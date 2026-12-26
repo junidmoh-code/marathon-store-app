@@ -28,6 +28,7 @@
 //     app-wide by useProducts() and is passed in, so the search costs nothing
 //     this app was not already paying.
 
+import { useKept } from "../sky/wayBack.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ref, get } from "firebase/database";
 import { database } from "../../firebase";
@@ -66,8 +67,8 @@ const TONE = {
 export default function SeatingTab({ products, viewer, flash }) {
   const registry = useLocations();
   const engineConfig = useEngineConfig();
-  const [query, setQuery] = useState("");
-  const [pid, setPid] = useState("");
+  const [query, setQuery] = useKept("SeatingTab.query", "");
+  const [pid, setPid] = useKept("SeatingTab.pid", "");
   const [ctx, setCtx] = useState(null);        // { stock, targets }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

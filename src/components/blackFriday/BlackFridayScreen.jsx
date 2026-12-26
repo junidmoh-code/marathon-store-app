@@ -21,6 +21,7 @@
 // photo it has (the app photo is always kept) and pick the one it posts with.
 // A product with no stock price (R0) shows "No price, set price first" instead
 // of Approve, and an approved one with no price is held back from posting.
+import { SheetBack, useInnerBack } from "../sky/innerBack.js";
 import DragSheet from "../sky/DragSheet.jsx";
 import PhotoPair, { ViewImg, ZOOM_MAX, ZOOM_DOUBLE, DOUBLE_TAP_MS, TAP_PX, clampZoom, zoomAbout } from "./PhotoPair.jsx";
 import { shownName } from "./shownName.js";
@@ -218,7 +219,7 @@ function ZoomView({ url, alt, photos, thumb, onClose }) {
     else if (left === 0) { g.current = { mode: null }; setZ((cur) => (cur.k <= 1.02 ? { k: 1, x: 0, y: 0 } : cur)); }
   };
   return (
-    <div data-testid="zoom" onClick={(e) => e.stopPropagation()} className="npv" style={{ position: "fixed", inset: 0, zIndex: 70, display: "flex", flexDirection: "column", overscrollBehavior: "contain", ...NO_CALLOUT }}>
+    <div data-testid="zoom" onClick={(e) => e.stopPropagation()} className="npv" style={{ position: "fixed", inset: 0, zIndex: 70, display: "flex", flexDirection: "column", overscrollBehavior: "contain", ...NO_CALLOUT }}><SheetBack onClose={onClose} />
       <div style={{ display: "flex", justifyContent: "flex-end", padding: "calc(10px + env(safe-area-inset-top)) 12px 8px" }}>
         <button data-testid="zoom-close" className="npv-x" onClick={onClose} aria-label="Close zoom">✕</button>
       </div>
@@ -273,7 +274,7 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
   const showUse = !!(use && use.label);
   const panes = !g ? [] : original && g.id !== "app" ? [{ url: original.url, label: "Original" }, { url: g.url, label: g.label || "AI" }] : [{ url: g.url, label: g.label || "Photo" }];
   return (
-    <div data-testid="viewer" className="npv" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, zIndex: 60, display: "flex", flexDirection: "column", overscrollBehavior: "contain" }}>
+    <div data-testid="viewer" className="npv" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, zIndex: 60, display: "flex", flexDirection: "column", overscrollBehavior: "contain" }}><SheetBack onClose={onClose} />
       <div className="npv-head">
         <div className="npv-line">
           <b>{r.name}</b>
@@ -857,6 +858,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: api.plateStatus, stagesApi: api.stages || null });
   // A batch, or a row whose photo service runs Gemini alone: the same sheet, Photoroom's tiles saying so.
   const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
+  useInnerBack(sched ? () => setSched(false) : null, "Black Friday"); // Back closes Scheduling first
   const [showRejected, setShowRejected] = useState(false);
   const [selectOn, setSelectMode] = useState(!!su.selectMode);
   // notEdit: selections the card made itself (the first empty one, ticks put back, the server's copy, rows

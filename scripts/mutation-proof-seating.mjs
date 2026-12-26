@@ -265,9 +265,9 @@ const MUTATIONS = [
     guard: "GATE 2 — the route refuses to mount the card, products and all",
     file: APP,
     from: `  else if (role === ROLES.ENGINE_POLICY) view = enginePolicyVisibleForViewer({ email: authUser?.email, permFlags: permRecord?.permFlags })
-    ? <EnginePolicyCard viewer={{ email: authUser?.email, permFlags: permRecord?.permFlags, stockRole: permRecord?.stockRole }} products={products} onExit={() => setRole(null)} />
-    : <AdminSignInScreen onCancel={() => setRole(null)} />;`,
-    to: `  else if (role === ROLES.ENGINE_POLICY) view = <EnginePolicyCard viewer={{ email: authUser?.email, permFlags: permRecord?.permFlags, stockRole: permRecord?.stockRole }} products={products} onExit={() => setRole(null)} />;`,
+    ? <EnginePolicyCard viewer={{ email: authUser?.email, permFlags: permRecord?.permFlags, stockRole: permRecord?.stockRole }} products={products} onExit={leaveScreen} />
+    : <AdminSignInScreen onCancel={leaveScreen} />;`,
+    to: `  else if (role === ROLES.ENGINE_POLICY) view = <EnginePolicyCard viewer={{ email: authUser?.email, permFlags: permRecord?.permFlags, stockRole: permRecord?.stockRole }} products={products} onExit={leaveScreen} />;`,
     tests: ["src/components/stock/enginePolicyGates.test.jsx"],
   },
   // ── REVIEW FIXES, PR #429 ─────────────────────────────────────────────────

@@ -20,6 +20,7 @@
 // photograph, which is the most convincing way to be wrong. Where an item can
 // no longer be resolved it is named as missing and left OUT of the total — a
 // sum that quietly drops a line is worse than one that admits it is partial.
+import { useKept } from "../sky/wayBack.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, bGray } from "../stock/ui";
 import RowBoundary from "./RowBoundary";
@@ -38,8 +39,8 @@ export default function AlbumCard({ products = [], onNotice }) {
   // Held locally as well as pushed to the parent: the notice banner lives
   // inside Queue, so a notice raised from this tab has nowhere to appear.
   const [error, setError] = useState(null);
-  const [filter, setFilter] = useState("all");
-  const [openId, setOpenId] = useState(null);
+  const [filter, setFilter] = useKept("AlbumCard.filter", "all");
+  const [openId, setOpenId] = useKept("AlbumCard.openId", null);
 
   useEffect(() => {
     let alive = true;

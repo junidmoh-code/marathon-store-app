@@ -30,6 +30,8 @@
 // catalogue arrives as a prop (already filtered of merged-away products at the
 // useProducts chokepoint).
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept, useOnChange } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setUpdateBusy } from "../../update/updateChecker";
@@ -225,7 +227,7 @@ function LeftoverExits({ product, twin, busy, onMerge, onDeactivate }) {
 function Panel({ title, onClose, children }) {
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", overflowY: "auto",
-                  fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+                  fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}><SheetBack onClose={onClose} />
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "14px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0 14px" }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: BLUE_L, letterSpacing: ".02em" }}>{title}</div>
@@ -253,7 +255,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
     const h = rememberedHub();
     return isCountCardHub(h) ? h : "";
   });
-  const [tab, setTab] = useState(() => (countsAllCategories(rememberedHub()) ? "count" : "register"));
+  const [tab, setTab] = useKept("HubCleanup.tab", () => (countsAllCategories(rememberedHub()) ? "count" : "register"));
   useOpenAtTop(tab);
   const setHub = useCallback((id) => { rememberHub(id); setHubRaw(id); if (countsAllCategories(id)) setTab("count"); }, []);
 
@@ -1001,14 +1003,14 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
   }, [handleCode]);
 
   // Secondary path: type a name/code. Scan stays primary.
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKept("HubCleanup.query", "");
   // UNCAPPED (owner fix: the old { limit: 12 } silently truncated name
   // searches — the full set only ever appeared via a barcode hit). Every match
   // is reachable; RENDERING is paged (SEARCH_PAGE at a time) so a broad query
   // cannot stall the phone.
   const SEARCH_PAGE = 60;
-  const [searchShown, setSearchShown] = useState(SEARCH_PAGE);
-  useEffect(() => { setSearchShown(SEARCH_PAGE); }, [query, tab]);
+  const [searchShown, setSearchShown] = useKept("HubCleanup.searchShown", SEARCH_PAGE);
+  useOnChange(() => { setSearchShown(SEARCH_PAGE); }, [query, tab]);
   const searchHits = useMemo(() => {
     if (!query.trim()) return [];
     // The REGISTER search lists footwear ONLY — sneakers, soccer boots and the

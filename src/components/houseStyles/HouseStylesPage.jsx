@@ -5,6 +5,8 @@
 // ("Single piece (pink pants on the post)", "Two-piece set (black tracksuit on the T-bar)"); Concrete › Bags shows
 // PLATE-BAG ("Bag on the plinth"). An upload there makes the plate and one test photo straight away.
 // Route: #house-styles (owners only). Everything goes through the houseStyles / concretePlates callables.
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
@@ -85,7 +87,7 @@ function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
           style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 3, background: "rgba(255,255,255,.05)", color: "#fff", border: "1px solid rgba(255,255,255,.14)", borderRadius: 8, padding: 8, fontSize: 13, fontFamily: "inherit" }} />
       </label>
       {view && (
-        <div role="dialog" onClick={() => setView(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.96)", zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, gap: 10 }}>
+        <div role="dialog" onClick={() => setView(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.96)", zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, gap: 10 }}><SheetBack onClose={() => setView(null)} />
           <img src={view.url} alt="" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "72vh", borderRadius: 10 }} />
           <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
             {plates.map((w) => <button key={w} style={btn(true)} disabled={busy} data-testid={`make-plate-${w}`} onClick={() => { const r = view; setView(null); onMakePlate(w, r); }}>Make {PLATE_LABEL[w]} from this</button>)}
@@ -102,7 +104,7 @@ export default function HouseStylesPage({ onExit }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [house, setHouse] = useState(() => (typeof window !== "undefined" && /concrete/.test(window.location.hash) ? "concrete" : "marathon"));
+  const [house, setHouse] = useKept("HouseStylesPage.house", () => (typeof window !== "undefined" && /concrete/.test(window.location.hash) ? "concrete" : "marathon"));
   const [plateKey, setPlateKey] = useState(0);
   const [plateMsg, setPlateMsg] = useState(null);
   const [confirm, setConfirm] = useState(null); // { which, ref }
@@ -155,7 +157,7 @@ export default function HouseStylesPage({ onExit }) {
         ))}
       </div>
       {confirm && (
-        <div role="dialog" onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div role="dialog" onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={() => setConfirm(null)} />
           <div onClick={(e) => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(255,255,255,.15)", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }}>
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>Make {PLATE_LABEL[confirm.which]} from this photo?</div>
             <img src={confirm.ref.url} alt="" style={{ width: 120, borderRadius: 8, display: "block", marginBottom: 10 }} />

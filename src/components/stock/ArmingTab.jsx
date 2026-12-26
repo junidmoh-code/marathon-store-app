@@ -33,6 +33,7 @@
 // ── THE STANDING RULE OF THIS CARD APPLIES: NO PARAGRAPH ─────────────────────
 // Numbers, labels, chips and controls. The explanations live in comments.
 
+import { useKept, useOnChange } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -80,7 +81,7 @@ export default function ArmingTab({ products, viewer, flash }) {
   // a pair of hubs gets a switch to it; nothing is compared across sections.
   const { registry: network, sections: mySections } = useMySections();
   const pairSections = useMemo(() => armingSections(network).filter((s) => mySections.includes(s)), [network, mySections]);
-  const [sectionPick, setSectionPick] = useState(null);
+  const [sectionPick, setSectionPick] = useKept("ArmingTab.sectionPick", null);
   const section = sectionPick && pairSections.includes(sectionPick) ? sectionPick : (pairSections[0] ?? null);
   const pairSig = (armingHubsFor(network, section) || ARMING_HUBS).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,12 +91,12 @@ export default function ArmingTab({ products, viewer, flash }) {
   const [ctx, setCtx] = useState(null);          // { stock, targets, bytes, readCount }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKept("ArmingTab.query", "");
   const [photo, setPhoto] = useState("");
-  const [tab, setTab] = useState(BUCKET.BOTH_HUBS);
+  const [tab, setTab] = useKept("ArmingTab.tab", BUCKET.BOTH_HUBS);
   useOpenAtTop(tab);
-  const [shown, setShown] = useState(PAGE);
-  const [openPid, setOpenPid] = useState("");
+  const [shown, setShown] = useKept("ArmingTab.shown", PAGE);
+  const [openPid, setOpenPid] = useKept("ArmingTab.openPid", "");
   const [settling, setSettling] = useState(null);  // { done, total }
 
   // Products whose stock has been read from EVERY location, so their dead-size
@@ -253,7 +254,7 @@ export default function ArmingTab({ products, viewer, flash }) {
   const page = rows.slice(0, shown);
 
   // Changing tab or query starts the list again from the top.
-  useEffect(() => { setShown(PAGE); setOpenPid(""); }, [tab, query]);
+  useOnChange(() => { setShown(PAGE); setOpenPid(""); }, [tab, query]);
 
   // ── AND THE OPEN ROW LETS GO WHEN IT LEAVES THE LIST ───────────────────────
   // Switch a product off at Hub 2 while looking at "Both hubs" and it belongs

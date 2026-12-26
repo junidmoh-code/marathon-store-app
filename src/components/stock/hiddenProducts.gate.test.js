@@ -89,7 +89,7 @@ describe("HoldSpot — deliberate, invisible, accident-proof", () => {
     expect(SCREEN).toMatch(/const \[view, setView\] = useState\("list"\);/);
     expect(SCREEN).toMatch(/onClick=\{\(\) => \{ setPick\(sec\); setView\("list"\); \}\}/);
     expect(SCREEN).toMatch(/onClick=\{\(\) => \{ setKind\(k\); setView\("list"\); \}\}/);
-    expect(APP).toMatch(/<MissingProductsScreen products=\{products\} onExit=\{\(\) => setRole\(null\)\} \/>/);
+    expect(APP).toMatch(/<MissingProductsScreen products=\{products\} onExit=\{leaveScreen\}\s/);
   });
 });
 

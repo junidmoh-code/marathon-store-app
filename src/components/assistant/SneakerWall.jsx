@@ -22,6 +22,7 @@
 // PHOTOS (26 Dec 2026). The tile draws the product's small card photo
 // (shared/CardPhoto.jsx); the popup and the lightbox open the full file.
 
+import { SheetBack } from "../sky/innerBack.js";
 import { memo, useEffect, useRef, useState } from "react";
 import { HiResPhoto, tilePhotoSrc } from "./HiResPhoto.jsx";
 import { CardPhoto } from "../shared/CardPhoto.jsx";
@@ -288,6 +289,7 @@ export default function SneakerWall({
       {/* ORDER DRAWER — the same lines and the same Place order as before. */}
       {drawerOpen && (
         <>
+          <SheetBack onClose={() => setDrawerOpen(false)} />
           <div className="sw-scrim" onClick={() => setDrawerOpen(false)} />
           <aside className="sw-drawer" role="dialog" aria-modal="true" aria-label="Order">
             <div className="sw-dhead">

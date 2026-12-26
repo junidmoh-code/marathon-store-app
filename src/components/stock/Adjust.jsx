@@ -4,6 +4,7 @@
 // the location; a negative qty debits it. Every adjustment is a ledger entry — there
 // is no silent counter edit anywhere in the system.
 
+import { useKept } from "../sky/wayBack.js";
 import React, { useState, useMemo } from "react";
 import { applyMovement } from "./applyMovement";
 import { useStockCells } from "./useStock";
@@ -22,12 +23,12 @@ function Thumb({ product }) {
 }
 
 export default function Adjust({ products, registry, actorRole, isAdmin }) {
-  const [loc, setLoc] = useState("");
-  const [productId, setProductId] = useState("");
+  const [loc, setLoc] = useKept("Adjust.loc", "");
+  const [productId, setProductId] = useKept("Adjust.productId", "");
   const [size, setSize] = useState("");
   const [delta, setDelta] = useState("");        // signed: e.g. "-2" or "3"
   const [reason, setReason] = useState("");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKept("Adjust.q", "");
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
 

@@ -151,7 +151,7 @@ export function SkyShellHeader({ tag, onHome, onBack, backLabel, onSwitch, onUse
           round action on the right. Same three handlers as before: tap back =
           up one level, hold = Home; the title opens the view switcher. */}
       <header className="sky-header id-head">
-        <SkyBackGrid back onBack={inner ? inner.run : onBack || onHome} onLongPress={onHome} label={inner ? (inner.label ? `Back to ${inner.label}` : "Back") : backLabel ? `Back to ${backLabel}` : "Back"} />
+        <SkyBackGrid back onBack={onBack || onHome} onLongPress={onHome} label={inner ? (inner.label ? `Back to ${inner.label}` : "Back") : backLabel ? `Back to ${backLabel}` : "Back"} />
         <button type="button" className="id-head__title" data-long={String(tag).length > 15 ? "" : undefined} onClick={onSwitch || onHome} aria-label={`${tag} — switch view`} data-testid="screen-pill">
           <span>{tag}</span>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>

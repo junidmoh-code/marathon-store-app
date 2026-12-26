@@ -1,4 +1,6 @@
 // AssistantView and everything only it uses, fetched when it is opened (utils/lazyScreen.jsx). Moved out of App.jsx by scripts/split/split-app.mjs.
+import { SheetBack } from "../components/sky/innerBack.js";
+import { goHome, useKept, useOnChange } from "../components/sky/wayBack.js";
 import { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from "react";
 import { ref, onValue, set, push, runTransaction, get } from "firebase/database";
 import { useActiveStore, requestSwitch as requestActiveStoreSwitch, activeStoreStamp } from "../utils/activeStore";
@@ -535,7 +537,7 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
 // cards. Sits under the GalleryLightbox (z 2000) so photo taps still enlarge.
 function RefillTrackingPage({ orders, shop, registry, products, onViewPhoto, onClose }) {
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:1500, background:BG, overflowY:"auto", fontFamily:FONT, paddingTop:"env(safe-area-inset-top, 0px)", paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
+    <div style={{ position:"fixed", inset:0, zIndex:1500, background:BG, overflowY:"auto", fontFamily:FONT, paddingTop:"env(safe-area-inset-top, 0px)", paddingBottom:"env(safe-area-inset-bottom, 0px)" }}><SheetBack onClose={onClose} />
       <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:1, background:"rgba(0,0,0,.85)", borderBottom:"1px solid rgba(60,110,255,.2)", display:"flex", alignItems:"center", gap:10, padding:"14px 14px" }}>
         <button onClick={onClose} aria-label="Back"
                 style={{ width:34, height:34, borderRadius:10, border:"1px solid rgba(60,110,255,.35)", background:"rgba(60,110,255,.1)", color:"#9CB8FF", fontSize:16, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
@@ -612,10 +614,10 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
     (cart || []).filter(l => l.productType === "clothing" && l.product?.id === pid && l.size === size).length;
   // The brand filter is AssistantView's (shared with the phone strip); a
   // standalone mount (tests, the dev harness) keeps its own.
-  const [ownBrand, setOwnBrand] = useState("All");
+  const [ownBrand, setOwnBrand] = useKept("AssistantDesktop.ownBrand", "All");
   const brand = brandProp ?? ownBrand;
   const setBrand = setBrandProp ?? setOwnBrand;
-  const [sort, setSort]   = useState("feat");
+  const [sort, setSort]   = useKept("AssistantDesktop.sort", "feat");
   const [qv, setQv]       = useState(null);   // quick-view product
   // S115: tell the owner which product's size sheet is open so it can read that
   // product's reservations (and no other).
@@ -1655,7 +1657,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // The tongue-label finder (owner fix 4): a small overlay, visually secondary
   // to search — a shortcut, not the main path.
   const [labelFinderOpen, setLabelFinderOpen] = useState(false);
-  const [search, setSearch]                             = useState("");
+  const [search, setSearch]                             = useKept("AssistantView.search", "");
   // Mode selector — a 2-way toggle (Sneakers / Clothing), both CUSTOMER flows:
   //   "sneaker"  → sneakers, customer order (photo grid + size sheet)
   //   "clothing" → clothing, customer order (same grid + size sheet UX),
@@ -1669,7 +1671,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   //                intact behind mode==="cr" as the manual fallback.
   // Helpers below derive product-type filtering, the card layout, and the
   // per-line intent from this one value.
-  const [mode, setMode]                                 = useState("sneaker");
+  const [mode, setMode]                                 = useKept("AssistantView.mode", "sneaker");
   const wantsClothing = mode === "clothing" || mode === "cr"; // product-type filter
   const isRefillMode  = mode === "cr";                        // bulk refill card UX
   // SHOP toggle (was the Central/Pine universe toggle). The assistant now picks a
@@ -2217,7 +2219,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // S104-SPLITSEARCH: the second search bar (left brand + size, right price).
   // Lives here (not in a layout) so the phone grid and the desktop overlay read
   // the same list.
-  const [split, setSplit]                                 = useState(emptySplit);
+  const [split, setSplit]                                 = useKept("AssistantView.split", emptySplit);
   // Units of a clothing product+size already in the cart — availability checks
   // compare against hubQty MINUS these, so stacked adds (stepper, repeated
   // quick-adds) can never order more than the hub actually holds.
@@ -2373,7 +2375,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // or Sneakers / Clothing recomputes the options; the brand stays chosen
   // while it is still one of them, else back to All. iPad portrait has no
   // picker, so the phone grid only narrows where the strip is drawn.
-  const [brand, setBrand] = useState("All");
+  const [brand, setBrand] = useKept("AssistantView.brand", "All");
   const brandOpts = useMemo(() => brandOptions(browse), [browse]);
   useEffect(() => {
     const next = reconcileBrand(brand, brandOpts);
@@ -2877,7 +2879,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
   splitStableRef.current = splitShown;
   const filtered = splitShown.list;
   // A new shop or category starts clean; so does a placed order (placeOrders).
-  useEffect(() => { setSplit(emptySplit()); }, [effectiveShop, mode, wantsClothing]);
+  useOnChange(() => { setSplit(emptySplit()); }, [effectiveShop, mode, wantsClothing]);
+  // Only coming Back brings it again, and only for the same shop: the shop may have been changed on another screen.
+  const [splitShop, setSplitShop] = useKept("AssistantView.splitShop", null);
+  useEffect(() => { if (splitShop && splitShop !== effectiveShop) setSplit(emptySplit()); setSplitShop(effectiveShop); }, [effectiveShop]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Warm the brand cache while the bar is open (a slice at a time) so typing never stalls.
   useEffect(() => (split.open ? warmBrands(browse) : undefined), [split.open, browse]);
   // The alternatives sheet is footwear's (computeAlternatives), so only a shoe
@@ -4067,7 +4072,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           onAgedDisplay={askAgedDisplay} displaySoldToday={displaySoldToday}
           splitUi={{ split, setSplit, priceOrder: splitShown.priceOrder, loading: splitShown.loading && filtered.length === 0,
                      lastPairIds: splitShown.lastPairIds }}
-          onViewPhoto={setFullPhoto} onSwitchView={onExit}
+          onViewPhoto={setFullPhoto} onSwitchView={goHome}
           userEmail={assistantUser?.email || ""} mode={mode} setMode={setMode} wallPreview={wallPreview}
           sizeOnHand={sizeOnHand} hubLabelForSize={hubLabelForSize}
           customerName={customerName} setCustomerName={setCustomerName}
