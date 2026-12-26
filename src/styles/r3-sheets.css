@@ -26,8 +26,12 @@ html[data-sky="on"] :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl--sheet, .sky
 
 /* The Day / Night / Automatic switch in the Account sheet: a sheet stands outside #root, where identity.css's own rules for these
    buttons do not reach, so they were the browser's grey ones and the chosen look was not shown. Same look as on Settings. */
-html .sky-pop .id-join > button { flex: 1 1 auto; min-width: 40px; height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; color: var(--sky-ink-deep); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: 500 15px/1 var(--sky-font); }
-html .sky-pop .id-join > button[aria-checked="true"] { background: var(--sky-fill); color: var(--sky-on-fill); }
+html[data-sky="on"] .sky-pop .id-join > button { position: relative; flex: 1 1 auto; min-width: 40px; height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; color: var(--sky-ink-deep); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: 500 15px/1 var(--sky-font); }
+html[data-sky="on"] .sky-pop .id-join > button::after { content: ""; position: absolute; inset: -5px 0; }   /* the finger has the whole 48px bar */
+html[data-sky="on"] .sky-pop .id-join > button[aria-checked="true"] { background: var(--sky-fill); color: var(--sky-on-fill); }
+/* The box of a small message, a list or a label whose words follow the look. Only with the sky look: --id-pop itself is set for every
+   page, so the code asks for this one, and keeps its old dark box where there is no sky look (TV screens, printed labels). */
+html[data-sky="on"] { --r3-box: var(--id-pop); }
 
 /* Checkout: the deals tick is a row as wide as the boxes above it, not a button as wide as its words. */
 html[data-sky="on"] #root#root label.ck-deals { display: flex !important; justify-content: flex-start; width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 22px !important; }
