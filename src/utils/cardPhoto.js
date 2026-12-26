@@ -68,6 +68,8 @@ export function noteShown(url, full, failed = [], el = null) {
   if (url !== full) { smallOf.set(full, url); if (el) hold(url, el); }
   for (const u of failed) if (u !== full) missing.add(u);
 }
+/** A small photo fetched ahead (firstScreen.js) has loaded in `el`. */
+export function noteReady(url, el) { shown.add(url); hold(url, el); }
 export const wasShown = (url) => shown.has(url);
 /** A small copy of this full photo that is already on the device, or null. */
 export const shownSmallOf = (full) => smallOf.get(full) || null;
