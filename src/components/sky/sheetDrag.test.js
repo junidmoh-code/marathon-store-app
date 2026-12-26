@@ -133,6 +133,35 @@ it("while the finger is down no style is written and no size or style is read", 
     s.fire("touchstart", s.ev(300)); expect(s.y()).toBeCloseTo(at, 1); run(200); expect(s.y()).toBeCloseTo(at, 1);
     s.fire("touchmove", s.ev(310)); s.fire("touchmove", s.ev(330)); run(16); expect(s.y()).toBeCloseTo(at + 20, 0); s.up(); run(1200); expect(s.panel.style.transform || "").toBe("");
   });
+  it("grabbed while it is still coming in: it goes on from where it is when the drag takes over, not from where it was at touch-down", () => {
+    const s = sheet(); s.panel.style.transform = "translate3d(0,300px,0)"; s.fire("touchstart", s.ev(100));
+    s.panel.style.transform = "translate3d(0,180px,0)";                                              // the entrance went on under the finger
+    s.fire("touchmove", s.ev(110)); expect(s.y()).toBe(180); s.fire("touchmove", s.ev(130)); run(16); expect(s.y()).toBe(200);
+  });
+  describe("grabbed low down while it is still coming in: only the finger's own pull closes it", () => {
+    const low = (opts) => { const s = sheet(opts); s.panel.style.transform = "translate3d(0,400px,0)"; return s; };
+    it("let go at once, or after a small pull: it finishes opening", () => {
+      for (const pull of [110, 150]) { const s = low(); s.drag(100, pull, 400); run(200); s.up(); run(1500); expect(s.onClose).not.toHaveBeenCalled(); expect(s.y()).toBe(0); }
+    });
+    it("pulled down by the normal amount, or flicked: it closes", () => {
+      const a = low(); a.drag(100, 260, 800); run(200); a.up(); run(1500); expect(a.onClose).toHaveBeenCalledTimes(1);
+      const b = low(); b.drag(100, 170, 64); b.up(); run(1500); expect(b.onClose).toHaveBeenCalledTimes(1);
+    });
+    it("caught again on its way up: the same", () => {
+      const s = low(); s.drag(100, 120, 400); run(200); s.up(); run(32); expect(s.y()).toBeGreaterThan(130);
+      s.drag(300, 330, 400); run(200); s.up(); run(1500); expect(s.onClose).not.toHaveBeenCalled(); expect(s.y()).toBe(0);
+    });
+    it("a list with a first height finishes at that height", () => { const s = low({ rest: () => 200 }); s.panel.style.transform = "translate3d(0,500px,0)"; s.drag(100, 130, 400); run(200); s.up(); run(1500); expect(s.onClose).not.toHaveBeenCalled(); expect(s.y()).toBe(200); });
+    it("busy: it stays under the finger, no jump up", () => { const s = low({ canClose: () => false }); s.drag(100, 110, 32); run(16); expect(s.y()).toBeGreaterThanOrEqual(400); });
+    it("once it is open, a pull counts as always", () => { const s = low(); s.drag(100, 120, 400); run(200); s.up(); run(1500); s.drag(100, 260, 800); run(200); s.up(); run(1500); expect(s.onClose).toHaveBeenCalledTimes(1); });
+  });
+  it("a keyboard that opened during a touch that was no drag still gets its room when the finger lifts", () => {
+    const vv = { ...target(), height: 800, offsetTop: 0 }; window.visualViewport = vv; const s = sheet(), wrote = [];
+    s.panel.style.setProperty = (k, v) => wrote.push([k, v]); s.panel.contains = () => true; s.panel.getBoundingClientRect = () => ({ top: 200 });
+    document.activeElement = { tagName: "INPUT", type: "text", parentElement: s.panel, getBoundingClientRect: () => ({ top: 300 }) };
+    s.fire("touchstart", s.ev(100)); vv.height = 460; vv.on.resize.forEach((f) => f()); run(48); expect(wrote).toEqual([]);   // finger down: nothing is written
+    s.up(); run(32); expect(wrote).toEqual([["--sheet-kb", "340px"]]);
+  });
   it("content that has been scrolled is never held up: the listener that may stop a scroll is only there at the top", () => {
     const s = sheet({}, { long: true }); const list = { scrollTop: 40, isConnected: true }; expect(s.panel.how.touchmove).toBe(false);
     s.fire("scroll", { target: list }); expect(s.panel.how.touchmove).toBe(true); expect(s.panel.on.touchmove).toHaveLength(1);

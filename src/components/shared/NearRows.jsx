@@ -16,7 +16,7 @@
 //
 // An empty box knows how many rows it stands for (--rows) and is aria-hidden: a screen's CSS can draw their shapes in it.
 // A row's own state (half-typed text, an open menu) goes when it is scrolled far away: keep that in the screen. The group
-// that holds the keyboard focus always stays. A hidden pane keeps its rows. Printing draws everything. With no
+// that holds the keyboard focus stays until the focus leaves it. A hidden pane keeps its rows. Printing draws everything. With no
 // IntersectionObserver (tests, very old browsers) everything is drawn, as before.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -69,22 +69,26 @@ export default function NearRows({ items, keyOf, estimate, render, scroller = nu
 
 const Group = memo(function Group({ items, start, unit, rows, full, early, must, render, keyOf, watch, learn, className, style }) {
   const [near, setNear] = useState(early || !watch);
-  const box = useRef(null), height = useRef(0), shown = useRef(near), what = useRef(items);
+  const box = useRef(null), height = useRef(0), shown = useRef(near), what = useRef(items), inView = useRef(true);
   if (what.current !== items) { what.current = items; height.current = 0; }     // other rows: the height known is not theirs
   const on = near || must; shown.current = on;
   useLayoutEffect(() => {
     const el = box.current; if (!watch || !el) return undefined;
     watch.on.set(el, (inside, h) => {
       if (shown.current && h) { height.current = h; if (full) learn(h, rows); }
+      inView.current = inside;
       if (inside || !el.contains(document.activeElement)) setNear(inside);
     });
     watch.io?.observe(el);
     return () => { watch.on.delete(el); watch.io?.unobserve(el); };
   }, [watch, full, rows, learn]);
+  // Kept off screen only for the focus: when that goes elsewhere, so do its rows. (Another app opened over
+  // this one is a blur too, but the box still has the focus: it stays.)
+  const left = (e) => { const el = e.currentTarget; if (!inView.current && el.contains(e.target) && !el.contains(e.relatedTarget) && !el.contains(document.activeElement)) setNear(false); };
   // flow-root: the last row's margin is inside the box, so the empty box is exactly as tall as the full one.
   const look = className ? style : { display: "flow-root", ...style };
   return (
-    <div ref={box} className={className} data-near={on ? "" : undefined} aria-hidden={on ? undefined : "true"}
+    <div ref={box} className={className} onBlur={left} data-near={on ? "" : undefined} aria-hidden={on ? undefined : "true"}
       style={on ? look : { ...look, boxSizing: "border-box", height: height.current || Math.round(unit * rows), "--rows": rows }}>
       {on ? items.map((x, i) => <Row key={keyOf(x)} item={x} index={start + i} render={render} />) : null}
     </div>
