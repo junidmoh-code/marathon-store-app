@@ -28,6 +28,7 @@ const WORDS = [
   [/env\(safe-area-inset-top(?:, ?0px)?\)/g, "var(--checkers-top)", /\.(css|jsx?)$/],
   [/https:\/\/europe-west1-(?:marathon-club|\$\{app\.options\.projectId\})\.cloudfunctions\.net/g, "https://made-up.invalid"],
   [/https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/marathon-club\.firebasestorage\.app\/o\/qa-made-up%2F\$\{n\}\.jpg\?alt=media/g, "/icons/icon-192-sky.png", /signal-studio\/more\.js$/],
+  [/<link [^>]*https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*\/>/g, "{null}", /\.jsx$/],   // the TV boards' web fonts: the made-up shop asks nobody
   [/firebasestorage\\*\.googleapis\\*\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|marathon-pos\.web\.app|marathon-club\.web\.app|marathon-club\.firebasestorage\.app/g, "made-up.invalid"],
   [/[\w.]+@gmail\.com/g, (m, n) => `owner${n ? 2 : ""}@example.invalid`, /src\/config\/superAdmins\.js$/],
   [/\]: "(?:Junid|Jafer)"/g, ']: "Owner"', /src\/config\/superAdmins\.js$/],

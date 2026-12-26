@@ -32,7 +32,8 @@ ok("the right PIN opens the made-up shop", p.url() === `${s.url}/checkers/index.
 ok("Android's back at its Home leaves the app, as in the real app: no page behind it", (await p.evaluate(() => history.length)) === deep);
 ok("the line is there", (await text()).includes("Made-up data for app review"));
 ok("a real sign-in's storage is not seen", await p.evaluate(() => localStorage.getItem("left.by.real") === null && window.indexedDB === undefined && window.caches === undefined));
-const labels = () => p.evaluate(() => [...new Set([...document.querySelectorAll("button,[role=button],a")].filter((e) => e.getClientRects().length && !e.disabled).map((e) => (e.getAttribute("aria-label") || e.textContent).trim().replace(/\s+/g, " ").slice(0, 60)))].filter(Boolean));
+// inside a screen: without the header's back, title and account, which lead away from it
+const labels = (inside = false) => p.evaluate((inside) => [...new Set([...document.querySelectorAll("button,[role=button],a")].filter((e) => e.getClientRects().length && !e.disabled && !(inside && e.matches("[data-testid=sky-back],.id-head__title,[aria-label=Settings]"))).map((e) => (e.getAttribute("aria-label") || e.textContent).trim().replace(/\s+/g, " ").slice(0, 60)))].filter(Boolean), inside);
 const home = async () => { await p.evaluate(() => history.replaceState(null, "", "/checkers/index.html")); await p.reload({ waitUntil: "load" }); await W(1300); };
 const press = (label) => p.evaluate((l) => { const e = [...document.querySelectorAll("button,[role=button],a")].filter((e) => e.getClientRects().length && !e.disabled).find((e) => (e.getAttribute("aria-label") || e.textContent).trim().replace(/\s+/g, " ").slice(0, 60) === l); if (!e) return false; e.scrollIntoView({ block: "center" }); e.click(); return true; }, label);
 const leaveWords = /sign ?out|log ?out/i; let saves = 0, calls = 0; const did = [], first = await labels(); await press("All tools"); await W(1300);
@@ -40,13 +41,13 @@ const tiles = [...first.map((t) => [t]), ...(await labels()).filter((t) => !firs
 fs.writeFileSync(`${out}/tiles.json`, JSON.stringify(tiles, null, 1));
 for (const [i, way] of tiles.entries()) { const t = way.at(-1);
   if (i < +from || i >= +from + +many || leaveWords.test(t)) continue;
-  part = `reload before ${t}`; await home();
-  part = `screen ${t}`; if (way.length > 1) { await press(way[0]); await W(900); }
-  if (!(await press(t))) { did.push({ t, missing: true }); continue; } await W(1300); await shot(`${String(i).padStart(2, "0")}-${t.replace(/\W+/g, "-").slice(0, 30)}`);
-  const inner = (await labels()).filter((l) => !leaveWords.test(l) && !/^(back|home|close)/i.test(l));
+  const enter = async () => { part = `reload before ${t}`; await home(); part = `screen ${t}`; if (way.length > 1) { await press(way[0]); await W(900); } return press(t); };
+  if (!(await enter())) { did.push({ t, missing: true }); continue; } await W(1300); await shot(`${String(i).padStart(2, "0")}-${t.replace(/\W+/g, "-").slice(0, 30)}`);
+  const inner = (await labels(true)).filter((l) => !leaveWords.test(l) && !/^(back|home|close)/i.test(l));
   // up to 14 of its buttons, those that save first
-  const order = [...inner.filter((l) => /save|send|ready|done|confirm|place|mark|approve|print|receive|add|collect/i.test(l)), ...inner].filter((l, k, a) => a.indexOf(l) === k).slice(0, 14); let n = 0;
-  for (const l of order) { part = `screen ${t} > ${l}`; if (await press(l)) { n++; await W(350); } if (!p.url().includes("/checkers/")) break; }
+  const order = [...inner.filter((l) => /save|send|ready|done|confirm|place|mark|approve|print|receive|add|collect/i.test(l)), ...inner].filter((l, k, a) => a.indexOf(l) === k).slice(0, 14); let n = 0, again = 0;
+  for (const l of order) { part = `screen ${t} > ${l}`; let hit = await press(l); if (!hit && again < 3) { again++; await enter(); await W(1100); part = `screen ${t} > ${l}`; hit = await press(l); }   // the button before it led away
+    if (hit) { n++; await W(350); } if (!p.url().includes("/checkers/")) break; }
   const k = await p.evaluate(() => ({ w: (window.__writes || []).length, c: (window.__calls || []).length, chars: document.body.innerText.length })).catch(() => ({ w: 0, c: 0, chars: 0 })); saves += k.w; calls += k.c; did.push({ t, pressed: n, writes: k.w, calls: k.c, chars: k.chars, url: p.url().replace(s.url, "") });
 }
 part = "a reload"; await p.reload({ waitUntil: "load" }); await W(1500); ok("a reload stays in the made-up shop", p.url().includes("/checkers/index.html") && (await text()).includes("Made-up data"));
