@@ -38,6 +38,7 @@
 // tapping this will change it, and the only fix is in site settings.
 
 import { PUSH_STATE } from "./registerPush";
+import { inPhoneApp } from "../utils/phoneApp.js";
 
 
 // ── THE STATES WHERE THE DEVICE IS THE OBSTACLE ─────────────────────────────
@@ -61,6 +62,9 @@ const TROUBLE = {
     "Couldn't set alerts up on this device. Reopening the app usually clears it.",
 };
 
+// The phone apps have no alerts of their own, and no Share button or browser menu: the advice above does not fit there.
+const PHONE_APP = "This phone app can't show order alerts. They work in the store app in Chrome on Android, or from the Home Screen on iPhone.";
+
 /**
  * @param {object} props
  * @param {object} props.push  usePushRegistration() — uid, state, busy, enablePush
@@ -80,7 +84,7 @@ export default function NotificationSettingsRow({ push, mute }) {
   //
   // `state === null` is registration still in flight. It renders as off with no
   // warning (TROUBLE has no null key), which settles within a moment.
-  const trouble = TROUBLE[state] || null;
+  const trouble = (TROUBLE[state] && inPhoneApp() ? PHONE_APP : TROUBLE[state]) || null;
   const on = !muted && state === PUSH_STATE.ON;
   const busy = !!push.busy || !!mute.busy;
 

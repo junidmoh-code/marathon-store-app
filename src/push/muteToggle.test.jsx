@@ -241,3 +241,16 @@ describe("it grants nothing, and it cannot be tapped from an unknown baseline", 
     expect((await render(PUSH(), null)).toJSON()).toBe(null);
   });
 });
+
+describe("inside the phone apps", () => {
+  it("no advice for a browser, and the switch stays off; the same state in a browser keeps its words", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (iPhone) MarathonSkyApp/1.0" });
+    for (const state of [PUSH_STATE.UNSUPPORTED, PUSH_STATE.NEEDS_INSTALL]) {
+      const tree = await render(PUSH({ state }), MUTE());
+      expect(text(tree)).toContain("This phone app can't show order alerts."); expect(text(tree)).not.toMatch(/This browser|Tap Share/);
+      expect(sw(tree).props["aria-checked"]).toBe(false);
+    }
+    vi.unstubAllGlobals();
+    expect(text(await render(PUSH({ state: PUSH_STATE.UNSUPPORTED }), MUTE()))).toContain("This browser can't show alerts.");
+  });
+});
