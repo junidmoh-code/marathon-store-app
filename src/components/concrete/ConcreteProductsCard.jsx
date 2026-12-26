@@ -189,7 +189,7 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
               style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: on ? "rgba(229,229,229,.07)" : "rgba(255,255,255,.025)", border: "1px solid " + (on ? "rgba(229,229,229,.25)" : "rgba(255,255,255,.06)") }}>
               {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={56} /> : null}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{p.name || p.id}</div>
+                <div className="sg-nm" style={{ fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{p.name || p.id}</div>
                 <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.45)" }}>{topCategory(p)} · {subcategoryOf(p, registry)}</div>
                 {unconfirmed && (
                   <button onClick={() => confirm(p)} disabled={!!busy[p.id]}

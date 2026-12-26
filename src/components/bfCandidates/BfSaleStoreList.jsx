@@ -46,7 +46,7 @@ export default function BfSaleStoreList({ api, store = null, onExit }) {
               <div style={{ fontWeight: 700, fontSize: "0.9rem", overflowWrap: "anywhere" }}>{it.name}</div>
               <div style={{ color: GRAY, fontSize: "0.78rem" }}>{it.arriving ? `On its way to you (${it.arriving}): tag on arrival` : `${it.qty} here`} · ends {it.until}</div>
             </div>
-            <div style={{ color: AMBER, fontWeight: 800, fontSize: "1.05rem" }}>{price(it.price)}</div>
+            <div className="sky-money" style={{ color: AMBER, fontWeight: 800, fontSize: "1.05rem" }}>{price(it.price)}</div>
           </div>
         ))}
         {shown && (shown.back || []).length > 0 && (

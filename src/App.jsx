@@ -9,6 +9,7 @@ import "./styles/tabs/look.css";
 import "./styles/tabs/manage.css";
 import "./styles/photo-viewer.css";
 import "./styles/available-at.css";
+import "./styles/tabs/look-single.css";
 import { useOpenAtTop } from "./components/sky/openAtTop.js";
 import { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from "react";
 import { ref, onValue, query, orderByKey, startAt, endAt } from "firebase/database";

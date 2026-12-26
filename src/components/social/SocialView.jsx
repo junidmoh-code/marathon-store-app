@@ -290,7 +290,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
           <SurfacesChip formats={formats} />
           {isSendingSoon(post) && <SendingChip />}
           <StatusChip status={post.status} />
-          <span style={{ fontSize: 12, color: GRAY, flexShrink: 0 }}>{open ? "▾" : "▸"}</span>
+          <span className="sg-chev sg-chev--r" data-open={open || undefined} style={{ fontSize: 12, color: GRAY, flexShrink: 0 }}>{open ? "▾" : "▸"}</span>
         </div>
       </div>
 

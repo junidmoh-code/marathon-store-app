@@ -144,7 +144,7 @@ export default function Login() {
                  style={{ ...inputStyle, letterSpacing:"0.3em" }} />
         </label>
 
-        <button type="submit" disabled={!canSubmit}
+        <button type="submit" className="sg-go" disabled={!canSubmit}
                 style={{ width:"100%", padding:"0.85rem",
                          background:BLUE, color:"#fff", border:"none",
                          borderRadius:10, fontSize:15, fontWeight:700,

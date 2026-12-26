@@ -1,0 +1,148 @@
+/* ─── SINGLE FAULTS OF THE NEW LOOK (S161, 26 Dec 2026) ────────────────────────
+ * What the review of every screen found on one screen or a few, each repaired in one place. Loaded last of the shared
+ * sheets. Values from the looks' own tokens; plain paint, no blur, nothing that moves when a finger does. The five ids
+ * outrank the older sheets. Classes sg-…: hooks for a part that has no name of its own.
+ */
+:root { --sg-ground: rgba(26, 44, 70, .62); --sg-plate: rgba(18, 36, 60, .5); --sg-hint: #e6eef7; --sg-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%231d1204' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 10.6l3.4 3.4L15 6.9'/%3E%3C/svg%3E"); }
+html[data-theme="night"] { --sg-ground: rgba(18, 20, 27, .86); --sg-plate: rgba(10, 11, 14, .6); --sg-hint: #c3cad6; }
+
+/* ── Tick boxes: ours, not the browser's. Same size and place; the tick is dark on the orange. ── */
+html[data-sky="on"] #root#root#root#root#root input[type="checkbox"], html[data-sky="on"] .sky-ovl.sky-ovl input[type="checkbox"] { -webkit-appearance: none !important; appearance: none !important; box-sizing: border-box; min-width: 18px; min-height: 18px; flex-shrink: 0; margin-block: 0; border: 1.5px solid rgba(222, 236, 250, .72) !important; border-radius: 6px !important; background: rgba(20, 36, 56, .5) center / 100% 100% no-repeat !important; vertical-align: middle; }
+html[data-sky="on"][data-theme="night"] #root#root#root#root#root input[type="checkbox"], html[data-sky="on"][data-theme="night"] .sky-ovl.sky-ovl input[type="checkbox"] { border-color: rgba(246, 172, 92, .72) !important; background-color: rgba(16, 18, 24, .72) !important; }
+html[data-sky="on"] #root#root#root#root#root input[type="checkbox"]:checked, html[data-sky="on"] .sky-ovl.sky-ovl input[type="checkbox"]:checked { border-color: transparent !important; background: var(--sky-fill) var(--sg-tick) center / 100% 100% no-repeat !important; }
+html[data-sky="on"] #root#root#root#root#root input[type="checkbox"]:disabled { opacity: .5; }
+
+/* ── Small arrows: a thin line that turns, in place of the solid triangles. The sign stays in the text for a screen reader. ── */
+html[data-sky="on"] #root#root#root#root#root .sg-chev { display: inline-grid !important; place-items: center; flex: 0 0 auto; width: 12px; height: 12px; font-size: 0 !important; line-height: 0; color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root#root#root#root#root .sg-chev::before { content: ""; width: 6.5px; height: 6.5px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: translateY(-1.5px) rotate(45deg); }
+html[data-sky="on"] #root#root#root#root#root .sg-chev--r::before { transform: translateX(-1.5px) rotate(-45deg); }
+html[data-sky="on"] #root#root#root#root#root .sg-chev[data-open]:not(.sg-chev--r)::before { transform: translateY(1.5px) rotate(-135deg); }
+html[data-sky="on"] #root#root#root#root#root .sg-chev--r[data-open]::before { transform: translateY(-1.5px) rotate(45deg); }
+html[data-sky="on"] #root#root#root#root#root details.id-more > summary { display: block; position: relative; padding-left: 18px; list-style: none; }
+html[data-sky="on"] #root#root#root#root#root details.id-more > summary::-webkit-details-marker { display: none; }
+html[data-sky="on"] #root#root#root#root#root details.id-more > summary::before { content: ""; position: absolute; left: 3px; top: 12px; width: 6.5px; height: 6.5px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); }
+html[data-sky="on"] #root#root#root#root#root details.id-more[open] > summary::before { top: 10px; transform: rotate(45deg); }
+
+/* ── Knobs of the older switches: the knob of the new one, never pure white. ── */
+html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root#root { --id-switch-knob: #d3dee9; }
+html[data-sky="on"] #root#root#root#root#root :is(button.id-sw, button[data-switch], button[aria-label="Toggle TV ad"]) > span[style*="rgb(255, 255, 255)"],
+html[data-sky="on"] #root#root#root#root#root label > div[style*="width: 44px"][style*="height: 24px"] > div[style*="rgb(255, 255, 255)"] { background: var(--id-switch-knob) !important; }
+
+/* ── A main button that is off: words that can be read on a quiet ground, no orange. While it is working it stays orange. ── */
+html[data-sky="on"] #root#root#root#root#root :is(.id-main, .sg-go):disabled:not([aria-busy="true"]) { opacity: 1 !important; background: var(--sg-ground) !important; color: var(--id-quiet) !important; border-color: transparent !important; box-shadow: inset 0 0 0 1px var(--id-line) !important; }
+html[data-sky="on"] #root#root#root#root#root .sg-go { min-height: 44px; }
+
+/* ── The hint in a field, over the snow too. ── */
+html[data-sky="on"] #root#root#root#root#root :is(input, textarea)::placeholder { color: var(--sg-hint) !important; opacity: 1 !important; }
+html[data-sky="on"][data-sky-admin="on"] #root#root#root#root#root :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [readonly], :disabled), textarea, select):not([style*="background: transparent"], .id-search__in) { background-color: var(--sg-ground) !important; }
+/* The stray mark in the corner of a text box on a phone. */
+@media (max-width: 767px) { html[data-sky="on"] #root#root#root#root#root textarea::-webkit-resizer { background: none; } }
+
+/* ── Whole names: the colour stands at the end of them. ── */
+html[data-sky="on"] #root#root#root#root#root .sg-nm { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 3 !important; white-space: normal !important; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
+
+/* ── Dark smudges behind loose words, by day: a clean plate, or the words' own shadow alone. ── */
+html[data-sky="on"] #root#root#root#root#root .id-wash { border-radius: 14px; background: var(--sg-plate) !important; box-shadow: none !important; padding: 7px 12px; }
+html[data-sky="on"] #root#root#root#root#root div[style*="color: rgb(74, 202, 122)"][style*="text-align: center"]:not([style*="background"]) { width: fit-content; max-width: 100%; margin: 14px auto !important; padding: 11px 18px !important; border-radius: 999px; background: var(--sg-plate) !important; box-shadow: none !important; }
+html[data-sky="on"]:not([data-theme="night"])[data-screen="#house-styles"] #root#root#root#root#root .sky-small, html[data-sky="on"]:not([data-theme="night"])[data-screen="#concrete-products"] #root#root#root#root#root .sky-small, html[data-sky="on"]:not([data-theme="night"])[data-screen="#admin/cost"] #root#root#root#root#root .sky-small { background: none; }
+
+/* ── bf-candidates: every control one height, both rows as wide as the card. ── */
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root#root#root#root .bf-under:not(.bf-under--tools) > :is(input, button) { flex: 1 1 auto; height: 40px !important; min-height: 40px !important; margin: 0 !important; }
+  html[data-sky="on"] #root#root#root#root#root .bf-under:not(.bf-under--tools) > input { flex: 1 1 104px; min-width: 0; }
+  html[data-sky="on"] #root#root#root#root#root .bfc-head .bfc-r > :is(button, a) { height: 40px !important; min-height: 40px !important; box-sizing: border-box; }
+}
+
+/* ── AI Studio: the one main action on its own line, the two others share the next. ── */
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root#root#root#root .ais-ctl > button { flex: 1 1 40%; height: 42px !important; justify-content: center; }
+  html[data-sky="on"] #root#root#root#root#root .ais-ctl > .id-join + button { flex: 1 0 100%; }
+}
+
+/* ── Users: one thin line between two rows. ── */
+html[data-sky="on"] #root#root#root#root#root button.id-listrow.id-listrow { box-shadow: none !important; }
+
+/* ── Engine policy: an even edge round the three numbers (their colour is in the words above them); what a leg does stands left with its actions. ── */
+html[data-sky="on"] #root#root#root#root#root .ep-nums input { border: 1px solid var(--id-line) !important; }
+html[data-sky="on"] #root#root#root#root#root .ep-nums input[style*="rgba(248, 113, 113"] { border-color: var(--sky-bad-rim) !important; }
+@media (max-width: 559px) {
+  html[data-sky="on"] #root#root#root#root#root .ep-box-actions:has(> .ep-scope) { flex: 1 0 100%; margin-left: 0; align-items: center; gap: 8px; }
+  html[data-sky="on"] #root#root#root#root#root .ep-box-actions > .ep-scope { padding: 0; margin-right: auto; }
+}
+
+/* ── Attention: the tags stand inside the photo's round corner; the three filters share one line. ── */
+html[data-sky="on"] #root#root#root#root#root .pc__ph > .atn-badge { top: 11px !important; left: 11px !important; padding: 3px 10px !important; border-radius: 999px !important; }
+html[data-sky="on"] #root#root#root#root#root .pc__ph > div[style*="top: 6px"][style*="right: 6px"] { top: 12px !important; right: 12px !important; }
+html[data-sky="on"] #root#root#root#root#root .pc__ph > div[style*="bottom: 6px"][style*="right: 6px"] { bottom: 10px !important; right: 10px !important; }
+@media (max-width: 767px) { html[data-sky="on"] #root#root#root#root#root .atn-bar.atn-bar > :is(button, div > button), html[data-sky="on"] #root#root#root#root#root .atn-bar.atn-bar > div > button { padding: 0 9px !important; } html[data-sky="on"] #root#root#root#root#root .atn-bar.atn-bar > div > button span { letter-spacing: -.01em !important; } }
+
+/* ── Marketing: the tick box and the cross stand inside the photo's corner. ── */
+html[data-sky="on"] #root#root#root#root#root .pc__ph > input[type="checkbox"] { top: 12px !important; left: 12px !important; width: 24px !important; height: 24px !important; border-radius: 8px !important; }
+
+/* ── Bulk pricing: a row on special is told by its words and its faded photo; the words stay readable. ── */
+html[data-sky="on"][data-sky-admin="on"] #root#root#root#root#root div[style*="opacity: 0.82"] { opacity: 1 !important; }
+html[data-sky="on"][data-sky-admin="on"] #root#root#root#root#root div[style*="opacity: 0.82"] img { opacity: .62; }
+
+/* ── Shipping: round tags, and the line beside the switch that is not ours to flip can be read. ── */
+html[data-sky="on"] #root#root#root#root#root span[style*="border-radius: 4px"][style*="solid rgb(48, 209, 88)"], html[data-sky="on"] #root#root#root#root#root span[style*="border-radius: 4px"][style*="solid rgb(255, 159, 10)"] { padding: 2px 10px !important; border-radius: 999px !important; }
+html[data-sky="on"] #root#root#root#root#root span[style*="border-radius: 4px"][style*="solid rgb(255, 159, 10)"] { border-color: var(--sky-warn) !important; }
+html[data-sky="on"][data-screen="#admin/shipping"] #root#root#root#root#root label[style*="opacity: 0.5"] { opacity: 1 !important; }
+
+/* ── The price window: a field looks like a field. ── */
+html[data-sky="on"] #root#root#root#root#root .sg-price { background: none !important; border: 0 !important; gap: 12px; overflow: visible !important; border-radius: 0 !important; }
+html[data-sky="on"] #root#root#root#root#root .sg-price > div { padding: 0 !important; border: 0 !important; min-width: 0; }
+html[data-sky="on"] #root#root#root#root#root .sg-price input { height: 48px; margin-top: 4px; padding: 0 16px !important; border: 1px solid var(--id-line) !important; border-radius: 999px !important; background: var(--sg-ground) !important; }
+
+/* ── Card machines: the camera can be seen; the settings sign is a round button like the others. ── */
+html[data-sky="on"] #root#root#root#root#root .cr-till > svg { opacity: .92 !important; color: var(--id-quiet); }
+html[data-sky="on"] #root#root#root#root#root button[aria-label="Terminal settings"] { display: grid !important; place-items: center; width: 44px !important; height: 44px !important; margin-right: 0 !important; padding: 0 !important; border: 1px solid var(--id-line) !important; border-radius: 50% !important; background: var(--id-ctl-bg) !important; color: var(--id-ic) !important; opacity: 1 !important; }
+
+/* ── Transfer: the line under the scan field, on a plate of its own and away from it. ── */
+html[data-sky="on"][data-screen="stock"] #root#root#root#root#root div[style*="font-size: 10.5px"][style*="margin-bottom: 10px"] { width: fit-content; max-width: 100%; box-sizing: border-box; margin: 9px 0 12px !important; padding: 6px 12px; border-radius: 14px; background: var(--sg-plate); color: var(--sky-ink-deep) !important; font-size: 12.5px !important; line-height: 1.35; }
+
+/* ── The chosen line of a list to pick from: an orange line and tick, not a full orange slab. ── */
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i.sky-pop__i[aria-checked="true"] { background: rgb(var(--sky-p) / .2) !important; color: var(--sky-ink-deep) !important; box-shadow: inset 0 0 0 1.5px var(--sky-fill); }
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i.sky-pop__i[aria-checked="true"]::after { background: var(--sky-navy); }
+
+/* ── Returns: how many is in the number; the line under each product is thin and quiet. ── */
+html[data-sky="on"] #root#root#root#root#root .sg-calm div[style*="height: 8px"] { height: 3px !important; }
+html[data-sky="on"] #root#root#root#root#root .sg-calm div[style*="--id-bar-peak-x"] { background: var(--id-line) !important; }
+html[data-sky="on"] #root#root#root#root#root .sg-calm :is(img, div[style*="width: 28px"]) { border-radius: 9px !important; }
+
+/* ── Photos: square, round corners, the whole shoe. ── */
+html[data-sky="on"] #root#root#root#root#root .dr-card.dr-card { grid-template-columns: 58px minmax(0, 1fr); }
+html[data-sky="on"] #root#root#root#root#root .dr-card > :first-child { width: 58px !important; height: 58px !important; border-radius: 17px !important; }
+html[data-sky="on"] #root#root#root#root#root .sg-ph { width: 52px !important; height: 52px !important; border-radius: 16px !important; }
+html[data-sky="on"][data-screen="#house-styles"] #root#root#root#root#root button[aria-label^="Open "][style*="aspect-ratio"] { aspect-ratio: 1 !important; border-radius: 20px !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root div[style*="aspect-ratio: 3 / 4"] { aspect-ratio: 1 !important; border-radius: 20px !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root div[style*="aspect-ratio: 3 / 4"] > video { object-fit: contain !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root button:has(> img[style*="aspect-ratio: 1"]) { border-radius: 26px !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root button:has(> img[style*="aspect-ratio: 1"])[style*="rgba(255, 255, 255, 0.12)"] { border-color: var(--id-line) !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root button:has(> img[style*="aspect-ratio: 1"]) > span { top: 11px !important; border-radius: 999px !important; padding: 3px 9px !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root button:has(> img[style*="aspect-ratio: 1"]) > span[style*="left: 6px"] { left: 11px !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root button:has(> img[style*="aspect-ratio: 1"]) > span[style*="right: 6px"] { right: 11px !important; }
+html[data-sky="on"][data-screen="tv_ad"] #root#root#root#root#root :is(img, video)[style*="max-height: 220px"] { display: block; width: auto !important; max-width: 100%; margin-inline: auto; border-radius: 26px !important; background: none !important; }
+html[data-sky="on"][data-screen="tv_ad"] #root#root#root#root#root :is(label, button)[style*="padding: 9px 16px"] { box-sizing: border-box; height: 44px; min-height: 0; }
+
+/* ── Displays: the Labels pill ends where the page does. ── */
+@media (max-width: 699px) { html[data-sky="on"] #root#root#root#root#root .dr-page > .dr-head { right: var(--id-edge); } }
+
+/* ── Shipment lines: one box, its lines parted by a hairline; a line marked "not arrived" keeps its amber box. ── */
+html[data-sky="on"] #root#root#root#root#root .ship-card div[style*="padding: 7px 9px"]:not([style*="251, 191, 36"]) { padding: 9px 0 !important; border: 0 !important; border-top: 1px solid var(--id-line) !important; border-radius: 0 !important; background: none !important; }
+/* ── CR orders, the open card: the count stands in its size box, not in a third one. ── */
+html[data-sky="on"] #root#root#root#root#root [data-cr-card] input[type="number"] { border: 0 !important; background: none !important; }
+/* ── CR history: the corners and the even edge of the other lists. ── */
+html[data-sky="on"] #root#root#root#root#root div[style*="opacity: 0.85"]:is([style*="1px 1px 1px 3px"], [style*="border-left: 3px"]) { border-left-width: 1px !important; border-radius: var(--id-r-card) !important; }
+
+/* ── Photo replacement: the empty place lets the picture through. ── */
+html[data-sky="on"] #root#root#root#root#root div[style*="max-height: 62vh"][style*="aspect-ratio"] { background: var(--id-card) !important; border-color: var(--id-line) !important; border-radius: var(--id-r-card) !important; }
+
+/* ── Excess: the switch starts at the left like the rest. ── */
+html[data-sky="on"] #root#root#root#root#root .sky-stock-dest { margin-left: 0; margin-right: 0; }
+
+/* ── New Arrivals at night: the last word of the tool pill has the room the first one has. ── */
+@media (max-width: 767px) { html[data-sky="on"][data-theme="night"] #root#root#root#root#root .nar-tools.nar-tools { padding-inline: 7px !important; } html[data-sky="on"][data-theme="night"] #root#root#root#root#root .nar-tools.nar-tools > button { padding: 0 3px !important; letter-spacing: -.01em !important; } }
+
+/* ── Display refills due: the ground of the panels round it, its amber edge kept. ── */
+html[data-sky="on"][data-screen="warehouse"] #root#root#root#root#root div[style*="rgba(245, 158, 11, 0.06)"] { background: linear-gradient(165deg, rgba(62, 87, 116, .74), rgba(44, 65, 91, .78)) !important; }
+html[data-sky="on"][data-theme="night"][data-screen="warehouse"] #root#root#root#root#root div[style*="rgba(245, 158, 11, 0.06)"] { background: linear-gradient(165deg, rgba(27, 29, 36, .86), rgba(13, 15, 20, .9)) !important; }
