@@ -30,4 +30,8 @@ describe("nothing in the sky app is blurred live", () => {
     const night = fs.readFileSync(path.join(SRC, "styles/skin-night.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(night).not.toMatch(/filter:|mask-image/);
   });
+  it("a text box with a card colour of its own is solid white by day, so no cloud shows through the words", () => {
+    const css = fs.readFileSync(path.join(SRC, "styles/sky-theme.css"), "utf8"); const m = /:not\(\[data-theme="night"\]\) #root :is\(textarea, select\)\[style\*="background: rgb\(4, 5, 10\)"\] \{\s*background: ([^;]*) !important;/.exec(css);
+    expect(m).toBeTruthy(); expect(m[1]).not.toMatch(/rgba|\/|var\(/); expect(m.index).toBeGreaterThan(css.indexOf('background: rgba(6, 9, 20"] {'));
+  });
 });
