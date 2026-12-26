@@ -51,7 +51,7 @@ const cards = (r) => r.root.findAll((n) => n.type === "article" && /\bap-card\b/
 describe("the phone order grid", () => {
   const io = () => observers.findLast((o) => o.els.size && o.opts.rootMargin === WINDOW_MARGIN);
   const names = (r) => cards(r).map((c) => Number(textOf(c).match(/Sample sneaker (\d+)/)[1]));
-  const move = (n, inside) => act(() => { const o = io(); o.cb([{ target: [...o.els][n], isIntersecting: inside, boundingClientRect: { width: 390, height: 1000 } }]); });
+  const move = (n, inside) => act(() => { const o = io(); vi.stubGlobal("document", { activeElement: null }); o.cb([{ target: [...o.els][n], isIntersecting: inside, boundingClientRect: { width: 390, height: 1000 } }]); vi.unstubAllGlobals(); });
 
   it("a group is whole rows of the CSS grid's columns, built 2.5 screens ahead", () => {
     expect([apColumns(390), apColumns(600), apColumns(820)]).toEqual([2, 3, 4]);

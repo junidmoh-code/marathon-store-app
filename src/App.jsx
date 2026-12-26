@@ -13059,7 +13059,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         // same copy and the same two actions.
         <SkyConfirm title="Confirm store" confirmLabel={`Send to ${labelFor(effectiveShop, shopRegistry)}`} cancelLabel="Wrong store"
                     icon="pin" testId="dest-confirm" onConfirm={runDestConfirm}
-                    onCancel={() => { setDestConfirm(null); setCheckoutOpen(false); }}>
+                    onCancel={() => { setDestConfirm(null); hideCheckout(); }}>
           <div>This order ships to <b>{labelFor(effectiveShop, shopRegistry)}</b>.</div>
           <div style={{ marginTop: 8 }}>If the customer is at a different branch, tap <b>Wrong store</b> and switch stores first — otherwise the stock ships to the wrong shop.</div>
         </SkyConfirm>

@@ -2,6 +2,7 @@
 import { describe, it, expect } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
+import { readFileSync } from "node:fs";
 import { useCheckoutDetails } from "./checkoutDetails.js";
 
 function mount(first = { hasCustomer: true, submitting: false }) {
@@ -25,4 +26,7 @@ describe("the checkout's details", () => {
   });
   it("details typed before the first item is added stay", () => { const m = mount({ hasCustomer: false, submitting: false }); m.type(); m.set({ hasCustomer: true }); expect(m.get()).toMatchObject(typed); });
   it("does not close while the order is being placed", () => { const m = mount(); m.type(); m.set({ submitting: true }); m.run((c) => c.hideCheckout()); expect(m.get()).toMatchObject({ checkoutOpen: true, ...typed }); });
+  it("the app closes it only through this file (\"Wrong store\" too)", () => {
+    const app = readFileSync("src/App.jsx", "utf8"); expect(app).not.toMatch(/setCheckoutOpen|closeCheckout\b/); expect(app).toContain("setDestConfirm(null); hideCheckout();");
+  });
 });
