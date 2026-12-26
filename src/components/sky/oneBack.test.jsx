@@ -16,6 +16,7 @@ const DOUBLES = [
   ["screens/AdminView.jsx", /<button className="one-back" onClick=\{onBack\}[\s\S]{0,600}All products/],
   ["screens/AdminView.jsx", /<div className="one-back"[^\n]*\n\s*<button type="button" className="id-btn" onClick=\{onBack\}>[\s\S]{0,300}Products/],
   ["screens/InsightsView.jsx", /<button className="one-back" onClick=\{handleExit\}[^\n]*← Exit/],
+  ["screens/CustomersView.jsx", /<button className="one-back" onClick=\{handleExit\}[^\n]*&larr; Exit/],
   ["screens/ReturnsView.jsx", /<button className="one-back" onClick=\{onExit\}[^\n]*&larr; Exit/],
   ["screens/WarehouseView.jsx", /<button className="one-back" onClick=\{onExit\}[^\n]*&larr; Exit/],
   ["screens/SourceView.jsx", /className="srcsky__exit one-back" onClick=\{onExit\}/],
