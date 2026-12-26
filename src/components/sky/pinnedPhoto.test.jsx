@@ -9,8 +9,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("follows the row when its holding place changes without a change of size", () => {
   let top = "70px", held = false, writes = 0, asked = 0; let headRow = false; const head = { toggleAttribute: (n, v) => { headRow = n === "data-row" && v; }, removeAttribute: () => { headRow = "gone"; } }; const on = {}, bg = { style: {} };
-  const row = { getBoundingClientRect: () => ({ top: 70, left: 0 }) };
-  const strip = { parentElement: row, getBoundingClientRect: row.getBoundingClientRect, toggleAttribute: (_, v) => { held = v; writes += 1; } };
+  const row = { getBoundingClientRect: () => ({ top: 70, left: 0, right: 390 }) };
+  const strip = { style: {}, parentElement: row, getBoundingClientRect: row.getBoundingClientRect, toggleAttribute: (_, v) => { held = v; writes += 1; } };
   vi.stubGlobal("window", { scrollY: 0, getComputedStyle: () => { asked += 1; return { get top() { return top; } }; }, addEventListener: (n, f) => { on[n] = f; }, removeEventListener: () => {} });
   vi.stubGlobal("document", { documentElement: { clientWidth: 390 }, querySelector: () => head });
   const scroll = (y) => { window.scrollY = y; on.scroll(); return held; };
@@ -28,3 +28,15 @@ it("follows the row when its holding place changes without a change of size", ()
   act(() => r.unmount());
   expect(headRow).toBe("gone");
 });
+
+// It stands up to 40px past its row for its soft sides, but never past the screen: on six screens the whole page could be
+// pushed sideways by that (26 Dec 2026).
+it.each([[0, 390, 390, "0px", "0px"], [18, 372, 390, "-18px", "-18px"], [300, 1140, 1440, "-40px", "-40px"], [-40, 350, 390, "0px", "0px", 40]])(
+  "ends at the screen's edge: row %i to %i on a screen of %i", (left, right, wide, l, r2, pushed = 0) => {
+    const row = { getBoundingClientRect: () => ({ top: 70, left, right }) }, strip = { style: {}, parentElement: row, getBoundingClientRect: row.getBoundingClientRect, toggleAttribute: () => {} };
+    vi.stubGlobal("window", { scrollY: 0, scrollX: pushed, getComputedStyle: () => ({ top: "70px" }), addEventListener: () => {}, removeEventListener: () => {} });
+    vi.stubGlobal("document", { documentElement: { clientWidth: wide }, querySelector: () => null });
+    let t; act(() => { t = create(<PinnedPhoto />, { createNodeMock: (e) => (e.props.className === "sky-pinned" ? strip : { style: {} }) }); });
+    expect([strip.style.left, strip.style.right]).toEqual([l, r2]);
+    act(() => t.unmount());
+  });
