@@ -34,15 +34,15 @@ html[data-sky="on"] #root .sky-stock-retire { display: flex; align-items: center
 html[data-sky="on"] #root .sky-stock-retire > button { flex: 0 0 auto; }
 
 /* ── Duplicates card route: opaque, so the header underneath never shows through ── */
-html[data-sky="on"] #root#root .sky-stock-cover { background: var(--sky-base, #1b86ff) !important; }
+html[data-sky="on"] #root#root .sky-stock-cover { background: var(--sky-room) !important; }
 html[data-sky="on"] #root .sky-stock-hub { align-items: center; justify-content: center; min-height: 104px; cursor: pointer; }
 html[data-sky="on"] #root .sky-stock-hub .id-tile__n { margin: 0; font-size: 28px; }
 html[data-sky="on"] #root .sky-stock-back { width: fit-content; margin: 4px 0 8px; }
 
-/* ── Search: glass, navy, 16px ── */
+/* ── Search: the button surface, a light icon, 16px ── */
 html[data-sky="on"] #root#root .sky-stock-search {
   display: block; width: 100%; box-sizing: border-box; height: 44px; margin: 0 0 10px; padding: 0 14px 0 40px; border-radius: 999px;
-  background: rgba(255,255,255,.18) url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b2a52' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center / 17px 17px !important;
+  background: var(--id-ctl-bg) url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eef2f8' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center / 17px 17px !important;
   border: 1px solid var(--adm-navy-rim, rgb(var(--sky-i) / .34)) !important; color: var(--adm-ink, var(--sky-ink-deep)) !important; font: 500 16px/1 var(--sky-font) !important; outline: none;
 }
 html[data-sky="on"] #root .sky-stock-search::placeholder { color: rgb(var(--sky-i) / .6) !important; }
