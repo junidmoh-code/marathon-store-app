@@ -3007,7 +3007,7 @@ function CustomersView({ onExit }) {
 
 // ─── CUSTOMER INSIGHTS ────────────────────────────────────────────────────────
 function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt }) {
-  const card = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16, boxShadow: "0 16px 40px -30px rgba(0,0,0,.85)" };
+  const card = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16, boxShadow: "0 12px 24px -14px rgba(0,0,0,.85)" };
   const kpi = (value, label, sub, color) => (
     <div style={{ ...card, padding: "16px 18px" }}>
       <div style={{ fontSize: 30, fontWeight: 800, color: color || "#9DBCFF", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{value}</div>
@@ -3139,8 +3139,8 @@ function CustomerDrillModal({ drill, detail, onClose, fmt }) {
     </div>
   );
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)", backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, maxHeight: "84vh", overflow: "auto", background: "#0b0f18", border: "1px solid rgba(255,255,255,.12)", borderRadius: 20, boxShadow: "0 40px 100px -30px rgba(0,0,0,.9)", fontFamily: FONT }}>
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, maxHeight: "84vh", overflow: "auto", background: "#0b0f18", border: "1px solid rgba(255,255,255,.12)", borderRadius: 20, boxShadow: "0 12px 24px -6px rgba(0,0,0,.9)", fontFamily: FONT }}>
         <div style={{ display: "flex", alignItems: "center", gap: 13, padding: "18px 18px 14px", borderBottom: "1px solid rgba(255,255,255,.07)", position: "sticky", top: 0, background: "#0b0f18", zIndex: 1 }}>
           <div style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(74,127,255,.14)", border: "1px solid rgba(74,127,255,.3)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 800, color: "#9DBCFF", flexShrink: 0 }}>{(drill.name || "?")[0].toUpperCase()}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -4181,14 +4181,8 @@ const recentDayLabel = (day) => {
   return `${Number(day.slice(8, 10))} ${RECENT_MONTHS[Number(day.slice(5, 7)) - 1]}`;
 };
 
-// Keyframes for the Recent-grid shimmer. A module-level element keeps its
-// identity across re-renders, so React never remounts the <style> tag.
-const RECENT_SHIMMER_STYLE = (
-  <style>{`@keyframes recentShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }`}</style>
-);
-
 // One card in the Recent grid: square photo, name strip, green selection ring
-// (same selected-green as the list rows). Shimmer placeholder + fade-in so the
+// (same selected-green as the list rows). Still placeholder + fade-in so the
 // grid doesn't pop as thumbnails arrive.
 function RecentPickCard({ p, selected, onToggle }) {
   const [loaded, setLoaded] = useState(false);
@@ -4204,8 +4198,8 @@ function RecentPickCard({ p, selected, onToggle }) {
                     opacity: loaded ? 1 : 0, transition:"opacity .25s ease" }}/>
       {!loaded && (
         <div style={{ position:"absolute", inset:0,
-                      background:"linear-gradient(110deg, rgba(255,255,255,.03) 30%, rgba(255,255,255,.09) 50%, rgba(255,255,255,.03) 70%)",
-                      backgroundSize:"200% 100%", animation:"recentShimmer 1.4s linear infinite" }}/>
+                      background:"rgba(255,255,255,.06)",
+                      }}/>
       )}
       <div style={{ position:"absolute", left:0, right:0, bottom:0, padding:"14px 7px 5px",
                     background:"linear-gradient(transparent, rgba(0,0,0,.72))",
@@ -4574,7 +4568,6 @@ function AdminReviewPhotosTab({ products = [] }) {
       {/* PRODUCT PICKER — search, tap to select as many as you want, then generate exactly those. */}
       {picking && (
         <div style={{ background:"rgba(8,11,20,.95)", border:"1px solid rgba(74,127,255,.3)", borderRadius:12, padding:12, marginBottom:14 }}>
-          {RECENT_SHIMMER_STYLE}
           {/* View chips — "Recent" (newest uploads across all categories, the
               default) vs "Browse categories" (the grouped dropdown below). */}
           <div style={{ display:"flex", gap:8, marginBottom:8 }}>
@@ -4833,8 +4826,8 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
   const lbl = { fontSize:11, fontWeight:700, color:"rgba(255,255,255,.5)", marginBottom:7, letterSpacing:.4 };
   const ENGINES = PHOTO_ENGINES;  // shared — the local copy had already drifted
   return (
-    <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(4,6,12,.72)", backdropFilter:"blur(6px)", WebkitBackdropFilter:"blur(6px)", zIndex:10000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ width:"100%", maxWidth:440, maxHeight:"90vh", overflowY:"auto", background:"linear-gradient(180deg, rgba(18,22,38,.98), rgba(10,13,24,.98))", border:"1px solid rgba(74,127,255,.28)", borderRadius:18, boxShadow:"0 24px 80px rgba(0,0,0,.6)", padding:18 }}>
+    <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(4,6,12,.72)", zIndex:10000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ width:"100%", maxWidth:440, maxHeight:"90vh", overflowY:"auto", background:"linear-gradient(180deg, rgba(18,22,38,.98), rgba(10,13,24,.98))", border:"1px solid rgba(74,127,255,.28)", borderRadius:18, boxShadow:"0 12px 24px -4px rgba(0,0,0,.45)", padding:18 }}>
         <div style={{ display:"flex", alignItems:"center", gap:11, marginBottom:16 }}>
           <img src={row.proposedUrl} alt="" style={{ width:54, height:54, borderRadius:11, objectFit:"cover", border:"1px solid rgba(255,255,255,.12)", background:"#fff", flexShrink:0 }}/>
           <div style={{ flex:1, minWidth:0 }}>
@@ -6102,7 +6095,7 @@ function MissingPricesTab({ products = [] }) {
             style={{ position: "absolute", top: 16, right: 16, width: 40, height: 40, borderRadius: 20, background: "rgba(255,255,255,.12)", border: "1px solid rgba(255,255,255,.2)", color: "#fff", fontSize: 20, lineHeight: 1, cursor: "pointer" }}>×</button>
           <img src={photoView.url} alt={photoView.name || ""}
             title="Tap to close"
-            style={{ maxWidth: "100%", maxHeight: "82vh", objectFit: "contain", borderRadius: 10, boxShadow: "0 20px 60px -20px rgba(0,0,0,.9)", cursor: "zoom-out" }} />
+            style={{ maxWidth: "100%", maxHeight: "82vh", objectFit: "contain", borderRadius: 10, boxShadow: "0 12px 24px -6px rgba(0,0,0,.9)", cursor: "zoom-out" }} />
           {photoView.name && (
             <div style={{ marginTop: 14, color: "#fff", fontSize: 14, fontWeight: 600, textAlign: "center", maxWidth: 520 }}>{photoView.name}</div>
           )}
@@ -9364,7 +9357,7 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
 function RefillTrackingPage({ orders, shop, registry, products, onViewPhoto, onClose }) {
   return (
     <div style={{ position:"fixed", inset:0, zIndex:1500, background:BG, overflowY:"auto", fontFamily:FONT, paddingTop:"env(safe-area-inset-top, 0px)", paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
-      <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:1, background:"rgba(0,0,0,.85)", backdropFilter:"blur(14px)", WebkitBackdropFilter:"blur(14px)", borderBottom:"1px solid rgba(60,110,255,.2)", display:"flex", alignItems:"center", gap:10, padding:"14px 14px" }}>
+      <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:1, background:"rgba(0,0,0,.85)", borderBottom:"1px solid rgba(60,110,255,.2)", display:"flex", alignItems:"center", gap:10, padding:"14px 14px" }}>
         <button onClick={onClose} aria-label="Back"
                 style={{ width:34, height:34, borderRadius:10, border:"1px solid rgba(60,110,255,.35)", background:"rgba(60,110,255,.1)", color:"#9CB8FF", fontSize:16, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
           ←
@@ -10284,7 +10277,7 @@ const AD_SKY_CSS = `
 .ad-deact{margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .75));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink);vertical-align:middle}
 /* Hover quick-add: a glass strip that slides over the name row. */
 .ad-quick{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;border-radius:16px;padding:9px 10px 10px;
-  background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .96));color:var(--sky-ink);box-shadow:0 10px 26px -12px rgba(0,50,140,.55);
+  background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .96));color:var(--sky-ink);box-shadow:0 10px 24px -10px rgba(0,50,140,.55);
   opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .16s,transform .16s}
 .ad-card:hover .ad-quick,.ad-card:focus-within .ad-quick{opacity:1;transform:none;pointer-events:auto}
 .ad-qlab{font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--sky-ink);margin:0 0 7px}
@@ -10350,7 +10343,7 @@ const AD_SKY_CSS = `
 /* The popup */
 .ad-stage{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:26px}
 .ad-sv{width:min(880px,100%);max-height:88vh;overflow:auto;border-radius:30px;display:grid;grid-template-columns:1fr 1fr;position:relative;color:var(--sky-ink);
-  background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .62)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .84)))!important;-webkit-backdrop-filter:blur(36px)!important;backdrop-filter:blur(36px)!important;box-shadow:var(--sky-highlight),var(--sky-shadow-lg)!important}
+  background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .62)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .84)))!important;box-shadow:var(--sky-highlight),var(--sky-shadow-lg)!important}
 @media(max-width:760px){.ad-sv{grid-template-columns:1fr}}
 .ad-svimg{position:relative;min-height:340px;margin:16px 0 16px 16px;border-radius:24px;background:linear-gradient(180deg,var(--sky-img-bg),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .5)));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));overflow:hidden}
 .ad-svimg .sky-stage{height:100%;min-height:340px}
@@ -10390,7 +10383,7 @@ const AD_SKY_CSS = `
 .ad-danger{border:2px solid rgba(225,40,40,.85)!important;animation:adShake .5s cubic-bezier(.36,.07,.19,.97)}
 @keyframes adShake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-5px)}40%,60%{transform:translateX(5px)}}
 .ad-warnpulse{animation:adPulse 1.3s ease-in-out infinite}
-@keyframes adPulse{0%,100%{box-shadow:0 0 0 0 rgba(225,40,40,.45)}50%{box-shadow:0 0 0 12px rgba(225,40,40,0)}}
+@keyframes adPulse{50%{opacity:.72}}
 .ad-rrow{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .6));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));border-radius:12px;padding:6px 8px}
 .ad-rrow[data-on]{background:var(--sky-pick);color:var(--sky-on-pick)}
 .ad-rqty{display:inline-flex;align-items:center;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .6));border-radius:999px;overflow:hidden;background:var(--sky-solid)}
@@ -10447,15 +10440,14 @@ html[data-sky="on"] #root .ad-root .ad-chips .sky-chip[aria-pressed="true"]{back
 .ad-chips .sky-chip svg{height:1.6vw;min-height:18px;max-width:4.6vw;fill:currentColor}
 .ad-chips .sky-chip .sky-chip__txt{font-size:max(12px,1.05vw);font-weight:700}
 .ad-trackbar{flex:0 0 auto}
-/* The one scroller: the grid passes under the fixed band, faded at its top edge. */
-.ad-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:calc(-1 * max(40px,3.4vw));padding:calc(max(40px,3.4vw) + 1vw) 0 120px;scrollbar-width:none;position:relative;z-index:1;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 1.1vw);mask-image:linear-gradient(180deg,transparent 0,#000 1.1vw)}
+/* The one scroller: the grid passes under the fixed band. No fade: a mask over a whole list is redrawn at every step. */
+.ad-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:calc(-1 * max(40px,3.4vw));padding:calc(max(40px,3.4vw) + 1vw) 0 120px;scrollbar-width:none;position:relative;z-index:1}
 .ad-scroll::-webkit-scrollbar{display:none}
 .ad-grid{margin-top:0;gap:1.26vw 1.33vw}
 html[data-sky="on"] #root .ad-root .ad-card,.ad-root .ad-card{display:grid;grid-template-columns:7.76vw minmax(0,1fr);align-items:stretch;height:11.1vw;min-height:140px;padding:1.45vw 0 1.39vw 1.2vw;border-radius:1.39vw;color:#fff;
   background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .2)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .12)))!important;border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .6))!important;
-  box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .45)),inset 0 0 24px rgb(var(--sky-r) / calc(var(--sky-r1) * .08)),0 10px 26px -14px rgba(0,40,120,.45)!important;
-  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+  box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .45)),inset 0 0 24px rgb(var(--sky-r) / calc(var(--sky-r1) * .08)),0 10px 24px -12px rgba(0,40,120,.45)!important;
+}
 .ad-root .ad-card .sky-stage{height:100%!important;padding:0;border-radius:0;overflow:visible;background:none!important}
 .ad-root .ad-card .sky-frame{inset:0;border-radius:0;background:none!important;border:0!important;box-shadow:none!important;display:flex;align-items:center;justify-content:center}
 .ad-root .ad-card .sky-frame img{max-width:100%;max-height:100%;object-fit:contain;border-radius:.88vw}
@@ -12797,10 +12789,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // bright rim, the blur inside the sheet — nothing over the photo outside it.
   const sheetStyle = {
     background:"var(--sky-glass-strong)", border:"1px solid var(--sky-rim)",
-    WebkitBackdropFilter:"blur(28px)", backdropFilter:"blur(28px)",
     borderTopLeftRadius:28, borderTopRightRadius:28, color:"var(--sky-ink)", fontFamily:"var(--sky-font)",
     padding:"1.6rem 1.4rem 1.4rem", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,.9), 0 -20px 50px -20px rgba(0,52,150,.45)",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,.9), 0 -12px 24px -6px rgba(0,52,150,.45)",
   };
 
   // Phase 15: a user assigned to zero stores can't place orders anywhere. Block
@@ -12978,7 +12969,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         <div role="status" data-testid="cart-cleared-note"
              style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:96, zIndex:99980, width:"min(560px, calc(100vw - 28px))", boxSizing:"border-box",
                       padding:"12px 14px", borderRadius:12, display:"flex", gap:10, alignItems:"center",
-                      background:"rgba(40,26,4,.96)", border:"1px solid rgba(255,159,10,.7)", color:"#fff", fontSize:13.5, boxShadow:"0 10px 30px rgba(0,0,0,.6)" }}>
+                      background:"rgba(40,26,4,.96)", border:"1px solid rgba(255,159,10,.7)", color:"#fff", fontSize:13.5, boxShadow:"0 10px 24px rgba(0,0,0,.6)" }}>
           <span style={{ flex:1 }}>
             Shop changed to {labelFor(cartClearedNote.to, shopRegistry)} — the {cartClearedNote.n} item{cartClearedNote.n > 1 ? "s" : ""} in the cart for {labelFor(cartClearedNote.from, shopRegistry)} were removed. Add them again if they are for {labelFor(cartClearedNote.to, shopRegistry)}.
           </span>
@@ -15639,7 +15630,7 @@ useOpenAtTop(storedHub);
           <div style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:"calc(24px + env(safe-area-inset-bottom, 0px))", zIndex:9999, maxWidth:400, width:"90%",
                         background: printToast.kind === "ok" ? "rgba(6,20,12,.97)" : "rgba(24,8,8,.97)",
                         border:"1px solid " + (printToast.kind === "ok" ? "rgba(74,222,128,.4)" : "rgba(248,113,113,.4)"),
-                        color:"#fff", borderRadius:12, padding:"12px 16px", fontSize:13, fontWeight:600, boxShadow:"0 20px 50px -20px rgba(0,0,0,.8)" }}>
+                        color:"#fff", borderRadius:12, padding:"12px 16px", fontSize:13, fontWeight:600, boxShadow:"0 12px 24px -6px rgba(0,0,0,.8)" }}>
             {printToast.text}
           </div>
         )}
@@ -15863,11 +15854,11 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
           mis-tap costs nothing — it was one tap and irreversible before. */}
       {sizeSheet && (
         <div onClick={() => setSizeSheet(null)}
-             style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.78)", backdropFilter:"blur(4px)",
+             style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.78)",
                       display:"flex", alignItems:"center", justifyContent:"center", padding:16, zIndex:80 }}>
           <div onClick={(e) => e.stopPropagation()}
                style={{ background:"rgba(10,13,24,.97)", border:"1px solid rgba(74,127,255,.32)", borderRadius:18,
-                        padding:"20px 20px 16px", maxWidth:420, width:"100%", boxShadow:"0 24px 60px rgba(0,0,0,.6)" }}>
+                        padding:"20px 20px 16px", maxWidth:420, width:"100%", boxShadow:"0 12px 24px -4px rgba(0,0,0,.45)" }}>
             <div style={{ fontSize:16.5, fontWeight:800, color:"#fff", marginBottom:3 }}>
               Which size is going on the display?
             </div>
@@ -16713,7 +16704,7 @@ function CustomerView({ orders, shop = null, onExit }) {
     );
     return (
       <div style={{ height: "100vh", maxHeight: "100dvh", background: "#000", color: "#f3f6ff", fontFamily: FONT, display: "grid", gridTemplateColumns: "340px minmax(0,1fr)", overflow: "hidden" }}>
-        <style>{`@keyframes otPulse{0%,100%{box-shadow:0 0 0 0 rgba(74,127,255,.5)}50%{box-shadow:0 0 0 6px rgba(74,127,255,0)}}
+        <style>{`@keyframes otPulse{50%{opacity:.6}}
           .ot-press{transition:transform .1s ease, filter .12s ease}.ot-press:active{transform:scale(.98)}.ot-press:hover{filter:brightness(1.08)}
           .ot-row{transition:background .12s ease, border-color .12s ease}.ot-row:hover{background:rgba(255,255,255,.05)}`}</style>
         {/* RAIL — search + orders */}
@@ -16762,7 +16753,7 @@ function CustomerView({ orders, shop = null, onExit }) {
             <div style={{ padding: "36px 40px 60px", maxWidth: 880, margin: "0 auto" }}>
               {earlierMark}
               {/* HERO — compact, cohesive */}
-              <div style={{ display: "flex", gap: 20, alignItems: "center", background: "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))", border: "1px solid rgba(255,255,255,.1)", borderRadius: 22, padding: 20, boxShadow: "0 26px 60px -36px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.08)", marginBottom: 16 }}>
+              <div style={{ display: "flex", gap: 20, alignItems: "center", background: "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))", border: "1px solid rgba(255,255,255,.1)", borderRadius: 22, padding: 20, boxShadow: "0 12px 24px -6px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.08)", marginBottom: 16 }}>
                 <div style={{ width: 116, height: 116, borderRadius: 18, overflow: "hidden", border: "1px solid rgba(255,255,255,.12)", background: "rgba(255,255,255,.06)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 50, flexShrink: 0 }}>
                   {found.productPhotoUrl ? <PrimaryPhoto product={{ id: found.productId, photoUrl: found.productPhotoUrl }} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} onError={e => { e.currentTarget.style.display = "none"; }} /> : (found.productPhoto || "👟")}
                 </div>
@@ -16791,7 +16782,7 @@ function CustomerView({ orders, shop = null, onExit }) {
 
               {/* Two columns: timeline + details */}
               <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16, alignItems: "start" }}>
-                <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 18, padding: "20px 22px 8px", boxShadow: "0 18px 44px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)" }}>
+                <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 18, padding: "20px 22px 8px", boxShadow: "0 12px 24px -10px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)" }}>
                   <div style={{ fontSize: 11, color: "rgba(233,238,255,.4)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 18 }}>Progress</div>
                   {steps.map((st, i) => {
                     const c = STEP_C[st.state];
@@ -16817,7 +16808,7 @@ function CustomerView({ orders, shop = null, onExit }) {
                   })}
                 </div>
 
-                <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 18, padding: "20px 20px 8px", boxShadow: "0 18px 44px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)" }}>
+                <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 18, padding: "20px 20px 8px", boxShadow: "0 12px 24px -10px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)" }}>
                   <div style={{ fontSize: 11, color: "rgba(233,238,255,.4)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 6 }}>Details</div>
                   {detailRow("Customer", found.customerName)}
                   {detailRow("Phone", found.customerPhone)}
@@ -16841,7 +16832,7 @@ function CustomerView({ orders, shop = null, onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: isWide ? 1120 : 480, margin: "0 auto", padding: isWide ? "40px 40px 64px" : "6px 18px 48px", boxSizing: "border-box" }}>
-      <style>{`@keyframes otPulse{0%,100%{box-shadow:0 0 0 0 rgba(74,127,255,.5)}50%{box-shadow:0 0 0 6px rgba(74,127,255,0)}}
+      <style>{`@keyframes otPulse{50%{opacity:.6}}
         .ot-press{transition:transform .1s ease, filter .12s ease}.ot-press:active{transform:scale(.98)}.ot-press:hover{filter:brightness(1.08)}`}</style>
 
       {/* Brand header */}
@@ -16890,7 +16881,7 @@ function CustomerView({ orders, shop = null, onExit }) {
       {found && cfg && (
         <div style={{ display: isWide ? "grid" : "block", gridTemplateColumns: isWide ? "minmax(0, 460px) minmax(0, 1fr)" : undefined, gap: isWide ? 18 : 0, alignItems: "start" }}>
           {/* Hero card — photo, product, shop, status */}
-          <div style={{ background: "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))", border: "1px solid rgba(255,255,255,.1)", borderRadius: 20, padding: isWide ? 22 : 18, boxShadow: "0 20px 50px -24px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.08)", marginBottom: isWide ? 0 : 14 }}>
+          <div style={{ background: "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))", border: "1px solid rgba(255,255,255,.1)", borderRadius: 20, padding: isWide ? 22 : 18, boxShadow: "0 12px 24px -6px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.08)", marginBottom: isWide ? 0 : 14 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
               <div>
                 <div style={{ fontSize: 11, color: "rgba(233,238,255,.4)", fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase" }}>Order</div>
@@ -17821,7 +17812,7 @@ function ClothingSoldScopePanel({ events, isBacklog, onViewPhoto, allCells, regi
       )}
 
       {pending.length === 0 && completed.length > 0 && !showCompleted && (
-        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(74,222,128,.4)", borderRadius:16, padding:"22px 18px", textAlign:"center", boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(74,222,128,.4)", borderRadius:16, padding:"22px 18px", textAlign:"center", boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
           <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ filter:"drop-shadow(0 0 6px rgba(74,222,128,.35))" }}>
             <circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/>
           </svg>
@@ -18131,7 +18122,7 @@ function ClothingSoldView({ products }) {
       {undo && (
         <div style={{ position:"fixed", left:12, right:12, bottom:"calc(16px + env(safe-area-inset-bottom, 0px))", zIndex:70, maxWidth:430, margin:"0 auto",
                       background:"rgba(4,5,10,.97)", border:"1px solid rgba(74,222,128,.5)", borderRadius:14, padding:"12px 14px",
-                      display:"flex", alignItems:"center", gap:12, boxShadow:"0 10px 30px rgba(0,0,0,.5)" }}>
+                      display:"flex", alignItems:"center", gap:12, boxShadow:"0 10px 24px rgba(0,0,0,.5)" }}>
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ color:"#fff", fontSize:13, fontWeight:700 }}>Refilled {undo.units} unit{undo.units !== 1 ? "s" : ""} → {SHOP_LABELS[undo.store] || undo.store}</div>
             <div style={{ color:"rgba(255,255,255,.5)", fontSize:11, marginTop:2 }}>{undo.productName} · from {labelFor(undo.from, registry)}</div>
@@ -18145,7 +18136,7 @@ function ClothingSoldView({ products }) {
       {undoMsg && !undo && (
         <div style={{ position:"fixed", left:12, right:12, bottom:"calc(16px + env(safe-area-inset-bottom, 0px))", zIndex:70, maxWidth:430, margin:"0 auto",
                       background:"rgba(4,5,10,.97)", border:"1px solid rgba(60,110,255,.4)", borderRadius:14, padding:"11px 14px",
-                      color:"rgba(255,255,255,.85)", fontSize:12, boxShadow:"0 10px 30px rgba(0,0,0,.5)" }}>
+                      color:"rgba(255,255,255,.85)", fontSize:12, boxShadow:"0 10px 24px rgba(0,0,0,.5)" }}>
           {undoMsg}
         </div>
       )}
@@ -18201,8 +18192,8 @@ const SOURCE_SKY_FALLBACK_ICON = (label) => /pine/i.test(label)
 const SOURCE_SKY_CSS = `
 .srcsky{display:grid;grid-template-columns:264px minmax(0,1fr);gap:0 54px;align-items:start;padding:22px 48px 48px;font-family:var(--sky-font);color:var(--sky-ink-deep);box-sizing:border-box}
 .srcsky *{box-sizing:border-box}
-.srcsky__glass{border-radius:26px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .34));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .9)),0 14px 34px rgba(10,60,140,.16);
-  -webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px)}
+.srcsky__glass{border-radius:26px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .34));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .9)),0 12px 24px rgba(10,60,140,.16);
+}
 .srcsky__side{position:sticky;top:16px;display:flex;flex-direction:column;gap:40px}
 .srcsky__rail{padding:18px 16px 22px;display:flex;flex-direction:column;gap:4px}
 html[data-sky="on"] #root .srcsky button.srcsky__exit{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 18px;margin-bottom:14px;border:0!important;border-bottom:1px solid rgb(var(--sky-i) / .18)!important;border-radius:0;background:none!important;color:var(--sky-ink-deep)!important;font:500 17px/1 var(--sky-font);cursor:pointer}
@@ -18222,7 +18213,7 @@ html[data-sky="on"] #root .srcsky button.srcsky__nav[data-on="1"]{background:rgb
 .srcsky__list{margin-top:22px;max-width:1080px}
 .srcsky__list .id-bento{max-width:460px}
 .srcsky__list .id-rq__list{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));align-items:start}
-.srcsky__glass{background:var(--id-card);border-color:var(--id-line);box-shadow:var(--id-shadow);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.srcsky__glass{background:var(--id-card);border-color:var(--id-line);box-shadow:var(--id-shadow);}
 .srcsky__lab{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--id-quiet)}
 .srcsky__h1{font-size:36px;font-weight:500;color:var(--sky-ink-deep);text-shadow:none}
 .srcsky__sub{font-size:15px;font-weight:400;color:var(--id-quiet);text-shadow:none}
@@ -19020,7 +19011,7 @@ function ReturnsView({ orders, products = [], onExit }) {
     const isReturned = isRet(order);
     const isExpanded = expandedId === order.id;
     return (
-      <div style={{ background:"rgba(255,255,255,.024)", border: isReturned ? "1px solid rgba(74,222,128,.28)" : isExpanded ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.08)", borderRadius:16, overflow:"hidden", transition:"border-color .18s, box-shadow .18s", boxShadow: isExpanded ? "0 18px 44px -26px rgba(74,127,255,.55)" : "none", opacity: isReturned ? .78 : 1 }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border: isReturned ? "1px solid rgba(74,222,128,.28)" : isExpanded ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.08)", borderRadius:16, overflow:"hidden", transition:"border-color .18s, box-shadow .18s", boxShadow: isExpanded ? "0 12px 24px -6px rgba(74,127,255,.55)" : "none", opacity: isReturned ? .78 : 1 }}>
         <div style={{ display:"flex", alignItems:"center", gap:13, padding:14 }}>
           <ProductPhoto productId={order.productId} product={liveProductOf(products, order.productId)} url={order.productPhotoUrl} photo={order.productPhoto} size={52} radius={11}/>
           <div style={{ flex:1, minWidth:0 }}>
@@ -19636,7 +19627,7 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
   return (
     <div>
       {/* SUMMARY BOX */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
         <div style={{ fontWeight:800, fontSize:42, color:"#4A7FFF", lineHeight:1, letterSpacing:"-1.5px" }}>{totalOOS}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Total Out of Stock</div>
@@ -19926,7 +19917,7 @@ function InsightReturnsTab({ returnsLog, productPhotoMap, filterStart, filterEnd
       ) : (
         <>
           {/* Summary card */}
-          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
             <div style={{ fontWeight:800, fontSize:42, color:"#4A7FFF", lineHeight:1, letterSpacing:"-1.5px" }}>{filtered.length}</div>
             <div style={{ flex:1 }}>
               <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Total Returns</div>
@@ -20021,7 +20012,7 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
   return (
     <div>
       {/* SUMMARY CARD — mirrors OOS Tracker visual */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
         <div style={{ fontWeight:800, fontSize:42, color:"#4A7FFF", lineHeight:1, letterSpacing:"-1.5px" }}>{totalUnits}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Clothing Units Requested</div>
@@ -20156,7 +20147,7 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
   return (
     <div>
       {/* SUMMARY BOX — mirrors InsightOOSTrackerTab layout */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.6)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.6)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
         <div style={{ fontWeight:800, fontSize:42, color:"#F87171", lineHeight:1, letterSpacing:"-1.5px" }}>{totalEvents}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Stock Depleted Events</div>
@@ -20279,7 +20270,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
   return (
     <div>
       {/* ── Headline ── */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:14, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:14, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
         <div style={{ fontWeight:800, fontSize:42, color:BLUE, lineHeight:1, flexShrink:0, letterSpacing:"-1.5px" }}>{totalNet}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Net Sales · {filterLabel}</div>
@@ -21237,7 +21228,7 @@ function AuditModal({ audit, onClose }) {
     <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.85)", zIndex:9999, display:"flex", alignItems:"flex-start", justifyContent:"center", padding:"calc(20px + env(safe-area-inset-top, 0px)) 8px calc(20px + env(safe-area-inset-bottom, 0px))", overflowY:"auto" }}
          onClick={onClose}>
       <div onClick={e => e.stopPropagation()}
-           style={{ width:"100%", maxWidth:560, background:"#000", border:"1px solid rgba(60,110,255,.4)", borderRadius:14, padding:16, color:"#fff", fontFamily:FONT, boxShadow:"0 0 32px rgba(60,110,255,.2)" }}>
+           style={{ width:"100%", maxWidth:560, background:"#000", border:"1px solid rgba(60,110,255,.4)", borderRadius:14, padding:16, color:"#fff", fontFamily:FONT, boxShadow:"0 0 24px rgba(60,110,255,.2)" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12, paddingBottom:10, borderBottom:"1px solid rgba(60,110,255,.2)" }}>
           <div>
             <div style={{ fontSize:14, fontWeight:800, color:"#fff" }}>Order Audit</div>
@@ -21465,7 +21456,7 @@ function AndroidInstallChip() {
   return (
     <div style={{ position:"fixed", top:10, right:10, zIndex:9999, display:"flex", alignItems:"center", gap:6,
                   background:"rgba(60,110,255,.15)", border:"1px solid rgba(60,110,255,.5)", borderRadius:999,
-                  padding:"6px 10px", backdropFilter:"blur(8px)" }}>
+                  padding:"6px 10px", }}>
       <button onClick={install}
               style={{ background:"none", border:"none", color:"#4A7FFF", fontSize:12, fontWeight:700, cursor:"pointer", padding:0, display:"flex", alignItems:"center", gap:5 }}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -21496,7 +21487,7 @@ function IOSInstallTooltip() {
     <div data-install-hint="" style={{ position:"fixed", left:10, right:10, bottom:"calc(14px + env(safe-area-inset-bottom, 0px))", zIndex:9999,
                   background:"rgba(4,5,10,.95)", border:"1px solid rgba(60,110,255,.5)", borderRadius:14,
                   padding:"12px 14px", display:"flex", alignItems:"center", gap:10,
-                  boxShadow:"0 4px 24px rgba(0,0,0,.6)", backdropFilter:"blur(8px)",
+                  boxShadow:"0 4px 24px rgba(0,0,0,.6)",
                   fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif" }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A7FFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
         <path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
@@ -21890,7 +21881,7 @@ function bcastRelTime(date) {
 function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, donePhotoCount, doneVideoCount, sending, sendError, sendSuccess, onCancel, onConfirm }) {
   const success = !!sendSuccess;
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(0,0,0,.7)", backdropFilter:"blur(4px)", display:"flex", alignItems:"center", justifyContent:"center", padding:"1rem" }}>
+    <div style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(0,0,0,.7)", display:"flex", alignItems:"center", justifyContent:"center", padding:"1rem" }}>
       <div style={{ width:"100%", maxWidth:400, background:CARD, border:BORDER_BRIGHT, borderRadius:RADIUS, padding:"1.25rem", boxShadow:GLOW, fontFamily:FONT }}>
         <h2 style={{ margin:0, fontSize:"1.1rem", color:"#fff", fontWeight:600 }}>
           {success ? "Broadcast sent" : "Confirm broadcast"}

@@ -1137,7 +1137,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
             <button type="button" data-action="show-new" data-new-count={queuedN} onClick={() => act.current.barTap()}
               style={{ position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 6,
                 height: 34, padding: "0 16px", borderRadius: 17, whiteSpace: "nowrap", fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer",
-                background: "#1d3a8a", border: "1px solid rgba(120,160,255,.7)", color: "#fff", boxShadow: "0 10px 28px -8px rgba(0,0,0,.9)",
+                background: "#1d3a8a", border: "1px solid rgba(120,160,255,.7)", color: "#fff", boxShadow: "0 10px 24px -6px rgba(0,0,0,.9)",
                 WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>
               {queuedN > 0 ? `${queuedN} new, tap to show` : "List changed, tap to update"}
             </button>
@@ -1207,7 +1207,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         <div data-toast={toast.ok ? "ok" : "fail"} role="status" aria-live="polite"
           style={{ position: "fixed", left: 12, right: 12, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 60, maxWidth: 696, margin: "0 auto",
             display: "flex", alignItems: "center", gap: 12, minHeight: 56, padding: "8px 8px 8px 16px", borderRadius: 16, boxSizing: "border-box",
-            background: "#10141f", border: `1px solid ${toast.ok ? "rgba(74,222,128,.55)" : "rgba(248,113,113,.6)"}`, boxShadow: "0 18px 50px -12px rgba(0,0,0,.9)", fontFamily: FONT }}>
+            background: "#10141f", border: `1px solid ${toast.ok ? "rgba(74,222,128,.55)" : "rgba(248,113,113,.6)"}`, boxShadow: "0 12px 24px -6px rgba(0,0,0,.9)", fontFamily: FONT }}>
           <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.3, color: toast.ok ? GREEN : RED }}>{toast.ok && toast.undo ? "✓ " : ""}{toast.text}</div>
           {toast.undo && (
             <button data-action="undo" onClick={() => {

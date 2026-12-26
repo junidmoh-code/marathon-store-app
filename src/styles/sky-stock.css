@@ -56,7 +56,7 @@ html[data-sky="on"] #root .sky-stock-info__ic { width: 19px; height: 19px; }
 html[data-sky="on"] #root .sky-stock-sum { font: 500 12px/1.2 var(--sky-font); color: var(--adm-ink, var(--sky-ink-deep)); opacity: .8; margin: 4px 2px 8px; }
 html[data-sky="on"] #root .sky-stock-list { display: flex; flex-direction: column; gap: 8px; }
 html[data-sky="on"] #root .sky-stock-row { padding: 10px 12px; border-radius: 18px; background: var(--sky-glass, rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .4))); border: 1px solid var(--sky-rim, rgb(var(--sky-r) / calc(var(--sky-r1) * .75)));
-  -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); }
+ }
 html[data-sky="on"] #root .sky-stock-row .sky-li__body { cursor: pointer; }
 html[data-sky="on"] #root .sky-stock-row .sky-li__thumb { cursor: zoom-in; }
 html[data-sky="on"] #root .sky-stock-row .sky-thumb-empty { width: 56px; height: 56px; border-radius: 12px; }
@@ -100,7 +100,6 @@ html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5
   display: grid !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
   padding: 8px 10px 8px 14px !important; margin-bottom: 10px !important; border-radius: 16px !important;
   background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .4)) !important; border: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .72)) !important; box-shadow: none !important;
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
 }
 html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5)"][style*="background: rgba(74, 222, 128, 0.06)"] > div:nth-child(1) { grid-column: 1; grid-row: 1; margin: 0 !important; font-size: 13px !important; color: var(--adm-ink, var(--sky-ink-deep)) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5)"][style*="background: rgba(74, 222, 128, 0.06)"] > div:nth-child(2) { grid-column: 1; grid-row: 2; margin: 0 !important; font-size: 12px !important; color: var(--adm-ink, var(--sky-ink-deep)) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

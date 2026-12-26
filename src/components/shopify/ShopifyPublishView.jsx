@@ -178,7 +178,6 @@ function BatchPublishConfirmDialog({ items, busy, onCancel, onConfirm }) {
   return (
     <div onClick={onCancel}
       style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)",
-               backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)",
                display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label="Put products on the public storefront?"

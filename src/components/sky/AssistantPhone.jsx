@@ -212,8 +212,7 @@ const AP_CSS = `
 .ap-brandsfloat{position:fixed;left:0;right:0;z-index:39;max-width:880px;margin:0 auto;padding:10px var(--sky-sar) 2px var(--sky-sal);background:none;pointer-events:none}
 .ap-brandsfloat .sky-brandstrip{pointer-events:auto}
 .ap-scroll{position:fixed;left:0;right:0;bottom:0;max-width:880px;margin:0 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-  padding-left:var(--sky-sal);padding-right:var(--sky-sar);scrollbar-width:none;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 10px);mask-image:linear-gradient(180deg,transparent 0,#000 10px)}
+  padding-left:var(--sky-sal);padding-right:var(--sky-sar);scrollbar-width:none}
 .ap-scroll::-webkit-scrollbar{display:none}
 /* The title: "Marathon PE · Sneakers", a tap opens the store and product list. */
 ${R} .ap-store{flex:1 1 auto}
