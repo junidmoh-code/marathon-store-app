@@ -4259,14 +4259,8 @@ const recentDayLabel = (day) => {
   return `${Number(day.slice(8, 10))} ${RECENT_MONTHS[Number(day.slice(5, 7)) - 1]}`;
 };
 
-// Keyframes for the Recent-grid shimmer. A module-level element keeps its
-// identity across re-renders, so React never remounts the <style> tag.
-const RECENT_SHIMMER_STYLE = (
-  <style>{`@keyframes recentShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }`}</style>
-);
-
 // One card in the Recent grid: square photo, name strip, green selection ring
-// (same selected-green as the list rows). Shimmer placeholder + fade-in so the
+// (same selected-green as the list rows). Still placeholder + fade-in so the
 // grid doesn't pop as thumbnails arrive.
 function RecentPickCard({ p, selected, onToggle }) {
   const [loaded, setLoaded] = useState(false);
@@ -4282,8 +4276,8 @@ function RecentPickCard({ p, selected, onToggle }) {
                     opacity: loaded ? 1 : 0, transition:"opacity .25s ease" }}/>
       {!loaded && (
         <div style={{ position:"absolute", inset:0,
-                      background:"linear-gradient(110deg, rgba(255,255,255,.03) 30%, rgba(255,255,255,.09) 50%, rgba(255,255,255,.03) 70%)",
-                      backgroundSize:"200% 100%", animation:"recentShimmer 1.4s linear infinite" }}/>
+                      background:"rgba(255,255,255,.06)",
+                      }}/>
       )}
       <div style={{ position:"absolute", left:0, right:0, bottom:0, padding:"14px 7px 5px",
                     background:"linear-gradient(transparent, rgba(0,0,0,.72))",
@@ -4648,7 +4642,6 @@ function AdminReviewPhotosTab({ products = [] }) {
       {/* PRODUCT PICKER — search, tap to select as many as you want, then generate exactly those. */}
       {picking && (
         <div style={{ background:"rgba(8,11,20,.95)", border:"1px solid rgba(74,127,255,.3)", borderRadius:12, padding:12, marginBottom:14 }}>
-          {RECENT_SHIMMER_STYLE}
           {/* View chips — "Recent" (newest uploads across all categories, the
               default) vs "Browse categories" (the grouped dropdown below). */}
           <div style={{ display:"flex", gap:8, marginBottom:8 }}>
@@ -10438,7 +10431,7 @@ const AD_SKY_CSS = `
 .ad-danger{border:2px solid rgba(225,40,40,.85)!important;animation:adShake .5s cubic-bezier(.36,.07,.19,.97)}
 @keyframes adShake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-5px)}40%,60%{transform:translateX(5px)}}
 .ad-warnpulse{animation:adPulse 1.3s ease-in-out infinite}
-@keyframes adPulse{0%,100%{box-shadow:0 0 0 0 rgba(225,40,40,.45)}50%{box-shadow:0 0 0 12px rgba(225,40,40,0)}}
+@keyframes adPulse{50%{opacity:.72}}
 .ad-rrow{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .6));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));border-radius:12px;padding:6px 8px}
 .ad-rrow[data-on]{background:var(--sky-pick);color:var(--sky-on-pick)}
 .ad-rqty{display:inline-flex;align-items:center;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .6));border-radius:999px;overflow:hidden;background:var(--sky-solid)}
@@ -16762,7 +16755,7 @@ function CustomerView({ orders, shop = null, onExit }) {
     );
     return (
       <div style={{ height: "100vh", maxHeight: "100dvh", background: "#000", color: "#f3f6ff", fontFamily: FONT, display: "grid", gridTemplateColumns: "340px minmax(0,1fr)", overflow: "hidden" }}>
-        <style>{`@keyframes otPulse{0%,100%{box-shadow:0 0 0 0 rgba(74,127,255,.5)}50%{box-shadow:0 0 0 6px rgba(74,127,255,0)}}
+        <style>{`@keyframes otPulse{50%{opacity:.6}}
           .ot-press{transition:transform .1s ease, filter .12s ease}.ot-press:active{transform:scale(.98)}.ot-press:hover{filter:brightness(1.08)}
           .ot-row{transition:background .12s ease, border-color .12s ease}.ot-row:hover{background:rgba(255,255,255,.05)}`}</style>
         {/* RAIL — search + orders */}
@@ -16890,7 +16883,7 @@ function CustomerView({ orders, shop = null, onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: isWide ? 1120 : 480, margin: "0 auto", padding: isWide ? "40px 40px 64px" : "6px 18px 48px", boxSizing: "border-box" }}>
-      <style>{`@keyframes otPulse{0%,100%{box-shadow:0 0 0 0 rgba(74,127,255,.5)}50%{box-shadow:0 0 0 6px rgba(74,127,255,0)}}
+      <style>{`@keyframes otPulse{50%{opacity:.6}}
         .ot-press{transition:transform .1s ease, filter .12s ease}.ot-press:active{transform:scale(.98)}.ot-press:hover{filter:brightness(1.08)}`}</style>
 
       {/* Brand header */}

@@ -403,9 +403,8 @@ ${R} .ap-card[aria-current="true"]{box-shadow:0 0 0 2px var(--sky-fill)!importan
 .ap-root .tile__full{transition:opacity .28s ease}
 .ap-root .ap-waiting{position:absolute;top:10px;left:50%;margin-left:-60px;width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg)}
 
-.ap-root .tile__shim{width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg);animation:tile-shim 1.4s ease-in-out infinite}
-@keyframes tile-shim{50%{opacity:.55}}
-@media (prefers-reduced-motion:reduce){.ap-root .tile__full,${R} .ap-card{transition:none}.ap-root .tile__shim{animation:none}}
+.ap-root .tile__shim{width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg)}
+@media (prefers-reduced-motion:reduce){.ap-root .tile__full,${R} .ap-card{transition:none}}
 .ap-root .ap-card .sky-podium{width:70%;bottom:2px}
 .ap-root .ap-card .sky-cutout{max-width:80%}
 .ap-body{padding:10px 10px 10px 14px;display:flex;flex-direction:column;gap:8px;flex:1;background:none}
