@@ -20,7 +20,7 @@ for (const size of ["iphone", "tablet", "small"]) for (const skin of ["day", "ni
   await p.type("input[name=one-time-code]", wrong); await wait(500); assert.match(await said(p), /4 tries left/); await p.evaluate(() => document.getElementById("qa-wa")?.remove()); await pic(p, n("4-code-wrong"));
   await p.type("input[name=one-time-code]", code); await until(p, "waiting"); await wait(300); await pic(p, n("5-waiting"));
   assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("button, a, input")].filter((e) => e.getClientRects().length).map((e) => e.textContent)), ["Log out"]);
-  assert.deepEqual(await p.evaluate(() => Object.values(window.__signup.waiting).map((w) => w.state)), ["waiting", "waiting"]);
+  assert.deepEqual(await p.evaluate(() => Object.values(window.__signup.signup.waiting).map((w) => w.state)), ["waiting", "waiting"]);
   for (const hash of ["#admin/cost", "#black-friday", "#photo-replacement"]) { await p.evaluate((h) => { location.hash = h; }, hash); await wait(300); assert.equal(await at(p), "waiting"); }
   await p.reload(); await until(p, "waiting"); assert.equal((await p.evaluate(() => (window.__writes || []).length)), 0);
   await tap(p, "Log out"); await until(p, "start"); await tap(p, "Staff sign-in with a PIN"); assert.ok(await p.$("input"));
@@ -31,4 +31,5 @@ for (const size of ["iphone", "tablet", "small"]) for (const skin of ["day", "ni
   await pic(l, n("6-look")); await tap(l, "Create an account"); await tap(l, "Send the code"); await until(l, "code"); await tap(l, "Continue"); await until(l, "waiting").catch(async () => { await tap(l, "Waiting"); await until(l, "waiting"); });
   assert.deepEqual(asked, []); assert.deepEqual(await l.evaluate(() => Object.keys(localStorage)), ["marathon_skin"]); errs.push(...l.errors); await l.done();
 }
-await b.close(); A.close(); B.close(); assert.deepEqual(errs, []); console.log("all good:", fs.readdirSync(out).length, "pictures");
+await b.close(); A.close(); B.close(); // ERR_CACHE_MISS: the test browser's own line on a reload while requests are watched, two each time; anything else counts.
+assert.deepEqual(errs.filter((e) => !/net::ERR_CACHE_MISS/.test(e)), []); console.log("all good:", fs.readdirSync(out).length, "pictures");

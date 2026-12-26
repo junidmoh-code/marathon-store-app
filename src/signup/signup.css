@@ -32,3 +32,4 @@ html #root .su :is(button, a):focus-visible { outline: 2px solid var(--sky-fill)
 html #root .su-look__row button { height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer; background: var(--id-ctl-bg); border: 1px solid var(--id-line); color: var(--sky-ink-deep); font: 500 13.5px/1 var(--sky-font); }
 html #root .su-look__row button[aria-pressed="true"] { background: var(--sky-fill); border-color: transparent; color: var(--sky-on-fill); }
 .su-look .su { padding-top: 150px; }
+@media (max-width: 360px) { .su-look .su { padding-top: 210px; } }
