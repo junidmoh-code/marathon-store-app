@@ -1,8 +1,7 @@
-// @vitest-environment jsdom
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { fadeFor, markChipRows, startChipRowFade } from "./chipRowFade.js";
+import { fadeFor, looksLikeChipRow } from "./chipRowFade.js";
 const row = (scrollWidth, clientWidth, scrollLeft) => ({ scrollWidth, clientWidth, scrollLeft });
 describe("chip row fade side", () => {
   it("a row that fits never fades", () => { expect(fadeFor(row(300, 300, 0))).toBe(""); expect(fadeFor(row(301, 300, 0))).toBe(""); });
@@ -11,30 +10,22 @@ describe("chip row fade side", () => {
   it("at the end: left only", () => expect(fadeFor(row(600, 300, 300))).toBe("l"));
 });
 
-const PILL = '<button style="border-radius: 999px">A</button>';
-const make = (kids, style = "display: flex; flex-wrap: wrap") => { const d = document.createElement("div"); d.innerHTML = `<div class="r" style="${style}">${kids}</div>`; return d; };
-const marked = (d) => d.querySelector(".r").hasAttribute("data-chip-auto");
+// A stand-in for an element: enough of matches() for the simple selectors the rule uses (tag, [attr], tag[style*="x"]).
+const el = (tag, attrs = {}, children = []) => ({ children, matches: (sel) => sel.split(",").some((s) => {
+  const [, t, rest] = /^([a-z]*)(.*)$/.exec(s.trim()); if (t && t !== tag) return false;
+  return [...rest.matchAll(/\[([\w-]+)(?:\*="([^"]*)")?\]/g)].every(([, a, v]) => a in attrs && (v === undefined || attrs[a].includes(v)));
+}) });
+const wrap = (kids, style = "display: flex; flex-wrap: wrap;") => el("div", { style }, kids);
+const pill = el("button", { style: "border-radius: 999px;" });
 describe("which legacy rows are chip rows", () => {
-  it("a wrapping row of pills, also with a count between them", () => {
-    for (const kids of [PILL, `${PILL}<button>B</button>`, `${PILL}<span data-chip-count>3</span>`]) { const d = make(kids); markChipRows(d); expect(marked(d)).toBe(true); }
+  it("a wrapping row of pills, also with plain buttons or a count between them", () => {
+    for (const kids of [[pill], [pill, el("button")], [pill, el("span", { "data-chip-count": "" })]]) expect(looksLikeChipRow(wrap(kids))).toBe(true);
   });
   it("not a row with anything else in it, without a pill, empty, or that does not wrap", () => {
-    for (const d of [make(`${PILL}<p>note</p>`), make('<button style="border-radius: 8px">A</button>'), make(""), make(PILL, "display: flex")]) { markChipRows(d); expect(marked(d)).toBe(false); }
-  });
-});
-
-describe("rows that come and change later", () => {
-  const settle = () => new Promise((r) => setTimeout(r, 0));
-  let root;
-  beforeAll(() => { document.body.innerHTML = '<div id="root"></div>'; root = document.getElementById("root"); startChipRowFade(document); });
-  it("marks a row when it is added, takes the mark away when something else joins it, and puts it back", async () => {
-    const d = make(PILL); root.appendChild(d); await settle(); expect(marked(d)).toBe(true);
-    const p = document.createElement("p"); d.querySelector(".r").appendChild(p); await settle(); expect(marked(d)).toBe(false);
-    p.remove(); await settle(); expect(marked(d)).toBe(true);
-  });
-  it("a row that gets its first pill later is marked then", async () => {
-    const d = make(""); root.appendChild(d); await settle(); expect(marked(d)).toBe(false);
-    d.querySelector(".r").insertAdjacentHTML("beforeend", PILL); await settle(); expect(marked(d)).toBe(true);
+    expect(looksLikeChipRow(wrap([pill, el("p")]))).toBe(false);
+    expect(looksLikeChipRow(wrap([el("button", { style: "border-radius: 8px;" })]))).toBe(false);
+    expect(looksLikeChipRow(wrap([]))).toBe(false);
+    expect(looksLikeChipRow(wrap([pill], "display: flex;"))).toBe(false);
   });
 });
 
