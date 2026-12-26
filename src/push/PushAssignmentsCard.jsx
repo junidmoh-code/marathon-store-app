@@ -167,7 +167,7 @@ export default function PushAssignmentsCard({ authUser, onExit }) {
         <div>
           <div style={{ fontSize: 15, color: "#fff", fontWeight: 700, marginBottom: 8 }}>Not authorised</div>
           <div style={{ fontSize: 13, lineHeight: 1.5 }}>Order alerts are assigned by the account owner.</div>
-          <button onClick={onExit} style={{ marginTop: 18, background: "transparent", border: 0, color: BLUE, fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>Back</button>
+          <button className="one-back" onClick={onExit} style={{ marginTop: 18, background: "transparent", border: 0, color: BLUE, fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>Back</button>
         </div>
       </div>
     );

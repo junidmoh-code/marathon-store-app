@@ -837,7 +837,7 @@ export function SourceView({ onExit, orders, returnsLog, products }) {
         <style>{SOURCE_SKY_CSS}</style>
         <aside className="srcsky__side">
           <nav className="srcsky__rail srcsky__glass" aria-label="Restock">
-            <button type="button" className="srcsky__exit" onClick={onExit}>
+            <button type="button" className="srcsky__exit one-back" onClick={onExit}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
               Exit
             </button>

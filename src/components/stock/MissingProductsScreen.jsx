@@ -63,6 +63,7 @@ import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { BG, FONT, GRAY, GREEN, RED, AMBER, BLUE_L } from "./ui";
 import { useStockCells, useStockTargetsState, useHiddenMissingProducts, usePathState, useRefillRequestsState, useStockHeld, useEngineConfigState } from "./useStock";
 import { useMySections } from "../../utils/useMySections";
@@ -1095,6 +1096,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         {/* Sticks just below the iPhone status bar in the installed app (the
             inset is 0 in a browser tab). */}
         <div ref={stickyRef} style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: BG, paddingBottom: 4 }}>
+          <PinnedPhoto />
           <div aria-label="Division" className="mp-pills" style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(divisions.length, 1)}, 1fr)`, gap: 6, marginBottom: 4 }}>
             {divisions.map((sec) => {
               const on = sec === section && view === "list";

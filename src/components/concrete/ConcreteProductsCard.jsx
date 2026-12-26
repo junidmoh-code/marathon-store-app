@@ -24,6 +24,7 @@
 import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import ChipTabs from "../shared/ChipTabs.jsx";
 import { labelNumberFirst, productMatchesQuery } from "../../utils/productSearch";
 import { topCategory, isPriceRecord } from "../../utils/productCategory";
@@ -153,6 +154,7 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
   return (
     <div style={{ minHeight: "100vh", background: "#0B0B0B", color: "#fff", paddingBottom: 90 }}>
       <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: "#000", padding: "6px 18px 8px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+        <PinnedPhoto />
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {onExit && <button className="b2-dup" onClick={onExit} style={{ ...chip(false), padding: "6px 10px" }}>← Home</button>}
           <div style={{ flex: 1, minWidth: 0 }}>

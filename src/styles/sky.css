@@ -654,6 +654,7 @@ html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add { height: 52px
 .sky-shellbar__glass, .sky-pinned { -webkit-mask-image: linear-gradient(0deg, transparent, #000 10px); mask-image: linear-gradient(0deg, transparent, #000 10px); }
 :is(.sky-shellbar__glass, .sky-pinned) > .sky-bg { position: absolute; right: auto; bottom: auto; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; }
 .sky-shellbar[data-stuck="true"] .sky-shellbar__glass { opacity: 1; }
+.sky-shellbar[data-row] .sky-shellbar__glass { bottom: 0; -webkit-mask-image: none; mask-image: none; }
 .sky-shellpill { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
 .sky-shellpill svg { flex: 0 0 auto; }
 @media (prefers-reduced-motion: reduce) { .sky-shellbar__glass { transition: none; } }
@@ -661,6 +662,9 @@ html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add { height: 52px
    "← Switch View · Viewing as:" bars): the shell header replaces them on the
    sky. They stay in the code, so the classic look is untouched with the sky off. */
 html[data-sky="on"] #root [data-legacy-header] { display: none !important; }
+/* The wide Admin, product and Insights pages: their title stands on the photo, without a tinted strip and line right across
+   (one Back and no flat bands, Junid, 26 Dec 2026). */
+html[data-sky="on"] #root#root .sky-shellbar ~ * [style*="radial-gradient(800px 280px"] { background: none !important; border-bottom-color: transparent !important; }
 /* Full-height screens under the pinned header: a 100vh workspace becomes the
    space BELOW the header (no page scroll, nothing hidden behind it), and a
    top-sticky element sticks under the header, not behind it. */

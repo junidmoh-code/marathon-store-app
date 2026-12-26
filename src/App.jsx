@@ -977,7 +977,7 @@ function AdminSignInScreen({ onCancel }) {
           <div style={{ marginTop:"1rem", color:"#F87171", fontSize:"0.875rem", lineHeight:1.4 }}>{error}</div>
         )}
         <div style={{ marginTop:"1.5rem", textAlign:"center" }}>
-          <span onClick={onCancel} style={{ color:"#666", fontSize:"0.85rem", cursor:"pointer" }}>Cancel</span>
+          <span className="one-back" onClick={onCancel} style={{ color:"#666", fontSize:"0.85rem", cursor:"pointer" }}>Cancel</span>
         </div>
       </div>
     </div>

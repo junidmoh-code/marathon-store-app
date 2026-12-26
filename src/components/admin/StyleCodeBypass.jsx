@@ -179,7 +179,7 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
                  cursor: ready ? "pointer" : "not-allowed", minHeight: 50 }}>
         Add without a style code
       </button>
-      <button type="button" onClick={onCancel}
+      <button type="button" className="one-back" onClick={onCancel}
         style={{ ...meta, background: "none", border: "none", cursor: "pointer", padding: 6 }}>
         ← Back to the style code
       </button>
