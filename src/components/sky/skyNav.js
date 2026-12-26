@@ -109,5 +109,6 @@ export function placeName(at) {
   if (!at) return "Home";
   if (!at.role && !at.hash) return at.panel === "admin" ? "Admin" : at.panel === "account" ? "Settings" : "Home";
   const n = skyScreenTag(at.role, at.hash);
+  if (at.role === "assistant" && n === "Marathon") return "Order";   // the order view draws its own header and has no tag
   return at.role === "admin" && n === "Admin" ? "Products" : n;
 }

@@ -1674,8 +1674,9 @@ function AppInner() {
           {/* THE SKY HEADER ON EVERY SCREEN (design/DNA.md): grid = home, the
               wordmark, and a pill naming the screen. Home and the order view
               draw their own (they have reference images); the customer TV
-              board has its own world and none. */}
-          {view && view.type !== RoleSelector && role !== ROLES.ASSISTANT && role !== ROLES.DISPLAY && (
+              board has its own world and none. A screen opened by its address
+              over the order view (a link) has the header, and so its Back. */}
+          {view && view.type !== RoleSelector && screenKey !== ROLES.ASSISTANT && screenKey !== ROLES.DISPLAY && (
             <SkyShellHeader tag={skyScreenTag(role, hash)} sticky={role !== ROLES.BARCODES}
                             backLabel={placeName(cameFrom())}
                             onBack={back}
