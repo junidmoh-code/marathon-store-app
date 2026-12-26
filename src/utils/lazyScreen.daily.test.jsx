@@ -169,7 +169,7 @@ describe("(f) the Admin panel on view fetches Admin's own file", () => {
   });
   it.each([["with the Admin card", [{ key: "admin", name: "Admin", onClick() {} }], 1], ["without it", [{ key: "stock", name: "Stock", onClick() {} }], 0]])("SkyHome asks for it %s, and only on the panel", async (_n, cards, asked) => {
     const s = slow(["AdminView"]); const { default: SkyHome } = await import("../components/sky/SkyHome.jsx");
-    const home = (initialPanel) => <SkyHome key={initialPanel || "home"} tiles={[]} groups={[{ label: "x", cards }]} account={{ name: "x", initial: "x", rows: [] }} initialPanel={initialPanel} />;
+    const home = (panel) => <SkyHome key={panel || "home"} tiles={[]} groups={[{ label: "x", cards }]} account={{ name: "x", initial: "x", rows: [] }} panel={panel} />;
     let r; await act(async () => { r = TestRenderer.create(home(null)); }); expect(s.AdminView.asked).toBe(0);
     await act(async () => { r.update(home("admin")); }); expect(s.AdminView.asked).toBe(asked);
     await act(async () => { r.unmount(); });

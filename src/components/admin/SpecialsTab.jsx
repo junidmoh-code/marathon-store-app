@@ -171,7 +171,7 @@ export default function SpecialsTab({ products = [] }) {
                   </div>
                 </div>
                 <div style={{ textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: "#4ACA7A" }}>{fmt(e.price)}</div>
+                  <div className="sky-money" style={{ fontSize: 14, fontWeight: 800, color: "#4ACA7A" }}>{fmt(e.price)}</div>
                   <div style={{ fontSize: 11, color: "rgba(255,255,255,.45)", textDecoration: "line-through" }}>{fmt(e.wasPrice)}</div>
                 </div>
               </div>
