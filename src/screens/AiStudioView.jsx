@@ -1648,7 +1648,7 @@ export function AiStudioView({ products, onExit }) {
                 <span style={{ color:"#4A7FFF" }}>{RoleIcons.ai_studio}</span>
                 <span style={{ fontSize:25, fontWeight:800, letterSpacing:-.5 }}>AI Studio</span>
               </div>
-              <div className="sky-small" style={{ fontSize:13, color:"rgba(255,255,255,.5)", marginTop:4 }}>{isSuperAdmin ? "Every AI tool in one place — super admin only." : "Regenerate product photos. Every image is logged with its cost."}</div>
+              <div style={{ fontSize:13, color:"rgba(255,255,255,.5)", marginTop:4 }}>{isSuperAdmin ? "Every AI tool in one place — super admin only." : "Regenerate product photos. Every image is logged with its cost."}</div>
             </div>
             {narrow && switchViewBtn}
           </div>
