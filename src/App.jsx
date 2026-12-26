@@ -53,6 +53,7 @@ import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes, { usePaneShown } from "./components/shared/KeepAlivePanes.jsx";
 import { useStableList } from "./components/shared/useStableList";
 import { StableRow, NewRowsBar, KeepHeight } from "./components/shared/StableRow.jsx";
+import NearRows from "./components/shared/NearRows.jsx";
 import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
 import SavingProductsList from "./createProduct/SavingProductsList.jsx";
 import PhotoQueuePill from "./createProduct/PhotoQueuePill.jsx";
@@ -2791,7 +2792,8 @@ function CustomersView({ onExit }) {
   const [search, setSearch] = useState("");
   // Phone matching is on national significant digits (filterCustomerList), so
   // "081…", "27 81…" and "+2781…" all find a record stored in any dialect.
-  const displayList = useMemo(() => filterCustomerList(customerList, search), [customerList, search]);
+  const listSearch = useDeferredValue(search);   // the letter shows at once, the list follows
+  const displayList = useMemo(() => filterCustomerList(customerList, listSearch), [customerList, listSearch]);
 
   const fmt = iso => iso ? new Date(iso).toLocaleDateString([], { day:"numeric", month:"short", year:"numeric" }) : "—";
   const handleExit = () => onExit();
@@ -2908,9 +2910,8 @@ function CustomersView({ onExit }) {
                 {customerList.length === 0 ? "No customers yet — orders will appear here." : "No customers match your search."}
               </div>
             ) : (
-              <div style={{ display:"flex", flexDirection:"column", gap:"0.75rem" }}>
-                {displayList.map((c, i) => (
-                  <div key={i} style={{ background:CARD, border:BORDER, borderRadius:RADIUS, padding:"1.1rem 1.25rem", display:"flex", alignItems:"center", gap:"1rem" }}>
+              <NearRows items={displayList} keyOf={(c) => phoneGroupKey(c.phone)} estimate={96} render={(c) => (
+                  <div style={{ marginBottom:12, background:CARD, border:BORDER, borderRadius:RADIUS, padding:"1.1rem 1.25rem", display:"flex", alignItems:"center", gap:"1rem" }}>
                     <div style={{ width:40, height:40, borderRadius:"50%", background:"rgba(60,110,255,.1)", border:BORDER, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"1.1rem", color:BLUE_L, flexShrink:0 }}>
                       {(c.name || "?")[0].toUpperCase()}
                     </div>
@@ -2938,8 +2939,7 @@ function CustomersView({ onExit }) {
                       </span>
                     </label>
                   </div>
-                ))}
-              </div>
+                )} />
             )}
           </div>
         )}
@@ -4348,16 +4348,19 @@ function AdminReviewPhotosTab({ products = [] }) {
   const handledIds = useMemo(() => new Set(
     Object.entries(proposals || {}).filter(([, v]) => v && v.status !== "rejected").map(([id]) => id)
   ), [proposals]);
-  const pickList = useMemo(() => {
+  const pickWith = (query) => {
     let avail = (products || []).filter(p => p && p.id && p.name && p.photoUrl && (includeDone || !handledIds.has(p.id)));
     if (pickFilter.startsWith("cat:")) { const c = pickFilter.slice(4); avail = avail.filter(p => p.category === c); }
     else if (pickFilter.startsWith("sub:")) { const s = pickFilter.slice(4); avail = avail.filter(p => p.subcategory === s); }
     // Newest uploads across all categories (recent): last RECENT_DAYS days, newest
     // first, capped at RECENT_CAP for the grid. Label-number product ranks first.
-    return reviewPhotosPick(avail, pickSearch, {
+    return reviewPhotosPick(avail, query, {
       recent: pickFilter === "recent", cutoff: serverNowMs() - RECENT_DAYS * 864e5, uploadTs, cap: RECENT_CAP,
     });
-  }, [products, pickSearch, pickFilter, handledIds, includeDone]);
+  };
+  const pickQ = useDeferredValue(pickSearch);   // the letter shows at once, the list follows
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pickList = useMemo(() => pickWith(pickQ), [products, pickQ, pickFilter, handledIds, includeDone]);
   // Day-grouped view of the Recent list: [{ day:"2026-07-06", items:[…] }, …].
   // pickList is already newest-first, so groups come out in display order.
   const recentGroups = useMemo(() => {
@@ -4393,7 +4396,8 @@ function AdminReviewPhotosTab({ products = [] }) {
   const PICK_RENDER_CAP = 60; // only render this many rows (a category can be 1000+ → don't DOM/fetch 1000 full-res source photos). Narrow with a subcategory; counts in the dropdown show where the work is.
   const selectAllShown = () => setSelectedIds(s => {
     const n = new Set(s);
-    for (const p of pickList) { if (n.size >= PICK_CAP) break; n.add(p.id); }
+    // What is typed now, never a list still catching up.
+    for (const p of (pickQ === pickSearch ? pickList : pickWith(pickSearch))) { if (n.size >= PICK_CAP) break; n.add(p.id); }
     return n;
   });
   const generateSelected = async () => {
@@ -5503,9 +5507,8 @@ function AdminReviewCategoriesTab({ products = [] }) {
   const pct = baseline ? Math.round((organised / baseline) * 100) : 0;
 
   // Search-filtered, name-sorted view.
-  const list = useMemo(() => {
-    return reviewCategoriesFilter(allUncat, q);
-  }, [allUncat, q]);
+  const listQ = useDeferredValue(q);   // the letter shows at once, the list follows
+  const list = useMemo(() => reviewCategoriesFilter(allUncat, listQ), [allUncat, listQ]);
 
   // Count of products currently sitting in a given subcategory (for before/after).
   const subCount = (sub) => (products || []).filter(p => p && p.subcategory === sub).length;
@@ -5513,7 +5516,8 @@ function AdminReviewCategoriesTab({ products = [] }) {
   const toggle = (id) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const selectAllMatching = () => setSel(s => {
     const n = new Set(s);
-    for (const p of list) { if (n.size >= SELECT_CAP) break; n.add(p.id); }
+    // What is typed now, never a list still catching up.
+    for (const p of reviewCategoriesFilter(allUncat, q)) { if (n.size >= SELECT_CAP) break; n.add(p.id); }
     return n;
   });
   const clearSel = () => setSel(new Set());
@@ -5576,11 +5580,11 @@ function AdminReviewCategoriesTab({ products = [] }) {
     finally { setBusy(false); }
   };
 
-  const catOptions = Object.entries(CATEGORY_TREE).map(([top, subs]) => (
+  const catOptions = useMemo(() => Object.entries(CATEGORY_TREE).map(([top, subs]) => (
     <optgroup key={top} label={top}>
       {subs.filter(s => s !== UNCATEGORIZED).map(s => <option key={s} value={s}>{s}</option>)}
     </optgroup>
-  ));
+  )), []);
 
   return (
     <div style={{ padding:"0 14px 30px" }}>
@@ -5648,12 +5652,11 @@ function AdminReviewCategoriesTab({ products = [] }) {
 
       {list.length === 0 && <div style={{ color:"#4ACA7A", fontSize:13, padding:"18px 4px", textAlign:"center" }}>{q ? "No matches." : "All sorted 🎉"}</div>}
 
-      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-        {list.map(p => {
+      <NearRows items={list} keyOf={(p) => p.id} estimate={66} render={(p) => {
           const checked = sel.has(p.id);
           return (
-          <div key={p.id} onClick={() => toggle(p.id)}
-               style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderRadius:10, cursor:"pointer",
+          <div onClick={() => toggle(p.id)}
+               style={{ marginBottom:8, display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderRadius:10, cursor:"pointer",
                         background: checked ? "rgba(74,127,255,.12)" : "rgba(255,255,255,.03)",
                         border: checked ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.07)" }}>
             <input type="checkbox" checked={checked} readOnly
@@ -5672,8 +5675,7 @@ function AdminReviewCategoriesTab({ products = [] }) {
             </select>
           </div>
           );
-        })}
-      </div>
+        }} />
 
       {/* Before/after confirm — mandatory before any bulk write */}
       {confirmOpen && bulkSub && (
@@ -5816,11 +5818,12 @@ function MissingPricesTab({ products = [] }) {
 
   const CATEGORY_FILTERS = MISSING_PRICE_FILTERS;
 
+  const listSearch = useDeferredValue(search);   // the letter shows at once, the list follows
   const list = useMemo(() => {
     let items = (products || []).filter(p => p && p.id && needsAny(p));
     if (filter !== "all") items = items.filter(p => typeOf(p) === filter);
-    return missingPricesFilter(items, search, sort);
-  }, [products, filter, search, sort]);
+    return missingPricesFilter(items, listSearch, sort);
+  }, [products, filter, listSearch, sort]);
 
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const page = clampPage(pageWanted, totalPages); // a list that got shorter never leaves a blank page
@@ -6277,13 +6280,12 @@ function AdminReviewNamesTab({ products }) {
         </div>
       )}
 
-      <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-        {pending.map(row => {
+      <NearRows items={pending} keyOf={(row) => row.id} estimate={180} render={(row) => {
           const busy = busyId === row.id;
           const pct = Math.round((row.confidence || 0) * 100);
           const changed = (row.suggested || "") !== (row.current || "");
           return (
-            <div key={row.id} style={{ display:"flex", gap:11, background:"rgba(8,11,20,.9)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:11 }}>
+            <div style={{ marginBottom:10, display:"flex", gap:11, background:"rgba(8,11,20,.9)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:11 }}>
               <ProductPhoto productId={row.id} url={row.photoUrl} size={64} radius={10}/>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>
@@ -6310,8 +6312,7 @@ function AdminReviewNamesTab({ products }) {
               </div>
             </div>
           );
-        })}
-      </div>
+        }} />
     </div>
   );
 }
@@ -18915,15 +18916,16 @@ function ReturnsView({ orders, products = [], onExit }) {
   // per-order below via orderSaleDate(order).
   const returnedKeys = useMemo(() => returnedCompositeKeySet(returnsLog), [returnsLog]);
 
+  const listSearch = useDeferredValue(search);   // the letter shows at once, the list follows
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = listSearch.trim().toLowerCase();
     if (!q) return last3DaysOrders;
     // A number finds the customer orders WITH that number — newest first,
     // open first (utils/orderNumberLookup.js, Junid 26 Nov 2026) — not every
     // key that happens to contain the digits. Anything else searches by name.
     if (parseTypedOrderNumber(q)) return rankOrdersForNumber(last3DaysOrders, q, { nowMs: serverNowMs() });
     return last3DaysOrders.filter(o => String(o.id).toLowerCase() === q || (o.customerName || "").toLowerCase().includes(q));
-  }, [last3DaysOrders, search]);
+  }, [last3DaysOrders, listSearch]);
 
   // R1 (stock-integrity) — a confirmed return MOVES THE LEDGER, not just the log.
   // The dispatch wrote a deterministic disp_ transfer (hub→shop); its id is
@@ -19039,12 +19041,12 @@ function ReturnsView({ orders, products = [], onExit }) {
   };
 
   // Returned-state test + derived lists for the filter chips.
-  const isRet = (o) => returnedKeys.has(`${orderSaleDate(o)}::${o.id}`);
-  const returnedCount = filtered.filter(isRet).length;
+  const isRet = useCallback((o) => returnedKeys.has(`${orderSaleDate(o)}::${o.id}`), [returnedKeys]);
+  const returnedCount = useMemo(() => filtered.filter(isRet).length, [filtered, isRet]);
   const toReturnCount = filtered.length - returnedCount;
-  const viewList = retFilter === "returned" ? filtered.filter(isRet)
+  const viewList = useMemo(() => retFilter === "returned" ? filtered.filter(isRet)
                  : retFilter === "toreturn" ? filtered.filter(o => !isRet(o))
-                 : filtered;
+                 : filtered, [filtered, isRet, retFilter]);
 
   // Search box (icon + input) — sits in the header on desktop, in the body on mobile.
   const searchEl = (
@@ -19127,7 +19129,8 @@ function ReturnsView({ orders, products = [], onExit }) {
     );
   };
 
-  const listEl = (
+  // Kept while a letter is typed: only a changed list (or day) draws the cards again.
+  const listEl = useMemo(() => (
     <DayCollapsible
       sectionKey="returns"
       items={viewList}
@@ -19142,7 +19145,8 @@ function ReturnsView({ orders, products = [], onExit }) {
       }
       renderItem={returnCard}
     />
-  );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [viewList, isWide, last3DaysOrders, retFilter, expandedId, isRet, products, todayDate]);
 
   const body = (
     <>
@@ -19570,18 +19574,23 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
 }
 
 // ─── INSIGHTS: PRODUCT SEARCH TAB ────────────────────────────────────────────
+// Log events carry no id of their own: each object keeps the number it was first given.
+const _eventKeys = new WeakMap(); let _eventSeq = 0;
+const eventKey = (e) => { let k = _eventKeys.get(e); if (!k) { k = ++_eventSeq; _eventKeys.set(e, k); } return k; };
+
 function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd, category = "both" }) {
   const [query,  setQuery]  = useState("");
 
+  // The period's events once, with the name ready to compare; a letter then only
+  // compares names, and the results follow the typing.
+  const dq = useDeferredValue(query);
+  const inPeriod = useMemo(() => log
+    .filter(e => e.timestamp >= filterStart && e.timestamp < filterEnd && (category === "both" || inferProductType(e) === category))
+    .map(e => ({ e, name: (e.productName||"").toLowerCase() })), [log, filterStart, filterEnd, category]);
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const catMatch = (e) => category === "both" || inferProductType(e) === category;
-    return log.filter(e =>
-      e.timestamp >= filterStart && e.timestamp < filterEnd &&
-      catMatch(e) &&
-      (q==="" || (e.productName||"").toLowerCase().includes(q))
-    );
-  }, [log, query, filterStart, filterEnd, category]);
+    const q = dq.trim().toLowerCase();
+    return (q === "" ? inPeriod : inPeriod.filter(x => x.name.includes(q))).map(x => x.e);
+  }, [inPeriod, dq]);
 
   const placedFiltered  = useMemo(() => filtered.filter(e=>e.action==="placed"), [filtered]);
   const productCounts   = useMemo(() => groupCount(placedFiltered, e=>e.productName), [placedFiltered]);
@@ -19593,7 +19602,7 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
         <input placeholder="Search product name…" value={query} onChange={e=>setQuery(e.target.value)}
           style={{ ...inputStyle, flex:1, minWidth:"180px" }} />
       </div>
-      {query.trim() && (
+      {dq.trim() && (
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"1rem", marginBottom:"1rem" }}>
           <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.25rem" }}>
             <div style={{ fontWeight:"700", marginBottom:"0.75rem", color:"#fff", fontSize:"0.9rem" }}>Orders by Product</div>
@@ -19613,10 +19622,10 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
         {filtered.length===0
           ? <div style={{ color:"#444", textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>No orders found</div>
           : <div style={{ maxHeight:"420px", overflowY:"auto" }}>
-              {filtered.map((e,i)=>{
+              <NearRows items={filtered} keyOf={eventKey} estimate={52} render={(e)=>{
                 const ac=INSIGHT_ACTION[e.action]||{color:"#666",bg:"#333",label:e.action};
                 return (
-                  <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.5rem 0", borderBottom:"1px solid rgba(60,110,255,.08)" }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.5rem 0", borderBottom:"1px solid rgba(60,110,255,.08)" }}>
                     <div style={{ display:"flex", alignItems:"center", gap:"0.6rem", minWidth:0 }}>
                       <ProductThumb name={e.productName} productId={e.productId} photoMap={productPhotoMap} size={32} />
                       <div>
@@ -19631,7 +19640,7 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
                     </div>
                   </div>
                 );
-              })}
+              }} />
             </div>
         }
       </div>
@@ -19696,12 +19705,11 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
       </div>
 
       {/* PRODUCT LIST — collapsible rows */}
-      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-        {byProductData.map(p => {
+      <NearRows items={byProductData} keyOf={(p) => p.name} estimate={70} render={(p) => {
           const isOpen = openProduct === p.name;
           const sizes = Object.entries(p.sizes).sort((a, b) => b[1] - a[1]);
           return (
-            <div key={p.name} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, overflow:"hidden", transition:"all 0.2s" }}>
+            <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, overflow:"hidden", transition:"all 0.2s" }}>
               <div onClick={() => setOpenProduct(isOpen ? null : p.name)}
                    style={{ display:"flex", alignItems:"center", padding:"12px 14px", cursor:"pointer", gap:12 }}>
                 <ProductThumb name={p.name} photoMap={productPhotoMap} size={36}/>
@@ -19724,8 +19732,7 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
               )}
             </div>
           );
-        })}
-      </div>
+        }} />
     </div>
   );
 }
@@ -20088,11 +20095,10 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
           <div style={{ marginTop:12 }}>No clothing refill requests in this period</div>
         </div>
       ) : (
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {rows.map(r => {
+        <NearRows items={rows} keyOf={(r) => r.productName} estimate={108} render={(r) => {
             const sizeEntries = Object.entries(r.sizes).sort((a, b) => b[1] - a[1]);
             return (
-              <div key={r.productName} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, padding:"12px 14px" }}>
+              <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, padding:"12px 14px" }}>
                 <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                   <ProductThumb name={r.productName} photoMap={productPhotoMap} size={40}/>
                   <div style={{ flex:1, minWidth:0 }}>
@@ -20113,8 +20119,7 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
                 )}
               </div>
             );
-          })}
-        </div>
+          }} />
       )}
     </div>
   );
@@ -20249,9 +20254,8 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
           <div style={{ marginTop:12 }}>No display stock depletions in this period{searchTerm || hubFilter !== "all" ? " for the current filters" : ""}.</div>
         </div>
       ) : (
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {rows.map((r, i) => (
-            <div key={`${r.productName}__${r.size}`} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.3)", borderLeft:"3px solid rgba(248,113,113,.6)", borderRadius:12, padding:"12px 14px", display:"flex", alignItems:"center", gap:12 }}>
+        <NearRows items={rows} keyOf={(r) => `${r.productName}__${r.size}`} estimate={74} render={(r, i) => (
+            <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.3)", borderLeft:"3px solid rgba(248,113,113,.6)", borderRadius:12, padding:"12px 14px", display:"flex", alignItems:"center", gap:12 }}>
               <ProductThumb name={r.productName} photoMap={productPhotoMap} size={36}/>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontWeight:700, fontSize:13, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r.productName}</div>
@@ -20265,8 +20269,7 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
               </div>
               <div style={{ background:"rgba(248,113,113,.15)", color:"#F87171", border:"1px solid rgba(248,113,113,.4)", borderRadius:999, padding:"4px 12px", fontSize:13, fontWeight:700 }}>×{r.count}</div>
             </div>
-          ))}
-        </div>
+          )} />
       )}
     </div>
   );
@@ -20351,7 +20354,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
         </div>
       ) : (
         <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.5rem", display:"flex", flexDirection:"column", gap:"0" }}>
-          {ranked.map(({ name, net }, idx) => {
+          <NearRows items={ranked} keyOf={(r) => r.name} estimate={74} render={({ name, net }, idx) => {
             const isOpen  = expanded.has(name);
             const sizes   = sizesByProduct[name] || {};
             const sizeRows = Object.entries(sizes)
@@ -20359,7 +20362,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
             const isLast  = idx === ranked.length - 1;
 
             return (
-              <div key={name}
+              <div
                 style={{ borderBottom: isLast ? "none" : "1px solid var(--id-line, #1e1e1e)", paddingTop: idx===0?"0":"0.85rem", paddingBottom:"0.85rem", cursor:"pointer" }}
                 onClick={() => toggleCard(name)}>
 
@@ -20409,7 +20412,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
                 )}
               </div>
             );
-          })}
+          }} />
         </div>
       )}
     </div>
