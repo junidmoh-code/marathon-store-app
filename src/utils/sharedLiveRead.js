@@ -41,6 +41,9 @@ const LONG = [
   ["settings/displaySlots", 0.4 * MB, null],
   ["stock_targets", 3 * MB, 0.5 * MB],
   ["stock", 7 * MB, 1.5 * MB],
+  // Source's answers and the days of sales behind it (S161 round three): both were downloaded again on every visit.
+  ["restock_requests", 1.4 * MB, null],
+  ["restock_log", 8 * MB, 0.2 * MB],
   // AI Studio's two review lists (measured 27 Nov 2026), slow-changing.
   ["aiAssistant/nameProposals", 0.9 * MB, null],
   ["aiAssistant/photoProposals", 0.6 * MB, null],
@@ -80,7 +83,13 @@ let holding = holdsInMode(import.meta.env && import.meta.env.MODE);
 
 // The "Updating…" marker's key for a held live value not yet re-confirmed.
 const markerKey = (key) => `live|${key}`;
+// The idle cap must run when a screen switch is OVER (sharedLiveReadCore). A tap now draws the opening frame first and
+// the screen a moment later, so "the next microtask" fell between the two: the screen being left had let go, the one
+// being opened had not asked yet, and the cap closed listeners it was about to use (S161 round three: opening Health
+// again re-read all of /stock and /stock_targets). Same budget, same holds: only counted once the screen is up.
+export const SWITCH_SETTLE_MS = 3000;
 const shared = createSharedLiveReads({
+  defer: (fn) => { setTimeout(fn, SWITCH_SETTLE_MS); },
   listen: (target, onSnap, onErr) => onValue(target, onSnap, onErr),
   onConfirm: (key) => setSavedShowing(markerKey(key), false),
   policy: (key) => (holding ? lingerPolicyFor(key) : { lingerMs: 0, bytes: 0 }),
@@ -185,6 +194,10 @@ export function subscribeLivePath(path, onSnap, onErr) {
   flagIfUnconfirmed(path);
   return () => { stop({ linger: !mirrorServes(path) }); unflagIfUnused(path); };
 }
+
+/** The snapshot a new subscriber to `key` would be given straight away, or null: a screen coming back draws it in its
+ *  FIRST render. It is a listener's own live value, never an old copy, so what may be done with it is unchanged. */
+export function peekLive(key) { return key ? shared.peek(key) : null; }
 
 // A screen was handed a held value the socket has not re-confirmed: up goes
 // "Updating…" until it is (onConfirm), or until nobody is looking at it.

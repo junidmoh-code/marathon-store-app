@@ -876,7 +876,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const [syncN, setSyncN] = useState(0);
   const barAt = useRef(0);
   // TOTAL STOCK: one store for the rows on screen (keyed reads per product, kept a minute).
-  const totals = useMemo(() => (typeof api.stockTotals === "function" ? createTotalsStore(api.stockTotals, { ttlMs: 3 * 60_000 }) : null), [api]);
+  const totals = useMemo(() => (typeof api.totalsStore === "function" ? api.totalsStore() : typeof api.stockTotals === "function" ? createTotalsStore(api.stockTotals, { ttlMs: 3 * 60_000 }) : null), [api]);
   const [quick, setQuick] = useState(null); // the long-pressed row
   const [viewer, setViewer] = useState(null); // the row whose photos are open
   const [find, setFind] = useState(null); // { r, loading, error, result, picking }

@@ -116,8 +116,8 @@ try {
 } catch { /* no storage — no harness */ }
 
 // Screens that are fetched on first use (utils/lazyScreen.jsx) are fetched in
-// the background once the first screen is up, so opening one never waits on
-// the network — and still works after a deploy has replaced the files.
+// the background once the first screen has its data and the phone is quiet, one
+// at a time, only the ones this person may open and never on a data-saver line.
 import("./utils/lazyScreen.jsx").then((m) => m.schedulePreloadLazyScreens()).catch(() => {});
 
 ownScroll();

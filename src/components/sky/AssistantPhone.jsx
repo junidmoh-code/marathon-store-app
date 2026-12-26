@@ -131,12 +131,12 @@ export default function AssistantPhone({
 }
 
 // ─── THE GRID: ONLY THE CARDS NEAR THE SCREEN (Junid, 26 Dec 2026) ───────────
-// It used to build all 1,500 cards and window only their photos. Now NearRows builds the cards within 2.5 screens above
+// It used to build all 1,500 cards and window only their photos. Now NearRows builds the cards within 3.5 screens above
 // and below, each with its photo; any other group is one empty box of the same height. That wide margin is kept from his
 // recording of 27 Nov (a fast flick must not show bare cards), and so is `content-visibility: visible` on the cards:
 // WebKit filled a skipped card in a second late.
 export const CHUNK_ROWS = 4;
-export const WINDOW_MARGIN = "250% 0px";
+export const WINDOW_MARGIN = "350% 0px";
 // save-data / 2g / slow-2g: what is on screen and one screen on, nothing more.
 export const WINDOW_MARGIN_SLOW = "100% 0px";
 const CARD_H = 255;                                        // a card and its gap, until the real height is known
