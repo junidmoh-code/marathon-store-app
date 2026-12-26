@@ -102,19 +102,22 @@ html[data-sky="on"] body { font-family: var(--sky-font); }
   position: fixed;
   inset: 0;
   z-index: 0;
-  background-image: var(--bg-shade), url("/assets/bg2-day-wide.webp");
+  background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-wide.webp");
   background-size: cover;
-  background-position: center, 50% 30%;
+  background-position: center, center, 50% 30%;
   background-repeat: no-repeat;
   pointer-events: none;
   /* A soft shade in the picture's own blue, so white words read over snow and cloud. Plain paint in this one still layer. */
-  --bg-shade: linear-gradient(180deg, rgba(8, 40, 92, .1) 0%, rgba(10, 38, 80, .36) 20%, rgba(10, 34, 66, .44) 58%, rgba(8, 28, 50, .4) 100%);
+  --bg-shade: linear-gradient(180deg, rgba(8, 40, 92, .2) 0%, rgba(10, 38, 80, .4) 20%, rgba(10, 34, 66, .46) 58%, rgba(8, 28, 50, .42) 100%);
+  /* Snow and cloud held down to a blue-grey, everything darker left as it is (blend "darken"): white words read on every spot
+     they can scroll over (4.5 or more, measured; Junid, 26 Dec 2026). Part of the one still picture, so nothing to draw while scrolling. */
+  --bg-cap: linear-gradient(rgba(64, 120, 198, .9), rgba(64, 120, 198, .9)); background-blend-mode: normal, darken, normal;
 }
-@media (max-width: 1366px) { .sky-bg { background-image: var(--bg-shade), url("/assets/bg2-day-tablet.webp"); } }
-@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { .sky-bg { background-image: var(--bg-shade), url("/assets/bg2-day-tablet-land.webp"); } }
-@media (max-width: 767px) { .sky-bg { background-image: var(--bg-shade), url("/assets/bg2-day-phone.webp"); background-position: center, center; } }
+@media (max-width: 1366px) { .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-tablet.webp"); } }
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-tablet-land.webp"); } }
+@media (max-width: 767px) { .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-phone.webp"); background-position: center, center, center; } }
 /* Home shows the picture itself. */
-html[data-sky="on"]:has(.sky-home:not([data-panel])) .sky-bg { --bg-shade: linear-gradient(180deg, rgba(8, 40, 92, .05) 0%, rgba(10, 38, 80, .14) 40%, rgba(8, 28, 50, .2) 100%); }
+html[data-sky="on"]:has(.sky-home:not([data-panel])) .sky-bg { --bg-cap: linear-gradient(transparent, transparent); --bg-shade: linear-gradient(180deg, rgba(8, 40, 92, .05) 0%, rgba(10, 38, 80, .14) 40%, rgba(8, 28, 50, .2) 100%); }
 /* One layer of its own, drawn once: it keeps its size when the browser's bar slides away, and nothing outside can make it draw again. */
 body > .sky-bg { height: 100vh; height: 100lvh; contain: strict; transform: translateZ(0); }
 html[data-sky="off"] .sky-bg { display: none; }
