@@ -18,8 +18,10 @@ const shift = (el) => { const m = /matrix(3d)?\((.+)\)/.exec(getComputedStyle(el
 export function mover(panel, dimOf) {
   const can = typeof panel.animate === "function";
   let held = null, dimHeld = null, dim = null, run = null, dimRun = null, timer = null, air = false, entered = false;
+  // Without animations the release is a CSS transition; the finger never has one.
+  const ease = (t) => { if (can) return; panel.style.transition = t ? `transform ${t}` : ""; if (dim) dim.style.transition = t ? `opacity ${t}` : ""; };
   const drop = (a) => { try { a?.cancel(); } catch { /* already gone */ } };
-  const clearRun = () => { clearTimeout(timer); timer = null; drop(run); drop(dimRun); run = dimRun = null; air = false; };
+  const clearRun = () => { clearTimeout(timer); timer = null; drop(run); drop(dimRun); run = dimRun = null; air = false; ease(""); };
   const clearHeld = () => { drop(held); drop(dimHeld); held = dimHeld = null; };
   const write = (y, rest, height) => { panel.style.transform = y ? place(y) : ""; if (dim) dim.style.opacity = y > rest ? String(dimAt(y, rest, height)) : ""; };
   // The opening movement is over the moment anything of ours moves it.
@@ -44,7 +46,7 @@ export function mover(panel, dimOf) {
       const o = { duration: g.ms, easing: g.ease, fill: "both" }, a = panel.animate([{ transform: place(from) }, { transform: place(end) }], o);
       const b = dim?.animate ? dim.animate([{ opacity: dimAt(from, rest, height) }, { opacity: dimAt(end, rest, height) }], o) : null;
       clearRun(); clearHeld(); run = a; dimRun = b; air = true; a.onfinish = over;
-    } else { clearRun(); air = true; write(end, rest, height); }
+    } else { clearRun(); ease(`${g.ms}ms ${g.ease}`); air = true; write(end, rest, height); }
     timer = setTimeout(over, g.ms + 60);             // a page put away mid-movement may never say it finished
   };
   return {

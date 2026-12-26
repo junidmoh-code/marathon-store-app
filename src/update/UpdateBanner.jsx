@@ -38,7 +38,6 @@ export default function UpdateBanner() {
         letterSpacing: "0.02em",
         boxShadow: "0 4px 18px rgba(0,0,0,0.35)",
         cursor: "pointer",
-        backdropFilter: "blur(6px)",
       }}
     >
       <span aria-hidden="true" style={{ fontSize: 14 }}>⟳</span>

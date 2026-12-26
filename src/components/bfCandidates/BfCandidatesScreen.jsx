@@ -541,7 +541,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
-      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "4px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }} className="bfc-head">
+      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", padding: "4px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }} className="bfc-head">
         <div className="bfc-r" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button type="button" className="b2-dup" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
           <div className="bfc-t" style={{ flex: 1, minWidth: 0 }}>

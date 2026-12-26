@@ -131,12 +131,12 @@ export default function AssistantPhone({
 }
 
 // ─── THE GRID: ONLY THE CARDS NEAR THE SCREEN (Junid, 26 Dec 2026) ───────────
-// It used to build all 1,500 cards and window only their photos. Now NearRows builds the cards within 2.5 screens above
+// It used to build all 1,500 cards and window only their photos. Now NearRows builds the cards within 3.5 screens above
 // and below, each with its photo; any other group is one empty box of the same height. That wide margin is kept from his
 // recording of 27 Nov (a fast flick must not show bare cards), and so is `content-visibility: visible` on the cards:
 // WebKit filled a skipped card in a second late.
 export const CHUNK_ROWS = 4;
-export const WINDOW_MARGIN = "250% 0px";
+export const WINDOW_MARGIN = "350% 0px";
 // save-data / 2g / slow-2g: what is on screen and one screen on, nothing more.
 export const WINDOW_MARGIN_SLOW = "100% 0px";
 const CARD_H = 255;                                        // a card and its gap, until the real height is known
@@ -212,8 +212,7 @@ const AP_CSS = `
 .ap-brandsfloat{position:fixed;left:0;right:0;z-index:39;max-width:880px;margin:0 auto;padding:10px var(--sky-sar) 2px var(--sky-sal);background:none;pointer-events:none}
 .ap-brandsfloat .sky-brandstrip{pointer-events:auto}
 .ap-scroll{position:fixed;left:0;right:0;bottom:0;max-width:880px;margin:0 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-  padding-left:var(--sky-sal);padding-right:var(--sky-sar);scrollbar-width:none;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 10px);mask-image:linear-gradient(180deg,transparent 0,#000 10px)}
+  padding-left:var(--sky-sal);padding-right:var(--sky-sar);scrollbar-width:none}
 .ap-scroll::-webkit-scrollbar{display:none}
 /* The title: "Marathon PE · Sneakers", a tap opens the store and product list. */
 ${R} .ap-store{flex:1 1 auto}

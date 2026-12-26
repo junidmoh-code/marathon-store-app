@@ -557,7 +557,6 @@ function AddToList({ productId, lists, onAdd, onRemove }) {
           background: inAny ? "rgba(74,222,128,.9)" : "rgba(0,0,0,.72)",
           border: inAny ? `1px solid ${GREEN}` : "1px solid rgba(255,255,255,.28)",
           color: inAny ? GREEN : "#fff",
-          backdropFilter: "blur(6px)",
         }}
       >
         {inAny ? "✓" : "+"}
