@@ -55,7 +55,7 @@ html[data-sky="on"] #root .sky-stock-info__ic { width: 19px; height: 19px; }
 /* ── Summary line + list rows ── */
 html[data-sky="on"] #root .sky-stock-sum { font: 500 12px/1.2 var(--sky-font); color: var(--adm-ink, var(--sky-ink-deep)); opacity: .8; margin: 4px 2px 8px; }
 html[data-sky="on"] #root .sky-stock-list { display: flex; flex-direction: column; gap: 8px; }
-html[data-sky="on"] #root .sky-stock-row { padding: 10px 12px; border-radius: 18px; background: var(--sky-glass, rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .4))); border: 1px solid var(--sky-rim, rgb(var(--sky-r) / calc(var(--sky-r1) * .75)));
+html[data-sky="on"] #root .sky-stock-row { padding: 10px 12px; border-radius: 18px; background: var(--id-card); border: 1px solid var(--row-line);
  }
 html[data-sky="on"] #root .sky-stock-row .sky-li__body { cursor: pointer; }
 html[data-sky="on"] #root .sky-stock-row .sky-li__thumb { cursor: zoom-in; }

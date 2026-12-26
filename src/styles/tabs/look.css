@@ -29,4 +29,4 @@ html[data-sky="on"] #root#root .pc-row > div > .pc-row__ph { border: 0 !importan
 html[data-sky="on"] #root#root .pc-row .id-btn { text-shadow: none; }
 
 /* ── The older screens' own panels (dark boxes written for the black page): the same card as everywhere, no outline by day ── */
-html[data-sky="on"] #root .ts-row { background: var(--id-card) !important; border-color: var(--row-line) !important; box-shadow: none !important; }
+html[data-sky="on"] #root#root#root :is(.ts-row, [data-order-card]:not([style*="0 0 0 3px"])) { background: var(--id-card) !important; border-color: var(--row-line) !important; box-shadow: none !important; }
