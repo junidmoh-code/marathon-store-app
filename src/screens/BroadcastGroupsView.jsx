@@ -1,4 +1,5 @@
 // BroadcastGroupsView and everything only it uses, fetched when it is opened (utils/lazyScreen.jsx). Moved out of App.jsx by scripts/split/split-app.mjs.
+import { SheetBack } from "../components/sky/innerBack.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { ref, onValue, push } from "firebase/database";
 import { httpsCallable } from "../utils/callable.js";
@@ -414,7 +415,7 @@ function bcastRelTime(date) {
 function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, donePhotoCount, doneVideoCount, sending, sendError, sendSuccess, onCancel, onConfirm }) {
   const success = !!sendSuccess;
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(0,0,0,.7)", display:"flex", alignItems:"center", justifyContent:"center", padding:"1rem" }}>
+    <div style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(0,0,0,.7)", display:"flex", alignItems:"center", justifyContent:"center", padding:"1rem" }}><SheetBack onClose={onCancel} can={!sending} />
       <div style={{ width:"100%", maxWidth:400, background:CARD, border:BORDER_BRIGHT, borderRadius:RADIUS, padding:"1.25rem", boxShadow:GLOW, fontFamily:FONT }}>
         <h2 style={{ margin:0, fontSize:"1.1rem", color:"#fff", fontWeight:600 }}>
           {success ? "Broadcast sent" : "Confirm broadcast"}

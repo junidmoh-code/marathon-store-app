@@ -11,6 +11,8 @@
 // Originally a temporary recount tool; made a PERMANENT standing feature (owner
 // decision 2026-07-16) — do not remove.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import ChipTabs from "../shared/ChipTabs.jsx";
 import NearRows from "../shared/NearRows.jsx";
 import React, { useState, useMemo, useEffect } from "react";
@@ -62,8 +64,8 @@ export default function CountedStockReview({ products = [], registry, actorRole 
   });
   const setLocFilter = (v) => { try { localStorage.setItem("countedLoc", v); } catch { /* ignore */ } setLocFilterRaw(v); };
   const setTypeFilter = (v) => { try { localStorage.setItem("countedType", v); } catch { /* ignore */ } setTypeFilterRaw(v); };
-  const [q, setQ] = useState("");
-  const [expanded, setExpanded] = useState(() => new Set());     // product keys with size grid open
+  const [q, setQ] = useKept("CountedStockReview.q", "");
+  const [expanded, setExpanded] = useKept("CountedStockReview.expanded", () => new Set());     // product keys with size grid open
   const [busyKey, setBusyKey] = useState(null);   // cell key being cleared/edited, or "prod:…"
   const [editKey, setEditKey] = useState(null);   // size-cell key whose qty is being edited
   const [editVal, setEditVal] = useState("");
@@ -73,7 +75,7 @@ export default function CountedStockReview({ products = [], registry, actorRole 
   const [undo, setUndo] = useState(null);          // { label, items:[{loc,pid,size,qty}] } — 30s window
   const [lightbox, setLightbox] = useState(null);  // full-screen photo url
   const [toast, setToast] = useState(null);
-  const [infoOpen, setInfoOpen] = useState(false);  // the explanatory line, collapsed to one line
+  const [infoOpen, setInfoOpen] = useKept("CountedStockReview.infoOpen", false);  // the explanatory line, collapsed to one line
   // Each chip row: one scrolling line, its selected chip kept in view.
   const toggleExpand = (key) => setExpanded(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
 
@@ -430,7 +432,7 @@ export default function CountedStockReview({ products = [], registry, actorRole 
       {/* Full-screen photo — tap anywhere to close. */}
       {lightbox && (
         <div onClick={() => setLightbox(null)}
-          style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
+          style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}><SheetBack onClose={() => setLightbox(null)} />
           <img src={lightbox} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
         </div>
       )}

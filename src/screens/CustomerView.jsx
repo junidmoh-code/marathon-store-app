@@ -1,4 +1,6 @@
 // CustomerView and everything only it uses, fetched when it is opened (utils/lazyScreen.jsx). Moved out of App.jsx by scripts/split/split-app.mjs.
+import { useInnerBack } from "../components/sky/innerBack.js";
+import { useKept } from "../components/sky/wayBack.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { database } from "../firebase";
 import { serverNowMs } from "../utils/serverTime";
@@ -38,15 +40,15 @@ function absTime(iso) {
 
 
 export function CustomerView({ orders, shop = null, onExit }) {
-  const [orderId, setOrderId] = useState("");
-  const [found, setFound] = useState(null);
-  const [searched, setSearched] = useState(false);
+  const [orderId, setOrderId] = useKept("CustomerView.orderId", "");
+  const [found, setFound] = useKept("CustomerView.found", null);
+  const [searched, setSearched] = useKept("CustomerView.searched", false);
   // More than one OPEN order with the typed number (orderNumberLookup.js):
   // a short picker, staff tap the right one. null = no picker.
-  const [picks, setPicks] = useState(null);
+  const [picks, setPicks] = useKept("CustomerView.picks", null);
   // The number the picker answers for — not the live input, which may be
   // edited after the search.
-  const [pickedNumber, setPickedNumber] = useState("");
+  const [pickedNumber, setPickedNumber] = useKept("CustomerView.pickedNumber", "");
   // Use the whole screen on desktop (≥1024px); phones keep the single column.
   const isWide = !useIsNarrow(1024);
   // Respect the Hub-2 dispatch hold on this customer-facing page: a READY order
@@ -134,6 +136,8 @@ export function CustomerView({ orders, shop = null, onExit }) {
   // re-resolved from its number, which another order may share.
   const pickOrder = (o) => { searchSeq.current += 1; setChecking(false); setOrderId(o.id); setFound(o); setPicks(null); setSearched(true); };
   const reset = () => { liveReadRef.current = new Map(); setLiveRead(liveReadRef.current); searchSeq.current += 1; setChecking(false); setFound(null); setSearched(false); setOrderId(""); setPicks(null); };
+
+  useInnerBack(!isWide && found ? reset : null, "Order tracking"); // Back = Track another order
 
   // An order from an EARLIER day is always shown with its date, so a recycled
   // number can never pass for today's order.

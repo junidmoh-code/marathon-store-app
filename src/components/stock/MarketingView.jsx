@@ -19,6 +19,8 @@
 // columns are min(196px, 42vw) wide, images square (aspect-ratio, not a fixed
 // height), paddings tightened. Desktop keeps the familiar ~196px tiles.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useState } from "react";
@@ -42,7 +44,7 @@ const INPUT = { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255
 const BTN = (on) => ({ background: on ? "#4A7FFF" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#4A7FFF" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#fff" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT });
 
 export default function MarketingView({ products, onExit }) {
-  const [openListId, setOpenListId] = useState(LISTS[0].id);
+  const [openListId, setOpenListId] = useKept("MarketingView.openListId", LISTS[0].id);
   useOpenAtTop(openListId);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -392,7 +394,7 @@ function PriceEditModal({ product, getCurrent, onSpecial, onClose, onSaved }) {
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 16 }}
       onClick={saving ? undefined : onClose}
-      onKeyDown={(e) => { if (e.key === "Escape" && !saving) onClose(); }}>
+      onKeyDown={(e) => { if (e.key === "Escape" && !saving) onClose(); }}><SheetBack onClose={onClose} can={!saving} />
       <div className="mkt-modal" role="dialog" aria-modal="true" aria-label={`Edit price — ${product.name || product.id}`}
         style={{ background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 14, padding: 18, maxWidth: 360, width: "100%", fontFamily: FONT }}
         onClick={(e) => e.stopPropagation()}>

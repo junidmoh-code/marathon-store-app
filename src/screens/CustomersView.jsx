@@ -1,4 +1,6 @@
 // CustomersView and everything only it uses, fetched when it is opened (utils/lazyScreen.jsx). Moved out of App.jsx by scripts/split/split-app.mjs.
+import { SheetBack } from "../components/sky/innerBack.js";
+import { useKept } from "../components/sky/wayBack.js";
 import { useState, useEffect, useMemo, useDeferredValue } from "react";
 import { ref, update, push } from "firebase/database";
 import { httpsCallable } from "../utils/callable.js";
@@ -79,8 +81,8 @@ export function CustomersView({ onExit }) {
   const broadcasts   = useBroadcastHistory();
   const returnsLog   = useReturnsLog();
   const isWide       = !useIsNarrow(1024);
-  const [period, setPeriod] = useState("all");    // insights window: all | month
-  const [drill,  setDrill]  = useState(null);     // customer being dug into (or null)
+  const [period, setPeriod] = useKept("CustomersView.period", "all");    // insights window: all | month
+  const [drill,  setDrill]  = useKept("CustomersView.drill", null);     // customer being dug into (or null)
 
   // ── Customer list: deduplicate by phone from insights_log ──
   const customerList = useMemo(() => {
@@ -150,7 +152,7 @@ export function CustomersView({ onExit }) {
   };
 
   // ── Search ──
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useKept("CustomersView.search", "");
   // Phone matching is on national significant digits (filterCustomerList), so
   // "081…", "27 81…" and "+2781…" all find a record stored in any dialect.
   const listSearch = useDeferredValue(search);   // the letter shows at once, the list follows
@@ -580,7 +582,7 @@ function CustomerDrillModal({ drill, detail, onClose, fmt }) {
     </div>
   );
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={onClose} />
       <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, maxHeight: "84vh", overflow: "auto", background: "#0b0f18", border: "1px solid rgba(255,255,255,.12)", borderRadius: 20, boxShadow: "0 12px 24px -6px rgba(0,0,0,.9)", fontFamily: FONT }}>
         <div style={{ display: "flex", alignItems: "center", gap: 13, padding: "18px 18px 14px", borderBottom: "1px solid rgba(255,255,255,.07)", position: "sticky", top: 0, background: "#0b0f18", zIndex: 1 }}>
           <div style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(74,127,255,.14)", border: "1px solid rgba(74,127,255,.3)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 800, color: "#9DBCFF", flexShrink: 0 }}>{(drill.name || "?")[0].toUpperCase()}</div>

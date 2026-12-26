@@ -1,4 +1,6 @@
 // WarehouseView and everything only it uses, fetched when it is opened (utils/lazyScreen.jsx). Moved out of App.jsx by scripts/split/split-app.mjs.
+import { SheetBack } from "../components/sky/innerBack.js";
+import { useKept } from "../components/sky/wayBack.js";
 import { useOpenAtTop } from "../components/sky/openAtTop.js";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { ref, update, get, query, orderByChild, equalTo } from "firebase/database";
@@ -403,8 +405,8 @@ export function WarehouseView({ products = [], onExit }) {
   // (Spec-conformance review.)
   const displayRowsState = useDisplayRowsState(mainTab === "refills");
   const displayRows = displayRowsState.value;
-  const [filter, setFilter] = useState("incoming");
-  const [onHoldExpanded, setOnHoldExpanded] = useState(false);
+  const [filter, setFilter] = useKept("WarehouseView.filter", "incoming");
+  const [onHoldExpanded, setOnHoldExpanded] = useKept("WarehouseView.onHoldExpanded", false);
   // THE HUB THIS DEVICE WORKS AS is whatever localStorage.warehouseHub says —
   // staff pick it, and a push deep link can write it. It is only HONOURED when
   // it is a hub this viewer's sections allow: anything else (the other
@@ -565,7 +567,7 @@ useOpenAtTop(storedHub);
   const laybyPulls = useLaybyPulls();
   // Which layby sub-queue to open on next mount. The exceptions banner flips this
   // to "exceptions" so a tap jumps straight there; keyed remount applies it.
-  const [laybySub, setLaybySub] = useState("receiving");
+  const [laybySub, setLaybySub] = useKept("WarehouseView.laybySub", "receiving");
   // A layby request card's product photo, full screen (null = closed).
   const [laybyPhoto, setLaybyPhoto] = useState(null);
   const DISPLAY_REFILL_DELAY_MS = 15 * 60 * 1000;
@@ -714,7 +716,7 @@ useOpenAtTop(storedHub);
     () => completedRefills.filter((o) => !revivedIds[o.id] || dismissedRevived[o.id] || revivalBlockedIds[o.id]),
     [completedRefills, revivedIds, dismissedRevived, revivalBlockedIds]
   );
-  const [showRefilledCompleted, setShowRefilledCompleted] = useState(false);
+  const [showRefilledCompleted, setShowRefilledCompleted] = useKept("WarehouseView.showRefilledCompleted", false);
   // Size run order — the SHARED hubSizeRank comparator (letters S→4XL in run
   // order, footwear/waist numerically including half sizes, 12 and 13; never
   // lexically). Replaces a local indexOf list that dropped unlisted half sizes
@@ -2094,6 +2096,7 @@ useOpenAtTop(storedHub);
                           {menuOpenId === order.id && (
                             <>
                               {/* click-away backdrop */}
+                              <SheetBack onClose={() => setMenuOpenId(null)} />
                               <div onClick={() => setMenuOpenId(null)} style={{ position:"fixed", inset:0, zIndex:40 }}/>
                               <div style={{ position:"absolute", right:0, top:32, zIndex:50, minWidth:160, background:"var(--r3-box, #0d1322)", border:"1px solid rgba(255,255,255,.14)", borderRadius:10, boxShadow:"0 8px 24px rgba(0,0,0,.5)", overflow:"hidden" }}>
                                 <button onClick={() => reprintDispatchLabel(order)}
@@ -2678,7 +2681,7 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
       {sizeSheet && (
         <div onClick={() => setSizeSheet(null)}
              style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.78)",
-                      display:"flex", alignItems:"center", justifyContent:"center", padding:16, zIndex:80 }}>
+                      display:"flex", alignItems:"center", justifyContent:"center", padding:16, zIndex:80 }}><SheetBack onClose={() => setSizeSheet(null)} />
           <div onClick={(e) => e.stopPropagation()}
                style={{ background:"rgba(10,13,24,.97)", border:"1px solid rgba(74,127,255,.32)", borderRadius:18,
                         padding:"20px 20px 16px", maxWidth:420, width:"100%", boxShadow:"0 12px 24px -4px rgba(0,0,0,.45)" }}>
@@ -3151,15 +3154,15 @@ function UndoCRButton({ batch, onUndo }) {
 
 function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo, hubCells, hubLabel, canFulfil, onViewPhoto, products, focusOrderKey = null, shops = ["marathon-pe", "trophy"] }) {
   // Accordion — one request expanded at a time so the whole queue stays scannable.
-  const [openKey, setOpenKey] = useState(null);
+  const [openKey, setOpenKey] = useKept("ClothingRefillsTab.openKey", null);
   // Open = the working queue (only unresolved requests); History = resolved ones
   // (24h window upstream). Resolved requests LEAVE the main page entirely.
-  const [view, setView] = useState("open");
+  const [view, setView] = useKept("ClothingRefillsTab.view", "open");
   useOpenAtTop(view);
   // Store filter — PE and Trophy requests are separate cards (grouping key
   // includes destShop) and this filter lets staff work ONE store's pile at a
   // time, so pickers always know exactly which store they're fulfilling.
-  const [storeFilter, setStoreFilter] = useState("all");
+  const [storeFilter, setStoreFilter] = useKept("ClothingRefillsTab.storeFilter", "all");
   const forStore = (arr) => storeFilter === "all" ? arr : arr.filter(b => (b.destShop || "") === storeFilter);
   const storeCount = (arr, s) => arr.filter(b => (b.destShop || "") === s).length;
   const shownActive = forStore(activeBatches);

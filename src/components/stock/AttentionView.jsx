@@ -27,6 +27,8 @@
 //     card — clicking a location floats them in a PORTAL, outside the grid
 //     entirely, so opening one can never reflow the layout.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept, useOnChange } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -139,17 +141,17 @@ function useSoldWindow({ enabled, days, reloadToken }) {
 }
 
 export default function AttentionView({ products, onExit }) {
-  const [view, setView] = useState(VIEW_LOW);
+  const [view, setView] = useKept("AttentionView.view", VIEW_LOW);
   useOpenAtTop(view);
-  const [lowStepId, setLowStepId] = useState(DEFAULT_LOW_STEP);
-  const [overStepId, setOverStepId] = useState(DEFAULT_OVER_STEP);
-  const [deadMinId, setDeadMinId] = useState(DEFAULT_DEAD_MIN);
-  const [category, setCategory] = useState("all");
-  const [sortId, setSortId] = useState(null);         // null = the view's own default
-  const [search, setSearch] = useState("");
-  const [days, setDays] = useState(DEAD_WINDOWS[0].days);
-  const [hideJustArrived, setHideJustArrived] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
+  const [lowStepId, setLowStepId] = useKept("AttentionView.lowStepId", DEFAULT_LOW_STEP);
+  const [overStepId, setOverStepId] = useKept("AttentionView.overStepId", DEFAULT_OVER_STEP);
+  const [deadMinId, setDeadMinId] = useKept("AttentionView.deadMinId", DEFAULT_DEAD_MIN);
+  const [category, setCategory] = useKept("AttentionView.category", "all");
+  const [sortId, setSortId] = useKept("AttentionView.sortId", null);         // null = the view's own default
+  const [search, setSearch] = useKept("AttentionView.search", "");
+  const [days, setDays] = useKept("AttentionView.days", DEAD_WINDOWS[0].days);
+  const [hideJustArrived, setHideJustArrived] = useKept("AttentionView.hideJustArrived", false);
+  const [limit, setLimit] = useKept("AttentionView.limit", PAGE);
   const [reloadToken, setReloadToken] = useState(0);
   const resultsRef = useRef(null);
   // Picking only. The lists themselves are REVIEWED in the Marketing
@@ -189,12 +191,12 @@ export default function AttentionView({ products, onExit }) {
   // parked past the new (shorter) results — the page HAD updated, but from where
   // the operator was sitting it looked like nothing had happened. `search` is
   // excluded deliberately: scrolling on every keystroke is hostile.
-  useEffect(() => {
+  useOnChange(() => {
     setLimit(PAGE);
     resultsRef.current?.scrollIntoView({ block: "start" });
   }, [view, lowStepId, overStepId, deadMinId, category, sortId, days, hideJustArrived]);
 
-  useEffect(() => { setLimit(PAGE); }, [search]);
+  useOnChange(() => { setLimit(PAGE); }, [search]);
 
   const busy = !stockReady || (dead && movementsLoading);
   const shown = rows.slice(0, limit);
@@ -565,6 +567,7 @@ function AddToList({ productId, lists, onAdd, onRemove }) {
       {open && createPortal(
         <>
           {/* Full-screen catcher: one click anywhere else closes the menu. */}
+          <SheetBack onClose={close} />
           <div onClick={close} style={{ position: "fixed", inset: 0, zIndex: 4500 }} />
           <div style={{
             ...GLASS_SOLID, position: "fixed", left, zIndex: 4600,

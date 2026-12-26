@@ -8,6 +8,8 @@
 //                   confirm is the only thing that merges (mergeProducts, as is).
 //   NOT THE SAME  → duplicatesResolve dismisses the pair for good.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import MergeProducts from "./MergeProducts.jsx";
@@ -133,7 +135,7 @@ export default function DuplicatesReview({ products = [] }) {
   const [ready, setReady] = useState(undefined);   // undefined = loading, null = none/unreadable
   const [stats, setStats] = useState(null);
   const [loadError, setLoadError] = useState("");
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [limit, setLimit] = useKept("DuplicatesReview.limit", PAGE_SIZE);
   const [gone, setGone] = useState(() => new Set());
   const [picked, setPicked] = useState({});
   const [stockByPid, setStockByPid] = useState({});
@@ -312,7 +314,7 @@ export default function DuplicatesReview({ products = [] }) {
       )}
 
       {zoom && (
-        <div onClick={() => setZoom(null)} style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(0,0,0,.92)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
+        <div onClick={() => setZoom(null)} style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(0,0,0,.92)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}><SheetBack onClose={() => setZoom(null)} />
           <img src={zoom} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", background: "#fff", borderRadius: 8 }} />
         </div>
       )}

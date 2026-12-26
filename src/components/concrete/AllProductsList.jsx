@@ -10,6 +10,8 @@
 // mirrored thumb) and only the rows on screen exist at all.
 //
 // Writes go through concreteStore → src/utils/concreteListing.js only.
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import React, { useMemo, useState } from "react";
 import ChipTabs from "../shared/ChipTabs.jsx";
 import { labelNumberFirst, productMatchesQuery } from "../../utils/productSearch";
@@ -51,10 +53,10 @@ export function ConcreteSwitch({ on, onChange, disabled }) {
 }
 
 export default function AllProductsList({ products, ProductPhoto, canVerify, liveOnConcrete }) {
-  const [q, setQ] = useState("");
-  const [category, setCategory] = useState("all");
-  const [concrete, setConcrete] = useState("all");
-  const [shown, setShown] = useState(PAGE);
+  const [q, setQ] = useKept("AllProductsList.q", "");
+  const [category, setCategory] = useKept("AllProductsList.category", "all");
+  const [concrete, setConcrete] = useKept("AllProductsList.concrete", "all");
+  const [shown, setShown] = useKept("AllProductsList.shown", PAGE);
   const [selected, setSelected] = useState(() => new Set());
   const [confirm, setConfirm] = useState(null); // { on, ids }
   const [busy, setBusy] = useState(false);
@@ -123,7 +125,7 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
       )}
 
       {confirm && (
-        <div role="dialog" onClick={() => !busy && setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div role="dialog" onClick={() => !busy && setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={() => setConfirm(null)} can={!busy} />
           <div onClick={(e) => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(255,255,255,.15)", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }}>
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>
               {confirm.on ? "Add" : "Remove"} {confirm.ids.length} product{confirm.ids.length === 1 ? "" : "s"} {confirm.on ? "to" : "from"} Concrete?

@@ -1,4 +1,6 @@
 // InsightsView and everything only it uses, fetched when it is opened (utils/lazyScreen.jsx). Moved out of App.jsx by scripts/split/split-app.mjs.
+import { SheetBack } from "../components/sky/innerBack.js";
+import { useKept } from "../components/sky/wayBack.js";
 import { useOpenAtTop } from "../components/sky/openAtTop.js";
 import { useState, useRef, useMemo, useCallback, useDeferredValue, memo } from "react";
 import { serverNowMs } from "../utils/serverTime";
@@ -382,7 +384,7 @@ const _eventKeys = new WeakMap(); let _eventSeq = 0;
 const eventKey = (e) => { let k = _eventKeys.get(e); if (!k) { k = ++_eventSeq; _eventKeys.set(e, k); } return k; };
 
 function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd, category = "both" }) {
-  const [query,  setQuery]  = useState("");
+  const [query,  setQuery]  = useKept("InsightProductSearchTab.query", "");
 
   // The period's events once, with the name ready to compare; a letter then only
   // compares names, and the results follow the typing.
@@ -472,7 +474,7 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
     () => oosEventsForPeriod({ log, returnsLog, filterStart, filterEnd, category }),
     [log, returnsLog, filterStart, filterEnd, category]
   );
-  const [openProduct, setOpenProduct] = useState(null);
+  const [openProduct, setOpenProduct] = useKept("InsightOOSTrackerTab.openProduct", null);
 
   // Group OOS events by product, then by size
   const byProductData = useMemo(() => {
@@ -550,7 +552,7 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
 // with their own normalization — the two size systems (numeric 3..11 and
 // letters S..XXXL) don't share a meaningful axis.
 function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, category = "both" }) {
-  const [catFilter, setCat] = useState("all");
+  const [catFilter, setCat] = useKept("InsightSizePopularityTab.catFilter", "all");
   const catMatch = (e) => category === "both" || inferProductType(e) === category;
 
   // Demand histogram, NOT fulfilment. Counts `action === "placed"` events
@@ -938,8 +940,8 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
 // frequently depleted SKUs at the top. Sort: count desc, tiebreak by most
 // recent depletion desc. Local filters: hub pills + product-name search.
 function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, filterEnd, filterLabel, filterMode, filterDate }) {
-  const [hubFilter, setHubFilter] = useState("all");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [hubFilter, setHubFilter] = useKept("InsightStockDepletedTab.hubFilter", "all");
+  const [searchTerm, setSearchTerm] = useKept("InsightStockDepletedTab.searchTerm", "");
 
   // Day-mode + today uses live orders (no log lag); every other window pulls
   // from insights_log filtered to action="stock_depleted" so past days survive
@@ -1085,7 +1087,7 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
 // period, then ranks products by net units sold. Cards are tappable to reveal
 // a size breakdown for that product.
 function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, orders, filterMode, filterDate, category = "both" }) {
-  const [expanded, setExpanded] = useState(new Set());
+  const [expanded, setExpanded] = useKept("InsightSalesSummaryTab.expanded", new Set());
 
   // Today (day mode anchored on today's date): derive from live orders so the
   // headline matches Source's "Today's Request" in real time. Historical
@@ -1242,8 +1244,8 @@ const INSIGHT_TAB_ICON = {
 export function InsightsView({ onExit, ordersHeld = false }) {
   const isDesktop = !useIsNarrow(1024);
   const [tab,        setTab]        = usePersistedTab("insights", "overview");
-  const [filterMode, setFilterMode] = useState("day");
-  const [filterDate, setFilterDate] = useState(() => getSADateString());
+  const [filterMode, setFilterMode] = useKept("InsightsView.filterMode", "day");
+  const [filterDate, setFilterDate] = useKept("InsightsView.filterDate", () => getSADateString());
   // Phase 12D: product-type filter ("sneaker" | "clothing" | "both"). Applied
   // in 6 of 9 tabs; hidden on tabs where it doesn't make sense (sizes,
   // depleted, clothing-refills).
@@ -1253,7 +1255,7 @@ export function InsightsView({ onExit, ordersHeld = false }) {
   // "central" keeps hub1/hub2 events, "pine" keeps hub3 events. Events
   // missing placedAtHub (pre-14B history) are excluded by Central/Pine
   // until the backfill stamps them.
-  const [storeFilter, setStoreFilter] = useState("all");
+  const [storeFilter, setStoreFilter] = useKept("InsightsView.storeFilter", "all");
   const [auditOpen,  setAuditOpen]  = useState(false);
 useOpenAtTop(`${storeFilter}|${filterMode}|${filterDate}`);
   const touchStartX = useRef(null);
@@ -1709,7 +1711,7 @@ function AuditModal({ audit, onClose }) {
 
   return (
     <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.85)", zIndex:9999, display:"flex", alignItems:"flex-start", justifyContent:"center", padding:"calc(20px + env(safe-area-inset-top, 0px)) 8px calc(20px + env(safe-area-inset-bottom, 0px))", overflowY:"auto" }}
-         onClick={onClose}>
+         onClick={onClose}><SheetBack onClose={onClose} />
       <div onClick={e => e.stopPropagation()}
            style={{ width:"100%", maxWidth:560, background:"#000", border:"1px solid rgba(60,110,255,.4)", borderRadius:14, padding:16, color:"#fff", fontFamily:FONT, boxShadow:"0 0 24px rgba(60,110,255,.2)" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12, paddingBottom:10, borderBottom:"1px solid rgba(60,110,255,.2)" }}>

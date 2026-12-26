@@ -16,6 +16,7 @@
 // announced with override chips — a tap still teaches the layout rule, but the
 // flow never waits for one.
 
+import { SheetBack } from "../sky/innerBack.js";
 import React, { useEffect, useRef, useState } from "react";
 import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
@@ -141,7 +142,7 @@ export function LabelCamera({
   return (
     // The way out sits BELOW the iPhone's status bar / notch (Junid, 6 Nov: on
     // the installed app the Close was under the notch — "no going out").
-    <div data-camera-overlay="" style={{ position: "fixed", inset: 0, zIndex: 3000, background: "rgba(0,0,0,.96)", display: "flex", flexDirection: "column" }}>
+    <div data-camera-overlay="" style={{ position: "fixed", inset: 0, zIndex: 3000, background: "rgba(0,0,0,.96)", display: "flex", flexDirection: "column" }}><SheetBack onClose={onClose} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, color: "#fff",
                     padding: "calc(env(safe-area-inset-top, 0px) + 14px) calc(env(safe-area-inset-right, 0px) + 16px) 12px calc(env(safe-area-inset-left, 0px) + 18px)" }}>
         <div style={{ fontWeight: 800, fontSize: 15 }}>{title}</div>

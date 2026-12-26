@@ -6,6 +6,8 @@
 //      needs ONE confirm tap before anything is queued (= spent).
 //   4. Awaiting approval — generated beside original: Approve / Regenerate / Reject.
 // The Mac mini worker generates; nothing here calls Gemini or publishes.
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import React, { useMemo, useRef, useState } from "react";
 import {
   useHouseStyle, savePrompt, addRefs, deleteRef, queueGeneration, approveImage, rejectImage,
@@ -18,7 +20,7 @@ const btn = (primary) => ({ background: primary ? "var(--sky-fill)" : "rgba(255,
 const STATUS_LABEL = { queued: "queued", running: "generating…", awaiting_approval: "awaiting approval", approved: "approved", rejected: "rejected", failed: "FAILED — flagged" };
 
 export default function HouseStylePanel({ products = [] }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept("HouseStylePanel.open", false);
   const { cfg, jobs, error } = useHouseStyle(open);
   const [draft, setDraft] = useState(null);
   const [model, setModel] = useState(null);
@@ -161,7 +163,7 @@ export default function HouseStylePanel({ products = [] }) {
       )}
 
       {confirm && (
-        <div role="dialog" onClick={() => !busy && setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div role="dialog" onClick={() => !busy && setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={() => setConfirm(null)} can={!busy} />
           <div onClick={(e) => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(255,255,255,.15)", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }}>
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>Generate {confirm.pids.length} image{confirm.pids.length === 1 ? "" : "s"}?</div>
             <div style={{ fontSize: 13, color: "rgba(255,255,255,.7)", marginBottom: 14 }}>

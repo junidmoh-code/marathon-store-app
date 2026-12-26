@@ -10,6 +10,7 @@
 //   SizeStepperChip  — per-size box in the Transfer-screen idiom: size label,
 //                      − / qty / + stepper, optional reject ✕ corner toggle
 
+import { SheetBack } from "../sky/innerBack.js";
 import { useInnerBack } from "../sky/innerBack";
 import React from "react";
 import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
@@ -114,7 +115,7 @@ export function PhotoLightbox({ url, onClose }) {
   return (
     <div onClick={onClose} role="dialog" aria-modal="true" aria-label="Product photo"
       style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.9)",
-               display: "flex", alignItems: "center", justifyContent: "center", padding: 18, cursor: "zoom-out" }}>
+               display: "flex", alignItems: "center", justifyContent: "center", padding: 18, cursor: "zoom-out" }}><SheetBack onClose={onClose} />
       <img src={url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 14 }} />
     </div>
   );

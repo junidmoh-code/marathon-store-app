@@ -13,6 +13,7 @@
 // one ledger batch id per confirm). Live stock retires cards instantly;
 // re-opening recomputes, so double-moves are structurally impossible.
 
+import { useKept } from "../sky/wayBack.js";
 import ChipTabs from "../shared/ChipTabs.jsx";
 import NearRows from "../shared/NearRows.jsx";
 import React, { useEffect, useMemo, useState } from "react";
@@ -105,13 +106,13 @@ export default function MoveExcess({ products = [], actorRole }) {
     return () => setUpdateBusy("move-excess", false);
   }, [cards, edits, busy]);
 
-  const [locFilter, setLocFilter] = useState("all");
-  const [search, setSearch] = useState("");
+  const [locFilter, setLocFilter] = useKept("MoveExcess.locFilter", "all");
+  const [search, setSearch] = useKept("MoveExcess.search", "");
   // DESTINATION-FIRST batching (owner UX 2026-07-13): the warehouse does ALL
   // Hub 2 transfers in one run, then ALL Central transfers — so the screen is
   // split by destination, not by product. Each view lists only the cards with
   // a recommendation for that destination.
-  const [destView, setDestView] = useState("hub");   // "hub" | "central"
+  const [destView, setDestView] = useKept("MoveExcess.destView", "hub");   // "hub" | "central"
   // The hub tab is named after the hub when there is only one to send to
   // ("Hub 2", as it always read); with more than one it is simply "Hubs".
   // (Live hubs only: a hub that is not live yet has no need to send toward.)

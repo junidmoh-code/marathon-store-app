@@ -9,6 +9,7 @@
 // photo on the new (draft) plate for a sample product — no extra tap. The plate and its test photo show side by side
 // with Approve plate / Remake; approving stays Junid's tap. Everything goes through the houseStyles / concretePlates
 // callables (no database rule needed).
+import { SheetBack } from "../sky/innerBack.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
@@ -150,7 +151,7 @@ function PlateCard({ which, p, busy, onAct }) {
         {p.draft && <button style={btn(false)} disabled={!!busy || making} onClick={() => onAct({ action: "discard", which, version: p.draft.version })}>Discard</button>}
       </div>
       {confirm && (
-        <div role="dialog" onClick={() => setConfirm(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div role="dialog" onClick={() => setConfirm(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={() => setConfirm(false)} />
           <div onClick={(e) => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(255,255,255,.15)", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }}>
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>Remake {p.label}?</div>
             <div style={{ fontSize: 13, color: "rgba(255,255,255,.7)", marginBottom: 14 }}>
