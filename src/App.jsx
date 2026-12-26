@@ -19196,6 +19196,7 @@ const barKey = (i) => i.label;
 const InsightBarChart = memo(function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }) {
   const max = useMemo(() => items.reduce((m, i) => Math.max(m, i.value), 1), [items]);
   const last = items.length - 1;
+  const widest = useMemo(() => [...items].sort((a, b) => b.label.length - a.label.length).slice(0, 5), [items]);
   const bar = useCallback(({ label, value }, idx) => {
         const lookupName = label.includes(" — Size ") ? label.split(" — Size ")[0] : label;
         return (
@@ -19215,7 +19216,25 @@ const InsightBarChart = memo(function InsightBarChart({ items, color=BLUE, empty
         );
   }, [max, last, color, photoMap]);
   if (!items.length) return <div style={{ color:"rgba(233,238,255,.3)", textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>{emptyMsg}</div>;
-  return <div><NearRows items={items} keyOf={barKey} estimate={photoMap ? 54 : 41} render={bar} /></div>;
+  // On a phone the chart is as wide as its longest name. The longest ones always stand in a line with no height,
+  // so the width is right from the start and does not change (and pull the page about) as bars are built.
+  return (
+    <div>
+      <div aria-hidden="true" style={{ height:0, overflow:"hidden", visibility:"hidden" }}>
+        {widest.map(({ label, value }) => (
+          <div key={label} style={{ display:"flex", gap:8, fontSize:12.5 }}>
+            <div style={{ display:"flex", gap:9, flex:1, minWidth:0 }}>
+              <span style={{ width:16, flexShrink:0 }} />
+              {photoMap && <span style={{ width:28, flexShrink:0 }} />}
+              <span style={{ fontWeight:600, overflow:"hidden", whiteSpace:"nowrap" }}>{label}</span>
+            </div>
+            <span style={{ fontWeight:800, flexShrink:0, fontVariantNumeric:"tabular-nums" }}>{value}</span>
+          </div>
+        ))}
+      </div>
+      <NearRows items={items} keyOf={barKey} estimate={photoMap ? 54 : 41} render={bar} />
+    </div>
+  );
 });
 
 // ─── GLOBAL INSIGHTS DATE PICKER ─────────────────────────────────────────────
