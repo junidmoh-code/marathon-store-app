@@ -18,6 +18,12 @@ html[data-sky="on"] body .id-sheet__foot { bottom: var(--sheet-gap, 0px); }
 /* The dimming goes past the bottom edge too. */
 .sky-sheetdim, .sky-dsheetdim, .sky-ovl-root[data-variant="sheet"] .sky-ovl-scrim { bottom: -400px; }
 
+/* A PULL IS THE SHEET'S, NOT A SCROLL (Junid, 26 Dec 2026): with nothing in it to scroll (data-fits, sheetDrag.js) only sideways
+   rows and a pinch are the browser's. A longer sheet scrolls as always; its handle is the whole strip above its first line. */
+html[data-sky="on"] :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl--sheet, .sky-sheet--v3)[data-fits] { touch-action: pan-x pinch-zoom; }
+.sky-dsheet__handle { position: relative; }
+.sky-dsheet__handle::before { content: ""; position: absolute; left: -24px; right: 0; top: -24px; bottom: 0; }
+
 /* Checkout: the deals tick is a row as wide as the boxes above it, not a button as wide as its words. */
 html[data-sky="on"] #root#root label.ck-deals { display: flex !important; justify-content: flex-start; width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 22px !important; }
 

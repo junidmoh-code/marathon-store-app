@@ -54,10 +54,11 @@ export function glide(from, to, v, closing = false) {
   return { ms, ease: `cubic-bezier(${n(x1)}, ${n(y1)}, ${closing ? "0.6, 0.9" : "0.3, 1"})` };
 }
 
+const overflows = (e) => e.scrollHeight > e.clientHeight + 1, scrolls = (e) => /auto|scroll/.test(getComputedStyle(e).overflowY);
 const scrollers = (el, panel) => {
   const out = [];
   for (let e = el; e; e = e.parentElement) {
-    if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) out.push(e);
+    if (overflows(e) && scrolls(e)) out.push(e);
     if (e === panel) break;
   }
   return out;
@@ -86,6 +87,15 @@ export function attachSheetDrag(panel, dimOf, opts) {
     if (!closing) home = to;
     go.to(y, end, g, rest, height, () => finish(to));
   };
+  // Nothing in it to scroll: the browser is told so (data-fits, r3-sheets.css). Else it begins a scroll of its own under every
+  // pull, though we refuse it, and works each frame twice: Checkout lost 18 to 26 pictures a drag, 0 with this. Nothing may
+  // ever be left that cannot scroll, so it is looked at again whenever the size, the keyboard or anything inside changes (rows or a
+  // photo that arrive, a list or a text box that fills up), at most ten times a second and never under a finger; and at each touch.
+  let fits = false;
+  const setFits = (on) => { if (on === fits) return; fits = on; if (on) panel.setAttribute("data-fits", ""); else panel.removeAttribute("data-fits"); };
+  const fit = () => { if (panel.querySelectorAll) setFits(opts().enabled?.() !== false && !overflows(panel) && ![...panel.querySelectorAll("*")].some((e) => overflows(e) && scrolls(e))); };
+  let looking = null; const look = () => { if (!looking) looking = setTimeout(() => { looking = null; if (d || go.moving()) { late = true; return; } fit(); }, 100); };
+  const inside = typeof MutationObserver === "function" && panel.querySelectorAll ? new MutationObserver(look) : null;
   // Everything that has to be read is read here, once, before anything moves.
   const start = (x, cy, target, touch, at) => {
     d = null;
@@ -94,8 +104,9 @@ export function attachSheetDrag(panel, dimOf, opts) {
     const caught = go.moving(), shown = go.shown();                // in the air, or still coming in: it stops under the finger
     measure(); const from = shown === null ? y : shown;            // y itself changes only when it is really taken hold of
     if (caught) { y = from; go.hold(y, rest, height); }
+    const boxes = scrollers(target, panel); if (boxes.length) setFits(false);
     d = { x, cy, at: from, from: cy, mode: caught ? "caught" : "wait", atRest: rest > 0 && y >= rest - 1,
-      grab: !!target.closest?.(".sky-sheet__handle,.sky-ovl__handle,.sky-dsheet__handle"), scrolled: scrollers(target, panel).some((e) => e.scrollTop > 0), samples: [{ y: cy, t: at || now() }] };
+      grab: !!target.closest?.(".sky-sheet__handle,.sky-ovl__handle,.sky-dsheet__handle"), scrolled: boxes.some((e) => e.scrollTop > 0), samples: [{ y: cy, t: at || now() }] };
   };
   // → true when this move is the sheet's (the browser must not scroll with it)
   const move = (x, cy, at) => {
@@ -156,21 +167,23 @@ export function attachSheetDrag(panel, dimOf, opts) {
     const t = e?.target; if (t && "scrollTop" in t) { if (t.scrollTop > 0) down.add(t); else down.delete(t); for (const x of down) if (x.isConnected === false) down.delete(x); arm(!down.size); }
     if (rest && !d && !go.moving() && y >= rest - 1) settle(0);
   };
-  const resize = () => { if (d || go.moving()) { late = true; return; } if (closed) return; const was = y; measure(); if (was > rest) { y = rest; go.stay(y, rest, height); } };
+  const resize = () => { if (d || go.moving()) { late = true; return; } if (closed) return; const was = y; measure(); fit(); if (was > rest) { y = rest; go.stay(y, rest, height); } };
   const resized = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   const click = (e) => { if (dragged && now() - dragged < 350) { e.stopPropagation(); e.preventDefault(); } };
   panel.addEventListener("touchstart", ts, { passive: true }); arm(true);
   panel.addEventListener("touchend", te, { passive: true }); panel.addEventListener("touchcancel", lost, { passive: true });
   panel.addEventListener("pointerdown", md); window.addEventListener("click", click, true); panel.addEventListener("scroll", scrolled, { capture: true, passive: true }); resized?.observe(panel);
+  inside?.observe(panel, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style", "open", "hidden"] }); for (const t of ["load", "input"]) panel.addEventListener(t, look, { capture: true, passive: true });
   // A list taller than its first height opens at that height, already in place for the entrance.
-  measure(); if (rest) { y = rest; go.stay(y, rest, height); }
+  measure(); fit(); if (rest) { y = rest; go.stay(y, rest, height); }
   // The phone keyboard needs the whole sheet: it opens fully, with its content above the keys.
-  keys = attachSheetKeyboard(panel, { busy: () => !!d || go.moving(), onRoom: () => { measure(); if (y) settle(rest); } });
+  keys = attachSheetKeyboard(panel, { busy: () => !!d || go.moving(), onRoom: () => { measure(); fit(); if (y) settle(rest); } });
   return () => {
     cancelAnimationFrame(paint); clearTimeout(gone); letGo?.(); keys.off(); d = null;
-    go.off();   // the same panel may stand elsewhere next (a turned phone): it takes no offset along
+    setFits(false); go.off();   // the same panel may stand elsewhere next (a turned phone): it takes no offset along
     panel.removeEventListener("touchstart", ts); panel.removeEventListener("touchmove", tm); panel.removeEventListener("touchend", te); panel.removeEventListener("touchcancel", lost);
     panel.removeEventListener("pointerdown", md); window.removeEventListener("click", click, true); panel.removeEventListener("scroll", scrolled, { capture: true }); resized?.disconnect();
+    clearTimeout(looking); inside?.disconnect(); for (const t of ["load", "input"]) panel.removeEventListener(t, look, { capture: true });
   };
 }
 
