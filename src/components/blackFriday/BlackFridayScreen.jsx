@@ -547,10 +547,6 @@ export function isComplete(d, tab) {
   return !!(d.ends && d.ends[tab]) || rowsOf(d, tab).length >= (Number(d.counts[tab]) || 0);
 }
 /** The card's model from the server's head. Pure. */
-/** The New Arrivals block's title: the upload window and the restock window (settings/restockWindowDays). Pure. */
-export function naTitle(restockDays) {
-  return restockDays ? `New Arrivals · received at Central in the past ${restockDays} days or uploaded in the past 20, newest first` : "New Arrivals · past 20 days, newest first";
-}
 export function fromHead(h) {
   const { first = {}, at, ...rest } = h || {};
   return { ...rest, at, indexAt: at, newArrivals: first.newArrivals || [], review: first.review || [], approved: first.approved || [], posted: first.posted || [], pages: { newArrivals: 1, review: 1, approved: 1, posted: 1 }, ends: {} };
@@ -670,10 +666,10 @@ function Block({ title, rows, testid, children, heights, total = null, ...rest }
   return (
     // overflowAnchor none: the list keeps its own place (desktop browsers' scroll anchoring would correct twice).
     <div ref={box} data-testid={testid} className="nar-block" style={{ ...GLASS, padding: "8px 12px", marginBottom: 10, overflowAnchor: "none" }}>
-      <div className="nar-bh" style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0" }}>
+      {title && <div className="nar-bh" style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0" }}>
         <div style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>{title} ({total !== null && total !== undefined && total > rows.length ? total : rows.length})</div>
         {children}
-      </div>
+      </div>}
       <div style={{ height: offsets[s] }} />
       {rows.slice(s, e).map((r) => (
         <Measured key={r.pid} pid={r.pid} ro={ro}>
@@ -823,7 +819,9 @@ export function SchedulingPanel({ brain, api, busy, run, onClose }) {
   );
 }
 
-export default function BlackFridayScreen({ api, onExit }) {
+// headerTools: the House Styles and Select buttons at the top. Junid took them off this screen (26 Dec 2026); what they
+// do is kept (#house-styles, selecting several and its bar), so the screen only needs the flag to offer them again.
+export default function BlackFridayScreen({ api, onExit, headerTools = false }) {
   // Where Junid was, if iOS closed the card (cardState.js): put back before the first paint.
   const savedUi = useRef(undefined);
   if (savedUi.current === undefined) savedUi.current = loadUi();
@@ -860,12 +858,15 @@ export default function BlackFridayScreen({ api, onExit }) {
   // A batch, or a row whose photo service runs Gemini alone: the same sheet, Photoroom's tiles saying so.
   const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
   const [showRejected, setShowRejected] = useState(false);
-  const [selectMode, setSelectMode] = useState(!!su.selectMode);
+  const [selectOn, setSelectMode] = useState(!!su.selectMode);
   // notEdit: selections the card made itself (the first empty one, ticks put back, the server's copy, rows
   // filled in) — never stamped as his change, never saved by themselves.
   const notEdit = useRef(null);
   if (!notEdit.current) notEdit.current = new WeakSet();
   const [selected, setSelected] = useState(() => { const m = new Map(); notEdit.current.add(m); return m; }); // pid → row
+  // Without the Select button there is no "Done": ticks that come back (kept on the server or this phone) show the bar,
+  // and clearing them leaves selecting, so the screen can never be left holding empty tick boxes.
+  const selectMode = selectOn && (headerTools || selected.size > 0);
   const [toast, setToast] = useState(null); // { text, undo }
   // NOTHING MOVES UNDER HIS FINGER (Junid, 6 Dec 2026 — stableRows.js). settled: pid → { label, undo, row, key }
   // (a row he approved / rejected / sent back, kept in place greyed with Undo); frozen: per tab ("under" for the
@@ -1869,8 +1870,8 @@ export default function BlackFridayScreen({ api, onExit }) {
         <div className="nar-top" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           <button className="b2-dup" onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
           <div className="b2-dup" style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>New Arrivals</div>
-          <a data-testid="house-styles-link" href="#house-styles" style={{ ...bGray, minHeight: 40, padding: "0 12px", display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 700, color: "#fff", textDecoration: "none" }}>House Styles</a>
-          {d && <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>}
+          {headerTools && <a data-testid="house-styles-link" href="#house-styles" style={{ ...bGray, minHeight: 40, padding: "0 12px", display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 700, color: "#fff", textDecoration: "none" }}>House Styles</a>}
+          {headerTools && d && <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>}
           <button data-testid="refresh" disabled={busy} onClick={refreshAll} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Refresh">↻</button>
         </div>
         {/* Pulling: a small floating sign at the top (it takes no taps). */}
@@ -1906,11 +1907,11 @@ export default function BlackFridayScreen({ api, onExit }) {
             {/* An empty tab is only ever called empty on the SERVER's word (S89): the phone's older copy, or a load that failed, says so. */}
             {mainRows.length === 0 && (d.cached || error) && <div data-testid="not-loaded" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>{error ? "Could not load the latest list. Trying again…" : "Loading the latest list…"}</div>}
             {tab === "newArrivals" && naRows.length === 0 && !d.cached && !error && <div data-testid="na-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>No New Arrivals waiting — everything uploaded in the past 20 days{d?.restockWindowDays ? ` or received at Central in the past ${d.restockWindowDays} days` : ""} has been approved or rejected.</div>}
-            <Block testid="block-na" title={naTitle(d?.restockWindowDays)} rows={naRows} total={tot("newArrivals")} {...shared} />
+            <Block testid="block-na" rows={naRows} total={tot("newArrivals")} {...shared} />
             <Block testid="block-noprice" title="No price — not posting until a price is set (then Back to review and approve again)" rows={apprNoPrice} total={tot("apprNoPrice")} {...shared} />
             <Block testid="block-appr-na" title="New Arrivals" rows={apprNa} total={tot("apprNa")} {...shared} />
             <Block testid="block-appr-normal" title="Normal" rows={apprNormal} total={tot("apprNormal")} {...shared} />
-            {tab === "posted" && <div data-testid="posted-split" style={{ fontSize: 12, color: "#dfe7ff", margin: "0 0 8px" }}>Already posted to the groups — never posted again unless you tick it and tap Repost (it moves back to Approved until it goes out).</div>}
+            {tab === "posted" && <div data-testid="posted-split" style={{ fontSize: 12, color: "#dfe7ff", margin: "0 0 8px" }}>Already posted to the groups — never posted again unless you tap Repost (it moves back to Approved until it goes out).</div>}
             {tab === "posted" && mainRows.length === 0 && tabDone && !d.cached && !error && <div data-testid="posted-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>Nothing posted yet.</div>}
             <Block testid="block-posted" title="Posted, newest first" rows={postRows} total={tot("posted")} {...shared} />
             <Block testid="block-big" title="30+ on hand" rows={big} total={tot("big")} {...shared}>

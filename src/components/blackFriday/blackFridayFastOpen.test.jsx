@@ -43,7 +43,8 @@ const flush = () => act(async () => { for (let i = 0; i < 5; i++) await new Prom
 const text = (node) => (typeof node === "string" ? node : (node.children || []).map(text).join(""));
 const byId = (r, id) => r.root.find((n) => n.props && n.props["data-testid"] === id && typeof n.type === "string");
 const has = (r, id) => r.root.findAll((n) => n.props && n.props["data-testid"] === id && typeof n.type === "string").length > 0;
-async function mount(api) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} />); }); await flush(); return r; }
+// headerTools: House Styles and Select are off the screen (26 Dec 2026); what they do is kept and tested through them.
+async function mount(api, headerTools = true) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} headerTools={headerTools} />); }); await flush(); return r; }
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), clear: () => m.clear() }; };
 
 beforeEach(async () => {
