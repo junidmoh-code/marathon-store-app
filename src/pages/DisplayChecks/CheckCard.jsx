@@ -96,7 +96,7 @@ export default function CheckCard({ check, variant, onOpen }) {
   const soldAt = formatSaTime(check.lastSoldAt || check.firstSoldAt || check.createdAt);
 
   return (
-    <div style={{
+    <div className="pc-row" data-repeat={isRepeat || undefined} style={{
       ...PANEL,
       padding: 14,
       display: "flex",
@@ -108,7 +108,7 @@ export default function CheckCard({ check, variant, onOpen }) {
     }}>
       {/* Image + chips row */}
       <div style={{ display: "flex", gap: 12 }}>
-        <div style={{ width: IMG, height: IMG, flexShrink: 0, borderRadius: 18, overflow: "hidden",
+        <div className="pc-row__ph" style={{ width: IMG, height: IMG, flexShrink: 0, borderRadius: 18, overflow: "hidden",
                       background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.06)",
                       display: "flex", alignItems: "center", justifyContent: "center" }}>
           {check.photoUrl
