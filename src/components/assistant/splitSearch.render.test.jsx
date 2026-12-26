@@ -139,7 +139,8 @@ describe("S104 phone wiring and removal (AssistantView holds these; pinned in so
   });
   it("it clears after an order, on a shop change and on a category change", () => {
     expect(APP).toContain("setSplit(emptySplit());   // S104: the second bar clears after an order");
-    expect(APP).toContain("useEffect(() => { setSplit(emptySplit()); }, [effectiveShop, mode, wantsClothing]);");
+    // useOnChange, not useEffect: a change by the person clears it; opening the screen by Back does not (wayBack.js).
+    expect(APP).toContain("useOnChange(() => { setSplit(emptySplit()); }, [effectiveShop, mode, wantsClothing]);");
   });
   it("it reads only what the screen holds: no listener or read in its block", () => {
     const block = APP.slice(APP.indexOf("// ── S104-SPLITSEARCH"), APP.indexOf("const filtered = splitShown.list;"));

@@ -1386,6 +1386,7 @@ test("a selected product that stops being publishable leaves the selection", asy
   const out = texts(tree);
   expect(out).toContain('"1"," of ","25"," selected"'); // p2 survives, p1 is gone
   expect(out).not.toContain("Plain tee black");
+  await act(() => { tree.unmount(); });   // a screen left on view would send the next test's product page back to its own list
   bodies = {};
 });
 

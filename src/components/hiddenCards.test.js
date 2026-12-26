@@ -166,7 +166,7 @@ describe("both gates are wired in App.jsx", () => {
   });
 
   it("GATE 2 — the route drops a hidden role home", () => {
-    expect(app).toMatch(/if \(isRoleHidden\(role, permRecord, isSuperAdmin\)\) \{ setRole\(null\); return; \}/);
+    expect(app).toMatch(/if \(isRoleHidden\(role, permRecord, isSuperAdmin\)\) \{ dropHome\(\); return; \}/);
   });
 
   it("the route effect re-runs when the permission record changes", () => {

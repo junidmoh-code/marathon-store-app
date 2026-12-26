@@ -80,7 +80,7 @@ function Home({ icons = null }) {
   return (
     <SkyHome
       tag="2POS"
-      initialPanel={q.get("panel")}
+      panel={q.get("panel")}
       liveCards={q.get("live") ? [["a", <SampleLive key="a" title="Hub Count & Displays" body="574 display units registered · 1750 of 2618 cells counted" />],
                                   ["b", <SampleLive key="b" title="Shipment Release" body="Nothing pending — every fulfilled box has been released." />],
                                   ["c", <SampleLive key="c" title="Display Registration" />]] : []}

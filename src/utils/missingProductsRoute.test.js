@@ -26,22 +26,20 @@ describe("App wiring", () => {
     expect(APP).toContain(`MISSING_PRODUCTS: "${MISSING_PRODUCTS_ROLE}"`);
     expect(APP).toMatch(/canAccessStock\s+&& \{ key:"missing_products", icon:RoleIcons\.missing_products, name:"Missing Products",[^}]*onSelect\(ROLES\.MISSING_PRODUCTS\) \}/);
     // The screen may be handed more than these two, but only ever behind canAccessStock, and nothing at all without it.
-    expect(APP).toMatch(/else if \(role === ROLES\.MISSING_PRODUCTS\) view = canAccessStock \? <MissingProductsScreen products=\{products\} onExit=\{\(\) => setRole\(null\)\}\s(?:(?!<|else if)[\s\S])*?\/> : null;/);
+    expect(APP).toMatch(/else if \(role === ROLES\.MISSING_PRODUCTS\) view = canAccessStock \? <MissingProductsScreen products=\{products\} onExit=\{leaveScreen\}\s(?:(?!<|else if)[\s\S])*?\/> : null;/);
     // a stored role cannot outlive the stock role that opened it
-    expect(APP).toMatch(/role === ROLES\.HEALTH \|\| role === ROLES\.MISSING_PRODUCTS \|\|[^)]*\) && !canAccessStock\) \{ setRole\(null\); return; \}/);
+    expect(APP).toMatch(/role === ROLES\.HEALTH \|\| role === ROLES\.MISSING_PRODUCTS \|\|[^)]*\) && !canAccessStock\) \{ dropHome\(\); return; \}/);
   });
   it("an old Inventory Health link redirects: the hash opens the screen, once access is known, and is replaced (Back does not bounce)", () => {
     const at = APP.indexOf("if (!isMissingProductsHash(hash) || !canAccessStock) return;");
     expect(at).toBeGreaterThan(-1);
     const effect = APP.slice(at, at + 320);
-    expect(effect).toContain("setRole(ROLES.MISSING_PRODUCTS);");
-    expect(effect).toContain('window.history.replaceState(null, "", window.location.pathname + window.location.search);');
-    expect(effect).toContain('setHash("");');
+    expect(effect).toContain("go({ role: ROLES.MISSING_PRODUCTS }, { replace: true });");   // the address goes with it
     expect(effect).toContain("}, [hash, canAccessStock]);");
     expect(effect).not.toContain('window.location.hash = ""');
   });
   it("Inventory Health no longer has the tab — its tile takes you to the screen", () => {
-    expect(APP).toContain("onOpenMissingProducts={() => setRole(ROLES.MISSING_PRODUCTS)}");
+    expect(APP).toContain("onOpenMissingProducts={() => openRole(ROLES.MISSING_PRODUCTS)}");
     expect(HEALTH).toMatch(/<StatCard label="Missing Products"[\s\S]{0,200}onClick=\{onOpenMissingProducts \|\| undefined\}/);
     expect(HEALTH).not.toContain('case "missingProducts"');
     expect(HEALTH).not.toContain('setScreen("missingProducts")');

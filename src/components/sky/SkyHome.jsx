@@ -10,8 +10,9 @@
 // Presentation only. The tiles, cards and their gates are computed by
 // RoleSelector exactly as before; this component only lays them out.
 
-import { useOpenAtTop } from "./openAtTop.js";
-import { useEffect, useState } from "react";
+import { go, goHome, back, cameFrom } from "./wayBack.js";
+import { placeName } from "./skyNav.js";
+import { useEffect } from "react";
 import { SkyHeader, SkyBackGrid, SkyRound } from "./Sky.jsx";
 import { IconBag, IconBox, IconMonitorCheck, IconLayersShield, IconUser, IconTag } from "./SkyIcons.jsx";
 import LookSwitch from "./LookSwitch.jsx";
@@ -58,22 +59,21 @@ function MiniCard({ card }) {
  * @param tag         the pill under the logo (device / store, e.g. 2POS)
  * @param account     { name, initial, rows } — rows are the notification + sign-out rows
  */
-export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter = [], tag, account, emptyMessage, initialPanel = null }) {
-  const [panel, setPanel] = useState(() => (initialPanel === "admin" && !groups.some((g) => g.cards.length > 0) && ![...liveCards, ...liveCardsAfter].some((e) => e && e[1]) ? null : initialPanel));   // null | "admin" | "account"
-  useOpenAtTop(panel);
-  useEffect(() => {
-    if (!panel) return undefined;
-    const onKey = (e) => { if (e.key === "Escape") setPanel(null); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [panel]);
-
+export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter = [], tag, account, emptyMessage, panel: asked = null }) {
   // [key, node] pairs: a card that comes and goes must not shift the others' keys.
   const live = liveCards.filter((e) => e && e[1]);
   const liveAfter = liveCardsAfter.filter((e) => e && e[1]);
   const hubGroups = groups.filter((g) => g.cards.length > 0);
   const hasHub = hubGroups.length > 0 || live.length > 0 || liveAfter.length > 0;
-  const shown = tiles.map((t) => (t.key === "admin" ? { ...t, onClick: () => setPanel("admin") } : t))
+  const panel = asked === "admin" && !hasHub ? null : asked;   // null | "admin" | "account": a step of its own (wayBack.js)
+  const openPanel = (p) => go({ role: null, panel: p });
+  useEffect(() => {
+    if (!panel) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") back(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panel]);
+  const shown = tiles.map((t) => (t.key === "admin" ? { ...t, onClick: () => openPanel("admin") } : t))
     .filter((t) => t.key !== "admin" || hasHub);
 
   return (
@@ -85,14 +85,14 @@ export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter 
           and the title (S161, Junid 24 Dec). */}
       {panel ? (
         <header className="sky-header id-head id-head--home">
-          <SkyBackGrid back label="Back to Home" onBack={() => setPanel(null)} onLongPress={() => setPanel(null)} />
+          <SkyBackGrid back label={`Back to ${placeName(cameFrom())}`} onBack={back} onLongPress={goHome} />
           <h1 className="id-head__title">{panel === "admin" ? "Admin" : "Settings"}</h1>
-          {panel === "admin" && <SkyRound label="Settings" onClick={() => setPanel("account")} className="id-head__act"><IconUser /></SkyRound>}
+          {panel === "admin" && <SkyRound label="Settings" onClick={() => openPanel("account")} className="id-head__act"><IconUser /></SkyRound>}
         </header>
       ) : (
         <SkyHeader large tag={tag}
-                   left={<SkyBackGrid back={false} label="All tools" onBack={() => setPanel(hasHub ? "admin" : null)} />}
-                   onUser={() => setPanel("account")} userLabel="Settings" />
+                   left={<SkyBackGrid back={false} label="All tools" onBack={() => { if (hasHub) openPanel("admin"); }} />}
+                   onUser={() => openPanel("account")} userLabel="Settings" />
       )}
 
       {panel === "admin" ? (

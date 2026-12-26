@@ -8,6 +8,7 @@
 // The store's node is chosen by setPublishTarget() BEFORE the view renders, and
 // the view is KEYED by tab, so switching tabs remounts it with empty state —
 // one store's loaded nodes can never be shown or written under the other.
+import { go, useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useEffect, useMemo, useState } from "react";
 import ShopifyPublishView from "./ShopifyPublishView";
@@ -19,7 +20,7 @@ const TAB_KEY = "marathon_shopify_tab";
 const readTab = () => { try { return sessionStorage.getItem(TAB_KEY) === "concrete" ? "concrete" : "marathon"; } catch { return "marathon"; } };
 
 export default function ShopifyPublishTabs({ products = [], onExit }) {
-  const [tab, setTab] = useState(readTab);
+  const [tab, setTab] = useKept("ShopifyPublishTabs.tab", readTab);
   useOpenAtTop(tab);
   const [busyNote, setBusyNote] = useState(null);
   const concreteProducts = useMemo(() => products.filter(isConcreteProduct), [products]);
@@ -33,7 +34,7 @@ export default function ShopifyPublishTabs({ products = [], onExit }) {
     if (targetBusy()) { setBusyNote("A publish is still running — wait for it to finish before switching store."); return; }
     setBusyNote(null);
     try { sessionStorage.setItem(TAB_KEY, t); } catch { /* storage off */ }
-    if (typeof window !== "undefined" && /^#shopify\//.test(window.location.hash || "")) window.location.hash = "";
+    if (typeof window !== "undefined" && /^#shopify\//.test(window.location.hash || "")) go({ hash: "" }, { replace: true });
     setTab(t);
   };
   const btn = (t, label, count) => (

@@ -60,7 +60,8 @@ import { useForegroundPush } from "./push/useForegroundPush";
 import { isMissingProductsHash } from "./utils/missingProductsRoute";
 import { hasStockAccess } from "./components/stock/stockAccess";
 import SkyHome from "./components/sky/SkyHome.jsx";
-import { parentOf, requestHomePanel, takeHomePanel, isAdminDesignScreen } from "./components/sky/skyNav.js";
+import { isAdminDesignScreen, skyScreenTag, placeName } from "./components/sky/skyNav.js";
+import { go, goHome, back, leaveScreen, cameFrom, startWay, useHere, useEdgeSwipe } from "./components/sky/wayBack.js";
 import { SkyShellHeader } from "./components/sky/Sky.jsx";
 import { useNetwork } from "./utils/useNetwork";
 import { TV_ORDER_KEY_START, TV_ORDER_KEY_END } from "./utils/tvOrdersRange";
@@ -255,15 +256,12 @@ function useSectionTvOrders(section) {
 onValue(ref(database, ".info/serverTimeOffset"), (snap) => setServerTimeOffsetMs(snap.val()));
 
 // ─── CUSTOMERS VIEW ───────────────────────────────────────────────────────────
-const CUSTOMERS_SESSION_KEY = "customersAuth";
 
 // The Shipment Release card's delegate check: /settings/stockHold/config read
 // once per session per account (RoleSelector remounts on every Home visit).
 let stockHoldConfigOnce = null;
 
-function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, canAccessStock, isSuperAdmin, push, mute }) {
-  // "Up" from an Admin card lands on the Admin panel (skyNav.js).
-  const [homePanel] = useState(() => takeHomePanel());
+function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, canAccessStock, isSuperAdmin, push, mute, panel = null }) {
   const { user: homeUser, permRecord: homePerm, signOut: homeSignOut, deviceIdentity: homeDevice } = usePermissions();
   // Engine Policy's tile gate reads the FIREBASE AUTH email and the permFlags
   // MIRROR — not hasPermission, not the permissions array, not stockRole. The
@@ -430,7 +428,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // master is kept. UNGATED, like Stock Audit: every signed-in staff member
       // sees it (the live rules let any staff account write /products children
       // and products/** in Storage). In the MIDDLE of the grid on purpose.
-      { key:"photo_replacement", icon:RoleIcons.photo_replacement, name:"Photo Replacement", desc:"Re-photograph new products", badge: photoQueueCount || undefined, onClick:()=>(window.location.hash = "#photo-replacement") },
+      { key:"photo_replacement", icon:RoleIcons.photo_replacement, name:"Photo Replacement", desc:"Re-photograph new products", badge: photoQueueCount || undefined, onClick:()=>go({ hash: "#photo-replacement" }) },
       // Stock Audit — the two daily shelf-walk lists. UNGATED, beside the other
       // two tiles everyone already has: it is a list of shelves to look at, and
       // the people who walk them are not the people with stock permissions.
@@ -492,10 +490,10 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // is Concrete-only. Junid or a stockRole admin (canVerifyBrand — the
       // mark IS the brand check). One flag removes tile and route:
       // src/config/temporaryCards.js CONCRETE_PRODUCTS_CARD.
-      CONCRETE_PRODUCTS_CARD && canVerifyBrand(homeUser, homePerm) && { key:"concrete_products", icon:RoleIcons.concrete_products, name:"Concrete Products", desc:"Temporary · mark clothing Concrete-only", onClick:()=>(window.location.hash = "#concrete-products") },
-      isSuperAdmin                                             && { key:"black_friday", icon:RoleIcons.black_friday, name:"New Arrivals", desc:"Price groups · approve · WhatsApp", onClick:()=>(window.location.hash = "#black-friday") },
+      CONCRETE_PRODUCTS_CARD && canVerifyBrand(homeUser, homePerm) && { key:"concrete_products", icon:RoleIcons.concrete_products, name:"Concrete Products", desc:"Temporary · mark clothing Concrete-only", onClick:()=>go({ hash: "#concrete-products" }) },
+      isSuperAdmin                                             && { key:"black_friday", icon:RoleIcons.black_friday, name:"New Arrivals", desc:"Price groups · approve · WhatsApp", onClick:()=>go({ hash: "#black-friday" }) },
       // BF Candidates (Junid, 23 Nov 2026): stock that isn't moving → ONE in-store sale price until Mon 30 Nov.
-      isSuperAdmin                                             && { key:"bf_candidates", icon:RoleIcons.bf_candidates, name:"New Arrivals Candidates", desc:"Slow stock · one sale price · stores + WhatsApp", onClick:()=>(window.location.hash = "#bf-candidates") },
+      isSuperAdmin                                             && { key:"bf_candidates", icon:RoleIcons.bf_candidates, name:"New Arrivals Candidates", desc:"Slow stock · one sale price · stores + WhatsApp", onClick:()=>go({ hash: "#bf-candidates" }) },
       shopifyVisible                                           && { key:"shopify_publish", icon:RoleIcons.shopify_publish, name:"Shopify Publishing", desc:"Clean names · condition · publish", badge:shopifyBadge, onClick:()=>onSelect(ROLES.SHOPIFY_PUBLISH) },
       // Social — generated posts waiting for approval, the style reference
       // library, and the generator. Nothing goes out without approval, so
@@ -506,28 +504,28 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // hub stock now, and the register merged into the Hub Count & Displays
       // card above (HubCleanupCard). We no longer track what is on display.
       hasPermission(ROLE_TO_PERMISSION[ROLES.BROADCAST_GROUPS]) && { key:"broadcast", icon:RoleIcons.broadcast_groups, name:"Group Broadcast", desc:"Send to WhatsApp groups", onClick:()=>onSelect(ROLES.BROADCAST_GROUPS) },
-      hasPermission(ROLE_TO_PERMISSION[ROLES.USER_MANAGEMENT]) && { key:"user_mgmt", icon:RoleIcons.user_management, name:"User Management", desc:"Manage staff accounts", onClick:()=>(window.location.hash = "#admin/users") },
+      hasPermission(ROLE_TO_PERMISSION[ROLES.USER_MANAGEMENT]) && { key:"user_mgmt", icon:RoleIcons.user_management, name:"User Management", desc:"Manage staff accounts", onClick:()=>go({ hash: "#admin/users" }) },
       // Order alerts — WHO is told when a shop places an order, and for which
       // hub. Super-admin ONLY, on the email, exactly like the route below it:
       // this is a decision about other people's phones, and Junid's /users
       // record carries no permissions array, so a permission-keyed gate would
       // lock out the one person the card exists for. GATE 1 of 3; the RTDB rule
       // on /push_assignments is the one that actually enforces it.
-      isSuperAdmin && { key:"push_alerts", icon:RoleIcons.push_alerts, name:"Order Alerts", desc:"Who is alerted, and for which hub", onClick:()=>(window.location.hash = "#admin/notifications") },
+      isSuperAdmin && { key:"push_alerts", icon:RoleIcons.push_alerts, name:"Order Alerts", desc:"Who is alerted, and for which hub", onClick:()=>go({ hash: "#admin/notifications" }) },
       // Cost Watch — what Firebase costs, by device and by cause, measured
       // continuously by marathon-cost-watch on the Mac mini. Super-admin ONLY,
       // on the email, for the same reason as the tile above: the breakdown
       // names individual staff devices, and Junid's /users record carries no
       // permissions array, so a permission-keyed gate would lock out the one
       // person the card is for. GATE 1 of 2; the route gate below is the twin.
-      isSuperAdmin && { key:"cost_watch", icon:RoleIcons.cost_watch, name:"Cost Watch", desc:"What Firebase costs, and who is spending it", onClick:()=>(window.location.hash = "#admin/cost") },
+      isSuperAdmin && { key:"cost_watch", icon:RoleIcons.cost_watch, name:"Cost Watch", desc:"What Firebase costs, and who is spending it", onClick:()=>go({ hash: "#admin/cost" }) },
       // Mirror Fleet — every device's own report of its offline copy, and the
       // one switch that drops the whole fleet back to live reads. Super-admin
       // ONLY, on the email, for the same reason as the two tiles above: the
       // list names individual staff devices. GATE 1 of 3; the route gate and
       // the card's own check are the others, and the RTDB rules on
       // /mirror_devices and /mirror_switch are what actually enforce it.
-      isSuperAdmin && { key:"mirror_fleet", icon:RoleIcons.mirror_fleet, name:"Mirror Fleet", desc:"Every device's offline copy, and the kill switch", onClick:()=>(window.location.hash = "#admin/mirror") },
+      isSuperAdmin && { key:"mirror_fleet", icon:RoleIcons.mirror_fleet, name:"Mirror Fleet", desc:"Every device's offline copy, and the kill switch", onClick:()=>go({ hash: "#admin/mirror" }) },
       // Network — sections, the per-location live switches, Concrete's back
       // stock and the credit scope. Super-admin ONLY. GATE 1 of 3; the route
       // gate and the card's own check are the others, and the RTDB rule on
@@ -536,18 +534,18 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // prefix, and every order that needs a person. Super-admin ONLY. GATE 1
       // of 3; the route gate and the card's own check are the others, and the
       // RTDB rules on /config/onlineOrders and /online_orders refuse the writes.
-      isSuperAdmin && { key:"online_orders", icon:RoleIcons.online_orders, name:"Online Orders", desc:"Website orders · staff switch · needs attention", onClick:()=>(window.location.hash = "#admin/online-orders") },
+      isSuperAdmin && { key:"online_orders", icon:RoleIcons.online_orders, name:"Online Orders", desc:"Website orders · staff switch · needs attention", onClick:()=>go({ hash: "#admin/online-orders" }) },
       // Shipping — the numbers a Courier Guy parcel is computed from, a "test an
       // order" panel with live quotes, and the (disabled) live-booking switch.
       // Super-admin ONLY. GATE 1 of 3; the route gate and the card's own check
       // are the others, and the RTDB rule on /config/shipping refuses the write.
-      isSuperAdmin && { key:"shipping", icon:RoleIcons.shipping, name:"Shipping", desc:"Courier Guy parcel sizes, boxes, drop-box rule · test an order", onClick:()=>(window.location.hash = "#admin/shipping") },
-      isSuperAdmin && { key:"network", icon:RoleIcons.network, name:"Network", desc:"Sections · Solve and Auto-refill per location · Concrete's back stock · credit scope", onClick:()=>(window.location.hash = "#admin/network") },
+      isSuperAdmin && { key:"shipping", icon:RoleIcons.shipping, name:"Shipping", desc:"Courier Guy parcel sizes, boxes, drop-box rule · test an order", onClick:()=>go({ hash: "#admin/shipping" }) },
+      isSuperAdmin && { key:"network", icon:RoleIcons.network, name:"Network", desc:"Sections · Solve and Auto-refill per location · Concrete's back stock · credit scope", onClick:()=>go({ hash: "#admin/network" }) },
       // Device codes — the 4-digit code every phone on MC's login needs
       // (src/device/enrolment.js). Junid, or an enrolled device whose person may
       // make codes (MC). GATE 1 of 3; the route below and the deviceEnrolmentAdmin
       // callable (which re-checks the person on every call) are the others.
-      (isSuperAdmin || homeDevice?.canManageCodes === true) && { key:"device_codes", icon:RoleIcons.device_codes, name:"Device Codes", desc:"A code for each staff phone · who is on which device", onClick:()=>(window.location.hash = "#admin/devices") },
+      (isSuperAdmin || homeDevice?.canManageCodes === true) && { key:"device_codes", icon:RoleIcons.device_codes, name:"Device Codes", desc:"A code for each staff phone · who is on which device", onClick:()=>go({ hash: "#admin/devices" }) },
       // Card Recon — capture the card machine's batch slip, see the variance
       // against the POS tender ledger. Dedicated per-user permission; the
       // figure is OCR'd from the slip, never typed.
@@ -622,7 +620,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
   const homeTag = String(homePerm?.username || homeUser?.email?.split("@")[0] || name || "").replace(/^./, (c) => c.toUpperCase());
   return (
     <SkyHome
-      initialPanel={homePanel}
+      panel={panel}
       tiles={homeTiles}
       groups={hubGroups}
       // No live cards (Junid, 5 and 12 Nov): Hub Count, Shipment Release and
@@ -644,26 +642,6 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
 
 const SETTING_CARDS = ["user_mgmt", "push_alerts", "device_codes", "network", "engine_policy", "online_orders", "shipping", "mirror_fleet", "cost_watch"];
 
-// The pill under the wordmark on every other screen: the screen's own name.
-const SKY_SCREEN_TAGS = {
-  insights: "Insights", source: "Source", returns: "Returns", customers_db: "Customers", admin: "Admin",
-  ai_studio: "AI Studio", display_checks: "Display Check", stock: "Stock", hub_sneaker_count: "Hub count",
-  stock_hold: "Shipment release", display_registration: "Displays", stock_audit: "Stock audit", health: "Health",
-  total_stock: "Total stock", attention: "Attention", marketing: "Marketing", shopify_publish: "Shopify",
-  social: "Social", tv_ad: "TV ad", engine_policy: "Engine policy", card_recon: "Card recon", card_slip: "Card slip",
-  barcodes: "Barcodes", label_print: "Labels", warehouse: "Warehouse", customer: "Track order", broadcast_groups: "Broadcast",
-  missing_products: "Missing products", price_labels: "Price labels", stock_locator: "Stock locator",
-};
-const SKY_HASH_TAGS = { "#admin/users": "Users", "#admin/notifications": "Order alerts", "#admin/cost": "Cost watch",
-  "#admin/mirror": "Mirror fleet", "#admin/network": "Network", "#admin/online-orders": "Online orders",
-  "#admin/shipping": "Shipping", "#admin/devices": "Device codes", "#new-arrivals": "New Arrivals", "#black-friday": "New Arrivals", "#bf-candidates": "New Arrivals", "#bf-sale-list": "Sale list", "#house-styles": "House styles",
-  "#photo-replacement": "Photo replacement", "#concrete-products": "Concrete products", "#admin": "Admin" };
-function skyScreenTag(role, hash) {
-  if (role && SKY_SCREEN_TAGS[role]) return SKY_SCREEN_TAGS[role];
-  const h = String(hash || "").replace(/\/$/, "");
-  const k = Object.keys(SKY_HASH_TAGS).find((p) => h === p || h.startsWith(p + "/"));
-  return k ? SKY_HASH_TAGS[k] : "Marathon";
-}
 
 // THE one logout in the app (owner directive 2026-08-08): every top-right
 // sign-out control was removed — the global floating pill included — and this
@@ -674,7 +652,7 @@ function HomeSignOutRow({ name, onSignOut }) {
   // sign-out lands super-admin on the Login screen, not the Google popup gate.
   const signOut = async () => {
     await onSignOut();
-    if (window.location.hash === "#admin") window.location.hash = "";
+    if (window.location.hash === "#admin") go({ hash: "" }, { replace: true });
   };
   return (
     <button type="button" className="id-set__row id-set__row--out" onClick={signOut}>
@@ -739,7 +717,6 @@ const TvWithAutoCollect = lazyScreen(() => import("./screens/TvWithAutoCollect.j
 
 // Insights auth persists for the session via sessionStorage.
 // Cleared when the user taps Exit so the next visit re-asks for the password.
-const INSIGHTS_SESSION_KEY = "insightsAuth";
 
 // ─── PRIVACY POLICY PAGE ─────────────────────────────────────────────────────
 function PrivacyPage() {
@@ -951,7 +928,7 @@ function IOSInstallTooltip() {
 function ConcreteProductsCardRoute({ products }) {
   const { registry } = useTaxonomy();
   const live = useConcreteLiveSet(true);
-  return <ConcreteProductsCard products={products} ProductPhoto={ProductPhoto} registry={registry} liveOnConcrete={live} onExit={() => (window.location.hash = "")} />;
+  return <ConcreteProductsCard products={products} ProductPhoto={ProductPhoto} registry={registry} liveOnConcrete={live} onExit={leaveScreen} />;
 }
 
 function AdminSignInScreen({ onCancel }) {
@@ -968,7 +945,7 @@ function AdminSignInScreen({ onCancel }) {
         setError(`Wrong account: ${wrong}. Sign in with an admin Google account.`);
         return;
       }
-      window.location.hash = ""; // success → parent unmounts this screen
+      go({ hash: "" }, { replace: true }); // success → parent unmounts this screen
     } catch (err) {
       if (err.code === "auth/popup-closed-by-user") return;
       if (err.code === "auth/operation-not-allowed") {
@@ -1090,14 +1067,11 @@ function AppInner() {
   const aiStudioRouteOpen = isSuperAdmin || hasPermission("photo_generation");
   const canMint = isSuperAdmin || !!permRecord?.stockRole || hasPermission("barcode");
 
-  // hash tracks the URL fragment for the #admin sign-in trigger and any
-  // future client-side routing.
-  const [hash, setHash] = useState(() => window.location.hash);
-  useEffect(() => {
-    const onHashChange = () => setHash(window.location.hash);
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
+  // Where the app is: the screen (role), the address over it (hash) and Home's own page. One step of the browser's
+  // history each, so every kind of Back is the same thing (components/sky/wayBack.js).
+  const { id: stepId, role, hash, panel } = useHere();
+  useEffect(() => startWay(), []);
+  useEdgeSwipe(role !== ROLES.DISPLAY);
   const wantAdmin = hash === "#admin";
   // /#admin/users (list) and /#admin/users/<uid> (detail) are the User
   // Management routes. This constant only recognises the HASH — it grants
@@ -1157,12 +1131,12 @@ function AppInner() {
   // handleAdminSignOut was removed with the pill's Sign Out tap — the hash
   // cleanup it did now lives in HomeSignOutRow, the app's one logout.
 
-  const [role, setRole] = useState(() => localStorage.getItem("marathon_role") || null);
-  // Every screen, and Back, opens at the top (openAtTop.js).
-  useOpenAtTop(`${role || "home"}|${hash}`);
+  // A screen opened starts at the top; one come back to stands where it was left (openAtTop.js, wayBack.js).
+  useOpenAtTop(stepId);
+  const openRole = (r) => go({ role: r });
   // The old New Arrivals link, opened by someone who has not got the card: a clean Home, no leftover address.
   useEffect(() => {
-    if (wantNewArrivals && authUser && !isSuperAdmin) { window.history.replaceState(null, "", window.location.pathname + window.location.search); setHash(""); }
+    if (wantNewArrivals && authUser && !isSuperAdmin) go({ hash: "" }, { replace: true });
   }, [wantNewArrivals, authUser, isSuperAdmin]);
   // THE ADMIN DESIGN SYSTEM (src/styles/sky-admin.css) is on while an admin
   // screen is open: Admin (every section + product edit), Shopify publishing,
@@ -1184,45 +1158,46 @@ function AppInner() {
   // user shouldn't see.
   useEffect(() => {
     if (!role) return;
+    const dropHome = () => go({ role: null }, { replace: true });
     // Stock is stockRole-gated (not permission-mapped) — drop non-stock users back home.
     // ── HIDDEN CARDS — GATE 2 OF 2: THE ROUTE ────────────────────────────
     // Evaluated INDEPENDENTLY of the tile. Without this the hide would be
     // theatre: `role` is persisted in localStorage, so a user who had opened
     // Attention once would keep landing straight back on it every time they
     // opened the app, tile or no tile.
-    if (isRoleHidden(role, permRecord, isSuperAdmin)) { setRole(null); return; }
-    if ((role === ROLES.STOCK || role === ROLES.HEALTH || role === ROLES.MISSING_PRODUCTS || role === ROLES.ATTENTION || role === ROLES.MARKETING || role === ROLES.TOTAL_STOCK || role === ROLES.STOCK_LOCATOR) && !canAccessStock) { setRole(null); return; }
-    if (role === ROLES.STOCK_LOCATOR && isCardHidden("stock", permRecord, isSuperAdmin)) { setRole(null); return; }
+    if (isRoleHidden(role, permRecord, isSuperAdmin)) { dropHome(); return; }
+    if ((role === ROLES.STOCK || role === ROLES.HEALTH || role === ROLES.MISSING_PRODUCTS || role === ROLES.ATTENTION || role === ROLES.MARKETING || role === ROLES.TOTAL_STOCK || role === ROLES.STOCK_LOCATOR) && !canAccessStock) { dropHome(); return; }
+    if (role === ROLES.STOCK_LOCATOR && isCardHidden("stock", permRecord, isSuperAdmin)) { dropHome(); return; }
     // AI Studio is isSuperAdmin-gated (not permission-mapped) — drop anyone
     // else (e.g. a stale persisted role) back to the selector instead of
     // leaving them on the null view.
-    if (role === ROLES.AI_STUDIO && !aiStudioRouteOpen) { setRole(null); return; }
+    if (role === ROLES.AI_STUDIO && !aiStudioRouteOpen) { dropHome(); return; }
     // Display Checks is gated on the master flag + module access (not a plain
     // permission map) — drop a stale/persisted role that no longer qualifies.
-    if (role === ROLES.DISPLAY_CHECKS && !displayChecksRouteOpen) { setRole(null); return; }
+    if (role === ROLES.DISPLAY_CHECKS && !displayChecksRouteOpen) { dropHome(); return; }
     // A role persisted before the Display Register merged into the hub cleanup
     // card (2026-08-06) must not strand the user on a dead view.
-    if (role === "display_register") { setRole(null); return; }
+    if (role === "display_register") { dropHome(); return; }
     // Same for the temporary count: a persisted role must not survive the master
     // flag being switched off after the stock-take.
-    if (role === ROLES.HUB_SNEAKER_COUNT && !hubCountRouteOpen) { setRole(null); return; }
+    if (role === ROLES.HUB_SNEAKER_COUNT && !hubCountRouteOpen) { dropHome(); return; }
     // The temporary Shipment Release surface obeys the same rule.
-    if (role === ROLES.STOCK_HOLD && !stockHoldRouteOpen) { setRole(null); return; }
-    if (role === ROLES.DISPLAY_REGISTRATION && !displayRegRouteOpen) { setRole(null); return; }
+    if (role === ROLES.STOCK_HOLD && !stockHoldRouteOpen) { dropHome(); return; }
+    if (role === ROLES.DISPLAY_REGISTRATION && !displayRegRouteOpen) { dropHome(); return; }
     // The separate Print Labels screen is gone (S46): it lives inside Display Registration.
-    if (role === ROLES.LABEL_PRINT) { setRole(null); return; }
-    if (role === ROLES.STOCK_AUDIT && !stockAuditRouteOpen) { setRole(null); return; }
+    if (role === ROLES.LABEL_PRINT) { dropHome(); return; }
+    if (role === ROLES.STOCK_AUDIT && !stockAuditRouteOpen) { dropHome(); return; }
     // Shopify Publishing mirrors the console write rule on /shopify_publish
     // (super-admin or stockRole admin) — a stale persisted role drops home.
-    if (role === ROLES.SHOPIFY_PUBLISH && !shopifyRouteOpen) { setRole(null); return; }
+    if (role === ROLES.SHOPIFY_PUBLISH && !shopifyRouteOpen) { dropHome(); return; }
     // Social obeys the same rule — a role persisted before a permission change
     // must not strand the user on a view they can no longer read.
-    if (role === ROLES.SOCIAL && !socialRouteOpen) { setRole(null); return; }
-    if (role === ROLES.TV_AD && !tvAdRouteOpen) { setRole(null); return; }
+    if (role === ROLES.SOCIAL && !socialRouteOpen) { dropHome(); return; }
+    if (role === ROLES.TV_AD && !tvAdRouteOpen) { dropHome(); return; }
     // A slip scope taken away drops a persisted Card Slip role home.
-    if (role === ROLES.CARD_SLIP && !hasSlipScope(permRecord)) { setRole(null); return; }
+    if (role === ROLES.CARD_SLIP && !hasSlipScope(permRecord)) { dropHome(); return; }
     const required = ROLE_TO_PERMISSION[role];
-    if (required && !hasPermission(required)) setRole(null);
+    if (required && !hasPermission(required)) dropHome();
   }, [role, hasPermission, canAccessStock, isSuperAdmin, displayChecksRouteOpen, hubCountRouteOpen, stockHoldRouteOpen, displayRegRouteOpen, stockAuditRouteOpen, shopifyRouteOpen, socialRouteOpen, tvAdRouteOpen, aiStudioRouteOpen, permRecord]);
   // A LINK TO MISSING PRODUCTS — the new address, or the old one under
   // Inventory Health — opens the Missing Products screen (missingProductsRoute.js).
@@ -1230,13 +1205,11 @@ function AppInner() {
   // set the role, have the gate below reset it, and lose the link. The fragment
   // is REPLACED, not pushed, so the browser's Back does not land on the link
   // again and reopen the screen. DECLARED AFTER the stored-role guard above on
-  // purpose: both run in one commit, and the later setRole wins — a stored role
+  // purpose: both run in one commit, and the later one wins — a stored role
   // the guard resets must not take the link with it (CodeRabbit, PR #961).
   useEffect(() => {
     if (!isMissingProductsHash(hash) || !canAccessStock) return;
-    setRole(ROLES.MISSING_PRODUCTS);
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    setHash("");
+    go({ role: ROLES.MISSING_PRODUCTS }, { replace: true });
   }, [hash, canAccessStock]);
 
   // The network registry (/network): one small node, read here once so every
@@ -1420,39 +1393,6 @@ function AppInner() {
   }, [orders, returnsLog]);
   // ── END ORDER AUDIT ────────────────────────────────────────────────────────
 
-  // ── Global edge-swipe-back gesture ──────────────────────────────────────────
-  // Swipe right starting within 30px of the left edge → go back to role selector.
-  // Attached at document level so it covers every view without modifying each one.
-  const edgeSwipeStartX = useRef(null);
-  useEffect(() => {
-    if (!role) return; // only active when a view is showing
-
-    const onTouchStart = (e) => {
-      const x = e.touches[0].clientX;
-      edgeSwipeStartX.current = x <= 30 ? x : null;
-    };
-
-    const onTouchEnd = (e) => {
-      if (edgeSwipeStartX.current === null) return;
-      const dx = e.changedTouches[0].clientX - edgeSwipeStartX.current;
-      edgeSwipeStartX.current = null;
-      if (dx > 80) {
-        // Clear Insights/Customers auth so the password is required next time
-        if (role === ROLES.INSIGHTS)     sessionStorage.removeItem(INSIGHTS_SESSION_KEY);
-        if (role === ROLES.CUSTOMERS_DB) sessionStorage.removeItem(CUSTOMERS_SESSION_KEY);
-        setRole(null);
-      }
-    };
-
-    document.addEventListener("touchstart", onTouchStart, { passive: true });
-    document.addEventListener("touchend",   onTouchEnd,   { passive: true });
-    return () => {
-      document.removeEventListener("touchstart", onTouchStart);
-      document.removeEventListener("touchend",   onTouchEnd);
-    };
-  }, [role]);
-  // ────────────────────────────────────────────────────────────────────────────
-
   // ── A TAP SHOWS THE FRAME AT ONCE (S161 round three, Junid 26 Dec: "opening tabs … slow") ──────────────────────────
   // The new screen used to be built inside the tap: on a phone nothing moved until all of it was drawn. Now the tap's
   // own render is the header and a light frame; the screen is built right behind it in a render that never holds up a
@@ -1491,55 +1431,55 @@ function AppInner() {
     // Junid, or MC's enrolled code-making device. Anyone else signed in as a
     // real account gets the admin sign-in (which only Junid can pass).
     view = (isSuperAdmin || deviceIdentity?.canManageCodes === true)
-      ? <DeviceCodesCard isOwner={isSuperAdmin} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <DeviceCodesCard isOwner={isSuperAdmin} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantConcreteProducts) {
     view = canVerifyBrand(authUser, permRecord)
       ? <ConcreteProductsCardRoute products={products} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantBfCandidates) {
     view = isSuperAdmin
-      ? <BfCandidatesScreen api={bfCandidatesApi} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <BfCandidatesScreen api={bfCandidatesApi} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantPhotoReplacement) {
     view = authUser
-      ? <PhotoReplacementScreen products={products} uid={authUser.uid} actions={photoReplacementActions} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <PhotoReplacementScreen products={products} uid={authUser.uid} actions={photoReplacementActions} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantBfSaleList) {
     view = authUser
-      ? <BfSaleStoreList api={bfCandidatesApi} store={decodeURIComponent(hash.split("/")[1] || "") || null} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <BfSaleStoreList api={bfCandidatesApi} store={decodeURIComponent(hash.split("/")[1] || "") || null} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantHouseStyles) {
     view = isSuperAdmin
-      ? <HouseStylesPage onExit={() => (window.location.hash = "#black-friday")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <HouseStylesPage onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantBlackFriday) {
     view = isSuperAdmin
-      ? <BlackFridayScreen api={blackFridayApi} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <BlackFridayScreen api={blackFridayApi} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantOnlineOrders) {
     // ── THE ROUTE GATE (layer 2 of 3) ──────────────────────────────────────
     view = isSuperAdmin
-      ? <OnlineOrdersSettingsCard authUser={authUser} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <OnlineOrdersSettingsCard authUser={authUser} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantNetwork) {
     // ── THE ROUTE GATE (layer 2 of 3) ──────────────────────────────────────
     view = isSuperAdmin
-      ? <NetworkSettingsCard authUser={authUser} products={products} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <NetworkSettingsCard authUser={authUser} products={products} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantShipping) {
     // ── THE ROUTE GATE (layer 2 of 3) ──────────────────────────────────────
     view = isSuperAdmin
-      ? <ShippingCard authUser={authUser} products={products} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <ShippingCard authUser={authUser} products={products} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantMirrorFleet) {
     // ── THE ROUTE GATE (layer 2 of 3) ──────────────────────────────────────
     // A non-super-admin never gets the card mounted, so none of its reads
     // happen and the kill switch is never rendered. Layer 1 is the tile,
     // layer 3 the component's own identical check.
     view = isSuperAdmin
-      ? <MirrorFleetCard authUser={authUser} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <MirrorFleetCard authUser={authUser} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantCostWatch) {
     // ── THE ROUTE GATE (layer 1 of 2) ──────────────────────────────────────
     // A non-super-admin never gets the card mounted, so none of its reads
@@ -1547,8 +1487,8 @@ function AppInner() {
     // independently; deleting either still leaves a working client gate. The
     // enforcement that matters is the RTDB rule on /cost_watch.
     view = isSuperAdmin
-      ? <CostWatchCard authUser={authUser} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <CostWatchCard authUser={authUser} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantPushAssign) {
     // ── THE ROUTE GATE (layer 2 of 3) ──────────────────────────────────────
     // A non-super-admin never gets the card mounted at all, so none of its
@@ -1558,8 +1498,8 @@ function AppInner() {
     // condition independently, so deleting either client layer still leaves a
     // working client gate.
     view = isSuperAdmin
-      ? <PushAssignmentsCard authUser={authUser} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <PushAssignmentsCard authUser={authUser} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantUserMgmt) {
     // ── THE ROUTE GATE (layer 1 of 2) ──────────────────────────────────────
     // A REAL check: a non-super-admin never gets UserManagement mounted at all,
@@ -1577,31 +1517,31 @@ function AppInner() {
     // Hash-routed sub-paths (/#admin/users/<uid>) are parsed inside the
     // component; this only decides whether it renders.
     view = isSuperAdmin
-      ? <UserManagement authUser={authUser} onExit={() => (window.location.hash = "")} />
-      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+      ? <UserManagement authUser={authUser} onExit={leaveScreen} />
+      : <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (wantAdmin && !isSuperAdmin) {
-    view = <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+    view = <AdminSignInScreen onCancel={leaveScreen} />;
   } else if (!role) {
-    view = <RoleSelector onSelect={setRole} orders={orders} returnsLog={returnsLog} products={products} hasPermission={hasPermission} canAccessStock={canAccessStock} isSuperAdmin={isSuperAdmin} push={push} mute={mute} />;
-  } else if (role === ROLES.INSIGHTS)     view = guard(ROLES.INSIGHTS,     <InsightsView   onExit={() => setRole(null)} ordersHeld={ordersHeld} />);
-  else if (role === ROLES.SOURCE)         view = guard(ROLES.SOURCE,       <SourceView     orders={orders} returnsLog={returnsLog} products={products} onExit={() => setRole(null)} />);
-  else if (role === ROLES.RETURNS)        view = guard(ROLES.RETURNS,      <ReturnsView    orders={orders} products={products} onExit={() => setRole(null)} />);
-  else if (role === ROLES.CUSTOMERS_DB)   view = guard(ROLES.CUSTOMERS_DB, <CustomersView  onExit={() => setRole(null)} />);
+    view = <RoleSelector panel={panel} onSelect={openRole} orders={orders} returnsLog={returnsLog} products={products} hasPermission={hasPermission} canAccessStock={canAccessStock} isSuperAdmin={isSuperAdmin} push={push} mute={mute} />;
+  } else if (role === ROLES.INSIGHTS)     view = guard(ROLES.INSIGHTS,     <InsightsView   onExit={leaveScreen} ordersHeld={ordersHeld} />);
+  else if (role === ROLES.SOURCE)         view = guard(ROLES.SOURCE,       <SourceView     orders={orders} returnsLog={returnsLog} products={products} onExit={leaveScreen} />);
+  else if (role === ROLES.RETURNS)        view = guard(ROLES.RETURNS,      <ReturnsView    orders={orders} products={products} onExit={leaveScreen} />);
+  else if (role === ROLES.CUSTOMERS_DB)   view = guard(ROLES.CUSTOMERS_DB, <CustomersView  onExit={leaveScreen} />);
   else if (role === ROLES.DISPLAY) {
     // TV mode is chrome-free, but a hidden top-right DOUBLE-tap exits back to
     // the view picker (TvDisplayMockup renders the invisible zone from onExit).
-    view = guard(ROLES.DISPLAY, <TvWithAutoCollect orders={sharedOrders} section={tvSectionForShop(orderNetwork, myShop)} onExit={() => setRole(null)} />);
+    view = guard(ROLES.DISPLAY, <TvWithAutoCollect orders={sharedOrders} section={tvSectionForShop(orderNetwork, myShop)} onExit={leaveScreen} />);
   }
-  else if (role === ROLES.ADMIN)     view = guard(ROLES.ADMIN,            <AdminView     products={products} orders={orders} onExit={() => setRole(null)} />);
+  else if (role === ROLES.ADMIN)     view = guard(ROLES.ADMIN,            <AdminView     products={products} orders={orders} onExit={leaveScreen} />);
   // AI Studio is route-guarded on the REAL isSuperAdmin flag (verified email),
   // not a grantable permission string — a non-super-admin who lands here via a
   // persisted role or manual state gets null and drops back to the selector.
-  else if (role === ROLES.AI_STUDIO) view = aiStudioRouteOpen ? <AiStudioView products={products} onExit={() => setRole(null)} /> : null;
+  else if (role === ROLES.AI_STUDIO) view = aiStudioRouteOpen ? <AiStudioView products={products} onExit={leaveScreen} /> : null;
   // Display Checks — route-guarded on the module gate (master flag + super-admin
   // or store-scoped grant); a viewer who no longer qualifies gets null and the
   // reset effect drops them home. Shell only — reads no data.
-  else if (role === ROLES.DISPLAY_CHECKS) view = displayChecksRouteOpen ? <DisplayChecks onExit={() => setRole(null)} products={products} /> : null;
-  else if (role === ROLES.STOCK)     view = canAccessStock ? <StockView products={products} orders={orders} ordersScope={myShop} onExit={() => setRole(null)} /> : null;
+  else if (role === ROLES.DISPLAY_CHECKS) view = displayChecksRouteOpen ? <DisplayChecks onExit={leaveScreen} products={products} /> : null;
+  else if (role === ROLES.STOCK)     view = canAccessStock ? <StockView products={products} orders={orders} ordersScope={myShop} onExit={leaveScreen} /> : null;
   // TEMPORARY — hub sneaker stock-take. `products` is passed (not re-read): App
   // already holds the catalogue, and the count view freezes it on entry.
   // viewer.stockRole is the STORED role, deliberately NOT the super-admin-widened
@@ -1611,8 +1551,8 @@ function AppInner() {
   else if (role === ROLES.HUB_SNEAKER_COUNT) view = hubCountRouteOpen
     ? <DuplicatesHome products={products} actorRole={stockRole}
         viewer={{ email: authUser?.email, stockRole: permRecord?.stockRole || null }}
-        onBack={() => { requestHomePanel("admin"); setRole(null); }} onUser={() => { requestHomePanel("account"); setRole(null); }}
-        onExit={() => setRole(null)} />
+        onBack={back} onUser={() => go({ role: null, panel: "account" })}
+        onExit={leaveScreen} />
     : null;
   // TEMPORARY — Shipment Release (count-integrity hold lane). The view
   // re-checks owner/delegate against the live config; actorRole is the widened
@@ -1620,7 +1560,7 @@ function AppInner() {
   // live rules allow for any stockRole holder.
   else if (role === ROLES.STOCK_HOLD) view = stockHoldRouteOpen
     ? <StockHoldRelease viewer={{ email: authUser?.email, uid: authUser?.uid }}
-        actorRole={stockRole} onExit={() => setRole(null)} />
+        actorRole={stockRole} onExit={leaveScreen} />
     : null;
   else if (role === ROLES.DISPLAY_REGISTRATION) view = displayRegRouteOpen
     // `orders`/`ordersScope` are for the Unregistered Displays tab that now
@@ -1628,38 +1568,38 @@ function AppInner() {
     // one-open-request guard is only as wide as the order feed it can see, so
     // it needs the scope to refuse a wall it cannot read. Same two props the
     // Stock console passed it before the move.
-    ? <DisplayRegistrationView products={products} orders={orders} ordersScope={myShop} myShop={myShop} onExit={() => setRole(null)} />
+    ? <DisplayRegistrationView products={products} orders={orders} ordersScope={myShop} myShop={myShop} onExit={leaveScreen} />
     : null;
   else if (role === ROLES.STOCK_AUDIT) view = stockAuditRouteOpen
     // `products` is the list App already streams for every screen — the row
     // photos come off it, so a picture costs the audit snapshot nothing.
-    ? <StockAuditView products={products} myShop={myShop} onExit={() => setRole(null)} />
+    ? <StockAuditView products={products} myShop={myShop} onExit={leaveScreen} />
     : null;
-  else if (role === ROLES.HEALTH)    view = canAccessStock ? <HealthView products={products} onExit={() => setRole(null)} onOpenMissingProducts={() => setRole(ROLES.MISSING_PRODUCTS)} /> : null;
+  else if (role === ROLES.HEALTH)    view = canAccessStock ? <HealthView products={products} onExit={leaveScreen} onOpenMissingProducts={() => openRole(ROLES.MISSING_PRODUCTS)} /> : null;
   // Missing Products — its own route (22 Nov 2026). Same gate as Inventory Health.
-  else if (role === ROLES.MISSING_PRODUCTS) view = canAccessStock ? <MissingProductsScreen products={products} onExit={() => setRole(null)}
-    onOpenEnginePolicy={enginePolicyVisibleForViewer({ email: authUser?.email, permFlags: permRecord?.permFlags }) ? () => setRole(ROLES.ENGINE_POLICY) : null} /> : null;
-  else if (role === ROLES.TOTAL_STOCK) view = canAccessStock ? <NetworkTotals products={products} onExit={() => setRole(null)} /> : null;
-  else if (role === ROLES.STOCK_LOCATOR) view = canAccessStock ? <StockLocator products={products} onExit={() => setRole(null)} /> : null;
-  else if (role === ROLES.ATTENTION) view = canAccessStock ? <AttentionView products={products} onExit={() => setRole(null)} /> : null;
-  else if (role === ROLES.MARKETING) view = canAccessStock ? <MarketingView products={products} onExit={() => setRole(null)} /> : null;
+  else if (role === ROLES.MISSING_PRODUCTS) view = canAccessStock ? <MissingProductsScreen products={products} onExit={leaveScreen}
+    onOpenEnginePolicy={enginePolicyVisibleForViewer({ email: authUser?.email, permFlags: permRecord?.permFlags }) ? () => openRole(ROLES.ENGINE_POLICY) : null} /> : null;
+  else if (role === ROLES.TOTAL_STOCK) view = canAccessStock ? <NetworkTotals products={products} onExit={leaveScreen} /> : null;
+  else if (role === ROLES.STOCK_LOCATOR) view = canAccessStock ? <StockLocator products={products} onExit={leaveScreen} /> : null;
+  else if (role === ROLES.ATTENTION) view = canAccessStock ? <AttentionView products={products} onExit={leaveScreen} /> : null;
+  else if (role === ROLES.MARKETING) view = canAccessStock ? <MarketingView products={products} onExit={leaveScreen} /> : null;
   // The Display Register route is GONE (2026-08-06): displays are hub stock and
   // the register merged into HubCleanup behind ROLES.HUB_SNEAKER_COUNT above.
   // Shopify Publishing — the full-page review tab. Reads /shopify_publish in
   // partial slices only; writes only /shopify_publish (store-enforced).
   else if (role === ROLES.SHOPIFY_PUBLISH) view = shopifyRouteOpen
-    ? <ShopifyPublishTabs products={products} onExit={() => setRole(null)} />
+    ? <ShopifyPublishTabs products={products} onExit={leaveScreen} />
     : null;
   // Social — the content engine. Reads /social_posts in bounded per-status
   // queries and /social_style_refs one page at a time; writes only those two
   // nodes. It cannot post: the Mac mini publisher does that, and re-checks
   // approval itself at the moment of sending.
   else if (role === ROLES.SOCIAL) view = socialRouteOpen
-    ? <SocialView products={products} onExit={() => setRole(null)} />
+    ? <SocialView products={products} onExit={leaveScreen} />
     : null;
   // TV Ad — writes /settings/tvAd only; the TV screen overlay reads it live.
   else if (role === ROLES.TV_AD) view = tvAdRouteOpen
-    ? <TvAdSettingsCard onExit={() => setRole(null)} />
+    ? <TvAdSettingsCard onExit={leaveScreen} />
     : null;
   // ── ENGINE POLICY — GATE 2 OF 3: THE ROUTE ────────────────────────────────
   // Evaluated INDEPENDENTLY of the tile. A persisted role in localStorage, a
@@ -1690,20 +1630,20 @@ function AppInner() {
   // hooks so a refused viewer opens nothing) are both real and independent.
   // Deleting any one of the three must fail tests.
   else if (role === ROLES.ENGINE_POLICY) view = enginePolicyVisibleForViewer({ email: authUser?.email, permFlags: permRecord?.permFlags })
-    ? <EnginePolicyCard viewer={{ email: authUser?.email, permFlags: permRecord?.permFlags, stockRole: permRecord?.stockRole }} products={products} onExit={() => setRole(null)} />
-    : <AdminSignInScreen onCancel={() => setRole(null)} />;
-  else if (role === ROLES.CARD_RECON) view = guard(ROLES.CARD_RECON, <CardReconScreen onExit={() => setRole(null)} />);
+    ? <EnginePolicyCard viewer={{ email: authUser?.email, permFlags: permRecord?.permFlags, stockRole: permRecord?.stockRole }} products={products} onExit={leaveScreen} />
+    : <AdminSignInScreen onCancel={leaveScreen} />;
+  else if (role === ROLES.CARD_RECON) view = guard(ROLES.CARD_RECON, <CardReconScreen onExit={leaveScreen} />);
   // GATE 2 of 2 for Card Slip: the per-till scope on the person's own record.
-  else if (role === ROLES.CARD_SLIP) view = hasSlipScope(permRecord) ? <CardSlipScreen onExit={() => setRole(null)} /> : null;
-  else if (role === ROLES.BARCODES)  view = <BarcodeCatalog products={products} canMint={canMint} myShop={myShop} onExit={() => setRole(null)} />;
-  else if (role === ROLES.PRICE_LABELS) view = <PriceLabels onExit={() => setRole(null)} />;
+  else if (role === ROLES.CARD_SLIP) view = hasSlipScope(permRecord) ? <CardSlipScreen onExit={leaveScreen} /> : null;
+  else if (role === ROLES.BARCODES)  view = <BarcodeCatalog products={products} canMint={canMint} myShop={myShop} onExit={leaveScreen} />;
+  else if (role === ROLES.PRICE_LABELS) view = <PriceLabels onExit={leaveScreen} />;
   // ROLES.LABEL_PRINT has no route of its own any more (S46): Print Labels opens
   // inside Display Registration. A device that saved it as its last screen is
   // sent home (the effect above).
-  else if (role === ROLES.ASSISTANT) view = guard(ROLES.ASSISTANT,        <AssistantView products={products} orders={sharedOrders} onExit={() => setRole(null)} />);
-  else if (role === ROLES.WAREHOUSE) view = guard(ROLES.WAREHOUSE,        <WarehouseView products={products} onExit={() => setRole(null)} />);
-  else if (role === ROLES.CUSTOMER)  view = guard(ROLES.CUSTOMER,         <CustomerView  orders={sharedOrders} shop={myShop} onExit={() => setRole(null)} />);
-  else if (role === ROLES.BROADCAST_GROUPS) view = guard(ROLES.BROADCAST_GROUPS, <BroadcastGroupsView authUser={authUser} onExit={() => setRole(null)} />);
+  else if (role === ROLES.ASSISTANT) view = guard(ROLES.ASSISTANT,        <AssistantView products={products} orders={sharedOrders} onExit={leaveScreen} />);
+  else if (role === ROLES.WAREHOUSE) view = guard(ROLES.WAREHOUSE,        <WarehouseView products={products} onExit={leaveScreen} />);
+  else if (role === ROLES.CUSTOMER)  view = guard(ROLES.CUSTOMER,         <CustomerView  orders={sharedOrders} shop={myShop} onExit={leaveScreen} />);
+  else if (role === ROLES.BROADCAST_GROUPS) view = guard(ROLES.BROADCAST_GROUPS, <BroadcastGroupsView authUser={authUser} onExit={leaveScreen} />);
 
   // "This device's clock is wrong" — gated on ROLE, not on tree position. Being a
   // child of AuthGate is NOT enough to mean staff-only: ROLES.DISPLAY renders the
@@ -1736,17 +1676,10 @@ function AppInner() {
               board has its own world and none. */}
           {view && view.type !== RoleSelector && role !== ROLES.ASSISTANT && role !== ROLES.DISPLAY && (
             <SkyShellHeader tag={skyScreenTag(role, hash)} sticky={role !== ROLES.BARCODES}
-                            backLabel={parentOf({ role, hash }).label}
-                            onBack={() => {
-                              // Up ONE level in the route hierarchy (skyNav.js), not
-                              // browser history: an item → its list; a card → Admin.
-                              const up = parentOf({ role, hash: window.location.hash });
-                              if (up.level === "card") { window.location.hash = up.hash; return; }
-                              requestHomePanel(up.panel);
-                              setRole(null); if (window.location.hash) window.location.hash = "";
-                            }}
-                            onUser={() => { requestHomePanel("account"); setRole(null); if (window.location.hash) window.location.hash = ""; }}
-                            onHome={() => { requestHomePanel(null); setRole(null); if (window.location.hash) window.location.hash = ""; }} />
+                            backLabel={placeName(cameFrom())}
+                            onBack={back}
+                            onUser={() => go({ role: null, panel: "account" })}
+                            onHome={goHome} />
           )}
           {view}
         </AppErrorBoundary>

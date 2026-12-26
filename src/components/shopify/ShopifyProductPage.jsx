@@ -19,6 +19,7 @@
 //
 // Writes go ONLY to /shopify_publish through the store; every colour and
 // spacing value comes from stock/ui.js (PR #365/#366 design, no new tokens).
+import { SheetBack } from "../sky/innerBack.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FONT, GRAY, GREEN, RED, BLUE_L, GLASS_SOLID, tabOn, tabOff, input as inputStyle, bBlue, bGray, bGreen } from "../stock/ui";
 import {
@@ -136,7 +137,7 @@ export function PublishConfirmDialog({ facts, busy, onCancel, onConfirm }) {
   return (
     <div onClick={onCancel}
       style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)",
-               display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+               display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={onCancel} can={!busy} />
       <div onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label="Put on the public storefront?"
         style={{ ...GLASS_SOLID, width: "100%", maxWidth: 420, padding: "22px 20px", fontFamily: FONT }}>
