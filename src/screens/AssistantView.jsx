@@ -38,6 +38,7 @@ import { nameSuggestionsAllowed } from "../components/assistant/nameSuggestionRu
 import { SplitBar, DisplayOnlyBadge, toggledSplit } from "../components/assistant/SplitSearch";
 import { applySplit, emptySplit, sameSplitResult, isSplitActive, warmBrands } from "../components/assistant/splitSearchCore";
 import AssistantPhone from "../components/sky/AssistantPhone.jsx";
+import TopFade from "../components/sky/TopFade.jsx";
 import { brandOptions, filterByBrand, reconcileBrand } from "../components/assistant/brandFilter.js";
 import DragSheet from "../components/sky/DragSheet.jsx";
 import { useCheckoutDetails } from "../components/assistant/checkoutDetails.js";
@@ -893,6 +894,8 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
 
         {/* Only the sneakers scroll (Junid, 6 Nov): the wordmark, pills,
             search and brand row stay put above this. */}
+        {/* Not in the refill flow: there a bar stands where the strip would be, and it must stay whole. */}
+        {flow !== "refill" && <TopFade className="ad-fade" />}
         <div className="ad-scroll" data-testid="ad-scroll">
         {shown.length === 0 ? (
           <div className="ad-none sky-glass sky-glass--soft">{flow === "refill" ? "No clothing products yet." : splitUi?.loading ? "Checking stock…" : "No products match."}</div>
@@ -1621,6 +1624,8 @@ html[data-sky="on"] #root .ad-root .ad-chips .sky-chip[aria-pressed="true"]{back
 /* The one scroller: the grid passes under the fixed band. No fade: a mask over a whole list is redrawn at every step. */
 .ad-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:calc(-1 * max(40px,3.4vw));padding:calc(max(40px,3.4vw) + 1vw) 0 120px;scrollbar-width:none;position:relative;z-index:1}
 .ad-scroll::-webkit-scrollbar{display:none}
+/* The soft edge (TopFade): at the list's own top, behind the chips and over the cards. Its margins add up to nothing. */
+.ad-fade{--band:max(40px,3.4vw);height:1.1vw;margin-top:calc(-1 * var(--band));margin-bottom:calc(var(--band) - 1.1vw);z-index:2}
 .ad-grid{margin-top:0;gap:1.26vw 1.33vw}
 html[data-sky="on"] #root .ad-root .ad-card,.ad-root .ad-card{display:grid;grid-template-columns:7.76vw minmax(0,1fr);align-items:stretch;height:11.1vw;min-height:140px;padding:1.45vw 0 1.39vw 1.2vw;border-radius:1.39vw;color:#fff;
   background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .2)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .12)))!important;border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .6))!important;
