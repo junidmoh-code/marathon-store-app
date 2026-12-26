@@ -1,4 +1,5 @@
 // What the app itself and at least one screen use. Moved out of App.jsx by scripts/split/split-app.mjs.
+import { noteLiveProducts } from "../utils/cardPhoto";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { ref, update, query, orderByChild, equalTo } from "firebase/database";
 import { onAuthStateChanged } from "firebase/auth";
@@ -142,6 +143,7 @@ export function useProducts() {
       // by-id lookups follow the pointer via utils/mergedProducts.followMerge.
       const all = Object.values(data).filter(v => v && typeof v === "object" && v.id && v.name);
       ALL_PRODUCTS_BY_ID = Object.fromEntries(all.map(p => [p.id, p]));
+      noteLiveProducts(ALL_PRODUCTS_BY_ID);   // a row that only carries a saved photo address asks the product for its present one
       setProducts(filterMergedProducts(all));
       if (all.length) markScreenReady();   // the saved-copy download waits for this (screenReady.js)
   }, []);

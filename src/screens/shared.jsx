@@ -178,7 +178,7 @@ export function GalleryLightbox({ photos, onClose }) {
           {seen[list[idx]] === "bad" ? "This photo did not load. Check the connection and try again." : <><span className="pv-spin" aria-hidden="true" />Loading photo</>}
         </div>
       )}
-      <ZoomImage src={shownSrc} photo={list[idx]} alt="" onLoad={() => { if (shownSrc === list[idx]) noteShown(shownSrc, shownSrc); setSeen((m) => ({ ...m, [list[idx]]: "ok" })); }} onError={() => setSeen((m) => ({ ...m, [list[idx]]: "bad" }))} onZoomChange={setZoomed} onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:10, position:"relative", zIndex:1, ...(shownSrc !== list[idx] ? { width:"100%" } : null), ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
+      <ZoomImage src={shownSrc} photo={list[idx]} alt="" onLoad={() => { if (shownSrc !== list[idx]) return; noteShown(shownSrc, shownSrc); setSeen((m) => ({ ...m, [list[idx]]: "ok" })); }} onError={() => { if (shownSrc === list[idx]) setSeen((m) => ({ ...m, [list[idx]]: "bad" })); }} onZoomChange={setZoomed} onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:10, position:"relative", zIndex:1, ...(shownSrc !== list[idx] ? { width:"100%" } : null), ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
       {multi && (
         <>
           <button onClick={e => { e.stopPropagation(); go(-1); }} aria-label="Previous" style={nav("left")}>‹</button>
