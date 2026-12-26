@@ -65,7 +65,7 @@ export function StableRow({ row, children, goneText = "Gone", undo = null, style
       {settled && (
         <div style={{ position: "absolute", top: 8, right: 8, display: "flex", alignItems: "center", gap: 8, zIndex: 2 }}>
           <span data-testid="stable-row-label" role="status"
-            style={{ padding: "6px 12px", borderRadius: 999, background: "rgba(10,14,24,.92)", border: "1px solid rgba(255,255,255,.2)", color: "#fff", fontWeight: 800, fontSize: 12, fontFamily: FONT }}>
+            style={{ padding: "6px 12px", borderRadius: 999, background: "var(--r3-box, rgba(10,14,24,.92))", border: "1px solid rgba(255,255,255,.2)", color: "#fff", fontWeight: 800, fontSize: 12, fontFamily: FONT }}>
             {label}
           </span>
           {undoEl}
