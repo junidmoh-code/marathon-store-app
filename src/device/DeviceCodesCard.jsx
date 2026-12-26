@@ -192,7 +192,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
           {busy === "create" ? "Making…" : "Make code"}
         </button>
         {made && (
-          <div role="status" style={{ marginTop: 14, padding: 14, borderRadius: 10, background: "#0b2a14", border: "1px solid #30d158" }}>
+          <div role="status" style={{ marginTop: 14, padding: 14, borderRadius: 10, background: "var(--r3-box, #0b2a14)", border: "1px solid #30d158" }}>
             <div style={{ fontSize: 14, color: "#d1d1d6" }}>Code for <b>{made.name}</b></div>
             <div data-new-code="" style={{ fontSize: 44, fontWeight: 800, letterSpacing: 8, margin: "6px 0", fontFamily: "ui-monospace, Menlo, monospace" }}>
               {made.code}
