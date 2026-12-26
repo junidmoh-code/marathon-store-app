@@ -48,6 +48,15 @@ html[data-sky="on"] #root { text-shadow: var(--sky-text-shadow); }
 /* The TV boards and the label shown on the screen are not ours to change: no shadow there. */
 html[data-sky="on"] #root#root :is(.qb-viewport, .cb-viewport, .bcsp__label) { text-shadow: none; }
 html[data-sky="on"] #root#root .wh-chip[data-on] { text-shadow: none; }
+/* The label on the screen is a picture of the paper one: its own weights and its own grey, as in today's app. */
+html[data-sky="on"] #root#root#root .bcsp__label [style*="font-weight: 700"] { font-weight: 700 !important; }
+html[data-sky="on"] #root#root#root .bcsp__label [style*="font-weight: 800"] { font-weight: 800 !important; }
+html[data-sky="on"] #root#root#root .bcsp__label [style*="color: rgb(85, 85, 85)"] { color: #555 !important; }
+/* The public privacy page: its text on one solid card, in the ink of the look. */
+html[data-sky="on"] #root#root#root .sky-policy { background: none !important; }
+html[data-sky="on"] #root#root#root .sky-policy > div:nth-of-type(2) { width: calc(100% - 24px); box-sizing: border-box; margin: 12px auto !important; padding: 24px 20px !important; border-radius: 22px; background: var(--id-pop) !important; text-shadow: none; }
+html[data-sky="on"] #root#root#root .sky-policy :is(h1, h2, p, span) { color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root#root#root .sky-policy a { color: var(--sky-money, var(--sky-navy)) !important; text-decoration: underline !important; }
 html[data-sky="on"] #root :is(button, input, select, textarea, [role="dialog"], .id-card, .id-tile, .id-list, .id-hubpick, .id-search, .id-join, .id-dock__in, .id-sheet, .sky-sheet, .sky-pop, .sky-glass, .um-card, .ot-card, .spp-card, .ts-row, .pull-row, .sky-stock-row, .pl-line, .so-post, .ais-tile, .ep-box, .hv-head, .cr-till, [data-order-card], [data-not-listed-row], [style*="border-radius"][style*="background"]) { text-shadow: none; }
 html[data-sky="on"] #root#root :is(.id-head__title, .sky-storepill, .sky-tag, [data-day-head], .nar-tx, .id-more, .sky-stock-sum, .mkt-tabs button:not([aria-pressed="true"]), .ais-tool, .pc__tx button:not(.id-btn), button[style*="background: none"]:not([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="page"], [data-active]), button[style*="background: transparent"]:not([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="page"], [data-active]), .ais-tool [style*="border-radius"][style*="background: rgba(255, 255, 255, 0.0"], [style*="linear-gradient(90deg, rgba(248, 113, 113, 0.12)"]) { text-shadow: var(--sky-text-shadow); }
 /* By day on the bare page quiet grey words are white, and red, green and yellow words are a lighter tint (the usual ones are too weak over the picture); on every surface they are the usual ones again. */

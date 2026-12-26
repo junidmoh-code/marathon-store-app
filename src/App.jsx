@@ -732,7 +732,7 @@ function PrivacyPage() {
   );
 
   return (
-    <div style={{ minHeight: "100vh", background: "#fff", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif", color: "#111" }}>
+    <div className="sky-policy" style={{ minHeight: "100vh", background: "#fff", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif", color: "#111" }}>
       <style>{`/* SF Pro Display — system font, no import needed */`}</style>
 
       {/* Header */}
