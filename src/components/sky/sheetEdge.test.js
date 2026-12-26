@@ -32,6 +32,13 @@ describe("the keyboard's room", () => {
   });
 });
 
+describe("a bottom bar with a box in it", () => {
+  it("the Candidates price bar rises above the keyboard, by the same part", () => {
+    const s = readFileSync("src/components/bfCandidates/BfCandidatesScreen.jsx", "utf8");
+    expect(s).toContain("useKeyboardRoom(pickBar, selecting)"); expect(s).toMatch(/ref=\{pickBar\}[^>]*max\(env\(safe-area-inset-bottom, 0px\), var\(--sheet-kb, 0px\)\)/);
+  });
+});
+
 describe("one place decides the bottom edge", () => {
   const files = readdirSync("src", { recursive: true }).filter((f) => /\.jsx$/.test(f) && !/test/.test(f));
   it("no DragSheet is lifted off the edge or adds its own safe gap", () => {
