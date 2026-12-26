@@ -9,7 +9,7 @@
 export const AHEAD = 4;                  // off-screen photos on the line together
 export const STALE_MS = 8000;            // one that never answers stops holding up the rest
 const waiting = new Map();               // <img> → { url, go }
-const flying = new Map();                // <img> → { on, at }
+const flying = new Map();                // <img> → when it started
 let planned = false, listening = false;
 
 const nearness = (el) => {               // 0 = on screen, else px away; a hidden pane is last
@@ -20,7 +20,7 @@ const nearness = (el) => {               // 0 = on screen, else px away; a hidde
 
 function release(el, on, now) {
   const { url, go } = waiting.get(el);
-  waiting.delete(el); flying.set(el, { on, at: now });
+  waiting.delete(el); flying.set(el, now);
   el.fetchPriority = on ? "high" : "low";
   go?.(el);
   el.src = url;
@@ -29,11 +29,11 @@ function release(el, on, now) {
 export function pump() {
   planned = false;
   const now = performance.now();
-  for (const [el, f] of flying) if (now - f.at > STALE_MS) flying.delete(el);
+  for (const [el, at] of flying) if (now - at > STALE_MS) flying.delete(el);
   if (waiting.size) {
     const order = [...waiting.keys()].map((el) => [nearness(el), el]).sort((a, b) => a[0] - b[0]);
     let first = 0, ahead = 0;
-    for (const f of flying.values()) f.on ? first++ : ahead++;
+    for (const el of flying.keys()) nearness(el) === 0 ? first++ : ahead++;   // where it is NOW: it may have been scrolled in, or away
     for (const [d, el] of order) {
       if (d === 0) { release(el, true, now); first++; }
       else if (!first && ahead < AHEAD) { release(el, false, now); ahead++; }
@@ -67,7 +67,7 @@ export function left(el) {
 /** Is any photo on the line right now? */
 export function photosLoading() {
   const now = performance.now();
-  for (const f of flying.values()) if (now - f.at <= STALE_MS) return true;
+  for (const at of flying.values()) if (now - at <= STALE_MS) return true;
   return false;
 }
 export function _resetPhotoQueueForTests() { waiting.clear(); flying.clear(); listen(false); planned = false; }

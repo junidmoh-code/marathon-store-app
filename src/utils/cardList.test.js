@@ -23,6 +23,14 @@ describe("the small copies served with the preview", () => {
     expect(listedCardUrl("p2", photo("abc"))).toBeNull();
     expect(listedCardUrl("constructor", photo("abc"))).toBeNull();
   });
+  // Every place that writes over products/{id}/photo.jpg adds a new &v= to the address it saves (App.jsx's re-shoot,
+  // photoReplacementBrowser.js), because Storage may keep the token. That alone must already mean another card.
+  it("a photo re-shot in place, same token: the old card is not used", () => {
+    setCardList(LIST);
+    expect(listedCardUrl("p1", `${photo("abc")}&v=1798250000000`)).toBeNull();
+    setCardList({ v: 1, cards: { p1: cardPhotoTag(`${photo("abc")}&v=1798250000000`) } });
+    expect(listedCardUrl("p1", `${photo("abc")}&v=1798250000001`)).toBeNull();
+  });
   it("is asked for once, however many ask", async () => {
     const get = answer(LIST);
     await Promise.all([loadCardList(get), loadCardList(get)]); await loadCardList(get);

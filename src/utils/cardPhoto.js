@@ -18,7 +18,7 @@
 // that on the live address but not on a preview one. No database read, no
 // IndexedDB, no blob URLs.
 import { listedCardUrl } from "./cardList.js";
-import { primaryPhotoUrl, primaryThumbUrl, storagePathOfUrl } from "./primaryPhoto.js";
+import { PHOTO_HISTORY_KEY, primaryPhotoUrl, primaryThumbUrl, storagePathOfUrl } from "./primaryPhoto.js";
 
 const missing = new Set();        // small addresses this session proved absent
 const shown = new Set();          // addresses that have loaded this session
@@ -42,6 +42,33 @@ export function productOfPhotoUrl(url) {
   return m ? m[1] : null;
 }
 
+// ── A CARD NEVER OUTLIVES ITS PHOTO ──────────────────────────────────────────
+// A card belongs to an ADDRESS. A re-shoot writes over products/{id}/photo.jpg and
+// gives the product a new address (&v=), so the old card is no longer asked for.
+// Two ways the OLD address can still be drawn, with another picture behind it:
+//   * it is put back: the kept original (photoUrlOriginal) of before the re-shoot
+//   * an order or a row still carries it
+let liveById = null;
+/** The products the app already holds, by id (App.jsx useProducts). Only a pointer: nothing is read or copied. */
+export function noteLiveProducts(byId) { liveById = byId || null; }
+
+/** Was photo.jpg written over after `url` was made? Each time it is, the old picture is kept as history/{at}.jpg. */
+export function photoWrittenOver(product, url) {
+  const own = /^products\/[^/]+\/photo\.jpg$/;
+  const kept = product?.[PHOTO_HISTORY_KEY];
+  if (!kept || typeof kept !== "object" || !own.test(storagePathOfUrl(url) || "")) return false;
+  const made = Number(/[?&]v=(\d+)/.exec(url)?.[1]) || 0;
+  return Object.values(kept).some((e) => {
+    const at = /^products\/[^/]+\/history\/(\d+)\.jpg$/.exec(storagePathOfUrl(e?.url) || "")?.[1];
+    return !!at && Number(at) > made && kept[at]?.replacedWith !== url;     // …unless that very re-shoot made it
+  });
+}
+function cardOutlived(product, pid, url) {
+  const now = liveById && pid != null && Object.hasOwn(liveById, String(pid)) ? liveById[pid] : null;
+  if (now && primaryPhotoUrl(now) !== url) return true;
+  return photoWrittenOver(now || product, url);
+}
+
 /**
  * The addresses to try, best first; [] when there is no photo.
  * `product` live, or null with `snapshot` = an address saved on an order. With
@@ -52,14 +79,16 @@ export function cardPhotoSteps(product, { productId = product?.id, snapshot = nu
   const full = live || (typeof snapshot === "string" && snapshot ? snapshot : null);
   if (!full) return [];
   const pid = productId ?? productOfPhotoUrl(full);
-  const small = [listedCardUrl(pid, full), live ? primaryThumbUrl(product, pid) : null];
+  const small = [cardOutlived(product, pid, full) ? null : listedCardUrl(pid, full), live ? primaryThumbUrl(product, pid) : null];
   return [...small.filter((u) => u && !missing.has(u)), full];
 }
 
-/** What makes it another photo: the full address, or a repaired thumbnail's new marker. */
+/** What makes it another photo: the full address, a repaired thumbnail's new marker, or a card found to be of an older picture. */
 export function cardPhotoIdentity(product, { productId = product?.id, snapshot = null } = {}) {
   const live = primaryPhotoUrl(product);
-  return live ? `${live}|${primaryThumbUrl(product, productId) || ""}` : (snapshot || "");
+  const full = live || snapshot || "";
+  const old = full && cardOutlived(product, productId ?? productOfPhotoUrl(full), full) ? "|old card" : "";
+  return (live ? `${live}|${primaryThumbUrl(product, productId) || ""}` : full) + old;
 }
 
 /** `url` is on screen in `el`; `failed` are the addresses tried before it for this photo. */
@@ -74,4 +103,4 @@ export const wasShown = (url) => shown.has(url);
 /** A small copy of this full photo that is already on the device, or null. */
 export const shownSmallOf = (full) => smallOf.get(full) || null;
 
-export function _resetCardPhotoForTests() { missing.clear(); shown.clear(); smallOf.clear(); holding.clear(); }
+export function _resetCardPhotoForTests() { liveById = null; missing.clear(); shown.clear(); smallOf.clear(); holding.clear(); }
