@@ -200,7 +200,7 @@ function ApCard({ p, h, selected, priority, n }) {
       {/* The photo (or its 👟 stand-in) is a picture, not text. The first cards are the first screen: theirs are asked for first. */}
       <div data-contrast-exempt="" style={{ display: "contents" }}><ProductStage p={p} height="var(--ap-stage)" emoji={p.photo || "👟"} tile priority={priority} /></div>
       {renderActions ? renderActions(p) : null}
-      {lastPairIds?.has(p.id) ? <DisplayOnlyBadge style={{ top: 90, left: 8 }} /> : null}
+      {lastPairIds?.has(p.id) ? <DisplayOnlyBadge style={{ top: 10, left: 10 }} /> : null}
       <div className="ap-body">
         <div className="sky-name ap-name">{p.name}{renderDeactivated ? renderDeactivated(p) : null}</div>
         {dead ? <div className="ap-dead">Deactivated — no sizes on offer</div> : null}
@@ -286,7 +286,7 @@ ${R} .ap-card[aria-current="true"] .sky-stage{box-shadow:0 0 0 3px var(--sky-fil
 @media (prefers-reduced-motion:reduce){.ap-root .tile__full ~ .tile__shim,${R} .ap-card{transition:none}}
 .ap-root .ap-card .sky-podium{width:70%;bottom:2px}
 .ap-root .ap-card .sky-cutout{max-width:80%}
-.ap-body{padding:10px 1px 0 2px;display:flex;flex-direction:column;gap:6px;flex:1;background:none}
+.ap-body{padding:10px 1px 0 2px;display:flex;flex-direction:column;gap:6px;flex:1}
 ${R} .ap-name{font:500 15px/1.25 var(--sky-font);color:var(--sky-ink-deep);-webkit-line-clamp:2;min-height:2.5em;text-shadow:var(--pc-shadow)}
 .ap-row{display:flex;align-items:center;justify-content:space-between;margin-top:auto}
 ${R} .ap-price{font:700 20px/1 var(--sky-font);color:var(--sky-navy);letter-spacing:-.01em;text-shadow:var(--pc-shadow);font-variant-numeric:tabular-nums}
