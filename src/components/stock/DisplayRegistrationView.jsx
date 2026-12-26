@@ -160,7 +160,7 @@ const sheet = {
          justifyContent: "space-between", gap: 8, marginTop: 10, padding: "9px 14px",
          borderRadius: 11, border: LINE, background: SURFACE, color: INK, cursor: "pointer",
          fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, letterSpacing: "-0.01em", textAlign: "left" },
-  menu: { marginTop: 4, border: LINE, borderRadius: 11, background: "#111214", overflow: "hidden" },
+  menu: { marginTop: 4, border: LINE, borderRadius: 11, background: "var(--id-pop, #111214)", overflow: "hidden" },
   menuItem: (on) => ({ display: "block", width: "100%", textAlign: "left", border: "none", cursor: "pointer",
                        fontFamily: "inherit", fontSize: 14, padding: "10px 14px",
                        background: on ? "rgba(255,255,255,.08)" : "transparent", color: on ? INK : DIM }),

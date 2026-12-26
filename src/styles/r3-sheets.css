@@ -24,6 +24,11 @@ html[data-sky="on"] :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl--sheet, .sky
 .sky-dsheet__handle { position: relative; }
 .sky-dsheet__handle::before { content: ""; position: absolute; left: -24px; right: 0; top: -24px; bottom: 0; }
 
+/* The Day / Night / Automatic switch in the Account sheet: a sheet stands outside #root, where identity.css's own rules for these
+   buttons do not reach, so they were the browser's grey ones and the chosen look was not shown. Same look as on Settings. */
+html .sky-pop .id-join > button { flex: 1 1 auto; min-width: 40px; height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; color: var(--sky-ink-deep); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: 500 15px/1 var(--sky-font); }
+html .sky-pop .id-join > button[aria-checked="true"] { background: var(--sky-fill); color: var(--sky-on-fill); }
+
 /* Checkout: the deals tick is a row as wide as the boxes above it, not a button as wide as its words. */
 html[data-sky="on"] #root#root label.ck-deals { display: flex !important; justify-content: flex-start; width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 22px !important; }
 
