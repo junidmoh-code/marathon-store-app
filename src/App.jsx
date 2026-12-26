@@ -63,7 +63,7 @@ import { isMissingProductsHash } from "./utils/missingProductsRoute";
 import { hasStockAccess } from "./components/stock/stockAccess";
 import SkyHome from "./components/sky/SkyHome.jsx";
 import { isAdminDesignScreen, skyScreenTag, placeName } from "./components/sky/skyNav.js";
-import { go, goHome, back, leaveScreen, cameFrom, startWay, useHere, useEdgeSwipe } from "./components/sky/wayBack.js";
+import { go, goHome, back, leaveScreen, cameFrom, dropRole, startWay, useHere, useEdgeSwipe } from "./components/sky/wayBack.js";
 import { SkyShellHeader } from "./components/sky/Sky.jsx";
 import { useNetwork } from "./utils/useNetwork";
 import { TV_ORDER_KEY_START, TV_ORDER_KEY_END } from "./utils/tvOrdersRange";
@@ -1160,7 +1160,7 @@ function AppInner() {
   // user shouldn't see.
   useEffect(() => {
     if (!role) return;
-    const dropHome = () => go({ role: null }, { replace: true });
+    const dropHome = dropRole;
     // Stock is stockRole-gated (not permission-mapped) — drop non-stock users back home.
     // ── HIDDEN CARDS — GATE 2 OF 2: THE ROUTE ────────────────────────────
     // Evaluated INDEPENDENTLY of the tile. Without this the hide would be

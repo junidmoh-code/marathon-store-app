@@ -224,10 +224,10 @@ function LeftoverExits({ product, twin, busy, onMerge, onDeactivate }) {
 // One overlay to rule the flow: everything for the tapped product happens HERE —
 // scan result, size, quantity, photo — never as a separate step at the bottom
 // of the screen (the defect this rebuild removes).
-function Panel({ title, onClose, children }) {
+function Panel({ title, onClose, busy = false, children }) {
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", overflowY: "auto",
-                  fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}><SheetBack onClose={onClose} />
+                  fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}><SheetBack onClose={onClose} can={!busy} />
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "14px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0 14px" }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: BLUE_L, letterSpacing: ".02em" }}>{title}</div>
@@ -258,9 +258,9 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
   const [tab, setTab] = useKept("HubCleanup.tab", () => (countsAllCategories(rememberedHub()) ? "count" : "register"));
   useOpenAtTop(tab);
   const setHub = useCallback((id) => { rememberHub(id); setHubRaw(id); if (countsAllCategories(id)) setTab("count"); }, []);
-  useInnerBack(hub ? () => setHub("") : null, "Hubs"); // inside a hub, Back goes to the choice of hubs first
 
   const [busy, setBusy] = useState(false);
+  useInnerBack(hub ? () => setHub("") : null, "Hubs", { can: !busy }); // inside a hub, Back goes to the choice of hubs first
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const flash = useCallback((kind, text, ms = 4000) => {
@@ -1902,7 +1902,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
         const cand = aliasConfirm.candidates[aliasConfirm.index];
         if (!cand) return null;
         return (
-          <Panel title="Is this the shoe?" onClose={() => setAliasConfirm(null)}>
+          <Panel busy={busy} title="Is this the shoe?" onClose={() => setAliasConfirm(null)}>
             <div style={{ textAlign: "center" }}>
               <Photo product={cand} size={220} radius={20} full />
               <div style={{ fontSize: 22, fontWeight: 900, margin: "16px 0 6px", lineHeight: 1.3 }}>{cand.name}</div>
@@ -2061,7 +2061,7 @@ function LinkPanel({ panel, products, busy, onPick, onNote, onClose }) {
   const everything = !!panel.everything;
 
   return (
-    <Panel title={everything ? "Everything close to this label" : "Nothing owns this label — link it"} onClose={onClose}>
+    <Panel busy={busy} title={everything ? "Everything close to this label" : "Nothing owns this label — link it"} onClose={onClose}>
       <div style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.5, marginBottom: 6 }}>
         {everything
           ? <>Every product close to this label's numbers — the ones that own them, and the ones that nearly do.</>
@@ -2295,7 +2295,7 @@ function ChoosePanel({ panel, tab, busy, onPick, onNone, onMerge, onShowAll, onC
   });
 
   return (
-    <Panel title={siblings ? "Which colourway is it?"
+    <Panel busy={busy} title={siblings ? "Which colourway is it?"
                  : panel.multiToken ? "This label's numbers name more than one product"
                  : "One code, more than one product"} onClose={onClose}>
       <div style={{ fontSize: 14.5, color: siblings ? "#CFE0FF" : "#FDE9B0", lineHeight: 1.5, marginBottom: 14 }}>
@@ -2523,7 +2523,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
   };
 
   return (
-    <Panel title="Register display" onClose={onClose}>
+    <Panel busy={busy || siblingBusy} title="Register display" onClose={onClose}>
       {/* The shoe the operator selected — photo, name, where its stock is. */}
       <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 10 }}>
         <Photo product={product} size={84} />
@@ -2926,7 +2926,7 @@ function CountPanel({ panel, hub, hubStock, counted, busy, canAdjust, offSources
   });
 
   return (
-    <Panel title="Count" onClose={onClose}>
+    <Panel busy={busy} title="Count" onClose={onClose}>
       <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 18 }}>
         <Photo product={product} size={84} />
         <div style={{ minWidth: 0 }}>

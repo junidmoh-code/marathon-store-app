@@ -38,7 +38,7 @@
 
 import ScreenFrame from "./sky/ScreenFrame.jsx";
 import { SheetBack } from "./sky/innerBack.js";
-import { go, leaveScreen, useAddress } from "./sky/wayBack.js";
+import { go, here, leaveIfStillOn, leaveScreen, useAddress } from "./sky/wayBack.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { ref, update } from "firebase/database";
 import { subscribeLivePath } from "../utils/sharedLiveRead";
@@ -654,12 +654,13 @@ function UserDetailView({ user, onBack }) {
   }
 
   async function handleDelete() {
+    const from = here().id;
     setBusy(true);
     setError(null);
     try {
       await deleteStaffUserFn({ uid: user.uid });
       setShowConfirmDelete(false);
-      onBack();   // back to list; the /users subscription will drop this row
+      leaveIfStillOn(from);   // back to list, unless the person has gone back already; the /users subscription will drop this row
     } catch (err) {
       console.error("UserDetail: delete failed:", err);
       setError(friendlyError(err));

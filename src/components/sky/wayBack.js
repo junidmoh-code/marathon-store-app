@@ -152,6 +152,8 @@ export function go(to, { replace = false } = {}) {
   tell();
 }
 export const goHome = () => go({ role: null });
+/** The remembered screen is not for this account: it goes, an address it was opened with stays (each address has its own gate). */
+export const dropRole = () => go({ role: null, hash: here().hash }, { replace: true });
 
 /** One step back, whatever is open. A second tap before it has happened is not a second step. */
 export function leaveScreen() {
@@ -163,6 +165,9 @@ export function leaveScreen() {
 }
 /** Back, for every button that says so. */
 export function back() { if (!closeFirst()) leaveScreen(); }
+
+/** For something that ends later (a delete): back from the step it was started on, and not if the person has left it by then. */
+export const leaveIfStillOn = (id) => { if (here().id === id) leaveScreen(); };
 
 /** The browser moved: our own back(), the edge swipe, Android's back, a link to an address, or a typed one. */
 function moved() {

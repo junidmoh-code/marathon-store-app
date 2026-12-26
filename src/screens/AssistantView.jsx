@@ -1009,6 +1009,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
 
       {/* ORDER PANEL — the order cart (→ checkout) or the refill cart (→ place
           refill request). Opened from "Orders" or the bottom bar. */}
+      {panel === "orders" && <SheetBack onClose={() => setPanel(null)} can={!submitting} />}
       {panel === "orders" && (
         <aside className="ad-drawer sky-glass" aria-label={flow === "refill" ? "Refill request" : "Order"}>
           <div className="ad-dhead">
@@ -1062,6 +1063,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
 
       </>)}
       {/* QUICK-VIEW — the product popup */}
+      {qv && <SheetBack onClose={() => setQv(null)} />}
       {qv && (
         <div className="ad-stage" onClick={e => { if (e.currentTarget === e.target) setQv(null); }}>
           <div className="ad-sv sky-glass sky-sheen" role="dialog" aria-modal="true" aria-label={qv.name} onKeyDown={trapQvTab} data-testid="product-popup">
@@ -1330,6 +1332,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
       )}
 
       {/* CHECKOUT — ordering system (NO money total). Summary + customer + place. */}
+      {coOpen && <SheetBack onClose={() => setCoOpen(false)} can={!submitting} />}
       {coOpen && (
         <div className="ad-stage" style={{ overflow: "auto" }} onClick={e => { if (e.currentTarget === e.target && !submitting) setCoOpen(false); }}>
           {/* FIXED SIZE, NO REFLOW (2026-10-20). The panel's size never
@@ -4604,7 +4607,6 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* ── Refill tracking page ── full-screen, opened from the CR tab button.
           Rendered below the lightbox so photo taps inside it still enlarge. */}
-      {trackingOpen && <SheetBack onClose={() => setTrackingOpen(false)} />}
       {trackingOpen && (
         <RefillTrackingPage orders={orders} shop={effectiveShop} registry={shopRegistry}
                             products={products} onViewPhoto={setFullPhoto} onClose={() => setTrackingOpen(false)} />
