@@ -10,6 +10,7 @@ export default function PinnedPhoto() {
     const el = strip.current, row = el?.parentElement;
     if (!row?.getBoundingClientRect || typeof window === "undefined" || !window.addEventListener) return undefined;
     let top = null, held = null; const style = window.getComputedStyle(row); // live: asked for once
+    const head = document.querySelector('.sky-shellbar[data-sticky="true"]');
     // Where the row is held is read again each time: a screen can let go of its row and take it back at the same size (the locator
     // while you type on a phone), and then nothing but the scroll tells.
     // Nothing is written unless something changed.
@@ -17,7 +18,7 @@ export default function PinnedPhoto() {
       const t = parseFloat(style.top) || 0;
       if (t !== top) { top = t; bg.current.style.top = `${-top}px`; }
       const now = window.scrollY > 2 && row.getBoundingClientRect().top <= top + 1;
-      if (now !== held) { held = now; el.toggleAttribute("data-held", now); }
+      if (now !== held) { held = now; el.toggleAttribute("data-held", now); head?.toggleAttribute("data-row", now); } // the header's own soft edge would lie over the row
     };
     const place = () => {
       Object.assign(bg.current.style, { left: `${-el.getBoundingClientRect().left}px`, width: `${document.documentElement.clientWidth}px` });
@@ -25,10 +26,10 @@ export default function PinnedPhoto() {
     };
     place();
     // The row's own height and the header's (its height is where the row is held) both move the place.
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place), head = document.querySelector('.sky-shellbar[data-sticky="true"]');
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     ro?.observe(row); if (head) ro?.observe(head);
     window.addEventListener("resize", place); window.addEventListener("scroll", look, { passive: true });
-    return () => { ro?.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", look); };
+    return () => { head?.removeAttribute("data-row"); ro?.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", look); };
   }, []);
   return <div ref={strip} className="sky-pinned" aria-hidden="true"><div ref={bg} className="sky-bg" /></div>;
 }

@@ -8,15 +8,16 @@ import PinnedPhoto from "./PinnedPhoto.jsx";
 afterEach(() => vi.unstubAllGlobals());
 
 it("follows the row when its holding place changes without a change of size", () => {
-  let top = "70px", held = false, writes = 0, asked = 0; const on = {}, bg = { style: {} };
+  let top = "70px", held = false, writes = 0, asked = 0; let headRow = false; const head = { toggleAttribute: (n, v) => { headRow = n === "data-row" && v; }, removeAttribute: () => { headRow = "gone"; } }; const on = {}, bg = { style: {} };
   const row = { getBoundingClientRect: () => ({ top: 70, left: 0 }) };
   const strip = { parentElement: row, getBoundingClientRect: row.getBoundingClientRect, toggleAttribute: (_, v) => { held = v; writes += 1; } };
   vi.stubGlobal("window", { scrollY: 0, getComputedStyle: () => { asked += 1; return { get top() { return top; } }; }, addEventListener: (n, f) => { on[n] = f; }, removeEventListener: () => {} });
-  vi.stubGlobal("document", { documentElement: { clientWidth: 390 }, querySelector: () => null });
+  vi.stubGlobal("document", { documentElement: { clientWidth: 390 }, querySelector: () => head });
   const scroll = (y) => { window.scrollY = y; on.scroll(); return held; };
   let r; act(() => { r = create(<PinnedPhoto />, { createNodeMock: (e) => (e.props.className === "sky-pinned" ? strip : bg) }); });
   expect(scroll(0)).toBe(false);
   expect(scroll(190)).toBe(true);
+  expect(headRow).toBe(true);          // the header gives up its soft edge, or it would lie over the top of the row
   top = "0px"; on.resize();            // let go of
   expect(scroll(191)).toBe(false);
   top = "70px";                        // taken back: no resize tells it
@@ -25,4 +26,5 @@ it("follows the row when its holding place changes without a change of size", ()
   const before = writes; for (let y = 200; y < 260; y += 1) scroll(y);
   expect([writes - before, asked]).toEqual([0, 1]);   // a scroll that changes nothing writes nothing
   act(() => r.unmount());
+  expect(headRow).toBe("gone");
 });
