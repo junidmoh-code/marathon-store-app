@@ -66,6 +66,20 @@ final class UnlockUITests: XCTestCase {
         XCTAssert(settings.isHittable, "a moment away must not ask")
     }
 
+    /// The lock, day and night, for the eye. Leaves the phone on day.
+    func test5LockDayAndNight() {
+        enrolled(true); app.launch()
+        if signIn.waitForExistence(timeout: 8) { signIn("thandi") }
+        if offer.waitForExistence(timeout: 8) { offer.buttons["Use Face ID"].tap(); sleep(2); face(true); sleep(2) }
+        for look in [XCUIDevice.Appearance.light, .dark] {
+            XCUIDevice.shared.appearance = look; sleep(1)
+            app.terminate(); app.launch(); sleep(3); shot(look == .dark ? "lock-night" : "lock-day")
+            XCTAssertFalse(settings.exists && settings.isHittable)
+            face(true); open()
+        }
+        XCUIDevice.shared.appearance = .light
+    }
+
     /// A wrong face and a cancel end at the normal sign-in; the same person is not asked again; the lock is still on.
     func test2CancelIsTheNormalSignIn() {
         app.launch(); sleep(3)
