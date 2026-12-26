@@ -121,3 +121,15 @@ export function useMirroredPhotoSrc(productId, photoUrl) {
 
   return cached?.key === key ? cached.url : (photoUrl || null);
 }
+
+/**
+ * One look, no hook: an object URL for the thumbnail this device holds of THIS
+ * photo, or null. The caller revokes it. For a card whose every address failed.
+ */
+export async function heldPhotoUrl(productId, photoUrl) {
+  try {
+    const cache = productId && photoUrl ? await getSharedCache() : null;
+    if (!cache || !cachedEntryIsCurrent(await getPhotoIndex(), productId, photoUrl)) return null;
+    return await readCachedPhotoUrl(cache, productId);
+  } catch { return null; }
+}
