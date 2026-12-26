@@ -128,7 +128,7 @@ function SettingsPage({ account, tag }) {
         <span className="id-set__tx"><span className="id-set__big">{account.name}</span>{tag ? <span className="id-set__sub">{tag}</span> : null}</span>
       </section>
       <h2 className="id-set__lab">Look</h2>
-      <section className="id-card id-set__grp"><LookSwitch /></section>
+      <LookSwitch />
       {account.alerts && <><h2 className="id-set__lab">Alerts</h2><section className="id-card id-set__grp">{account.alerts}</section></>}
       {account.cards?.length > 0 && <>
         <h2 className="id-set__lab">Manage</h2>

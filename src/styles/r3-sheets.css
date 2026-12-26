@@ -24,11 +24,18 @@ html[data-sky="on"] :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl--sheet, .sky
 .sky-dsheet__handle { position: relative; }
 .sky-dsheet__handle::before { content: ""; position: absolute; left: -24px; right: 0; top: -24px; bottom: 0; }
 
-/* The Day / Night / Automatic switch in the Account sheet: a sheet stands outside #root, where identity.css's own rules for these
-   buttons do not reach, so they were the browser's grey ones and the chosen look was not shown. Same look as on Settings. */
-html[data-sky="on"] .sky-pop .id-join > button { position: relative; flex: 1 1 auto; min-width: 40px; height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; color: var(--sky-ink-deep); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: 500 15px/1 var(--sky-font); }
-html[data-sky="on"] .sky-pop .id-join > button::after { content: ""; position: absolute; inset: -5px 0; }   /* the finger has the whole 48px bar */
-html[data-sky="on"] .sky-pop .id-join > button[aria-checked="true"] { background: var(--sky-fill); color: var(--sky-on-fill); }
+/* The Day / Night / Automatic tiles (LookSwitch), on Settings and in the Account sheets. :not(#_) lets one rule win in both places:
+   inside #root, where the app's button rules would dim a press, and in a sheet that stands outside it. */
+.lk-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+html .lk-row > button.lk-tile:not(#_) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-width: 0; min-height: 96px; margin: 0; padding: 14px 4px 12px; box-sizing: border-box; border: 1.5px solid var(--sky-rim); border-radius: 22px; background: var(--id-ctl-bg); color: var(--sky-ink-deep); font: 500 14.5px/1.15 var(--sky-font); cursor: pointer; opacity: 1; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .12s ease-out, filter .12s ease-out; }
+html .lk-row > button.lk-tile[aria-checked="true"]:not(#_) { background: var(--sky-fill); border-color: var(--sky-fill); color: var(--sky-on-fill); font-weight: 600; }
+html .lk-row > button.lk-tile:active:not(#_) { transform: scale(.97); filter: brightness(1.2); }
+html .lk-row > button.lk-tile:focus-visible:not(#_) { outline: 2px solid var(--sky-ink-deep); outline-offset: 2px; }
+.lk-tile__ic { width: 32px; height: 32px; }
+.lk-tile__tick { position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; padding: 4px; box-sizing: border-box; border-radius: 50%; background: var(--sky-on-fill); color: var(--sky-fill); }
+@media (hover: hover) and (pointer: fine) { html .lk-row > button.lk-tile:hover:not(:active):not(#_) { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { html .lk-row > button.lk-tile:not(#_) { transition: none !important; transform: none !important; } }
+
 /* The box of a small message, a list or a label whose words follow the look. Only with the sky look: --id-pop itself is set for every
    page, so the code asks for this one, and keeps its old dark box where there is no sky look (TV screens, printed labels). */
 html[data-sky="on"] { --r3-box: var(--id-pop); }
