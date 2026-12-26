@@ -215,7 +215,7 @@ export function CustomerSuggestionDropdown({ query, mode, customers, onPick, onA
   return (
     <div style={{
       position:"absolute", left:0, right:0, top:"calc(100% + 4px)",
-      background:"#11162A", border:"1px solid rgba(60,110,255,.25)",
+      background:"var(--r3-box, #11162A)", border:"1px solid rgba(60,110,255,.25)",
       borderRadius:12, boxShadow:"0 6px 24px rgba(0,0,0,.45)",
       zIndex:1100, overflow:"hidden",
     }}>
@@ -4154,7 +4154,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         <div role="status" data-testid="cart-cleared-note"
              style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:96, zIndex:99980, width:"min(560px, calc(100vw - 28px))", boxSizing:"border-box",
                       padding:"12px 14px", borderRadius:12, display:"flex", gap:10, alignItems:"center",
-                      background:"rgba(40,26,4,.96)", border:"1px solid rgba(255,159,10,.7)", color:"#fff", fontSize:13.5, boxShadow:"0 10px 24px rgba(0,0,0,.6)" }}>
+                      background:"var(--r3-box, rgba(40,26,4,.96))", border:"1px solid rgba(255,159,10,.7)", color:"#fff", fontSize:13.5, boxShadow:"0 10px 24px rgba(0,0,0,.6)" }}>
           <span style={{ flex:1 }}>
             Shop changed to {labelFor(cartClearedNote.to, shopRegistry)} — the {cartClearedNote.n} item{cartClearedNote.n > 1 ? "s" : ""} in the cart for {labelFor(cartClearedNote.from, shopRegistry)} were removed. Add them again if they are for {labelFor(cartClearedNote.to, shopRegistry)}.
           </span>
