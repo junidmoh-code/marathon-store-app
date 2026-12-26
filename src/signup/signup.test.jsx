@@ -23,11 +23,12 @@ const tap = async (t) => { const b = button(t); expect(b, `button ${t}`).toBeTru
 const type = async (name, value) => { await act(async () => { await tree.root.findByProps({ name }).props.onChange({ target: { value } }); }); };
 const memory = (t = null) => ({ get: () => t, set: (x) => { t = x; }, clear: () => { t = null; } });
 beforeEach(() => { h.calls = []; h.reads = []; h.user = null; h.answer = () => ({}); });
-afterEach(() => { act(() => tree?.unmount()); tree = null; vi.useRealTimers(); });
+afterEach(() => { act(() => tree?.unmount()); tree = null; vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("the switch is off", () => {
   it("is off", () => expect(SIGNUP_ON).toBe(false));
   it("AuthGate shows today's sign-in screen, and nothing is called or read", async () => {
+    vi.stubGlobal("window", { location: { hash: "", search: "", pathname: "/" }, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
     const { default: AuthGate } = await import("../components/AuthGate.jsx");
     await show(<AuthGate renderTv={() => null}><p>the app</p></AuthGate>);
     expect(tree.root.findAllByType(Login)).toHaveLength(1);
