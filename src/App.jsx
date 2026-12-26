@@ -1,3 +1,12 @@
+// THE STYLE SHEETS OF THE FIRST LOAD, before any other import: a sheet that only a screen's own file imports would come with
+// that screen, and the others would lose it. The order decides which rule wins (src/styles/firstLoadStyles.test.js).
+import "./styles/r3-tabs.css";
+import "./styles/r3-photos.css";
+import "./styles/r3-sheets.css";
+import "./styles/tabs/b2.css";
+import "./styles/tabs/wall.css";
+import "./styles/photo-viewer.css";
+import "./styles/available-at.css";
 import { useOpenAtTop } from "./components/sky/openAtTop.js";
 import { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from "react";
 import { ref, onValue, query, orderByKey, startAt, endAt } from "firebase/database";
@@ -53,8 +62,6 @@ import { hasStockAccess } from "./components/stock/stockAccess";
 import SkyHome from "./components/sky/SkyHome.jsx";
 import { parentOf, requestHomePanel, takeHomePanel, isAdminDesignScreen } from "./components/sky/skyNav.js";
 import { SkyShellHeader } from "./components/sky/Sky.jsx";
-import "./styles/tabs/wall.css";
-import "./styles/photo-viewer.css";
 import { useNetwork } from "./utils/useNetwork";
 import { TV_ORDER_KEY_START, TV_ORDER_KEY_END } from "./utils/tvOrdersRange";
 import { subscribeRangesWithRetry } from "./utils/listenerRetry";
