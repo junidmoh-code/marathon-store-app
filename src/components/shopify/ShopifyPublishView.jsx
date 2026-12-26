@@ -256,7 +256,7 @@ function ProductListRow({ product, node, onOpen, onChanged, selection }) {
   };
 
   return (
-    <div className="sky-lirow sky-lirow--card" style={{ display: "flex", gap: 11 }}>
+    <div className="sky-lirow sky-lirow--card prow" style={{ display: "flex", gap: 11 }}>
       {selection && (
         <input type="checkbox"
           checked={selection.selected}

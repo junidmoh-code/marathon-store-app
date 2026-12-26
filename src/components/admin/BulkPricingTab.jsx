@@ -265,7 +265,7 @@ export default function BulkPricingTab({ products = [] }) {
           const onSpecial = !!specials[p.id];
           const sel = selected.has(p.id);
           return (
-            <div key={p.id}
+            <div key={p.id} className={sel ? undefined : "prow"}
               style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, opacity: onSpecial ? 0.82 : 1, background: sel ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (sel ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
               <input type="checkbox" checked={sel} disabled={onSpecial} onChange={() => toggleSelect(p.id)}
                 aria-label={`Select ${p.name || p.id}`}

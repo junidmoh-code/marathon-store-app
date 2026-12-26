@@ -125,7 +125,7 @@ export function ProductCard({ photo, photos, product, productId, onPhotoTap, nam
   const src = photo || (photos && photos[0]) || null;
   const live = product || (productId ? { id: productId, photoUrl: src } : null);
   return (
-    <div style={{ ...GLASS, marginBottom: 10, overflow: "hidden" }}>
+    <div className="prow" style={{ ...GLASS, marginBottom: 10, overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 13px" }}>
         <div
           onClick={onPhotoTap}

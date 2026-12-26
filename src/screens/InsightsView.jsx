@@ -351,7 +351,7 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
       </div>
 
       {/* Recent activity */}
-      <div style={{ ...GLASS_STOCK, padding: "16px 17px" }}>
+      <div className="prow" style={{ ...GLASS_STOCK, padding: "16px 17px" }}>
         <div style={{ fontSize: 13.5, fontWeight: 750, color: "#fff", marginBottom: 10 }}>Recent activity <span style={{ color: "rgba(233,238,255,.35)", fontWeight: 600 }}>· {filterLabel}</span></div>
         {periodLog.length === 0
           ? <div style={{ color: "rgba(233,238,255,.3)", textAlign: "center", padding: "1.5rem", fontSize: 13 }}>No activity in this period.</div>
@@ -439,7 +439,7 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
           </div>
         </div>
       )}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.25rem" }}>
+      <div className="prow" style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.25rem" }}>
         <div style={{ fontWeight:"700", marginBottom:"0.75rem", color:"#fff", fontSize:"0.9rem" }}>
           Order History {query?`· "${query}"`:""}
           <span style={{ color:"#555", marginLeft:"0.5rem", fontWeight:"400", fontSize:"0.8rem" }}>{filtered.length} entries</span>
@@ -516,7 +516,7 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
           const isOpen = openProduct === p.name;
           const sizes = Object.entries(p.sizes).sort((a, b) => b[1] - a[1]);
           return (
-            <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, overflow:"hidden", transition:"all 0.2s" }}>
+            <div className="prow" style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, overflow:"hidden", transition:"all 0.2s" }}>
               <div onClick={() => setOpenProduct(isOpen ? null : p.name)}
                    style={{ display:"flex", alignItems:"center", padding:"12px 14px", cursor:"pointer", gap:12 }}>
                 <ProductThumb name={p.name} photoMap={productPhotoMap} size={36}/>
@@ -802,13 +802,13 @@ function InsightReturnsTab({ returnsLog, productPhotoMap, filterStart, filterEnd
           </div>
 
           {/* Most returned products bar chart */}
-          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:16, marginBottom:12 }}>
+          <div className="prow" style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:16, marginBottom:12 }}>
             <div style={{ fontWeight:700, marginBottom:12, color:"#fff", fontSize:13 }}>Most Returned Products</div>
             <InsightBarChart items={byProduct} color={BLUE} photoMap={productPhotoMap} />
           </div>
 
           {/* Return Log */}
-          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:16 }}>
+          <div className="prow" style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:16 }}>
             <div style={{ fontWeight:700, marginBottom:10, color:"#fff", fontSize:13 }}>Return Log <span style={{ color:"rgba(255,255,255,.4)", fontWeight:400, fontSize:11 }}>· {filtered.length} entries</span></div>
             <div style={{ maxHeight:"380px", overflowY:"auto" }}>
               {filtered.slice(0, 50).map((r, i) => (
@@ -905,7 +905,7 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
         <NearRows items={rows} keyOf={(r) => r.productName} estimate={108} render={(r) => {
             const sizeEntries = Object.entries(r.sizes).sort((a, b) => b[1] - a[1]);
             return (
-              <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, padding:"12px 14px" }}>
+              <div className="prow" style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, padding:"12px 14px" }}>
                 <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                   <ProductThumb name={r.productName} photoMap={productPhotoMap} size={40}/>
                   <div style={{ flex:1, minWidth:0 }}>
@@ -1160,7 +1160,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
           No sales recorded in this period
         </div>
       ) : (
-        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.5rem", display:"flex", flexDirection:"column", gap:"0" }}>
+        <div className="prow" style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.5rem", display:"flex", flexDirection:"column", gap:"0" }}>
           <NearRows items={ranked} keyOf={(r) => r.name} estimate={74} render={({ name, net }, idx) => {
             const isOpen  = expanded.has(name);
             const sizes   = sizesByProduct[name] || {};

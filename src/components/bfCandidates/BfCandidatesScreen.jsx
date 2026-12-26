@@ -117,7 +117,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
   const typed = readPrice(text);
   const put = () => { if (typed.price) onSale([r], typed.price, () => setText("")); };
   return (
-    <div data-pid={r.pid} style={{ ...GLASS, borderRadius: 16, padding: 12, display: "flex", gap: 12, alignItems: "flex-start", opacity: busy ? 0.55 : 1 }}>
+    <div data-pid={r.pid} className="prow" style={{ ...GLASS, borderRadius: 16, padding: 12, display: "flex", gap: 12, alignItems: "flex-start", opacity: busy ? 0.55 : 1 }}>
       {selecting && (
         <input type="checkbox" aria-label={`Select ${r.name}`} checked={ticked} onChange={() => onTick(r.pid)} style={{ width: 22, height: 22, marginTop: 4, flex: "0 0 auto" }} />
       )}

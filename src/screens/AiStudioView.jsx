@@ -1422,7 +1422,7 @@ function AdminReviewNamesTab({ products }) {
           const pct = Math.round((row.confidence || 0) * 100);
           const changed = (row.suggested || "") !== (row.current || "");
           return (
-            <div style={{ marginBottom:10, display:"flex", gap:11, background:"rgba(8,11,20,.9)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:11 }}>
+            <div className="prow" style={{ marginBottom:10, display:"flex", gap:11, background:"rgba(8,11,20,.9)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:11 }}>
               <ProductPhoto productId={row.id} url={row.photoUrl} size={64} radius={10}/>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>

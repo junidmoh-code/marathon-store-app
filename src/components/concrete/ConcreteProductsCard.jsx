@@ -185,7 +185,7 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
           const on = p.id in overrides ? overrides[p.id] : isConcreteProduct(p);
           const unconfirmed = on && isConcreteProduct(p) && needsBrandCheck(p, p.id);
           return (
-            <div key={p.id} data-pid={p.id}
+            <div key={p.id} data-pid={p.id} className="prow"
               style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: on ? "rgba(229,229,229,.07)" : "rgba(255,255,255,.025)", border: "1px solid " + (on ? "rgba(229,229,229,.25)" : "rgba(255,255,255,.06)") }}>
               {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={56} /> : null}
               <div style={{ flex: 1, minWidth: 0 }}>

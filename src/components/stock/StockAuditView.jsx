@@ -74,7 +74,7 @@ const answerWords = (code) => ANSWER[code] || String(code || "").replace(/_/g, "
 function Photo({ url, productId }) {
   return (
     <div style={{
-      width: 38, height: 46, flexShrink: 0, borderRadius: 7, overflow: "hidden",
+      width: 46, height: 46, flexShrink: 0, borderRadius: 13, overflow: "hidden",
       background: "rgba(255,255,255,.045)",
     }}>
       {url ? <PrimaryPhoto product={{ id: productId, photoUrl: url }} alt=""
@@ -252,7 +252,7 @@ function rotationDetail(r) {
 
 function Row({ photo, productId, name, detail, busy, onFix }) {
   return (
-    <div style={{ display: "flex", gap: 13, alignItems: "center", padding: "12px 14px", marginBottom: 10, borderRadius: 18, border: "1px solid rgba(255,255,255,.08)", background: "rgba(255,255,255,.024)" }}>
+    <div className="prow" style={{ display: "flex", gap: 13, alignItems: "center", padding: "12px 14px", marginBottom: 10, borderRadius: 18, border: "1px solid rgba(255,255,255,.08)", background: "rgba(255,255,255,.024)" }}>
       <Photo url={photo} productId={productId} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-.01em", color: INK, lineHeight: 1.3 }}>{name}</div>

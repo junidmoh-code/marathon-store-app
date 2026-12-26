@@ -185,7 +185,7 @@ const sheet = {
                      background: tone === "err" ? "rgba(248,113,113,.10)" : "rgba(74,222,128,.10)",
                      color: tone === "err" ? BAD : GOOD }),
   empty: { textAlign: "center", color: FAINT, padding: "56px 12px", fontSize: 13.5, lineHeight: 1.6 },
-  thumb: { width: 46, height: 58, objectFit: "cover", borderRadius: 9, flexShrink: 0,
+  thumb: { width: 56, height: 56, objectFit: "cover", borderRadius: 15, flexShrink: 0,
            background: "rgba(255,255,255,.05)" },
   pill: { display: "inline-block", padding: "3px 9px", borderRadius: 999, fontSize: 11.5,
           fontWeight: 600, background: "rgba(255,255,255,.07)", color: DIM, marginRight: 6 },
@@ -619,7 +619,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // One card for a shoe already on the record — the main list and the
   // duplicates bar share it, so the buttons work the same in both.
   const recordCard = (g) => (
-        <div key={`r-${g.productId}`} style={sheet.card}>
+        <div key={`r-${g.productId}`} className="prow" style={sheet.card}>
           <Thumb p={g.product} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={sheet.name}>{g.productName}</div>
@@ -715,7 +715,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       {ready && (reqOpen || !!q.trim()) && requestList.map((r) => {
         const p = productsById.get(r.productId);
         return (
-          <div key={`q-${r.productId}`} className="dr-card" style={sheet.card}>
+          <div key={`q-${r.productId}`} className="dr-card prow" style={sheet.card}>
             <Thumb p={p} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={sheet.name}>{p?.name || r.order?.productName || r.productId}</div>
@@ -752,7 +752,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
 
       {/* ── NOT ON THE RECORD — the walk ──────────────────────────────────── */}
       {ready && shown.map((c) => (
-        <div key={c.productId} className="dr-card" style={sheet.card}>
+        <div key={c.productId} className="dr-card prow" style={sheet.card}>
           <Thumb p={c.product} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={sheet.name}>{c.productName}</div>

@@ -105,7 +105,7 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
         const on = isOnConcrete(p);
         const sel = selected.has(p.id);
         return (
-          <div key={p.id} onClick={() => toggleSel(p.id)}
+          <div key={p.id} className={sel ? undefined : "prow"} onClick={() => toggleSel(p.id)}
             style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, cursor: "pointer",
                      background: sel ? "var(--sky-fill)" : "rgba(255,255,255,.025)", border: "1px solid " + (sel ? "rgba(74,127,255,.5)" : "rgba(255,255,255,.06)") }}>
             <input type="checkbox" readOnly checked={sel} style={{ width: 18, height: 18 }} />

@@ -468,7 +468,7 @@ function AdminReviewCategoriesTab({ products = [] }) {
       <NearRows items={list} keyOf={(p) => p.id} estimate={66} render={(p) => {
           const checked = sel.has(p.id);
           return (
-          <div onClick={() => toggle(p.id)}
+          <div className={checked ? undefined : "prow"} onClick={() => toggle(p.id)}
                style={{ marginBottom:8, display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderRadius:10, cursor:"pointer",
                         background: checked ? "rgba(74,127,255,.12)" : "rgba(255,255,255,.03)",
                         border: checked ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.07)" }}>
@@ -814,7 +814,7 @@ function MissingPricesTab({ products = [] }) {
         <>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {pageItems.map(p => (
-              <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, background: liveSelected.has(p.id) ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (liveSelected.has(p.id) ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
+              <div key={p.id} className={liveSelected.has(p.id) ? undefined : "prow"} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, background: liveSelected.has(p.id) ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (liveSelected.has(p.id) ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
                 <input type="checkbox" checked={liveSelected.has(p.id)} onChange={() => toggleSelect(p.id)}
                   style={{ width: 16, height: 16, accentColor: "#4A7FFF", cursor: "pointer", flexShrink: 0 }} />
                 <PrimaryPhoto product={p} alt="" className="sky-li__thumb"
@@ -2394,7 +2394,7 @@ function AdminProductRow({ product }) {
   const meta       = `${isClothing ? "Clothing" : "Sneaker"} · ${hubLabel} · ${sizeCount} size${sizeCount === 1 ? "" : "s"}`;
 
   return (
-    <div className="r3-press" onClick={() => { go({ role: "admin", hash: "#product/" + product.id }); }}
+    <div className="r3-press prow" onClick={() => { go({ role: "admin", hash: "#product/" + product.id }); }}
          style={{
            display:"flex", alignItems:"center", gap:12,
            background:"rgba(255,255,255,.03)",
@@ -2954,7 +2954,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       <div style={{ breakInside:"avoid" }}>
       {/* PHOTO */}
       <div style={sectionTitle}>Photo{photos.length > 1 ? ` · ${photos.length}` : ""}</div>
-      <div style={card}>
+      <div className="prow" style={card}>
         <div style={{ ...cardInner, display:"flex", alignItems:"center", gap:14 }}>
           <div onClick={photos.length ? () => setGalleryView(photos) : undefined}
                title={photos.length > 1 ? `View ${photos.length} photos` : (photos.length ? "View photo" : undefined)}

@@ -40,7 +40,7 @@ export default function BfSaleStoreList({ api, store = null, onExit }) {
           {stores.map((s) => <button key={s.loc} type="button" className="bf-tab" aria-pressed={!!shown && shown.loc === s.loc} style={shown && shown.loc === s.loc ? tabOn : tabOff} onClick={() => setAt(s.loc)}>{s.name} ({s.items.length}{(s.back || []).length ? ` + ${s.back.length} back` : ""})</button>)}
         </div>
         {shown && shown.items.map((it) => (
-          <div key={it.pid} style={{ ...GLASS, borderRadius: 14, padding: 12, marginBottom: 8, display: "flex", gap: 12, alignItems: "center" }}>
+          <div key={it.pid} className="prow" style={{ ...GLASS, borderRadius: 14, padding: 12, marginBottom: 8, display: "flex", gap: 12, alignItems: "center" }}>
             {it.photo && <img src={api.thumb(it.photo)} alt="" loading="lazy" style={{ width: 56, height: 56, borderRadius: 10, objectFit: "cover", flex: "0 0 auto" }} />}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: "0.9rem", overflowWrap: "anywhere" }}>{it.name}</div>
@@ -53,7 +53,7 @@ export default function BfSaleStoreList({ api, store = null, onExit }) {
           <>
             <div style={{ fontWeight: 800, fontSize: "0.92rem", margin: "16px 0 8px" }}>Back to normal price: change these tags back</div>
             {shown.back.map((it) => (
-              <div key={it.pid} style={{ ...GLASS, borderRadius: 14, padding: 12, marginBottom: 8, display: "flex", gap: 12, alignItems: "center" }}>
+              <div key={it.pid} className="prow" style={{ ...GLASS, borderRadius: 14, padding: 12, marginBottom: 8, display: "flex", gap: 12, alignItems: "center" }}>
                 {it.photo && <img src={api.thumb(it.photo)} alt="" loading="lazy" style={{ width: 56, height: 56, borderRadius: 10, objectFit: "cover", flex: "0 0 auto" }} />}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: "0.9rem", overflowWrap: "anywhere" }}>{it.name}</div>

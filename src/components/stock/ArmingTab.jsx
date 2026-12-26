@@ -380,7 +380,7 @@ export default function ArmingTab({ products, viewer, flash }) {
 // `hubNames` are the names of the pair's first and second hub, for the badges.
 export function ArmRow({ row, product, registry, locations, destinations, config, viewer, open, onToggle, onPhoto, onChanged, flash, hubNames = ["Hub 1", "Hub 2"] }) {
   return (
-    <div style={{ ...GLASS, padding: "10px 12px", marginBottom: 8 }}>
+    <div className="prow" style={{ ...GLASS, padding: "10px 12px", marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         {/* Looking is not choosing — the thumb opens full screen without
             expanding the row, exactly as the Seating tab's list does. */}

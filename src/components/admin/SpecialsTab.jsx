@@ -157,7 +157,7 @@ export default function SpecialsTab({ products = [] }) {
         <div style={{ marginBottom: 18 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {active.map((e) => (
-              <div key={e.pid} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, background: endSelected.has(e.pid) ? "rgba(255,99,99,.07)" : "rgba(255,255,255,.03)", border: "1px solid " + (endSelected.has(e.pid) ? "rgba(255,99,99,.4)" : "rgba(255,255,255,.07)") }}>
+              <div key={e.pid} className={endSelected.has(e.pid) ? undefined : "prow"} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, background: endSelected.has(e.pid) ? "rgba(255,99,99,.07)" : "rgba(255,255,255,.03)", border: "1px solid " + (endSelected.has(e.pid) ? "rgba(255,99,99,.4)" : "rgba(255,255,255,.07)") }}>
                 <input type="checkbox" checked={endSelected.has(e.pid)} onChange={() => toggleEnd(e.pid)}
                   aria-label={`End special on ${e.name || e.pid}`}
                   style={{ width: 16, height: 16, accentColor: "#FF6363", cursor: "pointer", flexShrink: 0 }} />
@@ -194,7 +194,7 @@ export default function SpecialsTab({ products = [] }) {
       {candidates.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
           {candidates.map((p) => (
-            <label key={p.id}
+            <label key={p.id} className={addSelected.has(p.id) ? undefined : "prow"}
               style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 9px", borderRadius: 9, cursor: "pointer", background: addSelected.has(p.id) ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (addSelected.has(p.id) ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
               <input type="checkbox" checked={addSelected.has(p.id)} onChange={() => toggleAdd(p.id)}
                 aria-label={`Select ${p.name || p.id}`}
