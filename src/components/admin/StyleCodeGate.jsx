@@ -848,7 +848,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
               Add it anyway — enter the details
             </button>
           )}
-          <button type="button" onClick={() => { setStep("enter"); setResult(null); }}
+          <button type="button" className="one-back" onClick={() => { setStep("enter"); setResult(null); }}
             style={{ ...meta, background: "none", border: "none", cursor: "pointer", padding: 8 }}>
             ← Back
           </button>

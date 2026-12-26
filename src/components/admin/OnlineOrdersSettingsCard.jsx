@@ -119,7 +119,7 @@ export default function OnlineOrdersSettingsCard({ authUser, onExit, write = def
     return (
       <div style={page}>
         <p>This screen is for owners only.</p>
-        <button type="button" style={btn} onClick={onExit}>Back</button>
+        <button type="button" className="one-back" style={btn} onClick={onExit}>Back</button>
       </div>
     );
   }

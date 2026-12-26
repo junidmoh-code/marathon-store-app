@@ -777,7 +777,7 @@ export function SchedulingPanel({ brain, api, busy, run, onClose }) {
   return (
     <div data-testid="scheduling" style={{ ...GLASS, padding: 12, marginBottom: 12, fontSize: 13 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-        <button data-testid="scheduling-close" onClick={onClose} style={{ ...bGray, padding: "4px 10px", fontSize: 12 }} aria-label="Back to Approved">← Approved</button>
+        <button data-testid="scheduling-close" className="one-back" onClick={onClose} style={{ ...bGray, padding: "4px 10px", fontSize: 12 }} aria-label="Back to Approved">← Approved</button>
         <div style={{ flex: 1, fontWeight: 800 }}>Scheduling</div>
       </div>
       {!brain ? <div style={{ color: GRAY, fontSize: 12 }}>The posting brain has not reported yet.</div> : (

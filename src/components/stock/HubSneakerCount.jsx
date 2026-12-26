@@ -426,7 +426,7 @@ export default function HubSneakerCount({ products = [], actorRole, viewer, onEx
   return (
     <div style={{ minHeight: "100vh", background: BG, fontFamily: FONT, padding: "14px 12px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-        <button className="id-chip id-chip--icon" aria-label="Back" onClick={onExit}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <button className="id-chip id-chip--icon one-back" aria-label="Back" onClick={onExit}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 20, fontWeight: 500, lineHeight: 1.2, color: "var(--sky-ink-deep, #fff)" }}>{countsAllCategories(hub) ? "Hub Count — every category" : "Hub Sneaker Count"}</div>
           <div style={{ fontSize: 12.5, color: "var(--id-quiet, #9aa4c0)" }}>Temporary stock-take · counts are recorded, corrections are ledgered</div>

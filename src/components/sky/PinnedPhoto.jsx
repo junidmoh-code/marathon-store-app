@@ -9,11 +9,12 @@ export default function PinnedPhoto() {
   useLayoutEffect(() => {
     const el = strip.current, row = el?.parentElement;
     if (!row?.getBoundingClientRect || typeof window === "undefined" || !window.addEventListener) return undefined;
-    let top = null, held = null;
+    let top = null, held = null; const style = window.getComputedStyle(row); // live: asked for once
     // Where the row is held is read again each time: a screen can let go of its row and take it back at the same size (the locator
     // while you type on a phone), and then nothing but the scroll tells.
+    // Nothing is written unless something changed.
     const look = () => {
-      const t = parseFloat(window.getComputedStyle(row).top) || 0;
+      const t = parseFloat(style.top) || 0;
       if (t !== top) { top = t; bg.current.style.top = `${-top}px`; }
       const now = window.scrollY > 2 && row.getBoundingClientRect().top <= top + 1;
       if (now !== held) { held = now; el.toggleAttribute("data-held", now); }

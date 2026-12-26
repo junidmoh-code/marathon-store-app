@@ -246,7 +246,7 @@ useOpenAtTop(store);
       <aside style={{ display: wide ? "flex" : "none", zIndex: 1, width: 246, flexShrink: 0, boxSizing: "border-box",
                       position: "sticky", top: "env(safe-area-inset-top, 0px)", alignSelf: "flex-start", height: "100vh", flexDirection: "column", padding: "22px 14px 16px",
                       background: "rgba(255,255,255,.02)", borderRight: GLASS_BORDER, overflowY: "auto" }}>
-        <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "var(--id-quiet)", padding: "2px 10px", textAlign: "left", alignSelf: "flex-start" }}>‹ Back</button>
+        <button type="button" className="one-back" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "var(--id-quiet)", padding: "2px 10px", textAlign: "left", alignSelf: "flex-start" }}>‹ Back</button>
         <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.01em", padding: "12px 10px 14px" }}>Display Checks</div>
         {storeToggle && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "0 6px 14px" }}>{storeButtons("id-chip id-chip--sm")}</div>}
         <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>

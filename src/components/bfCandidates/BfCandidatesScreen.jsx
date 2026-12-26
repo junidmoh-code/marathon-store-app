@@ -31,6 +31,7 @@ import { useKeyboardRoom } from "../sky/sheetKeyboard.js";
 import { shownName } from "../blackFriday/shownName.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { photoToBase64 } from "../blackFriday/BlackFridayScreen";
 import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, concreteCapable, concretePlateNeed } from "../../utils/genLook";
@@ -545,6 +546,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
   return (
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
       <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", padding: "4px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }} className="bfc-head">
+        <PinnedPhoto />
         <div className="bfc-r" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button type="button" className="b2-dup" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
           <div className="bfc-t" style={{ flex: 1, minWidth: 0 }}>

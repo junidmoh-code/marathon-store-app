@@ -1592,7 +1592,7 @@ export function AiStudioView({ products, onExit }) {
   };
 
   const switchViewBtn = (
-    <button onClick={onExit}
+    <button className="one-back" onClick={onExit}
             style={{ display:"flex", alignItems:"center", gap:8, background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.12)",
                      color:"rgba(255,255,255,.7)", borderRadius:10, padding:"9px 14px", fontSize:12.5, fontWeight:600, cursor:"pointer", whiteSpace:"nowrap" }}>
       ⇄ Switch View

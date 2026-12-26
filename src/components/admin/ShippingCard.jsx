@@ -256,7 +256,7 @@ export default function ShippingCard({ authUser, products = null, onExit }) {
     return (
       <div style={{ padding: 24, color: "#8e8e93", background: "#000", minHeight: "100vh" }}>
         This card is for the account owner only.
-        <div><button onClick={onExit} style={{ ...S.btn, marginTop: 16 }}>Back</button></div>
+        <div><button className="one-back" onClick={onExit} style={{ ...S.btn, marginTop: 16 }}>Back</button></div>
       </div>
     );
   }

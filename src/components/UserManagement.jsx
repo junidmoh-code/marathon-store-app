@@ -311,7 +311,7 @@ function NotAuthorized({ onExit }) {
       <div style={{ color: TEXT_2, fontSize: 14, textAlign: "center", maxWidth: 320 }}>
         Only an owner can manage staff accounts.
       </div>
-      <button onClick={onExit} style={primaryBtn}>Back to home</button>
+      <button className="one-back" onClick={onExit} style={primaryBtn}>Back to home</button>
     </div>
   );
 }

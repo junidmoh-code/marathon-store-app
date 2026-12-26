@@ -379,6 +379,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
   const [panel, setPanel] = useState(null);   // { mode, product, size, code } | { mode:"duplicate", ... }
   const [merge, setMerge] = useState(null);   // { loser, other } — the merge overlay
   const [fullList, setFullList] = useState(false);
+  useInnerBack(fullList ? () => setFullList(false) : null, "Hub count"); // the full list: Back closes it first, as its own button does
 
   const handleCode = useCallback(async (raw) => {
     const code = String(raw ?? "").trim();

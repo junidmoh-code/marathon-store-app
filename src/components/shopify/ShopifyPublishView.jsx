@@ -56,6 +56,7 @@ import { useOpenAtTop } from "../sky/openAtTop.js";
 import { isConcreteProduct } from "../../utils/concreteListing";
 import ChipTabs from "../shared/ChipTabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { FONT, GRAY, GREEN, RED, BLUE_L, GLASS_SOLID, tabOn, tabOff, input as inputStyle, bGray, bGreen } from "../stock/ui";
 import {
   OFFERED_CONDITIONS, STATE_FILTERS, checkCleanName, blockStatus, reviewStateFor, publishTabFor,
@@ -1078,7 +1079,7 @@ useOpenAtTop(filter);
         : sectionError;
       return (
         <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", paddingBottom: 40 }}>
-          <div style={{ display: "flex", alignItems: "center", padding: "50px 14px 12px" }}>
+          <div className="one-back" style={{ display: "flex", alignItems: "center", padding: "50px 14px 12px" }}>
             <button onClick={backToList} type="button"
               style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", cursor: "pointer", fontFamily: FONT }}>
               <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Publishing</span>
@@ -1128,6 +1129,7 @@ useOpenAtTop(filter);
           segmented toggle, then ONE scrolling department row (with counts),
           then the search. Rows never wrap; nothing overlaps. */}
       <div className="sp-band" style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "6px 18px 10px" }}>
+        <PinnedPhoto />
         <div className="sky-seg" role="group" aria-label="Publishing state">
           {STATE_FILTERS.map(({ key, label }) => (
             <button key={key} onClick={() => setFilter(key)} aria-pressed={filter === key} data-testid={`shopify-tab-${key}`}

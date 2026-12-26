@@ -12,6 +12,28 @@ const css = src("styles/tabs/b2.css"), sky = src("styles/sky.css");
 // file → the button as it is written, from its marked box or its own tag up to its words
 const DOUBLES = [
   ["components/stockLocator/StockLocator.jsx", /<div className="sl-slot one-back">\s*<button type="button" aria-label="Back"[^\n]*onClick=\{goBack\}/],
+  ["screens/AdminView.jsx", /<button className="one-back" onClick=\{onExit\}[^\n]*&larr; Exit/],
+  ["screens/AdminView.jsx", /<button className="one-back" onClick=\{onBack\}[\s\S]{0,600}All products/],
+  ["screens/AdminView.jsx", /<div className="one-back"[^\n]*\n\s*<button type="button" className="id-btn" onClick=\{onBack\}>[\s\S]{0,300}Products/],
+  ["screens/InsightsView.jsx", /<button className="one-back" onClick=\{handleExit\}[^\n]*← Exit/],
+  ["screens/ReturnsView.jsx", /<button className="one-back" onClick=\{onExit\}[^\n]*&larr; Exit/],
+  ["screens/WarehouseView.jsx", /<button className="one-back" onClick=\{onExit\}[^\n]*&larr; Exit/],
+  ["screens/SourceView.jsx", /className="srcsky__exit one-back" onClick=\{onExit\}/],
+  ["screens/CustomerView.jsx", /onClick=\{onExit\} className="ot-press one-back"/],
+  ["screens/AiStudioView.jsx", /<button className="one-back" onClick=\{onExit\}[\s\S]{0,400}Switch View/],
+  ["pages/DisplayChecks/index.jsx", /className="one-back" onClick=\{onExit\}[^\n]*‹ Back/],
+  ["components/stock/BarcodeCatalog.jsx", /className="bcsp__home one-back" onClick=\{onExit\}/],
+  ["components/shopify/ShopifyPublishView.jsx", /<div className="one-back"[^\n]*\n\s*<button onClick=\{backToList\}/],
+  ["components/stock/HubSneakerCount.jsx", /one-back" aria-label="Back" onClick=\{onExit\}/],
+  ["components/admin/NetworkSettingsCard.jsx", /className="one-back" style=\{btn\} onClick=\{onExit\}>Back/],
+  ["components/admin/OnlineOrdersSettingsCard.jsx", /className="one-back" style=\{btn\} onClick=\{onExit\}>Back/],
+  ["components/admin/ShippingCard.jsx", /className="one-back" onClick=\{onExit\}/],
+  ["push/PushAssignmentsCard.jsx", /className="one-back" onClick=\{onExit\}/],
+  ["components/UserManagement.jsx", /className="one-back" onClick=\{onExit\}[^\n]*Back to home/],
+  ["components/admin/StyleCodeBypass.jsx", /className="one-back" onClick=\{onCancel\}[\s\S]{0,160}← Back to the style code/],
+  ["components/admin/StyleCodeGate.jsx", /className="one-back" onClick=\{\(\) => \{ setStep\("enter"\)[\s\S]{0,200}← Back/],
+  ["components/blackFriday/BlackFridayScreen.jsx", /data-testid="scheduling-close" className="one-back" onClick=\{onClose\}/],
+  ["App.jsx", /<span className="one-back" onClick=\{onCancel\}[^\n]*Cancel/],
 ];
 
 describe("one Back", () => {
@@ -26,11 +48,28 @@ describe("one Back", () => {
   });
 });
 
+describe("the header's Back does the same job: the step inside a screen is given to it", () => {
+  for (const [file, step] of [
+    ["components/stock/HubCleanup.jsx", /useInnerBack\(fullList \? \(\) => setFullList\(false\)/],
+    ["components/blackFriday/BlackFridayScreen.jsx", /useInnerBack\(sched \? \(\) => setSched\(false\)/],
+    ["components/admin/StyleCodeGate.jsx", /useInnerBack\(step !== "enter" \? differentCode : bypassOpen \? \(\) => setBypassOpen\(false\)/],
+    ["components/shopify/ShopifyPublishView.jsx", /const backToList = leaveScreen;/],
+    ["components/UserManagement.jsx", /const goToList = leaveScreen;/],
+    ["screens/AdminView.jsx", /onBack=\{leaveScreen\}/],
+  ]) it(file, () => { expect(src(file)).toMatch(step); });
+});
+
 describe("no flat band: a held row stands on the photo itself", () => {
   it("the header and the held rows have no colour of their own", () => {
     expect(sky).not.toContain("var(--sky-bar-ground)");
     expect(src("components/stockLocator/locatorStyles.js")).not.toContain("sky-panel");
     expect(src("components/sky/Sky.jsx")).toContain('<div className="sky-shellbar__glass" aria-hidden="true"><div className="sky-bg" /></div>');
+  });
+  for (const f of ["components/shopify/ShopifyPublishView.jsx", "components/bfCandidates/BfCandidatesScreen.jsx", "components/concrete/ConcreteProductsCard.jsx", "components/stock/MissingProductsScreen.jsx"])
+    it(`${f}: its held row has the photo behind it`, () => { expect(src(f)).toMatch(/position: "sticky"[^\n]*\n\s*<PinnedPhoto \/>/); });
+  it("the wide Admin and Insights titles have no strip behind them", () => {
+    expect(sky).toMatch(/\[style\*="radial-gradient\(800px 280px"\] \{ background: none !important; border-bottom-color: transparent !important; \}/);
+    for (const f of ["screens/AdminView.jsx", "screens/InsightsView.jsx"]) expect(src(f)).toContain("radial-gradient(800px 280px at");
   });
   it("PinnedPhoto draws the app's own background, and names no picture file", () => {
     let r; act(() => { r = create(<PinnedPhoto />); });
