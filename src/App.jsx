@@ -198,6 +198,8 @@ import AssistantPhone from "./components/sky/AssistantPhone.jsx";
 import { brandOptions, filterByBrand, reconcileBrand } from "./components/assistant/brandFilter.js";
 import ZoomImage from "./components/sky/ZoomImage.jsx";
 import DragSheet from "./components/sky/DragSheet.jsx";
+import NearRows from "./components/shared/NearRows.jsx";
+import { useCheckoutDetails } from "./components/assistant/checkoutDetails.js";
 import { SkySheet, SkySheetHead, SkyStepperRow } from "./components/sky/SkySheet.jsx";
 import WarehouseTop, { WAREHOUSE_SKY_CSS } from "./components/sky/WarehouseTop.jsx";
 import { SkyConfirm } from "./components/sky/SkyOverlay.jsx";
@@ -7576,9 +7578,10 @@ useOpenAtTop(adminSection);
   // case-insensitive). Bucketed by topCategory (the real `category` field), so
   // perfumes and accessories land in their own tabs instead of hiding under
   // Sneakers/Clothing; products with no category fall into "Uncategorized".
+  const listSearch = useDeferredValue(productSearch);   // the letter shows at once, the list a moment after
   const filteredProducts = useMemo(() => {
-    return adminListFilter(products, productSearch, typeFilter);
-  }, [products, productSearch, typeFilter]);
+    return adminListFilter(products, listSearch, typeFilter);
+  }, [products, listSearch, typeFilter]);
 
   // THE LIST'S ROWS, BUILT ONCE PER LIST — not once per keystroke. Every tap
   // and letter in the Add Product form is state on this component, and the
@@ -7587,9 +7590,11 @@ useOpenAtTop(adminSection);
   // of script per tap at 4x CPU, almost all of it these rows). The same
   // elements are handed back until the list itself changes, so React skips
   // them outright.
+  // 26 Dec: and only the rows near the screen are built at all (NearRows).
   const productRows = useMemo(
-    () => filteredProducts.map(p => <AdminProductRow key={p.id} product={p} />),
-    [filteredProducts],
+    () => (isWide ? filteredProducts.map((p) => <AdminProductRow key={p.id} product={p} />)   // side by side, as many as fit
+      : <NearRows items={filteredProducts} keyOf={adminRowKey} estimate={88} render={adminRow} />),
+    [filteredProducts, isWide],
   );
 
   // Category tabs above the list: the four real top-levels (from TOP_CATEGORIES,
@@ -7849,7 +7854,7 @@ useOpenAtTop(adminSection);
       <div>
         {filteredProducts.length === 0 && (
           <div style={{ textAlign:"center", color:"#555", padding:"2.5rem 1rem", fontSize:"0.9rem" }}>
-            {productSearch.trim() ? "No products match your search." : `No ${typeFilter} products yet. Add one above.`}
+            {listSearch.trim() ? "No products match your search." : `No ${typeFilter} products yet. Add one above.`}
           </div>
         )}
         <div data-testid="admin-product-list" style={isWide ? { display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:10, alignItems:"start" } : undefined}>
@@ -8028,6 +8033,7 @@ useOpenAtTop(adminSection);
 // Compact tappable card in the admin list. Single-line metadata combines
 // type, hubs, and size count. Tap anywhere on the row → hash navigates to
 // #product/{id} which AdminView's hashchange listener catches.
+const adminRowKey = (p) => p.id, adminRow = (p) => <AdminProductRow product={p} />;
 function AdminProductRow({ product }) {
   const isClothing = (product.productType || "sneaker") === "clothing";
   const hubs       = getProductHubs(product);
@@ -8037,7 +8043,7 @@ function AdminProductRow({ product }) {
   const meta       = `${isClothing ? "Clothing" : "Sneaker"} · ${hubLabel} · ${sizeCount} size${sizeCount === 1 ? "" : "s"}`;
 
   return (
-    <div onClick={() => { window.location.hash = "product/" + product.id; }}
+    <div className="r3-press" onClick={() => { window.location.hash = "product/" + product.id; }}
          style={{
            display:"flex", alignItems:"center", gap:12,
            background:"rgba(255,255,255,.03)",
@@ -11097,14 +11103,14 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // quick-adds) can never order more than the hub actually holds.
   const clothingInCart = (pid, size) =>
     cart.filter(l => l.productType === "clothing" && l.product?.id === pid && l.size === size).length;
-  const [checkoutOpen, setCheckoutOpen]                 = useState(false);
-  const [customerName, setCustomerName]                 = useState("");
-  const [customerPhone, setCustomerPhone]               = useState("");
-  // Ticked by default (Junid, 2026-10-20) — staff untick it for a customer
-  // who says no. closeCheckout resets it to ticked as well.
-  const [marketingOptIn, setMarketingOptIn]             = useState(true);
   const [lastOrders, setLastOrders]                     = useState([]);
   const [submitting, setSubmitting]                     = useState(false);
+  // A line for a customer (it goes through Checkout): a sneaker, or clothing tagged "customer".
+  const isCustomerLine    = (it) => (it.productType || "sneaker") === "sneaker"
+                                 || (it.productType === "clothing" && it.intent === "customer");
+  // The checkout's open state and what is typed in it: closing keeps it, a placed order empties it (checkoutDetails.js).
+  const { checkoutOpen, showCheckout, hideCheckout, finishCheckout, customerName, setCustomerName, customerPhone, setCustomerPhone, marketingOptIn, setMarketingOptIn }
+    = useCheckoutDetails({ hasCustomer: cart.some(isCustomerLine), submitting });
   // ── CART BELONGS TO ONE SHOP ──────────────────────────────────────────────
   // All-store access (20 Nov 2026): the active shop can change under a full
   // cart — a confirmed switch, the banner's "Back to …", or the automatic
@@ -12009,8 +12015,6 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // (name/phone/WhatsApp) when it's a sneaker OR a clothing line tagged
   // "customer" (trial). Any such line forces the Checkout flow; an all-refill
   // clothing cart skips the sheet and goes straight through placeRefillRequests.
-  const isCustomerLine    = (it) => (it.productType || "sneaker") === "sneaker"
-                                 || (it.productType === "clothing" && it.intent === "customer");
   const hasCustomerInCart = cart.some(isCustomerLine);
   // Counts for the action labels: a mixed cart (customer + refill, reachable by
   // switching modes mid-cart) is placed in two steps, so each label should show
@@ -12201,8 +12205,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
   const removeFromCart = idx => setCart(c => c.filter((_, i) => i !== idx));
 
-  const openCheckout = () => { resetSheet(); setCheckoutOpen(true); };
-  const closeCheckout = () => { setCheckoutOpen(false); setCustomerName(""); setCustomerPhone(""); setMarketingOptIn(true); };
+  const openCheckout = () => { resetSheet(); showCheckout(); };
 
   // ─── NEVER MID-ORDER ──────────────────────────────────────────────────
   // The update checker refuses to reload while anything is registered busy,
@@ -12699,7 +12702,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       // via the floating Place Refill Request bar. Just-placed customer lines
       // (sneakers + clothing-customer) drop out.
       setCart(prev => prev.filter(it => !isCustomerLine(it)));
-      closeCheckout();
+      finishCheckout();
       setSplit(emptySplit());   // S104: the second bar clears after an order
     } catch (e) {
       console.error("Failed to place orders:", e);
@@ -12851,7 +12854,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
     background:"var(--sky-glass-strong)", border:"1px solid var(--sky-rim)",
     WebkitBackdropFilter:"blur(28px)", backdropFilter:"blur(28px)",
     borderTopLeftRadius:28, borderTopRightRadius:28, color:"var(--sky-ink)", fontFamily:"var(--sky-font)",
-    padding:"1.6rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom, 0px))", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
+    padding:"1.6rem 1.4rem 1.4rem", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.9), 0 -20px 50px -20px rgba(0,52,150,.45)",
   };
 
@@ -13057,7 +13060,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         // same copy and the same two actions.
         <SkyConfirm title="Confirm store" confirmLabel={`Send to ${labelFor(effectiveShop, shopRegistry)}`} cancelLabel="Wrong store"
                     icon="pin" testId="dest-confirm" onConfirm={runDestConfirm}
-                    onCancel={() => { setDestConfirm(null); setCheckoutOpen(false); }}>
+                    onCancel={() => { setDestConfirm(null); hideCheckout(); }}>
           <div>This order ships to <b>{labelFor(effectiveShop, shopRegistry)}</b>.</div>
           <div style={{ marginTop: 8 }}>If the customer is at a different branch, tap <b>Wrong store</b> and switch stores first — otherwise the stock ships to the wrong shop.</div>
         </SkyConfirm>
@@ -13359,11 +13362,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* ── Checkout bottom sheet ── */}
       {checkoutOpen && (
-        /* Closes with its ✕ only, as before: a drag gives a little and comes back. */
-        <DragSheet zIndex={1000} outerStyle={{ paddingBottom:"env(safe-area-inset-bottom, 0px)" }} style={sheetStyle}>
+        /* A swipe or flick down, a tap outside and the ✕ all just hide it: nothing typed is lost, nothing is written. */
+        <DragSheet zIndex={1000} onDim={hideCheckout} canClose={!submitting} style={sheetStyle}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"1.25rem" }}>
               <span style={{ fontWeight:"800", fontSize:"1.2rem" }}>Checkout</span>
-              <button onClick={closeCheckout} style={{ ...bGray, borderRadius:"50%", width:"32px", height:"32px", padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
+              <button onClick={hideCheckout} aria-label="Close" style={{ ...bGray, borderRadius:"50%", width:"32px", height:"32px", padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
             </div>
 
             {/* Cart review */}
@@ -13424,7 +13427,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 </div>
               )}
             </div>
-            <label style={{ display:"flex", alignItems:"center", gap:"0.6rem", marginBottom:"1.5rem", cursor:"pointer", padding:"0.75rem", background:"rgba(60,110,255,.04)", borderRadius:"10px", border:BORDER }}>
+            <label className="ck-deals" style={{ display:"flex", alignItems:"center", gap:"0.6rem", marginBottom:"1.5rem", cursor:"pointer", padding:"0.75rem 1rem", background:"rgba(60,110,255,.04)", borderRadius:"10px", border:BORDER }}>
               <input type="checkbox" checked={marketingOptIn} onChange={e => setMarketingOptIn(e.target.checked)}
                 style={{ width:18, height:18, accentColor:BLUE, cursor:"pointer" }} />
               <span style={{ color:"#ccc", fontSize:"0.88rem" }}>Customer wants to receive Marathon Club deals?</span>

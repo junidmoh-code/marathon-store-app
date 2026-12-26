@@ -174,8 +174,8 @@ describe("KEEP #1 — cards draw the small photo, and the full one when it is mi
 
 describe("KEEP #2 — Marathon Club deals defaults to ticked", () => {
   it("AssistantView starts ticked and resets to ticked", () => {
-    expect(APP).toContain("const [marketingOptIn, setMarketingOptIn]             = useState(true);");
-    expect(APP).toMatch(/const closeCheckout = \(\) => \{[^}]*setMarketingOptIn\(true\); \};/);
+    expect(readFileSync("src/components/assistant/checkoutDetails.js", "utf8")).toContain("const [marketingOptIn, setMarketingOptIn] = useState(true);");
+    expect(readFileSync("src/components/assistant/checkoutDetails.js", "utf8")).toMatch(/const empty = \(\) => \{[^}]*setMarketingOptIn\(true\); \};/);
     expect(APP).not.toContain("setMarketingOptIn(false)");
   });
   it("the Confirm order checkbox shows it", () => {

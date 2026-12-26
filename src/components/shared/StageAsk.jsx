@@ -148,7 +148,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   return (
     <DragSheet zIndex={90} onDim={() => onDone(null)} panelRef={panel} panel={{ tabIndex: -1 }}
       outer={{ "data-testid": "stage-ask", role: "dialog", "aria-modal": "true", "aria-label": "Photo stages", onKeyDown }}
-      style={{ outline: "none", background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
+      style={{ outline: "none", background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", color: "#fff", fontFamily: "inherit" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, flex: "0 0 auto" }}>Photo stages</div>
           {name && <div style={{ fontSize: 12, color: DIM, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{name}</div>}

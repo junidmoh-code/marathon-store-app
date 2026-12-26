@@ -11,15 +11,17 @@
 //     scroller  a ref to the box that scrolls; leave it out when the page itself does.
 //     columns   cards side by side; give `className` (the grid) with it.
 //     group     rows per group (8).    first: groups built before the first look (2).
+//     margin    how far beyond the screen rows are built (rootMargin); a photo wall that is flicked fast wants more.
 //     always    the key of an item that must exist (something is about to scroll to it).
 //
+// An empty box knows how many rows it stands for (--rows) and is aria-hidden: a screen's CSS can draw their shapes in it.
 // A row's own state (half-typed text, an open menu) goes when it is scrolled far away: keep that in the screen. The group
 // that holds the keyboard focus always stays. A hidden pane keeps its rows. Printing draws everything. With no
 // IntersectionObserver (tests, very old browsers) everything is drawn, as before.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-const MARGIN = "150% 0px";
+const MARGIN = "150% 0px";                               // a screen and a half above and below
 
 /** The list cut into groups of `size`. Pure. */
 export function groupsOf(items, size) { const out = []; for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size)); return out; }
@@ -28,7 +30,7 @@ const same = (a, b) => a === b || (a.length === b.length && a.every((x, i) => x 
 
 const scrollBoxOf = (el) => { for (let p = el?.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p; return null; };
 
-export default function NearRows({ items, keyOf, estimate, render, scroller = null, columns = 1, group = 8, first = 2, always = null, className, style = null }) {
+export default function NearRows({ items, keyOf, estimate, render, scroller = null, columns = 1, group = 8, first = 2, always = null, margin = MARGIN, className, style = null }) {
   const size = Math.max(1, group * columns);
   const old = useRef([]);
   // An unchanged group keeps its own array, so adding one item to a long list redraws one group.
@@ -46,10 +48,10 @@ export default function NearRows({ items, keyOf, estimate, render, scroller = nu
         if (!r.width && !r.height) continue;                // its pane is hidden: nothing was scrolled
         w.on.get(e.target)?.(e.isIntersecting, r.height);
       }
-    }, { root: scroller?.current || scrollBoxOf(w.on.keys().next().value) || null, rootMargin: MARGIN });
+    }, { root: scroller?.current || scrollBoxOf(w.on.keys().next().value) || null, rootMargin: margin });
     w.io = io; for (const el of w.on.keys()) io.observe(el);
     return () => { io.disconnect(); w.io = null; };
-  }, [scroller, all]);
+  }, [scroller, all, margin]);
 
   useEffect(() => {
     if (!watch.current || typeof window === "undefined" || !window.addEventListener) return undefined;
@@ -83,7 +85,7 @@ const Group = memo(function Group({ items, start, unit, rows, full, early, must,
   const look = className ? style : { display: "flow-root", ...style };
   return (
     <div ref={box} className={className} data-near={on ? "" : undefined} aria-hidden={on ? undefined : "true"}
-      style={on ? look : { ...look, boxSizing: "border-box", height: height.current || Math.round(unit * rows) }}>
+      style={on ? look : { ...look, boxSizing: "border-box", height: height.current || Math.round(unit * rows), "--rows": rows }}>
       {on ? items.map((x, i) => <Row key={keyOf(x)} item={x} index={start + i} render={render} />) : null}
     </div>
   );

@@ -127,7 +127,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
     <DragSheet sheet={!wide} onDim={onClose} canClose={!busy} outerStyle={{ padding: wide ? 20 : 0, boxSizing: "border-box" }} panelRef={sheetRef}
       panel={{ role: "dialog", "aria-modal": "true", "aria-label": `Complete display check: ${name}`, tabIndex: -1 }}
       style={{ ...PANEL, background: "rgba(14,16,22,.94)", width: "100%", maxWidth: 520,
-                 borderRadius: wide ? 20 : "20px 20px 0 0", padding: 20, display: "flex",
+                 borderRadius: wide ? 20 : "20px 20px 0 0", padding: wide ? 20 : "20px 20px 4px" /* the sheet's safe gap follows, 16px on */, display: "flex",
                  flexDirection: "column", gap: 16, maxHeight: "88vh", overflowY: "auto", outline: "none" }}>
 
         {/* Header: product identity */}
