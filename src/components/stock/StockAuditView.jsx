@@ -73,7 +73,7 @@ const answerWords = (code) => ANSWER[code] || String(code || "").replace(/_/g, "
 // never there — a list that shifts under the eye is hard to walk.
 function Photo({ url, productId }) {
   return (
-    <div style={{
+    <div className="sg-ph" style={{
       width: 46, height: 46, flexShrink: 0, borderRadius: 13, overflow: "hidden",
       background: "rgba(255,255,255,.045)",
     }}>

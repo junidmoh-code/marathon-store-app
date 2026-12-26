@@ -334,6 +334,7 @@ export function CustomersView({ onExit }) {
                 style={{ ...inputStyle, resize:"vertical", fontFamily:"inherit" }}
               />
               <button
+                className="sg-go"
                 onClick={sendBroadcast}
                 disabled={!broadcastMsg.trim() || !optedInList.length || sending}
                 style={{

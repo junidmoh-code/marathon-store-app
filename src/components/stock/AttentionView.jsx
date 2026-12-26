@@ -382,7 +382,7 @@ function Picker({ label, value, options, selected, onPick, hint, scroll }) {
       >
         <span style={{ fontSize: 8.5, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: ".06em" }}>{label}</span>
         <span style={{ fontSize: 11.5, fontWeight: 700, color: "#fff" }}>{value}</span>
-        <span style={{ fontSize: 8, color: GRAY, transform: open ? "rotate(180deg)" : "none", transition: "transform 120ms" }}>▼</span>
+        <span className="sg-chev" style={{ fontSize: 8, color: GRAY, transform: open ? "rotate(180deg)" : "none", transition: "transform 120ms" }}>▼</span>
       </button>
 
       {open && (

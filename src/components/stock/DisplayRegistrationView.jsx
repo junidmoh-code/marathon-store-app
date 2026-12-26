@@ -684,7 +684,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
               {pendingN} pending
             </span>
           )}</span>
-          {STORES.length > 1 && <span style={{ color: DIM }}>{storeMenu ? "▴" : "▾"}</span>}
+          {STORES.length > 1 && <span className="sg-chev" data-open={storeMenu || undefined} style={{ color: DIM }}>{storeMenu ? "▴" : "▾"}</span>}
         </button>
         {storeMenu && (
           <div style={sheet.menu} role="listbox">
@@ -709,7 +709,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       {ready && requestList.length > 0 && (
         <button type="button" className="dr-pick" style={sheet.bar} aria-expanded={reqOpen || !!q.trim()} onClick={() => setReqOpen((o) => !o)}>
           <span>{`Requested for ${division.label} · ${requestList.length}`}</span>
-          <span style={{ color: DIM }}>{reqOpen || q.trim() ? "▾" : "▸"}</span>
+          <span className="sg-chev sg-chev--r" data-open={reqOpen || !!q.trim() || undefined} style={{ color: DIM }}>{reqOpen || q.trim() ? "▾" : "▸"}</span>
         </button>
       )}
       {ready && (reqOpen || !!q.trim()) && requestList.map((r) => {
@@ -815,7 +815,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
         <button type="button" style={{ ...sheet.bar, marginTop: 22, color: DIM }} aria-expanded={dupOpen}
                 onClick={() => setDupOpen((o) => !o)}>
           <span>{`${duplicates.length === 1 ? "1 shoe" : `${duplicates.length} shoes`} with duplicate records`}</span>
-          <span>{dupOpen ? "▾" : "▸"}</span>
+          <span className="sg-chev sg-chev--r" data-open={dupOpen || undefined}>{dupOpen ? "▾" : "▸"}</span>
         </button>
       )}
       {ready && dupOpen && duplicates.length > 0 && (
