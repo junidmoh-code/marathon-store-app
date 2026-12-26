@@ -1,13 +1,13 @@
 /* ─── SKY — the Marathon Club design DNA ──────────────────────────────────────
  *
- * The whole app stands in ONE sky: public/assets/sky-clear.jpg (Junid 5 Nov;
- * the room photo sky-room.jpg is kept, unused). Everything in
+ * The whole app stands in front of ONE picture: public/assets/bg-day-*.webp, by
+ * night bg-night-*.webp (Junid, 26 Dec 2026; both from Junid's own two pictures). Everything in
  * this file follows from the three reference images in design/ (home.png,
  * assistant-phone.png, assistant-desktop.png). design/DNA.md explains the
  * rules in words; this file is the rules in code.
  *
- *   1. The photo is never touched. No overlay, gradient, tint, blur or
- *      darkening sits over it anywhere. It is a position:fixed div at z-index 0
+ *   1. One light shade (--bg-shade) lies on the photo so white words read over
+ *      snow; no blur or other layer. It is a position:fixed div at z-index 0
  *      (never background-attachment:fixed, which iPad Safari ignores).
  *   2. Glass only inside an object's own box. Between objects the photo is raw.
  *   3. Text is white on glass, dark navy on the bright (phone) cards, and the
