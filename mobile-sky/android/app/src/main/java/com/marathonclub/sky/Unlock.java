@@ -49,6 +49,7 @@ import org.json.JSONObject;
 final class Unlock {
     private static final String KEY = "sky-unlock", PROBE = "sky-unlock-probe";
     private static UnlockRules rules; // as long as the app runs, whatever happens to its screen
+    private static long limit = UnlockRules.AWAY;
 
     private final Activity app;
     private final WebView web;
@@ -114,11 +115,13 @@ final class Unlock {
     private SharedPreferences kept() { return app.getSharedPreferences("unlock", Context.MODE_PRIVATE); }
 
     // ── leaving and coming back ──────────────────────────────────────────────
-    void stopped() { rules.left(SystemClock.elapsedRealtime()); show(true); } // covered now, so the first picture on return is the cover
-    void started(boolean fileWaiting) {
-        rules.cameBack(SystemClock.elapsedRealtime(), fileWaiting ? UnlockRules.AWAY_FOR_A_FILE : UnlockRules.AWAY);
-        show(false);
+    /** Covered now, so the first picture on return is the cover. The limit is set here: on return the file may be in already. */
+    void stopped(boolean forFile) {
+        limit = forFile ? UnlockRules.AWAY_FOR_A_FILE : UnlockRules.AWAY;
+        rules.left(SystemClock.elapsedRealtime());
+        show(true);
     }
+    void started() { rules.cameBack(SystemClock.elapsedRealtime(), limit); show(false); }
     void resumed() { inFront = true; if (rules.shut() && !rules.leaving()) prove(); }
     void paused() { inFront = false; }
     void destroyed() {
