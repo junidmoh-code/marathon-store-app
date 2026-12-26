@@ -17,7 +17,7 @@
 // never carries, and each wrong hypothesis is a chance to resolve noise into a
 // plausible number. Three formats, and the check digit still has to agree.
 
-import { loadScanner } from "./scannerLib.js";
+import { loadScanner, SCANNER_NOT_LOADED } from "./scannerLib.js";
 import { normalisePrintedBarcode } from "./eanBarcode";
 
 // The retail 1D set. UPC-E is deliberately absent: it is a ZERO-SUPPRESSED UPC-A
@@ -34,10 +34,13 @@ let decoderSeq = 0;
 
 /**
  * Decode one image blob. Resolves to the decoded text, or null when the frame
- * carries no readable retail barcode. NEVER throws — a frame that will not read
- * is the expected case, not an error, and the burst simply moves to the next one.
+ * carries no readable retail barcode: a frame that will not read is the expected
+ * case, not an error, and the burst simply moves to the next one. The ONE thing it
+ * throws is scannerNotLoaded: with no reader nothing was looked at, and that must
+ * never be told as "no barcode" (decodeFrames says it in words).
  */
-export async function decodeBlob(blob, { mountId } = {}) {
+export async function decodeBlob(blob, { mountId, library = loadScanner } = {}) {
+  const { Html5Qrcode } = await library();
   const id = mountId || `printed-barcode-reader-${++decoderSeq}`;
   let host = typeof document !== "undefined" ? document.getElementById(id) : null;
   let created = false;
@@ -50,7 +53,6 @@ export async function decodeBlob(blob, { mountId } = {}) {
   }
   let scanner = null;
   try {
-    const { Html5Qrcode } = await loadScanner();
     scanner = new Html5Qrcode(id, { formatsToSupport: RETAIL_1D_FORMATS, verbose: false });
     const file = new File([blob], "barcode.jpg", { type: blob.type || "image/jpeg" });
     return await scanner.scanFile(file, false);
@@ -98,7 +100,10 @@ export async function decodeFrames(frames, { decode = decodeBlob } = {}) {
   const readings = [];
   for (const frame of frames || []) {
     if (!frame || !frame.blob) { readings.push(null); continue; }
-    readings.push(await decode(frame.blob));
+    try { readings.push(await decode(frame.blob)); } catch (err) {
+      if (!err?.scannerNotLoaded) throw err;
+      return { ok: false, reason: "reader_not_loaded", message: `${SCANNER_NOT_LOADED}.` };
+    }
     // The FIRST valid reading ends the burst — later frames cannot change the
     // answer (pickDecodedBarcode already takes the first valid one), and each
     // decode is a full ZXing pass plus a DOM node. Selection semantics are

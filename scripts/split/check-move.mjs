@@ -4,8 +4,9 @@
 //      text is identical but for an added `export` / `export default X;` line and "./x" written "../x" in an import path;
 //   2. inside each new file the statements stand in their old order;
 //   3. the new files hold nothing else, except the lazyScreen lines, the file's own heading and imports;
-//   4. every import a statement used still brings the same name from the same file, and imports made only for their
-//      effect (css) are still in App.jsx in the same order;
+//   4. every import a statement used still brings the same name from the same file, what comes from another new file is
+//      really exported there, and imports made only for their effect (css) are still in App.jsx in the same order (a style
+//      sheet App.jsx now names itself is listed; the whole order is held by src/styles/firstLoadStyles.test.js);
 //   5. no file writes another file's variable, and no new file is part of an import circle with another new file.
 // Then it lists everything that RUNS while a file loads (a bare statement, or a const whose value is made by a call), with
 // the file it now runs in, so each can be judged by a person.
@@ -45,6 +46,8 @@ function read(file, code) {
 function target(file, p) { return p.startsWith(".") ? path.relative(SRC, path.resolve(path.dirname(file), p)) : p; }
 /** A statement's text without the one thing the move may add. Blank lines around it are not text. */
 const bare = (s, was) => { let t = s.text; if (s.exported && !was) t = t.slice(0, s.at) + t.slice(s.at).replace(/^export /, ""); return t.trim(); };
+/** Nothing but comments and blank space, up to the start of a line: what a file's own heading may be. */
+const heading = (t) => /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*$/.test(t);
 const inOf = (x) => path.relative(SRC, x.file);
 
 const old = read(path.join(SRC, "App.jsx"), fs.readFileSync(process.argv[2], "utf8"));
@@ -55,8 +58,9 @@ const pool = news.flatMap((f) => f.list.map((s, i) => ({ ...s, i, f })));
 const taken = new Set(), where = new Map();
 for (const o of old.list) {
   const want = bare(o, true);
-  // The first statement of a file has the file's own heading and imports above it: compared from its own comments down.
-  const hits = pool.filter((s) => !taken.has(s) && (bare(s, o.exported) === want || (s.i === 0 && bare(s, o.exported).endsWith(want))));
+  // The first statement of a file has the file's own heading above it: that may be there, and nothing else ("async " is not).
+  const same = (s) => { const t = bare(s, o.exported); return t === want || (s.i === 0 && t.endsWith(want) && heading(t.slice(0, -want.length))); };
+  const hits = pool.filter((s) => !taken.has(s) && same(s));
   if (hits.length !== 1) { bad(`old line ${o.line} (${o.names[0] || "bare statement"}): found ${hits.length} times`); if (!hits.length) continue; }
   if (hits[0].exported && !o.exported) hits[0].added = true;
   taken.add(hits[0]); where.set(o, hits[0]);
@@ -83,12 +87,14 @@ for (const f of news) for (const [n, b] of Object.entries(f.scope.bindings)) {
   if (was) { if (strip(m) !== strip(was)) bad(`${inOf(f)}: ${n} means ${m}, was ${was}`); continue; }
   if (!own) { bad(`${inOf(f)}: imports ${n}, which the old file did not have`); continue; }
   if (strip(m) !== strip(`${inOf(own)}#${n}`) ) bad(`${inOf(f)}: ${n} comes from ${m}, but it lives in ${inOf(own)}`);
+  if (!own.exported) bad(`${inOf(f)}: imports ${n}, which ${inOf(own)} does not export`);
   if (b.constantViolations.length) bad(`${inOf(f)}: writes ${n}, which lives in ${inOf(own)}`);
 }
 const globals = new Set(Object.keys(old.scope.globals));
 for (const f of news) for (const g of Object.keys(f.scope.globals)) if (!globals.has(g)) bad(`${inOf(f)}: ${g} is not defined`);
 const effect = (f) => f.imports.filter((i) => !i.specifiers.length).map((i) => target(f.file, i.source.value));
-if (effect(old).join() !== effect(news[0]).join()) bad("the css imports in App.jsx changed");
+const added = effect(news[0]).filter((x) => !effect(old).includes(x));
+if (effect(old).join() !== effect(news[0]).filter((x) => !added.includes(x)).join() || added.some((x) => !x.endsWith(".css"))) bad("the css imports in App.jsx changed");
 for (const f of news.slice(1)) if (effect(f).length) bad(`${inOf(f)}: has an import for effect only`);
 
 // 5. Import circles among the new files (a lazy import() is not one: it runs when a screen is opened).
@@ -99,6 +105,7 @@ for (const n of arrows.keys()) visit(n, []);
 // What runs while a file loads.
 const calls = (s) => { let hit = null; const walk = (n) => { if (!n || typeof n !== "object" || hit) return; if (Array.isArray(n)) return n.forEach(walk); if (/^(Arrow)?Function|^ClassMethod|^ObjectMethod/.test(n.type || "")) return; if (["CallExpression", "NewExpression", "AssignmentExpression", "TaggedTemplateExpression", "UpdateExpression"].includes(n.type)) { hit = n; return; } for (const k of Object.keys(n)) if (!["loc", "leadingComments", "trailingComments", "innerComments", "extra"].includes(k)) walk(n[k]); }; walk(s.inner); return hit; };
 console.log(`${old.list.length} old statements, ${where.size} placed once and identical; ${[...where.values()].filter((s) => s.added).length} gained \`export\`; ${lazy.length} lazy lines and ${defaults.length} default exports added; ${names} names checked`);
+if (added.length) console.log(`style sheets App.jsx now names itself: ${added.join(", ")}`);
 console.log("files: " + [...arrows].map(([n, a]) => `${n}${a.length ? ` → ${a.map((x) => path.basename(x, ".jsx")).join(", ")}` : ""}`).join(" | "));
 console.log("\nRUNS WHILE LOADING");
 for (const [o, s] of where) { if (/^(Function|Class)Declaration$/.test(o.inner.type)) continue; const c = calls(o); if (!c && o.names.length) continue; const t = old.code.slice(o.start, o.end).replace(/\s+/g, " "); if (!process.argv.includes("--all") && /^(?:export )?const \w+ = (?:Object\.freeze|new Set|new Map|lazyScreen|createContext|memo|React\.memo)\(/.test(t)) continue; console.log(`  old line ${o.line} → ${inOf(s)}${o.names.length ? "" : "  BARE"}: ${t.slice(0, 170)}`); }

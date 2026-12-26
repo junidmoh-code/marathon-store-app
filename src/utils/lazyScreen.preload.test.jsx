@@ -43,6 +43,11 @@ describe("which screens are fetched ahead", () => {
     await m.backgroundPass({ quiet: async () => {} });
     expect(f.A).not.toHaveBeenCalled();
   });
+  it("nothing is fetched twice", async () => {
+    const f = make(["A"]); m.setPreloadScreens(["A"]);
+    await m.backgroundPass({ quiet: async () => {} }); await m.backgroundPass({ quiet: async () => {} });
+    expect(f.A).toHaveBeenCalledTimes(1);
+  });
   it("waits for the first screen to be ready", async () => {
     vi.useFakeTimers(); const f = make(["A"]); let ready; m.setPreloadScreens(["A"]);
     m.schedulePreloadLazyScreens({ ready: () => new Promise((r) => { ready = r; }) });
