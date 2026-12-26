@@ -192,7 +192,9 @@ export async function backgroundPass({ quiet = whenQuiet } = {}) {
       for (const name of names) {
         const load = byName.get(name);
         if (!load || here.has(load)) continue;
-        await quiet(); await lineFree(patience);
+        await quiet();
+        const had = patience.ms; await lineFree(patience);
+        if (patience.ms < had) await quiet();   // the line took a while: the moment must still be quiet
         if (names !== wanted) { passAgain = !!wanted; break; }   // someone else is signed in now
         if (lineTooWeakToPreload()) return;
         await load();

@@ -11,7 +11,7 @@
     <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-500-normal.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-400-normal.woff2" crossorigin />
     <!-- The room is preloaded so the first paint is the photo, never black: only the picture of the look that is on (the script above set it). -->
-    <script>(function(){var d=document,n=d.documentElement.dataset.theme==="night",z=matchMedia("(max-width: 767px)").matches?"phone":matchMedia("(max-width: 1366px)").matches?"tablet":"wide",l=d.createElement("link");l.rel="preload";l.as="image";l.href="/assets/bg-"+(n?"night":"day")+"-"+z+".webp";d.head.appendChild(l)})();</script>
+    <script>(function(){var d=document,n=d.documentElement.dataset.theme==="night",z=matchMedia("(max-width: 767px)").matches?"phone":matchMedia("(max-width: 1366px)").matches?(matchMedia("(orientation: landscape)").matches?"tablet-land":"tablet"):"wide",l=d.createElement("link");l.rel="preload";l.as="image";l.href="/assets/bg2-"+(n?"night":"day")+"-"+z+".webp";d.head.appendChild(l)})();</script>
 
     <!-- PWA -->
     <link rel="manifest" href="/manifest.json" />
