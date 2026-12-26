@@ -157,3 +157,5 @@ html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root :is(.prow .re
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root [data-day-head] > div:first-child > div:nth-child(2) { color: #fff !important; }
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root [data-order-card] button[style*="rgba(74, 202, 128, 0.14)"] { background: rgba(8, 28, 52, .6) !important; }
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root details.id-more[open] { border-radius: 12px; background: var(--money-shade); box-shadow: 0 0 7px 4px var(--money-shade); text-shadow: var(--sky-text-shadow); }
+/* The sale line on New Arrivals: its shade ends with its words, not at the end of the row. */
+html[data-sky="on"]:not([data-theme="night"]) #root#root .prow[data-pid] > div > div:not([class], [style*="flex"]) { width: fit-content; max-width: 100%; }
