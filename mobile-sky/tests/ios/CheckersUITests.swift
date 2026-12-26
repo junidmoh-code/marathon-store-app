@@ -16,7 +16,7 @@ final class CheckersUITests: XCTestCase {
         XCTAssert(button.waitForExistence(timeout: 30))
         let name = app.webViews.textFields.firstMatch, code = app.webViews.secureTextFields.firstMatch
         if (name.value as? String) != "trial_door" { name.tap(); app.typeText("trial_door") }
-        code.tap(); app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + pin); button.tap()
+        code.tap(); app.typeText(pin); button.tap()
     }
     var line: XCUIElement { text("Made-up data for app review") }
 
@@ -25,6 +25,7 @@ final class CheckersUITests: XCTestCase {
         notify_register_check("com.apple.BiometricKit.enrollmentChanged", &t); notify_set_state(t, 1); notify_post("com.apple.BiometricKit.enrollmentChanged")
         app.launch(); signIn("0000")
         XCTAssert(text("Wrong username or PIN").waitForExistence(timeout: 10)); XCTAssertFalse(line.exists); shot("wrong-pin")
+        app.terminate(); app.launch()                             // empty fields: deleting the dots by keyboard did not clear them
         signIn("4826")
         XCTAssert(line.waitForExistence(timeout: 20)); sleep(3); shot("home")
         XCTAssertFalse(app.alerts.firstMatch.exists, "the Face ID lock must not offer itself: nobody real is signed in")
