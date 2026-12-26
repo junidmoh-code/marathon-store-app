@@ -3,6 +3,8 @@
 // gap (--sheet-kb, see r3-sheets.css) becomes as tall as the keyboard, its fill stays down at the screen's edge behind it,
 // and its content is moved once so the box being typed in shows, with as much under it (the main button) as fits.
 // Nothing is written while a finger drags the sheet: `busy()` says so, and the drag calls `check` again when it ends.
+import { useEffect } from "react";
+
 const KEYBOARD = 120;                              // less than this is an address bar, not a keyboard
 const HEAD = 60;                                   // the handle and the box's own label stay above it
 
@@ -10,6 +12,11 @@ const HEAD = 60;                                   // the handle and the box's o
 export function keyboardRoom({ inner, height, top = 0, typing }) { const r = inner - height - top; return typing && r > KEYBOARD ? Math.round(r) : 0; }
 /** How far to scroll: as far down as there is more to show, but never past the box being typed in. Pure. */
 export const revealBy = ({ field, top, left }) => Math.min(field - top - HEAD, left);
+
+/** For a bar that is no sheet but stands at the bottom edge with a box in it: its CSS adds var(--sheet-kb) to its foot. */
+export function useKeyboardRoom(ref, on = true) {
+  useEffect(() => (on && ref.current?.addEventListener ? attachSheetKeyboard(ref.current).off : undefined), [ref, on]);
+}
 
 const isField = (e) => !!e && (/^(TEXTAREA|SELECT)$/.test(e.tagName) || (e.tagName === "INPUT" && !/^(checkbox|radio|range|button|submit|file|color)$/.test(e.type)));
 
