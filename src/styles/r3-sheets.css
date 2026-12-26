@@ -38,7 +38,7 @@ html .lk-row > button.lk-tile:focus-visible:not(#_) { outline: 2px solid var(--s
 
 /* The box of a small message, a list or a label whose words follow the look. Only with the sky look: --id-pop itself is set for every
    page, so the code asks for this one, and keeps its old dark box where there is no sky look (TV screens, printed labels). */
-html[data-sky="on"] { --r3-box: var(--id-pop); }
+html[data-sky="on"] { --r3-box: var(--id-pop); --r3-box-line: currentColor; }
 
 /* Checkout: the deals tick is a row as wide as the boxes above it, not a button as wide as its words. */
 html[data-sky="on"] #root#root label.ck-deals { display: flex !important; justify-content: flex-start; width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 22px !important; }

@@ -50,7 +50,8 @@ function fakeApi(over = {}) {
 }
 // The card keeps its place on the device (cardState.js): every test starts from a fresh device.
 beforeEach(() => { try { globalThis.localStorage && globalThis.localStorage.clear(); globalThis.sessionStorage && globalThis.sessionStorage.clear(); } catch { /* none */ } });
-async function mount(api) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} />); }); await flush(); return r; }
+// headerTools: House Styles and Select are off the screen (26 Dec 2026); what they do is kept and tested through them.
+async function mount(api, headerTools = true) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} headerTools={headerTools} />); }); await flush(); return r; }
 
 describe("Black Friday card v3", () => {
   it("row buttons: Approve never greyed out on a generated photo; Generate on EVERY row, every kind, every tab (no category-look gate, Junid 20 Nov)", () => {
@@ -480,13 +481,32 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
   });
   const api = (over = {}) => fakeApi({ list: vi.fn(async () => naView()), generateNa: vi.fn(async () => ({ ok: true })), repost: vi.fn(async (pids) => ({ ok: true, done: pids, refused: [] })), selSave: vi.fn(async () => ({ ok: true })), ...over });
 
+  it("the screen itself has no House Styles, no Select and no line about New Arrivals (Junid, 26 Dec 2026); the totals stay", async () => {
+    const r = await mount(api(), false);
+    expect(has(r, "house-styles-link")).toBe(false);
+    expect(has(r, "select-toggle")).toBe(false);
+    expect(has(r, "refresh")).toBe(true);
+    expect(text(byId(r, "totals"))).toContain("To review 3 · Approved 2 · Posted 4 · AI spend");
+    expect(text(byId(r, "block-na"))).not.toMatch(/received at Central|newest first|New Arrivals/);
+    expect(has(r, "row-n1")).toBe(true);
+    expect(has(r, "sel-n1")).toBe(false);
+  });
+  it("ticks the server kept still show the select bar without the button, and Clear leaves no tick boxes behind", async () => {
+    const r = await mount(api({ list: vi.fn(async () => ({ ...naView(), selection: { at: Date.now(), sigs: { n1: "current" } } })) }), false);
+    expect(byId(r, "sel-n1").props["aria-checked"]).toBe(true);
+    expect(has(r, "select-bar")).toBe(true);
+    await act(async () => { byId(r, "bulk-clear").props.onClick(); });
+    expect(has(r, "select-bar")).toBe(false);
+    expect(has(r, "sel-n1")).toBe(false);
+  });
+
   it("opens on New Arrivals (four tabs with counts); each row shows its upload date; a new 13+ product is not in To review", async () => {
     const r = await mount(api());
     expect(text(byId(r, "tab-new"))).toBe("New (3)");
     expect(text(byId(r, "tab-approved"))).toBe("Approved (2)");
     expect(text(byId(r, "tab-posted"))).toBe("Posted (4)");
     expect(byId(r, "tab-new").props["aria-pressed"]).toBe(true);
-    expect(text(byId(r, "block-na"))).toContain("(3)");
+    expect(["n1", "n2", "n3"].map((p) => has(r, `row-${p}`))).toEqual([true, true, true]); // the count is on the New tab; the line over the list is gone (26 Dec)
     expect(text(byId(r, "uploaded-n1"))).toMatch(/^Uploaded 18 Nov/);
     expect(has(r, "block-big")).toBe(false);
   });
