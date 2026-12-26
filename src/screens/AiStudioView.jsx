@@ -1,6 +1,6 @@
 // AiStudioView and everything only it uses, fetched when it is opened (utils/lazyScreen.jsx). Moved out of App.jsx by scripts/split/split-app.mjs.
 import { SheetBack } from "../components/sky/innerBack.js";
-import { useKept } from "../components/sky/wayBack.js";
+import { useKept, useOnChange } from "../components/sky/wayBack.js";
 import { useState, useEffect, useRef, useMemo, useDeferredValue, Fragment } from "react";
 import { ref, onValue, set, update, remove, get } from "firebase/database";
 import AiSpendTab from "../components/AiSpendTab";
@@ -918,7 +918,7 @@ function StyleKitPanel({ products = [] }) {
     return () => unsub();
   }, []);
   const { registry: taxonomy } = useTaxonomy();
-  const [template, setTemplate] = useState("sneaker");
+  const [template, setTemplate] = useKept("StyleKit.template", "sneaker");
   const [uploadKind, setUploadKind] = useState("other");
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -926,9 +926,9 @@ function StyleKitPanel({ products = [] }) {
   // Prompt draft: null = showing the saved (or default) text; a string = edited.
   const [draft, setDraft] = useState(null);
   const [savingPrompt, setSavingPrompt] = useState(false);
-  const [showCats, setShowCats] = useState(false);
-  const [prodQ, setProdQ] = useState("");
-  useEffect(() => { setDraft(null); setMsg(null); setProdQ(""); }, [template]);
+  const [showCats, setShowCats] = useKept("StyleKit.showCats", false);
+  const [prodQ, setProdQ] = useKept("StyleKit.prodQ", "");
+  useOnChange(() => { setDraft(null); setMsg(null); setProdQ(""); }, [template]);
 
   // ── The Catalogue: every kit, what it covers, what it sends ──
   const defs = useMemo(() => skKitDefs(kit), [kit]);

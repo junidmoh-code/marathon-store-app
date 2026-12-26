@@ -19,6 +19,7 @@
 // list (/settings/tvBackgrounds for Marathon — the original list, untouched —
 // and /settings/tvBackgroundsConcrete for Concrete), and each board reads only
 // its own. Everything below works on the division the switch shows.
+import { useKept } from "./sky/wayBack.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { push, ref, remove, runTransaction, update } from "firebase/database";
 import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject, getBlob } from "firebase/storage";
@@ -79,7 +80,7 @@ const chip = (on) => ({
 const smallBtn = { padding: "6px 8px", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", background: "rgba(255,255,255,0.1)", color: "#fff" };
 
 export default function TvBackgroundsSection() {
-  const [division, setDivision] = useState("marathon");
+  const [division, setDivision] = useKept("TvBackgrounds.division", "marathon");
   // An upload in progress pins the switch: switching would remount the list
   // and hide the progress while the upload carried on.
   const [busy, setBusy] = useState(false);
@@ -112,7 +113,7 @@ function DivisionBackgrounds({ division, onBusy }) {
   const [error, setError] = useState("");
   const [minInput, setMinInput] = useState("");
   const [secInput, setSecInput] = useState("");
-  const [dayFilter, setDayFilter] = useState(null); // null = All, else 0–6
+  const [dayFilter, setDayFilter] = useKept(`TvBackgrounds.${division}.day`, null); // null = All, else 0–6
   // "ON TV NOW" uses the same server clock and tick as the TV itself.
   const [nowMs, setNowMs] = useState(() => serverNowMs());
   const rotating = cfg?.mode === "rotate" && (cfg?.photos.length || 0) > 1;

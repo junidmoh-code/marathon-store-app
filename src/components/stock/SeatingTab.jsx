@@ -75,7 +75,7 @@ export default function SeatingTab({ products, viewer, flash }) {
   const [camera, setCamera] = useState(false);
   // The photo being looked at, if any. Looking is not choosing — see PhotoThumb.
   const [photo, setPhoto] = useState("");
-  const [open, setOpen] = useState("");        // the location row with its actions expanded
+  const [open, setOpen] = useKept("SeatingTab.open", "");        // the location row with its actions expanded
 
   // ── TWO LISTS, AND THE DIFFERENCE IS LOAD-BEARING ──────────────────────────
   //

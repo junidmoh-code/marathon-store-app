@@ -73,10 +73,10 @@ function ProductRow({ product, onOpen }) {
 function ProductResult({ product, registry, online, onRetry }) {
   const { cellsByLoc, settled, settledIds, errorIds } = useLocatorStock(product.id);
   const view = useMemo(() => locatorView(product, cellsByLoc, registry), [product, cellsByLoc, registry]);
-  const [selRaw, setSel] = useState(null); // selected size key — pure UI state
+  const [selRaw, setSel] = useKept(`ProductResult.${product.id}.size`, null); // selected size key — pure UI state
   // A selected size that sells out while on screen drops out of the strip: forget it then.
   const sel = selRaw != null && view.bySize.some((s) => s.key === selRaw) ? selRaw : null;
-  useEffect(() => { if (selRaw != null && sel == null) setSel(null); }, [selRaw, sel]);
+  useEffect(() => { if (settled && selRaw != null && sel == null) setSel(null); }, [settled, selRaw, sel]); // not while the stock is still arriving: after Back the chosen size waits for it
   const num = labelNumberOf(product);
   const meta = [num ? `#${num}` : null, product.sku ? String(product.sku) : null].filter(Boolean).map((t) => `${t} · `).join("");
   const brand = brandOf(product);

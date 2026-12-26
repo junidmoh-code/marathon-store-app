@@ -11,6 +11,7 @@
 // opens the confirm sheet (PR 7), which writes the completion server-side; the
 // live listener then moves the card into Completed on its own.
 
+import { useKept } from "../../components/sky/wayBack.js";
 import { useEffect, useMemo, useState } from "react";
 import { FONT, MONO, BLUE, BLUE_SOFT, AMBER, INK, PANEL, META } from "./tokens";
 import { deriveFeed, isOnlinePick } from "./feedModel";
@@ -47,7 +48,7 @@ function StatStrip({ stats }) {
 
 // A collapsible section header + body. `defaultOpen` seeds the toggle.
 function Section({ title, count, defaultOpen, children }) {
-  const [open, setOpen] = useState(!!defaultOpen);
+  const [open, setOpen] = useKept(`TodayView.${title}`, !!defaultOpen);
   return (
     <div style={{ marginTop: 14 }}>
       <button type="button" className="id-chip" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

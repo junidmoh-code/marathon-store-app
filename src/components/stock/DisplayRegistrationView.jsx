@@ -232,7 +232,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // Concrete + Pine. `STORES` keeps its old name for the picker's list but now holds divisions.
   const DIVISIONS = useMemo(() => displayDivisions(network, displayStores(network), canSee), [network, canSee]);
   const STORES = useMemo(() => DIVISIONS.map((d) => d.key), [DIVISIONS]);
-  const [storePick, setStore] = useState(() => {
+  const [storePick, setStore] = useKept("DisplayRegistrationWall.store", () => {
     const sec = ordersScope ? sectionOf(network, ordersScope) : null;
     const own = sec === null || sec === undefined ? null : divisionRequestKey(sec);
     return own || null;

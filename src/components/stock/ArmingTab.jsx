@@ -442,7 +442,7 @@ export function ProductSeating({ product, registry, locations, destinations, con
   const [ctx, setCtx] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [openLoc, setOpenLoc] = useState("");
+  const [openLoc, setOpenLoc] = useKept(`ProductSeating.${product?.id || ""}.open`, "");
   const seq = useRef(0);
 
   const pid = product?.id || "";
