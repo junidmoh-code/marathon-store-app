@@ -32,3 +32,5 @@ html[data-sky="on"] #root#root .pc-row .id-btn { text-shadow: none; }
 html[data-sky="on"] #root#root#root :is(.ts-row, [data-order-card]:not([style*="0 0 0 3px"])) { background: var(--id-card) !important; border-color: var(--row-line) !important; box-shadow: none !important; }
 /* Admin's people and permission cards, and the pay card: same rule. The four ids win over identity.css. */
 html[data-sky="on"] #root#root#root#root :is(.um-card, .ot-card, .spp-card) { border-color: var(--row-line) !important; }
+/* Tick boxes, date fields and drop-down lists drawn by the phone itself: its dark set, by day too (white icons, grey unticked box). */
+html[data-sky="on"] :is(#root, .sky-ovl) :is(input, select, textarea) { color-scheme: dark; }
