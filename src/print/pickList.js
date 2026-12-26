@@ -108,7 +108,14 @@ export function buildPickListHtml({ title, route, generatedBy, groups = [], now 
 // Open the sheet in a new tab and trigger the print dialog (user saves as PDF
 // or prints). Must be called from a user gesture (button tap) so popup
 // blockers allow it.
+// The phone apps have no second window and no print dialog: on Android the sheet would take the place of the app itself, with
+// no way back. There nothing is opened, and the words say where it can be printed.
+const inPhoneApp = () => /\bMarathonSkyApp\//.test(globalThis.navigator?.userAgent || "");
+export const pickListProblem = () => inPhoneApp()
+  ? "the phone app cannot print. Open the store app in the browser, on a computer or on this phone, and print it there"
+  : "popup blocked — allow popups for this site and retry";
 export function openPickList(spec) {
+  if (inPhoneApp()) return false;
   const w = window.open("", "_blank");
   if (!w) return false;   // popup blocked — caller shows a hint
   w.document.open();

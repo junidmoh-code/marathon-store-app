@@ -24,7 +24,7 @@ import { applyMovement } from "./applyMovement";
 import { encodeSizeKey } from "../../utils/sizeKey";
 import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, FONT } from "./ui";
 import { ProductCard, Badge, SizeStepperChip, CHIP_GRID } from "./healthWidgets";
-import { openPickList } from "../../print/pickList";
+import { openPickList, pickListProblem } from "../../print/pickList";
 import { serverNowMs } from "../../utils/serverTime";
 import { setUpdateBusy } from "../../update/updateChecker";
 import { useMySections } from "../../utils/useMySections";
@@ -152,7 +152,7 @@ export default function MoveExcess({ products = [], actorRole }) {
       generatedBy: actorRole || "warehouse",
       groups: r.groups,
     });
-    if (!ok) setLastResult({ name: "Pick list", dest: r.to, moved: 0, failed: ["popup blocked — allow popups for this site and retry"] });
+    if (!ok) setLastResult({ name: "Pick list", dest: r.to, moved: 0, failed: [pickListProblem()] });
   };
 
   const destTotals = useMemo(() => ({
