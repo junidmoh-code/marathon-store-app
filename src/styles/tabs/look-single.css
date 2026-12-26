@@ -43,7 +43,7 @@ html[data-sky="on"] #root#root#root#root#root .sg-nm { display: -webkit-box !imp
 
 /* ── Dark smudges behind loose words, by day: a clean plate, or the words' own shadow alone. ── */
 html[data-sky="on"] #root#root#root#root#root .id-wash { border-radius: 14px; background: var(--sg-plate) !important; box-shadow: none !important; padding: 6px 11px; border: 1px solid var(--id-line); }
-html[data-sky="on"] #root#root#root#root#root div[style*="color: rgb(74, 202, 122)"][style*="text-align: center"]:not([style*="background"]) { width: fit-content; max-width: 100%; margin: 14px auto !important; padding: 11px 18px !important; border-radius: 999px; background: var(--sg-plate) !important; box-shadow: none !important; }
+html[data-sky="on"] #root#root#root#root#root div[style*="color: rgb(74, 202, 122)"][style*="text-align: center"]:not([style*="background"]) { width: fit-content; max-width: 100%; margin: 14px auto !important; padding: 10px 17px !important; border: 1px solid var(--id-line); border-radius: 999px; background: var(--sg-plate) !important; box-shadow: none !important; }
 html[data-sky="on"]:not([data-theme="night"])[data-screen="#house-styles"] #root#root#root#root#root .sky-small, html[data-sky="on"]:not([data-theme="night"])[data-screen="#concrete-products"] #root#root#root#root#root .sky-small, html[data-sky="on"]:not([data-theme="night"])[data-screen="#admin/cost"] #root#root#root#root#root .sky-small { background: none; }
 
 /* ── bf-candidates: every control one height, both rows as wide as the card. ── */
