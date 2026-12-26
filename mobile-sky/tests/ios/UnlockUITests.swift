@@ -7,7 +7,7 @@ import XCTest
 final class UnlockUITests: XCTestCase {
     let app = XCUIApplication()
     let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    static var shots = 0
+    static var shots = Int(ProcessInfo.processInfo.environment["FROM"] ?? "") ?? 0
 
     override func setUp() { continueAfterFailure = false }
 
@@ -66,9 +66,10 @@ final class UnlockUITests: XCTestCase {
         XCTAssert(settings.isHittable, "a moment away must not ask")
     }
 
-    /// The lock, day and night, for the eye. Leaves the phone on day.
-    func test5LockDayAndNight() {
-        enrolled(true); app.launch()
+    /// The lock, for the eye. Run it once by day and once after "xcrun simctl ui <phone> appearance dark", with $LOOK as the name.
+    func test5LockPicture() {
+        let look = ProcessInfo.processInfo.environment["LOOK"] ?? "day"
+        enrolled(true); app.launch(); sleep(3); face(true)         // the lock may be on already
         if signIn.waitForExistence(timeout: 8) { signIn("thandi") }
         if offer.waitForExistence(timeout: 8) { offer.buttons["Use Face ID"].tap(); sleep(2); face(true); sleep(2) }
         open(); settings.tap()                                     // the test before this one may have ended on "Not now"
@@ -76,13 +77,9 @@ final class UnlockUITests: XCTestCase {
         XCTAssert(sw.waitForExistence(timeout: 10)); app.swipeUp(); sleep(1)
         if sw.value as? String != "1" { sw.tap(); sleep(2); face(true); sleep(2) }
         XCTAssertEqual(sw.value as? String, "1")
-        for look in [XCUIDevice.Appearance.light, .dark] {
-            XCUIDevice.shared.appearance = look; sleep(1)
-            app.terminate(); app.launch(); sleep(3); shot(look == .dark ? "lock-night" : "lock-day")
-            XCTAssertFalse(settings.exists && settings.isHittable)
-            face(true); open()
-        }
-        XCUIDevice.shared.appearance = .light
+        app.terminate(); app.launch(); sleep(3); shot("lock-\(look)")
+        XCTAssertFalse(settings.exists && settings.isHittable)
+        face(true); open(); sleep(1); shot("home-\(look)")
     }
 
     /// A wrong face and a cancel end at the normal sign-in; the same person is not asked again; the lock is still on.
