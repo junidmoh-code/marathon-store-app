@@ -114,19 +114,20 @@ function Tile({ entry, onOpen, onEdit, onDelete, busy }) {
   const [draftNote, setDraftNote] = useState(null);
   const [draftTags, setDraftTags] = useState(null);
   const dirty = draftNote !== null || draftTags !== null;
+  const photoFade = entry.enabled === false ? 0.45 : 1; // switched off: only the picture fades, its words and buttons still work
 
   return (
-    <div style={{ ...GLASS, padding: 8, display: "flex", flexDirection: "column", gap: 6, opacity: entry.enabled === false ? 0.45 : 1 }}>
+    <div style={{ ...GLASS, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
       <div style={{ position: "relative", aspectRatio: "3 / 4", borderRadius: 10, overflow: "hidden", background: "rgba(255,255,255,.04)" }}>
         {/* A video body is fetched only after a deliberate tap, and only this one. */}
         {isVideo && playing ? (
           <video src={entry.url} controls autoPlay playsInline
-                 style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                 style={{ width: "100%", height: "100%", objectFit: "cover", opacity: photoFade }} />
         ) : (
           <>
             <img src={entry.thumbUrl || entry.url} alt="" loading="lazy"
                  onClick={() => (isVideo ? setPlaying(true) : onOpen(entry))}
-                 style={{ width: "100%", height: "100%", objectFit: "cover", cursor: "pointer" }} />
+                 style={{ width: "100%", height: "100%", objectFit: "cover", cursor: "pointer", opacity: photoFade }} />
             {isVideo && (
               <span style={{ position: "absolute", left: 7, bottom: 7, fontSize: 9, fontWeight: 800, letterSpacing: ".1em",
                              background: "rgba(0,0,0,.6)", border: "1px solid rgba(255,255,255,.25)", borderRadius: 6, padding: "2px 6px" }}>
