@@ -22,12 +22,14 @@ import { fmtR } from "../assistant/assistantOrderModel.js";
 import { retailPriceOf } from "../../utils/retailPrice";
 import NearRows from "../shared/NearRows.jsx";
 import { slowConnection } from "../../offline/tilePrefetch";
+import { keepSeen, seenCount } from "../assistant/wallOrder";
+import { isSplitActive } from "../assistant/splitSearchCore.js";
 
 export default function AssistantPhone({
   mode, onMode,
   shops, effectiveShop, shopLabel, onShop,
   search, onSearch, onScan,
-  products, selectedId, onOpen, renderActions, renderDeactivated, isDead,
+  products: found, selectedId, onOpen, renderActions, renderDeactivated, isDead,
   cartCount, cartLabel = "View order", onCart, cartDisabled = false,
   brands = null, brand = "All", onBrand = null,
   onExit, who = "", children = null, emptyText = "No products match your search.", showGrid = true, showBar = true,
@@ -42,6 +44,7 @@ export default function AssistantPhone({
   // overflow-x:hidden wrapper and scrolled away on real phones.)
   const topRef = useRef(null), brandsRef = useRef(null), scrollRef = useRef(null);
   const [topH, setTopH] = useState(0);
+  const products = useSteadyOrder(found, search?.trim() || isSplitActive(split?.split) ? null : `${mode}|${effectiveShop}|${brand}`, scrollRef);
   // A brand counts when a person taps it, not when live stock drops the last item of a brand and it falls back to All.
   const [brandTap, setBrandTap] = useState(0);
   useOpenAtTop(`${mode}|${effectiveShop}|${brandTap}`);
@@ -156,13 +159,24 @@ function useColumns() {
 }
 
 const idOf = (p) => p.id;
+// `place` names the wall: shop, sneakers or clothing, brand; null while the person searches or sorts by price. Only the
+// wall as it OPENED holds its cards. Once the person asks for another one, its order is taken as it comes, from then on.
+function useSteadyOrder(products, place, scrollRef) {
+  const w = useRef({ place, from: products, list: products, asked: !place }).current;
+  if (w.place !== place) { w.asked = true; w.place = place; }
+  if (w.from !== products || w.asked) {
+    w.list = w.asked ? products : keepSeen(w.list, products, seenCount(scrollRef.current));
+    w.from = products;
+  }
+  return w.list;
+}
 function ApGrid({ products, scrollRef, selectedId, handlers }) {
   const cols = useColumns();
   // The handlers change identity on every parent render: the cards read them through this ref, so a tap in the cart
   // redraws no card. A new list or another chosen card does redraw the few that are built.
   const h = useRef(handlers);
   h.current = handlers;
-  const render = useCallback((p, i) => <ApCard p={p} h={h.current} selected={selectedId === p.id} priority={i < cols * CHUNK_ROWS} />,
+  const render = useCallback((p, i) => <ApCard p={p} h={h.current} selected={selectedId === p.id} n={i} priority={i < cols * CHUNK_ROWS} />,
     [products, selectedId, cols]);   // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="ap-grid-wrap">
@@ -172,13 +186,13 @@ function ApGrid({ products, scrollRef, selectedId, handlers }) {
   );
 }
 
-function ApCard({ p, h, selected, priority }) {
+function ApCard({ p, h, selected, priority, n }) {
   const { onOpen, renderActions, renderDeactivated, isDead, lastPairIds } = h;
   const price = retailPriceOf(p);   // docs/ASSISTANT-NO-PRICE-SET.md
   const priced = price !== null;
   const dead = isDead ? isDead(p) : false;
   return (
-    <article className="sky-card ap-card" tabIndex={0}
+    <article className="sky-card ap-card" data-n={n} tabIndex={0}
              aria-current={selected ? "true" : undefined}
              onClick={() => onOpen(p)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(p); }}>
       {/* The photo (or its 👟 stand-in) is a picture, not text. The first cards are the first screen: theirs are asked for first. */}
