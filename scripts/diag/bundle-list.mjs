@@ -9,7 +9,7 @@ const r = await build({
 });
 const outs = r.metafile.outputs, entry = Object.keys(outs).find((k) => outs[k].entryPoint === "src/main.jsx");
 const first = new Set(); const walk = (k) => { if (!outs[k] || first.has(k)) return; first.add(k); for (const i of outs[k].imports) if (i.kind === "import-statement") walk(i.path); }; walk(entry);
-const css = Object.keys(outs).filter((k) => k.endsWith(".css")), kb = (b) => (b / 1024).toFixed(1).padStart(8) + " KB", mods = new Map();
+const css = [outs[entry].cssBundle].filter(Boolean), kb = (b) => (b / 1024).toFixed(1).padStart(8) + " KB", mods = new Map();
 for (const k of first) for (const [m, v] of Object.entries(outs[k].inputs)) mods.set(m, (mods.get(m) || 0) + v.bytesInOutput);
 const pkg = (m) => { const i = m.lastIndexOf("node_modules/"); if (i < 0) return null; const p = m.slice(i + 13).split("/"); return p[0][0] === "@" ? p.slice(0, 2).join("/") : p[0]; };
 const libs = new Map(); let app = 0; for (const [m, b] of mods) { const p = pkg(m); if (p) libs.set(p, (libs.get(p) || 0) + b); else app += b; }

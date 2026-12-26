@@ -10,7 +10,7 @@
 // start with a "live" ref so stop() is only ever called on a running instance.
 
 import { useEffect, useRef, useState } from "react";
-import { loadScanner } from "../../utils/scannerLib.js";
+import { loadScanner, SCANNER_NOT_LOADED } from "../../utils/scannerLib.js";
 
 const READER_ID = "layby-qr-reader";
 
@@ -50,7 +50,7 @@ export default function QrScanner({ onScan, onClose }) {
           setError(
             err?.name === "NotAllowedError"
               ? "Camera permission denied. Allow camera access, or type the invoice number instead."
-              : "Could not start the camera. Type the invoice number instead."
+              : err?.scannerNotLoaded ? `${SCANNER_NOT_LOADED}, or type the invoice number instead.` : "Could not start the camera. Type the invoice number instead."
           );
         }
       });

@@ -19,7 +19,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
-import { loadScanner } from "../../utils/scannerLib.js";
+import { loadScanner, SCANNER_NOT_LOADED } from "../../utils/scannerLib.js";
 import { prepareLabelPhoto } from "../../utils/labelPhoto";
 import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { interpretLabelScan } from "../../utils/labelScan";
@@ -203,6 +203,7 @@ export function TongueLabelReader({ busy, big = false, onCode, onTokens = null, 
   const processFrames = async (frames) => {
     setReading(true);
     setReadNote(null);
+    let noReader = false;   // the reader's file never came: a code on the label was not looked for
     try {
       // QR/DataMatrix on the first frame — deterministic beats OCR.
       try {
@@ -216,7 +217,7 @@ export function TongueLabelReader({ busy, big = false, onCode, onTokens = null, 
           onCode(qr.code, { source: "label", labelPhoto: frames[0] });
           return;
         }
-      } catch { /* no machine-readable code — OCR takes over */ }
+      } catch (err) { noReader = !!err?.scannerNotLoaded; /* no machine-readable code, or no reader — OCR takes over */ }
 
       const frameTokens = [];
       let frameError = null;
@@ -303,6 +304,7 @@ export function TongueLabelReader({ busy, big = false, onCode, onTokens = null, 
       }
       setReadNote({ text: frameError && frameTokens.length === 0
         ? `Could not read that label (${frameError?.message || frameError}) — try again, or type the style number.`
+        : noReader ? `${SCANNER_NOT_LOADED}, or type the style number. Only the printed words were looked at.`
         : chooseFromLabelRead({ candidates: [] }).message });
     } catch (err) {
       setReadNote({ text: `Could not read that label (${err?.message || err}) — type the style number instead.` });
