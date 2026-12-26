@@ -31,7 +31,6 @@
 // name (a generated id — `gen_<ts>_<rand>.jpg` — never any typed text). So a
 // brand word typed here cannot reach the storefront through this path, and
 // aiStudioCore.test.js pins that.
-import { useKept } from "../sky/wayBack.js";
 import React, { useEffect, useRef, useState } from "react";
 import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
@@ -90,7 +89,7 @@ const inFlight = new Set();
  *                     also changes the product's photo in the app (26 Sep)
  */
 export default function AiStudioCard({ product, node = null, sourceUrl, photoCount = 0, isPrimary = false, busy = false, onReplace, onAdd }) {
-  const [open, setOpen] = useKept(`AiStudioCard.${product?.id || ""}.open`, false);
+  const [open, setOpen] = useState(false);
   const [style, setStyle] = useState(PHOTO_PRESETS[0].key);
   // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon (the presets below) or Concrete (the fixed plate).
   const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: concretePlateStatus });
