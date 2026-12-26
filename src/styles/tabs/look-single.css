@@ -39,7 +39,7 @@ html[data-sky="on"][data-sky-admin="on"] #root#root#root#root#root :is(input:not
 @media (max-width: 767px) { html[data-sky="on"] #root#root#root#root#root textarea::-webkit-resizer { background: none; } }
 
 /* ── Whole names: the colour stands at the end of them. ── */
-html[data-sky="on"] #root#root#root#root#root .sg-nm { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 3 !important; white-space: normal !important; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
+html[data-sky="on"] #root#root#root#root#root .sg-nm { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 6 !important; white-space: normal !important; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
 
 /* ── Dark smudges behind loose words, by day: a clean plate, or the words' own shadow alone. ── */
 html[data-sky="on"] #root#root#root#root#root .id-wash { border-radius: 14px; background: var(--sg-plate) !important; box-shadow: none !important; padding: 7px 12px; }
@@ -48,10 +48,13 @@ html[data-sky="on"]:not([data-theme="night"])[data-screen="#house-styles"] #root
 
 /* ── bf-candidates: every control one height, both rows as wide as the card. ── */
 @media (max-width: 767px) {
-  html[data-sky="on"] #root#root#root#root#root .bf-under:not(.bf-under--tools) > :is(input, button) { flex: 1 1 auto; height: 40px !important; min-height: 40px !important; margin: 0 !important; }
-  html[data-sky="on"] #root#root#root#root#root .bf-under:not(.bf-under--tools) > input { flex: 1 1 104px; min-width: 0; }
+  html[data-sky="on"] #root#root#root#root#root .bf-under:not(.bf-under--tools) > :is(input, button) { flex: 1 1 auto !important; max-width: none !important; box-sizing: border-box !important; height: 40px !important; min-height: 40px !important; margin: 0 !important; }
+  html[data-sky="on"] #root#root#root#root#root .bf-under:not(.bf-under--tools) > input { flex: 1 1 104px !important; min-width: 0; padding-block: 0 !important; }
   html[data-sky="on"] #root#root#root#root#root .bfc-head .bfc-r > :is(button, a) { height: 40px !important; min-height: 40px !important; box-sizing: border-box; }
 }
+
+/* ── bf-sale-list: the orange price by day, over the brightest cloud too. ── */
+html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root#root .sky-money { text-shadow: 0 1px 3px rgba(8, 22, 40, .7), 0 0 7px rgba(8, 22, 40, .45); }
 
 /* ── AI Studio: the one main action on its own line, the two others share the next. ── */
 @media (max-width: 767px) {
@@ -59,8 +62,12 @@ html[data-sky="on"]:not([data-theme="night"])[data-screen="#house-styles"] #root
   html[data-sky="on"] #root#root#root#root#root .ais-ctl > .id-join + button { flex: 1 0 100%; }
 }
 
+html[data-sky="on"] #root#root#root#root#root .ais-ctl > button:disabled { opacity: 1 !important; color: var(--id-quiet) !important; }
+html[data-sky="on"] #root#root#root#root#root .ais-ctl > .id-join > button[aria-pressed="false"] { border-color: transparent !important; box-shadow: none !important; }
+
 /* ── Users: one thin line between two rows. ── */
 html[data-sky="on"] #root#root#root#root#root button.id-listrow.id-listrow { box-shadow: none !important; }
+html[data-sky="on"] #root#root#root#root#root [data-chip-auto] > button[style*="1px solid rgb(58, 58, 60)"] { box-shadow: none !important; }
 
 /* ── Engine policy: an even edge round the three numbers (their colour is in the words above them); what a leg does stands left with its actions. ── */
 html[data-sky="on"] #root#root#root#root#root .ep-nums input { border: 1px solid var(--id-line) !important; }
@@ -78,6 +85,7 @@ html[data-sky="on"] #root#root#root#root#root .pc__ph > div[style*="bottom: 6px"
 
 /* ── Marketing: the tick box and the cross stand inside the photo's corner. ── */
 html[data-sky="on"] #root#root#root#root#root .pc__ph > input[type="checkbox"] { top: 12px !important; left: 12px !important; width: 24px !important; height: 24px !important; border-radius: 8px !important; }
+html[data-sky="on"] #root#root#root#root#root .pc__ph > input[type="checkbox"]:not(:checked) { background-color: rgba(20, 36, 56, .68) !important; }
 
 /* ── Bulk pricing: a row on special is told by its words and its faded photo; the words stay readable. ── */
 html[data-sky="on"][data-sky-admin="on"] #root#root#root#root#root div[style*="opacity: 0.82"] { opacity: 1 !important; }
