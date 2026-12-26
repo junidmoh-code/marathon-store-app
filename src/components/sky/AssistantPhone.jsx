@@ -128,6 +128,8 @@ export default function AssistantPhone({
       {/* Bottom room for the cart bar + safe area, so the last row is never under it. */}
       <div style={{ height: "var(--sky-bar-space)" }} />
       </div>
+      {/* The soft edge under the chips: the app's own background once more, in a window 10px high over the list's top. */}
+      <div className="ap-fade" aria-hidden="true" data-testid="ap-fade" style={{ top: topH + brandsH }}><div className="sky-bg" style={{ top: -(topH + brandsH) }} /></div>
       {showBar && cartCount > 0 ? <SkyBottomBar count={cartCount} onOpen={onCart} label={cartLabel} disabled={cartDisabled} /> : null}
     </div>
   );
@@ -228,6 +230,11 @@ const AP_CSS = `
 .ap-scroll{position:fixed;left:0;right:0;bottom:0;max-width:880px;margin:0 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   padding-left:var(--sky-sal);padding-right:var(--sky-sar);scrollbar-width:none}
 .ap-scroll::-webkit-scrollbar{display:none}
+/* Cards go out softly under the chips. Never a mask on the list: that is worked out again at every step of a scroll. This strip
+   stands still and shows the background exactly where it is (.sky-bg, day and night, by its own rules). It ends inside the
+   list's 11px of top room, so at rest nothing is under it, and it takes no touch. */
+.ap-fade{position:fixed;left:0;right:0;height:10px;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,#000,transparent);mask-image:linear-gradient(180deg,#000,transparent)}
+.ap-fade > .sky-bg{position:absolute;bottom:auto;height:100vh;height:100lvh}
 /* The title: "Marathon PE · Sneakers", a tap opens the store and product list. */
 ${R} .ap-store{flex:1 1 auto}
 ${R} .ap-store .sky-storepill{max-width:100%;height:44px;min-width:0;padding:0;justify-content:flex-start;background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;

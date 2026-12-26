@@ -77,6 +77,11 @@ html[data-sky="on"] #root [style*="background: rgba(6, 9, 20"] {
   box-shadow: var(--sky-highlight), var(--sky-shadow) !important;
   color: var(--sky-ink);
 }
+/* A text box with such a card colour of its own (the broadcast message) is white by day, solid: these are the colours its live
+   blur used to give (measured, 26 Dec 2026), and no cloud shows through while a person types. Night as it is. */
+html[data-sky="on"]:not([data-theme="night"]) #root :is(textarea, select)[style*="background: rgb(4, 5, 10)"] {
+  background: linear-gradient(180deg, rgb(231, 243, 255), rgb(233, 243, 255) 52%, rgb(222, 238, 255)) !important;
+}
 /* The danger modal (shop switch on the phone) stays glass with its red rim. */
 html[data-sky="on"] #root [style*="background: rgb(28, 14, 14)"] {
   background: var(--sky-glass-strong) !important;

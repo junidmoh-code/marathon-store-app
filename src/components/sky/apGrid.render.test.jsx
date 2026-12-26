@@ -85,4 +85,11 @@ describe("the phone order grid", () => {
     expect(SRC).toContain(".ap-root .ap-card{content-visibility:visible}");
     expect(SRC).not.toMatch(/data-lite/);
   });
+
+  it("cards go out softly under the chips: a still strip of the app's own background, no mask on the list, no touch taken", () => {
+    const r = mount(), find = (id) => r.root.find((n) => n.props?.["data-testid"] === id && typeof n.type === "string"); const fade = find("ap-fade"), list = find("ap-scroll");
+    expect(fade.props.style.top).toBe(list.props.style.top); expect(fade.children[0].props.className).toBe("sky-bg"); expect(fade.children[0].props.style.top + fade.props.style.top).toBe(0);
+    const rule = SRC.match(/\n\.ap-fade\{([^}]*)\}/)[1]; expect(rule).toContain("pointer-events:none"); expect(Number(rule.match(/height:(\d+)px/)[1])).toBeLessThan(list.props.style.paddingTop);
+    expect(SRC.match(/\n\.ap-scroll\{([^}]*)\}/)[1]).not.toMatch(/mask/);
+  });
 });
