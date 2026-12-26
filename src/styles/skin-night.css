@@ -14,8 +14,8 @@ html[data-theme="night"] {
   --sky-ink-2: #d3d8e2;
   --sky-ink-deep: #ffffff;
   --sky-ink-max: #ffffff;
-  --sky-navy: #f0b64a;
-  --sky-navy-deep: #f6cb78;
+  --sky-navy: #f6a347;
+  --sky-navy-deep: #ffbd72;
   --sky-text-shadow: 0 1px 10px rgba(0, 0, 0, .7);
 
   --sky-glass: rgba(24, 27, 35, .92);
@@ -23,59 +23,44 @@ html[data-theme="night"] {
   --sky-glass-strong: rgba(24, 27, 35, .95);
   --sky-glass-bright: rgba(28, 31, 40, .94);
   --sky-glass-solid: rgba(38, 44, 57, .94);
-  --sky-rim: rgba(240, 196, 116, .42);
-  --sky-rim-soft: rgba(240, 196, 116, .32);
+  --sky-rim: rgba(246, 168, 84, .4);
+  --sky-rim-soft: rgba(246, 168, 84, .3);
   --sky-highlight: inset 0 1px 0 rgba(255, 255, 255, .22);
   --sky-shadow: 0 10px 24px rgba(0, 0, 0, .45);
   --sky-shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, .41), 0 2px 8px rgba(0, 0, 0, .35);
 
   --sky-g: 9 12 18; --sky-g0: .56; --sky-g1: .36;
   --sky-b: 42 49 63; --sky-b0: .42; --sky-b1: .46;
-  --sky-r: 244 206 134; --sky-r1: .4;
+  --sky-r: 246 172 92; --sky-r1: .4;
   --sky-h: 160 175 200; --sky-h1: .3;
-  --sky-p: 233 174 66; --sky-p1: .34;
+  --sky-p: 240 150 50; --sky-p1: .34;
   --sky-i: 211 220 236;
   --sky-n: 160 175 200;
   --sky-ph: rgba(211, 220, 236, .55);
-  --sky-room: #000000;
+  --sky-room: #11141c;
   --sky-solid: #1a1e27;
-  --sky-fill: #e9ae42; --sky-fill-press: #f4c262; --sky-on-fill: #1a1000;
-  --sky-pick: #e9ae42; --sky-on-pick: #1a1000;
-  --sky-warn: #ffb340;
+  --sky-fill: #f09a38; --sky-fill-press: #ffb257; --sky-on-fill: #1a0f02; --sky-on-plus: #1a0f02;
+  --sky-pick: #f09a38; --sky-on-pick: #1a0f02;
+  --sky-warn: #ffdf5e;
   --sky-bad: #ff8078; --sky-bad-2: #ff8078; --sky-bad-bg: rgba(255, 69, 58, .2); --sky-bad-rim: rgba(255, 105, 97, .6); --sky-bad-rim-2: rgba(255, 105, 97, .5);
   --sky-good: #6fe08c; --sky-good-rim: rgba(48, 209, 88, .5);
-  --sky-podium-1: rgba(160, 175, 200, .1); --sky-podium-2: rgba(160, 175, 200, .2); --sky-podium-3: rgba(233, 174, 66, .16);
+  --sky-podium-1: rgba(160, 175, 200, .1); --sky-podium-2: rgba(160, 175, 200, .2); --sky-podium-3: rgba(240, 150, 50, .16);
   --sky-img-bg: rgba(26, 30, 39, .9);
   --sky-panel: rgb(10, 13, 19); --sky-panel-card: rgba(20, 24, 33, .94); --sky-panel-btn: rgba(26, 30, 39, .94);
   --sky-sheet-1: #11151d; --sky-sheet-2: #0c0f15; --sky-sheet-3: #07090d;
   --sky-bar-ground: #07090d; --sky-bar-1: rgba(4, 6, 10, .94); --sky-bar-2: rgba(6, 8, 12, .88); --sky-bar-3: #06080c; --sky-bar-4: #080a0f;
 }
 
-/* ── The wall: the mountain pinned to the top, the stones to the bottom, black
-   between them (Signal Studio, app.css .wall). ── */
-html[data-theme="night"][data-sky="on"] .sky-bg { background: linear-gradient(180deg, #05080f 0%, #000 34%, #000 70%, #04060a 100%); }
-html[data-theme="night"][data-sky="on"] .sky-bg::before,
-html[data-theme="night"][data-sky="on"] .sky-bg::after { content: ""; position: absolute; left: 0; right: 0; background-repeat: no-repeat; background-size: 100% 100%, cover; }
-/* The pictures already carry their darker tone (brightness .82, contrast 1.06), and they melt into the black through a black
-   gradient on top of them: no filter and no mask, which a phone has to work out again at every redraw. */
-html[data-theme="night"][data-sky="on"] .sky-bg::before { top: 0; aspect-ratio: 851 / 554; max-height: 62vh; background-image: linear-gradient(180deg, transparent 78%, #000), url("/assets/night-top-2.webp"); background-position: top center; }
-html[data-theme="night"][data-sky="on"] .sky-bg::after { bottom: 0; aspect-ratio: 851 / 407; max-height: 40vh; background-image: linear-gradient(0deg, transparent 70%, #000), url("/assets/night-bottom-2.webp"); background-position: bottom center; }
-/* Wider than the picture: it stays its own size in the middle and every side
-   melts into the black, so no edge shows. */
-@media (min-width: 700px) {
-  html[data-theme="night"][data-sky="on"] .sky-bg { background: #000; }
-  html[data-theme="night"][data-sky="on"] .sky-bg::before, html[data-theme="night"][data-sky="on"] .sky-bg::after { left: 50%; right: auto; width: min(100%, 1180px); translate: -50% 0; background-size: 100% 100%, 100% 100%, cover; }
-  html[data-theme="night"][data-sky="on"] .sky-bg::before { background-image: linear-gradient(180deg, transparent 62%, #000), linear-gradient(90deg, #000, transparent 26%, transparent 74%, #000), url("/assets/night-top-2.webp"); }
-  html[data-theme="night"][data-sky="on"] .sky-bg::after { background-image: linear-gradient(0deg, transparent 60%, #000), linear-gradient(90deg, #000, transparent 26%, transparent 74%, #000), url("/assets/night-bottom-2.webp"); }
-}
-
-/* Home shows the picture; a working screen keeps it quiet behind the cards. */
-html[data-theme="night"][data-sky="on"]:not(:has(.sky-home:not([data-panel]))) .sky-bg::before { opacity: .55; }
-html[data-theme="night"][data-sky="on"]:not(:has(.sky-home:not([data-panel]))) .sky-bg::after { opacity: .3; }
+/* ── The background: the mountain at dusk, whole, one still layer (Junid, 26 Dec 2026). ── */
+html[data-theme="night"][data-sky="on"] .sky-bg { background-color: #11141c; background-image: var(--bg-shade), url("/assets/bg-night-wide.webp");
+  --bg-shade: linear-gradient(180deg, rgba(6, 8, 13, .16) 0%, rgba(6, 8, 13, .34) 26%, rgba(6, 8, 13, .5) 60%, rgba(6, 8, 13, .46) 100%); }
+@media (max-width: 1366px) { html[data-theme="night"][data-sky="on"] .sky-bg { background-image: var(--bg-shade), url("/assets/bg-night-tablet.webp"); } }
+@media (max-width: 767px) { html[data-theme="night"][data-sky="on"] .sky-bg { background-image: var(--bg-shade), url("/assets/bg-night-phone.webp"); } }
+html[data-theme="night"][data-sky="on"]:has(.sky-home:not([data-panel])) .sky-bg { --bg-shade: linear-gradient(180deg, rgba(6, 8, 13, .04) 0%, rgba(6, 8, 13, .16) 100%); }
 
 /* ── The gold light along the lower edge, in place of the sky's white sheen. ── */
 html[data-theme="night"] .sky-sheen::before { top: auto; bottom: -1px; left: 34%; right: 5%;
-  background: linear-gradient(90deg, transparent, #d9952a 45%, #f4c262 62%, transparent); box-shadow: 0 0 16px 3px rgba(233, 174, 66, .4); }
+  background: linear-gradient(90deg, transparent, #e8842a 45%, #ffb257 62%, transparent); box-shadow: 0 0 16px 3px rgba(240, 150, 50, .4); }
 
 @media (prefers-reduced-transparency: reduce) {
   html[data-theme="night"] { --sky-glass: #181b23; --sky-glass-soft: #181b23; --sky-glass-strong: #181b23; --sky-panel: #181b23; --sky-g0: .96; --sky-g1: .04; }

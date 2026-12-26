@@ -6,7 +6,7 @@
 // flashes the wrong skin. If you change the key or the values, change it there.
 export const SKIN_KEY = "marathon_skin";
 export const SKINS = ["day", "night", "auto"];
-const BAR = { day: "#1d9bfb", night: "#000000" };
+const BAR = { day: "#0b57c4", night: "#11141c" };
 const listeners = new Set();
 
 const darkQuery = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null);
