@@ -280,7 +280,7 @@ export default function BulkPricingTab({ products = [] }) {
               </div>
               <div style={{ textAlign: "right", flexShrink: 0, fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
                 <div style={{ color: "rgba(255,255,255,.55)" }}>Stock {fmt(typeof p.stockPrice === "number" && p.stockPrice > 0 ? p.stockPrice : null)}</div>
-                <div style={{ color: "#fff", fontWeight: 700 }}>Retail {fmt(typeof p.retailPrice === "number" && p.retailPrice > 0 ? p.retailPrice : null)}</div>
+                <div style={{ color: "#fff", fontWeight: 700 }}>Retail {typeof p.retailPrice === "number" && p.retailPrice > 0 ? <span className="sky-money">{fmt(p.retailPrice)}</span> : "—"}</div>
               </div>
             </div>
           );

@@ -192,7 +192,7 @@ function BatchPublishConfirmDialog({ items, busy, onCancel, onConfirm }) {
                 {it.name}
               </div>
               <div style={{ fontSize: 11, color: "rgba(255,255,255,.75)", marginTop: 2 }}>
-                {it.condition} · {it.price}
+                {it.condition} · <span className={it.price.startsWith("R") ? "sky-money" : undefined}>{it.price}</span>
               </div>
             </div>
           ))}

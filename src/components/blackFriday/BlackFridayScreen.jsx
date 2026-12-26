@@ -277,7 +277,7 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
       <div className="npv-head">
         <div className="npv-line">
           <b>{r.name}</b>
-          <span data-testid="viewer-sub">{price(r.price)}{position ? ` · ${position}` : ""}{r.queued || r.generating ? " · new photo being made" : ""}</span>
+          <span data-testid="viewer-sub"><b className="sky-money">{price(r.price)}</b>{position ? ` · ${position}` : ""}{r.queued || r.generating ? " · new photo being made" : ""}</span>
         </div>
         <button data-testid="viewer-close" className="npv-x" onClick={onClose} aria-label="Close">✕</button>
       </div>
@@ -440,7 +440,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
         <div className="nar-tx" style={{ opacity: still ? 0.4 : 1 }}>
         <div className="nar-n" style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
         {/* TOTAL STOCK (Junid, 6 Dec 2026): one number — every unit at Central, every hub and every shop. */}
-        <div className="nar-p" style={{ fontSize: 12, color: "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><b>{price(r.price)}</b> · <span data-testid={`total-${r.pid}`}>{on.totals ? totalText(total) : totalText(r.qty)}</span>{r.na && !r.uploadedAt ? " · New" : ""}</div>
+        <div className="nar-p" style={{ fontSize: 12, color: "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><b className="sky-money">{price(r.price)}</b> · <span data-testid={`total-${r.pid}`}>{on.totals ? totalText(total) : totalText(r.qty)}</span>{r.na && !r.uploadedAt ? " · New" : ""}</div>
         {r.uploadedAt && <div data-testid={`uploaded-${r.pid}`} style={{ fontSize: 11, color: GRAY }}>Uploaded {dayLabel(r.uploadedAt)}</div>}
         {/* What came in at Central (Junid, 5 Dec 2026): when and the sizes this time (the row's one total is above). */}
         {receiveText(r.receive) && <div data-testid={`received-${r.pid}`} style={{ fontSize: 11, fontWeight: 700, color: r.receive.restock ? AMBER : "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{receiveText(r.receive, { central: false })}</div>}
