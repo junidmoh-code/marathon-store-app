@@ -5,9 +5,11 @@
 // FILE: one {"pid","photoUrl"} a line. Each photo is fetched by its own public
 // address (no login, no database), resized in memory, checked against itself
 // and written as DIR/<id>.<tag>.webp. The original is never on disk.
-// DIR/index.json and DIR/files.txt list what is there. DIR2 keeps the run's
-// byte count and log. `touch DIR2/STOP` stops; run again to carry on.
-// It stops at MAX_DOWNLOAD bytes in all, and waits for disk and memory.
+// DIR/index.json and DIR/files.txt list the cards of each product's current
+// photo (DIR/current.json remembers it, from every list file run so far).
+// DIR2 keeps the run's byte count and log. `touch DIR2/STOP` stops; to carry
+// on, `rm DIR2/STOP` and run again.
+// It never downloads past MAX_DOWNLOAD bytes in all, and waits for disk and memory.
 //
 // --copy: FILE's rows are {"pid","photoUrl","md5","bytes"} of thumb_300 files
 // already proven to be of the current photo (300 wide, not landscape). Each is
@@ -18,7 +20,7 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { BOX, QUALITY, MAX_DIFF, cardFileName, cardIndex, sizeIsRight, meanDiff } from "./cardPhotosCore.mjs";
+import { BOX, QUALITY, MAX_DIFF, cardFileName, cardIndex, olderFiles, readWithin, sizeIsRight, meanDiff } from "./cardPhotosCore.mjs";
 
 const sharp = createRequire(import.meta.url)("sharp");
 sharp.concurrency(1);
@@ -51,11 +53,14 @@ const sawDisk = () => {
   return gb;
 };
 const atomic = (file, text) => { writeFileSync(`${file}.tmp`, text); renameSync(`${file}.tmp`, file); };
+const CURRENT = join(DIR, "current.json");
+const current = existsSync(CURRENT) ? JSON.parse(readFileSync(CURRENT, "utf8")) : {};
 const writeLists = () => {
-  const names = readdirSync(DIR).filter((n) => n.endsWith(".webp")).sort();
-  atomic(join(DIR, "index.json"), JSON.stringify(cardIndex(names)));
-  atomic(join(DIR, "files.txt"), names.map((n) => `${n}\n`).join(""));
+  const index = cardIndex(readdirSync(DIR), current);
+  atomic(join(DIR, "index.json"), JSON.stringify(index));
+  atomic(join(DIR, "files.txt"), Object.entries(index.cards).map(([pid, tag]) => `${pid}.${tag}.webp\n`).join(""));
 };
+const dropOlder = (name) => { for (const n of olderFiles(readdirSync(DIR), name)) unlinkSync(join(DIR, n)); };
 const small = (buf) => sharp(buf, { failOn: "none" }).rotate().flatten({ background: "#fff" }).resize(64, 64, { fit: "fill" }).toColourspace("srgb").raw().toBuffer();
 const upright = async (buf) => { const m = await sharp(buf, { failOn: "none" }).metadata(); return m.orientation >= 5 ? { width: m.height, height: m.width } : { width: m.width, height: m.height }; };
 
@@ -69,11 +74,10 @@ async function copyThumb({ pid, photoUrl, md5, bytes }) {
   if (!name) return "skip: no name";
   const file = join(DIR, name);
   if (existsSync(file)) return "already made";
-  if (run.downloaded + bytes > MAX_DOWNLOAD) return "skip: download limit";
   const res = await fetch(`${BUCKET_URL}${encodeURIComponent(`products/${pid}/thumb_300.webp`)}?alt=media`);
   if (!res.ok) return `skip: thumbnail not readable (HTTP ${res.status})`;
-  const thumb = Buffer.from(await res.arrayBuffer());
-  run.downloaded += thumb.length;
+  const thumb = await readWithin(run, MAX_DOWNLOAD, res, bytes);
+  if (!thumb) return "skip: download limit";
   if (!thumb.length || createHash("md5").update(thumb).digest("base64") !== md5) return "skip: thumbnail is not the listed one";
   const meta = await sharp(thumb).metadata();
   await sharp(thumb).raw().toBuffer();           // decodes right through
@@ -83,6 +87,7 @@ async function copyThumb({ pid, photoUrl, md5, bytes }) {
   }
   writeFileSync(`${file}.tmp`, thumb);
   renameSync(`${file}.tmp`, file);
+  dropOlder(name);
   appendFileSync(LOG, `${JSON.stringify({ name, copy: true, out: { width: meta.width, height: meta.height }, downloaded: thumb.length, bytes: thumb.length })}\n`);
   return "made";
 }
@@ -95,8 +100,8 @@ async function one({ pid, photoUrl }) {
   if (!photoUrl.startsWith("https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/products%2F")) return "skip: not a product photo address";
   const res = await fetch(photoUrl);
   if (!res.ok) return `skip: photo not readable (HTTP ${res.status})`;
-  const original = Buffer.from(await res.arrayBuffer());
-  run.downloaded += original.length;
+  const original = await readWithin(run, MAX_DOWNLOAD, res);
+  if (!original) return "skip: download limit or size not stated";
   const card = await sharp(original, { failOn: "none" }).rotate().resize({ ...BOX, fit: "inside", withoutEnlargement: true }).webp({ quality: QUALITY }).toBuffer();
   writeFileSync(`${file}.tmp`, card);
   const back = readFileSync(`${file}.tmp`);
@@ -108,6 +113,7 @@ async function one({ pid, photoUrl }) {
     return "FAILED check";
   }
   renameSync(`${file}.tmp`, file);
+  dropOlder(name);
   appendFileSync(LOG, `${JSON.stringify({ name, src, out, diff: +diff.toFixed(2), downloaded: original.length, bytes: card.length })}\n`);
   if (sheetFile) {
     const fit = (b) => sharp(b, { failOn: "none" }).rotate().resize(360, 300, { fit: "contain", background: "#202836" }).flatten({ background: "#202836" }).png().toBuffer();
@@ -117,6 +123,10 @@ async function one({ pid, photoUrl }) {
 }
 
 const todo = readFileSync(TODO, "utf8").split("\n").filter(Boolean).map(JSON.parse).slice(0, Number(arg("limit")) || undefined);
+// The list file says which photo is current: record it, and relist, before anything can fail.
+for (const { pid, photoUrl } of todo) current[pid] = cardFileName(pid, photoUrl) || "";
+atomic(CURRENT, JSON.stringify(current));
+writeLists();
 const tally = {};
 let stopped = null;
 sawDisk();
