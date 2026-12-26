@@ -198,7 +198,6 @@ import AssistantPhone from "./components/sky/AssistantPhone.jsx";
 import { brandOptions, filterByBrand, reconcileBrand } from "./components/assistant/brandFilter.js";
 import ZoomImage from "./components/sky/ZoomImage.jsx";
 import DragSheet from "./components/sky/DragSheet.jsx";
-import NearRows from "./components/shared/NearRows.jsx";
 import { useCheckoutDetails } from "./components/assistant/checkoutDetails.js";
 import { SkySheet, SkySheetHead, SkyStepperRow } from "./components/sky/SkySheet.jsx";
 import WarehouseTop, { WAREHOUSE_SKY_CSS } from "./components/sky/WarehouseTop.jsx";
