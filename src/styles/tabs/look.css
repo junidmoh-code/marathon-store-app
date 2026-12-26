@@ -150,3 +150,8 @@ html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root .ais-tool div
     --prow-shade: radial-gradient(ellipse closest-side, rgba(8, 28, 52, .46), rgba(8, 28, 52, .32) 55%, rgba(8, 28, 52, 0)) no-repeat -40px 50% / min(100% + 80px, 520px) calc(100% + 8px),
       radial-gradient(ellipse closest-side, rgba(8, 28, 52, .4), rgba(8, 28, 52, .28) 55%, rgba(8, 28, 52, 0)) no-repeat calc(100% + 60px) 50% / 240px calc(100% + 8px); }
 }
+/* Four words that stood too faint on the snow by day: the order number on Returns, an amber amount on Cost watch, the count beside a day
+   on the queues and the three dots of an order. The shade the prices have. */
+html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root :is(.prow .ret-siri, strong[style*="color: rgb(255, 159, 10)"], [data-day-head] > div:first-child > div:nth-child(2), [data-order-card] div[style*="margin-left: auto"][style*="font-size: 16px"]) {
+  border-radius: 9px !important; background: var(--money-shade, rgba(8, 28, 52, .48)) !important; box-shadow: 0 0 7px 4px var(--money-shade, rgba(8, 28, 52, .48)) !important; text-shadow: var(--sky-text-shadow) !important; }
+html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root [data-day-head] > div:first-child > div:nth-child(2) { color: #fff !important; }
