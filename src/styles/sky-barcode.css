@@ -62,18 +62,17 @@ html[data-sky="on"] #root .lpv .lpv__chip:disabled { opacity: .55; cursor: not-a
 /* Product cards — the standard sky card. */
 .lpv__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .lpv__grid--wide { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
-.lpv__card { position: relative; border-radius: var(--sky-r-card); overflow: hidden; cursor: pointer; color: var(--sky-ink);
-  background: var(--sky-glass); border: 1px solid var(--sky-rim); box-shadow: var(--sky-highlight), var(--sky-shadow);
- }
-.lpv__card[data-in="1"] { box-shadow: inset 0 0 0 2px var(--sky-navy), var(--sky-shadow); }
-.lpv__ph { width: 100%; aspect-ratio: 1 / 1; display: grid; place-items: center; font-size: 46px; padding: 8px; }
-.lpv__ph img { width: 100%; height: 100%; object-fit: cover; border-radius: 15px; display: block; background: var(--sky-solid); }
-.lpv__bd { padding: 4px 12px 12px; }
+.lpv__card { position: relative; padding: var(--pc-pad); border-radius: var(--id-r-card); cursor: pointer; color: var(--sky-ink);
+  background: var(--pc-bg); border: 1px solid var(--pc-line); text-shadow: var(--pc-shadow); }
+.lpv__card[data-in="1"] .lpv__ph { box-shadow: 0 0 0 3px var(--sky-fill); }
+.lpv__ph { width: 100%; aspect-ratio: 1 / 1; display: grid; place-items: center; font-size: 46px; border-radius: var(--pc-r); }
+.lpv__ph img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--pc-r); display: block; background: var(--sky-img-bg); }
+.lpv__bd { padding: 10px 2px 2px; }
 .lpv__nm { font-size: 14px; font-weight: 800; color: var(--sky-ink-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
 .lpv__ft { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .lpv__pr { font-size: 13.5px; font-weight: 800; color: var(--sky-navy); font-variant-numeric: tabular-nums; }
 .lpv__add { flex: 0 0 auto; height: 26px; padding: 0 10px; border-radius: 999px; display: inline-flex; align-items: center;
-  background: var(--sky-fill); color: var(--sky-on-fill); font-size: 12px; font-weight: 800; white-space: nowrap; }
+  background: var(--sky-fill); color: var(--sky-on-fill); font-size: 12px; font-weight: 800; white-space: nowrap; text-shadow: none; }
 .lpv__qn { position: absolute; top: 12px; right: 12px; z-index: 2; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px;
   display: grid; place-items: center; background: var(--sky-fill); color: var(--sky-on-fill); font-size: 12px; font-weight: 800; }
 .lpv__none { text-align: center; color: var(--sky-ink-2); font-size: 14px; font-weight: 600; padding: 48px 0; }
