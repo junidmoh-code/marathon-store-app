@@ -227,9 +227,10 @@ function Cover({ media }) {
 // lines, and the decisions. Editing happens IN THE ROW — no modal, matching the
 // Shopify product page's treatment.
 function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
-  const [open, setOpen] = useState(false);
-  const [draftCaption, setDraftCaption] = useState(null);
-  const [schedDraft, setSchedDraft] = useState(null);
+  // Open, a half-written caption and a half-picked time: still there after a look at another screen and Back.
+  const [open, setOpen] = useKept(`Post.${post.id}.open`, false);
+  const [draftCaption, setDraftCaption] = useKept(`Post.${post.id}.caption`, null);
+  const [schedDraft, setSchedDraft] = useKept(`Post.${post.id}.time`, null);
   const [busy, setBusy] = useState(false);
   const kind = postKind(post.kind);
   // What stops this from being APPROVED. Deliberately NOT postBlocker: that
