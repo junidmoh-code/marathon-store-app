@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
 import { linkSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { packCardList } from "./src/utils/cardPhotoPath.js";
 import { keepTopNames } from "./scripts/keepTopNames.mjs";
 import { retainPreviousAssets } from "./scripts/retainPreviousAssets.mjs";
 
@@ -59,7 +60,7 @@ function skyCards() {
         const there = new Set(readdirSync(from));
         for (const f of listed) { if (!there.has(f)) throw new Error(`small photo missing: ${f}`); linkSync(resolve(from, f), resolve(to, f));   /* a link, not a copy: 214 MB on a full disk */ }
       }
-      writeFileSync(resolve(to, "index.json"), list);
+      writeFileSync(resolve(to, "index.json"), JSON.stringify(packCardList(JSON.parse(list).cards)));   // the short form: under half on the line
       console.log("[sky-cards]", listed.length, process.env.SKY_CARDS_LIST_ONLY ? "names" : "photos");
     },
   };
