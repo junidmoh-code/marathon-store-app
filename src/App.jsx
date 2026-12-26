@@ -1262,7 +1262,7 @@ function useOrders(scopeShop = null, enabled = true) {
 // mirror filters its local copy the same way (orderIsAtHub), downloading nothing.
 // Measured 26 Nov: Hub 1 805 KB, Hub 2 3,110 KB (its clothing refill lines),
 // Hub 3 488 KB, against 4,402 KB for the whole node.
-function useHubOrders(hub, network) {
+export function useHubOrders(hub, network) {
   const authReady = useAuthReady() && !!hub;
   const mirrored = useMirroredPath("orders", authReady);
   const live = mirrored.verdict === "fallback";
@@ -1770,7 +1770,7 @@ function normalizeSourceResponse(v) {
 // pending — partials stay visible until the last unit ships.
 // Old compiled nodes (with createdAt/date/products keys) are filtered out gracefully.
 const NO_SOURCE_ANSWERS = Object.freeze({ responses: Object.freeze({}), progress: Object.freeze({}) });
-function useAllSourceResponses() {
+export function useAllSourceResponses() {
   const authReady = useAuthReady();
 
   // ─── THE OFFLINE MIRROR ─────────────────────────────────────────────────
@@ -1849,7 +1849,7 @@ function useAllSourceResponses() {
 // whole/letter sizes unchanged), every read through useAllSourceResponses
 // decodes back, so in-memory code keeps comparing raw catalogue sizes. Existing
 // leaves are raw whole/letter sizes, which encode to themselves — no migration.
-function saveSourceResponse(date, productKey, size, response, extra) {
+export function saveSourceResponse(date, productKey, size, response, extra) {
   update(ref(database, sourceResponsePath(date, productKey)), {
     [assertSafeSegment(encodeSizeKey(size), "size key")]: { response, respondedOn: serverNowIso(), ...(extra || {}), by: deviceStamp(`source-${response}`) }
   }).catch(err => console.warn("saveSourceResponse failed:", err));
@@ -1858,7 +1858,7 @@ function saveSourceResponse(date, productKey, size, response, extra) {
 // Records PARTIAL Transfer & Fulfil progress on a still-open cell. No `response`
 // field on purpose (see useAllSourceResponses) — the cell stays pending with a
 // "n of m sent" badge until the remainder ships and saveSourceResponse closes it.
-function saveSourceFulfilProgress(date, productKey, size, fulfilledQty, meta) {
+export function saveSourceFulfilProgress(date, productKey, size, fulfilledQty, meta) {
   update(ref(database, sourceResponsePath(date, productKey)), {
     [assertSafeSegment(encodeSizeKey(size), "size key")]: { fulfilledQty, lastFulfilledAt: serverNowIso(), ...(meta || {}), by: deviceStamp("source-fulfil-part") }
   }).catch(err => console.warn("saveSourceFulfilProgress failed:", err));
@@ -2173,7 +2173,7 @@ function relativeTimeFromIso(iso) {
 }
 
 // Raw OOS log for today — real-time stream, no compilation needed.
-function useRestockLogRaw(date) {
+export function useRestockLogRaw(date) {
   const authReady = useAuthReady();
   // One day of /restock_log. Small on its own, but the whole node is 8.0 MB
   // and already mirrored, so reading one day from the local copy costs
