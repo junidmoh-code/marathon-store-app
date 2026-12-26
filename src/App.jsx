@@ -1,5 +1,5 @@
 import { useOpenAtTop } from "./components/sky/openAtTop.js";
-import { useState, useEffect, useRef, useMemo, useCallback, useContext, useDeferredValue, useLayoutEffect, Fragment } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, useContext, useDeferredValue, useLayoutEffect, Fragment, memo } from "react";
 import { ref, onValue, set, update, remove, push, runTransaction, get, query, orderByChild, orderByKey, equalTo, startAt, endAt } from "firebase/database";
 import AiSpendTab from "./components/AiSpendTab";
 import { isAiPhotoUrl } from "./utils/aiPhoto";
@@ -5819,12 +5819,11 @@ function MissingPricesTab({ products = [] }) {
 
   const CATEGORY_FILTERS = MISSING_PRICE_FILTERS;
 
-  const listSearch = useDeferredValue(search);   // the letter shows at once, the list follows
   const list = useMemo(() => {
     let items = (products || []).filter(p => p && p.id && needsAny(p));
     if (filter !== "all") items = items.filter(p => typeOf(p) === filter);
-    return missingPricesFilter(items, listSearch, sort);
-  }, [products, filter, listSearch, sort]);
+    return missingPricesFilter(items, search, sort);
+  }, [products, filter, search, sort]);
 
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const page = clampPage(pageWanted, totalPages); // a list that got shorter never leaves a blank page
@@ -19253,15 +19252,16 @@ function InsightStatCard({ icon, label, value, color=BLUE, sub, photoEl }) {
   );
 }
 
-function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }) {
-  if (!items.length) return <div style={{ color:"rgba(233,238,255,.3)", textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>{emptyMsg}</div>;
-  const max = Math.max(...items.map(i=>i.value), 1);
-  return (
-    <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-      {items.map(({ label, value }, idx) => {
+// One bar per product can be hundreds: only the bars near the screen are built,
+// and an unchanged chart is not drawn again while a letter is typed.
+const barKey = (i) => i.label;
+const InsightBarChart = memo(function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }) {
+  const max = useMemo(() => items.reduce((m, i) => Math.max(m, i.value), 1), [items]);
+  const last = items.length - 1;
+  const bar = useCallback(({ label, value }, idx) => {
         const lookupName = label.includes(" — Size ") ? label.split(" — Size ")[0] : label;
         return (
-          <div key={label}>
+          <div style={{ marginBottom: idx === last ? 0 : 12 }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6, gap:8 }}>
               <div style={{ display:"flex", alignItems:"center", gap:9, flex:1, minWidth:0 }}>
                 <span style={{ fontSize:11, color:"rgba(233,238,255,.6)", fontVariantNumeric:"tabular-nums", width:16, flexShrink:0 }}>{idx+1}</span>
@@ -19275,10 +19275,10 @@ function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }
             </div>
           </div>
         );
-      })}
-    </div>
-  );
-}
+  }, [max, last, color, photoMap]);
+  if (!items.length) return <div style={{ color:"rgba(233,238,255,.3)", textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>{emptyMsg}</div>;
+  return <div><NearRows items={items} keyOf={barKey} estimate={photoMap ? 54 : 41} render={bar} /></div>;
+});
 
 // ─── GLOBAL INSIGHTS DATE PICKER ─────────────────────────────────────────────
 // ─── INSIGHTS: GLOBAL DATE PICKER ────────────────────────────────────────────
@@ -19597,6 +19597,26 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
   const placedFiltered  = useMemo(() => filtered.filter(e=>e.action==="placed"), [filtered]);
   const productCounts   = useMemo(() => groupCount(placedFiltered, e=>e.productName), [placedFiltered]);
   const sizeCounts      = useMemo(() => groupCount(placedFiltered, e=>`Size ${formatSize(e.size)}`), [placedFiltered]);
+  // Kept the same between letters, so rows already on screen are not drawn again.
+  const historyRow = useCallback((e) => {
+    const ac=INSIGHT_ACTION[e.action]||{color:"#666",bg:"#333",label:e.action};
+    return (
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.5rem 0", borderBottom:"1px solid rgba(60,110,255,.08)" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:"0.6rem", minWidth:0 }}>
+          <ProductThumb name={e.productName} productId={e.productId} photoMap={productPhotoMap} size={32} />
+          <div>
+            <span style={{ display:"block", fontWeight:"600", color:"#fff", fontSize:"0.85rem" }}>{e.productName}</span>
+            <span style={{ color:"#555", fontSize:"0.78rem", whiteSpace:"nowrap" }}>Sz {e.size}</span>
+            <span style={{ marginLeft:"0.4rem", background:ac.bg, color:ac.color, borderRadius:"999px", padding:"1px 7px", fontSize:"0.7rem", fontWeight:"600" }}>{ac.label}</span>
+          </div>
+        </div>
+        <div style={{ textAlign:"right", flexShrink:0, marginLeft:10 }}>
+          <div style={{ color:"#888", fontSize:"0.75rem" }}>{e.customerName}</div>
+          <div style={{ color:"#555", fontSize:"0.7rem", whiteSpace:"nowrap" }}>{new Date(e.timestamp).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div>
+        </div>
+      </div>
+    );
+  }, [productPhotoMap]);
 
   return (
     <div>
@@ -19624,25 +19644,7 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
         {filtered.length===0
           ? <div style={{ color:"#444", textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>No orders found</div>
           : <div style={{ maxHeight:"420px", overflowY:"auto" }}>
-              <NearRows items={filtered} keyOf={eventKey} estimate={52} render={(e)=>{
-                const ac=INSIGHT_ACTION[e.action]||{color:"#666",bg:"#333",label:e.action};
-                return (
-                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.5rem 0", borderBottom:"1px solid rgba(60,110,255,.08)" }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:"0.6rem", minWidth:0 }}>
-                      <ProductThumb name={e.productName} productId={e.productId} photoMap={productPhotoMap} size={32} />
-                      <div>
-                        <span style={{ display:"block", fontWeight:"600", color:"#fff", fontSize:"0.85rem" }}>{e.productName}</span>
-                        <span style={{ color:"#555", fontSize:"0.78rem", whiteSpace:"nowrap" }}>Sz {e.size}</span>
-                        <span style={{ marginLeft:"0.4rem", background:ac.bg, color:ac.color, borderRadius:"999px", padding:"1px 7px", fontSize:"0.7rem", fontWeight:"600" }}>{ac.label}</span>
-                      </div>
-                    </div>
-                    <div style={{ textAlign:"right", flexShrink:0, marginLeft:10 }}>
-                      <div style={{ color:"#888", fontSize:"0.75rem" }}>{e.customerName}</div>
-                      <div style={{ color:"#555", fontSize:"0.7rem", whiteSpace:"nowrap" }}>{new Date(e.timestamp).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div>
-                    </div>
-                  </div>
-                );
-              }} />
+              <NearRows items={filtered} keyOf={eventKey} estimate={52} render={historyRow} />
             </div>
         }
       </div>
