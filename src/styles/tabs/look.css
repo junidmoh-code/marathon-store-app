@@ -34,3 +34,6 @@ html[data-sky="on"] #root#root#root :is(.ts-row, [data-order-card]:not([style*="
 html[data-sky="on"] #root#root#root#root :is(.um-card, .ot-card, .spp-card) { border-color: var(--row-line) !important; }
 /* Tick boxes, date fields and drop-down lists drawn by the phone itself: its dark set, by day too (white icons, grey unticked box). */
 html[data-sky="on"] :is(#root, .sky-ovl) :is(input, select, textarea) { color-scheme: dark; }
+/* The Users list is one long card that starts on the snow: a deeper ground by day, and its arrows light in both looks. */
+html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root .um-card { background: var(--id-card), var(--id-card) !important; }
+html[data-sky="on"] #root .um-chev { stroke: var(--id-quiet); }
