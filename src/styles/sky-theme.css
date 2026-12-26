@@ -75,14 +75,11 @@ html[data-sky="on"] #root [style*="background: rgba(6, 9, 20"] {
   background: var(--sky-glass) !important;
   border-color: var(--sky-rim) !important;
   box-shadow: var(--sky-highlight), var(--sky-shadow) !important;
-  -webkit-backdrop-filter: blur(28px);
-  backdrop-filter: blur(28px);
   color: var(--sky-ink);
 }
 /* The danger modal (shop switch on the phone) stays glass with its red rim. */
 html[data-sky="on"] #root [style*="background: rgb(28, 14, 14)"] {
   background: var(--sky-glass-strong) !important;
-  -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px);
 }
 /* Bottom sheets and fixed side panels are dense with text: STRONG glass. */
 html[data-sky="on"] #root [style*="position: fixed"][style*="background: rgb(4, 5, 10)"],
@@ -264,7 +261,6 @@ html[data-sky="on"] #root [style*="background: rgba(200, 20, 20"], html[data-sky
  * ink reaches 4.5:1. They become standard glass instead. */
 html[data-sky="on"] #root [style*="background: radial-gradient"] {
   background: var(--sky-glass) !important;
-  -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px);
   border-color: var(--sky-rim) !important;
 }
 /* Fades to black under old hero art (empty layers only: a fade that carries
@@ -282,6 +278,5 @@ html[data-sky="on"] #root div:has(> img[src^="/hero/"]) { display: none !importa
 html[data-sky="on"] #root aside[style*="background: rgba(255, 255, 255, 0.0"],
 html[data-sky="on"] #root aside[style*="background: rgb(4, 5, 10)"] {
   background: var(--sky-glass-strong) !important;
-  -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px);
   border-color: var(--sky-rim) !important;
 }

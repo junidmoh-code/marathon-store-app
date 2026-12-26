@@ -47,12 +47,12 @@ const WALL_CSS = `
   .sw-chip:focus-visible,.sw-more:focus-visible,.sw-pill:focus-visible,.sw-cam:focus-visible,.sw-tile:focus-visible,.sw-loadmore:focus-visible{outline:2px solid #b9beff;outline-offset:2px}
   .sw-menuwrap{position:relative;flex:0 0 auto}
   .sw-more{width:32px;height:32px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#c9c9cf;cursor:pointer;display:grid;place-items:center;padding:0}
-  .sw-menu{position:absolute;top:40px;left:0;z-index:20;min-width:220px;padding:6px;border-radius:14px;background:#050505;border:1px solid #1c1c1c;box-shadow:0 24px 60px rgba(0,0,0,.8);display:flex;flex-direction:column;gap:2px}
+  .sw-menu{position:absolute;top:40px;left:0;z-index:20;min-width:220px;padding:6px;border-radius:14px;background:#050505;border:1px solid #1c1c1c;box-shadow:0 12px 24px -4px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:2px}
   .sw-menu .who{padding:8px 12px 6px;font-size:11px;color:#8b8b95;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sw-menu button{display:flex;align-items:center;gap:10px;text-align:left;padding:11px 12px;border-radius:10px;border:0;background:transparent;color:#e6e6ea;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
   .sw-menu button:hover,.sw-menu button:focus-visible{background:rgba(255,255,255,.07);outline:none}
   .sw-menu button[aria-current="true"]{color:#b9beff}
-  .sw-search{flex:1 1 auto;max-width:520px;min-width:220px;height:36px;display:flex;align-items:center;gap:10px;padding:0 4px 0 14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);cursor:text}
+  .sw-search{flex:1 1 auto;max-width:520px;min-width:220px;height:36px;display:flex;align-items:center;gap:10px;padding:0 4px 0 14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);cursor:text}
   .sw-search:focus-within{border-color:rgba(91,99,255,.7)}
   .sw-search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#f2f2f2;font-size:15px;font-family:inherit}
   .sw-search input::placeholder{color:#8b8b95}
@@ -83,7 +83,7 @@ const WALL_CSS = `
   .sw-loadmore:hover{border-color:#5b63ff;background:rgba(91,99,255,.18)}
   .sw-empty{text-align:center;color:#8b8b95;padding:80px 20px;font-size:15px}
   .sw-scrim{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.6);animation:swFade .18s ease}
-  .sw-drawer{position:fixed;top:0;right:0;bottom:0;z-index:56;width:min(420px,100vw);background:#050505;border-left:1px solid #1c1c1c;box-shadow:-30px 0 80px rgba(0,0,0,.6);display:flex;flex-direction:column;animation:swSlide .24s cubic-bezier(.2,.7,.2,1)}
+  .sw-drawer{position:fixed;top:0;right:0;bottom:0;z-index:56;width:min(420px,100vw);background:#050505;border-left:1px solid #1c1c1c;box-shadow:-12px 0 24px -4px rgba(0,0,0,.45);display:flex;flex-direction:column;animation:swSlide .24s cubic-bezier(.2,.7,.2,1)}
   .sw-dhead{display:flex;align-items:center;gap:10px;padding:22px 18px 14px;border-bottom:1px solid #1c1c1c}
   .sw-dhead h2{margin:0;font-size:17px;font-weight:800}
   .sw-dclose{margin-left:auto;width:40px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.07);color:#fff;font-size:16px;cursor:pointer}

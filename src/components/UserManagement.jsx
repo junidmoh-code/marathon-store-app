@@ -1304,7 +1304,7 @@ function ModalShell({ onClose, narrow, children }) {
   return (
     <div onClick={onClose || undefined}
          style={{ position: "fixed", inset: 0, zIndex: 10000,
-                  background: "rgba(0,0,0,.65)", backdropFilter: "blur(6px)",
+                  background: "rgba(0,0,0,.65)",
                   display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()}
            style={{ width: "100%", maxWidth: narrow ? 340 : 420,

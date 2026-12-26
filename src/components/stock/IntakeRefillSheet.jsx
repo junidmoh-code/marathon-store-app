@@ -228,7 +228,7 @@ export default function IntakeRefillSheet() {
   const hide = () => { setArmed(null); setAskCancel(null); setShut((cur) => ({ ...cur, [showing]: true })); };
   if (shut[showing]) return <RefillBar name={rec.name} note={noticeWaiting(rec)} onOpen={() => setShut((cur) => ({ ...cur, [showing]: false }))} />;
   const sheetProps = { zIndex: 5000, handle: false, onDim: hide, canClose: !busy, outer: { "data-intake-sheet": true },
-    style: { width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 } };
+    style: { width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 24px -4px rgba(0,0,0,.45)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 } };
 
   // CLOTHING WITH NO CERTAIN PATTERN: "Which store does this product belong
   // to?" — Marathon or Trophy, a second tap to confirm (Junid 22:29 §4), so a

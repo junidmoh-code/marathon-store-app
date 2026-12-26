@@ -1,7 +1,7 @@
 import { defineConfig, configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { keepTopNames } from "./scripts/keepTopNames.mjs";
 import { retainPreviousAssets } from "./scripts/retainPreviousAssets.mjs";
@@ -57,7 +57,7 @@ function skyCards() {
       const listed = Object.entries(JSON.parse(list).cards).map(([id, tag]) => `${id}.${tag}.webp`);
       if (!process.env.SKY_CARDS_LIST_ONLY) {
         const there = new Set(readdirSync(from));
-        for (const f of listed) { if (!there.has(f)) throw new Error(`small photo missing: ${f}`); cpSync(resolve(from, f), resolve(to, f)); }
+        for (const f of listed) { if (!there.has(f)) throw new Error(`small photo missing: ${f}`); linkSync(resolve(from, f), resolve(to, f));   /* a link, not a copy: 214 MB on a full disk */ }
       }
       writeFileSync(resolve(to, "index.json"), list);
       console.log("[sky-cards]", listed.length, process.env.SKY_CARDS_LIST_ONLY ? "names" : "photos");
