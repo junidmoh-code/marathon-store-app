@@ -126,7 +126,7 @@ export default function AlbumCard({ products = [], onNotice }) {
           {shown.map((e) => {
             const n = e.products.length;
             return (
-              <button key={e.id} onClick={() => setOpenId(e.id === openId ? null : e.id)}
+              <button className="sg-tile" key={e.id} onClick={() => setOpenId(e.id === openId ? null : e.id)}
                       title={`${e.kind} · ${n} product${n === 1 ? "" : "s"}`}
                       style={{
                         padding: 0, border: e.id === openId ? `1px solid ${BLUE_L}` : "1px solid rgba(255,255,255,.12)",

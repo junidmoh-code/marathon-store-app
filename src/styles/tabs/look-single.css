@@ -124,11 +124,11 @@ html[data-sky="on"] #root#root#root#root#root .sg-ph { width: 52px !important; h
 html[data-sky="on"][data-screen="#house-styles"] #root#root#root#root#root button[aria-label^="Open "][style*="aspect-ratio"] { aspect-ratio: 1 !important; border-radius: 20px !important; }
 html[data-sky="on"][data-screen="social"] #root#root#root#root#root div[style*="aspect-ratio: 3 / 4"] { aspect-ratio: 1 !important; border-radius: 20px !important; }
 html[data-sky="on"][data-screen="social"] #root#root#root#root#root div[style*="aspect-ratio: 3 / 4"] > video { object-fit: contain !important; }
-html[data-sky="on"][data-screen="social"] #root#root#root#root#root button:has(> img[style*="aspect-ratio: 1"]) { border-radius: 26px !important; }
-html[data-sky="on"][data-screen="social"] #root#root#root#root#root button:has(> img[style*="aspect-ratio: 1"])[style*="rgba(255, 255, 255, 0.12)"] { border-color: var(--id-line) !important; }
-html[data-sky="on"][data-screen="social"] #root#root#root#root#root button:has(> img[style*="aspect-ratio: 1"]) > span { top: 11px !important; border-radius: 999px !important; padding: 3px 9px !important; }
-html[data-sky="on"][data-screen="social"] #root#root#root#root#root button:has(> img[style*="aspect-ratio: 1"]) > span[style*="left: 6px"] { left: 11px !important; }
-html[data-sky="on"][data-screen="social"] #root#root#root#root#root button:has(> img[style*="aspect-ratio: 1"]) > span[style*="right: 6px"] { right: 11px !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root button.sg-tile { border-radius: 26px !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root button.sg-tile[style*="rgba(255, 255, 255, 0.12)"] { border-color: var(--id-line) !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root button.sg-tile > span { top: 11px !important; border-radius: 999px !important; padding: 3px 9px !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root button.sg-tile > span[style*="left: 6px"] { left: 11px !important; }
+html[data-sky="on"][data-screen="social"] #root#root#root#root#root button.sg-tile > span[style*="right: 6px"] { right: 11px !important; }
 html[data-sky="on"][data-screen="tv_ad"] #root#root#root#root#root :is(img, video)[style*="max-height: 220px"] { display: block; width: auto !important; max-width: 100%; margin-inline: auto; border-radius: 26px !important; background: none !important; }
 html[data-sky="on"][data-screen="tv_ad"] #root#root#root#root#root :is(label, button)[style*="padding: 9px 16px"] { box-sizing: border-box; height: 44px; min-height: 0; }
 
