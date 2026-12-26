@@ -40,7 +40,7 @@ personal phone enrolled with a company-made Apple Account [5]. TestFlight is onl
 | 8 | App Privacy answers | **NEEDS JUNID** | Draft below; only the account owner can enter them. |
 | 9 | Privacy policy | **OPEN**, one gap | `/privacy` is rewritten and checked against the code, names JUNID TRADING (PTY) LTD with its address and contact, and opens from the sign-in screen and Settings. **NEEDS JUNID:** how long records are kept; then a lasting public address. Apple asks for the link in the store record and in the app [1]. |
 | 10 | Login for the checkers | **DONE** in the code, goes into build 3 | Name and PIN open the app on made-up data inside the build; nothing of the live system is used. Phone builds only. Text: `checkers.md`; name and PIN: see the private file on Junid's Mac. **NEEDS JUNID:** Apple writes that a built-in demo mode needs its approval first [1]: ask in the review notes. |
-| 11 | Store pictures | **DONE** as a draft | 8 pictures with made-up data in `~/brain/jobs/S161-SKYAPP/store/` (`apple/` 1320 x 2868, `google/` 1080 x 2160). Two, and the feature picture, show the mountain, see row 14. |
+| 11 | Store pictures | **DONE** | Five sets of eight from the new look, made-up products and prices, real shop and hub names: `~/brain/workers/S161-SKYAPP/out/store/final/` (`iphone-6.9`, `iphone-6.3`, `android-phone`, `android-tablet-7`, `android-tablet-10`). Some show the mountain, see row 14. |
 | 12 | Name, description, review notes | **DONE** as a draft | `store-listing.md`. Junid approves. |
 | 13 | Age rating, price, country | **NEEDS JUNID** | Free, South Africa, Business. Distribution "Public" before asking for unlisted [2]. |
 | 14 | Background photos (two) | **DONE** | Source: "Junid, 26 Dec 2026: I generated the mountain photos." |

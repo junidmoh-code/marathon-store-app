@@ -32,7 +32,7 @@ phones [5], so it is not used.
 | 5 | App in Play Console | **NEEDS JUNID** | Steps below. |
 | 6 | Permissions | **DONE** | Internet, camera, vibrate, and fingerprint or face unlock (`USE_BIOMETRIC`; Android does not ask the person for it, and it has no form in Play). The app only hears yes or no from the phone, so nothing about it goes under Data safety. |
 | 7 | Icon and feature picture | **DONE** | `play-icon-512.png` and `google/feature-1024x500.png` in `~/brain/jobs/S161-SKYAPP/store/`. |
-| 8 | Store pictures | **DONE** as a draft | 8 pictures with made-up data in `~/brain/jobs/S161-SKYAPP/store/` (`apple/` 1320 x 2868, `google/` 1080 x 2160). Two, and the feature picture, show the mountain, see row 14. |
+| 8 | Store pictures | **DONE** | Five sets of eight from the new look, made-up products and prices, real shop and hub names: `~/brain/workers/S161-SKYAPP/out/store/final/` (`iphone-6.9`, `iphone-6.3`, `android-phone`, `android-tablet-7`, `android-tablet-10`). Some show the mountain, see row 14. |
 | 9 | Name and description | **DONE** as a draft | `store-listing.md`. Junid approves. |
 | 10 | Privacy policy | **OPEN**, one gap | `/privacy` is rewritten and checked against the code, names JUNID TRADING (PTY) LTD with its address and contact, and opens from the sign-in screen and Settings. **NEEDS JUNID:** how long records are kept; then a lasting public address. Google wants it public, without a login, not a PDF [8][1]. |
 | 11 | Data safety form | **NEEDS JUNID** | Draft below. Needed for closed testing; not for internal testing only [4]. |
