@@ -13,7 +13,7 @@ export default function TilePhoto({ p, alt = "", priority = false, fallback = nu
   if (!p?.photoUrl) return fallback;
   return (
     <span className="tile">
-      <CardPhoto product={p} className="tile__full" alt={alt} priority={priority} eager fade fallback={fallback} onLoad={priority ? first : undefined} />
+      <CardPhoto product={p} className="tile__full" alt={alt} priority={priority} eager queue fade fallback={fallback} onLoad={priority ? first : undefined} />
       <span className="tile__shim" aria-hidden="true" />
     </span>
   );
