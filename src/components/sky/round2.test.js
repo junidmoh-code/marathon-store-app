@@ -23,7 +23,7 @@ describe("New Arrivals (was Black Friday)", () => {
     expect(shownName("The BF Candidates card is closed")).toBe("The New Arrivals Candidates card is closed");
     expect(shownName(null)).toBeNull();
   });
-  it("Back goes where it was opened from: Home for the tile, Admin for the candidates; House Styles back to New Arrivals", () => {
+  it("opened straight by its link, Back goes to the parent: Home for the tile, Admin for the candidates; House Styles to New Arrivals", () => {
     expect(parentOf({ hash: "#black-friday" }).level).toBe("home");
     expect(parentOf({ hash: "#bf-candidates" }).panel).toBe("admin");
     expect(parentOf({ hash: "#house-styles" })).toMatchObject({ hash: "#black-friday", label: "New Arrivals" });

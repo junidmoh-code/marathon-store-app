@@ -17,6 +17,7 @@
 //                       until a human unhides it — never auto-purged, so a
 //                       seasonal product that re-strands comes back HIDDEN.
 
+import { useKept } from "../sky/wayBack.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ref, update } from "firebase/database";
 import { database } from "../../firebase";
@@ -47,8 +48,8 @@ export default function HiddenProducts({ products = [], cards = [], hiddenMap = 
   // Sort + filter by reason and by date hidden — the scale controls: with
   // hundreds of seasonal entries parked here, "show me only Seasonal, oldest
   // first" is how a batch gets reviewed and unhidden.
-  const [reasonFilter, setReasonFilter] = useState("all");
-  const [sort, setSort] = useState("newest");
+  const [reasonFilter, setReasonFilter] = useKept("HiddenProducts.reasonFilter", "all");
+  const [sort, setSort] = useKept("HiddenProducts.sort", "newest");
 
   const rows = useMemo(() => hiddenRows(hiddenMap, cards), [hiddenMap, cards]);
   const shown = useMemo(() => sortAndFilterHidden(rows, { reason: reasonFilter, sort }), [rows, reasonFilter, sort]);

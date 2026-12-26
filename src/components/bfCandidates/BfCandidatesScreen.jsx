@@ -25,6 +25,7 @@
 // from sale) stays where it is, greyed, with a short label ("On sale ✓") — and Undo where that action has one (Not
 // for sale) — until the tab is left or Refresh is tapped. A fresh read never reorders the rows on screen: new rows
 // wait behind the "N new, tap to show" bar (shared/useStableList.js). Messages float over the list.
+import { useKept } from "../sky/wayBack.js";
 import DragSheet from "../sky/DragSheet.jsx";
 import { useKeyboardRoom } from "../sky/sheetKeyboard.js";
 import { shownName } from "../blackFriday/shownName.js";
@@ -128,7 +129,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
           <div className="bfc-facts">
             <span><b>{r.qty}</b> <small>on hand</small></span>
             {r.arrivedOn && <span><b>{r.sold}</b> <small>sold of {r.received}</small></span>}
-            <span><b>{r.retailPrice ? price(r.retailPrice) : "not set"}</b> <small>retail</small></span>
+            <span><b className={r.retailPrice ? "sky-money" : undefined}>{r.retailPrice ? price(r.retailPrice) : "not set"}</b> <small>retail</small></span>
           </div>
         )}
         {r.arrivedOn && <div style={{ color: GRAY, fontSize: "0.8rem", marginTop: 4 }}>{r.lastReceivedOn ? "In since" : "Arrived"} {r.arrivedOn} · Stock price {r.stockPrice ? price(r.stockPrice) : "not set"}</div>}
@@ -202,9 +203,9 @@ export default function BfCandidatesScreen({ api, onExit }) {
   const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: api.plateStatus });
   // THE STAGE SHEET here too (3 Dec 2026): this Generate's photo service runs Gemini alone, so Photoroom's tiles say so.
   const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
-  const [tab, setTab] = useState("clothing");
+  const [tab, setTab] = useKept("BfCandidatesScreen.tab", "clothing");
   useOpenAtTop(tab);
-  const [cutoff, setCutoff] = useState("july");   // "In store since": the stock on hand arrived by the end of that month
+  const [cutoff, setCutoff] = useKept("BfCandidatesScreen.cutoff", "july");   // "In store since": the stock on hand arrived by the end of that month
   const [newEnd, setNewEnd] = useState("");       // only once the default end has passed: the end Junid picks for new sales
   const [bulkText, setBulkText] = useState("");   // the Select bar's one price for every ticked item
   const [view, setView] = useState(null);      // the server's answer for this tab + window

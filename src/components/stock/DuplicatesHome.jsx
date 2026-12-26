@@ -5,16 +5,18 @@
 // untouched — nothing was removed). Which one opens first is what the home card
 // asked for (duplicatesScreenStore).
 
+import { goHome, cameFrom, useKept } from "../sky/wayBack.js";
+import { placeName } from "../sky/skyNav.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import { SkyShellHeader } from "../sky/Sky";
-import React, { useState } from "react";
+import React from "react";
 import HubCleanup from "./HubCleanup";
 import DuplicatesReview from "./DuplicatesReview";
 import { requestedScreen } from "./duplicatesScreenStore";
 import { FONT } from "./ui";
 
 export default function DuplicatesHome(props) {
-  const [screen, setScreen] = useState(() => requestedScreen());
+  const [screen, setScreen] = useKept("DuplicatesHome.screen", () => requestedScreen());
   useOpenAtTop(screen);
   const seg = (id, label) => (
     <button key={id} type="button" aria-pressed={screen === id} onClick={() => setScreen(id)}>
@@ -27,7 +29,7 @@ export default function DuplicatesHome(props) {
   return (
     <div className="sky-stock-cover" style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", display: "flex", flexDirection: "column", fontFamily: FONT }}>
       <div className="sky-bg" aria-hidden="true" style={{ position: "absolute" }} />
-      <SkyShellHeader tag="Hub count" onHome={() => props.onExit && props.onExit()} onBack={() => (props.onBack || props.onExit)?.()} onUser={props.onUser} backLabel={props.onBack ? "Admin" : undefined} sticky={false} />
+      <SkyShellHeader tag="Hub count" onHome={goHome} onBack={() => (props.onBack || props.onExit)?.()} onUser={props.onUser} backLabel={placeName(cameFrom())} sticky={false} />
       <div style={{ display: "flex", padding: "0 16px 8px", flexShrink: 0 }}>
         <div className="id-join" role="group" aria-label="Section">
           {seg("duplicates", "Duplicates")}

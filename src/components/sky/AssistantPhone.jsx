@@ -12,6 +12,8 @@
 // the existing label finder, a store pick asks the existing red switch-confirm,
 // the bar opens the existing checkout. Nothing here reads or writes data.
 
+import { back, goHome, cameFrom } from "./wayBack.js";
+import { placeName } from "./skyNav.js";
 import { useOpenAtTop } from "./openAtTop.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SkyRound, SkyBackGrid, SkySearch, SkyBrandStrip, SkyStorePill, SkyPopover, ProductStage, SkyPlus, SkyBottomBar } from "./Sky.jsx";
@@ -69,7 +71,7 @@ export default function AssistantPhone({
           Only the shops this account is assigned to; with one (auto-selected)
           it is a plain pill, so nobody can mis-pick a store that is not theirs. */}
       <header className="sky-header id-head">
-        <SkyBackGrid back onBack={onExit} onLongPress={onExit} label="Back to Home" />
+        <SkyBackGrid back onBack={back} onLongPress={goHome} label={`Back to ${placeName(cameFrom())}`} />
         <span className="ap-store id-head__title"><SkyStorePill value={effectiveShop} stores={shops} labelOf={shopLabel}
                 onPick={(id) => { if (id !== effectiveShop) onShop(id); }}
                 mode={mode === "clothing" ? "clothing" : mode === "cr" ? "cr" : "sneaker"}
@@ -82,7 +84,7 @@ export default function AssistantPhone({
         <div className="sky-pop__sub">Store assistant{effectiveShop ? ` · ${shopLabel(effectiveShop)}` : ""}</div>
         <div className="sky-pop__lab sky-pop__lab--gap">Look</div>
         <LookSwitch />
-        <button type="button" className="sky-pop__i" onClick={() => { setMe(false); onExit(); }}>Switch view</button>
+        <button type="button" className="sky-pop__i" onClick={() => { setMe(false); goHome(); }}>Switch view</button>
       </SkyPopover>
 
       <div className="ap-search">

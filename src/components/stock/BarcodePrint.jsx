@@ -7,6 +7,7 @@
 // optional and isolated: if no printer is reachable the codes are still reserved,
 // stored and indexed, and the on-screen barcodes can be scanned directly.
 
+import { SheetBack } from "../sky/innerBack.js";
 import DragSheet from "../sky/DragSheet.jsx";
 import React, { useState, useEffect } from "react";
 import { ensureBarcodes } from "./barcodeStore";
@@ -65,7 +66,7 @@ export default function BarcodePrint({ product, items, onClose }) {
       {/* Full-screen product photo — tap anywhere to close. */}
       {lightbox && product.photoUrl && (
         <div onClick={(e) => { e.stopPropagation(); setLightbox(false); }}
-          style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
+          style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}><SheetBack onClose={() => setLightbox(false)} />
           <img src={product.photoUrl} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
         </div>
       )}

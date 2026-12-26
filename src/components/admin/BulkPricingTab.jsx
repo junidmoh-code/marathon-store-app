@@ -13,6 +13,8 @@
 // The store refuses such writes anyway (code "on_special"); this surface
 // simply doesn't offer them, and says so on the row.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import PriceFlag from "./PriceFlag";
 import { useEffect, useMemo, useState } from "react";
 import ChipTabs from "../shared/ChipTabs.jsx";
@@ -38,11 +40,11 @@ const ACTION_LABEL = {
 };
 
 export default function BulkPricingTab({ products = [] }) {
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useKept("BulkPricingTab.search", "");
+  const [filter, setFilter] = useKept("BulkPricingTab.filter", "all");
+  const [page, setPage] = useKept("BulkPricingTab.page", 1);
   const [selected, setSelected] = useState(() => new Set());
-  const [mode, setMode] = useState("percent"); // sales are usually percentages
+  const [mode, setMode] = useKept("BulkPricingTab.mode", "percent"); // sales are usually percentages
   const [stockDraft, setStockDraft] = useState("");
   const [retailDraft, setRetailDraft] = useState("");
   const [percentDraft, setPercentDraft] = useState("");
@@ -280,7 +282,7 @@ export default function BulkPricingTab({ products = [] }) {
               </div>
               <div style={{ textAlign: "right", flexShrink: 0, fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
                 <div style={{ color: "rgba(255,255,255,.55)" }}>Stock {fmt(typeof p.stockPrice === "number" && p.stockPrice > 0 ? p.stockPrice : null)}</div>
-                <div style={{ color: "#fff", fontWeight: 700 }}>Retail {fmt(typeof p.retailPrice === "number" && p.retailPrice > 0 ? p.retailPrice : null)}</div>
+                <div style={{ color: "#fff", fontWeight: 700 }}>Retail {typeof p.retailPrice === "number" && p.retailPrice > 0 ? <span className="sky-money">{fmt(p.retailPrice)}</span> : "—"}</div>
               </div>
             </div>
           );
@@ -339,7 +341,7 @@ export default function BulkPricingTab({ products = [] }) {
 
       {/* Restore confirm — shows drift honestly before writing */}
       {restoreCandidate && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 16 }} onClick={busy ? undefined : () => setRestoreCandidate(null)}>
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 16 }} onClick={busy ? undefined : () => setRestoreCandidate(null)}><SheetBack onClose={() => setRestoreCandidate(null)} can={!busy} />
           <div style={{ background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 14, padding: 18, maxWidth: 500, width: "100%", maxHeight: "80vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ fontSize: 15, fontWeight: 800, color: "#fff" }}>Restore batch</div>
             <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)", marginTop: 4 }}>

@@ -34,6 +34,7 @@
 // slots node (~120 KB) — both already streamed elsewhere, and the products list
 // the tab is handed. Nothing else, and nothing until the tab is opened.
 
+import { useKept } from "../sky/wayBack.js";
 import React, { useMemo, useState } from "react";
 import { classifyDisplayRecords, retirePlan, retireKey, retireEffectLine, CLEANUP_CLASSES, ACTIONABLE_CLASSES,
          findUnregisteredDisplays, registerKey } from "./displayRecordCleanup";
@@ -93,9 +94,9 @@ function Evidence({ row }) {
 export default function DisplayRecordsTab({ products = [], isAdmin = false, mode = "records" }) {
   const { registry: network } = useNetwork();
   const HUBS = useMemo(() => cleanupHubs(network), [network]);
-  const [hubPick, setHub] = useState(null);
+  const [hubPick, setHub] = useKept("DisplayRecordsTab.hubPick", null);
   const hub = hubPick && HUBS.includes(hubPick) ? hubPick : (HUBS[0] || "hub1");
-  const [open, setOpen] = useState(() => new Set(["replaced", "sold", "gone"]));
+  const [open, setOpen] = useKept("DisplayRecordsTab.open", () => new Set(["replaced", "sold", "gone"]));
   const [confirm, setConfirm] = useState(null);     // retireKey awaiting a second tap
   const [bulk, setBulk] = useState(false);          // the bulk confirm is showing
   const [busy, setBusy] = useState(null);           // retireKey | "bulk"

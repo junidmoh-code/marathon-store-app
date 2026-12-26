@@ -1,4 +1,6 @@
 // AdminView and everything only it uses, fetched when it is opened (utils/lazyScreen.jsx). Moved out of App.jsx by scripts/split/split-app.mjs.
+import { SheetBack, useInnerBack } from "../components/sky/innerBack.js";
+import { go, leaveScreen, useAddress, useKept } from "../components/sky/wayBack.js";
 import { useOpenAtTop } from "../components/sky/openAtTop.js";
 import { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue, useLayoutEffect } from "react";
 import { ref, set, update, remove, runTransaction, get } from "firebase/database";
@@ -249,8 +251,8 @@ const SNEAKER_SIZES = ["3","4","5","5.5","6","7","8","9","10","11","12","13"];
 
 // `#product/{id}` is the detail-page route. Returns null when the hash is
 // anything else (empty, #admin, etc.).
-function parseProductHash() {
-  const m = (window.location.hash || "").match(/^#product\/(.+)$/);
+function parseProductHash(hash) {
+  const m = (hash || "").match(/^#product\/(.+)$/);
   return m ? m[1] : null;
 }
 
@@ -267,7 +269,7 @@ function parseProductHash() {
 // refill + display-check behaviour exactly as it was). Reuses the existing
 // `products` prop — no new RTDB listeners.
 function AdminReviewCategoriesTab({ products = [] }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKept("AdminReviewCategoriesTab.q", "");
   const [sel, setSel] = useState(() => new Set()); // selected product ids
   const [bulkSub, setBulkSub] = useState("");       // chosen target subcategory for the bulk assign
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -491,7 +493,7 @@ function AdminReviewCategoriesTab({ products = [] }) {
       {/* Before/after confirm — mandatory before any bulk write */}
       {confirmOpen && bulkSub && (
         <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.75)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000, padding:16 }}
-             onClick={() => !busy && setConfirmOpen(false)}>
+             onClick={() => !busy && setConfirmOpen(false)}><SheetBack onClose={() => setConfirmOpen(false)} can={!busy} />
           <div onClick={e => e.stopPropagation()}
                style={{ background:"#111", border:"1px solid rgba(255,255,255,.15)", borderRadius:14, padding:20, maxWidth:440, width:"100%", maxHeight:"85vh", overflow:"auto" }}>
             <div style={{ fontSize:16, fontWeight:700, color:"#fff", marginBottom:4 }}>Confirm bulk assign</div>
@@ -564,10 +566,10 @@ function EmptyThumbIcon() {
 }
 
 function MissingPricesTab({ products = [] }) {
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("newest"); // "newest" | "oldest"
-  const [filter, setFilter] = useState("all"); // "all" | a TOP_CATEGORIES value | "Uncategorized"
-  const [pageWanted, setPage] = useState(1);
+  const [search, setSearch] = useKept("MissingPricesTab.search", "");
+  const [sort, setSort] = useKept("MissingPricesTab.sort", "newest"); // "newest" | "oldest"
+  const [filter, setFilter] = useKept("MissingPricesTab.filter", "all"); // "all" | a TOP_CATEGORIES value | "Uncategorized"
+  const [pageWanted, setPage] = useKept("MissingPricesTab.pageWanted", 1);
   const [editProduct, setEditProduct] = useState(null); // product being priced
   const [costDraft, setCostDraft] = useState("");
   const [retailDraft, setRetailDraft] = useState("");
@@ -859,7 +861,7 @@ function MissingPricesTab({ products = [] }) {
       {/* Quick price-edit modal */}
       {editProduct && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 16 }}
-          onClick={() => setEditProduct(null)}>
+          onClick={() => setEditProduct(null)}><SheetBack onClose={() => setEditProduct(null)} can={!saving} />
           <div style={{ background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 14, padding: 20, maxWidth: 380, width: "100%" }}
             onClick={e => e.stopPropagation()}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
@@ -921,7 +923,7 @@ function MissingPricesTab({ products = [] }) {
           so the same photo tap toggles it back. Above the modal (zIndex 1100). */}
       {photoView && (
         <div onClick={() => setPhotoView(null)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.9)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 20 }}>
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.9)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 20 }}><SheetBack onClose={() => setPhotoView(null)} />
           <button onClick={() => setPhotoView(null)} aria-label="Close"
             style={{ position: "absolute", top: 16, right: 16, width: 40, height: 40, borderRadius: 20, background: "rgba(255,255,255,.12)", border: "1px solid rgba(255,255,255,.2)", color: "#fff", fontSize: 20, lineHeight: 1, cursor: "pointer" }}>×</button>
           <img src={photoView.url} alt={photoView.name || ""}
@@ -1042,6 +1044,7 @@ useOpenAtTop(showAdd);
   // state only AFTER the operator has tried, never on an untouched form.
   const [saveAttempted, setSaveAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
+  useInnerBack(showAdd ? () => setShowAdd(false) : null, "Products", { can: !saving }); // Back closes the form first; what is typed stays in it
   // After a save with opening stock, surface the inline Print-barcodes sheet for the
   // sizes just received (count defaults to units added). Lives at the view level so
   // it survives the New Product form unmounting on save.
@@ -1080,17 +1083,17 @@ useOpenAtTop(showAdd);
   const [receivePrefill, setReceivePrefill] = useState(null); // { productId, loc, qtys }
   const fileInputRef = useRef(null);
   // ── List search + type filter ───────────────────────────────────────────
-  const [productSearch, setProductSearch] = useState("");
+  const [productSearch, setProductSearch] = useKept("AdminView.productSearch", "");
   // Admin product list is split by top-level CATEGORY so every real category
   // (Footwear / Clothing / Accessories / Perfume, plus an Uncategorized catch-all)
   // is reachable — not just sneakers/clothing. Driven off topCategory (the real
   // `category` field), so a future 5th category surfaces automatically. Defaults
   // to Footwear.
-  const [typeFilter, setTypeFilter] = useState("Footwear");
+  const [typeFilter, setTypeFilter] = useKept("AdminView.typeFilter", "Footwear");
   // Admin section: the product list vs the AI name-cleanup review screen.
   // Persist the active admin tab so a refresh keeps you on the same page (role is
   // already persisted via localStorage; this keeps the section too).
-  const [adminSection, setAdminSection] = useState(() => {
+  const [adminSection, setAdminSection] = useKept("AdminView.adminSection", () => {
     try { return localStorage.getItem("marathon_admin_section") || "products"; } catch { return "products"; }
   });
   useEffect(() => { try { localStorage.setItem("marathon_admin_section", adminSection); } catch { /* storage off */ } }, [adminSection]);
@@ -1106,14 +1109,9 @@ useOpenAtTop(adminSection);
   // (auto-assigned by predicate). Badges the Assign Categories tab.
   const assignCategoryCount = useMemo(() => (products || []).filter(needsAssignment).length, [products]);
   // ── Detail routing (hash-driven) — #product/{id} opens the detail page,
-  //    browser back clears it. Listener stays mounted for the whole view. ──
-  const [detailId, setDetailId] = useState(() => parseProductHash());
+  //    Back (sky/wayBack.js) closes it. ──
+  const detailId = parseProductHash(useAddress());
   useOpenAtTop(detailId);
-  useEffect(() => {
-    const onHashChange = () => setDetailId(parseProductHash());
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
   // Insights log → fuels the detail page's "Last sold X · N orders all-time"
   // context line. orders[] alone isn't enough — it's daily-counter-ephemeral
   // (see project-insights-past-days-pattern memory).
@@ -1996,7 +1994,7 @@ useOpenAtTop(adminSection);
   const detailProduct = detailId ? products.find(p => p.id === detailId) : null;
   useEffect(() => {
     if (detailId && products.length > 0 && !detailProduct) {
-      window.history.back();
+      leaveScreen();
     }
   }, [detailId, products.length, detailProduct]);
 
@@ -2011,7 +2009,7 @@ useOpenAtTop(adminSection);
         insightsLog={insightsLog}
         receivePrefill={receivePrefill && receivePrefill.productId === detailProduct.id && prefillIsFresh(receivePrefill, serverNowMs()) ? receivePrefill : null}
         onPrefillConsumed={() => setReceivePrefill(null)}
-        onBack={() => window.history.back()}
+        onBack={leaveScreen}
       />
     );
     if (isWide) return detail;
@@ -2130,7 +2128,7 @@ useOpenAtTop(adminSection);
           onCancel={() => { setShowAdd(false); setCategoryChosen(false); }}
           onAddStock={(productId) => {
             setShowAdd(false); setIntake(null); setCategoryChosen(false);
-            if (productId) window.location.hash = "product/" + productId;
+            if (productId) go({ role: "admin", hash: "#product/" + productId });
           }}
           onProceed={(payload) => {
             setIntake(payload);
@@ -2166,7 +2164,7 @@ useOpenAtTop(adminSection);
                 // anything it cannot hold is named on screen rather than dropped.
                 setReceivePrefill({ productId: p.id, loc: recvLoc, qtys: recvQtys, at: serverNowMs() });
                 setShowAdd(false); setIntake(null); setCategoryChosen(false);
-                window.location.hash = "product/" + p.id;
+                go({ role: "admin", hash: "#product/" + p.id });
               }}
 
             />
@@ -2385,7 +2383,7 @@ export default AdminView;
 // ─── ADMIN PRODUCT ROW ───────────────────────────────────────────────────────
 // Compact tappable card in the admin list. Single-line metadata combines
 // type, hubs, and size count. Tap anywhere on the row → hash navigates to
-// #product/{id} which AdminView's hashchange listener catches.
+// #product/{id} which AdminView shows.
 const adminRowKey = (p) => p.id, adminRow = (p) => <AdminProductRow product={p} />;
 function AdminProductRow({ product }) {
   const isClothing = (product.productType || "sneaker") === "clothing";
@@ -2396,7 +2394,7 @@ function AdminProductRow({ product }) {
   const meta       = `${isClothing ? "Clothing" : "Sneaker"} · ${hubLabel} · ${sizeCount} size${sizeCount === 1 ? "" : "s"}`;
 
   return (
-    <div className="r3-press" onClick={() => { window.location.hash = "product/" + product.id; }}
+    <div className="r3-press" onClick={() => { go({ role: "admin", hash: "#product/" + product.id }); }}
          style={{
            display:"flex", alignItems:"center", gap:12,
            background:"rgba(255,255,255,.03)",

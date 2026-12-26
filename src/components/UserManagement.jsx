@@ -36,6 +36,9 @@
 // Permission toggles bypass the Cloud Function — RTDB rules already require the
 // super-admin email on /users writes, and the UI is super-admin gated.
 
+import ScreenFrame from "./sky/ScreenFrame.jsx";
+import { SheetBack } from "./sky/innerBack.js";
+import { go, leaveScreen, useAddress } from "./sky/wayBack.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { ref, update } from "firebase/database";
 import { subscribeLivePath } from "../utils/sharedLiveRead";
@@ -120,8 +123,7 @@ const deleteStaffUserFn   = httpsCallable(functions, "deleteStaffUser");
 const updateStaffPasswordFn = httpsCallable(functions, "updateStaffPassword");
 
 // ─── Hash routing helpers ────────────────────────────────────────────────────
-function parseHash() {
-  const h = typeof window === "undefined" ? "" : window.location.hash;
+function parseHash(h) {
   if (h === "#admin/users" || h === "#admin/users/") return { view: "list", uid: null };
   const m = h.match(/^#admin\/users\/(.+)$/);
   if (m) return { view: "detail", uid: decodeURIComponent(m[1]) };
@@ -176,7 +178,8 @@ export default function UserManagement({ authUser, onExit }) {
 function UserManagementAuthed({ authUser, onExit }) {
   const [users,     setUsers]     = useState([]);
   const [loading,   setLoading]   = useState(true);
-  const [route,     setRoute]     = useState(() => parseHash() || { view: "list", uid: null });
+  // The list or one person, by address: opening, Back and forward all go through the one way back (sky/wayBack.js).
+  const route = parseHash(useAddress()) || { view: "list", uid: null };
   const [showAdd,   setShowAdd]   = useState(false);
   const [granting,  setGranting]  = useState(false);
 
@@ -202,38 +205,10 @@ function UserManagementAuthed({ authUser, onExit }) {
     return () => unsub();
   }, [authUser]);
 
-  // Hash-change listener so list→detail navigation + back/forward buttons drive
-  // the UI. CRITICAL — DO NOT add anything to the dep array.
-  //
-  // Earlier this effect had [onExit] as its dep array. App.jsx passes a fresh
-  // `onExit` function reference on every render, so the effect re-ran every
-  // parent render — cleaning up and re-attaching the listener constantly. In
-  // production that churn was wide enough that the listener was missing when
-  // the asynchronously-dispatched hashchange event fired after a row tap. The
-  // URL bar would update (proof the click + hash assignment worked) but the
-  // component never re-rendered into the detail view; only a manual page
-  // refresh fixed it because that re-ran the parseHash() initial-state
-  // calculation. See PR #12 for the diagnosis chain.
-  //
-  // Fix: empty deps. Listener attaches ONCE on mount, persists for the
-  // component lifetime, never churns. The `onExit?.()` branch was also
-  // removed — App.jsx's wantUserMgmt detection already unmounts this
-  // component when the hash leaves /admin/users, so calling onExit from
-  // here is redundant.
-  useEffect(() => {
-    const onHashChange = () => {
-      setRoute(parseHash() || { view: "list", uid: null });
-    };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
-
   const goToDetail = (uid) => {
-    window.location.hash = `#admin/users/${uid}`;
+    go({ hash: `#admin/users/${uid}` });
   };
-  const goToList = () => {
-    window.location.hash = "#admin/users";
-  };
+  const goToList = leaveScreen;
 
   const isDetail = route.view === "detail";
   const selectedUser = isDetail ? users.find((u) => u.uid === route.uid) : null;
@@ -309,6 +284,8 @@ function UserManagementAuthed({ authUser, onExit }) {
           onBack={goToList}
         />
       )}
+      {/* The screen's own frame at once, never an empty page with one word (ScreenFrame, as every opening screen). */}
+      {isDetail && !selectedUser && loading && <ScreenFrame name="users" />}
       {isDetail && !selectedUser && !loading && (
         <NotFoundView onBack={goToList} />
       )}
@@ -365,7 +342,7 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
                       gap: 12, padding: "2px 2px 12px" }}>
           <div>
             <div className="id-onsky" style={{ fontSize: 14, marginTop: 4 }}>
-              {loading ? "Loading…" : `${users.length} ${users.length === 1 ? "member" : "members"}`}
+              {loading ? "\u00a0" : `${users.length} ${users.length === 1 ? "member" : "members"}`}
             </div>
           </div>
           <button onClick={onAdd}
@@ -374,7 +351,7 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
           </button>
         </div>
 
-        <div className="id-list">
+        {loading && users.length === 0 ? <ScreenFrame name="users" /> : <div className="id-list">
           {users.map((u, i) => (
             <UserRow key={u.uid} user={u} onClick={() => onSelect(u.uid)} divider={i < users.length - 1} />
           ))}
@@ -383,7 +360,7 @@ function UserListView({ users, loading, onSelect, onAdd, onExit }) {
               No staff yet. Tap "+ Add staff" to create the first account.
             </div>
           )}
-        </div>
+        </div>}
       </div>
     </>
   );
@@ -1057,7 +1034,7 @@ function ResetPinModal({ userName, busy, onClose, onSave }) {
   }
 
   return (
-    <ModalShell onClose={onClose}>
+    <ModalShell onClose={onClose} busy={busy}>
       <form onSubmit={submit}>
         <div style={modalTitle}>Reset PIN for {userName}</div>
         <div style={{ color: TEXT_2, fontSize: 13, marginBottom: 16 }}>
@@ -1153,7 +1130,7 @@ function AddStaffModal({ onClose, onCreated }) {
   }
 
   return (
-    <ModalShell onClose={onClose}>
+    <ModalShell onClose={onClose} busy={busy}>
       <form onSubmit={submit}>
         <div style={modalTitle}>Add staff</div>
 
@@ -1300,12 +1277,12 @@ function ConfirmDialog({ title, body, confirmLabel, danger, busy, onConfirm, onC
 
 // ─── Shared shell / banners ──────────────────────────────────────────────────
 
-function ModalShell({ onClose, narrow, children }) {
+function ModalShell({ onClose, busy = false, narrow, children }) {
   return (
     <div onClick={onClose || undefined}
          style={{ position: "fixed", inset: 0, zIndex: 10000,
                   background: "rgba(0,0,0,.65)",
-                  display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+                  display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={onClose || (() => {})} can={!!onClose && !busy} />
       <div onClick={(e) => e.stopPropagation()}
            style={{ width: "100%", maxWidth: narrow ? 340 : 420,
                     background: "#1c1c1e", border: `1px solid ${DIVIDER}`,

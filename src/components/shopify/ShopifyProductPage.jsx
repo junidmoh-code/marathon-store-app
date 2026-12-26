@@ -19,6 +19,7 @@
 //
 // Writes go ONLY to /shopify_publish through the store; every colour and
 // spacing value comes from stock/ui.js (PR #365/#366 design, no new tokens).
+import { SheetBack } from "../sky/innerBack.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FONT, GRAY, GREEN, RED, BLUE_L, GLASS_SOLID, tabOn, tabOff, input as inputStyle, bBlue, bGray, bGreen } from "../stock/ui";
 import {
@@ -136,7 +137,7 @@ export function PublishConfirmDialog({ facts, busy, onCancel, onConfirm }) {
   return (
     <div onClick={onCancel}
       style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)",
-               display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+               display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={onCancel} can={!busy} />
       <div onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label="Put on the public storefront?"
         style={{ ...GLASS_SOLID, width: "100%", maxWidth: 420, padding: "22px 20px", fontFamily: FONT }}>
@@ -150,7 +151,7 @@ export function PublishConfirmDialog({ facts, busy, onCancel, onConfirm }) {
           {facts.condition || "— no condition set —"}
         </div>
         <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.75)", marginTop: 4 }}>
-          {facts.price} · {facts.photoCount} photo{facts.photoCount === 1 ? "" : "s"}
+          <span className={facts.price.startsWith("R") ? "sky-money" : undefined}>{facts.price}</span> · {facts.photoCount} photo{facts.photoCount === 1 ? "" : "s"}
         </div>
         <div style={{ fontSize: 11.5, color: GRAY, marginTop: 12, lineHeight: 1.45 }}>
           This makes the product publicly visible on the online store, under exactly the
@@ -350,7 +351,7 @@ export default function ShopifyProductPage({ product, node, onBack, onChanged })
             In the shop system: {product.name}
           </div>
           <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", marginTop: 4 }}>
-            {price > 0 ? `R ${price.toFixed(2)}` : "no price set"} · {photoList.photos.length} photo{photoList.photos.length === 1 ? "" : "s"}
+            {price > 0 ? <span className="sky-money">{`R ${price.toFixed(2)}`}</span> : "no price set"} · {photoList.photos.length} photo{photoList.photos.length === 1 ? "" : "s"}
             {videoCount > 0 ? ` · ${videoCount} video${videoCount === 1 ? "" : "s"}` : ""}
           </div>
         </div>

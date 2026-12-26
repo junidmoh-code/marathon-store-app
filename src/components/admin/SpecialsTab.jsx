@@ -13,6 +13,7 @@
 // active specials) with a Refresh button; the catalogue comes from the
 // existing products subscription via props. No new onValue anywhere.
 
+import { useKept } from "../sky/wayBack.js";
 import { useEffect, useMemo, useState } from "react";
 import { loadSpecials, startSpecials, endSpecials } from "./priceStore";
 import { buildSpecialStartPlan, buildSpecialEndPlan } from "../../utils/specials";
@@ -34,9 +35,9 @@ export default function SpecialsTab({ products = [] }) {
   const [endSelected, setEndSelected] = useState(() => new Set());
   const [endPreview, setEndPreview] = useState(null); // a built plan
   // Start flow
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useKept("SpecialsTab.search", "");
   const [addSelected, setAddSelected] = useState(() => new Set());
-  const [mode, setMode] = useState("percent");
+  const [mode, setMode] = useKept("SpecialsTab.mode", "percent");
   const [percentDraft, setPercentDraft] = useState("");
   const [priceDraft, setPriceDraft] = useState("");
   const [plannedEnd, setPlannedEnd] = useState("");
@@ -202,7 +203,7 @@ export default function SpecialsTab({ products = [] }) {
                 ? <PrimaryPhoto product={p} alt="" style={{ width: 34, height: 34, borderRadius: 7, objectFit: "cover", background: "rgba(255,255,255,.08)", flexShrink: 0 }} />
                 : <div style={{ width: 34, height: 34, borderRadius: 7, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />}
               <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
-              <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", fontVariantNumeric: "tabular-nums" }}>{fmt(typeof p.retailPrice === "number" && p.retailPrice > 0 ? p.retailPrice : null)}</div>
+              <div className={p.retailPrice > 0 ? "sky-money" : undefined} style={{ fontSize: 12, color: "rgba(255,255,255,.6)", fontVariantNumeric: "tabular-nums" }}>{fmt(typeof p.retailPrice === "number" && p.retailPrice > 0 ? p.retailPrice : null)}</div>
             </label>
           ))}
         </div>

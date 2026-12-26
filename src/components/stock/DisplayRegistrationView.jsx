@@ -52,6 +52,7 @@
 // comes from a human tapping it, and the picker opens with nothing chosen.
 // Pinned by displaySizeNeverPreselected.test.js.
 
+import { useKept, useOnChange } from "../sky/wayBack.js";
 import "../../styles/tabs/b2.css";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -207,7 +208,7 @@ const Thumb = React.memo(function Thumb({ p }) {
 }, (a, b) => a.p === b.p || (a.p?.id === b.p?.id && a.p?.photoUrl === b.p?.photoUrl && primaryThumbUrl(a.p, a.p?.id) === primaryThumbUrl(b.p, b.p?.id)));
 
 export default function DisplayRegistrationView({ products = [], orders = [], ordersScope = null, myShop = null, onExit }) {
-  const [labelsOpen, setLabelsOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useKept("DisplayRegistrationView.labelsOpen", false);
   if (labelsOpen) {
     return (
       <Suspense fallback={null}>
@@ -251,19 +252,19 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   );
   // SEARCH WAITS 150 ms after the last key (Junid, 8 Dec 2026), and runs on
   // what is already in memory — the box shows every key at once.
-  const [qInput, setQInput] = useState("");
-  const [q, setQ] = useState("");
-  useEffect(() => {
+  const [qInput, setQInput] = useKept("DisplayRegistrationWall.qInput", "");
+  const [q, setQ] = useKept("DisplayRegistrationWall.q", "");
+  useOnChange(() => {
     const t = setTimeout(() => { setQ(qInput); setPage(0); }, 150);
     return () => clearTimeout(t);
   }, [qInput]);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useKept("DisplayRegistrationWall.page", 0);
   const [acting, setActing] = useState(null);      // productId whose picker is open
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState(null);
   const [storeMenu, setStoreMenu] = useState(false);
-  const [reqOpen, setReqOpen] = useState(false);     // Requested bar — closed by default
-  const [dupOpen, setDupOpen] = useState(false);     // duplicates bar — closed by default
+  const [reqOpen, setReqOpen] = useKept("DisplayRegistrationWall.reqOpen", false);     // Requested bar — closed by default
+  const [dupOpen, setDupOpen] = useKept("DisplayRegistrationWall.dupOpen", false);     // duplicates bar — closed by default
   // Taps the outbox has not confirmed yet, so the screen shows them at once:
   // { [store::productId]: { size, entryId } } and a set of closed row ids.
   const [optimistic, setOptimistic] = useState({});

@@ -21,6 +21,7 @@
 // photo it has (the app photo is always kept) and pick the one it posts with.
 // A product with no stock price (R0) shows "No price, set price first" instead
 // of Approve, and an approved one with no price is held back from posting.
+import { SheetBack, useInnerBack } from "../sky/innerBack.js";
 import DragSheet from "../sky/DragSheet.jsx";
 import PhotoPair, { ViewImg, ZOOM_MAX, ZOOM_DOUBLE, DOUBLE_TAP_MS, TAP_PX, clampZoom, zoomAbout } from "./PhotoPair.jsx";
 import { shownName } from "./shownName.js";
@@ -218,7 +219,7 @@ function ZoomView({ url, alt, photos, thumb, onClose }) {
     else if (left === 0) { g.current = { mode: null }; setZ((cur) => (cur.k <= 1.02 ? { k: 1, x: 0, y: 0 } : cur)); }
   };
   return (
-    <div data-testid="zoom" onClick={(e) => e.stopPropagation()} className="npv" style={{ position: "fixed", inset: 0, zIndex: 70, display: "flex", flexDirection: "column", overscrollBehavior: "contain", ...NO_CALLOUT }}>
+    <div data-testid="zoom" onClick={(e) => e.stopPropagation()} className="npv" style={{ position: "fixed", inset: 0, zIndex: 70, display: "flex", flexDirection: "column", overscrollBehavior: "contain", ...NO_CALLOUT }}><SheetBack onClose={onClose} />
       <div style={{ display: "flex", justifyContent: "flex-end", padding: "calc(10px + env(safe-area-inset-top)) 12px 8px" }}>
         <button data-testid="zoom-close" className="npv-x" onClick={onClose} aria-label="Close zoom">✕</button>
       </div>
@@ -273,11 +274,11 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
   const showUse = !!(use && use.label);
   const panes = !g ? [] : original && g.id !== "app" ? [{ url: original.url, label: "Original" }, { url: g.url, label: g.label || "AI" }] : [{ url: g.url, label: g.label || "Photo" }];
   return (
-    <div data-testid="viewer" className="npv" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, zIndex: 60, display: "flex", flexDirection: "column", overscrollBehavior: "contain" }}>
+    <div data-testid="viewer" className="npv" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, zIndex: 60, display: "flex", flexDirection: "column", overscrollBehavior: "contain" }}><SheetBack onClose={onClose} />
       <div className="npv-head">
         <div className="npv-line">
           <b>{r.name}</b>
-          <span data-testid="viewer-sub">{price(r.price)}{position ? ` · ${position}` : ""}{r.queued || r.generating ? " · new photo being made" : ""}</span>
+          <span data-testid="viewer-sub"><b className="sky-money">{price(r.price)}</b>{position ? ` · ${position}` : ""}{r.queued || r.generating ? " · new photo being made" : ""}</span>
         </div>
         <button data-testid="viewer-close" className="npv-x" onClick={onClose} aria-label="Close">✕</button>
       </div>
@@ -440,7 +441,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
         <div className="nar-tx" style={{ opacity: still ? 0.4 : 1 }}>
         <div className="nar-n" style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
         {/* TOTAL STOCK (Junid, 6 Dec 2026): one number — every unit at Central, every hub and every shop. */}
-        <div className="nar-p" style={{ fontSize: 12, color: "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><b>{price(r.price)}</b> · <span data-testid={`total-${r.pid}`}>{on.totals ? totalText(total) : totalText(r.qty)}</span>{r.na && !r.uploadedAt ? " · New" : ""}</div>
+        <div className="nar-p" style={{ fontSize: 12, color: "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><b className="sky-money">{price(r.price)}</b> · <span data-testid={`total-${r.pid}`}>{on.totals ? totalText(total) : totalText(r.qty)}</span>{r.na && !r.uploadedAt ? " · New" : ""}</div>
         {r.uploadedAt && <div data-testid={`uploaded-${r.pid}`} style={{ fontSize: 11, color: GRAY }}>Uploaded {dayLabel(r.uploadedAt)}</div>}
         {/* What came in at Central (Junid, 5 Dec 2026): when and the sizes this time (the row's one total is above). */}
         {receiveText(r.receive) && <div data-testid={`received-${r.pid}`} style={{ fontSize: 11, fontWeight: 700, color: r.receive.restock ? AMBER : "#dfe7ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{receiveText(r.receive, { central: false })}</div>}
@@ -857,6 +858,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
   const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: api.plateStatus, stagesApi: api.stages || null });
   // A batch, or a row whose photo service runs Gemini alone: the same sheet, Photoroom's tiles saying so.
   const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
+  useInnerBack(sched ? () => setSched(false) : null, "Black Friday"); // Back closes Scheduling first
   const [showRejected, setShowRejected] = useState(false);
   const [selectOn, setSelectMode] = useState(!!su.selectMode);
   // notEdit: selections the card made itself (the first empty one, ticks put back, the server's copy, rows
@@ -1888,9 +1890,9 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
               <button data-testid="tab-approved" className="bf-tab" aria-pressed={tab === "approved"} onClick={() => goTab("approved")} style={{ ...(tab === "approved" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Approved ({nApproved})</button>
               <button data-testid="tab-posted" className="bf-tab" aria-pressed={tab === "posted"} onClick={() => goTab("posted")} style={{ ...(tab === "posted" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Posted ({nPosted})</button>
             </div>
-            {selLabel && selected.size > 0 && (tab === "review" || tab === "newArrivals") && (
+            {selLabel && (selected.size > 0 || onlySel) && (tab === "review" || tab === "newArrivals") && (
               <div data-testid="recovered" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, padding: "8px 10px", borderRadius: 10, background: "rgba(74,127,255,.14)", border: `1px solid ${BLUE_L}` }}>
-                <div style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>{selLabel} ({selected.size}) <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: GRAY }}>All ticked. Untick any mistakes, then Approve all.</span></div>
+                <div style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>{selLabel} ({selected.size}) <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: GRAY }}>{selected.size ? "All ticked. Untick any mistakes, then Approve all." : "Nothing is ticked now."}</span></div>
                 <button data-testid="recovered-toggle" onClick={() => setOnlySel(!onlySel)} style={{ ...bGray, padding: "6px 10px", fontSize: 12 }}>{onlySel ? "Show all" : "Show only these"}</button>
               </div>
             )}

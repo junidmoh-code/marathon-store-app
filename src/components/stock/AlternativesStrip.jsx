@@ -99,7 +99,7 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
                             display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                 {r.product.name}
               </div>
-              <div style={{ marginTop: 4, fontSize: 12, fontWeight: 800, color: "#7AA2FF" }}>
+              <div className="sky-money" style={{ marginTop: 4, fontSize: 12, fontWeight: 800, color: "#7AA2FF" }}>
                 {money(r.product.retailPrice)}
               </div>
               {/* The sizes are the point of the card. Printed in full rather

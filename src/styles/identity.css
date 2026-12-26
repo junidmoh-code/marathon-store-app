@@ -438,15 +438,18 @@ html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i[aria-checked="true"]::after 
 html[data-sky="on"] #root#root#root :is(.id-main, .sky-primary, .sky-sheet__add, .sky-bottombar__cta, .cs-submit, .nar-acts > button[data-main], .npv-b--main):not(:disabled) { background: var(--id-btn-shade), var(--sky-fill) !important; color: var(--sky-on-fill) !important; border-color: transparent !important; }
 /* Icons in round buttons: white by day, orange by night. */
 html .id-head .sky-round svg, html .sky-header .sky-round svg, html .id-head .sky-round svg.sky-backgrid__chev { color: var(--id-ic); }
-/* Prices are orange everywhere. */
-html[data-sky="on"] .sky-sheet--v3 .sky-sheet__price, html[data-sky="on"] #root .nar-p b { color: var(--sky-navy) !important; font-weight: 600 !important; }
+/* EVERY PRICE IS BOLD ORANGE, day and night (Junid, 26 Dec 2026): give a price the class sky-money and nothing else. The #roots
+   outrank a sheet that loads later and sets its own thickness. A price with a meaning of its own (on special, on sale, the old
+   price struck out, the stock price beside it) keeps its own colour. A label preview is no price on a screen. */
+html[data-sky="on"] #root#root#root#root .sky-money.sky-money, html[data-sky="on"] .sky-ovl .sky-money.sky-money, html[data-sky="on"] .sky-sheet--v3 .sky-sheet__price.sky-sheet__price,
+html[data-sky="on"] #root#root#root :is(.ap-price, .ad-svprice, .ad-lp, .lpv__pr) { color: var(--sky-navy) !important; font-weight: 700 !important; }
 /* The Order cards on a computer: no box by day, the lit card by night, the photo cut to a rounded square. */
 html[data-sky="on"] #root#root#root .ad-root .ad-card { background: var(--pc-bg) !important; border: 1px solid var(--pc-line) !important; box-shadow: none !important; }
 html[data-sky="on"] #root#root .ad-root .ad-card .sky-frame { display: block; }
 html[data-sky="on"] #root#root .ad-root .ad-card .sky-frame > * { width: 100%; height: 100%; border-radius: var(--pc-r); overflow: hidden; }
 html[data-sky="on"] #root#root .ad-root .ad-card .sky-frame img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; object-position: 50% 58%; border-radius: var(--pc-r); }
 html[data-sky="on"] #root#root#root .ad-card .ad-name { text-shadow: var(--pc-shadow) !important; }
-html[data-sky="on"] #root#root#root .ad-card :is(.ad-price, .ad-price *):not(.no) { color: var(--sky-navy) !important; font-weight: 600 !important; text-shadow: var(--pc-shadow) !important; }
+html[data-sky="on"] #root#root#root .ad-card :is(.ad-price, .ad-price *):not(.no) { color: var(--sky-navy) !important; font-weight: 700 !important; text-shadow: var(--pc-shadow) !important; }
 /* New Arrivals: by day the photo and words stand on the picture itself; by night the lit card. */
 html:not([data-theme="night"])[data-sky="on"] #root .nar-card { background: none !important; border-color: transparent !important; box-shadow: none !important; padding: 10px 2px 14px !important; }
 html:not([data-theme="night"])[data-sky="on"] #root .nar-card :is(.nar-n, .nar-p, .nar-p b), html[data-sky="on"] #root :is(.nar-tot > [data-testid="totals"], .nar-bh > div:first-child) { text-shadow: var(--sky-text-shadow); }
