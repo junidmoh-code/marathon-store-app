@@ -34,7 +34,7 @@
   /* A breath of shade under the words only, fading to nothing, so white reads over snow and cloud. */
   --pc-shade: radial-gradient(closest-side, rgba(8, 28, 52, .5), rgba(8, 28, 52, .34) 55%, rgba(8, 28, 52, 0));
 }
-/* A popup by day shows the mountain picture itself through a grey tint (the same file the page has, sky.css): see-through, without the
+/* A popup shows the mountain picture itself through a grey tint (the same file the page has, sky.css): see-through, without the
    words and photos of the page under it running through its own words, and nothing is blurred. */
 @media (max-width: 1366px) { :root { --id-sheet-pic: url("/assets/bg2-day-tablet.webp"); } }
 @media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { :root { --id-sheet-pic: url("/assets/bg2-day-tablet-land.webp"); } }
@@ -48,10 +48,13 @@ html[data-theme="night"] {
   --id-line: rgba(246, 172, 92, .38);
   --id-glow: 0 0 20px -6px rgba(255, 150, 50, .5);
   --id-shadow: 0 8px 24px -14px rgba(0, 0, 0, .7);
-  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffdf5e; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-ic: #ffb765; --id-btn-shade: linear-gradient(180deg, rgba(255, 206, 130, .42), rgba(255, 160, 60, 0) 55%, rgba(196, 82, 0, .28)); --id-pop: #10151e; --id-sheet: #10151e; --id-scrim: rgba(0, 0, 0, .62);
+  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffdf5e; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-ic: #ffb765; --id-btn-shade: linear-gradient(180deg, rgba(255, 206, 130, .42), rgba(255, 160, 60, 0) 55%, rgba(196, 82, 0, .28)); --id-pop: #10151e; --id-sheet-tint: rgba(14, 18, 26, .8); --id-sheet: linear-gradient(var(--id-sheet-tint), var(--id-sheet-tint)), var(--id-sheet-pic) 50% 100% / cover no-repeat #10151e; --id-sheet-pic: url("/assets/bg2-night-wide.webp"); --id-scrim: rgba(0, 0, 0, .62);
   --id-spark: #f09a38; --id-peak-glow: 0 0 12px rgba(240,150,50,.4); --id-bar-peak: linear-gradient(180deg, #ffb257, #e8842a); --id-bar: linear-gradient(180deg, rgba(240,150,50,.5), rgba(240,150,50,.16)); --id-bar-peak-x: linear-gradient(90deg, #e8842a, #ffb257); --id-bar-x: linear-gradient(90deg, rgba(240,150,50,.55), rgba(240,150,50,.22)); --id-face-bg: rgba(240,150,50,.18); --id-face-ink: #ffb257;
   --pc-bg: var(--id-card); --pc-line: var(--id-line); --pc-pad: 9px; --pc-gap: 12px; --pc-row: 12px; --pc-r: 19px; --pc-shadow: none; --pc-shade: none;
 }
+@media (max-width: 1366px) { html[data-theme="night"] { --id-sheet-pic: url("/assets/bg2-night-tablet.webp"); } }
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { html[data-theme="night"] { --id-sheet-pic: url("/assets/bg2-night-tablet-land.webp"); } }
+@media (max-width: 767px) { html[data-theme="night"] { --id-sheet-pic: url("/assets/bg2-night-phone.webp"); } }
 
 /* ── Page ── */
 .id-page { box-sizing: border-box; padding: 6px var(--id-edge) calc(40px + env(safe-area-inset-bottom, 0px)); max-width: 620px; margin: 0 auto; color: var(--sky-ink-deep); font-family: var(--sky-font); }

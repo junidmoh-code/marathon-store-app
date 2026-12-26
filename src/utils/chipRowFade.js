@@ -35,7 +35,7 @@ export function markChipRows(node) {
 
 export function fadeFor(row) {
   const max = row.scrollWidth - row.clientWidth;
-  if (max <= 2) return "";
+  if (max <= 12) return "";   // only the empty edge of the row hangs over: every chip stands in view, so none is dimmed
   return `${row.scrollLeft > 2 ? "l" : ""}${row.scrollLeft < max - 2 ? "r" : ""}`;
 }
 

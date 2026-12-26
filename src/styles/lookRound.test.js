@@ -20,7 +20,7 @@ describe("the look, 26 Dec 2026", () => {
   });
   it("a popup shows the same picture file as the page at every width", () => {
     const files = (css, re) => [...css.matchAll(re)].map((m) => m[1]);
-    expect(files(id, /--id-sheet-pic: url\("([^"]+)"\)/g)).toEqual(files(read("sky.css"), /\.sky-bg \{[^}]*?url\("([^"]+)"\)/g));
+    expect(files(id, /--id-sheet-pic: url\("([^"]+)"\)/g)).toEqual([...files(read("sky.css"), /\.sky-bg \{[^}]*?url\("([^"]+)"\)/g), ...files(read("skin-night.css"), /\.sky-bg \{[^}]*?url\("([^"]+)"\)/g)]);
   });
   it("every sliding row gets its soft edge", () => { for (const s of [".id-row--scroll", ".sky-brandstrip", ".mx-routes", '[role="tablist"]']) expect(CHIP_ROW_SELECTOR).toContain(s); });
   it("a chosen or returned product row keeps its box", () => {
