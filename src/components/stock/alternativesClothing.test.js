@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { clothingSizeKey, alternativesForSize } from "./alternativesCore.js";
@@ -20,7 +21,7 @@ describe("size alternatives for clothing (Junid, 25 Dec 2026)", () => {
     expect(r.rows[0].matchedSize).toBe("M");
   });
   it("the order screen asks the clothing rule for clothing, on the phone sheet and the popup alike", () => {
-    const app = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    const app = appSource();
     expect(app).toContain("if (isClothing(product)) return clothingAlternatives(product, size);");
     expect(app.split("<AvailableAt ").length - 1).toBeGreaterThanOrEqual(2);
   });

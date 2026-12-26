@@ -17,6 +17,7 @@
 //   7. KEEP #4  search matches brand names, preview or not
 //   8. KEEP #5  no-stock pills: dim, struck through, no ⊘ cursor, no tooltip
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -45,8 +46,8 @@ beforeAll(() => {
   globalThis.document ??= { addEventListener() {}, removeEventListener() {}, activeElement: null };
 });
 
-const { AssistantDesktop } = await import("../../App.jsx");
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const { AssistantDesktop } = await import("../../screens/AssistantView.jsx");
+const APP = appSource();
 
 
 const KIDS = { id: "pKid", name: "Kids Court Vision", brand: "Nike", retailPrice: 600, categoryKey: "kids-shoes", productType: "sneaker", sizes: ["24", "30", "35", "40"] };

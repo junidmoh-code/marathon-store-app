@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { hashScreenOf, preloadListFor } from "./openingScreen.js";
@@ -16,7 +17,7 @@ describe("the key of the open screen", () => {
     expect(hashScreenOf("#admin")).toBe("");
   });
   it("knows every hash screen App.jsx routes", () => {
-    const app = read("../../App.jsx");
+    const app = appSource();
     const routed = [...app.matchAll(/const want[A-Z]\w* = [^;]*?hash === "(#[^"]+)"/g)].map((x) => x[1]).filter((h) => h !== "#admin");
     expect(routed.length).toBeGreaterThan(12);
     for (const h of routed) expect([h, hashScreenOf(h) !== ""]).toEqual([h, true]);
@@ -35,7 +36,7 @@ describe("the screens fetched ahead", () => {
     expect(preloadListFor({ ...all, hidden: (k) => k === "attention" })).not.toContain("AttentionView");
   });
   it("App.jsx shows the frame from the deferred key, never for Home or the TV board", () => {
-    const app = read("../../App.jsx");
+    const app = appSource();
     expect(app).toContain("const drawnKey = useDeferredValue(screenKey);");
     expect(app).toContain('const opening = drawnKey !== screenKey && screenKey !== "home" && screenKey !== ROLES.DISPLAY;');
   });

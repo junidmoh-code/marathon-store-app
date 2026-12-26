@@ -25,11 +25,12 @@
 // This reads src/App.jsx as text rather than importing it — App.jsx is a ~17k
 // line module that pulls in Firebase at import time, and none of that is needed
 // to compare SVG geometry.
+import { appSource } from "./testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { join } from "path";
 
-const APP = readFileSync(join(process.cwd(), "src", "App.jsx"), "utf8");
+const APP = appSource();
 
 // The RoleIcons object literal, as source text.
 function roleIconsBody(source = APP) {

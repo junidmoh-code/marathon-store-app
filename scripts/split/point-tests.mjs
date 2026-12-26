@@ -45,6 +45,10 @@ const RULES = [
   ["components/cardrecon/captureOnly.test.js", '"src/App.jsx"]', '"src/screens/AdminView.jsx"]'],
   ["components/shared/LookAsk.test.jsx", '"src/App.jsx", ', '"src/screens/AiStudioView.jsx", '],
   ["resume/__tests__/allCardsResume.test.jsx", 'const app = await import("../../App.jsx");', `const app = { ...(await import("${at("useNameProposals", "resume/__tests__/x")}")), ...(await import("${at("usePhotoProposals", "resume/__tests__/x")}")), ...(await import("${at("useBroadcastHistory", "resume/__tests__/x")}")) };`],
+  ["resume/__tests__/sourceReturn.test.jsx", 'const app = await import("../../App.jsx");', `const app = { ${["useAllSourceResponses", "useRestockLogRaw", "saveSourceResponse", "saveSourceFulfilProgress", "useHubOrders"].map((n) => at(n, "resume/__tests__/x")).filter((p, i, l) => l.indexOf(p) === i).map((p) => `...(await import("${p}"))`).join(", ")} };`],
+  // The names of that import are now asked for by the files that use them: each must still come from the shared module.
+  ["sectionsAppWiring.pin.test.js", `expect(APP).toContain('import { getTodayKey, getNextOrderNumber, getNextRefillNumber } from "./utils/orderCounter";');`,
+    `for (const n of ["getNextOrderNumber", "getNextRefillNumber"]) expect(APP).toMatch(new RegExp(\`import \\\\{[^}]*\\\\b\${n}\\\\b[^}]*\\\\} from "\\\\./utils/orderCounter";\`));`],
   ["dev/skyHarness.jsx", 'await import("../App.jsx") : {}', `await import("${at("RoleIcons", "dev/x")}") : {}`],
 ];
 const ruled = (f, text) => { for (const [file, a, b] of RULES) if (path.join(SRC, file) === f) { if (!text.includes(a) || b.includes("null")) console.log(`RULE DID NOT FIT: ${file}`); else text = text.replace(a, b); } return text; };

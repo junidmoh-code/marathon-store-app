@@ -1,4 +1,5 @@
 // Every sheet reaches the bottom edge (Junid, 26 Dec 2026), and the phone keyboard never hides the box or the button.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { keyboardRoom, revealBy, attachSheetKeyboard } from "./sheetKeyboard.js";
@@ -44,7 +45,7 @@ describe("one place decides the bottom edge", () => {
   it("no DragSheet is lifted off the edge or adds its own safe gap", () => {
     const bad = files.filter((f) => [...readFileSync(`src/${f}`, "utf8").matchAll(/<DragSheet[\s\S]*?\}>/g)].some((m) => /safe-area-inset-bottom|marginBottom/.test(m[0])));
     expect(bad).toEqual([]);
-    expect(readFileSync("src/App.jsx", "utf8")).not.toMatch(/const sheetStyle = \{[^;]*safe-area-inset-bottom/);
+    expect(appSource()).not.toMatch(/const sheetStyle = \{[^;]*safe-area-inset-bottom/);
   });
   it("the fill goes on below all three sheet shells", () => {
     const css = readFileSync("src/styles/r3-sheets.css", "utf8");

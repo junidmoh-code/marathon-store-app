@@ -347,10 +347,10 @@ function Barcodes({ products, BcsCard, css, Studio, shell }) {
   const shell = (tag, sticky = true) => <SkyShellHeader tag={tag} sticky={sticky} onHome={() => {}} />;
   let el;
   if (screen === "desktop") {
-    const { AssistantDesktop } = await import("../App.jsx");
+    const { AssistantDesktop } = await import("../screens/AssistantView.jsx");
     el = <Desktop products={products} AssistantDesktop={AssistantDesktop} />;
   } else if (screen === "admin") {
-    const { AdminView } = await import("../App.jsx");
+    const { AdminView } = await import("../screens/AdminView.jsx");
     el = <>{shell("ADMIN")}<AdminView products={products} orders={[]} onExit={() => {}} /></>;
   } else if (screen === "barcodes") {
     // The Barcode Studio page (desktop: the real BarcodeStudioDesktop with
@@ -361,7 +361,7 @@ function Barcodes({ products, BcsCard, css, Studio, shell }) {
   } else if (screen === "viewer") {
     // The product photo viewer on its own (zoom test): an inline photo, so CI
     // needs no Storage URL.
-    const { GalleryLightbox } = await import("../App.jsx");
+    const { GalleryLightbox } = await import("../screens/shared.jsx");
     const svg = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#e8eef7"/><circle cx="300" cy="300" r="180" fill="#0026c2"/></svg>');
     el = <GalleryLightbox photos={[svg]} onClose={() => {}} />;
   } else if (screen === "warehouse") {
@@ -376,7 +376,7 @@ function Barcodes({ products, BcsCard, css, Studio, shell }) {
     el = <div style={{ minHeight: "100vh", color: "#fff", fontFamily: "var(--sky-font)", maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
       <Phone products={bulk ? products : products.slice(0, Number(q.get("n") || 16))} /></div>;
   } else {
-    const { RoleIcons } = q.get("mock") ? await import("../App.jsx") : {};
+    const { RoleIcons } = q.get("mock") ? await import("../screens/base.jsx") : {};
     el = <Home icons={RoleIcons || null} />;
   }
   // ?hold=1: wait for window.__go() before drawing, so a perf script can turn

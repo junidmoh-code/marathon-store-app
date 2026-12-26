@@ -57,7 +57,7 @@ describe("saveProductPrices", () => {
 describe("ONE copy: every price editor saves through saveProductPrices", () => {
   const src = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
   it.each([
-    ["admin product page", "../../App.jsx"],
+    ["admin product page", "../../screens/AdminView.jsx"],
     ["Marketing Edit price", "../stock/MarketingView.jsx"],
     ["Missing prices", "./missingPriceSave.js"],
     ["New Arrivals card", "../newArrivals/newArrivalsApi.js"],

@@ -4,6 +4,7 @@
 // The row comes from the client's real sendPlan and goes into the real decisions
 // of closeDisplayRowOnSale (functions/displayRows/lib.cjs), so a change to either
 // side is seen here. Those functions cannot import src/; this side can require them.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -15,7 +16,7 @@ import { SEED_REGISTRY, normalizeNetwork } from "../../utils/networkRegistry";
 const require = createRequire(import.meta.url);
 const lib = require("../../../functions/displayRows/lib.cjs");
 const HERE = dirname(fileURLToPath(import.meta.url));
-const APP = readFileSync(join(HERE, "../../App.jsx"), "utf8");
+const APP = appSource();
 
 const SENT = "2026-11-09T09:00:00.000Z";
 const SALE = "2026-11-09T12:00:00.000Z";

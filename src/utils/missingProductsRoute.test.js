@@ -1,10 +1,11 @@
 // ─── MISSING PRODUCTS — ITS OWN TILE AND ROUTE; THE OLD WAY IN LEADS THERE ───
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMissingProductsHash, MISSING_PRODUCTS_ROLE } from "./missingProductsRoute";
 
-const APP = readFileSync(join(process.cwd(), "src", "App.jsx"), "utf8");
+const APP = appSource();
 const HEALTH = readFileSync(join(process.cwd(), "src", "components", "stock", "HealthView.jsx"), "utf8");
 
 describe("isMissingProductsHash", () => {
@@ -24,7 +25,8 @@ describe("App wiring", () => {
   it("the role, the home tile, the route and the access gate — same access as Inventory Health", () => {
     expect(APP).toContain(`MISSING_PRODUCTS: "${MISSING_PRODUCTS_ROLE}"`);
     expect(APP).toMatch(/canAccessStock\s+&& \{ key:"missing_products", icon:RoleIcons\.missing_products, name:"Missing Products",[^}]*onSelect\(ROLES\.MISSING_PRODUCTS\) \}/);
-    expect(APP).toContain("else if (role === ROLES.MISSING_PRODUCTS) view = canAccessStock ? <MissingProductsScreen products={products} onExit={() => setRole(null)} /> : null;");
+    // The screen may be handed more than these two, but only ever behind canAccessStock, and nothing at all without it.
+    expect(APP).toMatch(/else if \(role === ROLES\.MISSING_PRODUCTS\) view = canAccessStock \? <MissingProductsScreen products=\{products\} onExit=\{\(\) => setRole\(null\)\}\s(?:(?!<|else if)[\s\S])*?\/> : null;/);
     // a stored role cannot outlive the stock role that opened it
     expect(APP).toMatch(/role === ROLES\.HEALTH \|\| role === ROLES\.MISSING_PRODUCTS \|\|[^)]*\) && !canAccessStock\) \{ setRole\(null\); return; \}/);
   });

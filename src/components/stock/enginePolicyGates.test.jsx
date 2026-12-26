@@ -18,6 +18,7 @@
 //
 // Run: npx vitest run src/components/stock/enginePolicyGates.test.jsx
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -265,7 +266,7 @@ describe("functions/index.js — the callable's own gate", () => {
 
 // ── GATES 1 AND 2, IN App.jsx ────────────────────────────────────────────────
 describe("App.jsx — the tile and the route", () => {
-  const appSrc = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const appSrc = appSource();
 
   // ── EVERY SLICE IS GUARDED, AND THAT IS NOT PEDANTRY ──────────────────────
   // String.prototype.slice treats a negative start as an offset from the END.

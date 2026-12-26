@@ -1,11 +1,12 @@
 // [S127-DUPLICATES] Home card order (Junid, 19 Dec 2026): Display Registration first, then Hub Count, then Shipment
 // Release. On the sky home these are ordinary cards in the Admin hub (Junid, 12 Nov 2026), so the pin is on their order
 // there and on the one notification row in Settings. Source-text pin on src/App.jsx.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const src = readFileSync(resolve(__dirname, "../../App.jsx"), "utf8");
+const src = appSource();
 const start = src.indexOf("function RoleSelector(");
 const home = src.slice(start, src.indexOf("\nfunction ", start + 1));
 const at = (key) => home.indexOf(`{ key:"${key}"`);

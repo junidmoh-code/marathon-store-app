@@ -22,6 +22,7 @@
 // Both halves are asserted, because either one alone is a bug: deleting the
 // prompt is the outage above, and firing it from the effect is what got the
 // toggle removed in the first place.
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -156,7 +157,7 @@ describe("`ready` is the registration, not the intention", () => {
 // Firebase surface stubbed, and the thing being defended is not behavioural —
 // it is "does the wiring still exist at all".
 describe("the app actually mounts the entrance", () => {
-  const APP = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+  const APP = appSource();
 
   it("renders the settings row on the home screen — one branch for every width since the sky home", () => {
     // The desktop/mobile home split is gone (sky redesign 2026-11-02): ONE

@@ -3,10 +3,11 @@
 // shoe). Carried onto the sky redesign (2026-11-02): every order-view card and
 // the product popup draw the product through ProductStage, which shows either
 // the cut-out on a podium or the full photo CONTAINED in a white frame.
+import { appSource } from "./testing/appSource.cjs";
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
-const app = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+const app = appSource();
 const css = readFileSync(new URL("./styles/sky.css", import.meta.url), "utf8");
 const stage = readFileSync(new URL("./components/sky/Sky.jsx", import.meta.url), "utf8");
 const phone = readFileSync(new URL("./components/sky/AssistantPhone.jsx", import.meta.url), "utf8");

@@ -23,13 +23,14 @@
 //      windows, and the engine sources know nothing of them.
 //   5. ONE LIST, ONE DESIGN — the per-origin row components are gone; every
 //      request renders through RefillQueue.
+import { appSource } from "./testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = readFileSync(join(HERE, "App.jsx"), "utf8");
+const SRC = appSource();
 const Q = readFileSync(join(HERE, "components/stock/RefillQueue.jsx"), "utf8");
 
 describe("1 · the Signed-in pill is gone from every screen", () => {

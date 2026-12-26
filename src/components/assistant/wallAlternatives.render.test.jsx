@@ -10,6 +10,7 @@
 //      under the size pills; the swap remembers the shoe for "← back to …";
 //      no full-screen alternatives view remains
 //   5. an empty answer says so; a null answer draws nothing; the quiet line
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -24,7 +25,7 @@ vi.mock("../stock/locations", () => ({ labelFor: (id) => id }));
 const { default: WallAlternatives, quietBlockLine, ALT_PANEL_MAX } = await import("./WallAlternatives.jsx");
 const SRC = readFileSync(new URL("./WallAlternatives.jsx", import.meta.url), "utf8");
 const WALL = readFileSync(new URL("./SneakerWall.jsx", import.meta.url), "utf8");
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 
 const shoe = (i) => ({ id: `p${i}`, name: `Shoe ${i}`, retailPrice: 900 + i, sizes: ["6", "7", "8"], photoUrl: `https://x/${i}.jpg` });
 const rows = (n) => Array.from({ length: n }, (_, i) => ({ product: shoe(i), matchedSize: "7", hasRequestedSize: true, sizes: ["6", "7", "8"], why: "Same model", tier: "a" }));

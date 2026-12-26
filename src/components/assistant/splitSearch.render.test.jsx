@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -26,10 +27,10 @@ beforeAll(() => {
   globalThis.document ??= { addEventListener() {}, removeEventListener() {}, activeElement: null };
 });
 
-const { AssistantDesktop } = await import("../../App.jsx");
+const { AssistantDesktop } = await import("../../screens/AssistantView.jsx");
 import { emptySplit } from "./splitSearchCore";
 import { SplitBar, SplitButton, toggledSplit } from "./SplitSearch.jsx";
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 
 const mk = (id, brand = "Nike") => ({ id, name: `Shoe ${id}`, brand, retailPrice: 450, sizes: ["8"], photoUrl: `https://x/${id}.jpg` });
 const ALL = [mk("a"), mk("b", "Jordan")];

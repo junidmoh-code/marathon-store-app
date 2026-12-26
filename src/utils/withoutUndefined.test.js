@@ -1,3 +1,4 @@
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { withoutUndefined, isFirebaseArgumentError } from "./withoutUndefined";
@@ -15,7 +16,7 @@ describe("withoutUndefined (Junid 26 Nov 2026: insights_log.customerPhone banner
 });
 
 describe("wiring", () => {
-  const APP = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+  const APP = appSource();
   const MAIN = readFileSync(new URL("../main.jsx", import.meta.url), "utf8");
   const PRINT = readFileSync(new URL("../components/stock/printDispatch.js", import.meta.url), "utf8");
   it("insight rows and order patches are cleaned and never throw at the tap", () => {

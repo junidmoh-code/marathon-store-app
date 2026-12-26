@@ -2,10 +2,11 @@
 // shop on its home screen. "To restock" counts /restock_log across every shop,
 // so it is dropped for a destShop viewer who doesn't hold Source; the order
 // figures come off the destShop-scoped feed and stay.
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
-const src = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
+const src = appSource();
 
 describe("home stats for a one-shop account", () => {
   // Sky home (2026-11-02): the stat row is gone. The network-wide restock
