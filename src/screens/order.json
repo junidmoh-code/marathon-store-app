@@ -303,6 +303,7 @@
 ["groupCount",0],
 ["INSIGHT_ACTION",0],
 ["InsightStatCard",0],
+["barKey",0],
 ["InsightBarChart",0],
 ["_MONTHS",0],
 ["InsightsDatePicker",0],

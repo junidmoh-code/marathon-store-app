@@ -590,12 +590,11 @@ function MissingPricesTab({ products = [] }) {
 
   const CATEGORY_FILTERS = MISSING_PRICE_FILTERS;
 
-  const listSearch = useDeferredValue(search);   // the letter shows at once, the list follows
   const list = useMemo(() => {
     let items = (products || []).filter(p => p && p.id && needsAny(p));
     if (filter !== "all") items = items.filter(p => typeOf(p) === filter);
-    return missingPricesFilter(items, listSearch, sort);
-  }, [products, filter, listSearch, sort]);
+    return missingPricesFilter(items, search, sort);
+  }, [products, filter, search, sort]);
 
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const page = clampPage(pageWanted, totalPages); // a list that got shorter never leaves a blank page
