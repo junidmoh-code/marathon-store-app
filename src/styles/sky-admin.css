@@ -243,8 +243,8 @@ html[data-sky="on"][data-sky-admin="on"] #root :is(
   html[data-sky="on"] #root .sky-li { gap: 10px; }
   html[data-sky="on"] #root .sky-li__end { gap: 4px; }
 }
-/* The selected rail item: solid navy, its icon and count white. */
-html[data-sky="on"][data-sky-admin="on"] #root#root aside button[aria-pressed="true"] svg { stroke: #fff !important; color: #fff !important; }
+/* The selected rail item: the accent, its icon in the accent's ink. */
+html[data-sky="on"][data-sky-admin="on"] #root#root aside button[aria-pressed="true"] svg { stroke: var(--sky-on-fill) !important; color: var(--sky-on-fill) !important; }
 html[data-sky="on"][data-sky-admin="on"] #root#root aside button[aria-pressed="true"] span[style*="background"] { background: var(--sky-pick) !important; color: var(--sky-on-pick) !important; }
 
 /* Small status text that must clear 4.5:1 wherever it lands on the phone's
