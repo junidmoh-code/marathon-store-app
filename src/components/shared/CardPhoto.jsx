@@ -8,7 +8,8 @@
 //   fade      the caller's box shows a quiet colour behind the photo, so it can
 //             fade in; without it the <img> carries its own quiet colour
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cardPhotoSteps, noteShown, wasShown } from "../../utils/cardPhoto";
+import { cardPhotoIdentity, cardPhotoSteps, noteShown, wasShown } from "../../utils/cardPhoto";
+import { startCardList } from "../../utils/cardList";
 import { watchNear, unwatchNear } from "../../utils/nearScreen";
 import { heldPhotoUrl } from "../../offline/useMirroredPhotoSrc";
 import "../../styles/r3-photos.css";
@@ -16,13 +17,19 @@ import "../../styles/r3-photos.css";
 // Quicker than this it came from the phone, not the network: no fade.
 const FROM_CACHE_MS = 80;
 const began = new WeakMap();
+startCardList();
 
 export function CardPhoto({ product = null, productId = product?.id, snapshot = null, fallback = null, alt = "", priority = false, eager = false, fade = false, onLoad, onError, ...img }) {
-  const steps = cardPhotoSteps(product, { productId, snapshot });
+  // The addresses are settled once per photo: the list of small copies arriving
+  // later must not swap a picture that is already on screen.
+  const id = cardPhotoIdentity(product, { productId, snapshot });
+  const settled = useRef(null);
+  if (settled.current?.id !== id) settled.current = { id, steps: cardPhotoSteps(product, { productId, snapshot }) };
+  const { steps } = settled.current;
   const full = steps[steps.length - 1];
   // What failed belongs to ONE photo: a changed photo starts again at its own small file.
-  const [st, setSt] = useState({ full, failed: [], held: null, gone: false });
-  const cur = st.full === full ? st : { full, failed: [], held: null, gone: false };
+  const [st, setSt] = useState({ id, failed: [], held: null, gone: false });
+  const cur = st.id === id ? st : { id, failed: [], held: null, gone: false };
   const src = steps.find((u) => !cur.failed.includes(u)) || full;
 
   const attach = useCallback((el) => {
@@ -42,7 +49,7 @@ export function CardPhoto({ product = null, productId = product?.id, snapshot = 
   useEffect(() => (held ? () => URL.revokeObjectURL(held) : undefined), [held]);
   // The photo this card is for NOW: an answer that comes back for an older one is dropped.
   const now = useRef(null);
-  useEffect(() => { now.current = full; return () => { now.current = null; }; }, [full]);
+  useEffect(() => { now.current = id; return () => { now.current = null; }; }, [id]);
 
   if (!full || cur.gone) return fallback;
   const shared = { alt, draggable: false, decoding: "async", ...img };
@@ -56,7 +63,7 @@ export function CardPhoto({ product = null, productId = product?.id, snapshot = 
     // caller's own answer: its fallback, or its onError on this same <img>.
     const el = e?.currentTarget;
     heldPhotoUrl(productId, full).then((u) => {
-      if (now.current !== full) { if (u) URL.revokeObjectURL(u); return; }
+      if (now.current !== id) { if (u) URL.revokeObjectURL(u); return; }
       if (u) setSt({ ...cur, held: u });
       else if (fallback) setSt({ ...cur, gone: true });
       else if (el) onError?.({ currentTarget: el });
@@ -71,7 +78,7 @@ export function CardPhoto({ product = null, productId = product?.id, snapshot = 
       loading={priority || eager || back ? "eager" : "lazy"} fetchpriority={priority ? "high" : undefined}
       onLoad={(e) => {
         const el = e?.currentTarget;
-        noteShown(src, full, cur.failed);
+        noteShown(src, full, cur.failed, el);
         if (el?.dataset?.ph) {
           if (el.dataset.ph === "wait" && performance.now() - began.get(el) > FROM_CACHE_MS) el.dataset.ph = "in";
           else delete el.dataset.ph;

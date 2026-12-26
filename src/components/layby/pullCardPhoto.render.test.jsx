@@ -41,11 +41,11 @@ async function mount(props = {}) {
 beforeEach(() => { reads.length = 0; _resetLaybyItemCaches(); });
 
 describe("layby request card — photo + size", () => {
-  test("a large photo (the small file, not an icon) and the size printed big", async () => {
+  test("a large photo (thumbnail URL, not an icon) and the size printed big", async () => {
     const tree = await mount({ onOpenPhoto: () => {} });
     const imgs = tree.root.findAllByType("img");
     expect(imgs).toHaveLength(1);                                  // the refunded line is not in the parcel
-    expect(imgs[0].props.src).toContain("%2Fcard_");               // list size = the small card photo (cardPhoto.js)
+    expect(imgs[0].props.src).toContain("thumb_300");              // list size = the 300px thumbnail
     const size = tree.root.findByProps({ "data-testid": "layby-item-size" });
     expect(size.props.children).toBe("9");
     expect(size.props.style.fontSize).toBeGreaterThanOrEqual(28);

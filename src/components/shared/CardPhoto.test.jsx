@@ -5,17 +5,19 @@ const held = vi.fn(async () => null);
 vi.mock("../../offline/useMirroredPhotoSrc", () => ({ heldPhotoUrl: (...a) => held(...a) }));
 import { CardPhoto } from "./CardPhoto.jsx";
 import { cardPhotoSteps, _resetCardPhotoForTests } from "../../utils/cardPhoto";
+import { cardPhotoTag } from "../../utils/cardPhotoPath";
+import { setCardList, _resetCardListForTests } from "../../utils/cardList";
 
 const B = "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/";
 const mk = (tok) => ({ id: "p1", photoUrl: `${B}products%2Fp1%2Fphoto.jpg?alt=media&token=${tok}` });
-const P = mk("a"), STEPS = () => cardPhotoSteps(P);
+const P = mk("a"), LIST = { v: 1, cards: { p1: cardPhotoTag(P.photoUrl) } }, STEPS = () => cardPhotoSteps(P);
 const node = () => ({ dataset: {}, style: {}, loading: "eager", complete: false, naturalWidth: 0 });
 let nodes;
 const render = (el) => { let t; act(() => { t = TestRenderer.create(el, { createNodeMock: () => { const n = node(); nodes.push(n); return n; } }); }); return t; };
 const img = (t) => t.root.findByType("img");
 const fail = (t) => act(async () => { img(t).props.onError({ currentTarget: nodes.at(-1) }); });
 const load = (t, n = nodes.at(-1)) => act(() => { img(t).props.onLoad({ currentTarget: n }); });
-beforeEach(() => { _resetCardPhotoForTests(); nodes = []; held.mockReset(); held.mockResolvedValue(null); globalThis.URL.revokeObjectURL = vi.fn(); });
+beforeEach(() => { _resetCardPhotoForTests(); _resetCardListForTests(); setCardList(LIST); nodes = []; held.mockReset(); held.mockResolvedValue(null); globalThis.URL.revokeObjectURL = vi.fn(); });
 
 describe("<CardPhoto>", () => {
   it("draws the small file; it never starts with the full photo", () => {
@@ -66,6 +68,16 @@ describe("<CardPhoto>", () => {
     await fail(t); await fail(t);
     act(() => { t.update(<CardPhoto product={mk("b")} />); });
     expect(img(t).props.src).toBe(cardPhotoSteps(mk("b"))[0]);
+    expect(img(t).props.src).not.toContain("/cards/");                     // the listed copy is of the old photo
+  });
+  it("the list arriving late does not swap a photo on screen; the next card uses it", () => {
+    _resetCardListForTests();
+    const t = render(<CardPhoto product={P} />), first = img(t).props.src;
+    expect(first).toContain("thumb_300");
+    setCardList(LIST);
+    act(() => { t.update(<CardPhoto product={{ ...P, name: "new name" }} />); });
+    expect(img(t).props.src).toBe(first);
+    expect(img(render(<CardPhoto product={P} />)).props.src).toMatch(/^\/cards\/p1\./);
   });
   it("offline: the thumbnail the device holds, asked for only after everything failed", async () => {
     held.mockResolvedValue("blob:held");

@@ -6,9 +6,8 @@
 // do not use this file.)
 //
 // A photo is tried in this order, each address at most ONCE:
-//   1. card_{tag}.webp  this photo's own small copy, kept by the browser for a
-//                       year (cardPhotoPath.js says why the name holds the tag)
-//   2. thumb_300.webp   the tills' thumbnail, when it is provably of this photo
+//   1. the preview's small copy, only when its list has it for THIS photo (cardList.js)
+//   2. thumb_300.webp, the tills' thumbnail, when it is provably of this photo
 //   3. the full photo
 // What was found missing is remembered for the session, so the next card of that
 // product goes straight to the file that works. It is remembered only once a
@@ -16,20 +15,25 @@
 // nothing about which files exist.
 //
 // Plain <img> addresses only. The page never reads the bytes: Storage lets it do
-// that on the live address but not on a preview one, and the browser's own cache
-// needs no permission. No database read, no IndexedDB, no blob URLs.
-import { cardPhotoPath } from "./cardPhotoPath.js";
-import { primaryPhotoUrl, primaryThumbUrl, storageObjectUrl, storagePathOfUrl, STORAGE_BUCKET } from "./primaryPhoto.js";
+// that on the live address but not on a preview one. No database read, no
+// IndexedDB, no blob URLs.
+import { listedCardUrl } from "./cardList.js";
+import { primaryPhotoUrl, primaryThumbUrl, storagePathOfUrl } from "./primaryPhoto.js";
 
 const missing = new Set();        // small addresses this session proved absent
 const shown = new Set();          // addresses that have loaded this session
 const smallOf = new Map();        // full photo address → the small one that loaded
 
-/** The small copy's address, or null when the photo is not in our bucket. */
-export function cardPhotoUrl(productId, photoUrl) {
-  if (typeof photoUrl !== "string" || !photoUrl.includes(`/b/${STORAGE_BUCKET}/o/`)) return null;
-  const path = cardPhotoPath(productId, photoUrl);
-  return path && storageObjectUrl(path);
+// thumb_300 answers "max-age=0": the browser asks the network again each time,
+// unless this page still holds the picture. So the page holds on to the <img> of
+// the last small photos shown, and a card that comes back has its photo at once.
+export const HOLD_MAX = 300;
+const holding = new Map();        // small address → <img>, oldest first
+function hold(url, el) {
+  holding.delete(url); holding.set(url, el);
+  if (holding.size <= HOLD_MAX) return;
+  const oldest = holding.keys().next().value;
+  holding.delete(oldest); shown.delete(oldest);
 }
 
 /** For a screen that holds only the address: the product whose folder the photo is in. */
@@ -48,18 +52,24 @@ export function cardPhotoSteps(product, { productId = product?.id, snapshot = nu
   const full = live || (typeof snapshot === "string" && snapshot ? snapshot : null);
   if (!full) return [];
   const pid = productId ?? productOfPhotoUrl(full);
-  const small = [cardPhotoUrl(pid, full), live ? primaryThumbUrl(product, pid) : null];
+  const small = [listedCardUrl(pid, full), live ? primaryThumbUrl(product, pid) : null];
   return [...small.filter((u) => u && !missing.has(u)), full];
 }
 
-/** `url` is on screen; `failed` are the addresses tried before it for this photo. */
-export function noteShown(url, full, failed = []) {
+/** What makes it another photo: the full address, or a repaired thumbnail's new marker. */
+export function cardPhotoIdentity(product, { productId = product?.id, snapshot = null } = {}) {
+  const live = primaryPhotoUrl(product);
+  return live ? `${live}|${primaryThumbUrl(product, productId) || ""}` : (snapshot || "");
+}
+
+/** `url` is on screen in `el`; `failed` are the addresses tried before it for this photo. */
+export function noteShown(url, full, failed = [], el = null) {
   shown.add(url);
-  if (url !== full) smallOf.set(full, url);
+  if (url !== full) { smallOf.set(full, url); if (el) hold(url, el); }
   for (const u of failed) if (u !== full) missing.add(u);
 }
 export const wasShown = (url) => shown.has(url);
 /** A small copy of this full photo that is already on the device, or null. */
 export const shownSmallOf = (full) => smallOf.get(full) || null;
 
-export function _resetCardPhotoForTests() { missing.clear(); shown.clear(); smallOf.clear(); }
+export function _resetCardPhotoForTests() { missing.clear(); shown.clear(); smallOf.clear(); holding.clear(); }
