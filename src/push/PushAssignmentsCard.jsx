@@ -123,6 +123,7 @@ import {
 } from "./pushAssignments";
 import { hubSectionOf, PUSH_SHOPS } from "./pushHubs";
 import { useNetwork } from "../utils/useNetwork";
+import { useKept } from "../components/sky/wayBack.js";
 import { accountSections, sectionRecord, sectionName } from "../components/sectionAccess";
 // The one super-admin identity the rest of the admin surface uses.
 import { isSuperAdmin as isSuperAdminEmail } from "../config/superAdmins";
@@ -209,7 +210,7 @@ function PushAssignmentsAuthed({ onExit }) {
   const [failedUids, setFailedUids] = useState({});   // uid → true while its last save was refused
   const [saving, setSaving] = useState({});     // uid → true while a write is in flight
   const [savedAt, setSavedAt] = useState({});   // uid → ms, drives the "Saved ✓" pulse
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useKept("PushAssignmentsCard.search", "");
 
   // ── ONLY THE NEWEST LOAD MAY WRITE STATE ─────────────────────────────────
   // `load` awaits several times before it calls setRows, and it can be running

@@ -29,6 +29,7 @@ import { httpsCallable } from "../utils/callable.js";
 import { functions } from "../firebase";
 import { usePermissions } from "../components/PermissionsContext";
 import { useNetwork } from "../utils/useNetwork";
+import { useKept } from "../components/sky/wayBack.js";
 import { sectionOf } from "../utils/networkRegistry";
 import { sectionName } from "../components/sectionAccess";
 import { deviceGatesOn } from "./deviceGatesSwitch";
@@ -74,15 +75,16 @@ const label = { fontSize: 12, color: "#8e8e93", textTransform: "uppercase", lett
 
 export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall }) {
   const [list, setList] = useState({ loading: true, people: [], devices: [], email: null, error: null });
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState("person");
-  const [maker, setMaker] = useState(false);
+  // The half-filled form is still there after a look at another screen and Back.
+  const [name, setName] = useKept("DeviceCodesCard.name", "");
+  const [kind, setKind] = useKept("DeviceCodesCard.kind", "person");
+  const [maker, setMaker] = useKept("DeviceCodesCard.maker", false);
   // The section is PICKED, never typed, and always sent: the server refuses
   // anything but 1 or 2. null = "not touched yet", which shows the default.
   const { registry } = useNetwork();
   const { permRecord, deviceIdentity } = usePermissions();
   const startSection = defaultCodeSection(registry, { deviceSection: deviceIdentity?.section, destShop: permRecord?.destShop });
-  const [pickedSection, setPickedSection] = useState(null);
+  const [pickedSection, setPickedSection] = useKept("DeviceCodesCard.section", null);
   const section = pickedSection || startSection;
   const sectionLabel = (n) => (n === 1 || n === 2 ? sectionName(registry, n) : "Both divisions");
   const [busy, setBusy] = useState(null);

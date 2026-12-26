@@ -154,4 +154,9 @@ describe("opened fresh, opened by a link, reloaded", () => {
     way.leaveIfStillOn(from); await settle(); expect(at()).toBe("#admin/users");
     way.go({ hash: "#admin/users/u2" }); way.leaveIfStillOn(way.here().id); await settle(); expect(at()).toBe("#admin/users");
   });
+  it("the typed name in Device codes and the staff search in Order alerts come back", async () => {
+    const { readFileSync } = await import("node:fs"), read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+    expect(read("../../push/PushAssignmentsCard.jsx")).toContain('useKept("PushAssignmentsCard.search", "")');
+    for (const k of ["name", "kind", "maker", "section"]) expect(read("../../device/DeviceCodesCard.jsx")).toContain(`useKept("DeviceCodesCard.${k}"`);
+  });
 });
