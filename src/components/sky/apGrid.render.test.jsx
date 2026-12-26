@@ -1,5 +1,5 @@
 // The phone/iPad order grid (AssistantPhone → ApGrid), Junid's recording of
-// 27 Nov: cards never render empty (a card is built whole, 2.5 screens before
+// 27 Nov: cards never render empty (a card is built whole, 3.5 screens before
 // it is seen, no content-visibility), only the cards near the screen are built
 // (26 Dec), and the cards scroll in an area that starts BELOW the brand row (never under the logos or the search).
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
@@ -53,9 +53,9 @@ describe("the phone order grid", () => {
   const names = (r) => cards(r).map((c) => Number(textOf(c).match(/Sample sneaker (\d+)/)[1]));
   const move = (n, inside) => act(() => { const o = io(); vi.stubGlobal("document", { activeElement: null }); o.cb([{ target: [...o.els][n], isIntersecting: inside, boundingClientRect: { width: 390, height: 1000 } }]); vi.unstubAllGlobals(); });
 
-  it("a group is whole rows of the CSS grid's columns, built 2.5 screens ahead", () => {
+  it("a group is whole rows of the CSS grid's columns, built 3.5 screens ahead", () => {
     expect([apColumns(390), apColumns(600), apColumns(820)]).toEqual([2, 3, 4]);
-    const r = mount(); expect(io().opts.rootMargin).toBe("250% 0px"); expect(cards(r)).toHaveLength(2 * 2 * CHUNK_ROWS);
+    const r = mount(); expect(io().opts.rootMargin).toBe("350% 0px"); expect(cards(r)).toHaveLength(2 * 2 * CHUNK_ROWS);
   });
 
   it("a card is never half there: every one built has its name, its price and its photo stage", () => {
