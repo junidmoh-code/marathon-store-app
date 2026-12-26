@@ -52,6 +52,7 @@
 // comes from a human tapping it, and the picker opens with nothing chosen.
 // Pinned by displaySizeNeverPreselected.test.js.
 
+import { useInnerBack } from "../sky/innerBack.js";
 import { useKept, useOnChange } from "../sky/wayBack.js";
 import "../../styles/tabs/b2.css";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -209,6 +210,7 @@ const Thumb = React.memo(function Thumb({ p }) {
 
 export default function DisplayRegistrationView({ products = [], orders = [], ordersScope = null, myShop = null, onExit }) {
   const [labelsOpen, setLabelsOpen] = useKept("DisplayRegistrationView.labelsOpen", false);
+  useInnerBack(labelsOpen ? () => setLabelsOpen(false) : null, "Displays"); // Back closes Labels first: to the wall, where it was
   if (labelsOpen) {
     return (
       <Suspense fallback={null}>

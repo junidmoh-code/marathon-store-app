@@ -17,9 +17,14 @@
 //      colourway) still ASKS via the choose panel — no auto-pick.
 //   7. None of these paths writes a product record — no register, no adjust,
 //      no merge: an alias row is the only write.
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import React from "react";
+import { closeFirst } from "../sky/innerBack.js";
 import TestRenderer, { act } from "react-test-renderer";
+// A screen left standing by one test would take the next test's Back.
+const standing = [], create = TestRenderer.create;
+TestRenderer.create = (...a) => { const t = create(...a); standing.push(t); return t; };
+afterEach(() => act(() => { standing.splice(0).forEach((t) => t.unmount()); }));
 
 // ── The callable boundary, captured ──────────────────────────────────────────
 const lookupStyleClaim = vi.fn(async () => null);
@@ -245,5 +250,12 @@ describe("the count's unresolved-scan link panel", () => {
     for (const write of [registerDisplayUnit, addExtraDisplayUnit, confirmCell, adjustCell, flagCell]) {
       expect(write).not.toHaveBeenCalled();
     }
+  });
+
+  it("Back goes from inside a hub to the choice of hubs, not out of the screen", async () => {
+    const tr = await mountOnCountTab();
+    expect(textOf(tr)).not.toContain("Choose hub");
+    await act(async () => { expect(closeFirst()).toBe(true); });
+    expect(textOf(tr)).toContain("Choose hub"); expect(closeFirst()).toBe(false);
   });
 });

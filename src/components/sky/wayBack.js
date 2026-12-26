@@ -113,11 +113,20 @@ function putNow(place) {
     if (el && Math.abs(el.scrollTop - p.y) > 1) el.scrollTop = p.y;
   }
 }
+/** A big pane that stays when the page in it changes (Hub count) and was at its top then: to its top again. */
+function restToTop(place) {
+  if (typeof document === "undefined" || !document.querySelectorAll) return;
+  const tall = (win()?.innerHeight || 0) * 0.4;
+  for (const el of document.querySelectorAll("#root *")) {
+    if (el.scrollTop > 0 && el.clientHeight > tall && !el.closest?.("[data-photo-viewer]") && !place.panes.some((p) => p.k === paneKey(el))) el.scrollTop = 0;
+  }
+}
 function stopPlacing() { const p = placing; placing = null; p?.off(); }
 function startPlacing(place) {
   stopPlacing();
   const w = win(); if (!w?.addEventListener || !place) return;
-  const again = () => putNow(place), end = () => { if (placing?.place === place) stopPlacing(); };
+  let looks = 3;
+  const again = () => { if (looks-- > 0) restToTop(place); putNow(place); }, end = () => { if (placing?.place === place) stopPlacing(); };
   const every = setInterval(again, 100), over = setTimeout(end, PLACE_MS);
   ASKS.forEach((a) => w.addEventListener(a, end, { capture: true, passive: true }));
   placing = { place, off: () => { clearInterval(every); clearTimeout(over); ASKS.forEach((a) => w.removeEventListener(a, end, { capture: true })); } };

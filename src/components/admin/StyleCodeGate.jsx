@@ -28,6 +28,7 @@
 // nowhere else.
 
 import { useState } from "react";
+import { useInnerBack } from "../sky/innerBack.js";
 import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import {
@@ -156,6 +157,9 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
   // Which product the operator tapped, when a code resolves to more than one.
   // Null until they choose — there is deliberately no default.
   const [selectedProductId, setSelectedProductId] = useState(null);
+  // Back undoes one step before it closes the form: "Different code", or the no-code part. A look-up under way stays.
+  const differentCode = () => { setSimilarStep(null); setStep("enter"); setResult(null); setSelectedProductId(null); };
+  useInnerBack(step !== "enter" ? differentCode : bypassOpen ? () => setBypassOpen(false) : null, "Style code", { can: !busy });
 
   // ── Tier 1–2: photograph the label — THE SHARED READER ───────────────────
   // This gate used to own a second capture implementation: one file-input

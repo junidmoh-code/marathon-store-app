@@ -30,7 +30,7 @@
 // catalogue arrives as a prop (already filtered of merged-away products at the
 // useProducts chokepoint).
 
-import { SheetBack } from "../sky/innerBack.js";
+import { SheetBack, useInnerBack } from "../sky/innerBack.js";
 import { useKept, useOnChange } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -258,6 +258,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
   const [tab, setTab] = useKept("HubCleanup.tab", () => (countsAllCategories(rememberedHub()) ? "count" : "register"));
   useOpenAtTop(tab);
   const setHub = useCallback((id) => { rememberHub(id); setHubRaw(id); if (countsAllCategories(id)) setTab("count"); }, []);
+  useInnerBack(hub ? () => setHub("") : null, "Hubs"); // inside a hub, Back goes to the choice of hubs first
 
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
@@ -1309,7 +1310,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
 
   const header = (
     <div className="hc-head" style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px var(--id-edge, 16px)" }}>
-      <div className={"id-chip id-chip--icon" + (hub ? "" : " b2-dup")} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") { if (hub) setHub(""); else if (onExit) onExit(); } }} onClick={() => (hub ? setHub("") : onExit && onExit())}
+      <div className="id-chip id-chip--icon b2-dup" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") { if (hub) setHub(""); else if (onExit) onExit(); } }} onClick={() => (hub ? setHub("") : onExit && onExit())}
            >
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg><span className="id-sr">{hub ? "Hubs" : "Back"}</span>
       </div>

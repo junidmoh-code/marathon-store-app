@@ -4604,6 +4604,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* ── Refill tracking page ── full-screen, opened from the CR tab button.
           Rendered below the lightbox so photo taps inside it still enlarge. */}
+      {trackingOpen && <SheetBack onClose={() => setTrackingOpen(false)} />}
       {trackingOpen && (
         <RefillTrackingPage orders={orders} shop={effectiveShop} registry={shopRegistry}
                             products={products} onViewPhoto={setFullPhoto} onClose={() => setTrackingOpen(false)} />

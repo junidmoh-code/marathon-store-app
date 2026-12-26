@@ -58,6 +58,7 @@
 //
 // READS: the nodes the screen always subscribed to, through the same shared,
 // mirror-backed hooks (one listener per path for the whole app). Nothing new.
+import { useInnerBack } from "../sky/innerBack.js";
 import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import "../../styles/tabs/b2.css";
@@ -353,6 +354,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   useLayoutEffect(() => { if (tabWas !== "list") setView(tabWas); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setTabWas(view === "hidden" ? "list" : view); }, [view]);   // eslint-disable-line react-hooks/exhaustive-deps
   useOpenAtTop(`${view}|${section}|${kind}`);
+  useInnerBack(view !== "list" ? () => setView("list") : null, "Missing products"); // History, Not listed and Hidden: Back goes to the list first
   const [lightbox, setLightbox] = useState(null);
   // SEARCH (Junid, 23 Nov 2026): kept across a division or kind switch and
   // applied to the new list. It only hides cards that do not match — the
@@ -1072,7 +1074,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
           cards on an iPhone where three and a half fitted. */}
       <div className="mp-page" style={{ maxWidth: 720, margin: "0 auto", padding: "4px 8px 120px" }}>
         <div className="mp-head" style={{ display: "flex", alignItems: "center", gap: 10, height: 40, marginBottom: 4 }}>
-          <button data-action="exit" className={view === "list" ? "b2-dup" : undefined} onClick={() => (view !== "list" ? setView("list") : onExit?.())}
+          <button data-action="exit" className="b2-dup" onClick={() => (view !== "list" ? setView("list") : onExit?.())}
             style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "0 12px", height: 40, fontWeight: 700, fontSize: 13.5, cursor: "pointer", fontFamily: FONT, flexShrink: 0 }}>← Back</button>
           <div data-title className={view === "list" ? "b2-own" : undefined} style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap" }}>{view === "hidden" ? `Hidden (${hiddenCount})` : view === "history" ? "History" : view === "notlisted" ? `Not listed · ${section != null ? sectionName(network, section) : ""}${notListed ? ` (${notListed.length})` : ""}` : "Missing Products"}</div>
           {/* The hidden tab's entrance: the unlabelled press-and-hold spot
