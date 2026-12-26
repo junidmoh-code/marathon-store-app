@@ -19196,7 +19196,7 @@ const barKey = (i) => i.label;
 const InsightBarChart = memo(function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }) {
   const max = useMemo(() => items.reduce((m, i) => Math.max(m, i.value), 1), [items]);
   const last = items.length - 1;
-  const widest = useMemo(() => [...items].sort((a, b) => b.label.length - a.label.length).slice(0, 5), [items]);
+  const widest = useMemo(() => [...items].sort((a, b) => b.label.length - a.label.length).slice(0, 24), [items]);
   const bar = useCallback(({ label, value }, idx) => {
         const lookupName = label.includes(" — Size ") ? label.split(" — Size ")[0] : label;
         return (
@@ -19217,7 +19217,7 @@ const InsightBarChart = memo(function InsightBarChart({ items, color=BLUE, empty
   }, [max, last, color, photoMap]);
   if (!items.length) return <div style={{ color:"rgba(233,238,255,.3)", textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>{emptyMsg}</div>;
   // On a phone the chart is as wide as its longest name. The longest ones always stand in a line with no height,
-  // so the width is right from the start and does not change (and pull the page about) as bars are built.
+  // so the width is right from the start and does not change as bars are built.
   return (
     <div>
       <div aria-hidden="true" style={{ height:0, overflow:"hidden", visibility:"hidden" }}>
