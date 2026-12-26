@@ -8,9 +8,16 @@
  *      [role="tablist"], or the admin design system's .sky-row1.
  *   2. It looks like one: a legacy inline-styled flex row that WRAPS and whose
  *      children are all pill buttons (border-radius 999px / 20px+ written
- *      inline, the stock console's tabOn/tabOff included). Matched with :has()
- *      so the ~60 legacy screens — several of them guarded files no reskin may
- *      edit (CLAUDE.md) — get the rule without a line of their code changing.
+ *      inline, the stock console's tabOn/tabOff included). chipRowFade.js marks
+ *      such a row with data-chip-auto the moment it is added, so the ~60 legacy
+ *      screens — several of them guarded files no reskin may edit (CLAUDE.md) —
+ *      get the rule without a line of their code changing.
+ *
+ * Never :has() with [style*=...] inside it, here or in any stylesheet: then EVERY
+ * inline style change anywhere (a sheet under the finger, a photo fading in)
+ * makes the browser work the whole page out again (26 Dec 2026: about 500
+ * elements a frame while a sheet was dragged). The repeated attribute and
+ * :not(none) keep the exact strength the :has() form had.
  *
  * Presentation only: same buttons, same handlers, same order. A row that no
  * longer fits scrolls sideways; its edges fade to say so (mask on the row's own
@@ -23,7 +30,7 @@
 html[data-sky="on"] :is(
   [data-chip-row],
   [role="tablist"]:not(.wht-tiles),
-  #root [style*="flex-wrap: wrap"]:has(> button[style*="border-radius: 999px"], > button[style*="border-radius: 20px"], > button[style*="border-radius: 99px"], > button[style*="border-radius: 100px"]):not(:has(> :not(button, [data-chip-count])))
+  #root [data-chip-auto][data-chip-auto][data-chip-auto]:not(none)
 ) {
   display: flex !important;
   flex-wrap: nowrap !important;
@@ -44,12 +51,12 @@ html[data-sky="on"] :is(
 html[data-sky="on"] :is(
   [data-chip-row],
   [role="tablist"]:not(.wht-tiles),
-  #root [style*="flex-wrap: wrap"]:has(> button[style*="border-radius: 999px"], > button[style*="border-radius: 20px"], > button[style*="border-radius: 99px"], > button[style*="border-radius: 100px"]):not(:has(> :not(button, [data-chip-count])))
+  #root [data-chip-auto][data-chip-auto][data-chip-auto]:not(none)
 )::-webkit-scrollbar { display: none; }
 html[data-sky="on"] :is(
   [data-chip-row],
   [role="tablist"]:not(.wht-tiles),
-  #root [style*="flex-wrap: wrap"]:has(> button[style*="border-radius: 999px"], > button[style*="border-radius: 20px"], > button[style*="border-radius: 99px"], > button[style*="border-radius: 100px"]):not(:has(> :not(button, [data-chip-count])))
+  #root [data-chip-auto][data-chip-auto][data-chip-auto]:not(none)
 ) > * {
   /* Never shrinks below its label; a row that asked its chips to share the
      width equally (flex: 1) still does when there is room. */
