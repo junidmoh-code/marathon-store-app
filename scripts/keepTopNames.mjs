@@ -24,7 +24,8 @@ export function nameTopLevel(code) {
   const names = topLevelNames(code);
   if (!names.length) return null;
   // One list of functions, one string of names: smaller than a pair for each. A class with its own static `name` keeps it.
-  return `${code}\n{const f=[${names.join(",")}];"${names.join(" ")}".split(" ").forEach((n,i)=>{try{Object.defineProperty(f[i],"name",{value:n,configurable:!0})}catch{}})}\n`;
+  // They are handed in as an argument: read outside the function, so a function of ours may have any name, f too.
+  return `${code}\n;((f)=>{"${names.join(" ")}".split(" ").forEach((n,i)=>{try{Object.defineProperty(f[i],"name",{value:n,configurable:!0})}catch{}})})([${names.join(",")}]);\n`;
 }
 
 export function keepTopNames() {

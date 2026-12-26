@@ -26,7 +26,8 @@ describe("display pair selling wiring", () => {
     expect(APP).toContain("update(ref(database, salePath), { cancelled: true })");
   });
   it("the counter is drawn on both layouts", () => {
-    expect(APP).toContain("<DisplaySellCounter sold={displaySoldToday} />");
+    // phone: its room is kept, hidden, only while the number is not known yet
+    expect(APP).toContain('<DisplaySellCounter sold={displaySoldToday ?? 0} style={displaySoldToday === null ? { visibility: "hidden" } : null} />');
     expect(APP).toContain("<DisplaySellCounter sold={displaySoldToday} style=");
   });
 });

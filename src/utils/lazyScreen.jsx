@@ -14,10 +14,10 @@
 //
 //   2. A DEPLOY WHILE THE APP IS OPEN. This app does not reload itself while
 //      a shop is trading, so a phone can run yesterday's build for hours — and
-//      yesterday's files are gone from hosting after a deploy. So every lazy
-//      screen is ALSO fetched in the background shortly after the app starts
-//      (preloadLazyScreens), once the first screen is up and the line is
-//      quiet. After that, opening any of them needs no network at all.
+//      yesterday's files are gone from hosting after a deploy. So the screens a
+//      person works with every day are fetched straight after the first screen
+//      is drawn (dailyPass), and the others they may open in quiet moments
+//      (backgroundPass). After that, opening any of them needs no network.
 //
 //   3. NO NEW WAITING THAT STAFF CAN SEE. The fallback is the light frame every
 //      opening screen shows (ScreenFrame) — and once a screen's file is here it
@@ -39,7 +39,13 @@ export function retryingLoader(loader, waits = RETRY_WAITS_MS, sleep = wait) {
     const attempt = (async () => {
       let last;
       for (let i = 0; i <= waits.length; i += 1) {
-        try { return await loader(); } catch (err) { last = err; if (i < waits.length) await sleep(waits[i]); }
+        try {
+          const m = await loader();
+          // A missing file does not always arrive as an error: Vite hands back nothing at all when a listener has taken
+          // its "vite:preloadError" event (update/chunkSelfHeal.js does), whatever the browser. No module = not fetched.
+          if (!m) throw new Error("Failed to fetch dynamically imported module (nothing came back)");
+          return m;
+        } catch (err) { last = err; if (i < waits.length) await sleep(waits[i]); }
       }
       throw last;
     })();
@@ -50,8 +56,10 @@ export function retryingLoader(loader, waits = RETRY_WAITS_MS, sleep = wait) {
 }
 
 // What each browser says when the FILE could not be fetched (Chrome, Firefox,
-// Safari, and Vite's own preload helper), or the phone is simply offline.
-const FETCH_FAILED = /dynamically imported module|Importing a module script failed|Unable to preload|Failed to fetch|Load failed|NetworkError/i;
+// Safari, and Vite's own preload helper), or the phone is simply offline. After a
+// release, hosting answers an old file's name with the app's HTML page: that is
+// the MIME type wording ("'text/html' is not a valid JavaScript MIME type").
+const FETCH_FAILED = /dynamically imported module|Importing a module script failed|Failed to load module script|JavaScript MIME type|MIME type of|Unable to preload|Failed to fetch|Load failed|NetworkError/i;
 export function isFetchFailure(err, nav = typeof navigator !== "undefined" ? navigator : null) {
   if (nav && nav.onLine === false) return true;
   return FETCH_FAILED.test(String((err && err.message) || err || ""));
@@ -88,11 +96,12 @@ class LoadBoundary extends Component {
  */
 export function lazyScreen(loader, name = "screen", { fallback } = {}) {
   let ready = null;              // the screen itself, once its file is here
-  const load = retryingLoader(() => loader().then((m) => { ready = m.default; return m; }));
+  const file = retryingLoader(loader);
+  const load = () => file().then((m) => { ready = m.default; here.add(load); return m; });
   loaders.push(load);
   byName.set(name, load);
   // Marks a failed FETCH, so the boundary can tell it from a crash inside the screen.
-  const loadMarked = () => load().catch((cause) => {
+  const loadMarked = () => firstInLine(load()).catch((cause) => {
     // A module that was fetched and then threw while starting up is a bug in
     // the screen, not a weak line: it goes up unchanged.
     if (!isFetchFailure(cause)) throw cause;
@@ -128,8 +137,12 @@ export async function preloadLazyScreens() {
   }
 }
 
-/** A library only one action needs: fetched in the same background pass as the screens. */
-export function alsoPreload(load) { loaders.push(load); }
+/**
+ * A library only one action needs (the barcode reader). The file of a screen that scans names it, so it is fetched for
+ * whoever has such a screen, at the end of the daily pass: every phone had it from the start before.
+ */
+const libraries = [];
+export function alsoPreload(load) { loaders.push(load); libraries.push(load); if (scheduled) dailyPass(); }
 
 /** Is this a line the background fetch should stay off? (Data Saver, or 2G.) */
 export function lineTooWeakToPreload(nav = typeof navigator !== "undefined" ? navigator : null) {
@@ -170,12 +183,13 @@ export async function backgroundPass({ quiet = whenQuiet } = {}) {
   if (passRunning) { passAgain = true; return; }
   passRunning = true;
   try {
+    await dailyRunning;          // the daily screens first
     do {
       passAgain = false;
       const names = wanted || [];
       for (const name of names) {
         const load = byName.get(name);
-        if (!load) continue;
+        if (!load || here.has(load)) continue;
         await quiet();
         if (names !== wanted) { passAgain = !!wanted; break; }   // someone else is signed in now
         if (lineTooWeakToPreload()) return;
@@ -185,10 +199,60 @@ export async function backgroundPass({ quiet = whenQuiet } = {}) {
   } catch { /* left for next time */ } finally { passRunning = false; }
 }
 
-/** App says which lazy screens this person may open, likeliest first. null = nobody signed in: fetch nothing. */
-export function setPreloadScreens(names) {
-  const next = names && names.length ? [...names] : null;
-  if (JSON.stringify(next) === JSON.stringify(wanted)) return;
+// ── THE DAILY SCREENS ────────────────────────────────────────────────────────
+// No shop phone may be without the screens it works with every day: they used to be part of the first download. So these
+// do not wait for a quiet moment, and come on 2G and Data Saver too (it is less than the first download used to be).
+// Two at a time, starting right after the first screen is drawn. What does not come is tried again when the
+// line comes back and at the next tap. A screen someone opens goes first: nothing new starts until its file is here.
+export const DAILY_AT_ONCE = 2;
+const here = new Set();        // loaders whose file has arrived
+const opening = new Set();     // files someone is looking at the frame for
+let daily = null, dailyRunning = null, dailyAgain = false, dailyOwed = false;
+
+function firstInLine(p) {
+  opening.add(p);
+  const gone = () => opening.delete(p);
+  p.then(gone, gone);
+  return p;
+}
+
+/** Two frames on: what was just rendered is on the glass. (A hidden page has no frames: then half a second.) */
+const afterDraw = () => Promise.race([wait(500), new Promise((r) => { if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => requestAnimationFrame(r)); })]);
+
+export function dailyPass({ drawn = afterDraw } = {}) {
+  if (!daily) return Promise.resolve();
+  if (dailyRunning) { dailyAgain = true; return dailyRunning; }
+  dailyRunning = (async () => {
+    await drawn();
+    do {
+      dailyAgain = false; dailyOwed = false;
+      const names = daily, tried = new Set();
+      const next = () => [...(names || []).map((n) => byName.get(n)), ...libraries].find((l) => l && !here.has(l) && !tried.has(l));
+      const worker = async () => {
+        for (;;) {
+          while (opening.size) await Promise.allSettled([...opening]);
+          if (names !== daily) { dailyAgain = true; return; }   // someone else is signed in now
+          const load = next();
+          if (!load) return;
+          tried.add(load);
+          try { await load(); here.add(load); } catch { dailyOwed = true; }
+        }
+      };
+      await Promise.all(Array.from({ length: DAILY_AT_ONCE }, worker));
+    } while (dailyAgain && daily);
+  })().finally(() => { dailyRunning = null; });
+  return dailyRunning;
+}
+
+/**
+ * App says which lazy screens this person may open, likeliest first, and which of them are daily work.
+ * null = nobody signed in: fetch nothing.
+ */
+export function setPreloadScreens(names, dailyNames = null) {
+  const list = (l) => (l && l.length ? [...l] : null), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const next = list(names), nextDaily = list(dailyNames);
+  if (!same(nextDaily, daily)) { daily = nextDaily; if (scheduled) dailyPass(); }
+  if (same(next, wanted)) return;
   wanted = next;
   if (scheduled && started) backgroundPass();
 }
@@ -202,9 +266,11 @@ export function schedulePreloadLazyScreens({ ready = whenScreenReady } = {}) {
   lastTouch = nowMs();
   try {
     const touch = () => { lastTouch = nowMs(); };
+    window.addEventListener("pointerdown", () => { if (dailyOwed && !dailyRunning) dailyPass(); }, { capture: true, passive: true });
     for (const e of ["pointerdown", "touchmove", "scroll", "keydown", "wheel"]) window.addEventListener(e, touch, { capture: true, passive: true });
-    window.addEventListener("online", () => { if (started) backgroundPass(); });
+    window.addEventListener("online", () => { dailyPass(); if (started) backgroundPass(); });
   } catch { /* no window events */ }
+  dailyPass();
   ready().then(() => { started = true; lastTouch = nowMs(); backgroundPass(); });
 }
 export function _lazyScreenCountForTests() { return loaders.length; }

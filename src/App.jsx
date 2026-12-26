@@ -24,7 +24,7 @@ import PhotoQueuePill from "./createProduct/PhotoQueuePill.jsx";
 import IntakeRefillSheet from "./components/stock/IntakeRefillSheet.jsx";
 import { lazyScreen, setPreloadScreens } from "./utils/lazyScreen.jsx";
 import ScreenFrame from "./components/sky/ScreenFrame.jsx";
-import { hashScreenOf, preloadListFor } from "./components/sky/openingScreen.js";
+import { hashScreenOf, preloadListFor, dailyOf } from "./components/sky/openingScreen.js";
 import { InsightsLogProvider } from "./insights/InsightsLogProvider";
 import UpdateBanner from "./update/UpdateBanner";
 import ClockWarningBanner from "./components/ClockWarningBanner";
@@ -1463,12 +1463,15 @@ function AppInner() {
   const opening = drawnKey !== screenKey && screenKey !== "home" && screenKey !== ROLES.DISPLAY;
   // Which screens the background may fetch (utils/lazyScreen.jsx): the ones this person can open, likeliest first.
   useEffect(() => {
-    setPreloadScreens(!authUser || permSaved || role === ROLES.DISPLAY ? null : preloadListFor({
+    if (!authUser || role === ROLES.DISPLAY) { setPreloadScreens(null); return; }
+    const mine = preloadListFor({
       isSuperAdmin, hasPermission, canAccessStock, stockAdmin: permRecord?.stockRole === "admin", displayChecks: displayChecksRouteOpen,
       hubCount: hubCountRouteOpen, enginePolicy: enginePolicyVisibleForViewer({ email: authUser?.email, permFlags: permRecord?.permFlags }),
-      cardSlip: hasSlipScope(permRecord), hidden: (key) => isCardHidden(key, permRecord, isSuperAdmin),
-    }));
-  }, [authUser, permSaved, permRecord, isSuperAdmin, hasPermission, canAccessStock, displayChecksRouteOpen, hubCountRouteOpen, role]);
+      cardSlip: hasSlipScope(permRecord), brandCheck: canVerifyBrand(authUser, permRecord), stockHold: stockHoldRouteOpen,
+      deviceCodes: deviceIdentity?.canManageCodes === true, hidden: (key) => isCardHidden(key, permRecord, isSuperAdmin),
+    });
+    setPreloadScreens(permSaved ? null : mine, dailyOf(mine));   // files only: every screen still checks its own gate
+  }, [authUser, permSaved, permRecord, isSuperAdmin, hasPermission, canAccessStock, displayChecksRouteOpen, hubCountRouteOpen, stockHoldRouteOpen, deviceIdentity, role]);
 
   // ── ALL CONDITIONAL RETURNS AFTER ALL HOOKS ─────────────────────────────────
   // (Privacy page handled by the outer App wrapper before AuthGate mounts.)

@@ -19,5 +19,11 @@ describe("names in the production build", () => {
     expect(code.match(/defineProperty/g)).toHaveLength(1);
     delete globalThis.__t;
   });
+  it("a function of ours may have any name, also the ones this uses itself", async () => {
+    const { code } = await transform(nameTopLevel("const f=()=>1;function n(){}\nfunction i(){}\nglobalThis.__u=[f,n,i]"), { format: "esm", target: "es2020" });
+    await import(`data:text/javascript,${encodeURIComponent(code)}`);
+    expect(globalThis.__u.map((x) => x.name)).toEqual(["f", "n", "i"]);
+    delete globalThis.__u;
+  });
   it("leaves a file with nothing to name alone", () => { expect(nameTopLevel("console.log(1)")).toBe(null); });
 });

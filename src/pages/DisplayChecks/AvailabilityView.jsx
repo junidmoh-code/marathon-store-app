@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { ref, get } from "firebase/database";
-import { loadScanner } from "../../utils/scannerLib.js";
+import { loadScanner, SCANNER_NOT_LOADED } from "../../utils/scannerLib.js";
 import { database } from "../../firebase";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { shopIdsOf, SHOP_LABELS } from "../../utils/stores";
@@ -102,7 +102,7 @@ function ScanCamera({ onDetected, onClose }) {
         if (!cancelled) setError(
           err?.name === "NotAllowedError"
             ? "Camera permission denied. Allow camera access, or key the barcode instead."
-            : "Could not start the camera. Key the barcode instead."
+            : err?.scannerNotLoaded ? `${SCANNER_NOT_LOADED}, or key the barcode instead.` : "Could not start the camera. Key the barcode instead."
         );
       });
     return () => { cancelled = true; stop(); };

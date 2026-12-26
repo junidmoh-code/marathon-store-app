@@ -4123,7 +4123,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
           emptyText={<AssistantEmptyNote poolEmpty={products.length === 0} stockLoading={!!splitShown.loading} splitOn={splitOn}
             searchTyped={!!deferredSearch.trim()} wantsClothing={wantsClothing} />}
           split={isRefillMode ? null : { split, setSplit }} lastPairIds={splitShown.lastPairIds}
-          counter={!isRefillMode && Number.isFinite(displaySoldToday) ? <DisplaySellCounter sold={displaySoldToday} /> : null}
+          // Its room is kept (nothing to see or read out) until the number is in: a pill that came late pushed every shoe down.
+          counter={!isRefillMode && onSection2Hubs ? <DisplaySellCounter sold={displaySoldToday ?? 0} style={displaySoldToday === null ? { visibility: "hidden" } : null} /> : null}
           selectedId={selected?.id || null}
           onOpen={(p) => { resetSheet(); setSelected(p); }}
           // No three-dot on the tiles (Junid, 6 Nov): the admin actions
