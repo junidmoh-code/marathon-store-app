@@ -16,6 +16,7 @@ import { useEffect } from "react";
 import { SkyHeader, SkyBackGrid, SkyRound } from "./Sky.jsx";
 import { IconBag, IconBox, IconMonitorCheck, IconLayersShield, IconUser, IconTag } from "./SkyIcons.jsx";
 import LookSwitch from "./LookSwitch.jsx";
+import { fetchSoon } from "../../utils/lazyScreen.jsx";
 
 const TILE_ICON = {
   assistant: IconBag,
@@ -67,6 +68,9 @@ export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter 
   const hasHub = hubGroups.length > 0 || live.length > 0 || liveAfter.length > 0;
   const panel = asked === "admin" && !hasHub ? null : asked;   // null | "admin" | "account": a step of its own (wayBack.js)
   const openPanel = (p) => go({ role: null, panel: p });
+  // The Admin panel is on view: the big screen behind its Admin card is fetched now, not at the tap (cards are already gated).
+  const adminNext = panel === "admin" && groups.some((g) => g.cards.some((c) => c.key === "admin"));
+  useEffect(() => { if (adminNext) fetchSoon("AdminView"); }, [adminNext]);
   useEffect(() => {
     if (!panel) return undefined;
     const onKey = (e) => { if (e.key === "Escape") back(); };
@@ -128,7 +132,7 @@ function SettingsPage({ account, tag }) {
         <span className="id-set__tx"><span className="id-set__big">{account.name}</span>{tag ? <span className="id-set__sub">{tag}</span> : null}</span>
       </section>
       <h2 className="id-set__lab">Look</h2>
-      <section className="id-card id-set__grp"><LookSwitch /></section>
+      <LookSwitch />
       {account.alerts && <><h2 className="id-set__lab">Alerts</h2><section className="id-card id-set__grp">{account.alerts}</section></>}
       {account.cards?.length > 0 && <>
         <h2 className="id-set__lab">Manage</h2>

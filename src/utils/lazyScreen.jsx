@@ -22,7 +22,7 @@
 //   3. NO NEW WAITING THAT STAFF CAN SEE. The fallback is the light frame every
 //      opening screen shows (ScreenFrame) — and once a screen's file is here it
 //      is drawn straight away, without even that.
-import { Component, Suspense, lazy, useState } from "react";
+import { Component, Suspense, lazy, useLayoutEffect, useState } from "react";
 import ScreenFrame from "../components/sky/ScreenFrame.jsx";
 import { whenScreenReady } from "../offline/screenReady.js";
 
@@ -113,6 +113,7 @@ export function lazyScreen(loader, name = "screen", { fallback } = {}) {
     // A failed React.lazy stays failed for ever; "Try again" makes a new one.
     // Already here: drawn in this very render. Even a resolved React.lazy shows its fallback for a moment first.
     const [Inner, setInner] = useState(() => ready || lazy(loadMarked));
+    useLayoutEffect(() => { openedAt = nowMs(); }, []);
     return (
       <LoadBoundary name={name} onRetry={() => setInner(() => lazy(loadMarked))}>
         <Suspense fallback={fallback === undefined ? <div data-lazy-screen-loading={name}><ScreenFrame name={name} /></div> : fallback}>
@@ -184,6 +185,7 @@ export async function backgroundPass({ quiet = whenQuiet } = {}) {
   passRunning = true;
   try {
     await dailyRunning;          // the daily screens first
+    const patience = { ms: PATIENCE_MS };
     do {
       passAgain = false;
       const names = wanted || [];
@@ -191,6 +193,8 @@ export async function backgroundPass({ quiet = whenQuiet } = {}) {
         const load = byName.get(name);
         if (!load || here.has(load)) continue;
         await quiet();
+        const had = patience.ms; await lineFree(patience);
+        if (patience.ms < had) await quiet();   // the line took a while: the moment must still be quiet
         if (names !== wanted) { passAgain = !!wanted; break; }   // someone else is signed in now
         if (lineTooWeakToPreload()) return;
         await load();
@@ -211,9 +215,41 @@ let daily = null, dailyRunning = null, dailyAgain = false, dailyOwed = false;
 
 function firstInLine(p) {
   opening.add(p);
-  const gone = () => opening.delete(p);
+  const gone = () => { opening.delete(p); openedAt = nowMs(); };   // it is drawn now, and then asks for its photos
   p.then(gone, gone);
   return p;
+}
+
+// The line belongs to what is on view. On a slow line a file and a photo share it: 180 KB of files behind New Arrivals or
+// Source put their photos up to a second later. So no file is STARTED while a photo on screen is still coming, nor right
+// after a screen opens, when it has not asked for its photos yet. Never for good: PATIENCE_MS in all, then they come anyway.
+// (Not after every tap: a panel of Home has no photos, and the files behind its cards should be on their way.)
+export const OPENED_MS = 700, PATIENCE_MS = 20000;
+const LOOK_MS = 100;
+let openedAt = -Infinity;
+
+/** Is a photo inside the window still on its way? Looks only when asked, and only at photos that have not arrived. */
+export function photoComing(doc = typeof document !== "undefined" ? document : null, win = typeof window !== "undefined" ? window : null) {
+  for (const img of doc?.images || []) {
+    if (img.complete) continue;
+    const r = img.getBoundingClientRect();
+    if (r.width && r.height && r.bottom > 0 && r.top < win.innerHeight && r.right > 0 && r.left < win.innerWidth) return true;
+  }
+  return false;
+}
+/** Waits for the open screen; `left` = { ms } is the patience one pass has in all, its workers together. */
+function lineFree(left) {
+  left.wait ||= (async () => {
+    while (left.ms > 0 && inFront() && (nowMs() - openedAt < OPENED_MS || photoComing())) { await wait(LOOK_MS); left.ms -= LOOK_MS; }
+  })().finally(() => { left.wait = null; });
+  return left.wait;
+}
+
+/** A big screen whose card just came on view: its file now, beside the daily ones, holding none of them up. Not on a weak line. */
+export function fetchSoon(name) {
+  const load = byName.get(name);
+  if (!load || here.has(load) || lineTooWeakToPreload()) return;
+  load().catch(() => { /* fetched when it is opened */ });
 }
 
 /** Two frames on: what was just rendered is on the glass. (A hidden page has no frames: then half a second.) */
@@ -224,13 +260,14 @@ export function dailyPass({ drawn = afterDraw } = {}) {
   if (dailyRunning) { dailyAgain = true; return dailyRunning; }
   dailyRunning = (async () => {
     await drawn();
+    const patience = { ms: PATIENCE_MS };
     do {
       dailyAgain = false; dailyOwed = false;
       const names = daily, tried = new Set();
       const next = () => [...(names || []).map((n) => byName.get(n)), ...libraries].find((l) => l && !here.has(l) && !tried.has(l));
       const worker = async () => {
         for (;;) {
-          while (opening.size) await Promise.allSettled([...opening]);
+          do { await Promise.allSettled([...opening]); await lineFree(patience); } while (opening.size);
           if (names !== daily) { dailyAgain = true; return; }   // someone else is signed in now
           const load = next();
           if (!load) return;

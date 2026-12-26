@@ -5,6 +5,7 @@ import "./styles/r3-photos.css";
 import "./styles/r3-sheets.css";
 import "./styles/tabs/b2.css";
 import "./styles/tabs/wall.css";
+import "./styles/tabs/look.css";
 import "./styles/photo-viewer.css";
 import "./styles/available-at.css";
 import { useOpenAtTop } from "./components/sky/openAtTop.js";

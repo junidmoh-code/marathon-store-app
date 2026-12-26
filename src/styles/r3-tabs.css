@@ -2,8 +2,7 @@
    Flat fills only: no blur, no shadow, and the one movement is opacity, so it costs a phone nothing. */
 .r3-frame { padding: 14px var(--sky-gutter, 16px) 24px; display: grid; gap: 12px; min-height: 60vh; align-content: start; box-sizing: border-box; }
 .r3-frame--head { padding-top: calc(72px + env(safe-area-inset-top, 0px)); }
-.r3-frame > i { display: block; border-radius: 22px; height: 92px; background: rgba(255, 255, 255, .34); opacity: .8; animation: r3-frame 1.1s ease-in-out infinite alternate; }
+.r3-frame > i { display: block; border-radius: 22px; height: 92px; background: var(--id-ctl-bg); opacity: .8; animation: r3-frame 1.1s ease-in-out infinite alternate; }
 .r3-frame > i:first-child { height: 44px; border-radius: 999px; width: 62%; }
-html[data-theme="night"] .r3-frame > i { background: rgba(60, 65, 78, .55); }
 @keyframes r3-frame { to { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .r3-frame > i { animation: none; } }

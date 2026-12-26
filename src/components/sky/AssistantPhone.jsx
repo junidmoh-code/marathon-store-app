@@ -146,7 +146,7 @@ export const CHUNK_ROWS = 4;
 export const WINDOW_MARGIN = "350% 0px";
 // save-data / 2g / slow-2g: what is on screen and one screen on, nothing more.
 export const WINDOW_MARGIN_SLOW = "100% 0px";
-const CARD_H = 255;                                        // a card and its gap, until the real height is known
+const CARD_H = 272;                                        // a card and its gap, until the real height is known
 
 // Columns as the CSS grid lays them out (the same breakpoints as .ap-grid).
 export function apColumns(width) { return width >= 820 ? 4 : width >= 600 ? 3 : 2; }
@@ -202,7 +202,7 @@ function ApCard({ p, h, selected, priority, n }) {
       {/* The photo (or its 👟 stand-in) is a picture, not text. The first cards are the first screen: theirs are asked for first. */}
       <div data-contrast-exempt="" style={{ display: "contents" }}><ProductStage p={p} height="var(--ap-stage)" emoji={p.photo || "👟"} tile priority={priority} /></div>
       {renderActions ? renderActions(p) : null}
-      {lastPairIds?.has(p.id) ? <DisplayOnlyBadge style={{ top: 90, left: 8 }} /> : null}
+      {lastPairIds?.has(p.id) ? <DisplayOnlyBadge style={{ top: 10, left: 10 }} /> : null}
       <div className="ap-body">
         <div className="sky-name ap-name">{p.name}{renderDeactivated ? renderDeactivated(p) : null}</div>
         {dead ? <div className="ap-dead">Deactivated — no sizes on offer</div> : null}
@@ -261,37 +261,39 @@ ${R} .sky-brandchip--all{font:500 14.5px/1 var(--sky-font)}
 .ap-root .sky-brandchip .sky-chip__txt::first-letter{text-transform:uppercase}
 @media (min-width:768px){.ap-brands{display:none}}
 .ap-counter{padding:2px var(--id-edge) 0}
-.ap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--id-gap);padding:12px var(--id-edge) 0}
+.ap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--pc-row) var(--pc-gap);padding:12px max(var(--id-edge),calc(var(--pc-gap) - 2px)) 0}
 /* Chunks of the one grid (ApGrid): the same columns and gaps. */
 .ap-chunk{padding-top:0}
 .ap-grid-wrap > .ap-chunk:first-child{padding-top:8px}
-.ap-chunk + .ap-chunk{margin-top:var(--id-gap)}
+.ap-chunk + .ap-chunk{margin-top:var(--pc-row)}
 @media (min-width:600px){.ap-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:820px){.ap-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-${R} .ap-card{position:relative;display:flex;flex-direction:column;border-radius:var(--id-r-card);color:var(--sky-ink-deep);background:var(--id-card)!important;border:1px solid var(--id-line)!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;transition:transform .13s ease-out}
-${R} .ap-card:active{transform:scale(.985)}
-${R} .ap-card[aria-current="true"]{box-shadow:0 0 0 2px var(--sky-fill)!important}
+/* The product: by day a photo cut to a soft square, straight on the picture, its name and price under it, no box. By night the
+   same photo in a dark lit card. Every difference is a --pc- value (identity.css). */
+${R} .ap-card{position:relative;display:flex;flex-direction:column;overflow:visible;padding:var(--pc-pad);border-radius:var(--id-r-card);color:var(--sky-ink-deep);background:var(--pc-bg)!important;border:1px solid var(--pc-line)!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;transition:transform .13s ease-out}
+${R} .ap-card:active{transform:scale(.975)}
+${R} .ap-card[aria-current="true"] .sky-stage{box-shadow:0 0 0 3px var(--sky-fill)!important;border-radius:var(--pc-r)}
 /* Windowed grid (ApGrid): never skip a card's insides. */
 .ap-root .ap-card{content-visibility:visible}
-.ap-root .ap-card .sky-stage{height:138px!important;padding:0;flex:0 0 auto}
-.ap-root .ap-card .sky-frame{inset:10px 10px 0;background:none;border-radius:0;align-items:flex-start}
-.ap-root .ap-card .sky-frame img{max-width:100%;max-height:128px;border-radius:var(--id-r-photo)}
+.ap-root .ap-card .sky-stage{height:auto!important;aspect-ratio:1;padding:0;flex:0 0 auto}
+.ap-root .ap-card .sky-frame{inset:0;background:none;border-radius:0;align-items:stretch}
+.ap-root .ap-card .sky-frame img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:50% 58%;border-radius:var(--pc-r)}
 /* TilePhoto: placeholder and full photo stacked in one cell, the photo fading
    in over it, so nothing moves. The soft block shows only while nothing at all
    is known yet. */
-.ap-root .tile{display:grid;justify-items:center;align-items:start;border-radius:var(--id-r-photo);overflow:hidden}
-.ap-root .tile > *{grid-area:1/1}
-.ap-root .tile__shim{width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg);pointer-events:none}
+.ap-root .tile{display:grid;width:100%;height:100%;border-radius:var(--pc-r);overflow:hidden}
+.ap-root .tile > *{grid-area:1/1;min-width:0;min-height:0}
+.ap-root .tile__shim{width:100%;height:100%;border-radius:var(--pc-r);background:var(--id-ctl-bg);pointer-events:none}
 .ap-root .tile__full:not([data-ph="wait"]) ~ .tile__shim{opacity:0;transition:opacity .18s ease-out}
 @media (prefers-reduced-motion:reduce){.ap-root .tile__full ~ .tile__shim,${R} .ap-card{transition:none}}
 .ap-root .ap-card .sky-podium{width:70%;bottom:2px}
 .ap-root .ap-card .sky-cutout{max-width:80%}
-.ap-body{padding:10px 10px 10px 14px;display:flex;flex-direction:column;gap:8px;flex:1;background:none}
-${R} .ap-name{font:500 14.5px/1.25 var(--sky-font);color:var(--sky-ink-deep);-webkit-line-clamp:2;text-shadow:none}
+.ap-body{padding:10px 1px 0 2px;display:flex;flex-direction:column;gap:6px;flex:1}
+${R} .ap-name{font:500 15px/1.25 var(--sky-font);color:var(--sky-ink-deep);-webkit-line-clamp:2;min-height:2.5em;text-shadow:var(--pc-shadow)}
 .ap-row{display:flex;align-items:center;justify-content:space-between;margin-top:auto}
-${R} .ap-price{font:400 20px/1 var(--sky-font);color:var(--sky-ink-deep);letter-spacing:-.01em;text-shadow:none;font-variant-numeric:tabular-nums}
+${R} .ap-price{font:700 20px/1 var(--sky-font);color:var(--sky-navy);letter-spacing:-.01em;text-shadow:var(--pc-shadow);font-variant-numeric:tabular-nums}
 ${R} :is(.ap-dead,.ap-noprice){font:400 13px/1.2 var(--sky-font);color:var(--id-quiet)}
-${R} .ap-card .sky-plus{width:36px;height:36px;border-radius:50%;background:var(--sky-fill)!important;border:0!important;box-shadow:none!important;color:var(--sky-on-fill);position:relative}
+${R} .ap-card .sky-plus{width:36px;height:36px;border-radius:50%;background:var(--sky-fill)!important;border:0!important;box-shadow:none!important;color:var(--sky-on-plus);position:relative}
 .ap-root .ap-card .sky-plus::before{content:"";position:absolute;inset:-4px}
 .ap-root .ap-card .sky-plus svg{width:16px;height:16px;stroke:currentColor;stroke-width:2}
 .ap-empty{margin:24px var(--id-edge) 0;border-radius:var(--id-r-card);padding:30px 16px;text-align:center;font-weight:500;background:var(--id-card)}

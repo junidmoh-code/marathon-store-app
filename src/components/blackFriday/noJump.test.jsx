@@ -123,7 +123,8 @@ const all = (r, re) => r.root.findAll((n) => n.props && typeof n.props["data-tes
 const byId = (r, id) => r.root.find((n) => n.props && n.props["data-testid"] === id && typeof n.type === "string");
 const has = (r, id) => all(r, new RegExp(`^${id}$`)).length > 0;
 const order = (r) => all(r, /^row-/).map((n) => n.props["data-testid"].slice(4));
-async function mount(api) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} />); }); await flush(); return r; }
+// headerTools: House Styles and Select are off the screen (26 Dec 2026); what they do is kept and tested through them.
+async function mount(api, headerTools = true) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} headerTools={headerTools} />); }); await flush(); return r; }
 
 beforeEach(async () => {
   globalThis.indexedDB = new (await import("fake-indexeddb")).IDBFactory();

@@ -1,13 +1,13 @@
 /* ─── SKY — the Marathon Club design DNA ──────────────────────────────────────
  *
- * The whole app stands in ONE sky: public/assets/sky-clear.jpg (Junid 5 Nov;
- * the room photo sky-room.jpg is kept, unused). Everything in
+ * The whole app stands in front of ONE picture: public/assets/bg2-day-*.webp, by
+ * night bg2-night-*.webp (Junid, 26 Dec 2026; both from Junid's own two pictures). Everything in
  * this file follows from the three reference images in design/ (home.png,
  * assistant-phone.png, assistant-desktop.png). design/DNA.md explains the
  * rules in words; this file is the rules in code.
  *
- *   1. The photo is never touched. No overlay, gradient, tint, blur or
- *      darkening sits over it anywhere. It is a position:fixed div at z-index 0
+ *   1. One light shade (--bg-shade) lies on the photo so white words read over
+ *      snow; no blur or other layer. It is a position:fixed div at z-index 0
  *      (never background-attachment:fixed, which iPad Safari ignores).
  *   2. Glass only inside an object's own box. Between objects the photo is raw.
  *   3. Text is white on glass, dark navy on the bright (phone) cards, and the
@@ -25,12 +25,14 @@
      four home tiles only, always with --sky-text-shadow. Navy on the bare
      sky is ~4.9:1; on standard glass it is ~9:1. */
   --sky-white: #ffffff;
-  --sky-ink: #0b2a52;                          /* primary text on glass */
-  --sky-ink-2: #1f3d66;                        /* secondary text (#3b5f8f measured 3.7:1 on glass) */
-  --sky-ink-deep: #04122b;                     /* text sitting on the bare sky (headings) */
-  --sky-navy: #0026c2;                         /* brand blue: prices, key numbers, plus, active label (#0033f5 measured 4.1:1 on glass) */
-  --sky-navy-deep: #0a2a8f;                    /* pressed state of a navy fill */
-  --sky-text-shadow: 0 2px 14px rgba(0, 40, 110, 0.45);
+  /* DAY (Junid, 26 Dec 2026, his mock-ups): the snowy mountain behind everything, white words, see-through blue-grey
+     glass, warm orange. No white and no near-white surface anywhere. "navy" is the accent's old name: it is orange now. */
+  --sky-ink: #ffffff;
+  --sky-ink-2: #e3ebf4;
+  --sky-ink-deep: #ffffff;
+  --sky-navy: #ffb547;                         /* prices, key numbers, the active label: orange, light enough on the glass */
+  --sky-navy-deep: #ffc870;
+  --sky-text-shadow: 0 1px 3px rgba(6, 22, 44, .75), 0 2px 12px rgba(6, 22, 44, .5);
 
   /* Glass — ONE recipe for every pill, chip, card, panel, popover and bar.
      Standard: 40% white, blur 28 / saturate 1.6 / brightness 1.05, a 75%
@@ -38,47 +40,47 @@
      photo behind it drops to a soft glow, never a hard line. Strong (58%) for
      popovers, modals, sidebars and anything dense with text. Active = brighter
      glass (86%), not a solid fill. */
-  --sky-glass: rgba(255, 255, 255, 0.52);
-  --sky-glass-soft: rgba(255, 255, 255, 0.46);
-  --sky-glass-strong: rgba(223, 236, 254, 0.97);
-  --sky-glass-bright: rgba(255, 255, 255, 0.74);
-  --sky-glass-solid: rgba(255, 255, 255, 0.86);
-  --sky-rim: rgba(255, 255, 255, 0.62);
-  --sky-rim-soft: rgba(255, 255, 255, 0.75);
+  --sky-glass: rgba(56, 80, 108, .72);
+  --sky-glass-soft: rgba(56, 80, 108, .66);
+  --sky-glass-strong: rgba(45, 66, 91, .96);
+  --sky-glass-bright: rgba(66, 92, 122, .78);
+  --sky-glass-solid: rgba(74, 101, 132, .9);
+  --sky-rim: rgba(222, 236, 250, .5);
+  --sky-rim-soft: rgba(222, 236, 250, .38);
   /* NO LIVE BLUR (Junid, 26 Dec 2026: slow on his iPhone). Glass is a flat fill
      from these tokens. What lies over other content (sheets, pop-ups, the header
      once scrolled) is solid, in the colour the blurred glass used to show. No
      shadow blur over 24px. src/styles/noLiveBlur.test.js keeps it so. */
-  --sky-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  --sky-shadow: 0 8px 24px -14px rgba(10, 50, 130, 0.35);
-  --sky-shadow-lg: 0 12px 24px -4px rgba(10, 60, 140, .22);
+  --sky-highlight: inset 0 1px 0 rgba(255, 255, 255, .16);
+  --sky-shadow: 0 8px 24px -14px rgba(6, 22, 44, .6);
+  --sky-shadow-lg: 0 12px 24px -4px rgba(6, 22, 44, .45);
 
   /* Skin channels. Every colour in the sky stylesheets is one of these, so a
      skin is a set of values and nothing else; layout never depends on it.
      g glass · b buttons and chips · r rims and highlights · i ink (alpha) ·
      n navy hairlines · h hover · p the chosen one. The *0/*1 pairs scale the
      strength a rule asks for (day = as written). Night: skin-night.css. */
-  --sky-g: 255 255 255; --sky-g0: 0; --sky-g1: 1;
-  --sky-b: 255 255 255; --sky-b0: 0; --sky-b1: 1;
-  --sky-r: 255 255 255; --sky-r1: 1;
-  --sky-h: 255 255 255; --sky-h1: 1;
-  --sky-p: 255 255 255; --sky-p1: 1;
-  --sky-i: 11 42 82;
-  --sky-n: 0 51 245;
-  --sky-room: #1d9bfb;
-  --sky-solid: #fff;
-  --sky-fill: var(--sky-navy); --sky-fill-press: var(--sky-navy-deep); --sky-on-fill: #fff;
-  --sky-pick: #fff; --sky-on-pick: var(--sky-navy);
-  --sky-warn: var(--sky-ink);
-  --sky-ph: rgba(0,20,49,.45);
-  --sky-ink-max: #000a1c;
-  --sky-bad: #c4001d; --sky-bad-2: #b00020; --sky-bad-bg: rgba(255,120,140,.24); --sky-bad-rim: rgba(200,20,30,.55); --sky-bad-rim-2: rgba(225,60,80,.45);
-  --sky-good: #0a6b34; --sky-good-rim: rgba(10,120,60,.55);
-  --sky-podium-1: rgba(205,232,255,.22); --sky-podium-2: rgba(225,242,255,.48); --sky-podium-3: rgba(190,225,255,.34);
-  --sky-img-bg: rgba(150,205,255,.35);
-  --sky-panel: rgb(222,235,254); --sky-panel-card: rgba(244,249,255,.9); --sky-panel-btn: rgba(244,249,255,.92);
-  --sky-sheet-1: #1d62cf; --sky-sheet-2: #155ac6; --sky-sheet-3: #0b48b4;
-  --sky-bar-ground: rgb(38,128,234); --sky-bar-1: rgba(24,110,222,.94); --sky-bar-2: rgba(36,126,232,.88); --sky-bar-3: rgb(38,128,234); --sky-bar-4: rgb(56,142,239);
+  --sky-g: 52 75 102; --sky-g0: .5; --sky-g1: .34;
+  --sky-b: 70 97 128; --sky-b0: .44; --sky-b1: .4;
+  --sky-r: 222 236 250; --sky-r1: .5;
+  --sky-h: 170 198 226; --sky-h1: .34;
+  --sky-p: 255 159 40; --sky-p1: .34;
+  --sky-i: 235 243 252;
+  --sky-n: 200 220 242;
+  --sky-room: #1a4f93;
+  --sky-solid: #3a546f;
+  --sky-fill: #fb9e24; --sky-fill-press: #ffb044; --sky-on-fill: #1d1204; --sky-on-plus: #ffffff;
+  --sky-pick: #fb9e24; --sky-on-pick: #1d1204;
+  --sky-warn: #ffe36b;
+  --sky-ph: rgba(235, 243, 252, .72);
+  --sky-ink-max: #ffffff;
+  --sky-bad: #ffb0aa; --sky-bad-2: #ffb0aa; --sky-bad-bg: rgba(190, 32, 44, .5); --sky-bad-rim: rgba(255, 140, 134, .75); --sky-bad-rim-2: rgba(255, 140, 134, .6);
+  --sky-good: #9df0b4; --sky-good-rim: rgba(125, 232, 155, .6);
+  --sky-podium-1: rgba(170, 198, 226, .12); --sky-podium-2: rgba(170, 198, 226, .24); --sky-podium-3: rgba(255, 170, 60, .16);
+  --sky-img-bg: rgba(70, 97, 128, .8);
+  --sky-panel: rgb(48, 70, 95); --sky-panel-card: rgba(66, 91, 119, .92); --sky-panel-btn: rgba(74, 101, 132, .94);
+  --sky-sheet-1: #3c5673; --sky-sheet-2: #344c67; --sky-sheet-3: #2c4159;
+  --sky-bar-ground: #234a78; --sky-bar-1: rgba(35, 72, 116, .94); --sky-bar-2: rgba(38, 74, 116, .9); --sky-bar-3: #234a78; --sky-bar-4: #284e7a;
 
   /* Shape */
   --sky-r-tile: 30px;     /* home tiles (≈50px on the 2x reference) */
@@ -100,16 +102,19 @@ html[data-sky="on"] body { font-family: var(--sky-font); }
   position: fixed;
   inset: 0;
   z-index: 0;
-  background-image: url("/assets/sky-clear-wide.webp");   /* a band of the phone sky (scripts/sky-wide-bg.mjs) */
+  background-image: var(--bg-shade), url("/assets/bg2-day-wide.webp");
   background-size: cover;
-  background-position: center;
+  background-position: center, 50% 30%;
   background-repeat: no-repeat;
   pointer-events: none;
+  /* A soft shade in the picture's own blue, so white words read over snow and cloud. Plain paint in this one still layer. */
+  --bg-shade: linear-gradient(180deg, rgba(8, 40, 92, .1) 0%, rgba(10, 38, 80, .36) 20%, rgba(10, 34, 66, .44) 58%, rgba(8, 28, 50, .4) 100%);
 }
-/* Phones and portrait tablets: Junid's tall sky (5 Nov), same rules — cover, untouched. */
-@media (max-width: 767px), (orientation: portrait) and (max-width: 1023px) {
-  .sky-bg { background-image: url("/assets/sky-clear-phone.webp"); }
-}
+@media (max-width: 1366px) { .sky-bg { background-image: var(--bg-shade), url("/assets/bg2-day-tablet.webp"); } }
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { .sky-bg { background-image: var(--bg-shade), url("/assets/bg2-day-tablet-land.webp"); } }
+@media (max-width: 767px) { .sky-bg { background-image: var(--bg-shade), url("/assets/bg2-day-phone.webp"); background-position: center, center; } }
+/* Home shows the picture itself. */
+html[data-sky="on"]:has(.sky-home:not([data-panel])) .sky-bg { --bg-shade: linear-gradient(180deg, rgba(8, 40, 92, .05) 0%, rgba(10, 38, 80, .14) 40%, rgba(8, 28, 50, .2) 100%); }
 /* One layer of its own, drawn once: it keeps its size when the browser's bar slides away, and nothing outside can make it draw again. */
 body > .sky-bg { height: 100vh; height: 100lvh; contain: strict; transform: translateZ(0); }
 html[data-sky="off"] .sky-bg { display: none; }
@@ -177,7 +182,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
   background: var(--sky-glass-solid);
   color: var(--sky-navy);
   border: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .95));
-  box-shadow: inset 0 -6px 14px rgba(170, 205, 255, 0.35), 0 8px 22px -10px rgba(0, 60, 170, 0.45);
+  box-shadow: inset 0 -6px 14px rgba(255, 200, 120, 0.25), 0 8px 22px -10px rgba(0, 60, 170, 0.45);
 }
 
 /* ── HEADER ───────────────────────────────────────────────────────────────── */

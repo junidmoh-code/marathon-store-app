@@ -74,7 +74,8 @@ describe("the phone order grid", () => {
     const css = readFileSync("src/styles/r3-sheets.css", "utf8"), id = readFileSync("src/styles/identity.css", "utf8");
     expect(css).toMatch(/\.ap-chunk\[aria-hidden="true"\] \{ background: url\("data:image\/svg[^"]+"\) 0 0 \/ .*space content-box; \}/);
     expect(css).toMatch(/html\[data-theme="night"\] \.ap-chunk\[aria-hidden="true"\] \{ background-image: url\("data:image\/svg/);
-    expect(css.match(/rx='(\d+)'/)[1]).toBe(id.match(/--id-r-card: (\d+)px/)[1]);       // the same corners as the cards
+    expect(css.match(/night"\] \.ap-chunk.*?rx='(\d+)'/)[1]).toBe(id.match(/--id-r-card: (\d+)px/)[1]);   // the same corners as the night card
+    expect(css).toContain("var(--pc-gap)");                                            // by day: bare photo places, with the wall's own gaps
   });
 
   it("the scroller starts below the brand row; cards keep the glass, never content-visibility", () => {

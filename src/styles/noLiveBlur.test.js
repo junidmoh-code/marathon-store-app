@@ -30,8 +30,11 @@ describe("nothing in the sky app is blurred live", () => {
     const night = fs.readFileSync(path.join(SRC, "styles/skin-night.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(night).not.toMatch(/filter:|mask-image/);
   });
-  it("a text box with a card colour of its own is solid white by day, so no cloud shows through the words", () => {
-    const css = fs.readFileSync(path.join(SRC, "styles/sky-theme.css"), "utf8"); const m = /:not\(\[data-theme="night"\]\) #root :is\(textarea, select\)\[style\*="background: rgb\(4, 5, 10\)"\] \{\s*background: ([^;]*) !important;/.exec(css);
-    expect(m).toBeTruthy(); expect(m[1]).not.toMatch(/rgba|\/|var\(/); expect(m.index).toBeGreaterThan(css.indexOf('background: rgba(6, 9, 20"] {'));
+  it("no sheet but the looks' own gives a surface a fixed white or pale colour (Junid, 26 Dec 2026: no white in either look)", () => {
+    const own = /^(sky|skin-night|identity)\.css$/, bad = []; const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+    const rgb = (c) => { if (c[0] !== "#") return c.match(/[\d.]+/g).map(Number); const h = c.length < 6 ? [...c.slice(1)].map((x) => x + x).join("") : c.slice(1); return [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16)); };
+    for (const f of walk(path.join(SRC, "styles")).filter((x) => x.endsWith(".css") && !own.test(path.basename(x)))) for (const m of fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\[style[^\]]*\]/g, "").matchAll(/(?:^|[;{\s])background(?:-color)?:\s*([^;}]*)/g))
+      for (const c of m[1].match(/#[0-9a-f]{3,8}\b|rgba?\(\s*\d[^)]*\)/gi) || []) { const [r, g, b, a = 1] = rgb(c); if (Math.min(r, g, b) > 200 && a > 0.2) bad.push(`${path.basename(f)}: ${c}`); }
+    expect(bad).toEqual([]);
   });
 });

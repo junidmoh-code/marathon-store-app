@@ -441,8 +441,8 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
   const locations = useMemo(() => locationBreakdown(row.entry.byLocation), [row.entry]);
 
   return (
-    <div style={{ ...GLASS, overflow: "hidden" }}>
-      <div style={{ position: "relative", aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", flexShrink: 0 }}>
+    <div className="pc" style={{ ...GLASS, overflow: "hidden" }}>
+      <div className="pc__ph" style={{ position: "relative", aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", flexShrink: 0 }}>
         {showPhoto ? (
           <PrimaryPhoto
             product={row.product}
@@ -474,8 +474,8 @@ function AttentionCard({ row, view, lists, onAdd, onRemove }) {
         )}
       </div>
 
-      <div className="atn-body">
-        <div className="atn-name" style={{ fontWeight: 700, lineHeight: 1.3, height: "2.6em", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
+      <div className="atn-body pc__tx">
+        <div className="atn-name pc__nm" style={{ fontWeight: 700, lineHeight: 1.3, height: "2.6em", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
           {row.name}
         </div>
         <div className="atn-meta" style={{ color: GRAY, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>

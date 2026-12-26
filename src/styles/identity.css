@@ -22,24 +22,30 @@
   --id-edge: 18px; --id-gap: 12px; --id-chipgap: 8px;
   --id-r-card: 26px; --id-r-chip: 15px; --id-r-photo: 18px;
   --id-ctl: 44px;
-  --id-card: linear-gradient(160deg, rgba(255, 255, 255, .66), rgba(255, 255, 255, .48));
-  --id-ctl-bg: rgba(255, 255, 255, .5);
+  --id-card: linear-gradient(165deg, rgba(62, 87, 116, .74), rgba(44, 65, 91, .78));
+  --id-ctl-bg: rgba(66, 94, 126, .62);
   --id-glow: 0 0 0 0 transparent;
-  --id-line: rgba(255, 255, 255, .62);
-  --id-shadow: 0 8px 24px -14px rgba(10, 50, 130, .35);
-  --id-quiet: #061a3c; --id-sheet-foot: #dfeafb; --id-amber: #7a4400; --id-age-bg: rgba(255, 255, 255, .55); --id-switch-off: rgba(6, 36, 92, .34); --id-switch-knob: #fff; --id-pop: #e6f0ff; --id-scrim: rgba(4, 30, 84, .46);
-  --id-spark: #4a7fff; --id-peak-glow: 0 0 12px rgba(60,110,255,.5); --id-bar-peak: linear-gradient(180deg, #2f63ff, #0b2fd0); --id-bar: linear-gradient(180deg, rgba(40,90,255,.55), rgba(40,90,255,.25)); --id-bar-peak-x: linear-gradient(90deg, #0b2fd0, #3f70ff); --id-bar-x: linear-gradient(90deg, rgba(40,90,255,.6), rgba(40,90,255,.3)); --id-face-bg: rgba(255,255,255,.55); --id-face-ink: #04205a;
+  --id-line: rgba(222, 236, 250, .4);
+  --id-shadow: 0 8px 24px -14px rgba(6, 22, 44, .6);
+  --id-quiet: #e0e9f3; --id-sheet-foot: #30475f; --id-amber: #ffe36b; --id-age-bg: rgba(20, 36, 56, .4); --id-switch-off: rgba(20, 36, 56, .55); --id-switch-knob: #eef3f8; --id-ic: #fff; --id-btn-shade: linear-gradient(180deg, rgba(255, 214, 140, .5), rgba(255, 170, 60, 0) 55%, rgba(214, 98, 0, .22)); --id-pop: #3a546f; --id-scrim: rgba(8, 24, 44, .5);
+  --id-spark: #ffab33; --id-peak-glow: 0 0 12px rgba(255, 170, 60, .45); --id-bar-peak: linear-gradient(180deg, #ffbf62, #f0902a); --id-bar: linear-gradient(180deg, rgba(255, 175, 75, .62), rgba(255, 160, 50, .3)); --id-bar-peak-x: linear-gradient(90deg, #f0902a, #ffbf62); --id-bar-x: linear-gradient(90deg, rgba(255, 175, 75, .62), rgba(255, 160, 50, .3)); --id-face-bg: rgba(255, 170, 60, .24); --id-face-ink: #ffd49a;
+  /* The product card (boxless by day: photo, name, price on the picture itself; a dark lit card by night). */
+  --pc-bg: transparent; --pc-line: transparent; --pc-pad: 0px; --pc-gap: 26px; --pc-row: 22px; --pc-r: 30px; --pc-shadow: var(--sky-text-shadow);
+  /* A breath of shade under the words only, fading to nothing, so white reads over snow and cloud. */
+  --pc-shade: radial-gradient(closest-side, rgba(8, 28, 52, .5), rgba(8, 28, 52, .34) 55%, rgba(8, 28, 52, 0));
 }
 html[data-theme="night"] {
   /* Cards lift off the black (Junid, 25 Dec 2026: "make the box stand out"): a lighter face with gold light falling on
      its top edge, and a warm gold rim. All of it is plain background and border: no blur, so long lists stay cheap. */
-  --id-card: radial-gradient(130% 78% at 50% 0%, rgba(240, 184, 84, .17), rgba(240, 184, 84, 0) 72%), linear-gradient(165deg, rgba(43, 47, 58, .97), rgba(22, 25, 33, .97));
-  --id-ctl-bg: rgba(54, 58, 70, .94);
-  --id-line: rgba(240, 196, 116, .42);
-  --id-glow: 0 0 22px -5px rgba(240, 184, 84, .38);
+  /* Dark see-through charcoal; its edge is lit orange, most at two corners and along the bottom. Plain paint, no blur. */
+  --id-card: linear-gradient(165deg, rgba(27, 29, 36, .86), rgba(13, 15, 20, .9)) padding-box, radial-gradient(75% 60% at 100% 0%, rgba(255, 160, 64, .95), rgba(255, 160, 64, 0) 72%) border-box, radial-gradient(75% 60% at 0% 100%, rgba(255, 160, 64, .85), rgba(255, 160, 64, 0) 72%) border-box, linear-gradient(0deg, rgba(255, 160, 64, .6), rgba(255, 160, 64, 0) 26%) border-box;
+  --id-ctl-bg: rgba(24, 26, 33, .84);
+  --id-line: rgba(246, 172, 92, .38);
+  --id-glow: 0 0 20px -6px rgba(255, 150, 50, .5);
   --id-shadow: 0 8px 24px -14px rgba(0, 0, 0, .7);
-  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffb340; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-pop: #10151e; --id-scrim: rgba(0, 0, 0, .62);
-  --id-spark: #e9ae42; --id-peak-glow: 0 0 12px rgba(233,174,66,.4); --id-bar-peak: linear-gradient(180deg, #f4c262, #d9952a); --id-bar: linear-gradient(180deg, rgba(233,174,66,.5), rgba(233,174,66,.16)); --id-bar-peak-x: linear-gradient(90deg, #d9952a, #f4c262); --id-bar-x: linear-gradient(90deg, rgba(233,174,66,.55), rgba(233,174,66,.22)); --id-face-bg: rgba(233,174,66,.18); --id-face-ink: #f4c262;
+  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffdf5e; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-ic: #ffb765; --id-btn-shade: linear-gradient(180deg, rgba(255, 206, 130, .42), rgba(255, 160, 60, 0) 55%, rgba(196, 82, 0, .28)); --id-pop: #10151e; --id-scrim: rgba(0, 0, 0, .62);
+  --id-spark: #f09a38; --id-peak-glow: 0 0 12px rgba(240,150,50,.4); --id-bar-peak: linear-gradient(180deg, #ffb257, #e8842a); --id-bar: linear-gradient(180deg, rgba(240,150,50,.5), rgba(240,150,50,.16)); --id-bar-peak-x: linear-gradient(90deg, #e8842a, #ffb257); --id-bar-x: linear-gradient(90deg, rgba(240,150,50,.55), rgba(240,150,50,.22)); --id-face-bg: rgba(240,150,50,.18); --id-face-ink: #ffb257;
+  --pc-bg: var(--id-card); --pc-line: var(--id-line); --pc-pad: 9px; --pc-gap: 12px; --pc-row: 12px; --pc-r: 19px; --pc-shadow: none; --pc-shade: none;
 }
 
 /* ── Page ── */
@@ -235,7 +241,6 @@ html #root .id-set__row--out { color: var(--sky-bad); }
 .id-set__more { margin-top: 6px; } .id-set__more > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; color: var(--sky-ink-deep); }
 .id-set__more > summary::-webkit-details-marker { display: none; } .id-set__more > summary::after { content: ""; width: 7px; height: 7px; margin: -3px 0 0 9px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); transition: transform .16s ease; } .id-set__more[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
 .id-set__look { padding: 12px 0; } .id-set__look .id-quiet { margin: 9px 2px 0; }
-.id-set__look .id-join { display: flex; } .id-set__look .id-join > button { flex: 1; }
 html #root .id-switch { position: relative; flex: 0 0 auto; width: 54px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: var(--id-switch-off); cursor: pointer; transition: background .16s ease-out; }
 .id-switch::after { content: ""; position: absolute; inset: -8px; }
 .id-switch > span { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--id-switch-knob); transition: transform .16s ease-out; }
@@ -328,7 +333,7 @@ html[data-sky="on"] #root#root#root button.id-sw { background: var(--id-switch-o
 html[data-sky="on"] #root#root#root button.id-sw[aria-checked="true"] { background: var(--sky-fill) !important; }
 
 /* Text whose colour means something, straight on the photo: a pale strip behind it by day, a dark one by night. */
-.id-wash { display: inline-block; width: fit-content; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-radius: 12px; background: rgba(255,255,255,.86); }
+.id-wash { display: inline-block; width: fit-content; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-radius: 12px; background: rgba(20, 38, 62, .62); }
 html[data-theme="night"] .id-wash { background: rgba(10,11,14,.62); }
 
 /* A long screen name steps down a size before it is ever cut. */
@@ -363,7 +368,7 @@ html #root .id-strip > .id-strip__all { flex: 0 0 44px; width: 44px; padding: 0;
 html[data-sky="on"] #root#root .id-strip > .id-row.id-row--scroll { padding-inline-end: 20px !important; }
 
 /* Every picker looks the same on every phone: our own small arrow, never the browser's grey one. */
-html[data-sky="on"] #root#root#root select:not([multiple]) { -webkit-appearance: none !important; appearance: none !important; padding-right: 34px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1f4d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 12px center !important; background-size: 16px 16px !important; }
+html[data-sky="on"] #root#root#root select:not([multiple]) { -webkit-appearance: none !important; appearance: none !important; padding-right: 34px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 12px center !important; background-size: 16px 16px !important; }
 html[data-sky="on"][data-theme="night"] #root#root#root select:not([multiple]) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f4f4f5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important; }
 
 /* ── Round two, from the reviewers' list (S161, 25 Dec) ── */
@@ -427,3 +432,26 @@ html[data-sky="on"] input::-webkit-date-and-time-value { text-align: left; min-h
 html[data-sky="on"] #root [data-install-hint][data-install-hint][data-install-hint] { background: var(--id-pop) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* The tick on the picked store reads on its own row in both skins. */
 html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i[aria-checked="true"]::after { background: var(--sky-on-pick); }
+
+/* ── THE LOOK OF 26 DEC 2026 (Junid's two mock-ups): last word on the shared parts. ── */
+/* The main button: soft orange, lighter on top. Plain paint. */
+html[data-sky="on"] #root#root#root :is(.id-main, .sky-primary, .sky-sheet__add, .sky-bottombar__cta, .cs-submit, .nar-acts > button[data-main], .npv-b--main):not(:disabled) { background: var(--id-btn-shade), var(--sky-fill) !important; color: var(--sky-on-fill) !important; border-color: transparent !important; }
+/* Icons in round buttons: white by day, orange by night. */
+html .id-head .sky-round svg, html .sky-header .sky-round svg, html .id-head .sky-round svg.sky-backgrid__chev { color: var(--id-ic); }
+/* Prices are orange everywhere. */
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__price, html[data-sky="on"] #root .nar-p b { color: var(--sky-navy) !important; font-weight: 600 !important; }
+/* The Order cards on a computer: no box by day, the lit card by night, the photo cut to a rounded square. */
+html[data-sky="on"] #root#root#root .ad-root .ad-card { background: var(--pc-bg) !important; border: 1px solid var(--pc-line) !important; box-shadow: none !important; }
+html[data-sky="on"] #root#root .ad-root .ad-card .sky-frame { display: block; }
+html[data-sky="on"] #root#root .ad-root .ad-card .sky-frame > * { width: 100%; height: 100%; border-radius: var(--pc-r); overflow: hidden; }
+html[data-sky="on"] #root#root .ad-root .ad-card .sky-frame img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; object-position: 50% 58%; border-radius: var(--pc-r); }
+html[data-sky="on"] #root#root#root .ad-card .ad-name { text-shadow: var(--pc-shadow) !important; }
+html[data-sky="on"] #root#root#root .ad-card :is(.ad-price, .ad-price *):not(.no) { color: var(--sky-navy) !important; font-weight: 600 !important; text-shadow: var(--pc-shadow) !important; }
+/* New Arrivals: by day the photo and words stand on the picture itself; by night the lit card. */
+html:not([data-theme="night"])[data-sky="on"] #root .nar-card { background: none !important; border-color: transparent !important; box-shadow: none !important; padding: 10px 2px 14px !important; }
+html:not([data-theme="night"])[data-sky="on"] #root .nar-card :is(.nar-n, .nar-p, .nar-p b), html[data-sky="on"] #root :is(.nar-tot > [data-testid="totals"], .nar-bh > div:first-child) { text-shadow: var(--sky-text-shadow); }
+html[data-sky="on"] #root#root#root .nar-tools.nar-tools { padding-inline: 5px !important; }
+html[data-sky="on"] #root#root#root .nar-tools.nar-tools > button { padding: 0 5px !important; font-size: 12.5px !important; }
+@media (min-width: 768px) { html[data-sky="on"] #root#root#root .nar-tools.nar-tools > button { padding: 0 16px !important; } }
+html[data-sky="on"] #root .nar-card .nar-tx, html[data-sky="on"] #root#root .ad-root .ad-card .ad-body { background: var(--pc-shade) no-repeat -16px 0 / calc(100% + 32px) 100% !important; }
+html[data-sky="on"] .ap-card .ap-body { background: var(--pc-shade) no-repeat -14px 0 / calc(100% + 28px) 100%; }

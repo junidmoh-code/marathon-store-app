@@ -1,0 +1,32 @@
+/* ─── THE NEW LOOK ON THE TABS (Junid, 26 Dec 2026) ───────────────────────────
+ * Values only from the looks' own tokens (sky.css, skin-night.css, identity.css): day = as little box as the screen can
+ * work with, white words, orange prices; night = the charcoal card with the lit edge. No live blur, no wide shadows.
+ */
+:root { --row-line: transparent; --row-shadow: none; }                                   /* day: a surface without an outline */
+html[data-theme="night"] { --row-line: var(--id-line); --row-shadow: var(--id-shadow); }
+
+/* ── Lists of rows and numbers (Warehouse, Source, Stock, Admin): the surface that carries the words, nothing drawn round it by day ── */
+html[data-sky="on"] #root :is(.id-card, .id-list, .id-tile, .id-hubpick) { border-color: var(--row-line); box-shadow: var(--row-shadow); }
+
+/* ── A product card on any tab: by day the photo stands on the picture itself, name under it; by night the lit card ── */
+html[data-sky="on"] #root .id-bento:has(> .id-bc__tile) { gap: var(--pc-row) var(--pc-gap); }
+html[data-sky="on"] #root .id-bc__tile.id-bc__tile { padding: var(--pc-pad) !important; overflow: visible; background: var(--pc-bg); border-color: var(--pc-line); box-shadow: none; }
+html[data-sky="on"] #root .id-bc__tile .id-bc__ph { width: 100%; margin: 0; aspect-ratio: 1; border-radius: var(--pc-r); outline: 0; }
+html[data-sky="on"] #root .id-bc__tile .id-bc__tx { padding: 10px 2px 2px; text-shadow: var(--pc-shadow); }
+/* The same card where a screen writes its own (Marketing, Attention): a class for the card, its photo, name and price. */
+html[data-sky="on"] #root#root .pc { padding: var(--pc-pad) !important; overflow: visible !important; border: 1px solid var(--pc-line) !important; border-radius: var(--id-r-card) !important; background: var(--pc-bg) !important; box-shadow: none !important; }
+html[data-sky="on"] #root#root .pc > .pc__ph { border-radius: var(--pc-r) !important; background: var(--sky-img-bg) !important; }
+html[data-sky="on"] #root#root .pc > .pc__ph > :is(img, .atn-init) { border-radius: var(--pc-r); }
+html[data-sky="on"] #root#root .pc > .pc__tx { padding: 9px 2px 2px !important; text-shadow: var(--pc-shadow); }
+html[data-sky="on"] #root#root .pc[data-sel] > .pc__ph { box-shadow: 0 0 0 3px var(--sky-fill); }
+html[data-sky="on"] #root#root .pc .pc__nm { font-weight: 500 !important; }
+html[data-sky="on"] #root#root#root .pc .pc__pr { color: var(--sky-navy) !important; font-weight: 700 !important; font-size: 17px !important; font-variant-numeric: tabular-nums; }
+html[data-sky="on"] #root#root .pc .id-btn { text-shadow: none; }
+/* A product with one action beside its photo (Display Check): no box by day, the lit card by night. */
+html[data-sky="on"] #root#root .pc-row { padding: calc(var(--pc-pad) * 1.5) !important; border-color: var(--pc-line) !important; border-radius: var(--id-r-card) !important; background: var(--pc-bg) !important; box-shadow: none !important; text-shadow: var(--pc-shadow); }
+html[data-sky="on"] #root#root .pc-row[data-repeat] { border-left-color: var(--sky-warn) !important; }
+html[data-sky="on"] #root#root .pc-row > div > .pc-row__ph { border: 0 !important; background: var(--sky-img-bg) !important; }
+html[data-sky="on"] #root#root .pc-row .id-btn { text-shadow: none; }
+
+/* ── The older screens' own panels (dark boxes written for the black page): the same card as everywhere, no outline by day ── */
+html[data-sky="on"] #root .ts-row { background: var(--id-card) !important; border-color: var(--row-line) !important; box-shadow: none !important; }

@@ -4,14 +4,14 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64-sky.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#1d9bfb" />
+    <meta name="theme-color" content="#0b57c4" />
     <!-- Day or night before the first paint (src/theme/skin.js holds the same rule). -->
-    <script>(function(){var c="auto";try{c=localStorage.getItem("marathon_skin")||"auto"}catch(e){}var n=c==="night"||(c!=="day"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=n?"night":"day";if(n)document.querySelector('meta[name="theme-color"]').content="#000000"})();</script>
+    <script>(function(){var c="auto";try{c=localStorage.getItem("marathon_skin")||"auto"}catch(e){}var n=c==="night"||(c!=="day"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=n?"night":"day";if(n)document.querySelector('meta[name="theme-color"]').content="#11141c"})();</script>
     <!-- The app's typeface is served from the app (src/styles/fonts.css). -->
     <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-500-normal.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-400-normal.woff2" crossorigin />
     <!-- The room is preloaded so the first paint is the photo, never black: only the picture of the look that is on (the script above set it). -->
-    <script>(function(){var d=document,n=d.documentElement.dataset.theme==="night",p=matchMedia("(max-width: 767px), (orientation: portrait) and (max-width: 1023px)").matches;(n?["night-top-2","night-bottom-2"]:["sky-clear-"+(p?"phone":"wide")]).forEach(function(f){var l=d.createElement("link");l.rel="preload";l.as="image";l.href="/assets/"+f+".webp";d.head.appendChild(l)})})();</script>
+    <script>(function(){var d=document,n=d.documentElement.dataset.theme==="night",z=matchMedia("(max-width: 767px)").matches?"phone":matchMedia("(max-width: 1366px)").matches?(matchMedia("(orientation: landscape)").matches?"tablet-land":"tablet"):"wide",l=d.createElement("link");l.rel="preload";l.as="image";l.href="/assets/bg2-"+(n?"night":"day")+"-"+z+".webp";d.head.appendChild(l)})();</script>
 
     <!-- PWA -->
     <link rel="manifest" href="/manifest.json" />
@@ -24,7 +24,7 @@
     <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192-sky.png" />
 
     <title>Marathon Store — Order Management</title>
-    <style>body{background:#1d9bfb}html[data-theme="night"] body{background:#000}</style>
+    <style>body{background:#1a4f93}html[data-theme="night"] body{background:#11141c}</style>
   </head>
   <body style="margin:0;">
     <!-- THE ROOM (design/DNA.md): the photo, untouched, fixed behind everything at

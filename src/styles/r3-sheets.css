@@ -24,14 +24,21 @@ html[data-sky="on"] :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl--sheet, .sky
 .sky-dsheet__handle { position: relative; }
 .sky-dsheet__handle::before { content: ""; position: absolute; left: -24px; right: 0; top: -24px; bottom: 0; }
 
-/* The Day / Night / Automatic switch in the Account sheet: a sheet stands outside #root, where identity.css's own rules for these
-   buttons do not reach, so they were the browser's grey ones and the chosen look was not shown. Same look as on Settings. */
-html[data-sky="on"] .sky-pop .id-join > button { position: relative; flex: 1 1 auto; min-width: 40px; height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; color: var(--sky-ink-deep); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: 500 15px/1 var(--sky-font); }
-html[data-sky="on"] .sky-pop .id-join > button::after { content: ""; position: absolute; inset: -5px 0; }   /* the finger has the whole 48px bar */
-html[data-sky="on"] .sky-pop .id-join > button[aria-checked="true"] { background: var(--sky-fill); color: var(--sky-on-fill); }
+/* The Day / Night / Automatic tiles (LookSwitch), on Settings and in the Account sheets. :not(#_) lets one rule win in both places:
+   inside #root, where the app's button rules would dim a press, and in a sheet that stands outside it. */
+.lk-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+html .lk-row > button.lk-tile:not(#_) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-width: 0; min-height: 96px; margin: 0; padding: 14px 4px 12px; box-sizing: border-box; border: 1.5px solid var(--sky-rim); border-radius: 22px; background: var(--id-ctl-bg); color: var(--sky-ink-deep); font: 500 14.5px/1.15 var(--sky-font); cursor: pointer; opacity: 1; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .12s ease-out, filter .12s ease-out; }
+html .lk-row > button.lk-tile[aria-checked="true"]:not(#_) { background: var(--sky-fill); border-color: var(--sky-fill); color: var(--sky-on-fill); font-weight: 600; }
+html .lk-row > button.lk-tile:active:not(#_) { transform: scale(.97); filter: brightness(1.2); }
+html .lk-row > button.lk-tile:focus-visible:not(#_) { outline: 2px solid var(--sky-ink-deep); outline-offset: 2px; }
+.lk-tile__ic { width: 32px; height: 32px; }
+.lk-tile__tick { position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; padding: 4px; box-sizing: border-box; border-radius: 50%; background: var(--sky-on-fill); color: var(--sky-fill); }
+@media (hover: hover) and (pointer: fine) { html .lk-row > button.lk-tile:hover:not(:active):not(#_) { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { html .lk-row > button.lk-tile:not(#_) { transition: none !important; transform: none !important; } }
+
 /* The box of a small message, a list or a label whose words follow the look. Only with the sky look: --id-pop itself is set for every
    page, so the code asks for this one, and keeps its old dark box where there is no sky look (TV screens, printed labels). */
-html[data-sky="on"] { --r3-box: var(--id-pop); }
+html[data-sky="on"] { --r3-box: var(--id-pop); --r3-box-line: currentColor; }
 
 /* Checkout: the deals tick is a row as wide as the boxes above it, not a button as wide as its words. */
 html[data-sky="on"] #root#root label.ck-deals { display: flex !important; justify-content: flex-start; width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 22px !important; }
@@ -49,10 +56,10 @@ html[data-sky="on"] #root#root button.r3-refillbar { position: fixed; z-index: 4
 
 /* ── THE ORDER WALL IS NEVER BARE (Junid, 27 Nov and 26 Dec 2026) ── Cards far from the screen are not built; their place shows
    their shapes: one card picture, repeated by the browser with the wall's own gaps ("space"), same size and corners
-   (--id-r-card, --id-gap), day and night. An svg with no size of its own takes the size it is given, so its corners stay round.
+   (--pc-gap, --pc-row), day and night: by day a bare photo place, by night the dark card. An svg with no size of its own takes the size it is given, so its corners stay round.
    (.1px off: "space" counts whole pictures that fit, and a rounding error must not cost a column.) */
 .ap-chunk { --cols: 2; }
 @media (min-width: 600px) { .ap-chunk { --cols: 3; } }
 @media (min-width: 820px) { .ap-chunk { --cols: 4; } }
-.ap-chunk[aria-hidden="true"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3ClinearGradient id='g' x1='.3' y1='0' x2='.7' y2='1'%3E%3Cstop offset='0' stop-color='white' stop-opacity='.66'/%3E%3Cstop offset='1' stop-color='white' stop-opacity='.48'/%3E%3C/linearGradient%3E%3Crect width='100%25' height='100%25' rx='26' fill='url(%23g)'/%3E%3Crect width='100%25' height='100%25' rx='26' fill='none' stroke='white' stroke-opacity='.62' stroke-width='2'/%3E%3C/svg%3E") 0 0 / calc((100% - (var(--cols) - 1) * var(--id-gap)) / var(--cols) - .1px) calc((100% - (var(--rows) - 1) * var(--id-gap)) / var(--rows) - .1px) space content-box; }
-html[data-theme="night"] .ap-chunk[aria-hidden="true"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3ClinearGradient id='g' x1='.3' y1='0' x2='.7' y2='1'%3E%3Cstop offset='0' stop-color='%233f3a36' stop-opacity='.97'/%3E%3Cstop offset='.5' stop-color='%23232832' stop-opacity='.97'/%3E%3Cstop offset='1' stop-color='%23161921' stop-opacity='.97'/%3E%3C/linearGradient%3E%3Crect width='100%25' height='100%25' rx='26' fill='url(%23g)'/%3E%3Crect width='100%25' height='100%25' rx='26' fill='none' stroke='%23f0c474' stroke-opacity='.42' stroke-width='2'/%3E%3C/svg%3E"); }
+.ap-chunk[aria-hidden="true"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Csvg viewBox='0 0 160 160' preserveAspectRatio='xMidYMin meet' width='100%25' height='100%25'%3E%3Crect width='160' height='160' rx='28' fill='%23486a8f' fill-opacity='.62'/%3E%3C/svg%3E%3C/svg%3E") 0 0 / calc((100% - (var(--cols) - 1) * var(--pc-gap)) / var(--cols) - .1px) calc((100% - (var(--rows) - 1) * var(--pc-row)) / var(--rows) - .1px) space content-box; }
+html[data-theme="night"] .ap-chunk[aria-hidden="true"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='26' fill='%2314161c' fill-opacity='.88'/%3E%3Crect width='100%25' height='100%25' rx='26' fill='none' stroke='%23f6ac5c' stroke-opacity='.45' stroke-width='2'/%3E%3Csvg viewBox='0 0 176 176' preserveAspectRatio='xMidYMin meet' width='100%25' height='100%25'%3E%3Crect x='9' y='9' width='158' height='158' rx='19' fill='white' fill-opacity='.07'/%3E%3C/svg%3E%3C/svg%3E"); }

@@ -260,8 +260,8 @@ export default function MarketingView({ products, onExit }) {
             const retail = c.product ? asStoredPrice(c.product.retailPrice) : null;
             const stock = c.product ? asStoredPrice(c.product.stockPrice) : null;
             return (
-              <div key={c.id} style={{ ...GLASS, overflow: "hidden", border: sel ? "1px solid rgba(74,127,255,.65)" : GLASS.border || "1px solid rgba(255,255,255,.08)" }}>
-                <div style={{ aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", position: "relative" }}>
+              <div className="pc" data-sel={sel || undefined} key={c.id} style={{ ...GLASS, overflow: "hidden", border: sel ? "1px solid rgba(74,127,255,.65)" : GLASS.border || "1px solid rgba(255,255,255,.08)" }}>
+                <div className="pc__ph" style={{ aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", position: "relative" }}>
                   {c.photo ? (
                     <PrimaryPhoto product={c.product} productId={c.id} snapshot={c.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                   ) : (
@@ -288,8 +288,8 @@ export default function MarketingView({ products, onExit }) {
                     ✕
                   </button>
                 </div>
-                <div style={{ padding: "8px 10px 10px" }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.3, height: "2.6em", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
+                <div className="pc__tx" style={{ padding: "8px 10px 10px" }}>
+                  <div className="pc__nm" style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.3, height: "2.6em", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
                     {c.missing ? "Removed from catalogue" : c.name}
                   </div>
                   {c.missing
@@ -297,7 +297,7 @@ export default function MarketingView({ products, onExit }) {
                     : (
                       <>
                         <div style={{ display: "flex", alignItems: "baseline", gap: 7, marginTop: 5 }}>
-                          <span className={retail !== null ? undefined : "mkt-price-none"} style={{ fontSize: 14, fontWeight: 800, color: retail !== null ? "#fff" : AMBER }}>
+                          <span className={retail !== null ? "pc__pr" : "mkt-price-none"} style={{ fontSize: 14, fontWeight: 800, color: retail !== null ? "#fff" : AMBER }}>
                             {retail !== null ? fmt(retail) : "No price"}
                           </span>
                           <span style={{ fontSize: 10.5, color: GRAY }}>stock {fmt(stock)}</span>
