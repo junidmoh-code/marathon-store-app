@@ -7,7 +7,7 @@ import XCTest
 final class UnlockUITests: XCTestCase {
     let app = XCUIApplication()
     let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    static var shots = 0
+    static var shots = Int(ProcessInfo.processInfo.environment["FROM"] ?? "") ?? 0
 
     override func setUp() { continueAfterFailure = false }
 
@@ -66,6 +66,22 @@ final class UnlockUITests: XCTestCase {
         XCTAssert(settings.isHittable, "a moment away must not ask")
     }
 
+    /// The lock, for the eye. Run it once by day and once after "xcrun simctl ui <phone> appearance dark", with $LOOK as the name.
+    func test5LockPicture() {
+        let look = ProcessInfo.processInfo.environment["LOOK"] ?? "day"
+        enrolled(true); app.launch(); sleep(3); face(true)         // the lock may be on already
+        if signIn.waitForExistence(timeout: 8) { signIn("thandi") }
+        if offer.waitForExistence(timeout: 8) { offer.buttons["Use Face ID"].tap(); sleep(2); face(true); sleep(2) }
+        open(); settings.tap()                                     // the test before this one may have ended on "Not now"
+        let sw = app.webViews.switches["Unlock with Face ID"]
+        XCTAssert(sw.waitForExistence(timeout: 10)); app.swipeUp(); sleep(1)
+        if sw.value as? String != "1" { sw.tap(); sleep(2); face(true); sleep(2) }
+        XCTAssertEqual(sw.value as? String, "1")
+        app.terminate(); app.launch(); sleep(3); shot("lock-\(look)")
+        XCTAssertFalse(settings.exists && settings.isHittable)
+        face(true); open(); sleep(1); shot("home-\(look)")
+    }
+
     /// A wrong face and a cancel end at the normal sign-in; the same person is not asked again; the lock is still on.
     func test2CancelIsTheNormalSignIn() {
         app.launch(); sleep(3)
@@ -80,7 +96,16 @@ final class UnlockUITests: XCTestCase {
         signIn("thandi"); open(); sleep(2)
         XCTAssertFalse(offer.exists, "the same person is not asked twice"); shot("same-person-back")
         app.terminate(); app.launch(); sleep(3)
-        XCTAssertFalse(settings.exists && settings.isHittable); face(true); open()
+        XCTAssertFalse(settings.exists && settings.isHittable)
+        XCUIDevice.shared.press(.home); sleep(2); app.activate(); sleep(3) // left while the phone was asking: nobody refused
+        XCTAssertFalse(signIn.exists, "not signed out"); XCTAssertFalse(settings.exists && settings.isHittable); shot("left-while-asking")
+        let top = phone.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.0)), low = phone.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.99))
+        top.press(forDuration: 0.1, thenDragTo: phone.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.8))); sleep(2); shot("notification-centre")
+        low.press(forDuration: 0.1, thenDragTo: phone.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.2))); sleep(1); app.activate(); sleep(3)
+        shot("after-notification-centre")
+        XCTAssertFalse(signIn.exists, "not signed out"); XCTAssertFalse(settings.exists && settings.isHittable)
+        if app.buttons["Unlock with Face ID"].isHittable { print("BUTTONS AFTER NOTIFICATION CENTRE"); app.buttons["Unlock with Face ID"].tap(); sleep(2) }
+        face(true); open()
     }
 
     /// The switch in Settings, sign-out, another person.

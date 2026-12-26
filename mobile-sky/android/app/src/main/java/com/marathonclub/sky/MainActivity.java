@@ -89,10 +89,10 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onStart() { super.onStart(); lock.started(waitingFiles != null); }
+    @Override protected void onStart() { super.onStart(); lock.started(); }
     @Override protected void onResume() { super.onResume(); lock.resumed(); }
     @Override protected void onPause() { super.onPause(); lock.paused(); }
-    @Override protected void onStop() { super.onStop(); lock.stopped(); }
+    @Override protected void onStop() { super.onStop(); lock.stopped(waitingFiles != null); }
     @Override protected void onDestroy() { lock.destroyed(); super.onDestroy(); }
 
     @SuppressWarnings("deprecation")

@@ -49,6 +49,7 @@ import org.json.JSONObject;
 final class Unlock {
     private static final String KEY = "sky-unlock", PROBE = "sky-unlock-probe";
     private static UnlockRules rules; // as long as the app runs, whatever happens to its screen
+    private static long limit = UnlockRules.AWAY;
 
     private final Activity app;
     private final WebView web;
@@ -58,7 +59,7 @@ final class Unlock {
     private final Button again, pin;
     private final ProgressBar wheel;
     private AlertDialog pageDialog;
-    private boolean asking, offering, inFront;
+    private boolean asking, offering, inFront, leftWhileAsking;
     private CancellationSignal stop;
 
     Unlock(Activity app, WebView web, String origin, Runnable startOver) {
@@ -114,13 +115,15 @@ final class Unlock {
     private SharedPreferences kept() { return app.getSharedPreferences("unlock", Context.MODE_PRIVATE); }
 
     // ── leaving and coming back ──────────────────────────────────────────────
-    void stopped() { rules.left(SystemClock.elapsedRealtime()); show(true); } // covered now, so the first picture on return is the cover
-    void started(boolean fileWaiting) {
-        rules.cameBack(SystemClock.elapsedRealtime(), fileWaiting ? UnlockRules.AWAY_FOR_A_FILE : UnlockRules.AWAY);
-        show(false);
+    /** Covered now, so the first picture on return is the cover. The limit is set here: on return the file may be in already. */
+    void stopped(boolean forFile) {
+        limit = forFile ? UnlockRules.AWAY_FOR_A_FILE : UnlockRules.AWAY;
+        rules.left(SystemClock.elapsedRealtime());
+        show(true);
     }
+    void started() { rules.cameBack(SystemClock.elapsedRealtime(), limit); show(false); }
     void resumed() { inFront = true; if (rules.shut() && !rules.leaving()) prove(); }
-    void paused() { inFront = false; }
+    void paused() { inFront = false; leftWhileAsking = true; }
     void destroyed() {
         clock.removeCallbacksAndMessages(null);
         if (stop != null) stop.cancel();
@@ -211,6 +214,7 @@ final class Unlock {
     private void ask(String title, String cancel, Cipher cipher, Answers to) {
         if (Build.VERSION.SDK_INT < 28 || asking) return;
         asking = true;
+        leftWhileAsking = false;
         stop = new CancellationSignal();
         BiometricPrompt.Builder b = new BiometricPrompt.Builder(app).setTitle(title)
                 .setNegativeButton(cancel, app.getMainExecutor(), (d, w) -> { if (asking) { asking = false; to.no(); } });
@@ -226,10 +230,14 @@ final class Unlock {
             }
             @Override public void onAuthenticationError(int code, CharSequence words) {
                 if (!asking) return;
-                asking = false;
                 // The app was left, or nobody touched it for a while: nobody refused. The lock stays down with its two buttons.
-                boolean nobody = !inFront || code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED || code == BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT;
-                if (nobody) to.undecided(); else to.no();
+                if (code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED || code == BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT) { asking = false; to.undecided(); return; }
+                // Pressing Home while asked also arrives here as "cancelled by the person", a moment before the app hears it was left.
+                cover.postDelayed(() -> {
+                    if (!asking) return;
+                    asking = false;
+                    if (leftWhileAsking || !inFront) to.undecided(); else to.no();
+                }, 700);
             }
         });
     }
@@ -262,7 +270,7 @@ final class Unlock {
         for (UnlockRules.Do step : steps) switch (step) {
             case SAVE -> save();
             case PROVE -> prove();
-            case OPEN -> clock.removeCallbacksAndMessages(null);
+            case OPEN -> { clock.removeCallbacksAndMessages(null); if (asking) stop.cancel(); } // nobody is signed in: nothing to ask for
             case SIGN_OUT -> {
                 if (pageDialog != null) pageDialog.cancel(); // a page waiting in its own dialog can do nothing else
                 tell(true);

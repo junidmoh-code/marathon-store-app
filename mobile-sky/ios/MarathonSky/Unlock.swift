@@ -13,6 +13,7 @@ final class Unlock: NSObject, WKScriptMessageHandler {
     private var window: UIWindow?
     private let screen = LockScreen()
     private var asking = false                                     // the phone's own Face ID sheet is up
+    private var context: LAContext?
     private var offering = false
     private var slow: DispatchWorkItem?
 
@@ -81,6 +82,7 @@ final class Unlock: NSObject, WKScriptMessageHandler {
         }
         if rules.shut, context.evaluatedPolicyDomainState != rules.saved?.faces { return done(.changed) }
         asking = true
+        self.context = context
         context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { ok, error in
             DispatchQueue.main.async {
                 self.asking = false
@@ -113,7 +115,7 @@ final class Unlock: NSObject, WKScriptMessageHandler {
             switch step {
             case .save: save()
             case .prove: prove()
-            case .open: slow?.cancel()
+            case .open: slow?.cancel(); if asking { context?.invalidate() } // nobody is signed in: nothing to ask for
             case .signOut: page?.dropDialog(); tell(signOut: true); waitForSignOut(8)
             case .startOver: page?.startOver(); waitForSignOut(20)
             case .offer: offer()
