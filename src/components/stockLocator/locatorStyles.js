@@ -107,17 +107,19 @@ html[data-sky="on"] .sl-page{background:transparent;color:var(--sky-ink-deep)}
 html[data-sky="on"] .sl-wave{display:none}
 html[data-sky="on"] .sl-fit{box-sizing:border-box;padding-top:var(--sky-shell-h,0px)}
 html[data-sky="on"] .sl-header{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:4px 18px 10px}
-html[data-sky="on"] .sl-page:not(.sl-fit) .sl-header{top:var(--sky-shell-h,0px);background:var(--sky-panel)}
+html[data-sky="on"] .sl-page:not(.sl-fit) .sl-header{top:var(--sky-shell-h,0px)}
+/* Under the app header: one row on the photo, the search box and the Live pill. The header has the name and the Back. */
+html[data-sky="on"] .sky-shellbar ~ .sl-page .sl-header>.sl-inner{display:flex;align-items:center;gap:8px}
+html[data-sky="on"] .sky-shellbar ~ .sl-page .sl-inner>.sl-top{display:contents}
+html[data-sky="on"] .sky-shellbar ~ .sl-page .sl-title{display:none}
+html[data-sky="on"] .sky-shellbar ~ .sl-page .sl-search{flex:1;min-width:0}
+html[data-sky="on"] .sky-shellbar ~ .sl-page .sl-slot.r{order:1;flex:0 0 auto}
 html[data-sky="on"] .sl-body{padding-inline:18px}
 html[data-sky="on"] .sl-inner>.sl-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin-bottom:8px}
 html[data-sky="on"] .sl-slot{position:static}
 html[data-sky="on"] .sl-title{order:0;flex:1;min-width:0;text-align:left}
 html[data-sky="on"] .sl-title b{padding:0;font-size:19px;font-weight:600}
 html[data-sky="on"] .sl-title span{display:none}
-@media (max-width:699px){
-  html[data-sky="on"] .sl-fit .sl-slot:not(.r){display:none}
-  html[data-sky="on"] #root:has([data-testid="screen-pill"]:not([aria-label^="Marathon "])) .sl-name-own{display:none}
-}
 html[data-sky="on"] :is(.sl-glass,.sl-card,.sl-total,.sl-row,.sl-chip,.sl-pill){background:var(--id-card);border-color:var(--id-line);color:var(--sky-ink-deep);box-shadow:none}
 html[data-sky="on"] .sl-card:before{display:none}
 html[data-sky="on"] :is(.sl-hit,.sl-btn,.sl-back){color:var(--sky-ink-deep)}

@@ -12,6 +12,7 @@
 // WHAT IT READS: stock/{loc}/{productId} — one product at nine locations, only
 // for the product on screen (useLocatorStock.js). Never a whole location.
 import { useInnerBack } from "../sky/innerBack.js";
+import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { useKept } from "../sky/wayBack.js";
 import React, { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathState } from "../stock/useStock";
@@ -253,9 +254,11 @@ export default function StockLocator({ products = [], onExit }) {
         </svg>
       </div>
       <div className="sl-header">
+        <PinnedPhoto />
         <div className="sl-inner">
           <div className="sl-top">
-            <div className="sl-slot">
+            {/* The header above goes back (the same goBack, then out); this one is for a page without that header. */}
+            <div className="sl-slot one-back">
               <button type="button" aria-label="Back" className="sl-back sl-glass" onClick={goBack}><ChevronLeft /></button>
             </div>
             <div className="sl-title">

@@ -3,6 +3,9 @@
    labels. Colour from the skin tokens only. Shape and colour; the only things
    hidden are a phone's repeats of the app header (.b2-dup / .b2-own). */
 
+/* ONE BACK (Junid, 26 Dec 2026): the header goes back and leaves, so a screen's own button for that is not drawn under it, at any
+   width. .one-back = a button that does just what the header's Back does. Without the header above it, it stays. */
+html[data-sky="on"] #root#root .sky-shellbar ~ :is(.b2-dup, .one-back), html[data-sky="on"] #root#root .sky-shellbar ~ * :is(.b2-dup, .one-back) { display: none !important; }
 /* The header already goes back and names the screen. */
 @media (max-width: 699px) {
   html[data-sky="on"] #root .b2-dup { display: none !important; }

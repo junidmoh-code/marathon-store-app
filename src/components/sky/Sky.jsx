@@ -146,7 +146,7 @@ export function SkyShellHeader({ tag, onHome, onBack, backLabel, onSwitch, onUse
   }, [sticky]);
   return (
     <div ref={barRef} className="sky-shellbar" data-testid="sky-shellbar" data-sticky={sticky ? "true" : undefined} data-stuck={stuck ? "true" : undefined}>
-      <div className="sky-shellbar__glass" aria-hidden="true" />
+      <div className="sky-shellbar__glass" aria-hidden="true"><div className="sky-bg" /></div>
       {/* S161 (Junid, 24 Dec): a round back button, the title beside it, one
           round action on the right. Same three handlers as before: tap back =
           up one level, hold = Home; the title opens the view switcher. */}

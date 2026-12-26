@@ -642,13 +642,17 @@ html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add { height: 52px
 
 /* ── THE SHELL HEADER, PINNED (SkyShellHeader, Junid 6 Nov) ─────────────────
    One header per screen, sticky at the top; the page scrolls under it. Its
-   glass (standard glass) fades in once scrolled. Barcode Studio opts out. */
+   ground (the photo itself) comes in once scrolled. Barcode Studio opts out. */
 .sky-shellbar { position: relative; z-index: 50; padding-left: var(--sky-sal); padding-right: var(--sky-sar); }
 .sky-shellbar[data-sticky="true"] { position: sticky; top: 0; }
 .sky-shellbar > .sky-header { position: relative; z-index: 1; padding-bottom: 12px; }
-.sky-shellbar__glass { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .18s ease-out;
-  background: var(--sky-bar-ground);
-  border-bottom: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .32)); box-shadow: 0 10px 24px -16px rgba(0,30,90,.55); }
+/* Behind the header, and behind a row held up under it (PinnedPhoto.jsx): the photo itself once more, where it stands behind the
+   page, going out softly at its lower edge. No flat band across the picture (Junid, 26 Dec 2026), and no words showing through. */
+.sky-shellbar__glass { position: absolute; inset: 0 0 -10px; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .18s ease-out; }
+.sky-pinned { position: absolute; inset: 0 -40px -10px; z-index: -1; overflow: hidden; pointer-events: none; visibility: hidden; }
+.sky-pinned[data-held] { visibility: visible; }
+.sky-shellbar__glass, .sky-pinned { -webkit-mask-image: linear-gradient(0deg, transparent, #000 10px); mask-image: linear-gradient(0deg, transparent, #000 10px); }
+:is(.sky-shellbar__glass, .sky-pinned) > .sky-bg { position: absolute; right: auto; bottom: auto; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; }
 .sky-shellbar[data-stuck="true"] .sky-shellbar__glass { opacity: 1; }
 .sky-shellpill { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
 .sky-shellpill svg { flex: 0 0 auto; }
@@ -696,9 +700,9 @@ html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * [style*="; heigh
   /* The same for bars written to stick under the phone's status bar (Missing Products, BF Candidates, Concrete
      Products): the header is there now, so they were half hidden behind it (Junid's screenshot, 25 Dec 2026). */
   html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * [style*="position: sticky"][style*="top: env("] { top: var(--sky-shell-h, 0px) !important; }
-  /* …and while the page is scrolled they carry the header's own ground, edge to edge, so no name shows through the chips. */
-  html[data-sky="on"] #root#root#root .sky-shellbar[data-sticky="true"][data-stuck="true"] ~ * :is(div[style*="position: sticky"][style*="top: env("], .sp-band.sp-band) {
-    background: var(--sky-bar-ground) !important; box-shadow: -40px 0 0 var(--sky-bar-ground), 40px 0 0 var(--sky-bar-ground), 0 10px 24px -14px rgba(0,20,60,.5) !important; clip-path: inset(0 -40px -26px); z-index: 20 !important; }
+  /* …no ground of their own and no line: what is behind them while the page is scrolled is the photo (PinnedPhoto.jsx). */
+  html[data-sky="on"] #root#root#root .sky-shellbar[data-sticky="true"] ~ * :is(div[style*="position: sticky"][style*="top: env("], .sp-band.sp-band):has(> .sky-pinned) {
+    background: none !important; border-color: transparent !important; box-shadow: none !important; z-index: 20 !important; }
   /* …except inside a real scroller: top:0 of that scroller, as written. */
   html[data-sky="on"] #root .sky-shellbar[data-sticky="true"] ~ * :is([style*="overflow-y: auto"], [style*="overflow-y: scroll"], [style*="overflow: auto"], [style*="overflow: scroll"]) [style*="position: sticky"][style*="top: 0px"] {
     top: 0px !important; }
