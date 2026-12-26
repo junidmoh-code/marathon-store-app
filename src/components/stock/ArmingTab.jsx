@@ -262,9 +262,11 @@ export default function ArmingTab({ products, viewer, flash }) {
   // that, so the row rendered ALREADY EXPANDED the next time its new tab was
   // opened, with no tap: a selection the operator never made, and a second
   // full per-location read to go with it. (Senior-architect review, PR #604.)
+  // Not while the list is still arriving, or while this product is not decided yet:
+  // after a look at another screen and Back the opened product waits for its row.
   useEffect(() => {
-    if (openPid && !rows.some((r) => r.pid === openPid)) setOpenPid("");
-  }, [rows, openPid]);
+    if (index && openPid && !index.undecidedPids?.includes(openPid) && !rows.some((r) => r.pid === openPid)) setOpenPid("");
+  }, [index, rows, openPid]);
 
   return (
     <div>
