@@ -19,7 +19,7 @@ export async function open(browser, base, { size = "iphone", as = "super", role 
   page.errors = []; page.on("pageerror", (e) => page.errors.push(String(e.message || e))); page.on("console", (m) => m.type() === "error" && !/ERR_FAILED|404/.test(m.text()) && page.errors.push("console: " + m.text().slice(0, 300)));
   page.on("dialog", (d) => d.accept());
   await page.setRequestInterception(true); page.on("request", (r) => (r.url().startsWith(base) || /^(data|blob):/.test(r.url()) ? r.continue() : r.abort()));
-  await page.evaluateOnNewDocument((role, store) => { if (sessionStorage.getItem("qa.boot")) return; sessionStorage.setItem("qa.boot", "1"); if (role) localStorage.setItem("marathon_role", role); for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v); }, role, store);
+  await page.evaluateOnNewDocument((role, store) => { if (sessionStorage.getItem("qa.boot")) return; sessionStorage.setItem("qa.boot", "1"); if (role) localStorage.setItem("marathon_role", role); for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v); }, role, { marathon_bg: "1", ...store });   // not a first opening: the sharp picture at once
   await page.goto(`${base}${at}?as=${as}${hash}`, { waitUntil: "load" }); await new Promise((r) => setTimeout(r, wait));
   page.done = () => ctx.close(); return page;
 }

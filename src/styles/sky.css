@@ -115,7 +115,12 @@ html[data-sky="on"] body { font-family: var(--sky-font); }
 }
 @media (max-width: 1366px) { .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-tablet.webp"); } }
 @media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-tablet-land.webp"); } }
-@media (max-width: 767px) { .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-phone.webp"); background-position: center, center, center; } }
+@media (max-width: 767px) { .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-phone.webp"); background-position: center, center, center; }
+  /* The first opening on a phone (index.html): the soft picture until the sharp one is here, then under it, so nothing flashes. */
+  html[data-bg="soft"][data-sky="on"][data-theme="day"] .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-phone-soft.webp"); }
+  html[data-bg="both"][data-sky="on"][data-theme="day"] .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-phone.webp"), url("/assets/bg2-day-phone-soft.webp"); }
+  html[data-bg="both"][data-sky="on"][data-theme="night"] .sky-bg.sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-night-phone.webp"), url("/assets/bg2-night-phone-soft.webp"); }
+  html[data-bg="soft"][data-sky="on"][data-theme="night"] .sky-bg.sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-night-phone-soft.webp"); } }
 /* Home shows the picture itself. */
 html[data-sky="on"]:has(.sky-home:not([data-panel])) .sky-bg { --bg-cap: linear-gradient(transparent, transparent); --bg-shade: linear-gradient(180deg, rgba(8, 40, 92, .05) 0%, rgba(10, 38, 80, .14) 40%, rgba(8, 28, 50, .2) 100%); }
 /* One layer of its own, drawn once: it keeps its size when the browser's bar slides away, and nothing outside can make it draw again. */

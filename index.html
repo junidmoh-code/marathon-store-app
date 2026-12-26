@@ -11,7 +11,11 @@
     <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-500-normal.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-400-normal.woff2" crossorigin />
     <!-- The room is preloaded so the first paint is the photo, never black: only the picture of the look that is on (the script above set it). -->
-    <script>(function(){var d=document,n=d.documentElement.dataset.theme==="night",z=matchMedia("(max-width: 767px)").matches?"phone":matchMedia("(max-width: 1366px)").matches?(matchMedia("(orientation: landscape)").matches?"tablet-land":"tablet"):"wide",l=d.createElement("link");l.rel="preload";l.as="image";l.href="/assets/bg2-"+(n?"night":"day")+"-"+z+".webp";d.head.appendChild(l)})();</script>
+    <script>(function(){var d=document,n=d.documentElement.dataset.theme==="night",z=matchMedia("(max-width: 767px)").matches?"phone":matchMedia("(max-width: 1366px)").matches?(matchMedia("(orientation: landscape)").matches?"tablet-land":"tablet"):"wide",l=d.createElement("link");l.rel="preload";l.as="image";
+      // A phone's very first opening over the line: a soft picture of 25 KB first, the sharp one (240 KB) when the app stands. Never in the phone apps: there it is on the phone.
+      var h=d.documentElement,p="/assets/bg2-"+(n?"night":"day")+"-"+z,soft=0;try{soft=z==="phone"&&!/MarathonSkyApp/.test(navigator.userAgent)&&!localStorage.getItem("marathon_bg")}catch(e){}
+      if(soft){h.dataset.bg="soft";addEventListener("load",function(){setTimeout(function(){var i=new Image();i.onload=function(){h.dataset.bg="both";try{localStorage.setItem("marathon_bg","1")}catch(x){}};i.src=p+".webp"},2500)})}
+      l.href=p+(soft?"-soft":"")+".webp";d.head.appendChild(l)})();</script>
 
     <!-- PWA -->
     <link rel="manifest" href="/manifest.json" />

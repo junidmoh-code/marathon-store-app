@@ -19,8 +19,14 @@ describe("the look, 26 Dec 2026", () => {
     expect(ratio([224, 233, 243], ground)).toBeGreaterThan(4.5);
   });
   it("a popup shows the same picture file as the page at every width", () => {
-    const files = (css, re) => [...css.matchAll(re)].map((m) => m[1]);
+    const files = (css, re) => [...css.replace(/^\s*html\[data-bg=.*$/gm, "").matchAll(re)].map((m) => m[1]);   // without the first opening's rules, below
     expect(files(id, /--id-sheet-pic: url\("([^"]+)"\)/g)).toEqual([...files(read("sky.css"), /\.sky-bg \{[^}]*?url\("([^"]+)"\)/g), ...files(read("skin-night.css"), /\.sky-bg \{[^}]*?url\("([^"]+)"\)/g)]);
+  });
+  it("a phone's first opening shows a small soft picture, then the sharp one over it; never in the phone apps", () => {
+    const html = read("../../index.html"), day = read("sky.css");
+    for (const t of ["day", "night"]) { expect(day).toContain(`url("/assets/bg2-${t}-phone.webp"), url("/assets/bg2-${t}-phone-soft.webp")`); expect(fs.statSync(`public/assets/bg2-${t}-phone-soft.webp`).size).toBeLessThan(30000); }
+    expect(html).toContain('z==="phone"&&!/MarathonSkyApp/.test(navigator.userAgent)&&!localStorage.getItem("marathon_bg")');
+    expect(html).toContain('i.onload=function(){h.dataset.bg="both"');
   });
   it("every sliding row gets its soft edge", () => { for (const s of [".id-row--scroll", ".sky-brandstrip", ".mx-routes", '[role="tablist"]']) expect(CHIP_ROW_SELECTOR).toContain(s); });
   it("a chosen or returned product row keeps its box", () => {
