@@ -39,3 +39,4 @@ html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root .um-card { ba
 html[data-sky="on"] #root .um-chev { stroke: var(--id-quiet); }
 /* Card recon, a till that is done: the card's ground in both looks, green kept in its edge (and in its words). */
 html[data-sky="on"] #root#root#root :is(.cr-till[style*="52, 199, 89"], [style*="background: rgba(52, 199, 89, 0.07)"], [style*="background: rgba(52, 199, 89, 0.08)"]) { background: var(--sky-glass-solid) !important; border-color: var(--sky-good-rim) !important; }
+html[data-sky="on"] #root :has(> .pc-row) { row-gap: calc(var(--pc-row) * .8) !important; }
