@@ -9,7 +9,7 @@
 import { memo } from "react";
 import { useSavingProducts, outbox } from "./outboxBrowser";
 import { QUEUED, CREATED, DONE, REJECTED } from "./outboxCore";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../utils/callable.js";
 import { functions } from "../firebase";
 import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "../components/shared/FindBox";
 

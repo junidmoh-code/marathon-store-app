@@ -104,7 +104,7 @@ function Ranking({ title, rows, total, unattributed = null }) {
             </span>
             <strong style={{ fontSize: 14, color: "#ff9f0a", whiteSpace: "nowrap" }}>{money(unattributed.usd)}</strong>
           </div>
-          <div style={{ fontSize: 12, color: "#8e8e93", marginTop: 2 }}>
+          <div className="sky-small" style={{ fontSize: 12, color: "#8e8e93", marginTop: 2 }}>
             {pct(unattributed.share)} of the bytes — inside the totals above, never folded into another line
           </div>
           <Bar share={total ? unattributed.usd / total : 0} />
@@ -237,7 +237,7 @@ export default function CostWatchCard({ authUser, onExit }) {
     return (
       <div style={{ padding: 24, color: "#8e8e93", background: "#000", minHeight: "100vh" }}>
         This card is for the account owner only.
-        <div><button onClick={onExit} style={{ marginTop: 16, background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px" }}>Back</button></div>
+        <div><button className="b2-dup" onClick={onExit} style={{ marginTop: 16, background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px" }}>Back</button></div>
       </div>
     );
   }
@@ -250,15 +250,15 @@ export default function CostWatchCard({ authUser, onExit }) {
   const shown = (t?.byCause?.length || t?.byDevice?.length) ? t : y;
 
   return (
-    <div style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "16px 16px 60px" }}>
+    <div style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "4px 18px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Cost Watch</h1>
-        <div style={{ display: "flex", gap: 8 }}>
+        <h1 className="b2-dup" style={{ fontSize: 20, margin: 0 }}>Cost Watch</h1>
+        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
           <button onClick={() => load()} style={{ background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}>Refresh</button>
-          <button onClick={onExit} style={{ background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}>Back</button>
+          <button className="b2-dup" onClick={onExit} style={{ background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>
+      <div className="sky-small" style={{ fontSize: 13, color: "#8e8e93", marginTop: 10 }}>
         Firebase Realtime Database download, measured continuously on the Mac mini.
       </div>
 
@@ -307,7 +307,7 @@ export default function CostWatchCard({ authUser, onExit }) {
           </div>
 
           {delta != null && (
-            <div style={{ marginTop: 10, fontSize: 13, color: delta > 0 ? "#ff453a" : "#30d158" }}>
+            <div className="id-wash" style={{ marginTop: 10, fontSize: 13, color: delta > 0 ? "#ff453a" : "#30d158" }}>
               {delta > 0 ? "Up" : "Down"} {money(Math.abs(delta))} on yesterday
               {(t.coverage < 0.995 || y.coverage < 0.995) && " — but the two days were measured for different lengths of time, so this is not like for like"}
             </div>
@@ -333,7 +333,7 @@ export default function CostWatchCard({ authUser, onExit }) {
 
           {state.suggestions?.items?.length > 0 && (
             <div style={{ marginTop: 26 }}>
-              <div style={{ fontSize: 13, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>
+              <div className="sky-small" style={{ fontSize: 13, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>
                 Suggested fixes — copy a prompt and paste it into Claude Code
               </div>
               {state.suggestions.notYetMeasured && (

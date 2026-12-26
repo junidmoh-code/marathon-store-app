@@ -27,7 +27,7 @@
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, onIdTokenChanged, signInAnonymously, signInWithCustomToken, signOut } from "firebase/auth";
 import { onValue, ref, set } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../utils/callable.js";
 import { auth, database, functions } from "../firebase";
 import { PermissionsContext } from "./PermissionsContext";
 import { isSuperAdmin as isSuperAdminEmail } from "../config/superAdmins";
@@ -42,6 +42,7 @@ import {
 } from "../device/enrolment";
 import { serverNowMs } from "../utils/serverTime";
 import { adoptDeviceId, getDeviceId } from "../device/deviceId";
+import { tellPhoneWhoIsIn } from "../device/phoneUnlock.js";
 import ActiveStoreLayer from "./ActiveStoreLayer";
 import { resumeCopies } from "../offline/resumeCopy";
 import { setSavedShowing } from "../offline/resumeFreshness";
@@ -82,6 +83,25 @@ function LoadingScreen({ label = "Loading…" }) {
   );
 }
 
+// Push registration is torn down BEFORE the sign-out, while this user is
+// still authenticated — the only moment the database accepts it, since the
+// rules scope every write on those paths to auth.uid. These tablets are
+// shared: without this, the next person to sign in inherits a live token row
+// belonging to the last one, and starts receiving their alerts.
+//
+// Awaited, but never allowed to block: a failure logs and the sign-out
+// proceeds regardless. Someone tapping Sign out must always sign out.
+const signOutOf = (user) =>
+  revokeBeforeSignOut(user && !user.isAnonymous ? user.uid : null)
+    .catch(() => {})
+    // Away from home → the return is audited while still signed in (≤3 s).
+    // The active shop itself is cleared only once sign-out has happened
+    // (the effect above sees no user); a failed sign-out keeps it working.
+    .then(() => Promise.race([auditSignOut(), new Promise((r) => setTimeout(r, 3000))]))
+    .catch(() => {})
+    .then(() => signOut(auth).catch((err) => { signOutFailed(); throw err; }))
+    .catch((err) => console.warn("signOut failed:", err));
+
 export default function AuthGate({ children, renderTv }) {
   const [hash,         setHash]         = useState(window.location.hash);
   const [authReady,    setAuthReady]    = useState(false);
@@ -118,6 +138,12 @@ export default function AuthGate({ children, renderTv }) {
     });
     return () => off();
   }, []);
+
+  // In the phone apps the Face ID / fingerprint lock belongs to one account, and a refused unlock ends here, at the
+  // normal sign-in (src/device/phoneUnlock.js). In a browser this does nothing.
+  useEffect(() => {
+    if (authReady) tellPhoneWhoIsIn(user && !user.isAnonymous ? user.uid : null, () => signOutOf(user));
+  }, [authReady, user]);
 
   // The device claims on this session's token. onIdTokenChanged, NOT
   // onAuthStateChanged: signing in with the enrolment token keeps the same
@@ -324,24 +350,7 @@ export default function AuthGate({ children, renderTv }) {
   const storeIds      = permReadError ? effectiveStoreIds({ storeIds: [] }, isSuperAdmin)
                                       : effectiveStoreIds(permRecord, isSuperAdmin);
   const hasPermission = (p) => isSuperAdmin || permissions.includes(p);
-  // Push registration is torn down BEFORE the sign-out, while this user is
-  // still authenticated — the only moment the database accepts it, since the
-  // rules scope every write on those paths to auth.uid. These tablets are
-  // shared: without this, the next person to sign in inherits a live token row
-  // belonging to the last one, and starts receiving their alerts.
-  //
-  // Awaited, but never allowed to block: a failure logs and the sign-out
-  // proceeds regardless. Someone tapping Sign out must always sign out.
-  const doSignOut     = () =>
-    revokeBeforeSignOut(user && !user.isAnonymous ? user.uid : null)
-      .catch(() => {})
-      // Away from home → the return is audited while still signed in (≤3 s).
-      // The active shop itself is cleared only once sign-out has happened
-      // (the effect above sees no user); a failed sign-out keeps it working.
-      .then(() => Promise.race([auditSignOut(), new Promise((r) => setTimeout(r, 3000))]))
-      .catch(() => {})
-      .then(() => signOut(auth).catch((err) => { signOutFailed(); throw err; }))
-      .catch((err) => console.warn("signOut failed:", err));
+  const doSignOut     = () => signOutOf(user);
 
   return (
     <PermissionsContext.Provider

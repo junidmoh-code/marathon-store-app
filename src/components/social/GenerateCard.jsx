@@ -20,7 +20,7 @@
 // new Storage object; no product record, publishing set or photo proposal is
 // touched.
 import React, { useMemo, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, bBlue, bGray } from "../stock/ui";
 import { POST_KINDS, PLATFORMS, FORMATS } from "./socialCore";
@@ -108,7 +108,7 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
 
   return (
     <div style={{ padding: "12px 14px 0" }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6 }}>
+      <div className="sky-small" style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6 }}>
         Everything made here lands in the queue as a draft. Nothing is posted until you approve it.
       </div>
 
@@ -130,13 +130,13 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
         {kindChoices.map((k) => {
           const on = picked.includes(k.key);
           return (
-            <div key={k.key} onClick={() => !busy && toggleKind(k.key)}
+            <div key={k.key} className="gen-kind" data-on={on ? "" : undefined} onClick={() => !busy && toggleKind(k.key)}
                  style={{ ...GLASS, padding: "11px 13px", cursor: busy ? "default" : "pointer",
-                          borderColor: on ? "rgba(74,127,255,.55)" : undefined,
-                          background: on ? "rgba(74,127,255,.08)" : undefined }}>
+                          border: on ? "2px solid var(--sky-fill)" : "1px solid var(--id-line)", boxShadow: "none",
+                          background: "var(--id-card)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 700, color: on ? BLUE_L : "#fff" }}>{k.label}</span>
-                <span style={{ fontSize: 11, color: k.generates ? AMBER : GREEN, fontWeight: 700, whiteSpace: "nowrap" }}>
+                <span data-ink-deep="" style={{ fontSize: 11, color: k.generates ? AMBER : GREEN, fontWeight: 700, whiteSpace: "nowrap" }}>
                   {k.generates ? `~$${k.costUSD.toFixed(3)}` : "no image cost"}
                 </span>
               </div>
@@ -160,7 +160,7 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
           Clean white — advertising
         </button>
       </div>
-      <div style={{ fontSize: 11.5, color: GRAY, marginTop: 6, lineHeight: 1.5 }}>
+      <div className="sky-small" style={{ fontSize: 11.5, color: GRAY, marginTop: 6, lineHeight: 1.5 }}>
         {style === "house"
           ? "Shot in your painted backdrop, matched from the photos in the Style library and the AI Studio Style Kit."
           : "Plain white studio. This is the advertising look — for an ordinary post, use the backdrop."}

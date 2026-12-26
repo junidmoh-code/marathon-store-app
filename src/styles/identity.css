@@ -1,0 +1,472 @@
+/* ─── THE IDENTITY (Junid, 24 Dec 2026, 21:53) ────────────────────────────────
+ *
+ * Shape, size, spacing, type and motion for every tab. Colour comes only from
+ * the skin tokens (sky.css = day, skin-night.css = night); nothing here names a
+ * colour. The rules, in his words:
+ *
+ *   BUTTONS ... compact: as wide as the label plus padding. Never full width
+ *               unless it is the one main action, and then one pill at the
+ *               bottom, centred, about half the screen (.id-dock + .id-main).
+ *   CHIPS ..... soft rounded squares 44px, icon only, one tidy row, 8px gaps
+ *               (.id-row, .id-chip). With a label: a short pill in the same row.
+ *               Only the active one takes the colour.
+ *   CARDS ..... soft squares and rectangles, 26px corners, two small tiles side
+ *               by side, one wide under them (.id-bento, .id-tile). One fact per
+ *               tile, big and light, a quiet label above.
+ *   JOINED .... grouped controls are one pill row (.id-join).
+ *   HEADER .... round back, title beside it, one round action (.id-head).
+ *   SPACE ..... 18px outer margin, 12px between tiles; nothing touches an edge.
+ *   MOTION .... fade and slight scale only; nothing moves its neighbours.
+ */
+:root {
+  --id-edge: 18px; --id-gap: 12px; --id-chipgap: 8px;
+  --id-r-card: 26px; --id-r-chip: 15px; --id-r-photo: 18px;
+  --id-ctl: 44px;
+  --id-card: linear-gradient(165deg, rgba(62, 87, 116, .74), rgba(44, 65, 91, .78));
+  --id-ctl-bg: rgba(66, 94, 126, .62);
+  --id-glow: 0 0 0 0 transparent;
+  --id-line: rgba(222, 236, 250, .4);
+  --id-shadow: 0 8px 24px -14px rgba(6, 22, 44, .6);
+  --id-quiet: #e0e9f3; --id-sheet-foot: #30475f; --id-amber: #ffe36b; --id-age-bg: rgba(20, 36, 56, .4); --id-switch-off: rgba(20, 36, 56, .55); --id-switch-knob: #eef3f8; --id-ic: #fff; --id-btn-shade: linear-gradient(180deg, rgba(255, 214, 140, .5), rgba(255, 170, 60, 0) 55%, rgba(214, 98, 0, .22)); --id-pop: #3a546f; --id-sheet-tint: rgba(40, 60, 86, .8); --id-sheet-pic: url("/assets/bg2-day-wide.webp"); --id-sheet: linear-gradient(var(--id-sheet-tint), var(--id-sheet-tint)), var(--id-sheet-pic) 50% 100% / cover no-repeat #3a546f; --id-scrim: rgba(8, 24, 44, .5);
+  --id-spark: #ffab33; --id-peak-glow: 0 0 12px rgba(255, 170, 60, .45); --id-bar-peak: linear-gradient(180deg, #ffbf62, #f0902a); --id-bar: linear-gradient(180deg, rgba(255, 175, 75, .62), rgba(255, 160, 50, .3)); --id-bar-peak-x: linear-gradient(90deg, #f0902a, #ffbf62); --id-bar-x: linear-gradient(90deg, rgba(255, 175, 75, .62), rgba(255, 160, 50, .3)); --id-face-bg: rgba(255, 170, 60, .24); --id-face-ink: #ffd49a;
+  /* The product card (boxless by day: photo, name, price on the picture itself; a dark lit card by night). */
+  --pc-bg: transparent; --pc-line: transparent; --pc-pad: 0px; --pc-gap: 26px; --pc-row: 22px; --pc-r: 30px; --pc-shadow: var(--sky-text-shadow);
+  /* A breath of shade under the words only, fading to nothing, so white reads over snow and cloud. */
+  --pc-shade: radial-gradient(closest-side, rgba(8, 28, 52, .5), rgba(8, 28, 52, .34) 55%, rgba(8, 28, 52, 0));
+}
+/* A popup shows the mountain picture itself through a grey tint (the same file the page has, sky.css): see-through, without the
+   words and photos of the page under it running through its own words, and nothing is blurred. */
+@media (max-width: 1366px) { :root { --id-sheet-pic: url("/assets/bg2-day-tablet.webp"); } }
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { :root { --id-sheet-pic: url("/assets/bg2-day-tablet-land.webp"); } }
+@media (max-width: 767px) { :root { --id-sheet-pic: url("/assets/bg2-day-phone.webp"); } }
+html[data-theme="night"] {
+  /* Cards lift off the black (Junid, 25 Dec 2026: "make the box stand out"): a lighter face with gold light falling on
+     its top edge, and a warm gold rim. All of it is plain background and border: no blur, so long lists stay cheap. */
+  /* Dark see-through charcoal; its edge is lit orange, most at two corners and along the bottom. Plain paint, no blur. */
+  --id-card: linear-gradient(165deg, rgba(27, 29, 36, .86), rgba(13, 15, 20, .9)) padding-box, radial-gradient(75% 60% at 100% 0%, rgba(255, 160, 64, .95), rgba(255, 160, 64, 0) 72%) border-box, radial-gradient(75% 60% at 0% 100%, rgba(255, 160, 64, .85), rgba(255, 160, 64, 0) 72%) border-box, linear-gradient(0deg, rgba(255, 160, 64, .6), rgba(255, 160, 64, 0) 26%) border-box;
+  --id-ctl-bg: rgba(24, 26, 33, .84);
+  --id-line: rgba(246, 172, 92, .38);
+  --id-glow: 0 0 20px -6px rgba(255, 150, 50, .5);
+  --id-shadow: 0 8px 24px -14px rgba(0, 0, 0, .7);
+  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffdf5e; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-ic: #ffb765; --id-btn-shade: linear-gradient(180deg, rgba(255, 206, 130, .42), rgba(255, 160, 60, 0) 55%, rgba(196, 82, 0, .28)); --id-pop: #10151e; --id-sheet-tint: rgba(14, 18, 26, .8); --id-sheet: linear-gradient(var(--id-sheet-tint), var(--id-sheet-tint)), var(--id-sheet-pic) 50% 100% / cover no-repeat #10151e; --id-sheet-pic: url("/assets/bg2-night-wide.webp"); --id-scrim: rgba(0, 0, 0, .62);
+  --id-spark: #f09a38; --id-peak-glow: 0 0 12px rgba(240,150,50,.4); --id-bar-peak: linear-gradient(180deg, #ffb257, #e8842a); --id-bar: linear-gradient(180deg, rgba(240,150,50,.5), rgba(240,150,50,.16)); --id-bar-peak-x: linear-gradient(90deg, #e8842a, #ffb257); --id-bar-x: linear-gradient(90deg, rgba(240,150,50,.55), rgba(240,150,50,.22)); --id-face-bg: rgba(240,150,50,.18); --id-face-ink: #ffb257;
+  --pc-bg: var(--id-card); --pc-line: var(--id-line); --pc-pad: 9px; --pc-gap: 12px; --pc-row: 12px; --pc-r: 19px; --pc-shadow: none; --pc-shade: none;
+}
+@media (max-width: 1366px) { html[data-theme="night"] { --id-sheet-pic: url("/assets/bg2-night-tablet.webp"); } }
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { html[data-theme="night"] { --id-sheet-pic: url("/assets/bg2-night-tablet-land.webp"); } }
+@media (max-width: 767px) { html[data-theme="night"] { --id-sheet-pic: url("/assets/bg2-night-phone.webp"); } }
+
+/* ── Page ── */
+.id-page { box-sizing: border-box; padding: 6px var(--id-edge) calc(40px + env(safe-area-inset-bottom, 0px)); max-width: 620px; margin: 0 auto; color: var(--sky-ink-deep); font-family: var(--sky-font); }
+.id-page[data-dock] { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+.id-page *, .id-dock *, .id-sheet * { box-sizing: border-box; }
+
+/* iPad: use the width, three tiles or two cards across. */
+@media (min-width: 700px) {
+  .id-page { max-width: 780px; }
+  .id-page > .id-bento { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .id-page .id-rq__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+/* ── Header ── */
+html .sky-header.id-head.id-head.id-head { display: flex; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 14px) var(--id-edge) 12px; }
+html .id-head .sky-round.sky-backgrid.sky-backgrid--back, html .id-head .sky-round { width: 44px !important; min-width: 44px !important; height: 44px; padding: 0 !important; border-radius: 50%; flex: 0 0 auto; display: grid; place-items: center;
+  background: var(--id-ctl-bg); border: 1px solid var(--id-line); box-shadow: none; }
+.id-head .sky-backgrid > svg:not(.sky-backgrid__chev) { display: none; }
+html .id-head .sky-round svg.sky-backgrid__chev { width: 20px; height: 20px; stroke-width: 2.1; color: var(--sky-ink-deep); margin-left: -2px; }
+.id-head .id-head__act svg { width: 21px; height: 21px; stroke-width: 1.7; }
+html #root .id-head__title { flex: 0 1 auto; margin-right: auto; min-width: 0; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
+  font: 500 27px/1.15 var(--sky-font); letter-spacing: -.015em; color: var(--sky-ink-deep); }
+.id-head__title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.id-head__title > svg { flex: 0 0 auto; width: 16px; height: 16px; opacity: .8; margin-top: 4px; }
+
+/* ── Search ── */
+.id-search { position: relative; display: flex; align-items: center; height: 48px; border-radius: 999px; background: var(--id-ctl-bg); border: 1px solid var(--id-line); }
+.id-search > svg { position: absolute; left: 17px; width: 19px; height: 19px; pointer-events: none; color: var(--id-quiet); }
+html[data-sky="on"] #root .id-search input.id-search__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) { width: 100%; height: 100%; padding: 0 18px 0 47px; border: 0 !important; border-radius: 999px; outline: none; background: transparent !important;
+  color: var(--sky-ink-deep) !important; font: 400 16.5px/1 var(--sky-font); }
+html[data-sky="on"] #root .id-search input.id-search__in::placeholder { color: var(--id-quiet) !important; opacity: .85; }
+.id-search:focus-within { box-shadow: 0 0 0 2px var(--sky-fill); }
+
+/* ── Chips: one row, never wrapped ── */
+.id-row { display: flex; align-items: center; gap: var(--id-chipgap); }
+.id-row--scroll { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; margin: 0 calc(-1 * var(--id-edge)); padding: 0 var(--id-edge); touch-action: pan-x pan-y; }
+html[data-sky="on"] #root .id-row--scroll.id-row--scroll { padding-inline: var(--id-edge) !important; max-width: none !important; scroll-padding-inline: var(--id-edge); }
+.id-row--scroll::-webkit-scrollbar { display: none; }
+html #root .id-chip, html .id-dock .id-chip, html .id-sheet .id-chip { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: var(--id-ctl); min-width: var(--id-ctl); padding: 0 16px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  background: var(--id-ctl-bg); border: 1px solid var(--id-line); color: var(--sky-ink-deep); font: 500 15px/1 var(--sky-font); font-variant-numeric: tabular-nums; }
+html #root .id-chip--icon, html .id-dock .id-chip--icon, html .id-sheet .id-chip--icon { width: var(--id-ctl); padding: 0; border-radius: var(--id-r-chip); }
+.id-chip svg { width: 19px; height: 19px; flex: 0 0 auto; }
+.id-chip > small { font: 400 13.5px/1 var(--sky-font); opacity: .75; }
+.id-chip > svg.id-chev { width: 13px; height: 13px; opacity: .6; margin-right: -3px; }
+html #root .id-chip:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"], [aria-checked="true"], [data-active]),
+html .id-sheet .id-chip:is([aria-pressed="true"], [aria-checked="true"]) { background: var(--sky-fill); border-color: transparent; color: var(--sky-on-fill); }
+/* A row of six on a phone: tighter labels, nothing cut at the edge. */
+@media (max-width: 480px) { html #root .id-row--tight { gap: 6px; } html #root .id-row--tight .id-chip:not(.id-chip--icon) { padding: 0 11px; gap: 5px; } html #root .id-row--tight .id-chev { margin-right: -1px; } }
+.id-chip--sm { --id-ctl: 40px; }
+
+/* ── Joined controls: one pill, round ends ── */
+.id-join { display: inline-flex; align-items: center; height: 48px; padding: 4px; gap: 2px; border-radius: 999px; background: var(--id-ctl-bg); border: 1px solid var(--id-line); }
+html #root .id-join > button, html .id-sheet .id-join > button, html .id-dock .id-join > button { min-width: 40px; height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; color: var(--sky-ink-deep); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font: 500 15px/1 var(--sky-font); font-variant-numeric: tabular-nums; }
+html #root .id-join > button.id-join__end, html .id-sheet .id-join > button.id-join__end { width: 40px; padding: 0; background: var(--id-ctl-bg); }
+html #root .id-join > button:is([aria-pressed="true"], [aria-checked="true"]) { background: var(--sky-fill); color: var(--sky-on-fill); }
+/* Every choice in view on one line: shares the width, never wraps. */
+.id-join.id-join--fill { display: flex; width: 100%; box-sizing: border-box; }
+html #root .id-join.id-join--fill > button { flex: 1 1 auto; min-width: 0; padding: 0 8px; font-size: 14.5px; white-space: nowrap; }
+.id-join > button svg { width: 19px; height: 19px; }
+.id-join > button small { font: 400 13px/1 var(--sky-font); opacity: .75; }
+.id-join__v { min-width: 38px; text-align: center; font: 400 20px/1 var(--sky-font); font-variant-numeric: tabular-nums; }
+
+/* ── Bento ── */
+.id-bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--id-gap); }
+.id-tile, html #root button.id-tile { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 14px 16px 15px; border-radius: var(--id-r-card); border: 1px solid var(--id-line); background: var(--id-card); box-shadow: var(--id-shadow); color: var(--sky-ink-deep); font-family: var(--sky-font); }
+.id-tile--wide { grid-column: 1 / -1; }
+.id-tile__l { font: 500 13px/1.25 var(--sky-font); color: var(--id-quiet); }
+.id-tile__n { margin-top: 5px; font: 300 38px/1 var(--sky-font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.id-tile__s { margin-top: 6px; font: 400 13px/1.3 var(--sky-font); color: var(--id-quiet); }
+.id-tile__chev { position: absolute; top: 15px; right: 15px; opacity: .6; transition: transform .16s ease-out; } .id-tile__chev[data-open] { transform: rotate(180deg); }
+.id-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.id-card { padding: 14px; border-radius: var(--id-r-card); border: 1px solid var(--id-line); background: var(--id-card); box-shadow: var(--id-shadow); color: var(--sky-ink-deep); font-family: var(--sky-font); }
+.id-quiet { font: 400 13.5px/1.45 var(--sky-font); color: var(--id-quiet); }
+
+/* ── The one main action: bottom, centred, about half the screen ── */
+.id-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: flex; justify-content: center; padding: 0 var(--id-edge) calc(16px + env(safe-area-inset-bottom, 0px)); pointer-events: none; font-family: var(--sky-font); animation: idIn .18s ease-out; }
+.id-dock__in { pointer-events: auto; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 999px; background: var(--sky-panel); border: 1px solid var(--id-line); box-shadow: 0 12px 24px -6px rgba(0, 20, 70, .5); }
+.id-dock__v { padding: 0 4px 0 14px; white-space: nowrap; color: var(--sky-ink-deep); font: 400 15px/1 var(--sky-font); font-variant-numeric: tabular-nums; }
+html #root .id-main, html .id-dock .id-main, html .id-sheet .id-main { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44vw; height: 48px; padding: 0 22px; border: 0; border-radius: 999px; cursor: pointer; background: var(--sky-fill); color: var(--sky-on-fill); font: 500 16.5px/1 var(--sky-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (min-width: 600px) { html #root .id-main, html .id-dock .id-main, html .id-sheet .id-main { min-width: 240px; } }
+
+/* ── Every state, on every control of the kit ── */
+.id-chip, .id-join > button, .id-main, button.id-tile, .id-head .sky-round, .id-head__title, .id-btn { transition: transform .13s ease-out, opacity .13s ease-out; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+:is(.id-chip, .id-join > button, .id-main, .id-btn, .id-head .sky-round):active:not(:disabled) { transform: scale(.955); opacity: .82; }
+:is(button.id-tile, .id-head__title):active:not(:disabled) { transform: scale(.985); opacity: .86; }
+:is(.id-chip, .id-join > button, .id-main, .id-btn, button.id-tile):disabled { opacity: .45; cursor: not-allowed; }
+:is(.id-chip, .id-join > button, .id-main, .id-btn, button.id-tile, .id-head button):focus-visible { outline: 2px solid var(--sky-ink-deep); outline-offset: 2px; }
+/* Busy: the label stays (nothing changes width), a soft pulse says it is working. */
+:is(.id-chip, .id-main, .id-btn)[aria-busy="true"] { opacity: 1; animation: idBusy 1.1s ease-in-out infinite; }
+@keyframes idBusy { 50% { opacity: .55; } }
+@keyframes idIn { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .id-dock, .id-chip, .id-main, .id-btn { animation: none !important; transition: none !important; } }
+
+/* ── Row action: a short pill ── */
+html #root .id-btn, html .id-sheet .id-btn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 42px; padding: 0 16px; border-radius: 999px; cursor: pointer; white-space: nowrap; background: var(--id-ctl-bg); border: 1px solid var(--id-line); color: var(--sky-ink-deep); font: 500 15px/1 var(--sky-font); }
+html #root .id-btn:is([aria-expanded="true"], .id-btn--go) { background: var(--sky-fill); border-color: transparent; color: var(--sky-on-fill); }
+
+/* ── BARCODES (phone) ── */
+.id-bc__tile { padding: 0 !important; overflow: hidden; }
+.id-bc__ph { position: relative; display: block; width: calc(100% - 16px); aspect-ratio: 1 / .86; margin: 8px 8px 0; border-radius: 19px; overflow: hidden; background: var(--id-ctl-bg); }
+.id-bc__ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.id-bc__pick { position: absolute; top: 8px; right: 8px; min-width: 28px; height: 28px; padding: 0 9px; border-radius: 999px; display: grid; place-items: center; background: var(--sky-fill); color: var(--sky-on-fill); font: 500 14px/1 var(--sky-font); }
+.id-bc__tx { display: block; width: 100%; padding: 10px 14px 14px; }
+.id-bc__nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em; font: 500 15px/1.25 var(--sky-font); }
+.id-bc__mt { display: block; margin-top: 4px; font: 400 13px/1 var(--sky-font); color: var(--id-quiet); }
+.id-bc__sheet { display: flex; align-items: center; gap: 14px; padding: 2px 2px 16px; color: var(--sky-ink-deep); }
+html .id-sheet .id-bc__zoom { flex: 0 0 auto; width: 72px; height: 72px; padding: 0; border: 0; border-radius: 20px; overflow: hidden; background: var(--id-ctl-bg); cursor: zoom-in; }
+.id-bc__zoom img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.id-bc__sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.id-bc__sz { display: flex; flex-direction: column; height: 95px; border-radius: 22px; background: var(--id-ctl-bg); border: 1px solid var(--id-line); color: var(--sky-ink-deep); overflow: hidden; }
+.id-bc__sz[data-picked] { background: var(--sky-fill); border-color: transparent; color: var(--sky-on-fill); }
+.id-bc__sz > button:first-child { flex: 1; width: 100%; min-height: 0; padding: 7px 4px 0; border: 0; background: none; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-family: inherit; }
+.id-bc__sz:not([data-picked]) > button:first-child { padding-bottom: 6px; }
+.id-bc__sz b { font: 300 25px/1 var(--sky-font); }
+.id-bc__sz span.id-bc__oh { font: 400 12.5px/1 var(--sky-font); opacity: .88; }
+.id-bc__stp { flex: 0 0 42px; display: flex; align-items: center; padding: 0 2px 4px; }
+.id-bc__stp button { flex: 0 0 38px; height: 40px; border: 0; background: none; color: inherit; font: 400 22px/1 var(--sky-font); cursor: pointer; }
+html .id-sheet .id-bc__stp input { flex: 1; min-width: 0; width: 100%; height: 34px; padding: 0; border: 0; border-radius: 12px; background: rgb(var(--sky-r) / .18); color: inherit; text-align: center; font: 500 16px/1 var(--sky-font); outline: none; -moz-appearance: textfield; appearance: textfield; }
+.id-bc__stp input::-webkit-outer-spin-button, .id-bc__stp input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.id-sheet__foot { position: sticky; bottom: 0; display: flex; justify-content: center; margin: 0 -20px; padding: 16px 20px 4px; pointer-events: none; background: linear-gradient(transparent, var(--id-sheet-foot) 45%); }
+/* A sheet that shows all it has needs no ground under its button. */
+[data-fits] > .id-sheet__foot, [data-fits] .id-sheet__foot { background: none; }
+.id-sheet__foot > * { pointer-events: auto; }
+
+/* A dark photo keeps its edge on a dark card. */
+.id-rq__ph, .id-bc__ph, .id-bc__zoom { outline: 1px solid var(--id-line); outline-offset: -1px; }
+
+/* ── SOURCE and every refill list (RefillQueue) ── */
+.id-rq { padding-bottom: 30px; font-family: var(--sky-font); }
+.id-rq__list { display: flex; flex-direction: column; gap: var(--id-gap); }
+.id-rq__head { display: flex; align-items: center; gap: 13px; }
+.id-rq__ph { flex: 0 0 auto; width: 60px; height: 60px; border-radius: var(--id-r-photo); object-fit: cover; background: var(--id-ctl-bg); display: inline-flex; align-items: center; justify-content: center; font-size: 24px; }
+.id-rq__nm { font: 500 16.5px/1.25 var(--sky-font); color: var(--sky-ink-deep); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.id-rq__age { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font: 500 13px/1.2 var(--sky-font); color: var(--id-quiet); font-variant-numeric: tabular-nums; }
+.id-rq__age i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+.id-rq__age[data-tone] { padding: 3px 9px 3px 8px; border-radius: 999px; background: var(--id-age-bg); } .id-rq__age[data-tone="red"] { color: var(--sky-bad); } .id-rq__age[data-tone="amber"] { color: var(--id-amber); }
+.id-rq__line { margin-top: 12px; padding: 12px 0 0; border-top: 1px solid var(--id-line); }
+.id-rq__acts { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.id-rq__sz { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: baseline; gap: 9px; overflow: hidden; white-space: nowrap; }
+.id-rq__sz > b { font: 300 27px/1.1 var(--sky-font); color: var(--sky-ink-deep); }
+.id-rq__sz > span { font: 400 16px/1 var(--sky-font); color: var(--sky-ink-deep); font-variant-numeric: tabular-nums; }
+.id-rq__sz > small { font: 400 12.5px/1 var(--sky-font); color: var(--id-quiet); }
+html #root .id-rq__sz > b > span > span { font: 400 15px/1 var(--sky-font) !important; vertical-align: baseline !important; margin-left: 6px !important; color: var(--id-quiet); }
+.id-rq__web { font: 500 11.5px/1 var(--sky-font) !important; color: var(--sky-good) !important; border: 1px solid var(--sky-good-rim); border-radius: 999px; padding: 4px 8px; }
+.id-rq__acts > .id-btn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.id-rq__msg { min-height: 14px; margin-top: 0; font: 500 12.5px/14px var(--sky-font); color: var(--sky-good); }
+html #root#root .id-rq__msg[data-bad] { color: var(--sky-bad) !important; } .id-rq__msg[data-wait] { color: var(--id-quiet); }
+/* The reserved result line is the card's bottom space, not extra to it. */
+.id-card:has(> div > .id-rq__line, > .id-rq__line, .id-rq__line) { padding-bottom: 0; }
+.id-rq__line + .id-rq__line, .id-card > :has(> .id-rq__line) + :has(> .id-rq__line) .id-rq__line { margin-top: 0; }
+.id-hist__sz { flex: 0 0 auto; }
+/* In the open panel one thing is filled: the main action. */
+html #root .id-rq__acts .id-btn[aria-expanded="true"], html #root .id-rq__src .id-chip[aria-pressed="true"] { background: var(--id-ctl-bg); color: var(--sky-ink-deep); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--sky-fill); }
+.id-rq__panel { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--id-line); padding-bottom: 4px; animation: idIn .16s ease-out; }
+.id-rq__note { flex: 1 1 170px; min-height: 34px; font-size: 12.5px; line-height: 17px; }
+.id-rq__panel > .id-row + div { margin-top: 12px; }
+html #root .id-rq__sz > b[data-word] { font-size: 18px; font-weight: 400; }
+.id-rq__go { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
+html #root .id-rq__go .id-main { min-width: 0; flex: 0 1 auto; }
+.id-src__tabs { margin-bottom: 14px; } .id-src__line { margin-bottom: 14px; display: flex; }
+/* The day / place steppers: ‹ Today › */
+.id-step { display: flex; align-items: center; gap: 8px; padding: 5px; border-radius: 999px; background: var(--id-ctl-bg); border: 1px solid var(--id-line); }
+.id-step > div { flex: 1; min-width: 0; text-align: center; }
+.id-step > div > b { display: block; font: 500 17px/1.2 var(--sky-font); color: var(--sky-ink-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.id-step > div > span { display: block; margin-top: 1px; font: 400 12.5px/1.25 var(--sky-font); color: var(--id-quiet); }
+
+/* ── SETTINGS: grouped rows, switches on the right ── */
+.id-set { padding-top: 6px; }
+.id-set__lab { margin: 20px 16px 8px; font: 500 15px/1.2 var(--sky-font); color: var(--sky-ink-deep); }
+.id-card.id-set__grp { padding: 4px 16px; }
+.id-set__last { margin-top: 22px; }
+.id-card.id-set__who { display: flex; align-items: center; gap: 14px; padding: 16px; }
+.id-set__av { flex: 0 0 auto; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--sky-fill); color: var(--sky-on-fill); font: 400 23px/1 var(--sky-font); }
+.id-set__big { display: block; font: 500 20px/1.2 var(--sky-font); overflow-wrap: anywhere; }
+html #root .id-set__row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 9px 0; border: 0; background: none; color: var(--sky-ink-deep); text-align: left; font-family: var(--sky-font); }
+html #root button.id-set__row { cursor: pointer; transition: opacity .13s ease-out; -webkit-tap-highlight-color: transparent; }
+html #root button.id-set__row:active { opacity: .6; }
+.id-set__row + .id-set__row::before { content: ""; position: absolute; top: 0; left: 38px; right: 0; height: 1px; background: var(--id-line); }
+/* A switch with an explanation: name and switch on one line, the words under them, full width. */
+html #root .id-set__row--note { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 14px; padding: 12px 0 14px; }
+.id-set__row--note .id-set__tx { display: contents; }
+.id-set__row--note .id-set__sub { grid-column: 1 / -1; margin-top: 9px; }
+.id-set__row--note .id-switch { grid-column: 3; grid-row: 1; }
+html #root .id-set__link { grid-column: 1 / -1; justify-self: start; margin-top: 11px; }
+.id-set__ic { flex: 0 0 24px; width: 24px; height: 24px; display: grid; place-items: center; }
+.id-set__ic svg { width: 23px !important; height: 23px !important; filter: none !important; stroke-width: 1.6; }
+.id-set__ic svg, .id-set__ic svg [stroke]:not([stroke="none"]) { stroke: currentColor !important; }
+.id-set__ic svg [fill]:not([fill="none"]) { fill: currentColor !important; }
+.id-set__tx { flex: 1; min-width: 0; }
+.id-set__nm { display: block; font: 500 16.5px/1.25 var(--sky-font); }
+.id-set__sub { display: block; margin-top: 3px; font: 400 13.5px/1.4 var(--sky-font); color: var(--id-quiet); }
+.id-set__go { flex: 0 0 auto; width: 16px; height: 16px; opacity: .5; }
+html #root .id-set__row--out { color: var(--sky-bad); }
+.id-set__more { margin-top: 6px; } .id-set__more > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; color: var(--sky-ink-deep); }
+.id-set__more > summary::-webkit-details-marker { display: none; } .id-set__more > summary::after { content: ""; width: 7px; height: 7px; margin: -3px 0 0 9px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); transition: transform .16s ease; } .id-set__more[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.id-set__look { padding: 12px 0; } .id-set__look .id-quiet { margin: 9px 2px 0; }
+html #root .id-switch { position: relative; flex: 0 0 auto; width: 54px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: var(--id-switch-off); cursor: pointer; transition: background .16s ease-out; }
+.id-switch::after { content: ""; position: absolute; inset: -8px; }
+.id-switch > span { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--id-switch-knob); transition: transform .16s ease-out; }
+html #root .id-switch[aria-checked="true"] { background: var(--sky-fill); }
+.id-switch[aria-checked="true"] > span { transform: translateX(22px); }
+.id-switch:disabled { opacity: .55; cursor: wait; }
+.id-switch:focus-visible, button.id-set__row:focus-visible { outline: 2px solid var(--sky-ink-deep); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .id-switch, .id-switch > span { transition: none !important; } }
+h1.id-head__title { margin: 0; cursor: default !important; }
+
+/* Home: who is signed in is a quiet word under the wordmark, not a second button. */
+html[data-sky="on"] #root .sky-home .sky-tag { min-width: 0; height: auto; padding: 0; background: none !important; border: 0; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; font: 500 15px/1.2 var(--sky-font); letter-spacing: 0; text-transform: none; color: var(--sky-ink-deep); }
+html[data-theme="night"] #root .sky-home .sky-tile svg { color: var(--sky-fill); stroke: var(--sky-fill); }
+
+/* Pick a hub: two soft tiles (Warehouse, before a hub is chosen). */
+.wh-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--id-gap); }
+html #root .id-hubpick { min-height: 132px; padding: 18px; border-radius: var(--id-r-card); background: var(--id-card); border: 1px solid var(--id-line); text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; transition: transform .13s ease-out, opacity .13s ease-out; }
+
+/* A date between two arrows. */
+html #root .id-datejoin { display: flex; } .id-datejoin .id-join__v { flex: 1 1 auto; text-align: center; font-size: 16px; }
+html[data-sky="on"] #root .id-datejoin input[type="date"] { flex: 1 1 auto; min-width: 0; height: 44px; background: none !important; border: 0 !important; box-shadow: none; text-align: center; font: 400 16px/1 var(--sky-font) !important; color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .id-datejoin input[type="date"]::-webkit-date-and-time-value { text-align: center; }
+
+/* ── The size sheet, the small pop-ups and the cart bar (S161) ──
+   Solid sheet, ink text, quiet labels, sizes as pills with only the chosen one
+   filled, one main pill in the middle at the bottom. Markup and handlers are
+   the ones in SkySheet / SkyPopover / SkyBottomBar, untouched. */
+html[data-sky="on"] :is(.sky-sheetdim, .sky-dsheetdim) { background: var(--id-scrim); }
+html[data-sky="on"] #root .sky-dsheet.sky-dsheet { background: var(--id-sheet) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-sky="on"] .sky-ovl.sky-ovl--sheet { background: var(--id-sheet); }
+html[data-sky="on"] .sky-sheet.sky-sheet--v3 { background: var(--id-sheet); color: var(--sky-ink-deep); border: 1px solid var(--id-line); border-bottom: 0; border-radius: 30px 30px 0 0; box-shadow: none; }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__handle span { background: var(--id-line-strong, var(--id-line)); }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__img { filter: none; }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__name { font: 500 19px/1.22 var(--sky-font); color: var(--sky-ink-deep); text-shadow: none; }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__meta span { font: 400 13px/1 var(--sky-font); letter-spacing: 0; color: var(--id-quiet); background: var(--id-ctl-bg); border: 1px solid var(--id-line); }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__price { font: 400 28px/1 var(--sky-font); color: var(--sky-ink-deep); align-self: flex-start; }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__noprice { font: 400 14px/1.2 var(--sky-font); color: var(--id-quiet); }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__x { width: 40px; height: 40px; color: var(--sky-ink-deep); background: var(--id-ctl-bg); border: 1px solid var(--id-line); }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__acts { top: 50px; }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__lab { font: 400 14px/1 var(--sky-font); letter-spacing: 0; text-transform: none; color: var(--id-quiet); }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq { height: 44px; min-width: 58px; font-size: 16px !important; font-weight: 400 !important; color: var(--sky-ink-deep) !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; box-shadow: none !important; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq[aria-pressed="true"], html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq[aria-pressed="true"] * { color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq[aria-disabled="true"]:not([aria-pressed="true"]) { color: var(--id-quiet) !important; opacity: .55; background: transparent !important; border-color: var(--id-line) !important; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-szq.sky-szq[aria-disabled="true"]:not([aria-pressed="true"])::after {
+  background: linear-gradient(to top right, transparent calc(50% - .75px), var(--id-quiet) calc(50% - .75px), var(--id-quiet) calc(50% + .75px), transparent calc(50% + .75px)); }
+html[data-sky="on"] .sky-sheet--v3 .sky-sheet__rowlab, html[data-sky="on"] .sky-sheet--v3 .sky-sheet__dpt { font: 400 16px/1.2 var(--sky-font); color: var(--sky-ink-deep); }
+html[data-sky="on"] .sky-sheet--v3 .sky-step { height: 44px; background: var(--id-ctl-bg); border: 1px solid var(--id-line); }
+html[data-sky="on"] .sky-sheet--v3 .sky-step button { width: 46px; color: var(--sky-ink-deep); font-weight: 400; }
+html[data-sky="on"] .sky-sheet--v3 .sky-step button:disabled { color: var(--id-quiet); opacity: .5; }
+html[data-sky="on"] .sky-sheet--v3 .sky-step span { color: var(--sky-ink-deep); font-weight: 500; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-sheet__dp { color: var(--sky-ink-deep); background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; border-radius: 20px !important; }
+html[data-sky="on"] #root .sky-sheet--v3 .sky-sheet__dp[aria-pressed="true"] { border-color: var(--sky-fill) !important; box-shadow: inset 0 0 0 1px var(--sky-fill); }
+html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add { display: flex; width: 62% !important; min-width: 220px; margin-left: auto !important; margin-right: auto !important; justify-content: center; align-items: center;
+  background: var(--sky-fill) !important; color: var(--sky-on-fill) !important; font: 500 16px/1 var(--sky-font) !important; box-shadow: none !important; }
+html[data-sky="on"] #root .sky-primary.sky-primary.sky-sheet__add:disabled { opacity: .45; }
+/* Pop-ups: sentence-case labels, light weights. */
+html[data-sky="on"] .sky-ovl .sky-pop__lab, html[data-sky="on"] .sky-ovl-msg__eyebrow { font: 400 13.5px/1.2 var(--sky-font); letter-spacing: 0; text-transform: none; color: var(--id-quiet); }
+html[data-sky="on"] .sky-ovl .sky-pop__i { font-weight: 400; }
+html[data-sky="on"] .sky-ovl .sky-pop__i[aria-checked="true"] { font-weight: 500; }
+html[data-sky="on"] .sky-ovl-msg__title { font-weight: 500; }
+html[data-sky="on"] .sky-ovl-btn { min-height: 48px; border-radius: 999px; font: 500 15.5px/1.15 var(--sky-font); box-shadow: none; }
+html[data-sky="on"] .sky-ovl-btn--ghost { border: 1px solid var(--id-line); background: var(--id-ctl-bg); }
+/* The cart bar: a solid pill with the count left and the one action right. */
+html[data-sky="on"] .sky-bottombar { background: var(--id-pop) !important; border: 1px solid var(--id-line) !important; border-radius: 999px; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-sky="on"] .sky-bottombar__cta { height: 42px; font: 500 15.5px/1 var(--sky-font); }
+
+/* Quiet text that sits on the bare sky, not on a card. */
+.id-onsky.id-onsky { color: var(--sky-ink-deep) !important; font-weight: 500; }
+
+/* A list card: rows with a soft hairline, the whole row is the button. */
+.id-list { border-radius: var(--id-r-card); background: var(--id-card); border: 1px solid var(--id-line); overflow: hidden; }
+html #root button.id-listrow { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 11px 16px; border: 0; border-radius: 0; background: none; color: var(--sky-ink-deep); font: inherit; text-align: left; cursor: pointer; }
+html #root button.id-listrow[data-hover] { background: var(--id-ctl-bg); }
+html #root button.id-listrow[data-divider]::after { content: ""; position: absolute; left: 64px; right: 0; bottom: 0; height: 1px; background: var(--id-line); }
+html #root button.id-listrow > svg { flex: 0 0 auto; }
+/* A greyed-out main button still says why it waits: readable words. */
+html[data-sky="on"] #root .sky-primary.sky-primary:disabled { opacity: 1 !important; color: var(--id-quiet) !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; }
+
+/* The till hand-off notice: pinned above the cart bar, never behind the fixed
+   header, on a phone and on the desktop order screen alike. */
+.id-bt { position: fixed; z-index: 58; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(var(--sky-bar-space) + 4px); max-width: 520px; margin: 0 auto; box-sizing: border-box;
+  padding: 14px 16px; border-radius: 22px; background: var(--id-pop); border: 1px solid var(--id-amber); color: var(--id-amber); font: 400 14.5px/1.4 var(--sky-font); }
+
+/* A phone's second Back or title: the header above already carries it. */
+@media (max-width: 699px) { html[data-sky="on"] #root .b2-dup { display: none !important; } }
+
+/* The older permission switches: on = filled, off = quiet, never alike. */
+html[data-sky="on"] #root#root#root button.id-sw { background: var(--id-switch-off) !important; border: 0 !important; }
+html[data-sky="on"] #root#root#root button.id-sw[aria-checked="true"] { background: var(--sky-fill) !important; }
+
+/* Text whose colour means something, straight on the photo: a pale strip behind it by day, a dark one by night. */
+.id-wash { display: inline-block; width: fit-content; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-radius: 12px; background: rgba(20, 38, 62, .62); }
+html[data-theme="night"] .id-wash { background: rgba(10,11,14,.62); }
+
+/* A long screen name steps down a size before it is ever cut. */
+.id-head__title[data-long] > span { font-size: 23px; }
+
+/* A heading row that opens and shuts: no box, a full 40px to tap. */
+.id-bare.id-bare { background: none !important; border: 0 !important; box-shadow: none !important; min-height: 40px; }
+
+/* Four chips with counts on one phone line: closer together, still 40px tall. */
+@media (max-width: 767px) { html #root .id-row[data-snug] { gap: 5px; } html #root .id-row[data-snug] > .id-chip { padding: 0 10px; gap: 5px; font-size: 14px; } html #root .id-row[data-snug] > .id-chip > small { font-size: 12px; } }
+/* Long labels: chips that may take a second line. */
+.id-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Hub count: the photo stays behind, the page sits above it. */
+.sky-stock-cover > *:not(.sky-bg) { position: relative; z-index: 1; }
+/* Order alerts, phone: the person on one line, their hubs underneath. */
+@media (max-width: 767px) {
+  .pa-row { flex-direction: column; align-items: stretch !important; gap: 10px !important; }
+  .pa-hubs { align-items: stretch !important; gap: 8px !important; }
+  .pa-group { justify-content: flex-start !important; }
+  .pa-group > span:first-child { flex: 0 0 84px; }
+}
+
+/* Night: a soft gold glow round the few big tiles (Home, Admin, the numbers). Never on the cards of a long list. */
+html[data-theme="night"] #root#root#root :is(.sky-home__grid > *, .sky-hub__grid > .sky-mini, .id-bento:not(:has(> :nth-child(13))) > .id-tile) { box-shadow: var(--id-glow) !important; }
+
+/* A screen's own tabs: every one in the row, it scrolls sideways; the arrow at the end stays put and lists them all. */
+.id-strip { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.id-strip:has(> .id-src__tabs) { margin-bottom: 14px; } .id-strip > .id-src__tabs { margin-bottom: 0; }
+.id-strip > .id-row.id-row--scroll { flex: 1 1 auto; min-width: 0; margin-right: 0 !important; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+html #root .id-strip > .id-strip__all { flex: 0 0 44px; width: 44px; padding: 0; justify-content: center; }
+.id-strip__all .id-chev { margin: 0; }
+html[data-sky="on"] #root#root .id-strip > .id-row.id-row--scroll { padding-inline-end: 20px !important; }
+
+/* Every picker looks the same on every phone: our own small arrow, never the browser's grey one. */
+html[data-sky="on"] #root#root#root select:not([multiple]) { -webkit-appearance: none !important; appearance: none !important; padding-right: 34px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 12px center !important; background-size: 16px 16px !important; }
+html[data-sky="on"][data-theme="night"] #root#root#root select:not([multiple]) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f4f4f5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important; }
+
+/* ── Round two, from the reviewers' list (S161, 25 Dec) ── */
+/* A long explanation is one quiet line until it is wanted. */
+#root .id-more { font: 400 13px/1.45 var(--sky-font); margin: 2px 0 14px; color: inherit; }
+#root .id-more > summary { cursor: pointer; min-height: 32px; display: list-item; line-height: 32px; }
+/* The facts of one item: a figure you can read across the counter, its word beside it. */
+#root .bfc-facts { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; align-items: baseline; }
+#root .bfc-facts b { font-size: 20px; font-weight: 400; line-height: 1.25; }
+#root .bfc-facts small { font-size: 12.5px; opacity: .85; }
+/* The page behind a sheet goes dark at night, never milky. */
+html[data-sky="on"] .sky-ovl-scrim.sky-ovl-scrim { background: var(--id-scrim); }
+html[data-sky="on"] #root#root#root .id-join { box-sizing: border-box; max-width: 100%; }
+html[data-sky="on"] #root#root#root [aria-selected="true"] > .id-count { background: rgba(0, 0, 0, .78) !important; color: #fff !important; }
+html[data-sky="on"] #root#root#root :is(.um-card, .ot-card) { background: var(--id-card) !important; border: 1px solid var(--id-line) !important; border-radius: 18px !important; }
+html[data-sky="on"] #root#root#root .ship-card { background: var(--id-card) !important; }
+html[data-sky="on"] #root#root#root .ot-press { box-shadow: none !important; }
+html[data-sky="on"][data-sky="on"] #root#root#root .sky-li__sub--full { white-space: normal !important; overflow: visible; }
+html[data-sky="on"][data-theme="night"] #root .um-chev { stroke: #d8dce4; }
+/* Form sections on a card each, like every other screen. */
+html[data-sky="on"] #root#root .spp-card { background: var(--id-card); border: 1px solid var(--id-line); border-radius: 22px; }
+/* Shopify: the pinned part has no edge of its own until the list runs under it. */
+html[data-sky="on"] #root#root#root .sp-band { border: 0 !important; }
+html[data-sky="on"] #root#root#root .sp-band .sky-seg > button[aria-pressed="true"] { background: var(--sky-fill) !important; box-shadow: none !important; }
+@media (max-width: 699px) {
+  html[data-sky="on"] #root#root#root .dr-page { display: flex; flex-direction: column; }
+  html[data-sky="on"] #root#root#root .dr-page > .dr-head { position: absolute; right: 16px; justify-content: flex-end !important; z-index: 1; margin-top: 25px !important; }
+  html[data-sky="on"] #root#root#root .pl-printers.pl-printers { flex-wrap: nowrap !important; }
+  html[data-sky="on"] #root#root#root .pl-printers > .pl-pick { min-height: 40px; padding: 0 10px !important; font-size: 12.5px !important; letter-spacing: -.01em; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+  html[data-sky="on"] #root#root#root .bfc-head { gap: 12px 8px; }
+  html[data-sky="on"] #root#root#root .bfc-head:not([data-stuck]) { border-bottom: 0 !important; }
+  html[data-sky="on"] #root#root#root .bfc-since { flex: 1 0 100%; }
+}
+/* The smallest phones: the printer buttons do not fit side by side; the page could be pushed sideways. */
+@media (max-width: 379px) { html[data-sky="on"] #root#root#root .pl-printers.pl-printers { flex-wrap: wrap !important; } }
+/* Night: a box whose edge carries a meaning (red, amber, blue) keeps the edge and still gets the lit card face. */
+html[data-sky="on"][data-theme="night"] #root#root div:is([style*="border-radius: 12px"], [style*="border-radius: 14px"], [style*="border-radius: 16px"])[style*="solid rgba("][style*="padding"][style*="background: rgba(255, 255, 255, 0.0"],
+html[data-sky="on"][data-theme="night"] #root#root .cr-till[style*="background: rgba(255, 255, 255, 0.0"] { background: var(--id-card) !important; }
+html[data-sky="on"] #root#root#root .ain-ctl > button { min-height: 40px; }
+html[data-sky="on"] #root#root#root .ais-ctl > select { padding-left: 12px !important; padding-right: 28px !important; background-position: right 9px center !important; letter-spacing: -.02em; }
+html[data-sky="on"] #root#root#root .cs-pair { display: flex !important; justify-content: center; }
+html[data-sky="on"] #root#root#root .cs-pair > label { min-height: 44px !important; border-radius: 999px !important; padding: 0 18px !important; }
+html[data-sky="on"] #root#root#root .cs-submit { background: var(--sky-fill) !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root#root#root .cs-submit:disabled { opacity: .5 !important; }
+@media (max-width: 375px) { html[data-sky="on"] #root .id-head__title[data-long] > span { font-size: 20px; letter-spacing: -.03em; } html[data-sky="on"] #root#root#root .ap-store * { font-size: 19px !important; letter-spacing: -.03em !important; } }
+/* The Order screen on a computer: the same cards, light words and soft chips as on a phone. */
+html[data-sky="on"] #root#root#root .ad-card { background: var(--id-card) !important; border-color: var(--id-line) !important; }
+html[data-sky="on"] #root#root#root .ad-root :is(.ad-name, .ad-price, .ad-price *, .sky-chip, .sky-chip *, .ad-storepill, .ad-storepill *) { text-shadow: none !important; text-transform: none !important; letter-spacing: 0 !important; }
+html[data-sky="on"] #root#root#root .ad-card :is(.ad-name, .ad-price, .ad-price *) { color: var(--sky-ink-deep) !important; font-weight: 400 !important; }
+html[data-sky="on"] #root#root#root .ad-chips .sky-chip { height: 40px !important; min-height: 40px !important; padding: 0 16px !important; border-radius: 999px !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; color: var(--sky-ink-deep) !important; font-weight: 400 !important; }
+html[data-sky="on"] #root#root#root .ad-chips .sky-chip * { color: inherit !important; font-weight: 400 !important; }
+html[data-sky="on"] #root#root#root .ad-chips .sky-chip:is([aria-pressed="true"], [aria-selected="true"], [data-on="true"], .is-on) { background: var(--sky-fill) !important; color: var(--sky-on-fill) !important; border-color: transparent !important; }
+html[data-sky="on"] #root#root#root .ad-storepill { height: 40px !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; color: var(--sky-ink-deep) !important; font-weight: 400 !important; }
+html[data-sky="on"] #root#root#root .ad-storepill * { color: inherit !important; font-weight: 400 !important; font-size: 14px !important; }
+html[data-sky="on"] #root#root#root .ad-chips .sky-chip__txt { display: inline-block; text-transform: lowercase !important; }
+html[data-sky="on"] #root#root#root .ad-chips .sky-chip__txt::first-letter { text-transform: uppercase; }
+
+/* Safari gives date and time boxes a width of their own, wider than their card. They keep to it like every other box. */
+html[data-sky="on"] :is(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"]) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; }
+html[data-sky="on"] input::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
+
+/* The "Add to Home Screen" note lies over the page: solid, so nothing shows through its words. */
+html[data-sky="on"] #root [data-install-hint][data-install-hint][data-install-hint] { background: var(--id-pop) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* The tick on the picked store reads on its own row in both skins. */
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i[aria-checked="true"]::after { background: var(--sky-on-pick); }
+
+/* ── THE LOOK OF 26 DEC 2026 (Junid's two mock-ups): last word on the shared parts. ── */
+/* The main button: soft orange, lighter on top. Plain paint. */
+html[data-sky="on"] #root#root#root :is(.id-main, .sky-primary, .sky-sheet__add, .sky-bottombar__cta, .cs-submit, .nar-acts > button[data-main], .npv-b--main):not(:disabled) { background: var(--id-btn-shade), var(--sky-fill) !important; color: var(--sky-on-fill) !important; border-color: transparent !important; }
+/* Icons in round buttons: white by day, orange by night. */
+html .id-head .sky-round svg, html .sky-header .sky-round svg, html .id-head .sky-round svg.sky-backgrid__chev { color: var(--id-ic); }
+/* EVERY PRICE IS BOLD ORANGE, day and night (Junid, 26 Dec 2026): give a price the class sky-money and nothing else. The #roots
+   outrank a sheet that loads later and sets its own thickness. A price with a meaning of its own (on special, on sale, the old
+   price struck out, the stock price beside it) keeps its own colour. A label preview is no price on a screen. */
+html[data-sky="on"] #root#root#root#root .sky-money.sky-money, html[data-sky="on"] .sky-ovl .sky-money.sky-money, html[data-sky="on"] .sky-sheet--v3 .sky-sheet__price.sky-sheet__price,
+html[data-sky="on"] #root#root#root :is(.ap-price, .ad-svprice, .ad-lp, .lpv__pr) { color: var(--sky-navy) !important; font-weight: 700 !important; }
+/* The Order cards on a computer: no box by day, the lit card by night, the photo cut to a rounded square. */
+html[data-sky="on"] #root#root#root .ad-root .ad-card { background: var(--pc-bg) !important; border: 1px solid var(--pc-line) !important; box-shadow: none !important; }
+html[data-sky="on"] #root#root .ad-root .ad-card .sky-frame { display: block; }
+html[data-sky="on"] #root#root .ad-root .ad-card .sky-frame > * { width: 100%; height: 100%; border-radius: var(--pc-r); overflow: hidden; }
+html[data-sky="on"] #root#root .ad-root .ad-card .sky-frame img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; object-position: 50% 58%; border-radius: var(--pc-r); }
+html[data-sky="on"] #root#root#root .ad-card .ad-name { text-shadow: var(--pc-shadow) !important; }
+html[data-sky="on"] #root#root#root .ad-card :is(.ad-price, .ad-price *):not(.no) { color: var(--sky-navy) !important; font-weight: 700 !important; text-shadow: var(--pc-shadow) !important; }
+/* New Arrivals: by day the photo and words stand on the picture itself; by night the lit card. */
+html:not([data-theme="night"])[data-sky="on"] #root .nar-card { background: none !important; border-color: transparent !important; box-shadow: none !important; padding: 10px 2px 14px !important; }
+html:not([data-theme="night"])[data-sky="on"] #root .nar-card :is(.nar-n, .nar-p, .nar-p b), html[data-sky="on"] #root :is(.nar-tot > [data-testid="totals"], .nar-bh > div:first-child) { text-shadow: var(--sky-text-shadow); }
+html[data-sky="on"] #root#root#root .nar-tools.nar-tools { padding-inline: 5px !important; }
+html[data-sky="on"] #root#root#root .nar-tools.nar-tools > button { padding: 0 5px !important; font-size: 12.5px !important; }
+@media (min-width: 768px) { html[data-sky="on"] #root#root#root .nar-tools.nar-tools > button { padding: 0 16px !important; } }
+html[data-sky="on"] #root .nar-card .nar-tx, html[data-sky="on"] #root#root .ad-root .ad-card .ad-body { background: var(--pc-shade) no-repeat -16px 0 / calc(100% + 32px) 100% !important; }
+html[data-sky="on"] .ap-card .ap-body { background: var(--pc-shade) no-repeat -14px 0 / calc(100% + 28px) 100%; }

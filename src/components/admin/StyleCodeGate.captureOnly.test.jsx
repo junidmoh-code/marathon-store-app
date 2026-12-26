@@ -11,6 +11,7 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import React from "react";
+import { closeFirst } from "../sky/innerBack.js";
 import TestRenderer, { act } from "react-test-renderer";
 
 globalThis.window = globalThis.window || { addEventListener() {}, removeEventListener() {} };
@@ -111,6 +112,9 @@ describe("capture-only: the code is saved, nothing is looked up", () => {
     const { r } = await mount();
     await act(async () => { btn(r.root, /no style code/i).props.onClick(); });
     expect(JSON.stringify(r.toJSON())).toMatch(/Adding without a style code/i);
+    // Back closes that part first, and leaves the form open.
+    await act(async () => { expect(closeFirst()).toBe(true); });
+    expect(JSON.stringify(r.toJSON())).not.toMatch(/Adding without a style code/i); expect(closeFirst()).toBe(false);
     // Opening the panel must not kick off a lookup — without this assertion a
     // regression that starts one would still pass. (CodeRabbit, PR #320.)
     expect(resolveMock).not.toHaveBeenCalled();

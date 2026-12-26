@@ -2,11 +2,12 @@
 // LIVE and save every field through saveProductPatch — the two halves of the
 // 26 Sep 2026 "nothing saves" report. Read as text: App.jsx pulls Firebase in
 // at import time.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { join } from "path";
 
-const app = readFileSync(join(__dirname, "../../App.jsx"), "utf8");
+const app = appSource();
 const start = app.indexOf("function AdminProductDetail(");
 const end = app.indexOf("\nfunction ", start + 10);
 const body = app.slice(start, end);

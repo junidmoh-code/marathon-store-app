@@ -119,8 +119,11 @@ export function oldestPendingMs(shipmentRows, nowMs) {
 }
 
 /** "14:00 shipment · 8 Aug · 23 lines · 41 units · Hub 2" */
-export function shipmentTitle(g, hubLabelOf = (d) => d) {
+export const shipmentParts = (g, hubLabelOf) => shipmentTitle(g, hubLabelOf, true);
+
+export function shipmentTitle(g, hubLabelOf = (d) => d, parts = false) {
   const d = new Date((shipmentReleaseMs(g.shipmentId) ?? 0) + SA_OFFSET_MS);
   const dateBit = `${d.getUTCDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]}`;
+  if (parts) return { name: g.label, date: dateBit, lines: g.lines.length, units: g.units, hub: hubLabelOf(g.dest) };
   return `${g.label} shipment · ${dateBit} · ${g.lines.length} line${g.lines.length === 1 ? "" : "s"} · ${g.units} unit${g.units === 1 ? "" : "s"} · ${hubLabelOf(g.dest)}`;
 }

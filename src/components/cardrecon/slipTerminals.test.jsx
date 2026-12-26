@@ -1,6 +1,7 @@
 // Junid, 17 Oct 2026: "card slip did load but it was too slow". The screen's one
 // read is now opened from the home screen and kept, and the last answer is
 // kept on the device, so the form is drawn at once.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -147,7 +148,7 @@ describe("the Card Slip registry, ready before the tap", () => {
 describe("the home screen wires the prefetch", async () => {
   const { readFileSync } = await import("node:fs");
   it("RoleSelector starts the registry read for a Card Slip account", () => {
-    const src = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    const src = appSource();
     expect(src).toMatch(/usePrefetchSlipTerminals\(hasSlipScope\(homePerm\), homeUser\?\.uid\);/);
   });
 });

@@ -69,7 +69,7 @@ export function makeTvBackgroundsIo(division) {
 const DIVISION_LABEL = { marathon: "Marathon", concrete: "Concrete" };
 const BUILT_IN = { marathon: "the built-in sneaker room", concrete: "the Concrete background" };
 
-const card = { background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16 };
+const card = { background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 18, padding: 16 };
 const muted = { fontSize: 12.5, color: "rgba(255,255,255,0.5)" };
 const numInput = { width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" };
 const chip = (on) => ({
@@ -85,17 +85,14 @@ export default function TvBackgroundsSection() {
   const [busy, setBusy] = useState(false);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div role="group" aria-label="Which TV" style={{ display: "flex", gap: 8 }}>
+      <div role="group" aria-label="Which TV" className="id-join" style={{ alignSelf: "flex-start" }}>
         {["marathon", "concrete"].map((d) => (
           <button key={d} type="button" onClick={() => setDivision(d)} aria-pressed={division === d}
             disabled={busy && division !== d} title={busy && division !== d ? "Wait for the upload to finish" : undefined}
             style={{
               opacity: busy && division !== d ? 0.4 : 1,
-              flex: 1, padding: "10px 12px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 14,
-              letterSpacing: d === "concrete" ? 2 : 0.3,
-              border: division === d ? "1px solid rgba(255,255,255,0.7)" : "1px solid rgba(255,255,255,0.15)",
-              background: division === d ? (d === "concrete" ? "#0B0B0C" : "#4A7FFF") : "rgba(0,0,0,0.3)", color: "#fff",
-            }}>{d === "concrete" ? "CONCRETE" : "Marathon"}</button>
+              cursor: "pointer",
+            }}>{d === "concrete" ? "Concrete" : "Marathon"}</button>
         ))}
       </div>
       {/* key: a switch remounts the list, so nothing (a pending "Sure?", a day

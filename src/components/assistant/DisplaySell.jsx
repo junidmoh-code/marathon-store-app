@@ -1,5 +1,6 @@
 // Display pair selling (Junid, 10 Dec 2026) — the pop-up and the day counter.
 // Decisions live in ../stock/displaySellCore.js; these only draw.
+import { SheetBack } from "../sky/innerBack.js";
 import { formatSize } from "../../utils/sizeLabel";
 import { DISPLAY_SELL_TARGET } from "../stock/displaySellCore";
 
@@ -8,7 +9,7 @@ export function DisplaySellPrompt({ prompt, onOrder, onClose, onShowAlternatives
   return (
     <div role="dialog" aria-modal="true" aria-label="Display pair" data-testid="display-sell-prompt"
       onClick={onClose}
-      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={onClose} />
       <div onClick={(e) => e.stopPropagation()}
         style={{ position: "relative", width: "100%", maxWidth: 360, background: "#141a2b", border: "1px solid rgba(251,191,36,.5)", borderRadius: 14, padding: "20px 18px 16px", color: "#fff", fontFamily: "inherit" }}>
         <button type="button" aria-label="Close" onClick={onClose}
@@ -62,9 +63,8 @@ export function DisplaySellCounter({ sold, style }) {
   const hit = sold >= DISPLAY_SELL_TARGET;
   return (
     <span data-testid="display-sell-counter" title="Display pairs sold today"
-      style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
-        border: `1px solid ${hit ? "rgba(74,222,128,.5)" : "rgba(251,191,36,.45)"}`,
-        background: hit ? "rgba(74,222,128,.12)" : "rgba(251,191,36,.1)", color: hit ? "#4ADE80" : "#FBBF24", ...style }}>
+      style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: 999, fontSize: 13, fontWeight: 400, whiteSpace: "nowrap",
+        background: "var(--id-ctl-bg)", border: "1px solid var(--id-line)", color: hit ? "var(--sky-good)" : "var(--id-amber)", ...style }}>
       Display pairs today {sold} / {DISPLAY_SELL_TARGET}
     </span>
   );

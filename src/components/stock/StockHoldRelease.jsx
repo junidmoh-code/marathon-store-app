@@ -15,15 +15,16 @@
 // controls: the KILL SWITCH (/settings/stockHold/config/enabled) and the
 // delegate list — both config, no deploy.
 
+import "../../styles/tabs/b2.css";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ref, child, get } from "firebase/database";
 import { database } from "../../firebase";
-import { FONT, BG, CARD, BORDER, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, bGray, bGhost, tabOn, tabOff } from "./ui";
+import { FONT, BG, CARD, BORDER, GRAY, GREEN, RED, AMBER, BLUE_L, bGray, bGhost, tabOn, tabOff } from "./ui";
 import { Toast } from "./widgets";
 import { SizeTag } from "../SizeTag.jsx";
 import { canReleaseStockHold, isStockHoldSuperAdmin } from "../../config/stockHold";
 import { loadHoldConfig, loadHeld, releaseShipment, markLineNotArrived, setHoldEnabled, setHoldDelegate } from "./stockHoldStore";
-import { groupShipments, shipmentTitle, nextShipmentAfter, oldestPendingMs } from "./stockHoldCore";
+import { groupShipments, shipmentParts, nextShipmentAfter, oldestPendingMs } from "./stockHoldCore";
 import { parseReleaseTimes } from "./releaseWindows";
 import { serverNowMs } from "../../utils/serverTime";
 import { formatDuration } from "../../utils/duration";
@@ -32,6 +33,21 @@ import { nameOf } from "./sectionRouting";
 const HUB_LABELS = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3" };
 const hubLabelOf = (d) => HUB_LABELS[d] || nameOf(d);   // any other hub is named by the network registry
 const one = async (path) => (await get(child(ref(database), path))).val();
+
+// The one big fact is which hub's box this is; its counts stand under quiet words.
+function ShipmentHead({ ship, hubLabelOf }) {
+  const p = shipmentParts(ship, hubLabelOf);
+  return (
+    <div style={{ marginBottom: 8 }}>
+      <div style={{ fontSize: 13, color: GRAY }}>{p.name} shipment · {p.date}</div>
+      <div style={{ fontSize: 24, fontWeight: 400, lineHeight: 1.2, marginTop: 2 }}>{p.hub}</div>
+      <div className="bfc-facts">
+        <span><b>{p.lines}</b> <small>{p.lines === 1 ? "line" : "lines"}</small></span>
+        <span><b>{p.units}</b> <small>{p.units === 1 ? "unit" : "units"}</small></span>
+      </div>
+    </div>
+  );
+}
 
 export default function StockHoldRelease({ viewer, actorRole, onExit }) {
   const [config, setConfig] = useState(null);
@@ -137,15 +153,15 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "14px 12px 60px" }}>
+    <div className="b2" style={{ minHeight: "100vh", background: BG, fontFamily: FONT, color: "#fff", padding: "8px 18px 60px" }}>
       <div style={{ maxWidth: 640, margin: "0 auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, paddingTop: 36 }}>
-          <button onClick={onExit} style={{ ...bGray, padding: "8px 13px" }}>← Back</button>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <button className="b2-dup" onClick={onExit} style={{ ...bGray, padding: "8px 13px" }}>← Back</button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15.5, fontWeight: 800 }}>Shipment Release</div>
+            <div className="b2-dup" style={{ fontSize: 15.5, fontWeight: 800 }}>Shipment Release</div>
             <div style={{ fontSize: 11, color: GRAY }}>The box arrived → one tap lands its stock at the hub</div>
           </div>
-          <button onClick={reload} style={{ ...bGhost, padding: "8px 12px", fontSize: 12 }}>↻</button>
+          <button type="button" className="id-chip id-chip--icon" aria-label="Refresh" onClick={reload}>↻</button>
         </div>
 
         {loading && <div style={{ color: GRAY, fontSize: 13 }}>Loading…</div>}
@@ -184,23 +200,22 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
               const isOpen = open === ship.key;
               const releasable = ship.lines.length - skip.size;
               return (
-                <div key={ship.key} style={{ background: CARD, border: ship.overdueMs > 0 ? "1px solid rgba(251,191,36,.45)" : BORDER, borderRadius: 14, padding: 14, marginBottom: 12 }}>
-                  <div style={{ fontSize: 14.5, fontWeight: 800, marginBottom: 3 }}>{shipmentTitle(ship, hubLabelOf)}</div>
+                <div key={ship.key} className="ship-card" style={{ background: CARD, border: ship.overdueMs > 0 ? "1px solid rgba(251,191,36,.45)" : BORDER, borderRadius: 14, padding: 14, marginBottom: 12 }}>
+                  <ShipmentHead ship={ship} hubLabelOf={hubLabelOf} />
                   <div style={{ fontSize: 11.5, color: ship.overdueMs > 0 ? AMBER : GRAY, marginBottom: 11 }}>
                     {ship.overdueMs > 0 ? `window passed ${formatDuration(ship.overdueMs)} ago` : "window not reached yet — release when the box is open"}
                     {ship.lines.some((l) => l.carriedFrom) && " · includes lines carried from an earlier shipment"}
                   </div>
 
                   {/* ONE action. Releasing never requires opening the list. */}
-                  <button disabled={!!busyKey || releasable === 0} onClick={() => doRelease(ship)}
-                    style={{ ...bGreen, width: "100%", minHeight: 54, borderRadius: 12, fontSize: 15.5, fontWeight: 800,
-                             opacity: busyKey === ship.key ? 0.6 : releasable === 0 ? 0.4 : 1 }}>
+                  <button className="id-main" aria-busy={busyKey === ship.key || undefined} disabled={!!busyKey || releasable === 0} onClick={() => doRelease(ship)}
+                    style={{ display: "flex", margin: "0 auto" }}>
                     {busyKey === ship.key ? "Releasing…" : `📦 Box arrived — release${skip.size ? ` ${releasable} of ${ship.lines.length} lines` : ""}`}
                   </button>
 
-                  <button onClick={() => setOpen(isOpen ? "" : ship.key)}
-                    style={{ ...bGhost, width: "100%", marginTop: 8, minHeight: 38, fontSize: 12, borderRadius: 10 }}>
-                    {isOpen ? "Hide the lines" : `Check the lines (only if something is missing) ↓`}
+                  <button className="id-btn" onClick={() => setOpen(isOpen ? "" : ship.key)}
+                    style={{ display: "flex", margin: "10px auto 0", padding: "0 16px", fontSize: 13.5 }}>
+                    {isOpen ? "Hide the lines" : "Something missing? Check the lines"}
                   </button>
 
                   {isOpen && (
@@ -253,7 +268,7 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
                   <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.5 }}>
                     Holding is <strong style={{ color: config?.enabled === true ? GREEN : AMBER }}>{config?.enabled === true ? "ON" : "OFF"}</strong>
                     <div style={{ fontSize: 10.5, color: GRAY }}>
-                      OFF = today's instant credit (the kill switch — key: settings/stockHold/config/enabled)
+                      When OFF, a fulfilled box counts at the hub at once, before it arrives.
                     </div>
                   </div>
                   <button disabled={busyCfg} onClick={flipEnabled} style={{ ...bGray, padding: "8px 14px", fontSize: 12 }}>
@@ -271,9 +286,8 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
                       const on = !!(config?.delegates && config.delegates[uid]);
                       const name = u?.username || uid.slice(0, 6);
                       return (
-                        <button key={uid} disabled={busyCfg} onClick={() => flipDelegate(uid, name, !on)}
-                          style={{ ...(on ? tabOn : tabOff), fontSize: 11.5, padding: "6px 11px", borderRadius: 9 }}>
-                          {on ? "✓ " : ""}{name}
+                        <button key={uid} className="id-chip id-chip--sm" aria-pressed={on} disabled={busyCfg} onClick={() => flipDelegate(uid, name, !on)}>
+                          {name}
                         </button>
                       );
                     })}

@@ -1,7 +1,7 @@
 // The card's only door to the data: the callables in
 // functions/newArrivals/newArrivals.js. Kept apart from the screen so the
 // screen renders in tests with a fake api and no Firebase.
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions, database, auth, app } from "../../firebase";
 import { ref, get } from "firebase/database";
 import { saveProductPrices } from "../admin/productPriceSave";

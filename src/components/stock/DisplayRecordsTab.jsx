@@ -34,6 +34,7 @@
 // slots node (~120 KB) — both already streamed elsewhere, and the products list
 // the tab is handed. Nothing else, and nothing until the tab is opened.
 
+import { useKept } from "../sky/wayBack.js";
 import React, { useMemo, useState } from "react";
 import { classifyDisplayRecords, retirePlan, retireKey, retireEffectLine, CLEANUP_CLASSES, ACTIONABLE_CLASSES,
          findUnregisteredDisplays, registerKey } from "./displayRecordCleanup";
@@ -93,9 +94,9 @@ function Evidence({ row }) {
 export default function DisplayRecordsTab({ products = [], isAdmin = false, mode = "records" }) {
   const { registry: network } = useNetwork();
   const HUBS = useMemo(() => cleanupHubs(network), [network]);
-  const [hubPick, setHub] = useState(null);
+  const [hubPick, setHub] = useKept("DisplayRecordsTab.hubPick", null);
   const hub = hubPick && HUBS.includes(hubPick) ? hubPick : (HUBS[0] || "hub1");
-  const [open, setOpen] = useState(() => new Set(["replaced", "sold", "gone"]));
+  const [open, setOpen] = useKept("DisplayRecordsTab.open", () => new Set(["replaced", "sold", "gone"]));
   const [confirm, setConfirm] = useState(null);     // retireKey awaiting a second tap
   const [bulk, setBulk] = useState(false);          // the bulk confirm is showing
   const [busy, setBusy] = useState(null);           // retireKey | "bulk"
@@ -325,8 +326,8 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
       <div style={card}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {HUBS.map((h) => (
-            <button key={h} onClick={() => { setHub(h); setConfirm(null); setBulk(false); setNote(null); }}
-              style={{ ...bGray, ...(hub === h ? { borderColor: BLUE, color: BLUE_L, background: "rgba(74,127,255,.14)" } : null) }}>
+            <button key={h} className="id-chip" aria-pressed={hub === h} onClick={() => { setHub(h); setConfirm(null); setBulk(false); setNote(null); }}
+              >
               {labelFor(h)}
             </button>
           ))}
@@ -351,10 +352,13 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
       {registerLoaded && slotsLoaded && actionableCount > 0 && (
         <div style={{ ...card, borderColor: "rgba(251,191,36,.4)" }}>
           {!bulk ? (
-            <button onClick={() => setBulk(true)} disabled={!!busy}
-              style={{ ...bRed, width: "100%", opacity: busy ? 0.5 : 1 }}>
-              Retire all {allActionable.length} contradicted record{allActionable.length === 1 ? "" : "s"} at {labelFor(hub)}
-            </button>
+            <div className="sky-stock-retire">
+              <button onClick={() => setBulk(true)} disabled={!!busy}
+                style={{ ...bRed, opacity: busy ? 0.5 : 1 }}>
+                Retire all {allActionable.length}<span className="id-sr"> contradicted record{allActionable.length === 1 ? "" : "s"} at {labelFor(hub)}</span>
+              </button>
+              <span className="id-quiet" aria-hidden="true">contradicted record{allActionable.length === 1 ? "" : "s"} at {labelFor(hub)}</span>
+            </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ fontSize: 13, color: "#fff", fontWeight: 700 }}>
@@ -384,8 +388,8 @@ export default function DisplayRecordsTab({ products = [], isAdmin = false, mode
         if (!rows.length && !counts[cls]) return null;
         return (
           <div key={cls} style={card}>
-            <button onClick={() => toggle(cls)} aria-expanded={isOpen} aria-controls={`disprec-${cls}`}
-              style={{ ...bGray, width: "100%", display: "flex", alignItems: "center", gap: 10, background: "transparent", border: "none", padding: 0, cursor: "pointer" }}>
+            <button className="id-bare" onClick={() => toggle(cls)} aria-expanded={isOpen} aria-controls={`disprec-${cls}`}
+              style={{ width: "100%", textAlign: "left", display: "flex", alignItems: "center", gap: 10, background: "transparent", border: "none", padding: 0, cursor: "pointer", fontFamily: FONT }}>
               <span style={{ width: 9, height: 9, borderRadius: "50%", background: meta.tone, flexShrink: 0 }} />
               <span style={{ fontWeight: 800, fontSize: 15, color: "#fff" }}>{meta.title}</span>
               <span style={{ fontWeight: 800, fontSize: 15, color: meta.tone }}>{rows.length}</span>

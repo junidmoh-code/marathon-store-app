@@ -15,7 +15,7 @@
 
 import { FONT, MONO, BLUE, BLUE_SOFT, AMBER, INK, PANEL, META } from "./tokens";
 import { formatSaTime, isNoStock, isOnlinePick } from "./feedModel";
-import { PACKER_INSTRUCTION } from "../../utils/onlineOrders";
+import { PACKER_ON_SCREEN } from "../../utils/onlineOrders";
 import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 
 // WEBSITE ORDER PICK (kind "online_pick", docs/ONLINE-ORDERS.md): same card,
@@ -25,7 +25,7 @@ import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 const WEB_GREEN = "#4ACA7A";
 export function OnlineBadge({ record }) {
   return (
-    <span style={{ ...META, fontSize: 10.5, letterSpacing: "0.12em", color: WEB_GREEN, fontWeight: 700,
+    <span style={{ ...META, fontSize: 13.5, letterSpacing: "0.12em", color: WEB_GREEN, fontWeight: 700,
                    background: "rgba(74,202,122,.12)", border: "1px solid rgba(74,202,122,.45)", borderRadius: 999,
                    padding: "3px 9px", display: "inline-block", whiteSpace: "nowrap" }}>
       WEBSITE · {record.orderNumber != null ? `#${record.orderNumber}` : (record.ref || "—")}{Number(record.qty) > 1 ? ` · ×${Number(record.qty)}` : ""}
@@ -40,7 +40,7 @@ export function CheckProperlyBanner() {
   return (
     <div role="alert" style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 800, letterSpacing: "0.04em", color: "#FF6B6B",
                                background: "rgba(255,107,107,.14)", border: "2px solid #FF6B6B", borderRadius: 10, padding: "8px 10px" }}>
-      CHECK PROPERLY — website order
+      Check properly — website order
     </div>
   );
 }
@@ -49,7 +49,7 @@ const IMG = 96; // 1:1 product image, feed spec
 
 function Chip({ label, color, bg, border }) {
   return (
-    <span style={{ ...META, fontSize: 10, letterSpacing: "0.14em", color,
+    <span style={{ ...META, fontSize: 13, letterSpacing: "0.14em", color,
                    background: bg, border: `1px solid ${border}`, borderRadius: 999,
                    padding: "3px 9px", display: "inline-block", whiteSpace: "nowrap" }}>
       {label}
@@ -63,9 +63,9 @@ function ResultTag({ record }) {
     const who = (record.completedBy && (record.completedBy.name || record.completedBy.uid)) || "—";
     const handed = record.result === "handed";
     return (
-      <div style={{ ...META, fontSize: 11, color: handed ? WEB_GREEN : AMBER, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <span>{handed ? "✓ HANDED TO PACKER" : "✗ NOT FOUND"}</span>
-        <span style={{ color: "rgba(233,238,255,.4)" }}>· {String(who).toUpperCase()} · {formatSaTime(record.completedAt)}</span>
+      <div style={{ ...META, fontSize: 13, color: handed ? WEB_GREEN : AMBER, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <span>{handed ? "✓ Handed to packer" : "✗ Not found"}</span>
+        <span style={{ color: "var(--id-quiet)" }}>· {String(who)} · {formatSaTime(record.completedAt)}</span>
       </div>
     );
   }
@@ -73,12 +73,12 @@ function ResultTag({ record }) {
   const overridden = noStock && record.resultOverridden === true;
   const who = (record.completedBy && (record.completedBy.name || record.completedBy.uid)) || "—";
   const when = formatSaTime(record.completedAt);
-  const color = overridden ? AMBER : noStock ? "rgba(233,238,255,.55)" : BLUE_SOFT;
-  const label = overridden ? "NO STOCK · OVERRIDDEN" : noStock ? "NO STOCK" : "CONFIRMED";
+  const color = overridden ? AMBER : noStock ? "var(--id-quiet)" : BLUE_SOFT;
+  const label = overridden ? "No stock · overridden" : noStock ? "No stock" : "Confirmed";
   return (
-    <div style={{ ...META, fontSize: 11, color, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+    <div style={{ ...META, fontSize: 13, color, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
       <span>{noStock ? "✗" : "✓"} {label}</span>
-      <span style={{ color: "rgba(233,238,255,.4)" }}>· {String(who).toUpperCase()} · {when}</span>
+      <span style={{ color: "var(--id-quiet)" }}>· {String(who)} · {when}</span>
     </div>
   );
 }
@@ -96,69 +96,63 @@ export default function CheckCard({ check, variant, onOpen }) {
   const soldAt = formatSaTime(check.lastSoldAt || check.firstSoldAt || check.createdAt);
 
   return (
-    <div style={{
+    <div className="pc-row" data-repeat={isRepeat || undefined} style={{
       ...PANEL,
-      padding: 12,
+      padding: 14,
       display: "flex",
       flexDirection: "column",
       gap: 10,
-      opacity: completed ? 0.45 : 1,
+      opacity: completed ? 0.72 : 1,
       filter: held ? "grayscale(1)" : "none",
       borderLeft: isRepeat ? `3px solid ${AMBER}` : PANEL.border,
     }}>
       {/* Image + chips row */}
       <div style={{ display: "flex", gap: 12 }}>
-        <div style={{ width: IMG, height: IMG, flexShrink: 0, borderRadius: 12, overflow: "hidden",
+        <div className="pc-row__ph" style={{ width: IMG, height: IMG, flexShrink: 0, borderRadius: 18, overflow: "hidden",
                       background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.06)",
                       display: "flex", alignItems: "center", justifyContent: "center" }}>
           {check.photoUrl
             ? <PrimaryPhoto product={{ id: check.productId, photoUrl: check.photoUrl }} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            : <span style={{ ...META, fontSize: 9, color: "rgba(233,238,255,.3)" }}>NO IMAGE</span>}
+            : <span style={{ ...META, fontSize: 13, color: "var(--id-quiet)" }}>No image</span>}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: 1 }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {online && <OnlineBadge record={check} />}
-            {isRepeat && <Chip label="REPEAT" color={AMBER} bg="rgba(232,165,74,.12)" border="rgba(232,165,74,.4)" />}
-            {held && <Chip label="WAITING ON STOCK" color="rgba(233,238,255,.5)" bg="rgba(255,255,255,.04)" border="rgba(255,255,255,.1)" />}
+            {isRepeat && <Chip label="Repeat" color={AMBER} bg="rgba(232,165,74,.12)" border="rgba(232,165,74,.4)" />}
+            {held && <Chip label="Waiting on stock" color="var(--id-quiet)" bg="rgba(255,255,255,.04)" border="rgba(255,255,255,.1)" />}
           </div>
-          <div style={{ fontFamily: FONT, fontSize: 15.5, fontWeight: 680, color: INK, lineHeight: 1.25,
+          <div style={{ fontFamily: FONT, fontSize: 16.5, fontWeight: 500, color: INK, lineHeight: 1.25,
                         overflow: "hidden", textOverflow: "ellipsis" }}>
             {name}
           </div>
-          <div style={{ ...META, fontSize: 11, color: "rgba(233,238,255,.5)", display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ ...META, fontSize: 13, color: "var(--id-quiet)", display: "flex", gap: 10, flexWrap: "wrap" }}>
             {size && <span style={{ fontFamily: MONO }}>{size}</span>}
-            {!online && soldAt && <span>SOLD {soldAt}</span>}
+            {!online && soldAt && <span>Sold {soldAt}</span>}
             {!online && saleCount > 1 && <span style={{ color: BLUE_SOFT }}>×{saleCount}</span>}
           </div>
           {online && !completed && check.checkProperly === true && <CheckProperlyBanner />}
           {online && !completed && (
-            <div style={{ fontFamily: FONT, fontSize: 13, fontWeight: 650, color: WEB_GREEN }}>{PACKER_INSTRUCTION}</div>
+            <div style={{ fontFamily: FONT, fontSize: 13, fontWeight: 650, color: WEB_GREEN }}>{PACKER_ON_SCREEN}</div>
           )}
+          {/* Action / result footer */}
+          {completed
+            ? <ResultTag record={check} />
+            : held
+              ? null /* held cards have no action — nothing to do until stock lands */
+              : (
+                <button
+                  type="button"
+                  disabled={!onOpen}
+                  onClick={onOpen ? () => onOpen(check) : undefined}
+                  className="id-btn id-btn--go"
+                  style={{ alignSelf: "flex-start", marginTop: 2 }}
+                >
+                  {online ? "Pick for website order" : "Check Display"}
+                </button>
+              )}
         </div>
       </div>
 
-      {/* Action / result footer */}
-      {completed
-        ? <ResultTag record={check} />
-        : held
-          ? null /* held cards have no action — nothing to do until stock lands */
-          : (
-            <button
-              type="button"
-              disabled={!onOpen}
-              onClick={onOpen ? () => onOpen(check) : undefined}
-              style={{
-                fontFamily: FONT, fontSize: 14.5, fontWeight: 700, width: "100%",
-                padding: "12px 14px", borderRadius: 12, minHeight: 48,
-                cursor: onOpen ? "pointer" : "default",
-                color: onOpen ? (online ? "#04140a" : "#04102e") : "rgba(233,238,255,.4)",
-                background: onOpen ? (online ? WEB_GREEN : BLUE) : "rgba(74,127,255,.10)",
-                border: onOpen ? "none" : "1px solid rgba(74,127,255,.2)",
-              }}
-            >
-              {online ? "Pick for website order" : "Check Display"}
-            </button>
-          )}
     </div>
   );
 }

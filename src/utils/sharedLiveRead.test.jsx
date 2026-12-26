@@ -9,6 +9,7 @@
 // What is counted is onValue calls per path, because an onValue call is the
 // download. A version that kept the per-hook onValue AND the shared one would
 // pass every other test and save nothing.
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -47,11 +48,11 @@ vi.mock("firebase/auth", () => ({
 vi.mock("../firebase", () => ({ database: {}, auth: { currentUser: { uid: "u1" } } }));
 
 const {
-  holdsInMode, lingerPolicyFor, childQueryKey, isPlaceholderKey,
+  holdsInMode, lingerPolicyFor, childQueryKey, isPlaceholderKey, peekLive,
   _setHoldingForTests, _resetSharedLiveReadsForTests, releaseIdleLiveReads, _hideGraceForTests,
 } = await import("./sharedLiveRead.js");
 const { HIDDEN_GRACE_MS } = await import("./sharedLiveReadCore.js");
-const { RECONNECT_SETTLE_MS } = await import("./sharedLiveRead.js");
+const { RECONNECT_SETTLE_MS, SWITCH_SETTLE_MS } = await import("./sharedLiveRead.js");
 const { isSavedShowing, _resetResumeFreshnessForTests } = await import("../offline/resumeFreshness.js");
 const { LINGER_MS, SHORT_LINGER_MS, MAX_IDLE_BYTES } = await import("./sharedLiveReadCore.js");
 const stock = await import("../components/stock/useStock.js");
@@ -157,11 +158,13 @@ describe("the two commonest loops, through the real hooks and the real table", (
   const useHealth = () => [stock.useStockCells(), stock.useRefillRequests("open"), stock.useStockTargets()];
   const useRefill = () => [stock.useRefillRequests(), stock.useStockCells("hub2"), stock.useEngineOpen()];
   const answer = () => { for (const p of [...handlers.keys()]) if (p !== ".info/connected") push(p, {}); };
-  const switchTo = async (from, useNext) => {
+  // `gapMs`: the opening frame is on the screen between the old screen and the new one.
+  const switchTo = async (from, useNext, gapMs = 0) => {
     from.unmount();
+    if (gapMs) await act(async () => { await vi.advanceTimersByTimeAsync(gapMs); });
     const next = mountHook(useNext);
     answer();
-    await act(async () => { await Promise.resolve(); });   // the idle cap runs after the switch
+    await act(async () => { await vi.advanceTimersByTimeAsync(SWITCH_SETTLE_MS); });   // the idle cap runs after the switch
     return next;
   };
 
@@ -193,6 +196,22 @@ describe("the two commonest loops, through the real hooks and the real table", (
     expect(countOf("refill_requests")).toBe(1);
     expect(countOf("stock_targets")).toBe(1);
     screen.unmount();
+  });
+
+  it("HOME → HEALTH → HOME → HEALTH with the opening frame in between: still each opened ONCE", async () => {
+    let screen = mountHook(useHome); answer();
+    for (const next of [useHealth, useHome, useHealth]) screen = await switchTo(screen, next, 400);
+    for (const node of ["stock", "refill_requests", "stock_targets"]) expect([node, countOf(node)]).toEqual([node, 1]);
+    screen.unmount();
+  });
+
+  it("the memory budget still holds once the switch is over: the cheap ones go, the big one stays", async () => {
+    const screen = mountHook(useHealth); answer();
+    screen.unmount();
+    expect(closes).toEqual([]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(SWITCH_SETTLE_MS); });
+    expect([...closes].sort()).toEqual(["stock", "stock_targets"]);
+    expect(closes).not.toContain("refill_requests");
   });
 });
 
@@ -486,12 +505,30 @@ describe("the Display Checks feed", () => {
   });
 });
 
+// (Coming back to Source itself: resume/__tests__/sourceReturn.test.jsx.)
+describe("a held value, looked at without subscribing (S161 round three)", () => {
+  it("is the listener's own latest, and nothing once the listener is gone", () => {
+    const a = mountHook(() => stock.usePathState("stock/hub2"));
+    expect(peekLive("stock/hub2")).toBe(null);           // not answered yet
+    push("stock/hub2", { p1: 3 });
+    a.unmount();
+    push("stock/hub2", { p1: 2 });                       // changed while nobody was looking
+    expect(peekLive("stock/hub2").val()).toEqual({ p1: 2 });
+    expect(countOf("stock/hub2")).toBe(1);               // looking opened nothing
+    _resetSharedLiveReadsForTests();
+    expect(peekLive("stock/hub2")).toBe(null);
+  });
+  it("Source's answers and days are held like the other big nodes", () => {
+    for (const k of ["restock_requests", "restock_log/2026-12-26"]) expect(lingerPolicyFor(k).lingerMs).toBe(LINGER_MS);
+  });
+});
+
 // App.jsx cannot be mounted in a unit test (22,000 lines, the whole app), so
 // its four fallback reads are pinned the way this repo pins App.jsx wiring
 // elsewhere: by the source saying what it must say.
 describe("App.jsx's own fallback reads go through the shared listener", () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  const app = readFileSync(resolve(here, "../App.jsx"), "utf8");
+  const app = appSource();
   it("products, customers and the returns log", () => {
     expect(app).toContain('subscribeLivePath("products", (snap) => {');
     expect(app).toContain('subscribeLivePath("customers", snap => {');
@@ -503,5 +540,11 @@ describe("App.jsx's own fallback reads go through the shared listener", () => {
     expect(app).toContain('const readKey = scopeShop ? childQueryKey("orders", "destShop", scopeShop) : "orders";');
     expect(app).toContain("subscribeLiveQuery(readKey, () => readRef, (snap) => {");
     expect(app).not.toContain("onValue(readRef");
+  });
+  it("Source's answers and the restock log by day", () => {
+    expect(app).toContain('subscribeLivePath("restock_requests", snap => {');
+    expect(app).toContain("subscribeLivePath(`restock_log/${date}`, snap => {");
+    expect(app).not.toContain('onValue(ref(database, "restock_requests")');
+    expect(app).not.toContain("onValue(ref(database, `restock_log/${date}`)");
   });
 });

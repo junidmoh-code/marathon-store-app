@@ -8,6 +8,7 @@
 // what it actually is: pick a wall, type a name, act on what comes back.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
+import { closeFirst } from "../sky/innerBack.js";
 import TestRenderer, { act } from "react-test-renderer";
 
 let ROWS = {};
@@ -461,6 +462,14 @@ describe("Print Labels inside Display Registration", () => {
   it("the Labels button is in the header", () => {
     const t = render();
     expect(t.root.findAll((n) => n.type === "button").some((b) => instText(b) === "Labels")).toBe(true);
+  });
+  it("Back goes from Labels to the wall, not out of the screen", async () => {
+    const t = render(), labels = () => t.root.findAll((n) => n.type === "button").filter((b) => instText(b) === "Labels");
+    expect(closeFirst()).toBe(false);
+    await act(async () => { labels()[0].props.onClick(); });
+    expect(labels()).toHaveLength(0);
+    await act(async () => { expect(closeFirst()).toBe(true); });
+    expect(labels()).toHaveLength(1); expect(closeFirst()).toBe(false);
   });
 });
 

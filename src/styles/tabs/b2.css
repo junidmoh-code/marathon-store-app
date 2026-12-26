@@ -1,0 +1,374 @@
+/* S161 B2: the identity on Attention, Marketing, Health, Engine policy, Stock
+   audit, Shipment release, Total stock, Displays, Missing Products, Price
+   labels. Colour from the skin tokens only. Shape and colour; the only things
+   hidden are a phone's repeats of the app header (.b2-dup / .b2-own). */
+
+/* ONE BACK (Junid, 26 Dec 2026): the header goes back and leaves, so a screen's own button for that is not drawn under it, at any
+   width. .one-back = a button that does just what the header's Back does. Without the header above it, it stays. */
+html[data-sky="on"] #root#root .sky-shellbar ~ :is(.b2-dup:not([aria-hidden="true"], .dr-head > div), .one-back), html[data-sky="on"] #root#root .sky-shellbar ~ * :is(.b2-dup:not([aria-hidden="true"], .dr-head > div), .one-back) { display: none !important; }
+/* On a wide screen two things stay that only a phone has no room for: the icon at a location's name in Engine policy, and the line
+   under the name in Displays (its name is in the header). oneBack.test.jsx lists everything this rule may hide. */
+@media (min-width: 700px) { html[data-sky="on"] #root#root .sky-shellbar ~ * .dr-head > .b2-dup > h1 { display: none !important; } }
+/* The header already goes back and names the screen. */
+@media (max-width: 699px) {
+  html[data-sky="on"] #root .b2-dup { display: none !important; }
+  /* …and where the header still says only "Marathon", the screen keeps its own name. */
+  html[data-sky="on"] #root:has([data-testid="screen-pill"]:not([aria-label^="Marathon "])) .b2-own { display: none !important; }
+}
+
+/* No heavy bold; the old dark-app colours in their day and night values. */
+html[data-sky="on"] #root .b2 :is([style*="font-weight: 700"], [style*="font-weight: 800"], b, strong, h1) { font-weight: 600 !important; }
+html[data-sky="on"] #root .b2 [style*="text-transform: uppercase"] { font-weight: 500 !important; }
+html[data-sky="on"] #root .b2 :is([style^="color: rgb(156, 163, 175)"], [style*="; color: rgb(156, 163, 175)"], [style*="color: rgb(107, 114, 128)"]) { color: var(--id-quiet) !important; }
+html[data-sky="on"] #root .b2 :is([style^="color: rgb(74, 222, 128)"], [style*="; color: rgb(74, 222, 128)"]) { color: var(--sky-good) !important; }
+html[data-sky="on"] #root .b2 :is([style^="color: rgb(248, 113, 113)"], [style*="; color: rgb(248, 113, 113)"]) { color: var(--sky-bad) !important; }
+html[data-sky="on"] #root .b2 :is([style^="color: rgb(251, 191, 36)"], [style*="; color: rgb(251, 191, 36)"], [style*="color: rgb(253, 233, 176)"]) { color: var(--id-amber) !important; }
+html[data-sky="on"] #root .b2 :is([style^="color: rgb(157, 188, 255)"], [style*="; color: rgb(157, 188, 255)"], [style*="color: rgb(219, 230, 255)"], [style*="color: rgba(233, 238, 255"]) { color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .b2 button.id-tile:disabled { opacity: 1; cursor: default; }
+html[data-sky="on"] #root .b2 .id-tile__n { font-weight: 300 !important; }
+html[data-sky="on"] #root .b2 [data-pill] { background: var(--id-age-bg) !important; border-color: currentColor !important; }
+
+/* A search field on its own row. */
+html[data-sky="on"] #root .b2-find { margin-bottom: 10px; }
+
+/* ── Attention ── */
+html[data-sky="on"] #root .atn-bar { position: relative; flex-wrap: wrap; overflow: visible; gap: 8px; }
+html[data-sky="on"] #root .atn-bar > div { position: static !important; }
+html[data-sky="on"] #root .atn-bar button[aria-expanded], html[data-sky="on"] #root .atn-bar > button { min-height: 40px; padding: 0 14px !important; border-radius: 999px !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; }
+html[data-sky="on"] #root .atn-bar > div > button span { font-size: 13.5px !important; text-transform: none !important; letter-spacing: 0 !important; font-weight: 500 !important; color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .atn-bar > div > button span:first-child { color: var(--id-quiet) !important; }
+html[data-sky="on"] #root .atn-bar > div > div { background: var(--sky-panel) !important; max-height: 320px; overflow-y: auto; }
+html[data-sky="on"] #root .atn-bar > button[aria-pressed="true"] { background: var(--sky-fill) !important; color: var(--sky-on-fill) !important; border-color: transparent !important; }
+html[data-sky="on"] #root .atn-badge { background: var(--sky-glass-solid) !important; color: var(--sky-ink-deep); }
+html[data-sky="on"] #root .atn-badge span { color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .atn-badge[data-low] .atn-badge-n { color: var(--sky-bad) !important; }
+@media (max-width: 639px) {
+  html[data-sky="on"] #root .atn-wrap { padding: 6px var(--id-edge) 40px; }
+  html[data-sky="on"] #root .atn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--id-gap); }
+  html[data-sky="on"] #root .atn-body { padding: 10px 11px 12px; }
+  html[data-sky="on"] #root .atn-name { font-size: 14px; }
+  html[data-sky="on"] #root .atn-meta { font-size: 12px; }
+  html[data-sky="on"] #root .atn-badge-n { font-size: 15px; }
+  html[data-sky="on"] #root .atn-badge-u { font-size: 11px; }
+}
+
+/* ── Marketing ── */
+html[data-sky="on"] #root .mkt-tabs button { min-width: 0 !important; border-radius: 999px !important; padding: 9px 18px !important; }
+html[data-sky="on"] #root .mkt-tabs button > div:last-child { display: none; }
+html[data-sky="on"] #root .mkt-tabs button[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; }
+html[data-sky="on"] #root .mkt-tabs button[aria-pressed="true"] :is(div, span) { color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root .mkt-edit { display: flex; margin: 8px auto 0; height: 40px; }
+html[data-sky="on"] #root .mkt-modal { background: var(--sky-panel) !important; border-radius: 26px !important; }
+
+/* ── Health ── */
+html[data-sky="on"] #root .hv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: var(--id-gap); }
+html[data-sky="on"] #root .hv-modes span { background: var(--id-age-bg); }
+
+/* ── Engine policy ── */
+html[data-sky="on"] #root .ep-nums input { box-sizing: border-box; height: 46px; border-radius: 16px !important; }
+html[data-sky="on"] #root .ep-box { border-color: var(--row-line); border-radius: 24px; background: var(--id-card); }
+html[data-sky="on"] #root .ep-err { color: var(--sky-bad); }
+
+/* ── Stock audit ── */
+html[data-sky="on"] #root .sa-seg { display: flex !important; margin-bottom: 12px; }
+html[data-sky="on"] #root .sa-seg > button { flex: 1; }
+html[data-sky="on"] #root .sa-page :is([style*="color: rgba(245, 246, 248"], [style*="color: rgba(235, 238, 245"]) { color: var(--id-quiet) !important; }
+
+/* ── Displays ── */
+html[data-sky="on"] #root .dr-page [style*="color: rgba(245, 246, 248"] { color: var(--id-quiet) !important; }
+html[data-sky="on"] #root .dr-card { display: grid !important; grid-template-columns: 56px minmax(0, 1fr); column-gap: 13px; align-content: start; border-radius: var(--id-r-card) !important; }
+html[data-sky="on"] #root .dr-card > :first-child { grid-row: span 2; }
+html[data-sky="on"] #root .dr-card > div:last-child { display: contents; }
+html[data-sky="on"] #root .dr-card > div:last-child > * { grid-column: 1 / -1; min-width: 0; }
+html[data-sky="on"] #root .dr-card > div:last-child > :nth-child(-n + 2) { grid-column: 2; }
+html[data-sky="on"] #root .dr-head > div:last-child { margin-left: auto; }
+html[data-sky="on"] #root .pl-printers.pl-printers.pl-printers.pl-printers { flex-wrap: wrap !important; overflow: visible !important; margin-inline: 0 !important; padding-inline: 0 !important; -webkit-mask-image: none !important; mask-image: none !important; }
+html[data-sky="on"] #root .dr-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-sky="on"] #root .dr-acts .id-btn { padding: 0 13px; font-size: 14px; }
+html[data-sky="on"] #root .dr-pick { width: fit-content !important; max-width: 100%; min-height: 40px; border-radius: 999px !important; background: var(--id-ctl-bg) !important; border-color: var(--id-line) !important; }
+
+/* ── Total stock ── */
+html[data-sky="on"] #root .ts-row { border-radius: 24px !important; }
+html[data-sky="on"] #root .ts-n { font-weight: 300 !important; font-size: 30px !important; }
+html[data-sky="on"] #root .ts-sort[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+
+/* ── Missing Products: one calm row each, nothing wider than the phone ── */
+html[data-sky="on"] #root .mp-head { height: auto !important; min-height: 44px; gap: 8px !important; margin-bottom: 8px !important; }
+html[data-sky="on"] #root .mp-head [data-title] { white-space: normal !important; min-width: 0; line-height: 1.2; }
+html[data-sky="on"] #root .mp-page { padding-inline: var(--id-edge) !important; }
+html[data-sky="on"] #root .mp-head button { border-radius: 999px !important; }
+html[data-sky="on"] #root .mp-pills { display: flex !important; flex-wrap: wrap; justify-content: flex-start; gap: 8px !important; margin-bottom: 8px !important; }
+html[data-sky="on"] #root .mp-pills button { padding: 0 18px !important; border-radius: 999px !important; background: var(--id-ctl-bg) !important; border: 1px solid var(--id-line) !important; color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .mp-pills button span { color: inherit !important; }
+html[data-sky="on"] #root .mp-pills button span[data-division-count] { min-width: 0 !important; }
+html[data-sky="on"] #root .mp-pills button[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root [data-search] { height: 44px !important; margin-top: 0 !important; }
+html[data-sky="on"] #root [data-search] > input { height: 44px !important; padding-left: 40px !important; }
+html[data-sky="on"] #root [data-search] > svg { left: 15px !important; top: 15px !important; stroke: var(--id-quiet); z-index: 1; }
+html[data-sky="on"] #root [data-not-listed-row] { height: 72px !important; border-bottom-color: var(--id-line) !important; }
+html[data-sky="on"] #root [data-not-listed-row] > div:nth-child(2) > div:last-child { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+html[data-sky="on"] #root [data-not-listed-row] [data-central-free] { color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root [data-not-listed-line] { color: var(--sky-ink-deep) !important; }
+
+/* ── Price labels ── */
+html[data-sky="on"] #root .pl-line { border-color: var(--row-line) !important; border-radius: var(--id-r-card) !important; background: var(--id-card); box-shadow: var(--id-shadow); padding: 14px !important; }
+html[data-sky="on"] #root .pl-add { display: flex; margin: 0 auto 18px; }
+html[data-sky="on"] #root .pl-print { display: flex; margin: 0 auto; }
+html[data-sky="on"] #root .pl-pick[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root .ep-tab[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root .ar-chips.ar-chips.ar-chips.ar-chips { flex-wrap: wrap !important; overflow: visible !important; margin-inline: 0 !important; padding-inline: 0 !important; }
+html[data-sky="on"] #root .mp-head button[data-action="history"][aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+
+/* Amber words straight on the day sky measure 2.6:1: ink by day, amber at night. */
+html[data-sky="on"]:not([data-theme="night"]) #root :is(.mkt-price-none, [data-not-listed-row] [data-reason-text]) { color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root .b2 .mp-pills button[aria-pressed="true"] span[data-division-count] { color: var(--sky-on-fill) !important; }
+
+/* ═══ Round 2 of the look review (24 Dec 2026): appearance only ═══ */
+/* Every section chip is 40 px high, even gap, and the chosen one is filled. */
+html[data-sky="on"] #root :is(.ep-tab, .ts-sort, .ar-chips > button) { min-height: 40px !important; padding: 0 16px !important; font-weight: 500 !important; font-size: 14px !important; }
+html[data-sky="on"] #root :is(.ar-chips > button, .atn-bar > button, .bf-tab)[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root .mp-pills.mp-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+html[data-sky="on"] #root .mp-pills.mp-pills > button { flex: 0 0 auto; }
+html[data-sky="on"] #root .b2 .mp-pills button[data-here]:not([aria-pressed="true"]) { border-color: var(--sky-fill) !important; box-shadow: inset 0 0 0 1px var(--sky-fill); }
+
+/* Rows with a name: the whole name, on two lines if it needs them. */
+html[data-sky="on"] #root .sky-li__title.sky-li__title--full { white-space: normal !important; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+html[data-sky="on"] #root .sky-li__end--stack button { min-height: 40px !important; padding: 0 14px !important; border-radius: 999px !important; }
+
+/* Publisher and social: each product is a soft card, no hard rules between. */
+html[data-sky="on"] #root .sky-lirow.sky-lirow--card,
+html[data-sky="on"] #root .so-post { padding: 14px !important; margin-bottom: var(--id-gap, 12px); border: 1px solid var(--row-line) !important; border-radius: 24px !important; background: var(--id-card) !important; }
+html[data-sky="on"] #root .so-post .sky-li__title { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500 !important; }
+html[data-sky="on"] #root .so-post .sky-li__sub { white-space: normal !important; }
+
+/* AI Studio: three even tiles, one large light figure each. */
+html[data-sky="on"] #root .ais-tile { border-radius: 24px !important; padding: 16px !important; background: var(--id-card) !important; border-color: var(--row-line) !important; }
+html[data-sky="on"] #root .ais-tile__n { font-weight: 300 !important; font-size: 34px !important; letter-spacing: -.02em !important; line-height: 1.1; }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root .ais-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-sky="on"] #root .ais-tiles > :last-child { grid-column: 1 / -1; }
+  /* The tool sits straight on the page: no card around the cards. */
+  html[data-sky="on"] #root .ais-tool { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
+  html[data-sky="on"] #root .ais-tool__h { padding: 4px 0 0 !important; flex-wrap: wrap; }
+  html[data-sky="on"] #root .ais-tool > div:last-child > div:not([style*="border:"]) { padding-inline: 0 !important; }
+}
+
+/* BF candidates: the price and the photo tools use the full width of the card. */
+@media (max-width: 767px) {
+  html[data-sky="on"] #root [data-pid]:has(> div > .bf-under) { display: grid !important; grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px !important; row-gap: 0 !important; }
+  html[data-sky="on"] #root [data-pid] > div:has(> .bf-under) { display: contents; }
+  html[data-sky="on"] #root [data-pid] > div:has(> .bf-under) > * { grid-column: 2; }
+  html[data-sky="on"] #root [data-pid]:has(> div > .bf-under) > div:first-child { grid-row: 1 / span 5; }
+  html[data-sky="on"] #root [data-pid] > div > .bf-under.bf-under { grid-column: 1 / -1; margin-top: 12px !important; }
+}
+html[data-sky="on"] #root .bf-under button { min-height: 40px; padding: 0 14px !important; font-size: 13.5px !important; font-weight: 500 !important; }
+
+/* Print routes: small quiet chips with a drawn printer, not dashed boxes. */
+html[data-sky="on"] #root .mx-routes { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-sky="on"] #root .mx-routes > button { min-height: 40px !important; padding: 0 14px !important; border: 1px solid var(--id-line) !important; border-radius: 999px !important; background: var(--id-ctl-bg) !important; color: var(--sky-ink-deep) !important; font-weight: 500 !important; font-size: 13.5px !important; }
+.id-wait { text-align: center; color: var(--id-quiet); font-size: 14px; padding: 28px 18px; }
+
+/* Warehouse actions: three on one line; the third keeps its words on a second line only when it must. */
+html[data-sky="on"] #root .wh-act__t { white-space: nowrap; }
+
+/* Card machines: one title (the app header has it), every machine the same soft shape. */
+html[data-sky="on"] #root .cr-day { min-height: 0; }
+/* Health: text over the photo gets its own quiet plate. */
+html[data-sky="on"] #root .hc-head .id-chip { flex: 0 0 auto; }
+
+@media (max-width: 767px) {
+  /* Order alerts: wrapped shop chips line up under the first chip, not under the label. */
+  .pa-group { display: grid !important; grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
+  .pa-group > * { min-width: 0; }
+}
+
+/* New Arrivals: the actions share one tidy row, or a two by two when there are four. */
+@media (max-width: 767px) {
+  html[data-sky="on"] #root .na-acts { flex-wrap: nowrap !important; min-height: 44px !important; }
+  html[data-sky="on"] #root .na-acts > button { flex: 1 1 auto !important; min-height: 44px !important; margin: 0 !important; padding: 0 12px !important; font-size: 13.5px !important; font-weight: 500 !important; white-space: nowrap; }
+  html[data-sky="on"] #root .na-acts:has(> :nth-child(4)) { display: grid !important; grid-template-columns: 1fr 1fr; }
+}
+/* What a leg does is a quiet word, not a button shape. */
+html[data-sky="on"] #root .ep-scope { display: inline-flex; align-items: center; padding: 0 4px; font-size: 13px; color: var(--id-quiet); }
+/* Mirror: the two device actions side by side, same quiet shape. */
+html[data-sky="on"] #root .mf-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Warehouse: the third action is a small chip on the same line on a phone (its full name stays for screen readers). */
+.wh-act__s { display: none; }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root .wh-actgrid:has(.wh-act--sub) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto !important; gap: 8px !important; }
+  html[data-sky="on"] #root .wh-actgrid:has(.wh-act--sub) > button { padding-inline: 10px !important; font-size: 13px !important; white-space: nowrap; }
+  .wh-act__t { display: none; }
+  .wh-act__s { display: inline; }
+}
+/* Search glass: always the quiet ink, never near-black on black. */
+html[data-sky="on"] #root .id-search > svg { color: var(--id-quiet) !important; stroke: var(--id-quiet) !important; }
+/* Publisher band: one soft plate, no hard line. */
+html[data-sky="on"] #root .sp-band { border: 0 !important; border-radius: 0 0 24px 24px; }
+
+/* Every pick list is one grouped card of rows, like a phone's settings list. */
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i { min-height: 52px; margin: 0; border-radius: 0; border-width: 0 0 1px; border-bottom: 1px solid var(--id-line); box-shadow: none; }
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i:first-of-type { border-radius: 22px 22px 0 0; }
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i:last-of-type { border-bottom: 0; border-radius: 0 0 22px 22px; }
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i:only-of-type { border-radius: 22px; }
+html[data-sky="on"] .sky-ovl .sky-pop__lab { font: 500 13px/1.2 var(--sky-font); letter-spacing: 0; text-transform: none; color: var(--id-quiet); }
+html[data-sky="on"] .sky-ovl .sky-pop__who { font-weight: 500; }
+
+/* ═══ Round 2, second pass: the places where an older rule still won ═══ */
+html[data-sky="on"] #root#root#root .bf-tab { min-height: 40px !important; border-radius: 999px !important; font-weight: 500 !important; }
+html[data-sky="on"] #root#root#root .bf-tab[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root#root#root [data-testid="pause"] button[role="switch"]:not(.id-switch) { background: var(--id-ctl-bg) !important; border-color: var(--id-line) !important; color: var(--sky-ink-deep) !important; }
+html[data-sky="on"][data-sky-admin="on"] #root#root#root button:disabled { border-style: solid !important; opacity: .62 !important; }
+html[data-sky="on"] #root#root#root .ts-n, html[data-sky="on"] #root#root#root .ts-n * { font-weight: 300 !important; }
+html[data-sky="on"] #root#root#root .mf-acts ~ *, html[data-sky="on"] #root .id-bento ~ div[style*="font-size: 13px"] { font-weight: 400 !important; }
+html[data-sky="on"] #root#root#root .cr-day { display: flex; align-items: center; min-height: 40px; }
+html[data-sky="on"] #root#root#root .cr-date { font: 400 15px/1.3 var(--sky-font); color: var(--id-quiet) !important; margin: 0 !important; }
+html[data-sky="on"]:not([data-theme="night"]) #root .cr-day ~ * [style*="rgba(52, 199, 89, 0.07)"], html[data-sky="on"]:not([data-theme="night"]) #root [style*="background: rgba(52, 199, 89, 0.07)"] { background: var(--id-card) !important; }
+html[data-sky="on"] #root .sp-when { display: inline-block; }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root#root .wh-actgrid:has(.wh-act--sub) { display: grid !important; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) auto !important; }
+  html[data-sky="on"] #root#root#root .wh-actgrid:has(.wh-act--sub) > button { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 9px !important; }
+  html[data-sky="on"] #root#root#root .ais-tool { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html[data-sky="on"] #root#root#root .ar-chips.ar-chips > button { padding: 0 11px !important; font-size: 13.5px !important; }
+  html[data-sky="on"] #root#root#root .ar-chips.ar-chips { flex-wrap: nowrap !important; gap: 6px !important; }
+  html[data-sky="on"] #root .atn-bar.atn-bar > button, html[data-sky="on"] #root .atn-bar.atn-bar > div > button { padding: 0 11px !important; gap: 4px !important; }
+  html[data-sky="on"] #root .atn-bar.atn-bar { gap: 6px; }
+  html[data-sky="on"] #root .atn-bar.atn-bar > div > button span { font-size: 13px !important; }
+  /* Order alerts: the label stands left, every chip starts on the same line. */
+  html[data-sky="on"] #root#root .pa-group:has(> span:first-child) { display: flex !important; position: relative; padding-left: 92px; min-height: 40px; }
+  html[data-sky="on"] #root#root .pa-group > span:first-child { position: absolute; left: 0; top: 0; width: 84px; min-height: 40px; display: flex; align-items: center; }
+  html[data-sky="on"] #root#root .pa-group > button { flex: 0 0 auto; width: auto !important; }
+  /* Black Friday: the four photo tools use the row's whole width, so none is cut. */
+  html[data-sky="on"] #root .bf-strip { margin-left: -82px; gap: 6px !important; }
+  html[data-sky="on"] #root#root#root .bf-strip > button { padding: 0 10px !important; font-size: 12.5px !important; }
+  html[data-sky="on"] #root .bf-under > button { flex: 1 1 auto; }
+  html[data-sky="on"] #root .bf-under--tools > button { flex: 1 1 40%; }
+  /* A social post: its tags sit under the words, so the words keep the width. */
+  html[data-sky="on"] #root .so-post .sky-li { flex-wrap: wrap; }
+  html[data-sky="on"] #root .so-post .sky-li__body { flex: 1 1 calc(100% - 80px) !important; }
+  html[data-sky="on"] #root .so-post .sky-li__end { margin-left: 68px; }
+}
+/* Where the stock stands: quiet words, still tappable, not a wall of pills. */
+html[data-sky="on"] #root#root#root .atn-locs { gap: 2px 12px !important; }
+html[data-sky="on"] #root#root#root .atn-locs button { min-height: 30px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; font-size: 13px !important; font-weight: 400 !important; }
+/* Missing Products, inside a list: a round back button like everywhere else (its words stay for screen readers). */
+html[data-sky="on"] #root .mp-head button[data-action="exit"] { position: relative; flex: 0 0 40px; width: 40px; padding: 0 !important; font-size: 0 !important; }
+html[data-sky="on"] #root .mp-head button[data-action="exit"]::before { content: ""; position: absolute; inset: 0; background: var(--sky-ink-deep);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center/20px no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center/20px no-repeat; }
+html[data-sky="on"] #root .mp-head [data-title] { font-size: 19px !important; font-weight: 500 !important; }
+html[data-sky="on"] #root .hv-head { padding: 14px !important; border-radius: 24px; background: var(--id-card); border: 1px solid var(--row-line); }
+html[data-sky="on"] #root .mx-routes.mx-routes { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); }
+html[data-sky="on"] #root#root#root .mx-routes > button { padding: 0 8px !important; font-size: 12.5px !important; width: auto !important; }
+html[data-sky="on"] #root .sky-lirow__more:has(> .sp-when) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+html[data-sky="on"] #root .id-wash + .id-wash { margin-left: 6px; }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root#root .bf-strip { gap: 4px !important; }
+  html[data-sky="on"] #root#root#root .bf-strip > button { padding: 0 8px !important; font-size: 12px !important; }
+  html[data-sky="on"][data-sky-admin="on"] #root .sky-li .sky-li__title, html[data-sky="on"] #root .sky-lirow--card .sky-li__title { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500 !important; }
+}
+
+/* ═══ Round 3 ═══ */
+.bfc-photo.bfc-photo { display: none; }
+html[data-sky="on"] #root .mp-pills.mp-pills button[data-here]:not([aria-pressed="true"]) { background: var(--sky-fill) !important; color: var(--sky-on-fill) !important; box-shadow: none; }
+html[data-sky="on"] #root .mp-pills.mp-pills button[data-here]:not([aria-pressed="true"]) * { color: inherit !important; }
+html[data-sky="on"] .sky-ovl .sky-pop__lab + .sky-pop__i.sky-pop__i { border-radius: 22px 22px 0 0; }
+html[data-sky="on"] .sky-ovl .sky-pop__i.sky-pop__i:has(+ .sky-pop__lab) { border-bottom: 0; border-radius: 0 0 22px 22px; }
+html[data-sky="on"] #root#root .atn-grid { align-items: stretch; }
+html[data-sky="on"] #root#root#root .sp-band { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-sky="on"] #root .mx-routes.mx-routes { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; margin-inline: -12px; padding-inline: 12px; }
+html[data-sky="on"] #root#root#root .mx-routes > button { flex: 0 0 auto; padding: 0 14px !important; font-size: 13px !important; }
+html[data-sky="on"] #root .mx-routes > button:disabled { order: 1; }   /* routes with something to print come first */
+@media (max-width: 767px) {
+  .id-w { display: none; }
+  /* The two buttons of a refill or layby card are as wide as their words. */
+  html[data-sky="on"] #root#root#root .wh-actgrid:not(:has(.wh-act--sub)) { display: flex !important; flex-wrap: wrap; gap: 8px !important; }
+  html[data-sky="on"] #root#root#root .wh-actgrid:not(:has(.wh-act--sub)) > button { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; padding: 0 18px !important; }
+  /* New Arrivals: the same, one tidy group from the left. */
+  html[data-sky="on"] #root#root#root .na-acts.na-acts { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; }
+  html[data-sky="on"] #root#root#root .na-acts.na-acts > button { flex: 0 0 auto !important; width: auto !important; min-height: 40px !important; padding: 0 15px !important; font-size: 13.5px !important; }
+  html[data-sky="on"] #root#root#root .na-acts.na-acts > button:nth-child(2):not(:last-child) { order: -1; }   /* Approve first, Skip stays apart at the end */
+  html[data-sky="on"] #root#root#root .na-acts.na-acts > button:last-child { margin-left: auto !important; }
+  /* BF Candidates: actions in one line, then the date, then the lists; a row's buttons are word-wide and the photo ones fold away. */
+  html[data-sky="on"] #root .bfc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  html[data-sky="on"] #root .bfc-head > .bfc-r { display: contents !important; }
+  html[data-sky="on"] #root .bfc-head .bfc-t { flex: 1 0 100% !important; order: -2; }
+  html[data-sky="on"] #root#root#root .bfc-head .bfc-r > :is(button, a) { order: -1; min-height: 40px; padding: 0 12px !important; margin: 0 !important; font-size: 13.5px !important; }
+  html[data-sky="on"] #root .bfc-head > div:not(.bfc-r) { flex: 1 0 100%; margin-top: 0 !important; }
+  html[data-sky="on"] #root .bfc-ends { font-weight: 500 !important; font-size: 13.5px !important; }
+  html[data-sky="on"] #root .bfc-since { margin-left: 2px !important; font-size: 13.5px !important; }
+  html[data-sky="on"] #root#root .bf-under > button, html[data-sky="on"] #root#root .bf-under--tools > button { flex: 0 0 auto !important; width: auto !important; }
+  html[data-sky="on"] #root#root#root .bf-under > button { min-height: 36px !important; padding: 0 12px !important; font-size: 13px !important; }
+  html[data-sky="on"] #root .bf-under { gap: 6px !important; }
+  html[data-sky="on"] #root .bfc-photo.bfc-photo { display: inline-flex; }
+  html[data-sky="on"] #root#root .bf-under--tools[data-shut] { min-height: 0 !important; margin-top: 0 !important; }
+  html[data-sky="on"] #root#root .bf-under--tools[data-shut] > :not(span) { display: none !important; }
+  html[data-sky="on"] #root .bf-strip { margin-top: 8px !important; }
+  /* AI Studio: two choices side by side, the style switch, then the buttons. */
+  html[data-sky="on"] #root .ais-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  html[data-sky="on"] #root#root .ais-ctl > select { flex: 1 1 40% !important; min-width: 0; height: 40px; }
+  html[data-sky="on"] #root .ais-ctl > span:first-child { flex: 1 0 100%; }
+  html[data-sky="on"] #root .ais-ctl > .id-join { flex: 1 0 100%; }
+  html[data-sky="on"] #root .ais-ctl > .id-join > button { flex: 1 1 0; }
+  html[data-sky="on"] #root#root#root .ais-ctl > button { min-height: 40px; }
+  html[data-sky="on"] #root#root .so-post .sky-li__end, html[data-sky="on"] #root#root .so-post .sky-li__end * { max-width: none !important; overflow: visible !important; text-overflow: clip !important; }
+  /* Tills: a list of cards, not tall pills. */
+  html[data-sky="on"] #root#root#root .cr-till { min-height: 58px !important; border-radius: 20px !important; }
+}
+html[data-sky="on"] .bcsp__printer { display: flex; } html[data-sky="on"] .bcsp__printer > button { flex: 1 1 0; min-width: 0; padding-inline: 8px; font-size: 13px; }
+html[data-sky="on"] #root#root#root .sp-tag { background: rgba(18,22,30,.8) !important; color: #fff !important; font-weight: 500 !important; }
+/* A list inside Missing Products: its close button is a cross at the right, so only one round back arrow stands on the screen. */
+html[data-sky="on"] #root .mp-head.mp-head button[data-action="exit"] { order: 3; margin-left: 0; }
+html[data-sky="on"] #root .mp-head.mp-head button[data-action="exit"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
+html[data-sky="on"] #root .mp-head.mp-head:has(> button[data-action="exit"]:not(.b2-dup)) > button[data-action="refresh"] { display: none; }
+html[data-sky="on"] #root .mp-head.mp-head [data-title] { white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; font-size: 18px !important; }
+html[data-sky="on"] #root .mp-page.mp-page [style*="text-overflow: ellipsis"] { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+html[data-sky="on"][data-sky-admin="on"] #root#root .sky-lirow--card .sky-li__sub { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+html[data-sky="on"] #root .sp-count { margin-bottom: 12px !important; }
+html[data-sky="on"] #root#root [data-photo-pair] img { object-fit: contain !important; }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root#root :is([data-testid^="strip-"], .bf-strip) > button { min-height: 36px !important; height: 36px !important; padding: 0 9px !important; font-size: 12px !important; }
+}
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root#root .bf-strip.bf-strip > button { padding: 0 7px !important; font-size: 11.5px !important; }
+  html[data-sky="on"] #root .mp-head.mp-head [data-title] { font-size: 16px !important; letter-spacing: -.01em; }
+}
+/* Not listed: a card for each product, like every other list. */
+html[data-sky="on"] #root [data-not-listed] { display: grid; gap: 8px; }
+html[data-sky="on"] #root#root [data-not-listed-row] { height: auto !important; min-height: 72px; padding: 10px 12px !important; border: 1px solid var(--row-line) !important; border-radius: 22px; background: var(--id-card); }
+@media (max-width: 767px) {
+  html[data-sky="on"] #root#root [data-not-listed-row] { flex-wrap: nowrap; }
+  html[data-sky="on"] #root#root#root [data-not-listed-row] > button { min-height: 36px !important; height: 36px !important; padding: 0 11px !important; font-size: 12.5px !important; }
+  /* Division and kind stand on one row. */
+  html[data-sky="on"] #root div:has(> .mp-pills) { display: flex; flex-wrap: wrap; gap: 6px; }
+  html[data-sky="on"] #root div:has(> .mp-pills) > :not(.mp-pills) { flex: 1 0 100%; }
+  html[data-sky="on"] #root#root .mp-pills.mp-pills { display: flex !important; flex-wrap: nowrap; gap: 6px !important; margin: 0 !important; flex: 0 0 auto; }
+  html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button { flex: 0 0 auto; padding: 0 10px !important; gap: 4px !important; }
+  html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button, html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button > span { font-size: 13px !important; font-weight: 500 !important; min-width: 0 !important; }
+  /* New Arrivals: the four actions on one line. */
+  html[data-sky="on"] #root#root#root .na-acts.na-acts { flex-wrap: nowrap !important; gap: 6px !important; }
+  html[data-sky="on"] #root#root#root .na-acts.na-acts > button { padding: 0 11px !important; font-size: 12.5px !important; white-space: nowrap; }
+  /* Black Friday: air between the photo and its tools. */
+  html[data-sky="on"] #root#root [data-testid^="thumb-"] { height: 84px !important; width: 72px; }
+  html[data-sky="on"] #root#root [data-testid^="thumb-"] > img { height: 84px !important; }
+  html[data-sky="on"] #root#root#root .bf-strip.bf-strip { margin-top: 12px !important; }
+}
+html[data-sky="on"] #root [data-not-listed] { margin-top: 10px; }
+/* Wider screens */
+html[data-sky="on"] #root [style*="overflow-y: auto"] > .id-chip--icon.b2-dup { margin-bottom: 10px; }
+@media (min-width: 768px) {
+  html[data-sky="on"] #root .bcsp__printer.bcsp__printer { flex-direction: column; border-radius: 22px; height: auto !important; max-height: none; margin-bottom: 8px; }
+  html[data-sky="on"] #root .bcsp__printer.bcsp__printer > button { flex: 0 0 auto; width: 100%; min-height: 40px; white-space: nowrap; font-size: 12.5px; }
+}
+@media (min-width: 1024px) {
+  html[data-sky="on"] #root#root .sky-home__grid.sky-home__grid { width: min(1040px, 90vw); max-width: none; margin-inline: auto; gap: 16px; }
+  html[data-sky="on"] #root#root .sky-home__grid .sky-tile { min-height: 190px; padding: 22px; }
+}
+/* Barcodes on a phone: the five chips end inside the margin. */
+@media (max-width: 400px) { html[data-sky="on"] #root#root .id-row--tight:has(> .id-chip--icon:nth-child(5)) { gap: 5px; } html[data-sky="on"] #root#root .id-row--tight:has(> .id-chip--icon:nth-child(5)) > .id-chip:not(.id-chip--icon) { padding-inline: 11px; } }
+/* AI Reorder: the group and quantity pills on the solid pop-up colour by day, so the green and amber read on the photo. */
+html[data-sky="on"]:not([data-theme="night"]) #root#root .ai-pill { background: var(--id-pop) !important; }
+/* The product actions sheet opens from inside the popup or the size sheet: while it is open its host is no frame for fixed boxes, so the sheet fills the screen. */
+html[data-sky="on"] #root#root#root :has([data-pa-sheet]) { transform: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; filter: none !important; will-change: auto !important; animation: none !important; contain: none !important; perspective: none !important; }

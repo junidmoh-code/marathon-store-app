@@ -151,7 +151,7 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
             const on = reason === r.key;
             return (
               <button key={r.key} type="button" onClick={() => setReason(r.key)}
-                style={{ textAlign: "left", background: on ? "rgba(74,127,255,.14)" : "rgba(255,255,255,.03)",
+                style={{ textAlign: "left", background: on ? "var(--sky-fill)" : "rgba(255,255,255,.03)",
                          border: `${on ? 2 : 1}px solid ${on ? BLUE : "rgba(120,150,255,.16)"}`,
                          borderRadius: 10, padding: "11px 13px", cursor: "pointer", minHeight: 46 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 700, color: on ? "#fff" : "rgba(233,238,255,.8)" }}>{r.label}</div>
@@ -179,7 +179,7 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
                  cursor: ready ? "pointer" : "not-allowed", minHeight: 50 }}>
         Add without a style code
       </button>
-      <button type="button" onClick={onCancel}
+      <button type="button" className="one-back" onClick={onCancel}
         style={{ ...meta, background: "none", border: "none", cursor: "pointer", padding: 6 }}>
         ← Back to the style code
       </button>

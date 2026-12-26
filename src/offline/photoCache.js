@@ -34,6 +34,7 @@
 
 import { getBlob, ref as storageRef } from "firebase/storage";
 import { productPhotoThumbPath, productPhotoObjectPath, photoContentMarker } from "../utils/productPhotoPaths";
+import { clearTileCache } from "./tilePhotoCache";
 
 export const PHOTO_CACHE_NAME = "marathon-store-photo-mirror-v1";
 export const PHOTO_CACHE_INDEX_META_KEY = "photoCache.index";
@@ -97,6 +98,10 @@ export const PHOTO_PASS_BUDGET_MS = 90 * 1000;
 // milliseconds-to-seconds thing, so this is coarse on purpose — it exists to
 // stay out of the person's way, not to poll for it.
 export const PHOTO_BUSY_POLL_MS = 30 * 1000;
+// After a pass in which Storage answered nothing at all: how long to leave it.
+export const PHOTO_NO_ANSWER_WAIT_MS = 30 * 60 * 1000;
+let noAnswerUntil = 0;
+export function _resetPhotoNoAnswerForTests() { noAnswerUntil = 0; }
 const MAX_ITEMS_PER_PASS = 600;
 // How many products a single pass EXAMINES (cheap marker checks, no network)
 // before giving up for this pass — separate from MAX_ITEMS_PER_PASS, which
@@ -186,6 +191,8 @@ export async function clearPhotoCache(db) {
     // return value was added to remove, in the other direction.
     if (isPhotoCacheApiAvailable()) cleared = (await caches.delete(PHOTO_CACHE_NAME)) === true;
   } catch { /* best effort */ }
+  // The order wall's old full-photo cache, where a phone still has one.
+  try { await clearTileCache(); } catch { /* best effort */ }
   // The index is the record of what is held; clearing it is what makes the
   // terminal stop believing it has photos, so it counts either way.
   try { await writeIndex(db, {}); } catch { cleared = false; }
@@ -319,6 +326,7 @@ export async function primePhotoCachePass({
     ? products
     : [...products.slice(cursorIdx + 1), ...products.slice(0, cursorIdx + 1)];
 
+  if (noAnswerUntil && now() < noAnswerUntil) { summary.stopped = "no-answer"; return summary; }
   // ONE read for the whole pass's skip-checks — a snapshot slightly behind a
   // concurrent window's write only costs a harmless redundant getBlob(), never
   // a correctness problem (unlike the WRITE side below, which must be atomic).
@@ -342,6 +350,7 @@ export async function primePhotoCachePass({
   // marker comparisons against the index snapshot; walking them costs nothing
   // and bounds itself on maxScanPerPass, exactly as before.
   let lastAttemptedId = null;
+  let answered = false;   // Storage has answered this page at all: a file, or "not there"
   const todo = [];
   for (const product of ordered) {
     if (todo.length >= maxItemsPerPass || scanned >= maxScanPerPass) break;
@@ -388,6 +397,18 @@ export async function primePhotoCachePass({
       }
     }));
 
+    // REFUSED, NOT SLOW. On an address Storage does not list (a preview link) the
+    // page may never read a photo, yet every try still travels the line: six at a
+    // time, for up to 90 s a pass, against the photos the person is waiting for.
+    // A whole, full first batch without one answer ends the pass, and the next one
+    // waits — unless the phone itself says it is offline: that is the line.
+    if (!answered && fetched.length === concurrency && fetched.every((f) => f.err && !isObjectNotFound(f.err))) {
+      summary.failed = (summary.failed ?? 0) + fetched.length;
+      summary.stopped = "no-answer";
+      if (typeof navigator === "undefined" || navigator.onLine !== false) noAnswerUntil = now() + PHOTO_NO_ANSWER_WAIT_MS;
+      break;
+    }
+    answered = true;
     for (const { productId, marker, blob, err } of fetched) {
       processed += 1;
       // WHERE THE NEXT PASS RESUMES. The scan above walks ahead of the work —

@@ -4,7 +4,7 @@
 // products on screen only. Never a whole /stock/{loc}.
 
 import { ref, child, get } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { database, functions } from "../../firebase";
 
 const one = async (path) => (await get(child(ref(database), path))).val();

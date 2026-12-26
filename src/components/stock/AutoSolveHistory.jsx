@@ -6,6 +6,7 @@
 // rows of the Solved history are listed too, read-only here — their Undo stays
 // where it always was.
 // Reads the Solved history by key (orderByKey + limitToLast) — never whole.
+import { roleWords } from "../../utils/roleWords.js";
 import { useState } from "react";
 import { ref, update } from "firebase/database";
 import { database, auth } from "../../firebase";
@@ -54,12 +55,12 @@ export default function AutoSolveHistory({ canUndo = true }) {
         const undone = u.status === "undone" || ui[u.key]?.done;
         return (
           <div key={u.key} data-history-row={u.key} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 10px", marginBottom: 6, borderRadius: 12, background: auto ? "rgba(61,220,132,.07)" : "rgba(255,255,255,.04)", border: `1px solid ${auto ? "rgba(61,220,132,.25)" : "rgba(255,255,255,.08)"}`, opacity: undone ? 0.55 : 1 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 9, overflow: "hidden", background: "#fff", flexShrink: 0 }}>
+            <div style={{ width: 44, height: 44, borderRadius: 9, overflow: "hidden", background: "var(--sky-img-bg, #fff)", flexShrink: 0 }}>
               {u.photo ? <img src={u.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
             </div>
             <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "rgba(255,255,255,.8)" }}>
               <div style={{ fontWeight: 800, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{auto ? "Auto-solved — " : u.kind === "concrete" ? "Concrete — " : "Solved — "}{u.name}</div>
-              <div>{auto ? u.msg || u.reason : u.msg || ""}</div>
+              <div>{auto ? u.msg || roleWords(u.reason) : u.msg || ""}</div>
               <div style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>{[u.byName, when(u.at)].filter(Boolean).join(" · ")}{undone ? " · Undone" : ""}</div>
               {ui[u.key]?.err ? <div style={{ fontSize: 11.5, color: "#ff6b6b" }}>{ui[u.key].err}</div> : null}
             </div>

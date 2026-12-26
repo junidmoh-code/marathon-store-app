@@ -17,6 +17,7 @@
 //   const { ask, sheet } = useStageAsk({ plateStatus, stagesApi });
 //   const pick = await ask({ defaultLook, name, need, concrete });   // { look, pipeline } | null (cancelled)
 //   … render {sheet} once in the screen.
+import DragSheet from "../sky/DragSheet.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { LOOKS, LOOK_LABEL, lookOf, concreteBlockFor, PLATE_LABEL } from "../../utils/genLook";
 import {
@@ -145,9 +146,9 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   };
 
   return (
-    <div data-testid="stage-ask" role="dialog" aria-modal="true" aria-label="Photo stages" onClick={() => onDone(null)} onKeyDown={onKeyDown}
-      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 90 }}>
-      <div ref={panel} tabIndex={-1} onClick={(e) => e.stopPropagation()} style={{ outline: "none", background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
+    <DragSheet zIndex={90} onDim={() => onDone(null)} panelRef={panel} panel={{ tabIndex: -1 }}
+      outer={{ "data-testid": "stage-ask", role: "dialog", "aria-modal": "true", "aria-label": "Photo stages", onKeyDown }}
+      style={{ outline: "none", background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", color: "#fff", fontFamily: "inherit" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, flex: "0 0 auto" }}>Photo stages</div>
           {name && <div style={{ fontSize: 12, color: DIM, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{name}</div>}
@@ -180,7 +181,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                       return (
                         <button key={l} type="button" data-testid={`stage-style-${l}`} aria-pressed={picked} disabled={blocked} onClick={() => setStyle(l)}
                           style={{ border: picked ? "none" : "1px solid rgba(255,255,255,.16)", borderRadius: 8, height: 30, fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: blocked ? "default" : "pointer",
-                            background: picked ? (l === "concrete" ? "#E5E5E5" : BLUE) : "transparent", color: blocked ? "rgba(255,255,255,.3)" : picked ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
+                            background: picked ? (l === "concrete" ? "var(--sky-fill)" : BLUE) : "transparent", color: blocked ? "rgba(255,255,255,.3)" : picked ? (l === "concrete" ? "var(--sky-on-fill)" : "#fff") : "#fff" }}>
                           {LOOK_LABEL[l]}
                         </button>
                       );
@@ -241,8 +242,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
             {waiting ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : "Generate"}
           </button>
         </div>
-      </div>
-    </div>
+    </DragSheet>
   );
 }
 

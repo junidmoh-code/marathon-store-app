@@ -58,7 +58,7 @@ import { database, auth } from "../../firebase";
 import { useRefillRequests, useStockCells, useEngineOpen, useEngineConfig, useStockHoldConfig } from "./useStock";
 import { usePermissions } from "../PermissionsContext";
 import { applyMovement } from "./applyMovement";
-import { GRAY, GREEN, RED, AMBER, BLUE, FONT, bGreen } from "./ui";
+import { GRAY, GREEN, RED, AMBER } from "./ui";
 import { serverNowIso, serverNowMs } from "../../utils/serverTime";
 import { formatDuration, refillAgeTone } from "../../utils/duration";
 import { partitionSatisfied, lockedRefillIds } from "./refillSatisfied";
@@ -77,6 +77,7 @@ import { holdActive, shipmentIdFor } from "./stockHoldCore";
 import { recordHeldLine } from "./stockHoldStore";
 import { canFulfilCard } from "../../utils/productIdentity";
 import { SizeTag } from "../SizeTag";
+import { CardPhoto } from "../shared/CardPhoto.jsx";
 import { CENTRAL_DECLINED_REASON, isFirstBatchShopLeg, sourceQueueLists, transferCoveredQty } from "./firstBatchCore";
 import { notePendingUpdate } from "../../offline/pendingWrites";
 import { refusalTxn, trancheMovementId, sendInFlight } from "./refusalGuard";
@@ -157,7 +158,6 @@ const SHOP_DESTS = { has: (loc) => isStore(loc) };
 const SOURCE_REFILL_REASON = "source_refill";
 const SOURCE_UNCOUNTED_REASON = "source_uncounted_send";
 
-const TONE_COLOR = { normal: GRAY, amber: AMBER, red: RED };
 const parseMs = (iso) => Date.parse(iso || "");
 const fmtSaDateTime = (iso) => {
   const t = parseMs(iso);
@@ -176,42 +176,17 @@ function useNowMinute() {
 }
 
 function AgePill({ elapsedMs, raisedIso }) {
-  const tone = refillAgeTone(elapsedMs);
-  const color = TONE_COLOR[tone];
   return (
-    <span title={raisedIso ? `raised ${fmtSaDateTime(raisedIso)}` : undefined}
-          style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700,
-                   color, border: `1px solid ${color}55`, background: `${color}14`, borderRadius: 999, padding: "3px 9px",
-                   fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
-      {tone === "red" && <span aria-hidden>●</span>}
-      waiting {formatDuration(elapsedMs)}
+    <span className="id-rq__age" data-tone={refillAgeTone(elapsedMs)} title={raisedIso ? `raised ${fmtSaDateTime(raisedIso)}` : undefined}>
+      <i aria-hidden="true" />waiting {formatDuration(elapsedMs)}
     </span>
   );
 }
 
 function Photo({ url, photo }) {
-  if (url) return <img src={url} alt="" style={{ width: 48, height: 48, borderRadius: 10, objectFit: "cover", flexShrink: 0 }} />;
-  return (
-    <span style={{ width: 48, height: 48, borderRadius: 10, background: "rgba(255,255,255,.06)", display: "inline-flex",
-                   alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>{photo || ""}</span>
-  );
+  if (url) return <CardPhoto className="id-rq__ph" snapshot={url} />;
+  return <span className="id-rq__ph">{photo || ""}</span>;
 }
-
-// The one card surface — the app's navy card idiom (home page / hub cards).
-const CARD = {
-  background: "rgba(4,5,10,1)",
-  border: "1px solid rgba(60,110,255,.45)",
-  borderRadius: 14,
-  padding: 14,
-  boxShadow: "0 0 10px rgba(60,110,255,.12)",
-  fontFamily: FONT,
-};
-const BTN = {
-  flex: 1, minHeight: 44, padding: "10px 12px", borderRadius: 10, cursor: "pointer",
-  fontWeight: 700, fontSize: 13, fontFamily: FONT,
-  display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-};
-const BTN_NEUTRAL = { ...BTN, border: "1px solid rgba(255,255,255,.12)", background: "rgba(255,255,255,.03)", color: "rgba(255,255,255,.75)" };
 
 // ─── THE SHARED SUPPLY PANEL ─────────────────────────────────────────────────
 // One inline panel for every row: supply chips with live counted quantity, a
@@ -276,54 +251,46 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
   };
 
   return (
-    <div style={{ marginTop: 10, borderTop: "1px solid rgba(60,110,255,.15)", paddingTop: 10 }}>
-      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".8px", color: "rgba(255,255,255,.45)", marginBottom: 7 }}>SUPPLY FROM</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+    <div className="id-rq__panel">
+      <div className="id-quiet" style={{ marginBottom: 8 }}>Supply from</div>
+      <div className="id-row id-rq__src" style={{ flexWrap: "wrap" }}>
         {sources.map((l) => {
           const a = avail ? avail[l.id] : undefined;
-          const active = pick === l.id;
           return (
-            <button key={l.id} onClick={() => setPick(l.id)} disabled={busy}
-                    style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 40, padding: "7px 10px", borderRadius: 10,
-                             border: active ? "1px solid rgba(60,110,255,.7)" : "1px solid rgba(255,255,255,.1)",
-                             background: active ? "rgba(60,110,255,.16)" : "rgba(255,255,255,.03)",
-                             color: active ? "#6A9FFF" : "rgba(255,255,255,.65)", fontWeight: 700, fontSize: 11, cursor: "pointer", fontFamily: FONT }}>
+            <button key={l.id} type="button" className="id-chip" aria-pressed={pick === l.id} onClick={() => setPick(l.id)} disabled={busy}>
               {l.label || labelFor(l.id, locationsReg)}
-              <span style={{ fontSize: 10, fontWeight: 600, color: a == null ? "rgba(255,255,255,.35)" : (a > 0 ? GREEN : RED) }}>
-                {avail == null ? "…" : (a == null ? "uncounted" : a)}
-              </span>
+              <small>{avail == null ? "…" : (a == null ? "uncounted" : a)}</small>
             </button>
           );
         })}
-      </div>
-      {/* Fixed space from the first paint (Junid, 6 Dec 2026): the counts load after the panel opens, and the
-          note / stepper appearing then would push Transfer & Fulfil down under the finger. */}
-      <div aria-hidden={!willNotDeduct} style={{ fontSize: 10, color: "rgba(255,255,255,.4)", marginBottom: 8, minHeight: 14, visibility: willNotDeduct ? "visible" : "hidden" }}>
-        {willNotDeduct ? <>Not counted at {labelFor(pick, locationsReg)} — units will be added to {destLabel} only.</> : null}
+        {/* Fixed space from the first paint (Junid, 6 Dec 2026): the counts load after the panel opens, and the
+            note / stepper appearing then would push Transfer & Fulfil down under the finger. The note's place is
+            beside the sources, so it costs no empty line. */}
+        <div className="id-quiet id-rq__note" aria-hidden={!willNotDeduct} style={{ visibility: willNotDeduct ? "visible" : "hidden" }}>
+          {willNotDeduct ? <>Not counted at {labelFor(pick, locationsReg)}. Units will be added to {destLabel} only.</> : null}
+        </div>
       </div>
       {(cap > 1 || wantQty > 1) && (
-        <div aria-hidden={!(cap > 1)} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, visibility: cap > 1 ? "visible" : "hidden" }}>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontWeight: 600 }}>Quantity</span>
-          <button onClick={() => setQty(q - 1)} disabled={busy}
-                  style={{ width: 34, height: 34, borderRadius: 8, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.04)", color: "#fff", fontWeight: 800, cursor: "pointer" }}>−</button>
-          <span style={{ minWidth: 24, textAlign: "center", fontWeight: 800, color: "#fff", fontSize: 15 }}>{q}</span>
-          <button onClick={() => setQty(q + 1)} disabled={busy}
-                  style={{ width: 34, height: 34, borderRadius: 8, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.04)", color: "#fff", fontWeight: 800, cursor: "pointer" }}>+</button>
-          <span style={{ fontSize: 10, color: "rgba(255,255,255,.35)" }}>of {cap} open</span>
+        <div aria-hidden={!(cap > 1)} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, visibility: cap > 1 ? "visible" : "hidden" }}>
+          <div className="id-join" role="group" aria-label="Quantity">
+            <button type="button" className="id-join__end" aria-label="One fewer" onClick={() => setQty(q - 1)} disabled={busy}>−</button>
+            <span className="id-join__v">{q}</span>
+            <button type="button" className="id-join__end" aria-label="One more" onClick={() => setQty(q + 1)} disabled={busy}>+</button>
+          </div>
+          <span className="id-quiet">of {cap} open</span>
         </div>
       )}
-      {err && <div style={{ fontSize: 11, color: RED, marginBottom: 8 }}>{err}</div>}
-      <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={confirm} disabled={busy || !pick} style={{ ...bGreen, flex: 1, minHeight: 44, opacity: busy || !pick ? 0.6 : 1 }}>
+      {err && <div className="id-rq__msg" data-bad="" style={{ textAlign: "center", marginTop: 8 }}>{err}</div>}
+      <div className="id-rq__go">
+        <button type="button" className="id-main" onClick={confirm} disabled={busy || !pick} aria-busy={busy || undefined}>
           {busy ? "Transferring…" : "Transfer & Fulfil"}
         </button>
-        <button onClick={onCancel} disabled={busy} style={{ ...BTN_NEUTRAL, flex: "0 0 auto" }}>Cancel</button>
+        <button type="button" className="id-btn" onClick={onCancel} disabled={busy}>Cancel</button>
       </div>
       {onWithoutTransfer && (
-        <button onClick={onWithoutTransfer} disabled={busy}
-                style={{ marginTop: 8, width: "100%", padding: 7, borderRadius: 8, border: "none", background: "transparent", color: "rgba(255,255,255,.35)", fontSize: 10, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}>
-          Complete without stock transfer
-        </button>
+        <div className="id-rq__go">
+          <button type="button" className="id-btn" onClick={onWithoutTransfer} disabled={busy}>Complete without stock transfer</button>
+        </div>
       )}
     </div>
   );
@@ -345,35 +312,30 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
   // a request row's sentQty tranches (CodeRabbit, PR #338).
   const sent = row.sent || 0;
   return (
-    <div data-size={row.size} data-origin={row.origin} data-row={row.rowKey}
-         style={{ borderTop: "1px solid rgba(255,255,255,.06)", marginTop: 10, paddingTop: 10,
-                  opacity: busy ? 0.6 : 1, transition: "opacity 120ms ease" }}>
+    <div className="id-rq__line" data-size={row.size} data-origin={row.origin} data-row={row.rowKey}
+         style={{ opacity: busy ? 0.6 : 1, transition: "opacity 120ms ease" }}>
       {/* ONE ROW, ALWAYS: size + count on the left, Fulfil and Out of Stock
           side by side on the right. The row never wraps — the left side
           shrinks (and truncates) instead, so Out of Stock can never fall to a
           line of its own under Fulfil on a phone. */}
-      <div data-line-actions style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap" }}>
-        <span style={{ display: "inline-flex", alignItems: "baseline", gap: 7, minWidth: 0, flex: "1 1 auto", overflow: "hidden", whiteSpace: "nowrap" }}>
-          <span style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}><SizeTag size={row.size} item={row} /></span>
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: BLUE, fontVariantNumeric: "tabular-nums" }}>×{remaining}</span>
-          {sent > 0 && <span style={{ fontSize: 11, color: GRAY }}>· {sent} sent</span>}
-          {row.policyCap && <span data-policy-cap style={{ fontSize: 11, color: GRAY }}>· keeps {row.policyCap.keep}</span>}
-          {row.webRef && <span data-web-ref style={{ fontSize: 10, fontWeight: 800, letterSpacing: ".08em", color: "#4ACA7A", border: "1px solid rgba(74,202,122,.45)", borderRadius: 999, padding: "1px 7px" }}>WEBSITE · {row.webRef}</span>}
+      <div data-line-actions className="id-rq__acts" style={{ display: "flex", flexWrap: "nowrap" }}>
+        <span className="id-rq__sz">
+          <b data-word={row.size === "_" ? "" : undefined}><SizeTag size={row.size} item={row} /></b>
+          <span>×{remaining}</span>
+          {sent > 0 && <small>{sent} sent</small>}
+          {row.policyCap && <small data-policy-cap>keeps {row.policyCap.keep}</small>}
+          {row.webRef && <small data-web-ref className="id-rq__web">Website · {row.webRef}</small>}
         </span>
-        <button disabled={busy} onClick={onToggleFulfil}
-                style={{ ...BTN, ...SHRINKABLE, padding: "10px 16px",
-                         border: fulfilOpen ? "1px solid rgba(74,222,128,.5)" : "1px solid rgba(255,255,255,.12)",
-                         background: fulfilOpen ? "rgba(74,222,128,.08)" : "rgba(255,255,255,.03)",
-                         color: fulfilOpen ? GREEN : "rgba(255,255,255,.8)" }}>
+        <button type="button" className="id-btn" disabled={busy} aria-expanded={fulfilOpen} onClick={onToggleFulfil} style={SHRINKABLE}>
           {canAct ? "Fulfil" : "Available"}
         </button>
-        <button disabled={busy} onClick={onOutOfStock} style={{ ...BTN_NEUTRAL, ...SHRINKABLE, padding: "10px 14px", color: "rgba(255,255,255,.55)" }}>
+        <button type="button" className="id-btn" disabled={busy} onClick={onOutOfStock} style={SHRINKABLE}>
           Out of Stock
         </button>
       </div>
       {fulfilOpen && canAct && panel}
       {/* The result line has its own space from the first paint: "Sending…" / "✓" appearing never pushes the cards below. */}
-      <div data-line-msg style={{ color: isProblemMsg(msg) ? RED : (msg === SENDING_MSG ? GRAY : GREEN), fontSize: 12, fontWeight: 600, marginTop: 4, minHeight: 16, lineHeight: "16px" }}>{msg || null}</div>
+      <div data-line-msg className="id-rq__msg" data-bad={isProblemMsg(msg) ? "" : undefined} data-wait={msg === SENDING_MSG ? "" : undefined} style={isProblemMsg(msg) ? { color: RED } : undefined}>{msg || null}</div>
     </div>
   );
 }
@@ -901,40 +863,52 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
     nextLabel: windows.disabled ? "" : saTimeLabel(nextReleaseMs(now, windows)),
   });
   const hasDetail = waiting.length > 0 || covered.length > 0 || cappedSale.covered.length > 0;
+  const coveredCount = covered.length + cappedSale.covered.length;
+  const unitWord = (n) => `${n} unit${n === 1 ? "" : "s"}`;
+  // Two tiles, one fact each (S161). Same facts and the same tap as the old
+  // one-line status (kept whole as the spoken label): the second opens the
+  // waiting / covered detail. Fixed height, so a longer number never pushes the list.
   const statusLine = (
-    <button type="button" onClick={() => hasDetail && setDetailOpen((v) => !v)}
-            style={{ display: "block", width: "100%", textAlign: "left", border: "none", background: "transparent",
-                     color: GRAY, fontSize: 12.5, fontFamily: FONT, padding: "4px 2px", margin: "0 0 10px",
-                     cursor: hasDetail ? "pointer" : "default", lineHeight: 1.5,
-                     // ONE line, always (Junid, 6 Dec 2026): a longer status must not wrap and push the list.
-                     whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-      {statusText}{hasDetail ? (detailOpen ? " ▴" : " ▾") : ""}
-      {releaseErr && <span style={{ color: RED, fontWeight: 600 }}> · {releaseErr}</span>}
-    </button>
+    <div className="id-bento" style={{ marginBottom: 14 }} data-testid="refill-status" title={statusText}>
+      <div className="id-tile" aria-hidden="true">
+        <span className="id-tile__l">To pick</span>
+        <span className="id-tile__n">{pick.length}</span>
+        <span className="id-tile__s">{pick.length ? unitWord(unitsOf(pick)) : "Nothing to pick"}</span>
+      </div>
+      <button type="button" className="id-tile" aria-expanded={hasDetail ? detailOpen : undefined}
+              onClick={() => hasDetail && setDetailOpen((v) => !v)} style={{ cursor: hasDetail ? "pointer" : "default" }}>
+        {/* The whole status in words, for screen readers; the tiles are its picture. */}
+        <span className="id-sr">{statusText}</span>
+        <span className="id-tile__l" aria-hidden="true">{windows.disabled ? "Already covered" : `Next batch ${saTimeLabel(nextReleaseMs(now, windows))}`}</span>
+        <span className="id-tile__n" aria-hidden="true">{windows.disabled ? coveredCount : waiting.length}</span>
+        <span className="id-tile__s" aria-hidden="true">{windows.disabled ? "by stock" : `waiting${waiting.length ? `, ${unitWord(unitsOf(waiting))}` : ""}${coveredCount ? ` · ${coveredCount} covered` : ""}`}</span>
+        {hasDetail && <svg className="id-tile__chev" data-open={detailOpen ? "" : undefined} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>}
+      </button>
+      {releaseErr && <div className="id-rq__msg id-tile--wide" data-bad="">{releaseErr}</div>}
+    </div>
   );
 
   const detail = detailOpen && hasDetail && (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "0 0 12px" }}>
+    <div className="id-rq__list" style={{ marginBottom: 12 }}>
       {/* One card per PRODUCT, its sizes as lines (owner ask 2026-08-25) —
           the same shape the pick list renders, so "Air Jordan 4 · 4 ×1 · 5 ×2"
           is one card, not three. Release now stays PER LINE: early release is
           a per-request act and must never release a sibling size silently. */}
       {groupRowsByProduct(waiting).map((g) => (
-        <div key={`wait-${g.key}`} style={{ ...CARD, padding: "9px 12px", opacity: 0.85 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div key={`wait-${g.key}`} className="id-card">
+          <div className="id-rq__head">
             <Photo url={g.photoUrl} photo={g.photo} />
-            <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.productName}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="id-rq__nm">{g.productName}</div>
             {Number.isFinite(g.oldestMs) && g.oldestMs !== Infinity && <AgePill elapsedMs={now - g.oldestMs} raisedIso={g.oldestIso} />}
+            </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6 }}>
             {g.rows.map((row) => (
               <div key={row.rowKey} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ flex: 1, fontSize: 12, color: GRAY }}>size {String(row.size)} ×{row.qty || 1} · raised {fmtSaDateTime(row.createdAt)}{row.webRef && <span data-web-ref style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, color: "#4ACA7A" }}>WEBSITE · {row.webRef}</span>}</span>
                 {actorRole === "admin" && row.origin === "request" && (
-                  <button onClick={() => releaseNow(row)} disabled={releasingId !== null}
-                          style={{ border: "1px solid rgba(74,127,255,.5)", background: "rgba(74,127,255,.12)", color: "#cfe0ff",
-                                   borderRadius: 9, minHeight: 34, padding: "5px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer",
-                                   opacity: releasingId !== null ? 0.5 : 1, flexShrink: 0, fontFamily: FONT }}>
+                  <button type="button" className="id-btn" onClick={() => releaseNow(row)} disabled={releasingId !== null} aria-busy={releasingId === row.id || undefined}>
                     {releasingId === row.id ? "Releasing…" : "Release now"}
                   </button>
                 )}
@@ -944,7 +918,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
         </div>
       ))}
       {covered.map((r) => (
-        <div key={`cov-${r.id}`} style={{ ...CARD, padding: "9px 12px", opacity: 0.85 }}>
+        <div key={`cov-${r.id}`} className="id-card">
           <span style={{ fontSize: 12, color: GRAY }}>
             <b style={{ color: GREEN }}>Already covered:</b>{" "}
             <b style={{ color: "rgba(255,255,255,.85)" }}>{byId.get(r.productId)?.name || r.productId}</b>{" "}
@@ -953,7 +927,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
         </div>
       ))}
       {cappedSale.covered.map((r) => (
-        <div key={`cov-${r.rowKey}`} data-policy-covered={r.rowKey} style={{ ...CARD, padding: "9px 12px", opacity: 0.85 }}>
+        <div key={`cov-${r.rowKey}`} data-policy-covered={r.rowKey} className="id-card">
           <span style={{ fontSize: 12, color: GRAY }}>
             <b style={{ color: GREEN }}>Already covered:</b>{" "}
             <b style={{ color: "rgba(255,255,255,.85)" }}>{byId.get(r.productId)?.name || r.productName || r.productId}</b>{" "}
@@ -1111,18 +1085,18 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   };
 
   const cardEls = drawCards.map((card) => (
-    <div key={card.drawKey} style={CARD}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+    <div key={card.drawKey} className="id-card">
+      <div className="id-rq__head">
         <Photo url={card.photoUrl} photo={card.photo} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, color: "#fff", fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{card.productName}</div>
-          <div style={{ fontSize: 11.5, color: GRAY, marginTop: 2 }}>
-            {card.lines.length} size{card.lines.length === 1 ? "" : "s"}
+          <div className="id-rq__nm">{card.productName}</div>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8, whiteSpace: "nowrap" }}>
+            <span className="id-quiet">{card.lines.length} size{card.lines.length === 1 ? "" : "s"}</span>
+            {Number.isFinite(card.oldestMs) && card.oldestMs !== Infinity && (
+              <AgePill elapsedMs={now - card.oldestMs} raisedIso={card.oldestIso} />
+            )}
           </div>
         </div>
-        {Number.isFinite(card.oldestMs) && card.oldestMs !== Infinity && (
-          <AgePill elapsedMs={now - card.oldestMs} raisedIso={card.oldestIso} />
-        )}
       </div>
       {card.lines.map(({ item, key, gone }) => {
         const row = item.row;
@@ -1139,7 +1113,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
 
   // Shadow previews (engine shadow mode) — read-only, never actionable.
   const shadowEls = shadows.map((row) => (
-    <div key={row.rowKey} style={{ ...CARD, opacity: 0.7 }}>
+    <div key={row.rowKey} className="id-card" style={{ opacity: 0.7 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <Photo url={row.photoUrl} photo={row.photo} />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -1154,8 +1128,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   const completedBlock = completedSale.length > 0 && (
     <div style={{ marginTop: 14 }}>
       <button type="button" onClick={() => setCompletedOpen((v) => !v)}
-              style={{ border: "none", background: "transparent", color: GRAY, fontSize: 12, fontWeight: 600,
-                       cursor: "pointer", padding: "8px 2px", fontFamily: FONT }}>
+              className="id-btn" aria-expanded={completedOpen}>
         Completed today · {completedSale.length} {completedOpen ? "▴" : "▾"}
       </button>
       {completedOpen && (
@@ -1163,7 +1136,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
           {completedSale.map((c) => {
             const isAvail = c.response === "available";
             return (
-              <div key={`done:${c.date}:${c.key}:${c.size}`} style={{ ...CARD, display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", opacity: 0.85 }}>
+              <div key={`done:${c.date}:${c.key}:${c.size}`} className="id-card" style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <Photo url={c.photoUrl} photo={c.photo} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.productName}</span>
@@ -1171,8 +1144,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
                     size {c.size}{c.qty > 1 ? ` ×${c.qty}` : ""} · {isAvail ? "Fulfilled" : "Out of Stock"}
                   </span>
                 </span>
-                <button onClick={() => onSaleUndo?.(c)}
-                        style={{ ...BTN_NEUTRAL, flex: "0 0 auto", minHeight: 40, fontSize: 11 }}>Undo</button>
+                <button type="button" className="id-btn" onClick={() => onSaleUndo?.(c)}>Undo</button>
               </div>
             );
           })}
@@ -1182,14 +1154,14 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   );
 
   return (
-    <div style={{ paddingBottom: 30, fontFamily: FONT }}>
+    <div className="id-rq">
       <NewRowsBar count={stable.newCount} onShow={stable.showNew} />
       {statusLine}
       {detail}
       {!canTransfer && pick.length > 0 && (
         <div style={{ color: AMBER, fontSize: 11.5, margin: "0 2px 10px" }}>You need a stock role to transfer — viewing only.</div>
       )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div className="id-rq__list">
         {cardEls}
         {shadowEls}
       </div>

@@ -1,5 +1,6 @@
 // S86 (Junid, 16 Dec 2026): a customer's display-partner order is never dropped
 // because some other display request is open for the shoe.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { refusedDisplayLines, refusedLinesMessage } from "./partnerCheckout";
@@ -51,7 +52,7 @@ describe("what still holds", () => {
     expect(refusedLinesMessage(new Map())).toBe("");
   });
   it("checkout uses this rule and the old message is gone", () => {
-    const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+    const APP = appSource();
     expect(APP).toContain("refusedDisplayLines(customerCart, {");
     expect(APP).not.toContain("A display partner is already on its way");
   });

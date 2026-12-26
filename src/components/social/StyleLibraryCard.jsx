@@ -25,6 +25,7 @@
 // video is already decoded in this browser — downscaled to a JPEG, and stored
 // beside it. The grid renders that JPEG with loading="lazy". A video body is
 // fetched only when Junid taps a tile to actually watch it, and only that one.
+import { useKept } from "../sky/wayBack.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, input as inputStyle, bBlue, bGray, bRed } from "../stock/ui";
 import RowBoundary from "./RowBoundary";
@@ -113,19 +114,20 @@ function Tile({ entry, onOpen, onEdit, onDelete, busy }) {
   const [draftNote, setDraftNote] = useState(null);
   const [draftTags, setDraftTags] = useState(null);
   const dirty = draftNote !== null || draftTags !== null;
+  const photoFade = entry.enabled === false ? 0.45 : 1; // switched off: only the picture fades, its words and buttons still work
 
   return (
-    <div style={{ ...GLASS, padding: 8, display: "flex", flexDirection: "column", gap: 6, opacity: entry.enabled === false ? 0.45 : 1 }}>
+    <div style={{ ...GLASS, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
       <div style={{ position: "relative", aspectRatio: "3 / 4", borderRadius: 10, overflow: "hidden", background: "rgba(255,255,255,.04)" }}>
         {/* A video body is fetched only after a deliberate tap, and only this one. */}
         {isVideo && playing ? (
           <video src={entry.url} controls autoPlay playsInline
-                 style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                 style={{ width: "100%", height: "100%", objectFit: "cover", opacity: photoFade }} />
         ) : (
           <>
             <img src={entry.thumbUrl || entry.url} alt="" loading="lazy"
                  onClick={() => (isVideo ? setPlaying(true) : onOpen(entry))}
-                 style={{ width: "100%", height: "100%", objectFit: "cover", cursor: "pointer" }} />
+                 style={{ width: "100%", height: "100%", objectFit: "cover", cursor: "pointer", opacity: photoFade }} />
             {isVideo && (
               <span style={{ position: "absolute", left: 7, bottom: 7, fontSize: 9, fontWeight: 800, letterSpacing: ".1em",
                              background: "rgba(0,0,0,.6)", border: "1px solid rgba(255,255,255,.25)", borderRadius: 6, padding: "2px 6px" }}>
@@ -181,7 +183,7 @@ export default function StyleLibraryCard({ onNotice, notice }) {
   const [progress, setProgress] = useState(null);
   const [note, setNote] = useState("");
   const [tags, setTags] = useState("");
-  const [tagFilter, setTagFilter] = useState(null);
+  const [tagFilter, setTagFilter] = useKept("StyleLibraryCard.tagFilter", null);
   const fileRef = useRef(null);
 
   const loadFirst = useCallback(async () => {
@@ -267,7 +269,7 @@ export default function StyleLibraryCard({ onNotice, notice }) {
 
   return (
     <div style={{ padding: "12px 14px 0" }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
+      <div className="sky-small" style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
         Photos and videos you like the look of. The generator uses these as style reference
         when it composes a post. Add anything — a shot from another shop, a video that has the
         right feel, one of your own you were happy with.
@@ -277,14 +279,14 @@ export default function StyleLibraryCard({ onNotice, notice }) {
         <input
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Note for what you're about to add (optional)"
+          placeholder="Note (optional)" aria-label="Note for what you are about to add (optional)"
           maxLength={REF_NOTE_MAX}
           style={{ ...inputStyle, width: "100%", boxSizing: "border-box", fontSize: "0.82rem" }}
         />
         <input
           value={tags}
           onChange={(e) => setTags(e.target.value)}
-          placeholder="Tags, comma separated (optional) — e.g. flat lay, outdoor, moody"
+          placeholder="Tags, comma separated" aria-label="Tags, comma separated (optional), for example flat lay, outdoor, moody"
           style={{ ...inputStyle, width: "100%", boxSizing: "border-box", fontSize: "0.8rem", marginTop: 8 }}
         />
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>

@@ -1,0 +1,138 @@
+# App two (S161, Junid 24 Dec 2026): test and picture every push of skyapp/** away from the shop's Mac.
+# Made-up data only: every firebase entry point in this build is a fake.
+# This workflow must never gain a deploy step, a secret or a live address.
+#   always      the whole npm test in six parts
+#   [pics]      in the commit message: every screen, day and night, phone size ([pics ipad desktop] adds those sizes)
+name: skyapp
+on:
+  push:
+    branches: ["skyapp/**"]
+permissions:
+  contents: read
+concurrency:
+  group: skyapp-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FIREBASE_DATABASE_EMULATOR_HOST: 127.0.0.1:9   # a dead port, never the live project
+  TZ: Africa/Johannesburg
+  PUPPETEER_SKIP_DOWNLOAD: "true"
+defaults:
+  run:
+    shell: bash
+jobs:
+  test:
+    name: npm-test-${{ matrix.part }}of6
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: functions
+      - env:
+          PART: ${{ matrix.part }}
+        run: npx vitest run --shard="$PART/6" --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/out/suite-$PART.json" > "$RUNNER_TEMP/suite.log" 2>&1 || { grep -E 'FAIL|Tests |Test Files' "$RUNNER_TEMP/suite.log" | sort -u | tail -80; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-${{ matrix.part }}
+          path: ${{ runner.temp }}/out
+          retention-days: 5
+  pics:
+    if: contains(github.event.head_commit.message, '[pics')
+    name: pictures-${{ matrix.skin }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        skin: [day, night]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx puppeteer browsers install chrome-headless-shell
+      - run: npx vite build --config scripts/diag/signal-studio/vite.config.mjs
+        env:
+          QA_OUT: ${{ runner.temp }}/skin
+      - env:
+          SKIN: ${{ matrix.skin }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          S=iphone; case "$MESSAGE" in *"[pics ipad"*) S=iphone,tablet,desktop;; esac
+          node scripts/diag/signal-studio/shots.mjs "$RUNNER_TEMP/skin" "$RUNNER_TEMP/pics" "$S" '' "$SKIN"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: pics-${{ matrix.skin }}
+          path: ${{ runner.temp }}/pics
+          retention-days: 5
+          compression-level: 0
+  # [shells] in the message: both phone shells, built on made-up data and opened in a simulator. Nothing is signed here.
+  iphone:
+    if: contains(github.event.head_commit.message, '[shells]')
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: bash mobile-sky/scripts/build-web.sh kit
+      - run: which xcodegen || brew install xcodegen
+      - working-directory: mobile-sky/ios
+        run: |
+          set -euo pipefail; mkdir -p "$RUNNER_TEMP/out"; xcodegen -q
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name'] and 'Pro Max' in x['name']][-1])")
+          xcodebuild -project MarathonSky.xcodeproj -scheme MarathonSky -configuration Debug -destination "id=$U" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/out/xcode.log" 2>&1 || { grep -E 'error:' "$RUNNER_TEMP/out/xcode.log" | head -20; exit 1; }
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b >/dev/null
+          xcrun simctl install "$U" "$(find "$RUNNER_TEMP/dd" -name 'Marathon Sky.app' -maxdepth 6 | head -1)"
+          for look in light dark; do
+            xcrun simctl ui "$U" appearance $look
+            (xcrun simctl launch --console-pty --terminate-running-process "$U" com.marathonclub.sky > "$RUNNER_TEMP/out/$look.log" 2>&1 &) ; sleep 25
+            xcrun simctl io "$U" screenshot "$RUNNER_TEMP/out/iphone-$look.png"; grep PROBE "$RUNNER_TEMP/out/$look.log" || echo "no probe line"
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: shell-iphone, path: "${{ runner.temp }}/out", retention-days: 5 }
+  android:
+    if: contains(github.event.head_commit.message, '[shells')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci --no-audit --no-fund
+      - run: bash mobile-sky/scripts/build-web.sh kit
+      - run: |
+          set -euo pipefail; mkdir -p "$RUNNER_TEMP/out"; export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"; export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          (cd mobile-sky/android && chmod +x gradlew && ./gradlew -q assembleDebug bundleRelease > "$RUNNER_TEMP/out/gradle.log" 2>&1) || { tail -40 "$RUNNER_TEMP/out/gradle.log"; exit 1; }
+          ls -la $(find mobile-sky/android/app/build/outputs -name '*.apk' -o -name '*.aab')
+          (yes || true) | sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
+          echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_7
+          (emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 > "$RUNNER_TEMP/out/emulator.log" 2>&1 &)
+          timeout 240 adb wait-for-device || { tail -40 "$RUNNER_TEMP/out/emulator.log"; exit 1; }; for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+          echo booted; timeout 300 adb install -r "$(find mobile-sky/android/app/build/outputs/apk/debug -name '*.apk')"
+          for look in no yes; do echo "look $look"
+            adb shell cmd uimode night $look; adb shell am force-stop com.marathonclub.sky; adb logcat -c
+            timeout 120 adb shell am start -W -n com.marathonclub.sky/.MainActivity; sleep 40
+            adb exec-out screencap -p > "$RUNNER_TEMP/out/android-night-$look.png"; [ $look = no ] && { adb shell cmd uimode night yes; sleep 6; adb exec-out screencap -p > "$RUNNER_TEMP/out/android-flip-to-night.png"; adb shell cmd uimode night no; sleep 6; adb exec-out screencap -p > "$RUNNER_TEMP/out/android-flip-back.png"; } || true; adb logcat -d | grep -iE 'chromium|AndroidRuntime|marathonclub' | tail -30 > "$RUNNER_TEMP/out/log-$look.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: shell-android, path: "${{ runner.temp }}/out", retention-days: 5 }

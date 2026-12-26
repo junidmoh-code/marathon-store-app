@@ -45,8 +45,9 @@
 // THE NUMBER BOX is the app's typed-total pattern (inputMode "decimal" — the
 // phone's own number pad), the same field Junid's typed total uses.
 
+import { roleWords } from "../../utils/roleWords.js";
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { usePermissions } from "../PermissionsContext";
 import { serverNowMs } from "../../utils/serverTime";
@@ -120,7 +121,7 @@ const ymdOf = (ms) => new Date(ms + SAST_MS).toISOString().slice(0, 10);
 
 /** A refusal always reads as a sentence. */
 const reasonOf = (r) => (typeof r?.reason === "string" && r.reason.trim())
-  ? r.reason
+  ? roleWords(r.reason)
   : "The slip was not sent, and no reason came back. Try again.";
 
 export default function CardSlipScreen({ onExit }) {
@@ -164,12 +165,12 @@ export default function CardSlipScreen({ onExit }) {
 
   return (
     <div style={S.page}>
-      <button onClick={onExit} style={S.back}>← Home</button>
-      <h1 style={S.h1}>Card slip</h1>
+      <button className="b2-dup" onClick={onExit} style={S.back}>← Home</button>
+      <h1 className="b2-dup" style={S.h1}>Card slip</h1>
       <div style={S.day}>{dayLabel(day)}</div>
       {tills === null && <div style={S.quiet}>Loading…</div>}
       {tills !== null && tills.length === 0 && (
-        <div style={S.quiet}>Your till's card machine isn't set up here yet. Tell Junid.</div>
+        <div style={S.quiet}>Your till's card machine isn't set up here yet. Tell the owner.</div>
       )}
       {(tills || []).map((t) => <TillSlip key={t.tid} till={t} live={confirmed} sent={sentByTid[t.tid]} onSent={recheck} />)}
     </div>
@@ -336,7 +337,7 @@ function TillSlip({ till, live = true, sent, onSent = () => {} }) {
           ) : phase === "attaching" ? (
             <div style={S.attached}>Attaching…</div>
           ) : (
-            <div style={S.pair}>
+            <div className="cs-pair" style={S.pair}>
               <label style={S.option}>
                 <input type="file" accept="image/*" capture="environment" style={S.input} onChange={onPhoto} />
                 Take photo
@@ -354,7 +355,7 @@ function TillSlip({ till, live = true, sent, onSent = () => {} }) {
                  onChange={(e) => setText(e.target.value)} />
           <div style={S.hint}>{photoFirst ? "Type 0 if there were no card sales. It is today's figure until tonight's report is read." : portal ? "Not needed — SimplyBLU's figure is the record." : "Type 0 if there were no card sales."}</div>
           </>)}
-          <button type="button" style={{ ...S.submit, ...(canSend ? null : S.submitOff) }} disabled={!canSend} onClick={submit}>
+          <button type="button" className="cs-submit" style={{ ...S.submit, ...(canSend ? null : S.submitOff) }} disabled={!canSend} onClick={submit}>
             {phase === "sending" ? "Sending…" : "Submit"}
           </button>
           {!busy && !canSend && (

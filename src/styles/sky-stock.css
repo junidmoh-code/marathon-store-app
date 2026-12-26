@@ -1,0 +1,126 @@
+/* ─── STOCK — minimal (Junid, 12 Nov) ─────────────────────────────────────────
+ *
+ * The Stock console wears the admin design system (sky-admin.css; skyNav.js
+ * lists "stock"), plus the few Stock-only pieces here:
+ *   TOOL ROW ........ ChipTabs: the first tools as chips, the rest under "More".
+ *   CHIP ROWS ....... location + category: ChipTabs too.
+ *   SELECTOR ........ "Transfer from" / "Category": one compact glass pill;
+ *                     a tap opens the SkyOverlay sheet, one glass card per
+ *                     option (FilterPicker.jsx).
+ *   INFO ............ explanatory paragraphs sit behind an info chip.
+ *   LIST ROWS ....... one surface, thumb 56, one-line title, one secondary
+ *                     line; Move / Clear small icon+label buttons (navy
+ *                     outline; Clear's icon red, its text navy).
+ *   UNSENT NOTICE ... a slim inline glass notice; Restore solid navy, Discard
+ *                     navy outline.
+ * Navy text on glass, never white; no white fields; no red text on glass.
+ */
+
+html[data-sky="on"] #root .sky-stock { color: var(--adm-ink, var(--sky-ink-deep)); padding: 6px 16px 48px; max-width: 1260px; margin: 0 auto; box-sizing: border-box; }
+html[data-sky="on"] #root .sky-stock__body { min-width: 0; }
+html[data-sky="on"] #root .sky-stock__sync { font: 600 12px/1 var(--sky-font); color: var(--adm-ink, var(--sky-ink-deep)); margin: 0 2px 8px; }
+
+/* ── The tool row and the filter rows: ChipTabs (first chips + "More") ── */
+html[data-sky="on"] #root .sky-stock { --id-edge: 16px; }
+html[data-sky="on"] #root .sky-stock__tabs-wrap { margin: 0 0 14px; }
+html[data-sky="on"] #root .sky-stock-filter { margin-bottom: 10px; }
+html[data-sky="on"] #root .sky-stock-pick { margin-bottom: 12px; }
+html[data-sky="on"] #root .sky-stock-find { margin-bottom: 10px; }
+html[data-sky="on"] #root#root .sky-stock-find .sky-stock-search { flex: 1; min-width: 0; margin: 0; }
+html[data-sky="on"] #root .sky-stock :is(input, select, textarea) { box-sizing: border-box; }
+html[data-sky="on"] #root .sky-stock :is(input[type="number"], input[type="text"]) { height: 46px; }
+html[data-sky="on"] #root .sky-stock-dest { display: flex; width: fit-content; max-width: 100%; margin: 0 auto 12px; }
+html[data-sky="on"] #root .sky-stock-retire { display: flex; align-items: center; gap: 12px; }
+html[data-sky="on"] #root .sky-stock-retire > button { flex: 0 0 auto; }
+
+/* ── Duplicates card route: opaque, so the header underneath never shows through ── */
+html[data-sky="on"] #root#root .sky-stock-cover { background: var(--sky-room) !important; }
+html[data-sky="on"] #root .sky-stock-hub { align-items: center; justify-content: center; min-height: 104px; cursor: pointer; }
+html[data-sky="on"] #root .sky-stock-hub .id-tile__n { margin: 0; font-size: 28px; }
+html[data-sky="on"] #root .sky-stock-back { width: fit-content; margin: 4px 0 8px; }
+
+/* ── Search: the button surface, a light icon, 16px ── */
+html[data-sky="on"] #root#root .sky-stock-search {
+  display: block; width: 100%; box-sizing: border-box; height: 44px; margin: 0 0 10px; padding: 0 14px 0 40px; border-radius: 999px;
+  background: var(--id-ctl-bg) url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eef2f8' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center / 17px 17px !important;
+  border: 1px solid var(--adm-navy-rim, rgb(var(--sky-i) / .34)) !important; color: var(--adm-ink, var(--sky-ink-deep)) !important; font: 500 16px/1 var(--sky-font) !important; outline: none;
+}
+html[data-sky="on"] #root .sky-stock-search::placeholder { color: rgb(var(--sky-i) / .6) !important; }
+
+/* ── The explanation, opened by its info chip ── */
+html[data-sky="on"] #root .sky-stock-info { margin: 0 2px 12px; color: var(--adm-ink, var(--sky-ink-deep)); font: 400 13.5px/1.45 var(--sky-font); }
+html[data-sky="on"] #root .sky-stock-info b { font-weight: 600; }
+html[data-sky="on"] #root .sky-stock-info__ic { width: 19px; height: 19px; }
+
+/* ── Summary line + list rows ── */
+html[data-sky="on"] #root .sky-stock-sum { font: 500 12px/1.2 var(--sky-font); color: var(--adm-ink, var(--sky-ink-deep)); opacity: .8; margin: 4px 2px 8px; }
+html[data-sky="on"] #root .sky-stock-list { display: flex; flex-direction: column; gap: 8px; }
+html[data-sky="on"] #root .sky-stock-row { padding: 10px 12px; border-radius: 18px; background: var(--id-card); border: 1px solid var(--row-line);
+ }
+html[data-sky="on"] #root .sky-stock-row .sky-li__body { cursor: pointer; }
+html[data-sky="on"] #root .sky-stock-row .sky-li__thumb { cursor: zoom-in; }
+html[data-sky="on"] #root .sky-stock-row .sky-thumb-empty { width: 56px; height: 56px; border-radius: 12px; }
+html[data-sky="on"] #root#root .sky-stock-act {
+  display: inline-flex !important; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  font: 700 13px/1 var(--sky-font) !important; background: rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .18)) !important; border: 1px solid var(--adm-outline, rgb(var(--sky-i) / .55)) !important; color: var(--adm-ink, var(--sky-ink-deep)) !important;
+}
+html[data-sky="on"] #root .sky-stock-act svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--sky-navy); }
+html[data-sky="on"] #root#root .sky-stock-act--clear svg { color: var(--sky-bad) !important; stroke: var(--sky-bad) !important; }
+html[data-sky="on"] #root#root .sky-stock-act--clear::before { content: none !important; }
+html[data-sky="on"] #root .sky-stock-exp { flex: 0 0 auto; width: 40px; height: 40px; display: grid; place-items: center; background: none !important; border: 0 !important; cursor: pointer; color: var(--adm-ink, var(--sky-ink-deep)) !important; }
+html[data-sky="on"] #root .sky-stock-exp svg { width: 16px; height: 16px; transition: transform .15s; }
+html[data-sky="on"] #root .sky-stock-exp[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* Phone: the title and its line get the full width beside the thumbnail; the
+   actions sit on a line of their own under them. */
+@media (max-width: 600px) {
+  html[data-sky="on"] #root .sky-stock-row .sky-li { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 12px; row-gap: 8px; align-items: center; }
+  html[data-sky="on"] #root .sky-stock-row .sky-li > :first-child { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+  html[data-sky="on"] #root .sky-stock-row .sky-li__body { grid-column: 2; grid-row: 1; }
+  html[data-sky="on"] #root .sky-stock-row .sky-li__end { grid-column: 2; grid-row: 2; gap: 6px; }
+  html[data-sky="on"] #root .sky-stock-row .sky-stock-exp { margin-left: auto; }
+}
+
+/* ── The selector (FilterPicker) ── */
+html[data-sky="on"] #root#root .sky-pick {
+  display: flex !important; align-items: center; gap: 10px; width: 100%; height: 48px; margin: 0 0 10px; padding: 0 16px; box-sizing: border-box; border-radius: 16px; cursor: pointer;
+  background: rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .18)) !important; border: 1px solid var(--adm-navy-rim, rgb(var(--sky-i) / .34)) !important; color: var(--adm-ink, var(--sky-ink-deep)) !important; font-family: var(--sky-font);
+  text-align: left; box-shadow: none !important;
+}
+html[data-sky="on"] #root .sky-pick__lab { flex: 0 0 auto; font: 800 10.5px/1 var(--sky-font); letter-spacing: .14em; text-transform: uppercase; color: var(--adm-ink, var(--sky-ink-deep)); }
+html[data-sky="on"] #root .sky-pick__val { flex: 1; min-width: 0; text-align: right; font: 700 15px/1 var(--sky-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--adm-ink, var(--sky-ink-deep)); }
+html[data-sky="on"] #root .sky-pick__val[data-placeholder] { font-weight: 600; opacity: .7; }
+html[data-sky="on"] #root .sky-pick svg { flex: 0 0 auto; width: 16px; height: 16px; color: var(--adm-ink, var(--sky-ink-deep)); }
+
+/* ── Unsent-transfer notice (Transfer.jsx's Restore banner, a guarded file —
+ * restyled here, not edited). The banner is the only element with this exact
+ * green rim + green wash; it becomes a slim inline glass notice: the title and
+ * its count line on the left, Restore (solid navy) and Discard (navy outline)
+ * on the right. ── */
+html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5)"][style*="background: rgba(74, 222, 128, 0.06)"] {
+  display: grid !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
+  padding: 8px 10px 8px 14px !important; margin-bottom: 10px !important; border-radius: 16px !important;
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .4)) !important; border: 1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .72)) !important; box-shadow: none !important;
+}
+html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5)"][style*="background: rgba(74, 222, 128, 0.06)"] > div:nth-child(1) { grid-column: 1; grid-row: 1; margin: 0 !important; font-size: 13px !important; color: var(--adm-ink, var(--sky-ink-deep)) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5)"][style*="background: rgba(74, 222, 128, 0.06)"] > div:nth-child(2) { grid-column: 1; grid-row: 2; margin: 0 !important; font-size: 12px !important; color: var(--adm-ink, var(--sky-ink-deep)) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5)"][style*="background: rgba(74, 222, 128, 0.06)"] > div:nth-child(2) * { color: var(--adm-ink, var(--sky-ink-deep)) !important; font-weight: 700; }
+html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5)"][style*="background: rgba(74, 222, 128, 0.06)"] > div:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; gap: 6px !important; }
+html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5)"][style*="background: rgba(74, 222, 128, 0.06)"] > div:nth-child(3) > button {
+  flex: 0 0 auto !important; height: 36px; padding: 0 14px !important; border-radius: 999px !important; font: 700 13px/1 var(--sky-font) !important; white-space: nowrap; }
+html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5)"][style*="background: rgba(74, 222, 128, 0.06)"] > div:nth-child(3) > button:first-child {
+  background: var(--sky-fill) !important; border: 1px solid var(--sky-fill) !important; color: var(--sky-on-fill) !important; }
+html[data-sky="on"] #root#root [style*="border: 1px solid rgba(74, 222, 128, 0.5)"][style*="background: rgba(74, 222, 128, 0.06)"] > div:nth-child(3) > button:last-child {
+  background: rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .18)) !important; border: 1px solid var(--sky-navy) !important; color: var(--sky-navy) !important; }
+
+/* ── Hub cleanup / merge / duplicates: their pale-on-black words, readable on the
+ * day sky. By attribute, so those screens' markup stays byte-for-byte. ── */
+html[data-sky="on"] #root#root :is([style*="color: rgb(215, 227, 255)"], [style*="color: rgb(207, 224, 255)"], [style*="color: rgb(223, 231, 255)"]) { color: var(--sky-ink-deep) !important; }
+html[data-sky="on"] #root#root [style*="color: rgb(183, 240, 204)"] { color: var(--sky-good) !important; }
+html[data-sky="on"] #root#root [style*="color: rgb(255, 201, 201)"] { color: var(--sky-bad) !important; }
+html[data-sky="on"] #root#root [style*="position: fixed"][style*="background: rgb(5, 7, 12)"] { background: linear-gradient(var(--sky-panel), var(--sky-panel)), var(--sky-room) !important; }
+html[data-sky="on"] #root#root .sky-stock-cover [style*="padding: 9px 15px"][style*="border-radius: 10px"] { display: inline-flex; align-items: center; min-height: 40px; border-radius: 999px !important; background: var(--id-ctl-bg) !important; border-color: var(--id-line) !important; color: var(--sky-ink-deep) !important; }
+/* In Transit's lane switch: the same look, a finger-sized hit area. */
+html[data-sky="on"] #root .sky-stock button[aria-label="Toggle transit lanes"]::after { content: ""; position: absolute; inset: -9px; }
+/* A counted size's quantity button stays inside its own small cell. */
+html[data-sky="on"] #root#root .sky-stock-row button[style*="width: 100%"]:not([class]) { width: 100% !important; min-width: 0 !important; min-height: 40px; padding-inline: 4px !important; }
+html[data-sky="on"] #root#root#root .sky-stock .id-chip[aria-selected="true"] > small { color: var(--sky-on-fill) !important; -webkit-text-fill-color: var(--sky-on-fill) !important; opacity: 1; }

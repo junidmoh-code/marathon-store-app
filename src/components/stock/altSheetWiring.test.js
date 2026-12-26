@@ -1,3 +1,4 @@
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -17,7 +18,7 @@ import { resolve } from "node:path";
 // The order screen's size gate and ✕ note moved to
 // components/assistant/assistantOrderModel.js (2026-10-19, the sneaker wall);
 // the pins read it alongside App.jsx so they keep guarding the same text.
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8")
+const APP = appSource()
   + "\n" + readFileSync(new URL("../assistant/assistantOrderModel.js", import.meta.url), "utf8");
 
 describe("the refusal itself is unchanged", () => {
@@ -113,8 +114,8 @@ describe("the alternatives join uses the shared resolver and nothing else", () =
   it("merged pids are followed to the survivor", () => {
     expect(APP).toContain("resolveProduct: (pid) => resolveProductById(pid),");
   });
-  it("clothing is out of scope, as the brief says", () => {
-    expect(APP).toContain('if ((product.productType || "sneaker") === "clothing") return null;');
+  it("clothing has its own answer (Junid, 25 Dec 2026), never the shoe rule", () => {
+    expect(APP).toContain("if (isClothing(product)) return clothingAlternatives(product, size);");
   });
 });
 

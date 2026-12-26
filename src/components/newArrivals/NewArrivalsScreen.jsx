@@ -42,6 +42,8 @@
 // PAGED: 30 at a time through the indexed list callable ("Load more"). Reads
 // and writes ONLY through `api` (newArrivalsApi.js), so this file has no
 // Firebase import and renders in tests with a fake api.
+import { SheetBack } from "../sky/innerBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import PriceFlag from "../admin/PriceFlag";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -81,7 +83,7 @@ function GenCode({ gen, small = false }) {
 
 function Tile({ url, label, children = null, testid = null, onOpen = null }) {
   return (
-    <figure data-testid={testid} style={{ margin: 0, flex: 1, minWidth: 0 }}>
+    <figure data-testid={testid} data-photo-pair="" style={{ margin: 0, flex: 1, minWidth: 0 }}>
       <div style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", borderRadius: 14, overflow: "hidden", background: "#0b0d12" }}>
         {url
           ? <a href={url} target="_blank" rel="noreferrer" onClick={onOpen ? (e) => { e.preventDefault(); onOpen(); } : undefined}><img src={url} alt={label} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></a>
@@ -137,7 +139,7 @@ function PhotoViewer({ photos, start = 0, title = null, onClose }) {
     <div ref={box} data-testid="photo-viewer" role="dialog" aria-modal="true" aria-label={title || "Photo"} onClick={onClose}
       onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
       onTouchEnd={(e) => { const x0 = touch.current; touch.current = null; const x1 = e.changedTouches[0]?.clientX; if (x0 == null || x1 == null || photos.length < 2) return; if (x1 - x0 > 50) go(-1); else if (x0 - x1 > 50) go(1); }}
-      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.96)", fontFamily: FONT, display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.96)", fontFamily: FONT, display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}><SheetBack onClose={onClose} />
       <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", color: "#fff" }}>
         <div data-testid="photo-viewer-label" style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {[title, p.label, photos.length > 1 ? `${i + 1} of ${photos.length}` : null].filter(Boolean).join(" · ")}
@@ -278,7 +280,7 @@ function PriceFields({ item, onSavePrices, needNote }) {
           <input aria-label="Stock price (R)" inputMode="decimal" value={stock} onChange={(e) => setStock(e.target.value)} style={field} /></label>
         <label style={{ flex: 1, color: GRAY, fontSize: 11 }}>Retail price (R)
           <input aria-label="Retail price (R)" inputMode="decimal" value={retail} onChange={(e) => setRetail(e.target.value)} style={field} /></label>
-        <button disabled={!changed} onClick={() => onSavePrices(item, drafts)} style={{ ...bBlue, padding: "12px 16px", opacity: changed ? 1 : 0.4 }}>Save</button>
+        <button disabled={!changed} onClick={() => onSavePrices(item, drafts)} style={{ ...(changed ? bBlue : bGray), padding: "12px 16px", opacity: changed ? 1 : 0.6 }}>Save</button>
       </div>
       <div style={{ color: GRAY, fontSize: 10, marginTop: 4 }}>Stock price posts to the WhatsApp groups · retail is for the shops and the website</div>
       <PriceFlag pid={item.pid} categoryKey={p.categoryKey} stockPrice={stock} retailPrice={retail} />
@@ -429,13 +431,13 @@ function ItemCard({ item, tab, live, h, stats }) {
       {PRICE_TABS.includes(tab) && h.onSavePrices && <PriceFields item={item} onSavePrices={h.onSavePrices} needNote={false} />}
       {tab === "new" && acts.approveWhy && <div data-testid="approve-note" style={{ color: INK, fontSize: 12, marginTop: 8 }}>{acts.approveWhy}</div>}
       {tab === "new" && (
-        <div data-testid="actions" style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "stretch", flexWrap: "wrap", minHeight: 48 }}>
+        <div data-testid="actions" className="na-acts" style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "stretch", flexWrap: "wrap", minHeight: 48 }}>
           <button disabled={working || h.generationPaused} onClick={() => h.onGenerate(item)} style={{ ...bBlue, ...big, opacity: working || h.generationPaused ? 0.5 : 1 }}>{h.generationPaused ? "Generation paused" : working ? "Generating…" : hasPhotoNow ? "Regenerate" : "Generate"}</button>
           {hasPhotoNow && (
             <button disabled={!approveOn} onClick={() => h.onApprove(item)} style={{ ...bGreen, ...big, opacity: approveOn ? 1 : 0.4 }}>Approve</button>
           )}
           {acts.useCurrent && h.onUseCurrent && (
-            <button data-testid="use-current" disabled={!useCurrentOn} onClick={() => h.onUseCurrent(item)} style={{ ...bGreen, ...big, background: "transparent", border: `1px solid ${GREEN}`, color: GREEN, opacity: useCurrentOn ? 1 : 0.4 }}>Use current photo</button>
+            <button data-testid="use-current" disabled={!useCurrentOn} onClick={() => h.onUseCurrent(item)} style={{ ...bGreen, ...big, background: "transparent", border: `1px solid ${GREEN}`, color: GREEN, opacity: useCurrentOn ? 1 : 0.4 }}>Use current<span className="id-w"> photo</span></button>
           )}
           {/* Skip sits apart and smaller: it must never be hit for Approve. */}
           <button disabled={working} onClick={() => h.onSkip(item)} style={{ ...bGray, ...big, flex: "0 0 auto", marginLeft: 10, padding: "0 14px", fontSize: 13, fontWeight: 600, background: "transparent", opacity: working ? 0.5 : 1 }}>Skip</button>
@@ -540,6 +542,7 @@ async function attempt(send, refusalOf = () => null) {
 
 export default function NewArrivalsScreen({ api, onExit, initialTab = "new", storage = deviceStorage() }) {
   const [tab, setTab] = useState(() => normalizeTab(initialTab));
+  useOpenAtTop(tab);
   const [group, setGroup] = useState(() => rememberedGroup(storage));
   const [data, setData] = useState(EMPTY);
   const [live, setLive] = useState({});       // pid → { status, thoughts, drafts, startedAt }
@@ -1068,12 +1071,12 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   return (
     // Room at the bottom for the messages: they never cover the last card's buttons. Always the same room, so a
     // message coming or going never changes the page's height (at the bottom that would move the cards).
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "14px 14px 230px" }}>
+    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "4px 18px 230px" }}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-          <button onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
-          <div style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>New Arrivals</div>
-          <div data-testid="spent" style={{ color: GRAY, fontSize: 11 }}>{spentText(stats)}</div>
+          <button className="b2-dup" onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
+          <div className="b2-dup" style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>New Arrivals</div>
+          <div data-testid="spent" style={{ color: GRAY, fontSize: 11, marginRight: "auto" }}>{spentText(stats)}</div>
           <button data-testid="refresh" onClick={refreshNow} disabled={refreshing} style={{ ...bGray, minHeight: 40, padding: "0 12px", fontSize: 13, opacity: refreshing ? 0.5 : 1 }}>Refresh</button>
         </div>
         {/* THE PAUSE SWITCHES (Junid only): New Arrivals generation and WhatsApp posting. Paused = this card's Generate is
@@ -1089,7 +1092,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
                   {data.canPause && (
                     <button role="switch" aria-checked={!paused} aria-label={`${sw.label}: ${paused ? "resume" : "pause"}`} disabled={pauseBusy === sw.key}
                       onClick={() => onPause(sw.key, !paused)}
-                      style={{ ...(paused ? bGray : bBlue), minHeight: 36, padding: "0 12px", borderRadius: 999, fontSize: 12, opacity: pauseBusy === sw.key ? 0.5 : 1 }}>
+                      style={{ ...bGray, minHeight: 40, padding: "0 16px", borderRadius: 999, fontSize: 13, opacity: pauseBusy === sw.key ? 0.5 : 1 }}>
                       {paused ? "Switch on" : "Pause"}
                     </button>
                   )}
@@ -1098,7 +1101,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
             })}
           </div>
         )}
-        <div role="tablist" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <div role="tablist" data-chip-row="" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
           {TABS.map((t) => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} style={{ ...(tab === t.key ? tabOn : tabOff), flex: 1, minHeight: 40, padding: "0 14px" }}>
               {t.label}{Number.isFinite(data.tabCounts[t.key]) ? ` ${data.tabCounts[t.key]}` : ""}

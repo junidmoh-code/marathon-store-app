@@ -22,9 +22,9 @@ const DAYS = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["
 function Field({ label, hint, children }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ ...META, color: "rgba(233,238,255,.55)" }}>{label}</div>
+      <div style={{ ...META, color: "var(--id-quiet)" }}>{label}</div>
       {children}
-      {hint && <div style={{ fontFamily: FONT, fontSize: 11.5, color: "rgba(233,238,255,.4)" }}>{hint}</div>}
+      {hint && <div style={{ fontFamily: FONT, fontSize: 11.5, color: "var(--id-quiet)" }}>{hint}</div>}
     </div>
   );
 }
@@ -136,39 +136,35 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
     } finally { setSavingSw(false); }
   };
 
-  if (!store) return <div style={{ ...META, color: "rgba(233,238,255,.4)" }}>NO STORE SELECTED</div>;
-  if (!loaded) return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "20px 0" }}>READING SETTINGS…</div>;
+  if (!store) return <div style={{ ...META, color: "var(--id-quiet)" }}>No store selected</div>;
+  if (!loaded) return <div style={{ ...META, color: "var(--id-quiet)", padding: "20px 0" }}>Reading settings…</div>;
 
   return (
     <div style={{ maxWidth: 760, display: "flex", flexDirection: "column", gap: 20 }}>
-      <div style={{ ...META, color: "rgba(233,238,255,.5)" }}>{SHOP_LABELS[store]?.toUpperCase() || "—"}</div>
+      <div style={{ ...META, color: "var(--id-quiet)" }}>{SHOP_LABELS[store] || "—"}</div>
 
       {/* The store's switch and scope — owner only */}
       {isSuper && (
         <div style={{ ...PANEL, padding: 20, display: "flex", flexDirection: "column", gap: 14 }} data-testid="dc-switch">
-          <div style={{ ...META, color: BLUE_SOFT }}>DISPLAY CHECK AT THIS STORE</div>
-          <div style={{ fontFamily: FONT, fontSize: 13, color: "rgba(233,238,255,.6)" }}>
+          <div style={{ ...META, color: BLUE_SOFT }}>Display check at this store</div>
+          <div style={{ fontFamily: FONT, fontSize: 13, color: "var(--id-quiet)" }}>
             {sw.enabled === null
               ? `Not set — following the store's network setting (${isDisplayChecksStoreEnabled(store, undefined, {}) ? "on" : "off"}).`
               : `Set by you: ${sw.enabled ? "on" : "off"}.`}
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8 }}>
             {[[true, "On"], [false, "Off"]].map(([v, label]) => (
               <button key={label} type="button" disabled={savingSw} aria-pressed={sw.enabled === v}
                       onClick={() => saveSwitch({ enabled: v, scope: sw.scope })}
-                      style={{ ...META, cursor: "pointer", padding: "8px 14px", borderRadius: 999,
-                               background: sw.enabled === v ? "rgba(74,127,255,.18)" : GLASS_BG, border: sw.enabled === v ? `1px solid ${BLUE}` : GLASS_BORDER,
-                               color: sw.enabled === v ? BLUE_SOFT : "rgba(233,238,255,.5)" }}>{label}</button>
+                      className="id-chip">{label}</button>
             ))}
           </div>
-          <Field label="WHAT GOES ON THE CHECK" hint="Which sold items create a display check at this store.">
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Field label="What goes on the check" hint="Which sold items create a display check at this store.">
+            <div className="id-wrap">
               {DISPLAY_SCOPES.map((sc) => (
                 <button key={sc} type="button" disabled={savingSw} aria-pressed={sw.scope === sc}
                         onClick={() => saveSwitch({ enabled: sw.enabled === null ? isDisplayChecksStoreEnabled(store, undefined, {}) : sw.enabled, scope: sc })}
-                        style={{ ...META, cursor: "pointer", padding: "8px 14px", borderRadius: 999,
-                                 background: sw.scope === sc ? "rgba(74,127,255,.18)" : GLASS_BG, border: sw.scope === sc ? `1px solid ${BLUE}` : GLASS_BORDER,
-                                 color: sw.scope === sc ? BLUE_SOFT : "rgba(233,238,255,.5)" }}>{DISPLAY_SCOPE_LABELS[sc]}</button>
+                        className="id-chip">{DISPLAY_SCOPE_LABELS[sc]}</button>
               ))}
             </div>
           </Field>
@@ -178,29 +174,29 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
 
       {/* Config */}
       <div style={{ ...PANEL, padding: 20, display: "flex", flexDirection: "column", gap: 18 }}>
-        <div style={{ ...META, color: BLUE_SOFT }}>CHECK ENGINE</div>
+        <div style={{ ...META, color: BLUE_SOFT }}>Check engine</div>
         <div style={{ display: "grid", gridTemplateColumns: wide ? "1fr 1fr" : "1fr", gap: 16 }}>
-          <Field label="WAKE DELAY (MINUTES)" hint="How long a held check waits before it re-opens after stock reappears.">
+          <Field label="Wake delay (minutes)" hint="How long a held check waits before it re-opens after stock reappears.">
             <input type="number" min="0" value={cfg.wakeDelayMinutes} onChange={(e) => setCfg((c) => ({ ...c, wakeDelayMinutes: e.target.value }))} style={inputStyle} />
           </Field>
-          <Field label="REPEAT WINDOW (MINUTES)" hint="Re-sell of the same size inside this window won't raise a second check.">
+          <Field label="Repeat window (minutes)" hint="Re-sell of the same size inside this window won't raise a second check.">
             <input type="number" min="0" value={cfg.repeatWindowMinutes} onChange={(e) => setCfg((c) => ({ ...c, repeatWindowMinutes: e.target.value }))} style={inputStyle} />
           </Field>
-          <Field label="CLOSE TIME" hint="Store close (SAST). Outstanding checks roll over after this.">
+          <Field label="Close time" hint="Store close (SAST). Outstanding checks roll over after this.">
             <input type="time" value={cfg.closeTime} onChange={(e) => setCfg((c) => ({ ...c, closeTime: e.target.value }))} style={inputStyle} />
           </Field>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <button onClick={saveConfig} disabled={saving} style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 700, cursor: saving ? "default" : "pointer", color: "#fff", background: saving ? "rgba(74,127,255,.4)" : BLUE, border: "none", borderRadius: 10, padding: "11px 22px" }}>{saving ? "Saving…" : "Save"}</button>
-          {msg && <span style={{ fontFamily: FONT, fontSize: 12.5, color: msg.ok ? "#4ADE80" : "rgba(255,140,140,.95)" }}>{msg.text}</span>}
+          {msg && <span style={{ fontFamily: FONT, fontSize: 12.5, color: msg.ok ? "var(--sky-good)" : "rgba(255,140,140,.95)" }}>{msg.text}</span>}
         </div>
       </div>
 
       {/* Roster — editable */}
       <div style={{ ...PANEL, padding: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-          <div style={{ ...META, color: BLUE_SOFT }}>WEEKLY ROSTER</div>
-          <label style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer", ...META, color: roster.locked ? AMBER : "rgba(233,238,255,.5)" }}>
+          <div style={{ ...META, color: BLUE_SOFT }}>Weekly roster</div>
+          <label style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer", ...META, color: roster.locked ? AMBER : "var(--id-quiet)" }}>
             <input type="checkbox" checked={roster.locked} onChange={(e) => setRoster((r) => ({ ...r, locked: e.target.checked }))} />
             {roster.locked ? "LOCKED" : "DRAFT"}
           </label>
@@ -218,7 +214,7 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
           <div style={{ display: "grid", gridTemplateColumns: wide ? "repeat(7,1fr)" : "repeat(2,1fr)", gap: 8 }}>
             {DAYS.map(([k, label]) => (
               <div key={k} style={{ background: GLASS_BG, border: GLASS_BORDER, borderRadius: 10, padding: "9px 8px" }}>
-                <div style={{ ...META, color: "rgba(233,238,255,.4)", marginBottom: 6, textAlign: "center" }}>{label.toUpperCase()}</div>
+                <div style={{ ...META, color: "var(--id-quiet)", marginBottom: 6, textAlign: "center" }}>{label}</div>
                 <select value={roster.days?.[k]?.uid || ""} disabled={roster.locked} onChange={(e) => setDay(k, e.target.value)} style={{ ...selectStyle, opacity: roster.locked ? 0.5 : 1 }}>
                   <option value="">—</option>
                   {staff.map((s) => <option key={s.uid} value={s.uid}>{s.name}</option>)}
@@ -230,9 +226,9 @@ export default function SettingsView({ store, wide, active, isSuper = false }) {
 
         <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 16 }}>
           <button onClick={saveRoster} disabled={savingRoster || staff.length === 0} style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 700, cursor: (savingRoster || !staff.length) ? "default" : "pointer", color: "#fff", background: (savingRoster || !staff.length) ? "rgba(74,127,255,.4)" : BLUE, border: "none", borderRadius: 10, padding: "11px 22px" }}>{savingRoster ? "Saving…" : "Save roster"}</button>
-          {rosterMsg && <span style={{ fontFamily: FONT, fontSize: 12.5, color: rosterMsg.ok ? "#4ADE80" : "rgba(255,140,140,.95)" }}>{rosterMsg.text}</span>}
+          {rosterMsg && <span style={{ fontFamily: FONT, fontSize: 12.5, color: rosterMsg.ok ? "var(--sky-good)" : "rgba(255,140,140,.95)" }}>{rosterMsg.text}</span>}
         </div>
-        <div style={{ fontFamily: FONT, fontSize: 11.5, color: "rgba(233,238,255,.4)", marginTop: 12 }}>
+        <div style={{ fontFamily: FONT, fontSize: 11.5, color: "var(--id-quiet)", marginTop: 12 }}>
           Whoever's set for a weekday gets that day's checks. Lock freezes the week; cover-for-a-day is the next slice.
         </div>
       </div>

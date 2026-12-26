@@ -23,8 +23,9 @@
 // nothing under /device_enrolment itself — that node has no read rule — and
 // the callable decides who may do what (Junid, or an enrolled code-maker).
 
+import { roleWords } from "../utils/roleWords.js";
 import { useCallback, useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../utils/callable.js";
 import { functions } from "../firebase";
 import { usePermissions } from "../components/PermissionsContext";
 import { useNetwork } from "../utils/useNetwork";
@@ -60,7 +61,7 @@ export function when(ms, now = Date.now()) {
 }
 
 function errText(e) {
-  return String(e?.message || e || "That did not work.").replace(/^.*?:\s*/, "");
+  return roleWords(String(e?.message || e || "That did not work.")).replace(/^.*?:\s*/, "");
 }
 
 const btn = {
@@ -68,7 +69,7 @@ const btn = {
   padding: "8px 14px", fontSize: 14, cursor: "pointer",
 };
 const danger = { ...btn, background: "#3a1414", color: "#ff6961" };
-const box = { border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e", marginTop: 16 };
+const box = { border: "1px solid var(--id-line)", borderRadius: 24, padding: 14, background: "var(--id-card)", marginTop: 16 };
 const label = { fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 };
 
 export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall }) {
@@ -135,25 +136,25 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
   return (
     <div data-device-codes="" style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "16px 16px 60px", boxSizing: "border-box" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Device codes</h1>
+        <h1 className="b2-dup" style={{ fontSize: 20, margin: 0 }}>Device codes</h1>
         <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={load} style={btn}>Refresh</button>
-          <button onClick={onExit} style={btn}>Back</button>
+          <button type="button" className="id-chip" onClick={load}>Refresh</button>
+          <button type="button" className="id-btn b2-dup" onClick={onExit}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4, lineHeight: 1.45 }}>
-        Every phone on MC's login needs its own code. A person's code works on up to 2 devices;
+      <div className="sky-small" style={{ fontSize: 13, color: "#8e8e93", marginTop: 4, lineHeight: 1.45 }}>
+        Every phone on the shared login needs its own code. A person's code works on up to 2 devices;
         a shop device's code on 1.
       </div>
       {!deviceGatesOn() && (
-        <div data-testid="device-codes-paused" style={{ fontSize: 13, color: "#ffd60a", marginTop: 8, lineHeight: 1.45 }}>
+        <div className="sky-small" data-testid="device-codes-paused" style={{ fontSize: 13, color: "#ffd60a", marginTop: 8, lineHeight: 1.45 }}>
           Device codes are paused. No phone is asked for a code, so codes made or revoked here change nothing
-          until the feature is revived (src/device/deviceGatesSwitch.js).
+          until the feature is revived.
         </div>
       )}
       {list.email && (
-        <div data-email-status="" style={{ fontSize: 12.5, color: "#8e8e93", marginTop: 6 }}>
-          Emails to Junid: last sent {when(list.email.lastSentAtMs, now)}
+        <div className="sky-small" data-email-status="" style={{ fontSize: 12.5, color: "#8e8e93", marginTop: 6 }}>
+          Emails to the owner: last sent {when(list.email.lastSentAtMs, now)}
           {list.email.queued ? ` · ${list.email.queued} waiting (they go out together, at most every 31 minutes)` : ""}
         </div>
       )}
@@ -183,7 +184,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         {isOwner && kind === "person" && (
           <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, fontSize: 14, color: "#d1d1d6" }}>
             <input type="checkbox" checked={maker} onChange={(e) => setMaker(e.target.checked)} />
-            Can make and revoke codes (for MC)
+            Can make and revoke codes (for a manager)
           </label>
         )}
         <button type="submit" disabled={!name.trim() || !!busy}
@@ -191,7 +192,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
           {busy === "create" ? "Making…" : "Make code"}
         </button>
         {made && (
-          <div role="status" style={{ marginTop: 14, padding: 14, borderRadius: 10, background: "#0b2a14", border: "1px solid #30d158" }}>
+          <div role="status" style={{ marginTop: 14, padding: 14, borderRadius: 10, background: "var(--r3-box, #0b2a14)", border: "1px solid #30d158" }}>
             <div style={{ fontSize: 14, color: "#d1d1d6" }}>Code for <b>{made.name}</b></div>
             <div data-new-code="" style={{ fontSize: 44, fontWeight: 800, letterSpacing: 8, margin: "6px 0", fontFamily: "ui-monospace, Menlo, monospace" }}>
               {made.code}
@@ -215,7 +216,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         {list.loading && !list.devices.length && <div style={{ marginTop: 10, color: "#8e8e93" }}>Loading…</div>}
         {!list.loading && !activeDevices.length && <div style={{ marginTop: 10, color: "#8e8e93" }}>No devices enrolled yet.</div>}
         {activeDevices.map((d) => (
-          <div key={d.deviceId} data-device-row={d.deviceId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid #2c2c2e", flexWrap: "wrap" }}>
+          <div key={d.deviceId} data-device-row={d.deviceId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid var(--id-line)", flexWrap: "wrap" }}>
             <div style={{ minWidth: 0, flex: "1 1 220px" }}>
               <div style={{ fontSize: 16, fontWeight: 600 }}>{d.personName || "—"}{d.kind === "shared" ? " (shop device)" : ""}</div>
               <div style={{ fontSize: 13, color: "#a1a1a6", marginTop: 2 }}>{d.deviceType || "Unknown device"} · {sectionLabel(d.section)}</div>
@@ -235,7 +236,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         <div style={label}>People and shop devices</div>
         {!list.loading && !list.people.length && <div style={{ marginTop: 10, color: "#8e8e93" }}>No codes made yet.</div>}
         {list.people.map((p) => (
-          <div key={p.personId} data-person-row={p.personId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid #2c2c2e", flexWrap: "wrap", opacity: p.status === "active" ? 1 : 0.55 }}>
+          <div key={p.personId} data-person-row={p.personId} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid var(--id-line)", flexWrap: "wrap", opacity: p.status === "active" ? 1 : 0.55 }}>
             <div style={{ minWidth: 0, flex: "1 1 220px" }}>
               <div style={{ fontSize: 16, fontWeight: 600 }}>
                 {p.name}{p.kind === "shared" ? " (shop device)" : ""}{p.canManageCodes ? " · makes codes" : ""} · {sectionLabel(p.section)}
@@ -259,7 +260,7 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
         <div style={box}>
           <div style={label}>Revoked devices ({oldDevices.length})</div>
           {oldDevices.map((d) => (
-            <div key={d.deviceId} style={{ padding: "10px 0", borderTop: "1px solid #2c2c2e", fontSize: 13, color: "#8e8e93" }}>
+            <div key={d.deviceId} style={{ padding: "10px 0", borderTop: "1px solid var(--id-line)", fontSize: 13, color: "#8e8e93" }}>
               {d.personName || "—"} · {d.deviceType || "Unknown device"} · revoked {when(d.revokedAtMs, now)}{d.revokedBy ? ` by ${d.revokedBy}` : ""} · {d.rejectCount} reject{d.rejectCount === 1 ? "" : "s"}
             </div>
           ))}

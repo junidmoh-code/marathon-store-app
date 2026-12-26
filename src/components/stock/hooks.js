@@ -2,6 +2,8 @@
 // usePersistedTab mirrors the App.jsx helper (localStorage-backed active tab) so
 // the Stock section remembers its tab without importing from the monolith.
 
+import { useKept } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import { useState, useEffect } from "react";
 
 // Laptop breakpoint — flips a stock screen into its centered workspace layout.
@@ -18,7 +20,7 @@ export function useWide(px = 1024) {
 
 export function usePersistedTab(sectionKey, defaultTab) {
   const storageKey = `tabState:${sectionKey}`;
-  const [tab, setTabRaw] = useState(() => {
+  const [tab, setTabRaw] = useKept(storageKey, () => {
     try { return localStorage.getItem(storageKey) || defaultTab; }
     catch { return defaultTab; }
   });
@@ -26,5 +28,6 @@ export function usePersistedTab(sectionKey, defaultTab) {
     try { localStorage.setItem(storageKey, next); } catch { /* ignored */ }
     setTabRaw(next);
   };
+  useOpenAtTop(tab);
   return [tab, setTab];
 }

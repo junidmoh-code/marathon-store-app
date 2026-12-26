@@ -44,7 +44,7 @@
 import { currentNetwork } from "../../utils/networkStore";
 import { wallMessage } from "../../utils/networkRegistry";
 import { ref, get } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { database, functions, auth } from "../../firebase";
 import { seatingSizes, seatingAt } from "./seatingCore";
 import { switchOffDraft, clearDraft, targetPayload, isOurs, writableRow } from "./targetOverride";

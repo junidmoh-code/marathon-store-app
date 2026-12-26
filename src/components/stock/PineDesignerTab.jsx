@@ -11,7 +11,7 @@
 // the hub's own stock cells.
 
 import React, { useMemo } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { usePathState, useStockCells } from "./useStock";
 import { Hub3PullView } from "./Hub3PullTab";

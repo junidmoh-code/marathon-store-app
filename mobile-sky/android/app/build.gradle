@@ -1,0 +1,22 @@
+// Marathon Sky for Android (app two): the app's own files inside a small native shell. Nothing is loaded from a preview link.
+plugins { id 'com.android.application' }
+
+android {
+    compileSdkVersion 36
+    namespace "com.marathonclub.sky"
+    defaultConfig {
+        applicationId "com.marathonclub.sky"
+        minSdkVersion 26
+        targetSdkVersion 36
+        versionCode 2
+        versionName "1.0.0"
+    }
+    // mobile-sky/web is made by scripts/build-web.sh and lands in the app as assets/web
+    sourceSets.main.assets.srcDirs = [System.getenv("SKY_ASSETS") ?: "$rootDir/../build/assets"]
+    androidResources { ignoreAssetsPattern "!.git:!.DS_Store" }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro' } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies { implementation 'androidx.webkit:webkit:1.12.1'; implementation 'androidx.core:core:1.13.1' }

@@ -1,7 +1,21 @@
+import { ownScroll } from "./components/sky/openAtTop.js";
 import { isFirebaseArgumentError } from "./utils/withoutUndefined";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./appShell.css";
+import "./styles/fonts.css";
+import "./styles/sky.css";
+import "./styles/sky-theme.css";
+import "./styles/sky-admin.css";
+import "./styles/sky-stock.css";
+import "./styles/sky-chips.css";
+import "./styles/identity-legacy.css";
+import "./styles/identity.css";
+import "./styles/skin-night.css";
+import { startSkin } from "./theme/skin.js";
+startSkin();
+import { startChipRowFade } from "./utils/chipRowFade.js";
+startChipRowFade();
 import App from "./App.jsx";
 import { startUpdateChecker } from "./update/updateChecker.js";
 import { installChunkSelfHeal } from "./update/chunkSelfHeal.js";
@@ -11,10 +25,19 @@ import { MirrorGate } from "./offline/MirrorGate.jsx";
 import DeviceQuarantine from "./device/DeviceQuarantine.jsx";
 import { auth, storage } from "./firebase.js";
 import { installGestureGuard } from "./pageZoom.js";
+import { keepBoxInView } from "./device/phoneKeyboard.js";
 import { consumeAssignHash } from "./components/cardrecon/portalAssign.js";
+import { installZoomLock } from "./device/zoomLock.js";
+
+// The app never zooms (Junid 5 Nov) — pinch / double-tap / focus; the photo
+// viewer zooms on its own (ZoomImage). See src/device/zoomLock.js.
+installZoomLock();
 
 // S105/S124: iOS Safari pinch-zoom guard (lifted only while the Warehouse tab is open; see pageZoom.js).
 installGestureGuard();
+
+// On a phone the box being typed in stays above the phone's own keyboard (src/device/phoneKeyboard.js).
+keepBoxInView();
 
 // Last-resort crash surface: show ANY uncaught error / promise rejection as a
 // fixed banner on screen, so a failure can never be a silent black screen with
@@ -93,10 +116,11 @@ try {
 } catch { /* no storage — no harness */ }
 
 // Screens that are fetched on first use (utils/lazyScreen.jsx) are fetched in
-// the background once the first screen is up, so opening one never waits on
-// the network — and still works after a deploy has replaced the files.
+// the background once the first screen has its data and the phone is quiet, one
+// at a time, only the ones this person may open and never on a data-saver line.
 import("./utils/lazyScreen.jsx").then((m) => m.schedulePreloadLazyScreens()).catch(() => {});
 
+ownScroll();
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <MirrorGate auth={auth} storage={storage}>

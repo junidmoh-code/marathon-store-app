@@ -17,18 +17,16 @@
 // never carries, and each wrong hypothesis is a chance to resolve noise into a
 // plausible number. Three formats, and the check digit still has to agree.
 
-import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import { loadScanner, SCANNER_NOT_LOADED } from "./scannerLib.js";
 import { normalisePrintedBarcode } from "./eanBarcode";
 
 // The retail 1D set. UPC-E is deliberately absent: it is a ZERO-SUPPRESSED UPC-A
 // whose expansion rules the decoder applies for us on some readers and not
 // others, so the same box could yield two different numbers depending on the
 // device. A perfume carton has room for the full symbol.
-export const RETAIL_1D_FORMATS = [
-  Html5QrcodeSupportedFormats.EAN_13,
-  Html5QrcodeSupportedFormats.EAN_8,
-  Html5QrcodeSupportedFormats.UPC_A,
-];
+// EAN_13, EAN_8, UPC_A in html5-qrcode's own enum, written as numbers so naming
+// them does not download the library (barcodeDecode.test.js checks them).
+export const RETAIL_1D_FORMATS = [9, 10, 14];
 
 // Hidden mount ids are per-instance — decoding must be safe while another
 // reader (the tongue-label QR pass) is mounted on the same screen.
@@ -36,10 +34,13 @@ let decoderSeq = 0;
 
 /**
  * Decode one image blob. Resolves to the decoded text, or null when the frame
- * carries no readable retail barcode. NEVER throws — a frame that will not read
- * is the expected case, not an error, and the burst simply moves to the next one.
+ * carries no readable retail barcode: a frame that will not read is the expected
+ * case, not an error, and the burst simply moves to the next one. The ONE thing it
+ * throws is scannerNotLoaded: with no reader nothing was looked at, and that must
+ * never be told as "no barcode" (decodeFrames says it in words).
  */
-export async function decodeBlob(blob, { mountId } = {}) {
+export async function decodeBlob(blob, { mountId, library = loadScanner } = {}) {
+  const { Html5Qrcode } = await library();
   const id = mountId || `printed-barcode-reader-${++decoderSeq}`;
   let host = typeof document !== "undefined" ? document.getElementById(id) : null;
   let created = false;
@@ -99,7 +100,10 @@ export async function decodeFrames(frames, { decode = decodeBlob } = {}) {
   const readings = [];
   for (const frame of frames || []) {
     if (!frame || !frame.blob) { readings.push(null); continue; }
-    readings.push(await decode(frame.blob));
+    try { readings.push(await decode(frame.blob)); } catch (err) {
+      if (!err?.scannerNotLoaded) throw err;
+      return { ok: false, reason: "reader_not_loaded", message: `${SCANNER_NOT_LOADED}.` };
+    }
     // The FIRST valid reading ends the burst — later frames cannot change the
     // answer (pickDecodedBarcode already takes the first valid one), and each
     // decode is a full ZXing pass plus a DOM node. Selection semantics are

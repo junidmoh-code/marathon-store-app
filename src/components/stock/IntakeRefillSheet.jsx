@@ -6,8 +6,11 @@
 //   Step 2  "Hub 3 refill required" — size by size again.
 // Each Confirm raises that ONE size through intakeAutoSolveConfirm, which
 // re-checks it against policy and what Central has free at that moment. Sizes
-// with nothing to send are never listed. There is no close button: the sheet
-// leaves on its own once the last size is confirmed. Only if the server
+// with nothing to send are never listed. The sheet leaves on its own once the
+// last size is confirmed. A swipe down (Junid, 26 Dec 2026) only HIDES it, on
+// this screen, and writes nothing: the open sizes stay on the server, and a bar
+// "Refill required: <product>, tap to finish" stands until they are done. It
+// comes back from the bar, after a reload, and for the next product saved. Only if the server
 // refuses outright (no access, product gone) does a "Leave it for Junid"
 // appear, so a phone can never be locked behind a sheet it cannot finish.
 //
@@ -24,9 +27,12 @@
 //
 // READS: the newest 60 intake records by key (pids are "p" + server ms, so
 // key order is time order) — never the whole node — filtered to this device.
+import { SheetBack } from "../sky/innerBack.js";
+import DragSheet from "../sky/DragSheet.jsx";
+import { roleWords } from "../../utils/roleWords.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ref, onValue, query, orderByKey, limitToLast, update } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { database, functions, auth } from "../../firebase";
 import { deviceStamp } from "../../device/deviceStamp";
 import { serverNowMs } from "../../utils/serverTime";
@@ -118,6 +124,9 @@ export function putBackNotices(recs, { deviceId, uid, nowMs }) {
   }
   return out.sort((a, b) => a.at - b.at);
 }
+/** One showing of the sheet: a new save, or a new restock of the same product, is a new one. */
+export const showingKey = (pid, rec) => `${pid}|${Number(rec?.round) || 0}|${decidedAt(pid, rec)}`;
+
 // S131: a location cancelled with the X leaves the screen at once (the server
 // write follows); `hidden` holds "pid/stepId" for cancels still on their way.
 export const visibleSteps = (rec, pid, hidden) => sheetSteps(rec).filter((st) => !hidden?.[`${pid}/${st.id}`]);
@@ -131,12 +140,27 @@ export function mineAndPending(rec, { deviceId, uid }) {
   return isMine(rec, { deviceId, uid });
 }
 
+// The grab handle, over the photo: it takes no room from it.
+const PhotoHandle = () => (
+  <div className="sky-dsheet__handle" data-sheet-grab="" aria-hidden="true" style={{ position: "absolute", top: 0, left: "50%", width: 120, marginLeft: -60, marginTop: 0, zIndex: 1 }}><span style={{ background: "rgba(60,70,90,.45)" }} /></div>
+);
+
+/** What stands in for a sheet that was swiped away: under every sheet, over the page. */
+export function RefillBar({ name, note = false, onOpen }) {
+  return (
+    <button type="button" data-refill-bar="" className="r3-refillbar" onClick={onOpen}>
+      <span>{note ? "Stock note" : "Refill required"}: {name}</span><b>{note ? "tap to read" : "tap to finish"}</b>
+    </button>
+  );
+}
+
 export default function IntakeRefillSheet() {
   const [recs, setRecs] = useState({});
   const [busy, setBusy] = useState(null);
   const [err, setErr] = useState(null);
   const [stuck, setStuck] = useState(false);
   const [armed, setArmed] = useState(null);     // the shop tapped once, waiting for its confirm tap
+  const [shut, setShut] = useState({});         // swiped away on this screen (showingKey): the bar stands in for it
   const [quiet, setQuiet] = useState(0);        // taps answered "already" while the size stays open
   const [hidden, setHidden] = useState({});       // S131: cancels on their way to the server
   const [askCancel, setAskCancel] = useState(null); // S131: the step whose X was tapped once
@@ -181,7 +205,7 @@ export default function IntakeRefillSheet() {
   };
   if (putBack) {
     return (
-      <div data-intake-sheet data-put-back-notice style={{ position: "fixed", inset: 0, zIndex: 5001, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
+      <div data-intake-sheet data-put-back-notice style={{ position: "fixed", inset: 0, zIndex: 5001, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}><SheetBack onClose={() => {}} can={false} />
         <div style={{ width: "100%", maxWidth: 480, background: "#0d1117", border: "3px solid #ff6b6b", borderRadius: 20, padding: "20px 18px", color: "#fff", fontWeight: 900 }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{putBack.name}</div>
           <div style={{ fontSize: 28, lineHeight: 1.15, marginTop: 6, color: "#ff6b6b" }}>Size {putBack.size}: only {putBack.moved} moved</div>
@@ -199,6 +223,13 @@ export default function IntakeRefillSheet() {
   const askHub = rec.status !== "ask" && needsHubChoice(rec);
   const current = rec.status === "ask" || askHub ? null : steps.find((st) => !stepDone(st)) || null;
   if (rec.status !== "ask" && !askHub && !current) return null;   // the server closes the record a moment later
+
+  const showing = showingKey(pid, rec);
+  // Hidden, not finished: nothing is saved, and a half-made choice (first of two taps) is let go.
+  const hide = () => { setArmed(null); setAskCancel(null); setShut((cur) => ({ ...cur, [showing]: true })); };
+  if (shut[showing]) return <RefillBar name={rec.name} note={noticeWaiting(rec)} onOpen={() => setShut((cur) => ({ ...cur, [showing]: false }))} />;
+  const sheetProps = { zIndex: 5000, handle: false, onDim: hide, canClose: !busy, outer: { "data-intake-sheet": true },
+    style: { width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 24px -4px rgba(0,0,0,.45)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 } };
 
   // CLOTHING WITH NO CERTAIN PATTERN: "Which store does this product belong
   // to?" — Marathon or Trophy, a second tap to confirm (Junid 22:29 §4), so a
@@ -275,18 +306,17 @@ export default function IntakeRefillSheet() {
   };
 
   const shell = (children) => (
-    <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
-        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
+    <DragSheet {...sheetProps}>
+        <PhotoHandle />
+        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "var(--sky-img-bg, #fff)", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
         </div>
         {children}
-      </div>
-    </div>
+    </DragSheet>
   );
   const leaveButton = stuck ? (
     <button onClick={leave} style={{ width: "100%", minHeight: 48, borderRadius: 12, border: "2px solid #ff6b6b", background: "transparent", color: "#ff6b6b", fontSize: 16, fontWeight: 900, marginTop: 6 }}>
-      Can't finish — leave it for Junid
+      Can't finish — leave it for the owner
     </button>
   ) : null;
   if (noticeWaiting(rec)) {
@@ -296,7 +326,7 @@ export default function IntakeRefillSheet() {
     return shell(
       <div data-intake-notice style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
         <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{rec.name}</div>
-        <div style={{ fontSize: 22, lineHeight: 1.2, marginTop: 6, color: "#ffb020" }}>{rec.notice}</div>
+        <div style={{ fontSize: 22, lineHeight: 1.2, marginTop: 6, color: "#ffb020" }}>{roleWords(rec.notice)}</div>
         <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 10 }}>Nothing to move now. The stock stays at Central.</div>
         <button onClick={ackNotice} style={{ width: "100%", minHeight: 56, borderRadius: 14, border: "none", background: "#3ddc84", color: "#04140a", fontSize: 20, fontWeight: 900, marginTop: 18 }}>OK</button>
       </div>,
@@ -307,7 +337,7 @@ export default function IntakeRefillSheet() {
       <div style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
         <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{rec.name}</div>
         <div data-step-title style={{ fontSize: 28, lineHeight: 1.15, marginTop: 4 }}>{rec.flow === "division" ? "Marathon or Trophy?" : "Which store does this product belong to?"}</div>
-        <div style={{ fontSize: 13, color: "rgba(255,255,255,.6)", marginTop: 6 }}>Not sure? Screenshot this and ask Junid, then tap the answer.</div>
+        <div style={{ fontSize: 13, color: "rgba(255,255,255,.6)", marginTop: 6 }}>Not sure? Screenshot this and ask the owner, then tap the answer.</div>
         <div style={{ display: "flex", gap: 12, marginTop: 18 }}>
           {SHOPS.map((sh) => {
             const on = armed === sh.id;
@@ -353,9 +383,9 @@ export default function IntakeRefillSheet() {
   const units = current.lines.reduce((t, l) => t + l.qty, 0);
   const unitWord = rec.kind === "clothing" ? (units === 1 ? "piece" : "pieces") : (units === 1 ? "pair" : "pairs");
   return (
-    <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
-        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
+    <DragSheet {...sheetProps}>
+        <PhotoHandle />
+        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "var(--sky-img-bg, #fff)", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
           <div style={{ position: "absolute", left: 12, top: 12, background: "#111", color: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13 }}>
             Step {stepNo} of {steps.length}
@@ -377,8 +407,8 @@ export default function IntakeRefillSheet() {
         <div style={{ padding: "14px 18px 6px" }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rec.name}</div>
           <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#60a5fa" : stepNo === 4 ? "#f472b6" : "#3ddc84" }}>{current.title}</div>
-          <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} {unitWord} · take each size there now, then confirm it</div>
-          {rec.notice ? <div data-intake-notice style={{ fontSize: 14, color: "#ffb020", marginTop: 6 }}>{rec.notice}</div> : null}
+          <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{roleWords(rec.reason)} · {units} {unitWord} · take each size there now, then confirm it</div>
+          {rec.notice ? <div data-intake-notice style={{ fontSize: 14, color: "#ffb020", marginTop: 6 }}>{roleWords(rec.notice)}</div> : null}
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "6px 14px 14px" }}>
           {current.lines.map((l) => {
@@ -418,7 +448,6 @@ export default function IntakeRefillSheet() {
           ) : null}
           {leaveButton}
         </div>
-      </div>
-    </div>
+    </DragSheet>
   );
 }

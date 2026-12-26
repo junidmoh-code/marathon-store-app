@@ -1,0 +1,277 @@
+/* ─── SKY THEME — the whole app onto the DNA, without touching each screen ────
+ *
+ * Most of this app is styled with inline style objects written for a black
+ * background (App.jsx alone is ~21k lines; ~250 component files; several of
+ * the stock screens are guarded files no reskin may edit — see CLAUDE.md). The
+ * screens that have a reference image were rebuilt by hand (src/components/sky,
+ * AssistantDesktop). Every other screen is brought onto the room HERE, by
+ * re-mapping the old dark palette where the browser serialises it into the
+ * style attribute ("background: rgb(0, 0, 0);"). A stylesheet !important beats
+ * a non-important inline declaration, so this changes how screens LOOK and
+ * nothing about what they do.
+ *
+ * The map (new identity, Junid 26 Dec 2026: white words on see-through surfaces, one orange accent, no white fill anywhere).
+ * Every value is a token, so day and night differ only in sky.css and skin-night.css:
+ *   page blacks ................ transparent: the photo shows through
+ *   dark panels, sheets, cards . the see-through surface (--sky-glass), denser where much is written (--sky-glass-strong)
+ *   faint white surfaces ....... the same surface, thinner
+ *   modal scrims ............... transparent
+ *   white, dim and blue words .. the ink of the look (--sky-ink and its deep form)
+ *   the old accent blue ........ words: ink; solid fills: the accent, with --sky-on-fill words on them
+ *   old orange and amber words . --sky-warn: a warning, not the accent
+ *   red and green .............. kept: a refusal and a success mean something
+ *
+ * Scope: html[data-sky="on"] #root only. The TV board turns it off (useSkyOff).
+ * The screens rebuilt by hand use classes, not these inline colours, so the
+ * remap never reaches them.
+ */
+
+/* ── Type: the look's ink is the default for everything in the app. Legacy screens
+ * get the deeper ink: a title there may sit on the bare photo rather than on a surface. */
+html[data-sky="on"] #root { color: var(--sky-ink); --sky-legacy-ink: var(--sky-ink-deep); }
+html[data-sky="on"] #root [style*="font-family: -apple-system"],
+html[data-sky="on"] #root [style*="font-family: system-ui"],
+html[data-sky="on"] #root [style*="SF Pro Display"] {
+  font-family: var(--sky-font) !important;
+}
+
+/* ── Page blacks → the room ──
+ * A layer laid over the page (position: fixed) keeps a ground of its own: see-through, the page showed between a photo
+ * and its buttons (Junid, 25 Dec 2026, New Arrivals). It takes the solid ground of the pop-ups. */
+html[data-sky="on"] #root [style*="position: fixed"][style*="background: rgb(0, 0, 0)"],
+html[data-sky="on"] #root [style*="position: fixed"][style*="background: rgb(10, 10, 10)"],
+html[data-sky="on"] #root [style*="position: fixed"][style*="background: rgb(8, 9, 12)"],
+html[data-sky="on"] #root [style*="position: fixed"][style*="background: rgb(5, 5, 5)"] { background: var(--id-pop) !important; }
+html[data-sky="on"] #root [style*="background: rgb(0, 0, 0)"]:not([style*="position: fixed"]),
+html[data-sky="on"] #root [style*="background-color: rgb(0, 0, 0)"]:not([style*="position: fixed"]),
+html[data-sky="on"] #root [style*="background: rgb(10, 10, 10)"]:not([style*="position: fixed"]),
+html[data-sky="on"] #root [style*="background: rgb(8, 9, 12)"]:not([style*="position: fixed"]),
+html[data-sky="on"] #root [style*="background: rgb(5, 5, 5)"]:not([style*="position: fixed"]) {
+  background: transparent !important;
+}
+
+/* ── Dark panels, sheets and cards → the see-through surface ── */
+html[data-sky="on"] #root [style*="background: rgb(4, 5, 10)"],
+html[data-sky="on"] #root [style*="background: rgb(6, 9, 20)"],
+html[data-sky="on"] #root [style*="background: rgb(17, 17, 17)"],
+html[data-sky="on"] #root [style*="background: rgb(20, 20, 20)"],
+html[data-sky="on"] #root [style*="background: rgb(26, 26, 26)"],
+html[data-sky="on"] #root [style*="background: rgb(28, 28, 30)"],
+html[data-sky="on"] #root [style*="background: rgb(44, 44, 46)"],
+html[data-sky="on"] #root [style*="background: rgb(11, 14, 24)"],
+html[data-sky="on"] #root [style*="background: rgb(6, 8, 15)"],
+html[data-sky="on"] #root [style*="background: rgb(12, 23, 48)"],
+html[data-sky="on"] #root [style*="background: rgb(10, 16, 32)"],
+html[data-sky="on"] #root [style*="background: rgb(13, 17, 23)"],
+html[data-sky="on"] #root [style*="background: rgb(15, 15, 15)"],
+html[data-sky="on"] #root [style*="background: rgba(12, 16, 30"],
+html[data-sky="on"] #root [style*="background: rgba(4, 6, 14"],
+html[data-sky="on"] #root [style*="background: rgba(10, 12, 22"],
+html[data-sky="on"] #root [style*="background: rgba(6, 9, 20"] {
+  background: var(--sky-glass) !important;
+  border-color: var(--sky-rim) !important;
+  box-shadow: var(--sky-highlight), var(--sky-shadow) !important;
+  color: var(--sky-ink);
+}
+/* The danger modal (shop switch on the phone) stays glass with its red rim. */
+html[data-sky="on"] #root [style*="background: rgb(28, 14, 14)"] {
+  background: var(--sky-glass-strong) !important;
+}
+/* Bottom sheets and fixed side panels are dense with text: STRONG glass. */
+html[data-sky="on"] #root [style*="position: fixed"][style*="background: rgb(4, 5, 10)"],
+html[data-sky="on"] #root [style*="border-top-left-radius"][style*="background: rgb(4, 5, 10)"] {
+  background: var(--sky-glass-strong) !important;
+}
+
+/* ── Faint surfaces → visible glass ── */
+html[data-sky="on"] #root [style*="background: rgba(255, 255, 255, 0.0"],
+html[data-sky="on"] #root [style*="background: rgba(255, 255, 255, 0.1)"],
+html[data-sky="on"] #root [style*="background: rgba(60, 110, 255"],
+html[data-sky="on"] #root [style*="background: rgba(74, 127, 255"],
+html[data-sky="on"] #root [style*="background: rgba(120, 150, 255"],
+html[data-sky="on"] #root [style*="background: rgba(100, 100, 100"],
+html[data-sky="on"] #root [style*="background: rgba(150, 160, 190"],
+html[data-sky="on"] #root [style*="background: rgba(20, 40, 100"],
+html[data-sky="on"] #root [style*="background: rgba(251, 191, 36"],
+html[data-sky="on"] #root [style*="background: rgba(245, 158, 11"],
+html[data-sky="on"] #root [style*="background: rgba(245, 166, 35"],
+html[data-sky="on"] #root [style*="background: rgba(245, 196, 81"],
+html[data-sky="on"] #root [style*="background: rgba(255, 170, 40"],
+html[data-sky="on"] #root [style*="background: rgba(255, 159, 10"] {
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .4)) !important;
+}
+html[data-sky="on"] #root [style*="background: rgba(255, 255, 255, 0.0"][style*="border"],
+html[data-sky="on"] #root [style*="background: rgba(60, 110, 255"][style*="border"],
+html[data-sky="on"] #root [style*="background: rgba(74, 127, 255"][style*="border"] {
+  border-color: rgb(var(--sky-r) / calc(var(--sky-r1) * .75)) !important;
+}
+
+/* ── Scrims → nothing over the photo ── */
+html[data-sky="on"] #root [style*="background: rgba(0, 0, 0, 0."] {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* …but a small dark chip ON a photo (a gallery count, a zoom button) stays a
+   glass chip rather than vanishing. */
+html[data-sky="on"] #root button[style*="background: rgba(0, 0, 0, 0."],
+html[data-sky="on"] #root span[style*="background: rgba(0, 0, 0, 0."] {
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .7)) !important;
+  color: var(--sky-ink) !important;
+}
+
+/* ── Solid accent fills → the accent, with its own ink ── */
+html[data-sky="on"] #root [style*="background: rgb(74, 127, 255)"],
+html[data-sky="on"] #root [style*="background: rgb(60, 110, 255)"],
+html[data-sky="on"] #root [style*="background: rgb(10, 132, 255)"],
+html[data-sky="on"] #root [style*="background: rgb(47, 111, 224)"] {
+  background: var(--sky-fill) !important;
+  color: var(--sky-on-fill) !important;
+  border-color: var(--sky-fill) !important;
+}
+
+/* ── Borders in the old accent / hairline whites → the rim ── */
+html[data-sky="on"] #root [style*="solid rgba(60, 110, 255"],
+html[data-sky="on"] #root [style*="solid rgba(74, 127, 255"],
+html[data-sky="on"] #root [style*="solid rgba(120, 150, 255"],
+html[data-sky="on"] #root [style*="solid rgba(255, 255, 255, 0.0"],
+html[data-sky="on"] #root [style*="solid rgba(255, 255, 255, 0.1"],
+html[data-sky="on"] #root [style*="solid rgb(74, 127, 255)"],
+html[data-sky="on"] #root [style*="solid rgba(251, 191, 36"],
+html[data-sky="on"] #root [style*="solid rgba(245, 196, 81"],
+html[data-sky="on"] #root [style*="solid rgba(255, 170, 40"] {
+  border-color: rgb(var(--sky-r) / calc(var(--sky-r1) * .75)) !important;
+}
+
+/* ── Text: white, the old accent blue, the dim greys and the dim whites → the ink ──
+ * Matched as a whole declaration ("; color:" or at the start) so a
+ * background-color or border-color with the same value is not caught. */
+html[data-sky="on"] #root [style^="color: rgb(255, 255, 255)"], html[data-sky="on"] #root [style*="; color: rgb(255, 255, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(243, 246, 255)"], html[data-sky="on"] #root [style*="; color: rgb(243, 246, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(242, 242, 247)"], html[data-sky="on"] #root [style*="; color: rgb(242, 242, 247)"],
+html[data-sky="on"] #root [style^="color: rgb(233, 238, 255)"], html[data-sky="on"] #root [style*="; color: rgb(233, 238, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(223, 231, 255)"], html[data-sky="on"] #root [style*="; color: rgb(223, 231, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(244, 246, 255)"], html[data-sky="on"] #root [style*="; color: rgb(244, 246, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(185, 192, 212)"], html[data-sky="on"] #root [style*="; color: rgb(185, 192, 212)"],
+html[data-sky="on"] #root [style^="color: rgb(183, 240, 204)"], html[data-sky="on"] #root [style*="; color: rgb(183, 240, 204)"],
+html[data-sky="on"] #root [style^="color: rgb(74, 127, 255)"], html[data-sky="on"] #root [style*="; color: rgb(74, 127, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(106, 159, 255)"], html[data-sky="on"] #root [style*="; color: rgb(106, 159, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(157, 188, 255)"], html[data-sky="on"] #root [style*="; color: rgb(157, 188, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(60, 110, 255)"], html[data-sky="on"] #root [style*="; color: rgb(60, 110, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(122, 162, 255)"], html[data-sky="on"] #root [style*="; color: rgb(122, 162, 255)"],
+html[data-sky="on"] #root [style^="color: rgb(85, 85, 85)"], html[data-sky="on"] #root [style*="; color: rgb(85, 85, 85)"],
+html[data-sky="on"] #root [style^="color: rgb(68, 68, 68)"], html[data-sky="on"] #root [style*="; color: rgb(68, 68, 68)"],
+html[data-sky="on"] #root [style^="color: rgb(102, 102, 102)"], html[data-sky="on"] #root [style*="; color: rgb(102, 102, 102)"],
+html[data-sky="on"] #root [style^="color: rgb(119, 119, 119)"], html[data-sky="on"] #root [style*="; color: rgb(119, 119, 119)"],
+html[data-sky="on"] #root [style^="color: rgb(136, 136, 136)"], html[data-sky="on"] #root [style*="; color: rgb(136, 136, 136)"],
+html[data-sky="on"] #root [style^="color: rgb(153, 153, 153)"], html[data-sky="on"] #root [style*="; color: rgb(153, 153, 153)"],
+html[data-sky="on"] #root [style^="color: rgb(142, 142, 147)"], html[data-sky="on"] #root [style*="; color: rgb(142, 142, 147)"],
+html[data-sky="on"] #root [style^="color: rgb(156, 163, 175)"], html[data-sky="on"] #root [style*="; color: rgb(156, 163, 175)"],
+html[data-sky="on"] #root [style^="color: rgb(204, 204, 204)"], html[data-sky="on"] #root [style*="; color: rgb(204, 204, 204)"],
+html[data-sky="on"] #root [style^="color: rgb(207, 214, 228)"], html[data-sky="on"] #root [style*="; color: rgb(207, 214, 228)"],
+html[data-sky="on"] #root [style^="color: rgba(255, 255, 255, 0."], html[data-sky="on"] #root [style*="; color: rgba(255, 255, 255, 0."],
+html[data-sky="on"] #root [style^="color: rgba(233, 238, 255"], html[data-sky="on"] #root [style*="; color: rgba(233, 238, 255"],
+html[data-sky="on"] #root [style^="color: rgba(157, 188, 255"], html[data-sky="on"] #root [style*="; color: rgba(157, 188, 255"],
+html[data-sky="on"] #root [style^="color: rgba(255, 255, 255, 0.3"], html[data-sky="on"] #root [style*="; color: rgba(255, 255, 255, 0.3"] {
+  color: var(--sky-legacy-ink) !important;
+}
+/* Old orange and amber words are warnings: never the accent's orange. */
+html[data-sky="on"] #root [style^="color: rgb(251, 191, 36)"], html[data-sky="on"] #root [style*="; color: rgb(251, 191, 36)"],
+html[data-sky="on"] #root [style^="color: rgb(255, 159, 10)"], html[data-sky="on"] #root [style*="; color: rgb(255, 159, 10)"],
+html[data-sky="on"] #root [style^="color: rgb(245, 166, 35)"], html[data-sky="on"] #root [style*="; color: rgb(245, 166, 35)"],
+html[data-sky="on"] #root [style^="color: rgb(245, 158, 11)"], html[data-sky="on"] #root [style*="; color: rgb(245, 158, 11)"],
+html[data-sky="on"] #root [style^="color: rgb(255, 196, 107)"], html[data-sky="on"] #root [style*="; color: rgb(255, 196, 107)"],
+html[data-sky="on"] #root [style^="color: rgb(245, 196, 81)"], html[data-sky="on"] #root [style*="; color: rgb(245, 196, 81)"],
+html[data-sky="on"] #root [style^="color: rgb(255, 209, 102)"], html[data-sky="on"] #root [style*="; color: rgb(255, 209, 102)"] {
+  color: var(--sky-warn) !important;
+  font-weight: 700;
+}
+/* Red stays red — a refusal must still look like one — in the look's own red. */
+html[data-sky="on"] #root [style*="; color: rgb(248, 113, 113)"], html[data-sky="on"] #root [style^="color: rgb(248, 113, 113)"],
+html[data-sky="on"] #root [style*="; color: rgb(255, 107, 107)"], html[data-sky="on"] #root [style^="color: rgb(255, 107, 107)"],
+html[data-sky="on"] #root [style*="; color: rgb(255, 69, 58)"], html[data-sky="on"] #root [style^="color: rgb(255, 69, 58)"] {
+  color: var(--sky-bad-2) !important;
+}
+html[data-sky="on"] #root [style*="background: rgba(150, 20, 20"],
+html[data-sky="on"] #root [style*="background: rgba(248, 113, 113"],
+html[data-sky="on"] #root [style*="background: rgba(255, 80, 80"],
+html[data-sky="on"] #root [style*="background: rgba(255, 107, 107"] {
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .72)) !important;
+  border-color: var(--sky-bad-rim) !important;
+}
+html[data-sky="on"] #root [style*="background: rgba(0, 150, 70"],
+html[data-sky="on"] #root [style*="background: rgba(74, 222, 128"],
+html[data-sky="on"] #root [style*="background: rgba(74, 202, 122"] {
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .72)) !important;
+  border-color: var(--sky-good-rim) !important;
+}
+html[data-sky="on"] #root [style*="; color: rgb(74, 222, 128)"], html[data-sky="on"] #root [style^="color: rgb(74, 222, 128)"],
+html[data-sky="on"] #root [style*="; color: rgb(74, 202, 122)"], html[data-sky="on"] #root [style^="color: rgb(74, 202, 122)"] {
+  color: var(--sky-good) !important;
+}
+
+/* ── SVG strokes in the old accent → the ink ── */
+html[data-sky="on"] #root svg[stroke="#4A7FFF"], html[data-sky="on"] #root svg[stroke="#6A9FFF"],
+html[data-sky="on"] #root svg [stroke="#4A7FFF"], html[data-sky="on"] #root svg[stroke="rgba(255,255,255,.35)"],
+html[data-sky="on"] #root svg[stroke="rgba(255,255,255,.65)"], html[data-sky="on"] #root svg[stroke="#fff"] {
+  stroke: var(--sky-ink);
+}
+
+/* ── Form fields → a surface with the ink on it ── */
+html[data-sky="on"] #root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+html[data-sky="on"] #root textarea,
+html[data-sky="on"] #root select {
+  background: rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .92)) !important;
+  color: var(--sky-ink) !important;
+  border-color: rgb(var(--sky-r) / calc(var(--sky-r1) * .95)) !important;
+  caret-color: var(--sky-navy);
+}
+html[data-sky="on"] #root input::placeholder, html[data-sky="on"] #root textarea::placeholder { color: var(--sky-ph) !important; }
+html[data-sky="on"] #root div.sky-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) { background: transparent !important; color: var(--sky-ink) !important; border: 0 !important; }
+html[data-sky="on"] #root .sky-search input::placeholder { color: var(--sky-ink-2) !important; }
+html[data-sky="on"] #root input[type="checkbox"], html[data-sky="on"] #root input[type="radio"] { accent-color: var(--sky-navy); }
+
+
+/* ── A solid fill has its own ink (the accent's, and white on the red alarm) ──
+ * Last in the file so it wins over the remap above, for the fill itself
+ * and everything inside it. */
+html[data-sky="on"] #root [style*="background: rgb(74, 127, 255)"], html[data-sky="on"] #root [style*="background: rgb(74, 127, 255)"] *,
+html[data-sky="on"] #root [style*="background: rgb(60, 110, 255)"], html[data-sky="on"] #root [style*="background: rgb(60, 110, 255)"] *,
+html[data-sky="on"] #root [style*="background: rgb(10, 132, 255)"], html[data-sky="on"] #root [style*="background: rgb(10, 132, 255)"] *,
+html[data-sky="on"] #root [style*="background: rgb(47, 111, 224)"], html[data-sky="on"] #root [style*="background: rgb(47, 111, 224)"] *,
+html[data-sky="on"] #root .sky-primary, html[data-sky="on"] #root .sky-primary *,
+html[data-sky="on"] #root .sky-szq[aria-pressed="true"], html[data-sky="on"] #root .sky-szq[aria-pressed="true"] * {
+  color: var(--sky-on-fill) !important;
+}
+html[data-sky="on"] #root [style*="background: rgb(224, 49, 49)"], html[data-sky="on"] #root [style*="background: rgb(224, 49, 49)"] *,
+html[data-sky="on"] #root [style*="background: rgba(230, 40, 40"], html[data-sky="on"] #root [style*="background: rgba(230, 40, 40"] *,
+html[data-sky="on"] #root [style*="background: rgba(225, 40, 40"], html[data-sky="on"] #root [style*="background: rgba(225, 40, 40"] *,
+html[data-sky="on"] #root [style*="background: rgba(200, 20, 20"], html[data-sky="on"] #root [style*="background: rgba(200, 20, 20"] * {
+  color: #fff !important;
+}
+
+/* ── Header bands drawn as a radial/linear gradient over the photo → glass.
+ * A gradient over the room is exactly what the DNA forbids, and the text on
+ * those bands (screen titles) sat on the bare sky's deep blue, where no dark
+ * ink reaches 4.5:1. They become standard glass instead. */
+html[data-sky="on"] #root [style*="background: radial-gradient"] {
+  background: var(--sky-glass) !important;
+  border-color: var(--sky-rim) !important;
+}
+/* Fades to black under old hero art (empty layers only: a fade that carries
+   text, like the live status on a New Arrivals tile, stays). */
+html[data-sky="on"] #root [style*="linear-gradient(transparent, rgb(0, 0, 0))"]:empty,
+html[data-sky="on"] #root [style*="linear-gradient(rgb(0, 0, 0), transparent)"]:empty,
+html[data-sky="on"] #root [style*="linear-gradient(transparent, rgba(0, 0, 0"]:empty {
+  display: none !important;
+}
+/* The old dark hero photos (public/hero/*): the room is the only background. */
+html[data-sky="on"] #root img[src^="/hero/"] { display: none !important; }
+html[data-sky="on"] #root div:has(> img[src^="/hero/"]) { display: none !important; }
+
+/* ── Sidebars / rails: STRONG glass (dense with text). ── */
+html[data-sky="on"] #root aside[style*="background: rgba(255, 255, 255, 0.0"],
+html[data-sky="on"] #root aside[style*="background: rgb(4, 5, 10)"] {
+  background: var(--sky-glass-strong) !important;
+  border-color: var(--sky-rim) !important;
+}

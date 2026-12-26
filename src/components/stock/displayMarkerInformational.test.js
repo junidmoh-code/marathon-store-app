@@ -30,6 +30,7 @@
 // failure it guards is invisible: a re-introduced divert looks like a working
 // screen right up until an assistant loses a sale in front of a customer.
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
@@ -38,7 +39,7 @@ import {
 } from "./availabilityCore";
 import { displayUnitsByCell } from "./displayPairCore";
 
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 // The quick-add size gate the desktop hover grid calls (lifted out of App.jsx
 // 2026-10-19 for the sneaker wall) — its body, sliced to the function's end.
 const MODEL = readFileSync(new URL("../assistant/assistantOrderModel.js", import.meta.url), "utf8");

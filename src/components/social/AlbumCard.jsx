@@ -20,6 +20,7 @@
 // photograph, which is the most convincing way to be wrong. Where an item can
 // no longer be resolved it is named as missing and left OUT of the total — a
 // sum that quietly drops a line is worse than one that admits it is partial.
+import { useKept } from "../sky/wayBack.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, bGray } from "../stock/ui";
 import RowBoundary from "./RowBoundary";
@@ -38,8 +39,8 @@ export default function AlbumCard({ products = [], onNotice }) {
   // Held locally as well as pushed to the parent: the notice banner lives
   // inside Queue, so a notice raised from this tab has nowhere to appear.
   const [error, setError] = useState(null);
-  const [filter, setFilter] = useState("all");
-  const [openId, setOpenId] = useState(null);
+  const [filter, setFilter] = useKept("AlbumCard.filter", "all");
+  const [openId, setOpenId] = useKept("AlbumCard.openId", null);
 
   useEffect(() => {
     let alive = true;
@@ -89,15 +90,18 @@ export default function AlbumCard({ products = [], onNotice }) {
 
   return (
     <RowBoundary>
-      <div style={{ font: FONT, color: "#fff" }}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
-          {FILTERS.map((f) => (
-            <button key={f.key} onClick={() => setFilter(f.key)}
-                    style={{ ...(filter === f.key ? tabOn : tabOff), padding: "6px 12px", fontSize: ".76rem" }}>
-              {f.label}
-            </button>
-          ))}
-          <span style={{ color: GRAY, fontSize: ".74rem", marginLeft: "auto" }}>
+      <div style={{ font: FONT, color: "#fff", padding: "12px 18px 0" }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
+          {/* The filters are ONE scrolling row (Junid 12 Nov); the count stays beside it. */}
+          <div data-chip-row="" style={{ display: "flex", gap: 8, flexWrap: "nowrap", overflowX: "auto", flex: "1 1 auto", minWidth: 0 }}>
+            {FILTERS.map((f) => (
+              <button key={f.key} onClick={() => setFilter(f.key)}
+                      style={{ ...(filter === f.key ? tabOn : tabOff), padding: "6px 12px", fontSize: ".76rem" }}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <span style={{ color: GRAY, fontSize: ".74rem", flex: "0 0 auto", whiteSpace: "nowrap" }}>
             {busy ? "reading the album…" : `${shown.length} of ${all.length} picture${all.length === 1 ? "" : "s"}`}
           </span>
         </div>
@@ -122,7 +126,7 @@ export default function AlbumCard({ products = [], onNotice }) {
           {shown.map((e) => {
             const n = e.products.length;
             return (
-              <button key={e.id} onClick={() => setOpenId(e.id === openId ? null : e.id)}
+              <button className="sg-tile" key={e.id} onClick={() => setOpenId(e.id === openId ? null : e.id)}
                       title={`${e.kind} · ${n} product${n === 1 ? "" : "s"}`}
                       style={{
                         padding: 0, border: e.id === openId ? `1px solid ${BLUE_L}` : "1px solid rgba(255,255,255,.12)",

@@ -3,6 +3,7 @@
 // localStorage, so the route gate is the half that actually does the work.
 // Both gates are pinned here, and the App.jsx wiring is pinned too, because a
 // pure function nobody calls hides nothing.
+import { appSource } from "../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -123,7 +124,7 @@ describe("hiding a card also closes the ROLE it opens", () => {
   // role fails here rather than silently half-hiding, which is exactly how the
   // two divergent ones got in.
   it("every card the home grid builds maps to the role it opens", () => {
-    const app = readFileSync(join(HERE, "../App.jsx"), "utf8");
+    const app = appSource();
     const pairs = [...app.matchAll(/key:"([a-z_]+)"[^}]*?onSelect\(ROLES\.([A-Z_]+)\)/g)]
       .map(([, cardKey, roleConst]) => ({ cardKey, roleConst }));
     expect(pairs.length).toBeGreaterThan(15);
@@ -154,7 +155,7 @@ describe("hiding a card also closes the ROLE it opens", () => {
 // applied only to the tile is undone by the persisted role on the next app
 // open. Both call sites are pinned.
 describe("both gates are wired in App.jsx", () => {
-  const app = readFileSync(join(HERE, "../App.jsx"), "utf8");
+  const app = appSource();
 
   it("imports the module", () => {
     expect(app).toMatch(/import \{ isCardHidden, isRoleHidden \} from "\.\/components\/hiddenCards"/);
@@ -165,7 +166,7 @@ describe("both gates are wired in App.jsx", () => {
   });
 
   it("GATE 2 — the route drops a hidden role home", () => {
-    expect(app).toMatch(/if \(isRoleHidden\(role, permRecord, isSuperAdmin\)\) \{ setRole\(null\); return; \}/);
+    expect(app).toMatch(/if \(isRoleHidden\(role, permRecord, isSuperAdmin\)\) \{ dropHome\(\); return; \}/);
   });
 
   it("the route effect re-runs when the permission record changes", () => {

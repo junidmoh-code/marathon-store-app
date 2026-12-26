@@ -17,6 +17,7 @@
 //   7. KEEP #4  search matches brand names, preview or not
 //   8. KEEP #5  no-stock pills: dim, struck through, no ⊘ cursor, no tooltip
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -45,8 +46,8 @@ beforeAll(() => {
   globalThis.document ??= { addEventListener() {}, removeEventListener() {}, activeElement: null };
 });
 
-const { AssistantDesktop } = await import("../../App.jsx");
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const { AssistantDesktop } = await import("../../screens/AssistantView.jsx");
+const APP = appSource();
 
 
 const KIDS = { id: "pKid", name: "Kids Court Vision", brand: "Nike", retailPrice: 600, categoryKey: "kids-shoes", productType: "sneaker", sizes: ["24", "30", "35", "40"] };
@@ -73,7 +74,7 @@ function mount(over = {}) {
   act(() => { r = TestRenderer.create(<AssistantDesktop {...props} />); });
   return r;
 }
-const card = (r, i) => r.root.findAll(n => n.props?.className === "ad-card")[i];
+const card = (r, i) => r.root.findAll(n => n.type === "article" && String(n.props?.className).split(" ").includes("ad-card"))[i];
 const pills = (r, i) => card(r, i).findAll(n => n.type === "button" && n.props.className === "ad-sz");
 
 describe("kids' sneaker size boxes show both sizes (display only)", () => {
@@ -102,7 +103,7 @@ describe("kids' sneaker size boxes show both sizes (display only)", () => {
       const r = mount();
       act(() => { card(r, i).props.onClick(); });
       return r.root.findAll(n => n.props?.className === "ad-svsz")[0]
-        .findAll(n => n.type === "button").map(b => b.children[0]);
+        .findAll(n => n.type === "button").map(b => b.findAll(n => n.props?.className === "ad-szv")[0].children[0]);
     };
     expect(sizesIn(0)).toEqual(["24 / UK 5", "30 / UK 11", "35 / UK 2.5", "40"]);
     expect(sizesIn(1)).toEqual(["1", "2", "8", "11"]);

@@ -21,33 +21,26 @@ import { styleCodeProgressForFootwear } from "../../utils/styleCodeCapture";
 
 function StatTile({ label, value, sub }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-      <div style={{ ...META, fontSize: 10 }}>{label}</div>
-      <div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: INK, fontVariantNumeric: "tabular-nums" }}>
-        {value}
-      </div>
-      {sub != null && <div style={{ ...META, fontSize: 10, color: "rgba(233,238,255,.35)" }}>{sub}</div>}
+    <div className="id-tile">
+      <span className="id-tile__l">{label}</span>
+      <span className="id-tile__n">{value}</span>
+      {sub != null && <span className="id-tile__s">{sub}</span>}
     </div>
   );
 }
 
 function StatStrip({ stats }) {
   return (
-    <div style={{ ...PANEL, padding: "16px 18px", marginBottom: 18,
-                  display: "flex", gap: 24, alignItems: "flex-end", flexWrap: "wrap" }}>
-      <StatTile label="Assigned" value={stats.assigned} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 160 }}>
-        <div style={{ ...META, fontSize: 10 }}>Completion</div>
-        <div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: INK, fontVariantNumeric: "tabular-nums" }}>
-          {stats.done} / {stats.assigned}
-        </div>
-        <div style={{ height: 4, borderRadius: 999, background: "rgba(255,255,255,.07)", overflow: "hidden" }}>
-          <div style={{ height: "100%", width: `${stats.completionPct}%`, background: BLUE,
-                        boxShadow: `0 0 10px ${BLUE}`, transition: "width .4s ease" }} />
-        </div>
+    <div className="id-bento" style={{ marginBottom: 14 }}>
+      <div className="id-tile">
+        <span className="id-tile__l">Done of {stats.assigned} assigned</span>
+        <span className="id-tile__n">{stats.done}</span>
+        <span role="progressbar" aria-label="Completion" aria-valuenow={stats.completionPct} aria-valuemin={0} aria-valuemax={100} style={{ display: "block", height: 5, marginTop: 10, borderRadius: 999, background: "var(--id-switch-off)", overflow: "hidden" }}>
+          <span style={{ display: "block", height: "100%", width: `${stats.completionPct}%`, borderRadius: 999, background: "var(--sky-fill)", transition: "width .4s ease" }} />
+        </span>
       </div>
       <StatTile label="Outstanding" value={stats.outstanding}
-                sub={stats.waiting > 0 ? `${stats.waiting} WAITING` : null} />
+                sub={stats.waiting > 0 ? `${stats.waiting} waiting on stock` : null} />
     </div>
   );
 }
@@ -56,15 +49,12 @@ function StatStrip({ stats }) {
 function Section({ title, count, defaultOpen, children }) {
   const [open, setOpen] = useState(!!defaultOpen);
   return (
-    <div style={{ marginTop: 20 }}>
-      <button type="button" onClick={() => setOpen((o) => !o)}
-              style={{ ...META, fontSize: 11, background: "none", border: "none", cursor: "pointer",
-                       color: "rgba(233,238,255,.55)", padding: "8px 0", display: "flex",
-                       alignItems: "center", gap: 8, width: "100%", textAlign: "left" }}>
-        <span style={{ transform: open ? "rotate(90deg)" : "none", transition: "transform .15s", display: "inline-block" }}>›</span>
-        {title} <span style={{ color: "rgba(233,238,255,.3)" }}>({count})</span>
+    <div style={{ marginTop: 14 }}>
+      <button type="button" className="id-chip" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {title} <small>{count}</small>
+        <svg className="id-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .15s" }}><path d="M6 9l6 6 6-6" /></svg>
       </button>
-      {open && <div style={{ marginTop: 8 }}>{children}</div>}
+      {open && <div style={{ marginTop: 12 }}>{children}</div>}
     </div>
   );
 }
@@ -100,7 +90,7 @@ export default function TodayView({ store, active, activeItems, completedItems, 
   if (!store) {
     return (
       <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center",
-                    ...META, color: "rgba(233,238,255,.4)" }}>
+                    ...META, color: "var(--id-quiet)" }}>
         NO STORE IN SCOPE
       </div>
     );
@@ -113,8 +103,8 @@ export default function TodayView({ store, active, activeItems, completedItems, 
     return (
       <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center",
                     display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ ...META, color: AMBER }}>FEED UNAVAILABLE</div>
-        <div style={{ fontFamily: FONT, fontSize: 14, color: "rgba(233,238,255,.5)" }}>
+        <div style={{ ...META, color: AMBER }}>Feed unavailable</div>
+        <div style={{ fontFamily: FONT, fontSize: 14, color: "var(--id-quiet)" }}>
           Today's checks couldn't be read for this store. This isn't an empty day — it's a read
           error{typeof error === "string" ? ` (${error})` : ""}. It clears on its own once the feed is reachable.
         </div>
@@ -133,16 +123,16 @@ export default function TodayView({ store, active, activeItems, completedItems, 
       <StatStrip stats={feed.stats} />
 
       {!ready && (
-        <div style={{ ...META, textAlign: "center", padding: "24px 0", color: "rgba(233,238,255,.35)" }}>
-          LOADING FEED…
+        <div style={{ ...META, textAlign: "center", padding: "24px 0", color: "var(--id-quiet)" }}>
+          Loading…
         </div>
       )}
 
       {nothingYet && (
         <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center",
                       display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ ...META, color: BLUE_SOFT }}>NOTHING OUTSTANDING</div>
-          <div style={{ fontFamily: FONT, fontSize: 14, color: "rgba(233,238,255,.5)" }}>
+          <div style={{ ...META, color: BLUE_SOFT }}>Nothing outstanding</div>
+          <div style={{ fontFamily: FONT, fontSize: 14, color: "var(--id-quiet)" }}>
             No clothing or perfume has sold today, or every display has been checked. New checks appear here the moment an item sells.
           </div>
         </div>
@@ -151,8 +141,8 @@ export default function TodayView({ store, active, activeItems, completedItems, 
       {/* Outstanding — the work you can act on, always expanded */}
       {gridRows.length > 0 && (
         <div>
-          <div style={{ ...META, fontSize: 11, color: "rgba(233,238,255,.55)", padding: "8px 0 12px" }}>
-            OUTSTANDING <span style={{ color: "rgba(233,238,255,.3)" }}>({gridRows.length})</span>
+          <div style={{ font: "500 18px/1.2 var(--sky-font)", color: "var(--sky-ink-deep)", padding: "6px 2px 12px" }}>
+            Outstanding
           </div>
           <CardGrid>
             {gridRows.map((c) => (
@@ -164,7 +154,7 @@ export default function TodayView({ store, active, activeItems, completedItems, 
 
       {/* Waiting on stock — held, collapsed by default */}
       {feed.waiting.length > 0 && (
-        <Section title="WAITING ON STOCK" count={feed.waiting.length}>
+        <Section title="Waiting on stock" count={feed.waiting.length}>
           <CardGrid>
             {feed.waiting.map((c) => (
               <CheckCard key={c.key} check={c} variant="waiting" />
@@ -177,7 +167,7 @@ export default function TodayView({ store, active, activeItems, completedItems, 
           carries its own result tag), collapsed by default. Titled COMPLETED not
           CONFIRMED because a no-stock result is completed work too. */}
       {feed.completed.length > 0 && (
-        <Section title="COMPLETED" count={feed.completed.length}>
+        <Section title="Completed" count={feed.completed.length}>
           <CardGrid>
             {feed.completed.map((c) => (
               <CheckCard key={c.key} check={c} variant="completed" />

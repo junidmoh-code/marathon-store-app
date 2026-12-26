@@ -8,10 +8,11 @@
 // photo still uploads, every test still passes, and the only symptom is a
 // blank square on an offline till weeks later. That is precisely the failure
 // this whole change exists to end, so the wiring is pinned, not trusted.
+import { appSource } from "./testing/appSource.cjs";
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
-const app = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+const app = appSource();
 // Line comments stripped for the "no hand-built path" checks below: the whole
 // point of those is that no CODE names a thumbnail path, while the comments
 // explaining the convention are expected to name it.

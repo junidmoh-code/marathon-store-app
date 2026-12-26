@@ -1,0 +1,76 @@
+/* ─── ONE LINE PER CHIP ROW (Junid 12 Nov) ────────────────────────────────────
+ *
+ * "Any chip or tab group anywhere in the app is a single horizontally
+ * scrolling row and never wraps or overlaps."
+ *
+ * Two ways a row qualifies:
+ *   1. It says so: [data-chip-row] (new and redesigned screens tag their rows),
+ *      [role="tablist"], or the admin design system's .sky-row1.
+ *   2. It looks like one: a legacy inline-styled flex row that WRAPS and whose
+ *      children are all pill buttons (border-radius 999px / 20px+ written
+ *      inline, the stock console's tabOn/tabOff included). chipRowFade.js marks
+ *      such a row with data-chip-auto the moment it is added, so the ~60 legacy
+ *      screens — several of them guarded files no reskin may edit (CLAUDE.md) —
+ *      get the rule without a line of their code changing.
+ *
+ * Never :has() with [style*=...] inside it, here or in any stylesheet: then EVERY
+ * inline style change anywhere (a sheet under the finger, a photo fading in)
+ * makes the browser work the whole page out again (26 Dec 2026: about 500
+ * elements a frame while a sheet was dragged). The repeated attribute and
+ * :not(none) keep the exact strength the :has() form had.
+ *
+ * Presentation only: same buttons, same handlers, same order. A row that no
+ * longer fits scrolls sideways; its edges fade to say so (mask on the row's own
+ * box — nothing is drawn over the photo).
+ *
+ * scripts/sky-chip-rows.e2e.mjs proves it per route at 390x844 and 1440x900:
+ * every such container lays its children on one line.
+ */
+
+html[data-sky="on"] :is(
+  [data-chip-row],
+  [role="tablist"]:not(.wht-tiles),
+  #root [data-chip-auto][data-chip-auto][data-chip-auto]:not(none)
+) {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 24px;
+  touch-action: pan-x pan-y;
+  /* The edge fade is drawn ONLY on a side with more to scroll (data-fade,
+     kept by src/utils/chipRowFade.js) — a row at rest that fits shows every
+     chip whole and at full contrast. */
+  padding-inline: 1px;
+  min-width: 0;
+  max-width: 100%;
+}
+html[data-sky="on"] :is(
+  [data-chip-row],
+  [role="tablist"]:not(.wht-tiles),
+  #root [data-chip-auto][data-chip-auto][data-chip-auto]:not(none)
+)::-webkit-scrollbar { display: none; }
+html[data-sky="on"] :is(
+  [data-chip-row],
+  [role="tablist"]:not(.wht-tiles),
+  #root [data-chip-auto][data-chip-auto][data-chip-auto]:not(none)
+) > * {
+  /* Never shrinks below its label; a row that asked its chips to share the
+     width equally (flex: 1) still does when there is room. */
+  flex-shrink: 0 !important;
+  min-width: max-content !important;
+  white-space: nowrap !important;
+  max-width: none !important;
+}
+/* The Warehouse status tiles (WarehouseTop.jsx, role=tablist) are a fixed
+   one-row segmented grid by design and keep their grid. */
+
+/* Edge fade, per side, only while there is more to scroll that way. */
+/* The #root and the repeated attribute outrank a row's own fixed fade (a screen's tabs, the brands on the Order screen), which only
+   ever faded the right side: a tab slid half away on the left was cut hard by the edge of the screen. */
+html[data-sky="on"] :is([data-fade], #root [data-fade][data-fade][data-fade]) { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); }
+html[data-sky="on"] :is([data-fade], #root [data-fade][data-fade][data-fade]):is([data-fade="l"], [data-fade="lr"]) { --fl: 28px; }
+html[data-sky="on"] :is([data-fade], #root [data-fade][data-fade][data-fade]):is([data-fade="r"], [data-fade="lr"]) { --fr: 28px; }

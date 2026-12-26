@@ -52,6 +52,9 @@
 // comes from a human tapping it, and the picker opens with nothing chosen.
 // Pinned by displaySizeNeverPreselected.test.js.
 
+import { useInnerBack } from "../sky/innerBack.js";
+import { useKept, useOnChange } from "../sky/wayBack.js";
+import "../../styles/tabs/b2.css";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   unregisteredAcrossHubs, hubForSize, filterCandidates, zeroStockSearchCandidates, registeredDisplays, rowSizeText, openRowIndex,
@@ -159,7 +162,7 @@ const sheet = {
          justifyContent: "space-between", gap: 8, marginTop: 10, padding: "9px 14px",
          borderRadius: 11, border: LINE, background: SURFACE, color: INK, cursor: "pointer",
          fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, letterSpacing: "-0.01em", textAlign: "left" },
-  menu: { marginTop: 4, border: LINE, borderRadius: 11, background: "#111214", overflow: "hidden" },
+  menu: { marginTop: 4, border: LINE, borderRadius: 11, background: "var(--r3-box, #111214)", overflow: "hidden" },
   menuItem: (on) => ({ display: "block", width: "100%", textAlign: "left", border: "none", cursor: "pointer",
                        fontFamily: "inherit", fontSize: 14, padding: "10px 14px",
                        background: on ? "rgba(255,255,255,.08)" : "transparent", color: on ? INK : DIM }),
@@ -182,7 +185,7 @@ const sheet = {
                      background: tone === "err" ? "rgba(248,113,113,.10)" : "rgba(74,222,128,.10)",
                      color: tone === "err" ? BAD : GOOD }),
   empty: { textAlign: "center", color: FAINT, padding: "56px 12px", fontSize: 13.5, lineHeight: 1.6 },
-  thumb: { width: 46, height: 58, objectFit: "cover", borderRadius: 9, flexShrink: 0,
+  thumb: { width: 56, height: 56, objectFit: "cover", borderRadius: 15, flexShrink: 0,
            background: "rgba(255,255,255,.05)" },
   pill: { display: "inline-block", padding: "3px 9px", borderRadius: 999, fontSize: 11.5,
           fontWeight: 600, background: "rgba(255,255,255,.07)", color: DIM, marginRight: 6 },
@@ -206,7 +209,8 @@ const Thumb = React.memo(function Thumb({ p }) {
 }, (a, b) => a.p === b.p || (a.p?.id === b.p?.id && a.p?.photoUrl === b.p?.photoUrl && primaryThumbUrl(a.p, a.p?.id) === primaryThumbUrl(b.p, b.p?.id)));
 
 export default function DisplayRegistrationView({ products = [], orders = [], ordersScope = null, myShop = null, onExit }) {
-  const [labelsOpen, setLabelsOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useKept("DisplayRegistrationView.labelsOpen", false);
+  useInnerBack(labelsOpen ? () => setLabelsOpen(false) : null, "Displays"); // Back closes Labels first: to the wall, where it was
   if (labelsOpen) {
     return (
       <Suspense fallback={null}>
@@ -250,19 +254,19 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   );
   // SEARCH WAITS 150 ms after the last key (Junid, 8 Dec 2026), and runs on
   // what is already in memory — the box shows every key at once.
-  const [qInput, setQInput] = useState("");
-  const [q, setQ] = useState("");
-  useEffect(() => {
+  const [qInput, setQInput] = useKept("DisplayRegistrationWall.qInput", "");
+  const [q, setQ] = useKept("DisplayRegistrationWall.q", "");
+  useOnChange(() => {
     const t = setTimeout(() => { setQ(qInput); setPage(0); }, 150);
     return () => clearTimeout(t);
   }, [qInput]);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useKept("DisplayRegistrationWall.page", 0);
   const [acting, setActing] = useState(null);      // productId whose picker is open
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState(null);
   const [storeMenu, setStoreMenu] = useState(false);
-  const [reqOpen, setReqOpen] = useState(false);     // Requested bar — closed by default
-  const [dupOpen, setDupOpen] = useState(false);     // duplicates bar — closed by default
+  const [reqOpen, setReqOpen] = useKept("DisplayRegistrationWall.reqOpen", false);     // Requested bar — closed by default
+  const [dupOpen, setDupOpen] = useKept("DisplayRegistrationWall.dupOpen", false);     // duplicates bar — closed by default
   // Taps the outbox has not confirmed yet, so the screen shows them at once:
   // { [store::productId]: { size, entryId } } and a set of closed row ids.
   const [optimistic, setOptimistic] = useState({});
@@ -615,7 +619,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // One card for a shoe already on the record — the main list and the
   // duplicates bar share it, so the buttons work the same in both.
   const recordCard = (g) => (
-        <div key={`r-${g.productId}`} style={sheet.card}>
+        <div key={`r-${g.productId}`} className="prow" style={sheet.card}>
           <Thumb p={g.product} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={sheet.name}>{g.productName}</div>
@@ -641,15 +645,15 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
             ) : acting === `print-${g.productId}` && g.product ? (
               printPicker(g.product, g.productId)
             ) : (
-              <div style={sheet.row}>
-                <button style={sheet.btn()} disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)} onClick={() => setActing(`fix-${g.productId}`)}>Different size</button>
+              <div className="dr-acts" style={sheet.row}>
+                <button className="id-btn" disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)} onClick={() => setActing(`fix-${g.productId}`)}>Different size</button>
                 {g.rows.map((r) => (
-                  <button key={r.rowId} style={sheet.btn()} disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)}
+                  <button key={r.rowId} className="id-btn" disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)}
                           onClick={() => closeRow(r, "returned")}>
                     {g.rows.length > 1 ? `Not there — size ${formatSize(rowSizeText(r))}${new Set(g.rows.map((x) => x.store)).size > 1 ? ` (${labelFor(r.store)})` : ""}` : "Not on the wall any more"}
                   </button>
                 ))}
-                <button style={sheet.btn()} disabled={!!busy || !g.product}
+                <button className="id-btn" disabled={!!busy || !g.product}
                         onClick={() => setActing(`print-${g.productId}`)}>Print label</button>
                 <HistoryToggle row={g.rows[0]} />
               </div>
@@ -659,20 +663,20 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   );
 
   return (
-    <div style={sheet.page}>
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-        <div>
+    <div className="b2 dr-page" style={sheet.page}>
+      <div className="dr-head" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+        <div className="b2-dup">
           <h1 style={sheet.h1}>Display Registration</h1>
           <div style={sheet.sub}>What is standing on the wall, and what is not.</div>
         </div>
         <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-          <button onClick={onOpenLabels} style={{ ...sheet.btn(), padding: "8px 14px" }}>Labels</button>
-          <button onClick={onExit} style={{ ...sheet.btn(), padding: "8px 14px", color: DIM }}>Exit</button>
+          <button type="button" className="id-btn" onClick={onOpenLabels}>Labels</button>
+          <button type="button" className="id-btn b2-dup" onClick={onExit}>Exit</button>
         </div>
       </div>
 
-      <div style={{ marginTop: 16 }}>
-        <button type="button" style={sheet.bar} aria-expanded={storeMenu}
+      <div className="dr-row" style={{ marginTop: 16 }}>
+        <button type="button" className="dr-pick" style={sheet.bar} aria-expanded={storeMenu}
                 onClick={() => STORES.length > 1 && setStoreMenu((o) => !o)}>
           <span>{division.label}{pendingN > 0 && (
             <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 500, color: DIM }}>
@@ -680,7 +684,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
               {pendingN} pending
             </span>
           )}</span>
-          {STORES.length > 1 && <span style={{ color: DIM }}>{storeMenu ? "▴" : "▾"}</span>}
+          {STORES.length > 1 && <span className="sg-chev" data-open={storeMenu || undefined} style={{ color: DIM }}>{storeMenu ? "▴" : "▾"}</span>}
         </button>
         {storeMenu && (
           <div style={sheet.menu} role="listbox">
@@ -703,15 +707,15 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
 
       {/* ── REQUESTED — in flight to this wall, and sent in the last day ───── */}
       {ready && requestList.length > 0 && (
-        <button type="button" style={sheet.bar} aria-expanded={reqOpen || !!q.trim()} onClick={() => setReqOpen((o) => !o)}>
+        <button type="button" className="dr-pick" style={sheet.bar} aria-expanded={reqOpen || !!q.trim()} onClick={() => setReqOpen((o) => !o)}>
           <span>{`Requested for ${division.label} · ${requestList.length}`}</span>
-          <span style={{ color: DIM }}>{reqOpen || q.trim() ? "▾" : "▸"}</span>
+          <span className="sg-chev sg-chev--r" data-open={reqOpen || !!q.trim() || undefined} style={{ color: DIM }}>{reqOpen || q.trim() ? "▾" : "▸"}</span>
         </button>
       )}
       {ready && (reqOpen || !!q.trim()) && requestList.map((r) => {
         const p = productsById.get(r.productId);
         return (
-          <div key={`q-${r.productId}`} style={sheet.card}>
+          <div key={`q-${r.productId}`} className="dr-card prow" style={sheet.card}>
             <Thumb p={p} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={sheet.name}>{p?.name || r.order?.productName || r.productId}</div>
@@ -734,8 +738,8 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
                               || (r.order?.displayRefillHub ? sizesOf(p).map((x) => ({ sizeKey: stockSizeKey(x), hub: r.order.displayRefillHub })) : []) }, sz)}
                             onCancel={() => setActing(null)} />
               ) : (
-                <div style={sheet.row}>
-                  <button style={sheet.btn("primary")} disabled={!!busy || pendingKeys.has(`${store}::${r.productId}`)} onClick={() => setActing(`req-${r.productId}`)}>On the wall</button>
+                <div className="dr-acts" style={sheet.row}>
+                  <button className="id-btn id-btn--go" disabled={!!busy || pendingKeys.has(`${store}::${r.productId}`)} onClick={() => setActing(`req-${r.productId}`)}>On the wall</button>
                 </div>
               ))}
             </div>
@@ -748,7 +752,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
 
       {/* ── NOT ON THE RECORD — the walk ──────────────────────────────────── */}
       {ready && shown.map((c) => (
-        <div key={c.productId} style={sheet.card}>
+        <div key={c.productId} className="dr-card prow" style={sheet.card}>
           <Thumb p={c.product} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={sheet.name}>{c.productName}</div>
@@ -771,15 +775,15 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
             ) : acting === `print-${c.productId}` && c.product ? (
               printPicker(c.product, c.productId)
             ) : (
-              <div style={sheet.row}>
-                <button style={sheet.btn("primary")} disabled={!!busy} onClick={() => setActing(c.productId)}>On the wall</button>
+              <div className="dr-acts" style={sheet.row}>
+                <button className="id-btn id-btn--go" disabled={!!busy} onClick={() => setActing(c.productId)}>On the wall</button>
                 {/* A designer-shoes line can be registered but not requested: raising display requests stays on the refill engine's own shoe test (20 Dec 2026). */}
-                <button style={sheet.btn()} disabled={!!busy || !canRequest || noneAnywhere(c) || !!c.zeroStock || (!!c.product && !productIsFootwear(c.product))}
+                <button className="id-btn" disabled={!!busy || !canRequest || noneAnywhere(c) || !!c.zeroStock || (!!c.product && !productIsFootwear(c.product))}
                         title={canRequest ? "" : requestable
                           ? `Switch to ${division.label} on that device to request for this wall.`
                           : `Display requests are not switched on for ${division.label}.`}
                         onClick={() => notOnWall(c)}>Not on the wall</button>
-                <button style={sheet.btn()} disabled={!!busy || !c.product}
+                <button className="id-btn" disabled={!!busy || !c.product}
                         onClick={() => setActing(`print-${c.productId}`)}>Print label</button>
               </div>
             )}
@@ -788,7 +792,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       ))}
 
       {ready && found.length > shown.length && (
-        <button style={{ ...sheet.btn(), width: "100%", marginTop: 12 }} onClick={() => setPage((p) => p + 1)}>
+        <button className="id-btn" style={{ display: "flex", margin: "12px auto 0" }} onClick={() => setPage((p) => p + 1)}>
           Show {Math.min(PAGE, found.length - shown.length)} more
         </button>
       )}
@@ -811,7 +815,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
         <button type="button" style={{ ...sheet.bar, marginTop: 22, color: DIM }} aria-expanded={dupOpen}
                 onClick={() => setDupOpen((o) => !o)}>
           <span>{`${duplicates.length === 1 ? "1 shoe" : `${duplicates.length} shoes`} with duplicate records`}</span>
-          <span>{dupOpen ? "▾" : "▸"}</span>
+          <span className="sg-chev sg-chev--r" data-open={dupOpen || undefined}>{dupOpen ? "▾" : "▸"}</span>
         </button>
       )}
       {ready && dupOpen && duplicates.length > 0 && (

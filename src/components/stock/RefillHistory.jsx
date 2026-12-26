@@ -28,10 +28,11 @@
 // REQUESTS_INDEXED in refillHistoryCore.js switches to the whole-node fallback
 // (amber banner) if the console index is ever removed. One-shot get(), never a
 // live listener — history does not tick.
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { ref, query, orderByChild, startAt, endBefore, equalTo, get } from "firebase/database";
 import { database } from "../../firebase";
-import { GRAY, GREEN, RED, AMBER, BLUE, FONT } from "./ui";
+import { GRAY, RED, AMBER, BLUE, FONT } from "./ui";
 import { serverNowMs } from "../../utils/serverTime";
 import { useEngineConfig } from "./useStock";
 import { useNetwork } from "../../utils/useNetwork";
@@ -41,8 +42,9 @@ import {
   REQUESTS_INDEXED, resolveRange, saDayOf, shiftDay, hubStepsFor, stepHub,
   STATUS_LABEL, STATUS_EXPLAIN, REASON_TEXT, requestRows, movementRows, mergeRows,
 } from "./refillHistoryCore";
-import { MirroredImg } from "../../offline/MirroredImg.jsx";
+import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { nameOf } from "./sectionRouting";
+import ChipTabs from "../shared/ChipTabs.jsx";
 import { readPathOnce } from "../../offline/localReads";
 
 const LOC_LABEL = {
@@ -51,11 +53,6 @@ const LOC_LABEL = {
 };
 const loc = (k) => LOC_LABEL[k] || nameOf(k);   // a location this map does not name is named by the network registry
 
-const TONE = {
-  fulfilled: GREEN, requested: "#9DBCFF", queued: AMBER, rejected: RED,
-  withdrawn: AMBER, parked: AMBER,
-  display_in: GREEN, display_out: "#9DBCFF",
-};
 // disp_ movements are EVERY order dispatched out of a hub, not only displays.
 const KIND_LABEL = { display_in: "Display → hub", display_out: "Sent out" };
 
@@ -69,31 +66,14 @@ const DAY_FMT = new Intl.DateTimeFormat("en-GB", {
 const fmtDay = (saDay) => DAY_FMT.format(new Date(`${saDay}T12:00:00.000Z`));
 
 // The app's card idiom — navy surface, blue accent (home page / hub cards).
-const CARD = {
-  background: "rgba(4,5,10,1)",
-  border: "1px solid rgba(60,110,255,.35)",
-  borderRadius: 14,
-  boxShadow: "0 0 10px rgba(60,110,255,.10)",
-};
-const ARROW = (enabled) => ({
-  width: 48, height: 48, borderRadius: 12, cursor: enabled ? "pointer" : "default",
-  border: enabled ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.08)",
-  background: enabled ? "rgba(60,110,255,.12)" : "rgba(255,255,255,.02)",
-  color: enabled ? "#9DBCFF" : "rgba(255,255,255,.25)",
-  fontSize: 20, fontWeight: 800, fontFamily: FONT,
-  display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-});
 
 // One stepper line — shared by the day (top) and hub (bottom) controls.
 function StepperBar({ onBack, onForward, backEnabled, forwardEnabled, title, sub, backLabel, forwardLabel }) {
   return (
-    <div style={{ ...CARD, display: "flex", alignItems: "center", gap: 12, padding: "10px 12px" }}>
-      <button type="button" aria-label={backLabel} onClick={onBack} disabled={!backEnabled} style={ARROW(backEnabled)}>‹</button>
-      <div style={{ flex: 1, textAlign: "center", minWidth: 0 }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: "#fff", fontFamily: FONT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
-        {sub && <div style={{ fontSize: 11.5, color: GRAY, marginTop: 2 }}>{sub}</div>}
-      </div>
-      <button type="button" aria-label={forwardLabel} onClick={onForward} disabled={!forwardEnabled} style={ARROW(forwardEnabled)}>›</button>
+    <div className="id-step">
+      <button type="button" className="id-chip id-chip--icon" style={{ borderRadius: 999 }} aria-label={backLabel} onClick={onBack} disabled={!backEnabled}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+      <div><b>{title}</b>{sub && <span>{sub}</span>}</div>
+      <button type="button" className="id-chip id-chip--icon" style={{ borderRadius: 999 }} aria-label={forwardLabel} onClick={onForward} disabled={!forwardEnabled}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
     </div>
   );
 }
@@ -117,6 +97,7 @@ export default function RefillHistory({ products = [] }) {
   const [day, setDay] = useState(todayStr);
   const [hubIdx, setHubIdx] = useState(0);
   const [tab, setTab] = useState("requested");
+  useOpenAtTop(tab);
 
   // The one-day range drives every bounded query, exactly as the old quick
   // ranges did — resolved once per selection, not per render.
@@ -236,29 +217,12 @@ export default function RefillHistory({ products = [] }) {
       />
 
       {/* ── STATUS TABS — each opens its own rows ── */}
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2 }} role="tablist">
-        {TAB_KEYS.map((k) => {
-          const on = tab === k;
-          const tone = TONE[k] || GRAY;
-          return (
-            <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setTab(k)}
-                    style={{ flex: "0 0 auto", minHeight: 44, padding: "10px 15px", borderRadius: 999, cursor: "pointer",
-                             fontSize: 13.5, fontWeight: 800, fontFamily: FONT, whiteSpace: "nowrap",
-                             border: on ? `1px solid ${tone}` : "1px solid rgba(255,255,255,.1)",
-                             background: on ? `${tone}22` : "rgba(4,5,10,1)",
-                             color: on ? "#fff" : "rgba(255,255,255,.55)" }}>
-              {KIND_LABEL[k] || STATUS_LABEL[k]}
-              <span style={{ marginLeft: 7, color: on ? tone : "rgba(255,255,255,.35)", fontVariantNumeric: "tabular-nums" }}>
-                {loading ? "…" : (counts[k] || 0)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <ChipTabs sections label="Status" value={tab} onChange={setTab}
+                items={TAB_KEYS.map((k) => ({ id: k, label: KIND_LABEL[k] || STATUS_LABEL[k], count: loading ? "…" : (counts[k] || 0) }))} />
 
-      <div style={{ fontSize: 11.5, color: GRAY, margin: "0 2px", lineHeight: 1.5 }}>
-        {STATUS_EXPLAIN[tab] || ""}
-        {(tab === "requested" || tab === "queued") && " · shown whatever the raise date"}
+      <div className="id-quiet" style={{ margin: "-2px 2px 0", color: "var(--sky-ink-deep)" }}>
+        {String(STATUS_EXPLAIN[tab] || "").replace(/^./, (c) => c.toUpperCase())}
+        {(tab === "requested" || tab === "queued") && !/any raise date/.test(STATUS_EXPLAIN[tab] || "") && " · shown whatever the raise date"}
         {!REQUESTS_INDEXED && (
           <span style={{ color: AMBER }}>
             {" "}· movements are date-ranged; request outcomes are filtered after a full read
@@ -267,43 +231,40 @@ export default function RefillHistory({ products = [] }) {
         )}
       </div>
 
-      {mvError && <div style={{ ...CARD, padding: 14, color: AMBER, fontSize: 13 }}>Movements didn&rsquo;t load ({mvError}). Request outcomes are still accurate; the physical-move rows are missing.</div>}
-      {rrError && <div style={{ ...CARD, padding: 14, color: AMBER, fontSize: 13 }}>Request outcomes didn&rsquo;t load ({rrError}). If the date index was just added, reload.</div>}
+      {mvError && <div className="id-card">Movements didn&rsquo;t load ({mvError}). Request outcomes are still accurate; the physical-move rows are missing.</div>}
+      {rrError && <div className="id-card">Request outcomes didn&rsquo;t load ({rrError}). If the date index was just added, reload.</div>}
 
       {loading ? (
-        <div style={{ ...CARD, padding: 18, color: GRAY, fontSize: 14 }}>Loading&hellip;</div>
+        <div className="id-card">Loading&hellip;</div>
       ) : shown.length === 0 ? (
-        <div style={{ ...CARD, padding: 18, color: GRAY, fontSize: 14 }}>
+        <div className="id-card">
           Nothing under &ldquo;{KIND_LABEL[tab] || STATUS_LABEL[tab]}&rdquo; at {hubStep.label === "All" ? "any location" : hubStep.label} on this day.
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {shown.map((r) => {
             const p = byId.get(r.productId);
-            const tone = TONE[bucketOf(r)] || GRAY;
             const qty = r.movedQty ?? r.qty;
             return (
-              <div key={r.key} style={{ ...CARD, padding: "14px 15px", borderColor: `${tone}44` }}>
+              <div key={r.key} className="id-card" data-bucket={bucketOf(r)}>
                 <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                   {p?.photoUrl
-                    ? <MirroredImg productId={p.id} src={p.photoUrl} alt="" style={{ width: 48, height: 48, borderRadius: 9, objectFit: "cover", flexShrink: 0 }} />
-                    : <span style={{ width: 48, height: 48, borderRadius: 9, background: "rgba(60,110,255,.08)", flexShrink: 0 }} />}
+                    ? <PrimaryPhoto product={p} alt="" className="id-rq__ph" />
+                    : <span className="id-rq__ph" />}
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15.5, fontWeight: 700, color: "#fff", lineHeight: 1.3, overflowWrap: "anywhere" }}>
+                    <div className="id-rq__nm">
                       {p?.name || r.productId}
                     </div>
-                    <div style={{ fontSize: 14.5, color: "rgba(255,255,255,.85)", marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-                      size <b>{r.size || "—"}</b> · <b>×{qty}</b>
+                    {/* SOURCE → DESTINATION, always stated (an open request has no source yet). */}
+                    <div className="id-quiet" style={{ marginTop: 3 }}>
+                      {r.source ? <>{loc(r.source)} <span aria-hidden>→</span> {loc(r.dest)}</> : <>to {loc(r.dest)}</>}
                     </div>
-                    {/* SOURCE → DESTINATION, always stated. */}
-                    <div style={{ fontSize: 13.5, color: GRAY, marginTop: 4 }}>
-                      {loc(r.source)} <span aria-hidden>→</span> {loc(r.dest)}
-                    </div>
-                    <div style={{ fontSize: 12.5, color: GRAY, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
+                    <div className="id-quiet" style={{ fontVariantNumeric: "tabular-nums" }}>
                       {fmtTime(r.ts)}
                       {r.raisedMs && r.resolvedMs && r.raisedMs !== r.ts ? ` · raised ${fmtTime(r.raisedMs)}` : ""}
                     </div>
                   </div>
+                  <span className="id-rq__sz id-hist__sz"><span className="id-sr">size </span><b>{r.size || "—"}</b><span>×{qty}</span></span>
                 </div>
                 {/* WHY and WHO — a rejection with no reason and no name is the
                     thing this view exists to prevent. */}

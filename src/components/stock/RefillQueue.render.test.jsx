@@ -182,7 +182,7 @@ describe("1 · a former hold is an ordinary request line — the worked example,
     const tree = renderQueue();
     // two products on screen (adi grouped incl. both origins, boot) → exactly 2 cards
     const cards = tree.root.findAll((n) =>
-      n.type === "div" && n.props.style?.background === "rgba(4,5,10,1)" &&
+      n.type === "div" && n.props.className === "id-card" &&
       n.children.some?.(() => true) && textOf(n.children).includes("size"));
     const cardTexts = cards.map((c) => textOf(c.children));
     expect(cardTexts.filter((t) => t.includes("Adidas Adi 2000 White Grey"))).toHaveLength(1);
@@ -558,7 +558,7 @@ describe("3 · release windows gate EVERYTHING — no category, no origin exempt
   it("admin taps the status line, sees the waiting rows, and Release now exists ONLY for request rows", async () => {
     perm.permRecord = { stockRole: "admin" };
     const tree = renderQueue();
-    const statusBtn = tree.root.findAll((n) => n.type === "button").find((n) => textOf(n.props.children).includes("waiting"));
+    const statusBtn = tree.root.findAll((n) => n.type === "button").find((n) => textOf(n.children).includes("waiting"));
     act(() => { statusBtn.props.onClick(); });
     const out = textOf(tree.toJSON());
     expect(out).toContain("New Era 9Forty Navy");         // waiting request, listed
@@ -581,7 +581,7 @@ describe("3 · release windows gate EVERYTHING — no category, no origin exempt
 
   it("staff see the waiting count but no Release now anywhere", () => {
     const tree = renderQueue();
-    const statusBtn = tree.root.findAll((n) => n.type === "button").find((n) => textOf(n.props.children).includes("waiting"));
+    const statusBtn = tree.root.findAll((n) => n.type === "button").find((n) => textOf(n.children).includes("waiting"));
     act(() => { statusBtn.props.onClick(); });
     const out = textOf(tree.toJSON());
     tree.unmount();
@@ -688,7 +688,7 @@ describe("device quarantine and the phone on the refusal (device gates ON)", () 
     expect(txnWrites).toHaveLength(0);
     expect(updateMock).not.toHaveBeenCalled();
     expect(pushMock).not.toHaveBeenCalled();
-    expect(out).toContain("paused by Junid");
+    expect(out).toContain("paused by the owner");
   });
 
   it("a quarantined phone's Fulfil moves no stock", async () => {
@@ -701,7 +701,7 @@ describe("device quarantine and the phone on the refusal (device gates ON)", () 
     tree.unmount();
     expect(applyMovementMock).not.toHaveBeenCalled();
     expect(updateMock).not.toHaveBeenCalled();
-    expect(out).toContain("paused by Junid");
+    expect(out).toContain("paused by the owner");
   });
 
   it("a RELEASED phone ({ on: false }) works exactly as before", async () => {
@@ -790,7 +790,7 @@ describe("device gates PAUSED: every phone rejects, cancels and fulfils", () => 
       await act(async () => { await lineButton(rowLineOf(tree, "req:bootreq"), "Out of Stock").props.onClick(); });
       const out = textOf(tree.toJSON());
       tree.unmount();
-      expect(out).not.toContain("paused by Junid");
+      expect(out).not.toContain("paused by the owner");
       expect(txnWrites).toHaveLength(1);
       const rec = txnWrites[0].value;
       expect(rec.status).toBe("cancelled");
@@ -809,7 +809,7 @@ describe("device gates PAUSED: every phone rejects, cancels and fulfils", () => 
       await act(async () => { await confirm.props.onClick(); });
       const out = textOf(tree.toJSON());
       tree.unmount();
-      expect(out).not.toContain("paused by Junid");
+      expect(out).not.toContain("paused by the owner");
       expect(applyMovementMock).toHaveBeenCalled();
     });
 

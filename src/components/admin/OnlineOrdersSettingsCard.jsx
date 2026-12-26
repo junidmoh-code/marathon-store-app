@@ -35,7 +35,7 @@ const page = { minHeight: "100vh", background: "#000", color: "#f2f2f7", padding
 const box = { border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e", marginTop: 16 };
 const label = { fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 };
 const btn = { background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" };
-const row = { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, padding: "12px 0", borderTop: "1px solid #2c2c2e" };
+const row = { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, padding: "12px 0", marginTop: 12, borderTop: "1px solid #2c2c2e" };
 
 const KIND_WORDS = {
   unresolved: "Not in the Shopify sync",
@@ -118,8 +118,8 @@ export default function OnlineOrdersSettingsCard({ authUser, onExit, write = def
   if (!isOwner) {
     return (
       <div style={page}>
-        <p>This screen is for Junid only.</p>
-        <button type="button" style={btn} onClick={onExit}>Back</button>
+        <p>This screen is for owners only.</p>
+        <button type="button" className="one-back" style={btn} onClick={onExit}>Back</button>
       </div>
     );
   }
@@ -158,8 +158,8 @@ export default function OnlineOrdersSettingsCard({ authUser, onExit, write = def
   return (
     <div style={page}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 style={{ margin: 0 }}>Online orders</h2>
-        <button type="button" style={btn} onClick={onExit}>Done</button>
+        <h2 className="b2-dup" style={{ margin: 0 }}>Online orders</h2>
+        <button type="button" className="b2-dup" style={btn} onClick={onExit}>Done</button>
       </div>
       {msg && <p role="status" style={{ color: msg.bad ? "#ff6961" : "#30d158" }}>{msg.text}</p>}
 
@@ -174,7 +174,7 @@ export default function OnlineOrdersSettingsCard({ authUser, onExit, write = def
             {cfg.error && <div style={{ fontSize: 13, color: "#ff6961", marginTop: 4 }}>The switch could not be read — the rule for /config/onlineOrders may be missing.</div>}
           </div>
           {!confirming ? (
-            <button type="button" aria-label="Toggle online orders" disabled={!cfg.settled || busy === "switch"}
+            <button type="button" data-switch={cfg.enabled ? "on" : "off"} aria-label="Toggle online orders" disabled={!cfg.settled || busy === "switch"}
               onClick={() => setConfirming(true)}
               style={{ width: 52, height: 30, borderRadius: 999, border: "none", cursor: "pointer", flexShrink: 0, position: "relative",
                        background: cfg.enabled ? "#30d158" : "rgba(255,255,255,.18)", opacity: !cfg.settled ? 0.5 : 1 }}>

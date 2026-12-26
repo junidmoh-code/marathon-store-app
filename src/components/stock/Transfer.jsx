@@ -21,10 +21,11 @@
 // flagged; applyMovement's negative floor is the hard backstop that blocks an
 // impossible transfer at commit.
 
+import DragSheet from "../sky/DragSheet.jsx";
 import { runPerCell } from "../../utils/perCellParallel";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { ref, update, push, child, get } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { database, auth, functions } from "../../firebase";
 import { applyMovement } from "./applyMovement";
 import { transferMovementId, loadDraft, saveDraft, clearDraft } from "./transferDraft";
@@ -36,6 +37,7 @@ import { Toast, Empty } from "./widgets";
 import { GLASS, GLASS_SOLID, CARD, BLUE_L, GREEN, GRAY, AMBER, BORDER, FONT, input, bGreen, bGhost } from "./ui";
 import { labelNumberFirst, searchProducts } from "../../utils/productSearch";
 import { SizeTag } from "../SizeTag";
+import { CardPhoto } from "../shared/CardPhoto.jsx";
 import { resolveScan, realSizesOf, forgivingBarcodeCandidates } from "./scanResolve";
 import { installBarcodeListener, subscribeBarcode } from "./barcodeListener";
 import FilterPicker from "./FilterPicker";
@@ -80,7 +82,7 @@ const chip = (on) => ({
 
 function Thumb({ product, size = 44 }) {
   const url = product?.photoUrl;
-  if (url) return <img src={url} alt="" style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
+  if (url) return <CardPhoto product={product} style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
   return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, flexShrink: 0 }}>👟</div>;
 }
 
@@ -585,8 +587,10 @@ export default function Transfer({ products, registry, actorRole }) {
       })()}
 
       {/* Source (pick first — the grid + scan act on this location). */}
-      <FilterPicker label="Transfer from" value={from} onChange={pickSource} placeholder="Choose source…" defaultOpen={!from}
-        options={locations.map((l) => ({ id: l.id, label: labelFor(l.id, registry) }))} />
+      <div className="id-row sky-stock-pick">
+        <FilterPicker chip prefix="From" label="Transfer from" value={from} onChange={pickSource} placeholder="Choose source…" defaultOpen={!from}
+          options={locations.map((l) => ({ id: l.id, label: labelFor(l.id, registry) }))} />
+      </div>
 
       {!from ? (
         <Empty>Pick a source location above to start a transfer.</Empty>
@@ -675,8 +679,10 @@ export default function Transfer({ products, registry, actorRole }) {
       )}
 
       {categories.length > 1 && (
-        <FilterPicker label="Category" value={cat} onChange={setCat}
-          options={[{ id: "all", label: "All" }, ...categories.map((c) => ({ id: c, label: c }))]} />
+        <div className="id-row sky-stock-pick">
+          <FilterPicker chip prefix="Category" label="Category" value={cat} onChange={setCat}
+            options={[{ id: "all", label: "All" }, ...categories.map((c) => ({ id: c, label: c }))]} />
+        </div>
       )}
 
       {/* Search */}
@@ -751,9 +757,7 @@ export default function Transfer({ products, registry, actorRole }) {
 
       {/* Size prompt — a sized-clothing scan whose barcode carried no size. */}
       {sizePrompt && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
-             onClick={() => setSizePrompt(null)}>
-          <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS_SOLID, width: "100%", maxWidth: 520, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, padding: 16, maxHeight: "80vh", overflowY: "auto" }}>
+        <DragSheet onDim={() => setSizePrompt(null)} first={0.8} style={{ ...GLASS_SOLID, width: "100%", maxWidth: 520, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, padding: 16, maxHeight: "80vh", overflowY: "auto" }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginBottom: 4 }}>Which size?</div>
             <div style={{ fontSize: 12.5, color: GRAY, marginBottom: 14 }}>{sizePrompt.product.name} — the barcode didn't carry a size. Pick the one you scanned.</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 8, marginBottom: 12 }}>
@@ -769,15 +773,12 @@ export default function Transfer({ products, registry, actorRole }) {
               })}
             </div>
             <button onClick={() => setSizePrompt(null)} style={{ ...bGhost, width: "100%" }}>Cancel</button>
-          </div>
-        </div>
+        </DragSheet>
       )}
 
       {/* Destination sheet — source is already set, so this only picks TO. */}
       {picking && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
-             onClick={() => !busy && setPicking(false)}>
-          <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS_SOLID, width: "100%", maxWidth: 520, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, padding: 16, maxHeight: "80vh", overflowY: "auto" }}>
+        <DragSheet onDim={() => setPicking(false)} canClose={!busy} first={0.8} style={{ ...GLASS_SOLID, width: "100%", maxWidth: 520, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, padding: 16, maxHeight: "80vh", overflowY: "auto" }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginBottom: 4 }}>Send {totalUnits} unit(s)</div>
             <div style={{ fontSize: 12.5, color: GRAY, marginBottom: 14 }}>from <span style={{ color: "#fff", fontWeight: 600 }}>{labelFor(from, registry)}</span> to…</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 8, marginBottom: 16 }}>
@@ -799,8 +800,7 @@ export default function Transfer({ products, registry, actorRole }) {
                 : "Moves immediately (no in-transit confirm step)."}
               {overCount ? ` ${overCount} line(s) exceed source stock — those will be blocked at commit.` : ""}
             </div>
-          </div>
-        </div>
+        </DragSheet>
       )}
 
       <Toast msg={toast} />

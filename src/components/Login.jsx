@@ -13,13 +13,17 @@
 // staff could not sign in at all. On such devices (coarse pointer only, no
 // mouse/trackpad) an on-screen keyboard renders IN-FLOW below the form —
 // never covering the focused field — and inputMode="none" keeps a native OSK
-// from doubling up. Desktops and laptops never see it.
+// from doubling up. Desktops and laptops never see it. PHONES never see it
+// either (Junid, 25 Dec 2026): there the phone's own keyboard comes up, and a
+// number pad for the PIN. What counts as a phone: src/device/phoneKeyboard.js.
 
 import { useRef, useState } from "react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../firebase";
 import { toAuthPassword, usernameToEmail } from "../utils/auth-utils";
 import OnScreenKeyboard, { isTouchOnlyDevice } from "./OnScreenKeyboard";
+import { isPhone } from "../device/phoneKeyboard.js";
+import { PrivacyLink } from "./PrivacyLink.jsx";
 
 const FONT   = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
 const BLUE   = "#4A7FFF";
@@ -32,7 +36,8 @@ export default function Login() {
   const [error,    setError]    = useState(null);
 
   // Evaluated once per mount — pointer capabilities don't change mid-session.
-  const [osk] = useState(isTouchOnlyDevice);
+  const [phone] = useState(() => isPhone());
+  const [osk] = useState(() => isTouchOnlyDevice() && !phone);
   const [activeField, setActiveField] = useState("username");
   const pinRef      = useRef(null);
   const usernameRef = useRef(null);
@@ -44,6 +49,8 @@ export default function Login() {
     if (!canSubmit) return;
     setBusy(true);
     setError(null);
+    // Phone builds only: the stores' checkers' name and PIN open made-up data, no server. Everybody else goes on as always.
+    if (typeof __SKY_CHECKERS__ !== "undefined" && __SKY_CHECKERS__ && await import("../checkers/open.js").then((m) => m.openCheckers(username, pin, __SKY_CHECKERS__)).catch(() => false)) return;
     try {
       const email    = usernameToEmail(username);
       const password = toAuthPassword(pin);
@@ -97,12 +104,14 @@ export default function Login() {
 
   return (
     <div style={{ minHeight:"100vh", background:"#000", color:"#fff", fontFamily:FONT,
-                  display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
-                  padding:"1rem", boxSizing:"border-box", gap:12 }}>
+                  display:"flex", flexDirection:"column", alignItems:"center", justifyContent: phone ? "flex-start" : "center",
+                  padding:"1rem", boxSizing:"border-box", gap:12,
+                  // On a phone the card stands high, so both boxes and the button stay clear of the phone's keyboard.
+                  ...(phone ? { paddingTop:"max(calc(env(safe-area-inset-top, 0px) + 12px), 9vh)" } : null) }}>
       <form onSubmit={submit}
-            style={{ width:"100%", maxWidth:360,
+            style={{ width:"100%", maxWidth:360, boxSizing:"border-box",
                      background:"rgba(4,5,10,1)", border:"1px solid rgba(60,110,255,.12)",
-                     borderRadius:14, padding:"2rem 1.5rem",
+                     borderRadius:26, padding:"2rem 1.5rem",
                      boxShadow:"0 0 12px rgba(60,110,255,.15)" }}>
         <h1 style={{ margin:0, marginBottom:"0.4rem", fontSize:"1.4rem", fontWeight:700, letterSpacing:"0.02em" }}>
           Marathon staff sign-in
@@ -119,6 +128,7 @@ export default function Login() {
                  onFocus={() => setActiveField("username")}
                  autoFocus
                  autoComplete="username"
+                 autoCapitalize="none" autoCorrect="off" spellCheck={false}
                  inputMode={osk ? "none" : undefined}
                  style={inputStyle} />
         </label>
@@ -137,7 +147,7 @@ export default function Login() {
                  style={{ ...inputStyle, letterSpacing:"0.3em" }} />
         </label>
 
-        <button type="submit" disabled={!canSubmit}
+        <button type="submit" className="sg-go" disabled={!canSubmit}
                 style={{ width:"100%", padding:"0.85rem",
                          background:BLUE, color:"#fff", border:"none",
                          borderRadius:10, fontSize:15, fontWeight:700,
@@ -157,6 +167,7 @@ export default function Login() {
 
         <div style={{ marginTop:20, textAlign:"center", fontSize:12, color:"#555" }}>
           Admin? <a href="#admin" style={{ color:BLUE_L, textDecoration:"none" }}>Sign in with Google</a>
+          <div><PrivacyLink style={{ color:BLUE_L }} /></div>
         </div>
       </form>
 

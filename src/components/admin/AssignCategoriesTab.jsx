@@ -39,6 +39,9 @@
 //      re-rendered the entire page — and `products` is a live subscription over
 //      the whole 2.5 MB catalogue, so any edit anywhere did too.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept, useOnChange } from "../sky/wayBack.js";
+import DragSheet from "../sky/DragSheet.jsx";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ref, update } from "firebase/database";
 import { database } from "../../firebase.js";
@@ -86,7 +89,7 @@ const AssignRow = memo(function AssignRow({ p, on, saving, busy, onToggle, onPho
       display: "flex", alignItems: "center", gap: 12, padding: "11px 13px",
       // Flat translucent fill. Visually near-identical to the old blurred card,
       // minus the per-row compositing layer that froze phones.
-      background: on ? "rgba(74,127,255,.11)" : "rgba(14,18,32,.72)",
+      background: on ? "var(--sky-fill)" : "rgba(14,18,32,.72)",
       border: `1px solid ${on ? "rgba(74,127,255,.45)" : "rgba(120,150,255,.14)"}`,
       borderRadius: 14,
     }}>
@@ -136,12 +139,12 @@ const AssignRow = memo(function AssignRow({ p, on, saving, busy, onToggle, onPho
 });
 
 export default function AssignCategoriesTab({ products = [], registry }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKept("AssignCategoriesTab.q", "");
   // What the input shows (`q`) is separate from what filters (`qDebounced`), so
   // typing stays instant while the list recomputes at most every 220ms.
-  const [qDebounced, setQDebounced] = useState("");
-  const [legacyFilter, setLegacyFilter] = useState("");   // legacy top-level or "sub:<leaf>"
-  const [brandFilter, setBrandFilter] = useState("");
+  const [qDebounced, setQDebounced] = useKept("AssignCategoriesTab.qDebounced", "");
+  const [legacyFilter, setLegacyFilter] = useKept("AssignCategoriesTab.legacyFilter", "");   // legacy top-level or "sub:<leaf>"
+  const [brandFilter, setBrandFilter] = useKept("AssignCategoriesTab.brandFilter", "");
   const [sel, setSel] = useState(() => new Set());
   const [bulkKey, setBulkKey] = useState("");
   const [confirm, setConfirm] = useState(null);           // { kind:"bulk"|"sneakers", items, key }
@@ -157,7 +160,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
   // again.
   const [photoView, setPhotoView] = useState(null);       // the product being viewed
   // How many rows are currently built into the DOM (see PAGE_SIZE).
-  const [shown, setShown] = useState(PAGE_SIZE);
+  const [shown, setShown] = useKept("AssignCategoriesTab.shown", PAGE_SIZE);
   // The row whose category picker is open. One picker exists at a time — that is
   // the whole reason 80,000 <option> nodes are gone.
   const [pickFor, setPickFor] = useState(null);
@@ -222,7 +225,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
   const visible = useMemo(() => list.slice(0, shown), [list, shown]);
   // A new filter/search means a new list — start it from the top again, or the
   // user would land mid-way through a page count that no longer means anything.
-  useEffect(() => { setShown(PAGE_SIZE); }, [qDebounced, legacyFilter, brandFilter]);
+  useOnChange(() => { setShown(PAGE_SIZE); }, [qDebounced, legacyFilter, brandFilter]);
 
   // Prune selections that have left the backlog (assigned on another device) so
   // the toolbar count can never promise more than the write will touch.
@@ -421,7 +424,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
         </div>
       )}
 
-      <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.45)", marginBottom: 12, lineHeight: 1.5 }}>
+      <div className="sky-small" style={{ fontSize: 12.5, color: "rgba(233,238,255,.45)", marginBottom: 12, lineHeight: 1.5 }}>
         Records what each product actually is. This writes the new category field <b>only</b> — the existing
         category, product type, refill behaviour and display checks are untouched.
       </div>
@@ -429,7 +432,6 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {/* ── AUTO-ASSIGN SNEAKERS ──────────────────────────────────────────── */}
       {unstampedSneakers.length > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", background: CARD,
-                      backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
                       border: "1px solid rgba(74,127,255,.20)", borderRadius: 14, padding: "13px 15px", marginBottom: 14 }}>
           <div style={{ flex: "1 1 240px", minWidth: 0 }}>
             <div style={{ fontSize: 13.5, fontWeight: 700, color: "#E9EEFF" }}>
@@ -467,7 +469,6 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
       {/* ── BATCH BAR ─────────────────────────────────────────────────────── */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: CARD,
-                    backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
                     border: "1px solid rgba(120,150,255,.16)", borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>
         <button type="button" onClick={selectAllMatching} disabled={!list.length || busy}
           style={{ background: "transparent", border: "1px solid rgba(74,127,255,.35)", color: "#9DBCFF", borderRadius: 10,
@@ -553,13 +554,9 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {/* The 31 categories exist ONCE in the DOM, for whichever row was tapped —
           not once per row. This is what removed ~80,000 <option> nodes. */}
       {pickFor && (
-        <div onClick={() => setPickFor(null)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", zIndex: 65,
-                   display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-          <div onClick={(e) => e.stopPropagation()}
-            style={{ background: "#0B0E18", border: "1px solid rgba(74,127,255,.28)",
+        <DragSheet zIndex={65} onDim={() => setPickFor(null)} first={0.82} style={{ background: "#0B0E18", border: "1px solid rgba(74,127,255,.28)",
                      borderRadius: "18px 18px 0 0", padding: "16px 16px 22px", width: "100%", maxWidth: 520,
-                     maxHeight: "82vh", overflowY: "auto", boxShadow: "0 -18px 50px rgba(0,0,0,.6)" }}>
+                     maxHeight: "82vh", overflowY: "auto", boxShadow: "0 -12px 24px -4px rgba(0,0,0,.45)" }}>
             <div style={{ fontSize: 12, color: "rgba(233,238,255,.45)", marginBottom: 2 }}>Assign category to</div>
             <div style={{ fontSize: 15.5, fontWeight: 800, color: "#fff", marginBottom: 14,
                           overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -595,16 +592,15 @@ export default function AssignCategoriesTab({ products = [], registry }) {
                        fontWeight: 700, cursor: "pointer", marginTop: 4 }}>
               Cancel
             </button>
-          </div>
-        </div>
+        </DragSheet>
       )}
 
       {/* ── PHOTO VIEWER ──────────────────────────────────────────────────── */}
       {photoView && (
         <div
           onClick={() => setPhotoView(null)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", backdropFilter: "blur(6px)",
-                   display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 70 }}>
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.96)",
+                   display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 70 }}><SheetBack onClose={() => setPhotoView(null)} />
           <div onClick={(e) => e.stopPropagation()}
             style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 620, width: "100%",
                      maxHeight: "100%", overflow: "auto" }}>
@@ -655,12 +651,12 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
       {/* ── CONFIRM ───────────────────────────────────────────────────────── */}
       {confirm && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", backdropFilter: "blur(4px)",
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)",
                       display: "flex", alignItems: "center", justifyContent: "center", padding: 18, zIndex: 60 }}
-             onClick={() => !busy && setConfirm(null)}>
+             onClick={() => !busy && setConfirm(null)}><SheetBack onClose={() => setConfirm(null)} can={!busy} />
           <div onClick={(e) => e.stopPropagation()} style={{
             background: "rgba(10,13,24,.96)", border: "1px solid rgba(74,127,255,.3)", borderRadius: 18,
-            padding: "22px 22px 18px", maxWidth: 420, width: "100%", boxShadow: "0 24px 60px rgba(0,0,0,.6)" }}>
+            padding: "22px 22px 18px", maxWidth: 420, width: "100%", boxShadow: "0 12px 24px -4px rgba(0,0,0,.45)" }}>
             <div style={{ fontSize: 17, fontWeight: 800, color: "#fff", marginBottom: 8 }}>
               {confirm.kind === "sneakers" ? "Stamp legacy sneakers?" : "Assign category?"}
             </div>

@@ -10,6 +10,8 @@
 //   SizeStepperChip  — per-size box in the Transfer-screen idiom: size label,
 //                      − / qty / + stepper, optional reject ✕ corner toggle
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useInnerBack } from "../sky/innerBack";
 import React from "react";
 import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
@@ -17,32 +19,27 @@ import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 
 export function StatCard({ label, value, sub, tone = BLUE_L, onClick, wide }) {
   return (
-    <button
+    <button type="button" className={`id-tile${wide ? " id-tile--wide" : ""}`}
       onClick={onClick}
       disabled={!onClick}
-      style={{
-        ...GLASS, fontFamily: FONT, textAlign: "left", cursor: onClick ? "pointer" : "default",
-        padding: "14px 15px", display: "flex", flexDirection: "column", gap: 4,
-        gridColumn: wide ? "1 / -1" : undefined, color: "#fff",
-        transition: "border-color 120ms ease",
-      }}
+      style={{ cursor: onClick ? "pointer" : "default" }}
     >
-      <div style={{ fontSize: 26, fontWeight: 800, color: tone, lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: 12, fontWeight: 700, color: "#fff" }}>{label}</div>
-      {sub && <div style={{ fontSize: 10.5, color: GRAY, lineHeight: 1.35 }}>{sub}</div>}
-      {onClick && <div style={{ fontSize: 10, color: BLUE_L, marginTop: 2 }}>View →</div>}
+      <div className="id-tile__l">{label}</div>
+      <div className="id-tile__n" style={{ color: tone }}>{value}</div>
+      {sub && <div className="id-tile__s">{sub}</div>}
+      {onClick && <div className="id-tile__s">View →</div>}
     </button>
   );
 }
 
 export function DetailShell({ title, count, onBack, children, sub }) {
+  useInnerBack(onBack, "Health"); // the header's Back closes this page first
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "2px 0 12px" }}>
-        <button onClick={onBack} style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "8px 12px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
+      <div className="hv-head" style={{ display: "flex", alignItems: "flex-start", gap: 12, margin: "2px 0 12px" }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 15, fontWeight: 800 }}>{title}</div>
-          {sub && <div style={{ fontSize: 11, color: GRAY, marginTop: 1 }}>{sub}</div>}
+          <div style={{ fontSize: 19, fontWeight: 500, lineHeight: 1.2 }}>{title}</div>
+          {sub && <div style={{ fontSize: 12.5, lineHeight: 1.35, color: "var(--id-quiet, #9aa4c0)", marginTop: 3 }}>{sub}</div>}
         </div>
         {count != null && (
           <span style={{ fontSize: 11.5, fontWeight: 700, color: BLUE_L, background: "rgba(60,110,255,.1)", border: "1px solid rgba(60,110,255,.3)", borderRadius: 999, padding: "4px 11px" }}>{count}</span>
@@ -62,7 +59,7 @@ const TONE_BG = {
 
 export function Badge({ children, tone = BLUE_L }) {
   return (
-    <span style={{ fontSize: 10, fontWeight: 700, color: tone, background: TONE_BG[tone] || "rgba(60,110,255,.12)", border: `1px solid ${tone}55`, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>
+    <span style={{ fontSize: 11.5, fontWeight: 500, color: tone, background: TONE_BG[tone] || "rgba(60,110,255,.12)", border: `1px solid ${tone}55`, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>
       {children}
     </span>
   );
@@ -118,7 +115,7 @@ export function PhotoLightbox({ url, onClose }) {
   return (
     <div onClick={onClose} role="dialog" aria-modal="true" aria-label="Product photo"
       style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.9)",
-               display: "flex", alignItems: "center", justifyContent: "center", padding: 18, cursor: "zoom-out" }}>
+               display: "flex", alignItems: "center", justifyContent: "center", padding: 18, cursor: "zoom-out" }}><SheetBack onClose={onClose} />
       <img src={url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 14 }} />
     </div>
   );
@@ -128,7 +125,7 @@ export function ProductCard({ photo, photos, product, productId, onPhotoTap, nam
   const src = photo || (photos && photos[0]) || null;
   const live = product || (productId ? { id: productId, photoUrl: src } : null);
   return (
-    <div style={{ ...GLASS, marginBottom: 10, overflow: "hidden" }}>
+    <div className="prow" style={{ ...GLASS, marginBottom: 10, overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 13px" }}>
         <div
           onClick={onPhotoTap}

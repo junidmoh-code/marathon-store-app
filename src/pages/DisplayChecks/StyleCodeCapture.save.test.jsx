@@ -51,7 +51,7 @@ function byText(root, re) {
 const screen = (r) => JSON.stringify(r.toJSON());
 
 async function openAndType(root, code = "CT8527-016") {
-  await act(async () => { byText(root, /ADD STYLE CODE/).props.onClick(); });
+  await act(async () => { byText(root, /Add style code/).props.onClick(); });
   // Two inputs render: the code field and the hidden file picker. Pick the
   // code field by its placeholder rather than by position.
   const field = root.findAllByType("input").find((i) => i.props.placeholder === "CT8527-016");
@@ -102,7 +102,7 @@ describe("save() always releases the button", () => {
     await act(async () => { await byText(r.root, /Save style code/).props.onClick(); });
 
     const json = screen(r);
-    expect(json).toMatch(/STYLE CODE SAVED/);
+    expect(json).toMatch(/Style code saved/);
     expect(json).not.toMatch(/Saving…/);
     // The promise it makes the operator, still on screen.
     expect(json).toMatch(/name, photo and category are unchanged/i);
@@ -121,6 +121,6 @@ describe("save() always releases the button", () => {
     // If the button were still disabled this second click could never happen.
     await act(async () => { await byText(r.root, /Save style code/).props.onClick(); });
     expect(enqueueMock).toHaveBeenCalledTimes(2);
-    expect(screen(r)).toMatch(/STYLE CODE SAVED/);
+    expect(screen(r)).toMatch(/Style code saved/);
   });
 });

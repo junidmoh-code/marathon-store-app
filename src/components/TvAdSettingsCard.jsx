@@ -109,8 +109,8 @@ export default function TvAdSettingsCard({ onExit }) {
   const loaded = !!settings;
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0B0F1A", color: "#fff", fontFamily: FONT, padding: "24px 20px 60px" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+    <div style={{ minHeight: "100vh", background: "#0B0F1A", color: "#fff", fontFamily: FONT, padding: "8px 18px 60px" }}>
+      <div className="b2-dup" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>TV Ad</h1>
         {onExit && (
           <button type="button" onClick={onExit} style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 8, padding: "8px 14px", cursor: "pointer" }}>
@@ -124,7 +124,7 @@ export default function TvAdSettingsCard({ onExit }) {
       ) : (
         <div style={{ maxWidth: 480, display: "flex", flexDirection: "column", gap: 20 }}>
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: "14px 16px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 18, padding: "14px 16px" }}>
             <div>
               <div style={{ fontWeight: 700 }}>Show on TV</div>
               <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.5)" }}>
@@ -149,7 +149,7 @@ export default function TvAdSettingsCard({ onExit }) {
             </button>
           </div>
 
-          <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16 }}>
+          <div style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 18, padding: 16 }}>
             <div style={{ fontWeight: 700, marginBottom: 10 }}>Ad creative</div>
             {settings.mediaUrl ? (
               settings.mediaType === "video" ? (
@@ -192,7 +192,7 @@ export default function TvAdSettingsCard({ onExit }) {
             {error && <div style={{ color: "#F87171", fontSize: 12.5, marginTop: 8 }}>{error}</div>}
           </div>
 
-          <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 18, padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
               <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.6)", marginBottom: 6 }}>Every</div>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

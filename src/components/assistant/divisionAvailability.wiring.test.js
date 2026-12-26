@@ -6,10 +6,11 @@
 // way, the copy no longer describes it and this goes red.
 // (Source pins, in the manner of src/sectionsAppWiring.pin.test.js: App.jsx is
 // one 21k-line component and cannot be mounted with a hub's stock.)
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 const WORLD = readFileSync(new URL("./__fixtures__/orderScreenWorld.js", import.meta.url), "utf8");
 const between = (a, b) => {
   const i = APP.indexOf(a);
@@ -145,7 +146,10 @@ describe("the card-level Unavailable state", () => {
     expect(memo).toContain("if (deadForOrder(p)) return null;");
   });
   it("is drawn on the phone card, the desktop card and both size sheets", () => {
-    expect(APP).toContain("const unavail = unavailableIds.has(p.id);");
+    // Sky cards (feat/sky-wall): the phone card draws it through AssistantPhone's
+    // per-card chip slot, the desktop card on the sky card itself.
+    expect(APP).toContain(": unavailableIds.has(p.id) ? <span className=\"sky-unavail sky-unavail--inline\" data-testid=\"card-unavailable\">UNAVAILABLE</span>");
+    expect(APP).toContain("{unavailableIds?.has(p.id) && <span className=\"sky-unavail\" data-testid=\"card-unavailable\">UNAVAILABLE</span>}");
     expect(APP.split('data-testid="card-unavailable"').length - 1).toBe(2);
     expect(APP).toContain('data-testid="sheet-unavailable"');
     expect(APP).toContain('data-testid="qv-unavailable"');

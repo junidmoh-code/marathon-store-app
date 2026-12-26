@@ -3,9 +3,14 @@
 // is a fixed box whose destination buttons ARE the solve. Only what a tap
 // would send for is on the list; the order never changes after a solve; a
 // toast confirms with Undo.
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import React from "react";
+import { closeFirst } from "../sky/innerBack.js";
 import TestRenderer, { act } from "react-test-renderer";
+// A screen left standing by one test would take the next test's Back.
+const standing = [], create = TestRenderer.create;
+TestRenderer.create = (...a) => { const t = create(...a); standing.push(t); return t; };
+afterEach(() => act(() => { standing.splice(0).forEach((t) => t.unmount()); }));
 
 const NOW = Date.parse("2026-11-22T10:00:00.000Z");
 const paths = {};
@@ -620,6 +625,16 @@ describe("no shake: the order is frozen and NOTHING leaves under his finger (Jun
     expect(allCardsOf(tree)).toEqual(before);
     expect(doneLabel(tree, SHOE_B)).toBe("Sent ✓");
     expect(cardUndo(tree, SHOE_B)).toBeDefined();
+  });
+
+  it("Back (header, edge swipe, Android) goes from History to the list, not out of the screen", async () => {
+    const tree = await mount();
+    expect(closeFirst()).toBe(false);                          // on the list nothing is open: Back leaves the screen
+    await act(async () => { host(tree, "data-action", "history")[0].props.onClick(); });
+    expect(host(tree, "data-list").length).toBe(0);
+    await act(async () => { expect(closeFirst()).toBe(true); });
+    expect(host(tree, "data-list").length).toBeGreaterThan(0);
+    expect(closeFirst()).toBe(false);
   });
 
   it("after an Undo the card waits as 'Restoring…' (not 'Off the list', no bar) until the data lists it again; a refresh meanwhile keeps it", async () => {

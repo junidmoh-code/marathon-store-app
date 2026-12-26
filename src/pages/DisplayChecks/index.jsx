@@ -25,6 +25,8 @@
 //
 // STYLING: Marathon Glass — pitch-black ground, frosted panels, electric blue.
 
+import { useOpenAtTop } from "../../components/sky/openAtTop.js";
+import ChipTabs from "../../components/shared/ChipTabs.jsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePermissions } from "../../components/PermissionsContext";
 import { SHOP_LABELS, shopLabelOf } from "../../utils/stores";
@@ -75,10 +77,10 @@ function OnDutyStrip({ name }) {
   const now = useTick();
   const clock = now.toLocaleTimeString("en-GB", { hour12: false });
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, ...META, color: "rgba(233,238,255,.6)" }}>
+    <div className="id-onsky" style={{ display: "flex", alignItems: "center", gap: 8, ...META }}>
       <style>{`@keyframes dcPulse{0%,100%{opacity:1}50%{opacity:.35}}`}</style>
       <span style={{ width: 7, height: 7, borderRadius: "50%", background: BLUE, boxShadow: `0 0 8px ${BLUE}`, display: "inline-block", animation: "dcPulse 2.6s ease-in-out infinite" }} />
-      <span style={{ fontVariantNumeric: "tabular-nums" }}>ON DUTY · {(name || "—").toUpperCase()} · {clock}</span>
+      <span style={{ fontVariantNumeric: "tabular-nums" }}>On duty · {name || "—"} · {clock}</span>
     </div>
   );
 }
@@ -86,8 +88,8 @@ function OnDutyStrip({ name }) {
 function OnDutyLine() {
   const now = useTick();
   return (
-    <span style={{ display: "block", ...META, fontSize: 9.5, color: "rgba(233,238,255,.45)", marginTop: 1, fontVariantNumeric: "tabular-nums" }}>
-      ON DUTY · {now.toLocaleTimeString("en-GB", { hour12: false })}
+    <span style={{ display: "block", ...META, fontSize: 13.5, color: "var(--id-quiet)", marginTop: 1, fontVariantNumeric: "tabular-nums" }}>
+      On duty · {now.toLocaleTimeString("en-GB", { hour12: false })}
     </span>
   );
 }
@@ -136,6 +138,7 @@ export default function DisplayChecks({ onExit, products }) {
   // first enabled shop (what the owner's picker always defaulted to).
   const store = activeMine || permRecord?.destShop || ENABLED_STORES[0]?.id || PICKER_STORES[0]?.id || null;
   const storeLabel = SHOP_LABELS[store] || store || "—";
+useOpenAtTop(store);
   const canManage = canManageDisplayChecks(gateUser, store);
   // Whether this shop's Shelf check is switched on: the list's own answer (webShelfList), per shop.
   const [shelfOnBy, setShelfOnBy] = useState({});
@@ -187,39 +190,24 @@ export default function DisplayChecks({ onExit, products }) {
       ? { activeItems: cached.activeItems, completedItems: cached.completedItems, ready: true, error: null }
       : { activeItems: [], completedItems: [], ready: false, error: null };
 
-  // ── Per-tab scroll persistence (window scroll; the sidebar stays sticky). Saved
-  //    on switch, restored before paint so there's no jump. Survives leave/return
-  //    too — on remount this runs once the active tab is rehydrated. ──
-  const switchTab = useCallback((next) => {
-    dcSession.scroll[tab] = window.scrollY;
-    setTab(next);
-  }, [tab, setTab]);
-  useLayoutEffect(() => {
-    window.scrollTo(0, dcSession.scroll[tab] || 0);
-  }, [tab]);
-  // Save the active tab's scroll on UNMOUNT too, so leaving the module (not just an
-  // in-app tab switch) preserves position for the return. Ref-free: read the latest
-  // tab via a ref so the cleanup isn't stale.
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
-  useEffect(() => () => { dcSession.scroll[tabRef.current] = window.scrollY; }, []);
+  // Every tab opens at the top (Junid, 25 Dec 2026; it used to come back to where it was left).
+  const switchTab = useCallback((next) => setTab(next), [setTab]);
+  useOpenAtTop(tab);
 
   const activeLabel = visibleTabs.find((t) => t.key === tab)?.label || "Today";
 
   // Store-toggle buttons, shared by both chromes.
-  const storeToggle = PICKER_STORES.length > 1
+  const storeButtons = (cls) => PICKER_STORES.length > 1
     ? PICKER_STORES.map((s) => {
         const on = s.id === store;
         return (
-          <button key={s.id} type="button" onClick={() => requestSwitch(s.id)} data-testid={`dc-store-${s.id}`}
-                  style={{ ...META, letterSpacing: "0.08em", cursor: "pointer", padding: "6px 12px", borderRadius: 999,
-                           background: on ? "rgba(74,127,255,.18)" : GLASS_BG, border: on ? `1px solid ${BLUE}` : GLASS_BORDER,
-                           color: on ? BLUE_SOFT : "rgba(233,238,255,.5)" }}>
+          <button key={s.id} type="button" onClick={() => requestSwitch(s.id)} data-testid={`dc-store-${s.id}`} className={cls} aria-pressed={on}>
             {s.label}
           </button>
         );
       })
     : null;
+  const storeToggle = PICKER_STORES.length > 1;
 
   // ── Tab bodies — ALL visible tabs stay MOUNTED, only the active one shown.
   //    Mounted-but-hidden means a tab switch never unmounts a body or a listener.
@@ -258,9 +246,9 @@ export default function DisplayChecks({ onExit, products }) {
       <aside style={{ display: wide ? "flex" : "none", zIndex: 1, width: 246, flexShrink: 0, boxSizing: "border-box",
                       position: "sticky", top: "env(safe-area-inset-top, 0px)", alignSelf: "flex-start", height: "100vh", flexDirection: "column", padding: "22px 14px 16px",
                       background: "rgba(255,255,255,.02)", borderRight: GLASS_BORDER, overflowY: "auto" }}>
-        <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "rgba(233,238,255,.45)", padding: "2px 10px", textAlign: "left", alignSelf: "flex-start" }}>‹ BACK</button>
+        <button type="button" className="one-back" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "var(--id-quiet)", padding: "2px 10px", textAlign: "left", alignSelf: "flex-start" }}>‹ Back</button>
         <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.01em", padding: "12px 10px 14px" }}>Display Checks</div>
-        {storeToggle && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "0 6px 14px" }}>{storeToggle}</div>}
+        {storeToggle && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "0 6px 14px" }}>{storeButtons("id-chip id-chip--sm")}</div>}
         <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {visibleTabs.map((t) => {
             const on = t.key === tab;
@@ -268,8 +256,8 @@ export default function DisplayChecks({ onExit, products }) {
               <button key={t.key} type="button" onClick={() => switchTab(t.key)}
                       style={{ display: "flex", alignItems: "center", width: "100%", textAlign: "left", boxSizing: "border-box",
                                fontFamily: FONT, fontSize: 14, fontWeight: 650, cursor: "pointer",
-                               background: on ? "rgba(74,127,255,.12)" : "transparent", border: "1px solid " + (on ? BLUE : "transparent"),
-                               color: on ? BLUE_SOFT : "rgba(233,238,255,.55)", borderRadius: 10, padding: "10px 13px" }}>
+                               background: on ? "var(--sky-fill)" : "transparent", border: "1px solid " + (on ? BLUE : "transparent"),
+                               color: on ? BLUE_SOFT : "var(--id-quiet)", borderRadius: 10, padding: "10px 13px" }}>
                 {t.label}
               </button>
             );
@@ -287,35 +275,22 @@ export default function DisplayChecks({ onExit, products }) {
 
       {/* CONTENT COLUMN — always present; window scrolls, sidebar stays sticky. */}
       <div style={{ flex: 1, minWidth: 0, position: "relative" }}>
-        <div style={{ maxWidth: wide ? 1080 : 640, margin: "0 auto", padding: wide ? "28px 34px 52px" : "20px 16px 40px" }}>
+        <div style={{ maxWidth: wide ? 1080 : 640, margin: "0 auto", padding: wide ? "28px 34px 52px" : "8px var(--id-edge) 40px" }}>
           {/* MOBILE chrome — header, store toggle, horizontal tabs. Hidden when wide. */}
           <div style={{ display: wide ? "none" : "block" }}>
-            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <button type="button" onClick={onExit} style={{ ...META, background: "none", border: "none", cursor: "pointer", color: "rgba(233,238,255,.45)", padding: "6px 12px 6px 0", margin: "-6px 0", textAlign: "left" }}>‹ BACK</button>
-                <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.01em" }}>Display Checks</div>
-                <OnDutyStrip name={displayName} />
-              </div>
-              <div style={{ ...META, textAlign: "right", paddingTop: 22 }}><div>{storeLabel.toUpperCase()}</div></div>
-            </div>
-            {storeToggle && <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>{storeToggle}</div>}
-            <div style={{ display: "flex", gap: 4, marginBottom: 18, borderBottom: "1px solid rgba(255,255,255,.06)", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-              {visibleTabs.map((t) => {
-                const on = t.key === tab;
-                return (
-                  <button key={t.key} type="button" onClick={() => switchTab(t.key)}
-                          style={{ fontFamily: FONT, fontSize: 14, fontWeight: 650, cursor: "pointer", background: "none", border: "none", padding: "10px 14px", flexShrink: 0, whiteSpace: "nowrap", color: on ? INK : "rgba(233,238,255,.4)", borderBottom: on ? `2px solid ${BLUE}` : "2px solid transparent", marginBottom: -1 }}>
-                    {t.label}
-                  </button>
-                );
-              })}
+            {/* The header above carries Back and the title now; the old "← Exit · TITLE" bar said both again (S161). */}
+            <OnDutyStrip name={displayName} />
+            {storeToggle && <div className="id-join id-join--fill" role="group" aria-label="Store" style={{ margin: "12px 0 8px" }}>{storeButtons(undefined)}</div>}
+            {!storeToggle && <div className="id-quiet" style={{ margin: "4px 0 10px" }}>{storeLabel}</div>}
+            <div style={{ marginBottom: 14 }}>
+              <ChipTabs sections label="Display check sections" value={tab} onChange={switchTab} items={visibleTabs.map((t) => ({ id: t.key, label: t.label }))} />
             </div>
           </div>
 
           {/* DESKTOP content header — active tab + store. Hidden when narrow. */}
           <div style={{ display: wide ? "flex" : "none", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 22 }}>
             <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.01em" }}>{activeLabel}</div>
-            <div style={{ ...META, color: "rgba(233,238,255,.5)" }}>{storeLabel.toUpperCase()}</div>
+            <div style={{ ...META, color: "var(--id-quiet)" }}>{storeLabel}</div>
           </div>
 
           {bodies}

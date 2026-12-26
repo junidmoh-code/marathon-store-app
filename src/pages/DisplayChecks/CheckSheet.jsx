@@ -19,13 +19,14 @@
 // On success the sheet closes; the feed's live listener moves the card out of
 // Outstanding into Completed on its own — nothing to refetch.
 
+import DragSheet from "../../components/sky/DragSheet.jsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import { FONT, MONO, BLUE, AMBER, INK, PANEL, META } from "./tokens";
 import { formatSaTime, isOnlinePick } from "./feedModel";
 import { OnlineBadge, CheckProperlyBanner } from "./CheckCard";
-import { PACKER_INSTRUCTION } from "../../utils/onlineOrders";
+import { PACKER_ON_SCREEN } from "../../utils/onlineOrders";
 import StyleCodeCapture from "./StyleCodeCapture";
 import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 
@@ -123,43 +124,31 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
   });
 
   return (
-    <div
-      onClick={busy ? undefined : onClose}
-      style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.6)",
-               display: "flex", alignItems: wide ? "center" : "flex-end", justifyContent: "center",
-               padding: wide ? 20 : 0, boxSizing: "border-box",
-               backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" }}
-    >
-      <div
-        ref={sheetRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Complete display check: ${name}`}
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-        style={{ ...PANEL, background: "rgba(14,16,22,.94)", width: "100%", maxWidth: 520,
-                 borderRadius: wide ? 20 : "20px 20px 0 0", padding: 20, display: "flex",
-                 flexDirection: "column", gap: 16, maxHeight: "88vh", overflowY: "auto", outline: "none" }}
-      >
+    <DragSheet sheet={!wide} onDim={onClose} canClose={!busy} outerStyle={{ padding: wide ? 20 : 0, boxSizing: "border-box" }} panelRef={sheetRef}
+      panel={{ role: "dialog", "aria-modal": "true", "aria-label": `Complete display check: ${name}`, tabIndex: -1 }}
+      style={{ ...PANEL, background: "rgba(14,16,22,.94)", width: "100%", maxWidth: 520,
+                 borderRadius: wide ? 20 : "20px 20px 0 0", padding: wide ? 20 : "20px 20px 4px" /* the sheet's safe gap follows, 16px on */, display: "flex",
+                 flexDirection: "column", gap: 16, maxHeight: "88vh", overflowY: "auto", outline: "none" }}>
+
         {/* Header: product identity */}
         <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
           <div style={{ width: 72, height: 72, flexShrink: 0, borderRadius: 12, overflow: "hidden",
                         background: "rgba(255,255,255,.05)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <PrimaryPhoto product={product} productId={check.productId} snapshot={check.photoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              fallback={<span style={{ ...META, fontSize: 9 }}>NO IMAGE</span>} />
+              fallback={<span style={{ ...META, fontSize: 13 }}>No image</span>} />
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontFamily: FONT, fontSize: 17, fontWeight: 720, color: INK, lineHeight: 1.2 }}>{name}</div>
-            <div style={{ ...META, fontSize: 11, marginTop: 4, display: "flex", gap: 10 }}>
+            <div style={{ ...META, fontSize: 13, marginTop: 4, display: "flex", gap: 10 }}>
               {size && <span style={{ fontFamily: MONO }}>{size}</span>}
-              {!online && soldAt && <span>SOLD {soldAt}</span>}
+              {!online && soldAt && <span>Sold {soldAt}</span>}
             </div>
             {online && <div style={{ marginTop: 8 }}><OnlineBadge record={check} /></div>}
           </div>
         </div>
 
         {error && (
-          <div style={{ ...META, color: AMBER, fontSize: 11, letterSpacing: "0.08em" }}>{String(error).toUpperCase()}</div>
+          <div style={{ ...META, color: AMBER, fontSize: 11, letterSpacing: "0.08em" }}>{String(error)}</div>
         )}
 
         {/* ── OPTIONAL STYLE-CODE CAPTURE ────────────────────────────────────
@@ -182,7 +171,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
         {online && (
           <div style={{ fontFamily: FONT, fontSize: 15, fontWeight: 700, color: "#4ACA7A", border: "1px solid rgba(74,202,122,.35)",
                         background: "rgba(74,202,122,.08)", borderRadius: 12, padding: "12px 14px" }}>
-            {PACKER_INSTRUCTION}
+            {PACKER_ON_SCREEN}
           </div>
         )}
 
@@ -197,8 +186,8 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
               Not found
             </button>
             <button type="button" disabled={busy} onClick={onClose}
-                    style={{ ...META, fontSize: 11, background: "none", border: "none",
-                             color: "rgba(233,238,255,.4)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
+                    style={{ ...META, fontSize: 13, background: "none", border: "none",
+                             color: "var(--id-quiet)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
               Cancel
             </button>
           </div>
@@ -207,7 +196,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div style={{ border: `1px solid ${AMBER}`, borderRadius: 14, padding: "16px 16px",
                           background: "rgba(232,165,74,.08)" }}>
-              <div style={{ ...META, color: AMBER, fontSize: 12, letterSpacing: "0.1em" }}>INVENTORY SHOWS {override.stockQty} × {size || "—"}</div>
+              <div style={{ ...META, color: AMBER, fontSize: 12, letterSpacing: "0.1em" }}>Inventory shows {override.stockQty} × {size || "—"}</div>
               <div style={{ fontFamily: FONT, fontSize: 15, color: INK, marginTop: 6 }}>Check the shelf again.</div>
             </div>
             <button type="button" disabled={busy} onClick={() => setOverride(null)} style={btn(BLUE, "#04102e")}>
@@ -215,7 +204,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
             </button>
             <button type="button" disabled={busy} onClick={() => complete("no_stock", true)}
                     style={{ ...META, fontSize: 12, letterSpacing: "0.1em", background: "none",
-                             border: "none", color: "rgba(233,238,255,.5)", cursor: busy ? "default" : "pointer",
+                             border: "none", color: "var(--id-quiet)", cursor: busy ? "default" : "pointer",
                              padding: "6px", textDecoration: "underline" }}>
               Still not there — record no stock
             </button>
@@ -231,13 +220,12 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
               No Stock Available
             </button>
             <button type="button" disabled={busy} onClick={onClose}
-                    style={{ ...META, fontSize: 11, background: "none", border: "none",
-                             color: "rgba(233,238,255,.4)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
+                    style={{ ...META, fontSize: 13, background: "none", border: "none",
+                             color: "var(--id-quiet)", cursor: busy ? "default" : "pointer", padding: "8px" }}>
               Cancel
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </DragSheet>
   );
 }

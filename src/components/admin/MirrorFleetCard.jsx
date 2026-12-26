@@ -218,15 +218,15 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
       {quarantined && (
         <div style={{ fontSize: 12.5, color: "#ffd60a", marginTop: 3, fontWeight: 600 }}>
           {deviceGatesOn()
-            ? 'QUARANTINED — this device shows "Show this screen to Junid" until released'
+            ? 'QUARANTINED — this device shows "Show this screen to the owner" until released'
             : "QUARANTINED (paused) — the flag is kept, but the device works normally while device gates are paused"}
         </div>
       )}
       {rejectsReady === true && (() => {
         const w = rejectWords(rejects, now);
-        return <div data-testid="device-rejects" style={{ fontSize: 13, color: w.tone, marginTop: 3, fontWeight: 600 }}>{w.text}</div>;
+        return <div data-testid="device-rejects" className="id-wash" style={{ fontSize: 13, color: w.tone, marginTop: 3, fontWeight: 600 }}>{w.text}</div>;
       })()}
-      <div style={{ fontSize: 12.5, color: s.tone, marginTop: 3 }}>{s.text}</div>
+      <div className="id-wash" style={{ fontSize: 12.5, color: s.tone, marginTop: 3 }}>{s.text}</div>
       {storage && <div style={{ fontSize: 12, color: isEvicting(d, now) ? "#ff453a" : "#8e8e93", marginTop: 3 }}>{storage}</div>}
       <div style={{ fontSize: 12, color: "#8e8e93", marginTop: 3 }}>
         {(d.rows || 0).toLocaleString()} records
@@ -239,14 +239,15 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
         {d.build ? ` · build ${String(d.build).slice(0, 12)}` : " · build unknown"}
         {` · ${d.email || "no account"} · id ${d.deviceId}`}
       </div>
-      <div style={{ marginTop: 6 }}>
+      <div className="mf-acts" style={{ marginTop: 10 }}>
         <button
+          className="id-chip"
           onClick={() => onToggleOff(d.deviceId, !mirrorOff)}
           disabled={busy}
           style={{
             background: "transparent", border: `1px solid ${mirrorOff ? "#30d158" : "#3a3a3c"}`,
-            color: mirrorOff ? "#30d158" : "#8e8e93", borderRadius: 7,
-            padding: "4px 10px", fontSize: 12, cursor: busy ? "wait" : "pointer",
+            color: mirrorOff ? "#30d158" : "#8e8e93", borderRadius: 999, minHeight: 40,
+            padding: "0 16px", fontSize: 13.5, cursor: busy ? "wait" : "pointer",
           }}
         >
           {busy ? "saving…" : mirrorOff ? "Allow this device to mirror again" : "Stop this device mirroring"}
@@ -254,9 +255,10 @@ function DeviceRow({ d, now, mirrorOff, onToggleOff, busy, quarantined = false, 
       </div>
       {onQuarantine && (
         <button
+          className="id-chip"
           onClick={() => onQuarantine(d.deviceId, !quarantined)}
           disabled={qBusy}
-          style={{ ...btn, marginTop: 8, padding: "6px 12px", fontSize: 13, background: quarantined ? "#30d158" : "#3a3a3c", color: "#fff" }}
+          style={{ ...btn, marginTop: 8, padding: "0 14px", fontSize: 13.5, ...(quarantined ? { background: "#30d158", color: "#04140a" } : null) }}
         >
           {qBusy ? "…" : (quarantined ? "Release this device" : "Quarantine this device")}
         </button>
@@ -422,7 +424,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
     return (
       <div style={{ padding: 24, color: "#8e8e93", background: "#000", minHeight: "100vh" }}>
         This screen is for the account owner only.
-        <div><button onClick={onExit} style={btn}>Back</button></div>
+        <div><button className="b2-dup" onClick={onExit} style={btn}>Back</button></div>
       </div>
     );
   }
@@ -447,15 +449,15 @@ export default function MirrorFleetCard({ authUser, onExit }) {
   });
 
   return (
-    <div style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "16px 16px 60px" }}>
+    <div style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "4px 18px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Mirror Fleet</h1>
-        <div style={{ display: "flex", gap: 8 }}>
+        <h1 className="b2-dup" style={{ fontSize: 20, margin: 0 }}>Mirror Fleet</h1>
+        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
           <button onClick={load} style={btn}>Refresh</button>
-          <button onClick={onExit} style={btn}>Back</button>
+          <button className="b2-dup" onClick={onExit} style={btn}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4 }}>
+      <div className="sky-small" style={{ fontSize: 13, color: "#8e8e93", marginTop: 10 }}>
         Each device reports its own health. Nothing here is a live subscription
         except the switch below.
       </div>
@@ -476,7 +478,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
         {switchOn !== null && !confirming && (
           <button
             onClick={() => setConfirming(true)}
-            style={{ ...btn, marginTop: 12, background: switchOn ? "#ff453a" : "#30d158", color: "#fff" }}
+            style={{ ...btn, marginTop: 12, background: switchOn ? "#ff453a" : "#30d158", color: switchOn ? "#fff" : "#04140a" }}
           >
             {switchOn ? "Turn the mirror OFF for every device" : "Turn the mirror back ON"}
           </button>
@@ -489,7 +491,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
                 : "Every device goes back to serving from the copy it already holds."}
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-              <button onClick={() => flip(!switchOn)} disabled={flipping} style={{ ...btn, background: switchOn ? "#ff453a" : "#30d158", color: "#fff" }}>
+              <button onClick={() => flip(!switchOn)} disabled={flipping} style={{ ...btn, background: switchOn ? "#ff453a" : "#30d158", color: switchOn ? "#fff" : "#04140a" }}>
                 {flipping ? "…" : (switchOn ? "Yes, turn it off" : "Yes, turn it on")}
               </button>
               <button onClick={() => setConfirming(false)} style={btn}>Cancel</button>
@@ -505,8 +507,8 @@ export default function MirrorFleetCard({ authUser, onExit }) {
       </div>
 
       {!deviceGatesOn() && (
-        <div data-testid="quarantine-paused" style={{ marginTop: 12, color: "#ffd60a", fontSize: 13 }}>
-          Device quarantine is paused (src/device/deviceGatesSwitch.js). A flag set here is saved but does nothing until it is revived.
+        <div className="sky-small" data-testid="quarantine-paused" style={{ marginTop: 12, color: "#ffd60a", fontSize: 13 }}>
+          Device quarantine is paused. A flag set here is saved but does nothing until it is revived.
         </div>
       )}
       {flagsReady === false && <div style={{ marginTop: 12, color: "#ff453a", fontSize: 13 }}>Cannot read the quarantine list, so the quarantine buttons are hidden.</div>}
@@ -579,20 +581,20 @@ export default function MirrorFleetCard({ authUser, onExit }) {
 
       {everyDevice.length > 0 && (
         <>
-          <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
+          <div className="id-bento" style={{ marginTop: 20 }}>
             <Tile label="Devices" value={devices.length} />
             <Tile label="Serving locally" value={serving} tone={devices.length > 0 && serving === devices.length ? "#30d158" : "#ff9f0a"} />
             <Tile label="Bytes today" value={MB(bytes)} />
             <Tile label="Evicting" value={evicting.length} tone={evicting.length ? "#ff453a" : "#30d158"} />
           </div>
           {evicting.length > 0 && (
-            <div style={{ marginTop: 12, fontSize: 13, color: "#ff453a" }}>
+            <div className="sky-small" style={{ marginTop: 12, fontSize: 13, color: "#ff453a" }}>
               {evicting.length} device(s) had their copy deleted by the browser
               today: {evicting.map((d) => `${d.label || d.deviceId}${d.downloading ? " (downloading it again now)" : ""}`).join(", ")}.
             </div>
           )}
           {tripped.length > 0 && (
-            <div style={{ marginTop: 12, fontSize: 13, color: "#ff453a" }}>
+            <div className="sky-small" style={{ marginTop: 12, fontSize: 13, color: "#ff453a" }}>
               {tripped.length} device(s) found something wrong with part of
               their copy. They are reading that part live from the database
               until it downloads again — nothing is lost and nothing is wrong
@@ -627,9 +629,9 @@ export default function MirrorFleetCard({ authUser, onExit }) {
 
 function Tile({ label, value, tone = "#f2f2f7" }) {
   return (
-    <div style={{ flex: 1, border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e" }}>
-      <div style={{ fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 700, marginTop: 4, color: tone }}>{value}</div>
+    <div className="id-tile" style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 13, color: "var(--id-quiet, #8e8e93)" }}>{label}</div>
+      <div style={{ fontSize: 28, fontWeight: 300, whiteSpace: "nowrap", marginTop: 4, color: tone === "#f2f2f7" ? "var(--sky-ink-deep, #f2f2f7)" : tone }}>{value}</div>
     </div>
   );
 }

@@ -1,8 +1,10 @@
 import { defineConfig, configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { packCardList } from "./src/utils/cardPhotoPath.js";
+import { keepTopNames } from "./scripts/keepTopNames.mjs";
 import { retainPreviousAssets } from "./scripts/retainPreviousAssets.mjs";
 
 // Build identity for the auto-update checker: the git sha names the code, the
@@ -41,10 +43,35 @@ function retainAssets() {
   };
 }
 
+// The sky preview and its phone apps only: SKY_CARDS names the folder of small photos made by scripts/thumbs/card-photos.mjs.
+// Unset (every other build, the live site's too) = nothing is added. SKY_CARDS_LIST_ONLY=1 = the list without the photos.
+function skyCards() {
+  return {
+    name: "sky-cards",
+    apply: "build",
+    writeBundle(options) {
+      const from = process.env.SKY_CARDS;
+      if (!from) return;
+      const to = resolve(options.dir ?? "dist", "cards");
+      mkdirSync(to, { recursive: true });
+      const list = readFileSync(resolve(from, "index.json"), "utf8");   // the list first: every name in it has its file already
+      const listed = Object.entries(JSON.parse(list).cards).map(([id, tag]) => `${id}.${tag}.webp`);
+      if (!process.env.SKY_CARDS_LIST_ONLY) {
+        const there = new Set(readdirSync(from));
+        for (const f of listed) { if (!there.has(f)) throw new Error(`small photo missing: ${f}`); linkSync(resolve(from, f), resolve(to, f));   /* a link, not a copy: 214 MB on a full disk */ }
+      }
+      writeFileSync(resolve(to, "index.json"), JSON.stringify(packCardList(JSON.parse(list).cards)));   // the short form: under half on the line
+      console.log("[sky-cards]", listed.length, process.env.SKY_CARDS_LIST_ONLY ? "names" : "photos");
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), emitVersionJson(), retainAssets()],
+  plugins: [react(), keepTopNames(), emitVersionJson(), retainAssets(), skyCards()],
   define: {
     __BUILD_VERSION__: JSON.stringify(buildVersion),
+    // The stores' checkers' sign-in (src/checkers/open.js): a salted hash, only for the phone apps, set by mobile-sky/scripts/build-web.sh.
+    __SKY_CHECKERS__: JSON.stringify(process.env.SKY_CHECKERS || ""),
     // NO API KEY IS BAKED INTO THIS BUNDLE, and none may be added. The photo
     // cleanup action used to define __GEMINI_API_KEY__ here from the build
     // machine's env, which put a spendable Google key in front of anyone who
@@ -54,26 +81,14 @@ export default defineConfig({
     // string — treat every entry here as published.
     // Pinned by src/noBakedKeys.test.js.
   },
-  // ── THE MINIFIER KEEPS FUNCTION AND CLASS NAMES ────────────────────────────
-  // Without this, the production stack for the Social outage read
-  // "null is not an object (evaluating 's.some')" — `s` being a minified local
-  // inside a component minified to a single letter. Locating the line meant
-  // downloading the deployed bundle and pattern-matching against it by hand.
-  // keepNames tells esbuild to preserve the `name` of every function and class,
-  // so a component stack in AppErrorBoundary names PostRow and Queue instead of
-  // a column of letters. Local VARIABLES are still mangled — that is not what
-  // this buys — but the frames become readable, which is what a stack is for.
-  //
-  // The cost is a `__name(...)` wrapper per function. Measured on this bundle:
-  // 2,494,486 -> 2,591,158 bytes raw, +96,672 (+3.88%). Gzipped — which is what
-  // a phone actually downloads — it is 680,049 -> 717,856, +37,807 (+5.56%).
-  // Well under the 10% ceiling this change was allowed under, and recorded in
-  // the PR body. Deliberately
-  // NOT sourcemaps: those would publish the whole source next to a bundle
-  // served to the public.
-  esbuild: {
-    keepNames: true,
-  },
+  // ── CRASH REPORTS KEEP READABLE NAMES ──────────────────────────────────────
+  // Without names the production stack for the Social outage read
+  // "null is not an object (evaluating 's.some')" inside a component minified
+  // to a single letter. Every component and top-level function therefore keeps
+  // its name (scripts/keepTopNames.mjs), so a stack in AppErrorBoundary names
+  // PostRow and Queue. NOT esbuild.keepNames: that also wraps every function a
+  // component makes while drawing, on every draw. Deliberately NOT sourcemaps:
+  // those would publish the whole source next to a bundle served to the public.
   build: {
     outDir: "dist",
     rollupOptions: {
@@ -81,14 +96,16 @@ export default defineConfig({
         // THE LIBRARIES GET A FILE OF THEIR OWN. They change only when a
         // dependency is upgraded, and this app is deployed several times a
         // day: in one file with the app's code, every deploy made every phone
-        // download React, Firebase and the barcode reader again (about a third
-        // of the bytes). In their own file — named by its content, cached for
+        // download React and Firebase again. In their own file — named by its content, cached for
         // good — a deploy re-downloads the app's code only. Loaded up front in
         // parallel with it, exactly as before; nothing is fetched later.
         // Named packages only: anything else from node_modules (the 3 MB HEIC
-        // converter above all) stays where its own import() put it.
+        // converter above all) stays where its own import() put it. So do the
+        // barcode reader (utils/scannerLib.js) and web push: only a scan, or a
+        // phone that has allowed notifications, needs them.
         manualChunks(id) {
-          if (/[\\/]node_modules[\\/](react|react-dom|scheduler|firebase|@firebase|html5-qrcode|fuse\.js|idb)[\\/]/.test(id)) return "vendor";
+          if (/[\\/]@?firebase[\\/](messaging|installations)[\\/]/.test(id)) return undefined;
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler|firebase|@firebase|fuse\.js|idb)[\\/]/.test(id)) return "vendor";
           return undefined;
         },
       },

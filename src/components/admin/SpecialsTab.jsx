@@ -13,6 +13,7 @@
 // active specials) with a Refresh button; the catalogue comes from the
 // existing products subscription via props. No new onValue anywhere.
 
+import { useKept } from "../sky/wayBack.js";
 import { useEffect, useMemo, useState } from "react";
 import { loadSpecials, startSpecials, endSpecials } from "./priceStore";
 import { buildSpecialStartPlan, buildSpecialEndPlan } from "../../utils/specials";
@@ -34,9 +35,9 @@ export default function SpecialsTab({ products = [] }) {
   const [endSelected, setEndSelected] = useState(() => new Set());
   const [endPreview, setEndPreview] = useState(null); // a built plan
   // Start flow
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useKept("SpecialsTab.search", "");
   const [addSelected, setAddSelected] = useState(() => new Set());
-  const [mode, setMode] = useState("percent");
+  const [mode, setMode] = useKept("SpecialsTab.mode", "percent");
   const [percentDraft, setPercentDraft] = useState("");
   const [priceDraft, setPriceDraft] = useState("");
   const [plannedEnd, setPlannedEnd] = useState("");
@@ -133,10 +134,10 @@ export default function SpecialsTab({ products = [] }) {
         <span style={{ background: "rgba(74,202,122,.15)", border: "1px solid rgba(74,202,122,.35)", color: "#4ACA7A", fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 12 }}>{active.length} active</span>
         <button onClick={refresh} style={{ ...BTN(false), marginLeft: "auto" }}>Refresh</button>
       </div>
-      <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
+      <details className="id-more"><summary>A special ends by itself when new stock arrives. How it works</summary>
         A special changes the shelf price the till charges; the normal price is parked and comes back exactly when you end it.
         A special ends by itself, back at the normal price, the moment new stock of it is received from a supplier into Central or a hub. Otherwise end it here — the planned end date is a reminder only.
-      </div>
+      </details>
 
       {notice && (
         <div style={{ background: notice.kind === "ok" ? "rgba(74,202,122,.08)" : "rgba(255,99,99,.08)", border: `1px solid ${notice.kind === "ok" ? "rgba(74,202,122,.35)" : "rgba(255,99,99,.4)"}`, borderRadius: 10, padding: "9px 12px", marginBottom: 12, fontSize: 12, color: notice.kind === "ok" ? "#4ACA7A" : "#FF8A8A", display: "flex", gap: 10 }}>
@@ -154,23 +155,23 @@ export default function SpecialsTab({ products = [] }) {
       )}
       {active.length > 0 && (
         <div style={{ marginBottom: 18 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {active.map((e) => (
-              <div key={e.pid} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, background: endSelected.has(e.pid) ? "rgba(255,99,99,.07)" : "rgba(255,255,255,.03)", border: "1px solid " + (endSelected.has(e.pid) ? "rgba(255,99,99,.4)" : "rgba(255,255,255,.07)") }}>
+              <div key={e.pid} className={endSelected.has(e.pid) ? undefined : "prow"} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, background: endSelected.has(e.pid) ? "rgba(255,99,99,.07)" : "rgba(255,255,255,.03)", border: "1px solid " + (endSelected.has(e.pid) ? "rgba(255,99,99,.4)" : "rgba(255,255,255,.07)") }}>
                 <input type="checkbox" checked={endSelected.has(e.pid)} onChange={() => toggleEnd(e.pid)}
                   aria-label={`End special on ${e.name || e.pid}`}
                   style={{ width: 16, height: 16, accentColor: "#FF6363", cursor: "pointer", flexShrink: 0 }} />
                 <PrimaryPhoto product={liveById.get(e.pid)} productId={e.pid} snapshot={e.photoUrl} alt="" style={{ width: 40, height: 40, borderRadius: 8, objectFit: "cover", background: "rgba(255,255,255,.08)", flexShrink: 0 }}
                   fallback={<div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</div>
-                  <div style={{ fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
-                    Started {e.startedAt ? new Date(e.startedAt).toLocaleDateString() : "—"}{e.startedByEmail ? ` by ${e.startedByEmail}` : ""}
-                    {e.plannedEndAt ? <> · planned end {String(e.plannedEndAt).slice(0, 10)}{overdue(e) && <b style={{ color: "#FBBF24" }}> · OVERDUE</b>}</> : null}
+                  <div style={{ fontSize: 14, lineHeight: 1.3, color: "#fff", overflowWrap: "anywhere" }}>{e.name}</div>
+                  <div title={e.startedByEmail || undefined} style={{ fontSize: 12, lineHeight: 1.35, color: "rgba(255,255,255,.4)", marginTop: 3 }}>
+                    Started {e.startedAt ? new Date(e.startedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }) : "—"}{e.startedByEmail ? ` by ${String(e.startedByEmail).split("@")[0]}` : ""}
+                    {e.plannedEndAt ? <> · <span style={{ whiteSpace: "nowrap" }}>planned end {String(e.plannedEndAt).slice(0, 10)}</span>{overdue(e) && <b style={{ color: "#FBBF24" }}> · OVERDUE</b>}</> : null}
                   </div>
                 </div>
                 <div style={{ textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: "#4ACA7A" }}>{fmt(e.price)}</div>
+                  <div className="sky-money" style={{ fontSize: 14, fontWeight: 800, color: "#4ACA7A" }}>{fmt(e.price)}</div>
                   <div style={{ fontSize: 11, color: "rgba(255,255,255,.45)", textDecoration: "line-through" }}>{fmt(e.wasPrice)}</div>
                 </div>
               </div>
@@ -193,7 +194,7 @@ export default function SpecialsTab({ products = [] }) {
       {candidates.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
           {candidates.map((p) => (
-            <label key={p.id}
+            <label key={p.id} className={addSelected.has(p.id) ? undefined : "prow"}
               style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 9px", borderRadius: 9, cursor: "pointer", background: addSelected.has(p.id) ? "rgba(74,127,255,.08)" : "rgba(255,255,255,.03)", border: "1px solid " + (addSelected.has(p.id) ? "rgba(74,127,255,.4)" : "rgba(255,255,255,.07)") }}>
               <input type="checkbox" checked={addSelected.has(p.id)} onChange={() => toggleAdd(p.id)}
                 aria-label={`Select ${p.name || p.id}`}
@@ -202,7 +203,7 @@ export default function SpecialsTab({ products = [] }) {
                 ? <PrimaryPhoto product={p} alt="" style={{ width: 34, height: 34, borderRadius: 7, objectFit: "cover", background: "rgba(255,255,255,.08)", flexShrink: 0 }} />
                 : <div style={{ width: 34, height: 34, borderRadius: 7, background: "rgba(255,255,255,.08)", flexShrink: 0 }} />}
               <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
-              <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", fontVariantNumeric: "tabular-nums" }}>{fmt(typeof p.retailPrice === "number" && p.retailPrice > 0 ? p.retailPrice : null)}</div>
+              <div className={p.retailPrice > 0 ? "sky-money" : undefined} style={{ fontSize: 12, color: "rgba(255,255,255,.6)", fontVariantNumeric: "tabular-nums" }}>{fmt(typeof p.retailPrice === "number" && p.retailPrice > 0 ? p.retailPrice : null)}</div>
             </label>
           ))}
         </div>

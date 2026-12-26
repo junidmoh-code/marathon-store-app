@@ -8,6 +8,7 @@ import { formatSize } from "../utils/sizeLabel";
 
 export function SizeTag({ size, style, item }) {
   if (size == null || size === "") return null;
+  if (size === "_") return <span style={style}>One size</span>;   // the stored key of a one-size product, in words (as the order slip prints it)
   const label = String(formatSize(size, item));
   const m = label.match(/^(\d*[A-Za-z]+)-(\d+)$/); // "M-32" / "4XL-42" (clothing) → letter + number
   if (!m) return <span style={style}>{label}</span>; // footwear / unchanged

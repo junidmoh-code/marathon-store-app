@@ -11,6 +11,9 @@
 //
 // WHAT IT READS: stock/{loc}/{productId} — one product at nine locations, only
 // for the product on screen (useLocatorStock.js). Never a whole location.
+import { useInnerBack } from "../sky/innerBack.js";
+import PinnedPhoto from "../sky/PinnedPhoto.jsx";
+import { useKept } from "../sky/wayBack.js";
 import React, { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathState } from "../stock/useStock";
 import { FONT } from "../stock/ui";
@@ -39,7 +42,7 @@ const pushRecent = (id) => {
   } catch { /* storage unavailable — the recent list is a convenience only */ }
 };
 
-const priceText = (p) => { const n = retailPriceOf(p); return n == null ? "No price" : `R${n.toLocaleString("en-ZA")}`; };
+const priceText = (p) => { const n = retailPriceOf(p); return n == null ? "No price" : <span className="sky-money">{`R${n.toLocaleString("en-ZA")}`}</span>; };
 
 function Thumb({ product, size = 52, className = "sl-thumb" }) {
   const url = primaryPhotoUrl(product);
@@ -75,7 +78,7 @@ function ProductResult({ product, registry, online, onRetry }) {
   const sel = selRaw != null && view.bySize.some((s) => s.key === selRaw) ? selRaw : null;
   useEffect(() => { if (selRaw != null && sel == null) setSel(null); }, [selRaw, sel]);
   const num = labelNumberOf(product);
-  const meta = [num ? `#${num}` : null, product.sku ? String(product.sku) : null, priceText(product)].filter(Boolean).join(" · ");
+  const meta = [num ? `#${num}` : null, product.sku ? String(product.sku) : null].filter(Boolean).map((t) => `${t} · `).join("");
   const brand = brandOf(product);
   const failed = new Set(errorIds);
   const nothingAnswered = settledIds.size === 0;
@@ -88,7 +91,7 @@ function ProductResult({ product, registry, online, onRetry }) {
         <div className="sl-mid">
           {brand && <div className="sl-brand">{brand}</div>}
           <div className="sl-name">{product.name}</div>
-          <div className="sl-meta">{meta}</div>
+          <div className="sl-meta">{meta}{priceText(product)}</div>
         </div>
         <div className="sl-total">
           <b>{!settled ? "…" : errorIds.length ? `${view.total}+` : view.total}</b>
@@ -184,8 +187,8 @@ export default function StockLocator({ products = [], onExit }) {
   const registry = locs.value && Object.keys(locs.value).length ? locs.value : undefined;
   const online = useOnline();
 
-  const [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState(null);
+  const [query, setQuery] = useKept("StockLocator.query", "");
+  const [openId, setOpenId] = useKept("StockLocator.openId", null);
   const [nonce, setNonce] = useState(0);
   const [recent, setRecent] = useState(readRecent);
   const inputRef = useRef(null);
@@ -226,6 +229,7 @@ export default function StockLocator({ products = [], onExit }) {
     else if (product) { change(""); inputRef.current?.focus?.(); }
     else onExit?.();
   };
+  useInnerBack(product ? goBack : null, STOCK_LOCATOR_NAME); // the edge swipe and Android's Back do the same
   const openFirst = () => { if (search.exact) open(search.exact.id); else if (search.items.length) open(search.items[0].id); };
   const recentProducts = recent.map((id) => byId.get(id)).filter(Boolean).slice(0, 6);
   const q = query.replace(/\s+/g, " ").trim();
@@ -250,13 +254,15 @@ export default function StockLocator({ products = [], onExit }) {
         </svg>
       </div>
       <div className="sl-header">
+        <PinnedPhoto />
         <div className="sl-inner">
           <div className="sl-top">
-            <div className="sl-slot">
+            {/* The header above goes back (the same goBack, then out); this one is for a page without that header. */}
+            <div className="sl-slot one-back">
               <button type="button" aria-label="Back" className="sl-back sl-glass" onClick={goBack}><ChevronLeft /></button>
             </div>
             <div className="sl-title">
-              <b>{STOCK_LOCATOR_NAME}</b>
+              <b className="sl-name-own">{STOCK_LOCATOR_NAME}</b>
               <span>Find and track stock across all locations</span>
             </div>
             <div className="sl-slot r">

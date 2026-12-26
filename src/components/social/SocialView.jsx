@@ -27,7 +27,10 @@
 // newest-first and lazily; every thumbnail is loading="lazy" and a video
 // reference shows its captured poster frame, never a <video src>. See
 // socialStore.js for the read contract this screen is built to.
+import { useKept } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ChipTabs from "../shared/ChipTabs.jsx";
 import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, input as inputStyle, bBlue, bGray, bGreen, bRed } from "../stock/ui";
 import {
   PLATFORMS, PLATFORM_KEYS, QUEUE_FILTERS, CAPTION_MAX,
@@ -97,18 +100,31 @@ function PublisherStrip() {
   const colour = st.state === "down" ? RED : st.state === "late" ? AMBER : st.state === "ok" ? GREEN : GRAY;
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
+    <div className={`sky-notice${st.state === "down" || st.state === "unknown" ? " sky-notice--bad" : ""}`} role="status"
+         style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
                   padding: "8px 10px", marginBottom: 10, background: GLASS,
                   border: `1px solid ${st.state === "down" ? "rgba(248,113,113,.5)" : "rgba(255,255,255,.12)"}`,
                   borderRadius: 10 }}>
-      <span style={{ width: 8, height: 8, borderRadius: 8, background: colour, flex: "0 0 auto" }} />
-      <span style={{ fontSize: ".78rem", color: colour }}>{st.text}</span>
+      <span className="sky-notice__dot" style={{ width: 8, height: 8, borderRadius: 8, background: colour, flex: "0 0 auto" }} />
+      <NoticeIcon state={st.state} />
+      <span className="sky-notice__t" style={{ fontSize: ".78rem", color: colour }}>{st.text}</span>
       <button onClick={revive} disabled={busy}
               style={{ ...bGray, fontSize: ".74rem", marginLeft: "auto" }}>
         {busy ? "asking…" : "Revive publisher"}
       </button>
       {said && <span style={{ fontSize: ".72rem", color: GRAY, flexBasis: "100%" }}>{said}</span>}
     </div>
+  );
+}
+
+// The notice's line icon (sky only — sky-admin.css): a pulse when the
+// publisher is fine or late, an alert when it is down or unreadable.
+function NoticeIcon({ state }) {
+  const bad = state === "down" || state === "unknown";
+  return (
+    <svg className="sky-notice__ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {bad ? <><circle cx="12" cy="12" r="9" /><path d="M12 7.5V13M12 16.5h.01" /></> : <path d="M3 12h4l2-5 4 10 2-5h6" />}
+    </svg>
   );
 }
 
@@ -145,7 +161,7 @@ function FullSize({ media, large }) {
        style={{ display: "block", marginBottom: 12, width: large ? "100%" : 160, maxWidth: 420 }}>
       <img src={first.url} alt="" loading="lazy"
            style={{ width: "100%", borderRadius: 8, border: "1px solid rgba(255,255,255,.12)", display: "block" }} />
-      <span style={{ fontSize: 10.5, color: BLUE_L }}>Open full size</span>
+      <span className="id-chip id-chip--sm" style={{ marginTop: 8 }}>Open full size</span>
     </a>
   );
 }
@@ -157,19 +173,20 @@ function FullSize({ media, large }) {
 // transaction owns.
 function SendingChip() {
   return (
-    <span style={{ fontSize: 9.5, fontWeight: 800, color: AMBER, border: `1px solid ${AMBER}55`,
+    <span style={{ fontSize: 11.5, fontWeight: 500, color: AMBER, border: `1px solid ${AMBER}55`,
                    borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
-      GOING OUT…
+      going out…
     </span>
   );
 }
 
 function StatusChip({ status }) {
   const b = STATUS_BADGE[status] || STATUS_BADGE.draft;
+  const kind = status === "approved" || status === "posted" ? "approved" : status === "failed" ? "failed" : "draft";
   return (
-    <span style={{ fontSize: 9.5, fontWeight: 800, color: b.color, border: `1px solid ${b.border}`,
+    <span data-status={kind} style={{ fontSize: 9.5, fontWeight: 800, color: b.color, border: `1px solid ${b.border}`,
                    borderRadius: 8, padding: "3px 7px", whiteSpace: "nowrap", flexShrink: 0 }}>
-      {b.label.toUpperCase()}
+      {b.label}
     </span>
   );
 }
@@ -186,9 +203,19 @@ function Cover({ media }) {
     display: "flex", alignItems: "center", justifyContent: "center",
     fontSize: 9, color: GRAY, overflow: "hidden",
   };
-  if (!src) return <div style={box}>{first?.type === "video" ? "VIDEO" : "—"}</div>;
+  if (!src) {
+    return (
+      <div className="sky-li__thumb sky-thumb-empty" style={box}>
+        <span>{first?.type === "video" ? "VIDEO" : "—"}</span>
+        <svg className="sky-thumb-empty__ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {first?.type === "video" ? <><rect x="3" y="6" width="13" height="12" rx="2.5" /><path d="M16 10l5-3v10l-5-3" /></>
+            : <><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></>}
+        </svg>
+      </div>
+    );
+  }
   return (
-    <div style={box}>
+    <div className="sky-li__thumb" style={box}>
       <img src={src} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
     </div>
   );
@@ -243,31 +270,32 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
   };
 
   return (
-    <div style={{ borderBottom: "1px solid rgba(255,255,255,.06)", padding: "12px 2px" }}>
-      <div onClick={() => setOpen((o) => !o)}
+    <div className="so-post">
+      <div onClick={() => setOpen((o) => !o)} className="sky-li"
            style={{ display: "flex", gap: 11, alignItems: "flex-start", cursor: "pointer" }}>
         <Cover media={post.media} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 13.5, fontWeight: 700 }}>{kind ? kind.label : post.kind}</span>
-            <StatusChip status={post.status} />
-            <SurfacesChip formats={formats} />
-            {isSendingSoon(post) && <SendingChip />}
-          </div>
-          <div style={{ fontSize: 11.5, color: GRAY, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <div className="sky-li__body" style={{ flex: 1, minWidth: 0 }}>
+          <div className="sky-li__title" style={{ fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {(post.caption || "").replace(/\s+/g, " ").slice(0, 90) || "no caption"}
           </div>
-          <div style={{ fontSize: 10.5, color: GRAY, marginTop: 4 }}>
+          <div className="sky-li__sub" style={{ fontSize: 10.5, color: GRAY, marginTop: 4 }}>
+            {kind ? kind.label : post.kind}
+            {" · "}
             {enabledPlatforms(post).map((k) => platform(k).label).join(" · ") || "no platform"}
             {" · "}
             {isSample ? "never scheduled" : formatSlot(post.scheduledAt)}
           </div>
         </div>
-        <span style={{ fontSize: 12, color: GRAY, flexShrink: 0 }}>{open ? "▾" : "▸"}</span>
+        <div className="sky-li__end" style={{ display: "flex", alignItems: "center", gap: 7, flexShrink: 0 }}>
+          <SurfacesChip formats={formats} />
+          {isSendingSoon(post) && <SendingChip />}
+          <StatusChip status={post.status} />
+          <span className="sg-chev sg-chev--r" data-open={open || undefined} style={{ fontSize: 12, color: GRAY, flexShrink: 0 }}>{open ? "▾" : "▸"}</span>
+        </div>
       </div>
 
       {open && (
-        <div style={{ paddingLeft: 67, paddingTop: 10 }}>
+        <div style={{ paddingTop: 14 }}>
           {/* ── The media strip. Read-only here: a generated frame is discarded
               by discarding the post, not by quietly editing its contents. ── */}
           {asList(post.media).length > 1 && (
@@ -480,7 +508,7 @@ function PostRow({ post, twins = [], formats = [], onChanged, onNotice }) {
 
 // ── THE QUEUE ────────────────────────────────────────────────────────────────
 function Queue({ notice, onNotice }) {
-  const [filter, setFilter] = useState("draft");
+  const [filter, setFilter] = useKept("Queue.filter", "draft");
   const [posts, setPosts] = useState(null);
   const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState(null);
@@ -528,14 +556,9 @@ function Queue({ notice, onNotice }) {
   const onChanged = useCallback(async () => { await load(); }, [load]);
 
   return (
-    <div style={{ padding: "6px 14px 0" }}>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-        {QUEUE_FILTERS.map(({ key, label }) => (
-          <button key={key} onClick={() => setFilter(key)}
-                  style={{ ...(filter === key ? tabOn : tabOff), padding: "6px 12px", fontSize: "0.74rem" }}>
-            {label}
-          </button>
-        ))}
+    <div style={{ padding: "6px var(--id-edge) 0" }}>
+      <div style={{ marginBottom: 12 }}>
+        <ChipTabs label="Posts" testPrefix="social-filter-" value={filter} onChange={setFilter} items={QUEUE_FILTERS.map(({ key, label }) => ({ id: key, label }))} />
       </div>
 
       {notice && (
@@ -580,7 +603,8 @@ function Queue({ notice, onNotice }) {
 }
 
 export default function SocialView({ products = [], onExit }) {
-  const [tab, setTab] = useState("queue");
+  const [tab, setTab] = useKept("SocialView.tab", "queue");
+  useOpenAtTop(tab);
   const [notice, setNotice] = useState(null);
   const onNotice = useCallback((n) => {
     setNotice(n);
@@ -589,7 +613,7 @@ export default function SocialView({ products = [], onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: 880, margin: "0 auto", overflowX: "hidden", paddingBottom: 40 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
+      <div data-legacy-header="" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 14px 12px" }}>
         <div onClick={onExit}
              style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "8px 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
           <span style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>← Switch View</span>
@@ -601,18 +625,11 @@ export default function SocialView({ products = [], onExit }) {
         <div style={{ width: 92 }} />
       </div>
 
-      <div style={{ position: "sticky", top: 0, zIndex: 20, background: "#000", padding: "10px 14px 12px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {TABS.map(({ key, label }) => (
-            <button key={key} onClick={() => setTab(key)}
-                    style={{ ...(tab === key ? tabOn : tabOff), padding: "7px 14px", fontSize: "0.78rem" }}>
-              {label}
-            </button>
-          ))}
-        </div>
+      <div style={{ padding: "4px var(--id-edge) 6px" }}>
+        <ChipTabs sections label="Social sections" testPrefix="social-tab-" value={tab} onChange={setTab} items={TABS.map(({ key, label }) => ({ id: key, label }))} />
       </div>
 
-      <PublisherStrip />
+      <div style={{ padding: "8px var(--id-edge) 0" }}><PublisherStrip /></div>
 
       {tab === "queue" && <Queue notice={notice} onNotice={onNotice} />}
       {tab === "album" && <AlbumCard products={products} onNotice={onNotice} />}

@@ -5,7 +5,7 @@
 // sent for a user who has signed out. Their drafts stay on the device and
 // resume the next time that same user signs in — on this device.
 import { useSyncExternalStore } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../utils/callable.js";
 import { onAuthStateChanged } from "firebase/auth";
 import { ref, get, update } from "firebase/database";
 import { ref as storageRef, uploadBytesResumable, getDownloadURL, uploadBytes, deleteObject } from "firebase/storage";

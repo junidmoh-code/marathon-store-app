@@ -63,7 +63,8 @@ export const reservationCellPath = (pid, size) =>
   `${ONLINE_RESERVATIONS_PATH}/${pid}/${stockSizeKey(size)}`;
 
 // The one instruction every pick and display entry carries.
-export const PACKER_INSTRUCTION = "Give to Yasmin at Marathon PE";
+export const PACKER_INSTRUCTION = "Give to Yasmin at Marathon PE";   // saved on every pick by the orders job: never reworded here
+export const PACKER_ON_SCREEN = "Give to the packer at Marathon PE";  // what the app shows
 export const PACKING_STORE = "marathon-pe";
 
 // Feed entry kind, on /online_picks rows and on display-check records.

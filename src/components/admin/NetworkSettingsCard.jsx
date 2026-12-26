@@ -90,8 +90,8 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
   if (!isOwner) {
     return (
       <div style={page}>
-        <p>This screen is for Junid only.</p>
-        <button type="button" style={btn} onClick={onExit}>Back</button>
+        <p>This screen is for owners only.</p>
+        <button type="button" className="one-back" style={btn} onClick={onExit}>Back</button>
       </div>
     );
   }
@@ -121,8 +121,8 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
   return (
     <div style={page}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 style={{ margin: 0 }}>Network</h2>
-        <button type="button" style={btn} onClick={onExit}>Done</button>
+        <h2 className="b2-dup" style={{ margin: 0 }}>Network</h2>
+        <button type="button" className="b2-dup" style={btn} onClick={onExit}>Done</button>
       </div>
       {error && <p style={{ color: "#ff6961" }}>The network settings could not be read. Nothing here can be changed until the database rule for /network is in place.</p>}
       {msg && <p role="status" style={{ color: msg.bad ? "#ff6961" : "#30d158" }}>{msg.text}</p>}
@@ -150,7 +150,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
               <button type="button" style={btn} onClick={() => setNaming(null)}>Cancel</button>
             </form>
           ) : (
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <div style={label}>{sectionName(registry, section)}</div>
               <button type="button" style={btn} disabled={busy} aria-label={`Rename ${sectionName(registry, section)}`}
                 onClick={() => setNaming({ section, text: sectionName(registry, section) })}>Rename</button>

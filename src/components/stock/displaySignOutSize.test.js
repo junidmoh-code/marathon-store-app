@@ -3,6 +3,7 @@
 // order); tapping it opens the last-pair pop-up whose button is the Display
 // Partner line. This file pins the rule so nobody puts "never on an out size"
 // back.
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import { quickAddSizeState } from "../assistant/assistantOrderModel";
@@ -62,7 +63,7 @@ describe("S95 the sign on an out size", () => {
   });
 });
 
-const APP = fs.readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 describe("S95 wiring pins", () => {
   it("no sign site hides the glyph on an out size any more", () => {
     expect(APP).not.toMatch(/dispInfo = !clothing && !out/);

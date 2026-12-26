@@ -51,7 +51,7 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
       <div role="status" style={{ marginBottom: compact ? 8 : "0.9rem", padding: compact ? "8px 10px" : "10px 12px",
                                   borderRadius: 10, border: "1px dashed rgba(255,255,255,.16)",
                                   color: "rgba(233,238,255,.62)", fontSize: compact ? 11.5 : 12.5, fontWeight: 700 }}>
-        Nothing in size {formatSize(requestedSize)} is available anywhere right now
+        Nothing else in size {formatSize(requestedSize)} is available here right now
       </div>
     );
   }
@@ -77,7 +77,9 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
                      // that grid read as pre-selected.
                      border: "1px solid rgba(255,255,255,.14)", borderRadius: 12,
                      background: "rgba(255,255,255,.04)", color: "inherit", cursor: "pointer",
-                     fontFamily: "inherit", overflow: "hidden" }}>
+                     fontFamily: "inherit", overflow: "hidden",
+                     // photo at the top, whatever the height of its neighbours
+                     display: "flex", flexDirection: "column", justifyContent: "flex-start" }}>
             <div style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", background: "rgba(0,0,0,.25)" }}>
               <PrimaryPhoto product={r.product} alt=""
                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
@@ -97,7 +99,7 @@ export function AlternativesStrip({ rows, requestedSize, onPick, onShown, compac
                             display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                 {r.product.name}
               </div>
-              <div style={{ marginTop: 4, fontSize: 12, fontWeight: 800, color: "#7AA2FF" }}>
+              <div className="sky-money" style={{ marginTop: 4, fontSize: 12, fontWeight: 800, color: "#7AA2FF" }}>
                 {money(r.product.retailPrice)}
               </div>
               {/* The sizes are the point of the card. Printed in full rather

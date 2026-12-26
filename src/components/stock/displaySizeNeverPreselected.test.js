@@ -17,6 +17,7 @@
 //   • the fix left the sent size PRESELECTED, which is the same mistake wearing
 //     a smaller hat — a preselected answer is the answer that gets confirmed.
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
@@ -34,7 +35,7 @@ const code = (src) => src
   .replace(/\/\*[\s\S]*?\*\//g, " ")
   .split("\n").map((l) => l.replace(/(^|\s)\/\/.*$/, "$1")).join("\n");
 
-const APP = code(read("../../App.jsx"));
+const APP = code(appSource());
 const PICKER = code(read("./displayRowUi.jsx"));
 // ONE SCREEN NOW. The Duplicate Displays and Unregistered Displays tabs were
 // folded into the Display Registration view (owner, 2026-09-08), so the surface

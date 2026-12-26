@@ -7,6 +7,8 @@
 // optional and isolated: if no printer is reachable the codes are still reserved,
 // stored and indexed, and the on-screen barcodes can be scanned directly.
 
+import { SheetBack } from "../sky/innerBack.js";
+import DragSheet from "../sky/DragSheet.jsx";
 import React, { useState, useEffect } from "react";
 import { ensureBarcodes } from "./barcodeStore";
 import Barcode from "./BarcodeView";
@@ -60,9 +62,16 @@ export default function BarcodePrint({ product, items, onClose }) {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
-         onClick={() => !busy && onClose()}>
-      <div onClick={e => e.stopPropagation()} style={{ ...GLASS_SOLID, width: "100%", maxWidth: 560, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, padding: 16, maxHeight: "86vh", overflowY: "auto" }}>
+    <DragSheet zIndex={70} onDim={onClose} canClose={!busy} beside={<>
+      {/* Full-screen product photo — tap anywhere to close. */}
+      {lightbox && product.photoUrl && (
+        <div onClick={(e) => { e.stopPropagation(); setLightbox(false); }}
+          style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}><SheetBack onClose={() => setLightbox(false)} />
+          <img src={product.photoUrl} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
+        </div>
+      )}
+      <Toast msg={toast} />
+    </>} style={{ ...GLASS_SOLID, width: "100%", maxWidth: 560, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, padding: 16, maxHeight: "86vh", overflowY: "auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
           {/* Product photo — tap to view full. */}
           {product.photoUrl
@@ -86,7 +95,7 @@ export default function BarcodePrint({ product, items, onClose }) {
             return (
               <button key={t.id} onClick={() => supported && setTransport(t.id)} disabled={!supported}
                 style={{ padding: "8px 12px", borderRadius: 10, cursor: supported ? "pointer" : "not-allowed", fontSize: 12, fontWeight: 600,
-                         background: on ? "rgba(60,110,255,.2)" : "rgba(255,255,255,.04)",
+                         background: on ? "var(--sky-fill)" : "rgba(255,255,255,.04)",
                          border: on ? "1px solid rgba(60,110,255,.6)" : "1px solid rgba(60,110,255,.15)",
                          color: supported ? (on ? "#fff" : GRAY) : "rgba(255,255,255,.25)" }}>
                 {t.label}{!supported && <span style={{ color: GRAY, marginLeft: 6 }}>· n/a</span>}
@@ -137,15 +146,6 @@ export default function BarcodePrint({ product, items, onClose }) {
           Codes are reserved &amp; saved as soon as this opens — printing is optional. If a printer fails, the on-screen
           barcode above is scannable and reprinting reuses the same code. {TRANSPORTS.some(t => !t.proven) && <span style={{ color: AMBER }}>USB (Xprinter) is untested until hardware is available.</span>}
         </div>
-      </div>
-      {/* Full-screen product photo — tap anywhere to close. */}
-      {lightbox && product.photoUrl && (
-        <div onClick={(e) => { e.stopPropagation(); setLightbox(false); }}
-          style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}>
-          <img src={product.photoUrl} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
-        </div>
-      )}
-      <Toast msg={toast} />
-    </div>
+    </DragSheet>
   );
 }

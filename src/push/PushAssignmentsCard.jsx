@@ -167,7 +167,7 @@ export default function PushAssignmentsCard({ authUser, onExit }) {
         <div>
           <div style={{ fontSize: 15, color: "#fff", fontWeight: 700, marginBottom: 8 }}>Not authorised</div>
           <div style={{ fontSize: 13, lineHeight: 1.5 }}>Order alerts are assigned by the account owner.</div>
-          <button onClick={onExit} style={{ marginTop: 18, background: "transparent", border: 0, color: BLUE, fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>Back</button>
+          <button className="one-back" onClick={onExit} style={{ marginTop: 18, background: "transparent", border: 0, color: BLUE, fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>Back</button>
         </div>
       </div>
     );
@@ -502,13 +502,13 @@ function PushAssignmentsAuthed({ onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: "#000", fontFamily: FONT, color: "#fff", paddingBottom: 60 }}>
-      <div style={{ maxWidth: 760, margin: "0 auto", padding: "44px 14px 0" }}>
-        <button onClick={onExit} style={{ background: "transparent", border: 0, color: BLUE, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", padding: "6px 0", marginBottom: 10 }}>
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "4px 18px 0" }}>
+        <button className="b2-dup" onClick={onExit} style={{ background: "transparent", border: 0, color: BLUE, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", padding: "6px 0", marginBottom: 10 }}>
           ‹ Back
         </button>
 
-        <h1 style={{ fontSize: 26, fontWeight: 800, margin: "0 0 6px", letterSpacing: "-.02em" }}>Order alerts</h1>
-        <p style={{ fontSize: 13, lineHeight: 1.55, color: TEXT_2, margin: "0 0 18px" }}>
+        <h1 className="b2-dup" style={{ fontSize: 26, fontWeight: 800, margin: "0 0 6px", letterSpacing: "-.02em" }}>Order alerts</h1>
+        <p className="sky-small" style={{ fontSize: 13, lineHeight: 1.55, color: TEXT_2, margin: "0 0 18px" }}>
           Choose who is alerted when a shop places an order, and for which hub — and, under Website picks, which shop staff are nudged about a website pick waiting on their floor.
           Nobody is alerted unless you switch a hub on here — staff have no
           setting of their own. Someone on more than one hub hears about each of
@@ -641,7 +641,7 @@ function PushAssignmentsAuthed({ onExit }) {
           </div>
         )}
 
-        <p style={{ fontSize: 11.5, lineHeight: 1.6, color: "rgba(233,238,255,.34)", margin: "18px 2px 0" }}>
+        <p className="sky-small" style={{ fontSize: 11.5, lineHeight: 1.6, color: "rgba(233,238,255,.34)", margin: "18px 2px 0" }}>
           “No device” means that person’s browser has never been given permission
           to show alerts, so nothing can reach them yet — assigning them stores
           the decision but sends nothing until they open the app and switch
@@ -680,8 +680,8 @@ function StaffRow({ row, last, busy, saved, locked, groups, registry, onToggle }
     : sections.length ? `${sectionName(registry, sections[0])} only` : "no section";
 
   return (
-    <div style={{
-      display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
+    <div className="pa-row" style={{
+      display: "flex", alignItems: "center", gap: 12, padding: "14px 16px",
       borderBottom: last ? "none" : `1px solid ${DIVIDER}`,
       opacity: busy ? 0.55 : 1, transition: "opacity .15s",
     }}>
@@ -735,11 +735,11 @@ function StaffRow({ row, last, busy, saved, locked, groups, registry, onToggle }
 
       {/* ONE SWITCH PER HUB, UNDER ITS SECTION. The section caption is drawn
           only when there is more than one group to tell apart. */}
-      <span style={{ display: "flex", flexDirection: "column", gap: 6, flex: "0 1 auto", alignItems: "flex-end" }}>
+      <span className="pa-hubs" style={{ display: "flex", flexDirection: "column", gap: 6, flex: "0 1 auto", alignItems: "flex-end" }}>
         {groups.map((group) => (
-          <span key={group.section} data-hub-group={group.section} style={{ display: "flex", gap: 7, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <span key={group.section} className="pa-group" data-hub-group={group.section} style={{ display: "flex", gap: 7, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
             {groups.length > 1 && (
-              <span style={{ fontSize: 10.5, fontWeight: 700, color: TEXT_2, letterSpacing: ".04em", textTransform: "uppercase" }}>{group.name}</span>
+              <span style={{ fontSize: 10.5, fontWeight: 700, color: TEXT_2, }}>{group.name}</span>
             )}
             {group.hubs.map(({ id: hub, label }) => {
               const on = row.hubs.includes(hub);
@@ -751,6 +751,8 @@ function StaffRow({ row, last, busy, saved, locked, groups, registry, onToggle }
                 <button
                   key={hub}
                   type="button"
+                  className="id-chip id-chip--sm"
+                  data-active={on ? "" : undefined}
                   role="switch"
                   aria-checked={on}
                   aria-label={`${label} alerts for ${row.name}`}
@@ -758,13 +760,8 @@ function StaffRow({ row, last, busy, saved, locked, groups, registry, onToggle }
                   disabled={busy || off}
                   onClick={() => onToggle(hub)}
                   style={{
-                    minWidth: 62, padding: "8px 10px", borderRadius: 10, cursor: busy ? "wait" : (off ? "not-allowed" : "pointer"),
-                    opacity: off ? 0.45 : 1,
-                    fontFamily: "inherit", fontSize: 12.5, fontWeight: 700,
-                    color: on ? "#fff" : "rgba(233,238,255,.45)",
-                    background: on ? "rgba(74,127,255,.3)" : "rgba(255,255,255,.045)",
-                    border: `1px solid ${on ? "rgba(74,127,255,.62)" : "rgba(255,255,255,.1)"}`,
-                    transition: "background .15s, border-color .15s, color .15s",
+                    cursor: busy ? "wait" : (off ? "not-allowed" : "pointer"),
+                    opacity: off ? 0.5 : 1,
                   }}>
                   {label}
                 </button>

@@ -5,17 +5,21 @@
 // untouched — nothing was removed). Which one opens first is what the home card
 // asked for (duplicatesScreenStore).
 
-import React, { useState } from "react";
+import { goHome, cameFrom, useKept } from "../sky/wayBack.js";
+import { placeName } from "../sky/skyNav.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
+import { SkyShellHeader } from "../sky/Sky";
+import React from "react";
 import HubCleanup from "./HubCleanup";
 import DuplicatesReview from "./DuplicatesReview";
 import { requestedScreen } from "./duplicatesScreenStore";
-import { FONT, tabOn, tabOff } from "./ui";
+import { FONT } from "./ui";
 
 export default function DuplicatesHome(props) {
-  const [screen, setScreen] = useState(() => requestedScreen());
+  const [screen, setScreen] = useKept("DuplicatesHome.screen", () => requestedScreen());
+  useOpenAtTop(screen);
   const seg = (id, label) => (
-    <button key={id} type="button" onClick={() => setScreen(id)}
-            style={{ ...(screen === id ? tabOn : tabOff), flex: 1, minHeight: 46, borderRadius: 13, fontSize: "0.86rem" }}>
+    <button key={id} type="button" aria-pressed={screen === id} onClick={() => setScreen(id)}>
       {label}
     </button>
   );
@@ -23,10 +27,14 @@ export default function DuplicatesHome(props) {
   // containing block for that layer, so HubCleanup fills the area UNDER the
   // segment bar and renders exactly as before, while the bar stays reachable.
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", display: "flex", flexDirection: "column", fontFamily: FONT }}>
-      <div style={{ display: "flex", gap: 8, padding: "calc(env(safe-area-inset-top, 0px) + 10px) 12px 8px", flexShrink: 0 }}>
-        {seg("duplicates", "Duplicates")}
-        {seg("hub", "Hub count & displays")}
+    <div className="sky-stock-cover" style={{ position: "fixed", inset: 0, zIndex: 60, background: "#05070C", display: "flex", flexDirection: "column", fontFamily: FONT }}>
+      <div className="sky-bg" aria-hidden="true" style={{ position: "absolute" }} />
+      <SkyShellHeader tag="Hub count" onHome={goHome} onBack={() => (props.onBack || props.onExit)?.()} onUser={props.onUser} backLabel={placeName(cameFrom())} sticky={false} />
+      <div style={{ display: "flex", padding: "0 16px 8px", flexShrink: 0 }}>
+        <div className="id-join" role="group" aria-label="Section">
+          {seg("duplicates", "Duplicates")}
+          {seg("hub", "Hub count & displays")}
+        </div>
       </div>
       {screen === "hub"
         ? (
@@ -40,8 +48,8 @@ export default function DuplicatesHome(props) {
           </div>
         )
         : (
-          <div style={{ flex: 1, overflowY: "auto", padding: "4px 12px 28px", minHeight: 0 }}>
-            <div onClick={() => props.onExit && props.onExit()} style={{ cursor: "pointer", color: "#9DBCFF", fontSize: 13, fontWeight: 700, padding: "8px 0" }}>← Back</div>
+          <div style={{ flex: 1, overflowY: "auto", padding: "4px 18px 28px", minHeight: 0 }}>
+            <div className="id-chip id-chip--icon b2-dup" role="button" tabIndex={0} aria-label="Back" onClick={() => props.onExit && props.onExit()} onKeyDown={(e) => { if (e.key === "Enter") props.onExit && props.onExit(); }} style={{ cursor: "pointer" }}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></div>
             <DuplicatesReview products={props.products} />
           </div>
         )}

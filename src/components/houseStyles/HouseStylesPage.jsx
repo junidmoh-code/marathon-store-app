@@ -5,14 +5,16 @@
 // ("Single piece (pink pants on the post)", "Two-piece set (black tracksuit on the T-bar)"); Concrete › Bags shows
 // PLATE-BAG ("Bag on the plinth"). An upload there makes the plate and one test photo straight away.
 // Route: #house-styles (owners only). Everything goes through the houseStyles / concretePlates callables.
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 import ConcretePlates, { fileToJpegBase64, makeAndTest } from "../concrete/ConcretePlates";
 
 export const HOUSE_LABEL = Object.freeze({ marathon: "Marathon", concrete: "Concrete" });
 export const GROUP_LABEL = Object.freeze({ clothing: "Clothing", bags: "Bags", caps: "Caps", accessories: "Accessories", footwear: "Footwear" });
-export const HOUSE_SHOPS = Object.freeze({ marathon: "Marathon PE, Trophy · Hub 1, Hub 2", concrete: "Concrete, Pine · Hub 3" });
+export const HOUSE_SHOPS = Object.freeze({ marathon: "PE, Trophy · Hubs 1, 2", concrete: "Concrete, Pine · Hub 3" });
 const LATER = new Set(["bags", "caps", "accessories", "footwear"]);
 // The Concrete groups with plates of their own, and those plates (caps and accessories stand on PLATE-BAG for now).
 const PLATES_OF = Object.freeze({ clothing: ["single", "set"], bags: ["bag"] });
@@ -23,7 +25,7 @@ const callHS = (data) => httpsCallable(functions, "houseStyles", { timeout: 1200
 
 const BG = "#0B0D12";
 const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
-const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.85)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
+const btn = (primary) => ({ background: primary ? "var(--sky-fill)" : "rgba(255,255,255,.06)", color: primary ? "var(--sky-on-fill)" : "rgba(255,255,255,.85)", border: "1px solid " + (primary ? "var(--sky-fill)" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
 
 function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
   const fileRef = useRef(null);
@@ -85,7 +87,7 @@ function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
           style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 3, background: "rgba(255,255,255,.05)", color: "#fff", border: "1px solid rgba(255,255,255,.14)", borderRadius: 8, padding: 8, fontSize: 13, fontFamily: "inherit" }} />
       </label>
       {view && (
-        <div role="dialog" onClick={() => setView(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.85)", zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, gap: 10 }}>
+        <div role="dialog" onClick={() => setView(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.96)", zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, gap: 10 }}><SheetBack onClose={() => setView(null)} />
           <img src={view.url} alt="" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "72vh", borderRadius: 10 }} />
           <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
             {plates.map((w) => <button key={w} style={btn(true)} disabled={busy} data-testid={`make-plate-${w}`} onClick={() => { const r = view; setView(null); onMakePlate(w, r); }}>Make {PLATE_LABEL[w]} from this</button>)}
@@ -102,7 +104,7 @@ export default function HouseStylesPage({ onExit }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [house, setHouse] = useState(() => (typeof window !== "undefined" && /concrete/.test(window.location.hash) ? "concrete" : "marathon"));
+  const [house, setHouse] = useKept("HouseStylesPage.house", () => (typeof window !== "undefined" && /concrete/.test(window.location.hash) ? "concrete" : "marathon"));
   const [plateKey, setPlateKey] = useState(0);
   const [plateMsg, setPlateMsg] = useState(null);
   const [confirm, setConfirm] = useState(null); // { which, ref }
@@ -121,9 +123,9 @@ export default function HouseStylesPage({ onExit }) {
   };
   const groups = data?.groups || ["clothing", "bags", "caps", "accessories", "footwear"];
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: "Inter, system-ui, sans-serif", padding: "14px 14px calc(40px + env(safe-area-inset-bottom))" }}>
+    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: "Inter, system-ui, sans-serif", padding: "4px 18px calc(40px + env(safe-area-inset-bottom))" }}>
       <div style={{ maxWidth: 680, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div className="b2-dup" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button onClick={onExit} style={{ ...btn(false), minHeight: 40 }} aria-label="Back">←</button>
           <div style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>House Styles</div>
         </div>
@@ -135,7 +137,7 @@ export default function HouseStylesPage({ onExit }) {
             </button>
           ))}
         </div>
-        <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>
+        <div className="sky-small" style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>
           {house === "marathon"
             ? "Marathon's house style is exactly as it is now — the photos here are kept for reference and do not change how Marathon photos are made."
             : "Concrete never generates a background: every Concrete photo is a fixed plate made once from your photo, and only the product changes. Clothing: tap \"Single piece (pink pants on the post)\" and \"Two-piece set (black tracksuit on the T-bar)\". Bags: tap \"Bag on the plinth\" — caps, beanies and other accessories stand on that plinth too until they have their own. Each upload makes the plate and one test photo straight away; approve the plate when it looks right."}
@@ -155,7 +157,7 @@ export default function HouseStylesPage({ onExit }) {
         ))}
       </div>
       {confirm && (
-        <div role="dialog" onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div role="dialog" onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><SheetBack onClose={() => setConfirm(null)} />
           <div onClick={(e) => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(255,255,255,.15)", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }}>
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>Make {PLATE_LABEL[confirm.which]} from this photo?</div>
             <img src={confirm.ref.url} alt="" style={{ width: 120, borderRadius: 8, display: "block", marginBottom: 10 }} />

@@ -22,6 +22,7 @@
 //
 // Run: npx vitest run src/components/stock/armingGates.test.jsx
 
+import { appSource } from "../../testing/appSource.cjs";
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -93,7 +94,7 @@ const { ArmRow } = await import("./ArmingTab.jsx");
 const SeatingActions = (await import("./SeatingActions.jsx")).default;
 const EnginePolicyCard = (await import("./EnginePolicyCard.jsx")).default;
 
-const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+const APP = appSource();
 const CARD = readFileSync(new URL("./EnginePolicyCard.jsx", import.meta.url), "utf8");
 
 const GATE_CONFIG = {

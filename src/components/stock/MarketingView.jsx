@@ -19,6 +19,10 @@
 // columns are min(196px, 42vw) wide, images square (aspect-ratio, not a fixed
 // height), paddings tightened. Desktop keeps the familiar ~196px tiles.
 
+import { SheetBack } from "../sky/innerBack.js";
+import { useKept } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
+import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useState } from "react";
 import { onValue, ref } from "firebase/database";
 import { database } from "../../firebase";
@@ -40,7 +44,8 @@ const INPUT = { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255
 const BTN = (on) => ({ background: on ? "#4A7FFF" : "rgba(255,255,255,.06)", border: "1px solid " + (on ? "#4A7FFF" : "rgba(255,255,255,.15)"), borderRadius: 8, color: on ? "#fff" : "rgba(255,255,255,.65)", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT });
 
 export default function MarketingView({ products, onExit }) {
-  const [openListId, setOpenListId] = useState(LISTS[0].id);
+  const [openListId, setOpenListId] = useKept("MarketingView.openListId", LISTS[0].id);
+  useOpenAtTop(openListId);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const { lists, removeFromList, ready } = useAttentionLists();
@@ -163,21 +168,21 @@ export default function MarketingView({ products, onExit }) {
   };
 
   return (
-    <div style={{ fontFamily: FONT, color: "#fff", padding: "18px 14px 44px", maxWidth: 1640, margin: "0 auto" }}>
+    <div className="b2" style={{ fontFamily: FONT, color: "#fff", padding: "6px 18px 44px", maxWidth: 1640, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <button onClick={onExit}
+        <button className="b2-dup" onClick={onExit}
           style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "9px 13px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>
           ← Back
         </button>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-.01em" }}>Marketing</div>
+          <div className="b2-dup" style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-.01em" }}>Marketing</div>
           <div style={{ fontSize: 12.5, color: GRAY, marginTop: 2 }}>{open?.blurb} · picked from Attention · tick to reprice</div>
         </div>
       </div>
 
       {/* Both tabs are always present, whether or not anything is in them —
           they're fixed destinations, not folders that come and go. */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+      <div className="mkt-tabs" style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
         {lists.map((l) => {
           const on = l.id === open?.id;
           return (
@@ -188,7 +193,7 @@ export default function MarketingView({ products, onExit }) {
               style={{
                 ...GLASS, fontFamily: FONT, cursor: "pointer", textAlign: "left", padding: "11px 18px", minWidth: 148,
                 border: on ? "1px solid rgba(74,127,255,.55)" : "1px solid rgba(255,255,255,.08)",
-                background: on ? "rgba(74,127,255,.13)" : GLASS.background,
+                background: on ? "var(--sky-fill)" : GLASS.background,
               }}
             >
               <div style={{ fontSize: 14, fontWeight: 800, color: on ? "#fff" : "#cfd8ee" }}>
@@ -255,8 +260,8 @@ export default function MarketingView({ products, onExit }) {
             const retail = c.product ? asStoredPrice(c.product.retailPrice) : null;
             const stock = c.product ? asStoredPrice(c.product.stockPrice) : null;
             return (
-              <div key={c.id} style={{ ...GLASS, overflow: "hidden", border: sel ? "1px solid rgba(74,127,255,.65)" : GLASS.border || "1px solid rgba(255,255,255,.08)" }}>
-                <div style={{ aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", position: "relative" }}>
+              <div className="pc" data-sel={sel || undefined} key={c.id} style={{ ...GLASS, overflow: "hidden", border: sel ? "1px solid rgba(74,127,255,.65)" : GLASS.border || "1px solid rgba(255,255,255,.08)" }}>
+                <div className="pc__ph" style={{ aspectRatio: "1 / 1", background: "rgba(255,255,255,.03)", position: "relative" }}>
                   {c.photo ? (
                     <PrimaryPhoto product={c.product} productId={c.id} snapshot={c.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                   ) : (
@@ -278,13 +283,13 @@ export default function MarketingView({ products, onExit }) {
                     onClick={() => removeItem(c.id)}
                     disabled={busy}
                     title={`Remove from ${open.label}`}
-                    style={{ position: "absolute", top: 7, right: 7, width: 27, height: 27, borderRadius: 8, cursor: busy ? "default" : "pointer", fontFamily: FONT, fontSize: 13, fontWeight: 800, background: "rgba(0,0,0,.72)", border: "1px solid rgba(255,255,255,.28)", color: "#fff", backdropFilter: "blur(6px)" }}
+                    style={{ position: "absolute", top: 7, right: 7, width: 27, height: 27, borderRadius: 8, cursor: busy ? "default" : "pointer", fontFamily: FONT, fontSize: 13, fontWeight: 800, background: "rgba(0,0,0,.72)", border: "1px solid rgba(255,255,255,.28)", color: "#fff", }}
                   >
                     ✕
                   </button>
                 </div>
-                <div style={{ padding: "8px 10px 10px" }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.3, height: "2.6em", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
+                <div className="pc__tx" style={{ padding: "8px 10px 10px" }}>
+                  <div className="pc__nm" style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.3, height: "2.6em", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
                     {c.missing ? "Removed from catalogue" : c.name}
                   </div>
                   {c.missing
@@ -292,13 +297,12 @@ export default function MarketingView({ products, onExit }) {
                     : (
                       <>
                         <div style={{ display: "flex", alignItems: "baseline", gap: 7, marginTop: 5 }}>
-                          <span style={{ fontSize: 14, fontWeight: 800, color: retail !== null ? "#fff" : AMBER }}>
+                          <span className={retail !== null ? "pc__pr sky-money" : "mkt-price-none"} style={{ fontSize: 14, fontWeight: 800, color: retail !== null ? "#fff" : AMBER }}>
                             {retail !== null ? fmt(retail) : "No price"}
                           </span>
                           <span style={{ fontSize: 10.5, color: GRAY }}>stock {fmt(stock)}</span>
                         </div>
-                        <button onClick={() => setEditTarget(c.product)}
-                          style={{ marginTop: 7, width: "100%", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.13)", borderRadius: 8, color: "rgba(255,255,255,.8)", padding: "6px 0", fontSize: 11.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
+                        <button className="id-btn mkt-edit" onClick={() => setEditTarget(c.product)}>
                           ✎ Edit price
                         </button>
                       </>
@@ -390,8 +394,8 @@ function PriceEditModal({ product, getCurrent, onSpecial, onClose, onSaved }) {
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 16 }}
       onClick={saving ? undefined : onClose}
-      onKeyDown={(e) => { if (e.key === "Escape" && !saving) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={`Edit price — ${product.name || product.id}`}
+      onKeyDown={(e) => { if (e.key === "Escape" && !saving) onClose(); }}><SheetBack onClose={onClose} can={!saving} />
+      <div className="mkt-modal" role="dialog" aria-modal="true" aria-label={`Edit price — ${product.name || product.id}`}
         style={{ background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 14, padding: 18, maxWidth: 360, width: "100%", fontFamily: FONT }}
         onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
@@ -413,11 +417,11 @@ function PriceEditModal({ product, getCurrent, onSpecial, onClose, onSaved }) {
           style={{ ...INPUT, width: "100%", boxSizing: "border-box", marginBottom: 10 }} />
         <div style={{ marginBottom: 10 }}><PriceFlag pid={product.id} categoryKey={product.categoryKey} stockPrice={stockDraft} retailPrice={retailDraft} /></div>
         {err && <div style={{ fontSize: 11.5, color: RED, marginBottom: 10, overflowWrap: "anywhere" }}>{err}</div>}
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
           <button onClick={onClose} disabled={saving}
-            style={{ flex: 1, background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: FONT }}>Cancel</button>
+            style={{ minWidth: 96, background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: FONT }}>Cancel</button>
           <button onClick={save} disabled={saving}
-            style={{ flex: 1, background: "#4A7FFF", border: "1px solid #4A7FFF", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: FONT }}>{saving ? "Saving…" : "Save"}</button>
+            style={{ minWidth: 96, background: "#4A7FFF", border: "1px solid #4A7FFF", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: FONT }}>{saving ? "Saving…" : "Save"}</button>
         </div>
       </div>
     </div>

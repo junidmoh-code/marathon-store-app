@@ -6,7 +6,7 @@
 // healing week by week. One callable (webShelfProgress, Junid and Jafer only);
 // nothing is read until the card is opened.
 import { useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions } from "../../firebase";
 
 // Made when the card is opened, not when the module loads: Settings must render even where Functions is not set up.

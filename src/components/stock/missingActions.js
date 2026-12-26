@@ -14,7 +14,7 @@
 //                                 and takes back only the untouched seeds that
 //                                 tap wrote. It creates nothing.
 import { ref, get, update, runTransaction } from "firebase/database";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { database, auth, functions } from "../../firebase";
 import { serverNowMs, serverNowIso } from "../../utils/serverTime";
 import { stampTxn } from "../../device/deviceStamp";

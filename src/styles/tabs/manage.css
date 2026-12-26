@@ -1,0 +1,8 @@
+/* ─── THE NEW LOOK ON SETTINGS, ITS MANAGE ENTRIES, SIGN-IN, TRACK ORDER AND CUSTOMERS (Junid, 26 Dec 2026) ────────────
+ * <html data-screen> names the screen on view (App.jsx). By day a box has the thin light line of the Home tiles (--row-line, tabs/look.css). The shade under loose words is not here: it is one rule for every screen. Plain paint. */
+
+/* Returns: the day's heading and its rows stand on the picture; the section round them draws nothing. */
+html[data-sky="on"]:not([data-theme="night"])[data-screen="returns"] #root#root#root div[data-day-section] { background: none !important; border-color: transparent !important; box-shadow: none !important; }
+
+/* A second button (Refresh, Rename, Revoke): the thin line of the mock-up. Drawn inside, so nothing moves. */
+html[data-sky="on"][data-screen^="#admin/"] #root#root#root button:not([role="switch"]):not(.id-switch):not(.id-chip):not(.um-card):not(.sky-round):not(.id-head__title):not([style*="width: 100%"]):not([style*="background: none"]) { box-shadow: inset 0 0 0 1px var(--id-line) !important; }

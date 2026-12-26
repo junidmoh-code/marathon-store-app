@@ -1,7 +1,7 @@
 // The BF Candidates card's only door to the data: the callables in
 // functions/bfCandidates/ (Junid only, except storeList: any signed-in staff).
 // Kept apart from the screens so they render in tests with a fake api.
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../utils/callable.js";
 import { functions, auth } from "../../firebase";
 import { blackFridayApi } from "../blackFriday/blackFridayApi";
 

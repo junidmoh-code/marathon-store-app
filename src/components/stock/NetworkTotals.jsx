@@ -26,6 +26,9 @@
 // /products in memory) and totals are fetched per product, only for the rows on
 // screen — measured at ~1.2 KB a product, ~44 KB for a page of 25.
 
+import { useKept } from "../sky/wayBack.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
+import "../../styles/tabs/b2.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePathState } from "./useStock";
 import { DEFAULT_LOCATIONS, labelFor } from "./locations";
@@ -62,9 +65,10 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
     return countedLocations(Object.keys(map), map);
   }, [reg]);
 
-  const [query, setQuery] = useState("");
-  const [direction, setDirection] = useState("desc");
-  const [pageSize, setPageSize] = useState(PAGE);
+  const [query, setQuery] = useKept("NetworkTotals.query", "");
+  const [direction, setDirection] = useKept("NetworkTotals.direction", "desc");
+useOpenAtTop(direction);
+  const [pageSize, setPageSize] = useKept("NetworkTotals.pageSize", PAGE);
   const [tick, forceRender] = useState(0);
   // Bumped ONLY by Retry and Refresh. Deliberately separate from `tick`: `tick`
   // fires once per row that lands, and if the fetch effect depended on it, every
@@ -148,35 +152,34 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
   }, [hasObserver, more, loading, pageSize, query]);
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
+    <div className="b2" style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT }}>
       <style>{`
         .ts-row{transition:border-color .15s,background .15s}
         .ts-row:hover{border-color:rgba(74,127,255,.4);background:rgba(74,127,255,.05)}
       `}</style>
 
-      <div style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div className="b2-dup" style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <button onClick={onExit} style={{ background: "none", border: "none", padding: 0, color: BLUE_L, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: FONT }}>← Exit</button>
         <div style={{ fontSize: 15, fontWeight: 700 }}>Total Stock</div>
         <div style={{ minWidth: 40 }} />
       </div>
 
-      <div style={{ maxWidth: 780, margin: "0 auto", padding: "4px 12px 40px" }}>
-        <div style={{ position: "relative", marginBottom: 8 }}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", opacity: .4 }}><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" /></svg>
-          <input value={query} onChange={e => { setQuery(e.target.value); setPageSize(PAGE); }} placeholder="Search a product…"
-                 style={{ ...input, width: "100%", boxSizing: "border-box", paddingLeft: 40, borderRadius: 13 }} />
+      <div style={{ maxWidth: 780, margin: "0 auto", padding: "6px 18px 40px" }}>
+        <div className="id-search b2-find">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" /></svg>
+          <input className="id-search__in" value={query} onChange={e => { setQuery(e.target.value); setPageSize(PAGE); }} placeholder="Search a product…" />
         </div>
 
         {/* The scope of the number, in one line. Not a panel, not a warning — but
             never absent: a total whose scope is invisible gets misread. */}
-        <div style={{ fontSize: 11, color: "rgba(233,238,255,.34)", marginBottom: 12, lineHeight: 1.5 }}>
+        <div className="sky-small" style={{ fontSize: 11, color: "rgba(233,238,255,.34)", marginBottom: 12, lineHeight: 1.5 }}>
           All sizes at {counted}. <span style={{ color: "rgba(233,238,255,.5)" }}>Online</span> is what the
           website may sell — the exact number sent to Shopify: the sizes the product lists, never In Transit.
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <button onClick={() => setDirection("desc")} style={direction === "desc" ? tabOn : tabOff}>Most first</button>
-          <button onClick={() => setDirection("asc")} style={direction === "asc" ? tabOn : tabOff}>Least first</button>
+          <button className="ts-sort" aria-pressed={direction === "desc"} onClick={() => setDirection("desc")} style={direction === "desc" ? tabOn : tabOff}>Most first</button>
+          <button className="ts-sort" aria-pressed={direction === "asc"} onClick={() => setDirection("asc")} style={direction === "asc" ? tabOn : tabOff}>Least first</button>
           <div style={{ flex: 1 }} />
           {/* When it was counted. Six characters, and the difference between a
               number he can act on and a number an hour old that looks current. */}
@@ -233,7 +236,7 @@ function Row({ row, onRetry }) {
         {row.failed && total == null ? (
           <button onClick={() => onRetry(row.id)} style={{ ...bGray, padding: "6px 11px", fontSize: 11.5 }}>Retry</button>
         ) : (
-          <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums", color: total === 0 ? GRAY : "#fff" }}>
+          <div className="ts-n" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums", color: total === 0 ? GRAY : "#fff" }}>
             {total == null ? "·" : total}
           </div>
         )}

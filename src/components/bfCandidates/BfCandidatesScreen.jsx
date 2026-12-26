@@ -25,7 +25,13 @@
 // from sale) stays where it is, greyed, with a short label ("On sale ✓") — and Undo where that action has one (Not
 // for sale) — until the tab is left or Refresh is tapped. A fresh read never reorders the rows on screen: new rows
 // wait behind the "N new, tap to show" bar (shared/useStableList.js). Messages float over the list.
+import { useKept } from "../sky/wayBack.js";
+import DragSheet from "../sky/DragSheet.jsx";
+import { useKeyboardRoom } from "../sky/sheetKeyboard.js";
+import { shownName } from "../blackFriday/shownName.js";
+import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PinnedPhoto from "../sky/PinnedPhoto.jsx";
 import { photoToBase64 } from "../blackFriday/BlackFridayScreen";
 import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, concreteCapable, concretePlateNeed } from "../../utils/genLook";
@@ -41,7 +47,7 @@ const MAX_PICK = 500; // one tap = one call, so the warning covers the whole sel
 /** A refusal from the shared photo callables, in this card's words. Pure. */
 export function photoError(e) {
   const t = String((e && e.message) || e || "");
-  if (/not in the campaign|not on the Black Friday card/i.test(t)) return "it is not on the Black Friday list yet, so a photo can't be made for it here. It joins that list at the 05:00 build if it has a stock price and a photo";
+  if (/not in the campaign|not on the Black Friday card/i.test(t)) return "it is not on the New Arrivals list yet, so a photo can't be made for it here. It joins that list at the 05:00 build if it has a stock price and a photo";
   return t.replace(/^.*?:\s(?=[A-Z])/, "").replace(/^No photo — /, "").replace(/^Failed, tap to retry — /, "").replace(/\s*[—-]\s*tap Generate again\.?$/i, "").replace(/\.$/, "") || "something went wrong";
 }
 // GENERATE (Junid 23 Nov 20:26: it said "generating" and the photo never arrived). The photo is made by a call that
@@ -107,10 +113,11 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
   const chosen = r.photoChoice && r.photoChoice.use === "generated";
   const locs = locsLine(r.locs, names);
   const [text, setText] = useState("");
+  const [tools, setTools] = useState(false);   // phone only: the photo buttons open under "Photo"; a computer always shows them
   const typed = readPrice(text);
   const put = () => { if (typed.price) onSale([r], typed.price, () => setText("")); };
   return (
-    <div data-pid={r.pid} style={{ ...GLASS, borderRadius: 16, padding: 12, display: "flex", gap: 12, alignItems: "flex-start", opacity: busy ? 0.55 : 1 }}>
+    <div data-pid={r.pid} className="prow" style={{ ...GLASS, borderRadius: 16, padding: 12, display: "flex", gap: 12, alignItems: "flex-start", opacity: busy ? 0.55 : 1 }}>
       {selecting && (
         <input type="checkbox" aria-label={`Select ${r.name}`} checked={ticked} onChange={() => onTick(r.pid)} style={{ width: 22, height: 22, marginTop: 4, flex: "0 0 auto" }} />
       )}
@@ -119,11 +126,14 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 700, color: "#fff", fontSize: "0.92rem", overflowWrap: "anywhere" }}>{r.name}</div>
-        <div style={{ color: "#dfe7ff", fontSize: "0.82rem", marginTop: 3 }}>
-          {r.qty === null ? "Not on the candidates list any more" : <><b>{r.qty}</b> on hand</>}{r.arrivedOn ? (r.lastReceivedOn
-            ? <> · in since {r.arrivedOn} · sold {r.sold} of {r.received}</>
-            : <> · arrived {r.arrivedOn} · received {r.received} · sold {r.sold}</>) : null}
-        </div>
+        {r.qty === null ? <div style={{ color: "#dfe7ff", fontSize: "0.82rem", marginTop: 3 }}>Not on the candidates list any more</div> : (
+          <div className="bfc-facts">
+            <span><b>{r.qty}</b> <small>on hand</small></span>
+            {r.arrivedOn && <span><b>{r.sold}</b> <small>sold of {r.received}</small></span>}
+            <span><b className={r.retailPrice ? "sky-money" : undefined}>{r.retailPrice ? price(r.retailPrice) : "not set"}</b> <small>retail</small></span>
+          </div>
+        )}
+        {r.arrivedOn && <div style={{ color: GRAY, fontSize: "0.8rem", marginTop: 4 }}>{r.lastReceivedOn ? "In since" : "Arrived"} {r.arrivedOn} · Stock price {r.stockPrice ? price(r.stockPrice) : "not set"}</div>}
         {r.lastReceivedOn && (
           <div style={{ color: GRAY, fontSize: "0.78rem", marginTop: 2 }}>
             Last received {r.lastReceivedOn}{r.firstArrivedOn && r.firstArrivedOn !== r.arrivedOn ? <> · first arrived {r.firstArrivedOn}</> : null}
@@ -134,18 +144,16 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
             Judged on the {r.oldQty} older unit{r.oldQty === 1 ? "" : "s"}; {r.freshQty} more arrived {r.freshFromOn || "since"}.
           </div>
         )}
-        <div style={{ color: GRAY, fontSize: "0.8rem", marginTop: 2 }}>
-          Stock {r.stockPrice ? price(r.stockPrice) : "not set"} · Retail {r.retailPrice ? price(r.retailPrice) : "not set"}
-        </div>
+        {(!r.arrivedOn || r.qty === null) && <div style={{ color: GRAY, fontSize: "0.8rem", marginTop: 2 }}>Stock price {r.stockPrice ? price(r.stockPrice) : "not set"}{r.qty === null ? ` · Retail ${r.retailPrice ? price(r.retailPrice) : "not set"}` : ""}</div>}
         {locs && <div style={{ color: GRAY, fontSize: "0.76rem", marginTop: 2, overflowWrap: "anywhere" }}>{locs}</div>}
         {r.sale && (
           <div style={{ marginTop: 6, color: AMBER, fontWeight: 700, fontSize: "0.84rem" }}>
-            🔥 {price(r.sale.price)} · On sale until {r.sale.until}
+            {price(r.sale.price)} · On sale until {r.sale.until}
             <span style={{ color: r.posted ? GREEN : GRAY, fontWeight: 600 }}> · {r.posted ? "Posted to the groups" : !r.photo ? "No photo: not posting" : waiting || "Queued to post"}</span>
           </div>
         )}
         {!selecting && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 9, alignItems: "center" }}>
+          <div className="bf-under" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 9, alignItems: "center" }}>
             <input aria-label={`Sale price for ${r.name}`} inputMode="decimal" value={text} disabled={busy} placeholder={r.sale ? "New price" : "Sale price"}
               onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") put(); }}
               style={{ ...input, width: 104, padding: "8px 10px", fontSize: "0.95rem" }} />
@@ -153,10 +161,11 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
             {r.sale && <button type="button" style={bGray} disabled={busy} onClick={() => onExtend([r.pid])}>Extend</button>}
             {r.sale && <button type="button" style={bRed} disabled={busy} onClick={() => onEnd([r.pid])}>Remove from sale</button>}
             <button type="button" style={bGray} disabled={busy} onClick={() => onRemove([r.pid])}>Not for sale</button>
+            {!making && !failed && <button type="button" className="bfc-photo id-chip id-chip--sm" aria-expanded={tools} onClick={() => setTools((v) => !v)}>Photo</button>}
           </div>
         )}
         {!selecting && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center", minHeight: 32 }}>
+          <div className="bf-under bf-under--tools" data-shut={!tools && !making && !failed ? "" : undefined} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center", minHeight: 32 }}>
             {making ? <span role="status" style={{ color: BLUE_L, fontSize: "0.78rem" }}>{making}</span> : failed ? (
               <>
                 <span role="alert" style={{ color: RED, fontSize: "0.78rem", fontWeight: 600, overflowWrap: "anywhere" }}>Failed: {failed.reason}</span>
@@ -184,12 +193,10 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
 
 function Sheet({ title, children, onClose }) {
   return (
-    <div role="dialog" aria-label={title} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={onClose}>
-      <div style={{ ...GLASS_SOLID, borderRadius: "20px 20px 0 0", padding: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", paddingBottom: "calc(18px + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
+    <DragSheet zIndex={50} onDim={onClose} outer={{ role: "dialog", "aria-label": title }} style={{ ...GLASS_SOLID, borderRadius: "20px 20px 0 0", padding: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ fontWeight: 800, color: "#fff", fontSize: "1.02rem", marginBottom: 10 }}>{title}</div>
         {children}
-      </div>
-    </div>
+    </DragSheet>
   );
 }
 
@@ -197,8 +204,9 @@ export default function BfCandidatesScreen({ api, onExit }) {
   const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: api.plateStatus });
   // THE STAGE SHEET here too (3 Dec 2026): this Generate's photo service runs Gemini alone, so Photoroom's tiles say so.
   const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
-  const [tab, setTab] = useState("clothing");
-  const [cutoff, setCutoff] = useState("july");   // "In store since": the stock on hand arrived by the end of that month
+  const [tab, setTab] = useKept("BfCandidatesScreen.tab", "clothing");
+  useOpenAtTop(tab);
+  const [cutoff, setCutoff] = useKept("BfCandidatesScreen.cutoff", "july");   // "In store since": the stock on hand arrived by the end of that month
   const [newEnd, setNewEnd] = useState("");       // only once the default end has passed: the end Junid picks for new sales
   const [bulkText, setBulkText] = useState("");   // the Select bar's one price for every ticked item
   const [view, setView] = useState(null);      // the server's answer for this tab + window
@@ -214,7 +222,8 @@ export default function BfCandidatesScreen({ api, onExit }) {
   const seq = useRef(0);
   const [making, setMaking] = useState({});    // { pid: progress text } while a photo is being made / uploaded
   const [failed, setFailed] = useState({});    // { pid: { reason, since } }: a Generate that did not land, with Retry
-  const fileRef = useRef(null);
+  const fileRef = useRef(null), pickBar = useRef(null);
+  useKeyboardRoom(pickBar, selecting);   // the price box in the bottom bar stays above the phone's keyboard
   // AUTO MODE (Find box): shoe rows whose photo shows a plain/brown box and whose brand has a box picked already.
   const boxOffers = useAutoBoxes(api, rows);
   const replaceFor = useRef(null);
@@ -405,11 +414,11 @@ export default function BfCandidatesScreen({ api, onExit }) {
     finally { setMaking((m) => { const n = { ...m }; delete n[r.pid]; return n; }); }
   };
   // A photo that was made (and paid for) is never lost to a dropped connection: choosing it is tried twice, and if
-  // that still fails the photo is kept on the Black Friday card and the message says so.
+  // that still fails the photo is kept on the New Arrivals card and the message says so.
   const choose = async (r, genId) => {
     let c;
     try { c = await api.photo(r.pid, "generated", genId); }
-    catch { try { c = await api.photo(r.pid, "generated", genId); } catch (e) { throw new Error(`the photo was made and is kept on the Black Friday card, but could not be chosen here (${errText(e)}). Open that card to use it; no need to generate again`); } }
+    catch { try { c = await api.photo(r.pid, "generated", genId); } catch (e) { throw new Error(`the photo was made and is kept on the New Arrivals card, but could not be chosen here (${errText(e)}). Open that card to use it; no need to generate again`); } }
     patchPhoto(r.pid, c.photo, "generated");
     return c;
   };
@@ -536,21 +545,30 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
-      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "10px 14px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button type="button" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: "1.05rem" }}>BF Candidates</div>
-            <div style={{ color: GRAY, fontSize: "0.74rem" }}>Old stock that isn't selling · in-store sale only</div>
+      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", padding: "4px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }} className="bfc-head">
+        <PinnedPhoto />
+        <div className="bfc-r" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <button type="button" className="b2-dup" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
+          <div className="bfc-t" style={{ flex: 1, minWidth: 0 }}>
+            <div className="b2-dup" style={{ fontWeight: 800, fontSize: "1.05rem" }}>New Arrivals Candidates</div>
+            <div style={{ color: GRAY, fontSize: "0.74rem" }}>Candidates: old stock that isn't selling · in-store sale only</div>
           </div>
           <button type="button" style={{ ...bGray, opacity: refreshing ? 0.5 : 1 }} disabled={refreshing} onClick={refreshNow}>Refresh</button>
           <button type="button" style={selecting ? bBlue : bGray} onClick={() => { setSelecting((s) => !s); setTicks(new Set()); }}>{selecting ? "Cancel" : "Select"}</button>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
-          <span style={{ color: AMBER, fontWeight: 800, fontSize: "0.86rem" }}>🔥 {endsLine}</span>
+        <div className="bfc-r" style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
+          <span className="bfc-ends" style={{ color: AMBER, fontWeight: 800, fontSize: "0.86rem" }}>{endsLine}</span>
           <button type="button" style={{ ...bBlue, padding: "6px 12px", fontSize: "0.8rem", opacity: counts.onSale > 0 ? 1 : 0.45 }} disabled={!(counts.onSale > 0)} onClick={() => setDialog({ type: "extend", pids: null, n: counts.onSale })}>Extend</button>
-          <span style={{ color: GRAY, fontSize: "0.76rem" }}>{counts.onSale > 0 ? `${counts.onSale} on sale` : "nothing on sale yet"}</span>
-          <a href="#bf-sale-list" style={{ color: BLUE_L, fontSize: "0.78rem", fontWeight: 700, marginLeft: "auto" }}>Store re-tag lists</a>
+          <span className="bfc-ends" style={{ color: GRAY, fontSize: "0.76rem" }}>{counts.onSale > 0 ? `${counts.onSale} on sale` : "nothing on sale yet"}</span>
+          <a href="#bf-sale-list" className="id-chip" style={{ textDecoration: "none", marginLeft: "auto" }}>Store re-tag lists</a>
+          {tab !== "onsale" && (
+            <label className="bfc-since" style={{ marginLeft: "auto", color: GRAY, fontSize: "0.78rem", display: "flex", alignItems: "center", gap: 6 }}>
+              In store since
+              <select aria-label="In store since" value={cutoff} onChange={(e) => setCutoff(e.target.value)} style={{ ...input, padding: "6px 8px", fontSize: "0.8rem" }}>
+                {((view && view.cutoffs) || CUTOFFS).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+              </select>
+            </label>
+          )}
         </div>
         {view && view.posting && view.posting.banner && (
           <div role="status" style={{ color: "#dfe7ff", fontSize: "0.8rem", marginTop: 8 }}>{view.posting.banner}</div>
@@ -563,21 +581,13 @@ export default function BfCandidatesScreen({ api, onExit }) {
         )}
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
           {Object.keys(TAB_LABEL).map((t) => (
-            <button key={t} type="button" style={tab === t ? tabOn : tabOff} onClick={() => { setTab(t); setTicks(new Set()); }}>{TAB_LABEL[t]} ({(t === "onsale" ? counts.onSale : counts[t]) ?? 0})</button>
+            <button key={t} type="button" className="bf-tab" aria-pressed={tab === t} style={tab === t ? tabOn : tabOff} onClick={() => { setTab(t); setTicks(new Set()); }}>{TAB_LABEL[t]} ({(t === "onsale" ? counts.onSale : counts[t]) ?? 0})</button>
           ))}
-          {tab !== "onsale" && (
-            <label style={{ marginLeft: "auto", color: GRAY, fontSize: "0.78rem", display: "flex", alignItems: "center", gap: 6 }}>
-              In store since
-              <select aria-label="In store since" value={cutoff} onChange={(e) => setCutoff(e.target.value)} style={{ ...input, padding: "6px 8px", fontSize: "0.8rem" }}>
-                {((view && view.cutoffs) || CUTOFFS).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-              </select>
-            </label>
-          )}
         </div>
       </div>
 
       <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, maxWidth: 760, margin: "0 auto" }}>
-        {error && <div role="alert" style={rows.length ? { position: "fixed", left: 14, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 12px)", zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "10px 14px", color: RED, fontSize: "0.86rem" } : { color: RED, fontSize: "0.86rem" }}>{error} <button type="button" style={{ ...bGray, padding: "4px 10px" }} onClick={() => load()}>Try again</button></div>}
+        {error && <div role="alert" style={rows.length ? { position: "fixed", left: 14, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 12px)", zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "4px 18px 10px", color: RED, fontSize: "0.86rem" } : { color: RED, fontSize: "0.86rem" }}>{shownName(error)} <button type="button" style={{ ...bGray, padding: "4px 10px" }} onClick={() => load()}>Try again</button></div>}
         {loading && !list.rows.length && <div style={{ color: GRAY }}>Loading…</div>}
         {stale && loading && rows.length > 0 && <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: selecting ? 270 : 160, zIndex: 55, ...GLASS_SOLID, borderRadius: 999, padding: "6px 14px", color: GRAY, fontSize: "0.74rem", whiteSpace: "nowrap", pointerEvents: "none" }}>Showing the last list; checking for changes…</div>}
         {!loading && !error && !list.rows.length && (
@@ -600,7 +610,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
       <input ref={fileRef} aria-label="Replace photo file" type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => uploadPicked(e.target.files && e.target.files[0])} />
       {selecting && (
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: "rgba(8,11,20,.97)", borderTop: "1px solid rgba(255,255,255,.12)", padding: "10px 14px calc(10px + env(safe-area-inset-bottom))" }}>
+        <div ref={pickBar} style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: "rgba(8,11,20,.97)", borderTop: "1px solid rgba(255,255,255,.12)", padding: "10px 14px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--sheet-kb, 0px)))" }}>
           <div style={{ color: GRAY, fontSize: "0.78rem", marginBottom: 8 }}>
             {picked.length} selected
             <button type="button" style={{ background: "none", border: "none", color: BLUE_L, fontWeight: 700, marginLeft: 10, cursor: "pointer", fontFamily: FONT }} onClick={() => setTicks(new Set(rows.slice(0, MAX_PICK).map((r) => r.pid)))}>Select all {Math.min(rows.length, MAX_PICK)}</button>

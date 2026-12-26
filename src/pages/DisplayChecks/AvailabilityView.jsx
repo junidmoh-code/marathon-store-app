@@ -13,9 +13,10 @@
 // keys in the stock tree are encoded (decodeSizeKey) so "5.5" → "5_5", "_" =
 // one-size.
 
+import { SheetBack } from "../../components/sky/innerBack.js";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { ref, get } from "firebase/database";
-import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import { loadScanner, SCANNER_NOT_LOADED } from "../../utils/scannerLib.js";
 import { database } from "../../firebase";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { shopIdsOf, SHOP_LABELS } from "../../utils/stores";
@@ -70,13 +71,16 @@ function ScanCamera({ onDetected, onClose }) {
 
   useEffect(() => {
     let cancelled = false;
-    const instance = new Html5Qrcode(READER_ID, false);
+    let instance = null;   // the reader is fetched on demand (utils/scannerLib.js)
     const stop = () => {
       if (!liveRef.current) return Promise.resolve();
       liveRef.current = false;
       return instance.stop().then(() => instance.clear()).catch(() => {});
     };
-    instance.start(
+    loadScanner().then(({ Html5Qrcode, Html5QrcodeSupportedFormats }) => {
+      if (cancelled) return undefined;
+      instance = new Html5Qrcode(READER_ID, false);
+      return instance.start(
       { facingMode: "environment" },
       {
         fps: 10,
@@ -94,19 +98,19 @@ function ScanCamera({ onDetected, onClose }) {
         stop().finally(() => { if (!cancelled) onDetected(text); });
       },
       () => {}
-    ).then(() => { if (cancelled) stop(); else liveRef.current = true; })
+    ); }).then(() => { if (!instance) return; liveRef.current = true; if (cancelled) stop(); })
       .catch((err) => {
         if (!cancelled) setError(
           err?.name === "NotAllowedError"
             ? "Camera permission denied. Allow camera access, or key the barcode instead."
-            : "Could not start the camera. Key the barcode instead."
+            : err?.scannerNotLoaded ? `${SCANNER_NOT_LOADED}, or key the barcode instead.` : "Could not start the camera. Key the barcode instead."
         );
       });
     return () => { cancelled = true; stop(); };
   }, [onDetected]);
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.93)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)", fontFamily: FONT }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,.93)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)", fontFamily: FONT }}><SheetBack onClose={onClose} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 18px", color: "#fff" }}>
         <div style={{ fontWeight: 800, fontSize: 16, letterSpacing: ".04em" }}>Scan barcode</div>
         <button onClick={onClose} style={{ background: "rgba(255,255,255,.08)", border: "1px solid rgba(255,255,255,.18)", color: "#fff", borderRadius: 10, padding: "8px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Close</button>
@@ -137,10 +141,10 @@ function SizeTable({ product, sizes }) {
     return [...set].sort(sortSizes);
   }, [product, sizes]);
 
-  if (sizes === "loading") return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "10px 0" }}>READING STOCK…</div>;
+  if (sizes === "loading") return <div style={{ ...META, color: "var(--id-quiet)", padding: "10px 0" }}>Reading stock…</div>;
   // A failed read must NOT masquerade as all-zeros — say so plainly (Kimi P1).
-  if (sizes === "error") return <div style={{ ...META, color: ZERO_RED, padding: "10px 0" }}>COULDN'T READ STOCK — TRY AGAIN</div>;
-  if (!keys.length) return <div style={{ ...META, color: "rgba(233,238,255,.4)", padding: "10px 0" }}>NO SIZES ON RECORD</div>;
+  if (sizes === "error") return <div style={{ ...META, color: ZERO_RED, padding: "10px 0" }}>Couldn't read stock — try again</div>;
+  if (!keys.length) return <div style={{ ...META, color: "var(--id-quiet)", padding: "10px 0" }}>No sizes on record</div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
@@ -193,23 +197,23 @@ function ResultCard({ product, storeId, big }) {
         <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 14, overflow: "hidden", background: "rgba(255,255,255,.04)", border: GLASS_BORDER, display: "flex", alignItems: "center", justifyContent: "center" }}>
           {img
             ? <img src={img} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-            : <span style={{ ...META, color: "rgba(233,238,255,.3)" }}>NO IMAGE</span>}
+            : <span style={{ ...META, color: "var(--id-quiet)" }}>No image</span>}
         </div>
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: big ? 20 : 17, fontWeight: 750, color: INK, letterSpacing: "-0.01em", lineHeight: 1.25 }}>{product.name}</div>
-        <div style={{ ...META, color: BLUE_SOFT, marginTop: 6, marginBottom: 8 }}>{SHOP_LABELS[storeId]?.toUpperCase() || "—"} · FLOOR</div>
+        <div style={{ ...META, color: BLUE_SOFT, marginTop: 6, marginBottom: 8 }}>{SHOP_LABELS[storeId] || "—"} · floor</div>
         <SizeTable product={product} sizes={sizes} />
 
         {others === null ? (
-          <button onClick={loadOthers} style={{ ...META, marginTop: 14, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 10, padding: "8px 12px", color: "rgba(233,238,255,.7)", letterSpacing: ".08em" }}>▸ OTHER STORES</button>
+          <button onClick={loadOthers} style={{ ...META, marginTop: 14, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 10, padding: "8px 12px", color: "var(--id-quiet)", letterSpacing: ".08em" }}>▸ Other stores</button>
         ) : others === "loading" ? (
-          <div style={{ ...META, marginTop: 14, color: "rgba(233,238,255,.4)" }}>READING OTHER STORES…</div>
+          <div style={{ ...META, marginTop: 14, color: "var(--id-quiet)" }}>Reading other stores…</div>
         ) : (
           <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 12 }}>
             {otherStoreIds.map((s) => (
               <div key={s}>
-                <div style={{ ...META, color: "rgba(233,238,255,.55)", marginBottom: 4 }}>{SHOP_LABELS[s]?.toUpperCase() || s}</div>
+                <div style={{ ...META, color: "var(--id-quiet)", marginBottom: 4 }}>{SHOP_LABELS[s] || s}</div>
                 <SizeTable product={product} sizes={others[s]} />
               </div>
             ))}
@@ -330,7 +334,7 @@ export default function AvailabilityView({ store, products, wide, active }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: wide ? 520 : 320, overflow: "auto" }}>
           {results.map((p) => (
             <button key={p.id} onClick={() => pick(p)}
-                    style={{ display: "flex", alignItems: "center", gap: 11, textAlign: "left", cursor: "pointer", background: selectedId === p.id ? "rgba(74,127,255,.12)" : "transparent", border: "1px solid " + (selectedId === p.id ? BLUE : "transparent"), borderRadius: 11, padding: "9px 10px", fontFamily: FONT }}>
+                    style={{ display: "flex", alignItems: "center", gap: 11, textAlign: "left", cursor: "pointer", background: selectedId === p.id ? "var(--sky-fill)" : "transparent", border: "1px solid " + (selectedId === p.id ? BLUE : "transparent"), borderRadius: 11, padding: "9px 10px", fontFamily: FONT }}>
               <span style={{ width: 38, height: 38, flexShrink: 0, borderRadius: 9, overflow: "hidden", background: "rgba(255,255,255,.05)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 {(p.photoUrl || p.photo) ? <PrimaryPhoto product={p} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
               </span>
@@ -340,15 +344,15 @@ export default function AvailabilityView({ store, products, wide, active }) {
         </div>
       )}
       {trimmed && !looksBarcode && results.length === 0 && (
-        <div style={{ ...META, color: "rgba(233,238,255,.4)" }}>NO MATCHES "{trimmed.toUpperCase()}"</div>
+        <div style={{ ...META, color: "var(--id-quiet)" }}>No matches "{trimmed}"</div>
       )}
 
       {recent.length > 0 && (
         <div>
-          <div style={{ ...META, color: "rgba(233,238,255,.35)", marginBottom: 8 }}>RECENT</div>
+          <div style={{ ...META, color: "var(--id-quiet)", marginBottom: 8 }}>Recent</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
             {recent.map((p) => (
-              <button key={p.id} onClick={() => pick(p)} style={{ ...META, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 999, padding: "6px 11px", color: "rgba(233,238,255,.7)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</button>
+              <button key={p.id} onClick={() => pick(p)} style={{ ...META, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 999, padding: "6px 11px", color: "var(--id-quiet)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</button>
             ))}
           </div>
         </div>
@@ -358,15 +362,15 @@ export default function AvailabilityView({ store, products, wide, active }) {
 
   const resultPanel = notFound ? (
     <div style={{ ...PANEL, padding: "40px 24px", textAlign: "center" }}>
-      <div style={{ ...META, color: ZERO_RED }}>NO MATCH</div>
+      <div style={{ ...META, color: ZERO_RED }}>No match</div>
       <div style={{ fontFamily: FONT, fontSize: 15, color: INK, marginTop: 10 }}>Nothing matched <b>{notFound}</b>.</div>
-      <div style={{ fontFamily: FONT, fontSize: 13, color: "rgba(233,238,255,.5)", marginTop: 6 }}>Check the code, or type the product name instead.</div>
+      <div style={{ fontFamily: FONT, fontSize: 13, color: "var(--id-quiet)", marginTop: 6 }}>Check the code, or type the product name instead.</div>
     </div>
   ) : selected ? (
     <ResultCard product={selected} storeId={store} big={wide} />
   ) : (
-    <div style={{ ...PANEL, padding: "48px 24px", textAlign: "center", color: "rgba(233,238,255,.4)" }}>
-      <div style={{ ...META, color: BLUE_SOFT }}>READY</div>
+    <div style={{ ...PANEL, padding: "48px 24px", textAlign: "center", color: "var(--id-quiet)" }}>
+      <div style={{ ...META, color: BLUE_SOFT }}>Ready</div>
       <div style={{ fontFamily: FONT, fontSize: 14.5, color: INK, marginTop: 10 }}>Search, key a barcode, or scan to see live stock.</div>
     </div>
   );
