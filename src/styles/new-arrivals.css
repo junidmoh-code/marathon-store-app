@@ -28,10 +28,10 @@ html[data-sky="on"] #root#root#root .nar-tools.nar-tools > button { flex: 1 0 au
 @media (min-width: 768px) { html[data-sky="on"] #root#root#root .nar-tools.nar-tools { width: max-content; max-width: calc(100% + 102px); } html[data-sky="on"] #root#root#root .nar-tools.nar-tools > button { padding: 0 16px !important; } }
 /* Approved and Posted: four actions, no tools row: they use the width of the whole card, so none is cut. */
 @media (max-width: 767px) {
-  html[data-sky="on"] #root#root .nar-acts:has(> :nth-child(3)) { margin: 14px 0 0 -102px; gap: 6px !important; }
-  html[data-sky="on"] #root#root#root .nar-acts.nar-acts:has(> :nth-child(3)) > button { padding: 0 11px !important; font-size: 12.5px !important; }
+  html[data-sky="on"] #root#root .nar-acts[data-many] { margin: 14px 0 0 -102px; gap: 6px !important; }
+  html[data-sky="on"] #root#root#root .nar-acts.nar-acts[data-many] > button { padding: 0 11px !important; font-size: 12.5px !important; }
 }
-html[data-sky="on"] #root .nar-card:has(.nar-acts > :nth-child(3)) .nar-tx { min-height: 100px; }
+html[data-sky="on"] #root .nar-card.nar-card[data-many] .nar-tx { min-height: 100px; }
 /* The candidates' head: every chip one height. */
 html[data-sky="on"] #root#root#root .bfc-head .id-chip { min-height: 40px; height: 40px; }
 

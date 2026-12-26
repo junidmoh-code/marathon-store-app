@@ -117,14 +117,14 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
   const typed = readPrice(text);
   const put = () => { if (typed.price) onSale([r], typed.price, () => setText("")); };
   return (
-    <div data-pid={r.pid} className="prow" style={{ ...GLASS, borderRadius: 16, padding: 12, display: "flex", gap: 12, alignItems: "flex-start", opacity: busy ? 0.55 : 1 }}>
+    <div data-pid={r.pid} className={selecting ? "prow" : "prow bf-grid"} style={{ ...GLASS, borderRadius: 16, padding: 12, display: "flex", gap: 12, alignItems: "flex-start", opacity: busy ? 0.55 : 1 }}>
       {selecting && (
         <input type="checkbox" aria-label={`Select ${r.name}`} checked={ticked} onChange={() => onTick(r.pid)} style={{ width: 22, height: 22, marginTop: 4, flex: "0 0 auto" }} />
       )}
       <div style={{ width: 76, height: 76, borderRadius: 12, overflow: "hidden", background: "rgba(255,255,255,.05)", flex: "0 0 auto" }}>
         {r.photo ? <img src={thumb(r.photo)} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ color: GRAY, fontSize: "0.7rem", padding: 8 }}>No photo: it won't post</div>}
       </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div className={selecting ? undefined : "bf-text"} style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 700, color: "#fff", fontSize: "0.92rem", overflowWrap: "anywhere" }}>{r.name}</div>
         {r.qty === null ? <div style={{ color: "#dfe7ff", fontSize: "0.82rem", marginTop: 3 }}>Not on the candidates list any more</div> : (
           <div className="bfc-facts">

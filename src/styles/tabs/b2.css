@@ -155,10 +155,10 @@ html[data-sky="on"] #root .ais-tile__n { font-weight: 300 !important; font-size:
 
 /* BF candidates: the price and the photo tools use the full width of the card. */
 @media (max-width: 767px) {
-  html[data-sky="on"] #root [data-pid]:has(> div > .bf-under) { display: grid !important; grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px !important; row-gap: 0 !important; }
-  html[data-sky="on"] #root [data-pid] > div:has(> .bf-under) { display: contents; }
-  html[data-sky="on"] #root [data-pid] > div:has(> .bf-under) > * { grid-column: 2; }
-  html[data-sky="on"] #root [data-pid]:has(> div > .bf-under) > div:first-child { grid-row: 1 / span 5; }
+  html[data-sky="on"] #root div[data-pid].bf-grid { display: grid !important; grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px !important; row-gap: 0 !important; }
+  html[data-sky="on"] #root [data-pid] > div.bf-text { display: contents; }
+  html[data-sky="on"] #root [data-pid] > div.bf-text > * { grid-column: 2; }
+  html[data-sky="on"] #root div[data-pid].bf-grid > div:first-child { grid-row: 1 / span 5; }
   html[data-sky="on"] #root [data-pid] > div > .bf-under.bf-under { grid-column: 1 / -1; margin-top: 12px !important; }
 }
 html[data-sky="on"] #root .bf-under button { min-height: 40px; padding: 0 14px !important; font-size: 13.5px !important; font-weight: 500 !important; }
@@ -186,7 +186,7 @@ html[data-sky="on"] #root .hc-head .id-chip { flex: 0 0 auto; }
 @media (max-width: 767px) {
   html[data-sky="on"] #root .na-acts { flex-wrap: nowrap !important; min-height: 44px !important; }
   html[data-sky="on"] #root .na-acts > button { flex: 1 1 auto !important; min-height: 44px !important; margin: 0 !important; padding: 0 12px !important; font-size: 13.5px !important; font-weight: 500 !important; white-space: nowrap; }
-  html[data-sky="on"] #root .na-acts:has(> :nth-child(4)) { display: grid !important; grid-template-columns: 1fr 1fr; }
+  html[data-sky="on"] #root .na-acts[data-four] { display: grid !important; grid-template-columns: 1fr 1fr; }
 }
 /* What a leg does is a quiet word, not a button shape. */
 html[data-sky="on"] #root .ep-scope { display: inline-flex; align-items: center; padding: 0 4px; font-size: 13px; color: var(--id-quiet); }
@@ -342,8 +342,8 @@ html[data-sky="on"] #root#root [data-not-listed-row] { height: auto !important; 
   html[data-sky="on"] #root#root [data-not-listed-row] { flex-wrap: nowrap; }
   html[data-sky="on"] #root#root#root [data-not-listed-row] > button { min-height: 36px !important; height: 36px !important; padding: 0 11px !important; font-size: 12.5px !important; }
   /* Division and kind stand on one row. */
-  html[data-sky="on"] #root div:has(> .mp-pills) { display: flex; flex-wrap: wrap; gap: 6px; }
-  html[data-sky="on"] #root div:has(> .mp-pills) > :not(.mp-pills) { flex: 1 0 100%; }
+  html[data-sky="on"] #root div.mp-stick { display: flex; flex-wrap: wrap; gap: 6px; }
+  html[data-sky="on"] #root div.mp-stick > :not(.mp-pills) { flex: 1 0 100%; }
   html[data-sky="on"] #root#root .mp-pills.mp-pills { display: flex !important; flex-wrap: nowrap; gap: 6px !important; margin: 0 !important; flex: 0 0 auto; }
   html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button { flex: 0 0 auto; padding: 0 10px !important; gap: 4px !important; }
   html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button, html[data-sky="on"] #root#root#root .mp-pills.mp-pills > button > span { font-size: 13px !important; font-weight: 500 !important; min-width: 0 !important; }
@@ -367,7 +367,7 @@ html[data-sky="on"] #root [style*="overflow-y: auto"] > .id-chip--icon.b2-dup { 
   html[data-sky="on"] #root#root .sky-home__grid .sky-tile { min-height: 190px; padding: 22px; }
 }
 /* Barcodes on a phone: the five chips end inside the margin. */
-@media (max-width: 400px) { html[data-sky="on"] #root#root .id-row--tight:has(> .id-chip--icon:nth-child(5)) { gap: 5px; } html[data-sky="on"] #root#root .id-row--tight:has(> .id-chip--icon:nth-child(5)) > .id-chip:not(.id-chip--icon) { padding-inline: 11px; } }
+@media (max-width: 400px) { html[data-sky="on"] #root#root .id-row.id-row--tight[data-five] { gap: 5px; } html[data-sky="on"] #root#root .id-row.id-row--tight[data-five] > .id-chip:not(.id-chip--icon) { padding-inline: 11px; } }
 /* AI Reorder: the group and quantity pills on the solid pop-up colour by day, so the green and amber read on the photo. */
 html[data-sky="on"]:not([data-theme="night"]) #root#root .ai-pill { background: var(--id-pop) !important; }
 /* The product actions sheet opens from inside the popup or the size sheet: while it is open its host is no frame for fixed boxes, so the sheet fills the screen. */

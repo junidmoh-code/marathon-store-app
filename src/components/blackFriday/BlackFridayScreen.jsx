@@ -420,8 +420,10 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
   const tools = hasToolStrip(r.tab);
   const stripsH = STRIP_H * (tools ? 2 : 1) + (tools ? 4 : 0);
   const btn = (base) => ({ ...base, flex: "0 0 auto", whiteSpace: "nowrap" });
+  // Three or more things in the row of actions (Find box is one, Upload box two: its button and its file field): the row takes the card's whole width.
+  const many = !still && [a.approve, a.noPrice, a.backToReview, a.repost, a.remove, a.reject, a.useCurrent, a.useAi].filter(Boolean).length + (!tools && on.boxApi && hasBoxTools(r) ? 3 : 0) >= 3 ? "" : undefined;
   return (
-    <div data-testid={`row-${r.pid}`} data-row-pid={r.pid} className="nar-card" data-settled={done ? "1" : undefined} {...(still ? {} : press)} onClick={() => { if (selectMode && !still && !wasLong()) on.toggle(r); }}
+    <div data-testid={`row-${r.pid}`} data-row-pid={r.pid} data-many={many} className="nar-card" data-settled={done ? "1" : undefined} {...(still ? {} : press)} onClick={() => { if (selectMode && !still && !wasLong()) on.toggle(r); }}
       style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,.06)", ...NO_CALLOUT, ...(selectMode && !still ? { cursor: "pointer", background: selected ? "var(--sky-fill)" : "transparent" } : {}) }}>
       {selectMode && <div data-testid={`sel-${r.pid}`} aria-checked={!!selected} role="checkbox" style={{ flex: "0 0 22px", alignSelf: "center", width: 22, height: 22, borderRadius: 6, border: `2px solid ${selected ? BLUE_L : GRAY}`, background: selected ? BLUE_L : "transparent", color: "#000", textAlign: "center", lineHeight: "18px", fontWeight: 800, visibility: still ? "hidden" : "visible" }}>{selected ? "✓" : ""}</div>}
       <button type="button" data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} className="nar-ph" disabled={!!still} onClick={(e) => { if (selectMode || still) return; e.stopPropagation(); on.gallery(r); }}
@@ -469,7 +471,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
           </div>
         ) : (
           <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 4, visibility: selectMode ? "hidden" : "visible" }}>
-            <div data-testid={`strip-${r.pid}`} className="nar-acts" style={STRIP}>
+            <div data-testid={`strip-${r.pid}`} className="nar-acts" data-many={many} style={STRIP}>
               {a.approve && <button data-testid={`approve-${r.pid}`} disabled={busy || a.approveDisabled} onClick={() => on.approve(r)} style={btn({ ...bGreen, padding: "4px 10px", fontSize: 11, minHeight: 28 })}>Approve</button>}
               {a.noPrice && <span data-testid={`noprice-${r.pid}`} style={{ flex: "0 0 auto", whiteSpace: "nowrap", color: AMBER, fontSize: 11, fontWeight: 700, padding: "0 4px" }}>No price, set price first</span>}
               {a.backToReview && <button data-testid={`back-${r.pid}`} disabled={busy} onClick={() => on.reset(r)} style={sm}>Back to review</button>}

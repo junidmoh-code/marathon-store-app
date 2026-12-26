@@ -651,7 +651,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
           <input className="id-search__in" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products" aria-label="Search products" />
         </div>
 
-        <div className="id-row id-row--scroll id-row--tight" style={{ marginTop: 12 }}>
+        <div className="id-row id-row--scroll id-row--tight" data-five={(categories.length > 1 ? 2 : 1) + TRANSPORTS.length + (transport === "phomemo" ? 1 : 0) >= 5 ? "" : undefined} style={{ marginTop: 12 }}>
           <FilterPicker chip label="Location" restLabel="Location" value={loc} onChange={setLoc}
             options={[{ id: "all", label: "All locations" }, ...locations.map(l => ({ id: l.id, label: labelFor(l.id, registry) }))]} />
           {categories.length > 1 && (
@@ -690,7 +690,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
         )}
 
         {filtered.length === 0 ? <Empty>No products match.</Empty> : (
-          <div className="id-bento">
+          <div className="id-bento" data-long={filtered.length > 12 ? "" : undefined}>
             {filtered.map(p => {
               const url = primaryPhotoUrl(p); const picked = p.sizes.filter((s) => sel[keyOf(p.id, s)]).length;
               return (
