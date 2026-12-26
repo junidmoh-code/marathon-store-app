@@ -907,7 +907,7 @@ function SavedChip({ saved, saving }) {
 // pick-one settings (Stock work, Store access).
 function RadioList({ options, value, onChange, bg = CARD }) {
   return (
-    <div style={{ background: bg, borderRadius: 12, overflow: "hidden" }}>
+    <div className="um-card" style={{ background: bg, borderRadius: 12, overflow: "hidden" }}>
       {options.map((opt, i) => {
         const on = (value || "") === (opt.key || "");
         return (

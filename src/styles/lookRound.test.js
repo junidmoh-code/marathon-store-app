@@ -11,12 +11,16 @@ const rgba = (css, name) => { const m = new RegExp(`${name}: rgba\\((\\d+), (\\d
 
 describe("the look, 26 Dec 2026", () => {
   it("every surface has the thin line by day too", () => expect(look).toMatch(/:root \{ --row-line: var\(--id-line\);/));
-  it("a day popup is see-through, and its words stay readable over a white page (the page is dimmed behind it)", () => {
-    const [scrim, sa] = rgba(id, "--id-scrim"), [sheet, a] = rgba(id, "--id-sheet");
+  it("a day popup is see-through, and its words stay readable over pure white in the picture", () => {
+    const [tint, a] = rgba(id, "--id-sheet-tint");
     expect(a).toBeLessThan(0.85);
-    const ground = over(sheet, a, over(scrim, sa, [255, 255, 255]));
+    const ground = over(tint, a, [255, 255, 255]);
     expect(ratio([255, 255, 255], ground)).toBeGreaterThan(4.5);
     expect(ratio([224, 233, 243], ground)).toBeGreaterThan(4.5);
+  });
+  it("a popup shows the same picture file as the page at every width", () => {
+    const files = (css, re) => [...css.matchAll(re)].map((m) => m[1]);
+    expect(files(id, /--id-sheet-pic: url\("([^"]+)"\)/g)).toEqual(files(read("sky.css"), /\.sky-bg \{[^}]*?url\("([^"]+)"\)/g));
   });
   it("every sliding row gets its soft edge", () => { for (const s of [".id-row--scroll", ".sky-brandstrip", ".mx-routes", '[role="tablist"]']) expect(CHIP_ROW_SELECTOR).toContain(s); });
   it("a chosen or returned product row keeps its box", () => {

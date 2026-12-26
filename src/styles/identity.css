@@ -27,13 +27,18 @@
   --id-glow: 0 0 0 0 transparent;
   --id-line: rgba(222, 236, 250, .4);
   --id-shadow: 0 8px 24px -14px rgba(6, 22, 44, .6);
-  --id-quiet: #e0e9f3; --id-sheet-foot: #30475f; --id-amber: #ffe36b; --id-age-bg: rgba(20, 36, 56, .4); --id-switch-off: rgba(20, 36, 56, .55); --id-switch-knob: #eef3f8; --id-ic: #fff; --id-btn-shade: linear-gradient(180deg, rgba(255, 214, 140, .5), rgba(255, 170, 60, 0) 55%, rgba(214, 98, 0, .22)); --id-pop: #3a546f; --id-sheet: rgba(38, 58, 84, .72); --id-scrim: rgba(8, 24, 44, .5);
+  --id-quiet: #e0e9f3; --id-sheet-foot: #30475f; --id-amber: #ffe36b; --id-age-bg: rgba(20, 36, 56, .4); --id-switch-off: rgba(20, 36, 56, .55); --id-switch-knob: #eef3f8; --id-ic: #fff; --id-btn-shade: linear-gradient(180deg, rgba(255, 214, 140, .5), rgba(255, 170, 60, 0) 55%, rgba(214, 98, 0, .22)); --id-pop: #3a546f; --id-sheet-tint: rgba(40, 60, 86, .8); --id-sheet-pic: url("/assets/bg2-day-wide.webp"); --id-sheet: linear-gradient(var(--id-sheet-tint), var(--id-sheet-tint)), var(--id-sheet-pic) 50% 100% / cover no-repeat #3a546f; --id-scrim: rgba(8, 24, 44, .5);
   --id-spark: #ffab33; --id-peak-glow: 0 0 12px rgba(255, 170, 60, .45); --id-bar-peak: linear-gradient(180deg, #ffbf62, #f0902a); --id-bar: linear-gradient(180deg, rgba(255, 175, 75, .62), rgba(255, 160, 50, .3)); --id-bar-peak-x: linear-gradient(90deg, #f0902a, #ffbf62); --id-bar-x: linear-gradient(90deg, rgba(255, 175, 75, .62), rgba(255, 160, 50, .3)); --id-face-bg: rgba(255, 170, 60, .24); --id-face-ink: #ffd49a;
   /* The product card (boxless by day: photo, name, price on the picture itself; a dark lit card by night). */
   --pc-bg: transparent; --pc-line: transparent; --pc-pad: 0px; --pc-gap: 26px; --pc-row: 22px; --pc-r: 30px; --pc-shadow: var(--sky-text-shadow);
   /* A breath of shade under the words only, fading to nothing, so white reads over snow and cloud. */
   --pc-shade: radial-gradient(closest-side, rgba(8, 28, 52, .5), rgba(8, 28, 52, .34) 55%, rgba(8, 28, 52, 0));
 }
+/* A popup by day shows the mountain picture itself through a grey tint (the same file the page has, sky.css): see-through, without the
+   words and photos of the page under it running through its own words, and nothing is blurred. */
+@media (max-width: 1366px) { :root { --id-sheet-pic: url("/assets/bg2-day-tablet.webp"); } }
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { :root { --id-sheet-pic: url("/assets/bg2-day-tablet-land.webp"); } }
+@media (max-width: 767px) { :root { --id-sheet-pic: url("/assets/bg2-day-phone.webp"); } }
 html[data-theme="night"] {
   /* Cards lift off the black (Junid, 25 Dec 2026: "make the box stand out"): a lighter face with gold light falling on
      its top edge, and a warm gold rim. All of it is plain background and border: no blur, so long lists stay cheap. */

@@ -76,7 +76,7 @@ html[data-sky="on"] #root .sa-page :is([style*="color: rgba(245, 246, 248"], [st
 
 /* ── Displays ── */
 html[data-sky="on"] #root .dr-page [style*="color: rgba(245, 246, 248"] { color: var(--id-quiet) !important; }
-html[data-sky="on"] #root .dr-card { display: grid !important; grid-template-columns: 46px minmax(0, 1fr); column-gap: 13px; align-content: start; border-radius: var(--id-r-card) !important; }
+html[data-sky="on"] #root .dr-card { display: grid !important; grid-template-columns: 56px minmax(0, 1fr); column-gap: 13px; align-content: start; border-radius: var(--id-r-card) !important; }
 html[data-sky="on"] #root .dr-card > :first-child { grid-row: span 2; }
 html[data-sky="on"] #root .dr-card > div:last-child { display: contents; }
 html[data-sky="on"] #root .dr-card > div:last-child > * { grid-column: 1 / -1; min-width: 0; }
