@@ -125,7 +125,7 @@ html[data-sky="on"] #root .bcsp select.bcsp__sel{-webkit-appearance:none;appeara
 html[data-sky="on"] #root .bcsp .bcsp__pr{display:flex;align-items:center;gap:9px;width:100%;margin-bottom:6px;height:42px;padding:0 14px;border-radius:13px;text-align:left;font:600 14px/1 var(--sky-font);cursor:pointer;background:rgb(var(--sky-b) / calc(var(--sky-b0) + var(--sky-b1) * .4))!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .75))!important;color:var(--sky-ink)!important}
 html[data-sky="on"] #root .bcsp .bcsp__pr[data-on="1"]{background:rgb(var(--sky-p) / calc(var(--sky-p1) * .86))!important;border-color:rgb(var(--sky-r) / calc(var(--sky-r1) * 1))!important;color:var(--sky-ink-deep)!important;font-weight:800}
 html[data-sky="on"] #root .bcsp .bcsp__pr:disabled{cursor:not-allowed;opacity:.55}
-.bcsp__dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:#0a6a35;box-shadow:0 0 0 3px rgba(10,106,53,.18)}
+.bcsp__dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--sky-good);box-shadow:0 0 0 3px var(--sky-good-rim)}
 .bcsp__diag{margin-top:8px;padding:10px 11px;border-radius:12px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .8));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink-deep);font:600 11px/1.4 ui-monospace,monospace;word-break:break-word;display:flex;gap:6px}
 html[data-sky="on"] #root .bcsp .bcsp__x{background:none!important;border:0!important;padding:0;color:var(--sky-ink)!important;cursor:pointer;font-size:13px}
 .bcsp__queued{margin-top:16px;padding:14px;border-radius:16px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .72));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink-deep)}
@@ -137,7 +137,7 @@ html[data-sky="on"] #root .bcsp .bcsp__x{background:none!important;border:0!impo
 .bcsp__sub{margin-top:8px;font-size:18px;font-weight:500;color:#fff;text-shadow:var(--sky-text-shadow)}
 .bcsp__srch{position:relative;margin:14px 0 18px}
 .bcsp__srch svg{position:absolute;z-index:1;left:18px;top:50%;transform:translateY(-50%);color:#fff;pointer-events:none}
-html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]){width:100%;height:42px;padding:0 18px 0 50px;border-radius:999px;background:rgba(0,92,212,.5)!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .75))!important;color:#fff!important;caret-color:#fff;font:600 17px/1 var(--sky-font);outline:none;text-shadow:0 1px 6px rgba(0,40,110,.35);
+html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]){width:100%;height:42px;padding:0 18px 0 50px;border-radius:999px;background:var(--id-ctl-bg)!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .75))!important;color:#fff!important;caret-color:#fff;font:600 17px/1 var(--sky-font);outline:none;text-shadow:0 1px 6px rgba(0,40,110,.35);
 }
 html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])::placeholder{color:rgba(255,255,255,.92)!important}
 .bcsp__n{margin:34px 4px 16px;font-size:17px;font-weight:800;color:#fff;text-shadow:var(--sky-text-shadow);font-variant-numeric:tabular-nums}
@@ -145,8 +145,8 @@ html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type=
 .bcsp__list::-webkit-scrollbar{display:none}
 .bcsp__fade{height:12px;margin:0 -4px -12px;z-index:1}
 .bcsp__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 20px;align-items:start}
-/* The reference's cards: light frosted glass, near white and translucent. */
-.bcsp .bcs2{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .66));border-color:rgb(var(--sky-r) / calc(var(--sky-r1) * .9))}
+/* The cards: the look's own surface; an outline by night only (tabs/look.css). */
+.bcsp .bcs2{background:var(--id-card);border-color:var(--row-line)}
 .bcsp .bcs2:hover{background:rgb(var(--sky-h) / calc(var(--sky-h1) * .74))}
 .bcsp .bcs2[data-open="1"]{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .78))}
 .bcsp__right{min-height:0;height:100%;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:26px;padding-bottom:24px}
@@ -166,7 +166,7 @@ html[data-sky="on"] #root .bcsp .bcsp__clear{margin-left:auto;background:rgb(var
 .bcsp__itn{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bcsp__its{font-size:12px;font-weight:600;color:var(--sky-ink-2)}
 .bcsp__foot{padding:4px 14px 16px}
-html[data-sky="on"] #root .bcsp .bcsp__print{width:100%;height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--sky-fill)!important;border:0!important;color:var(--sky-on-fill)!important;font:800 15px/1 var(--sky-font);cursor:pointer;box-shadow:0 12px 24px -8px rgba(0,38,194,.85)}
+html[data-sky="on"] #root .bcsp .bcsp__print{width:100%;height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--sky-fill)!important;border:0!important;color:var(--sky-on-fill)!important;font:800 15px/1 var(--sky-font);cursor:pointer;box-shadow:var(--id-shadow)}
 html[data-sky="on"] #root .bcsp .bcsp__print:disabled{cursor:not-allowed;opacity:.55;box-shadow:none}
 .bcsp__lp{padding:18px 18px 20px}
 .bcsp__lp h2{margin:0 0 6px;font-size:22px;font-weight:800;letter-spacing:-.015em;color:#fff;text-shadow:var(--sky-text-shadow)}

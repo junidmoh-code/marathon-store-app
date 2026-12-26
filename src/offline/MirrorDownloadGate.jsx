@@ -193,6 +193,6 @@ const S = {
   note: { marginTop: 14, color: "#71717a", fontSize: 12.5 },
   button: {
     width: "100%", padding: "11px 14px", borderRadius: 10, border: 0,
-    background: "#f4f4f5", color: "#18181b", fontSize: 14, fontWeight: 600, cursor: "pointer",
+    background: "var(--sky-fill, #f4f4f5)", color: "var(--sky-on-fill, #18181b)", fontSize: 14, fontWeight: 600, cursor: "pointer",
   },
 };

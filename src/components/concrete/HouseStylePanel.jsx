@@ -146,8 +146,8 @@ export default function HouseStylePanel({ products = [] }) {
               <div key={p.id} style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.08)" }}>
                 <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{p.name} <span style={{ fontWeight: 400, color: "rgba(255,255,255,.5)", fontSize: 11.5 }}>· {money(j.costUsd)} · {j.model}</span></div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  <figure style={{ margin: 0 }}><img src={j.subjectUrl || p.photoUrl} alt="original" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#fff", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>Original (kept)</figcaption></figure>
-                  <figure style={{ margin: 0 }}><img src={j.url} alt="generated" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "#fff", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>Generated</figcaption></figure>
+                  <figure style={{ margin: 0 }}><img src={j.subjectUrl || p.photoUrl} alt="original" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "var(--sky-img-bg, #fff)", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>Original (kept)</figcaption></figure>
+                  <figure style={{ margin: 0 }}><img src={j.url} alt="generated" loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", background: "var(--sky-img-bg, #fff)", borderRadius: 8 }} /><figcaption style={{ fontSize: 11, color: "rgba(255,255,255,.5)" }}>Generated</figcaption></figure>
                 </div>
                 <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
                   <button style={btn(true)} disabled={busy} onClick={() => act(approveImage, p.id, j, p)}>Approve</button>
