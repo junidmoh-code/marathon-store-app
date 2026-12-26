@@ -8,6 +8,9 @@
 import { useRef } from "react";
 import { useSheetDrag } from "./sheetDrag.js";
 
+// Never taller than the screen as it is now (the address bar shown or folded away).
+const SEEN = "calc(100dvh - env(safe-area-inset-top, 0px) - 14px)";
+
 export default function DragSheet({ onDim = null, canClose = true, sheet = true, first = null, zIndex = 60, dim = undefined, outer = {}, outerStyle = null, panel = {}, panelRef = null, style = null, handle = true, beside = null, children }) {
   const own = useRef(null), ref = panelRef || own, dimRef = useRef(null);
   useSheetDrag(ref, dimRef, { enabled: sheet, canClose: canClose && !!onDim, onClose: onDim, rest: first ? (el) => el.offsetHeight - first * window.innerHeight : null });
@@ -16,7 +19,7 @@ export default function DragSheet({ onDim = null, canClose = true, sheet = true,
          style={{ position: "fixed", inset: 0, zIndex, display: "flex", alignItems: sheet ? "flex-end" : "center", justifyContent: "center", ...outerStyle }}>
       <div ref={dimRef} className="sky-dsheetdim" aria-hidden="true" style={dim ? { background: dim } : undefined} />
       <div {...panel} ref={ref} className={sheet ? "sky-dsheet" : "sky-dsheet sky-dsheet--mid"} onClick={(e) => e.stopPropagation()}
-           style={{ ...style, ...(first && sheet ? { maxHeight: "calc(100dvh - env(safe-area-inset-top, 0px) - 14px)" } : null) }}>
+           style={{ ...style, ...(sheet ? { maxHeight: first || !style?.maxHeight ? SEEN : `min(${style.maxHeight}, ${SEEN})`, ...(style?.overflow || style?.overflowY ? null : { overflowY: "auto" }) } : null) }}>
         {sheet && handle && <div className="sky-dsheet__handle" data-sheet-grab="" aria-hidden="true"><span /></div>}
         {children}
       </div>

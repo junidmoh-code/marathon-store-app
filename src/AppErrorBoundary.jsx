@@ -21,7 +21,7 @@ import { Component } from "react";
 // wants "go back", and the stack is for whoever they send it to.
 //
 // Preserving function names in the production build (vite.config.js,
-// esbuild.keepNames) is the other half: without it the stack is a column of
+// scripts/keepTopNames.mjs) is the other half: without it the stack is a column of
 // single letters and this panel is prettier but no more useful.
 const MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
 

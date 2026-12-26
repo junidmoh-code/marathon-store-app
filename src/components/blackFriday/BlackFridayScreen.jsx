@@ -311,7 +311,7 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
 export function FindOnline({ r, state, onPick, onClose }) {
   const { loading, error, result, picking } = state || {};
   return (
-    <DragSheet onDim={onClose} outer={{ "data-testid": "find" }} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 560, maxHeight: "88vh", overflowY: "auto", padding: 14, borderRadius: "16px 16px 0 0", paddingBottom: "max(14px, env(safe-area-inset-bottom))" }}>
+    <DragSheet onDim={onClose} outer={{ "data-testid": "find" }} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 560, maxHeight: "88vh", overflowY: "auto", padding: 14, borderRadius: "16px 16px 0 0" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <div style={{ flex: 1, fontSize: 14, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Find online · {r.name}</div>
           <button data-testid="find-close" onClick={onClose} style={{ ...bGray, minHeight: 36, padding: "0 12px" }} aria-label="Close">✕</button>
@@ -876,7 +876,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const [syncN, setSyncN] = useState(0);
   const barAt = useRef(0);
   // TOTAL STOCK: one store for the rows on screen (keyed reads per product, kept a minute).
-  const totals = useMemo(() => (typeof api.stockTotals === "function" ? createTotalsStore(api.stockTotals, { ttlMs: 3 * 60_000 }) : null), [api]);
+  const totals = useMemo(() => (typeof api.totalsStore === "function" ? api.totalsStore() : typeof api.stockTotals === "function" ? createTotalsStore(api.stockTotals, { ttlMs: 3 * 60_000 }) : null), [api]);
   const [quick, setQuick] = useState(null); // the long-pressed row
   const [viewer, setViewer] = useState(null); // the row whose photos are open
   const [find, setFind] = useState(null); // { r, loading, error, result, picking }
@@ -1933,7 +1933,7 @@ export default function BlackFridayScreen({ api, onExit }) {
         )}
       </div>
       {quick && (
-        <DragSheet zIndex={50} onDim={() => setQuick(null)} outer={{ "data-testid": "quick" }} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>
+        <DragSheet zIndex={50} onDim={() => setQuick(null)} outer={{ "data-testid": "quick" }} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0" }}>
             <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{quick.name}</div>
             <div style={{ display: "flex", gap: 10 }}>
               {quick.tab !== "approved" && <button data-testid="quick-generate" disabled={!!gens[quick.pid] || quick.generating} onClick={() => { const r = quick; setQuick(null); on.generate(r); }} style={{ ...bBlue, flex: 1, minHeight: 56, fontSize: 16 }}>{quick.generations ? "Regenerate" : "Generate"}</button>}

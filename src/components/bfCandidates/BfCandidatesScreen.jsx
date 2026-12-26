@@ -26,6 +26,7 @@
 // for sale) — until the tab is left or Refresh is tapped. A fresh read never reorders the rows on screen: new rows
 // wait behind the "N new, tap to show" bar (shared/useStableList.js). Messages float over the list.
 import DragSheet from "../sky/DragSheet.jsx";
+import { useKeyboardRoom } from "../sky/sheetKeyboard.js";
 import { shownName } from "../blackFriday/shownName.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -190,7 +191,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
 
 function Sheet({ title, children, onClose }) {
   return (
-    <DragSheet zIndex={50} onDim={onClose} outer={{ role: "dialog", "aria-label": title }} style={{ ...GLASS_SOLID, borderRadius: "20px 20px 0 0", padding: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", paddingBottom: "calc(18px + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
+    <DragSheet zIndex={50} onDim={onClose} outer={{ role: "dialog", "aria-label": title }} style={{ ...GLASS_SOLID, borderRadius: "20px 20px 0 0", padding: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ fontWeight: 800, color: "#fff", fontSize: "1.02rem", marginBottom: 10 }}>{title}</div>
         {children}
     </DragSheet>
@@ -219,7 +220,8 @@ export default function BfCandidatesScreen({ api, onExit }) {
   const seq = useRef(0);
   const [making, setMaking] = useState({});    // { pid: progress text } while a photo is being made / uploaded
   const [failed, setFailed] = useState({});    // { pid: { reason, since } }: a Generate that did not land, with Retry
-  const fileRef = useRef(null);
+  const fileRef = useRef(null), pickBar = useRef(null);
+  useKeyboardRoom(pickBar, selecting);   // the price box in the bottom bar stays above the phone's keyboard
   // AUTO MODE (Find box): shoe rows whose photo shows a plain/brown box and whose brand has a box picked already.
   const boxOffers = useAutoBoxes(api, rows);
   const replaceFor = useRef(null);
@@ -541,7 +543,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
-      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "4px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }} className="bfc-head">
+      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", padding: "4px 18px 10px", borderBottom: "1px solid rgba(255,255,255,.08)" }} className="bfc-head">
         <div className="bfc-r" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button type="button" className="b2-dup" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
           <div className="bfc-t" style={{ flex: 1, minWidth: 0 }}>
@@ -605,7 +607,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
       <input ref={fileRef} aria-label="Replace photo file" type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => uploadPicked(e.target.files && e.target.files[0])} />
       {selecting && (
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: "rgba(8,11,20,.97)", borderTop: "1px solid rgba(255,255,255,.12)", padding: "10px 14px calc(10px + env(safe-area-inset-bottom))" }}>
+        <div ref={pickBar} style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: "rgba(8,11,20,.97)", borderTop: "1px solid rgba(255,255,255,.12)", padding: "10px 14px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--sheet-kb, 0px)))" }}>
           <div style={{ color: GRAY, fontSize: "0.78rem", marginBottom: 8 }}>
             {picked.length} selected
             <button type="button" style={{ background: "none", border: "none", color: BLUE_L, fontWeight: 700, marginLeft: 10, cursor: "pointer", fontFamily: FONT }} onClick={() => setTicks(new Set(rows.slice(0, MAX_PICK).map((r) => r.pid)))}>Select all {Math.min(rows.length, MAX_PICK)}</button>

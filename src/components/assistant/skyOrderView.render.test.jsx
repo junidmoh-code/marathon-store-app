@@ -10,8 +10,7 @@
 //   1. the sky layout renders; the wall only behind its preview switch
 //   2. Orders opens the Order panel; Stores lists the shops and asks first
 //   3. the filter popover carries the sort; Sneakers / Clothing is in the store pill
-//   4. KEEP #1  cards draw the full-resolution photoUrl (thumbnail = fallback),
-//               or a cut-out on a podium when one exists for THIS photo
+//   4. KEEP #1  cards draw the small photo (full photo = fallback), or a cut-out on a podium when one exists for THIS photo
 //   5. KEEP #2  "Customer wants Marathon Club deals" defaults to ticked
 //   6. KEEP #3  the Confirm order panel is a fixed size (no reflow)
 //   7. KEEP #4  search matches brand names
@@ -47,6 +46,7 @@ beforeAll(() => {
 });
 
 const { AssistantDesktop } = await import("../../App.jsx");
+const { cardPhotoSteps } = await import("../../utils/cardPhoto.js");
 const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
 
 const FULL = "https://firebasestorage.googleapis.com/v0/b/b/o/products%2FpKobe%2Fphoto.jpg?alt=media&token=t";
@@ -144,21 +144,21 @@ describe("the sky layout", () => {
   });
 });
 
-describe("KEEP #1 — cards draw the high-resolution photo", () => {
-  it("the card <img> is the product's own photoUrl, not the mirrored thumbnail", () => {
+// Junid, 26 Dec 2026 (replaces "cards draw the high-resolution photo"): cards draw a small one.
+describe("KEEP #1 — cards draw the small photo, and the full one when it is missing", () => {
+  it("the card <img> starts at a small address of this product, lazily", () => {
     const r = mount();
     const card = all(r, "ad-card")[0];
     const img = card.findAll(n => n.type === "img")[0];
-    expect(img.props.src).toBe(FULL);
-    expect(img.props["data-mirrored"]).toBeUndefined();   // not MirroredImg
+    expect(img.props.src).toBe(cardPhotoSteps(KOBE)[0]);
+    expect(img.props.src).not.toBe(FULL);
     expect(img.props.loading).toBe("lazy");
   });
-  it("falls back to the mirrored thumbnail when the original fails", () => {
+  it("falls back to the full photo", () => {
     const r = mount();
-    const card = () => all(r, "ad-card")[0];
-    act(() => { card().findAll(n => n.type === "img")[0].props.onError(); });
-    const img = card().findAll(n => n.type === "img")[0];
-    expect(img.props["data-mirrored"]).toBe("pKobe");
+    const img = () => all(r, "ad-card")[0].findAll(n => n.type === "img")[0];
+    for (let k = 1; k < cardPhotoSteps(KOBE).length; k++) act(() => { img().props.onError(); });
+    expect(img().props.src).toBe(FULL);
   });
   it("cut-outs are OFF (Junid, 3 Nov): even a gate-passed footwear cut-out shows the original photo", () => {
     const CUT = "https://x/cutout.png";
@@ -174,8 +174,8 @@ describe("KEEP #1 — cards draw the high-resolution photo", () => {
 
 describe("KEEP #2 — Marathon Club deals defaults to ticked", () => {
   it("AssistantView starts ticked and resets to ticked", () => {
-    expect(APP).toContain("const [marketingOptIn, setMarketingOptIn]             = useState(true);");
-    expect(APP).toMatch(/const closeCheckout = \(\) => \{[^}]*setMarketingOptIn\(true\); \};/);
+    expect(readFileSync("src/components/assistant/checkoutDetails.js", "utf8")).toContain("const [marketingOptIn, setMarketingOptIn] = useState(true);");
+    expect(readFileSync("src/components/assistant/checkoutDetails.js", "utf8")).toMatch(/const empty = \(\) => \{[^}]*setMarketingOptIn\(true\); \};/);
     expect(APP).not.toContain("setMarketingOptIn(false)");
   });
   it("the Confirm order checkbox shows it", () => {

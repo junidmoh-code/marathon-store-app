@@ -430,7 +430,6 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {/* ── AUTO-ASSIGN SNEAKERS ──────────────────────────────────────────── */}
       {unstampedSneakers.length > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", background: CARD,
-                      backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
                       border: "1px solid rgba(74,127,255,.20)", borderRadius: 14, padding: "13px 15px", marginBottom: 14 }}>
           <div style={{ flex: "1 1 240px", minWidth: 0 }}>
             <div style={{ fontSize: 13.5, fontWeight: 700, color: "#E9EEFF" }}>
@@ -468,7 +467,6 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
       {/* ── BATCH BAR ─────────────────────────────────────────────────────── */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: CARD,
-                    backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)",
                     border: "1px solid rgba(120,150,255,.16)", borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>
         <button type="button" onClick={selectAllMatching} disabled={!list.length || busy}
           style={{ background: "transparent", border: "1px solid rgba(74,127,255,.35)", color: "#9DBCFF", borderRadius: 10,
@@ -556,7 +554,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {pickFor && (
         <DragSheet zIndex={65} onDim={() => setPickFor(null)} first={0.82} style={{ background: "#0B0E18", border: "1px solid rgba(74,127,255,.28)",
                      borderRadius: "18px 18px 0 0", padding: "16px 16px 22px", width: "100%", maxWidth: 520,
-                     maxHeight: "82vh", overflowY: "auto", boxShadow: "0 -18px 50px rgba(0,0,0,.6)" }}>
+                     maxHeight: "82vh", overflowY: "auto", boxShadow: "0 -12px 24px -4px rgba(0,0,0,.45)" }}>
             <div style={{ fontSize: 12, color: "rgba(233,238,255,.45)", marginBottom: 2 }}>Assign category to</div>
             <div style={{ fontSize: 15.5, fontWeight: 800, color: "#fff", marginBottom: 14,
                           overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -599,7 +597,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
       {photoView && (
         <div
           onClick={() => setPhotoView(null)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.96)", backdropFilter: "blur(6px)",
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.96)",
                    display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 70 }}>
           <div onClick={(e) => e.stopPropagation()}
             style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 620, width: "100%",
@@ -651,12 +649,12 @@ export default function AssignCategoriesTab({ products = [], registry }) {
 
       {/* ── CONFIRM ───────────────────────────────────────────────────────── */}
       {confirm && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", backdropFilter: "blur(4px)",
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)",
                       display: "flex", alignItems: "center", justifyContent: "center", padding: 18, zIndex: 60 }}
              onClick={() => !busy && setConfirm(null)}>
           <div onClick={(e) => e.stopPropagation()} style={{
             background: "rgba(10,13,24,.96)", border: "1px solid rgba(74,127,255,.3)", borderRadius: 18,
-            padding: "22px 22px 18px", maxWidth: 420, width: "100%", boxShadow: "0 24px 60px rgba(0,0,0,.6)" }}>
+            padding: "22px 22px 18px", maxWidth: 420, width: "100%", boxShadow: "0 12px 24px -4px rgba(0,0,0,.45)" }}>
             <div style={{ fontSize: 17, fontWeight: 800, color: "#fff", marginBottom: 8 }}>
               {confirm.kind === "sneakers" ? "Stamp legacy sneakers?" : "Assign category?"}
             </div>

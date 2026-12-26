@@ -50,7 +50,7 @@ export function SwitchStoreModal({ from, to, onConfirm, onCancel }) {
       <div ref={cardRef} onClick={(e) => e.stopPropagation()}
            style={{ width: "100%", maxWidth: 560, boxSizing: "border-box", borderRadius: 22, padding: "30px 26px 24px",
                     background: "linear-gradient(180deg, rgba(255,159,10,.16), rgba(255,107,0,.06))",
-                    border: `2px solid ${WARN}`, boxShadow: `0 0 40px rgba(255,159,10,.25)`, color: "#fff", textAlign: "center" }}>
+                    border: `2px solid ${WARN}`, boxShadow: `0 0 24px rgba(255,159,10,.19)`, color: "#fff", textAlign: "center" }}>
         <div style={{ fontSize: 46, lineHeight: 1 }}>⚠️</div>
         <div style={{ marginTop: 14, fontSize: 32, fontWeight: 850, letterSpacing: "-0.01em", color: WARN }}>Switching store</div>
         <div style={{ marginTop: 16, fontSize: 21, fontWeight: 650, lineHeight: 1.4 }}>

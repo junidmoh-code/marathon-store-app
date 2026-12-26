@@ -64,11 +64,11 @@ function Thumb({ product, size = 40, onOpen }) {
 // copies field write the same count, the photo opens the same lightbox.
 export const BCS_CSS = `
 .bcs2{border-radius:22px;color:var(--sky-ink);font-family:var(--sky-font);overflow:hidden;
-  background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .42));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .9)),0 10px 26px rgba(10,60,140,.16);
-  -webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);transition:box-shadow .18s,background .18s}
+  background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .42));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .9)),0 10px 24px rgba(10,60,140,.16);
+transition:box-shadow .18s,background .18s}
 .bcs2:hover{background:rgb(var(--sky-h) / calc(var(--sky-h1) * .52))}
-.bcs2[data-open="1"]{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .6));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * 1)),0 16px 36px rgba(10,60,140,.22)}
-.bcs2[data-picked="1"]{box-shadow:inset 0 0 0 2px var(--sky-navy),0 10px 26px rgba(10,60,140,.16)}
+.bcs2[data-open="1"]{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .6));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * 1)),0 12px 24px rgba(10,60,140,.22)}
+.bcs2[data-picked="1"]{box-shadow:inset 0 0 0 2px var(--sky-navy),0 10px 24px rgba(10,60,140,.16)}
 .bcs2__head{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:9px 16px 9px 10px;background:none;border:0;cursor:pointer;text-align:left;color:inherit;font:inherit}
 .bcs2__ph{flex:0 0 auto;width:54px;height:54px;border-radius:13px;overflow:hidden;background:var(--sky-solid);box-shadow:0 3px 10px rgba(10,60,140,.16);display:grid;place-items:center;font-size:24px}
 .bcs2__ph img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
@@ -109,7 +109,7 @@ export const BCS_PAGE_CSS = `
 html,body{overflow:hidden!important;overscroll-behavior:none}
 .bcsp{position:relative;height:calc(100vh - var(--bcsp-top,140px));height:calc(100dvh - var(--bcsp-top,140px));display:grid;grid-template-columns:212px minmax(0,1fr) 296px;grid-template-rows:minmax(0,1fr);gap:0 26px;padding:8px 30px 0;color:#fff;font-family:var(--sky-font);box-sizing:border-box;overflow:hidden}
 .bcsp *{box-sizing:border-box}
-.bcsp__glass{border-radius:var(--id-r-card);background:var(--id-card);border:1px solid var(--id-line);box-shadow:var(--id-shadow);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.bcsp__glass{border-radius:var(--id-r-card);background:var(--id-card);border:1px solid var(--id-line);box-shadow:var(--id-shadow);}
 .bcsp__w{text-shadow:var(--sky-text-shadow)}
 .bcsp__side{align-self:stretch;margin-bottom:24px;overflow-y:auto;scrollbar-width:none;padding:24px 16px 18px;display:flex;flex-direction:column}
 .bcsp__side::-webkit-scrollbar{display:none}
@@ -137,10 +137,10 @@ html[data-sky="on"] #root .bcsp .bcsp__x{background:none!important;border:0!impo
 .bcsp__srch{position:relative;margin:14px 0 18px}
 .bcsp__srch svg{position:absolute;z-index:1;left:18px;top:50%;transform:translateY(-50%);color:#fff;pointer-events:none}
 html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]){width:100%;height:42px;padding:0 18px 0 50px;border-radius:999px;background:rgba(0,92,212,.5)!important;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .75))!important;color:#fff!important;caret-color:#fff;font:600 17px/1 var(--sky-font);outline:none;text-shadow:0 1px 6px rgba(0,40,110,.35);
-  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+}
 html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])::placeholder{color:rgba(255,255,255,.92)!important}
 .bcsp__n{margin:34px 4px 16px;font-size:17px;font-weight:800;color:#fff;text-shadow:var(--sky-text-shadow);font-variant-numeric:tabular-nums}
-.bcsp__list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px 4px 48px;margin:0 -4px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px);mask-image:linear-gradient(to bottom,transparent 0,#000 12px)}
+.bcsp__list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px 4px 48px;margin:0 -4px}
 .bcsp__list::-webkit-scrollbar{display:none}
 .bcsp__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 20px;align-items:start}
 /* The reference's cards: light frosted glass, near white and translucent. */
@@ -164,13 +164,13 @@ html[data-sky="on"] #root .bcsp .bcsp__clear{margin-left:auto;background:rgb(var
 .bcsp__itn{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bcsp__its{font-size:12px;font-weight:600;color:var(--sky-ink-2)}
 .bcsp__foot{padding:4px 14px 16px}
-html[data-sky="on"] #root .bcsp .bcsp__print{width:100%;height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--sky-fill)!important;border:0!important;color:var(--sky-on-fill)!important;font:800 15px/1 var(--sky-font);cursor:pointer;box-shadow:0 12px 26px -10px rgba(0,38,194,.85)}
+html[data-sky="on"] #root .bcsp .bcsp__print{width:100%;height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--sky-fill)!important;border:0!important;color:var(--sky-on-fill)!important;font:800 15px/1 var(--sky-font);cursor:pointer;box-shadow:0 12px 24px -8px rgba(0,38,194,.85)}
 html[data-sky="on"] #root .bcsp .bcsp__print:disabled{cursor:not-allowed;opacity:.55;box-shadow:none}
 .bcsp__lp{padding:18px 18px 20px}
 .bcsp__lp h2{margin:0 0 6px;font-size:22px;font-weight:800;letter-spacing:-.015em;color:#fff;text-shadow:var(--sky-text-shadow)}
 .bcsp__lpe{display:flex;flex-direction:column;align-items:center;gap:16px;padding:22px 6px 6px;font-size:16px;font-weight:500;color:#fff;text-shadow:var(--sky-text-shadow);text-align:center}
 .bcsp__lpi{width:62px;height:62px;border-radius:16px;display:grid;place-items:center;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .9));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink-deep);box-shadow:0 8px 20px rgba(10,60,140,.16)}
-.bcsp__label{margin-top:10px;background:#f7f7f2;color:#0a0a0a;border-radius:10px;padding:12px 14px 10px;box-shadow:0 12px 30px -12px rgba(0,30,90,.5);font-family:'SF Mono',ui-monospace,monospace}
+.bcsp__label{margin-top:10px;background:#f7f7f2;color:#0a0a0a;border-radius:10px;padding:12px 14px 10px;box-shadow:0 12px 24px -6px rgba(0,30,90,.5);font-family:'SF Mono',ui-monospace,monospace}
 /* Scale of design/barcode-studio.png (Junid 12 Nov), measured by overlay at
    1440 wide: a wider side panel and tray column, the big title, taller cards
    with the larger name, size count and photo, taller Home and dropdowns. */

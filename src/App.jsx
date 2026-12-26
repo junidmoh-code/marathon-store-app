@@ -28,7 +28,6 @@ import { writeProductThumb, writeApprovedThumbFromUrl } from "./utils/productThu
 import { setPrimaryPhotoInApp, undoPrimaryPhotoInApp } from "./utils/primaryPhotoBrowser";
 import { uploadPhotoMasterBestEffort } from "./utils/photoMasterBrowser";
 import { masterHistoryExtra } from "./utils/photoMaster";
-import PhotoReplacementScreen from "./components/photoReplacement/PhotoReplacementScreen";
 import { photoReplacementQueue } from "./utils/photoReplacement";
 import { replaceProductPhotoInApp, keepProductPhotoInApp, staffName } from "./utils/photoReplacementBrowser";
 const photoReplacementActions = { replace: replaceProductPhotoInApp, keep: keepProductPhotoInApp, nameOf: staffName };
@@ -40,6 +39,7 @@ import { InsightsLogContext } from "./insights/InsightsLogContext";
 import { markScreenReady } from "./offline/screenReady";
 import { AssistantEmptyNote } from "./components/assistant/AssistantEmptyNote";
 import { useMirroredPath, useMirrorLeg } from "./offline/useMirroredPath";
+import { useHeldValue } from "./utils/useHeldValue.js";
 import { MirrorDot } from "./offline/MirrorDot.jsx";
 import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
 import { EmptyListText } from "./offline/EmptyListText.jsx";
@@ -47,11 +47,13 @@ import { useOrdersGap } from "./offline/useOrdersGap.js";
 import { applyOrdersGap } from "./offline/ordersGap.js";
 import { bounceSocket } from "./offline/resumeReconnect.js";
 import { useNewestOrdersWindow } from "./offline/newestOrdersWindow.js";
-import { MirroredImg } from "./offline/MirroredImg.jsx";
+import { useFullPhotoSrc } from "./components/shared/FullPhoto.jsx";
+import { noteShown, shownSmallOf } from "./utils/cardPhoto";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes, { usePaneShown } from "./components/shared/KeepAlivePanes.jsx";
 import { useStableList } from "./components/shared/useStableList";
 import { StableRow, NewRowsBar, KeepHeight } from "./components/shared/StableRow.jsx";
+import NearRows from "./components/shared/NearRows.jsx";
 import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
 import SavingProductsList from "./createProduct/SavingProductsList.jsx";
 import PhotoQueuePill from "./createProduct/PhotoQueuePill.jsx";
@@ -61,10 +63,11 @@ import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from 
 import { serverCreateProductOn } from "./createProduct/flag";
 import { runPerCell } from "./utils/perCellParallel";
 import { stockSizeKey } from "./utils/sizeKey";
-import { lazyScreen } from "./utils/lazyScreen.jsx";
+import { lazyScreen, setPreloadScreens } from "./utils/lazyScreen.jsx";
+import ScreenFrame from "./components/sky/ScreenFrame.jsx";
+import { hashScreenOf, preloadListFor } from "./components/sky/openingScreen.js";
 import { notePendingUpdate } from "./offline/pendingWrites";
 import { InsightsLogProvider } from "./insights/InsightsLogProvider";
-import { recentDaysStartKey } from "./insights/insightsLogRange";
 import { useInsightsWindow } from "./insights/useInsightsWindow";
 import { subscribeLivePath, subscribeLiveQuery, childQueryKey } from "./utils/sharedLiveRead";
 import { buildCustomerIndex, byMostRecentOrder } from "./insights/customerIndex";
@@ -82,7 +85,6 @@ import AllProductsList from "./components/concrete/AllProductsList";
 import BrandCheckTab, { useBrandCheckCount } from "./components/concrete/BrandCheckTab";
 import { canVerifyBrand, useConcreteLiveSet } from "./components/concrete/concreteStore";
 import { BRAND_CHECK_TAB, CONCRETE_PRODUCTS_CARD } from "./config/temporaryCards";
-import ConcreteProductsCard from "./components/concrete/ConcreteProductsCard";
 import { isSuperAdmin as isSuperAdminEmail } from "./config/superAdmins";
 import { toAuthPassword } from "./utils/auth-utils";
 import { normalizeSAPhone, isValidLocalSAPhone, toLocalSA, saSignificantDigits, phoneKeyVariants, phoneGroupKey } from "./utils/phone";
@@ -91,25 +93,19 @@ import { resolveCustomerKey, resolveOrderCustomer } from "./utils/orderCustomer"
 import { formatSize } from "./utils/sizeLabel";
 import { SizeTag } from "./components/SizeTag";
 import { kidsBothLabel } from "./utils/kidsSizeChart";
-import UserManagement from "./components/UserManagement";
-import EnginePolicyCard from "./components/stock/EnginePolicyCard";
-import CardSlipScreen from "./components/cardrecon/CardSlipScreen";
 import { hasSlipScope } from "./components/cardrecon/slipScope";
 import { usePrefetchSlipTerminals } from "./components/cardrecon/slipTerminals";
 import { useStageAsk } from "./components/shared/StageAsk";
 import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "./utils/genLook";
 import { concretePlateStatus } from "./utils/concretePlateStatus";
 import { blackFridayApi } from "./components/blackFriday/blackFridayApi";
-import BfSaleStoreList from "./components/bfCandidates/BfSaleStoreList";
 import { bfCandidatesApi } from "./components/bfCandidates/bfCandidatesApi";
 import { enginePolicyVisibleForViewer } from "./config/enginePolicy";
 import TvDisplayMockup from "./components/TvDisplayMockup";
 import { createVoiceKeeper, isKioskLaunch, readVoiceArmed, shouldShowVoiceHint, voiceWanted } from "./components/tv/tvVoiceKeeper";
 import { useSpecials } from "./components/TvSpecialsRail";
 import AppErrorBoundary from "./AppErrorBoundary";
-import DisplayChecks from "./pages/DisplayChecks";
 import { displayChecksVisibleForViewer, primeDisplayCheckSwitches } from "./config/displayChecks";
-import StockView from "./components/stock/StockView";
 // TEMPORARY — hub sneaker stock-take. Both of these render nothing once
 // HUB_SNEAKER_COUNT_ENABLED is flipped off; removing the feature is deleting
 // these three lines plus the two src/components/stock/hubCount* modules.
@@ -131,22 +127,17 @@ import DisplayRegistrationCard from "./components/stock/DisplayRegistrationCard"
 // Stock Audit — the daily shelf-walk lists (Out of Stock / Not Selling). Both
 // are precomputed once a day inside refillHealthScan; the screen reads one
 // small node per store and nothing else.
-import StockAuditView from "./components/stock/StockAuditView";
 import { WebOrderBanner } from "./components/online/WebOrderBadge.jsx";
 import { hubQueueDay } from "./utils/onlineOrders.js";
 import { compareHubQueue, leadsInToday } from "./utils/hubQueueOrder.js";
 import { stockAuditVisibleForViewer } from "./config/stockAudit";
-import DisplayRegistrationView from "./components/stock/DisplayRegistrationView";
-import { useShopifyAwaitingCount } from "./components/shopify/ShopifyPublishView";
-import ShopifyPublishTabs from "./components/shopify/ShopifyPublishTabs";
-import TvAdSettingsCard from "./components/TvAdSettingsCard";
+import { useShopifyAwaitingCount } from "./components/shopify/shopifyAwaitingCount.js";
 import { isCardHidden, isRoleHidden } from "./components/hiddenCards";
 // The photo regenerator's vocabulary and call-shaping, shared with the same
 // tool on the Shopify product page so the two can never offer different fixes
 // or send differently-shaped requests (src/components/shopify/aiStudioCore.js).
 import { FIX_PRESETS, PHOTO_ENGINES, NOTE_MAX, buildGenerateRequest, costByEngineStr,
          photoFailureSuffix, toggleFix, fixFits } from "./components/shopify/aiStudioCore";
-import StockHoldRelease from "./components/stock/StockHoldRelease";
 import { STOCK_HOLD_ENABLED, canReleaseStockHold } from "./config/stockHold";
 import { loadHoldConfig } from "./components/stock/stockHoldStore";
 import RefillQueue from "./components/stock/RefillQueue";
@@ -161,13 +152,6 @@ import NotificationSettingsRow from "./push/NotificationSettingsRow";
 import PushBanner from "./push/PushBanner";
 import { usePushRegistration } from "./push/usePush";
 import { usePushMute } from "./push/useMute";
-import PushAssignmentsCard from "./push/PushAssignmentsCard";
-import CostWatchCard from "./components/admin/CostWatchCard";
-import MirrorFleetCard from "./components/admin/MirrorFleetCard";
-import NetworkSettingsCard from "./components/admin/NetworkSettingsCard";
-import OnlineOrdersSettingsCard from "./components/admin/OnlineOrdersSettingsCard";
-import ShippingCard from "./components/admin/ShippingCard";
-import DeviceCodesCard from "./device/DeviceCodesCard";
 import { changeProductType, saveProductPatch, useLiveProduct } from "./components/admin/productSave";
 import { ProductNameEditor } from "./components/admin/ProductNameEditor.jsx";
 import { deviceStamp, orderActionName, stampPatch, stampRecord } from "./device/deviceStamp";
@@ -178,13 +162,8 @@ import { useFocusOrder } from "./push/useFocusOrder";
 import { orderCardKey } from "./push/deepLink";
 import { earliestSaleTs, pendingSaleRows } from "./components/stock/refillQueueCore";
 import RefillHistory from "./components/stock/RefillHistory";
-import HealthView from "./components/stock/HealthView";
-import MissingProductsScreen from "./components/stock/MissingProductsScreen";
 import { isMissingProductsHash } from "./utils/missingProductsRoute";
-import NetworkTotals from "./components/stock/NetworkTotals";
-import StockLocator from "./components/stockLocator/StockLocator";
 import { assistantTextSearch, buildAssistantFuse } from "./components/assistant/assistantTextSearch";
-import AttentionView from "./components/stock/AttentionView";
 import { hasStockAccess } from "./components/stock/stockAccess";
 import AssistantLabelFinder from "./components/assistant/AssistantLabelFinder";
 import OrderLinesPanel from "./components/assistant/OrderLinesPanel.jsx";
@@ -196,6 +175,7 @@ import AssistantPhone from "./components/sky/AssistantPhone.jsx";
 import { brandOptions, filterByBrand, reconcileBrand } from "./components/assistant/brandFilter.js";
 import ZoomImage from "./components/sky/ZoomImage.jsx";
 import DragSheet from "./components/sky/DragSheet.jsx";
+import { useCheckoutDetails } from "./components/assistant/checkoutDetails.js";
 import { SkySheet, SkySheetHead, SkyStepperRow } from "./components/sky/SkySheet.jsx";
 import WarehouseTop, { WAREHOUSE_SKY_CSS } from "./components/sky/WarehouseTop.jsx";
 import { SkyConfirm } from "./components/sky/SkyOverlay.jsx";
@@ -212,7 +192,6 @@ import { WallPair } from "./components/assistant/WallPair.jsx";
 import { generatedTileSrc, useWallManifest, wallPhotoList } from "./components/assistant/wallTiles.js";
 import { isWallPreviewOn, isWallPreviewFromUrl, canTogglePreview, setWallPreview } from "./components/assistant/orderViewPreview";
 import WallAlternatives, { quietBlockLine, ALT_PANEL_MAX } from "./components/assistant/WallAlternatives.jsx";
-import { HiResPhoto } from "./components/assistant/HiResPhoto.jsx";
 import { buildBrandIndex, matchBrandQuery, brandResults } from "./components/assistant/brandSearch";
 import { useAssistantOrderModel, quickAddSizeState, sizeOrderState, sneakerBlockNoteText, sizesOf, fmtR, AD_PAGE } from "./components/assistant/assistantOrderModel";
 import { retailPriceOf } from "./utils/retailPrice";
@@ -220,6 +199,7 @@ import { usePriceRecheck } from "./components/assistant/usePriceRecheck";
 import { popularTopIds, popularFirst, nameMatchesFirst } from "./components/assistant/popularSneakers";
 import { StudioPhoto, withStudioFirst } from "./components/assistant/StudioPhoto.jsx";
 import { usePopularSneakers } from "./components/assistant/usePopularSneakers";
+import { rememberTop, rememberedTop } from "./components/assistant/wallOrder";
 import { answerStyleCodeSibling, recordLabelCodes } from "./components/stock/hubCleanupStore";
 import { extractDominantColours } from "./utils/dominantColours";
 import { displaySendNeedsSize } from "./utils/displaySend";
@@ -491,7 +471,7 @@ function ProductPhoto({ productId = null, product = null, url, photo, size = 60,
   return (
     <div style={{ width:size, height:size, borderRadius:radius, background:bg, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, overflow:"hidden" }}>
       <PrimaryPhoto product={product || { id: productId, photoUrl: src }} productId={productId ?? product?.id} snapshot={src}
-        size={full ? "full" : "thumb"} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} onError={e => { e.currentTarget.style.display = "none"; }}
+        size={full ? "full" : "thumb"} fade alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} onError={e => { e.currentTarget.style.display = "none"; }}
         fallback={<ProductIcon size={Math.round(size * 0.5)} />}/>
     </div>
   );
@@ -533,8 +513,9 @@ export function GalleryLightbox({ photos, onClose }) {
   // A full photo is several MB: on a phone it takes seconds. The viewer says so at once, or the tap looks dead
   // (Junid, 25 Dec 2026: "you touch them, nothing happens").
   const [seen, setSeen] = useState({});   // url → "ok" | "bad"
-  if (!list.length) return null;
   const idx = Math.min(i, list.length - 1);
+  const shownSrc = useFullPhotoSrc(list[idx] || null);   // the card's small copy at once, then the full photo
+  if (!list.length) return null;
   const go = (d) => setI((cur) => (((cur + d) % list.length) + list.length) % list.length);
   const multi = list.length > 1;
   const nav = (side) => ({ position:"absolute", top:"50%", [side]:10, transform:"translateY(-50%)", width:44, height:44, borderRadius:"50%", border:"none", cursor:"pointer", background:"rgba(255,255,255,.12)", color:"#fff", fontSize:26, lineHeight:1, display:"flex", alignItems:"center", justifyContent:"center" });
@@ -550,14 +531,14 @@ export function GalleryLightbox({ photos, onClose }) {
           {seen[list[idx]] === "bad" ? "This photo did not load. Check the connection and try again." : <><span className="pv-spin" aria-hidden="true" />Loading photo</>}
         </div>
       )}
-      <ZoomImage src={list[idx]} alt="" onLoad={() => setSeen((m) => ({ ...m, [list[idx]]: "ok" }))} onError={() => setSeen((m) => ({ ...m, [list[idx]]: "bad" }))} onZoomChange={setZoomed} onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:10, position:"relative", zIndex:1, ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
+      <ZoomImage src={shownSrc} photo={list[idx]} alt="" onLoad={() => { if (shownSrc === list[idx]) noteShown(shownSrc, shownSrc); setSeen((m) => ({ ...m, [list[idx]]: "ok" })); }} onError={() => setSeen((m) => ({ ...m, [list[idx]]: "bad" }))} onZoomChange={setZoomed} onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:10, position:"relative", zIndex:1, ...(shownSrc !== list[idx] ? { width:"100%" } : null), ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
       {multi && (
         <>
           <button onClick={e => { e.stopPropagation(); go(-1); }} aria-label="Previous" style={nav("left")}>‹</button>
           <button onClick={e => { e.stopPropagation(); go(1); }} aria-label="Next" style={nav("right")}>›</button>
           <div onClick={e => e.stopPropagation()} style={{ display:"flex", gap:8, marginTop:14, flexWrap:"wrap", justifyContent:"center", maxWidth:"100%" }}>
             {list.map((u, k) => (
-              <img key={k} src={u} alt="" onClick={() => setI(k)}
+              <img key={k} src={shownSmallOf(u) || u} alt="" decoding="async" onClick={() => setI(k)}
                    style={{ width:52, height:52, objectFit:"cover", borderRadius:9, cursor:"pointer", background:"#fff", border: k === idx ? "2px solid #fff" : "2px solid transparent", opacity: k === idx ? 1 : .55 }} />
             ))}
           </div>
@@ -1285,9 +1266,8 @@ function useOrders(scopeShop = null, enabled = true) {
 // mirror filters its local copy the same way (orderIsAtHub), downloading nothing.
 // Measured 26 Nov: Hub 1 805 KB, Hub 2 3,110 KB (its clothing refill lines),
 // Hub 3 488 KB, against 4,402 KB for the whole node.
-function useHubOrders(hub, network) {
+export function useHubOrders(hub, network) {
   const authReady = useAuthReady() && !!hub;
-  const [orders, setOrders] = useState(() => Object.assign([], { settled: false, scope: hub }));
   const mirrored = useMirroredPath("orders", authReady);
   const live = mirrored.verdict === "fallback";
   // Same gap reader as useOrders (offline/ordersGap.js, S46): the queue shows
@@ -1306,6 +1286,10 @@ function useHubOrders(hub, network) {
       .sort((a, b) => tsMs(b?.createdAt) - tsMs(a?.createdAt)),
     { settled: true, scope: hub },
   ), [network, hub]);
+  // The queue this device still holds live is on the first drawing, not one render later.
+  const held = useHeldValue();
+  const [orders, setOrders] = useState(() => held.first({ key: field ? childQueryKey("orders", field, hub) : null, on: authReady && !!field, live, mirrored: null },
+    shape, Object.assign([], { settled: false, scope: hub })));
 
   useEffect(() => {
     if (live || !mirrored.settled || !hub) return;
@@ -1318,8 +1302,9 @@ function useHubOrders(hub, network) {
     if (!authReady || !live || !field) return undefined;
     const readRef = query(ref(database, "orders"), orderByChild(field), equalTo(hub));
     let retryTimer = null;
+    held.check(childQueryKey("orders", field, hub), () => setOrders(Object.assign([], { settled: false, scope: hub })));
     const unsub = subscribeLiveQuery(childQueryKey("orders", field, hub), () => readRef,
-      (snap) => { hubRetryTries.current = 0; setOrders(shape(snap.val())); },
+      (snap) => { hubRetryTries.current = 0; if (!held.drawn(snap)) setOrders(shape(snap.val())); },
       (err) => {
         console.warn(`Firebase read error on /orders (${field}=${hub}):`, err);
         setOrders((prev) => (prev.scope === hub ? Object.assign(prev.slice(), { settled: prev.settled === true, error: true, scope: hub }) : Object.assign([], { settled: false, error: true, scope: hub })));
@@ -1568,79 +1553,6 @@ function useInsightsLog() {
   return log;
 }
 
-// Bounded reader: only the last `days` SA days, via an orderByKey() range.
-// /insights_log has no `.indexOn` in the live rules, so orderByChild is not
-// available — push keys encode write time, so a key range IS a time range
-// (src/insights/insightsLogRange.js documents the measured key/timestamp skew
-// and the 48h padding that covers it). Callers still filter on `timestamp`,
-// so the range can only ever change what is DOWNLOADED, never what is rendered.
-function useInsightsLogRecentDays(days) {
-  const authReady = useAuthReady();
-  const [log, setLog] = useState([]);
-  // The range anchor is a function of TODAY, and a till is left open all day —
-  // often across midnight. Without re-anchoring, a terminal opened on Monday
-  // still asks for Monday's window on Tuesday, so the newest day silently falls
-  // outside the query and the Source screen loses a day of history. Re-stamp the
-  // SA day key on a slow tick (the same pattern useLiveOrders uses); setState
-  // with an unchanged key is a no-op, so this costs nothing until the day flips.
-  const [saDay, setSaDay] = useState(() => saDateString());
-  useEffect(() => {
-    const t = setInterval(() => setSaDay(saDateString()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  // ─── THE OFFLINE MIRROR ─────────────────────────────────────────────────
-  // The local copy answers the SAME key range, against the same push keys, so
-  // the window is identical — and the caller still filters on `timestamp`
-  // afterwards, as it always has. mirrorVersion re-reads when the feed brings
-  // new entries; without it a screen left open would never see today's.
-  // useMirrorLeg, NOT useMirroredPath: this reader wants a RANGE, and asking
-  // for the whole node just to learn that it changed would rebuild 112,968
-  // rows in memory every time the feed moved — which is the cost the ranged
-  // local read exists to avoid, moved onto the device.
-  const { serving: insightsServing, version: insightsVersion } = useMirrorLeg("insights", authReady);
-  const liveInsights = !insightsServing;
-
-  useEffect(() => {
-    if (liveInsights) return undefined;
-    let cancelled = false;
-    (async () => {
-      const { startKey } = recentDaysStartKey(days, serverNowMs());
-      const { getMirrorDbHandle } = await import("./offline/mirrorDbHandle");
-      const { readInsightsFromKey } = await import("./offline/localReads");
-      try {
-        const data = await readInsightsFromKey(await getMirrorDbHandle(), startKey);
-        if (cancelled) return;
-        setLog(!data ? [] : Object.values(data).filter(Boolean)
-          .sort((a, b) => tsMs(b.timestamp) - tsMs(a.timestamp)));
-      } catch (err) {
-        // Not an empty window — a local read that failed. Leaving the last
-        // rendered log in place is the honest thing; the next pass re-reads.
-        console.warn("offline mirror: local /insights_log range failed:", err);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [liveInsights, insightsVersion, days, saDay]);
-
-  useEffect(() => {
-    if (!authReady || !liveInsights) return undefined;
-    const { startKey } = recentDaysStartKey(days, serverNowMs());
-    const q = query(ref(database, "insights_log"), orderByKey(), startAt(startKey));
-    const unsub = onValue(q, snap => {
-      const data = snap.val();
-      if (!data) { setLog([]); return; }
-      setLog(
-        Object.values(data)
-          .filter(Boolean)
-          .sort((a, b) => tsMs(b.timestamp) - tsMs(a.timestamp))
-      );
-    });
-    return () => unsub();
-    // saDay is a DEPENDENCY, not decoration: when the SA date rolls over the
-    // query re-anchors to the new day's window.
-  }, [authReady, days, saDay, liveInsights]);
-  return log;
-}
-
 // The sentinels InsightsView already uses for its All Time period, hoisted so
 // the two all-time screens ask for the same window in the same words.
 const ALL_TIME_START = "0000-01-01T00:00:00.000Z";
@@ -1861,16 +1773,15 @@ function normalizeSourceResponse(v) {
 // returns null and every completed/badge check keeps treating the cell as
 // pending — partials stay visible until the last unit ships.
 // Old compiled nodes (with createdAt/date/products keys) are filtered out gracefully.
-function useAllSourceResponses() {
+const NO_SOURCE_ANSWERS = Object.freeze({ responses: Object.freeze({}), progress: Object.freeze({}) });
+export function useAllSourceResponses() {
   const authReady = useAuthReady();
-  const [responses, setResponses] = useState({});
-  const [progress, setProgress] = useState({});
 
   // ─── THE OFFLINE MIRROR ─────────────────────────────────────────────────
   // /restock_requests is 1.4 MB and carries base64 photos inline. Six screens
   // read it. The shaping below is the SAME function on both paths, so what
   // they render cannot depend on where the rows came from.
-  const applySourceResponses = useCallback((data) => {
+  const shapeSourceResponses = useCallback((data) => {
       const result = {};
       const prog = {};
       Object.entries(data).forEach(([date, dateNode]) => {
@@ -1897,27 +1808,33 @@ function useAllSourceResponses() {
           if (Object.keys(sizes).length) result[date][key] = sizes;
         });
       });
-      setResponses(result);
-      setProgress(prog);
+      return { responses: result, progress: prog };
   }, []);
 
   const mirrored = useMirroredPath("restock_requests", authReady);
   const live = mirrored.verdict === "fallback";
+  const held = useHeldValue();
+  const [answers, setAnswers] = useState(() => held.first({ key: "restock_requests", on: authReady, live, mirrored }, (v) => shapeSourceResponses(v || {}), NO_SOURCE_ANSWERS));
 
   useEffect(() => {
-    if (live || !mirrored.settled) return;
-    applySourceResponses(mirrored.value || {});
-  }, [live, mirrored.settled, mirrored.value, applySourceResponses]);
+    if (live || !mirrored.settled || held.drawn(mirrored.value)) return;
+    setAnswers(shapeSourceResponses(mirrored.value || {}));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, mirrored.settled, mirrored.value, shapeSourceResponses]);
 
   useEffect(() => {
     if (!authReady || !live) return undefined;
-    const unsub = onValue(ref(database, "restock_requests"), snap => {
-      applySourceResponses(snap.val() || {});
-    });
+    // Shared and kept across a screen switch (utils/sharedLiveRead.js): 1.4 MB that every visit to Source used to
+    // download again.
+    held.check("restock_requests", () => setAnswers(NO_SOURCE_ANSWERS));
+    const unsub = subscribeLivePath("restock_requests", snap => {
+      if (!held.drawn(snap)) setAnswers(shapeSourceResponses(snap.val() || {}));
+    }, () => {});
     return () => unsub();
-  }, [authReady, live, applySourceResponses]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, live, shapeSourceResponses]);
 
-  return { responses, progress };
+  return answers;
 }
 
 // Saves Source's Available / OOS response for a product size on a given date.
@@ -1936,7 +1853,7 @@ function useAllSourceResponses() {
 // whole/letter sizes unchanged), every read through useAllSourceResponses
 // decodes back, so in-memory code keeps comparing raw catalogue sizes. Existing
 // leaves are raw whole/letter sizes, which encode to themselves — no migration.
-function saveSourceResponse(date, productKey, size, response, extra) {
+export function saveSourceResponse(date, productKey, size, response, extra) {
   update(ref(database, sourceResponsePath(date, productKey)), {
     [assertSafeSegment(encodeSizeKey(size), "size key")]: { response, respondedOn: serverNowIso(), ...(extra || {}), by: deviceStamp(`source-${response}`) }
   }).catch(err => console.warn("saveSourceResponse failed:", err));
@@ -1945,7 +1862,7 @@ function saveSourceResponse(date, productKey, size, response, extra) {
 // Records PARTIAL Transfer & Fulfil progress on a still-open cell. No `response`
 // field on purpose (see useAllSourceResponses) — the cell stays pending with a
 // "n of m sent" badge until the remainder ships and saveSourceResponse closes it.
-function saveSourceFulfilProgress(date, productKey, size, fulfilledQty, meta) {
+export function saveSourceFulfilProgress(date, productKey, size, fulfilledQty, meta) {
   update(ref(database, sourceResponsePath(date, productKey)), {
     [assertSafeSegment(encodeSizeKey(size), "size key")]: { fulfilledQty, lastFulfilledAt: serverNowIso(), ...(meta || {}), by: deviceStamp("source-fulfil-part") }
   }).catch(err => console.warn("saveSourceFulfilProgress failed:", err));
@@ -2236,7 +2153,8 @@ function useClothingSoldMovements(fromSaDate) {
     if (!authReady || !liveMv) return undefined;
     const startIso = saStartIso(start);
     const q = query(ref(database, "stock_movements"), orderByChild("ts"), startAt(startIso));
-    const unsub = onValue(q, snap => {
+    // The key names the whole query, so Clothing Sold keeps its window across a screen switch.
+    const unsub = subscribeLiveQuery(`stock_movements?orderByChild=ts&startAt=${encodeURIComponent(startIso)}`, () => q, snap => {
       setMovements(shapeMovements(snap.val()));
     }, err => console.warn("stock_movements read error:", err));
     return () => unsub();
@@ -2259,21 +2177,24 @@ function relativeTimeFromIso(iso) {
 }
 
 // Raw OOS log for today — real-time stream, no compilation needed.
-function useRestockLogRaw(date) {
+export function useRestockLogRaw(date) {
   const authReady = useAuthReady();
-  const [entries, setEntries] = useState(null);   // { date, rows }
   // One day of /restock_log. Small on its own, but the whole node is 8.0 MB
   // and already mirrored, so reading one day from the local copy costs
   // nothing at all rather than a subscription per day viewed.
-  const mirrored = useMirroredPath(date ? `restock_log/${date}` : null, authReady && !!date);
+  const path = date ? `restock_log/${date}` : null;
+  const mirrored = useMirroredPath(path, authReady && !!date);
   const live = mirrored.verdict === "fallback";
+  const held = useHeldValue();
+  const [entries, setEntries] = useState(() => held.first({ key: path, on: authReady && !!date, live, mirrored },
+    (v) => ({ date, rows: v ? Object.values(v).filter(Boolean) : [] }), null));   // { date, rows }
   // Entries are stamped with the date they were read for: across SA midnight
   // the date moves before the new day's snapshot lands, and the old day's rows
   // must not be served under the new date meanwhile (Sonnet architect, #784).
   const stamp = (rows) => setEntries({ date, rows });
 
   useEffect(() => {
-    if (live || !mirrored.settled) return;
+    if (live || !mirrored.settled || held.drawn(mirrored.value)) return;
     const data = mirrored.value;
     stamp(data ? Object.values(data).filter(Boolean) : []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2281,10 +2202,13 @@ function useRestockLogRaw(date) {
 
   useEffect(() => {
     if (!authReady || !date || !live) return undefined;
-    const unsub = onValue(ref(database, `restock_log/${date}`), snap => {
+    // Shared and kept across a screen switch: Home's badge and Source read the same day.
+    held.check(`restock_log/${date}`, () => setEntries(null));
+    const unsub = subscribeLivePath(`restock_log/${date}`, snap => {
+      if (held.drawn(snap)) return;
       const data = snap.val();
       stamp(data ? Object.values(data).filter(Boolean) : []);
-    });
+    }, () => {});
     return () => unsub();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, date, live]);
@@ -2790,7 +2714,8 @@ function CustomersView({ onExit }) {
   const [search, setSearch] = useState("");
   // Phone matching is on national significant digits (filterCustomerList), so
   // "081…", "27 81…" and "+2781…" all find a record stored in any dialect.
-  const displayList = useMemo(() => filterCustomerList(customerList, search), [customerList, search]);
+  const listSearch = useDeferredValue(search);   // the letter shows at once, the list follows
+  const displayList = useMemo(() => filterCustomerList(customerList, listSearch), [customerList, listSearch]);
 
   const fmt = iso => iso ? new Date(iso).toLocaleDateString([], { day:"numeric", month:"short", year:"numeric" }) : "—";
   const handleExit = () => onExit();
@@ -2907,9 +2832,8 @@ function CustomersView({ onExit }) {
                 {customerList.length === 0 ? "No customers yet — orders will appear here." : "No customers match your search."}
               </div>
             ) : (
-              <div style={{ display:"flex", flexDirection:"column", gap:"0.75rem" }}>
-                {displayList.map((c, i) => (
-                  <div key={i} style={{ background:CARD, border:BORDER, borderRadius:RADIUS, padding:"1.1rem 1.25rem", display:"flex", alignItems:"center", gap:"1rem" }}>
+              <NearRows items={displayList} keyOf={(c) => phoneGroupKey(c.phone)} estimate={96} render={(c) => (
+                  <div style={{ marginBottom:12, background:CARD, border:BORDER, borderRadius:RADIUS, padding:"1.1rem 1.25rem", display:"flex", alignItems:"center", gap:"1rem" }}>
                     <div style={{ width:40, height:40, borderRadius:"50%", background:"rgba(60,110,255,.1)", border:BORDER, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'SF Pro Display',-apple-system,sans-serif", fontWeight:"800", fontSize:"1.1rem", color:BLUE_L, flexShrink:0 }}>
                       {(c.name || "?")[0].toUpperCase()}
                     </div>
@@ -2937,8 +2861,7 @@ function CustomersView({ onExit }) {
                       </span>
                     </label>
                   </div>
-                ))}
-              </div>
+                )} />
             )}
           </div>
         )}
@@ -3085,7 +3008,7 @@ function CustomersView({ onExit }) {
 
 // ─── CUSTOMER INSIGHTS ────────────────────────────────────────────────────────
 function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt }) {
-  const card = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16, boxShadow: "0 16px 40px -30px rgba(0,0,0,.85)" };
+  const card = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16, boxShadow: "0 12px 24px -14px rgba(0,0,0,.85)" };
   const kpi = (value, label, sub, color) => (
     <div style={{ ...card, padding: "16px 18px" }}>
       <div style={{ fontSize: 30, fontWeight: 800, color: color || "#9DBCFF", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{value}</div>
@@ -3217,8 +3140,8 @@ function CustomerDrillModal({ drill, detail, onClose, fmt }) {
     </div>
   );
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)", backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, maxHeight: "84vh", overflow: "auto", background: "#0b0f18", border: "1px solid rgba(255,255,255,.12)", borderRadius: 20, boxShadow: "0 40px 100px -30px rgba(0,0,0,.9)", fontFamily: FONT }}>
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.62)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, maxHeight: "84vh", overflow: "auto", background: "#0b0f18", border: "1px solid rgba(255,255,255,.12)", borderRadius: 20, boxShadow: "0 12px 24px -6px rgba(0,0,0,.9)", fontFamily: FONT }}>
         <div style={{ display: "flex", alignItems: "center", gap: 13, padding: "18px 18px 14px", borderBottom: "1px solid rgba(255,255,255,.07)", position: "sticky", top: 0, background: "#0b0f18", zIndex: 1 }}>
           <div style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(74,127,255,.14)", border: "1px solid rgba(74,127,255,.3)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 800, color: "#9DBCFF", flexShrink: 0 }}>{(drill.name || "?")[0].toUpperCase()}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -4259,14 +4182,8 @@ const recentDayLabel = (day) => {
   return `${Number(day.slice(8, 10))} ${RECENT_MONTHS[Number(day.slice(5, 7)) - 1]}`;
 };
 
-// Keyframes for the Recent-grid shimmer. A module-level element keeps its
-// identity across re-renders, so React never remounts the <style> tag.
-const RECENT_SHIMMER_STYLE = (
-  <style>{`@keyframes recentShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }`}</style>
-);
-
 // One card in the Recent grid: square photo, name strip, green selection ring
-// (same selected-green as the list rows). Shimmer placeholder + fade-in so the
+// (same selected-green as the list rows). Still placeholder + fade-in so the
 // grid doesn't pop as thumbnails arrive.
 function RecentPickCard({ p, selected, onToggle }) {
   const [loaded, setLoaded] = useState(false);
@@ -4282,8 +4199,8 @@ function RecentPickCard({ p, selected, onToggle }) {
                     opacity: loaded ? 1 : 0, transition:"opacity .25s ease" }}/>
       {!loaded && (
         <div style={{ position:"absolute", inset:0,
-                      background:"linear-gradient(110deg, rgba(255,255,255,.03) 30%, rgba(255,255,255,.09) 50%, rgba(255,255,255,.03) 70%)",
-                      backgroundSize:"200% 100%", animation:"recentShimmer 1.4s linear infinite" }}/>
+                      background:"rgba(255,255,255,.06)",
+                      }}/>
       )}
       <div style={{ position:"absolute", left:0, right:0, bottom:0, padding:"14px 7px 5px",
                     background:"linear-gradient(transparent, rgba(0,0,0,.72))",
@@ -4347,16 +4264,19 @@ function AdminReviewPhotosTab({ products = [] }) {
   const handledIds = useMemo(() => new Set(
     Object.entries(proposals || {}).filter(([, v]) => v && v.status !== "rejected").map(([id]) => id)
   ), [proposals]);
-  const pickList = useMemo(() => {
+  const pickWith = (query) => {
     let avail = (products || []).filter(p => p && p.id && p.name && p.photoUrl && (includeDone || !handledIds.has(p.id)));
     if (pickFilter.startsWith("cat:")) { const c = pickFilter.slice(4); avail = avail.filter(p => p.category === c); }
     else if (pickFilter.startsWith("sub:")) { const s = pickFilter.slice(4); avail = avail.filter(p => p.subcategory === s); }
     // Newest uploads across all categories (recent): last RECENT_DAYS days, newest
     // first, capped at RECENT_CAP for the grid. Label-number product ranks first.
-    return reviewPhotosPick(avail, pickSearch, {
+    return reviewPhotosPick(avail, query, {
       recent: pickFilter === "recent", cutoff: serverNowMs() - RECENT_DAYS * 864e5, uploadTs, cap: RECENT_CAP,
     });
-  }, [products, pickSearch, pickFilter, handledIds, includeDone]);
+  };
+  const pickQ = useDeferredValue(pickSearch);   // the letter shows at once, the list follows
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pickList = useMemo(() => pickWith(pickQ), [products, pickQ, pickFilter, handledIds, includeDone]);
   // Day-grouped view of the Recent list: [{ day:"2026-07-06", items:[…] }, …].
   // pickList is already newest-first, so groups come out in display order.
   const recentGroups = useMemo(() => {
@@ -4392,7 +4312,8 @@ function AdminReviewPhotosTab({ products = [] }) {
   const PICK_RENDER_CAP = 60; // only render this many rows (a category can be 1000+ → don't DOM/fetch 1000 full-res source photos). Narrow with a subcategory; counts in the dropdown show where the work is.
   const selectAllShown = () => setSelectedIds(s => {
     const n = new Set(s);
-    for (const p of pickList) { if (n.size >= PICK_CAP) break; n.add(p.id); }
+    // What is typed now, never a list still catching up.
+    for (const p of (pickQ === pickSearch ? pickList : pickWith(pickSearch))) { if (n.size >= PICK_CAP) break; n.add(p.id); }
     return n;
   });
   const generateSelected = async () => {
@@ -4648,7 +4569,6 @@ function AdminReviewPhotosTab({ products = [] }) {
       {/* PRODUCT PICKER — search, tap to select as many as you want, then generate exactly those. */}
       {picking && (
         <div style={{ background:"rgba(8,11,20,.95)", border:"1px solid rgba(74,127,255,.3)", borderRadius:12, padding:12, marginBottom:14 }}>
-          {RECENT_SHIMMER_STYLE}
           {/* View chips — "Recent" (newest uploads across all categories, the
               default) vs "Browse categories" (the grouped dropdown below). */}
           <div style={{ display:"flex", gap:8, marginBottom:8 }}>
@@ -4907,8 +4827,8 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
   const lbl = { fontSize:11, fontWeight:700, color:"rgba(255,255,255,.5)", marginBottom:7, letterSpacing:.4 };
   const ENGINES = PHOTO_ENGINES;  // shared — the local copy had already drifted
   return (
-    <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(4,6,12,.72)", backdropFilter:"blur(6px)", WebkitBackdropFilter:"blur(6px)", zIndex:10000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ width:"100%", maxWidth:440, maxHeight:"90vh", overflowY:"auto", background:"linear-gradient(180deg, rgba(18,22,38,.98), rgba(10,13,24,.98))", border:"1px solid rgba(74,127,255,.28)", borderRadius:18, boxShadow:"0 24px 80px rgba(0,0,0,.6)", padding:18 }}>
+    <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(4,6,12,.72)", zIndex:10000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ width:"100%", maxWidth:440, maxHeight:"90vh", overflowY:"auto", background:"linear-gradient(180deg, rgba(18,22,38,.98), rgba(10,13,24,.98))", border:"1px solid rgba(74,127,255,.28)", borderRadius:18, boxShadow:"0 12px 24px -4px rgba(0,0,0,.45)", padding:18 }}>
         <div style={{ display:"flex", alignItems:"center", gap:11, marginBottom:16 }}>
           <img src={row.proposedUrl} alt="" style={{ width:54, height:54, borderRadius:11, objectFit:"cover", border:"1px solid rgba(255,255,255,.12)", background:"#fff", flexShrink:0 }}/>
           <div style={{ flex:1, minWidth:0 }}>
@@ -5393,7 +5313,7 @@ function StyleKitPanel({ products = [] }) {
         const now = skCoveringKit(p, p.id, kit);
         return (
           <div key={p.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"6px 2px", borderBottom:"1px solid rgba(255,255,255,.05)" }}>
-            {p.photoUrl ? <img src={p.photoUrl} alt="" style={{ width:34, height:34, borderRadius:7, objectFit:"cover" }}/> : <span style={{ width:34 }}/>}
+            {p.photoUrl ? <PrimaryPhoto product={p} alt="" style={{ width:34, height:34, borderRadius:7, objectFit:"cover" }}/> : <span style={{ width:34 }}/>}
             <span style={{ flex:1, fontSize:12, color:"rgba(255,255,255,.8)" }}>{p.name || p.id} <span style={{ color:"rgba(255,255,255,.35)" }}>· now {defs[now]?.label || now}</span></span>
             <button onClick={() => assignProduct(p.id, here ? null : sel)} style={{ ...chip(here, "#A78BFA"), padding:"5px 12px", fontSize:11 }}>
               {here ? "✓ In this kit" : `Put in ${selDef.label}`}
@@ -5502,9 +5422,8 @@ function AdminReviewCategoriesTab({ products = [] }) {
   const pct = baseline ? Math.round((organised / baseline) * 100) : 0;
 
   // Search-filtered, name-sorted view.
-  const list = useMemo(() => {
-    return reviewCategoriesFilter(allUncat, q);
-  }, [allUncat, q]);
+  const listQ = useDeferredValue(q);   // the letter shows at once, the list follows
+  const list = useMemo(() => reviewCategoriesFilter(allUncat, listQ), [allUncat, listQ]);
 
   // Count of products currently sitting in a given subcategory (for before/after).
   const subCount = (sub) => (products || []).filter(p => p && p.subcategory === sub).length;
@@ -5512,7 +5431,8 @@ function AdminReviewCategoriesTab({ products = [] }) {
   const toggle = (id) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const selectAllMatching = () => setSel(s => {
     const n = new Set(s);
-    for (const p of list) { if (n.size >= SELECT_CAP) break; n.add(p.id); }
+    // What is typed now, never a list still catching up.
+    for (const p of reviewCategoriesFilter(allUncat, q)) { if (n.size >= SELECT_CAP) break; n.add(p.id); }
     return n;
   });
   const clearSel = () => setSel(new Set());
@@ -5575,11 +5495,11 @@ function AdminReviewCategoriesTab({ products = [] }) {
     finally { setBusy(false); }
   };
 
-  const catOptions = Object.entries(CATEGORY_TREE).map(([top, subs]) => (
+  const catOptions = useMemo(() => Object.entries(CATEGORY_TREE).map(([top, subs]) => (
     <optgroup key={top} label={top}>
       {subs.filter(s => s !== UNCATEGORIZED).map(s => <option key={s} value={s}>{s}</option>)}
     </optgroup>
-  ));
+  )), []);
 
   return (
     <div style={{ padding:"0 14px 30px" }}>
@@ -5647,12 +5567,11 @@ function AdminReviewCategoriesTab({ products = [] }) {
 
       {list.length === 0 && <div style={{ color:"#4ACA7A", fontSize:13, padding:"18px 4px", textAlign:"center" }}>{q ? "No matches." : "All sorted 🎉"}</div>}
 
-      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-        {list.map(p => {
+      <NearRows items={list} keyOf={(p) => p.id} estimate={66} render={(p) => {
           const checked = sel.has(p.id);
           return (
-          <div key={p.id} onClick={() => toggle(p.id)}
-               style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderRadius:10, cursor:"pointer",
+          <div onClick={() => toggle(p.id)}
+               style={{ marginBottom:8, display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderRadius:10, cursor:"pointer",
                         background: checked ? "rgba(74,127,255,.12)" : "rgba(255,255,255,.03)",
                         border: checked ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.07)" }}>
             <input type="checkbox" checked={checked} readOnly
@@ -5671,8 +5590,7 @@ function AdminReviewCategoriesTab({ products = [] }) {
             </select>
           </div>
           );
-        })}
-      </div>
+        }} />
 
       {/* Before/after confirm — mandatory before any bulk write */}
       {confirmOpen && bulkSub && (
@@ -5767,6 +5685,32 @@ const SocialView = lazyScreen(() => import("./components/social/SocialView"), "S
 const MarketingView = lazyScreen(() => import("./components/stock/MarketingView"), "MarketingView");
 const BarcodeCatalog = lazyScreen(() => import("./components/stock/BarcodeCatalog"), "BarcodeCatalog");
 const PriceLabels = lazyScreen(() => import("./components/stock/PriceLabels"), "PriceLabels");
+// S161 round three: every other screen that already had a file of its own.
+const PhotoReplacementScreen = lazyScreen(() => import("./components/photoReplacement/PhotoReplacementScreen"), "PhotoReplacementScreen");
+const ConcreteProductsCard = lazyScreen(() => import("./components/concrete/ConcreteProductsCard"), "ConcreteProductsCard");
+const UserManagement = lazyScreen(() => import("./components/UserManagement"), "UserManagement");
+const EnginePolicyCard = lazyScreen(() => import("./components/stock/EnginePolicyCard"), "EnginePolicyCard");
+const CardSlipScreen = lazyScreen(() => import("./components/cardrecon/CardSlipScreen"), "CardSlipScreen");
+const BfSaleStoreList = lazyScreen(() => import("./components/bfCandidates/BfSaleStoreList"), "BfSaleStoreList");
+const DisplayChecks = lazyScreen(() => import("./pages/DisplayChecks"), "DisplayChecks");
+const StockView = lazyScreen(() => import("./components/stock/StockView"), "StockView");
+const StockAuditView = lazyScreen(() => import("./components/stock/StockAuditView"), "StockAuditView");
+const DisplayRegistrationView = lazyScreen(() => import("./components/stock/DisplayRegistrationView"), "DisplayRegistrationView");
+const ShopifyPublishTabs = lazyScreen(() => import("./components/shopify/ShopifyPublishTabs"), "ShopifyPublishTabs");
+const TvAdSettingsCard = lazyScreen(() => import("./components/TvAdSettingsCard"), "TvAdSettingsCard");
+const StockHoldRelease = lazyScreen(() => import("./components/stock/StockHoldRelease"), "StockHoldRelease");
+const PushAssignmentsCard = lazyScreen(() => import("./push/PushAssignmentsCard"), "PushAssignmentsCard");
+const CostWatchCard = lazyScreen(() => import("./components/admin/CostWatchCard"), "CostWatchCard");
+const MirrorFleetCard = lazyScreen(() => import("./components/admin/MirrorFleetCard"), "MirrorFleetCard");
+const NetworkSettingsCard = lazyScreen(() => import("./components/admin/NetworkSettingsCard"), "NetworkSettingsCard");
+const OnlineOrdersSettingsCard = lazyScreen(() => import("./components/admin/OnlineOrdersSettingsCard"), "OnlineOrdersSettingsCard");
+const ShippingCard = lazyScreen(() => import("./components/admin/ShippingCard"), "ShippingCard");
+const DeviceCodesCard = lazyScreen(() => import("./device/DeviceCodesCard"), "DeviceCodesCard");
+const HealthView = lazyScreen(() => import("./components/stock/HealthView"), "HealthView");
+const MissingProductsScreen = lazyScreen(() => import("./components/stock/MissingProductsScreen"), "MissingProductsScreen");
+const NetworkTotals = lazyScreen(() => import("./components/stock/NetworkTotals"), "NetworkTotals");
+const StockLocator = lazyScreen(() => import("./components/stockLocator/StockLocator"), "StockLocator");
+const AttentionView = lazyScreen(() => import("./components/stock/AttentionView"), "AttentionView");
 
 // Missing-Prices category chips: All + the real top-levels (so a new category
 // appears automatically) + an Uncategorized catch-all. Keys match typeOf()
@@ -5815,11 +5759,12 @@ function MissingPricesTab({ products = [] }) {
 
   const CATEGORY_FILTERS = MISSING_PRICE_FILTERS;
 
+  const listSearch = useDeferredValue(search);   // the letter shows at once, the list follows
   const list = useMemo(() => {
     let items = (products || []).filter(p => p && p.id && needsAny(p));
     if (filter !== "all") items = items.filter(p => typeOf(p) === filter);
-    return missingPricesFilter(items, search, sort);
-  }, [products, filter, search, sort]);
+    return missingPricesFilter(items, listSearch, sort);
+  }, [products, filter, listSearch, sort]);
 
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const page = clampPage(pageWanted, totalPages); // a list that got shorter never leaves a blank page
@@ -6151,7 +6096,7 @@ function MissingPricesTab({ products = [] }) {
             style={{ position: "absolute", top: 16, right: 16, width: 40, height: 40, borderRadius: 20, background: "rgba(255,255,255,.12)", border: "1px solid rgba(255,255,255,.2)", color: "#fff", fontSize: 20, lineHeight: 1, cursor: "pointer" }}>×</button>
           <img src={photoView.url} alt={photoView.name || ""}
             title="Tap to close"
-            style={{ maxWidth: "100%", maxHeight: "82vh", objectFit: "contain", borderRadius: 10, boxShadow: "0 20px 60px -20px rgba(0,0,0,.9)", cursor: "zoom-out" }} />
+            style={{ maxWidth: "100%", maxHeight: "82vh", objectFit: "contain", borderRadius: 10, boxShadow: "0 12px 24px -6px rgba(0,0,0,.9)", cursor: "zoom-out" }} />
           {photoView.name && (
             <div style={{ marginTop: 14, color: "#fff", fontSize: 14, fontWeight: 600, textAlign: "center", maxWidth: 520 }}>{photoView.name}</div>
           )}
@@ -6276,13 +6221,12 @@ function AdminReviewNamesTab({ products }) {
         </div>
       )}
 
-      <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-        {pending.map(row => {
+      <NearRows items={pending} keyOf={(row) => row.id} estimate={180} render={(row) => {
           const busy = busyId === row.id;
           const pct = Math.round((row.confidence || 0) * 100);
           const changed = (row.suggested || "") !== (row.current || "");
           return (
-            <div key={row.id} style={{ display:"flex", gap:11, background:"rgba(8,11,20,.9)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:11 }}>
+            <div style={{ marginBottom:10, display:"flex", gap:11, background:"rgba(8,11,20,.9)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:11 }}>
               <ProductPhoto productId={row.id} url={row.photoUrl} size={64} radius={10}/>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>
@@ -6309,8 +6253,7 @@ function AdminReviewNamesTab({ products }) {
               </div>
             </div>
           );
-        })}
-      </div>
+        }} />
     </div>
   );
 }
@@ -7574,9 +7517,10 @@ useOpenAtTop(adminSection);
   // case-insensitive). Bucketed by topCategory (the real `category` field), so
   // perfumes and accessories land in their own tabs instead of hiding under
   // Sneakers/Clothing; products with no category fall into "Uncategorized".
+  const listSearch = useDeferredValue(productSearch);   // the letter shows at once, the list a moment after
   const filteredProducts = useMemo(() => {
-    return adminListFilter(products, productSearch, typeFilter);
-  }, [products, productSearch, typeFilter]);
+    return adminListFilter(products, listSearch, typeFilter);
+  }, [products, listSearch, typeFilter]);
 
   // THE LIST'S ROWS, BUILT ONCE PER LIST — not once per keystroke. Every tap
   // and letter in the Add Product form is state on this component, and the
@@ -7585,9 +7529,11 @@ useOpenAtTop(adminSection);
   // of script per tap at 4x CPU, almost all of it these rows). The same
   // elements are handed back until the list itself changes, so React skips
   // them outright.
+  // 26 Dec: and only the rows near the screen are built at all (NearRows).
   const productRows = useMemo(
-    () => filteredProducts.map(p => <AdminProductRow key={p.id} product={p} />),
-    [filteredProducts],
+    () => (isWide ? filteredProducts.map((p) => <AdminProductRow key={p.id} product={p} />)   // side by side, as many as fit
+      : <NearRows items={filteredProducts} keyOf={adminRowKey} estimate={88} render={adminRow} />),
+    [filteredProducts, isWide],
   );
 
   // Category tabs above the list: the four real top-levels (from TOP_CATEGORIES,
@@ -7847,7 +7793,7 @@ useOpenAtTop(adminSection);
       <div>
         {filteredProducts.length === 0 && (
           <div style={{ textAlign:"center", color:"#555", padding:"2.5rem 1rem", fontSize:"0.9rem" }}>
-            {productSearch.trim() ? "No products match your search." : `No ${typeFilter} products yet. Add one above.`}
+            {listSearch.trim() ? "No products match your search." : `No ${typeFilter} products yet. Add one above.`}
           </div>
         )}
         <div data-testid="admin-product-list" style={isWide ? { display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:10, alignItems:"start" } : undefined}>
@@ -8026,6 +7972,7 @@ useOpenAtTop(adminSection);
 // Compact tappable card in the admin list. Single-line metadata combines
 // type, hubs, and size count. Tap anywhere on the row → hash navigates to
 // #product/{id} which AdminView's hashchange listener catches.
+const adminRowKey = (p) => p.id, adminRow = (p) => <AdminProductRow product={p} />;
 function AdminProductRow({ product }) {
   const isClothing = (product.productType || "sneaker") === "clothing";
   const hubs       = getProductHubs(product);
@@ -8035,7 +7982,7 @@ function AdminProductRow({ product }) {
   const meta       = `${isClothing ? "Clothing" : "Sneaker"} · ${hubLabel} · ${sizeCount} size${sizeCount === 1 ? "" : "s"}`;
 
   return (
-    <div onClick={() => { window.location.hash = "product/" + product.id; }}
+    <div className="r3-press" onClick={() => { window.location.hash = "product/" + product.id; }}
          style={{
            display:"flex", alignItems:"center", gap:12,
            background:"rgba(255,255,255,.03)",
@@ -9411,7 +9358,7 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
 function RefillTrackingPage({ orders, shop, registry, products, onViewPhoto, onClose }) {
   return (
     <div style={{ position:"fixed", inset:0, zIndex:1500, background:BG, overflowY:"auto", fontFamily:FONT, paddingTop:"env(safe-area-inset-top, 0px)", paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
-      <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:1, background:"rgba(0,0,0,.85)", backdropFilter:"blur(14px)", WebkitBackdropFilter:"blur(14px)", borderBottom:"1px solid rgba(60,110,255,.2)", display:"flex", alignItems:"center", gap:10, padding:"14px 14px" }}>
+      <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:1, background:"rgba(0,0,0,.85)", borderBottom:"1px solid rgba(60,110,255,.2)", display:"flex", alignItems:"center", gap:10, padding:"14px 14px" }}>
         <button onClick={onClose} aria-label="Back"
                 style={{ width:34, height:34, borderRadius:10, border:"1px solid rgba(60,110,255,.35)", background:"rgba(60,110,255,.1)", color:"#9CB8FF", fontSize:16, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
           ←
@@ -9782,9 +9729,8 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                 <article key={p.id} className="sky-card sky-glass ad-card" tabIndex={0}
                          onClick={() => openQv(p)} onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) openQv(p); }}>
                   {/* Cut-out on the podium when tools/cutouts has made one;
-                      otherwise the FULL-RESOLUTION photo (HiResPhoto — the
-                      file the lightbox opens, thumbnail only as its offline
-                      fallback) in a white frame. */}
+                      otherwise the product's small photo (CardPhoto) in a
+                      white frame; the popup and the viewer open the full one. */}
                   <ProductStage p={p} height="var(--ad-stage)" emoji={p.photo || "👟"} />
                   {/* No magnifier on the cards (Junid, 25 Dec 2026): the photos open from the photo inside the popup. */}
                   {/* No three-dot on the cards (Junid, 6 Nov): deactivate /
@@ -9951,7 +9897,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                               if (ph.length) onViewPhoto(genOk && i === 1 && ph.length > 1 ? [ph[1], ph[0], ...ph.slice(2)] : ph);
                             }}
                             fallback={<span style={{ fontSize: 110 }}>{qv.photo || "👟"}</span>} />
-                : <ProductStage p={qv} height="100%" emoji={qv.photo || "👟"} priority cutoutHeight="70%" podiumWidth="76%" />}
+                : <ProductStage p={qv} height="100%" emoji={qv.photo || "👟"} priority full cutoutHeight="70%" podiumWidth="76%" />}
             </div>
             <div className="ad-svbody">
               <div>
@@ -10332,7 +10278,7 @@ const AD_SKY_CSS = `
 .ad-deact{margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .75));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));color:var(--sky-ink);vertical-align:middle}
 /* Hover quick-add: a glass strip that slides over the name row. */
 .ad-quick{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;border-radius:16px;padding:9px 10px 10px;
-  background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .96));color:var(--sky-ink);box-shadow:0 10px 26px -12px rgba(0,50,140,.55);
+  background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .96));color:var(--sky-ink);box-shadow:0 10px 24px -10px rgba(0,50,140,.55);
   opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .16s,transform .16s}
 .ad-card:hover .ad-quick,.ad-card:focus-within .ad-quick{opacity:1;transform:none;pointer-events:auto}
 .ad-qlab{font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--sky-ink);margin:0 0 7px}
@@ -10398,7 +10344,7 @@ const AD_SKY_CSS = `
 /* The popup */
 .ad-stage{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:26px}
 .ad-sv{width:min(880px,100%);max-height:88vh;overflow:auto;border-radius:30px;display:grid;grid-template-columns:1fr 1fr;position:relative;color:var(--sky-ink);
-  background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .62)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .84)))!important;-webkit-backdrop-filter:blur(36px)!important;backdrop-filter:blur(36px)!important;box-shadow:var(--sky-highlight),var(--sky-shadow-lg)!important}
+  background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .62)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .84)))!important;box-shadow:var(--sky-highlight),var(--sky-shadow-lg)!important}
 @media(max-width:760px){.ad-sv{grid-template-columns:1fr}}
 .ad-svimg{position:relative;min-height:340px;margin:16px 0 16px 16px;border-radius:24px;background:linear-gradient(180deg,var(--sky-img-bg),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .5)));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));overflow:hidden}
 .ad-svimg .sky-stage{height:100%;min-height:340px}
@@ -10438,7 +10384,7 @@ const AD_SKY_CSS = `
 .ad-danger{border:2px solid rgba(225,40,40,.85)!important;animation:adShake .5s cubic-bezier(.36,.07,.19,.97)}
 @keyframes adShake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-5px)}40%,60%{transform:translateX(5px)}}
 .ad-warnpulse{animation:adPulse 1.3s ease-in-out infinite}
-@keyframes adPulse{0%,100%{box-shadow:0 0 0 0 rgba(225,40,40,.45)}50%{box-shadow:0 0 0 12px rgba(225,40,40,0)}}
+@keyframes adPulse{50%{opacity:.72}}
 .ad-rrow{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .6));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));border-radius:12px;padding:6px 8px}
 .ad-rrow[data-on]{background:var(--sky-pick);color:var(--sky-on-pick)}
 .ad-rqty{display:inline-flex;align-items:center;border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .6));border-radius:999px;overflow:hidden;background:var(--sky-solid)}
@@ -10495,15 +10441,14 @@ html[data-sky="on"] #root .ad-root .ad-chips .sky-chip[aria-pressed="true"]{back
 .ad-chips .sky-chip svg{height:1.6vw;min-height:18px;max-width:4.6vw;fill:currentColor}
 .ad-chips .sky-chip .sky-chip__txt{font-size:max(12px,1.05vw);font-weight:700}
 .ad-trackbar{flex:0 0 auto}
-/* The one scroller: the grid passes under the fixed band, faded at its top edge. */
-.ad-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:calc(-1 * max(40px,3.4vw));padding:calc(max(40px,3.4vw) + 1vw) 0 120px;scrollbar-width:none;position:relative;z-index:1;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 1.1vw);mask-image:linear-gradient(180deg,transparent 0,#000 1.1vw)}
+/* The one scroller: the grid passes under the fixed band. No fade: a mask over a whole list is redrawn at every step. */
+.ad-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:calc(-1 * max(40px,3.4vw));padding:calc(max(40px,3.4vw) + 1vw) 0 120px;scrollbar-width:none;position:relative;z-index:1}
 .ad-scroll::-webkit-scrollbar{display:none}
 .ad-grid{margin-top:0;gap:1.26vw 1.33vw}
 html[data-sky="on"] #root .ad-root .ad-card,.ad-root .ad-card{display:grid;grid-template-columns:7.76vw minmax(0,1fr);align-items:stretch;height:11.1vw;min-height:140px;padding:1.45vw 0 1.39vw 1.2vw;border-radius:1.39vw;color:#fff;
   background:linear-gradient(180deg,rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .2)),rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .12)))!important;border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .6))!important;
-  box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .45)),inset 0 0 24px rgb(var(--sky-r) / calc(var(--sky-r1) * .08)),0 10px 26px -14px rgba(0,40,120,.45)!important;
-  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+  box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .45)),inset 0 0 24px rgb(var(--sky-r) / calc(var(--sky-r1) * .08)),0 10px 24px -12px rgba(0,40,120,.45)!important;
+}
 .ad-root .ad-card .sky-stage{height:100%!important;padding:0;border-radius:0;overflow:visible;background:none!important}
 .ad-root .ad-card .sky-frame{inset:0;border-radius:0;background:none!important;border:0!important;box-shadow:none!important;display:flex;align-items:center;justify-content:center}
 .ad-root .ad-card .sky-frame img{max-width:100%;max-height:100%;object-fit:contain;border-radius:.88vw}
@@ -11096,14 +11041,14 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // quick-adds) can never order more than the hub actually holds.
   const clothingInCart = (pid, size) =>
     cart.filter(l => l.productType === "clothing" && l.product?.id === pid && l.size === size).length;
-  const [checkoutOpen, setCheckoutOpen]                 = useState(false);
-  const [customerName, setCustomerName]                 = useState("");
-  const [customerPhone, setCustomerPhone]               = useState("");
-  // Ticked by default (Junid, 2026-10-20) — staff untick it for a customer
-  // who says no. closeCheckout resets it to ticked as well.
-  const [marketingOptIn, setMarketingOptIn]             = useState(true);
   const [lastOrders, setLastOrders]                     = useState([]);
   const [submitting, setSubmitting]                     = useState(false);
+  // A line for a customer (it goes through Checkout): a sneaker, or clothing tagged "customer".
+  const isCustomerLine    = (it) => (it.productType || "sneaker") === "sneaker"
+                                 || (it.productType === "clothing" && it.intent === "customer");
+  // The checkout's open state and what is typed in it: closing keeps it, a placed order empties it (checkoutDetails.js).
+  const { checkoutOpen, showCheckout, hideCheckout, finishCheckout, customerName, setCustomerName, customerPhone, setCustomerPhone, marketingOptIn, setMarketingOptIn }
+    = useCheckoutDetails({ hasCustomer: cart.some(isCustomerLine), submitting });
   // ── CART BELONGS TO ONE SHOP ──────────────────────────────────────────────
   // All-store access (20 Nov 2026): the active shop can change under a full
   // cart — a confirmed switch, the banner's "Back to …", or the automatic
@@ -11767,9 +11712,15 @@ export function AssistantView({ products, onExit, orders = [] }) {
   const outHere = (p) => unavailableIds.has(p.id) || deadForOrder(p)
     || (onSection2Hubs && sizesOf(p).length > 0 && sizesOf(p).every((sz) => sneakerOut(p, sz)));
   // A typed or scanned code (digits only) keeps the search's order: the code hit leads.
-  const topKey = mode === "sneaker" && !/^\d{3,}$/.test(deferredSearch.trim())
+  const topFound = mode === "sneaker" && !/^\d{3,}$/.test(deferredSearch.trim())
     ? popularTopIds({ items: popularItems, list: filtered, isOut: outHere, query: deferredSearch }).join(",")
     : "";
+  // Until the week's list and the hubs' stock are both in, the last settled order (wallOrder.js), so the wall does not re-shuffle.
+  const topSettled = popularItems !== null && (onSection2Hubs ? ["hub1", "hub2"] : sectionHubIds).every((hub) => sneakerCellsOf(hub).settled);
+  const plainWall = mode === "sneaker" && !deferredSearch.trim() && !splitOn;
+  const lastTop = useMemo(() => rememberedTop(effectiveShop), [effectiveShop]);
+  const topKey = plainWall && !topSettled && lastTop ? lastTop : topFound;
+  useEffect(() => { if (plainWall && topSettled && filtered.length) rememberTop(effectiveShop, topFound); }, [plainWall, topSettled, effectiveShop, topFound, filtered.length]);
   // Keyed on the ids, not on stock: a stock tick that moves nothing must not
   // hand the grid a new list (that resets how far it has been scrolled open).
   const ordered = useMemo(
@@ -12008,8 +11959,6 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // (name/phone/WhatsApp) when it's a sneaker OR a clothing line tagged
   // "customer" (trial). Any such line forces the Checkout flow; an all-refill
   // clothing cart skips the sheet and goes straight through placeRefillRequests.
-  const isCustomerLine    = (it) => (it.productType || "sneaker") === "sneaker"
-                                 || (it.productType === "clothing" && it.intent === "customer");
   const hasCustomerInCart = cart.some(isCustomerLine);
   // Counts for the action labels: a mixed cart (customer + refill, reachable by
   // switching modes mid-cart) is placed in two steps, so each label should show
@@ -12200,8 +12149,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
   const removeFromCart = idx => setCart(c => c.filter((_, i) => i !== idx));
 
-  const openCheckout = () => { resetSheet(); setCheckoutOpen(true); };
-  const closeCheckout = () => { setCheckoutOpen(false); setCustomerName(""); setCustomerPhone(""); setMarketingOptIn(true); };
+  const openCheckout = () => { resetSheet(); showCheckout(); };
 
   // ─── NEVER MID-ORDER ──────────────────────────────────────────────────
   // The update checker refuses to reload while anything is registered busy,
@@ -12698,7 +12646,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       // via the floating Place Refill Request bar. Just-placed customer lines
       // (sneakers + clothing-customer) drop out.
       setCart(prev => prev.filter(it => !isCustomerLine(it)));
-      closeCheckout();
+      finishCheckout();
       setSplit(emptySplit());   // S104: the second bar clears after an order
     } catch (e) {
       console.error("Failed to place orders:", e);
@@ -12848,10 +12796,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // bright rim, the blur inside the sheet — nothing over the photo outside it.
   const sheetStyle = {
     background:"var(--sky-glass-strong)", border:"1px solid var(--sky-rim)",
-    WebkitBackdropFilter:"blur(28px)", backdropFilter:"blur(28px)",
     borderTopLeftRadius:28, borderTopRightRadius:28, color:"var(--sky-ink)", fontFamily:"var(--sky-font)",
-    padding:"1.6rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom, 0px))", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,.9), 0 -20px 50px -20px rgba(0,52,150,.45)",
+    padding:"1.6rem 1.4rem 1.4rem", width:"100%", maxWidth:"520px", maxHeight:"85vh", overflowY:"auto",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,.9), 0 -12px 24px -6px rgba(0,52,150,.45)",
   };
 
   // Phase 15: a user assigned to zero stores can't place orders anywhere. Block
@@ -13029,7 +12976,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         <div role="status" data-testid="cart-cleared-note"
              style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:96, zIndex:99980, width:"min(560px, calc(100vw - 28px))", boxSizing:"border-box",
                       padding:"12px 14px", borderRadius:12, display:"flex", gap:10, alignItems:"center",
-                      background:"rgba(40,26,4,.96)", border:"1px solid rgba(255,159,10,.7)", color:"#fff", fontSize:13.5, boxShadow:"0 10px 30px rgba(0,0,0,.6)" }}>
+                      background:"rgba(40,26,4,.96)", border:"1px solid rgba(255,159,10,.7)", color:"#fff", fontSize:13.5, boxShadow:"0 10px 24px rgba(0,0,0,.6)" }}>
           <span style={{ flex:1 }}>
             Shop changed to {labelFor(cartClearedNote.to, shopRegistry)} — the {cartClearedNote.n} item{cartClearedNote.n > 1 ? "s" : ""} in the cart for {labelFor(cartClearedNote.from, shopRegistry)} were removed. Add them again if they are for {labelFor(cartClearedNote.to, shopRegistry)}.
           </span>
@@ -13056,7 +13003,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         // same copy and the same two actions.
         <SkyConfirm title="Confirm store" confirmLabel={`Send to ${labelFor(effectiveShop, shopRegistry)}`} cancelLabel="Wrong store"
                     icon="pin" testId="dest-confirm" onConfirm={runDestConfirm}
-                    onCancel={() => { setDestConfirm(null); setCheckoutOpen(false); }}>
+                    onCancel={() => { setDestConfirm(null); hideCheckout(); }}>
           <div>This order ships to <b>{labelFor(effectiveShop, shopRegistry)}</b>.</div>
           <div style={{ marginTop: 8 }}>If the customer is at a different branch, tap <b>Wrong store</b> and switch stores first — otherwise the stock ships to the wrong shop.</div>
         </SkyConfirm>
@@ -13358,11 +13305,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
 
       {/* ── Checkout bottom sheet ── */}
       {checkoutOpen && (
-        /* Closes with its ✕ only, as before: a drag gives a little and comes back. */
-        <DragSheet zIndex={1000} outerStyle={{ paddingBottom:"env(safe-area-inset-bottom, 0px)" }} style={sheetStyle}>
+        /* A swipe or flick down, a tap outside and the ✕ all just hide it: nothing typed is lost, nothing is written. */
+        <DragSheet zIndex={1000} onDim={hideCheckout} canClose={!submitting} style={sheetStyle}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"1.25rem" }}>
               <span style={{ fontWeight:"800", fontSize:"1.2rem" }}>Checkout</span>
-              <button onClick={closeCheckout} style={{ ...bGray, borderRadius:"50%", width:"32px", height:"32px", padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
+              <button onClick={hideCheckout} aria-label="Close" style={{ ...bGray, borderRadius:"50%", width:"32px", height:"32px", padding:0, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
             </div>
 
             {/* Cart review */}
@@ -13423,7 +13370,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 </div>
               )}
             </div>
-            <label style={{ display:"flex", alignItems:"center", gap:"0.6rem", marginBottom:"1.5rem", cursor:"pointer", padding:"0.75rem", background:"rgba(60,110,255,.04)", borderRadius:"10px", border:BORDER }}>
+            <label className="ck-deals" style={{ display:"flex", alignItems:"center", gap:"0.6rem", marginBottom:"1.5rem", cursor:"pointer", padding:"0.75rem 1rem", background:"rgba(60,110,255,.04)", borderRadius:"10px", border:BORDER }}>
               <input type="checkbox" checked={marketingOptIn} onChange={e => setMarketingOptIn(e.target.checked)}
                 style={{ width:18, height:18, accentColor:BLUE, cursor:"pointer" }} />
               <span style={{ color:"#ccc", fontSize:"0.88rem" }}>Customer wants to receive Marathon Club deals?</span>
@@ -15690,7 +15637,7 @@ useOpenAtTop(storedHub);
           <div style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom:"calc(24px + env(safe-area-inset-bottom, 0px))", zIndex:9999, maxWidth:400, width:"90%",
                         background: printToast.kind === "ok" ? "rgba(6,20,12,.97)" : "rgba(24,8,8,.97)",
                         border:"1px solid " + (printToast.kind === "ok" ? "rgba(74,222,128,.4)" : "rgba(248,113,113,.4)"),
-                        color:"#fff", borderRadius:12, padding:"12px 16px", fontSize:13, fontWeight:600, boxShadow:"0 20px 50px -20px rgba(0,0,0,.8)" }}>
+                        color:"#fff", borderRadius:12, padding:"12px 16px", fontSize:13, fontWeight:600, boxShadow:"0 12px 24px -6px rgba(0,0,0,.8)" }}>
             {printToast.text}
           </div>
         )}
@@ -15914,11 +15861,11 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
           mis-tap costs nothing — it was one tap and irreversible before. */}
       {sizeSheet && (
         <div onClick={() => setSizeSheet(null)}
-             style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.78)", backdropFilter:"blur(4px)",
+             style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.78)",
                       display:"flex", alignItems:"center", justifyContent:"center", padding:16, zIndex:80 }}>
           <div onClick={(e) => e.stopPropagation()}
                style={{ background:"rgba(10,13,24,.97)", border:"1px solid rgba(74,127,255,.32)", borderRadius:18,
-                        padding:"20px 20px 16px", maxWidth:420, width:"100%", boxShadow:"0 24px 60px rgba(0,0,0,.6)" }}>
+                        padding:"20px 20px 16px", maxWidth:420, width:"100%", boxShadow:"0 12px 24px -4px rgba(0,0,0,.45)" }}>
             <div style={{ fontSize:16.5, fontWeight:800, color:"#fff", marginBottom:3 }}>
               Which size is going on the display?
             </div>
@@ -16764,7 +16711,7 @@ function CustomerView({ orders, shop = null, onExit }) {
     );
     return (
       <div style={{ height: "100vh", maxHeight: "100dvh", background: "#000", color: "#f3f6ff", fontFamily: FONT, display: "grid", gridTemplateColumns: "340px minmax(0,1fr)", overflow: "hidden" }}>
-        <style>{`@keyframes otPulse{0%,100%{box-shadow:0 0 0 0 rgba(74,127,255,.5)}50%{box-shadow:0 0 0 6px rgba(74,127,255,0)}}
+        <style>{`@keyframes otPulse{50%{opacity:.6}}
           .ot-press{transition:transform .1s ease, filter .12s ease}.ot-press:active{transform:scale(.98)}.ot-press:hover{filter:brightness(1.08)}
           .ot-row{transition:background .12s ease, border-color .12s ease}.ot-row:hover{background:rgba(255,255,255,.05)}`}</style>
         {/* RAIL — search + orders */}
@@ -16813,7 +16760,7 @@ function CustomerView({ orders, shop = null, onExit }) {
             <div style={{ padding: "36px 40px 60px", maxWidth: 880, margin: "0 auto" }}>
               {earlierMark}
               {/* HERO — compact, cohesive */}
-              <div style={{ display: "flex", gap: 20, alignItems: "center", background: "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))", border: "1px solid rgba(255,255,255,.1)", borderRadius: 22, padding: 20, boxShadow: "0 26px 60px -36px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.08)", marginBottom: 16 }}>
+              <div style={{ display: "flex", gap: 20, alignItems: "center", background: "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))", border: "1px solid rgba(255,255,255,.1)", borderRadius: 22, padding: 20, boxShadow: "0 12px 24px -6px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.08)", marginBottom: 16 }}>
                 <div style={{ width: 116, height: 116, borderRadius: 18, overflow: "hidden", border: "1px solid rgba(255,255,255,.12)", background: "rgba(255,255,255,.06)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 50, flexShrink: 0 }}>
                   {found.productPhotoUrl ? <PrimaryPhoto product={{ id: found.productId, photoUrl: found.productPhotoUrl }} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} onError={e => { e.currentTarget.style.display = "none"; }} /> : (found.productPhoto || "👟")}
                 </div>
@@ -16842,7 +16789,7 @@ function CustomerView({ orders, shop = null, onExit }) {
 
               {/* Two columns: timeline + details */}
               <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16, alignItems: "start" }}>
-                <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 18, padding: "20px 22px 8px", boxShadow: "0 18px 44px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)" }}>
+                <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 18, padding: "20px 22px 8px", boxShadow: "0 12px 24px -10px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)" }}>
                   <div style={{ fontSize: 11, color: "rgba(233,238,255,.4)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 18 }}>Progress</div>
                   {steps.map((st, i) => {
                     const c = STEP_C[st.state];
@@ -16868,7 +16815,7 @@ function CustomerView({ orders, shop = null, onExit }) {
                   })}
                 </div>
 
-                <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 18, padding: "20px 20px 8px", boxShadow: "0 18px 44px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)" }}>
+                <div style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 18, padding: "20px 20px 8px", boxShadow: "0 12px 24px -10px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)" }}>
                   <div style={{ fontSize: 11, color: "rgba(233,238,255,.4)", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 6 }}>Details</div>
                   {detailRow("Customer", found.customerName)}
                   {detailRow("Phone", found.customerPhone)}
@@ -16892,7 +16839,7 @@ function CustomerView({ orders, shop = null, onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: FONT, maxWidth: isWide ? 1120 : 480, margin: "0 auto", padding: isWide ? "40px 40px 64px" : "6px 18px 48px", boxSizing: "border-box" }}>
-      <style>{`@keyframes otPulse{0%,100%{box-shadow:0 0 0 0 rgba(74,127,255,.5)}50%{box-shadow:0 0 0 6px rgba(74,127,255,0)}}
+      <style>{`@keyframes otPulse{50%{opacity:.6}}
         .ot-press{transition:transform .1s ease, filter .12s ease}.ot-press:active{transform:scale(.98)}.ot-press:hover{filter:brightness(1.08)}`}</style>
 
       {/* Brand header */}
@@ -16941,7 +16888,7 @@ function CustomerView({ orders, shop = null, onExit }) {
       {found && cfg && (
         <div style={{ display: isWide ? "grid" : "block", gridTemplateColumns: isWide ? "minmax(0, 460px) minmax(0, 1fr)" : undefined, gap: isWide ? 18 : 0, alignItems: "start" }}>
           {/* Hero card — photo, product, shop, status */}
-          <div style={{ background: "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))", border: "1px solid rgba(255,255,255,.1)", borderRadius: 20, padding: isWide ? 22 : 18, boxShadow: "0 20px 50px -24px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.08)", marginBottom: isWide ? 0 : 14 }}>
+          <div style={{ background: "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02))", border: "1px solid rgba(255,255,255,.1)", borderRadius: 20, padding: isWide ? 22 : 18, boxShadow: "0 12px 24px -6px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.08)", marginBottom: isWide ? 0 : 14 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
               <div>
                 <div style={{ fontSize: 11, color: "rgba(233,238,255,.4)", fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase" }}>Order</div>
@@ -17872,7 +17819,7 @@ function ClothingSoldScopePanel({ events, isBacklog, onViewPhoto, allCells, regi
       )}
 
       {pending.length === 0 && completed.length > 0 && !showCompleted && (
-        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(74,222,128,.4)", borderRadius:16, padding:"22px 18px", textAlign:"center", boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+        <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(74,222,128,.4)", borderRadius:16, padding:"22px 18px", textAlign:"center", boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
           <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ filter:"drop-shadow(0 0 6px rgba(74,222,128,.35))" }}>
             <circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/>
           </svg>
@@ -18182,7 +18129,7 @@ function ClothingSoldView({ products }) {
       {undo && (
         <div style={{ position:"fixed", left:12, right:12, bottom:"calc(16px + env(safe-area-inset-bottom, 0px))", zIndex:70, maxWidth:430, margin:"0 auto",
                       background:"rgba(4,5,10,.97)", border:"1px solid rgba(74,222,128,.5)", borderRadius:14, padding:"12px 14px",
-                      display:"flex", alignItems:"center", gap:12, boxShadow:"0 10px 30px rgba(0,0,0,.5)" }}>
+                      display:"flex", alignItems:"center", gap:12, boxShadow:"0 10px 24px rgba(0,0,0,.5)" }}>
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ color:"#fff", fontSize:13, fontWeight:700 }}>Refilled {undo.units} unit{undo.units !== 1 ? "s" : ""} → {SHOP_LABELS[undo.store] || undo.store}</div>
             <div style={{ color:"rgba(255,255,255,.5)", fontSize:11, marginTop:2 }}>{undo.productName} · from {labelFor(undo.from, registry)}</div>
@@ -18196,7 +18143,7 @@ function ClothingSoldView({ products }) {
       {undoMsg && !undo && (
         <div style={{ position:"fixed", left:12, right:12, bottom:"calc(16px + env(safe-area-inset-bottom, 0px))", zIndex:70, maxWidth:430, margin:"0 auto",
                       background:"rgba(4,5,10,.97)", border:"1px solid rgba(60,110,255,.4)", borderRadius:14, padding:"11px 14px",
-                      color:"rgba(255,255,255,.85)", fontSize:12, boxShadow:"0 10px 30px rgba(0,0,0,.5)" }}>
+                      color:"rgba(255,255,255,.85)", fontSize:12, boxShadow:"0 10px 24px rgba(0,0,0,.5)" }}>
           {undoMsg}
         </div>
       )}
@@ -18252,8 +18199,8 @@ const SOURCE_SKY_FALLBACK_ICON = (label) => /pine/i.test(label)
 const SOURCE_SKY_CSS = `
 .srcsky{display:grid;grid-template-columns:264px minmax(0,1fr);gap:0 54px;align-items:start;padding:22px 48px 48px;font-family:var(--sky-font);color:var(--sky-ink-deep);box-sizing:border-box}
 .srcsky *{box-sizing:border-box}
-.srcsky__glass{border-radius:26px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .34));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .9)),0 14px 34px rgba(10,60,140,.16);
-  -webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px)}
+.srcsky__glass{border-radius:26px;background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .34));border:1px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .8));box-shadow:inset 0 1px 0 rgb(var(--sky-r) / calc(var(--sky-r1) * .9)),0 12px 24px rgba(10,60,140,.16);
+}
 .srcsky__side{position:sticky;top:16px;display:flex;flex-direction:column;gap:40px}
 .srcsky__rail{padding:18px 16px 22px;display:flex;flex-direction:column;gap:4px}
 html[data-sky="on"] #root .srcsky button.srcsky__exit{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 18px;margin-bottom:14px;border:0!important;border-bottom:1px solid rgb(var(--sky-i) / .18)!important;border-radius:0;background:none!important;color:var(--sky-ink-deep)!important;font:500 17px/1 var(--sky-font);cursor:pointer}
@@ -18273,7 +18220,7 @@ html[data-sky="on"] #root .srcsky button.srcsky__nav[data-on="1"]{background:rgb
 .srcsky__list{margin-top:22px;max-width:1080px}
 .srcsky__list .id-bento{max-width:460px}
 .srcsky__list .id-rq__list{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));align-items:start}
-.srcsky__glass{background:var(--id-card);border-color:var(--id-line);box-shadow:var(--id-shadow);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.srcsky__glass{background:var(--id-card);border-color:var(--id-line);box-shadow:var(--id-shadow);}
 .srcsky__lab{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--id-quiet)}
 .srcsky__h1{font-size:36px;font-weight:500;color:var(--sky-ink-deep);text-shadow:none}
 .srcsky__sub{font-size:15px;font-weight:400;color:var(--id-quiet);text-shadow:none}
@@ -18381,16 +18328,8 @@ function SourceView({ onExit, orders, returnsLog, products }) {
     else saveSourceFulfilProgress(date, key, size, newQty, meta);
   }, []);
 
-  // Immutable insights_log — the durable source for PAST-day straggler cells.
-  // Live /orders is keyed by the daily orderNumber (resets each morning), so
-  // past-day requests read straight from /orders vanished. The log keeps every
-  // ready transition forever, so past days survive.
-  //
-  // BOUNDED: this screen only ever looks back HISTORY_RETENTION_DAYS, so it
-  // requests that range instead of the whole 18.73 MB node. The window is
-  // derived from the constant the queue renders, so changing
-  // HISTORY_RETENTION_DAYS moves the query with it.
-  const insightsLog = useInsightsLogRecentDays(HISTORY_RETENTION_DAYS);
+  // (The five days of /insights_log this screen used to download are gone, S161 round three: past days come from
+  // /restock_log since 24 Oct 2026 and nothing here read them any more.)
 
   // Photo lookup for log-reconstructed cards (the log carries no photo).
   // Joined BY PRODUCT ID first — the old name-keyed map (last duplicate wins)
@@ -18915,15 +18854,16 @@ function ReturnsView({ orders, products = [], onExit }) {
   // per-order below via orderSaleDate(order).
   const returnedKeys = useMemo(() => returnedCompositeKeySet(returnsLog), [returnsLog]);
 
+  const listSearch = useDeferredValue(search);   // the letter shows at once, the list follows
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = listSearch.trim().toLowerCase();
     if (!q) return last3DaysOrders;
     // A number finds the customer orders WITH that number — newest first,
     // open first (utils/orderNumberLookup.js, Junid 26 Nov 2026) — not every
     // key that happens to contain the digits. Anything else searches by name.
     if (parseTypedOrderNumber(q)) return rankOrdersForNumber(last3DaysOrders, q, { nowMs: serverNowMs() });
     return last3DaysOrders.filter(o => String(o.id).toLowerCase() === q || (o.customerName || "").toLowerCase().includes(q));
-  }, [last3DaysOrders, search]);
+  }, [last3DaysOrders, listSearch]);
 
   // R1 (stock-integrity) — a confirmed return MOVES THE LEDGER, not just the log.
   // The dispatch wrote a deterministic disp_ transfer (hub→shop); its id is
@@ -19039,12 +18979,12 @@ function ReturnsView({ orders, products = [], onExit }) {
   };
 
   // Returned-state test + derived lists for the filter chips.
-  const isRet = (o) => returnedKeys.has(`${orderSaleDate(o)}::${o.id}`);
-  const returnedCount = filtered.filter(isRet).length;
+  const isRet = useCallback((o) => returnedKeys.has(`${orderSaleDate(o)}::${o.id}`), [returnedKeys]);
+  const returnedCount = useMemo(() => filtered.filter(isRet).length, [filtered, isRet]);
   const toReturnCount = filtered.length - returnedCount;
-  const viewList = retFilter === "returned" ? filtered.filter(isRet)
+  const viewList = useMemo(() => retFilter === "returned" ? filtered.filter(isRet)
                  : retFilter === "toreturn" ? filtered.filter(o => !isRet(o))
-                 : filtered;
+                 : filtered, [filtered, isRet, retFilter]);
 
   // Search box (icon + input) — sits in the header on desktop, in the body on mobile.
   const searchEl = (
@@ -19078,7 +19018,7 @@ function ReturnsView({ orders, products = [], onExit }) {
     const isReturned = isRet(order);
     const isExpanded = expandedId === order.id;
     return (
-      <div style={{ background:"rgba(255,255,255,.024)", border: isReturned ? "1px solid rgba(74,222,128,.28)" : isExpanded ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.08)", borderRadius:16, overflow:"hidden", transition:"border-color .18s, box-shadow .18s", boxShadow: isExpanded ? "0 18px 44px -26px rgba(74,127,255,.55)" : "none", opacity: isReturned ? .78 : 1 }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border: isReturned ? "1px solid rgba(74,222,128,.28)" : isExpanded ? "1px solid rgba(74,127,255,.5)" : "1px solid rgba(255,255,255,.08)", borderRadius:16, overflow:"hidden", transition:"border-color .18s, box-shadow .18s", boxShadow: isExpanded ? "0 12px 24px -6px rgba(74,127,255,.55)" : "none", opacity: isReturned ? .78 : 1 }}>
         <div style={{ display:"flex", alignItems:"center", gap:13, padding:14 }}>
           <ProductPhoto productId={order.productId} product={liveProductOf(products, order.productId)} url={order.productPhotoUrl} photo={order.productPhoto} size={52} radius={11}/>
           <div style={{ flex:1, minWidth:0 }}>
@@ -19127,7 +19067,8 @@ function ReturnsView({ orders, products = [], onExit }) {
     );
   };
 
-  const listEl = (
+  // Kept while a letter is typed: only a changed list (or day) draws the cards again.
+  const listEl = useMemo(() => (
     <DayCollapsible
       sectionKey="returns"
       items={viewList}
@@ -19142,7 +19083,8 @@ function ReturnsView({ orders, products = [], onExit }) {
       }
       renderItem={returnCard}
     />
-  );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [viewList, isWide, last3DaysOrders, retFilter, expandedId, isRet, products, todayDate]);
 
   const body = (
     <>
@@ -19570,18 +19512,23 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
 }
 
 // ─── INSIGHTS: PRODUCT SEARCH TAB ────────────────────────────────────────────
+// Log events carry no id of their own: each object keeps the number it was first given.
+const _eventKeys = new WeakMap(); let _eventSeq = 0;
+const eventKey = (e) => { let k = _eventKeys.get(e); if (!k) { k = ++_eventSeq; _eventKeys.set(e, k); } return k; };
+
 function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd, category = "both" }) {
   const [query,  setQuery]  = useState("");
 
+  // The period's events once, with the name ready to compare; a letter then only
+  // compares names, and the results follow the typing.
+  const dq = useDeferredValue(query);
+  const inPeriod = useMemo(() => log
+    .filter(e => e.timestamp >= filterStart && e.timestamp < filterEnd && (category === "both" || inferProductType(e) === category))
+    .map(e => ({ e, name: (e.productName||"").toLowerCase() })), [log, filterStart, filterEnd, category]);
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const catMatch = (e) => category === "both" || inferProductType(e) === category;
-    return log.filter(e =>
-      e.timestamp >= filterStart && e.timestamp < filterEnd &&
-      catMatch(e) &&
-      (q==="" || (e.productName||"").toLowerCase().includes(q))
-    );
-  }, [log, query, filterStart, filterEnd, category]);
+    const q = dq.trim().toLowerCase();
+    return (q === "" ? inPeriod : inPeriod.filter(x => x.name.includes(q))).map(x => x.e);
+  }, [inPeriod, dq]);
 
   const placedFiltered  = useMemo(() => filtered.filter(e=>e.action==="placed"), [filtered]);
   const productCounts   = useMemo(() => groupCount(placedFiltered, e=>e.productName), [placedFiltered]);
@@ -19593,7 +19540,7 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
         <input placeholder="Search product name…" value={query} onChange={e=>setQuery(e.target.value)}
           style={{ ...inputStyle, flex:1, minWidth:"180px" }} />
       </div>
-      {query.trim() && (
+      {dq.trim() && (
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"1rem", marginBottom:"1rem" }}>
           <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.25rem" }}>
             <div style={{ fontWeight:"700", marginBottom:"0.75rem", color:"#fff", fontSize:"0.9rem" }}>Orders by Product</div>
@@ -19613,10 +19560,10 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
         {filtered.length===0
           ? <div style={{ color:"#444", textAlign:"center", padding:"2rem", fontSize:"0.9rem" }}>No orders found</div>
           : <div style={{ maxHeight:"420px", overflowY:"auto" }}>
-              {filtered.map((e,i)=>{
+              <NearRows items={filtered} keyOf={eventKey} estimate={52} render={(e)=>{
                 const ac=INSIGHT_ACTION[e.action]||{color:"#666",bg:"#333",label:e.action};
                 return (
-                  <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.5rem 0", borderBottom:"1px solid rgba(60,110,255,.08)" }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"0.5rem 0", borderBottom:"1px solid rgba(60,110,255,.08)" }}>
                     <div style={{ display:"flex", alignItems:"center", gap:"0.6rem", minWidth:0 }}>
                       <ProductThumb name={e.productName} productId={e.productId} photoMap={productPhotoMap} size={32} />
                       <div>
@@ -19631,7 +19578,7 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
                     </div>
                   </div>
                 );
-              })}
+              }} />
             </div>
         }
       </div>
@@ -19687,7 +19634,7 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
   return (
     <div>
       {/* SUMMARY BOX */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
         <div style={{ fontWeight:800, fontSize:42, color:"#4A7FFF", lineHeight:1, letterSpacing:"-1.5px" }}>{totalOOS}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Total Out of Stock</div>
@@ -19696,12 +19643,11 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
       </div>
 
       {/* PRODUCT LIST — collapsible rows */}
-      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-        {byProductData.map(p => {
+      <NearRows items={byProductData} keyOf={(p) => p.name} estimate={70} render={(p) => {
           const isOpen = openProduct === p.name;
           const sizes = Object.entries(p.sizes).sort((a, b) => b[1] - a[1]);
           return (
-            <div key={p.name} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, overflow:"hidden", transition:"all 0.2s" }}>
+            <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, overflow:"hidden", transition:"all 0.2s" }}>
               <div onClick={() => setOpenProduct(isOpen ? null : p.name)}
                    style={{ display:"flex", alignItems:"center", padding:"12px 14px", cursor:"pointer", gap:12 }}>
                 <ProductThumb name={p.name} photoMap={productPhotoMap} size={36}/>
@@ -19724,8 +19670,7 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
               )}
             </div>
           );
-        })}
-      </div>
+        }} />
     </div>
   );
 }
@@ -19979,7 +19924,7 @@ function InsightReturnsTab({ returnsLog, productPhotoMap, filterStart, filterEnd
       ) : (
         <>
           {/* Summary card */}
-          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+          <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
             <div style={{ fontWeight:800, fontSize:42, color:"#4A7FFF", lineHeight:1, letterSpacing:"-1.5px" }}>{filtered.length}</div>
             <div style={{ flex:1 }}>
               <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Total Returns</div>
@@ -20074,7 +20019,7 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
   return (
     <div>
       {/* SUMMARY CARD — mirrors OOS Tracker visual */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
         <div style={{ fontWeight:800, fontSize:42, color:"#4A7FFF", lineHeight:1, letterSpacing:"-1.5px" }}>{totalUnits}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Clothing Units Requested</div>
@@ -20088,11 +20033,10 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
           <div style={{ marginTop:12 }}>No clothing refill requests in this period</div>
         </div>
       ) : (
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {rows.map(r => {
+        <NearRows items={rows} keyOf={(r) => r.productName} estimate={108} render={(r) => {
             const sizeEntries = Object.entries(r.sizes).sort((a, b) => b[1] - a[1]);
             return (
-              <div key={r.productName} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, padding:"12px 14px" }}>
+              <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:12, padding:"12px 14px" }}>
                 <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                   <ProductThumb name={r.productName} photoMap={productPhotoMap} size={40}/>
                   <div style={{ flex:1, minWidth:0 }}>
@@ -20113,8 +20057,7 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
                 )}
               </div>
             );
-          })}
-        </div>
+          }} />
       )}
     </div>
   );
@@ -20211,7 +20154,7 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
   return (
     <div>
       {/* SUMMARY BOX — mirrors InsightOOSTrackerTab layout */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.6)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.6)", borderRadius:14, padding:"16px 18px", marginBottom:12, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
         <div style={{ fontWeight:800, fontSize:42, color:"#F87171", lineHeight:1, letterSpacing:"-1.5px" }}>{totalEvents}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Stock Depleted Events</div>
@@ -20249,9 +20192,8 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
           <div style={{ marginTop:12 }}>No display stock depletions in this period{searchTerm || hubFilter !== "all" ? " for the current filters" : ""}.</div>
         </div>
       ) : (
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {rows.map((r, i) => (
-            <div key={`${r.productName}__${r.size}`} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.3)", borderLeft:"3px solid rgba(248,113,113,.6)", borderRadius:12, padding:"12px 14px", display:"flex", alignItems:"center", gap:12 }}>
+        <NearRows items={rows} keyOf={(r) => `${r.productName}__${r.size}`} estimate={74} render={(r, i) => (
+            <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.3)", borderLeft:"3px solid rgba(248,113,113,.6)", borderRadius:12, padding:"12px 14px", display:"flex", alignItems:"center", gap:12 }}>
               <ProductThumb name={r.productName} photoMap={productPhotoMap} size={36}/>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontWeight:700, fontSize:13, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r.productName}</div>
@@ -20265,8 +20207,7 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
               </div>
               <div style={{ background:"rgba(248,113,113,.15)", color:"#F87171", border:"1px solid rgba(248,113,113,.4)", borderRadius:999, padding:"4px 12px", fontSize:13, fontWeight:700 }}>×{r.count}</div>
             </div>
-          ))}
-        </div>
+          )} />
       )}
     </div>
   );
@@ -20336,7 +20277,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
   return (
     <div>
       {/* ── Headline ── */}
-      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:14, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 30px -18px rgba(0,0,0,.55)" }}>
+      <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"16px 18px", marginBottom:14, display:"flex", alignItems:"center", gap:14, boxShadow:"0 10px 24px -12px rgba(0,0,0,.55)" }}>
         <div style={{ fontWeight:800, fontSize:42, color:BLUE, lineHeight:1, flexShrink:0, letterSpacing:"-1.5px" }}>{totalNet}</div>
         <div style={{ flex:1 }}>
           <div style={{ fontWeight:700, color:"#fff", fontSize:14 }}>Net Sales · {filterLabel}</div>
@@ -20351,7 +20292,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
         </div>
       ) : (
         <div style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:RADIUS, padding:"1.5rem", display:"flex", flexDirection:"column", gap:"0" }}>
-          {ranked.map(({ name, net }, idx) => {
+          <NearRows items={ranked} keyOf={(r) => r.name} estimate={74} render={({ name, net }, idx) => {
             const isOpen  = expanded.has(name);
             const sizes   = sizesByProduct[name] || {};
             const sizeRows = Object.entries(sizes)
@@ -20359,7 +20300,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
             const isLast  = idx === ranked.length - 1;
 
             return (
-              <div key={name}
+              <div
                 style={{ borderBottom: isLast ? "none" : "1px solid var(--id-line, #1e1e1e)", paddingTop: idx===0?"0":"0.85rem", paddingBottom:"0.85rem", cursor:"pointer" }}
                 onClick={() => toggleCard(name)}>
 
@@ -20409,7 +20350,7 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
                 )}
               </div>
             );
-          })}
+          }} />
         </div>
       )}
     </div>
@@ -21294,7 +21235,7 @@ function AuditModal({ audit, onClose }) {
     <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.85)", zIndex:9999, display:"flex", alignItems:"flex-start", justifyContent:"center", padding:"calc(20px + env(safe-area-inset-top, 0px)) 8px calc(20px + env(safe-area-inset-bottom, 0px))", overflowY:"auto" }}
          onClick={onClose}>
       <div onClick={e => e.stopPropagation()}
-           style={{ width:"100%", maxWidth:560, background:"#000", border:"1px solid rgba(60,110,255,.4)", borderRadius:14, padding:16, color:"#fff", fontFamily:FONT, boxShadow:"0 0 32px rgba(60,110,255,.2)" }}>
+           style={{ width:"100%", maxWidth:560, background:"#000", border:"1px solid rgba(60,110,255,.4)", borderRadius:14, padding:16, color:"#fff", fontFamily:FONT, boxShadow:"0 0 24px rgba(60,110,255,.2)" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12, paddingBottom:10, borderBottom:"1px solid rgba(60,110,255,.2)" }}>
           <div>
             <div style={{ fontSize:14, fontWeight:800, color:"#fff" }}>Order Audit</div>
@@ -21522,7 +21463,7 @@ function AndroidInstallChip() {
   return (
     <div style={{ position:"fixed", top:10, right:10, zIndex:9999, display:"flex", alignItems:"center", gap:6,
                   background:"rgba(60,110,255,.15)", border:"1px solid rgba(60,110,255,.5)", borderRadius:999,
-                  padding:"6px 10px", backdropFilter:"blur(8px)" }}>
+                  padding:"6px 10px", }}>
       <button onClick={install}
               style={{ background:"none", border:"none", color:"#4A7FFF", fontSize:12, fontWeight:700, cursor:"pointer", padding:0, display:"flex", alignItems:"center", gap:5 }}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -21553,7 +21494,7 @@ function IOSInstallTooltip() {
     <div data-install-hint="" style={{ position:"fixed", left:10, right:10, bottom:"calc(14px + env(safe-area-inset-bottom, 0px))", zIndex:9999,
                   background:"rgba(4,5,10,.95)", border:"1px solid rgba(60,110,255,.5)", borderRadius:14,
                   padding:"12px 14px", display:"flex", alignItems:"center", gap:10,
-                  boxShadow:"0 4px 24px rgba(0,0,0,.6)", backdropFilter:"blur(8px)",
+                  boxShadow:"0 4px 24px rgba(0,0,0,.6)",
                   fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif" }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A7FFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
         <path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
@@ -21947,7 +21888,7 @@ function bcastRelTime(date) {
 function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, donePhotoCount, doneVideoCount, sending, sendError, sendSuccess, onCancel, onConfirm }) {
   const success = !!sendSuccess;
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(0,0,0,.7)", backdropFilter:"blur(4px)", display:"flex", alignItems:"center", justifyContent:"center", padding:"1rem" }}>
+    <div style={{ position:"fixed", inset:0, zIndex:10000, background:"rgba(0,0,0,.7)", display:"flex", alignItems:"center", justifyContent:"center", padding:"1rem" }}>
       <div style={{ width:"100%", maxWidth:400, background:CARD, border:BORDER_BRIGHT, borderRadius:RADIUS, padding:"1.25rem", boxShadow:GLOW, fontFamily:FONT }}>
         <h2 style={{ margin:0, fontSize:"1.1rem", color:"#fff", fontWeight:600 }}>
           {success ? "Broadcast sent" : "Confirm broadcast"}
@@ -22547,6 +22488,23 @@ function AppInner() {
   }, [role]);
   // ────────────────────────────────────────────────────────────────────────────
 
+  // ── A TAP SHOWS THE FRAME AT ONCE (S161 round three, Junid 26 Dec: "opening tabs … slow") ──────────────────────────
+  // The new screen used to be built inside the tap: on a phone nothing moved until all of it was drawn. Now the tap's
+  // own render is the header and a light frame; the screen is built right behind it in a render that never holds up a
+  // touch. The key names the SCREEN, so an item opened inside one (#product/…) never takes its screen away. Home and
+  // the TV board open as before, and so does the first screen after a reload.
+  const screenKey = hashScreenOf(hash, { signIn: wantAdmin && !isSuperAdmin }) || role || "home";
+  const drawnKey = useDeferredValue(screenKey);
+  const opening = drawnKey !== screenKey && screenKey !== "home" && screenKey !== ROLES.DISPLAY;
+  // Which screens the background may fetch (utils/lazyScreen.jsx): the ones this person can open, likeliest first.
+  useEffect(() => {
+    setPreloadScreens(!authUser || permSaved || role === ROLES.DISPLAY ? null : preloadListFor({
+      isSuperAdmin, hasPermission, canAccessStock, stockAdmin: permRecord?.stockRole === "admin", displayChecks: displayChecksRouteOpen,
+      hubCount: hubCountRouteOpen, enginePolicy: enginePolicyVisibleForViewer({ email: authUser?.email, permFlags: permRecord?.permFlags }),
+      cardSlip: hasSlipScope(permRecord), hidden: (key) => isCardHidden(key, permRecord, isSuperAdmin),
+    }));
+  }, [authUser, permSaved, permRecord, isSuperAdmin, hasPermission, canAccessStock, displayChecksRouteOpen, hubCountRouteOpen, role]);
+
   // ── ALL CONDITIONAL RETURNS AFTER ALL HOOKS ─────────────────────────────────
   // (Privacy page handled by the outer App wrapper before AuthGate mounts.)
 
@@ -22558,7 +22516,9 @@ function AppInner() {
   const guard = (roleKey, node) => hasPermission(ROLE_TO_PERMISSION[roleKey]) ? node : null;
 
   let view = null;
-  if (wantDeviceCodes) {
+  if (opening) {
+    view = <ScreenFrame name={screenKey} head={role === ROLES.ASSISTANT && screenKey === role} />;
+  } else if (wantDeviceCodes) {
     // ── THE ROUTE GATE (layer 2 of 3) ──────────────────────────────────────
     // Junid, or MC's enrolled code-making device. Anyone else signed in as a
     // real account gets the admin sign-in (which only Junid can pass).

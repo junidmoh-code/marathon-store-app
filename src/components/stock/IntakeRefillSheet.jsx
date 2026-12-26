@@ -6,8 +6,11 @@
 //   Step 2  "Hub 3 refill required" — size by size again.
 // Each Confirm raises that ONE size through intakeAutoSolveConfirm, which
 // re-checks it against policy and what Central has free at that moment. Sizes
-// with nothing to send are never listed. There is no close button: the sheet
-// leaves on its own once the last size is confirmed. Only if the server
+// with nothing to send are never listed. The sheet leaves on its own once the
+// last size is confirmed. A swipe down (Junid, 26 Dec 2026) only HIDES it, on
+// this screen, and writes nothing: the open sizes stay on the server, and a bar
+// "Refill required: <product>, tap to finish" stands until they are done. It
+// comes back from the bar, after a reload, and for the next product saved. Only if the server
 // refuses outright (no access, product gone) does a "Leave it for Junid"
 // appear, so a phone can never be locked behind a sheet it cannot finish.
 //
@@ -120,6 +123,9 @@ export function putBackNotices(recs, { deviceId, uid, nowMs }) {
   }
   return out.sort((a, b) => a.at - b.at);
 }
+/** One showing of the sheet: a new save, or a new restock of the same product, is a new one. */
+export const showingKey = (pid, rec) => `${pid}|${Number(rec?.round) || 0}|${decidedAt(pid, rec)}`;
+
 // S131: a location cancelled with the X leaves the screen at once (the server
 // write follows); `hidden` holds "pid/stepId" for cancels still on their way.
 export const visibleSteps = (rec, pid, hidden) => sheetSteps(rec).filter((st) => !hidden?.[`${pid}/${st.id}`]);
@@ -133,12 +139,27 @@ export function mineAndPending(rec, { deviceId, uid }) {
   return isMine(rec, { deviceId, uid });
 }
 
+// The grab handle, over the photo: it takes no room from it.
+const PhotoHandle = () => (
+  <div className="sky-dsheet__handle" data-sheet-grab="" aria-hidden="true" style={{ position: "absolute", top: 0, left: "50%", width: 120, marginLeft: -60, marginTop: 0, zIndex: 1 }}><span style={{ background: "rgba(60,70,90,.45)" }} /></div>
+);
+
+/** What stands in for a sheet that was swiped away: under every sheet, over the page. */
+export function RefillBar({ name, note = false, onOpen }) {
+  return (
+    <button type="button" data-refill-bar="" className="r3-refillbar" onClick={onOpen}>
+      <span>{note ? "Stock note" : "Refill required"}: {name}</span><b>{note ? "tap to read" : "tap to finish"}</b>
+    </button>
+  );
+}
+
 export default function IntakeRefillSheet() {
   const [recs, setRecs] = useState({});
   const [busy, setBusy] = useState(null);
   const [err, setErr] = useState(null);
   const [stuck, setStuck] = useState(false);
   const [armed, setArmed] = useState(null);     // the shop tapped once, waiting for its confirm tap
+  const [shut, setShut] = useState({});         // swiped away on this screen (showingKey): the bar stands in for it
   const [quiet, setQuiet] = useState(0);        // taps answered "already" while the size stays open
   const [hidden, setHidden] = useState({});       // S131: cancels on their way to the server
   const [askCancel, setAskCancel] = useState(null); // S131: the step whose X was tapped once
@@ -201,6 +222,13 @@ export default function IntakeRefillSheet() {
   const askHub = rec.status !== "ask" && needsHubChoice(rec);
   const current = rec.status === "ask" || askHub ? null : steps.find((st) => !stepDone(st)) || null;
   if (rec.status !== "ask" && !askHub && !current) return null;   // the server closes the record a moment later
+
+  const showing = showingKey(pid, rec);
+  // Hidden, not finished: nothing is saved, and a half-made choice (first of two taps) is let go.
+  const hide = () => { setArmed(null); setAskCancel(null); setShut((cur) => ({ ...cur, [showing]: true })); };
+  if (shut[showing]) return <RefillBar name={rec.name} note={noticeWaiting(rec)} onOpen={() => setShut((cur) => ({ ...cur, [showing]: false }))} />;
+  const sheetProps = { zIndex: 5000, handle: false, onDim: hide, canClose: !busy, outer: { "data-intake-sheet": true },
+    style: { width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 24px -4px rgba(0,0,0,.45)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 } };
 
   // CLOTHING WITH NO CERTAIN PATTERN: "Which store does this product belong
   // to?" — Marathon or Trophy, a second tap to confirm (Junid 22:29 §4), so a
@@ -277,7 +305,8 @@ export default function IntakeRefillSheet() {
   };
 
   const shell = (children) => (
-    <DragSheet zIndex={5000} handle={false} outer={{ "data-intake-sheet": true }} style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+    <DragSheet {...sheetProps}>
+        <PhotoHandle />
         <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
         </div>
@@ -353,7 +382,8 @@ export default function IntakeRefillSheet() {
   const units = current.lines.reduce((t, l) => t + l.qty, 0);
   const unitWord = rec.kind === "clothing" ? (units === 1 ? "piece" : "pieces") : (units === 1 ? "pair" : "pairs");
   return (
-    <DragSheet zIndex={5000} handle={false} outer={{ "data-intake-sheet": true }} style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+    <DragSheet {...sheetProps}>
+        <PhotoHandle />
         <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
           <div style={{ position: "absolute", left: 12, top: 12, background: "#111", color: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13 }}>

@@ -19,12 +19,15 @@
 //      (preloadLazyScreens), once the first screen is up and the line is
 //      quiet. After that, opening any of them needs no network at all.
 //
-//   3. NO NEW WAITING THAT STAFF CAN SEE. The fallback is the screen's own
-//      area, with a small "Loading…" — and with the preload it is normally
-//      never seen.
+//   3. NO NEW WAITING THAT STAFF CAN SEE. The fallback is the light frame every
+//      opening screen shows (ScreenFrame) — and once a screen's file is here it
+//      is drawn straight away, without even that.
 import { Component, Suspense, lazy, useState } from "react";
+import ScreenFrame from "../components/sky/ScreenFrame.jsx";
+import { whenScreenReady } from "../offline/screenReady.js";
 
-const loaders = [];
+const loaders = [];            // every lazy screen's loader, in the order they were made
+const byName = new Map();      // name → loader, for the background pass
 const RETRY_WAITS_MS = [1000, 3000];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -83,9 +86,11 @@ class LoadBoundary extends Component {
  * lazyScreen(() => import("./components/X"), "X") → a component used exactly
  * like the one it loads (same props).
  */
-export function lazyScreen(loader, name = "screen") {
-  const load = retryingLoader(loader);
+export function lazyScreen(loader, name = "screen", { fallback } = {}) {
+  let ready = null;              // the screen itself, once its file is here
+  const load = retryingLoader(() => loader().then((m) => { ready = m.default; return m; }));
   loaders.push(load);
+  byName.set(name, load);
   // Marks a failed FETCH, so the boundary can tell it from a crash inside the screen.
   const loadMarked = () => load().catch((cause) => {
     // A module that was fetched and then threw while starting up is a bug in
@@ -97,10 +102,11 @@ export function lazyScreen(loader, name = "screen") {
   });
   function LazyScreen(props) {
     // A failed React.lazy stays failed for ever; "Try again" makes a new one.
-    const [Inner, setInner] = useState(() => lazy(loadMarked));
+    // Already here: drawn in this very render. Even a resolved React.lazy shows its fallback for a moment first.
+    const [Inner, setInner] = useState(() => ready || lazy(loadMarked));
     return (
       <LoadBoundary name={name} onRetry={() => setInner(() => lazy(loadMarked))}>
-        <Suspense fallback={<div data-lazy-screen-loading={name} style={box}>Loading…</div>}>
+        <Suspense fallback={fallback === undefined ? <div data-lazy-screen-loading={name}><ScreenFrame name={name} /></div> : fallback}>
           <Inner {...props} />
         </Suspense>
       </LoadBoundary>
@@ -122,6 +128,9 @@ export async function preloadLazyScreens() {
   }
 }
 
+/** A library only one action needs: fetched in the same background pass as the screens. */
+export function alsoPreload(load) { loaders.push(load); }
+
 /** Is this a line the background fetch should stay off? (Data Saver, or 2G.) */
 export function lineTooWeakToPreload(nav = typeof navigator !== "undefined" ? navigator : null) {
   const c = nav && nav.connection;
@@ -129,26 +138,73 @@ export function lineTooWeakToPreload(nav = typeof navigator !== "undefined" ? na
   return c.saveData === true || c.effectiveType === "slow-2g" || c.effectiveType === "2g";
 }
 
-// The app-start pass: stays off a weak or metered line, where it would compete
-// with the data the open screen needs, and gives up at the first screen that
+// ── THE BACKGROUND PASS (S161 round three) ───────────────────────────────────
+// It used to start 8 seconds after the app did, idle or not, and fetch every screen in one go, including the ones
+// this person may never open. Now: only after the first screen has its products; only the screens App says this
+// person may open, likeliest first (setPreloadScreens); one at a time, each waiting for a quiet moment (no touch, key
+// or scroll for QUIET_MS, the app in front); and never on a data-saver or 2G line. It gives up at the first screen that
 // will not come — the line is bad, and "online" or opening the screen tries again.
+export const QUIET_MS = 2500;
+let wanted = null;             // names, in order; null until App has said who this is
+let lastTouch = 0;
+const nowMs = () => Date.now();
+const inFront = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+
+/** Resolves at the next quiet moment. Safari on iPhone has no requestIdleCallback, so quiet is measured here. */
+export function whenQuiet({ sleep = wait, now = nowMs, front = inFront, touched = () => lastTouch } = {}) {
+  return (async () => {
+    for (;;) {
+      const left = QUIET_MS - (now() - touched());
+      if (left > 0 || !front()) { await sleep(Math.max(left, 250)); continue; }
+      // A timer that comes back late means the phone is busy drawing: wait for one that is on time.
+      const at = now(); await sleep(50);
+      if (now() - at < 100 && now() - touched() >= QUIET_MS) return;
+    }
+  })();
+}
+
 let passRunning = false;
-async function backgroundPass() {
-  if (passRunning || lineTooWeakToPreload()) return;
+let passAgain = false;
+export async function backgroundPass({ quiet = whenQuiet } = {}) {
+  if (!wanted || lineTooWeakToPreload()) return;
+  if (passRunning) { passAgain = true; return; }
   passRunning = true;
-  try { for (const load of [...loaders]) await load(); } catch { /* left for next time */ } finally { passRunning = false; }
+  try {
+    do {
+      passAgain = false;
+      const names = wanted || [];
+      for (const name of names) {
+        const load = byName.get(name);
+        if (!load) continue;
+        await quiet();
+        if (names !== wanted) { passAgain = !!wanted; break; }   // someone else is signed in now
+        if (lineTooWeakToPreload()) return;
+        await load();
+      }
+    } while (passAgain);
+  } catch { /* left for next time */ } finally { passRunning = false; }
+}
+
+/** App says which lazy screens this person may open, likeliest first. null = nobody signed in: fetch nothing. */
+export function setPreloadScreens(names) {
+  const next = names && names.length ? [...names] : null;
+  if (JSON.stringify(next) === JSON.stringify(wanted)) return;
+  wanted = next;
+  if (scheduled && started) backgroundPass();
 }
 
 let scheduled = false;
-/** Called once at app start: preload after the first screen is up and the line has been quiet. */
-export function schedulePreloadLazyScreens({ delayMs = 8000 } = {}) {
+let started = false;
+/** Called once at app start. */
+export function schedulePreloadLazyScreens({ ready = whenScreenReady } = {}) {
   if (scheduled || typeof window === "undefined") return;
   scheduled = true;
-  const go = () => {
-    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1));
-    idle(() => { backgroundPass(); });
-  };
-  setTimeout(go, delayMs);
-  try { window.addEventListener("online", () => { backgroundPass(); }); } catch { /* no window events */ }
+  lastTouch = nowMs();
+  try {
+    const touch = () => { lastTouch = nowMs(); };
+    for (const e of ["pointerdown", "touchmove", "scroll", "keydown", "wheel"]) window.addEventListener(e, touch, { capture: true, passive: true });
+    window.addEventListener("online", () => { if (started) backgroundPass(); });
+  } catch { /* no window events */ }
+  ready().then(() => { started = true; lastTouch = nowMs(); backgroundPass(); });
 }
 export function _lazyScreenCountForTests() { return loaders.length; }

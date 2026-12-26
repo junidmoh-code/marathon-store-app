@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+// ─── CARD PHOTOS, made on this Mac, written ONLY to a local folder ───────────
+//   node scripts/thumbs/card-photos.mjs --todo=FILE --dir=DIR --state=DIR2 [--limit=N] [--sheet=FILE.png]
+//
+// FILE: one {"pid","photoUrl"} a line. Each photo is fetched by its own public
+// address (no login, no database), resized in memory, checked against itself
+// and written as DIR/<id>.<tag>.webp. The original is never on disk.
+// DIR/index.json and DIR/files.txt list what is there. DIR2 keeps the run's
+// byte count and log. `touch DIR2/STOP` stops; run again to carry on.
+// It stops at MAX_DOWNLOAD bytes in all, and waits for disk and memory.
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync, appendFileSync, unlinkSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { BOX, QUALITY, MAX_DIFF, cardFileName, cardIndex, sizeIsRight, meanDiff } from "./cardPhotosCore.mjs";
+
+const sharp = createRequire(import.meta.url)("sharp");
+sharp.concurrency(1);
+sharp.cache(false);
+
+const MAX_DOWNLOAD = 270e6;          // "about 268 MB": no further
+const MIN_DISK_GB = 15.3;
+const MIN_FREE_PERCENT = 25;
+const BATCH = 50;
+const AT_ONCE = 4;
+
+const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const TODO = arg("todo"), DIR = arg("dir"), STATE = arg("state");
+if (!TODO || !DIR || !STATE) { console.error("--todo= --dir= --state= are required"); process.exit(2); }
+mkdirSync(DIR, { recursive: true });
+mkdirSync(STATE, { recursive: true });
+const STOP = join(STATE, "STOP");
+const RUN = join(STATE, "card-run.json");
+const LOG = join(STATE, "card-made.jsonl");
+
+const run = existsSync(RUN) ? JSON.parse(readFileSync(RUN, "utf8")) : { downloaded: 0, diskBefore: null, diskLowest: null };
+const freeGB = () => Number(execFileSync("df", ["-k", "/System/Volumes/Data"], { encoding: "utf8" }).trim().split("\n").pop().split(/\s+/)[3]) / 1048576;
+const freeMemory = () => Number(/free percentage:\s*(\d+)%/.exec(execFileSync("memory_pressure", ["-Q"], { encoding: "utf8" }))?.[1]);
+const sawDisk = () => {
+  const gb = +freeGB().toFixed(2);
+  run.diskBefore ??= gb;
+  run.diskLowest = Math.min(run.diskLowest ?? gb, gb);
+  return gb;
+};
+const atomic = (file, text) => { writeFileSync(`${file}.tmp`, text); renameSync(`${file}.tmp`, file); };
+const writeLists = () => {
+  const names = readdirSync(DIR).filter((n) => n.endsWith(".webp")).sort();
+  atomic(join(DIR, "index.json"), JSON.stringify(cardIndex(names)));
+  atomic(join(DIR, "files.txt"), names.map((n) => `${n}\n`).join(""));
+};
+const small = (buf) => sharp(buf, { failOn: "none" }).rotate().flatten({ background: "#fff" }).resize(64, 64, { fit: "fill" }).toColourspace("srgb").raw().toBuffer();
+const upright = async (buf) => { const m = await sharp(buf, { failOn: "none" }).metadata(); return m.orientation >= 5 ? { width: m.height, height: m.width } : { width: m.width, height: m.height }; };
+
+const pairs = [];                    // for the sheet: [name, original picture, card]
+const sheetFile = arg("sheet");
+
+async function one({ pid, photoUrl }) {
+  const name = cardFileName(pid, photoUrl);
+  if (!name) return "skip: no name";
+  const file = join(DIR, name);
+  if (existsSync(file)) return "already made";
+  if (!photoUrl.startsWith("https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/products%2F")) return "skip: not a product photo address";
+  const res = await fetch(photoUrl);
+  if (!res.ok) return `skip: photo not readable (HTTP ${res.status})`;
+  const original = Buffer.from(await res.arrayBuffer());
+  run.downloaded += original.length;
+  const card = await sharp(original, { failOn: "none" }).rotate().resize({ ...BOX, fit: "inside", withoutEnlargement: true }).webp({ quality: QUALITY }).toBuffer();
+  writeFileSync(`${file}.tmp`, card);
+  const back = readFileSync(`${file}.tmp`);
+  const [src, out] = await Promise.all([upright(original), upright(back)]);
+  const diff = meanDiff(await small(original), await small(back));
+  if (!sizeIsRight(src, out) || !(diff <= MAX_DIFF)) {
+    unlinkSync(`${file}.tmp`);
+    appendFileSync(LOG, `${JSON.stringify({ name, failed: true, src, out, diff })}\n`);
+    return "FAILED check";
+  }
+  renameSync(`${file}.tmp`, file);
+  appendFileSync(LOG, `${JSON.stringify({ name, src, out, diff: +diff.toFixed(2), downloaded: original.length, bytes: card.length })}\n`);
+  if (sheetFile) {
+    const fit = (b) => sharp(b, { failOn: "none" }).rotate().resize(360, 300, { fit: "contain", background: "#202836" }).flatten({ background: "#202836" }).png().toBuffer();
+    pairs.push([`${src.width}x${src.height} > ${out.width}x${out.height} diff ${diff.toFixed(1)}`, await fit(original), await fit(back)]);
+  }
+  return "made";
+}
+
+const todo = readFileSync(TODO, "utf8").split("\n").filter(Boolean).map(JSON.parse).slice(0, Number(arg("limit")) || undefined);
+const tally = {};
+let stopped = null;
+sawDisk();
+for (let at = 0; at < todo.length && !stopped; at += BATCH) {
+  for (;;) {
+    if (existsSync(STOP)) { stopped = "stop file"; break; }
+    const gb = sawDisk(), memory = freeMemory();
+    if (gb > MIN_DISK_GB && memory > MIN_FREE_PERCENT) break;
+    console.log(`${new Date().toISOString()} waiting: disk ${gb} GB free, memory ${memory}% free`);
+    await new Promise((ok) => setTimeout(ok, 30000));
+  }
+  if (stopped) break;
+  const batch = todo.slice(at, at + BATCH);
+  let next = 0;
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (next < batch.length && !stopped) {
+      if (existsSync(STOP)) { stopped = "stop file"; break; }
+      if (run.downloaded >= MAX_DOWNLOAD) { stopped = "download limit reached"; break; }
+      const row = batch[next++];
+      let how;
+      try { how = await one(row); } catch (e) { how = "FAILED"; console.log(`${row.pid}: ${String(e?.message || e).slice(0, 160)}`); }
+      tally[how] = (tally[how] || 0) + 1;
+      if ((tally.FAILED || 0) + (tally["FAILED check"] || 0) > 5) stopped = "more than 5 failures";
+    }
+  }));
+  sawDisk();
+  atomic(RUN, JSON.stringify(run));
+  writeLists();
+  console.log(`${Math.min(at + BATCH, todo.length)}/${todo.length} downloaded ${(run.downloaded / 1e6).toFixed(1)} MB`);
+}
+
+if (sheetFile && pairs.length) {
+  const cells = [];
+  for (const [i, [text, a, b]] of pairs.entries()) {
+    const left = (i % 2) * 740, top = Math.floor(i / 2) * 332;
+    const label = Buffer.from(`<svg width="720" height="28"><text x="4" y="20" font-family="Helvetica" font-size="17" fill="#fff">#${i + 1} original | card  ${text.replace(">", "to")}</text></svg>`);
+    cells.push({ input: label, left, top }, { input: a, left, top: top + 28 }, { input: b, left: left + 360, top: top + 28 });
+  }
+  await sharp({ create: { width: 1460, height: 332 * Math.ceil(pairs.length / 2), channels: 3, background: "#b03030" } }).composite(cells).png().toFile(sheetFile);
+}
+
+const files = readdirSync(DIR).filter((n) => n.endsWith(".webp"));
+const kept = files.reduce((sum, n) => sum + statSync(join(DIR, n)).size, 0);
+const diskAfter = sawDisk();
+atomic(RUN, JSON.stringify(run));
+writeLists();
+console.log(JSON.stringify({ tally, files: files.length, downloadedMB: +(run.downloaded / 1e6).toFixed(1), keptMB: +(kept / 1e6).toFixed(1), diskBefore: run.diskBefore, diskLowest: run.diskLowest, diskAfter, stopped }, null, 1));
+process.exit(stopped || tally.FAILED || tally["FAILED check"] ? 1 : 0);
