@@ -367,7 +367,10 @@ html[data-theme="night"] .id-wash { background: rgba(10,11,14,.62); }
 }
 
 /* Night: a soft gold glow round the few big tiles (Home, Admin, the numbers). Never on the cards of a long list. */
-html[data-theme="night"] #root#root#root :is(.sky-home__grid > *, .sky-hub__grid > .sky-mini, .id-bento:not(:has(> :nth-child(13))) > .id-tile) { box-shadow: var(--id-glow) !important; }
+/* Three selectors, not one :is(): that one was tried on every element of every page, by day too. The doubled classes keep its strength. */
+html[data-theme="night"] #root#root#root .sky-home__grid.sky-home__grid.sky-home__grid > *,
+html[data-theme="night"] #root#root#root .sky-hub__grid.sky-hub__grid > .sky-mini,
+html[data-theme="night"] #root#root#root .id-bento:not(:has(> :nth-child(13))) > .id-tile { box-shadow: var(--id-glow) !important; }
 
 /* A screen's own tabs: every one in the row, it scrolls sideways; the arrow at the end stays put and lists them all. */
 .id-strip { display: flex; align-items: center; gap: 8px; min-width: 0; }

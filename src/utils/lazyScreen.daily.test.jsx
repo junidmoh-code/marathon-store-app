@@ -174,6 +174,12 @@ describe("(f) the Admin panel on view fetches Admin's own file", () => {
     await act(async () => { r.update(home("admin")); }); expect(s.AdminView.asked).toBe(asked);
     await act(async () => { r.unmount(); });
   });
+  it("SkyHome asks for Barcodes the same way, for whoever has that card", async () => {
+    const s = slow(["AdminView", "BarcodeCatalog"]); const { default: SkyHome } = await import("../components/sky/SkyHome.jsx");
+    let r; await act(async () => { r = TestRenderer.create(<SkyHome tiles={[]} groups={[{ label: "x", cards: [{ key: "barcodes", name: "Barcodes", onClick() {} }] }]} account={{ name: "x", initial: "x", rows: [] }} panel="admin" />); });
+    expect(s.BarcodeCatalog.asked).toBe(1); expect(s.AdminView.asked).toBe(0);
+    await act(async () => { r.unmount(); });
+  });
 });
 
 describe("someone else signs in", () => {

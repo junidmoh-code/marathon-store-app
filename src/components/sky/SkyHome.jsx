@@ -53,6 +53,8 @@ function MiniCard({ card }) {
   );
 }
 
+const NEXT = { barcodes: "BarcodeCatalog", admin: "AdminView" };
+
 /**
  * @param tiles       the four primary tiles that this account may open, in order
  * @param groups      [{ label, cards }] — every other card, already gated
@@ -68,9 +70,9 @@ export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter 
   const hasHub = hubGroups.length > 0 || live.length > 0 || liveAfter.length > 0;
   const panel = asked === "admin" && !hasHub ? null : asked;   // null | "admin" | "account": a step of its own (wayBack.js)
   const openPanel = (p) => go({ role: null, panel: p });
-  // The Admin panel is on view: the big screen behind its Admin card is fetched now, not at the tap (cards are already gated).
-  const adminNext = panel === "admin" && groups.some((g) => g.cards.some((c) => c.key === "admin"));
-  useEffect(() => { if (adminNext) fetchSoon("AdminView"); }, [adminNext]);
+  // The Admin panel is on view: Barcodes and the big screen behind its Admin card are fetched now, not at the tap (cards are already gated).
+  const soon = panel === "admin" ? ["barcodes", "admin"].filter((k) => groups.some((g) => g.cards.some((c) => c.key === k))).join() : "";
+  useEffect(() => { for (const k of soon.split(",")) if (NEXT[k]) fetchSoon(NEXT[k]); }, [soon]);
   useEffect(() => {
     if (!panel) return undefined;
     const onKey = (e) => { if (e.key === "Escape") back(); };
