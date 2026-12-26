@@ -66,13 +66,14 @@ const scrollers = (el, panel) => {
 /** Attach the drag to a panel. Returns how to take it off again. `opts()` is read afresh at each drag. */
 export function attachSheetDrag(panel, dimOf, opts) {
   let d = null, y = 0, rest = 0, height = 1, closed = false, dragged = 0, paint = 0, late = false, keys = null, gone = null;
+  let opening = false, home = 0;   // grabbed before it had finished coming in, and the height it is on its way to
   const now = () => performance.now(), go = mover(panel, dimOf);
   const draw = () => { paint = 0; go.at(y, rest, height); };
   const soon = () => { if (!paint) paint = requestAnimationFrame(draw); };
   const measure = () => { height = panel.offsetHeight || 1; rest = Math.min(Number(opts().rest?.() || 0), height - 80); if (rest < 60 || keys?.room()) rest = 0; /* too little more to show to stop on the way */ };
   const finish = (to) => {
     y = to;
-    if (to < height) { go.stay(y, rest, height); if (late) { late = false; resize(); } keys?.check(); return; }
+    if (to < height) { opening = false; go.stay(y, rest, height); if (late) { late = false; resize(); } keys?.check(); return; }
     if (closed) return; closed = true;
     opts().onClose?.();
     // Still here a moment later: the caller said no (a question first, a save running). It comes back up.
@@ -82,6 +83,7 @@ export function attachSheetDrag(panel, dimOf, opts) {
     cancelAnimationFrame(paint); paint = 0;
     const closing = to >= height, end = closing ? height + 24 : to, g = calm() ? null : glide(y, end, v, closing);
     if (!g) { finish(to); return; }
+    if (!closing) home = to;
     go.to(y, end, g, rest, height, () => finish(to));
   };
   // Everything that has to be read is read here, once, before anything moves.
@@ -109,10 +111,15 @@ export function attachSheetDrag(panel, dimOf, opts) {
       }
       if (Math.abs(dy) < SLOP) return true;
       d.mode = "drag"; d.from = cy;                                    // no jump: it counts from here
+      // Still coming in: from where it is NOW, not where it was at touch-down. What is left of its way up is not a pull down
+      // (`low`): only the finger's own movement since the grab can close it, so opening a sheet never closes it by itself.
+      const live = go.shown(); if (live !== null) { d.at = live; if (live > y + 1) { opening = true; home = y; } }
+      d.low = opening ? Math.max(0, d.at - home) : 0;
       y = d.at; go.hold(y, rest, height);
     }
     const to = d.at + (cy - d.from), can = opts().canClose?.() !== false;
-    y = to < 0 ? -give(-to) : !can && to > rest ? rest + give(to - rest) : to;
+    const floor = d.low ? Math.max(rest, d.at) : rest;
+    y = to < 0 ? -give(-to) : !can && to > floor ? floor + give(to - floor) : to;
     dragged = now(); soon(); return true;
   };
   // `at` is when the finger moved, not when a busy phone got round to it: a flick on a slow phone is still a flick.
@@ -120,9 +127,9 @@ export function attachSheetDrag(panel, dimOf, opts) {
     if (!d) return; const was = d; d = null;
     if (was.mode === "caught") dragged = now();
     if (was.mode === "caught") { settle(landing({ y, v: 0, rest, height, canClose: false })); return; }
-    if (was.mode !== "drag") { if (late) { late = false; resize(); } return; }
+    if (was.mode !== "drag") { if (late) { late = false; resize(); } keys?.check(); return; }   // a keyboard that came up meanwhile was left waiting
     const v = was.lost ? 0 : speedOf(was.samples, at || now()); dragged = now();
-    settle(landing({ y, v, rest, height, canClose: opts().canClose?.() !== false && !was.lost }), v);
+    settle(landing({ y: y - was.low, v, rest, height, canClose: opts().canClose?.() !== false && !was.lost }), v);
   };
   const lost = () => { if (d) d.lost = true; end(); };
 
