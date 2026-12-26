@@ -14,8 +14,6 @@ final class WebViewController: UIViewController {
         config.allowsInlineMediaPlayback = true                    // the barcode scanner is a <video> in the page
         config.mediaTypesRequiringUserActionForPlayback = []
         config.setURLSchemeHandler(AppFiles(), forURLScheme: AppFiles.scheme)
-        config.userContentController.addUserScript(Self.tellSkin)
-        config.userContentController.add(SkinListener { [weak self] in self?.night = $0 }, name: "skin")
         config.userContentController.add(Unlock.shared, name: "skyLock")
         config.applicationNameForUserAgent = "MarathonSkyApp/1.0" // no "Safari" here: the page would offer "Add to Home Screen"
         // Zoom is left to the page: it locks itself at 1x and opens zoom only on the Warehouse product pictures.
@@ -32,15 +30,9 @@ final class WebViewController: UIViewController {
     }
 
     private let cover = UIView()
-    /// The page's skin decides the colour of the clock and battery at the top.
-    private var night = false { didSet { if night != oldValue { setNeedsStatusBarAppearanceUpdate() } } }
-    private static let tellSkin = WKUserScript(source: """
-        (() => { const say = () => webkit.messageHandlers.skin.postMessage(document.documentElement.dataset.theme === "night");
-        new MutationObserver(say).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); say(); })();
-        """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
     private var crashReloads: [Date] = []
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { night ? .lightContent : .darkContent }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }   // the sky behind the clock is deep by day and by night
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -186,11 +178,4 @@ extension WebViewController: WKUIDelegate {
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
         ask(prompt, cancel: { completionHandler(nil) }, field: defaultText ?? "") { completionHandler($0 ?? "") }
     }
-}
-
-/// Kept apart so the web view does not hold the screen that holds it.
-private final class SkinListener: NSObject, WKScriptMessageHandler {
-    private let tell: (Bool) -> Void
-    init(_ tell: @escaping (Bool) -> Void) { self.tell = tell }
-    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) { tell(message.body as? Bool ?? false) }
 }

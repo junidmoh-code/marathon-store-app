@@ -59,7 +59,7 @@
 	<key>UIUserInterfaceStyle</key>
 	<string>Automatic</string>
 	<key>UIStatusBarStyle</key>
-	<string>UIStatusBarStyleDefault</string>
+	<string>UIStatusBarStyleLightContent</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Marathon uses the camera to scan barcodes, read shoe labels and card slips, and take product photos.</string>
 	<key>NSFaceIDUsageDescription</key>

@@ -102,8 +102,8 @@ public class MainActivity extends Activity {
     private class Skin {
         @JavascriptInterface public void set(boolean night) {
             runOnUiThread(() -> {
-                ((View) web.getParent()).setBackgroundColor(night ? Color.BLACK : Color.rgb(0, 102, 235));
-                WindowCompat.getInsetsController(getWindow(), web).setAppearanceLightStatusBars(!night);
+                ((View) web.getParent()).setBackgroundColor(night ? Color.BLACK : Color.rgb(0, 90, 166));
+                WindowCompat.getInsetsController(getWindow(), web).setAppearanceLightStatusBars(false);   // white clock on both skies
             });
         }
     }
