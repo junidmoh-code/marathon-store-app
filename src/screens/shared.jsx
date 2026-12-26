@@ -870,7 +870,7 @@ export function InsightReorderTab({ productPhotoMap }) {
                       ? Object.entries(rec.suggestedQuantity).filter(([, q]) => q > 0)
                       : [];
                     return (
-                      <div key={rec.productId || rec.productName} style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(60,110,255,.22)", borderLeft:`3px solid ${style.border}`, borderRadius:12, padding:"12px 14px" }}>
+                      <div key={rec.productId || rec.productName} className="prow" style={{ background:"rgba(255,255,255,.024)", border:"1px solid rgba(60,110,255,.22)", borderLeft:`3px solid ${style.border}`, borderRadius:12, padding:"12px 14px" }}>
                         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                           <ProductThumb name={rec.productName} productId={rec.productId} photoMap={productPhotoMap} size={40}/>
                           <div style={{ flex:1, minWidth:0 }}>

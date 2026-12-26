@@ -219,7 +219,7 @@ export function BroadcastGroupsView({ authUser, onExit }) {
             onChange={e => setCaption(e.target.value.slice(0, 1024))}
             placeholder="Write your broadcast message…"
             rows={4}
-            style={{ width:"100%", background:"transparent", color:"#fff", border:"none", outline:"none", padding:"0.25rem 0", fontSize:"0.95rem", fontFamily:FONT, resize:"vertical" }}
+            style={{ width:"100%", background:"transparent", color:"#fff", border:"1px solid var(--id-line)", outline:"none", padding:"0.25rem 0", fontSize:"0.95rem", fontFamily:FONT, resize:"vertical" }}
           />
         </BroadcastSection>
 

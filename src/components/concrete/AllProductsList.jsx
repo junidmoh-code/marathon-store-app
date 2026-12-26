@@ -46,7 +46,7 @@ export function ConcreteSwitch({ on, onChange, disabled }) {
       style={{ display: "flex", alignItems: "center", gap: 6, background: on ? "var(--sky-fill)" : "transparent",
                border: "1px solid " + (on ? "rgba(230,230,230,.6)" : "rgba(255,255,255,.14)"), color: on ? "#fff" : "rgba(255,255,255,.45)",
                borderRadius: 999, padding: "5px 12px", minHeight: 36, fontSize: 13, fontWeight: 500, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}>
-      <span style={{ width: 8, height: 8, borderRadius: 4, background: on ? "currentColor" : "var(--id-switch-off)" }} />
+      <span style={{ width: 8, height: 8, borderRadius: 4, background: on ? "currentColor" : "var(--id-switch-off)", boxShadow: on ? undefined : "inset 0 0 0 1.5px var(--id-quiet, currentColor)" }} />
       Concrete
     </button>
   );

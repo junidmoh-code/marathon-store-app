@@ -29,8 +29,8 @@ describe("the look, 26 Dec 2026", () => {
     expect(html).toContain('i.onload=function(){h.dataset.bg="both"');
   });
   it("every sliding row gets its soft edge", () => { for (const s of [".id-row--scroll", ".sky-brandstrip", ".mx-routes", '[role="tablist"]']) expect(CHIP_ROW_SELECTOR).toContain(s); });
-  it("a chosen or returned product row keeps its box", () => {
-    expect(read("../screens/ReturnsView.jsx")).toContain('className={isReturned || isExpanded ? undefined : "prow"}');
+  it("a chosen product row keeps its box; a returned one says so in its label", () => {
+    expect(read("../screens/ReturnsView.jsx")).toContain('className={isExpanded ? undefined : "prow"}');
     expect(read("../screens/AdminView.jsx")).toContain('className={liveSelected.has(p.id) ? undefined : "prow"}');
     expect(read("../components/admin/SpecialsTab.jsx")).toContain('className={endSelected.has(e.pid) ? undefined : "prow"}');
   });

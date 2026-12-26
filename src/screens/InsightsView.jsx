@@ -1062,7 +1062,7 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
         </div>
       ) : (
         <NearRows items={rows} keyOf={(r) => `${r.productName}__${r.size}`} estimate={74} render={(r, i) => (
-            <div style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.3)", borderLeft:"3px solid rgba(248,113,113,.6)", borderRadius:12, padding:"12px 14px", display:"flex", alignItems:"center", gap:12 }}>
+            <div className="prow" style={{ marginBottom:8, background:"rgba(255,255,255,.024)", border:"1px solid rgba(248,113,113,.3)", borderLeft:"3px solid rgba(248,113,113,.6)", borderRadius:12, padding:"12px 14px", display:"flex", alignItems:"center", gap:12 }}>
               <ProductThumb name={r.productName} photoMap={productPhotoMap} size={36}/>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontWeight:700, fontSize:13, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r.productName}</div>

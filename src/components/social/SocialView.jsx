@@ -160,7 +160,7 @@ function FullSize({ media, large }) {
     <a href={first.url} target="_blank" rel="noopener noreferrer"
        style={{ display: "block", marginBottom: 12, width: large ? "100%" : 160, maxWidth: 420 }}>
       <img src={first.url} alt="" loading="lazy"
-           style={{ width: "100%", borderRadius: 8, border: "1px solid rgba(255,255,255,.12)", display: "block" }} />
+           style={{ width: "100%", borderRadius: large ? 28 : 24, border: "1px solid rgba(255,255,255,.12)", display: "block" }} />
       <span className="id-chip id-chip--sm" style={{ marginTop: 8 }}>Open full size</span>
     </a>
   );

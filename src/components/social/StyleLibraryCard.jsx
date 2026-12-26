@@ -117,7 +117,7 @@ function Tile({ entry, onOpen, onEdit, onDelete, busy }) {
   const photoFade = entry.enabled === false ? 0.45 : 1; // switched off: only the picture fades, its words and buttons still work
 
   return (
-    <div style={{ ...GLASS, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+    <div className="hs-slot" style={{ ...GLASS, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
       <div style={{ position: "relative", aspectRatio: "3 / 4", borderRadius: 10, overflow: "hidden", background: "rgba(255,255,255,.04)" }}>
         {/* A video body is fetched only after a deliberate tap, and only this one. */}
         {isVideo && playing ? (

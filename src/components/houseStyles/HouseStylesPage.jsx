@@ -63,7 +63,7 @@ function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
   const plates = house === "concrete" ? PLATES_OF[group] || [] : [];
   const plateSlot = plates.length > 0;
   return (
-    <div style={box} data-testid={`slot-${house}-${group}`}>
+    <div className="hs-slot" style={box} data-testid={`slot-${house}-${group}`}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
         <b style={{ fontSize: 14 }}>{GROUP_LABEL[group]}</b>
         <span style={{ fontSize: 11.5, color: "rgba(255,255,255,.5)" }}>{slot.refs.length} photo{slot.refs.length === 1 ? "" : "s"}{isLater(house, group) && !slot.refs.length ? (house === "concrete" && (group === "caps" || group === "accessories") ? " · uses PLATE-BAG until its own" : " · for later") : ""}</span>

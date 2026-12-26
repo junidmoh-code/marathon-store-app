@@ -216,7 +216,7 @@ export default function CheckSheet({ store, check, onClose, styleCodeProgress, p
               Display Confirmed
             </button>
             <button type="button" disabled={busy} onClick={() => complete("no_stock")}
-                    style={btn("rgba(255,255,255,.06)", INK)}>
+                    style={{ ...btn("rgba(255,255,255,.06)", INK), border: "1px solid var(--id-line)" }}>
               No Stock Available
             </button>
             <button type="button" disabled={busy} onClick={onClose}
