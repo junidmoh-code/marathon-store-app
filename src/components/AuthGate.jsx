@@ -34,6 +34,8 @@ import { isSuperAdmin as isSuperAdminEmail } from "../config/superAdmins";
 import { revokeBeforeSignOut } from "../push/registerPush";
 import { effectiveStoreIds } from "../utils/stores";
 import Login from "./Login";
+import { lazyScreen } from "../utils/lazyScreen.jsx";
+import { SIGNUP_ON } from "../signup/switch.js";
 import { packerRedirectUrl } from "../utils/packerRedirect";
 import EnrolmentGate from "../device/EnrolmentGate";
 import {
@@ -46,6 +48,9 @@ import ActiveStoreLayer from "./ActiveStoreLayer";
 import { resumeCopies } from "../offline/resumeCopy";
 import { setSavedShowing } from "../offline/resumeFreshness";
 import { auditSignOut, bindActiveStore, resetActiveStore, setActiveStoreLogger, signOutFailed } from "../utils/activeStore";
+
+// Sign-up with a WhatsApp code: off, so this is null and today's sign-in screen is the only one (src/signup/switch.js).
+const SignUpDoor = SIGNUP_ON ? lazyScreen(() => import("../signup/SignUpDoor.jsx")) : null;
 
 // The two calls the code screen makes. Module-level so the screen's props are
 // stable across renders.
@@ -289,7 +294,7 @@ export default function AuthGate({ children, renderTv }) {
     );
   }
 
-  if (!user || user.isAnonymous) return <Login />;
+  if (!user || user.isAnonymous) return SignUpDoor ? <SignUpDoor /> : <Login />;
   // ── NEVER A RENDER WITH ANOTHER ACCOUNT'S (OR NO) RECORD (TV board, 28 Nov 2026) ──
   // permLoaded is left TRUE by the signed-out branch above, so the first render
   // after a sign-in or a restored session used to reach the app with the user
