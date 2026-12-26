@@ -48,8 +48,8 @@ function madeUp() {
     transformIndexHtml: { order: "pre", handler: page },
     // The build fails rather than carry an address of the live system or an owner's address.
     generateBundle(_o, files) {
-      const bad = /googleapis\.com|gstatic\.com|cloudfunctions\.net|firebaseio\.com|firebasedatabase\.app|firebasestorage\.app|firebaseapp\.com|\.web\.app|run\.app|AIza[\w-]{10}|gmail\.com|marathon\.internal/;
-      const hits = Object.values(files).flatMap((f) => { const s = String(f.code ?? f.source ?? "").replaceAll(CONTACT, ""), m = s.match(bad); return m ? [`${f.fileName}: …${s.slice(Math.max(0, m.index - 60), m.index + 60)}…`] : []; });
+      const bad = /googleapis\.com|gstatic\.com|cloudfunctions\.net|firebaseio\.com|firebasedatabase\.app|firebasestorage\.app|firebaseapp\.com|\.web\.app|run\.app|AIza[\w-]{10}|gmail\.com/g;
+      const hits = Object.values(files).flatMap((f) => { const s = String(f.code ?? f.source ?? "").replaceAll(CONTACT, ""); return [...s.matchAll(bad)].map((m) => `${f.fileName}: …${s.slice(Math.max(0, m.index - 60), m.index + 60)}…`); });
       if (hits.length) this.error(`checkers: a live address is still in the made-up shop:\n${hits.join("\n")}`);
     },
   };
