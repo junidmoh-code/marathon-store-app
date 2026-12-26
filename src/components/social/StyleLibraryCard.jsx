@@ -267,7 +267,7 @@ export default function StyleLibraryCard({ onNotice, notice }) {
 
   return (
     <div style={{ padding: "12px 14px 0" }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
+      <div className="sky-small" style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
         Photos and videos you like the look of. The generator uses these as style reference
         when it composes a post. Add anything — a shot from another shop, a video that has the
         right feel, one of your own you were happy with.

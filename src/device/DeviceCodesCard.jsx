@@ -142,18 +142,18 @@ export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall })
           <button type="button" className="id-btn b2-dup" onClick={onExit}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 4, lineHeight: 1.45 }}>
+      <div className="sky-small" style={{ fontSize: 13, color: "#8e8e93", marginTop: 4, lineHeight: 1.45 }}>
         Every phone on the shared login needs its own code. A person's code works on up to 2 devices;
         a shop device's code on 1.
       </div>
       {!deviceGatesOn() && (
-        <div data-testid="device-codes-paused" style={{ fontSize: 13, color: "#ffd60a", marginTop: 8, lineHeight: 1.45 }}>
+        <div className="sky-small" data-testid="device-codes-paused" style={{ fontSize: 13, color: "#ffd60a", marginTop: 8, lineHeight: 1.45 }}>
           Device codes are paused. No phone is asked for a code, so codes made or revoked here change nothing
           until the feature is revived.
         </div>
       )}
       {list.email && (
-        <div data-email-status="" style={{ fontSize: 12.5, color: "#8e8e93", marginTop: 6 }}>
+        <div className="sky-small" data-email-status="" style={{ fontSize: 12.5, color: "#8e8e93", marginTop: 6 }}>
           Emails to the owner: last sent {when(list.email.lastSentAtMs, now)}
           {list.email.queued ? ` · ${list.email.queued} waiting (they go out together, at most every 31 minutes)` : ""}
         </div>

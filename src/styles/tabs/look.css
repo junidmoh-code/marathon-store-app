@@ -40,3 +40,11 @@ html[data-sky="on"] #root .um-chev { stroke: var(--id-quiet); }
 /* Card recon, a till that is done: the card's ground in both looks, green kept in its edge (and in its words). */
 html[data-sky="on"] #root#root#root :is(.cr-till[style*="52, 199, 89"], [style*="background: rgba(52, 199, 89, 0.07)"], [style*="background: rgba(52, 199, 89, 0.08)"]) { background: var(--sky-glass-solid) !important; border-color: var(--sky-good-rim) !important; }
 html[data-sky="on"] #root :has(> .pc-row) { row-gap: calc(var(--pc-row) * .8) !important; }
+
+/* ── Words standing on the bare page (checked by script, every screen): one shadow, handed down from the page, and taken
+   away again on everything that has its own ground, so the long lists of cards draw no text shadow at all. This also reaches
+   the screens whose files are guarded. Small paragraphs (.sky-small) also get the faint shade the product names have. ── */
+html[data-sky="on"]:not([data-theme="night"]) #root { text-shadow: var(--sky-text-shadow); }
+html[data-sky="on"]:not([data-theme="night"]) #root :is(button, input, select, textarea, [role="dialog"], .id-card, .id-tile, .id-list, .id-hubpick, .id-search, .id-join, .id-dock__in, .id-sheet, .sky-sheet, .sky-pop, .sky-glass, .um-card, .ot-card, .spp-card, .ts-row, .pull-row, .sky-stock-row, .pl-line, .so-post, .ais-tile, .ep-box, .hv-head, .cr-till, [data-order-card], [data-not-listed-row], [style*="border-radius"][style*="background"]) { text-shadow: none; }
+html[data-sky="on"]:not([data-theme="night"]) #root :is(.id-head__title, .sky-storepill, button[style*="background: none"], button[style*="background: transparent"]) { text-shadow: var(--sky-text-shadow); }
+html[data-sky="on"] #root .sky-small { background: var(--pc-shade) no-repeat -16px 0 / calc(100% + 32px) 100%; }

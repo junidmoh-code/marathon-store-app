@@ -1243,13 +1243,13 @@ function StyleKitPanel({ products = [] }) {
         </div>
       ))}
       {refsArr.length === 0 && (
-        <div style={{ textAlign:"center", color:"#555", padding:"2rem 1rem", fontSize:"0.9rem" }}>
+        <div className="sky-small" style={{ textAlign:"center", color:"#555", padding:"2rem 1rem", fontSize:"0.9rem" }}>
           No {selDef.label} references yet — add the photos that define the Marathon look for this kit.
         </div>
       )}
 
       {/* Products assigned to this kit (one tap) */}
-      <div style={{ display:"flex", alignItems:"center", gap:8, margin:"18px 0 8px" }}>
+      <div className="sky-small" style={{ display:"flex", alignItems:"center", gap:8, margin:"18px 0 8px" }}>
         <span style={{ fontSize:13.5, fontWeight:800, color:"#fff" }}>Products assigned to {selDef.label}</span>
         <span style={{ fontSize:11, color:"rgba(255,255,255,.4)" }}>{assignedHere.length} by hand · the rest come from their category</span>
       </div>
@@ -1303,7 +1303,7 @@ function StyleKitPanel({ products = [] }) {
           </button>
         )}
       </div>
-      <div style={{ fontSize:10.5, color:"rgba(255,255,255,.35)", marginTop:8, lineHeight:1.5 }}>
+      <div className="sky-small" style={{ fontSize:10.5, color:"rgba(255,255,255,.35)", marginTop:8, lineHeight:1.5 }}>
         The prompt locks scene rules (product identity, layout, no reference-product leakage); the reference photos are
         the authority on the exact backdrop, angle, lighting and framing — never on the product. Product name + any
         regenerate fix-note are added automatically per product.
@@ -1648,7 +1648,7 @@ export function AiStudioView({ products, onExit }) {
                 <span style={{ color:"#4A7FFF" }}>{RoleIcons.ai_studio}</span>
                 <span style={{ fontSize:25, fontWeight:800, letterSpacing:-.5 }}>AI Studio</span>
               </div>
-              <div style={{ fontSize:13, color:"rgba(255,255,255,.5)", marginTop:4 }}>{isSuperAdmin ? "Every AI tool in one place — super admin only." : "Regenerate product photos. Every image is logged with its cost."}</div>
+              <div className="sky-small" style={{ fontSize:13, color:"rgba(255,255,255,.5)", marginTop:4 }}>{isSuperAdmin ? "Every AI tool in one place — super admin only." : "Regenerate product photos. Every image is logged with its cost."}</div>
             </div>
             {narrow && switchViewBtn}
           </div>

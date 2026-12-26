@@ -156,7 +156,7 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
           {onExit && <button className="b2-dup" onClick={onExit} style={{ ...chip(false), padding: "6px 10px" }}>← Home</button>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="b2-dup" style={{ fontSize: 16, fontWeight: 800 }}>Concrete products</div>
-            <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.45)" }}>Temporary · switch ON = Concrete-only (sold on the Concrete website only)</div>
+            <div className="sky-small" style={{ fontSize: 11.5, color: "rgba(255,255,255,.45)" }}>Temporary · switch ON = Concrete-only (sold on the Concrete website only)</div>
           </div>
           <span style={{ fontSize: 12, color: "rgba(255,255,255,.55)", whiteSpace: "nowrap" }}>{onCount} on</span>
         </div>

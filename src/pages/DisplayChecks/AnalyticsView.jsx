@@ -137,7 +137,7 @@ export default function AnalyticsView({ store, wide, activeItems, completedItems
         ))}
       </Section>
 
-      <div style={{ ...META, color: "var(--id-quiet)", textAlign: "center", marginTop: 4 }}>
+      <div className="sky-small" style={{ ...META, color: "var(--id-quiet)", textAlign: "center", marginTop: 4 }}>
         Today only · month-over-month trends arrive with the stats function
       </div>
     </div>

@@ -195,7 +195,7 @@ export default function BulkPricingTab({ products = [] }) {
         <span style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>Bulk Pricing</span>
         <span style={{ fontSize: 12, color: "rgba(255,255,255,.45)" }}>{list.length} products</span>
       </div>
-      <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
+      <div className="sky-small" style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
         Select products, then set a fixed price or apply a percentage change. Every change previews first and is undoable by batch from History.
       </div>
 

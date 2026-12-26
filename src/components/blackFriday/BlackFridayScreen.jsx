@@ -1898,7 +1898,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
               // APPROVED CLEANUP (Junid, 30 Nov 2026): no daily plan, category rotation or time slots here — one
               // Scheduling button opens its own simple tab. Everything approved is posted the same day.
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                <div style={{ flex: 1, fontSize: 12, color: "#dfe7ff" }}>Approved photos post only when you tap Done approving{d.brain && d.brain.paused ? <b style={{ color: AMBER }}> · posting is OFF</b> : null}.</div>
+                <div className="sky-small" style={{ flex: 1, fontSize: 12, color: "#dfe7ff" }}>Approved photos post only when you tap Done approving{d.brain && d.brain.paused ? <b style={{ color: AMBER }}> · posting is OFF</b> : null}.</div>
                 <button data-testid="scheduling-open" onClick={() => setSched(true)} style={{ ...bGray, padding: "6px 12px", fontSize: 12 }}>Scheduling</button>
               </div>
             )}

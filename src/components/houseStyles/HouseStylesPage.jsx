@@ -135,7 +135,7 @@ export default function HouseStylesPage({ onExit }) {
             </button>
           ))}
         </div>
-        <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>
+        <div className="sky-small" style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>
           {house === "marathon"
             ? "Marathon's house style is exactly as it is now — the photos here are kept for reference and do not change how Marathon photos are made."
             : "Concrete never generates a background: every Concrete photo is a fixed plate made once from your photo, and only the product changes. Clothing: tap \"Single piece (pink pants on the post)\" and \"Two-piece set (black tracksuit on the T-bar)\". Bags: tap \"Bag on the plinth\" — caps, beanies and other accessories stand on that plinth too until they have their own. Each upload makes the plate and one test photo straight away; approve the plate when it looks right."}

@@ -457,7 +457,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
           <button className="b2-dup" onClick={onExit} style={btn}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 10 }}>
+      <div className="sky-small" style={{ fontSize: 13, color: "#8e8e93", marginTop: 10 }}>
         Each device reports its own health. Nothing here is a live subscription
         except the switch below.
       </div>
@@ -507,7 +507,7 @@ export default function MirrorFleetCard({ authUser, onExit }) {
       </div>
 
       {!deviceGatesOn() && (
-        <div data-testid="quarantine-paused" style={{ marginTop: 12, color: "#ffd60a", fontSize: 13 }}>
+        <div className="sky-small" data-testid="quarantine-paused" style={{ marginTop: 12, color: "#ffd60a", fontSize: 13 }}>
           Device quarantine is paused. A flag set here is saved but does nothing until it is revived.
         </div>
       )}
@@ -588,13 +588,13 @@ export default function MirrorFleetCard({ authUser, onExit }) {
             <Tile label="Evicting" value={evicting.length} tone={evicting.length ? "#ff453a" : "#30d158"} />
           </div>
           {evicting.length > 0 && (
-            <div style={{ marginTop: 12, fontSize: 13, color: "#ff453a" }}>
+            <div className="sky-small" style={{ marginTop: 12, fontSize: 13, color: "#ff453a" }}>
               {evicting.length} device(s) had their copy deleted by the browser
               today: {evicting.map((d) => `${d.label || d.deviceId}${d.downloading ? " (downloading it again now)" : ""}`).join(", ")}.
             </div>
           )}
           {tripped.length > 0 && (
-            <div style={{ marginTop: 12, fontSize: 13, color: "#ff453a" }}>
+            <div className="sky-small" style={{ marginTop: 12, fontSize: 13, color: "#ff453a" }}>
               {tripped.length} device(s) found something wrong with part of
               their copy. They are reading that part live from the database
               until it downloads again — nothing is lost and nothing is wrong

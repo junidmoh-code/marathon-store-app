@@ -781,7 +781,7 @@ function UserDetailView({ user, onBack }) {
           value={localStockRole}
           onChange={setStockRole}
         />
-        <div style={{ fontSize: 11, padding: "6px 4px 0", marginBottom: 22, lineHeight: 1.5,
+        <div className="sky-small" style={{ fontSize: 11, padding: "6px 4px 0", marginBottom: 22, lineHeight: 1.5,
                       color: stockHint ? GREEN : TEXT_2, transition: "color 200ms" }}>
           {stockHint || "The one thing that isn’t a toggle — you pick a single level, because the till & database enforce it as one. Auto-set when you switch on a Stock permission above."}
         </div>
@@ -806,7 +806,7 @@ function UserDetailView({ user, onBack }) {
             );
           })}
         </div>
-        <div style={{ fontSize: 11, color: TEXT_2, padding: "0 4px", marginBottom: 22, lineHeight: 1.5 }}>
+        <div className="sky-small" style={{ fontSize: 11, color: TEXT_2, padding: "0 4px", marginBottom: 22, lineHeight: 1.5 }}>
           {localDestShop
             ? <>Sees &amp; acts on <span style={{ color: BLUE_L }}>{SHOP_LABELS[localDestShop]}</span> orders only — enforced at the database. Keep warehouse &amp; admin on “All stores”.</>
             : "All stores — no restriction (correct for warehouse & admin). Pick a shop to lock a store assistant to one store."}

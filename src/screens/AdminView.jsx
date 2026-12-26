@@ -414,7 +414,7 @@ function AdminReviewCategoriesTab({ products = [] }) {
         </div>
       )}
 
-      <div style={{ fontSize:12, color:"rgba(255,255,255,.45)", marginBottom:10 }}>
+      <div className="sky-small" style={{ fontSize:12, color:"rgba(255,255,255,.45)", marginBottom:10 }}>
         Items the auto-classifier couldn’t type. Tick several (or “Select all matching”), pick one category, and assign in a single confirmed step. Only the category label changes — product type is untouched, so refill and display checks are unaffected.
       </div>
 
@@ -742,7 +742,7 @@ function MissingPricesTab({ products = [] }) {
         <span style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>Missing Prices</span>
         <span style={{ background: "rgba(251,191,36,.15)", border: "1px solid rgba(251,191,36,.35)", color: "#FBBF24", fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 12 }}>{list.length}</span>
       </div>
-      <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
+      <div className="sky-small" style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
         Products without a selling price. Assign prices immediately — saving opens the next one automatically. Tick several to fill one price across all of them.
       </div>
 
