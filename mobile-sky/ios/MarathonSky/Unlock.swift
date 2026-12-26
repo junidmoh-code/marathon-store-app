@@ -4,7 +4,9 @@ import WebKit
 
 /// Face ID or Touch ID on opening the app. The rules are in UnlockRules; this is the screen, the clock and the phone's own check.
 /// The lock is a window of its own above everything the app shows, its dialogs and sheets too. The page loads behind it.
-/// The page can say who is signed in and ask to turn the lock on or off. There is no message that opens the lock.
+/// The page can say who is signed in and ask to turn the lock on or off. One message can lift the lock:
+/// "nobody is signed in", from a page that has just started, because the sign-in screen must show without a question. A page that
+/// was open before is not believed: it is started again first.
 final class Unlock: NSObject, WKScriptMessageHandler {
     static let shared = Unlock()                                   // as long as the app runs, whatever happens to its window
 

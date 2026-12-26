@@ -44,7 +44,9 @@ import org.json.JSONObject;
  * that only a strong (class 3) finger or face can use, and that Android itself throws away when the set of fingers or faces
  * changes. The key locks up nothing: that it works is the proof. Android 9 and newer; on 8 there is no offer.
  *
- * The page can say who is signed in and ask to turn the lock on or off. There is no message that opens the lock.
+ * The page can say who is signed in and ask to turn the lock on or off. One message can lift the lock:
+ * "nobody is signed in", from a page that has just started, because the sign-in screen must show without a question. A page that
+ * was open before is not believed: it is started again first.
  */
 final class Unlock {
     private static final String KEY = "sky-unlock", PROBE = "sky-unlock-probe";
