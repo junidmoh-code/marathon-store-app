@@ -33,7 +33,7 @@ export function CardPhoto({ product = null, productId = product?.id, snapshot = 
   const src = steps.find((u) => !cur.failed.includes(u)) || full;
 
   const attach = useCallback((el) => {
-    if (!el) return undefined;
+    if (!el?.dataset) return undefined;       // a test's stand-in element: nothing to paint or watch
     // Before the first paint. Already here (memory, or shown earlier this session): leave it alone.
     if (wasShown(src) || (el.complete && el.naturalWidth > 0)) return undefined;
     el.dataset.ph = fade ? "wait" : "block";
