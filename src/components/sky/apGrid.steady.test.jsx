@@ -4,6 +4,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
+import { readFileSync } from "node:fs";
+import { DisplaySellCounter } from "../assistant/DisplaySell.jsx";
 import AssistantPhone from "./AssistantPhone.jsx";
 import { keepSeen } from "../assistant/wallOrder";
 import { popularFirst } from "../assistant/popularSneakers";
@@ -96,6 +98,14 @@ describe("late answers on the order wall", () => {
   it("5. leaving and coming back: a new opening, in the order the app gives it", () => {
     open(); then({ products: late() }); expect(wall()).not.toEqual(ids(late()));
     act(() => r.unmount()); open({ products: late() }); expect(wall()).toEqual(ids(late()));
+  });
+  it("the pill above the shoes has its room from the start: hidden until its number is known, then in the same place", () => {
+    const src = readFileSync(new URL("../../screens/AssistantView.jsx", import.meta.url), "utf8");
+    expect(src).toContain('counter={!isRefillMode && onSection2Hubs ? <DisplaySellCounter sold={displaySoldToday ?? 0} style={displaySoldToday === null ? { visibility: "hidden" } : null} /> : null}');
+    const pill = (sold, style) => { const t = TestRenderer.create(<DisplaySellCounter sold={sold} style={style} />); const { visibility, color, ...room } = t.toJSON().props.style; return { visibility, room, words: t.toJSON().children.join("") }; };
+    const wait = pill(0, { visibility: "hidden" }), known = pill(3, null);
+    expect(wait.visibility).toBe("hidden"); expect(known.visibility).toBeUndefined();
+    expect(wait.room).toEqual(known.room); expect(wait.words.length).toBe(known.words.length);
   });
   it("6. a chosen shoe, its sheet open: the same shoe stays chosen, on the same card", () => {
     open({ selectedId: "p4" }); const chosen = () => cards().filter((c) => c.props["aria-current"] === "true");
