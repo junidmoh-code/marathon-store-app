@@ -71,6 +71,11 @@ final class UnlockUITests: XCTestCase {
         enrolled(true); app.launch()
         if signIn.waitForExistence(timeout: 8) { signIn("thandi") }
         if offer.waitForExistence(timeout: 8) { offer.buttons["Use Face ID"].tap(); sleep(2); face(true); sleep(2) }
+        open(); settings.tap()                                     // the test before this one may have ended on "Not now"
+        let sw = app.webViews.switches["Unlock with Face ID"]
+        XCTAssert(sw.waitForExistence(timeout: 10)); app.swipeUp(); sleep(1)
+        if sw.value as? String != "1" { sw.tap(); sleep(2); face(true); sleep(2) }
+        XCTAssertEqual(sw.value as? String, "1")
         for look in [XCUIDevice.Appearance.light, .dark] {
             XCUIDevice.shared.appearance = look; sleep(1)
             app.terminate(); app.launch(); sleep(3); shot(look == .dark ? "lock-night" : "lock-day")
@@ -97,6 +102,12 @@ final class UnlockUITests: XCTestCase {
         XCTAssertFalse(settings.exists && settings.isHittable)
         XCUIDevice.shared.press(.home); sleep(2); app.activate(); sleep(3) // left while the phone was asking: nobody refused
         XCTAssertFalse(signIn.exists, "not signed out"); XCTAssertFalse(settings.exists && settings.isHittable); shot("left-while-asking")
+        let top = phone.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.0)), low = phone.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.99))
+        top.press(forDuration: 0.1, thenDragTo: phone.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.8))); sleep(2); shot("notification-centre")
+        low.press(forDuration: 0.1, thenDragTo: phone.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.2))); sleep(1); app.activate(); sleep(3)
+        shot("after-notification-centre")
+        XCTAssertFalse(signIn.exists, "not signed out"); XCTAssertFalse(settings.exists && settings.isHittable)
+        if app.buttons["Unlock with Face ID"].isHittable { print("BUTTONS AFTER NOTIFICATION CENTRE"); app.buttons["Unlock with Face ID"].tap(); sleep(2) }
         face(true); open()
     }
 
