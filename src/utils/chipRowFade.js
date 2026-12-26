@@ -11,6 +11,9 @@ export const CHIP_ROW_SELECTOR = [
   "[data-chip-row]",
   '[role="tablist"]:not(.wht-tiles)',
   "#root [data-chip-auto]",
+  ".id-row--scroll",      // chips and pickers in one sliding row (Barcodes, the tabs of a screen)
+  ".sky-brandstrip",      // the brands on the Order screen
+  ".mx-routes",           // the pick lists on Stock, Excess
 ].join(",");
 
 // A legacy row that looks like a chip row: it wraps, and all it holds are buttons (a count may sit between them), at least

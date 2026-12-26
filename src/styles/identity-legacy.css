@@ -63,9 +63,10 @@ html[data-sky="on"] #root [style*="font-weight: 600"], html[data-sky="on"] #root
 html[data-sky="on"] #root button[style*="background: rgba(0, 150, 70"], html[data-sky="on"] #root button[style*="background: rgb(74, 222, 128)"], html[data-sky="on"] #root button[style*="background: rgba(34, 197, 94"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
 html[data-sky="on"] #root button[style*="background: rgba(0, 150, 70"] *, html[data-sky="on"] #root button[style*="background: rgb(74, 222, 128)"] * { color: inherit !important; }
 
-/* Popups: the page behind is dimmed, the popup itself is solid. */
+/* Popups: the page behind is dimmed, the popup itself lets a little of it through by day (--id-sheet). */
 html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="background: rgba(0, 0, 0"] { background: var(--id-scrim) !important; }
-html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="background: rgba(0, 0, 0"] > div[style*="background"]:not([style*="background: rgba(0, 0, 0"]):not([style*="background: transparent"]):not([style*="background: none"]),
+html[data-sky="on"] #root [style*="position: fixed"][style*="inset: 0"][style*="background: rgba(0, 0, 0"] > div[style*="background"]:not([style*="background: rgba(0, 0, 0"]):not([style*="background: transparent"]):not([style*="background: none"]) { background: var(--id-sheet) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* A bar that stands on the page itself (nothing dimmed behind it) stays solid. */
 html[data-sky="on"] #root [style*="position: fixed"][style*="bottom: 0"][style*="border-radius"][style*="background"] { background: var(--id-pop) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* A camera, a scanner or a photo that fills the screen is a screen of its own: nothing of the page behind it shows (Junid, 25 Dec 2026). */

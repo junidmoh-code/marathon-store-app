@@ -27,7 +27,7 @@
   --id-glow: 0 0 0 0 transparent;
   --id-line: rgba(222, 236, 250, .4);
   --id-shadow: 0 8px 24px -14px rgba(6, 22, 44, .6);
-  --id-quiet: #e0e9f3; --id-sheet-foot: #30475f; --id-amber: #ffe36b; --id-age-bg: rgba(20, 36, 56, .4); --id-switch-off: rgba(20, 36, 56, .55); --id-switch-knob: #eef3f8; --id-ic: #fff; --id-btn-shade: linear-gradient(180deg, rgba(255, 214, 140, .5), rgba(255, 170, 60, 0) 55%, rgba(214, 98, 0, .22)); --id-pop: #3a546f; --id-scrim: rgba(8, 24, 44, .5);
+  --id-quiet: #e0e9f3; --id-sheet-foot: #30475f; --id-amber: #ffe36b; --id-age-bg: rgba(20, 36, 56, .4); --id-switch-off: rgba(20, 36, 56, .55); --id-switch-knob: #eef3f8; --id-ic: #fff; --id-btn-shade: linear-gradient(180deg, rgba(255, 214, 140, .5), rgba(255, 170, 60, 0) 55%, rgba(214, 98, 0, .22)); --id-pop: #3a546f; --id-sheet: rgba(38, 58, 84, .72); --id-scrim: rgba(8, 24, 44, .5);
   --id-spark: #ffab33; --id-peak-glow: 0 0 12px rgba(255, 170, 60, .45); --id-bar-peak: linear-gradient(180deg, #ffbf62, #f0902a); --id-bar: linear-gradient(180deg, rgba(255, 175, 75, .62), rgba(255, 160, 50, .3)); --id-bar-peak-x: linear-gradient(90deg, #f0902a, #ffbf62); --id-bar-x: linear-gradient(90deg, rgba(255, 175, 75, .62), rgba(255, 160, 50, .3)); --id-face-bg: rgba(255, 170, 60, .24); --id-face-ink: #ffd49a;
   /* The product card (boxless by day: photo, name, price on the picture itself; a dark lit card by night). */
   --pc-bg: transparent; --pc-line: transparent; --pc-pad: 0px; --pc-gap: 26px; --pc-row: 22px; --pc-r: 30px; --pc-shadow: var(--sky-text-shadow);
@@ -43,7 +43,7 @@ html[data-theme="night"] {
   --id-line: rgba(246, 172, 92, .38);
   --id-glow: 0 0 20px -6px rgba(255, 150, 50, .5);
   --id-shadow: 0 8px 24px -14px rgba(0, 0, 0, .7);
-  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffdf5e; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-ic: #ffb765; --id-btn-shade: linear-gradient(180deg, rgba(255, 206, 130, .42), rgba(255, 160, 60, 0) 55%, rgba(196, 82, 0, .28)); --id-pop: #10151e; --id-scrim: rgba(0, 0, 0, .62);
+  --id-quiet: #b9c1cf; --id-sheet-foot: #0d1118; --id-amber: #ffdf5e; --id-age-bg: rgba(255, 255, 255, .07); --id-switch-off: rgba(150, 165, 192, .3); --id-switch-knob: #f4f6fa; --id-ic: #ffb765; --id-btn-shade: linear-gradient(180deg, rgba(255, 206, 130, .42), rgba(255, 160, 60, 0) 55%, rgba(196, 82, 0, .28)); --id-pop: #10151e; --id-sheet: #10151e; --id-scrim: rgba(0, 0, 0, .62);
   --id-spark: #f09a38; --id-peak-glow: 0 0 12px rgba(240,150,50,.4); --id-bar-peak: linear-gradient(180deg, #ffb257, #e8842a); --id-bar: linear-gradient(180deg, rgba(240,150,50,.5), rgba(240,150,50,.16)); --id-bar-peak-x: linear-gradient(90deg, #e8842a, #ffb257); --id-bar-x: linear-gradient(90deg, rgba(240,150,50,.55), rgba(240,150,50,.22)); --id-face-bg: rgba(240,150,50,.18); --id-face-ink: #ffb257;
   --pc-bg: var(--id-card); --pc-line: var(--id-line); --pc-pad: 9px; --pc-gap: 12px; --pc-row: 12px; --pc-r: 19px; --pc-shadow: none; --pc-shade: none;
 }
@@ -167,6 +167,8 @@ html .id-sheet .id-bc__zoom { flex: 0 0 auto; width: 72px; height: 72px; padding
 html .id-sheet .id-bc__stp input { flex: 1; min-width: 0; width: 100%; height: 34px; padding: 0; border: 0; border-radius: 12px; background: rgb(var(--sky-r) / .18); color: inherit; text-align: center; font: 500 16px/1 var(--sky-font); outline: none; -moz-appearance: textfield; appearance: textfield; }
 .id-bc__stp input::-webkit-outer-spin-button, .id-bc__stp input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .id-sheet__foot { position: sticky; bottom: 0; display: flex; justify-content: center; margin: 0 -20px; padding: 16px 20px 4px; pointer-events: none; background: linear-gradient(transparent, var(--id-sheet-foot) 45%); }
+/* A sheet that shows all it has needs no ground under its button. */
+[data-fits] > .id-sheet__foot, [data-fits] .id-sheet__foot { background: none; }
 .id-sheet__foot > * { pointer-events: auto; }
 
 /* A dark photo keeps its edge on a dark card. */
@@ -269,9 +271,9 @@ html[data-sky="on"] #root .id-datejoin input[type="date"]::-webkit-date-and-time
    filled, one main pill in the middle at the bottom. Markup and handlers are
    the ones in SkySheet / SkyPopover / SkyBottomBar, untouched. */
 html[data-sky="on"] :is(.sky-sheetdim, .sky-dsheetdim) { background: var(--id-scrim); }
-html[data-sky="on"] #root .sky-dsheet.sky-dsheet { background: var(--id-pop) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-html[data-sky="on"] .sky-ovl.sky-ovl--sheet { background: var(--id-pop); }
-html[data-sky="on"] .sky-sheet.sky-sheet--v3 { background: var(--id-pop); color: var(--sky-ink-deep); border: 1px solid var(--id-line); border-bottom: 0; border-radius: 30px 30px 0 0; box-shadow: none; }
+html[data-sky="on"] #root .sky-dsheet.sky-dsheet { background: var(--id-sheet) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-sky="on"] .sky-ovl.sky-ovl--sheet { background: var(--id-sheet); }
+html[data-sky="on"] .sky-sheet.sky-sheet--v3 { background: var(--id-sheet); color: var(--sky-ink-deep); border: 1px solid var(--id-line); border-bottom: 0; border-radius: 30px 30px 0 0; box-shadow: none; }
 html[data-sky="on"] .sky-sheet--v3 .sky-sheet__handle span { background: var(--id-line-strong, var(--id-line)); }
 html[data-sky="on"] .sky-sheet--v3 .sky-sheet__img { filter: none; }
 html[data-sky="on"] .sky-sheet--v3 .sky-sheet__name { font: 500 19px/1.22 var(--sky-font); color: var(--sky-ink-deep); text-shadow: none; }
