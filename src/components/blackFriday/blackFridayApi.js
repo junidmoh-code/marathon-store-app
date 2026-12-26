@@ -4,7 +4,9 @@
 import { httpsCallable } from "../../utils/callable.js";
 import { ref, get, query, orderByKey, limitToFirst } from "firebase/database";
 import { functions, auth, app, database } from "../../firebase";
-import { totalUnits } from "./stockTotal";
+import { totalUnits, createTotalsStore } from "./stockTotal";
+import { ONLINE_EXCLUDED_LOCATIONS } from "../../utils/onlinePool";
+import { onIdentityChange } from "../../utils/identityChange";
 import { createPhotoStore } from "./photoStore";
 import { streamCallable } from "../newArrivals/studioStream";
 import { photoStagesApi } from "../../utils/photoStagesApi";
@@ -21,6 +23,7 @@ let locsP = null;
 const stockLocs = () => (locsP ||= get(query(ref(database, "locations"), orderByKey(), limitToFirst(100)))
   .then((s) => Object.keys(s.val() || {}))
   .catch((e) => { locsP = null; throw e; }));
+let totalsKept = null, dropTotals = null;
 const val = async (path) => (await get(ref(database, path))).val();
 
 const THUMB_HOST = "firebasestorage.googleapis.com";
@@ -51,7 +54,8 @@ export const blackFridayApi = {
   // TOTAL STOCK (Junid, 6 Dec 2026): { pid: units across every location | null }, keyed reads per product
   // (stock/{loc}/{pid} + products/{pid}/sizes), only for the rows on screen.
   stockTotals: async (pids) => {
-    const locs = await stockLocs();
+    // In Transit and the dead stockroom never count (stockTotal.js), so they are not read either.
+    const locs = (await stockLocs()).filter((l) => !ONLINE_EXCLUDED_LOCATIONS.includes(l));
     const out = {};
     await Promise.all((pids || []).map(async (pid) => {
       try {
@@ -62,6 +66,13 @@ export const blackFridayApi = {
       } catch { out[pid] = null; }
     }));
     return out;
+  },
+  // The numbers already read, kept while the person moves between screens (S161 round three): coming back shows them
+  // at once and only one older than three minutes is read again. A number on a row, nothing acts on it. Gone on
+  // sign-out and on a change of user.
+  totalsStore: () => {
+    if (!dropTotals) dropTotals = onIdentityChange(() => { totalsKept = null; });
+    return (totalsKept ||= createTotalsStore(blackFridayApi.stockTotals, { ttlMs: 3 * 60_000 }));
   },
   // One section: "main" (13+ on hand) or "under" (Show under 13).
   // → { review: [row], approved: [row], totals, rejected, styles, schedule, plan, postingPaused, meta }
