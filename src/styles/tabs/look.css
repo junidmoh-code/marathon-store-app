@@ -37,3 +37,5 @@ html[data-sky="on"] :is(#root, .sky-ovl) :is(input, select, textarea) { color-sc
 /* The Users list is one long card that starts on the snow: a deeper ground by day, and its arrows light in both looks. */
 html[data-sky="on"]:not([data-theme="night"]) #root#root#root#root .um-card { background: var(--id-card), var(--id-card) !important; }
 html[data-sky="on"] #root .um-chev { stroke: var(--id-quiet); }
+/* Card recon, a till that is done: the card's ground in both looks, green kept in its edge (and in its words). */
+html[data-sky="on"] #root#root#root :is(.cr-till[style*="52, 199, 89"], [style*="background: rgba(52, 199, 89, 0.07)"], [style*="background: rgba(52, 199, 89, 0.08)"]) { background: var(--sky-glass-solid) !important; border-color: var(--sky-good-rim) !important; }
