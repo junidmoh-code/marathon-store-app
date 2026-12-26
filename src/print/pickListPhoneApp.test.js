@@ -14,3 +14,10 @@ it("browser: a new tab as before; a blocked one says so in the same words as bef
   set("Mozilla/5.0 (iPhone) Safari/604.1", () => null);
   expect(openPickList(spec)).toBe(false); expect(pickListProblem()).toBe("popup blocked — allow popups for this site and retry");
 });
+
+it("a pick list that did not print gets no tick line above its failure", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../components/stock/MoveExcess.jsx", import.meta.url), "utf8");
+  expect(src).toContain("failed: [pickListProblem()], print: true");
+  expect(src).toMatch(/\{!lastResult\.print && <span[^\n]*✓<\/span>\}/);
+});

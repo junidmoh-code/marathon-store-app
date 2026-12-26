@@ -152,7 +152,7 @@ export default function MoveExcess({ products = [], actorRole }) {
       generatedBy: actorRole || "warehouse",
       groups: r.groups,
     });
-    if (!ok) setLastResult({ name: "Pick list", dest: r.to, moved: 0, failed: [pickListProblem()] });
+    if (!ok) setLastResult({ name: "Pick list", dest: r.to, moved: 0, failed: [pickListProblem()], print: true });
   };
 
   const destTotals = useMemo(() => ({
@@ -301,8 +301,9 @@ export default function MoveExcess({ products = [], actorRole }) {
 
       {lastResult && (
         <div style={{ ...GLASS, padding: "10px 13px", marginBottom: 12, fontSize: 12.5 }}>
-          <span style={{ color: GREEN, fontWeight: 700 }}>{lastResult.name}: {lastResult.moved} units → {String(lastResult.dest).split(" + ").map((d) => label(d)).join(" + ")} ✓</span>
-          {lastResult.failed.length > 0 && <div style={{ color: RED, marginTop: 4 }}>Failed: {lastResult.failed.join(" · ")}</div>}
+          {/* A pick list comes here only when it did NOT print: no tick above "Failed". */}
+          {!lastResult.print && <span style={{ color: GREEN, fontWeight: 700 }}>{lastResult.name}: {lastResult.moved} units → {String(lastResult.dest).split(" + ").map((d) => label(d)).join(" + ")} ✓</span>}
+          {lastResult.failed.length > 0 && <div style={{ color: RED, marginTop: lastResult.print ? 0 : 4 }}>{lastResult.print ? "Pick list failed" : "Failed"}: {lastResult.failed.join(" · ")}</div>}
         </div>
       )}
 
