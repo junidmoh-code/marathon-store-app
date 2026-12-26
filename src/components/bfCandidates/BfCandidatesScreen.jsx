@@ -128,7 +128,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
           <div className="bfc-facts">
             <span><b>{r.qty}</b> <small>on hand</small></span>
             {r.arrivedOn && <span><b>{r.sold}</b> <small>sold of {r.received}</small></span>}
-            <span><b>{r.retailPrice ? price(r.retailPrice) : "not set"}</b> <small>retail</small></span>
+            <span><b className={r.retailPrice ? "sky-money" : undefined}>{r.retailPrice ? price(r.retailPrice) : "not set"}</b> <small>retail</small></span>
           </div>
         )}
         {r.arrivedOn && <div style={{ color: GRAY, fontSize: "0.8rem", marginTop: 4 }}>{r.lastReceivedOn ? "In since" : "Arrived"} {r.arrivedOn} · Stock price {r.stockPrice ? price(r.stockPrice) : "not set"}</div>}

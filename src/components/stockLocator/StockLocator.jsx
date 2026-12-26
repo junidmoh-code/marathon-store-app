@@ -39,7 +39,7 @@ const pushRecent = (id) => {
   } catch { /* storage unavailable — the recent list is a convenience only */ }
 };
 
-const priceText = (p) => { const n = retailPriceOf(p); return n == null ? "No price" : `R${n.toLocaleString("en-ZA")}`; };
+const priceText = (p) => { const n = retailPriceOf(p); return n == null ? "No price" : <span className="sky-money">{`R${n.toLocaleString("en-ZA")}`}</span>; };
 
 function Thumb({ product, size = 52, className = "sl-thumb" }) {
   const url = primaryPhotoUrl(product);
@@ -75,7 +75,7 @@ function ProductResult({ product, registry, online, onRetry }) {
   const sel = selRaw != null && view.bySize.some((s) => s.key === selRaw) ? selRaw : null;
   useEffect(() => { if (selRaw != null && sel == null) setSel(null); }, [selRaw, sel]);
   const num = labelNumberOf(product);
-  const meta = [num ? `#${num}` : null, product.sku ? String(product.sku) : null, priceText(product)].filter(Boolean).join(" · ");
+  const meta = [num ? `#${num}` : null, product.sku ? String(product.sku) : null].filter(Boolean).map((t) => `${t} · `).join("");
   const brand = brandOf(product);
   const failed = new Set(errorIds);
   const nothingAnswered = settledIds.size === 0;
@@ -88,7 +88,7 @@ function ProductResult({ product, registry, online, onRetry }) {
         <div className="sl-mid">
           {brand && <div className="sl-brand">{brand}</div>}
           <div className="sl-name">{product.name}</div>
-          <div className="sl-meta">{meta}</div>
+          <div className="sl-meta">{meta}{priceText(product)}</div>
         </div>
         <div className="sl-total">
           <b>{!settled ? "…" : errorIds.length ? `${view.total}+` : view.total}</b>
