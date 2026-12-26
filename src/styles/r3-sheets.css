@@ -1,0 +1,43 @@
+/* ── EVERY SHEET REACHES THE BOTTOM EDGE (Junid, 26 Dec 2026: "it's not out completely, it's cut") ──
+   One rule for the three sheet shells (DragSheet, SkyOverlay's sheet, SkySheet). Loaded by sheetDrag.js.
+   • The fill goes on 400px BELOW the sheet's own box: drawn as plain copies of the box under it (no blur), so it is part
+     of the one layer that moves, and is not cut by the sheet's own scrolling. Pulled up, springing back, an address bar
+     that folds away, a home bar, a keyboard that slides off: there is always sheet under the sheet.
+   • The safe gap is inside the sheet, after its content: the home bar, or the phone keyboard while it is up (--sheet-kb,
+     written by sheetKeyboard.js on the sheet itself). No sheet adds its own, and nothing outside a sheet may. */
+/* :is(body, #s#s) is still just "in the body", but counts as two ids: the old look's rules for a dark background with an
+   id in them (sky-theme.css) had put their own shadow on "Assign category" and "Refill required", and their fill was gone. */
+html[data-sky="on"] :is(body, #s#s) :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl.sky-ovl--sheet, .sky-sheet.sky-sheet--v3) {
+  --sheet-gap: max(env(safe-area-inset-bottom, 0px), var(--sheet-kb, 0px));
+  border-bottom: 0 !important; border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important;
+  box-shadow: 0 80px 0 0 var(--id-pop), 0 160px 0 0 var(--id-pop), 0 240px 0 0 var(--id-pop), 0 320px 0 0 var(--id-pop), 0 400px 0 0 var(--id-pop) !important; }
+html[data-sky="on"] body :is(.sky-dsheet:not(.sky-dsheet--mid), .sky-ovl.sky-ovl--sheet, .sky-sheet.sky-sheet--v3)::after { content: ""; display: block; flex: 0 0 auto; height: var(--sheet-gap); }
+html[data-sky="on"] body .sky-ovl.sky-ovl--sheet { padding-bottom: 16px; }
+html[data-sky="on"] body .sky-sheet.sky-sheet--v3 { padding-bottom: 18px; }
+html[data-sky="on"] body .id-sheet__foot { bottom: var(--sheet-gap, 0px); }
+/* The dimming goes past the bottom edge too. */
+.sky-sheetdim, .sky-dsheetdim, .sky-ovl-root[data-variant="sheet"] .sky-ovl-scrim { bottom: -400px; }
+
+/* Checkout: the deals tick is a row as wide as the boxes above it, not a button as wide as its words. */
+html[data-sky="on"] #root#root label.ck-deals { display: flex !important; justify-content: flex-start; width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 22px !important; }
+
+/* "Refill required" swiped away: this bar stands until its sizes are done. Under every sheet, above a screen's own bottom bar. */
+html[data-sky="on"] #root#root button.r3-refillbar { position: fixed; z-index: 48; left: 50%; transform: translateX(-50%); bottom: calc(var(--sky-bar-space) + 8px); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); min-height: 44px; padding: 8px 18px; box-sizing: border-box;
+  border: 1px solid transparent; border-radius: 999px; background: var(--sky-fill); color: var(--sky-on-fill); font: 500 14.5px/1.2 var(--sky-font); cursor: pointer; }
+.r3-refillbar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r3-refillbar > b { flex: 0 0 auto; font-weight: 500; text-decoration: underline; }
+
+/* ── A TAP ANSWERS AT ONCE (Junid, 26 Dec 2026) ── The browser itself draws the pressed look on touch-down: no script, no
+   state. :where() counts for nothing, so any button that already has a pressed look of its own keeps it. */
+:where(html[data-sky="on"]) :where(button, a, label, summary, select, [role="button"], [role="tab"], .r3-press) { touch-action: manipulation; }
+@media (hover: none) { :where(html[data-sky="on"]) :where(button:not(:disabled), summary, [role="button"], [role="tab"], .r3-press):where(:active) { opacity: .72; } }
+
+/* ── THE ORDER WALL IS NEVER BARE (Junid, 27 Nov and 26 Dec 2026) ── Cards far from the screen are not built; their place shows
+   their shapes: one card picture, repeated by the browser with the wall's own gaps ("space"), same size and corners
+   (--id-r-card, --id-gap), day and night. An svg with no size of its own takes the size it is given, so its corners stay round.
+   (.1px off: "space" counts whole pictures that fit, and a rounding error must not cost a column.) */
+.ap-chunk { --cols: 2; }
+@media (min-width: 600px) { .ap-chunk { --cols: 3; } }
+@media (min-width: 820px) { .ap-chunk { --cols: 4; } }
+.ap-chunk[aria-hidden="true"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3ClinearGradient id='g' x1='.3' y1='0' x2='.7' y2='1'%3E%3Cstop offset='0' stop-color='white' stop-opacity='.66'/%3E%3Cstop offset='1' stop-color='white' stop-opacity='.48'/%3E%3C/linearGradient%3E%3Crect width='100%25' height='100%25' rx='26' fill='url(%23g)'/%3E%3Crect width='100%25' height='100%25' rx='26' fill='none' stroke='white' stroke-opacity='.62' stroke-width='2'/%3E%3C/svg%3E") 0 0 / calc((100% - (var(--cols) - 1) * var(--id-gap)) / var(--cols) - .1px) calc((100% - (var(--rows) - 1) * var(--id-gap)) / var(--rows) - .1px) space content-box; }
+html[data-theme="night"] .ap-chunk[aria-hidden="true"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3ClinearGradient id='g' x1='.3' y1='0' x2='.7' y2='1'%3E%3Cstop offset='0' stop-color='%233f3a36' stop-opacity='.97'/%3E%3Cstop offset='.5' stop-color='%23232832' stop-opacity='.97'/%3E%3Cstop offset='1' stop-color='%23161921' stop-opacity='.97'/%3E%3C/linearGradient%3E%3Crect width='100%25' height='100%25' rx='26' fill='url(%23g)'/%3E%3Crect width='100%25' height='100%25' rx='26' fill='none' stroke='%23f0c474' stroke-opacity='.42' stroke-width='2'/%3E%3C/svg%3E"); }

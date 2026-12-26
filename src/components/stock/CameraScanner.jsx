@@ -5,7 +5,7 @@
 // suits 1D barcodes on shoe labels. First good read wins, then it stops itself.
 
 import { useEffect, useRef, useState } from "react";
-import { Html5Qrcode } from "html5-qrcode";
+import { loadScanner } from "../../utils/scannerLib.js";
 
 const READER_ID = "stock-camera-reader";
 
@@ -21,7 +21,7 @@ export default function CameraScanner({ title = "Scan", hint = "Point the camera
 
   useEffect(() => {
     let cancelled = false;
-    const instance = new Html5Qrcode(READER_ID, /* verbose */ false);
+    let instance = null;   // the reader is fetched on demand (utils/scannerLib.js)
 
     const stop = () => {
       if (!liveRef.current) return Promise.resolve();
@@ -29,8 +29,10 @@ export default function CameraScanner({ title = "Scan", hint = "Point the camera
       return instance.stop().then(() => instance.clear()).catch(() => {});
     };
 
-    instance
-      .start(
+    loadScanner().then(({ Html5Qrcode }) => {
+      if (cancelled) return undefined;
+      instance = new Html5Qrcode(READER_ID, /* verbose */ false);
+      return instance.start(
         { facingMode: "environment" },
         // Wide, short box — barcodes are wide; QR still fits.
         { fps: 10, qrbox: { width: 300, height: 180 } },
@@ -40,8 +42,9 @@ export default function CameraScanner({ title = "Scan", hint = "Point the camera
           stop().finally(() => { if (!cancelled) onScanRef.current(decodedText); });
         },
         () => { /* per-frame miss — expected */ }
-      )
-      .then(() => { if (cancelled) { stop(); } else { liveRef.current = true; } })
+      );
+    })
+      .then(() => { if (!instance) return; liveRef.current = true; if (cancelled) stop(); })
       .catch((err) => {
         if (!cancelled) {
           setError(

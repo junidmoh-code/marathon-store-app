@@ -18,7 +18,7 @@
 
 :root {
   /* Typography: Urbanist (src/styles/fonts.css), Junid 24 Dec 2026. */
-  --sky-font: "App Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  --sky-font: "App Sans", "App Sans Wait", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
 
   /* Ink — text on glass is NAVY, never white (Junid, 2026-11-02: white on
      thin glass read as white on clouds). White is for the wordmark and the

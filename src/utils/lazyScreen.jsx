@@ -122,6 +122,9 @@ export async function preloadLazyScreens() {
   }
 }
 
+/** A library only one action needs: fetched in the same background pass as the screens. */
+export function alsoPreload(load) { loaders.push(load); }
+
 /** Is this a line the background fetch should stay off? (Data Saver, or 2G.) */
 export function lineTooWeakToPreload(nav = typeof navigator !== "undefined" ? navigator : null) {
   const c = nav && nav.connection;

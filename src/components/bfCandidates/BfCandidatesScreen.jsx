@@ -190,7 +190,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
 
 function Sheet({ title, children, onClose }) {
   return (
-    <DragSheet zIndex={50} onDim={onClose} outer={{ role: "dialog", "aria-label": title }} style={{ ...GLASS_SOLID, borderRadius: "20px 20px 0 0", padding: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", paddingBottom: "calc(18px + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
+    <DragSheet zIndex={50} onDim={onClose} outer={{ role: "dialog", "aria-label": title }} style={{ ...GLASS_SOLID, borderRadius: "20px 20px 0 0", padding: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ fontWeight: 800, color: "#fff", fontSize: "1.02rem", marginBottom: 10 }}>{title}</div>
         {children}
     </DragSheet>

@@ -1,19 +1,26 @@
-// ─── EVERY SHEET FOLLOWS THE FINGER (Junid, 25 Dec 2026) ─────────────────────
+// ─── EVERY SHEET FOLLOWS THE FINGER (Junid, 25 Dec 2026; made cheap 26 Dec) ──
 // "Swiping down … should have smooth motion, same like iPhone." One drag part for every bottom sheet in the app
-// (SkySheet, SkyOverlay's sheet, SheetRoot). While a finger drags, the sheet moves with it exactly, and the dimming
-// fades in step; on release it carries the finger's speed (the speed AT release) and settles with a spring.
+// (SkySheet, SkyOverlay's sheet, DragSheet). While a finger drags, the sheet moves with it exactly, and the dimming
+// fades in step; on release it carries the finger's speed (the speed AT release) to where it belongs.
 //
-//   • Only transform and opacity are written, once a frame, straight on the elements: no React render, no layout.
-//   • The sheet moves only when its own content is at the top; otherwise the content scrolls as always.
-//   • Closing calls the sheet's own onClose, once: the same function as its X. `canClose` false (busy, or a sheet that a
-//     tap outside does not close either): it gives a little, and comes back.
-//   • A list taller than its first height opens to the full height on a drag up (`expand`).
+//   • CHEAP BY CONSTRUCTION. The size and the scrolling are read once, when the finger goes down. While it is down the
+//     only thing that happens, once a frame, is that two paused animations are set to a place (sheetMotion.js): no style
+//     is written (this app's CSS has hundreds of [style*=…] rules: one style write re-matches hundreds of elements), no
+//     layout is read, nothing in React runs. The release is one animation handed to the browser's compositor.
+//   • The sheet moves only when its own content is at the top; otherwise the content scrolls as always, and once it has
+//     been scrolled no listener of ours can hold that scrolling up (`arm`).
+//   • Closing calls the sheet's own onClose, once: the same function as its X. `canClose` false (busy): it gives a
+//     little, and comes back.
+//   • A list taller than its first height opens to the full height on a drag up (`rest`).
 //   • A drag never ends as a tap on whatever was under the finger.
 //   • With reduced motion it follows the finger, and then simply is where it belongs.
 import { useEffect, useRef } from "react";
+import { attachSheetKeyboard } from "./sheetKeyboard.js";
+import { mover } from "./sheetMotion.js";
+import "../../styles/r3-sheets.css";
 
 export const CLOSE_PX = 120, FLICK = 0.5;         // px, px per ms
-const SLOP = 6, AHEAD_MS = 250, SAMPLE_MS = 90, STIFF = 420, DAMP = 38;   // a spring that settles in about a third of a second, hardly past its end
+const SLOP = 6, AHEAD_MS = 250, SAMPLE_MS = 90;
 export const calm = () => { try { return !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches; } catch { return false; } };
 
 /** Past an end, the sheet gives less and less, as on an iPhone. */
@@ -37,11 +44,14 @@ export function landing({ y, v, rest = 0, height, canClose = true }) {
   return stops.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
 }
 
-/** One frame of the spring (px, px per ms, ms). */
-export function spring(y, v, to, dt) {
-  let p = y - to, w = v * 1000; const n = Math.max(1, Math.ceil(dt / 4)), h = Math.min(dt, 64) / 1000 / n;
-  for (let i = 0; i < n; i++) { w += (-STIFF * p - DAMP * w) * h; p += w * h; }
-  return { y: p + to, v: w / 1000 };
+/** The one curve from the finger to the end: it starts at the finger's own speed and never stops short. Pure. */
+export function glide(from, to, v, closing = false) {
+  const far = to - from, way = Math.abs(far); if (way < 0.5) return null;
+  const ms = Math.round(closing ? Math.min(300, Math.max(140, way / Math.max(1.9, Math.abs(v) * 0.9))) : 340);
+  const slope = (v * ms) / far;                                    // the finger's speed, as this curve counts speed
+  const x1 = Math.min(0.18, 1 / Math.max(1, Math.abs(slope))), y1 = Math.max(-0.5, Math.min(1, slope * x1));
+  const n = (x) => Number(x.toFixed(3));
+  return { ms, ease: `cubic-bezier(${n(x1)}, ${n(y1)}, ${closing ? "0.6, 0.9" : "0.3, 1"})` };
 }
 
 const scrollers = (el, panel) => {
@@ -52,45 +62,38 @@ const scrollers = (el, panel) => {
   }
   return out;
 };
-const shiftOf = (el) => { const m = /matrix(3d)?\((.+)\)/.exec(getComputedStyle(el).transform); if (!m) return 0; const n = m[2].split(","); return Number(m[1] ? n[13] : n[5]) || 0; };
 
 /** Attach the drag to a panel. Returns how to take it off again. `opts()` is read afresh at each drag. */
 export function attachSheetDrag(panel, dimOf, opts) {
-  let d = null, y = 0, v = 0, raf = 0, rest = 0, height = 1, closed = false, dragged = 0, paint = 0, dim = null;
-  const now = () => performance.now();
-  const draw = () => {
-    paint = 0;
-    panel.style.transform = y ? `translate3d(0,${y.toFixed(2)}px,0)` : "";
-    if (dim) dim.style.opacity = y > rest ? String(Math.max(0, Math.min(1, 1 - (y - rest) / Math.max(1, height - rest)))) : "";
-  };
+  let d = null, y = 0, rest = 0, height = 1, closed = false, dragged = 0, paint = 0, late = false, keys = null, gone = null;
+  const now = () => performance.now(), go = mover(panel, dimOf);
+  const draw = () => { paint = 0; go.at(y, rest, height); };
   const soon = () => { if (!paint) paint = requestAnimationFrame(draw); };
-  const measure = () => { height = panel.offsetHeight || 1; rest = Math.min(Number(opts().rest?.() || 0), height - 80); if (rest < 60) rest = 0; /* too little more to show to stop on the way */ dim = dimOf(); };
-  const still = () => { cancelAnimationFrame(raf); raf = 0; };
+  const measure = () => { height = panel.offsetHeight || 1; rest = Math.min(Number(opts().rest?.() || 0), height - 80); if (rest < 60 || keys?.room()) rest = 0; /* too little more to show to stop on the way */ };
   const finish = (to) => {
-    raf = 0;                                                           // at rest: the next touch is not "caught in mid-air", so content scrolls again
-    y = to; v = 0; draw(); panel.style.willChange = ""; if (dim) dim.style.willChange = "";
-    if (to < height) return;
+    y = to;
+    if (to < height) { go.stay(y, rest, height); if (late) { late = false; resize(); } keys?.check(); return; }
     if (closed) return; closed = true;
     opts().onClose?.();
     // Still here a moment later: the caller said no (a question first, a save running). It comes back up.
-    setTimeout(() => { if (panel.isConnected && closed) { closed = false; settle(rest); } }, 260);
+    gone = setTimeout(() => { if (panel.isConnected && closed) { closed = false; settle(rest); } }, 260);
   };
-  const settle = (to) => {
-    still(); if (calm()) { finish(to); return; }
-    let last = now(); const aim = to >= height ? to + 60 : to;       // leaves the screen at speed, not creeping
-    const step = (t) => {
-      const dt = Math.max(1, Math.min(64, t - last)); last = t;
-      ({ y, v } = spring(y, v, aim, dt));
-      if (to >= height ? y >= height - 1 : Math.abs(y - to) < 0.4 && Math.abs(v) < 0.02) { finish(to); return; }
-      draw(); raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
+  const settle = (to, v = 0) => {
+    cancelAnimationFrame(paint); paint = 0;
+    const closing = to >= height, end = closing ? height + 24 : to, g = calm() ? null : glide(y, end, v, closing);
+    if (!g) { finish(to); return; }
+    go.to(y, end, g, rest, height, () => finish(to));
   };
+  // Everything that has to be read is read here, once, before anything moves.
   const start = (x, cy, target, touch, at) => {
-    if (closed || opts().enabled?.() === false) { d = null; return; }
-    if (target.closest?.("input[type=range],[data-nodrag],canvas,video") || (target === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) { d = null; return; }
-    d = { x, cy, target, touch, mode: raf ? "caught" : "wait", samples: [{ y: cy, t: at || now() }] };
-    if (raf) { still(); d.at = y; d.from = cy; }                       // caught in mid-air: it stops under the finger
+    d = null;
+    if (closed || opts().enabled?.() === false) return;
+    if (target.closest?.("input[type=range],[data-nodrag],canvas,video") || (target === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    const caught = go.moving(), shown = go.shown();                // in the air, or still coming in: it stops under the finger
+    measure(); const from = shown === null ? y : shown;            // y itself changes only when it is really taken hold of
+    if (caught) { y = from; go.hold(y, rest, height); }
+    d = { x, cy, at: from, from: cy, mode: caught ? "caught" : "wait", atRest: rest > 0 && y >= rest - 1,
+      grab: !!target.closest?.(".sky-sheet__handle,.sky-ovl__handle,.sky-dsheet__handle"), scrolled: scrollers(target, panel).some((e) => e.scrollTop > 0), samples: [{ y: cy, t: at || now() }] };
   };
   // → true when this move is the sheet's (the browser must not scroll with it)
   const move = (x, cy, at) => {
@@ -101,21 +104,12 @@ export function attachSheetDrag(panel, dimOf, opts) {
       if (!dy && !dx) return false;
       if (d.mode === "wait") {
         if (Math.abs(dx) > Math.abs(dy)) { d.mode = "other"; return false; }
-        measure();
-        const lists = scrollers(d.target, panel), up = dy < 0;
-        const atRest = rest > 0 && y >= rest - 1;
-        const grab = !!d.target.closest?.(".sky-sheet__handle,.sky-ovl__handle,.sky-dsheet__handle");
-        if (!grab && (up ? !atRest : lists.some((e) => e.scrollTop > 0))) { d.mode = "other"; return false; }
-        // The entrance may still be running: start from where the sheet IS.
-        const shown = shiftOf(panel); if (Math.abs(shown - y) > 1) y = shown;
-        panel.style.animation = "none"; panel.style.transition = "none"; if (dim) dim.style.animation = "none";
-        d.mode = "near"; d.at = y;
+        if (!d.grab && (dy < 0 ? !d.atRest : d.scrolled)) { d.mode = "other"; return false; }
+        d.mode = "near";
       }
-      if (Math.abs(dy) < SLOP) { if (d.at) soon(); return true; }
+      if (Math.abs(dy) < SLOP) return true;
       d.mode = "drag"; d.from = cy;                                    // no jump: it counts from here
-      if (!dim) measure();
-      panel.style.willChange = "transform"; if (dim) dim.style.willChange = "opacity";
-      opts().onDrag?.();
+      y = d.at; go.hold(y, rest, height);
     }
     const to = d.at + (cy - d.from), can = opts().canClose?.() !== false;
     y = to < 0 ? -give(-to) : !can && to > rest ? rest + give(to - rest) : to;
@@ -125,17 +119,20 @@ export function attachSheetDrag(panel, dimOf, opts) {
   const end = (at) => {
     if (!d) return; const was = d; d = null;
     if (was.mode === "caught") dragged = now();
-    if (was.mode === "caught" || was.mode === "near") { settle(landing({ y, v: 0, rest, height, canClose: false })); return; }
-    if (was.mode !== "drag") return;
-    if (paint) { cancelAnimationFrame(paint); draw(); }
-    v = was.lost ? 0 : speedOf(was.samples, at || now()); dragged = now();
-    settle(landing({ y, v, rest, height, canClose: opts().canClose?.() !== false && !was.lost }));
+    if (was.mode === "caught") { settle(landing({ y, v: 0, rest, height, canClose: false })); return; }
+    if (was.mode !== "drag") { if (late) { late = false; resize(); } return; }
+    const v = was.lost ? 0 : speedOf(was.samples, at || now()); dragged = now();
+    settle(landing({ y, v, rest, height, canClose: opts().canClose?.() !== false && !was.lost }), v);
   };
   const lost = () => { if (d) d.lost = true; end(); };
 
   const ts = (e) => { dragged = 0; if (e.touches.length > 1) { lost(); return; } const t = e.touches[0]; start(t.clientX, t.clientY, e.target, true, e.timeStamp); };
   const tm = (e) => { if (!d || e.touches.length > 1) return; if (d.mode === "wait" && !e.cancelable) { d.mode = "other"; return; } const t = e.touches[0]; if (move(t.clientX, t.clientY, e.timeStamp) && e.cancelable) e.preventDefault(); };
   const te = (e) => { if (!e.touches.length) end(e.timeStamp); };
+  // A listener that may say "do not scroll" makes the browser wait for it before it scrolls. Ours stands only while a pull
+  // down could be the sheet's: with the content at its top. Scrolled away from there it is passive, and holds nothing up.
+  let armed = null; const down = new Set();
+  const arm = (on) => { if (armed === on) return; if (armed !== null) panel.removeEventListener("touchmove", tm); armed = on; panel.addEventListener("touchmove", tm, { passive: !on }); };
   // A mouse drags by the handle and the header only: elsewhere it selects text and scrolls.
   let letGo = null;   // the mouse listeners of a drag under way
   const md = (e) => {
@@ -145,22 +142,28 @@ export function attachSheetDrag(panel, dimOf, opts) {
     const mm = (m) => { if (m.pointerId === e.pointerId) move(m.clientX, m.clientY); };
     const mu = (m) => { if (m.pointerId !== e.pointerId) return; letGo?.(); if (m.type === "pointercancel") lost(); else end(); };
     letGo?.(); letGo = () => { letGo = null; window.removeEventListener("pointermove", mm); window.removeEventListener("pointerup", mu); window.removeEventListener("pointercancel", mu); };
-    window.addEventListener("pointermove", mm); window.addEventListener("pointerup", mu); window.addEventListener("pointercancel", mu);
+    window.addEventListener("pointermove", mm, { passive: true }); window.addEventListener("pointerup", mu); window.addEventListener("pointercancel", mu);
   };
   // …and while it stands at its first height, anything that scrolls it (a wheel, the Tab key, the phone keyboard) opens it fully.
-  const scrolled = () => { if (rest && !d && !raf && y >= rest - 1) settle(0); };
-  const resized = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (d || raf || closed) return; const was = y; measure(); if (was > rest) { y = rest; draw(); } }) : null;
+  const scrolled = (e) => {
+    const t = e?.target; if (t && "scrollTop" in t) { if (t.scrollTop > 0) down.add(t); else down.delete(t); for (const x of down) if (x.isConnected === false) down.delete(x); arm(!down.size); }
+    if (rest && !d && !go.moving() && y >= rest - 1) settle(0);
+  };
+  const resize = () => { if (d || go.moving()) { late = true; return; } if (closed) return; const was = y; measure(); if (was > rest) { y = rest; go.stay(y, rest, height); } };
+  const resized = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   const click = (e) => { if (dragged && now() - dragged < 350) { e.stopPropagation(); e.preventDefault(); } };
-  panel.addEventListener("touchstart", ts, { passive: true }); panel.addEventListener("touchmove", tm, { passive: false });
+  panel.addEventListener("touchstart", ts, { passive: true }); arm(true);
   panel.addEventListener("touchend", te, { passive: true }); panel.addEventListener("touchcancel", lost, { passive: true });
-  panel.addEventListener("pointerdown", md); window.addEventListener("click", click, true); panel.addEventListener("scroll", scrolled, true); resized?.observe(panel);
+  panel.addEventListener("pointerdown", md); window.addEventListener("click", click, true); panel.addEventListener("scroll", scrolled, { capture: true, passive: true }); resized?.observe(panel);
   // A list taller than its first height opens at that height, already in place for the entrance.
-  measure(); if (rest) { y = rest; draw(); }
+  measure(); if (rest) { y = rest; go.stay(y, rest, height); }
+  // The phone keyboard needs the whole sheet: it opens fully, with its content above the keys.
+  keys = attachSheetKeyboard(panel, { busy: () => !!d || go.moving(), onRoom: () => { measure(); if (y) settle(rest); } });
   return () => {
-    still(); cancelAnimationFrame(paint); letGo?.();
-    panel.style.transform = "";   // the same panel may stand elsewhere next (a turned phone): it takes no offset along
+    cancelAnimationFrame(paint); clearTimeout(gone); letGo?.(); keys.off(); d = null;
+    go.off();   // the same panel may stand elsewhere next (a turned phone): it takes no offset along
     panel.removeEventListener("touchstart", ts); panel.removeEventListener("touchmove", tm); panel.removeEventListener("touchend", te); panel.removeEventListener("touchcancel", lost);
-    panel.removeEventListener("pointerdown", md); window.removeEventListener("click", click, true); panel.removeEventListener("scroll", scrolled, true); resized?.disconnect();
+    panel.removeEventListener("pointerdown", md); window.removeEventListener("click", click, true); panel.removeEventListener("scroll", scrolled, { capture: true }); resized?.disconnect();
   };
 }
 

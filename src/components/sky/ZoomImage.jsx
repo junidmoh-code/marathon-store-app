@@ -14,7 +14,9 @@ import { useEffect, useRef, useState } from "react";
 const MIN = 1, MAX = 4, DOUBLE = 2.5;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-export default function ZoomImage({ src, alt = "", style, onZoomChange, ...rest }) {
+// `photo`: which photo this is, when `src` may move from its small copy to the full
+// one while it is open: that is the same photo, so the zoom stays.
+export default function ZoomImage({ src, photo = src, alt = "", style, onZoomChange, ...rest }) {
   const [t, setT] = useState({ s: 1, x: 0, y: 0 });
   const pts = useRef(new Map());           // pointerId → {x, y}
   const pinch = useRef(null);              // { d0, s0, mx, my, x0, y0 }
@@ -23,7 +25,7 @@ export default function ZoomImage({ src, alt = "", style, onZoomChange, ...rest 
   const tRef = useRef(t);
   tRef.current = t;
 
-  useEffect(() => { setT({ s: 1, x: 0, y: 0 }); }, [src]);
+  useEffect(() => { setT({ s: 1, x: 0, y: 0 }); }, [photo]);
   useEffect(() => { onZoomChange?.(t.s > 1.01); }, [t.s > 1.01]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (s, x, y) => {

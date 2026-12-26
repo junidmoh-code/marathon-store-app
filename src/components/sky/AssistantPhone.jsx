@@ -13,15 +13,15 @@
 // the bar opens the existing checkout. Nothing here reads or writes data.
 
 import { useOpenAtTop } from "./openAtTop.js";
-import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SkyRound, SkyBackGrid, SkySearch, SkyBrandStrip, SkyStorePill, SkyPopover, ProductStage, SkyPlus, SkyBottomBar } from "./Sky.jsx";
 import { IconUser } from "./SkyIcons.jsx";
 import LookSwitch from "./LookSwitch.jsx";
 import { SplitBar, DisplayOnlyBadge, toggledSplit } from "../assistant/SplitSearch";
 import { fmtR } from "../assistant/assistantOrderModel.js";
 import { retailPriceOf } from "../../utils/retailPrice";
-import { tilePhotoSrc } from "../assistant/HiResPhoto.jsx";
-import { noteTileScroll, setTilePrefetchPlan, slowConnection } from "../../offline/tilePrefetch";
+import NearRows from "../shared/NearRows.jsx";
+import { slowConnection } from "../../offline/tilePrefetch";
 
 export default function AssistantPhone({
   mode, onMode,
@@ -130,37 +130,16 @@ export default function AssistantPhone({
   );
 }
 
-// ─── THE GRID: NEVER EMPTY, PHOTOS WINDOWED (Junid's recording, 27 Nov) ─────
-//
-// Measured in the harness (scripts/sky-perf/phone-scroll.mjs, 1,500 cards):
-//   • .sky-card's `content-visibility: auto` was the blank cards — WebKit (the
-//     iPhone's engine) skipped painting a card's insides until it was nearly
-//     on screen, so a fling showed bare glass that filled in a second later —
-//     and it was the main cost of the scroll in WebKit too. It is off here.
-//   • every card's text and glass is drawn all the time: no style toggles
-//     (switching a card's look re-styles the whole list in WebKit — measured).
-//   • only the PHOTO is windowed: a card within WINDOW_MARGIN of the visible
-//     part of the scroller (2.5 screens above and below) mounts its full photo;
-//     the rest hold the stage at the same height with the placeholder. That
-//     keeps the decoded full-resolution photos to a few dozen instead of 1,500
-//     (a phone would otherwise hold gigabytes of bitmaps after one long scroll).
-// The list is observed in chunks of CHUNK_ROWS rows; chunks are memoised, so a
-// scroll re-renders only the chunks whose photos turn on or off.
+// ─── THE GRID: ONLY THE CARDS NEAR THE SCREEN (Junid, 26 Dec 2026) ───────────
+// It used to build all 1,500 cards and window only their photos. Now NearRows builds the cards within 2.5 screens above
+// and below, each with its photo; any other group is one empty box of the same height. That wide margin is kept from his
+// recording of 27 Nov (a fast flick must not show bare cards), and so is `content-visibility: visible` on the cards:
+// WebKit filled a skipped card in a second late.
 export const CHUNK_ROWS = 4;
 export const WINDOW_MARGIN = "250% 0px";
 // save-data / 2g / slow-2g: what is on screen and one screen on, nothing more.
 export const WINDOW_MARGIN_SLOW = "100% 0px";
-// Prefetch: this many chunks below the window first, then the rest.
-const AHEAD_CHUNKS = 3;
-// How many leading chunks show photos before the observer has answered, so
-// the first screen never starts without them.
-// (one chunk on save-data / 2g: on screen and no more).
-const INITIAL_LIVE = 3;
-const INITIAL_LIVE_SLOW = 1;
-// The most chunks whose photos are mounted at once (~320 photos at 2 columns).
-export const MAX_LIVE_CHUNKS = 40;
-const FIRST_CHUNKS = 5;
-const GROW_CHUNKS = 8;
+const CARD_H = 255;                                        // a card and its gap, until the real height is known
 
 // Columns as the CSS grid lays them out (the same breakpoints as .ap-grid).
 export function apColumns(width) { return width >= 820 ? 4 : width >= 600 ? 3 : 2; }
@@ -176,155 +155,34 @@ function useColumns() {
   return cols;
 }
 
-export function chunkList(products, size) {
-  const out = [];
-  for (let i = 0; i < products.length; i += size) out.push(products.slice(i, i + size));
-  return out;
-}
-
+const idOf = (p) => p.id;
 function ApGrid({ products, scrollRef, selectedId, handlers }) {
   const cols = useColumns();
-  const size = cols * CHUNK_ROWS;
-  const chunks = useMemo(() => chunkList(products, size), [products, size]);
-  // The handlers change identity on every parent render; the chunks read them
-  // through this ref so a cart or stock update does not re-render 1,500 cards.
+  // The handlers change identity on every parent render: the cards read them through this ref, so a tap in the cart
+  // redraws no card. A new list or another chosen card does redraw the few that are built.
   const h = useRef(handlers);
   h.current = handlers;
-  const [live, setLive] = useState(() => new Set(Array.from({ length: slowConnection() ? INITIAL_LIVE_SLOW : INITIAL_LIVE }, (_, i) => i)));
-  // FIRST PAINT FAST: the first FIRST_CHUNKS chunks (about three screens) are
-  // drawn at once; the rest of the list follows GROW_CHUNKS at a time in idle
-  // slots straight after — small commits, so the first screen and its photos
-  // never wait on 1,500 cards and a commit never blocks a frame for long. The
-  // list simply grows below; nothing is drawn empty.
-  const [drawnN, setDrawnN] = useState(FIRST_CHUNKS);
-  // A new list (search, brand, shop, division) starts small again, so a switch
-  // to another long list is never one 1,500-card commit — but only while the
-  // list is near its top: a stock update re-sorting the list under someone
-  // scrolled far down must not pull the floor out from under them.
-  const lastList = useRef(products);
-  if (lastList.current !== products) {
-    lastList.current = products;
-    const el = scrollRef.current;
-    const nearTop = !el || el.scrollTop < (el.clientHeight || 800);
-    if (nearTop && drawnN !== FIRST_CHUNKS) setDrawnN(FIRST_CHUNKS);
-  }
-  const lastScroll = useRef(0);
-  useEffect(() => {
-    if (drawnN >= chunks.length) return undefined;
-    const idle = typeof requestIdleCallback === "function"
-      ? (f) => { const h = requestIdleCallback(f, { timeout: 200 }); return () => cancelIdleCallback(h); }
-      : (f) => { const h = setTimeout(f, 16); return () => clearTimeout(h); };
-    // While the list is being scrolled, grow only when the drawn part is
-    // running out (under three screens left below); otherwise wait for a pause.
-    let cancel = null, timer = null;
-    const step = () => {
-      const el = scrollRef.current;
-      const scrolling = Date.now() - lastScroll.current < 250;
-      const left = el ? el.scrollHeight - el.scrollTop - el.clientHeight : 0;
-      if (scrolling && el && left > el.clientHeight * 3) { timer = setTimeout(() => { cancel = idle(step); }, 150); return; }
-      setDrawnN((n) => n + GROW_CHUNKS);
-    };
-    cancel = idle(step);
-    return () => { if (cancel) cancel(); if (timer) clearTimeout(timer); };
-  }, [drawnN, chunks.length]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const drawn = drawnN >= chunks.length ? chunks : chunks.slice(0, drawnN);
-  const io = useRef(null);
-  const els = useRef(new Map());
-  useEffect(() => {
-    const root = scrollRef.current;
-    if (!root || typeof IntersectionObserver === "undefined") {
-      setLive(new Set(chunks.map((_, i) => i)));   // no observer: every photo on, as before
-      return undefined;
-    }
-    // A transition: a chunk's photos turning on (or off) 2.5 screens away is never
-    // urgent, so React renders it in slices and the scroll keeps its frames.
-    const obs = new IntersectionObserver((entries) => startTransition(() => {
-      setLive((prev) => {
-        let next = null, near = 0;
-        for (const e of entries) {
-          const i = Number(e.target.dataset.chunk);
-          // Grow-only: a photo, once mounted, stays. Unmounting it off screen
-          // made WebKit decode it again on the way back (measured: the scroll
-          // stalled on every chunk); the browser already drops decoded
-          // bitmaps of off-screen images under memory pressure.
-          if (!e.isIntersecting || prev.has(i)) continue;
-          next ||= new Set(prev);
-          next.add(i);
-          near = i;
-        }
-        // …but not without limit (architect review): past MAX_LIVE_CHUNKS the
-        // chunks FARTHEST from the one just reached let their photos go, so a
-        // scroll through 1,500 cards holds ~320 photos, not all of them.
-        if (next && next.size > MAX_LIVE_CHUNKS) {
-          const far = [...next].sort((a, b) => Math.abs(b - near) - Math.abs(a - near));
-          for (const c of far) { if (next.size <= MAX_LIVE_CHUNKS) break; next.delete(c); }
-        }
-        return next || prev;
-      });
-    }), { root, rootMargin: slowConnection() ? WINDOW_MARGIN_SLOW : WINDOW_MARGIN });
-    io.current = obs;
-    els.current.forEach((el) => obs.observe(el));
-    return () => { obs.disconnect(); io.current = null; };
-  }, [scrollRef, chunks.length]);   // eslint-disable-line react-hooks/exhaustive-deps
-  // Prefetch (tilePrefetch.js): held while the list scrolls; re-planned when
-  // the window moves or the list changes — rows below the window first.
-  useEffect(() => {
-    const root = scrollRef.current;
-    if (!root) return undefined;
-    const on = () => { lastScroll.current = Date.now(); noteTileScroll(); };
-    root.addEventListener("scroll", on, { passive: true });
-    return () => root.removeEventListener("scroll", on);
-  }, [scrollRef]);
-  useEffect(() => {
-    const t = setTimeout(() => {
-      const last = live.size ? Math.max(...live) : -1;
-      const item = (p) => ({ id: p.id, src: tilePhotoSrc(p) });
-      const ahead = chunks.slice(last + 1, last + 1 + AHEAD_CHUNKS).flat().map(item);
-      // Only the rows about to be seen: fetching the whole catalogue's photos on every phone would add download cost.
-      setTilePrefetchPlan({ ahead });
-    }, 300);
-    return () => clearTimeout(t);
-  }, [live, chunks]);
-  const refFor = (i) => (el) => {
-    const m = els.current;
-    const old = m.get(i);
-    if (old === el) return;
-    if (old && io.current) io.current.unobserve(old);
-    if (el) { m.set(i, el); if (io.current) io.current.observe(el); } else m.delete(i);
-  };
+  const render = useCallback((p, i) => <ApCard p={p} h={h.current} selected={selectedId === p.id} priority={i < cols * CHUNK_ROWS} />,
+    [products, selectedId, cols]);   // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="ap-grid-wrap">
-      {drawn.map((items, i) => (
-        <ApChunk key={i} index={i} items={items} live={live.has(i)} h={h} chunkRef={refFor(i)}
-                 selectedId={items.some((p) => p.id === selectedId) ? selectedId : null} />
-      ))}
+      <NearRows items={products} keyOf={idOf} render={render} scroller={scrollRef} columns={cols} group={CHUNK_ROWS} estimate={CARD_H}
+                margin={slowConnection() ? WINDOW_MARGIN_SLOW : WINDOW_MARGIN} className="ap-grid ap-chunk" />
     </div>
   );
 }
 
-const ApChunk = memo(function ApChunk({ index, items, live, h, chunkRef, selectedId }) {
-  return (
-    <div className="ap-grid ap-chunk" data-chunk={index} ref={chunkRef}>
-      {/* The first chunk is the first screen: its photos ask with high priority. */}
-      {items.map((p) => <ApCard key={p.id} p={p} live={live} h={h.current} selected={selectedId === p.id} priority={index === 0} />)}
-    </div>
-  );
-}, (a, b) => a.items === b.items && a.live === b.live && a.selectedId === b.selectedId && a.index === b.index);
-
-function ApCard({ p, live, h, selected, priority }) {
+function ApCard({ p, h, selected, priority }) {
   const { onOpen, renderActions, renderDeactivated, isDead, lastPairIds } = h;
   const price = retailPriceOf(p);   // docs/ASSISTANT-NO-PRICE-SET.md
   const priced = price !== null;
   const dead = isDead ? isDead(p) : false;
   return (
-    <article className="sky-card ap-card" tabIndex={0} data-photo={live ? "on" : "off"}
+    <article className="sky-card ap-card" tabIndex={0}
              aria-current={selected ? "true" : undefined}
              onClick={() => onOpen(p)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(p); }}>
-      {/* The photo (or its 👟 stand-in) is a picture, not text. Outside the
-          window: the same-height stage. */}
-      {live
-        ? <div data-contrast-exempt="" style={{ display: "contents" }}><ProductStage p={p} height="var(--ap-stage)" emoji={p.photo || "👟"} tile priority={priority} /></div>
-        : <div className="sky-stage" style={{ height: "var(--ap-stage)" }} data-stage="waiting" aria-hidden="true"><span className="ap-waiting" /></div>}
+      {/* The photo (or its 👟 stand-in) is a picture, not text. The first cards are the first screen: theirs are asked for first. */}
+      <div data-contrast-exempt="" style={{ display: "contents" }}><ProductStage p={p} height="var(--ap-stage)" emoji={p.photo || "👟"} tile priority={priority} /></div>
       {renderActions ? renderActions(p) : null}
       {lastPairIds?.has(p.id) ? <DisplayOnlyBadge style={{ top: 90, left: 8 }} /> : null}
       <div className="ap-body">
@@ -400,11 +258,9 @@ ${R} .ap-card[aria-current="true"]{box-shadow:0 0 0 2px var(--sky-fill)!importan
    is known yet. */
 .ap-root .tile{display:grid;justify-items:center;align-items:start;border-radius:var(--id-r-photo);overflow:hidden}
 .ap-root .tile > *{grid-area:1/1}
-.ap-root .tile__full{transition:opacity .28s ease}
-.ap-root .ap-waiting{position:absolute;top:10px;left:50%;margin-left:-60px;width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg)}
-
-.ap-root .tile__shim{width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg)}
-@media (prefers-reduced-motion:reduce){.ap-root .tile__full,${R} .ap-card{transition:none}}
+.ap-root .tile__shim{width:120px;height:124px;border-radius:var(--id-r-photo);background:var(--id-ctl-bg);pointer-events:none}
+.ap-root .tile__full:not([data-ph="wait"]) ~ .tile__shim{opacity:0;transition:opacity .18s ease-out}
+@media (prefers-reduced-motion:reduce){.ap-root .tile__full ~ .tile__shim,${R} .ap-card{transition:none}}
 .ap-root .ap-card .sky-podium{width:70%;bottom:2px}
 .ap-root .ap-card .sky-cutout{max-width:80%}
 .ap-body{padding:10px 10px 10px 14px;display:flex;flex-direction:column;gap:8px;flex:1;background:none}

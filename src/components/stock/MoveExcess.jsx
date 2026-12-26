@@ -14,6 +14,7 @@
 // re-opening recomputes, so double-moves are structurally impossible.
 
 import ChipTabs from "../shared/ChipTabs.jsx";
+import NearRows from "../shared/NearRows.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { ref, get } from "firebase/database";
 import { database } from "../../firebase";
@@ -320,7 +321,7 @@ export default function MoveExcess({ products = [], actorRole }) {
             <span style={{ color: "#fff" }}>{g.label}</span>
             <span>{g.items.length} product{g.items.length === 1 ? "" : "s"} · {g.units} units above target</span>
           </div>
-          {g.items.map((c) => {
+          <NearRows items={g.items} keyOf={(c) => c.key} estimate={260} group={4} render={(c) => {
         // The engine RECOMMENDS (prefilled steppers); the warehouse DECIDES —
         // one Transfer button per destination, each independently editable and
         // skippable (owner UX directive 2026-07-13).
@@ -387,7 +388,7 @@ export default function MoveExcess({ products = [], actorRole }) {
             )}
           </ProductCard>
         );
-          })}
+          }} />
         </React.Fragment>
       ))}
     </div>

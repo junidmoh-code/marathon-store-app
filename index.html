@@ -9,7 +9,7 @@
     <script>(function(){var c="auto";try{c=localStorage.getItem("marathon_skin")||"auto"}catch(e){}var n=c==="night"||(c!=="day"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=n?"night":"day";if(n)document.querySelector('meta[name="theme-color"]').content="#000000"})();</script>
     <!-- The app's typeface is served from the app (src/styles/fonts.css). -->
     <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-500-normal.woff2" crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-600-normal.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/urbanist-latin-400-normal.woff2" crossorigin />
     <!-- The room is preloaded so the first paint is the photo, never black: only the picture of the look that is on (the script above set it). -->
     <script>(function(){var d=document,n=d.documentElement.dataset.theme==="night",p=matchMedia("(max-width: 767px), (orientation: portrait) and (max-width: 1023px)").matches;(n?["night-top-2","night-bottom-2"]:["sky-clear-"+(p?"phone":"wide")]).forEach(function(f){var l=d.createElement("link");l.rel="preload";l.as="image";l.href="/assets/"+f+".webp";d.head.appendChild(l)})})();</script>
 

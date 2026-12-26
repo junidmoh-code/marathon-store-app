@@ -19,14 +19,12 @@
 // results, the render cap, the shop switch (still the alarming confirm), the
 // checkout. No RTDB read happens here, for the same capped `visible` slice.
 //
-// FULL-RESOLUTION PHOTOS (round 3, item 2). The tile draws the product's own
-// photoUrl — the very file the lightbox opens — not the photo mirror's 300px
-// thumbnail, which on a 274px tile at 2× was visibly soft. The thumbnail is
-// kept as the OFFLINE fallback only: when the original cannot load, the tile
-// drops to the device-cached copy rather than to a blank square.
+// PHOTOS (26 Dec 2026). The tile draws the product's small card photo
+// (shared/CardPhoto.jsx); the popup and the lightbox open the full file.
 
 import { memo, useEffect, useRef, useState } from "react";
 import { HiResPhoto, tilePhotoSrc } from "./HiResPhoto.jsx";
+import { CardPhoto } from "../shared/CardPhoto.jsx";
 import { generatedTileSrc, useWallManifest } from "./wallTiles.js";
 import { labelFor } from "../stock/locations";
 import OrderLinesPanel from "./OrderLinesPanel.jsx";
@@ -73,8 +71,9 @@ const WALL_CSS = `
   /* The only resting-state change a tile has: a 2px accent ring on hover. */
   .sw-tile::after{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;z-index:3;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .12s}
   .sw-tile:hover::after,.sw-tile:focus-visible::after{box-shadow:inset 0 0 0 2px #5b63ff}
-  .sw-tile img,.sw-photo img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:0;transition:opacity .2s}
-  .sw-tile img.ok,.sw-photo img.ok{opacity:1}
+  .sw-tile img,.sw-photo img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+  .sw-gen img{opacity:0;transition:opacity .2s}
+  .sw-gen img.ok{opacity:1}
   /* Generated studio tiles: a light ground so the soft shadow reads; the 1:1
      tile is cropped to 5:4 by cover, so the shoe spans 80% of every tile. */
   .sw-gen{position:absolute;inset:0;display:block;background:radial-gradient(120% 100% at 50% 40%,#fff 0%,#eef0f3 70%,#e3e6eb 100%)}
@@ -90,7 +89,7 @@ const WALL_CSS = `
   .sw-dclose{margin-left:auto;width:40px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.07);color:#fff;font-size:16px;cursor:pointer}
   @keyframes swSlide{from{transform:translateX(100%)}to{transform:none}}
   @keyframes swFade{from{opacity:0}to{opacity:1}}
-  @media(prefers-reduced-motion:reduce){.sw-drawer,.sw-scrim{animation:none}.sw-tile img,.sw-photo img{transition:none}}
+  @media(prefers-reduced-motion:reduce){.sw-drawer,.sw-scrim{animation:none}.sw-gen img{transition:none}}
   /* THE SHARED .ad-* SURFACES, WHEN THEY OPEN OVER THE WALL — the quick-view,
      checkout and shop-switch modals and the drawer's lines. Scoped to the
      wall's root so Clothing order's layout is untouched. Captions drawn at
@@ -120,8 +119,7 @@ const WALL_CSS = `
   .ad-svback:focus-visible{outline:2px solid #b9beff;outline-offset:2px;border-radius:4px}
 `;
 
-// tilePhotoSrc and HiResPhoto live in ./HiResPhoto.jsx (the classic grid's
-// cards draw the same full-resolution photo since 2026-10-20).
+// tilePhotoSrc and HiResPhoto (one opened product's photo) live in ./HiResPhoto.jsx.
 
 // The tile's photo, faded in once it has loaded so the #0a0a0a ground is the
 // placeholder. With no photo at all the ground shows the name instead.
@@ -145,8 +143,8 @@ export function TilePhoto({ p }) {
       </span>
     );
   }
-  return <HiResPhoto p={p} className={cur.ok ? "ok" : undefined} onLoad={() => set({ ok: true })}
-                     fallback={<span className="sw-noimg">{p.name}</span>} />;
+  return <CardPhoto product={p?.photoUrl ? p : null} fade
+                    fallback={<span className="sw-noimg">{p.name}</span>} />;
 }
 
 export default function SneakerWall({

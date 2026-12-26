@@ -1,31 +1,42 @@
 // Every sheet follows the finger (Junid, 25 Dec 2026). The drag part on a made-up panel with a clock of its own.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
-import { attachSheetDrag, landing, speedOf, spring, give } from "./sheetDrag.js";
+import { attachSheetDrag, landing, speedOf, glide, give } from "./sheetDrag.js";
+import { dimAt } from "./sheetMotion.js";
 
-let clock, frames, reduced;
+let clock, frames, reduced, noAnimate;
 const run = (ms) => { const end = clock + ms; while (clock < end) { clock += 16; vi.advanceTimersByTime(16); const f = frames; frames = []; f.forEach((x) => x.fn(clock)); } };
-const target = (evs = {}) => ({ ...evs, style: { setProperty() {} }, on: {}, addEventListener(t, f) { (this.on[t] ||= []).push(f); }, removeEventListener(t, f) { this.on[t] = (this.on[t] || []).filter((x) => x !== f); } });
+const target = (evs = {}) => ({ ...evs, style: { setProperty() {}, removeProperty() {} }, on: {}, how: {}, addEventListener(t, f, o) { (this.on[t] ||= []).push(f); this.how[t] = !!o?.passive; }, removeEventListener(t, f) { this.on[t] = (this.on[t] || []).filter((x) => x !== f); } });
 beforeEach(() => {
-  clock = 1000; frames = []; reduced = false; vi.useFakeTimers();
+  clock = 1000; frames = []; reduced = false; noAnimate = false; vi.useFakeTimers();
   let id = 0;
   vi.stubGlobal("performance", { now: () => clock });
   vi.stubGlobal("requestAnimationFrame", (fn) => { frames.push({ id: ++id, fn }); return id; });
   vi.stubGlobal("cancelAnimationFrame", (n) => { frames = frames.filter((f) => f.id !== n); });
   vi.stubGlobal("window", { ...target(), innerHeight: 800, matchMedia: () => ({ matches: reduced }) });
   vi.stubGlobal("document", { activeElement: null });
-  vi.stubGlobal("getComputedStyle", (e) => ({ overflowY: e.overflowY || "visible", transform: /translate3d/.test(e.style?.transform || "") ? `matrix(1, 0, 0, 1, 0, ${/,(-?[\d.]+)px/.exec(e.style.transform)[1]})` : "none" }));
+  vi.stubGlobal("getComputedStyle", (e) => ({ overflowY: e.overflowY || "visible", transform: e.style && where(e) ? `matrix(1, 0, 0, 1, 0, ${where(e)})` : "none" }));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+// The browser's own animations, on the test's clock: a paused one stands at currentTime, a running one goes evenly.
+const animated = (el) => {
+  if (noAnimate) return el; el.live = [];
+  el.animate = (frames2, o) => { const at0 = clock, a = { frames: frames2, o, currentTime: 0, paused: false, pause() { this.paused = true; }, cancel() { clearTimeout(t); el.live = el.live.filter((x) => x !== a); }, part() { return Math.min(1, (this.paused ? this.currentTime : clock - at0) / o.duration); } }; const t = setTimeout(() => { if (!a.paused) a.onfinish?.(); }, o.duration); el.live.push(a); return a; };
+  return el;
+};
+const px = (t) => Number(/,(-?[\d.]+)px/.exec(t)[1]);
+const where = (el) => { const a = el.live?.[el.live.length - 1]; if (a) { const [f, t] = a.frames.map((k) => px(k.transform)); return f + (t - f) * a.part(); } return Number(/translate3d\(0,(-?[\d.]+)px/.exec(el.style.transform || "")?.[1] || 0); };
+const seen = (el) => { const a = el.live?.[el.live.length - 1]; return a ? a.frames[0].opacity + (a.frames[1].opacity - a.frames[0].opacity) * a.part() : el.style.opacity === "" || el.style.opacity === undefined ? 1 : Number(el.style.opacity); };
+
 function sheet(opts = {}, { height = 600, scrollTop = 0, long = false } = {}) {
-  const panel = { ...target(), offsetHeight: height, isConnected: true, clientHeight: height, scrollHeight: long ? 2000 : height, scrollTop, overflowY: "auto", parentElement: null, tagName: "DIV" };
-  const dim = { style: {} }, onClose = vi.fn(() => { panel.isConnected = false; });
+  const panel = animated({ ...target(), offsetHeight: height, isConnected: true, clientHeight: height, scrollHeight: long ? 2000 : height, scrollTop, overflowY: "auto", parentElement: null, tagName: "DIV" });
+  const dim = animated({ style: {} }), onClose = vi.fn(() => { panel.isConnected = false; });
   const off = attachSheetDrag(panel, () => dim, () => ({ onClose, ...opts }));
   const inner = { closest: () => null, parentElement: panel, scrollHeight: 10, clientHeight: 10, tagName: "BUTTON" };
   const ev = (y, x = 100) => ({ target: inner, touches: [{ clientX: x, clientY: y }], cancelable: true, prevented: false, preventDefault() { this.prevented = true; } });
   const fire = (t, e) => panel.on[t].forEach((f) => f(e));
-  const y = () => Number(/translate3d\(0,(-?[\d.]+)px/.exec(panel.style.transform || "")?.[1] || 0);
+  const y = () => where(panel);
   const drag = (from, to, ms) => { fire("touchstart", ev(from)); const n = Math.max(2, Math.round(ms / 16)); let last; for (let i = 1; i <= n; i++) { clock += 16; const f = frames; frames = []; f.forEach((x) => x.fn(clock)); last = ev(from + ((to - from) * i) / n); fire("touchmove", last); } return last; };
   return { panel, dim, onClose, fire, ev, y, drag, off, up: () => fire("touchend", { touches: [] }) };
 }
@@ -34,11 +45,11 @@ describe("a sheet follows the finger", () => {
   it("moves with it exactly, and the dimming fades in step", () => {
     const s = sheet(); s.fire("touchstart", s.ev(100)); s.fire("touchmove", s.ev(110)); s.fire("touchmove", s.ev(210)); run(16);
     expect(s.y()).toBe(100);                                        // counted from where the drag began: no jump
-    expect(Number(s.dim.style.opacity)).toBeCloseTo(1 - 100 / 600, 3);
+    expect(seen(s.dim)).toBeCloseTo(1 - 100 / 600, 3);
   });
   it("a short drag comes back to exactly where it was, and does not close", () => {
     const s = sheet(); s.drag(100, 170, 400); run(200); s.up(); run(1200);
-    expect(s.onClose).not.toHaveBeenCalled(); expect(s.panel.style.transform).toBe(""); expect(s.dim.style.opacity).toBe("");
+    expect(s.onClose).not.toHaveBeenCalled(); expect(s.panel.style.transform).toBe(""); expect(s.dim.style.opacity || "").toBe(""); expect(s.panel.live).toEqual([]); expect(s.dim.live).toEqual([]);
   });
   it("a long drag closes it, once", () => { const s = sheet(); s.drag(100, 300, 800); s.up(); run(1500); expect(s.onClose).toHaveBeenCalledTimes(1); });
   it("a flick closes it, though short", () => { const s = sheet(); s.drag(100, 170, 64); s.up(); run(1500); expect(s.onClose).toHaveBeenCalledTimes(1); });
@@ -85,7 +96,13 @@ describe("the sums", () => {
   it("speed is the last moments', and none after holding still", () => { const p = [{ y: 0, t: 0 }, { y: 0, t: 400 }, { y: 40, t: 440 }]; expect(speedOf(p, 440)).toBeCloseTo(1); expect(speedOf(p, 700)).toBe(0); });
   it("lands on the nearest height", () => { expect(landing({ y: 30, v: 0, rest: 200, height: 700 })).toBe(0); expect(landing({ y: 150, v: 0, rest: 200, height: 700 })).toBe(200); expect(landing({ y: 340, v: 0, rest: 200, height: 700 })).toBe(700); });
   it("where it is heading counts: a gentle flick closes, turning back does not", () => { expect(landing({ y: 67, v: 0.42, height: 298 })).toBe(298); expect(landing({ y: 67, v: 0, height: 298 })).toBe(0); expect(landing({ y: 160, v: -0.4, height: 600 })).toBe(0); });
-  it("the spring settles, and hardly swings past", () => { let s = { y: 100, v: 0 }, low = 0; for (let i = 0; i < 40; i++) { s = spring(s.y, s.v, 0, 16); low = Math.min(low, s.y); } expect(Math.abs(s.y)).toBeLessThan(0.5); expect(low).toBeGreaterThan(-3); });
+it("the release starts at the finger's speed, ends where it should, and closing leaves quickly", () => {
+    const pts = (g) => /\(([^)]+)\)/.exec(g.ease)[1].split(",").map(Number);
+    const g = glide(200, 0, -0.6); expect(g.ms).toBe(340); { const [x1, y1] = pts(g); expect(y1 / x1).toBeCloseTo((-0.6 * 340) / -200, 1); }
+    const back = glide(100, 0, 0.4); expect(pts(back)[1]).toBeLessThan(0);                    // still going down: it turns, no jolt
+    expect(glide(200, 624, 3, true).ms).toBeLessThanOrEqual(300); expect(glide(5, 5.2, 0)).toBe(null);
+  });
+  it("the dimming is whole down to the first height, and gone when the sheet is", () => { expect(dimAt(-20, 0, 600)).toBe(1); expect(dimAt(200, 200, 700)).toBe(1); expect(dimAt(450, 200, 700)).toBe(0.5); expect(dimAt(900, 200, 700)).toBe(0); });
   it("gives less and less", () => { expect(give(10)).toBeLessThan(10); expect(give(2000)).toBeLessThan(240); });
 });
 
@@ -104,9 +121,22 @@ describe("one part for all", () => {
     const own = files.filter((f) => { const t = readFileSync(`src/${f}`, "utf8"); return /position: ?["']fixed["'][^}]*alignItems: ?["']flex-end["']/.test(t) || /alignItems: ?["']flex-end["'][^}]*position: ?["']fixed["']/.test(t); });
     expect(own).toEqual([]);
   });
-  it("only transform and opacity are written while it moves", () => {
-    const src = readFileSync("src/components/sky/sheetDrag.js", "utf8"), draw = src.slice(src.indexOf("const draw"), src.indexOf("const soon"));
-    expect([...draw.matchAll(/\.style\.(\w+)/g)].map((m) => m[1]).sort()).toEqual(["opacity", "transform"]);
-    expect(draw).not.toMatch(/offset|getBounding|getComputed|scroll/);
+it("while the finger is down no style is written and no size or style is read", () => {
+    const s = sheet(); s.fire("touchstart", s.ev(100)); s.fire("touchmove", s.ev(120)); run(16);   // taken hold of
+    const writes = [], reads = []; s.panel.style = new Proxy(s.panel.style, { set(o, k, v) { writes.push(k); o[k] = v; return true; } }); s.dim.style = new Proxy(s.dim.style, { set(o, k, v) { writes.push(k); o[k] = v; return true; } });
+    const h = s.panel.offsetHeight; Object.defineProperty(s.panel, "offsetHeight", { get() { reads.push("offsetHeight"); return h; } }); vi.stubGlobal("getComputedStyle", () => { reads.push("getComputedStyle"); return {}; });
+    for (let y = 130; y < 300; y += 10) { s.fire("touchmove", s.ev(y)); s.fire("touchmove", s.ev(y + 4)); run(16); }
+    expect(writes).toEqual([]); expect(reads).toEqual([]); expect(s.y()).toBe(174);
   });
+  it("caught while springing back: it stops under the finger, and goes on from there", () => {
+    const s = sheet(); s.drag(100, 190, 500); run(200); s.up(); run(96); const at = s.y(); expect(at).toBeGreaterThan(5); expect(at).toBeLessThan(90);
+    s.fire("touchstart", s.ev(300)); expect(s.y()).toBeCloseTo(at, 1); run(200); expect(s.y()).toBeCloseTo(at, 1);
+    s.fire("touchmove", s.ev(310)); s.fire("touchmove", s.ev(330)); run(16); expect(s.y()).toBeCloseTo(at + 20, 0); s.up(); run(1200); expect(s.panel.style.transform || "").toBe("");
+  });
+  it("content that has been scrolled is never held up: the listener that may stop a scroll is only there at the top", () => {
+    const s = sheet({}, { long: true }); const list = { scrollTop: 40, isConnected: true }; expect(s.panel.how.touchmove).toBe(false);
+    s.fire("scroll", { target: list }); expect(s.panel.how.touchmove).toBe(true); expect(s.panel.on.touchmove).toHaveLength(1);
+    list.scrollTop = 0; s.fire("scroll", { target: list }); expect(s.panel.how.touchmove).toBe(false); expect(s.panel.on.touchmove).toHaveLength(1);
+  });
+  it("where the browser cannot animate, it still follows and closes", () => { noAnimate = true; const s = sheet(); s.drag(100, 300, 500); run(16); expect(s.y()).toBeGreaterThan(150); s.up(); run(1500); expect(s.onClose).toHaveBeenCalledTimes(1); });
 });

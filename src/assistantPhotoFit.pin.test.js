@@ -20,8 +20,12 @@ test("the framed photo and the cut-out are CONTAINED, never cropped", () => {
   expect(css).not.toMatch(/\.sky-(frame img|cutout) \{[^}]*object-fit: cover/);
 });
 
-test("the stage draws the FULL-RESOLUTION photo (HiResPhoto), never a thumbnail", () => {
-  expect(stage).toContain("<HiResPhoto key={p.photoUrl || \"\"} p={p}");
+// Junid, 26 Dec 2026: cards load a small photo, the full one only when a product is opened.
+test("cards draw the small photo; only the opened product's popup draws the full one", () => {
+  expect(stage).toContain("<CardPhoto key={p.photoUrl} product={p}");
+  expect(stage).toMatch(/: full\s+\? <HiResPhoto key=\{p\.photoUrl \|\| ""\} p=\{p\}/);
+  expect(app).toMatch(/<ProductStage p=\{qv\} height="100%"[^\n]* full /);
+  expect((app + phone).match(/<ProductStage [^\n]* full /g)).toHaveLength(1);
 });
 
 test("desktop cards, the popup and the phone cards all use the stage", () => {

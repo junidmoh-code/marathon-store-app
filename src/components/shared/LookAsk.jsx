@@ -29,7 +29,7 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
   return (
     <DragSheet zIndex={90} onDim={() => onPick(null)}
       outer={{ "data-testid": "look-ask", role: "dialog", "aria-label": "Choose the house style" }}
-      style={{ background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
+      style={{ background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", color: "#fff", fontFamily: "inherit" }}>
         <div style={{ fontSize: 15, fontWeight: 800 }}>House style{count > 1 ? ` for ${count} photos` : ""}</div>
         {name && count <= 1 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>}
         <div style={{ display: "flex", gap: 10, marginTop: 12 }}>

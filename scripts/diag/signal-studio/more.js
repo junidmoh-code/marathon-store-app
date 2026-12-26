@@ -43,6 +43,11 @@ export function arrivalItems(d) {
 const post = (d, n, more) => ({ kind: "single", status: "draft", media: [{ url: d.PRODUCTS[n].photoUrl, type: "image" }], products: [{ id: d.PRODUCTS[n].id, name: d.PRODUCTS[n].name }], platforms: { instagram: true, facebook: true, tiktok: false }, scheduledAt: d.NOW + 6 * d.HOUR, createdAt: d.NOW + n * 1000, updatedAt: d.NOW + n * 1000, ...more });
 
 export const DATA = {
+  // Long lists in Customers, Insights and Admin review (S161 round three, speed): 3,000 made-up orders by 1,500 made-up people
+  // today, and 400 products with no category.
+  "many-events": (r, d) => { const A = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"; const key = (ms, i) => { let n = ms, o = ""; for (let k = 0; k < 8; k++) { o = A[n % 64] + o; n = Math.floor(n / 64); } return o + "qm" + String(i).padStart(10, "0"); };
+    for (let i = 0; i < 3000; i++) { const p = d.PRODUCTS[i % d.PRODUCTS.length], at = d.NOW - 1000 * (i + 1); r.insights_log[key(at, i)] = { action: i % 9 ? "placed" : "out_of_stock", timestamp: new Date(at).toISOString(), orderNumber: `qm-${i}`, productId: p.id, productName: `${p.name} ${i % 300}`, size: p.sizes[i % p.sizes.length], productCategory: p.category, customerName: `Made Up Person ${i % 1500}`, customerPhone: `000${String(1000000 + (i % 1500))}`, placedAtHub: "hub1", destShop: "marathon-pe" }; }
+    for (let i = 0; i < 400; i++) product(r, d, `qa-many-${i}`, 100 + i, { name: `Made Up Unsorted Item ${i}`, category: "Clothing", subcategory: "Clothing \u2014 Uncategorized", productType: "clothing" }); },
   // Sheets nobody opens by a plain tap (S161, drag tests): the intake pop-up of a product saved a minute ago (every person
   // signed in here owns it), two cards to pull at Hub 3, and a tee whose barcode carries no size (28999001).
   "intake-wait": (r, d) => { const p = d.SHOES[3], at = d.NOW - 60000; ((r.settings ||= {}).autosolve ||= {}).intake = { [p.id]: { name: p.name, photo: p.photoUrl, kind: "sneaker", status: "pending", at, by: { uid: globalThis.__qaUid || "qa-super", at }, steps: { s1: { loc: "hub2", title: "Hub 2 refill required", lines: { a: { size: "7", qty: 2 }, b: { size: "8", qty: 1 } } } } } }; },
