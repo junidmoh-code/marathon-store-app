@@ -94,7 +94,10 @@ final class UnlockUITests: XCTestCase {
         signIn("thandi"); open(); sleep(2)
         XCTAssertFalse(offer.exists, "the same person is not asked twice"); shot("same-person-back")
         app.terminate(); app.launch(); sleep(3)
-        XCTAssertFalse(settings.exists && settings.isHittable); face(true); open()
+        XCTAssertFalse(settings.exists && settings.isHittable)
+        XCUIDevice.shared.press(.home); sleep(2); app.activate(); sleep(3) // left while the phone was asking: nobody refused
+        XCTAssertFalse(signIn.exists, "not signed out"); XCTAssertFalse(settings.exists && settings.isHittable); shot("left-while-asking")
+        face(true); open()
     }
 
     /// The switch in Settings, sign-out, another person.
