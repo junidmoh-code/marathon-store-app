@@ -109,9 +109,9 @@ html[data-sky="on"] body { font-family: var(--sky-font); }
   pointer-events: none;
   /* A soft shade in the picture's own blue, so white words read over snow and cloud. Plain paint in this one still layer. */
   --bg-shade: linear-gradient(180deg, rgba(8, 40, 92, .1) 0%, rgba(10, 38, 80, .36) 20%, rgba(10, 34, 66, .44) 58%, rgba(8, 28, 50, .4) 100%);
-  /* Snow and cloud held down to a blue-grey, everything darker left as it is (blend "darken"): white words read on every spot
-     they can scroll over. Only as strong as 4.5 needs (Junid, 26 Dec 2026). Part of the one still picture, so nothing to draw while scrolling. */
-  --bg-cap: linear-gradient(rgba(82, 132, 194, .85), rgba(82, 132, 194, .85)); background-blend-mode: normal, darken, normal;
+  /* Snow and cloud held down a little with a cool grey, everything darker left as it is (blend "darken"), so the snow keeps its shape:
+     white words get 3.5 from the picture alone at its brightest spot, and 4.5 with their shadow; a small word that needs more has its own shade (26 Dec 2026). Part of the one still picture, so nothing to draw while scrolling. */
+  --bg-cap: linear-gradient(rgba(96, 114, 138, .45), rgba(96, 114, 138, .45)); background-blend-mode: normal, darken, normal;
 }
 @media (max-width: 1366px) { .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-tablet.webp"); } }
 @media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-day-tablet-land.webp"); } }
