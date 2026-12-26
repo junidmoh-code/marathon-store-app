@@ -159,7 +159,7 @@ const HOME_CSS = `
   border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .62));
   box-shadow:inset 0 0 16px 1px rgb(var(--sky-r) / calc(var(--sky-r1) * .42)),inset 0 -16px 22px -10px rgb(var(--sky-r) / calc(var(--sky-r1) * .7)),var(--sky-shadow);
   transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s}
-.sky-tile:hover{transform:translateY(-4px)}
+@media (hover: hover) and (pointer: fine){.sky-tile:hover{transform:translateY(-4px)}}
 .sky-tile__ic{width:58px;height:58px;stroke-width:1.5;filter:drop-shadow(0 2px 10px rgba(0,40,110,.45))}
 .sky-tile__nm{margin-top:12px;font-size:17px;font-weight:700;letter-spacing:-.015em;white-space:nowrap}
 .sky-tile__ct{margin-top:14px;min-width:72px;height:35px;padding:0 15px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
@@ -206,7 +206,8 @@ html[data-sky="on"] #root .sky-hub__livecard button[style]:hover{background:rgb(
   border:1.5px solid rgb(var(--sky-r) / calc(var(--sky-r1) * .62));
   box-shadow:inset 0 0 16px 1px rgb(var(--sky-r) / calc(var(--sky-r1) * .42)),inset 0 -16px 22px -10px rgb(var(--sky-r) / calc(var(--sky-r1) * .7)),var(--sky-shadow);
 transition:transform .18s,background .18s}
-.sky-mini:hover{transform:translateY(-3px);background:linear-gradient(180deg,rgb(var(--sky-h) / calc(var(--sky-h1) * .12)),rgb(var(--sky-h) / calc(var(--sky-h1) * .18)) 70%,rgb(var(--sky-h) / calc(var(--sky-h1) * .28)))}
+@media (hover: hover) and (pointer: fine){.sky-mini:hover{transform:translateY(-3px)}}
+.sky-mini:hover{background:linear-gradient(180deg,rgb(var(--sky-h) / calc(var(--sky-h1) * .12)),rgb(var(--sky-h) / calc(var(--sky-h1) * .18)) 70%,rgb(var(--sky-h) / calc(var(--sky-h1) * .28)))}
 .sky-mini:focus-visible{outline:2px solid rgb(var(--sky-r) / calc(var(--sky-r1) * 1));outline-offset:3px}
 .sky-mini__ic{width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center}
 .sky-mini__ic svg{width:30px !important;height:30px !important;filter:drop-shadow(0 2px 8px rgba(0,40,110,.45)) !important;stroke-width:1.6}
