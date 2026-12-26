@@ -1,6 +1,6 @@
 // The privacy policy from inside the app: on the sign-in screen and at the end of Settings. Both stores ask for it there.
 // It opens over the screen, so nothing is left or loaded again; Back closes it. The page itself is fetched when it is opened.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { lazyScreen } from "../utils/lazyScreen.jsx";
 import { useSheetBack } from "./sky/innerBack.js";
@@ -19,9 +19,22 @@ function Over({ onClose }) {
     </div>, document.getElementById("root"));
 }
 
+/** Signed out, nobody listens for Back yet (wayBack.js starts with the app): the page is its own step in the history, and
+ *  every way out of it, the cross too, is that one step back. */
+function OverSignIn({ onClose }) {
+  const close = useRef(onClose), going = useRef(false); close.current = onClose;
+  useEffect(() => {
+    const gone = () => close.current();
+    window.history.pushState(null, "", window.location.href);
+    window.addEventListener("popstate", gone);
+    return () => window.removeEventListener("popstate", gone);
+  }, []);
+  return <Over onClose={() => { if (!going.current) { going.current = true; window.history.back(); } }} />;
+}
+
 export function PrivacyLink({ style }) {
   const [open, setOpen] = useState(false);
-  return <><button type="button" onClick={() => setOpen(true)} style={{ background: "none", border: 0, padding: "10px 12px", font: "inherit", cursor: "pointer", ...style }}>Privacy policy</button>{open && <Over onClose={() => setOpen(false)} />}</>;
+  return <><button type="button" onClick={() => setOpen(true)} style={{ background: "none", border: 0, padding: "10px 12px", font: "inherit", cursor: "pointer", ...style }}>Privacy policy</button>{open && <OverSignIn onClose={() => setOpen(false)} />}</>;
 }
 
 export function PrivacyRow() {
