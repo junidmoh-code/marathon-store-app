@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { SkyHeader, SkyBackGrid, SkyRound } from "./Sky.jsx";
 import { IconBag, IconBox, IconMonitorCheck, IconLayersShield, IconUser, IconTag } from "./SkyIcons.jsx";
 import LookSwitch from "./LookSwitch.jsx";
+import { fetchSoon } from "../../utils/lazyScreen.jsx";
 
 const TILE_ICON = {
   assistant: IconBag,
@@ -67,6 +68,10 @@ export default function SkyHome({ tiles, groups, liveCards = [], liveCardsAfter 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [panel]);
+
+  // The Admin panel is on view: the big screen behind its Admin card is fetched now, not at the tap (cards are already gated).
+  const adminNext = panel === "admin" && groups.some((g) => g.cards.some((c) => c.key === "admin"));
+  useEffect(() => { if (adminNext) fetchSoon("AdminView"); }, [adminNext]);
 
   // [key, node] pairs: a card that comes and goes must not shift the others' keys.
   const live = liveCards.filter((e) => e && e[1]);
