@@ -62,6 +62,8 @@
 	<string>UIStatusBarStyleDefault</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Marathon uses the camera to scan barcodes, read shoe labels and card slips, and take product photos.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Marathon Sky uses Face ID to unlock the app when you turn that on. Your face stays with your iPhone; the app never sees it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Marathon uses the microphone only when you record a product video.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

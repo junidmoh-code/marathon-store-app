@@ -6,7 +6,9 @@ import WebKit
 final class WebViewController: UIViewController {
     static let home = AppFiles.home
 
-    private lazy var webView: WKWebView = {
+    private lazy var webView = makeWebView()
+
+    private func makeWebView() -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()                       // sign-in and device id survive a restart
         config.allowsInlineMediaPlayback = true                    // the barcode scanner is a <video> in the page
@@ -14,6 +16,7 @@ final class WebViewController: UIViewController {
         config.setURLSchemeHandler(AppFiles(), forURLScheme: AppFiles.scheme)
         config.userContentController.addUserScript(Self.tellSkin)
         config.userContentController.add(SkinListener { [weak self] in self?.night = $0 }, name: "skin")
+        config.userContentController.add(Unlock.shared, name: "skyLock")
         config.applicationNameForUserAgent = "MarathonSkyApp/1.0" // no "Safari" here: the page would offer "Add to Home Screen"
         // Zoom is left to the page: it locks itself at 1x and opens zoom only on the Warehouse product pictures.
         let v = WKWebView(frame: .zero, configuration: config)
@@ -26,7 +29,7 @@ final class WebViewController: UIViewController {
         v.scrollView.contentInsetAdjustmentBehavior = .never       // the page places itself with env(safe-area-inset-*)
         v.allowsBackForwardNavigationGestures = true
         return v
-    }()
+    }
 
     private let cover = UIView()
     /// The page's skin decides the colour of the clock and battery at the top.
@@ -55,6 +58,28 @@ final class WebViewController: UIViewController {
         load(Self.home)
     }
 
+    // What the lock needs (Unlock.swift).
+    func isShowing(_ v: WKWebView?) -> Bool { v === webView }
+    func run(_ js: String) { webView.evaluateJavaScript(js) }
+    /// A new page with no way back into the old one. The sign-in and everything else kept on the phone stays.
+    func startOver() {
+        dropDialog()
+        webView.stopLoading()
+        webView.removeFromSuperview()
+        webView = makeWebView()
+        fill(webView)
+        cover.alpha = 1
+        view.bringSubviewToFront(cover)
+        load(Self.home)
+    }
+    /// A page waiting in its own dialog can do nothing else, sign out included: answer it as cancelled.
+    func dropDialog() {
+        let answer = unanswered
+        unanswered = nil
+        dismiss(animated: false)
+        answer?()
+    }
+
     private func fill(_ v: UIView) {
         v.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(v)
@@ -77,13 +102,15 @@ final class WebViewController: UIViewController {
         UIApplication.shared.open(url)
     }
 
+    private var unanswered: (() -> Void)?
     /// The page's own dialogs. If another one is already up the page still gets an answer: without it WebKit stops the app.
     private func ask(_ message: String, cancel: (() -> Void)?, field: String? = nil, ok: @escaping (String?) -> Void) {
         guard presentedViewController == nil, view.window != nil else { cancel?() ?? ok(nil); return }
         let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
         if let field { alert.addTextField { $0.text = field } }
-        if let cancel { alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in cancel() }) }
-        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak alert] _ in ok(alert?.textFields?.first?.text) })
+        if let cancel { alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.unanswered = nil; cancel() }) }
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self, weak alert] _ in self?.unanswered = nil; ok(alert?.textFields?.first?.text) })
+        unanswered = { cancel?() ?? ok(nil) }
         present(alert, animated: true)
     }
 }
@@ -99,6 +126,8 @@ extension WebViewController: WKNavigationDelegate {
         decisionHandler(.cancel)
         openOutside(url)
     }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { if isShowing(webView) { Unlock.shared.pageStarted() } }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         UIView.animate(withDuration: 0.25) { self.cover.alpha = 0 }

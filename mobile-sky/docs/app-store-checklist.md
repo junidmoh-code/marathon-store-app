@@ -30,6 +30,7 @@ database, so **pressing an action in it is real.**
 | 4 | Seller name | **NEEDS JUNID** | The account (team 737VJ3GMAP) shows a person's name, not JUNID TRADING (PTY) LTD. Apple changes that only on request [4]. |
 | 5 | Icon and launch screen | **DONE** | Own icon, sky blue launch screen, black at night. |
 | 6 | Camera | **DONE**, not tried on a phone | Asked the first time someone scans or takes a photo. The microphone is not used. |
+| 6b | Face ID | **DONE**, not tried on a phone | iPhone asks once, with these words: "Marathon Sky uses Face ID to unlock the app when you turn that on. Your face stays with your iPhone; the app never sees it." Nothing to add under App Privacy: the app only hears yes or no from the phone. |
 | 7 | Privacy manifest | **DONE** | No tracking, no outside code in the shell. |
 | 8 | App Privacy answers | **NEEDS JUNID** | Draft below; only the account owner can enter them. |
 | 9 | Privacy policy | **OPEN** | `/privacy` covers customer name, phone and WhatsApp only. It must also cover staff accounts, photos, card slips, device ids, outside services, how long data is kept and deletion, and it must be linked inside the app [1]. |

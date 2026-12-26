@@ -53,6 +53,8 @@ public class MainActivity extends Activity {
     private WebChromeClient.FileChooserParams waitingParams;
     private PermissionRequest waitingCamera;
     private Uri cameraFile;
+    private Unlock lock;
+    private boolean forgetWay;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -82,13 +84,19 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Skin(), "skyShell");
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new Dialogs());
+        lock = new Unlock(this, web, "https://" + HOST, () -> { forgetWay = true; web.loadUrl(HOME); }); // down before the page exists
         if (saved == null || web.restoreState(saved) == null) web.loadUrl(HOME);
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+    @Override protected void onStart() { super.onStart(); lock.started(waitingFiles != null); }
+    @Override protected void onResume() { super.onResume(); lock.resumed(); }
+    @Override protected void onPause() { super.onPause(); lock.paused(); }
+    @Override protected void onStop() { super.onStop(); lock.stopped(); }
+    @Override protected void onDestroy() { lock.destroyed(); super.onDestroy(); }
 
     @SuppressWarnings("deprecation")
-    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+    @Override public void onBackPressed() { if (lock.covers()) moveTaskToBack(true); else if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
     /** The strip behind the clock takes the page's skin. The page can say only "day" or "night" through this. */
     private class Skin {
@@ -113,7 +121,10 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { lock.pageStarted(); }
+
         @Override public void onPageFinished(WebView v, String url) {
+            if (forgetWay) { v.clearHistory(); forgetWay = false; } // no way back into the page of before the sign-out
             v.evaluateJavascript("(()=>{const s=()=>skyShell.set(document.documentElement.dataset.theme==='night');"
                     + "new MutationObserver(s).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});s()})()", null);
         }
@@ -165,7 +176,7 @@ public class MainActivity extends Activity {
                     .setPositiveButton("OK", (d, w) -> { if (field != null) ((JsPromptResult) r).confirm(field.getText().toString()); else r.confirm(); });
             if (cancel) b.setNegativeButton("Cancel", (d, w) -> r.cancel());
             if (field != null) b.setView(field);
-            b.show();
+            lock.dialog(b.create());
             return true;
         }
 
