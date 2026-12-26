@@ -18,6 +18,7 @@ import { useStockCells, useLocations } from "./useStock";
 import { transferTargets, labelFor } from "./locations";
 import FilterPicker from "./FilterPicker";
 import SkyOverlay from "../sky/SkyOverlay.jsx";
+import TopFade from "../sky/TopFade.jsx";
 import { ensureBarcode, getBarcode } from "./barcodeStore";
 import { code128Modules } from "./barcode";
 import { TRANSPORTS, printLabels, printTest, connectTransport, getXprinterDiag, defaultTransportId, rememberTransport } from "./printers";
@@ -142,6 +143,7 @@ html[data-sky="on"] #root .bcsp input.bcsp__in:not([type="checkbox"]):not([type=
 .bcsp__n{margin:34px 4px 16px;font-size:17px;font-weight:800;color:#fff;text-shadow:var(--sky-text-shadow);font-variant-numeric:tabular-nums}
 .bcsp__list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px 4px 48px;margin:0 -4px}
 .bcsp__list::-webkit-scrollbar{display:none}
+.bcsp__fade{height:12px;margin:0 -4px -12px;z-index:1}
 .bcsp__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 20px;align-items:start}
 /* The reference's cards: light frosted glass, near white and translucent. */
 .bcsp .bcs2{background:rgb(var(--sky-g) / calc(var(--sky-g0) + var(--sky-g1) * .66));border-color:rgb(var(--sky-r) / calc(var(--sky-r1) * .9))}
@@ -316,6 +318,7 @@ export function BarcodeStudioDesktop(v) {
           <input className="bcsp__in" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..." aria-label="Search products" />
         </div>
         </div>
+        <TopFade className="bcsp__fade" />
         <div className="bcsp__list" ref={listRef} data-testid="bcsp-list">
         {filtered.length === 0 ? <Empty>No products match.</Empty> : (
           <div className="bcsp__grid">
