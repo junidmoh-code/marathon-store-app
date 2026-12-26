@@ -14,6 +14,7 @@ import { SheetBack } from "../sky/innerBack.js";
 import { useKept } from "../sky/wayBack.js";
 import { useOpenAtTop } from "../sky/openAtTop.js";
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { ref, set } from "firebase/database";
 import { database } from "../../firebase";
 import { useStockCells, useLocations } from "./useStock";
@@ -757,11 +758,13 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
           </div>
         </div>
       )}
-      {lightbox && (
-        <div onClick={() => setLightbox(null)}
+      {/* On the page itself, like the size sheet it opens from: inside #root (z-index 1) it lay behind that sheet. */}
+      {lightbox && createPortal(
+        <div data-testid="bcs-photo" onClick={() => setLightbox(null)}
           style={{ position: "fixed", inset: 0, zIndex: 9995, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, cursor: "zoom-out" }}><SheetBack onClose={() => setLightbox(null)} />
           <img src={lightbox} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />
-        </div>
+        </div>,
+        document.body,
       )}
       <Toast msg={toast} />
     </div>

@@ -21,7 +21,11 @@ export default function PinnedPhoto() {
       if (now !== held) { held = now; el.toggleAttribute("data-held", now); head?.toggleAttribute("data-row", now); } // the header's own soft edge would lie over the row
     };
     const place = () => {
-      Object.assign(bg.current.style, { left: `${-el.getBoundingClientRect().left}px`, width: `${document.documentElement.clientWidth}px` });
+      // As far past the row as its soft sides need, never past the screen's edge: that made the page slide sideways.
+      const r = row.getBoundingClientRect(), wide = document.documentElement.clientWidth, room = (n) => `${-Math.max(0, Math.min(40, Math.floor(n)))}px`;
+      const at = window.scrollX || 0; // a page that is still pushed to the side
+      Object.assign(el.style, { left: room(r.left + at), right: room(wide - r.right - at) });
+      Object.assign(bg.current.style, { left: `${-el.getBoundingClientRect().left}px`, width: `${wide}px` });
       look();
     };
     place();

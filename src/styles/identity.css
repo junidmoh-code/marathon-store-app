@@ -402,6 +402,8 @@ html[data-sky="on"] #root#root#root .sp-band .sky-seg > button[aria-pressed="tru
   html[data-sky="on"] #root#root#root .bfc-head:not([data-stuck]) { border-bottom: 0 !important; }
   html[data-sky="on"] #root#root#root .bfc-since { flex: 1 0 100%; }
 }
+/* The smallest phones: the printer buttons do not fit side by side; the page could be pushed sideways. */
+@media (max-width: 379px) { html[data-sky="on"] #root#root#root .pl-printers.pl-printers { flex-wrap: wrap !important; } }
 /* Night: a box whose edge carries a meaning (red, amber, blue) keeps the edge and still gets the lit card face. */
 html[data-sky="on"][data-theme="night"] #root#root div:is([style*="border-radius: 12px"], [style*="border-radius: 14px"], [style*="border-radius: 16px"])[style*="solid rgba("][style*="padding"][style*="background: rgba(255, 255, 255, 0.0"],
 html[data-sky="on"][data-theme="night"] #root#root .cr-till[style*="background: rgba(255, 255, 255, 0.0"] { background: var(--id-card) !important; }
