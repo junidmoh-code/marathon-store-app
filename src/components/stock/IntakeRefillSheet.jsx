@@ -308,7 +308,7 @@ export default function IntakeRefillSheet() {
   const shell = (children) => (
     <DragSheet {...sheetProps}>
         <PhotoHandle />
-        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
+        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "var(--sky-img-bg, #fff)", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
         </div>
         {children}
@@ -385,7 +385,7 @@ export default function IntakeRefillSheet() {
   return (
     <DragSheet {...sheetProps}>
         <PhotoHandle />
-        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
+        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "var(--sky-img-bg, #fff)", flexShrink: 0 }}>
           {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
           <div style={{ position: "absolute", left: 12, top: 12, background: "#111", color: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13 }}>
             Step {stepNo} of {steps.length}

@@ -52,11 +52,12 @@ html[data-theme="night"] {
 }
 
 /* ── The background: the mountain at dusk, whole, one still layer (Junid, 26 Dec 2026). ── */
-html[data-theme="night"][data-sky="on"] .sky-bg { background-color: #11141c; background-image: var(--bg-shade), url("/assets/bg2-night-wide.webp");
+html[data-theme="night"][data-sky="on"] .sky-bg { background-color: #11141c; background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-night-wide.webp");
+  --bg-cap: linear-gradient(transparent, transparent);
   --bg-shade: linear-gradient(180deg, rgba(6, 8, 13, .16) 0%, rgba(6, 8, 13, .34) 26%, rgba(6, 8, 13, .5) 60%, rgba(6, 8, 13, .46) 100%); }
-@media (max-width: 1366px) { html[data-theme="night"][data-sky="on"] .sky-bg { background-image: var(--bg-shade), url("/assets/bg2-night-tablet.webp"); } }
-@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { html[data-theme="night"][data-sky="on"] .sky-bg { background-image: var(--bg-shade), url("/assets/bg2-night-tablet-land.webp"); } }
-@media (max-width: 767px) { html[data-theme="night"][data-sky="on"] .sky-bg { background-image: var(--bg-shade), url("/assets/bg2-night-phone.webp"); } }
+@media (max-width: 1366px) { html[data-theme="night"][data-sky="on"] .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-night-tablet.webp"); } }
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) { html[data-theme="night"][data-sky="on"] .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-night-tablet-land.webp"); } }
+@media (max-width: 767px) { html[data-theme="night"][data-sky="on"] .sky-bg { background-image: var(--bg-shade), var(--bg-cap), url("/assets/bg2-night-phone.webp"); } }
 html[data-theme="night"][data-sky="on"]:has(.sky-home:not([data-panel])) .sky-bg { --bg-shade: linear-gradient(180deg, rgba(6, 8, 13, .04) 0%, rgba(6, 8, 13, .16) 100%); }
 
 /* ── The gold light along the lower edge, in place of the sky's white sheen. ── */

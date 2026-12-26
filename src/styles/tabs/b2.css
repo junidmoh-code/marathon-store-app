@@ -60,7 +60,7 @@ html[data-sky="on"] #root .hv-modes span { background: var(--id-age-bg); }
 
 /* ── Engine policy ── */
 html[data-sky="on"] #root .ep-nums input { box-sizing: border-box; height: 46px; border-radius: 16px !important; }
-html[data-sky="on"] #root .ep-box { border-color: var(--id-line); border-radius: 24px; background: var(--id-card); }
+html[data-sky="on"] #root .ep-box { border-color: var(--row-line); border-radius: 24px; background: var(--id-card); }
 html[data-sky="on"] #root .ep-err { color: var(--sky-bad); }
 
 /* ── Stock audit ── */
@@ -105,7 +105,7 @@ html[data-sky="on"] #root [data-not-listed-row] [data-central-free] { color: var
 html[data-sky="on"] #root [data-not-listed-line] { color: var(--sky-ink-deep) !important; }
 
 /* ── Price labels ── */
-html[data-sky="on"] #root .pl-line { border-color: var(--id-line) !important; border-radius: var(--id-r-card) !important; background: var(--id-card); box-shadow: var(--id-shadow); padding: 14px !important; }
+html[data-sky="on"] #root .pl-line { border-color: var(--row-line) !important; border-radius: var(--id-r-card) !important; background: var(--id-card); box-shadow: var(--id-shadow); padding: 14px !important; }
 html[data-sky="on"] #root .pl-add { display: flex; margin: 0 auto 18px; }
 html[data-sky="on"] #root .pl-print { display: flex; margin: 0 auto; }
 html[data-sky="on"] #root .pl-pick[aria-pressed="true"] { background: var(--sky-fill) !important; border-color: transparent !important; color: var(--sky-on-fill) !important; }
@@ -131,12 +131,12 @@ html[data-sky="on"] #root .sky-li__end--stack button { min-height: 40px !importa
 
 /* Publisher and social: each product is a soft card, no hard rules between. */
 html[data-sky="on"] #root .sky-lirow.sky-lirow--card,
-html[data-sky="on"] #root .so-post { padding: 14px !important; margin-bottom: var(--id-gap, 12px); border: 1px solid var(--id-line) !important; border-radius: 24px !important; background: var(--id-card) !important; }
+html[data-sky="on"] #root .so-post { padding: 14px !important; margin-bottom: var(--id-gap, 12px); border: 1px solid var(--row-line) !important; border-radius: 24px !important; background: var(--id-card) !important; }
 html[data-sky="on"] #root .so-post .sky-li__title { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500 !important; }
 html[data-sky="on"] #root .so-post .sky-li__sub { white-space: normal !important; }
 
 /* AI Studio: three even tiles, one large light figure each. */
-html[data-sky="on"] #root .ais-tile { border-radius: 24px !important; padding: 16px !important; background: var(--id-card) !important; border-color: var(--id-line) !important; }
+html[data-sky="on"] #root .ais-tile { border-radius: 24px !important; padding: 16px !important; background: var(--id-card) !important; border-color: var(--row-line) !important; }
 html[data-sky="on"] #root .ais-tile__n { font-weight: 300 !important; font-size: 34px !important; letter-spacing: -.02em !important; line-height: 1.1; }
 @media (max-width: 767px) {
   html[data-sky="on"] #root .ais-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
@@ -251,7 +251,7 @@ html[data-sky="on"] #root .mp-head button[data-action="exit"]::before { content:
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center/20px no-repeat;
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center/20px no-repeat; }
 html[data-sky="on"] #root .mp-head [data-title] { font-size: 19px !important; font-weight: 500 !important; }
-html[data-sky="on"] #root .hv-head { padding: 14px !important; border-radius: 24px; background: var(--id-card); border: 1px solid var(--id-line); }
+html[data-sky="on"] #root .hv-head { padding: 14px !important; border-radius: 24px; background: var(--id-card); border: 1px solid var(--row-line); }
 html[data-sky="on"] #root .mx-routes.mx-routes { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); }
 html[data-sky="on"] #root#root#root .mx-routes > button { padding: 0 8px !important; font-size: 12.5px !important; width: auto !important; }
 html[data-sky="on"] #root .sky-lirow__more:has(> .sp-when) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
@@ -331,7 +331,7 @@ html[data-sky="on"] #root#root [data-photo-pair] img { object-fit: contain !impo
 }
 /* Not listed: a card for each product, like every other list. */
 html[data-sky="on"] #root [data-not-listed] { display: grid; gap: 8px; }
-html[data-sky="on"] #root#root [data-not-listed-row] { height: auto !important; min-height: 72px; padding: 10px 12px !important; border: 1px solid var(--id-line) !important; border-radius: 22px; background: var(--id-card); }
+html[data-sky="on"] #root#root [data-not-listed-row] { height: auto !important; min-height: 72px; padding: 10px 12px !important; border: 1px solid var(--row-line) !important; border-radius: 22px; background: var(--id-card); }
 @media (max-width: 767px) {
   html[data-sky="on"] #root#root [data-not-listed-row] { flex-wrap: nowrap; }
   html[data-sky="on"] #root#root#root [data-not-listed-row] > button { min-height: 36px !important; height: 36px !important; padding: 0 11px !important; font-size: 12.5px !important; }

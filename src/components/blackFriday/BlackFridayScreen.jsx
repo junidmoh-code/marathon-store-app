@@ -325,7 +325,7 @@ export function FindOnline({ r, state, onPick, onClose }) {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             {result.candidates.map((c, k) => (
               <button key={c.imageUrl} data-testid={`cand-${k}`} disabled={!!picking} onClick={() => onPick(r, c)} style={{ background: "#0b0d12", border: `2px solid ${picking === c.imageUrl ? BLUE_L : "rgba(255,255,255,.08)"}`, borderRadius: 10, padding: 0, overflow: "hidden", color: "#fff", textAlign: "left", cursor: "pointer" }}>
-                <div style={{ aspectRatio: "1 / 1", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div style={{ aspectRatio: "1 / 1", background: "var(--sky-img-bg, #fff)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <img src={c.thumb || c.imageUrl} alt={`From ${c.site}`} referrerPolicy="no-referrer" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
                 </div>
                 <div style={{ padding: "4px 6px", fontSize: 11 }}>
@@ -1900,7 +1900,7 @@ export default function BlackFridayScreen({ api, onExit, headerTools = false }) 
               // APPROVED CLEANUP (Junid, 30 Nov 2026): no daily plan, category rotation or time slots here — one
               // Scheduling button opens its own simple tab. Everything approved is posted the same day.
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                <div style={{ flex: 1, fontSize: 12, color: "#dfe7ff" }}>Approved photos post only when you tap Done approving{d.brain && d.brain.paused ? <b style={{ color: AMBER }}> · posting is OFF</b> : null}.</div>
+                <div className="sky-small" style={{ flex: 1, fontSize: 12, color: "#dfe7ff" }}>Approved photos post only when you tap Done approving{d.brain && d.brain.paused ? <b style={{ color: AMBER }}> · posting is OFF</b> : null}.</div>
                 <button data-testid="scheduling-open" onClick={() => setSched(true)} style={{ ...bGray, padding: "6px 12px", fontSize: 12 }}>Scheduling</button>
               </div>
             )}

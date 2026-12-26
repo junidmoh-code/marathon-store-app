@@ -289,7 +289,7 @@ export function CustomersView({ onExit }) {
                     <label style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:"0.25rem", cursor:"pointer", flexShrink:0 }}>
                       <div style={{
                         width:44, height:24, borderRadius:"999px", position:"relative", cursor:"pointer",
-                        background: c.optedIn ? BLUE : "#333", transition:"background 0.2s",
+                        background: c.optedIn ? BLUE : "rgba(150,165,185,.4)", transition:"background 0.2s",
                       }} onClick={() => setCustomerOptIn(c.phone, !c.optedIn)}>
                         <div style={{
                           width:18, height:18, borderRadius:"50%", background:"#fff",

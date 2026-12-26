@@ -122,7 +122,7 @@ html[data-sky="on"] #root [style*="border-top: 1px solid rgba(255, 255, 255"], h
    No blur: these sit in long lists. */
 html[data-sky="on"] #root :is(div, section, article, li)[style*="border-radius"][style*="border: 1px solid rgba(255, 255, 255"][style*="background: rgba(255, 255, 255, 0.0"],
 html[data-sky="on"] #root :is(div, section, article, li)[style*="border-radius"][style*="border: 1px solid rgba(255, 255, 255"][style*="background: linear-gradient(rgba(255, 255, 255, 0.0"] {
-  background: var(--id-card) !important; border-color: var(--id-line) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  background: var(--id-card) !important; border-color: var(--row-line) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* Thumb size: a worded button is at least 40 px tall. Buttons that give their
    own width (steppers, a cross on a photo) keep their size. */
@@ -159,7 +159,7 @@ html[data-sky="on"] #root [style*="solid rgb(28, 28, 30)"], html[data-sky="on"] 
 html[data-sky="on"] #root#root#root button[data-switch="on"] { background: var(--sky-fill) !important; border-color: transparent !important; }
 html[data-sky="on"] #root#root#root button[data-switch="off"] { background: var(--id-switch-off) !important; }
 /* Shoes to send from this hub: soft cards inside the page margin. */
-html[data-sky="on"] #root#root .pull-row { margin: 0 var(--id-edge) 8px !important; padding: 10px 14px !important; border: 1px solid var(--id-line) !important; border-radius: 22px; background: var(--id-card) !important; }
+html[data-sky="on"] #root#root .pull-row { margin: 0 var(--id-edge) 8px !important; padding: 10px 14px !important; border: 1px solid var(--row-line) !important; border-radius: 22px; background: var(--id-card) !important; }
 
 /* Ticks and small marks that carry their own dark ink keep it only on their own fill. */
 html[data-sky="on"] #root input[type="checkbox"], html[data-sky="on"] #root input[type="radio"], html[data-sky="on"] .sky-ovl input[type="checkbox"], html[data-sky="on"] input[type="checkbox"] { accent-color: var(--sky-fill) !important; }

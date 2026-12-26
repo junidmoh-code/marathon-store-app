@@ -110,7 +110,7 @@ function SizesPanel({ registry, live }) {
 
   return (
     <div>
-      <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.5)", lineHeight: 1.55, marginBottom: 14 }}>
+      <div className="sky-small" style={{ fontSize: 12.5, color: "rgba(233,238,255,.5)", lineHeight: 1.55, marginBottom: 14 }}>
         A size run is the size breakdown a category offers on the Add Product form. Adding a size here makes it
         available to every category on that run, immediately, on every device. Existing sizes can never be renamed,
         reordered or removed — they are live stock keys.

@@ -6,6 +6,7 @@ import "./styles/r3-sheets.css";
 import "./styles/tabs/b2.css";
 import "./styles/tabs/wall.css";
 import "./styles/tabs/look.css";
+import "./styles/tabs/manage.css";
 import "./styles/photo-viewer.css";
 import "./styles/available-at.css";
 import { useOpenAtTop } from "./components/sky/openAtTop.js";
@@ -1402,6 +1403,8 @@ function AppInner() {
   const screenKey = hashScreenOf(hash, { signIn: wantAdmin && !isSuperAdmin }) || role || "home";
   const drawnKey = useDeferredValue(screenKey);
   const opening = drawnKey !== screenKey && screenKey !== "home" && screenKey !== ROLES.DISPLAY;
+  // Which screen is on view, for the look's own style sheets (styles/tabs/manage.css).
+  useEffect(() => { const el = document.documentElement; el.dataset.screen = screenKey; return () => { delete el.dataset.screen; }; }, [screenKey]);
   // Which screens the background may fetch (utils/lazyScreen.jsx): the ones this person can open, likeliest first.
   useEffect(() => {
     if (!authUser || role === ROLES.DISPLAY) { setPreloadScreens(null); return; }

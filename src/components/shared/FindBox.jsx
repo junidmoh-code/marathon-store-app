@@ -107,7 +107,7 @@ export function UploadBox({ pid, brand = null, kind = "shoe", api, onDone = () =
         <div data-testid={`uploadbox-sheet-${pid}`} onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); }} style={{ flexBasis: "100%", marginTop: 4, padding: 8, borderRadius: 10, background: "rgba(255,255,255,.05)", fontSize: 12, color: "#dfe7ff" }}>
           {file && (
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              {preview && <img src={preview} alt="Box photo" style={{ width: 64, height: 64, objectFit: "contain", background: "#fff", borderRadius: 8 }} />}
+              {preview && <img src={preview} alt="Box photo" style={{ width: 64, height: 64, objectFit: "contain", background: "var(--sky-img-bg, #fff)", borderRadius: 8 }} />}
               <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
                 <input type="checkbox" data-testid={`uploadbox-brand-${pid}`} checked={forBrand} onChange={(e) => setForBrand(e.target.checked)} />
                 Use for all {brand || "this brand's"} {plural}
@@ -239,7 +239,7 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
       {offer && !open && onGenerate && (
         <button type="button" data-testid={`autobox-${r.pid}`} disabled={disabled} onClick={() => onGenerate(r, offer.key)}
           style={{ ...chip, background: "rgba(255,190,80,.16)", color: AMBER, display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 8px 2px 2px" }}>
-          {offer.thumb && <img src={offer.thumb} alt="" width={24} height={24} style={{ width: 24, height: 24, objectFit: "contain", background: "#fff", borderRadius: 5 }} />}
+          {offer.thumb && <img src={offer.thumb} alt="" width={24} height={24} style={{ width: 24, height: 24, objectFit: "contain", background: "var(--sky-img-bg, #fff)", borderRadius: 5 }} />}
           Generate with the {offer.brand} box
         </button>
       )}
@@ -255,7 +255,7 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
           </div>
           {box && (
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <img data-testid={`findbox-found-${r.pid}`} src={box.thumb} alt={`${brand} box`} style={{ width: 88, height: 88, objectFit: "contain", background: "#fff", borderRadius: 10 }} />
+              <img data-testid={`findbox-found-${r.pid}`} src={box.thumb} alt={`${brand} box`} style={{ width: 88, height: 88, objectFit: "contain", background: "var(--sky-img-bg, #fff)", borderRadius: 10 }} />
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <button type="button" data-testid={`findbox-use-${r.pid}`} disabled={!!busy || disabled} onClick={generateWith} style={{ ...chip, background: BLUE_L, color: "#000" }}>
                   {onGenerate ? "Generate with this box" : used ? "Box kept ✓" : "Use this box"}
@@ -272,7 +272,7 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: box ? 8 : 0 }}>
               {choices.map((c) => (
                 <button key={c.id} type="button" data-testid={`box-${r.pid}-${c.id}`} disabled={!!busy || disabled} onClick={() => pick(c)} title={c.title || c.sourceUrl || ""}
-                  style={{ position: "relative", width: 76, height: 76, padding: 0, borderRadius: 10, overflow: "hidden", background: "#fff", cursor: "pointer", border: c.chosen ? `3px solid ${BLUE_L}` : "1px solid rgba(255,255,255,.2)", opacity: busy && busy !== c.id ? 0.5 : 1 }}>
+                  style={{ position: "relative", width: 76, height: 76, padding: 0, borderRadius: 10, overflow: "hidden", background: "var(--sky-img-bg, #fff)", cursor: "pointer", border: c.chosen ? `3px solid ${BLUE_L}` : "1px solid rgba(255,255,255,.2)", opacity: busy && busy !== c.id ? 0.5 : 1 }}>
                   <img src={c.thumb} alt={`${brand} box`} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                   {c.chosen && <span style={{ position: "absolute", top: 2, left: 2, background: BLUE_L, color: "#000", borderRadius: 4, fontSize: 9, fontWeight: 800, padding: "0 3px" }}>last used</span>}
                   {busy === c.id && <span style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>…</span>}

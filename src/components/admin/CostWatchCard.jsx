@@ -104,7 +104,7 @@ function Ranking({ title, rows, total, unattributed = null }) {
             </span>
             <strong style={{ fontSize: 14, color: "#ff9f0a", whiteSpace: "nowrap" }}>{money(unattributed.usd)}</strong>
           </div>
-          <div style={{ fontSize: 12, color: "#8e8e93", marginTop: 2 }}>
+          <div className="sky-small" style={{ fontSize: 12, color: "#8e8e93", marginTop: 2 }}>
             {pct(unattributed.share)} of the bytes — inside the totals above, never folded into another line
           </div>
           <Bar share={total ? unattributed.usd / total : 0} />
@@ -258,7 +258,7 @@ export default function CostWatchCard({ authUser, onExit }) {
           <button className="b2-dup" onClick={onExit} style={{ background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 14, cursor: "pointer" }}>Back</button>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: "#8e8e93", marginTop: 10 }}>
+      <div className="sky-small" style={{ fontSize: 13, color: "#8e8e93", marginTop: 10 }}>
         Firebase Realtime Database download, measured continuously on the Mac mini.
       </div>
 
@@ -333,7 +333,7 @@ export default function CostWatchCard({ authUser, onExit }) {
 
           {state.suggestions?.items?.length > 0 && (
             <div style={{ marginTop: 26 }}>
-              <div style={{ fontSize: 13, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>
+              <div className="sky-small" style={{ fontSize: 13, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 }}>
                 Suggested fixes — copy a prompt and paste it into Claude Code
               </div>
               {state.suggestions.notYetMeasured && (

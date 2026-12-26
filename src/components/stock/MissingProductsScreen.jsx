@@ -1177,7 +1177,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
               : !sliced.complete[active]
               ? Array.from({ length: 6 }, (_, i) => <SkeletonRow key={i} />)
               : !display.length
-                ? <div data-empty style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", color: GRAY, fontSize: 15 }}>Nothing to send</div>
+                ? <div className="sky-small" data-empty style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", color: GRAY, fontSize: 15 }}>Nothing to send</div>
                 : !shown.length
                 ? (
                   <div data-nothing-found style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, color: GRAY, fontSize: 15 }}>

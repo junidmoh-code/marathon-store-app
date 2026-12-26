@@ -108,7 +108,7 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
 
   return (
     <div style={{ padding: "12px 14px 0" }}>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6 }}>
+      <div className="sky-small" style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.6 }}>
         Everything made here lands in the queue as a draft. Nothing is posted until you approve it.
       </div>
 
@@ -160,7 +160,7 @@ export default function GenerateCard({ products = [], onNotice, notice, onGenera
           Clean white — advertising
         </button>
       </div>
-      <div style={{ fontSize: 11.5, color: GRAY, marginTop: 6, lineHeight: 1.5 }}>
+      <div className="sky-small" style={{ fontSize: 11.5, color: GRAY, marginTop: 6, lineHeight: 1.5 }}>
         {style === "house"
           ? "Shot in your painted backdrop, matched from the photos in the Style library and the AI Studio Style Kit."
           : "Plain white studio. This is the advertising look — for an ordinary post, use the backdrop."}

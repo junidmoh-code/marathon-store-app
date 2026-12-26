@@ -424,7 +424,7 @@ export default function AssignCategoriesTab({ products = [], registry }) {
         </div>
       )}
 
-      <div style={{ fontSize: 12.5, color: "rgba(233,238,255,.45)", marginBottom: 12, lineHeight: 1.5 }}>
+      <div className="sky-small" style={{ fontSize: 12.5, color: "rgba(233,238,255,.45)", marginBottom: 12, lineHeight: 1.5 }}>
         Records what each product actually is. This writes the new category field <b>only</b> — the existing
         category, product type, refill behaviour and display checks are untouched.
       </div>

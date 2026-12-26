@@ -508,7 +508,7 @@ function PushAssignmentsAuthed({ onExit }) {
         </button>
 
         <h1 className="b2-dup" style={{ fontSize: 26, fontWeight: 800, margin: "0 0 6px", letterSpacing: "-.02em" }}>Order alerts</h1>
-        <p style={{ fontSize: 13, lineHeight: 1.55, color: TEXT_2, margin: "0 0 18px" }}>
+        <p className="sky-small" style={{ fontSize: 13, lineHeight: 1.55, color: TEXT_2, margin: "0 0 18px" }}>
           Choose who is alerted when a shop places an order, and for which hub — and, under Website picks, which shop staff are nudged about a website pick waiting on their floor.
           Nobody is alerted unless you switch a hub on here — staff have no
           setting of their own. Someone on more than one hub hears about each of
@@ -641,7 +641,7 @@ function PushAssignmentsAuthed({ onExit }) {
           </div>
         )}
 
-        <p style={{ fontSize: 11.5, lineHeight: 1.6, color: "rgba(233,238,255,.34)", margin: "18px 2px 0" }}>
+        <p className="sky-small" style={{ fontSize: 11.5, lineHeight: 1.6, color: "rgba(233,238,255,.34)", margin: "18px 2px 0" }}>
           “No device” means that person’s browser has never been given permission
           to show alerts, so nothing can reach them yet — assigning them stores
           the decision but sends nothing until they open the app and switch

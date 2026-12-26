@@ -85,7 +85,7 @@ ${W} [data-day-head] > div:first-child > div:nth-child(2){background:none!import
 ${W} [data-day-head] svg{stroke:var(--sky-ink-deep)!important}
 ${W} [data-day-head] + div{border-top:0!important;padding:0 0 12px!important;gap:12px!important}
 /* Cards. */
-${W} :is([data-order-card],.wh-card){background:var(--id-card)!important;border:1px solid var(--id-line)!important;border-radius:var(--id-r-card)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+${W} :is([data-order-card],.wh-card){background:var(--id-card)!important;border:1px solid var(--row-line)!important;border-radius:var(--id-r-card)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* The card a notification named: ringed for a few seconds (useFocusOrder). */
 ${W} [data-order-card][style*="0px 0px 0px 3px"]{outline:3px solid var(--sky-fill);outline-offset:2px}
 ${W} .wh-card{padding:15px!important}

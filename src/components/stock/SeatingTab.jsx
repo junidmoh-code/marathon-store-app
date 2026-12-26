@@ -310,7 +310,7 @@ export default function SeatingTab({ products, viewer, flash }) {
       )}
 
       {!product && !query.trim() && (
-        <div style={{ color: GRAY, fontSize: ".85rem", padding: "1.4rem 0" }}>
+        <div className="sky-small" style={{ color: GRAY, fontSize: ".85rem", padding: "1.4rem 0" }}>
           Search or scan a product to see where it is seated.
         </div>
       )}

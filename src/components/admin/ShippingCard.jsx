@@ -277,7 +277,7 @@ export default function ShippingCard({ authUser, products = null, onExit }) {
           <button className="b2-dup" onClick={onExit} style={S.btn}>Back</button>
         </div>
       </div>
-      <div style={{ ...S.muted, marginTop: 10 }}>
+      <div className="sky-small" style={{ ...S.muted, marginTop: 10 }}>
         Courier Guy parcels are worked out from these numbers — nobody types a size or a weight.
         {unmeasuredCount > 0 && <> <span style={{ color: "#ff9f0a" }}>{unmeasuredCount} still unmeasured.</span></>}
       </div>

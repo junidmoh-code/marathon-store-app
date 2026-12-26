@@ -100,7 +100,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
 
   return (
     <div data-testid={testId} style={{ fontFamily: FONT, margin: "0 -13px" }}>
-      <div style={{ padding: "0 13px 10px", fontSize: 12, color: "rgba(255,255,255,.45)", lineHeight: 1.4 }}>
+      <div className="sky-small" style={{ padding: "0 13px 10px", fontSize: 12, color: "rgba(255,255,255,.45)", lineHeight: 1.4 }}>
         {intro}
       </div>
       {subTabs && <div role="tablist" style={{ display: "flex", gap: 6, padding: "0 13px 10px" }}>
